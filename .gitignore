@@ -1,0 +1,7 @@
+# Cached Apple binaries / extracted images (never commit)
+temp/
+osfile/*
+!osfile/.gitkeep
+# Build outputs
+build/
+*.o
