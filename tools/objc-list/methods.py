@@ -8,6 +8,7 @@ import sys
 
 from cache import CacheSet
 from inventory import inventory
+from images import header_images
 from macho import MachO
 
 
@@ -100,6 +101,8 @@ def main():
     parser.add_argument("--image", help="extracted rebased Mach-O (required with --class)")
     parser.add_argument("--class-methods", action="store_true",
                         help="decode the metaclass instead of instance methods")
+    parser.add_argument("--resolve-images", action="store_true",
+                        help="resolve list image indices to cache image paths")
     args = parser.parse_args()
     try:
         if args.class_name:
@@ -117,7 +120,16 @@ def main():
                 parser.error("--image and --class-methods require --class")
             pointer = args.pointer
         with CacheSet(args.cache) as cache:
-            print(json.dumps(decode(cache, pointer), indent=2, ensure_ascii=True))
+            result = decode(cache, pointer)
+            if args.resolve_images:
+                images = header_images(cache)
+                for item in result["lists"]:
+                    index = item["image_index"]
+                    if index is not None:
+                        if index >= len(images):
+                            raise ValueError(f"header-info index out of range: {index}")
+                        item["image"] = images[index]
+            print(json.dumps(result, indent=2, ensure_ascii=True))
     except (OSError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

@@ -21,7 +21,7 @@ services for pearOS, targeting x86-64.
 |-----------|--------|
 | Image extraction tooling | `██████████` 100% (apfs-fuse mount + dsc-extract verified) |
 | AppKit extraction | `██████████` 100% (standalone Mach-O verified with llvm + borer) |
-| Objective-C metadata | `████░░░░░░` partial (class/ivar inventory and cache-aware methods; protocols, properties and image mapping pending) |
+| Objective-C metadata | `█████░░░░░` partial (classes, ivars, cache-aware methods and image indices; protocols, properties and integration pending) |
 | AppKit framework | `░░░░░░░░░░` 0% |
 
 ## Image
@@ -38,6 +38,7 @@ macOS 26.7 build 25G229). See `docs/image-extraction.md`.
 python3 tools/objc-list/inspect.py <cache-file> <tagged-pointer>
 python3 tools/objc-list/inventory.py <extracted-image> [--class <name>]
 python3 tools/objc-list/methods.py <cache-main> --image <extracted-image> --class <name>
+python3 tools/objc-list/images.py <cache-main> [--index <number>]
 ```
 
 ## Tests
@@ -47,4 +48,5 @@ python3 tests/test_dsc_extract.py
 python3 tests/test_objc_list.py
 python3 tests/test_objc_inventory.py
 python3 tests/test_objc_methods.py
+python3 tests/test_objc_images.py
 ```

@@ -131,9 +131,9 @@ Inspect such pointers with:
 python3 tools/objc-list/inspect.py <cache-file-containing-list> <tagged-pointer>
 ```
 
-The tool reports addresses and image indices only. It does not decode method
-lists, map indices to image names, or determine whether an image is loaded.
-It supports lists wholly contained in one mapping of the supplied cache file.
+That inspector reports addresses and image indices only; it supports lists
+wholly contained in one mapping of the supplied cache file. Use the cache-aware
+tools below to resolve their method lists and image indices.
 
 For the rebased standalone image, `python3 tools/objc-list/inventory.py
 <extracted-image> [--class <name>]` inventories classes, metaclasses and
@@ -171,6 +171,29 @@ that address as `+[NSApplication sharedApplication]`, and identifies the
 decoded `0x7ff80763b4dd` as `-[NSApplication dealloc]`. Direct (untagged)
 `_NSSolarium` decoding also resolves its `init` method.
 
+### Objective-C image indices
+
+The modern Objective-C optimization header points to a header-info-ro table.
+Its entries contain signed offsets relative to their own fields: the first
+points to the image's Mach-O header and the second to its Objective-C image
+info. Join header addresses to the dyld image-text table's load addresses;
+do **not** use a header-info index as an image-text index. The mapper preserves
+multiple paths for aliases and reports an empty path list for unmatched entries.
+
+```sh
+python3 tools/objc-list/images.py <cache-main> [--index <number>]
+python3 tools/objc-list/methods.py <cache-main> --pointer <pointer> --resolve-images
+```
+
+For build 25G229 the 24-byte-stride header-info-ro table contains 3,144 entries;
+all join to image paths, spanning the main cache and all six subcaches. Index
+21 resolves to AppKit at `0x7ff806d8d000`, index 51 to ViewBridge, and index
+359 to InternetAccounts at `0x7ff9072ac000`. All 16 lists attached to the
+`NSApplication` instance-method pointer resolve to paths; their final list
+belongs to AppKit. These are static associations, not proof of runtime loading.
+This mapper targets modern 64-bit cache headers and reads their image-text
+table; other cache layouts remain unverified.
+
 Layout interpretation was cross-checked against Apple's open-source
 [`objc4`](https://github.com/apple-oss-distributions/objc4) runtime and
 [`dyld`](https://github.com/apple-oss-distributions/dyld) source; neither is
@@ -187,6 +210,7 @@ python3 tests/test_dsc_extract.py
 python3 tests/test_objc_list.py
 python3 tests/test_objc_inventory.py
 python3 tests/test_objc_methods.py
+python3 tests/test_objc_images.py
 ```
 
 The method tests use synthetic split caches by default. To additionally check
@@ -196,3 +220,5 @@ On the FUSE-mounted image, the synthetic-plus-integration suite took 41.55 s
 and 62,628 KiB peak RSS; synthetic tests alone took 0.20 s and 15,816 KiB.
 Cache pages and slide tables are cached in-process; slow FUSE opens contribute
 to integration setup time, so timings depend heavily on cache storage.
+The image-index mapper took 42.17 s and 13,016 KiB peak RSS on the same FUSE
+mount. Its synthetic and Tahoe integration tests took 41.92 s and 17,488 KiB.

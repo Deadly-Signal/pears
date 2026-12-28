@@ -17,7 +17,9 @@ class CacheSet:
         self.slides = []
         try:
             main = self._open(path)
+            self.main = main
             header = self._read_file(main, 0, 0x228)
+            self.header = header
             suboff, subcount = struct.unpack_from("<II", header, 0x188)
             table = self._read_file(main, suboff, subcount * 56)
             for index in range(subcount):
@@ -47,6 +49,9 @@ class CacheSet:
             if not selector_offset or not base:
                 raise ValueError("missing shared selector base")
             self.selector_base = base + selector_offset
+            self.shared_base = base
+            ro_offset = struct.unpack_from("<Q", opts, 8)[0]
+            self.header_info_ro = base + ro_offset if ro_offset else None
         except Exception:
             self.close()
             raise
