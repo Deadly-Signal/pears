@@ -7,7 +7,9 @@
 - [x] Add host sanity test for dsc_extract
 - [x] Decode tagged Objective-C relative list-of-lists
 - [x] Inventory extracted Objective-C classes, metaclasses and ivars
+- [x] Decode Objective-C method lists across subcaches
 - [ ] Map Objective-C header-info image indices
-- [ ] Decode Objective-C methods, classes and categories across subcaches
+- [ ] Decode Objective-C protocols, properties and categories across subcaches
+- [ ] Integrate method output with the full Objective-C inventory
 - [ ] Extract dyld shared cache map/symbol metadata for AppKit
 - [ ] Set up AppKit build/tests

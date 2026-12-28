@@ -143,8 +143,33 @@ has superclass `NSResponder` and 43 ivars, starting with `_keyWindow` at offset
 32. Superclass names are resolved only when the superclass occurs in the same
 class list; null names for other superclasses mean unresolved, not absent.
 Class, metaclass and ivar metadata must be file-backed in the extracted image.
-Methods, protocols, properties and categories are not yet decoded by this
-inventory; pointers are retained for later cache-aware analysis.
+Protocols, properties and categories are not yet decoded by this inventory;
+pointers are retained for later cache-aware analysis.
+
+### Method lists
+
+The cache-aware decoder follows direct and tagged lists, including targets in
+subcaches, and emits selector, type encoding, and unslid implementation
+address. It supports relative entries (direct shared selector offsets or
+indirect selector references), optional shared type offsets, and pointer
+entries; pointer fields use v2 slide-chain fixups when applicable. Subcache
+UUIDs are checked against the main cache. The reader currently requires the
+modern subcache and Objective-C optimization headers and rejects other slide
+versions instead of guessing.
+
+```sh
+python3 tools/objc-list/methods.py <cache-main> --image <extracted-image> --class NSApplication
+# Add --class-methods for the metaclass, or use --pointer <rebased-pointer>.
+```
+
+For build 25G229, `NSApplication`'s tagged instance pointer resolves to 16
+lists with 915 method records, including category contributions from other
+images; this is not a claim that all contributing images are loaded at runtime.
+The class's own final list has 781 records. The metaclass has 7 lists with 39
+records; `sharedApplication` resolves to `0x7ff806d92b20`. Borer identifies
+that address as `+[NSApplication sharedApplication]`, and identifies the
+decoded `0x7ff80763b4dd` as `-[NSApplication dealloc]`. Direct (untagged)
+`_NSSolarium` decoding also resolves its `init` method.
 
 Layout interpretation was cross-checked against Apple's open-source
 [`objc4`](https://github.com/apple-oss-distributions/objc4) runtime and
@@ -161,4 +186,13 @@ subcache extraction. It skips if the cache mount is absent.
 python3 tests/test_dsc_extract.py
 python3 tests/test_objc_list.py
 python3 tests/test_objc_inventory.py
+python3 tests/test_objc_methods.py
 ```
+
+The method tests use synthetic split caches by default. To additionally check
+the specific build 25G229 image and cache, set `OBJC_TEST_CACHE` and
+`OBJC_TEST_IMAGE` to their respective paths before running the method tests.
+On the FUSE-mounted image, the synthetic-plus-integration suite took 41.55 s
+and 62,628 KiB peak RSS; synthetic tests alone took 0.20 s and 15,816 KiB.
+Cache pages and slide tables are cached in-process; slow FUSE opens contribute
+to integration setup time, so timings depend heavily on cache storage.
