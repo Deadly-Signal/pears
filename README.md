@@ -10,6 +10,7 @@ services for pearOS, targeting x86-64.
 | `AppKit/` | AppKit reimplementation (MIT) |
 | `docs/` | Component notes and reverse-engineering findings |
 | `tools/dsc-extract/` | Lightweight C++23 dyld shared cache extractor (MIT) |
+| `tools/objc-list/` | Inspect tagged Objective-C relative list-of-lists |
 | `tests/` | Host sanity tests |
 | `osfile/` | Cached Apple image (`os.dmg`, APFS) — never committed |
 | `temp/` | Build/tool cache, mounted image, extracted files — never committed |
@@ -20,6 +21,7 @@ services for pearOS, targeting x86-64.
 |-----------|--------|
 | Image extraction tooling | `██████████` 100% (apfs-fuse mount + dsc-extract verified) |
 | AppKit extraction | `██████████` 100% (standalone Mach-O verified with llvm + borer) |
+| Objective-C metadata | `██░░░░░░░░` partial (relative list-of-lists inspection; method and image mapping pending) |
 | AppKit framework | `░░░░░░░░░░` 0% |
 
 ## Image
@@ -33,10 +35,12 @@ macOS 26.7 build 25G229). See `docs/image-extraction.md`.
 ./tools/dsc-extract/build.sh
 ./tools/dsc-extract/build/dsc_extract list <cache-main> [filter]
 ./tools/dsc-extract/build/dsc_extract extract <cache-main> <image-path> <output>
+python3 tools/objc-list/inspect.py <cache-file> <tagged-pointer>
 ```
 
 ## Tests
 
 ```sh
 python3 tests/test_dsc_extract.py
+python3 tests/test_objc_list.py
 ```

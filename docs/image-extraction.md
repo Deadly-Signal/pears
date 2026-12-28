@@ -107,6 +107,38 @@ Set `DSC_EXTRACT_DEBUG=1` or `2` for the debug stack.
 - Subcache extraction verified with `/usr/lib/swift/libswiftAppKit.dylib`
   (from `.02`): 16,480 bytes, 2 symbols.
 
+## Objective-C metadata
+
+Approach: start with the rebased Mach-O's class metadata, then resolve pointers
+outside the image against the original cache and its subcaches. Do not infer
+runtime-loaded categories solely from static cache data.
+
+The extracted AppKit has 2,573 class-list entries, 244 protocol-list entries
+and 68 category-list entries. Some class metadata points into shared cache
+optimization data, which is not copied into the standalone image. For example,
+borer confirms `NSApplication`'s base-method pointer is `0x7ff826b8b499`.
+The low bit tags a relative **list of lists**, not a method list; masking it
+gives `0x7ff826b8b498`. Its header has entry size 8 and count 16. Each entry
+contains a 16-bit image index and a signed 48-bit offset relative to the entry.
+The last target is `0x7ff808085428`; other targets can be in subcaches.
+At that last target the method-list header is `0xc000000f`, with 781 entries.
+Image indices here belong to the Objective-C header-info table, not necessarily
+the extractor's image-text table.
+
+Inspect such pointers with:
+
+```sh
+python3 tools/objc-list/inspect.py <cache-file-containing-list> <tagged-pointer>
+```
+
+The tool reports addresses and image indices only. It does not decode method
+lists, map indices to image names, or determine whether an image is loaded.
+It supports lists wholly contained in one mapping of the supplied cache file.
+Layout interpretation was cross-checked against Apple's open-source
+[`objc4`](https://github.com/apple-oss-distributions/objc4) runtime and
+[`dyld`](https://github.com/apple-oss-distributions/dyld) source; neither is
+included in this repository.
+
 ## Host tests
 
 `tests/test_dsc_extract.py` checks listing, AppKit extraction (segments,
@@ -115,4 +147,5 @@ subcache extraction. It skips if the cache mount is absent.
 
 ```sh
 python3 tests/test_dsc_extract.py
+python3 tests/test_objc_list.py
 ```

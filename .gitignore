@@ -7,3 +7,5 @@ osfile/*
 build/
 *.o
 *.swp
+__pycache__/
+*.pyc

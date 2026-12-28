@@ -5,5 +5,8 @@
 - [x] Build lightweight C++23 dyld shared cache extractor
 - [x] Extract AppKit standalone Mach-O and validate with llvm + borer
 - [x] Add host sanity test for dsc_extract
+- [x] Decode tagged Objective-C relative list-of-lists
+- [ ] Map Objective-C header-info image indices
+- [ ] Decode Objective-C methods, classes and categories across subcaches
 - [ ] Extract dyld shared cache map/symbol metadata for AppKit
 - [ ] Set up AppKit build/tests
