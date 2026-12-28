@@ -134,6 +134,18 @@ python3 tools/objc-list/inspect.py <cache-file-containing-list> <tagged-pointer>
 The tool reports addresses and image indices only. It does not decode method
 lists, map indices to image names, or determine whether an image is loaded.
 It supports lists wholly contained in one mapping of the supplied cache file.
+
+For the rebased standalone image, `python3 tools/objc-list/inventory.py
+<extracted-image> [--class <name>]` inventories classes, metaclasses and
+ivars as JSON. On this AppKit image it reads 2,573 classes and 13,541 ivars;
+113 class method pointers are tagged list-of-lists pointers. `NSApplication`
+has superclass `NSResponder` and 43 ivars, starting with `_keyWindow` at offset
+32. Superclass names are resolved only when the superclass occurs in the same
+class list; null names for other superclasses mean unresolved, not absent.
+Class, metaclass and ivar metadata must be file-backed in the extracted image.
+Methods, protocols, properties and categories are not yet decoded by this
+inventory; pointers are retained for later cache-aware analysis.
+
 Layout interpretation was cross-checked against Apple's open-source
 [`objc4`](https://github.com/apple-oss-distributions/objc4) runtime and
 [`dyld`](https://github.com/apple-oss-distributions/dyld) source; neither is
@@ -148,4 +160,5 @@ subcache extraction. It skips if the cache mount is absent.
 ```sh
 python3 tests/test_dsc_extract.py
 python3 tests/test_objc_list.py
+python3 tests/test_objc_inventory.py
 ```
