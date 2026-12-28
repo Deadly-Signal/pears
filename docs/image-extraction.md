@@ -1,15 +1,14 @@
 # Image extraction
 
-`osfile/os.dmg` is a raw APFS volume (not a DMG wrapper), sealed, case-insensitive.
+`osfile/os.dmg` is a raw APFS volume (not a DMG wrapper), sealed, case-insensitive:
+`CheerSecurityFizz25G229.x86_64SystemCryptex`, macOS 26.7 (build 25G229).
 
-## Tooling
+## Mounting the APFS volume
 
-- `7z` reads the APFS tree but cannot decode `com.apple.decmpfs` compressed files
-  (0-byte outputs) — not sufficient.
+- `7z` reads the APFS tree but cannot decode `com.apple.decmpfs` compressed
+  files (0-byte outputs) — not sufficient.
 - `apfs-fuse` (built in `temp/apfs-fuse/build/`) mounts the volume read-only and
   transparently decompresses files via FUSE 3. Works.
-
-## Mount
 
 ```sh
 ./temp/apfs-fuse/build/apfs-fuse osfile/os.dmg temp/mnt
@@ -17,9 +16,103 @@
 fusermount3 -u temp/mnt
 ```
 
-## Findings
+Notes:
+- Opening files through the apfs-fuse mount is slow (~5 s per `openat` for the
+  large cache files), so avoid per-entry/per-byte reads over the mount. Copy the
+  needed cache files locally, or extract in one process that reads tables in
+  bulk (dsc_extract does the latter).
+- The image contains the SystemCryptex volume (`System/`, `usr/`); there is no
+  standalone `AppKit.framework/AppKit` file on disk.
 
-- Contains only the SystemCryptex volume: `System/` and `usr/`.
-- `AppKit.framework` has no standalone binary on disk; it lives inside
-  `System/Library/dyld/dyld_shared_cache_x86_64h*` (see the `.map` for offsets).
-- Binaries are arm64e (e.g. `usr/lib/*.dylib`); shared cache is x86_64h.
+## dyld shared cache
+
+The x86_64h shared cache lives in `System/Library/dyld/`:
+
+| File | Size |
+|------|------|
+| `dyld_shared_cache_x86_64h` | 888,602,624 B (main; 3625 images) |
+| `dyld_shared_cache_x86_64h.01` .. `.06` | subcaches |
+
+- Main cache mappings: `0x7ff800000000` text, `0x7ff840000000` data, `0x7ff843520000`
+  dirty data, `0x7ff880000000` linkedit. Subcaches are based at `0x7ff900000000`
+  through `0x7ffe00000000`.
+- The cache uses slide-info **v2** rebase chains (page size `0x1000`,
+  `delta_mask=0x00ffff0000000000`, `value_add=0x7ff800000000`). Interior
+  pointers in data are encoded as a target offset plus a delta to the next
+  pointer in the page.
+- `AppKit.framework/Versions/C/AppKit` is image index 41:
+  `loadAddress 0x7ff806d8d000`, `__TEXT` size `0x17fcb17`, 112 load commands,
+  60 sections across `__TEXT`, `__DATA_CONST`, `__DATA`, `__DATA_DIRTY`,
+  `__LINKEDIT`.
+- Its load commands have no `LC_DYLD_CHAINED_FIXUPS`; binds are already
+  resolved into data pointers and rebased via slide info. Linkedit references
+  (`LC_SYMTAB`, `LC_DYSYMTAB` indirect symbols, `LC_DYLD_EXPORTS_TRIE`,
+  `LC_FUNCTION_STARTS`, `LC_DATA_IN_CODE`) are absolute offsets into the shared
+  cache file.
+
+## Building the lightweight extractor
+
+`tools/dsc-extract/` is a self-contained C++23 extractor (MIT) that reads the
+cache files directly (no FUSE library dependency). Build:
+
+```sh
+./tools/dsc-extract/build.sh
+```
+
+Usage:
+
+```sh
+# list images (optionally filtered)
+./tools/dsc-extract/build/dsc_extract list \
+  temp/mnt/root/System/Library/dyld/dyld_shared_cache_x86_64h AppKit
+
+# extract one image to a standalone Mach-O
+./tools/dsc-extract/build/dsc_extract extract \
+  temp/mnt/root/System/Library/dyld/dyld_shared_cache_x86_64h \
+  /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit \
+  temp/extracted/AppKit
+```
+
+Set `DSC_EXTRACT_DEBUG=1` or `2` for the debug stack.
+
+### What the extractor does
+
+1. Opens the main cache header and every subcache listed in the header's
+   `dyld_subcache_entry` array.
+2. Looks up the image in the `dyld_cache_image_text_info` table and reads its
+   Mach-O header/load commands from the cache VM mappings.
+3. Copies non-`__LINKEDIT` segments to page-aligned output offsets while
+   preserving their original `vmaddr`s (so pointers inside data stay meaningful).
+4. Resolves slide-info v2 rebase chains with slide 0, turning encoded data
+   pointers into plain absolute vmaddrs (AppKit: 232,613 pointers across
+   `__DATA_CONST`/`__DATA`/`__DATA_DIRTY`).
+5. Rebuilds `__LINKEDIT` as a compact blob containing only the referenced
+   slices and rewrites all load-command offsets: `LC_SYMTAB` (nlist copied,
+   string table filtered from 110 MB to ~6.9 MB for AppKit's 148,608 symbols),
+   `LC_DYSYMTAB` tables, linkedit data commands (`LC_DYLD_EXPORTS_TRIE`,
+   `LC_FUNCTION_STARTS`, `LC_DATA_IN_CODE`, ...), and zeroes empty tables so no
+   stale cache offsets remain. Note: segments keep their original vmaddrs, but
+   cross-image pointers still refer to cache addresses outside the extracted
+   file; that is expected for static analysis.
+6. Writes the standalone Mach-O (`file` reports
+   `Mach-O 64-bit x86_64 dynamically linked shared library`) and prints a
+   summary.
+
+### Verified results
+
+- `temp/extracted/AppKit`: 38,188,472 bytes, `__TEXT` at vm `0x7ff806d8d000`,
+  60 sections, 148,608 symbols (`llvm-nm` reports 168,922 lines, i.e. named
+  symbols plus STAB/debug entries), borer loads it as Mach-O x86-64 and
+  disassembly resolves symbols such as `+[NSApplication sharedApplication]`.
+- Subcache extraction verified with `/usr/lib/swift/libswiftAppKit.dylib`
+  (from `.02`): 16,480 bytes, 2 symbols.
+
+## Host tests
+
+`tests/test_dsc_extract.py` checks listing, AppKit extraction (segments,
+sections, load-command offsets, symbol count, rebased `__got` pointer) and
+subcache extraction. It skips if the cache mount is absent.
+
+```sh
+python3 tests/test_dsc_extract.py
+```

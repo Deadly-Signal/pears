@@ -2,6 +2,8 @@
 temp/
 osfile/*
 !osfile/.gitkeep
+*.dmg
 # Build outputs
 build/
 *.o
+*.swp
