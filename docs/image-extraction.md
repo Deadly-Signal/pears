@@ -288,6 +288,23 @@ and `GroupActivities.SystemCoordinatorClientConnection` from stubs at
 `0x7ffb42fd5038` and `0x7ffb42fd5a48` with symbols disabled. More thunk forms
 remain to be investigated.
 
+The same fallback additionally recognizes a call/return initializer and two
+specific metadata-accessor bodies. It verifies the descriptor's accessor
+backpointer and never executes code. Build 25G229 `__objc_stublist` examples
+include `MacinTalk.MTMacinTalkAUSPAudioUnit` (initializer `0x7ffd034193a0`,
+descriptor `0x7ffd03433a2c`) and
+`ImagePlaygroundInternal.MagicViewController` (initializer `0x7ffe1735a990`,
+descriptor `0x7ffe1773c630`). These are stub-list entries, not category stubs;
+the unified inventory does not currently enumerate `__objc_stublist`.
+
+An exploratory scan of this cache found 313 entries in 87 `__objc_stublist`
+sections. Of 308 tail-jump initializers, 282 yielded nominal chains; the
+remaining 26 had non-nominal contexts. All five call/return initializers
+matched the new forms, of which four yielded nominal chains and one had an
+anonymous parent. Together with the 29 category-stub entries, 315 of 342
+entries yielded nominal names. No generic contexts were observed in that
+sample. This does not establish coverage for other caches or architectures.
+
 An exploratory scan of the image paths in the same 25G229 x86-64h cache
 found 29 non-null `__objc_catlist2` entries with stub markers, all recognized
 by the existing two accessor patterns, with no reported header parse errors.

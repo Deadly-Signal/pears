@@ -95,6 +95,62 @@ class StubTests(unittest.TestCase):
         self.assertIsNone(descriptor_name(memory, 0x10))
         self.assertIsNone(descriptor_name(memory, 0x400))
 
+    def test_call_initializer_metadata_accessor_forms(self):
+        class Memory:
+            def __init__(self):
+                self.data = bytearray(0x900)
+                struct.pack_into("<Iii", self.data, 0x480, 0, 0, 0x4c0 - 0x488)
+                self.data[0x400:0x406] = b"Thing\0"
+                self.data[0x4c0:0x4c4] = b"Mod\0"
+                struct.pack_into("<Iiii", self.data, 0x300, 16,
+                                 0x480 - 0x304, 0x400 - 0x308, 0x200 - 0x30c)
+            def read(self, address, size):
+                if address < 0 or address + size > len(self.data):
+                    raise ValueError("out of bounds")
+                return self.data[address:address + size]
+            def unpack(self, fmt, address):
+                return struct.unpack(fmt, self.read(address, struct.calcsize(fmt)))
+            def string(self, address):
+                return bytes(self.data[address:self.data.index(0, address)]).decode()
+            def pointer(self, address):
+                return self.unpack("<Q", address)[0]
+
+        memory = Memory()
+        initializer = bytearray(b"\x55\x48\x89\xe5\x31\xc0\x89\xc7\xe8"
+                                b"\0\0\0\0\x5d\xc3")
+        struct.pack_into("<i", initializer, 9, 0x200 - (0x10 + 13))
+        memory.data[0x10:0x10 + len(initializer)] = initializer
+        head = bytes.fromhex("554889e54883ec2048897de8488b05")
+        mid_a = bytes.fromhex("31c989ca4883f800488945f0488955f87518488b7de8488d35")
+        tail_a = bytes.fromhex("488945f0488955f8488b45f0488b55f84883c4205dc3")
+        mid_b = bytes.fromhex("31c989ca4885c0488945f0488955f8751ceb00488b7de8488d35")
+        tail_b = bytes.fromhex("488945f0488955f8eb00488b45f0488b55f84883c4205dc3")
+
+        def metadata_accessor(mid, tail, lea_offset, lea_end):
+            code = bytearray(head + b"\0\0\0\0" + mid + b"\0\0\0\0" +
+                             b"\xe8\0\0\0\0" + tail)
+            struct.pack_into("<i", code, lea_offset, 0x300 - lea_end)
+            memory.data[0x200:0x200 + len(code)] = code
+
+        metadata_accessor(mid_a, tail_a, 0x2c, 0x200 + 0x30)
+        result = descriptor_name(memory, 0x10)
+        self.assertEqual(result["qualified_name"], "Mod.Thing")
+        self.assertEqual(result["descriptor_address"], "0x300")
+        self.assertEqual(result["accessor_address"], "0x200")
+        memory.data[0x200 + 0x24] = 0x19
+        self.assertIsNone(descriptor_name(memory, 0x10))
+        memory.data[0x200 + 0x24] = 0x18
+        memory.data[0x10 + 14] = 0x90
+        self.assertIsNone(descriptor_name(memory, 0x10))
+        memory.data[0x10 + 14] = 0xc3
+        struct.pack_into("<i", memory.data, 0x30c, 0)
+        self.assertIsNone(descriptor_name(memory, 0x10))
+        struct.pack_into("<i", memory.data, 0x30c, 0x200 - 0x30c)
+        metadata_accessor(mid_b, tail_b, 0x2d, 0x200 + 0x31)
+        self.assertEqual(descriptor_name(memory, 0x10)["qualified_name"], "Mod.Thing")
+        memory.data[0x200 + 0x23] = 0x1d
+        self.assertIsNone(descriptor_name(memory, 0x10))
+
     def test_defined_symbols_only_and_merge(self):
         index = class_symbols(MachO(symbol_image()))
         self.assertEqual(index, {0x2d00: {"_OBJC_CLASS_$_StubName"},
@@ -179,6 +235,22 @@ class StubTests(unittest.TestCase):
         self.assertIsNone(named[missing]["name"])
         self.assertEqual(named[missing]["name_resolution"], "no_matching_objc_class_symbol")
         self.assertEqual(named[missing]["swift_type"], stripped[missing]["swift_type"])
+
+    @unittest.skipUnless(os.environ.get("OBJC_TEST_CACHE"),
+                         "set OBJC_TEST_CACHE for Tahoe integration")
+    def test_tahoe_call_initializer_metadata_accessor(self):
+        with CacheSet(os.environ["OBJC_TEST_CACHE"]) as cache:
+            variant_a = descriptor_name(cache, 0x7ffd034193a0)
+            variant_b = descriptor_name(cache, 0x7ffe1735a990)
+            anonymous_parent = descriptor_name(cache, 0x7ffa0c43d1f0)
+        self.assertEqual(variant_a["qualified_name"], "MacinTalk.MTMacinTalkAUSPAudioUnit")
+        self.assertEqual(variant_a["descriptor_address"], "0x7ffd03433a2c")
+        self.assertEqual(variant_a["accessor_address"], "0x7ffd0340ccd0")
+        self.assertEqual(variant_b["qualified_name"],
+                         "ImagePlaygroundInternal.MagicViewController")
+        self.assertEqual(variant_b["descriptor_address"], "0x7ffe1773c630")
+        self.assertEqual(variant_b["accessor_address"], "0x7ffe1735a8c0")
+        self.assertIsNone(anonymous_parent)
 
 
 if __name__ == "__main__":

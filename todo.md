@@ -30,6 +30,7 @@
 - [x] Integrate Swift generic signatures into unified inventory
 - [ ] Validate a real nested generic category stub
 - [ ] Improve Swift-stub names when symbols are missing
+- [ ] Inventory standalone Swift stub-list entries
 - [ ] Investigate unrecognized Swift initializer thunk forms
 - [x] Resolve unified inventory superclass names across cached images
 - [x] Integrate Objective-C metadata into a unified inventory
