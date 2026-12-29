@@ -140,12 +140,25 @@ the full `NSAccessibility` protocol or its runtime bridge. The reexport audit
 uses the cached Tahoe UIFoundation input, not an open target-compatible
 UIFoundation build.
 
-The latest refreshed Finder report has 79 overlapping imports, 28 direct
-exports, eight names through inspected reexports, and 43 still absent. The
-accessibility role constants and `NSAccessibilityElement` class now resolve
-as direct exports. Cross-link fixtures and export/import checks are wired into
-`AppKit/scripts/build-responder.sh`. These exports reduce the import gap but
-do not establish selector behavior or a visible desktop.
+Before the selected desktop pass, the refreshed Finder report had 79
+overlapping imports, 28 direct exports, eight names through inspected
+reexports, and 43 absent. Accessibility role constants and
+`NSAccessibilityElement` were direct exports. Cross-link fixtures and
+export/import checks are wired into `AppKit/scripts/build-responder.sh`; these
+static checks do not establish selector behavior or a visible desktop.
+
+The repository-built desktop pass now includes `NSControl`, `NSButton`,
+`NSMenu`, `NSMenuItem`, `NSImage`, `NSImageView`, and `NSBox`, plus cross-link
+fixtures for their selected control, menu, image, and box state surfaces.
+`NSView setNeedsDisplay:` is a synchronous redraw in this provisional renderer.
+Using the exact rebuilt binary, 36 of 79 Finder import overlaps are direct,
+eight are reached through the inspected UIFoundation reexport, and 35 remain
+missing. Ninety-nine implemented non-destructor methods across those seven
+classes match Tahoe schema 9 raw encodings; the comparison excludes generated
+`.cxx_destruct` methods. See [the current ABI evidence](first-window-abi.md).
+Fixtures are cross-linked, not executed. Buttons and boxes are not rendered,
+menus are not presented, key equivalents ignore modifiers, and images only
+fill with a solid background; this is not desktop readiness.
 implement accessibility element behavior. `ipsw dyld symaddr` and the
 extracted Tahoe AppKit export table both confirm the two symbol names.
 

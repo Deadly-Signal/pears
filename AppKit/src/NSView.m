@@ -182,6 +182,13 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     (void)dirtyRect;
 }
 
+// The current renderer redraws synchronously; false is intentionally a no-op.
+- (void)setNeedsDisplay:(BOOL)needsDisplay
+{
+    if (needsDisplay)
+        [self display];
+}
+
 // A window redraws the entire content tree; detached views have no context.
 - (void)display
 {

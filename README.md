@@ -30,7 +30,7 @@ services for pearOS, targeting x86-64. Goal of reaching 100% completion of the A
 | Tahoe AppKit collection literals | `██████████` 100% of 336 observed array and dictionary pointer vectors decoded |
 | Tahoe AppKit number literals | `██████████` 100% of 550 observed integer, double and float records decoded |
 | AppKit framework | [Milestone status and implementation plan](AppKit/docs/plan.md) |
-| AppKit source | 4,020 lines across `.c`, `.h`, and `.m` files (tests excluded) |
+| AppKit source | 4,247 lines across `.c`, `.h`, and `.m` files (tests excluded) |
 | Rust objc-list port | `██████████` ~95% (schema 9 JSONL, Objective-C/Swift decoders and byte-preserving metadata verified; Python remains the reference) |
 
 <!-- appkit-progress:start -->
@@ -52,9 +52,12 @@ readiness for the full acceptance run. A fresh repository-built binary matches
 all 101 selected raw encodings with zero mismatches. Its exact path, SHA-256,
 static comparison, and refreshed Finder import report are recorded in
 `AppKit/docs/first-window-abi.md`. The Finder audit reports 79 overlapping
-imports: 28 direct, 8 through the inspected UIFoundation reexport, and 43
-missing. This static classification does not establish runtime binding or
-desktop compatibility.
+imports: 36 direct, 8 through the inspected UIFoundation reexport, and 35
+missing. Selected control, menu, image, and box fixtures cross-link, and 99
+implemented non-generated methods match Tahoe raw encodings. These are static
+results only; no fixture has been guest-run, and visible controls, menus, and
+general image rendering remain incomplete.
+See `AppKit/docs/first-window-abi.md`.
 
 The partial window has provisional mapped-bitmap and unflipped subview drawing;
 host tests use fakes and live presentation remains unverified. See

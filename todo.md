@@ -222,3 +222,33 @@
 - [x] Verify a single UIFoundation reexport and no duplicate regular load
 - [x] Confirm 101 raw selector encodings match with zero mismatches
 - [x] Record current Finder direct, reexported, and missing import counts
+- [x] Add NSControl and NSButton to the built framework
+- [x] Add NSMenu and NSMenuItem to the built framework
+- [x] Add NSImage and NSImageView to the built framework
+- [x] Cross-link controls, menu, and image fixtures
+- [x] Add Tahoe-confirmed NSView setNeedsDisplay: slice
+- [x] Put performClick: on Tahoe's NSControl owner
+- [x] Keep NSControl storage out of its ABI ivar slots
+- [x] Fix menu fixture selector invocation and warning-free build
+- [x] Compare 64 selected desktop method encodings against Tahoe
+- [x] Refresh Finder import classification after desktop additions
+- [x] Document selected desktop implementation limits and evidence
+- [x] Verify Tahoe NSMenu and NSMenuItem declarations with ipsw
+- [x] Add NSMenu lookup by object, represented object, submenu, tag, target/action, and title
+- [x] Add NSMenu item title lookup and indexed removal
+- [x] Add NSMenu direct action and key-equivalent dispatch slices
+- [x] Add NSMenu update placeholder pending delegate and event-loop support
+- [x] Add NSMenuItem mutable target, action, and tag accessors
+- [x] Add ABI-neutral NSMenuItem represented-object storage
+- [x] Add NSMenuItem submenu ownership and hasSubmenu
+- [x] Extend menu fixture with lookup, dispatch, and disabled-item checks
+- [x] Add NSBox selected state without changing NSView instance layout
+- [x] Cross-build and link NSBox fixture with the PureDarwin SDK
+- [x] Compare 99 desktop methods against Tahoe schema 9 raw encodings
+- [x] Refresh exact-binary Finder import classification after NSBox
+- [x] Recheck all 101 first-window selector encodings on the new binary
+- [x] Update ABI evidence, desktop status, and AppKit source LOC
+- [ ] Run menu and NSBox behavior fixtures in a pearOS guest
+- [ ] Implement the remaining 35 Finder import symbols
+- [ ] Run controls, menu, and image fixtures in pearOS
+- [ ] Implement menu modifier matching and delegate-driven validation

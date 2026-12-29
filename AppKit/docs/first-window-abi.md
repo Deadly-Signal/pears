@@ -111,7 +111,40 @@ in `temp/abi-pass-ownership-desktop.tsv` reports 79 Finder overlaps: 28 direct,
 overlapping AppKit imports. The first-window executable cross-linked against
 that framework and its load commands were inspected. The build script also
 verified one UIFoundation reexport with no duplicate regular load. No guest
-boot was performed in this pass.
+boot was performed in this pass. The next section supersedes this binary after
+the selected controls, menu, and image implementations were linked.
+
+### Selected Finder desktop surface
+
+The latest repository binary is
+`AppKit/build/abi-pass-menu-next/AppKit.framework/Versions/C/AppKit`
+(SHA-256
+`3d1122587929c1074fcee247dda9dc9035185b188a599de5597f317063673661`).
+The cross-build now links `NSControl`, `NSButton`, `NSMenu`, `NSMenuItem`,
+`NSImage`, `NSImageView`, and `NSBox`, and produces separate `controls`,
+`menu`, `image_surface`, and `nsbox` fixtures. They are cross-link fixtures,
+not runtime tests.
+
+Against Tahoe 25G229 schema 9, all 99 implemented, non-generated methods in
+these seven classes have matching raw encodings; both sorted method sets match
+exactly in `temp/finder-desktop-{reference,target}-menu-next.tsv`. `ipsw
+class-dump` confirms the NSMenu/NSMenuItem declarations in
+`temp/finder-menu-ipsw-current.txt`. The 101 first-window selector comparison
+also matches with zero mismatches in
+`temp/abi-pass-menu-next-window-raw/comparison.json`. The exact-binary Finder
+audit finds 36 direct imports, eight via the inspected UIFoundation reexport,
+and 35 missing (`temp/finder-desktop-imports-menu-next.tsv`). This is static
+name and encoding evidence, not object-layout or runtime compatibility.
+
+The menu slice now has title/tag/represented-object/submenu/target lookup,
+indexed removal, direct action and string key-equivalent dispatch, plus
+`update` as a documented no-op until a real application/delegate menu loop is
+available. Key-equivalent modifiers and user-equivalent mapping are not
+implemented. `NSBox` stores its selected state via associated objects and does
+not change inherited `NSView` layout; its title and border are not rendered.
+Buttons are unstyled and images support only solid-color fills. Do not boot:
+these fixtures are link-only, and the Finder desktop, runtime, and visible
+window acceptance gaps remain open.
 
 The Tahoe extracted image UUID is `54773882-E518-35C0-83BE-78779C3D0940`.
 The surveyed pearOS stage image UUID is `4C4C4445-5555-3144-A160-098B690D322D`;

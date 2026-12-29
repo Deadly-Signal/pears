@@ -22,6 +22,7 @@
 @property (nonatomic, readonly, weak) NSView *superview;
 @property (nonatomic, readonly, copy) NSArray<NSView *> *subviews;
 - (void)drawRect:(NSRect)dirtyRect;
+- (void)setNeedsDisplay:(BOOL)needsDisplay;
 - (void)display;
 - (void)addSubview:(NSView *)view;
 - (void)removeFromSuperview;

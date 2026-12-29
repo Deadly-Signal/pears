@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+
+#import <AppKit/NSColor.h>
+#import <AppKit/NSGraphics.h>
+#import <Foundation/NSGeometry.h>
+#import <Foundation/NSObject.h>
+#import <Foundation/NSString.h>
+
+// Tahoe-compatible image state subset. Keep the private storage order and
+// bitfield width in sync with the 25G229 x86-64 class metadata.
+@interface NSImage : NSObject {
+@private
+    NSString *_name;
+    NSSize _size;
+    id _reps;
+    NSColor *_backgroundColor;
+    __weak id _imageDelegate;
+    NSRect _alignmentRectInNormalizedCoordinates;
+    NSString *_accessibilityDescriptionBacking;
+    struct { double top, left, bottom, right; } _capInsets;
+    long long _resizingMode;
+    id _configuration;
+    NSColor *_tintColor;
+    struct {
+        unsigned int scalable : 1;
+        unsigned int dataRetained : 1;
+        unsigned int uniqueWindow : 1;
+        unsigned int sizeWasExplicitlySet : 1;
+        unsigned int builtIn : 1;
+        unsigned int needsToExpand : 1;
+        unsigned int useEPSOnResolutionMismatch : 1;
+        unsigned int matchesOnlyOnBestFittingAxis : 1;
+        unsigned int colorMatchPreferred : 1;
+        unsigned int multipleResolutionMatching : 1;
+        unsigned int focusedWhilePrinting : 1;
+        unsigned int archiveByName : 1;
+        unsigned int unboundedCacheDepth : 1;
+        unsigned int flipped : 1;
+        unsigned int aliased : 1;
+        unsigned int dirtied : 1;
+        unsigned int cacheMode : 2;
+        unsigned int sampleMode : 3;
+        unsigned int resMatchPreferred : 1;
+        unsigned int isTemplate : 1;
+        unsigned int hasTrivialEdges : 1;
+        unsigned int x21 : 8;
+    } _flags;
+}
+
+- (instancetype)initWithSize:(NSSize)size;
+@property (nonatomic, readonly, copy) NSString *name;
+@property (nonatomic) NSSize size;
+@property (nonatomic, copy) NSColor *backgroundColor;
+@property (nonatomic, readonly, getter=isValid) BOOL valid;
+- (BOOL)setName:(NSString *)name;
+- (void)drawInRect:(NSRect)rect
+          fromRect:(NSRect)fromRect
+         operation:(NSCompositingOperation)operation
+          fraction:(double)fraction;
+@end

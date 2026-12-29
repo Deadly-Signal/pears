@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: MIT
+#import <AppKit/NSControl.h>
+#import <Foundation/NSMutableDictionary.h>
+#import <Foundation/NSMapTable.h>
+#import <Foundation/NSNumber.h>
+#import <Foundation/NSValue.h>
+#import <objc/message.h>
+#import <objc/runtime.h>
+
+static char PearsControlActionKey;
+static char PearsControlStorageKey;
+static NSMapTable *PearsControlTargets;
+
+static NSMapTable *PearsControlTargetMap(void)
+{
+    @synchronized ([NSControl class]) {
+        if (PearsControlTargets == nil)
+            PearsControlTargets = [NSMapTable weakToWeakObjectsMapTable];
+        return PearsControlTargets;
+    }
+}
+
+static NSMutableDictionary *PearsControlStorage(NSControl *control, BOOL create)
+{
+    NSMutableDictionary *storage = objc_getAssociatedObject(control, &PearsControlStorageKey);
+    if (storage == nil && create) {
+        storage = [NSMutableDictionary dictionary];
+        objc_setAssociatedObject(control, &PearsControlStorageKey, storage,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return storage;
+}
+
+@implementation NSControl
+
+- (instancetype)initWithFrame:(NSRect)frame
+{
+    self = [super initWithFrame:frame];
+    if (self != nil)
+        _conFlags.enabled = 1;
+    return self;
+}
+
+- (id)target
+{
+    @synchronized ([NSControl class]) {
+        return [PearsControlTargetMap() objectForKey:self];
+    }
+}
+
+- (void)setTarget:(id)target
+{
+    @synchronized ([NSControl class]) {
+        NSMapTable *targets = PearsControlTargetMap();
+        if (target == nil)
+            [targets removeObjectForKey:self];
+        else
+            [targets setObject:target forKey:self];
+    }
+}
+
+- (SEL)action
+{
+    NSValue *value = objc_getAssociatedObject(self, &PearsControlActionKey);
+    return value == nil ? NULL : (SEL)[value pointerValue];
+}
+
+- (void)setAction:(SEL)action
+{
+    NSValue *value = action == NULL ? nil :
+        [NSValue valueWithPointer:(const void *)action];
+    objc_setAssociatedObject(self, &PearsControlActionKey, value,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (NSInteger)tag
+{
+    return [PearsControlStorage(self, NO)[@"tag"] integerValue];
+}
+
+- (void)setTag:(NSInteger)tag
+{
+    PearsControlStorage(self, YES)[@"tag"] = @(tag);
+}
+
+- (BOOL)isEnabled
+{
+    return _conFlags.enabled != 0;
+}
+
+- (void)setEnabled:(BOOL)enabled
+{
+    _conFlags.enabled = enabled ? 1 : 0;
+}
+
+- (NSString *)stringValue
+{
+    NSString *value = PearsControlStorage(self, NO)[@"stringValue"];
+    return value ?: @"";
+}
+
+- (void)setStringValue:(NSString *)value
+{
+    NSMutableDictionary *storage = PearsControlStorage(self, YES);
+    if (value == nil)
+        [storage removeObjectForKey:@"stringValue"];
+    else
+        storage[@"stringValue"] = [value copy];
+}
+
+- (void)performClick:(id)sender
+{
+    (void)sender;
+    if (self.isEnabled)
+        (void)[self sendAction:self.action to:self.target];
+}
+
+- (BOOL)sendAction:(SEL)action to:(id)target
+{
+    if (action == NULL || target == nil)
+        return NO;
+    ((void (*)(id, SEL, id))objc_msgSend)(target, action, self);
+    return YES;
+}
+
+@end

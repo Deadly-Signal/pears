@@ -58,6 +58,13 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$cc" "${compile[@]}" -c "$root/src/NSGraphics.m" -o "$out/NSGraphics.o"
 "$cc" "${compile[@]}" -c "$root/src/NSAccessibility.m" -o "$out/NSAccessibility.o"
 "$cc" "${compile[@]}" -c "$root/src/NSAccessibilityElement.m" -o "$out/NSAccessibilityElement.o"
+"$cc" "${compile[@]}" -c "$root/src/NSControl.m" -o "$out/NSControl.o"
+"$cc" "${compile[@]}" -c "$root/src/NSButton.m" -o "$out/NSButton.o"
+"$cc" "${compile[@]}" -c "$root/src/NSMenu.m" -o "$out/NSMenu.o"
+"$cc" "${compile[@]}" -c "$root/src/NSMenuItem.m" -o "$out/NSMenuItem.o"
+"$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/NSImage.m" -o "$out/NSImage.o"
+"$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/NSImageView.m" -o "$out/NSImageView.o"
+"$cc" "${compile[@]}" -c "$root/src/NSBox.m" -o "$out/NSBox.o"
 "$cc" "${compile[@]}" -c "$root/src/window/window_events.m" -o "$out/window_events.o"
 "$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/window/view_render.m" -o "$out/view_render.o"
 "$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
@@ -93,7 +100,7 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$ld" "${link[@]}" -dylib -install_name /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit \
     -compatibility_version 45.0.0 -current_version 2685.70.102 \
     -reexport_framework UIFoundation \
-    "$out/NSResponder.o" "$out/NSEvent.o" "$out/NSView.o" "$out/NSWindow.o" "$out/NSGraphicsContext.o" "$out/NSGraphics.o" "$out/NSColor.o" "$out/NSApplication.o" "$out/NSScreen.o" "$out/NSPanel.o" "$out/NSViewController.o" "$out/NSDesktopConstants.o" "$out/NSAccessibility.o" "$out/NSAccessibilityElement.o" "$out/window_events.o" \
+     "$out/NSResponder.o" "$out/NSEvent.o" "$out/NSView.o" "$out/NSWindow.o" "$out/NSGraphicsContext.o" "$out/NSGraphics.o" "$out/NSColor.o" "$out/NSApplication.o" "$out/NSScreen.o" "$out/NSPanel.o" "$out/NSViewController.o" "$out/NSDesktopConstants.o" "$out/NSAccessibility.o" "$out/NSAccessibilityElement.o" "$out/NSControl.o" "$out/NSButton.o" "$out/NSMenu.o" "$out/NSMenuItem.o" "$out/NSImage.o" "$out/NSImageView.o" "$out/NSBox.o" "$out/window_events.o" \
     "$out/window_backend.o" "$out/responder_transition.o" "$out/key_dispatch.o" "$out/event_router.o" "$out/window_transport.o" "$out/ws_window_backend.o" "$out/ws_transport.o" \
     "$out/event_geometry.o" "$out/window_geometry.o" "$out/bitmap_draw.o" "$out/view_draw.o" "$out/view_coordinates.o" "$out/view_render.o" "$out/skylight_backend.o" "$skylight/SkyLight" "$stage/usr/lib/libCoreGraphics.dylib" -o "$binary"
 "$host_cc" -std=c11 -O2 -Wall -Wextra -Werror \
@@ -155,6 +162,22 @@ grep -Fq '_NSToolbarSpaceItemIdentifier' <<< "$symbols"
 grep -Fq '_NSRectFillUsingOperation' <<< "$symbols"
 "$objdump" --macho --dylibs-used "$out/pears-desktop-constants" |
     grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
+"$cc" "${compile[@]}" -c "$root/tests/controls.m" -o "$out/controls.o"
+"$ld" "${link[@]}" "$out/controls.o" "$binary" -o "$out/pears-controls"
+"$objdump" --macho --dylibs-used "$out/pears-controls" |
+    grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
+"$cc" "${compile[@]}" -c "$root/tests/menu.m" -o "$out/menu.o"
+"$ld" "${link[@]}" "$out/menu.o" "$binary" -o "$out/pears-menu"
+"$objdump" --macho --dylibs-used "$out/pears-menu" |
+    grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
+"$cc" "${compile[@]}" -c "$root/tests/image_surface.m" -o "$out/image_surface.o"
+"$ld" "${link[@]}" "$out/image_surface.o" "$binary" -o "$out/pears-image-surface"
+"$objdump" --macho --dylibs-used "$out/pears-image-surface" |
+    grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
+"$cc" "${compile[@]}" -c "$root/tests/nsbox.m" -o "$out/nsbox.o"
+"$ld" "${link[@]}" "$out/nsbox.o" "$binary" -o "$out/pears-nsbox"
+"$objdump" --macho --dylibs-used "$out/pears-nsbox" |
+    grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
 "$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
     -Wall -Wextra -Werror -c "$root/src/identity.c" -o "$out/identity.o"
 "$cc" "${compile[@]}" -c "$root/tests/first-window.m" -o "$out/first-window.o"
@@ -170,4 +193,8 @@ printf 'Screen geometry fixture: %s/pears-screen\n' "$out"
 printf 'Panel state fixture: %s/pears-panel\n' "$out"
 printf 'View-controller fixture: %s/pears-view-controller\n' "$out"
 printf 'Desktop constants fixture: %s/pears-desktop-constants\n' "$out"
+printf 'Control fixture: %s/pears-controls\n' "$out"
+printf 'Menu fixture: %s/pears-menu\n' "$out"
+printf 'Image fixture: %s/pears-image-surface\n' "$out"
+printf 'Box fixture: %s/pears-nsbox\n' "$out"
 printf 'First-window acceptance fixture: %s/pears-first-window\n' "$out"
