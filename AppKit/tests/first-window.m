@@ -158,8 +158,24 @@ int main(void)
         initWithContentRect:MakeRect(140, 120, 360, 220)
         styleMask:PearsWindowStyleTitled
         backing:PearsBackingStoreBuffered defer:NO];
+    if (window.frame.origin.x != 140 || window.frame.origin.y != 120 ||
+        window.frame.size.width != 360 || window.frame.size.height != 220) {
+        fprintf(__stderrp, "PearsFirstWindow: FAIL initial frame\n");
+        return 1;
+    }
+    [window setFrameOrigin:NSMakePoint(160, 140)];
+    if (window.frame.origin.x != 160 || window.frame.origin.y != 140) {
+        fprintf(__stderrp, "PearsFirstWindow: FAIL frame origin update\n");
+        return 1;
+    }
     [window setTitle:[NSString stringWithUTF8String:"pears first window"]];
     [window setContentView:view];
+    NSView *nestedView = [[NSView alloc] initWithFrame:NSMakeRect(12, 14, 40, 30)];
+    [view addSubview:nestedView];
+    if (view.window != window || nestedView.window != window) {
+        fprintf(__stderrp, "PearsFirstWindow: FAIL view window propagation\n");
+        return 1;
+    }
     [window makeFirstResponder:view];
     [window makeKeyAndOrderFront:nil];
     if (![window isVisible]) {

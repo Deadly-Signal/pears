@@ -168,3 +168,18 @@
 - [x] Exercise existing pearOS AppKit smoke in a guest as a baseline
 - [ ] Pin the first-slice AppKit exports and Objective-C ABI
 - [ ] Verify framework loading and first-window behavior in a pearOS guest
+- [x] Add NSView.window ownership resolution through the view hierarchy
+- [x] Detach and clear content-view responder links on replacement
+- [x] Expand the raw first-window selector slice to 60 entries
+- [x] Confirm Tahoe NSView.window declaration with ipsw class-dump
+- [x] Compare cached partial framework against 60 selected raw encodings
+- [x] Classify desktop import overlap as direct, reexported, or missing
+- [x] Write a deterministic Dock/Finder import classification report
+- [x] Add a platform-neutral transactional window move operation
+- [x] Forward window movement through WindowServer and SkyLight adapters
+- [x] Host-test window move validation, failure, and adapter forwarding
+- [x] Add NSWindow frame and setFrameOrigin: implementation slice
+- [ ] Cross-build the updated view ownership fixture with the PureDarwin SDK
+- [ ] Cross-build the NSWindow frame movement fixture with the PureDarwin SDK
+- [ ] Host-test content-view replacement and cross-window reparenting
+- [ ] Guest-test view ownership, hierarchy, drawing, and input together

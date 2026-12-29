@@ -11,13 +11,22 @@ nm=${LLVM_NM:-llvm-nm}
 install_name=/System/Library/PrivateFrameworks/UIFoundation.framework/Versions/A/UIFoundation
 load_commands=$("$objdump" --macho --private-headers "$1")
 
-if ! awk -v wanted="$install_name" '
-    /cmd LC_REEXPORT_DYLIB/ { reexport = 1; next }
-    /^Load command / { reexport = 0 }
-    reexport && index($0, wanted) { found = 1 }
-    END { exit !found }
-' <<< "$load_commands"; then
-    echo "AppKit does not reexport UIFoundation" >&2
+counts=$(awk -v wanted="$install_name" '
+    /^Load command / { command = "" }
+    /cmd LC_[A-Z_]+/ { command = $2 }
+    index($0, wanted) {
+        if (command == "LC_REEXPORT_DYLIB") reexports++
+        if (command == "LC_LOAD_DYLIB") loads++
+    }
+    END { printf "%d %d", reexports, loads }
+' <<< "$load_commands")
+read -r reexports loads <<< "$counts"
+if [[ $reexports != 1 ]]; then
+    echo "AppKit must contain exactly one UIFoundation LC_REEXPORT_DYLIB (found $reexports)" >&2
+    exit 1
+fi
+if [[ $loads != 0 ]]; then
+    echo "AppKit must not contain a duplicate UIFoundation LC_LOAD_DYLIB (found $loads)" >&2
     exit 1
 fi
 
@@ -31,12 +40,4 @@ if ! "$objdump" --macho --private-headers "$2" | grep -Fq \
     exit 1
 fi
 
-echo "UIFoundation reexport: PASS NSFont fixture resolves through AppKit's reexport load command"
-if "$objdump" --macho --private-headers "$1" | awk -v wanted="$install_name" '
-    /cmd LC_LOAD_DYLIB/ { load = 1; next }
-    /^Load command / { load = 0 }
-    load && index($0, wanted) { found = 1 }
-    END { exit !found }
-'; then
-    echo "UIFoundation ABI note: ld64.lld also emitted a regular load command for the reexported install name" >&2
-fi
+echo "UIFoundation reexport: PASS exactly one reexport, no duplicate load, NSFont fixture dependency"

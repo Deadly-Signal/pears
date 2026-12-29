@@ -3,7 +3,7 @@
 #include <assert.h>
 #include <stdio.h>
 
-static int token, connects, creates, orders, releases, fail_release;
+static int token, connects, creates, orders, moves, releases, fail_release;
 ws_conn *ws_connect(const char *path)
 {
     assert(!path);
@@ -25,6 +25,12 @@ int ws_win_order(ws_conn *c, ws_win *w, int mode, ws_wid relative)
     orders++;
     return 0;
 }
+int ws_win_move(ws_conn *c, ws_win *w, int x, int y)
+{
+    assert(c == (ws_conn *)&token && w->id == 123 && x == -5 && y == 55);
+    moves++;
+    return 0;
+}
 int ws_win_release(ws_conn *c, ws_win *w)
 {
     assert(c == (ws_conn *)&token && w->id == 123);
@@ -40,11 +46,12 @@ int main(void)
     assert(pears_window_create(&window, backend, (PearsWindowRect){10, 20, 100, 50}) == 0);
     assert(pears_ws_shared_connection() == (ws_conn *)&token && connects == 1);
     assert(window.connection == 42 && window.window == 123);
+    assert(pears_window_move(&window, -5, 55) == 0 && moves == 1);
     assert(pears_window_order(&window, 1) == 0 && orders == 1);
     fail_release = 1;
     assert(pears_window_destroy(&window) != 0 && window.window == 123);
     fail_release = 0;
     assert(pears_window_destroy(&window) == 0 && !window.window && releases == 2);
-    puts("ws window backend: PASS same connection, bounds, order and release retry");
+    puts("ws window backend: PASS same connection, move, bounds, order and release retry");
     return 0;
 }

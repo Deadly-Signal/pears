@@ -70,6 +70,13 @@ static int order_window(int cid, uint32_t id, int mode)
         return -1;
     return ws_win_order(connection, &entry->window, mode, 0);
 }
+static int move_window(int cid, uint32_t id, int x, int y)
+{
+    WindowEntry *entry = find_window(id);
+    if (!connection || cid != ws_conn_id(connection) || !entry)
+        return -1;
+    return ws_win_move(connection, &entry->window, x, y);
+}
 static int release_window(int cid, uint32_t id)
 {
     if (!connection || cid != ws_conn_id(connection))
@@ -90,7 +97,8 @@ static int release_window(int cid, uint32_t id)
 const PearsWindowBackend *pears_ws_window_backend(void)
 {
     static const PearsWindowBackend backend = {
-        connection_id, new_region, release_region, new_window, order_window, release_window
+        connection_id, new_region, release_region, new_window, order_window,
+        move_window, release_window
     };
     return &backend;
 }

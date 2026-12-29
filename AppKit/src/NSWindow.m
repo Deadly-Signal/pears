@@ -143,7 +143,8 @@ static int become_responder(void *context, void *responder)
     BOOL _changingFirstResponder;
     BOOL _displaying;
     BOOL _closePending;
-    CGFloat _serverHeight;
+    double _screenHeight;
+    NSRect _frame;
     NSString *_title;
     __weak NSView *_mouseDownViews[32];
 }
@@ -168,7 +169,8 @@ static int become_responder(void *context, void *responder)
     PearsWindowRect serverRect;
     if (pears_window_rect_to_server(cocoaRect, screenHeight, &serverRect) != 0)
         return nil;
-    _serverHeight = rect.size.height;
+    _screenHeight = screenHeight;
+    _frame = rect;
     if (pears_window_create(&_window, pears_ws_window_backend(), serverRect) != 0)
         return nil;
     pears_ws_transport_init(&_transport, connection);
@@ -184,6 +186,18 @@ static int become_responder(void *context, void *responder)
 }
 
 - (NSView *)contentView { return _contentView; }
+- (NSRect)frame { return _frame; }
+- (void)setFrameOrigin:(NSPoint)origin
+{
+    PearsWindowRect cocoaRect = {
+        origin.x, origin.y, _frame.size.width, _frame.size.height
+    };
+    PearsWindowRect serverRect;
+    if (pears_window_rect_to_server(cocoaRect, _screenHeight, &serverRect) != 0 ||
+        pears_window_move(&_window, serverRect.x, serverRect.y) != 0)
+        return;
+    _frame.origin = origin;
+}
 - (NSString *)title { return _title; }
 - (void)setTitle:(NSString *)title
 {
@@ -191,15 +205,22 @@ static int become_responder(void *context, void *responder)
 }
 - (void)setContentView:(NSView *)view
 {
-    if (_contentView.nextResponder == self)
-        _contentView.nextResponder = nil;
+    if (_contentView == view)
+        return;
+    NSView *previous = _contentView;
+    if (previous.nextResponder == self)
+        previous.nextResponder = nil;
+    // A content view is the root of this window's view tree. Detach it from
+    // any former parent before making the window its responder successor.
+    if (view.superview)
+        [view removeFromSuperview];
     _contentView = view;
-    view.nextResponder = self;
+    view.nextResponder = view ? self : nil;
 }
 - (BOOL)isVisible { return _window.visible != 0; }
 - (NSPoint)pearsLocationFromServer:(NSPoint)point
 {
-    return NSMakePoint(point.x, pears_event_window_y(_serverHeight, (int)point.y));
+    return NSMakePoint(point.x, pears_event_window_y(_frame.size.height, (int)point.y));
 }
 - (void)sendEvent:(NSEvent *)event
 {

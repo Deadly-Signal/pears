@@ -20,6 +20,11 @@ static int order_window(int connection, uint32_t id, int mode)
 {
     return SLSOrderWindow(connection, id, mode, 0);
 }
+static int move_window(int connection, uint32_t id, int x, int y)
+{
+    SLPoint origin = {x, y};
+    return SLSMoveWindow(connection, id, &origin);
+}
 static int release_window(int connection, uint32_t id)
 {
     return SLSReleaseWindow(connection, id);
@@ -27,7 +32,8 @@ static int release_window(int connection, uint32_t id)
 const PearsWindowBackend *pears_skylight_backend(void)
 {
     static const PearsWindowBackend backend = {
-        SLSMainConnectionID, new_region, release_region, new_window, order_window, release_window
+        SLSMainConnectionID, new_region, release_region, new_window, order_window,
+        move_window, release_window
     };
     return &backend;
 }

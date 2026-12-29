@@ -4,7 +4,8 @@
 #include <math.h>
 #include <stdio.h>
 
-static int region_releases, window_releases, orders, fail_create, fail_order, fail_release;
+static int region_releases, window_releases, orders, moves;
+static int fail_create, fail_order, fail_move, fail_release;
 static int connection(void) { return 42; }
 static int new_region(PearsWindowRect rect, void **region)
 {
@@ -31,9 +32,17 @@ static int release(int conn, uint32_t id)
     window_releases++;
     return fail_release;
 }
+static int move(int conn, uint32_t id, int x, int y)
+{
+    assert(conn == 42 && id == 123 && x == -30 && y == 80);
+    moves++;
+    return fail_move;
+}
 int main(void)
 {
-    PearsWindowBackend backend = {connection, new_region, release_region, new_window, order, release};
+    PearsWindowBackend backend = {
+        connection, new_region, release_region, new_window, order, move, release
+    };
     PearsWindow window = {0};
     PearsWindowRect rect = {10, 20, 100, 50};
     assert(pears_window_create(&window, &backend, (PearsWindowRect){NAN, 0, 100, 50}) != 0);
@@ -43,6 +52,11 @@ int main(void)
     fail_create = 0;
     assert(pears_window_create(&window, &backend, rect) == 0);
     assert(window.window == 123 && !window.visible && region_releases == 2);
+    assert(pears_window_move(&window, 1.5, 80) != 0 && moves == 0);
+    fail_move = 1;
+    assert(pears_window_move(&window, -30, 80) != 0 && moves == 1);
+    fail_move = 0;
+    assert(pears_window_move(&window, -30, 80) == 0 && moves == 2);
     fail_order = 1;
     assert(pears_window_order(&window, 1) != 0 && !window.visible);
     fail_order = 0;
@@ -53,6 +67,6 @@ int main(void)
     assert(pears_window_destroy(&window) != 0 && window.window == 123);
     fail_release = 0;
     assert(pears_window_destroy(&window) == 0 && window.window == 0);
-    puts("window backend: PASS create, cleanup, ordering, failure and retry");
+    puts("window backend: PASS create, move, ordering, cleanup, failure and retry");
     return 0;
 }

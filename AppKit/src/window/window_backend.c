@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "window_backend.h"
 #include <float.h>
+#include <limits.h>
 #include <math.h>
 #include <stddef.h>
 
@@ -8,7 +9,7 @@ int pears_window_create(PearsWindow *window, const PearsWindowBackend *backend, 
 {
     if (!window || window->window || !backend || !backend->connection ||
         !backend->new_region || !backend->release_region || !backend->new_window ||
-        !backend->order_window || !backend->release_window ||
+        !backend->order_window || !backend->move_window || !backend->release_window ||
         !isfinite(rect.x) || !isfinite(rect.y) ||
         !isfinite(rect.width) || !isfinite(rect.height) ||
         fabs(rect.x) > FLT_MAX || fabs(rect.y) > FLT_MAX ||
@@ -47,6 +48,16 @@ int pears_window_order(PearsWindow *window, int visible)
         return -1;
     window->visible = visible;
     return 0;
+}
+
+int pears_window_move(PearsWindow *window, double x, double y)
+{
+    if (!window || !window->window || !window->backend ||
+        !isfinite(x) || !isfinite(y) || x < INT_MIN || x > INT_MAX ||
+        y < INT_MIN || y > INT_MAX || trunc(x) != x || trunc(y) != y)
+        return -1;
+    return window->backend->move_window(window->connection, window->window,
+                                        (int)x, (int)y);
 }
 
 int pears_window_destroy(PearsWindow *window)

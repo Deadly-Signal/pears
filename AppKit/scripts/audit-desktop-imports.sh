@@ -7,6 +7,11 @@ export LC_ALL=C
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 stage=${PEAROS_DARWIN_STAGE:-$PEAROS_ROOT/build/darwin/stage}
 partial=${1:-$root/build/responder/AppKit.framework/Versions/C/AppKit}
+report=${APPKIT_DESKTOP_IMPORT_REPORT:-}
+if [[ $# -gt 1 ]]; then
+    printf 'usage: %s [partial-appkit-binary]\n' "$0" >&2
+    exit 2
+fi
 reference=$stage/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit
 nm=${LLVM_NM:-llvm-nm}
 objdump=${LLVM_OBJDUMP:-llvm-objdump}
@@ -16,6 +21,7 @@ trap 'rm -rf "$work"' EXIT
 test -f "$partial" && test -f "$reference"
 "$nm" -g --defined-only "$reference" | awk '{print $NF}' | LC_ALL=C sort -u > "$work/reference"
 "$nm" -g --defined-only "$partial" | awk '{print $NF}' | LC_ALL=C sort -u > "$work/partial"
+cp "$work/partial" "$work/partial-direct"
 
 # A framework's public symbol surface includes each LC_REEXPORT_DYLIB target.
 # Resolve those install names first from the target stage, then from the build
@@ -47,6 +53,12 @@ while IFS= read -r install_name; do
     fi
 done < "$work/reexports"
 LC_ALL=C sort -u "$work/partial" -o "$work/partial"
+comm -23 "$work/partial" "$work/partial-direct" > "$work/partial-reexport"
+
+if [[ -n "$report" ]]; then
+    mkdir -p "$(dirname "$report")"
+    printf 'app\tsymbol\tstatus\n' > "$report"
+fi
 
 for app in Dock Finder; do
     binary="$stage/System/Library/CoreServices/$app.app/Contents/MacOS/$app"
@@ -54,8 +66,25 @@ for app in Dock Finder; do
     "$nm" -u "$binary" | awk '{print $NF}' | LC_ALL=C sort -u > "$work/imports"
     comm -12 "$work/reference" "$work/imports" > "$work/appkit"
     comm -23 "$work/appkit" "$work/partial" > "$work/missing"
-    printf '%s: %s imports also exported by staged AppKit; %s absent from partial/reexport closure\n' \
-        "$app" "$(wc -l < "$work/appkit")" "$(wc -l < "$work/missing")"
+    comm -12 "$work/appkit" "$work/partial-direct" > "$work/direct"
+    comm -12 "$work/appkit" "$work/partial-reexport" > "$work/reexported"
+    printf '%s: %s imports also exported by staged AppKit; %s direct, %s via reexport, %s absent from partial/reexport closure\n' \
+        "$app" "$(wc -l < "$work/appkit")" "$(wc -l < "$work/direct")" \
+        "$(wc -l < "$work/reexported")" "$(wc -l < "$work/missing")"
     cat "$work/missing"
+    if [[ -n "$report" ]]; then
+        while IFS= read -r symbol; do
+            printf '%s\t%s\tdirect\n' "$app" "$symbol" >> "$report"
+        done < "$work/direct"
+        while IFS= read -r symbol; do
+            printf '%s\t%s\treexported\n' "$app" "$symbol" >> "$report"
+        done < "$work/reexported"
+        while IFS= read -r symbol; do
+            printf '%s\t%s\tmissing\n' "$app" "$symbol" >> "$report"
+        done < "$work/missing"
+    fi
 done
+if [[ -n "$report" ]]; then
+    printf 'wrote import classification TSV: %s\n' "$report"
+fi
 printf '%s\n' 'Name overlap is not binding attribution; selectors, weak/dynamic lookup and behavior are excluded.'

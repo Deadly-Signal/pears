@@ -31,6 +31,11 @@
 - Make every doc `md` concise.
 - Always document any important info you find along the way.
 - Always document the approach you are going to take.
+- For ABI and first-window work, separate static export/type evidence from
+  runtime behavior; do not boot another guest until framework code and the
+  desktop import surface are ready for the full acceptance run.
+- During an active ABI and first-window pass, advance at least five concise
+  `todo.md` items and make a signed partial commit with gathered evidence.
 - You can use up to five `GPT-6 Luna` subagents to help on long implementations/audits. Use that exact model ID by default.
 - Add detailed reimplementation complemeteness progress bars with percentage to README.
 - Your code is MIT license. Always add the `SPDX-License-Identifier: MIT` to our own code header comments.

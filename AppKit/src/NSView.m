@@ -36,6 +36,12 @@
 - (NSRect)frame { return _frame; }
 - (NSRect)bounds { return _bounds; }
 - (BOOL)isFlipped { return NO; }
+- (NSWindow *)window
+{
+    NSView *root = [self pearsRootView];
+    NSResponder *owner = root.nextResponder;
+    return [owner isKindOfClass:[NSWindow class]] ? (NSWindow *)owner : nil;
+}
 - (NSView *)pearsRootView
 {
     NSView *root = self;

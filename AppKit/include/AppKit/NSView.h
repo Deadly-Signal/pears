@@ -5,6 +5,7 @@
 #import <Foundation/NSGeometry.h>
 
 @class NSArray<ObjectType>;
+@class NSWindow;
 
 // Initial geometry slice; this is not yet the complete AppKit interface.
 @interface NSView : NSResponder
@@ -17,6 +18,7 @@
 - (NSView *)hitTest:(NSPoint)point;
 @property (nonatomic, readonly) NSRect frame;
 @property (nonatomic, readonly) NSRect bounds;
+@property (nonatomic, readonly, weak) NSWindow *window;
 @property (nonatomic, readonly, weak) NSView *superview;
 @property (nonatomic, readonly, copy) NSArray<NSView *> *subviews;
 - (void)drawRect:(NSRect)dirtyRect;

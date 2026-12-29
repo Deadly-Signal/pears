@@ -35,13 +35,20 @@ The separate repository-owned responder slice is tested in a guest with the
 system AppKit replaced; it cannot yet run the desktop or a window.
 The partial framework includes initial `NSView` geometry, hierarchy and a
 provisional window drawing path; guest verification remains outstanding.
+`NSView.window` resolves through the root view's responder link. Replacing or
+reparenting a content view clears the old root link; nested views inherit
+ownership by walking their superview chain. The first-window fixture asserts
+this relationship, but a fresh cross-build and guest run remain pending.
 The first `NSWindow` slice calls the open pearOS WindowServer client through
 a process-shared connection. It can request an undecorated, buffered server
 window and order or release it; the adapter has host-side fake-server tests.
 It is not yet an observed guest window, key-window implementation, renderer,
 desktop or Tahoe-compatible window. Single-display screen-origin conversion
 maps Cocoa rectangles to the server convention; decorations and multi-display
-origins remain unsupported.
+origins remain unsupported. `NSWindow frame` and `setFrameOrigin:` now update
+the Cocoa frame and move an existing WindowServer window through the shared
+backend contract. Host fakes verify coordinate forwarding and failed moves;
+resizing is not included because it must replace the backing surface.
 First-responder transitions have host-tested decision logic. The provisional
 server focus, input loop and drawing surface have not been verified live.
 A host-tested `ws_client` provider uses the same connection for this
@@ -94,14 +101,21 @@ origins and decorations are not supported.
 
 For desktop planning, `AppKit/scripts/audit-desktop-imports.sh` intersects
 Dock and Finder undefined names with staged AppKit exports, then checks the
-partial framework. On the current stage, Dock has zero overlapping names and
-Finder has 79, of which 67 are absent from direct exports and 59 remain absent
-after counting the new UIFoundation reexport. This is a name-only static audit:
-the local count includes export names from the cached Tahoe UIFoundation and
-does not prove target binding or runtime availability. Dock's staged
-executable does not directly load AppKit. Name overlap does not prove which
-library binds a symbol, nor does it inventory selectors or dynamic lookup.
-Neither result demonstrates desktop compatibility.
+currently available repository framework build. The 2026-12-30 snapshot had
+zero Dock overlaps and 79 Finder overlaps; one was direct, none were supplied
+by an inspected reexport, and 78 were absent. The artifact predates the latest
+source changes and the report is a name-only static audit, not a target-binding
+or runtime result. Dock's staged executable does not directly load AppKit.
+Name overlap does not inventory selectors or dynamic lookup, so neither result
+demonstrates desktop compatibility.
+
+Set `APPKIT_DESKTOP_IMPORT_REPORT=temp/desktop-imports.tsv` to write a
+deterministic TSV with one row per overlapping app symbol and a `direct`,
+`reexported`, or `missing` classification. This distinguishes declarations
+provided by the partial AppKit image from names reached through its inspected
+reexport closure, while preserving the console summary. Keep the report under
+`temp/`; it is a local snapshot of the staged binaries, not a checked-in ABI
+baseline.
 
 Build and stage replacements in a guest overlay first. The production
 install name will be `/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit`

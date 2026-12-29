@@ -33,11 +33,13 @@ flattened, and this does not include exported C symbols or inherited methods.
 
 ## Observations
 
-The expanded 50-selector raw comparison against repository build
-`nscolor-palette` found matching encodings for all selected entries. It includes
-`NSView isFlipped`, point and rect conversion, hit testing, title accessors,
-pointer responder selectors, and 19 selected `NSColor` factory, palette,
-component and drawing methods. This is static
+The previous 50-selector raw comparison against repository build
+`nscolor-palette` found matching encodings for all selected entries. The
+expanded 60-entry slice includes
+`NSView isFlipped`, point and rect conversion, hit testing, view hierarchy and
+drawing, window frame movement and lifecycle, title accessors, pointer responder selectors,
+and 19 selected `NSColor` factory, palette, component and drawing methods.
+The manually selected slice now contains 60 entries. This is static
 metadata evidence, not class layout, complete selector coverage, or live ABI
 compatibility. The scanner permits a missing category section, but still
 requires a class-list section.
@@ -167,13 +169,23 @@ The inputs and generated dumps stay local; use a fresh directory under `temp/`.
 
 ### Raw first-window method encodings
 
-`AppKit/first-window-raw-selectors.json` adds the drawing and key-event
-path to the preceding nine selectors, for **14 manually selected messages**.
+`AppKit/first-window-raw-selectors.json` covers view hierarchy, coordinate
+conversion, drawing, the key and pointer event path, window frame movement,
+window lifecycle, and the initial color slice with **60 manually selected messages**.
 The Tahoe side uses the cache inventory; the pearOS side reads class,
 metaclass, and category method lists directly from the staged Mach-O.
-All 14 have at least one byte-for-byte matching raw type encoding. In
-particular, pearOS `-[NSApplication run]` comes from `OpenRun` and
-`-[NSView display]` from `OpenDrawing`; both encode `v16@0:8`.
+The reference and staged pearOS raw metadata are compared byte-for-byte. The
+current sibling baseline matches 55 of 60 entries. It does not expose
+`NSView convertRect:toView:`, `convertRect:fromView:`,
+`NSWindow display`, `sendEvent:`, or `NSColor contentBackgroundColor` in the
+scanned class/category method lists.
+These are explicit failures, not assumed matches. `ipsw class-dump` independently
+confirms the Tahoe `NSView` hierarchy and drawing declarations, including
+`addSubview:`, `removeFromSuperview`, `drawRect:`, and both rect conversions.
+The cached repository `uifoundation-reexport-final` framework built before
+this pass matched 57 of 60 selected encodings; `NSView window`, `NSWindow
+frame`, and `setFrameOrigin:` are absent from that artifact. The edited source
+and fixture still need a fresh SDK cross-build and runtime check.
 
 ```sh
 ./AppKit/scripts/compare-raw-methods.sh \
