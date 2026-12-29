@@ -286,6 +286,12 @@ equal-share pane geometry, and divider repositioning; all 30 selected methods
 match Tahoe. Split-view delegate priorities, pane constraints, child
 containment, overlays, divider drawing, and animation remain open.
 
+The tab-controller slice then adds the Tahoe-layout `NSTabViewController`,
+item collection and selection, child-view switching, and child lookup.
+Its storage matches through `0x88` and all 23 selected methods match Tahoe.
+Finder import overlap is 65 direct, 8 reexported, and 6 missing. Tab chrome,
+window tabs, and transition animations still require a real `NSTabView`.
+
 ## Build and track from the repository root
 
 ```sh

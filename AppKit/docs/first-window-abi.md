@@ -435,6 +435,27 @@ priorities, min/max pane constraints, collapsed or overlaid items, autosave,
 live-resize behavior, drag tracking, accessibility splitters, or actual divider
 drawing. The fixtures cross-link only and no guest was booted.
 
+### Tab-view controller state and child-view switching
+
+The exact artifact
+`AppKit/build/abi-pass-tabcontroller/AppKit.framework/Versions/C/AppKit`
+has SHA-256
+`1f966553b032388688b24365a79ef8b4874f27852a55ac03e900d2f08bbeeedd`.
+Tahoe and repository `ipsw` dumps agree on `_tabView` at `0x78`,
+private storage at `0x80`, and selection flags at `0x88`. The controller
+supports deduplicated tab-item replacement, insertion/move/removal, selection
+index tracking, child-controller lookup, and showing only the selected child
+view in its root view. All 23 selected methods match Tahoe; the additional
+entry is its compiler-generated destructor. The combined first-window slice
+remains 101/101 in
+`temp/abi-pass-tabcontroller-raw-final2/comparison.json`, and Finder
+classification is 65 direct, 8 reexported, and 6 missing in
+`temp/finder-desktop-imports-tabcontroller.tsv`.
+
+This is not an `NSTabView` implementation: no tab chrome, tab bar, window-tab
+integration, transition animation, or actual title propagation is provided.
+The fixture cross-links only and no guest was booted.
+
 The Tahoe extracted image UUID is `54773882-E518-35C0-83BE-78779C3D0940`.
 The surveyed pearOS stage image UUID is `4C4C4445-5555-3144-A160-098B690D322D`;
 its contents and UUID can change when that sibling project is rebuilt.

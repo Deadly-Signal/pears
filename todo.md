@@ -534,7 +534,29 @@
 - [x] Refresh Finder import classification to 64/8/7
 - [x] Inspect divider reposition implementation with rizin
 - [x] Document remaining split-view sizing, drawing, and event gaps
-- [x] Update AppKit source LOC to 9,516
+- [x] Update AppKit source LOC to 9,832
+- [x] Inspect Tahoe NSTabViewController layout and selectors with ipsw
+- [x] Preserve tab-controller fields through selection flags at 0x88
+- [x] Implement tab-controller dictionary state without adding ABI ivars
+- [x] Implement copied/deduplicated tab-item replacement
+- [x] Implement tab selection index validation and tracking
+- [x] Switch visible child view when selected tab changes
+- [x] Implement tab-item append and bounded insertion
+- [x] Implement tab-item movement with selected-index adjustment
+- [x] Implement tab-item removal and selection fallback
+- [x] Implement view-controller lookup by association and identifier
+- [x] Implement child-controller insertion as tab item
+- [x] Implement child-controller removal
+- [x] Implement child-controller array replacement
+- [x] Keep tab style, transition options, and title-propagation state
+- [x] Add tab-controller cross-link fixture
+- [x] Integrate tab-controller source and fixture into AppKit build
+- [x] Verify 23 tab-controller selector encodings against Tahoe schema 9
+- [x] Refresh first-window encoding comparison to 101/101
+- [x] Refresh Finder import classification to 65/8/6
+- [x] Inspect tab-selection implementation with rizin
+- [x] Document missing tab chrome and transitions
+- [x] Update AppKit source LOC to 9,832
 - [ ] Add real text layout/editing and visual slider implementation
 - [ ] Implement NSClipView-backed scroll geometry and input
 - [ ] Guest-run these fixtures after first-window desktop readiness
