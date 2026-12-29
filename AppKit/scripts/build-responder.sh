@@ -7,6 +7,9 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 source "$PEAROS_ROOT/scripts/lib/darwin-toolchain.sh"
 cc=$(find_darwin_cc)
 ld=$(find_darwin_ld64)
+nm=${LLVM_NM:-llvm-nm}
+objdump=${LLVM_OBJDUMP:-llvm-objdump}
+host_cc=${APPKIT_HOST_CC:-cc}
 stage=${PEAROS_DARWIN_STAGE:-$PEAROS_ROOT/build/darwin/stage}
 out=${APPKIT_RESPONDER_OUT:-$root/build/responder}
 target=${APPKIT_MACOS_VERSION:-26.5}
@@ -48,6 +51,7 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/NSGraphicsContext.m" -o "$out/NSGraphicsContext.o"
 "$cc" "${compile[@]}" -c "$root/src/NSColor.m" -o "$out/NSColor.o"
 "$cc" "${compile[@]}" -c "$root/src/NSApplication.m" -o "$out/NSApplication.o"
+"$cc" "${compile[@]}" -c "$root/src/NSAccessibility.m" -o "$out/NSAccessibility.o"
 "$cc" "${compile[@]}" -c "$root/src/window/window_events.m" -o "$out/window_events.o"
 "$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/window/view_render.m" -o "$out/view_render.o"
 "$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
@@ -83,9 +87,13 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$ld" "${link[@]}" -dylib -install_name /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit \
     -compatibility_version 45.0.0 -current_version 2685.70.102 \
     -reexport_framework UIFoundation \
-     "$out/NSResponder.o" "$out/NSEvent.o" "$out/NSView.o" "$out/NSWindow.o" "$out/NSGraphicsContext.o" "$out/NSColor.o" "$out/NSApplication.o" "$out/window_events.o" \
+    "$out/NSResponder.o" "$out/NSEvent.o" "$out/NSView.o" "$out/NSWindow.o" "$out/NSGraphicsContext.o" "$out/NSColor.o" "$out/NSApplication.o" "$out/NSAccessibility.o" "$out/window_events.o" \
     "$out/window_backend.o" "$out/responder_transition.o" "$out/key_dispatch.o" "$out/event_router.o" "$out/window_transport.o" "$out/ws_window_backend.o" "$out/ws_transport.o" \
     "$out/event_geometry.o" "$out/window_geometry.o" "$out/bitmap_draw.o" "$out/view_draw.o" "$out/view_coordinates.o" "$out/view_render.o" "$out/skylight_backend.o" "$skylight/SkyLight" "$stage/usr/lib/libCoreGraphics.dylib" -o "$binary"
+"$host_cc" -std=c11 -O2 -Wall -Wextra -Werror \
+    "$root/tools/macho-loadcmd-fix.c" -o "$out/macho-loadcmd-fix"
+"$out/macho-loadcmd-fix" "$binary" \
+    /System/Library/PrivateFrameworks/UIFoundation.framework/Versions/A/UIFoundation
 "$cc" "${compile[@]}" -c "$root/tests/responder.m" -o "$out/responder.o"
 "$ld" "${link[@]}" "$out/responder.o" "$binary" \
     -o "$out/pears-responder"
@@ -102,5 +110,14 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$ld" "${link[@]}" "$out/uifoundation_font_lookup.o" "$binary" \
     -o "$out/pears-uifoundation-font-lookup"
 bash "$root/scripts/verify-uifoundation-reexport.sh" "$binary" "$out/pears-uifoundation-font-lookup"
+"$cc" "${compile[@]}" -c "$root/tests/accessibility_roles.m" -o "$out/accessibility_roles.o"
+"$ld" "${link[@]}" "$out/accessibility_roles.o" "$binary" \
+    -o "$out/pears-accessibility-roles"
+symbols=$("$nm" --defined-only "$binary")
+grep -Fq '_NSAccessibilityGroupRole' <<< "$symbols"
+grep -Fq '_NSAccessibilityImageRole' <<< "$symbols"
+"$objdump" --macho --dylibs-used "$out/pears-accessibility-roles" |
+    grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
 printf 'Standalone responder fixture: %s/pears-responder\n' "$out"
 printf 'UIFoundation reexport fixture: %s/pears-uifoundation-font-lookup\n' "$out"
+printf 'Accessibility role ABI fixture: %s/pears-accessibility-roles\n' "$out"

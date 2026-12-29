@@ -30,7 +30,7 @@ services for pearOS, targeting x86-64. Goal of reaching 100% completion of the A
 | Tahoe AppKit collection literals | `██████████` 100% of 336 observed array and dictionary pointer vectors decoded |
 | Tahoe AppKit number literals | `██████████` 100% of 550 observed integer, double and float records decoded |
 | AppKit framework | [Milestone status and implementation plan](AppKit/docs/plan.md) |
-| AppKit source | 2,373 lines across `.c`, `.h`, and `.m` files (tests excluded) |
+| AppKit source | 2,774 lines across `.c`, `.h`, and `.m` files (tests excluded) |
 | Rust objc-list port | `██████████` ~95% (schema 9 JSONL, Objective-C/Swift decoders and byte-preserving metadata verified; Python remains the reference) |
 
 <!-- appkit-progress:start -->
@@ -44,14 +44,14 @@ services for pearOS, targeting x86-64. Goal of reaching 100% completion of the A
 
 <!-- appkit-progress:end -->
 
-Current ABI work expands the raw method slice to 60 selectors and makes
+Current ABI work expands the raw method slice to 64 selectors and makes
 desktop import classification reproducible. Repository-owned views now
 resolve their window through the root view. The ABI gate and Finder import
 audit still have open gaps; no guest boot is scheduled before code and desktop
 readiness for the full acceptance run. The cached pre-pass framework matches
-57/60 selected encodings; its misses are `NSView.window`, `NSWindow.frame`,
-and `setFrameOrigin:`. The current Finder snapshot still has 78 unresolved
-imports.
+57/64 selected encodings; its misses are `NSView.window`, `NSWindow.frame`,
+`setFrameOrigin:`, and four screen conversion methods. The current Finder
+snapshot still has 78 unresolved imports.
 
 The partial window has provisional mapped-bitmap and unflipped subview drawing;
 host tests use fakes and live presentation remains unverified. See

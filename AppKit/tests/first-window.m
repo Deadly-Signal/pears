@@ -11,12 +11,17 @@ typedef struct objc_selector *SEL;
 typedef struct { double x, y; } CGPoint;
 typedef struct { double width, height; } CGSize;
 typedef struct { CGPoint origin; CGSize size; } CGRect;
+typedef CGPoint NSPoint;
+typedef CGRect NSRect;
 typedef void *CGContextRef;
 static CGRect MakeRect(double x, double y, double w, double h)
 {
     CGRect r = {{x, y}, {w, h}};
     return r;
 }
+static CGPoint MakePoint(double x, double y) { return (CGPoint){x, y}; }
+#define NSMakeRect MakeRect
+#define NSMakePoint MakePoint
 typedef unsigned long NSUInteger;
 enum {
     PearsWindowStyleTitled = 1,
@@ -43,6 +48,8 @@ __attribute__((objc_root_class))
 @interface NSView : NSObject
 - (id)initWithFrame:(CGRect)frame;
 - (CGRect)bounds;
+- (id)window;
+- (void)addSubview:(id)view;
 - (void)display;
 @end
 @interface NSEvent : NSObject
@@ -55,8 +62,15 @@ __attribute__((objc_root_class))
 @interface NSWindow : NSObject
 - (id)initWithContentRect:(CGRect)rect styleMask:(NSUInteger)mask
     backing:(NSUInteger)backing defer:(BOOL)defer;
+@property (readonly) CGRect frame;
 - (void)setTitle:(id)title;
+- (id)contentView;
 - (void)setContentView:(id)view;
+- (void)setFrameOrigin:(CGPoint)origin;
+- (CGPoint)convertPointToScreen:(CGPoint)point;
+- (CGPoint)convertPointFromScreen:(CGPoint)point;
+- (CGRect)convertRectToScreen:(CGRect)rect;
+- (CGRect)convertRectFromScreen:(CGRect)rect;
 - (BOOL)makeFirstResponder:(id)responder;
 - (void)makeKeyAndOrderFront:(id)sender;
 - (BOOL)isVisible;
@@ -168,14 +182,45 @@ int main(void)
         fprintf(__stderrp, "PearsFirstWindow: FAIL frame origin update\n");
         return 1;
     }
+    NSPoint screenPoint = [window convertPointToScreen:NSMakePoint(3, 4)];
+    NSPoint windowPoint = [window convertPointFromScreen:screenPoint];
+    NSRect screenRect = [window convertRectToScreen:NSMakeRect(5, 6, 7, 8)];
+    NSRect windowRect = [window convertRectFromScreen:screenRect];
+    if (screenPoint.x != 163 || screenPoint.y != 144 ||
+        windowPoint.x != 3 || windowPoint.y != 4 ||
+        screenRect.origin.x != 165 || screenRect.origin.y != 146 ||
+        windowRect.origin.x != 5 || windowRect.origin.y != 6) {
+        fprintf(__stderrp, "PearsFirstWindow: FAIL window screen conversion\n");
+        return 1;
+    }
     [window setTitle:[NSString stringWithUTF8String:"pears first window"]];
     [window setContentView:view];
-    NSView *nestedView = [[NSView alloc] initWithFrame:NSMakeRect(12, 14, 40, 30)];
+    NSView *nestedView = [[NSView alloc] initWithFrame:MakeRect(12, 14, 40, 30)];
     [view addSubview:nestedView];
     if (view.window != window || nestedView.window != window) {
         fprintf(__stderrp, "PearsFirstWindow: FAIL view window propagation\n");
         return 1;
     }
+    NSWindow *transferWindow = [[NSWindow alloc]
+        initWithContentRect:MakeRect(500, 120, 240, 160)
+                  styleMask:0 backing:PearsBackingStoreBuffered defer:NO];
+    if (transferWindow == nil) {
+        fprintf(__stderrp, "PearsFirstWindow: FAIL second window creation\n");
+        return 1;
+    }
+    [transferWindow setContentView:view];
+    if (window.contentView != nil || view.window != transferWindow ||
+        nestedView.window != transferWindow) {
+        fprintf(__stderrp, "PearsFirstWindow: FAIL view transfer between windows\n");
+        return 1;
+    }
+    [window setContentView:view];
+    if (transferWindow.contentView != nil || view.window != window ||
+        nestedView.window != window) {
+        fprintf(__stderrp, "PearsFirstWindow: FAIL view transfer back to window\n");
+        return 1;
+    }
+    [transferWindow close];
     [window makeFirstResponder:view];
     [window makeKeyAndOrderFront:nil];
     if (![window isVisible]) {

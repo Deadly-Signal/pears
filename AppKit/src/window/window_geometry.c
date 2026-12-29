@@ -23,3 +23,59 @@ int pears_window_rect_to_server(PearsWindowRect cocoa, double screen_height,
     *server = (PearsWindowRect){cocoa.x, server_y, cocoa.width, cocoa.height};
     return 0;
 }
+
+static int translate_point(PearsWindowRect frame, PearsWindowPoint point,
+                           double direction, PearsWindowPoint *translated)
+{
+    if (!translated || !isfinite(frame.x) || !isfinite(frame.y) ||
+        !isfinite(point.x) || !isfinite(point.y))
+        return -1;
+    PearsWindowPoint result = {
+        point.x + direction * frame.x,
+        point.y + direction * frame.y
+    };
+    if (!isfinite(result.x) || !isfinite(result.y))
+        return -1;
+    *translated = result;
+    return 0;
+}
+
+int pears_window_point_to_screen(PearsWindowRect frame, PearsWindowPoint point,
+                                 PearsWindowPoint *screen)
+{
+    return translate_point(frame, point, 1.0, screen);
+}
+
+int pears_window_point_from_screen(PearsWindowRect frame, PearsWindowPoint screen,
+                                   PearsWindowPoint *point)
+{
+    return translate_point(frame, screen, -1.0, point);
+}
+
+static int translate_rect(PearsWindowRect frame, PearsWindowRect rect,
+                          double direction, PearsWindowRect *translated)
+{
+    if (!translated || !isfinite(frame.x) || !isfinite(frame.y) ||
+        !isfinite(rect.x) || !isfinite(rect.y) ||
+        !isfinite(rect.width) || !isfinite(rect.height))
+        return -1;
+    PearsWindowRect result = rect;
+    result.x += direction * frame.x;
+    result.y += direction * frame.y;
+    if (!isfinite(result.x) || !isfinite(result.y))
+        return -1;
+    *translated = result;
+    return 0;
+}
+
+int pears_window_rect_to_screen(PearsWindowRect frame, PearsWindowRect rect,
+                                PearsWindowRect *screen)
+{
+    return translate_rect(frame, rect, 1.0, screen);
+}
+
+int pears_window_rect_from_screen(PearsWindowRect frame, PearsWindowRect screen,
+                                  PearsWindowRect *rect)
+{
+    return translate_rect(frame, screen, -1.0, rect);
+}

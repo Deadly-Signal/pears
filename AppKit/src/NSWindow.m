@@ -198,6 +198,48 @@ static int become_responder(void *context, void *responder)
         return;
     _frame.origin = origin;
 }
+- (NSPoint)convertPointToScreen:(NSPoint)point
+{
+    PearsWindowPoint converted;
+    if (pears_window_point_to_screen(
+            (PearsWindowRect){_frame.origin.x, _frame.origin.y,
+                              _frame.size.width, _frame.size.height},
+            (PearsWindowPoint){point.x, point.y}, &converted) != 0)
+        return point;
+    return NSMakePoint(converted.x, converted.y);
+}
+- (NSPoint)convertPointFromScreen:(NSPoint)point
+{
+    PearsWindowPoint converted;
+    if (pears_window_point_from_screen(
+            (PearsWindowRect){_frame.origin.x, _frame.origin.y,
+                              _frame.size.width, _frame.size.height},
+            (PearsWindowPoint){point.x, point.y}, &converted) != 0)
+        return point;
+    return NSMakePoint(converted.x, converted.y);
+}
+- (NSRect)convertRectToScreen:(NSRect)rect
+{
+    PearsWindowRect converted;
+    if (pears_window_rect_to_screen(
+            (PearsWindowRect){_frame.origin.x, _frame.origin.y,
+                              _frame.size.width, _frame.size.height},
+            (PearsWindowRect){rect.origin.x, rect.origin.y,
+                              rect.size.width, rect.size.height}, &converted) != 0)
+        return rect;
+    return NSMakeRect(converted.x, converted.y, converted.width, converted.height);
+}
+- (NSRect)convertRectFromScreen:(NSRect)rect
+{
+    PearsWindowRect converted;
+    if (pears_window_rect_from_screen(
+            (PearsWindowRect){_frame.origin.x, _frame.origin.y,
+                              _frame.size.width, _frame.size.height},
+            (PearsWindowRect){rect.origin.x, rect.origin.y,
+                              rect.size.width, rect.size.height}, &converted) != 0)
+        return rect;
+    return NSMakeRect(converted.x, converted.y, converted.width, converted.height);
+}
 - (NSString *)title { return _title; }
 - (void)setTitle:(NSString *)title
 {
@@ -207,6 +249,11 @@ static int become_responder(void *context, void *responder)
 {
     if (_contentView == view)
         return;
+    // A view tree can belong to only one window. Removing it from its old
+    // window first also releases that window's strong content-view reference.
+    NSWindow *owner = view.window;
+    if (owner != nil && owner != self)
+        [owner setContentView:nil];
     NSView *previous = _contentView;
     if (previous.nextResponder == self)
         previous.nextResponder = nil;

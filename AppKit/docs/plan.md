@@ -48,7 +48,10 @@ maps Cocoa rectangles to the server convention; decorations and multi-display
 origins remain unsupported. `NSWindow frame` and `setFrameOrigin:` now update
 the Cocoa frame and move an existing WindowServer window through the shared
 backend contract. Host fakes verify coordinate forwarding and failed moves;
-resizing is not included because it must replace the backing surface.
+resizing is not included because it must replace the backing surface. The
+`NSWindow` point and rect screen conversions translate through the window's
+global frame origin and have host-tested reversible geometry. Live behavior is
+unverified, and multi-display placement remains unsupported.
 First-responder transitions have host-tested decision logic. The provisional
 server focus, input loop and drawing surface have not been verified live.
 A host-tested `ws_client` provider uses the same connection for this
@@ -86,12 +89,16 @@ reexport input at the cached Tahoe dylib under `temp/`; that closed binary is
 never copied into the repository or guest. This proves link metadata and class
 lookup routing only, not an open UIFoundation implementation or runtime font
 behavior. Tahoe also reexports CollectionViewCore; that dependency is not yet
-provided by this partial build. The current ld64.lld output includes both
-`LC_REEXPORT_DYLIB` and `LC_LOAD_DYLIB` for UIFoundation; the fixture proves
-symbol routing, but this extra load command differs from Tahoe and remains an
-ABI cleanup item. The local cache is Tahoe 26.7 while this framework targets
-26.5, so ld64.lld warns about that version mismatch; use a compatible open
-target input before treating this as a release build.
+provided by this partial build. The installed ld64.lld emits both
+`LC_REEXPORT_DYLIB` and `LC_LOAD_DYLIB` for UIFoundation, even in a minimal
+reexport link. `build-responder.sh` now removes only the duplicate regular
+load with a checked, atomic x86_64 Mach-O command rewrite. It refuses malformed
+or signed images, requires exactly one reexport, and leaves an already-clean
+image unchanged. `test-macho-loadcmd-fix.sh` checks the rewrite, idempotence,
+malformed-input rejection, and signed-image rejection on host fixtures. The
+local cache is Tahoe 26.7 while this framework targets 26.5, so ld64.lld warns
+about that version mismatch; use a compatible open target input before
+treating this as a release build.
 
 The `ipsw` Tahoe dump also confirms `NSWindow title` and `setTitle:`. The
 partial window stores a copied title string for ABI shape, but does not send
@@ -116,6 +123,15 @@ provided by the partial AppKit image from names reached through its inspected
 reexport closure, while preserving the console summary. Keep the report under
 `temp/`; it is a local snapshot of the staged binaries, not a checked-in ABI
 baseline.
+
+The latest available Finder report has 78 unresolved names. Two are
+`NSAccessibilityGroupRole` and `NSAccessibilityImageRole`; this pass adds them
+as `NSString * const` exports with canonical role-string values. The
+cross-link fixture and export/import checks are wired into
+`AppKit/scripts/build-responder.sh`. The report predates these source changes,
+so the rebuilt audit must confirm the resulting count. These constants do not
+implement accessibility element behavior. `ipsw dyld symaddr` and the
+extracted Tahoe AppKit export table both confirm the two symbol names.
 
 Build and stage replacements in a guest overlay first. The production
 install name will be `/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit`

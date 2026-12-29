@@ -155,13 +155,18 @@
 - [x] Add Tahoe-confirmed static control/text color palette methods
 - [x] Add UIFoundation reexport and NSFont lookup link fixture
 - [x] Verify reexport load command and NSFont fixture dependency
-- [ ] Remove ld64.lld duplicate UIFoundation load command and compare load commands
+- [x] Remove duplicate UIFoundation load with a checked Mach-O rewrite
+- [x] Test load-command rewrite idempotence and malformed/signed rejection
+- [x] Verify patched cached framework reexport and NSFont fixture
+- [x] Remove ld64.lld duplicate UIFoundation load command and compare load commands
 - [ ] Provide open UIFoundation in the pearOS target and runtime-test font lookup
 - [ ] Add target-compatible CollectionViewCore reexport
 - [ ] Implement multi-display screen-coordinate conversion and title chrome
 - [ ] Host-test Objective-C NSView point-conversion hierarchy
 - [ ] Verify bitmap presentation on the live server
 - [x] Inventory staged Dock and Finder AppKit-name overlap
+- [x] Add public NSAccessibilityGroupRole and NSAccessibilityImageRole constants
+- [ ] Rebuild and re-audit Finder after adding accessibility role constants
 - [ ] Implement Finder's required AppKit classes and selectors
 - [ ] Guest-test application loop and server event delivery
 - [ ] Integrate standalone responder behavior with a repo-owned window
@@ -170,15 +175,19 @@
 - [ ] Verify framework loading and first-window behavior in a pearOS guest
 - [x] Add NSView.window ownership resolution through the view hierarchy
 - [x] Detach and clear content-view responder links on replacement
-- [x] Expand the raw first-window selector slice to 60 entries
+- [x] Expand the raw first-window selector slice to 64 entries
 - [x] Confirm Tahoe NSView.window declaration with ipsw class-dump
-- [x] Compare cached partial framework against 60 selected raw encodings
+- [x] Compare cached partial framework against 64 selected raw encodings
 - [x] Classify desktop import overlap as direct, reexported, or missing
 - [x] Write a deterministic Dock/Finder import classification report
 - [x] Add a platform-neutral transactional window move operation
 - [x] Forward window movement through WindowServer and SkyLight adapters
 - [x] Host-test window move validation, failure, and adapter forwarding
 - [x] Add NSWindow frame and setFrameOrigin: implementation slice
+- [x] Add NSWindow point and rect screen conversion methods
+- [x] Add reversible host-tested window screen geometry transforms
+- [x] Verify Tahoe NSWindow screen conversion signatures with ipsw
+- [x] Add cross-window ownership transfer assertions to the first-window fixture
 - [ ] Cross-build the updated view ownership fixture with the PureDarwin SDK
 - [ ] Cross-build the NSWindow frame movement fixture with the PureDarwin SDK
 - [ ] Host-test content-view replacement and cross-window reparenting

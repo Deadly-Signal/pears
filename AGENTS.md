@@ -36,6 +36,7 @@
   desktop import surface are ready for the full acceptance run.
 - During an active ABI and first-window pass, advance at least five concise
   `todo.md` items and make a signed partial commit with gathered evidence.
+- Don't update this file unless user explicitly asks to.
 - You can use up to five `GPT-6 Luna` subagents to help on long implementations/audits. Use that exact model ID by default.
 - Add detailed reimplementation complemeteness progress bars with percentage to README.
 - Your code is MIT license. Always add the `SPDX-License-Identifier: MIT` to our own code header comments.
