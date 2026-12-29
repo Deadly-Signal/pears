@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+
+#import <AppKit/NSResponder.h>
+#import <Foundation/NSGeometry.h>
+
+@class NSArray<ObjectType>;
+
+// Initial geometry slice; this is not yet the complete AppKit interface.
+@interface NSView : NSResponder
+- (instancetype)initWithFrame:(NSRect)frame;
+@property (nonatomic, readonly) NSRect frame;
+@property (nonatomic, readonly) NSRect bounds;
+@property (nonatomic, readonly, weak) NSView *superview;
+@property (nonatomic, readonly, copy) NSArray<NSView *> *subviews;
+- (void)drawRect:(NSRect)dirtyRect;
+- (void)display;
+- (void)addSubview:(NSView *)view;
+- (void)removeFromSuperview;
+@end

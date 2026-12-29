@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: MIT
+#include "../src/window/ws_transport.h"
+#include "../src/window/event_router.h"
+#include "../src/window/key_dispatch.h"
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+struct ws_conn { int unused; };
+static struct ws_conn fake_connection;
+static ws_surface fake_pixels;
+static uint8_t pixel_bytes[80 * 40 * 4 + 16];
+static int released, removed, flushed, keyed, event_ready, event_type = WS_EV_KEY_DOWN;
+static int received;
+static void key_down(void *context, void *event)
+{
+    assert(context == &received);
+    assert(((PearsRoutedEvent *)event)->key_code == 12);
+    received++;
+}
+static void route_key(void *context, const PearsRoutedEvent *event)
+{
+    PearsKeyCallbacks callbacks = {key_down, NULL, NULL};
+    (void)pears_dispatch_key(event->type, context, (void *)event, &callbacks);
+}
+
+int ws_conn_id(ws_conn *connection) { return connection == &fake_connection ? 42 : -1; }
+int ws_surface_add(ws_conn *c, ws_win *w, uint32_t *sid)
+{ assert(c == &fake_connection && w->id == 9); *sid = 17; return 0; }
+int ws_surface_remove(ws_conn *c, ws_win *w, uint32_t sid)
+{ assert(c == &fake_connection && w->id == 9 && sid == 17); removed++; return 0; }
+int ws_cbuf_create(ws_conn *c, int w, int h, ws_cbuf *out)
+{
+    assert(c == &fake_connection && w == 80 && h == 40);
+    memset(out, 0, sizeof(*out));
+    out->id = 23;
+    fake_pixels = (ws_surface){.w = w, .h = h, .stride = sizeof(pixel_bytes) / 40,
+                               .px = pixel_bytes};
+    out->buf.cpu = &fake_pixels;
+    return 0;
+}
+int ws_cbuf_release(ws_conn *c, ws_cbuf *buffer)
+{
+    assert(c == &fake_connection && buffer->id == 23);
+    buffer->id = 0; // model ws_cbuf_release's destructive failure semantics
+    released++;
+    return -1;
+}
+int ws_surface_bind_buffer(ws_conn *c, ws_win *w, uint32_t sid, const ws_cbuf *b)
+{ assert(c == &fake_connection && w->id == 9 && sid == 17 && b->id == 23); return 0; }
+int ws_surface_flush(ws_conn *c, ws_win *w, uint32_t sid, const ws_rect *dirty)
+{ assert(c == &fake_connection && w->id == 9 && sid == 17 && !dirty); flushed++; return 0; }
+int ws_win_set_key(ws_conn *c, ws_win *w)
+{ assert(c == &fake_connection && w->id == 9); keyed++; return 0; }
+int ws_conn_next_pushed_event(ws_conn *c, int timeout, ws_event *out)
+{
+    assert(c == &fake_connection && timeout == 0);
+    if (!event_ready) return 0;
+    event_ready = 0;
+    *out = (ws_event){.type = event_type, .wid = 9, .key = 12};
+    return 1;
+}
+
+int main(void)
+{
+    PearsWSTransport transport;
+    pears_ws_transport_init(&transport, &fake_connection);
+    const PearsTransportOps *ops = pears_ws_transport_ops();
+    assert(ops && ops->connection_id(&transport) == 42);
+    PearsSurface surface = {0};
+    assert(pears_surface_create(&surface, ops, &transport, 42, 9, 80, 40) == 0);
+    assert(pears_ws_surface_pixel(&surface, 79, 39) ==
+           pixel_bytes + (size_t)39 * fake_pixels.stride + (size_t)79 * 4);
+    assert(pears_ws_surface_pixel(&surface, 80, 0) == NULL);
+    assert(pears_ws_surface_pixel(&surface, 0, 40) == NULL);
+    assert(pears_ws_surface_pixel(NULL, 0, 0) == NULL);
+    fake_pixels.stride = 1;
+    assert(pears_ws_surface_pixel(&surface, 0, 0) == NULL);
+    fake_pixels.stride = sizeof(pixel_bytes) / fake_pixels.h;
+    assert(pears_surface_flush(&surface) == 0 && flushed == 1);
+    assert(pears_transport_set_key(ops, &transport, 42, 9) == 0 && keyed == 1);
+    event_ready = 1;
+    PearsTransportEvent event = {0};
+    assert(pears_transport_poll(ops, &transport, 42, &event) == 1);
+    assert(event.window == 9 && event.type == 10 && event.key_code == 12);
+    PearsEventRouter *router = pears_event_router_create();
+    assert(router && pears_event_router_add(router, 9, route_key, &received));
+    PearsRoutedEvent routed = {event.window, event.type, event.key_code};
+    assert(pears_event_router_route(router, &routed) == 1 && received == 1);
+    event_ready = 1;
+    event_type = WS_EV_TRACK_ENTER; // Its raw value is 10, not a key-down.
+    assert(pears_transport_poll(ops, &transport, 42, &event) == 1);
+    assert(event.window == 9 && event.type == 0);
+    pears_event_router_destroy(router);
+    assert(pears_surface_destroy(&surface) == 0);
+    assert(released == 1 && removed == 1 && surface.ops == NULL);
+    puts("ws transport: PASS surface, mapped pixels, key, event, and destructive release");
+    return 0;
+}

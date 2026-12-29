@@ -128,6 +128,23 @@
 - [x] Check AppKit explicit reexport targets and pearOS smoke imports
 - [x] Compare nine first-window fixture declarations including categories
 - [x] Compare 14 fixture raw method encodings including local categories
+- [x] Load projected bootstrap framework and run original first-window fixture in pearOS
+- [x] Test repository-owned responder chain in an isolated guest
+- [x] Test initial NSView frame and bounds in an isolated guest
+- [ ] Guest-test NSView hierarchy
+- [ ] Implement NSView drawing and window integration
+- [x] Add host-tested WindowServer adapter and minimal NSWindow
+- [x] Host-test first-responder transition decisions
+- [x] Host-test key event dispatch selection
+- [ ] Runtime-test view display callbacks and key dispatch
+- [ ] Implement window coordinate conversion, drawing and focus
+- [ ] Connect server key focus and event delivery
+- [x] Host-test same-connection transport lifecycle contract
+- [x] Add same-connection ws_client surface and event provider
+- [x] Host-test mapped surface pixel access and event routing
+- [ ] Connect mapped pixels to view rendering and presentation
+- [ ] Guest-test application loop and server event delivery
+- [ ] Integrate standalone responder behavior with a repo-owned window
 - [x] Exercise existing pearOS AppKit smoke in a guest as a baseline
 - [ ] Pin the first-slice AppKit exports and Objective-C ABI
 - [ ] Verify framework loading and first-window behavior in a pearOS guest

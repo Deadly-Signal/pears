@@ -37,7 +37,7 @@ services for pearOS, targeting x86-64.
 | AppKit milestone | Verified gates | Next gate |
 |---|---|---|
 | Project setup | `██████████` 100% (3/3) | Complete |
-| ABI and first window | `██░░░░░░░░` 25% (1/4) | Pin first-slice exports and verify ABI compatibility |
+| ABI and first window | `████░░░░░░` 40% (2/5) | Pin first-slice exports and verify ABI compatibility |
 | Controls and documents | `░░░░░░░░░░` 0% (0/3) | Keyboard focus, controls, and accessibility |
 | Compatibility | `░░░░░░░░░░` 0% (0/3) | Archives, images, localization, and appearance |
 

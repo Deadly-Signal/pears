@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+: "${PEAROS_ROOT:?Set PEAROS_ROOT to the pearOS-XNU-Edition checkout}"
+: "${PEAROS_DARWIN_SDK:?Set PEAROS_DARWIN_SDK to the PureDarwin SDK root}"
+source "$PEAROS_ROOT/scripts/lib/darwin-toolchain.sh"
+cc=$(find_darwin_cc)
+ld=$(find_darwin_ld64)
+stage=${PEAROS_DARWIN_STAGE:-$PEAROS_ROOT/build/darwin/stage}
+out=${APPKIT_RESPONDER_OUT:-$root/build/responder}
+target=${APPKIT_MACOS_VERSION:-26.5}
+framework=$out/AppKit.framework
+binary=$framework/Versions/C/AppKit
+mkdir -p "$framework/Versions/C"
+
+compile=(--target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK"
+    -fobjc-arc -fblocks -Wall -Wextra -Werror -I"$root/include"
+    -I"$PEAROS_ROOT/third_party/pearOS-WindowServer/include"
+    -isystem "$stage/usr/include" -F"$stage/System/Library/Frameworks")
+skylight="$stage/System/Library/PrivateFrameworks/SkyLight.framework"
+link=(-arch x86_64 -platform_version macos "$target" "$target"
+    -syslibroot "$stage" -L"$stage/usr/lib" -L"$stage/usr/lib/system"
+    -lFoundation "$stage/usr/lib/libobjc.A.dylib" "$stage/usr/lib/libSystem.B.dylib")
+
+"$cc" "${compile[@]}" -c "$root/src/NSResponder.m" -o "$out/NSResponder.o"
+"$cc" "${compile[@]}" -c "$root/src/NSEvent.m" -o "$out/NSEvent.o"
+"$cc" "${compile[@]}" -c "$root/src/NSView.m" -o "$out/NSView.o"
+"$cc" "${compile[@]}" -c "$root/src/NSWindow.m" -o "$out/NSWindow.o"
+"$cc" "${compile[@]}" -c "$root/src/NSApplication.m" -o "$out/NSApplication.o"
+"$cc" "${compile[@]}" -c "$root/src/window/window_events.m" -o "$out/window_events.o"
+"$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
+    -Wall -Wextra -Werror -c "$root/src/window/window_backend.c" -o "$out/window_backend.o"
+"$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
+    -Wall -Wextra -Werror -c "$root/src/window/responder_transition.c" -o "$out/responder_transition.o"
+"$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
+    -Wall -Wextra -Werror -c "$root/src/window/key_dispatch.c" -o "$out/key_dispatch.o"
+"$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
+    -Wall -Wextra -Werror -c "$root/src/window/event_router.c" -o "$out/event_router.o"
+"$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
+    -Wall -Wextra -Werror -c "$root/src/window/window_transport.c" -o "$out/window_transport.o"
+"$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
+    -Wall -Wextra -Werror -I"$PEAROS_ROOT/third_party/pearOS-WindowServer/include" \
+    -c "$root/src/window/ws_window_backend.c" -o "$out/ws_window_backend.o"
+"$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
+    -Wall -Wextra -Werror -I"$PEAROS_ROOT/third_party/pearOS-WindowServer/include" \
+    -c "$root/src/window/ws_transport.c" -o "$out/ws_transport.o"
+"$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
+    -Wall -Wextra -Werror -I"$skylight/Headers" \
+    -c "$root/src/window/skylight_backend.c" -o "$out/skylight_backend.o"
+"$ld" "${link[@]}" -dylib -install_name /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit \
+    -compatibility_version 45.0.0 -current_version 2685.70.102 \
+    "$out/NSResponder.o" "$out/NSEvent.o" "$out/NSView.o" "$out/NSWindow.o" "$out/NSApplication.o" "$out/window_events.o" \
+    "$out/window_backend.o" "$out/responder_transition.o" "$out/key_dispatch.o" "$out/event_router.o" "$out/window_transport.o" "$out/ws_window_backend.o" "$out/ws_transport.o" \
+    "$out/skylight_backend.o" "$skylight/SkyLight" -o "$binary"
+"$cc" "${compile[@]}" -c "$root/tests/responder.m" -o "$out/responder.o"
+"$ld" "${link[@]}" "$out/responder.o" "$binary" \
+    -o "$out/pears-responder"
+"$cc" "${compile[@]}" -c "$root/tests/nsview_display.m" -o "$out/nsview_display.o"
+"$ld" "${link[@]}" "$out/nsview_display.o" "$binary" \
+    -o "$out/pears-view-display"
+printf 'Standalone responder fixture: %s/pears-responder\n' "$out"
