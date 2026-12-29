@@ -156,7 +156,8 @@ and export return nil, and Adobe RGB/DCI-P3 have documented approximations.
 panel or popover. `NSBezierPath` now stores paths as `CGPath`, supports a
 selected path-building and fill/stroke surface, and uses a scalar-record
 secure archive; other path conveniences remain absent. `NSSlider` clamps its
-numeric range but has no visual track, knob, or pointer/keyboard interaction.
+numeric range and draws a basic track and knob, but has no pointer or keyboard
+tracking.
 `NSTextField` stores inherited value and selected presentation properties but
 does not draw, layout, edit, or dispatch text input. `NSScrollView` stores
 selected flags and its document view, but does not provide `NSClipView` or
@@ -189,6 +190,37 @@ encodings report 101 matching encodings and zero mismatches. Finder import
 classification is 45 direct, 8 through the inspected UIFoundation reexport,
 and 26 absent (`temp/finder-desktop-imports-toolbar-pass.tsv`). Name overlap
 does not establish runtime binding or behavior. No guest was booted.
+
+### Alert and toolbar-item follow-up
+
+The exact artifact is
+`AppKit/build/abi-pass-desktop-followup/AppKit.framework/Versions/C/AppKit`
+(SHA-256
+`d380cfa449ff18aaa9519504a89f6f66d19b6a04cdb0165b86e142ab1d1c551b`).
+The new `NSAlert`, `NSMenuToolbarItem`, and `NSSearchToolbarItem` classes and
+fixtures were cross-built. `ipsw class-dump` of the repository binary confirms
+the `NSAlert` ivar tail ends at offset `0x138` (320-byte instance), while both
+toolbar subclasses end at `0x118` (280 bytes). The toolbar-item subclass fields
+that shadow inherited `_image`/`_title` use distinct internal ivar names at the
+same offsets, because Clang rejects duplicate inherited ivar names; reflective
+ivar-name parity is therefore not exact. Search-width property pairs currently
+share their Tahoe-declared backing slot.
+
+The alert stores message/informative text, buttons, help/delegate/accessory and
+suppression state. Attributed text preserves the attributed object while
+mirroring its string into the text field. It does not create or show a modal
+panel: `runModal` returns zero and sheet completion is immediate. The toolbar
+item classes expose selected menu and search state, but no toolbar controls,
+search field UI, or delegate validation flow. These results are link/static
+checks only.
+
+The exact-binary Finder audit now reports 48 direct, 8 reexported, and 23
+missing names (`temp/finder-desktop-imports-followup.tsv`). Raw comparison of
+the first-window slice remains 101 matching encodings with zero mismatches
+(`temp/abi-pass-desktop-followup-raw-final2/comparison.json`). Tahoe method
+encoding comparison for the newly implemented class methods found 87 matching
+entries and no non-generated mismatches; one generated `NSAlert .cxx_destruct`
+entry is not in the reference method list. No guest was booted.
 
 The Tahoe extracted image UUID is `54773882-E518-35C0-83BE-78779C3D0940`.
 The surveyed pearOS stage image UUID is `4C4C4445-5555-3144-A160-098B690D322D`;

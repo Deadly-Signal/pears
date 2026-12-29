@@ -218,6 +218,12 @@ drawing, and slider track/knob drawing are also cross-built. The exact-binary
 Finder import overlap is 45 direct, 8 reexported, and 26 absent; this is static
 classification, not runtime binding or behavior. No guest boot is part of this
 pass.
+This static Finder slice adds basic `NSAlert` state and the
+`NSMenuToolbarItem`/`NSSearchToolbarItem` subclasses. The new alert API does not
+present a window, and toolbar item state is not rendered or delegate-validated.
+Exact-binary Finder overlap is now 48 direct, 8 reexported, and 23 missing;
+the 101 first-window encoding comparison remains clean. Runtime acceptance is
+still deferred.
 
 ## Build and track from the repository root
 

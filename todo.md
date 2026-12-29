@@ -305,6 +305,24 @@
 - [x] Refresh 101 first-window encodings against the exact toolbar-pass binary
 - [x] Refresh Finder imports to 45 direct, 8 reexported, and 26 missing
 - [x] Update ABI evidence, implementation limits, and AppKit source LOC
+- [x] Dump Tahoe alert and specialized toolbar-item declarations with ipsw
+- [x] Preserve NSAlert's 320-byte, 39-ivar layout
+- [x] Implement NSAlert text and attributed-text state
+- [x] Implement NSAlert error and formatted-message factories
+- [x] Implement NSAlert button creation and ordered button collection
+- [x] Implement NSAlert help, delegate, accessory, and suppression state
+- [x] Document NSAlert modal presentation as unimplemented
+- [x] Preserve NSMenuToolbarItem's 280-byte subclass layout
+- [x] Implement NSMenuToolbarItem menu, indicator, title, and action state
+- [x] Preserve NSSearchToolbarItem's 280-byte subclass layout
+- [x] Implement search-item text, placeholder, widths, edit, and cancel state
+- [x] Document toolbar subclass ivar-name and shared-width limitations
+- [x] Add alert and specialized-toolbar cross-link fixtures
+- [x] Integrate new alert and toolbar-item source files into the framework
+- [x] Cross-build the alert and toolbar-item fixtures against AppKit
+- [x] Verify 87 selected new method encodings against Tahoe
+- [x] Refresh first-window comparison and Finder imports to 48/8/23
+- [x] Update ABI evidence, README LOC, and desktop/runtime limitations
 - [ ] Add real text layout/editing and visual slider implementation
 - [ ] Implement NSClipView-backed scroll geometry and input
 - [ ] Guest-run these fixtures after first-window desktop readiness
