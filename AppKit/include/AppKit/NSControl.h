@@ -50,5 +50,6 @@
 @property (nonatomic, copy) id objectValue;
 @property (nonatomic, copy) NSString *stringValue;
 - (void)performClick:(id)sender;
+- (void)mouseDown:(id)event;
 - (BOOL)sendAction:(SEL)action to:(id)target;
 @end

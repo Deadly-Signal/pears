@@ -290,6 +290,21 @@
 - [x] Refresh Finder classification to 42 direct, 8 reexported, 29 missing
 - [x] Recheck all 101 first-window raw encodings on the new framework binary
 - [x] Update framework evidence, limitations, and AppKit source LOC
+- [x] Inspect Tahoe NSToolbar, NSToolbarItem, and group declarations with ipsw
+- [x] Preserve NSToolbar 144-byte layout and 17 Tahoe ivars
+- [x] Preserve NSToolbarItem 224-byte layout and 25 Tahoe ivars
+- [x] Preserve NSToolbarItemGroup 292-byte size and nine extra Tahoe ivars
+- [x] Implement toolbar identifiers, lists, insertion, and removal
+- [x] Implement toolbar item labels, image, view, tag, enabled, target, and action
+- [x] Implement toolbar group subitems, ownership, and selection
+- [x] Add and cross-link a toolbar state fixture
+- [x] Add enabled-control mouse-down action dispatch
+- [x] Add basic NSControl background and border drawing
+- [x] Add guarded NSSlider track and knob drawing
+- [x] Cross-build the first-window fixture with toolbar/control additions
+- [x] Refresh 101 first-window encodings against the exact toolbar-pass binary
+- [x] Refresh Finder imports to 45 direct, 8 reexported, and 26 missing
+- [x] Update ABI evidence, implementation limits, and AppKit source LOC
 - [ ] Add real text layout/editing and visual slider implementation
 - [ ] Implement NSClipView-backed scroll geometry and input
 - [ ] Guest-run these fixtures after first-window desktop readiness

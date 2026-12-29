@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSControl.h>
+#import <AppKit/NSColor.h>
+#import <AppKit/NSGraphics.h>
+#import <AppKit/NSGraphicsContext.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSMapTable.h>
 #import <Foundation/NSNumber.h>
@@ -127,6 +130,51 @@ static NSMutableDictionary *PearsControlStorage(NSControl *control, BOOL create)
     (void)sender;
     if (self.isEnabled)
         (void)[self sendAction:self.action to:self.target];
+}
+
+- (void)drawRect:(NSRect)dirtyRect
+{
+    (void)dirtyRect;
+    if ([NSGraphicsContext currentContext].CGContext == NULL)
+        return;
+
+    NSRect bounds = self.bounds;
+    BOOL paintsBackground = YES;
+    id backgroundColor = nil;
+    SEL drawsBackgroundSelector = @selector(drawsBackground);
+    if ([self respondsToSelector:drawsBackgroundSelector]) {
+        BOOL (*getDrawsBackground)(id, SEL) =
+            (BOOL (*)(id, SEL))objc_msgSend;
+        paintsBackground = getDrawsBackground(self, drawsBackgroundSelector);
+        SEL backgroundColorSelector = @selector(backgroundColor);
+        if ([self respondsToSelector:backgroundColorSelector]) {
+            id (*getBackgroundColor)(id, SEL) = (id (*)(id, SEL))objc_msgSend;
+            backgroundColor = getBackgroundColor(self, backgroundColorSelector);
+        }
+    }
+    if (paintsBackground) {
+        if ([backgroundColor respondsToSelector:@selector(setFill)])
+            [backgroundColor setFill];
+        else
+            [[NSColor controlBackgroundColor] setFill];
+        NSRectFill(bounds);
+    }
+
+    SEL borderedSelector = @selector(isBordered);
+    if ([self respondsToSelector:borderedSelector]) {
+        BOOL (*getBordered)(id, SEL) = (BOOL (*)(id, SEL))objc_msgSend;
+        if (getBordered(self, borderedSelector)) {
+            [[NSColor grayColor] setStroke];
+            NSFrameRect(bounds);
+        }
+    }
+}
+
+- (void)mouseDown:(id)event
+{
+    // The current event loop does not expose a tracking sequence, so dispatch
+    // the control's normal action on the initial press.
+    [self performClick:event];
 }
 
 - (BOOL)sendAction:(SEL)action to:(id)target

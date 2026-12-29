@@ -41,7 +41,12 @@ int main(void)
     if (target.calls != 1)
         return 4;
 
+    [button mouseDown:nil];
+    if (target.calls != 2)
+        return 5;
+
     button.enabled = NO;
     [button performClick:nil];
-    return target.calls == 1 ? 0 : 5;
+    [button mouseDown:nil];
+    return target.calls == 2 ? 0 : 6;
 }

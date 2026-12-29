@@ -165,6 +165,31 @@ unstyled and `NSImage` supports only solid-color fills. Do not boot: these
 fixtures are link-only, and desktop/runtime/visible-window acceptance remains
 open.
 
+### Toolbar and first-window follow-up
+
+The exact target binary for this pass is
+`AppKit/build/abi-pass-toolbar-firstwindow/AppKit.framework/Versions/C/AppKit`
+(SHA-256
+`1bbdbfc4a2f1eb80e66ffd340f9cd7615d029433adf18f62140c24241d178266`).
+It was cross-built with the PureDarwin 26.5 SDK; cached Tahoe UIFoundation
+served only as a link-time reexport input. Tahoe schema 9 and
+`ipsw class-dump` report `NSToolbar` at 144 bytes with 17 ivars,
+`NSToolbarItem` at 224 bytes with 25 ivars, and `NSToolbarItemGroup` at
+292 bytes with nine additional ivars. The implementation covers identifier
+arrays, insertion/removal, item ownership and state, and group subitems and
+selection. Customization, delegate-driven creation/validation, and toolbar
+rendering are not implemented.
+
+The control slice dispatches `mouseDown:` to enabled control actions.
+`NSControl` draws a basic background and optional border. `NSSlider` draws a
+track and value-positioned knob with dirty-rect clipping and finite-geometry
+guards, but has no pointer or keyboard tracking. Fixtures are cross-link
+checks only. Against this exact binary, the 101 selected first-window raw
+encodings report 101 matching encodings and zero mismatches. Finder import
+classification is 45 direct, 8 through the inspected UIFoundation reexport,
+and 26 absent (`temp/finder-desktop-imports-toolbar-pass.tsv`). Name overlap
+does not establish runtime binding or behavior. No guest was booted.
+
 The Tahoe extracted image UUID is `54773882-E518-35C0-83BE-78779C3D0940`.
 The surveyed pearOS stage image UUID is `4C4C4445-5555-3144-A160-098B690D322D`;
 its contents and UUID can change when that sibling project is rebuilt.

@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSSlider.h>
+#import <AppKit/NSColor.h>
+#import <AppKit/NSGraphicsContext.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
+#include <math.h>
 
 static char PearsSliderStorageKey;
 
@@ -106,6 +109,75 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
 - (void)setSliderType:(unsigned long long)value
 {
     PearsSliderStorage(self, YES)[@"sliderType"] = @(value);
+}
+
+- (void)drawRect:(NSRect)dirtyRect
+{
+    NSRect bounds = self.bounds;
+    if (!isfinite(bounds.origin.x) || !isfinite(bounds.origin.y) ||
+        !isfinite(bounds.size.width) || !isfinite(bounds.size.height) ||
+        !isfinite(dirtyRect.origin.x) || !isfinite(dirtyRect.origin.y) ||
+        !isfinite(dirtyRect.size.width) || !isfinite(dirtyRect.size.height) ||
+        bounds.size.width <= 0.0 || bounds.size.height <= 0.0 ||
+        dirtyRect.size.width <= 0.0 || dirtyRect.size.height <= 0.0)
+        return;
+
+    NSGraphicsContext *graphics = [NSGraphicsContext currentContext];
+    CGContextRef context = graphics.CGContext;
+    if (context == NULL)
+        return;
+
+    CGContextSaveGState(context);
+    CGContextClipToRect(context, CGRectMake(dirtyRect.origin.x,
+        dirtyRect.origin.y, dirtyRect.size.width, dirtyRect.size.height));
+
+    double minimum = self.minimumValue;
+    double maximum = self.maximumValue;
+    double value = self.value;
+    double fraction = 0.5;
+    if (isfinite(minimum) && isfinite(maximum) && isfinite(value) &&
+        maximum > minimum) {
+        fraction = (value - minimum) / (maximum - minimum);
+        if (!isfinite(fraction))
+            fraction = value <= minimum ? 0.0 : 1.0;
+        if (fraction < 0.0)
+            fraction = 0.0;
+        else if (fraction > 1.0)
+            fraction = 1.0;
+    }
+
+    double width = bounds.size.width;
+    double height = bounds.size.height;
+    double x = bounds.origin.x;
+    double y = bounds.origin.y;
+    double knobDiameter = fmin(12.0, fmin(width, height) * 0.65);
+    NSRect track;
+    NSRect knob;
+    if (self.isVertical) {
+        double trackWidth = fmin(4.0, width);
+        track = NSMakeRect(x + (width - trackWidth) * 0.5,
+                           y + knobDiameter * 0.5,
+                           trackWidth, fmax(0.0, height - knobDiameter));
+        knob = NSMakeRect(x + (width - knobDiameter) * 0.5,
+                          y + fraction * fmax(0.0, height - knobDiameter),
+                          knobDiameter, knobDiameter);
+    } else {
+        double trackHeight = fmin(4.0, height);
+        track = NSMakeRect(x + knobDiameter * 0.5,
+                           y + (height - trackHeight) * 0.5,
+                           fmax(0.0, width - knobDiameter), trackHeight);
+        knob = NSMakeRect(x + fraction * fmax(0.0, width - knobDiameter),
+                          y + (height - knobDiameter) * 0.5,
+                          knobDiameter, knobDiameter);
+    }
+
+    [[NSColor grayColor] setFill];
+    CGContextFillRect(context, CGRectMake(track.origin.x, track.origin.y,
+        track.size.width, track.size.height));
+    [[NSColor controlTextColor] setFill];
+    CGContextFillRect(context, CGRectMake(knob.origin.x, knob.origin.y,
+        knob.size.width, knob.size.height));
+    CGContextRestoreGState(context);
 }
 
 @end

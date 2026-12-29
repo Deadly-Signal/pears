@@ -211,6 +211,14 @@ changing the system image. Project setup does not install an AppKit binary.
   screenshot of the rendered fixture. Capture first-window time and input
   latency before adding controls so later changes have a comparison.
 
+The latest toolbar pass adds `NSToolbar`, `NSToolbarItem`, and
+`NSToolbarItemGroup` against Tahoe schema-9 layouts and includes a cross-link
+fixture. Basic control mouse-down action dispatch, control background/border
+drawing, and slider track/knob drawing are also cross-built. The exact-binary
+Finder import overlap is 45 direct, 8 reexported, and 26 absent; this is static
+classification, not runtime binding or behavior. No guest boot is part of this
+pass.
+
 ## Build and track from the repository root
 
 ```sh

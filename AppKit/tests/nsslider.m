@@ -21,6 +21,9 @@ int main(void)
     PearsSliderTarget *target = [[PearsSliderTarget alloc] init];
     if (slider == nil)
         return 1;
+    // Surface/link check only; this fixture does not claim rendering compatibility.
+    if (![slider respondsToSelector:@selector(drawRect:)])
+        return 5;
 
     slider.minimumValue = -2.0;
     slider.maximumValue = 8.0;
