@@ -143,8 +143,8 @@ has superclass `NSResponder` and 43 ivars, starting with `_keyWindow` at offset
 32. Superclass names are resolved only when the superclass occurs in the same
 class list; null names for other superclasses mean unresolved, not absent.
 Class, metaclass and ivar metadata must be file-backed in the extracted image.
-Protocols, properties and categories are not yet decoded by this class
-inventory; pointers are retained for cache-aware analysis.
+Protocols, properties and categories are not yet included in this class
+inventory; pointers are retained for separate cache-aware analysis.
 
 ### Method lists
 
@@ -219,6 +219,32 @@ protocol graph has 13 distinct records, including `NSObject`.
 including `numberOfRowsInTableView:`. The input protocol section has repeated
 references: do not equate its 244 entries with 244 distinct protocols.
 
+### Categories
+
+```sh
+python3 tools/objc-list/categories.py <cache-main> --image <extracted-image> [--class <name>]
+```
+
+The decoder reads category section pointers from the extracted image and
+category, class, method, protocol and property records from the cache and
+subcaches. It records both regular and non-lazy section membership without
+double-counting a record that appears in both. The image-info `0x40` flag
+determines whether category records contain a class-properties field; absent
+fields are reported as null, not an empty list. `__objc_catlist2` entries are
+marked as Swift-stub targets, whose class names are not yet decoded. A null
+target class is preserved as null.
+
+Build 25G229 AppKit has 68 distinct category records, with one also in the
+non-lazy list. The image reports dyld category optimization, so these cached
+records can represent optimized category contributions rather than the
+original source-level category boundaries. The records contain 373 instance
+and 110 class method entries, 18 protocol references, and 66 instance property
+entries. `NSPointerArray`'s `AppKit` category includes
+`movePointerAtIndex:toIndex:` at `0x7ff807192d10`. The target classes
+`NSDiffableDataSourceSnapshot`, `TIInputContextHistory`, and
+`NSCollectionLayoutItem` reside at subcache addresses. Static category metadata
+does not establish which categories are active in a running process.
+
 Layout interpretation was cross-checked against Apple's open-source
 [`objc4`](https://github.com/apple-oss-distributions/objc4) runtime and
 [`dyld`](https://github.com/apple-oss-distributions/dyld) source; neither is
@@ -237,6 +263,7 @@ python3 tests/test_objc_inventory.py
 python3 tests/test_objc_methods.py
 python3 tests/test_objc_images.py
 python3 tests/test_objc_metadata.py
+python3 tests/test_objc_categories.py
 ```
 
 The method tests use synthetic split caches by default. To additionally check
@@ -250,3 +277,5 @@ The image-index mapper took 42.17 s and 13,016 KiB peak RSS on the same FUSE
 mount. Its synthetic and Tahoe integration tests took 41.92 s and 17,488 KiB.
 The protocol/property synthetic and Tahoe integration tests took 44.24 s and
 62,676 KiB, including loading the extracted image and opening the cache set.
+The category decoder took 40.68 s and 49,492 KiB; its synthetic and Tahoe
+integration tests took 42.54 s and 53,516 KiB on the same FUSE mount.

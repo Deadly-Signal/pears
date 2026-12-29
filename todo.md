@@ -10,7 +10,8 @@
 - [x] Decode Objective-C method lists across subcaches
 - [x] Map Objective-C header-info image indices across subcaches
 - [x] Decode Objective-C protocols and properties across subcaches
-- [ ] Decode Objective-C categories across subcaches
+- [x] Decode Objective-C categories across subcaches
+- [ ] Resolve Swift-stub category target names
 - [ ] Integrate method output with the full Objective-C inventory
 - [ ] Extract dyld shared cache map/symbol metadata for AppKit
 - [ ] Set up AppKit build/tests
