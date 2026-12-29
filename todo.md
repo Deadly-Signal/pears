@@ -272,4 +272,24 @@
 - [x] Recheck all 101 first-window encodings on the latest binary
 - [x] Update desktop limitations, ABI evidence, and source LOC
 - [ ] Guest-run color-space, color-well, and BezierPath behavior fixtures
-- [ ] Implement the remaining 32 Finder import names
+- [ ] Implement the remaining 29 Finder import names
+- [x] Use ipsw and Tahoe schema 9 to verify NSSlider, NSTextField, and NSScrollView
+- [x] Preserve NSSlider's 616-byte size and two ivar offsets
+- [x] Implement NSSlider range-clamped value, bounds, direction, and target/action state
+- [x] Add NSSlider cross-link and state fixture
+- [x] Preserve NSTextField's 800-byte size and 31 Tahoe ivars
+- [x] Implement NSTextField value, placeholder, edit/select, appearance, and alignment state
+- [x] Add NSTextField cross-link and inherited value fixture
+- [x] Preserve NSScrollView's 1167-byte size and 91 Tahoe ivars
+- [x] Implement NSScrollView document, scroller, autohide, and border state
+- [x] Keep NSScrollView document state out of unrelated ABI ivars
+- [x] Document missing NSClipView and unimplemented scrolling behavior
+- [x] Integrate three new classes and fixtures into the PureDarwin build
+- [x] Cross-build all three fixtures against the repository AppKit install name
+- [x] Verify 229 implemented method encodings against Tahoe schema 9
+- [x] Refresh Finder classification to 42 direct, 8 reexported, 29 missing
+- [x] Recheck all 101 first-window raw encodings on the new framework binary
+- [x] Update framework evidence, limitations, and AppKit source LOC
+- [ ] Add real text layout/editing and visual slider implementation
+- [ ] Implement NSClipView-backed scroll geometry and input
+- [ ] Guest-run these fixtures after first-window desktop readiness

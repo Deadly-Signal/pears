@@ -117,28 +117,32 @@ the selected controls, menu, and image implementations were linked.
 ### Selected Finder desktop surface
 
 The latest repository binary is
-`AppKit/build/abi-pass-color-path/AppKit.framework/Versions/C/AppKit`
+`AppKit/build/abi-pass-next-three/AppKit.framework/Versions/C/AppKit`
 (SHA-256
-`8928569f2d0cb7184719d4ead8930cfc89aed73de95df6b8cd7dc664a30611db`).
+`c430a2cebbb9d6a3cfbc6cdd8d90e9e8c13320bea9a475d0c3e711a398dea718`).
 The cross-build now links `NSControl`, `NSButton`, `NSMenu`, `NSMenuItem`,
 `NSImage`, `NSImageView`, `NSBox`, `NSColorSpace`, `NSColorWell`, and
-`NSBezierPath`, and produces separate fixtures for controls, menus, images,
-boxes, color spaces, color wells, and Bezier paths. They are cross-link
-fixtures, not runtime tests.
+`NSBezierPath`, `NSSlider`, `NSTextField`, and `NSScrollView`, and produces
+separate fixtures for controls, menus, images, boxes, color spaces, color
+wells, Bezier paths, sliders, text fields, and scroll views. They are
+cross-link fixtures, not runtime tests.
 
 Tahoe schema 9 and `ipsw class-dump` confirm selected method declarations and
 layouts for all three new classes: `NSColorSpace` is 40 bytes with four ivars,
 `NSColorWell` is 688 bytes with 16 ivars, and `NSBezierPath` fields end at
 offset 76 (80-byte aligned allocation). The source preserves those offsets.
-All 177 implemented non-generated methods across ten classes match raw Tahoe
-encodings in both directions; see
-`temp/finder-desktop-{reference,target}-color-path.tsv`. The 101 first-window
+The added classes match Tahoe schema-9 instance sizes and ivar tails: NSSlider
+is 616 bytes with its two fields at 600/608; NSTextField is 800 bytes with 31
+fields spanning offsets 600–792; NSScrollView is 1167 bytes with 91 fields
+spanning offsets 536–1166. All 229 implemented non-generated methods across
+thirteen classes match Tahoe raw encodings; the target method set is a subset
+of the reference, with zero unmatched methods. See
+`temp/finder-desktop-{reference,target}-next-three.tsv`. The 101 first-window
 selector comparison matches with zero mismatches in
-`temp/abi-pass-color-path-window-raw-final/comparison.json`. The exact-binary
-Finder audit finds 39 direct imports, eight via the inspected UIFoundation
-reexport, and 32 missing
-(`temp/finder-desktop-imports-color-path.tsv`). This is static name and
-encoding evidence, not runtime compatibility.
+`temp/abi-pass-next-three-window-final/comparison.json`. The exact-binary
+Finder audit finds 42 direct imports, eight via the inspected UIFoundation
+reexport, and 29 missing (`temp/finder-desktop-imports-next-three.tsv`). This
+is static name and encoding evidence, not runtime compatibility.
 
 The menu slice now has title/tag/represented-object/submenu/target lookup,
 indexed removal, direct action and string key-equivalent dispatch, plus
@@ -151,7 +155,12 @@ and export return nil, and Adobe RGB/DCI-P3 have documented approximations.
 `NSColorWell` stores color and state but does not present the system color
 panel or popover. `NSBezierPath` now stores paths as `CGPath`, supports a
 selected path-building and fill/stroke surface, and uses a scalar-record
-secure archive; other path conveniences remain absent. Buttons remain
+secure archive; other path conveniences remain absent. `NSSlider` clamps its
+numeric range but has no visual track, knob, or pointer/keyboard interaction.
+`NSTextField` stores inherited value and selected presentation properties but
+does not draw, layout, edit, or dispatch text input. `NSScrollView` stores
+selected flags and its document view, but does not provide `NSClipView` or
+actual scrolling; its visible rect is the document bounds. Buttons remain
 unstyled and `NSImage` supports only solid-color fills. Do not boot: these
 fixtures are link-only, and desktop/runtime/visible-window acceptance remains
 open.

@@ -149,17 +149,19 @@ static checks do not establish selector behavior or a visible desktop.
 
 The repository-built desktop pass now includes `NSControl`, `NSButton`,
 `NSMenu`, `NSMenuItem`, `NSImage`, `NSImageView`, `NSBox`, `NSColorSpace`,
-`NSColorWell`, and `NSBezierPath`, plus cross-link fixtures for selected
-control, menu, image, color-space, color-well, and path surfaces.
+`NSColorWell`, `NSBezierPath`, `NSSlider`, `NSTextField`, and `NSScrollView`,
+plus cross-link fixtures for selected control, menu, image, color-space,
+color-well, path, slider, text-field, and scroll-view surfaces.
 `NSView setNeedsDisplay:` is a synchronous redraw in this provisional renderer.
-Using the exact rebuilt binary, 39 of 79 Finder import overlaps are direct,
-eight are reached through the inspected UIFoundation reexport, and 32 remain
-missing. All 177 implemented non-destructor methods across these ten classes
-match Tahoe schema 9 raw encodings; both sorted sets are identical. See
+Using the exact rebuilt binary, 42 of 79 Finder import overlaps are direct,
+eight are reached through the inspected UIFoundation reexport, and 29 remain
+missing. All 229 implemented non-destructor methods across these thirteen
+classes match Tahoe schema 9 raw encodings. See
 [the current ABI evidence](first-window-abi.md). Fixtures are cross-linked,
-not executed. Buttons and boxes are not rendered, menus are not presented,
-key equivalents ignore modifiers, NSColorSpace ICC profiles are unsupported,
-and visual controls remain provisional; this is not desktop readiness.
+not executed. Buttons, boxes, sliders, and text fields are not rendered,
+menus are not presented, key equivalents ignore modifiers, NSColorSpace ICC
+profiles are unsupported, and NSScrollView has no clip-view scrolling
+implementation; this is not desktop readiness.
 implement accessibility element behavior. `ipsw dyld symaddr` and the
 extracted Tahoe AppKit export table both confirm the two symbol names.
 

@@ -68,6 +68,9 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/NSColorSpace.m" -o "$out/NSColorSpace.o"
 "$cc" "${compile[@]}" -c "$root/src/NSColorWell.m" -o "$out/NSColorWell.o"
 "$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/NSBezierPath.m" -o "$out/NSBezierPath.o"
+"$cc" "${compile[@]}" -c "$root/src/NSSlider.m" -o "$out/NSSlider.o"
+"$cc" "${compile[@]}" -c "$root/src/NSTextField.m" -o "$out/NSTextField.o"
+"$cc" "${compile[@]}" -c "$root/src/NSScrollView.m" -o "$out/NSScrollView.o"
 "$cc" "${compile[@]}" -c "$root/src/window/window_events.m" -o "$out/window_events.o"
 "$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/window/view_render.m" -o "$out/view_render.o"
 "$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
@@ -103,7 +106,7 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$ld" "${link[@]}" -dylib -install_name /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit \
     -compatibility_version 45.0.0 -current_version 2685.70.102 \
     -reexport_framework UIFoundation \
-      "$out/NSResponder.o" "$out/NSEvent.o" "$out/NSView.o" "$out/NSWindow.o" "$out/NSGraphicsContext.o" "$out/NSGraphics.o" "$out/NSColor.o" "$out/NSApplication.o" "$out/NSScreen.o" "$out/NSPanel.o" "$out/NSViewController.o" "$out/NSDesktopConstants.o" "$out/NSAccessibility.o" "$out/NSAccessibilityElement.o" "$out/NSControl.o" "$out/NSButton.o" "$out/NSMenu.o" "$out/NSMenuItem.o" "$out/NSImage.o" "$out/NSImageView.o" "$out/NSBox.o" "$out/NSColorSpace.o" "$out/NSColorWell.o" "$out/NSBezierPath.o" "$out/window_events.o" \
+       "$out/NSResponder.o" "$out/NSEvent.o" "$out/NSView.o" "$out/NSWindow.o" "$out/NSGraphicsContext.o" "$out/NSGraphics.o" "$out/NSColor.o" "$out/NSApplication.o" "$out/NSScreen.o" "$out/NSPanel.o" "$out/NSViewController.o" "$out/NSDesktopConstants.o" "$out/NSAccessibility.o" "$out/NSAccessibilityElement.o" "$out/NSControl.o" "$out/NSButton.o" "$out/NSMenu.o" "$out/NSMenuItem.o" "$out/NSImage.o" "$out/NSImageView.o" "$out/NSBox.o" "$out/NSColorSpace.o" "$out/NSColorWell.o" "$out/NSBezierPath.o" "$out/NSSlider.o" "$out/NSTextField.o" "$out/NSScrollView.o" "$out/window_events.o" \
     "$out/window_backend.o" "$out/responder_transition.o" "$out/key_dispatch.o" "$out/event_router.o" "$out/window_transport.o" "$out/ws_window_backend.o" "$out/ws_transport.o" \
     "$out/event_geometry.o" "$out/window_geometry.o" "$out/bitmap_draw.o" "$out/view_draw.o" "$out/view_coordinates.o" "$out/view_render.o" "$out/skylight_backend.o" "$skylight/SkyLight" "$stage/usr/lib/libCoreGraphics.dylib" -o "$binary"
 "$host_cc" -std=c11 -O2 -Wall -Wextra -Werror \
@@ -194,6 +197,18 @@ grep -Fq '_NSRectFillUsingOperation' <<< "$symbols"
     "$stage/usr/lib/libCoreGraphics.dylib" -o "$out/pears-bezier-path"
 "$objdump" --macho --dylibs-used "$out/pears-bezier-path" |
     grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
+"$cc" "${compile[@]}" -c "$root/tests/nsslider.m" -o "$out/nsslider.o"
+"$ld" "${link[@]}" "$out/nsslider.o" "$binary" -o "$out/pears-nsslider"
+"$objdump" --macho --dylibs-used "$out/pears-nsslider" |
+    grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
+"$cc" "${compile[@]}" -c "$root/tests/nstextfield.m" -o "$out/nstextfield.o"
+"$ld" "${link[@]}" "$out/nstextfield.o" "$binary" -o "$out/pears-nstextfield"
+"$objdump" --macho --dylibs-used "$out/pears-nstextfield" |
+    grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
+"$cc" "${compile[@]}" -c "$root/tests/nsscrollview.m" -o "$out/nsscrollview.o"
+"$ld" "${link[@]}" "$out/nsscrollview.o" "$binary" -o "$out/pears-nsscrollview"
+"$objdump" --macho --dylibs-used "$out/pears-nsscrollview" |
+    grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
 "$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
     -Wall -Wextra -Werror -c "$root/src/identity.c" -o "$out/identity.o"
 "$cc" "${compile[@]}" -c "$root/tests/first-window.m" -o "$out/first-window.o"
@@ -216,4 +231,7 @@ printf 'Box fixture: %s/pears-nsbox\n' "$out"
 printf 'Color-space fixture: %s/pears-nscolorspace\n' "$out"
 printf 'Color-well fixture: %s/pears-nscolorwell\n' "$out"
 printf 'Bezier-path fixture: %s/pears-bezier-path\n' "$out"
+printf 'Slider fixture: %s/pears-nsslider\n' "$out"
+printf 'Text-field fixture: %s/pears-nstextfield\n' "$out"
+printf 'Scroll-view fixture: %s/pears-nsscrollview\n' "$out"
 printf 'First-window acceptance fixture: %s/pears-first-window\n' "$out"

@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+
+#import <AppKit/NSView.h>
+
+@class NSClipView;
+@class NSScroller;
+@class NSRulerView;
+@class _NSScrollViewLayoutHelper;
+@class NSScrollingBehavior;
+@class NSScrollerImpPair;
+@class NSGestureRecognizer;
+@class _NSScrollViewFloatingSubviewsContainerView;
+@class _NSScrollViewFloatingDebugView;
+@class _NSScrollViewRulerLineView;
+@class _NSScrollViewMoreContentIndicatorView;
+@class _NSScrollViewContentBackgroundView;
+@class NSScrollViewMirrorView;
+@class _NSDrawingHandlerView;
+@class NSHashTable;
+@class NSString;
+@class NSScrollPocket;
+@class NSMutableDictionary;
+@class NSAppearance;
+@class NSColor;
+@protocol NSScrollViewDelegate;
+
+typedef NS_ENUM(NSUInteger, NSBorderType) {
+    NSNoBorder = 0,
+    NSLineBorder = 1,
+    NSBezelBorder = 2,
+    NSGrooveBorder = 3
+};
+
+// Tahoe 26.7 instance storage. Keep declarations in schema order: clients
+// depend on the inherited NSView layout and these offsets.
+@interface NSScrollView : NSView {
+@private
+    NSClipView *_contentView;
+    NSClipView *_headerClipView;
+    struct {
+        unsigned int reserved0:5;
+        unsigned int findBarPosition:2;
+        unsigned int predominantAxisScrolling:1;
+        unsigned int hContentElasticity:2;
+        unsigned int vContentElasticity:2;
+        unsigned int reserved1:1;
+        unsigned int findBarVisible:1;
+        unsigned int autoforwardsScrollWheelEvents:1;
+        unsigned int autohidesScrollers:1;
+        unsigned int reserved2:2;
+        unsigned int skipRemoveSuperviewCheck:1;
+        unsigned int reserved3:1;
+        unsigned int needsTile:1;
+        unsigned int hasVerticalRuler:1;
+        unsigned int hasHorizontalRuler:1;
+        unsigned int showRulers:1;
+        unsigned int reserved4:1;
+        unsigned int borderType:2;
+        unsigned int noDynamicScrolling:1;
+        unsigned int hScrollerStatus:1;
+        unsigned int vScrollerStatus:1;
+        unsigned int hScrollerRequired:1;
+        unsigned int vScrollerRequired:1;
+    } _sFlags;
+    NSScroller *_vScroller, *_hScroller;
+    NSView *_cornerView;
+    id _extraIvars;
+    NSRulerView *_horizontalRuler, *_verticalRuler;
+    double _hPageAmt, _vPageAmt, _hLineAmt, _vLineAmt;
+    double _hThumbDestination, _vThumbDestination;
+    struct { double top, left, bottom, right; } _contentInsets, _scrollerInsets;
+    _NSScrollViewLayoutHelper *_baseContentAreaLayout;
+    NSView *_findBarView;
+    NSScrollingBehavior *_scrollingBehavior;
+    NSScrollerImpPair *_scrollerImpPair;
+    double _effectiveMagnification, _magnification, _minMagnification;
+    double _maxMagnification, _magnificationLock;
+    NSPoint _lastSmartMagnificationLocation;
+    NSRect _lastSmartMagnificationRect;
+    NSPoint _magnificationAnchorPoint;
+    NSScrollView *_synchronizedSiblingHorizontal, *_synchronizedSiblingVertical;
+    id<NSScrollViewDelegate> _delegate;
+    NSArray *_pageAlignmentsHorizontal, *_pageAlignmentsVertical;
+    _NSScrollViewFloatingSubviewsContainerView *_floatingSubviewsHorizontalContainer;
+    _NSScrollViewFloatingSubviewsContainerView *_floatingSubviewsVerticalContainer;
+    _NSScrollViewFloatingDebugView *_floatingDebugView;
+    _NSScrollViewRulerLineView *_currentRulerLineView;
+    id _mouseDownMonitor;
+    NSSize _decelerationRate;
+    _NSScrollViewMoreContentIndicatorView *_moreLeftContentIndicator;
+    _NSScrollViewMoreContentIndicatorView *_moreRightContentIndicator;
+    _NSScrollViewMoreContentIndicatorView *_topShadowView;
+    _NSScrollViewMoreContentIndicatorView *_bottomShadowView;
+    NSGestureRecognizer *_panGestureRecognizer;
+    _NSScrollViewContentBackgroundView *_contentBackgroundView;
+    NSScrollViewMirrorView *_mirrorView;
+    _NSDrawingHandlerView *_betweenScrollersView;
+    NSHashTable *_registeredNonInterferingAccessoryViews, *_backgroundViews;
+    NSView *_viewForObservingBackgroundColor;
+    double _topShadowTopInset, _topShadowMinimumRequiredContentYOffset;
+    NSString *_axElementToken;
+    NSScrollPocket *_topPocket, *_bottomPocket;
+    NSMutableDictionary *_pocketContainerViews;
+    long long _alwaysShownPocketEdges, _allowedPocketEdges, _topPocketStyle;
+    long long _bottomPocketStyle, _titlebarBackgroundStyle;
+    NSAppearance *_topPocketAppearance, *_bottomPocketAppearance;
+    NSColor *_topPocketCaptureColor, *_bottomPocketCaptureColor;
+    unsigned int _tilingContentView:1;
+    unsigned int _inScrollGesture:1;
+    unsigned int _hasAccessoryViewsInScrollerAreas:1;
+    unsigned int _hasScrollOccurred:1;
+    unsigned int _allowMagnification:1;
+    unsigned int _suppressMagnificationUpdateFromBoundsChange:1;
+    unsigned int _inMagnificationGesture:1;
+    unsigned int _ignoreSynchronizedSiblings:1;
+    unsigned int _delegateImplementsDidScroll:1;
+    unsigned int _horizontalAxisScrollingMode:2;
+    unsigned int _verticalAxisScrollingMode:2;
+    unsigned int _stuntedForIB:1;
+    unsigned int _automaticallyAdjustsContentInsets:1;
+    unsigned int _haveCheckedForScrollerSizeMethodOverrides:1;
+    unsigned int _useCompatibiltyScrollerWidthMethods:1;
+    unsigned int _hasHorizontalMoreContentIndicators:2;
+    unsigned int _inMagnificationAnimationCount:8;
+    unsigned int _contentExtendsUnderHeader:1;
+    unsigned int _isRegisteredWithWindowSectionController:1;
+    unsigned int _hasTopShadowView:1;
+    unsigned int _hasBottomShadowView:1;
+    unsigned int _topPocketDisallowsColorSchemeAdaptivity:1;
+    unsigned int _bottomPocketDisallowsColorSchemeAdaptivity:1;
+    char __allowsAdditionalContentInsetsForCornerRadii;
+    char __allowsContentUnderLegacyScrollers;
+}
+
+- (NSClipView *)contentView;
+- (void)setContentView:(NSClipView *)contentView;
+- (NSView *)documentView;
+- (void)setDocumentView:(NSView *)documentView;
+- (BOOL)hasVerticalScroller;
+- (void)setHasVerticalScroller:(BOOL)flag;
+- (BOOL)hasHorizontalScroller;
+- (void)setHasHorizontalScroller:(BOOL)flag;
+- (BOOL)autohidesScrollers;
+- (void)setAutohidesScrollers:(BOOL)flag;
+- (NSBorderType)borderType;
+- (void)setBorderType:(NSBorderType)borderType;
+- (NSRect)documentVisibleRect;
+- (void)scrollClipView:(NSClipView *)clipView toPoint:(NSPoint)point;
+@end

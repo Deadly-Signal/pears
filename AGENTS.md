@@ -1,4 +1,4 @@
-# Decompile and reimplement AppKit framework 
+# Decompile and reimplement AppKit framework. Goal is to cover 100% of it.
 # Target macOS version: 26 (Tahoe) x86-64. If you don't know, webseach.
 # os.dmg: osfile/os.dmg
 # You MUST NEVER used scripted Python/sed commands to edit source files. Use your edit tool properly.
