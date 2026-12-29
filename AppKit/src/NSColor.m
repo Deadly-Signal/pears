@@ -55,6 +55,42 @@ static double NSColorClamp(double component)
     return [self colorWithCalibratedRed:0 green:0 blue:1 alpha:1];
 }
 + (instancetype)clearColor { return [self colorWithCalibratedWhite:0 alpha:0]; }
++ (instancetype)controlTextColor
+{
+    return [self colorWithCalibratedWhite:0.12 alpha:1.0];
+}
++ (instancetype)disabledControlTextColor
+{
+    return [self colorWithCalibratedWhite:0.45 alpha:1.0];
+}
++ (instancetype)selectedControlColor
+{
+    return [self colorWithCalibratedRed:0.20 green:0.45 blue:0.90 alpha:1.0];
+}
++ (instancetype)selectedControlTextColor
+{
+    return [self whiteColor];
+}
++ (instancetype)controlBackgroundColor
+{
+    return [self colorWithCalibratedWhite:0.94 alpha:1.0];
+}
++ (instancetype)windowBackgroundColor
+{
+    return [self colorWithCalibratedWhite:0.98 alpha:1.0];
+}
++ (instancetype)textColor
+{
+    return [self controlTextColor];
+}
++ (instancetype)textBackgroundColor
+{
+    return [self whiteColor];
+}
++ (instancetype)contentBackgroundColor
+{
+    return [self colorWithCalibratedWhite:0.96 alpha:1.0];
+}
 
 - (double)redComponent { return _red; }
 - (double)greenComponent { return _green; }

@@ -33,11 +33,11 @@ flattened, and this does not include exported C symbols or inherited methods.
 
 ## Observations
 
-The expanded 41-selector raw comparison against repository build
-`nscolor-final` found matching encodings for all selected entries. It includes
+The expanded 50-selector raw comparison against repository build
+`nscolor-palette` found matching encodings for all selected entries. It includes
 `NSView isFlipped`, point and rect conversion, hit testing, title accessors,
-pointer responder selectors, and ten selected `NSColor` factory/component/
-drawing methods. This is static
+pointer responder selectors, and 19 selected `NSColor` factory, palette,
+component and drawing methods. This is static
 metadata evidence, not class layout, complete selector coverage, or live ABI
 compatibility. The scanner permits a missing category section, but still
 requires a class-list section.

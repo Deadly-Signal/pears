@@ -17,6 +17,15 @@
 + (instancetype)greenColor;
 + (instancetype)blueColor;
 + (instancetype)clearColor;
++ (instancetype)controlTextColor;
++ (instancetype)disabledControlTextColor;
++ (instancetype)selectedControlColor;
++ (instancetype)selectedControlTextColor;
++ (instancetype)controlBackgroundColor;
++ (instancetype)windowBackgroundColor;
++ (instancetype)textColor;
++ (instancetype)textBackgroundColor;
++ (instancetype)contentBackgroundColor;
 @property (nonatomic, readonly) double redComponent;
 @property (nonatomic, readonly) double greenComponent;
 @property (nonatomic, readonly) double blueComponent;

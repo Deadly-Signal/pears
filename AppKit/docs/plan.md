@@ -63,10 +63,16 @@ subsequent drag/up events. Cross-window conversion, Objective-C runtime
 behavior, and live input remain unsupported or unverified.
 
 The initial `NSColor` slice provides calibrated RGB/white construction,
-immutable component access and solid fill/stroke context state, plus
-`NSRectFill`/`NSFrameRect`. It is cross-built and linked by a fixture. Dynamic
+immutable component access, a fixed light-palette subset and solid fill/stroke
+context state, plus `NSRectFill`/`NSFrameRect`. Its selected class methods are
+present in Tahoe's `NSColor` metadata and the fixture cross-builds. Dynamic
 appearance, color spaces, catalog colors, patterns, compositing variants and
 live drawing are not implemented.
+
+`ipsw class-dump` locates Tahoe `NSFont` in UIFoundation, not AppKit, and
+confirms its common system-font factories there. Do not add a duplicate
+`NSFont` class to this framework: first build and verify the open UIFoundation
+reexport/lookup path and its CoreText-backed text behavior.
 
 The `ipsw` Tahoe dump also confirms `NSWindow title` and `setTitle:`. The
 partial window stores a copied title string for ABI shape, but does not send

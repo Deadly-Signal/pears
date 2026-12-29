@@ -12,6 +12,11 @@ int main(void)
         [NSColor blackColor].redComponent != 0.0 ||
         [NSColor whiteColor].blueComponent != 1.0)
         return 2;
+    if ([NSColor controlTextColor].redComponent >= 0.5 ||
+        [NSColor selectedControlTextColor].redComponent != 1.0 ||
+        [NSColor controlBackgroundColor].alphaComponent != 1.0 ||
+        [NSColor windowBackgroundColor].blueComponent < 0.9)
+        return 3;
     [color setFill];
     [color setStroke];
     NSRectFill(NSMakeRect(0, 0, 10, 10));
