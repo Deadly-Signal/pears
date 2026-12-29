@@ -19,11 +19,20 @@ int main(void)
     assert(!pears_dispatch_key(10, &receiver, NULL, &callbacks));
     assert(receiver.down == 1 && receiver.up == 1 && receiver.flags == 1 && receiver.event == &event);
     PearsMouseCallbacks mouse = {
-        .mouse_moved = flags, .mouse_dragged = down, .mouse_up = up
+        .mouse_moved = flags, .mouse_dragged = down,
+        .mouse_down = up, .mouse_up = down,
+        .right_mouse_down = up, .right_mouse_up = flags,
+        .right_mouse_dragged = up
     };
     assert(pears_dispatch_mouse(5, &receiver, &event, &mouse));
+    assert(pears_dispatch_mouse(6, &receiver, &event, &mouse));
+    assert(pears_dispatch_mouse(1, &receiver, &event, &mouse));
+    assert(pears_dispatch_mouse(2, &receiver, &event, &mouse));
+    assert(pears_dispatch_mouse(3, &receiver, &event, &mouse));
+    assert(pears_dispatch_mouse(4, &receiver, &event, &mouse));
+    assert(pears_dispatch_mouse(7, &receiver, &event, &mouse));
     assert(!pears_dispatch_mouse(10, &receiver, &event, &mouse));
-    assert(receiver.flags == 2);
-    puts("event dispatch: PASS key, mouse move and unsupported events");
+    assert(receiver.flags == 3 && receiver.down == 3 && receiver.up == 4);
+    puts("event dispatch: PASS key and pointer transitions");
     return 0;
 }

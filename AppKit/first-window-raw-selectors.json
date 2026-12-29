@@ -4,7 +4,19 @@
   {"class":"NSView","side":"-","selector":"initWithFrame:"},
   {"class":"NSView","side":"-","selector":"bounds"},
   {"class":"NSView","side":"-","selector":"display"},
+  {"class":"NSView","side":"-","selector":"isFlipped"},
+  {"class":"NSView","side":"-","selector":"convertPoint:toView:"},
+  {"class":"NSView","side":"-","selector":"convertPoint:fromView:"},
   {"class":"NSEvent","side":"-","selector":"keyCode"},
+  {"class":"NSEvent","side":"-","selector":"locationInWindow"},
+  {"class":"NSEvent","side":"-","selector":"buttonNumber"},
+  {"class":"NSResponder","side":"-","selector":"mouseDragged:"},
+  {"class":"NSResponder","side":"-","selector":"rightMouseDown:"},
+  {"class":"NSResponder","side":"-","selector":"rightMouseUp:"},
+  {"class":"NSResponder","side":"-","selector":"rightMouseDragged:"},
+  {"class":"NSResponder","side":"-","selector":"otherMouseDown:"},
+  {"class":"NSResponder","side":"-","selector":"otherMouseUp:"},
+  {"class":"NSResponder","side":"-","selector":"otherMouseDragged:"},
   {"class":"NSGraphicsContext","side":"+","selector":"currentContext"},
   {"class":"NSGraphicsContext","side":"-","selector":"CGContext"},
   {"class":"NSWindow","side":"-","selector":"initWithContentRect:styleMask:backing:defer:"},
@@ -12,5 +24,6 @@
   {"class":"NSWindow","side":"-","selector":"setContentView:"},
   {"class":"NSWindow","side":"-","selector":"makeFirstResponder:"},
   {"class":"NSWindow","side":"-","selector":"makeKeyAndOrderFront:"},
-  {"class":"NSWindow","side":"-","selector":"isVisible"}
+  {"class":"NSWindow","side":"-","selector":"isVisible"},
+  {"class":"NSWindow","side":"-","selector":"sendEvent:"}
 ]

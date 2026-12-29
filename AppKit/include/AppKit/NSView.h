@@ -10,6 +10,8 @@
 @interface NSView : NSResponder
 - (instancetype)initWithFrame:(NSRect)frame;
 - (BOOL)isFlipped;
+- (NSPoint)convertPoint:(NSPoint)point toView:(NSView *)view;
+- (NSPoint)convertPoint:(NSPoint)point fromView:(NSView *)view;
 @property (nonatomic, readonly) NSRect frame;
 @property (nonatomic, readonly) NSRect bounds;
 @property (nonatomic, readonly, weak) NSView *superview;

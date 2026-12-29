@@ -131,20 +131,37 @@ static int poll_event(void *context, PearsTransportEvent *out)
     if (rc <= 0)
         return rc;
     unsigned long type = 0;
+    int event_button = 0;
     switch (event.type) {
     case WS_EV_KEY_DOWN: type = 10; break;
     case WS_EV_KEY_UP: type = 11; break;
     case WS_EV_FLAGS: type = 12; break;
     case WS_EV_MOUSE_MOVE:
-        type = event.buttons ? 6 : 5; // drag or move
+        event_button = 0;
+        while (event_button < (int)(sizeof(int) * 8 - 1) &&
+               !(event.buttons & (1 << event_button)))
+            event_button++;
+        type = !event.buttons ? 5 : event_button == 0 ? 6 :
+               event_button == 1 ? 7 : 27;
         break;
     case WS_EV_MOUSE_DOWN:
         type = 1;
+        {
+        int pressed = transport->held_window == event.wid
+            ? event.buttons & ~transport->held_buttons : event.buttons;
+        int mask = pressed ? pressed : 1;
+        int ordinal = 0;
+        while ((mask & 1) == 0 && ordinal < (int)(sizeof(int) * 8 - 1)) {
+            mask >>= 1;
+            ordinal++;
+        }
+        event_button = ordinal;
+        type = ordinal == 0 ? 1 : ordinal == 1 ? 3 : 25;
         transport->held_window = event.wid;
         transport->held_buttons = event.buttons;
         break;
+        }
     case WS_EV_MOUSE_UP: {
-        type = 2;
         int released = transport->held_window == event.wid
             ? transport->held_buttons & ~event.buttons : 1;
         // NSEvent buttonNumber is an ordinal, not a bit mask. Prefer the first
@@ -155,7 +172,8 @@ static int poll_event(void *context, PearsTransportEvent *out)
             mask >>= 1;
             ordinal++;
         }
-        out->button = ordinal;
+        event_button = ordinal;
+        type = ordinal == 0 ? 2 : ordinal == 1 ? 4 : 26;
         transport->held_window = event.wid;
         transport->held_buttons = event.buttons;
         break;
@@ -168,17 +186,8 @@ static int poll_event(void *context, PearsTransportEvent *out)
         .key_code = (unsigned short)event.key,
         .x = event.x,
         .y = event.y,
-        .button = (event.type == WS_EV_MOUSE_UP) ? out->button : 0
+        .button = event_button
     };
-    if (event.type == WS_EV_MOUSE_DOWN) {
-        int mask = event.buttons ? event.buttons : 1;
-        int ordinal = 0;
-        while ((mask & 1) == 0 && ordinal < (int)(sizeof(int) * 8 - 1)) {
-            mask >>= 1;
-            ordinal++;
-        }
-        out->button = ordinal;
-    }
     return 1;
 }
 

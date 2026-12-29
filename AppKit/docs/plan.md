@@ -51,6 +51,12 @@ cross-built. Subview traversal, flipped transforms and clipping have host fake
 tests; live presentation remains necessary.
 Mouse move/down/up/drag mapping and window-local y conversion also have
 host-tested slices, but live delivery and view hit testing are still absent.
+The `ipsw class-dump` Tahoe `NSView` output confirms `isFlipped` and the
+point/rect conversion API. `NSView convertPoint:toView:` and
+`convertPoint:fromView:` now map through frame/bounds and flipped orientations;
+their coordinate kernel has host tests, while Objective-C hierarchy behavior is
+cross-built only. Cross-window conversion, rectangles, and live ABI behavior
+remain unsupported.
 
 For desktop planning, `AppKit/scripts/audit-desktop-imports.sh` intersects
 Dock and Finder undefined names with staged AppKit exports, then checks the

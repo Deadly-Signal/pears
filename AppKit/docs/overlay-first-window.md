@@ -157,7 +157,9 @@ move/down/up and drag types are mapped explicitly, with button transition
 state maintained by the transport; window-local y is converted from the
 server's top-down convention into Cocoa's y-up coordinates. Host fakes cover
 these mappings. Dispatch currently targets the content view (not a hit-tested
-subview), and live delivery remains unverified.
+subview), and live delivery remains unverified. `NSView` point conversion now
+maps through hierarchy frames/bounds including flipped views; host tests cover
+its geometry kernel, not Objective-C hierarchy or guest behavior.
 The provider treats `ws_cbuf_release` as locally final even if its server
 request fails, because that function destroys local resources on error.
 These paths are cross-built and tested with fake `ws_client` calls, not a live

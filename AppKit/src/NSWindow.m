@@ -95,6 +95,30 @@ static void send_mouse_dragged(void *context, void *event)
 {
     [(__bridge NSResponder *)context mouseDragged:(__bridge NSEvent *)event];
 }
+static void send_right_mouse_down(void *context, void *event)
+{
+    [(__bridge NSResponder *)context rightMouseDown:(__bridge NSEvent *)event];
+}
+static void send_right_mouse_up(void *context, void *event)
+{
+    [(__bridge NSResponder *)context rightMouseUp:(__bridge NSEvent *)event];
+}
+static void send_right_mouse_dragged(void *context, void *event)
+{
+    [(__bridge NSResponder *)context rightMouseDragged:(__bridge NSEvent *)event];
+}
+static void send_other_mouse_down(void *context, void *event)
+{
+    [(__bridge NSResponder *)context otherMouseDown:(__bridge NSEvent *)event];
+}
+static void send_other_mouse_up(void *context, void *event)
+{
+    [(__bridge NSResponder *)context otherMouseUp:(__bridge NSEvent *)event];
+}
+static void send_other_mouse_dragged(void *context, void *event)
+{
+    [(__bridge NSResponder *)context otherMouseDragged:(__bridge NSEvent *)event];
+}
 
 static int resign_responder(void *context, void *responder)
 {
@@ -171,7 +195,10 @@ static int become_responder(void *context, void *responder)
     const PearsMouseCallbacks mouseCallbacks = {
         .mouse_moved = send_mouse_moved, .mouse_dragged = send_mouse_dragged,
         .mouse_down = send_mouse_down,
-        .mouse_up = send_mouse_up
+        .mouse_up = send_mouse_up, .right_mouse_down = send_right_mouse_down,
+        .right_mouse_up = send_right_mouse_up, .right_mouse_dragged = send_right_mouse_dragged,
+        .other_mouse_down = send_other_mouse_down, .other_mouse_up = send_other_mouse_up,
+        .other_mouse_dragged = send_other_mouse_dragged
     };
     NSResponder *target = self.firstResponder;
     (void)pears_dispatch_key(event.type, (__bridge void *)target, (__bridge void *)event, &callbacks);

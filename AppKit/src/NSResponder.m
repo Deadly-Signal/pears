@@ -28,6 +28,12 @@ FORWARD_EVENT(mouseDown)
 FORWARD_EVENT(mouseUp)
 FORWARD_EVENT(mouseMoved)
 FORWARD_EVENT(mouseDragged)
+FORWARD_EVENT(rightMouseDown)
+FORWARD_EVENT(rightMouseUp)
+FORWARD_EVENT(rightMouseDragged)
+FORWARD_EVENT(otherMouseDown)
+FORWARD_EVENT(otherMouseUp)
+FORWARD_EVENT(otherMouseDragged)
 #undef FORWARD_EVENT
 
 - (void)noResponderFor:(SEL)selector

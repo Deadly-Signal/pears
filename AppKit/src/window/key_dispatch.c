@@ -30,6 +30,12 @@ int pears_dispatch_mouse(unsigned long type, void *context, void *event,
     case 6: send = callbacks->mouse_dragged; break;
     case 1: send = callbacks->mouse_down; break;
     case 2: send = callbacks->mouse_up; break;
+    case 3: send = callbacks->right_mouse_down; break;
+    case 4: send = callbacks->right_mouse_up; break;
+    case 7: send = callbacks->right_mouse_dragged; break;
+    case 25: send = callbacks->other_mouse_down; break;
+    case 26: send = callbacks->other_mouse_up; break;
+    case 27: send = callbacks->other_mouse_dragged; break;
     default: return 0;
     }
     if (!send)

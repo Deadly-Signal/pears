@@ -146,7 +146,9 @@
 - [x] Host-test provisional unflipped subview traversal and clipping
 - [x] Host-test flipped subview coordinate transforms
 - [x] Host-test pointer event mapping and window-local y conversion
+- [x] Add host-tested point transform kernel for views
 - [ ] Implement window screen-coordinate conversion and mouse hit testing
+- [ ] Host-test Objective-C NSView point-conversion hierarchy
 - [ ] Verify bitmap presentation on the live server
 - [x] Inventory staged Dock and Finder AppKit-name overlap
 - [ ] Implement Finder's required AppKit classes and selectors

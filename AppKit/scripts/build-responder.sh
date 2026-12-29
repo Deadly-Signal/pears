@@ -45,6 +45,8 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
     -Wall -Wextra -Werror -c "$root/src/window/view_draw.c" -o "$out/view_draw.o"
 "$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
+    -Wall -Wextra -Werror -c "$root/src/window/view_coordinates.c" -o "$out/view_coordinates.o"
+"$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
     -Wall -Wextra -Werror -c "$root/src/window/window_transport.c" -o "$out/window_transport.o"
 "$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
     -Wall -Wextra -Werror -I"$PEAROS_ROOT/third_party/pearOS-WindowServer/include" \
@@ -62,7 +64,7 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
     -compatibility_version 45.0.0 -current_version 2685.70.102 \
     "$out/NSResponder.o" "$out/NSEvent.o" "$out/NSView.o" "$out/NSWindow.o" "$out/NSGraphicsContext.o" "$out/NSApplication.o" "$out/window_events.o" \
     "$out/window_backend.o" "$out/responder_transition.o" "$out/key_dispatch.o" "$out/event_router.o" "$out/window_transport.o" "$out/ws_window_backend.o" "$out/ws_transport.o" \
-    "$out/event_geometry.o" "$out/bitmap_draw.o" "$out/view_draw.o" "$out/view_render.o" "$out/skylight_backend.o" "$skylight/SkyLight" "$stage/usr/lib/libCoreGraphics.dylib" -o "$binary"
+    "$out/event_geometry.o" "$out/bitmap_draw.o" "$out/view_draw.o" "$out/view_coordinates.o" "$out/view_render.o" "$out/skylight_backend.o" "$skylight/SkyLight" "$stage/usr/lib/libCoreGraphics.dylib" -o "$binary"
 "$cc" "${compile[@]}" -c "$root/tests/responder.m" -o "$out/responder.o"
 "$ld" "${link[@]}" "$out/responder.o" "$binary" \
     -o "$out/pears-responder"

@@ -106,6 +106,10 @@ int main(void)
     assert(pears_transport_poll(ops, &transport, 42, &event) == 1);
     assert(event.window == 9 && event.type == 1);
     assert(event.x == 31 && event.y == 17 && event.button == 0);
+    event_buttons = 3;
+    event_ready = 1;
+    assert(pears_transport_poll(ops, &transport, 42, &event) == 1);
+    assert(event.type == 3 && event.button == 1);
     event_type = WS_EV_MOUSE_MOVE;
     event_x = -4;
     event_y = 102;
@@ -119,6 +123,10 @@ int main(void)
     assert(pears_transport_poll(ops, &transport, 42, &event) == 1);
     assert(event.type == 6);
     event_type = WS_EV_MOUSE_UP;
+    event_buttons = 1;
+    event_ready = 1;
+    assert(pears_transport_poll(ops, &transport, 42, &event) == 1);
+    assert(event.type == 4 && event.button == 1);
     event_buttons = 0;
     event_ready = 1;
     assert(pears_transport_poll(ops, &transport, 42, &event) == 1);

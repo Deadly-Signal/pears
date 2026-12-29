@@ -11,6 +11,12 @@ typedef NS_ENUM(NSUInteger, NSEventType) {
     NSEventTypeLeftMouseDown = 1,
     NSEventTypeLeftMouseUp = 2,
     NSEventTypeLeftMouseDragged = 6,
+    NSEventTypeRightMouseDown = 3,
+    NSEventTypeRightMouseUp = 4,
+    NSEventTypeRightMouseDragged = 7,
+    NSEventTypeOtherMouseDown = 25,
+    NSEventTypeOtherMouseUp = 26,
+    NSEventTypeOtherMouseDragged = 27,
 };
 
 // Provisional key and mouse subset; server button transitions are not routed.
