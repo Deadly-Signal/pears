@@ -8,6 +8,7 @@ typedef struct {
     uint32_t window;
     unsigned long type;
     unsigned short key_code;
+    int x, y, button;
 } PearsRoutedEvent;
 
 typedef void (*PearsEventCallback)(void *context, const PearsRoutedEvent *event);

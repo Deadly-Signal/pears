@@ -27,6 +27,7 @@
 
 - (NSRect)frame { return _frame; }
 - (NSRect)bounds { return _bounds; }
+- (BOOL)isFlipped { return NO; }
 - (NSView *)superview { return _superview; }
 - (NSArray<NSView *> *)subviews
 {

@@ -11,6 +11,7 @@ static struct ws_conn fake_connection;
 static ws_surface fake_pixels;
 static uint8_t pixel_bytes[80 * 40 * 4 + 16];
 static int released, removed, flushed, keyed, event_ready, event_type = WS_EV_KEY_DOWN;
+static int event_x = 0, event_y = 0, event_buttons = 0;
 static int received;
 static void key_down(void *context, void *event)
 {
@@ -58,7 +59,8 @@ int ws_conn_next_pushed_event(ws_conn *c, int timeout, ws_event *out)
     assert(c == &fake_connection && timeout == 0);
     if (!event_ready) return 0;
     event_ready = 0;
-    *out = (ws_event){.type = event_type, .wid = 9, .key = 12};
+    *out = (ws_event){.type = event_type, .wid = 9, .key = 12,
+                      .x = event_x, .y = event_y, .buttons = event_buttons};
     return 1;
 }
 
@@ -87,14 +89,40 @@ int main(void)
     PearsTransportEvent event = {0};
     assert(pears_transport_poll(ops, &transport, 42, &event) == 1);
     assert(event.window == 9 && event.type == 10 && event.key_code == 12);
+    assert(event.x == 0 && event.y == 0);
     PearsEventRouter *router = pears_event_router_create();
     assert(router && pears_event_router_add(router, 9, route_key, &received));
-    PearsRoutedEvent routed = {event.window, event.type, event.key_code};
+    PearsRoutedEvent routed = {.window = event.window, .type = event.type, .key_code = event.key_code};
     assert(pears_event_router_route(router, &routed) == 1 && received == 1);
     event_ready = 1;
     event_type = WS_EV_TRACK_ENTER; // Its raw value is 10, not a key-down.
     assert(pears_transport_poll(ops, &transport, 42, &event) == 1);
     assert(event.window == 9 && event.type == 0);
+    event_type = WS_EV_MOUSE_DOWN;
+    event_x = 31;
+    event_y = 17;
+    event_buttons = 1;
+    event_ready = 1;
+    assert(pears_transport_poll(ops, &transport, 42, &event) == 1);
+    assert(event.window == 9 && event.type == 1);
+    assert(event.x == 31 && event.y == 17 && event.button == 0);
+    event_type = WS_EV_MOUSE_MOVE;
+    event_x = -4;
+    event_y = 102;
+    event_buttons = 0;
+    event_ready = 1;
+    assert(pears_transport_poll(ops, &transport, 42, &event) == 1);
+    assert(event.type == 5 && event.x == -4 && event.y == 102);
+    event_type = WS_EV_MOUSE_MOVE;
+    event_buttons = 1;
+    event_ready = 1;
+    assert(pears_transport_poll(ops, &transport, 42, &event) == 1);
+    assert(event.type == 6);
+    event_type = WS_EV_MOUSE_UP;
+    event_buttons = 0;
+    event_ready = 1;
+    assert(pears_transport_poll(ops, &transport, 42, &event) == 1);
+    assert(event.type == 2 && event.button == 0);
     pears_event_router_destroy(router);
     assert(pears_surface_destroy(&surface) == 0);
     assert(released == 1 && removed == 1 && surface.ops == NULL);

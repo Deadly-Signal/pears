@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "../src/window/view_draw.h"
 #include <assert.h>
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -8,6 +9,7 @@ typedef struct View View;
 struct View {
     const char *name;
     PearsViewRect frame, bounds;
+    int flipped;
     View *first, *next;
 };
 typedef struct { double x, y, sx, sy, left, bottom, right, top; } State;
@@ -23,6 +25,7 @@ static void *first_child(void *ctx, void *view) { (void)ctx; return ((View *)vie
 static void *next_sibling(void *ctx, void *view) { (void)ctx; return ((View *)view)->next; }
 static PearsViewRect frame(void *ctx, void *view) { (void)ctx; return ((View *)view)->frame; }
 static PearsViewRect bounds(void *ctx, void *view) { (void)ctx; return ((View *)view)->bounds; }
+static int is_flipped(void *ctx, void *view) { (void)ctx; return ((View *)view)->flipped; }
 static void save(void *ctx) { Fake *f = ctx; f->stack[f->depth++] = f->state; }
 static void restore(void *ctx) { Fake *f = ctx; f->state = f->stack[--f->depth]; }
 static void clip(void *ctx, PearsViewRect rect)
@@ -33,20 +36,25 @@ static void clip(void *ctx, PearsViewRect rect)
     double b = f->state.y + rect.y * f->state.sy;
     double r = l + rect.width * f->state.sx;
     double t = b + rect.height * f->state.sy;
+    if (l > r) { double tmp = l; l = r; r = tmp; }
+    if (b > t) { double tmp = b; b = t; t = tmp; }
     if (l > f->state.left) f->state.left = l;
     if (b > f->state.bottom) f->state.bottom = b;
     if (r < f->state.right) f->state.right = r;
     if (t < f->state.top) f->state.top = t;
 }
-static void transform(void *ctx, PearsViewRect frame, PearsViewRect bounds, int root)
+static void transform(void *ctx, PearsViewRect frame, PearsViewRect bounds, int root,
+                      int parent_flipped, int view_flipped)
 {
     Fake *fake = ctx;
     double sx = root ? 1 : frame.width / bounds.width;
-    double sy = root ? 1 : frame.height / bounds.height;
+    double sy = root ? (view_flipped ? -1 : 1) : (parent_flipped != view_flipped ? -1 : 1) *
+                                  frame.height / bounds.height;
     fake->sx[fake->draws] = sx;
     fake->sy[fake->draws] = sy;
     fake->tx[fake->draws] = (root ? 0 : frame.x) - bounds.x * sx;
-    fake->ty[fake->draws] = (root ? 0 : frame.y) - bounds.y * sy;
+    fake->ty[fake->draws] = (root ? (view_flipped ? bounds.height : 0) : frame.y +
+        (parent_flipped != view_flipped ? frame.height : 0)) - bounds.y * sy;
     fake->state.x += fake->state.sx * fake->tx[fake->draws];
     fake->state.y += fake->state.sy * fake->ty[fake->draws];
     fake->state.sx *= sx;
@@ -62,10 +70,10 @@ static int draw(void *ctx, void *view)
 
 int main(void)
 {
-    View root = {"root", {0, 0, 100, 100}, {0, 0, 100, 100}, 0, 0};
-    View parent = {"parent", {10, 20, 60, 60}, {0, 0, 50, 50}, 0, 0};
-    View nested = {"nested", {45, 40, 20, 20}, {1, 2, 10, 10}, 0, 0};
-    View sibling = {"sibling", {70, 5, 10, 10}, {0, 0, 10, 10}, 0, 0};
+    View root = {"root", {0, 0, 100, 100}, {0, 0, 100, 100}, 0, 0, 0};
+    View parent = {"parent", {10, 20, 60, 60}, {0, 0, 50, 50}, 0, 0, 0};
+    View nested = {"nested", {45, 40, 20, 20}, {1, 2, 10, 10}, 0, 0, 0};
+    View sibling = {"sibling", {70, 5, 10, 10}, {0, 0, 10, 10}, 0, 0, 0};
     root.first = &parent;
     parent.first = &nested;
     parent.next = &sibling;
@@ -73,7 +81,7 @@ int main(void)
     Fake fake = {0};
     fake.state = (State){0, 0, 1, 1, -1000, -1000, 1000, 1000};
     PearsViewDrawOps ops = {
-        first_child, next_sibling, frame, bounds, draw,
+        first_child, next_sibling, frame, bounds, is_flipped, draw,
         save, restore, clip, transform
     };
     assert(pears_view_draw(&fake, &root, &ops) == 0);
@@ -94,6 +102,30 @@ int main(void)
     fake.state = (State){0, 0, 1, 1, -1000, -1000, 1000, 1000};
     assert(pears_view_draw(&fake, &root, &ops) == 0);
     assert(fake.draws == 2 && fake.order[1] == 's' && fake.depth == 0);
+    // Flipped child of an unflipped root: y maps from top-down child space
+    // into the parent's y-up frame, and its local clip is transformed too.
+    parent.frame = (PearsViewRect){10, 20, 60, 60};
+    parent.flipped = 1;
+    nested.frame = (PearsViewRect){5, 6, 20, 20};
+    parent.first = &nested;
+    parent.next = 0;
+    fake = (Fake){0};
+    fake.state = (State){0, 0, 1, 1, -1000, -1000, 1000, 1000};
+    assert(pears_view_draw(&fake, &root, &ops) == 0);
+    assert(fake.draws == 3 && fake.clips == 3);
+    assert(fabs(fake.sy[1] + 1.2) < 0.00001 && fake.ty[1] == 80);
+    assert(fake.sy[2] == -2 && fake.ty[2] == 30);
+    // Flipped child in a flipped parent preserves axis direction.
+    nested.flipped = 1;
+    fake = (Fake){0};
+    fake.state = (State){0, 0, 1, 1, -1000, -1000, 1000, 1000};
+    assert(pears_view_draw(&fake, &root, &ops) == 0);
+    assert(fake.sy[2] == 2);
+    root.flipped = 1;
+    fake = (Fake){0};
+    fake.state = (State){0, 0, 1, 1, -1000, -1000, 1000, 1000};
+    assert(pears_view_draw(&fake, &root, &ops) == 0);
+    assert(fake.sy[0] == -1 && fake.ty[0] == 100);
     puts("view draw: PASS nested transforms, clipping, sibling order");
     return 0;
 }

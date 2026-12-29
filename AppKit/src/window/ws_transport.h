@@ -10,6 +10,8 @@
 // and every PearsSurface created with its ops.
 typedef struct {
     ws_conn *connection;
+    uint32_t held_window;
+    int held_buttons;
 } PearsWSTransport;
 
 void pears_ws_transport_init(PearsWSTransport *transport, ws_conn *connection);

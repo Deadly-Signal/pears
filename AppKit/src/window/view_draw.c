@@ -9,16 +9,17 @@ static int valid_rect(PearsViewRect rect)
 }
 
 static int draw_view(void *context, void *view, PearsViewRect frame,
-                     const PearsViewDrawOps *ops, int is_root)
+                     const PearsViewDrawOps *ops, int is_root, int parent_flipped)
 {
     PearsViewRect bounds = ops->bounds(context, view);
+    int flipped = ops->is_flipped(context, view);
     if (!valid_rect(frame) || !valid_rect(bounds))
         return -1;
     if (frame.width == 0 || frame.height == 0 || bounds.width == 0 || bounds.height == 0)
         return 0;
 
     ops->save(context);
-    ops->transform(context, frame, bounds, is_root);
+    ops->transform(context, frame, bounds, is_root, parent_flipped, flipped);
     ops->clip(context, bounds);
     // A view's own graphics-state changes must not affect its descendants.
     ops->save(context);
@@ -29,7 +30,7 @@ static int draw_view(void *context, void *view, PearsViewRect frame,
          result == 0 && child;
          child = ops->next_sibling(context, child)) {
         PearsViewRect child_frame = ops->frame(context, child);
-        result = draw_view(context, child, child_frame, ops, 0);
+        result = draw_view(context, child, child_frame, ops, 0, flipped);
     }
     ops->restore(context);
     return result;
@@ -38,8 +39,8 @@ static int draw_view(void *context, void *view, PearsViewRect frame,
 int pears_view_draw(void *context, void *root, const PearsViewDrawOps *ops)
 {
     if (!root || !ops || !ops->first_child || !ops->next_sibling ||
-        !ops->frame || !ops->bounds || !ops->draw || !ops->save ||
+        !ops->frame || !ops->bounds || !ops->is_flipped || !ops->draw || !ops->save ||
         !ops->restore || !ops->clip || !ops->transform)
         return -1;
-    return draw_view(context, root, ops->frame(context, root), ops, 1);
+    return draw_view(context, root, ops->frame(context, root), ops, 1, 0);
 }

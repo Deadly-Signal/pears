@@ -8,18 +8,26 @@
 
 @interface NSEvent (PearsCreation)
 - (instancetype)initPearsWithType:(NSEventType)type keyCode:(unsigned short)keyCode;
+- (instancetype)initPearsWithType:(NSEventType)type keyCode:(unsigned short)keyCode
+                         location:(NSPoint)location button:(NSInteger)button;
+@end
+@interface NSWindow (PearsEventCoordinates)
+- (NSPoint)pearsLocationFromServer:(NSPoint)point;
 @end
 
 static PearsEventRouter *router;
+static ws_conn *event_connection;
+static PearsWSTransport event_transport;
 
 static void deliver(void *owner, const PearsRoutedEvent *event)
 {
     if (event->type == 0)
         return;
     NSWindow *window = (__bridge NSWindow *)owner;
-    NSEvent *key = [[NSEvent alloc] initPearsWithType:(NSEventType)event->type
-                                              keyCode:event->key_code];
-    [window sendEvent:key];
+    NSPoint location = [window pearsLocationFromServer:NSMakePoint(event->x, event->y)];
+    NSEvent *nativeEvent = [[NSEvent alloc] initPearsWithType:(NSEventType)event->type
+        keyCode:event->key_code location:location button:event->button];
+    [window sendEvent:nativeEvent];
 }
 
 uint64_t pears_window_register_events(uint32_t window, void *owner)
@@ -44,13 +52,16 @@ int pears_window_poll_event(void)
     ws_conn *connection = pears_ws_shared_connection();
     if (!connection)
         return -1;
-    PearsWSTransport transport;
-    pears_ws_transport_init(&transport, connection);
+    if (event_connection != connection) {
+        pears_ws_transport_init(&event_transport, connection);
+        event_connection = connection;
+    }
     PearsTransportEvent event = {0};
-    int result = pears_transport_poll(pears_ws_transport_ops(), &transport,
+    int result = pears_transport_poll(pears_ws_transport_ops(), &event_transport,
                                       ws_conn_id(connection), &event);
     if (result == 1) {
-        PearsRoutedEvent routed = {event.window, event.type, event.key_code};
+        PearsRoutedEvent routed = {.window = event.window, .type = event.type,
+            .key_code = event.key_code, .x = event.x, .y = event.y, .button = event.button};
         (void)pears_event_router_route(router, &routed);
     }
     return result;

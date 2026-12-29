@@ -144,8 +144,12 @@
 - [x] Host-test mapped surface pixel access and event routing
 - [x] Add provisional content-view bitmap draw and flush path
 - [x] Host-test provisional unflipped subview traversal and clipping
-- [ ] Implement flipped views and screen-coordinate conversion
+- [x] Host-test flipped subview coordinate transforms
+- [x] Host-test pointer event mapping and window-local y conversion
+- [ ] Implement window screen-coordinate conversion and mouse hit testing
 - [ ] Verify bitmap presentation on the live server
+- [x] Inventory staged Dock and Finder AppKit-name overlap
+- [ ] Implement Finder's required AppKit classes and selectors
 - [ ] Guest-test application loop and server event delivery
 - [ ] Integrate standalone responder behavior with a repo-owned window
 - [x] Exercise existing pearOS AppKit smoke in a guest as a baseline

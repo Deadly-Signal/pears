@@ -15,5 +15,7 @@
 - (void)flagsChanged:(NSEvent *)event;
 - (void)mouseDown:(NSEvent *)event;
 - (void)mouseUp:(NSEvent *)event;
+- (void)mouseMoved:(NSEvent *)event;
+- (void)mouseDragged:(NSEvent *)event;
 - (void)noResponderFor:(SEL)selector;
 @end

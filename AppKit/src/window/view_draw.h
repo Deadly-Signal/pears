@@ -14,18 +14,22 @@ typedef struct {
     void *(*next_sibling)(void *context, void *view);
     PearsViewRect (*frame)(void *context, void *view);
     PearsViewRect (*bounds)(void *context, void *view);
+    int (*is_flipped)(void *context, void *view);
     int (*draw)(void *context, void *view);
     void (*save)(void *context);
     void (*restore)(void *context);
     void (*clip)(void *context, PearsViewRect rect);
-    void (*transform)(void *context, PearsViewRect frame, PearsViewRect bounds, int is_root);
+    void (*transform)(void *context, PearsViewRect frame, PearsViewRect bounds,
+                      int is_root, int parent_flipped, int view_flipped);
 } PearsViewDrawOps;
 
 /*
  * Draw root and its descendants. The root's frame is in parent coordinates;
  * its bounds define the local clipping rectangle. Child frames are in their
  * parent's bounds coordinates. Save/restore brackets each view, clip is given
- * in that view's local coordinates, and transform moves from parent to child.
+ * in that view's local coordinates. Coordinates use a y-up root bitmap;
+ * is_flipped selects a view-local y-down coordinate system. Transform maps
+ * parent coordinates into child coordinates, including orientation changes.
  * Returns zero on success, -1 for invalid operations, or the first nonzero
  * result returned by a draw callback.
  */

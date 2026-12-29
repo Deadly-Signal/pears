@@ -196,10 +196,13 @@ impl Image {
         let mut out = Vec::new();
         let mut unresolved_categories = 0;
         for section in ["__objc_classlist", "__objc_catlist"] {
-            let &(base, size) = self
-                .sections
-                .get(section)
-                .ok_or(format!("missing {section}"))?;
+            let Some(&(base, size)) = self.sections.get(section) else {
+                // Images with no categories legitimately omit this section.
+                if section == "__objc_catlist" {
+                    continue;
+                }
+                return Err(format!("missing {section}"));
+            };
             if size % 8 != 0 {
                 return Err(format!("misaligned {section}"));
             }
@@ -272,6 +275,20 @@ mod tests {
     #[test]
     fn rejects_non_macho_input() {
         assert!(Image::from_bytes(vec![0; 64]).is_err());
+    }
+
+    #[test]
+    fn permits_absent_category_section_but_requires_classlist() {
+        let mut image = Image {
+            data: vec![],
+            segments: vec![],
+            sections: BTreeMap::new(),
+        };
+        assert!(image.inventory().is_err());
+        image.sections.insert("__objc_classlist".into(), (0, 0));
+        let inventory = image.inventory().unwrap();
+        assert_eq!(inventory["methods"].as_array().unwrap().len(), 0);
+        assert_eq!(inventory["unresolved_external_categories"], 0);
     }
 }
 fn run() -> Result<(), String> {

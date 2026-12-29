@@ -135,13 +135,50 @@ static int poll_event(void *context, PearsTransportEvent *out)
     case WS_EV_KEY_DOWN: type = 10; break;
     case WS_EV_KEY_UP: type = 11; break;
     case WS_EV_FLAGS: type = 12; break;
+    case WS_EV_MOUSE_MOVE:
+        type = event.buttons ? 6 : 5; // drag or move
+        break;
+    case WS_EV_MOUSE_DOWN:
+        type = 1;
+        transport->held_window = event.wid;
+        transport->held_buttons = event.buttons;
+        break;
+    case WS_EV_MOUSE_UP: {
+        type = 2;
+        int released = transport->held_window == event.wid
+            ? transport->held_buttons & ~event.buttons : 1;
+        // NSEvent buttonNumber is an ordinal, not a bit mask. Prefer the first
+        // released button; the server can send multiple-button transitions.
+        int mask = released ? released : 1;
+        int ordinal = 0;
+        while ((mask & 1) == 0 && ordinal < (int)(sizeof(int) * 8 - 1)) {
+            mask >>= 1;
+            ordinal++;
+        }
+        out->button = ordinal;
+        transport->held_window = event.wid;
+        transport->held_buttons = event.buttons;
+        break;
+    }
     default: break; // Unknown events must not alias AppKit's key type values.
     }
     *out = (PearsTransportEvent){
         .window = event.wid,
         .type = type,
-        .key_code = (unsigned short)event.key
+        .key_code = (unsigned short)event.key,
+        .x = event.x,
+        .y = event.y,
+        .button = (event.type == WS_EV_MOUSE_UP) ? out->button : 0
     };
+    if (event.type == WS_EV_MOUSE_DOWN) {
+        int mask = event.buttons ? event.buttons : 1;
+        int ordinal = 0;
+        while ((mask & 1) == 0 && ordinal < (int)(sizeof(int) * 8 - 1)) {
+            mask >>= 1;
+            ordinal++;
+        }
+        out->button = ordinal;
+    }
     return 1;
 }
 
@@ -153,7 +190,7 @@ static const PearsTransportOps ws_ops = {
 void pears_ws_transport_init(PearsWSTransport *transport, ws_conn *connection)
 {
     if (transport)
-        transport->connection = connection;
+        *transport = (PearsWSTransport){.connection = connection};
 }
 
 const PearsTransportOps *pears_ws_transport_ops(void)

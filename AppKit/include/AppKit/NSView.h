@@ -9,6 +9,7 @@
 // Initial geometry slice; this is not yet the complete AppKit interface.
 @interface NSView : NSResponder
 - (instancetype)initWithFrame:(NSRect)frame;
+- (BOOL)isFlipped;
 @property (nonatomic, readonly) NSRect frame;
 @property (nonatomic, readonly) NSRect bounds;
 @property (nonatomic, readonly, weak) NSView *superview;

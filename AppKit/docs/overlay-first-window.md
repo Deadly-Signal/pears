@@ -152,17 +152,21 @@ key focus, flush, and poll pushed events. `NSWindow` creates the surface and
 requests focus after ordering. A provisional `NSApplication` loop polls and
 routes key events by window ID to the first responder. The callback routing
 is host-tested with fake client calls; the Objective-C loop is cross-built
-only. It is single-threaded and does not yet expose modifier flags or mouse
-events.
+only. It is single-threaded and does not yet expose modifier flags. Pointer
+move/down/up and drag types are mapped explicitly, with button transition
+state maintained by the transport; window-local y is converted from the
+server's top-down convention into Cocoa's y-up coordinates. Host fakes cover
+these mappings. Dispatch currently targets the content view (not a hit-tested
+subview), and live delivery remains unverified.
 The provider treats `ws_cbuf_release` as locally final even if its server
 request fails, because that function destroys local resources on error.
 These paths are cross-built and tested with fake `ws_client` calls, not a live
 server. `NSWindow display` now creates a CoreGraphics bitmap context over the
 checked mapped BGRA buffer, invokes the content view's `drawRect:`, releases
 the context and requests a surface flush. It snapshots the content hierarchy,
-draws parent before children, maps unflipped frame and bounds coordinates and
-clips each subtree to its ancestors. Host fakes test nested transforms,
+draws parent before children, maps frame and bounds coordinates including
+flipped orientations, and clips each subtree to its ancestors. Host fakes test nested transforms,
 clipping, sibling state and draw ordering. The Objective-C/CoreGraphics path
-is cross-built only; flipped views, invalidation, actual pixel orientation and
+is cross-built only; invalidation, actual pixel orientation and
 presentation remain unimplemented or unverified. The dirty rectangle is the
 whole view bounds rather than the precise visible intersection.

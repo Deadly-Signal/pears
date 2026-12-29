@@ -13,9 +13,11 @@
 #include "window/window_events.h"
 #include "window/bitmap_draw.h"
 #include "window/view_render.h"
+#include "window/event_geometry.h"
 
 @interface NSWindow (PearsDrawing)
 - (int)pearsFlushSurface;
+- (NSPoint)pearsLocationFromServer:(NSPoint)point;
 @end
 
 typedef struct {
@@ -77,6 +79,22 @@ static void send_flags_changed(void *context, void *event)
 {
     [(__bridge NSResponder *)context flagsChanged:(__bridge NSEvent *)event];
 }
+static void send_mouse_down(void *context, void *event)
+{
+    [(__bridge NSResponder *)context mouseDown:(__bridge NSEvent *)event];
+}
+static void send_mouse_up(void *context, void *event)
+{
+    [(__bridge NSResponder *)context mouseUp:(__bridge NSEvent *)event];
+}
+static void send_mouse_moved(void *context, void *event)
+{
+    [(__bridge NSResponder *)context mouseMoved:(__bridge NSEvent *)event];
+}
+static void send_mouse_dragged(void *context, void *event)
+{
+    [(__bridge NSResponder *)context mouseDragged:(__bridge NSEvent *)event];
+}
 
 static int resign_responder(void *context, void *responder)
 {
@@ -99,6 +117,7 @@ static int become_responder(void *context, void *responder)
     BOOL _changingFirstResponder;
     BOOL _displaying;
     BOOL _closePending;
+    CGFloat _serverHeight;
 }
 
 - (instancetype)initWithContentRect:(NSRect)rect
@@ -114,6 +133,7 @@ static int become_responder(void *context, void *responder)
     if (style != 0 || backing != 2 || defer)
         return nil;
     PearsWindowRect serverRect = {rect.origin.x, rect.origin.y, rect.size.width, rect.size.height};
+    _serverHeight = rect.size.height;
     if (pears_window_create(&_window, pears_ws_window_backend(), serverRect) != 0)
         return nil;
     pears_ws_transport_init(&_transport, pears_ws_shared_connection());
@@ -136,13 +156,28 @@ static int become_responder(void *context, void *responder)
     view.nextResponder = self;
 }
 - (BOOL)isVisible { return _window.visible != 0; }
+- (NSPoint)pearsLocationFromServer:(NSPoint)point
+{
+    return NSMakePoint(point.x, pears_event_window_y(_serverHeight, (int)point.y));
+}
 - (void)sendEvent:(NSEvent *)event
 {
     if (event == nil)
         return;
-    const PearsKeyCallbacks callbacks = {send_key_down, send_key_up, send_flags_changed};
+    const PearsKeyCallbacks callbacks = {
+        .key_down = send_key_down, .key_up = send_key_up,
+        .flags_changed = send_flags_changed
+    };
+    const PearsMouseCallbacks mouseCallbacks = {
+        .mouse_moved = send_mouse_moved, .mouse_dragged = send_mouse_dragged,
+        .mouse_down = send_mouse_down,
+        .mouse_up = send_mouse_up
+    };
     NSResponder *target = self.firstResponder;
     (void)pears_dispatch_key(event.type, (__bridge void *)target, (__bridge void *)event, &callbacks);
+    NSResponder *mouseTarget = _contentView ?: self;
+    (void)pears_dispatch_mouse(event.type, (__bridge void *)mouseTarget,
+                               (__bridge void *)event, &mouseCallbacks);
 }
 - (NSResponder *)firstResponder { return _firstResponder ?: self; }
 - (BOOL)makeFirstResponder:(NSResponder *)responder

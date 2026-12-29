@@ -21,6 +21,8 @@ flags=(-std=c11 -Wall -Wextra -Werror)
     "$root/src/window/key_dispatch.c" -o "$out/key-dispatch"
 "$cc" "${flags[@]}" "$root/tests/event_router.c" \
     "$root/src/window/event_router.c" -o "$out/event-router"
+"$cc" "${flags[@]}" "$root/tests/event_geometry.c" \
+    "$root/src/window/event_geometry.c" -o "$out/event-geometry"
 "$cc" "${flags[@]}" "$root/tests/window_transport.c" \
     "$root/src/window/window_transport.c" -o "$out/window-transport"
 "$cc" "${flags[@]}" -I"$PEAROS_ROOT/third_party/pearOS-WindowServer/include" \
@@ -38,6 +40,7 @@ flags=(-std=c11 -Wall -Wextra -Werror)
 "$out/responder-transition"
 "$out/key-dispatch"
 "$out/event-router"
+"$out/event-geometry"
 "$out/window-transport"
 "$out/ws-window-backend"
 "$out/ws-transport"

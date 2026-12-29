@@ -47,8 +47,18 @@ A host-tested `ws_client` provider uses the same connection for this
 framework's windows and surfaces. It has not been exercised against a live
 server. Host tests cover mapped pixel addressing, event routing and bitmap
 draw/flush sequencing. The CoreGraphics bridge and application loop are only
-cross-built. Subview traversal, transforms and clipping have host fake tests;
-flipped coordinates and live presentation remain necessary.
+cross-built. Subview traversal, flipped transforms and clipping have host fake
+tests; live presentation remains necessary.
+Mouse move/down/up/drag mapping and window-local y conversion also have
+host-tested slices, but live delivery and view hit testing are still absent.
+
+For desktop planning, `AppKit/scripts/audit-desktop-imports.sh` intersects
+Dock and Finder undefined names with staged AppKit exports, then checks the
+partial framework. On the current stage, Dock has zero overlapping names and
+Finder has 79, of which 70 are absent from the partial build. Dock's staged
+executable does not directly load AppKit. Name overlap does not prove which
+library binds a symbol, nor does it inventory selectors or dynamic lookup.
+Neither result demonstrates desktop compatibility.
 
 Build and stage replacements in a guest overlay first. The production
 install name will be `/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit`

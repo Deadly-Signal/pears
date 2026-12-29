@@ -33,6 +33,12 @@ flattened, and this does not include exported C symbols or inherited methods.
 
 ## Observations
 
+The same 14-selector raw comparison against repository build `8608690`
+found 13 matching encodings and absent `NSWindow setTitle:`. This is static
+metadata evidence, not class layout, complete selector coverage, or live ABI
+compatibility. The scanner permits a missing category section, but still
+requires a class-list section.
+
 | Class | Superclass | Instance size | Ivars | Instance / class method entries |
 |---|---|---:|---:|---:|
 | NSApplication | NSResponder | 332 | 43 | 915 / 39 |

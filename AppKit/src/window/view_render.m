@@ -3,6 +3,7 @@
 #import <AppKit/NSView.h>
 #import <Foundation/NSArray.h>
 #include "view_draw.h"
+#include <math.h>
 
 // Keep the complete hierarchy alive and stable across user drawRect: calls.
 @interface PearsViewDrawNode : NSObject {
@@ -12,6 +13,7 @@
     PearsViewDrawNode *next;
     NSRect frame;
     NSRect bounds;
+    BOOL flipped;
 }
 @end
 @implementation PearsViewDrawNode
@@ -25,6 +27,7 @@ static PearsViewDrawNode *snapshot(NSView *view)
     node->view = view;
     node->frame = view.frame;
     node->bounds = view.bounds;
+    node->flipped = view.isFlipped;
     PearsViewDrawNode *last = nil;
     for (NSView *child in view.subviews) {
         PearsViewDrawNode *entry = snapshot(child);
@@ -50,6 +53,8 @@ static PearsViewRect frame(void *ctx, void *value)
 { (void)ctx; return rect(node(value)->frame); }
 static PearsViewRect bounds(void *ctx, void *value)
 { (void)ctx; return rect(node(value)->bounds); }
+static int is_flipped(void *ctx, void *value)
+{ (void)ctx; return node(value)->flipped; }
 static int draw(void *ctx, void *value)
 {
     (void)ctx;
@@ -61,12 +66,19 @@ static void save(void *ctx) { CGContextSaveGState((CGContextRef)ctx); }
 static void restore(void *ctx) { CGContextRestoreGState((CGContextRef)ctx); }
 static void clip(void *ctx, PearsViewRect r)
 { CGContextClipToRect((CGContextRef)ctx, CGRectMake(r.x, r.y, r.width, r.height)); }
-static void transform(void *ctx, PearsViewRect frame, PearsViewRect bounds, int root)
+static void transform(void *ctx, PearsViewRect frame, PearsViewRect bounds, int root,
+                      int parentFlipped, int viewFlipped)
 {
     CGContextRef graphics = (CGContextRef)ctx;
-    if (!root) {
-        CGContextTranslateCTM(graphics, frame.x, frame.y);
-        CGContextScaleCTM(graphics, frame.width / bounds.width, frame.height / bounds.height);
+    if (root && viewFlipped) {
+        CGContextTranslateCTM(graphics, 0, bounds.height);
+        CGContextScaleCTM(graphics, 1, -1);
+    } else if (!root) {
+        CGContextTranslateCTM(graphics, frame.x,
+            frame.y + (parentFlipped != viewFlipped ? frame.height : 0));
+        CGContextScaleCTM(graphics, frame.width / bounds.width,
+                          (parentFlipped != viewFlipped ? -frame.height : frame.height) /
+                              bounds.height);
     }
     CGContextTranslateCTM(graphics, -bounds.x, -bounds.y);
 }
@@ -78,7 +90,8 @@ int pears_render_view_tree(NSView *root, CGContextRef context)
     if (!tree)
         return -1;
     const PearsViewDrawOps ops = {
-        first_child, next_sibling, frame, bounds, draw, save, restore, clip, transform
+        first_child, next_sibling, frame, bounds, is_flipped, draw, save, restore,
+        clip, transform
     };
     return pears_view_draw((void *)context, (__bridge void *)tree, &ops);
 }

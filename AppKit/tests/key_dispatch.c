@@ -18,6 +18,12 @@ int main(void)
     assert(!pears_dispatch_key(9, &receiver, &event, &callbacks));
     assert(!pears_dispatch_key(10, &receiver, NULL, &callbacks));
     assert(receiver.down == 1 && receiver.up == 1 && receiver.flags == 1 && receiver.event == &event);
-    puts("key dispatch: PASS key down, up, flags and unsupported events");
+    PearsMouseCallbacks mouse = {
+        .mouse_moved = flags, .mouse_dragged = down, .mouse_up = up
+    };
+    assert(pears_dispatch_mouse(5, &receiver, &event, &mouse));
+    assert(!pears_dispatch_mouse(10, &receiver, &event, &mouse));
+    assert(receiver.flags == 2);
+    puts("event dispatch: PASS key, mouse move and unsupported events");
     return 0;
 }
