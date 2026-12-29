@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+
+#import <Foundation/NSObject.h>
+#import <Foundation/NSCoder.h>
+#import <Foundation/NSGeometry.h>
+#import <CoreGraphics/CGPath.h>
+
+typedef NSUInteger NSBezierPathElement;
+enum {
+    NSMoveToBezierPathElement = 0,
+    NSLineToBezierPathElement = 1,
+    NSCurveToBezierPathElement = 2,
+    NSClosePathBezierPathElement = 3,
+};
+
+@interface NSBezierPath : NSObject <NSCopying, NSSecureCoding> {
+@private
+    double _lineWidth;
+    double _miterLimit;
+    double _flatness;
+    double *_dashedLinePattern;
+    unsigned long long _dashedLineCount;
+    double _dashedLinePhase;
+    struct CGPath *_cgPath;
+    struct {
+        unsigned long long count;
+        CGPoint currentPoint;
+        CGPoint subpathPoint;
+        CGPoint reserved;
+    } *_localPathCache;
+    struct { unsigned int _flags:8; unsigned int _pathState:2; unsigned int _unused:22; } _bpFlags;
+}
++ (instancetype)bezierPath;
++ (instancetype)bezierPathWithRect:(NSRect)rect;
++ (BOOL)supportsSecureCoding;
+- (instancetype)init;
+- (instancetype)initWithCoder:(NSCoder *)coder;
+- (void)encodeWithCoder:(NSCoder *)coder;
+- (void)moveToPoint:(NSPoint)point;
+- (void)lineToPoint:(NSPoint)point;
+- (void)curveToPoint:(NSPoint)point controlPoint1:(NSPoint)point1
+       controlPoint2:(NSPoint)point2;
+- (void)closePath;
+- (void)appendBezierPathWithRect:(NSRect)rect;
+- (void)appendBezierPath:(NSBezierPath *)path;
+- (void)removeAllPoints;
+@property (readonly) CGPathRef CGPath;
+@property (readonly, getter=isEmpty) signed char empty;
+@property (readonly) NSPoint currentPoint;
+@property (readonly) NSRect bounds;
+@property (readonly) long long elementCount;
+@property double lineWidth;
+- (void)fill;
+- (void)stroke;
+@end

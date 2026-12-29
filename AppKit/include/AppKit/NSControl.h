@@ -47,6 +47,7 @@
 @property (nonatomic) SEL action;
 @property (nonatomic) NSInteger tag;
 @property (nonatomic, getter=isEnabled) BOOL enabled;
+@property (nonatomic, copy) id objectValue;
 @property (nonatomic, copy) NSString *stringValue;
 - (void)performClick:(id)sender;
 - (BOOL)sendAction:(SEL)action to:(id)target;

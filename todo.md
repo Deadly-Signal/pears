@@ -249,6 +249,27 @@
 - [x] Recheck all 101 first-window selector encodings on the new binary
 - [x] Update ABI evidence, desktop status, and AppKit source LOC
 - [ ] Run menu and NSBox behavior fixtures in a pearOS guest
-- [ ] Implement the remaining 35 Finder import symbols
+- [x] Reduce Finder's remaining import gap from 35 to 32 symbols
 - [ ] Run controls, menu, and image fixtures in pearOS
 - [ ] Implement menu modifier matching and delegate-driven validation
+- [x] Use ipsw to inspect Tahoe NSColorSpace, NSColorWell, and NSBezierPath
+- [x] Record Tahoe schema-9 class sizes, ivar offsets, and method surfaces
+- [x] Implement NSColorSpace named/device CoreGraphics wrappers
+- [x] Implement NSColorSpace model, component, name, equality, and coding slice
+- [x] Preserve NSColorSpace 40-byte ivar layout
+- [x] Implement NSColorWell color, style, image, activation, and draw slice
+- [x] Preserve NSColorWell 688-byte ivar layout
+- [x] Add inherited NSControl objectValue getter/setter storage
+- [x] Implement NSBezierPath CGPath-backed move, line, curve, close, and append
+- [x] Implement NSBezierPath bounds, current point, element count, fill, and stroke
+- [x] Add NSBezierPath secure scalar-record coding
+- [x] Preserve NSBezierPath ivar offsets and aligned instance size
+- [x] Wire all three implementations and fixtures into the framework build
+- [x] Link BezierPath fixture against the CoreGraphics symbols it calls
+- [x] Cross-build and link color-space, color-well, and BezierPath fixtures
+- [x] Compare 177 selected desktop method encodings in both directions
+- [x] Refresh exact-binary Finder import classification to 39/8/32
+- [x] Recheck all 101 first-window encodings on the latest binary
+- [x] Update desktop limitations, ABI evidence, and source LOC
+- [ ] Guest-run color-space, color-well, and BezierPath behavior fixtures
+- [ ] Implement the remaining 32 Finder import names

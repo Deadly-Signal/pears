@@ -1,0 +1,328 @@
+// SPDX-License-Identifier: MIT
+#import <AppKit/NSBezierPath.h>
+#import <AppKit/NSGraphicsContext.h>
+#import <CoreGraphics/CGContext.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+
+// Store path commands as scalar records rather than archiving a private
+// CoreGraphics object, so decoding never instantiates untrusted classes.
+typedef struct {
+    uint32_t type;
+    uint32_t reserved;
+    double points[6];
+} NSBezierPathArchiveElement;
+
+typedef struct {
+    NSBezierPathArchiveElement *elements;
+    size_t count;
+    size_t capacity;
+    BOOL failed;
+} NSBezierPathArchiveBuilder;
+
+static size_t NSBezierPathPointCount(CGPathElementType type)
+{
+    switch (type) {
+    case kCGPathElementMoveToPoint:
+    case kCGPathElementAddLineToPoint:
+        return 1;
+    case kCGPathElementAddQuadCurveToPoint:
+        return 2;
+    case kCGPathElementAddCurveToPoint:
+        return 3;
+    case kCGPathElementCloseSubpath:
+        return 0;
+    }
+    return 0;
+}
+
+static void NSBezierPathAppendArchiveElement(void *info,
+                                             const CGPathElement *element)
+{
+    NSBezierPathArchiveBuilder *builder = info;
+    if (builder->failed)
+        return;
+    if (builder->count == builder->capacity) {
+        size_t capacity = builder->capacity == 0 ? 8 : builder->capacity * 2;
+        if (capacity < builder->capacity ||
+            capacity > SIZE_MAX / sizeof(*builder->elements)) {
+            builder->failed = YES;
+            return;
+        }
+        NSBezierPathArchiveElement *elements =
+            realloc(builder->elements, capacity * sizeof(*elements));
+        if (elements == NULL) {
+            builder->failed = YES;
+            return;
+        }
+        builder->elements = elements;
+        builder->capacity = capacity;
+    }
+
+    NSBezierPathArchiveElement *record = &builder->elements[builder->count++];
+    record->type = (uint32_t)element->type;
+    record->reserved = 0;
+    size_t pointCount = NSBezierPathPointCount(element->type);
+    for (size_t index = 0; index < pointCount; ++index) {
+        record->points[index * 2] = element->points[index].x;
+        record->points[index * 2 + 1] = element->points[index].y;
+    }
+}
+
+static void NSBezierPathCountElement(void *info, const CGPathElement *element)
+{
+    (void)element;
+    ++*(long long *)info;
+}
+
+@implementation NSBezierPath
+
++ (instancetype)bezierPath { return [[self alloc] init]; }
++ (BOOL)supportsSecureCoding { return YES; }
+
++ (instancetype)bezierPathWithRect:(NSRect)rect
+{
+    NSBezierPath *path = [[self alloc] init];
+    [path appendBezierPathWithRect:rect];
+    return path;
+}
+
+- (instancetype)init
+{
+    self = [super init];
+    if (self != nil) {
+        _lineWidth = 1.0;
+        _miterLimit = 10.0;
+        _flatness = 0.6;
+        _cgPath = (struct CGPath *)CGPathCreateMutable();
+    }
+    return self;
+}
+
+- (instancetype)initWithCoder:(NSCoder *)coder
+{
+    self = [self init];
+    if (self == nil)
+        return nil;
+
+    NSUInteger byteLength = 0;
+    const uint8_t *bytes = [coder decodeBytesForKey:@"NSBezierPathElements"
+                                      returnedLength:&byteLength];
+    if ((byteLength != 0 && bytes == NULL) ||
+        byteLength % sizeof(NSBezierPathArchiveElement) != 0)
+        return nil;
+
+    double width = [coder decodeDoubleForKey:@"NSBezierPathLineWidth"];
+    double miter = [coder decodeDoubleForKey:@"NSBezierPathMiterLimit"];
+    double flatness = [coder decodeDoubleForKey:@"NSBezierPathFlatness"];
+    if (!isfinite(width) || !isfinite(miter) || !isfinite(flatness) ||
+        width < 0.0 || miter < 0.0 || flatness < 0.0)
+        return nil;
+
+    size_t count = byteLength / sizeof(NSBezierPathArchiveElement);
+    for (size_t index = 0; index < count; ++index) {
+        NSBezierPathArchiveElement record;
+        memcpy(&record, bytes + index * sizeof(record), sizeof(record));
+        if (record.type > kCGPathElementCloseSubpath)
+            return nil;
+
+        CGPoint points[3];
+        size_t pointCount = NSBezierPathPointCount((CGPathElementType)record.type);
+        for (size_t point = 0; point < pointCount; ++point) {
+            points[point].x = record.points[point * 2];
+            points[point].y = record.points[point * 2 + 1];
+            if (!isfinite(points[point].x) || !isfinite(points[point].y))
+                return nil;
+        }
+        switch ((CGPathElementType)record.type) {
+        case kCGPathElementMoveToPoint:
+            [self moveToPoint:points[0]];
+            break;
+        case kCGPathElementAddLineToPoint:
+            [self lineToPoint:points[0]];
+            break;
+        case kCGPathElementAddQuadCurveToPoint: {
+            CGPoint start = self.currentPoint;
+            CGPoint control1 = CGPointMake(
+                start.x + (points[0].x - start.x) * (2.0 / 3.0),
+                start.y + (points[0].y - start.y) * (2.0 / 3.0));
+            CGPoint control2 = CGPointMake(
+                points[1].x + (points[0].x - points[1].x) * (2.0 / 3.0),
+                points[1].y + (points[0].y - points[1].y) * (2.0 / 3.0));
+            [self curveToPoint:points[1] controlPoint1:control1
+                 controlPoint2:control2];
+            break;
+        }
+        case kCGPathElementAddCurveToPoint:
+            [self curveToPoint:points[2] controlPoint1:points[0]
+                 controlPoint2:points[1]];
+            break;
+        case kCGPathElementCloseSubpath:
+            [self closePath];
+            break;
+        }
+    }
+    _lineWidth = width;
+    _miterLimit = miter;
+    _flatness = flatness;
+    return self;
+}
+
+- (void)encodeWithCoder:(NSCoder *)coder
+{
+    NSBezierPathArchiveBuilder builder = {0};
+    if (_cgPath != NULL)
+        CGPathApply((CGPathRef)_cgPath, &builder,
+                    NSBezierPathAppendArchiveElement);
+    if (builder.failed) {
+        free(builder.elements);
+        return;
+    }
+
+    if (builder.count <= NSUIntegerMax / sizeof(*builder.elements)) {
+        [coder encodeBytes:(const uint8_t *)builder.elements
+                    length:builder.count * sizeof(*builder.elements)
+                    forKey:@"NSBezierPathElements"];
+        [coder encodeDouble:_lineWidth forKey:@"NSBezierPathLineWidth"];
+        [coder encodeDouble:_miterLimit forKey:@"NSBezierPathMiterLimit"];
+        [coder encodeDouble:_flatness forKey:@"NSBezierPathFlatness"];
+    }
+    free(builder.elements);
+}
+
+- (void)dealloc
+{
+    if (_cgPath != NULL)
+        CGPathRelease((CGPathRef)_cgPath);
+    if (_dashedLinePattern != NULL)
+        free(_dashedLinePattern);
+    if (_localPathCache != NULL)
+        free(_localPathCache);
+}
+
+- (void)moveToPoint:(NSPoint)point
+{
+    if (_cgPath == NULL) return;
+    CGPathMoveToPoint((CGMutablePathRef)_cgPath, NULL, point.x, point.y);
+    free(_localPathCache);
+    _localPathCache = NULL;
+}
+
+- (void)lineToPoint:(NSPoint)point
+{
+    if (_cgPath == NULL) return;
+    CGPathAddLineToPoint((CGMutablePathRef)_cgPath, NULL, point.x, point.y);
+    free(_localPathCache);
+    _localPathCache = NULL;
+}
+
+- (void)curveToPoint:(NSPoint)point controlPoint1:(NSPoint)point1
+       controlPoint2:(NSPoint)point2
+{
+    if (_cgPath == NULL) return;
+    CGPathAddCurveToPoint((CGMutablePathRef)_cgPath, NULL, point1.x, point1.y,
+                          point2.x, point2.y, point.x, point.y);
+    free(_localPathCache);
+    _localPathCache = NULL;
+}
+
+- (void)closePath
+{
+    if (_cgPath == NULL) return;
+    CGPathCloseSubpath((CGMutablePathRef)_cgPath);
+    free(_localPathCache);
+    _localPathCache = NULL;
+}
+
+- (void)appendBezierPathWithRect:(NSRect)rect
+{
+    if (_cgPath == NULL) return;
+    CGPathAddRect((CGMutablePathRef)_cgPath, NULL, rect);
+    free(_localPathCache);
+    _localPathCache = NULL;
+}
+
+- (void)appendBezierPath:(NSBezierPath *)path
+{
+    if (_cgPath == NULL || path == nil || path->_cgPath == NULL) return;
+    CGPathAddPath((CGMutablePathRef)_cgPath, NULL, (CGPathRef)path->_cgPath);
+    free(_localPathCache);
+    _localPathCache = NULL;
+}
+
+- (void)removeAllPoints
+{
+    if (_cgPath != NULL)
+        CGPathRelease((CGPathRef)_cgPath);
+    _cgPath = (struct CGPath *)CGPathCreateMutable();
+    free(_localPathCache);
+    _localPathCache = NULL;
+}
+
+- (CGPathRef)CGPath
+{
+    return _cgPath == NULL ? NULL : CGPathCreateCopy((CGPathRef)_cgPath);
+}
+
+- (signed char)isEmpty
+{
+    return _cgPath == NULL || CGPathIsEmpty((CGPathRef)_cgPath);
+}
+
+- (NSPoint)currentPoint
+{
+    return _cgPath == NULL ? NSZeroPoint : CGPathGetCurrentPoint((CGPathRef)_cgPath);
+}
+
+- (NSRect)bounds
+{
+    return _cgPath == NULL ? NSZeroRect : CGPathGetPathBoundingBox((CGPathRef)_cgPath);
+}
+
+- (long long)elementCount
+{
+    if (_cgPath == NULL) return 0;
+    long long count = 0;
+    CGPathApply((CGPathRef)_cgPath, &count,
+                (CGPathApplierFunction)NSBezierPathCountElement);
+    return count;
+}
+
+- (double)lineWidth { return _lineWidth; }
+- (void)setLineWidth:(double)width { _lineWidth = width; }
+
+- (void)fill
+{
+    CGContextRef context = NSGraphicsContext.currentContext.CGContext;
+    if (context != NULL && _cgPath != NULL) {
+        CGContextAddPath(context, (CGPathRef)_cgPath);
+        CGContextFillPath(context);
+    }
+}
+
+- (void)stroke
+{
+    CGContextRef context = NSGraphicsContext.currentContext.CGContext;
+    if (context != NULL && _cgPath != NULL) {
+        CGContextSetLineWidth(context, _lineWidth);
+        CGContextAddPath(context, (CGPathRef)_cgPath);
+        CGContextStrokePath(context);
+    }
+}
+
+- (id)copyWithZone:(NSZone *)zone
+{
+    (void)zone;
+    NSBezierPath *copy = [[[self class] alloc] init];
+    if (copy != nil) {
+        if (copy->_cgPath != NULL) CGPathRelease((CGPathRef)copy->_cgPath);
+        copy->_cgPath = _cgPath == NULL ? NULL :
+            (struct CGPath *)CGPathCreateMutableCopy((CGPathRef)_cgPath);
+        copy->_lineWidth = _lineWidth;
+        copy->_miterLimit = _miterLimit;
+        copy->_flatness = _flatness;
+    }
+    return copy;
+}
+@end

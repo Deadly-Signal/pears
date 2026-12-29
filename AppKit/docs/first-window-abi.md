@@ -117,24 +117,28 @@ the selected controls, menu, and image implementations were linked.
 ### Selected Finder desktop surface
 
 The latest repository binary is
-`AppKit/build/abi-pass-menu-next/AppKit.framework/Versions/C/AppKit`
+`AppKit/build/abi-pass-color-path/AppKit.framework/Versions/C/AppKit`
 (SHA-256
-`3d1122587929c1074fcee247dda9dc9035185b188a599de5597f317063673661`).
+`8928569f2d0cb7184719d4ead8930cfc89aed73de95df6b8cd7dc664a30611db`).
 The cross-build now links `NSControl`, `NSButton`, `NSMenu`, `NSMenuItem`,
-`NSImage`, `NSImageView`, and `NSBox`, and produces separate `controls`,
-`menu`, `image_surface`, and `nsbox` fixtures. They are cross-link fixtures,
-not runtime tests.
+`NSImage`, `NSImageView`, `NSBox`, `NSColorSpace`, `NSColorWell`, and
+`NSBezierPath`, and produces separate fixtures for controls, menus, images,
+boxes, color spaces, color wells, and Bezier paths. They are cross-link
+fixtures, not runtime tests.
 
-Against Tahoe 25G229 schema 9, all 99 implemented, non-generated methods in
-these seven classes have matching raw encodings; both sorted method sets match
-exactly in `temp/finder-desktop-{reference,target}-menu-next.tsv`. `ipsw
-class-dump` confirms the NSMenu/NSMenuItem declarations in
-`temp/finder-menu-ipsw-current.txt`. The 101 first-window selector comparison
-also matches with zero mismatches in
-`temp/abi-pass-menu-next-window-raw/comparison.json`. The exact-binary Finder
-audit finds 36 direct imports, eight via the inspected UIFoundation reexport,
-and 35 missing (`temp/finder-desktop-imports-menu-next.tsv`). This is static
-name and encoding evidence, not object-layout or runtime compatibility.
+Tahoe schema 9 and `ipsw class-dump` confirm selected method declarations and
+layouts for all three new classes: `NSColorSpace` is 40 bytes with four ivars,
+`NSColorWell` is 688 bytes with 16 ivars, and `NSBezierPath` fields end at
+offset 76 (80-byte aligned allocation). The source preserves those offsets.
+All 177 implemented non-generated methods across ten classes match raw Tahoe
+encodings in both directions; see
+`temp/finder-desktop-{reference,target}-color-path.tsv`. The 101 first-window
+selector comparison matches with zero mismatches in
+`temp/abi-pass-color-path-window-raw-final/comparison.json`. The exact-binary
+Finder audit finds 39 direct imports, eight via the inspected UIFoundation
+reexport, and 32 missing
+(`temp/finder-desktop-imports-color-path.tsv`). This is static name and
+encoding evidence, not runtime compatibility.
 
 The menu slice now has title/tag/represented-object/submenu/target lookup,
 indexed removal, direct action and string key-equivalent dispatch, plus
@@ -142,9 +146,15 @@ indexed removal, direct action and string key-equivalent dispatch, plus
 available. Key-equivalent modifiers and user-equivalent mapping are not
 implemented. `NSBox` stores its selected state via associated objects and does
 not change inherited `NSView` layout; its title and border are not rendered.
-Buttons are unstyled and images support only solid-color fills. Do not boot:
-these fixtures are link-only, and the Finder desktop, runtime, and visible
-window acceptance gaps remain open.
+`NSColorSpace` wraps named/device CoreGraphics spaces, but ICC profile import
+and export return nil, and Adobe RGB/DCI-P3 have documented approximations.
+`NSColorWell` stores color and state but does not present the system color
+panel or popover. `NSBezierPath` now stores paths as `CGPath`, supports a
+selected path-building and fill/stroke surface, and uses a scalar-record
+secure archive; other path conveniences remain absent. Buttons remain
+unstyled and `NSImage` supports only solid-color fills. Do not boot: these
+fixtures are link-only, and desktop/runtime/visible-window acceptance remains
+open.
 
 The Tahoe extracted image UUID is `54773882-E518-35C0-83BE-78779C3D0940`.
 The surveyed pearOS stage image UUID is `4C4C4445-5555-3144-A160-098B690D322D`;

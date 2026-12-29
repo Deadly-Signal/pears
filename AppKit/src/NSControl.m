@@ -93,6 +93,20 @@ static NSMutableDictionary *PearsControlStorage(NSControl *control, BOOL create)
     _conFlags.enabled = enabled ? 1 : 0;
 }
 
+- (id)objectValue
+{
+    return PearsControlStorage(self, NO)[@"objectValue"];
+}
+
+- (void)setObjectValue:(id)value
+{
+    NSMutableDictionary *storage = PearsControlStorage(self, YES);
+    if (value == nil)
+        [storage removeObjectForKey:@"objectValue"];
+    else
+        storage[@"objectValue"] = [value copy];
+}
+
 - (NSString *)stringValue
 {
     NSString *value = PearsControlStorage(self, NO)[@"stringValue"];
