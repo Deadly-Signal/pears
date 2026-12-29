@@ -64,8 +64,38 @@ comparison and do not include Tahoe reexport resolution.
 
 ## Remaining before the ABI gate
 
-Pin the image UUID/build fingerprint; enumerate and compare the direct export
-trie and reexported symbols; classify the API used by a first-window fixture;
+The Tahoe extracted image UUID is `54773882-E518-35C0-83BE-78779C3D0940`.
+The surveyed pearOS stage image UUID is `4C4C4445-5555-3144-A160-098B690D322D`;
+its contents and UUID can change when that sibling project is rebuilt.
+
+The reproducible export-trie survey below follows `LC_REEXPORT_DYLIB`
+recursively, keeping image provenance and renamed explicit reexports. It
+visited 29 Tahoe images and one pearOS image. Tahoe AppKit itself has 8,749
+direct and 22 explicit reexport entries. Across the closure, the union is
+50,578 declared names; the pearOS image declares 1,095 names, with 639
+shared and 49,939 reference names absent from its surveyed namespace.
+This broad union includes Foundation and other framework APIs, not just
+first-window AppKit APIs. A shared name does not demonstrate compatible
+signature or behavior. Explicit reexports whose target is not a whole-image
+reexport are counted as declarations, not verified resolutions. The survey
+does not evaluate availability, symbol flags, dyld load order, or runtime
+binding and therefore is not a parity or implementation percentage.
+
+```sh
+./AppKit/scripts/compare-exports.sh \
+  temp/dyld-local/dyld_shared_cache_x86_64h temp/extracted/AppKit \
+  "$PEAROS_ROOT/build/darwin/stage/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit" \
+  "$PEAROS_ROOT/build/darwin/stage" temp/export-survey
+jq '{reference_observed_names,target_observed_names,common_names,
+  missing:(.missing_names|length)}' temp/export-survey/comparison.json
+```
+
+Use a fresh output directory under `temp/`: it contains extracted Apple
+images and dumps. The script requires the locally built `dsc_extract` and
+`llvm-objdump`; a missing reexport or unrecognized dump format is an error.
+
+Remaining: resolve explicit reexport targets and verify their flags and
+versions; classify the API used by a first-window fixture;
 compare pearOS method signatures, ivar layout and dynamic behavior; and test
 the chosen install name and compatibility versions in a guest. The existing
 pearOS `src/display/appkit_smoke.m` exercises drawing and key events, but
