@@ -191,6 +191,15 @@ class MethodTests(unittest.TestCase):
                                 for item in meta for method in item["methods"]))
             direct = decode(cache, int(classes["_NSSolarium"]["methods_address"], 16))
             self.assertEqual(direct["lists"][0]["methods"][0]["selector"], "init")
+            color = decode(cache, int(classes["NSColor"]["methods_address"], 16))
+            vector = next(method for group in color["lists"] for method in group["methods"]
+                          if method["selector"] == "vectorRGBA")
+            self.assertEqual(vector["types"], "16@0:8")
+            self.assertEqual(vector["decoded_types"]["status"], "unknown")
+            self.assertIsNone(vector["decoded_types"]["return_type"])
+            self.assertEqual(vector["decoded_types"]["frame_size"], 16)
+            self.assertEqual([item["offset"] for item in vector["decoded_types"]["arguments"]],
+                             [0, 8])
 
 
 if __name__ == "__main__":

@@ -11,6 +11,8 @@
 - [x] Map Objective-C header-info image indices across subcaches
 - [x] Decode Objective-C protocols and properties across subcaches
 - [x] Parse Objective-C method and property type encodings
+- [x] Preserve method offsets when return type encoding is omitted
+- [ ] Investigate other incomplete Objective-C type encodings
 - [x] Decode Objective-C property attribute strings
 - [x] Decode Objective-C categories across subcaches
 - [x] Resolve symbol-backed Swift-stub category target names

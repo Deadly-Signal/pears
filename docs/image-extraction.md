@@ -165,6 +165,16 @@ UUIDs are checked against the main cache. The reader currently requires the
 modern subcache and Objective-C optimization headers and rejects other slide
 versions instead of guessing.
 
+An encoding beginning with decimal frame-size digits, such as `16@0:8`,
+has no return-type bytes. The parser preserves the frame size and argument
+offsets but marks the missing return type `unknown`; it does not infer a
+source type. The real AppKit `NSColor` method `vectorRGBA` has this encoding.
+Independently, Clang targeting x86-64 Apple emitted `16@0:8` for a synthetic
+method returning an extended vector. Clang can also omit array element types:
+`@encode` of a struct containing four extended vectors yielded
+`{Missing=[4]}` with an incomplete-encoding warning. `[4]` therefore remains
+an array of unknown element type, not proof that the element is a vector.
+
 ```sh
 python3 tools/objc-list/methods.py <cache-main> --image <extracted-image> --class NSApplication
 # Add --class-methods for the metaclass, or use --pointer <rebased-pointer>.
@@ -598,10 +608,11 @@ The generic suite including pack, conditional, value and Foundation fixtures
 passed 18 tests in 38.45 s and 43,784 KiB; the symbolic suite passed 9 tests in
 75.73 s and 19,332 KiB.
 An offline pass over the previously emitted AppKit JSONL parsed 79,826 method
-type strings: 79,820 `ok`, four `invalid` and two `unknown`; all 15,196
+type strings: 79,820 `ok` and six `unknown`; all 15,196
 property-attribute occurrences reported `ok`. Occurrences include duplicates.
-The pass took 1.47 s and 14,156 KiB; statuses describe parser support rather
-than proving all metadata is complete. The unknown examples contain `[4]`
-without an element encoding and are preserved without guessing.
+The updated method-only pass took 1.58 s and 14,036 KiB; statuses describe
+parser support rather than proving all metadata is complete. Four unknowns
+lacked return-type bytes, and two contained `[4]` without element-type bytes.
+The cache-backed AppKit method suite passed in 39.64 s and 63,780 KiB.
 The AppKit unified scan with superclass resolution took 48.25 s and
 90,804 KiB on the same mount.

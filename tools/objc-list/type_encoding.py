@@ -775,7 +775,16 @@ class _Parser:
             return MethodTypeParseResult("", None, None, None, (), self._status(),
                                          tuple(self.issues), "")
 
-        return_type = self.parse_type()
+        if "0" <= text[0] <= "9":
+            # Clang may omit an unencodable return type (for example an
+            # extended vector) while still emitting frame and argument offsets.
+            # The bytes do not identify which source type was omitted.
+            return_type = None
+            self._add_issue("missing_return_type", 0, 0,
+                            "return type encoding is absent; source type is unknown",
+                            STATUS_UNKNOWN)
+        else:
+            return_type = self.parse_type()
         frame_start = self.pos
         while self.pos < len(text) and "0" <= text[self.pos] <= "9":
             self.pos += 1

@@ -5,6 +5,8 @@
 import json
 import os
 import pathlib
+import shutil
+import subprocess
 import sys
 import unittest
 
@@ -487,6 +489,30 @@ class TypeEncodingTests(unittest.TestCase):
 
 
 class MethodTypeEncodingTests(unittest.TestCase):
+    def test_missing_return_type_preserves_frame_and_arguments(self):
+        result = parse_method_type_encoding("16@0:8")
+        self.assertEqual(result.status, STATUS_UNKNOWN)
+        self.assertIsNone(result.return_type)
+        self.assertEqual(result.frame_size, 16)
+        self.assertEqual([arg.offset for arg in result.arguments], [0, 8])
+        self.assertEqual([arg.type.symbol for arg in result.arguments], ["@", ":"])
+        self.assertIn("missing_return_type", codes(result))
+        self.assertEqual(result.remainder, "")
+
+    @unittest.skipUnless(shutil.which("clang"), "clang is required for encoding fixture")
+    def test_clang_omits_vector_return_encoding(self):
+        source = (b"typedef float V4 __attribute__((ext_vector_type(4)));\n"
+                  b"__attribute__((objc_root_class)) @interface Thing\n"
+                  b"-(V4) vector;\n@end\n@implementation Thing\n"
+                  b"-(V4) vector { V4 x = {0,0,0,0}; return x; }\n@end\n")
+        command = ["clang", "-target", "x86_64-apple-macos14", "-S", "-emit-llvm",
+                   "-x", "objective-c", "-o", "-", "-"]
+        result = subprocess.run(command, input=source, capture_output=True, check=False)
+        if result.returncode:
+            self.skipTest("clang lacks an Apple Objective-C target")
+        self.assertIn(b'c"16@0:8\\00"', result.stdout)
+        self.assertEqual(parse_method_type_encoding("16@0:8").status, STATUS_UNKNOWN)
+
     def test_common_method_encodings(self):
         result = parse_method_type_encoding("v16@0:8")
         self.assertEqual(result.status, STATUS_OK)
