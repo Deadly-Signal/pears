@@ -20,10 +20,14 @@ The framework boundary is Objective-C/C on top of the open PureDarwin
 Foundation, CoreGraphics, CoreText and QuartzCore stack. Route window,
 input and compositor operations through narrow internal adapters to the
 pearOS WindowServer/Skylight client, leaving class behavior testable
-without a server. Keep implementation files under `AppKit/src/` by feature,
+  without a server. Keep implementation files under `AppKit/src/` by feature,
 public declarations under `AppKit/include/AppKit/`, and fixtures under
 `AppKit/tests/`. Introduce an environment-controlled logging sink before
 adding code paths that cross the runtime or server boundary.
+
+An existing pearOS ISO has been exercised as a separate
+[guest baseline](pearos-guest-baseline.md); it is not evidence that this
+repository's framework loads.
 
 Build and stage replacements in a guest overlay first. The production
 install name will be `/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit`
