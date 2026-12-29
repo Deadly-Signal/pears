@@ -42,12 +42,13 @@ def category_fixture(directory):
     # Category lives in main cache; its target class and method list live in subcache.
     struct.pack_into("<QQQQQQQ", main, 0x800, 0x2c20, 0x2b00,
                      0x2a00, 0, 0x1721, 0x1701, 0x2800)
-    struct.pack_into("<QQQQQQQ", main, 0x880, 0x2c20, 0x2b00,
+    struct.pack_into("<QQQQQQQ", main, 0x880, 0x2c20, 0x2d00,
                      0, 0, 0, 0, 0)
     struct.pack_into("<QQQQQ", sub, 0xb00, 0, 0, 0, 0, 0x2b42)
     struct.pack_into("<Q", sub, 0xb40 + 24, 0x2c00)
     sub[0xc00:0xc0b] = b"OtherClass\0"
     sub[0xc20:0xc26] = b"Extra\0"
+    struct.pack_into("<QQ", sub, 0xd00, 1, 0x2a00)
     path.write_bytes(main)
     sub_path.write_bytes(sub)
     return path
@@ -57,7 +58,8 @@ class CategoriesTests(unittest.TestCase):
     def test_cross_cache_metadata_and_membership(self):
         with tempfile.TemporaryDirectory() as directory:
             with CacheSet(str(category_fixture(directory))) as cache:
-                result = categories(FakeImage(), cache)
+                result = categories(FakeImage(), cache,
+                                    {0x2d00: {"_OBJC_CLASS_$_StubName"}})
         self.assertEqual(result["category_count"], 2)
         item, stub = result["categories"]
         self.assertEqual(item["name"], "Extra")
@@ -71,7 +73,9 @@ class CategoriesTests(unittest.TestCase):
         self.assertEqual(item["instance_properties"][0]["properties"][0]["name"], "title")
         self.assertEqual(item["class_properties"][0]["properties"][0]["name"], "title")
         self.assertEqual(stub["class"]["kind"], "swift_stub")
-        self.assertIsNone(stub["class"]["name"])
+        self.assertEqual(stub["class"]["name"], "StubName")
+        self.assertEqual(stub["class"]["name_resolution"], "objc_class_symbol")
+        self.assertEqual(stub["class"]["initializer_address"], "0x2a00")
 
     def test_older_category_does_not_read_class_property_field(self):
         class FakeCache:

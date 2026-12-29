@@ -14,6 +14,7 @@ from inventory import inventory
 from macho import MachO
 from metadata import properties, protocol_record, protocol_section, protocols
 from methods import decode as decode_methods
+from symbols import class_symbols, merge_symbols
 
 
 def annotate(groups, images):
@@ -36,9 +37,10 @@ def as_address(value):
     return int(value, 16) if value else 0
 
 
-def emit_inventory(image, cache, out, class_filter=None):
+def emit_inventory(image, cache, out, class_filter=None, symbols=None):
     """Emit records and a final summary; return the number of decode errors."""
-    count = {"classes": 0, "categories": 0, "protocols": 0, "errors": 0}
+    count = {"classes": 0, "categories": 0, "protocols": 0, "errors": 0,
+             "unresolved_stub_names": 0}
     queue = deque()
     seen = set()
     images = header_images(cache)
@@ -99,14 +101,19 @@ def emit_inventory(image, cache, out, class_filter=None):
     # contributions may already appear in class-attached lists.
     info = image_info(image)
     emit("category_image_info", info)
-    for (address, kind), sections in section_categories(image).items():
+    section_records = section_categories(image)
+    if symbols is None:
+        symbols = class_symbols(image) if any(kind == "swift_stub" for _, kind in section_records) else {}
+    for (address, kind), sections in section_records.items():
         item = attempt(f"category.{address:#x}",
                        lambda: category_record(cache, address,
-                                               info["has_category_class_properties"], kind))
+                                               info["has_category_class_properties"], kind, symbols))
         if "error" in item:
             emit("error", item)
             continue
         item["sections"] = sections
+        if kind == "swift_stub" and item["class"]["address"] and not item["class"]["name"]:
+            count["unresolved_stub_names"] += 1
         if class_filter is not None and item["class"]["name"] != class_filter:
             continue
         for key in ("instance_methods", "class_methods"):
@@ -156,12 +163,21 @@ def main():
     parser.add_argument("cache", help="main dyld cache")
     parser.add_argument("--image", required=True, help="rebased extracted Mach-O")
     parser.add_argument("--class", dest="class_name", help="limit to one class and its protocol graph")
+    parser.add_argument("--symbol-image", action="append", default=[],
+                        help="additional rebased Mach-O for external class symbols (repeatable)")
     args = parser.parse_args()
     try:
         with open(args.image, "rb") as file:
             image = MachO(file.read())
+        symbols = None
+        if args.symbol_image:
+            indices = [class_symbols(image)]
+            for path in args.symbol_image:
+                with open(path, "rb") as file:
+                    indices.append(class_symbols(MachO(file.read())))
+            symbols = merge_symbols(*indices)
         with CacheSet(args.cache) as cache:
-            errors = emit_inventory(image, cache, sys.stdout, args.class_name)
+            errors = emit_inventory(image, cache, sys.stdout, args.class_name, symbols)
         return 1 if errors else 0
     except (OSError, ValueError, OverflowError) as error:
         print(f"error: {error}", file=sys.stderr)

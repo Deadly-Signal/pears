@@ -11,7 +11,9 @@
 - [x] Map Objective-C header-info image indices across subcaches
 - [x] Decode Objective-C protocols and properties across subcaches
 - [x] Decode Objective-C categories across subcaches
-- [ ] Resolve Swift-stub category target names
+- [x] Resolve symbol-backed Swift-stub category target names
+- [ ] Improve Swift-stub names when symbols are missing
+- [ ] Resolve superclass names across cached images
 - [x] Integrate Objective-C metadata into a unified inventory
 - [ ] Validate remaining Objective-C metadata formats and coverage
 - [ ] Extract dyld shared cache map/symbol metadata for AppKit

@@ -29,7 +29,7 @@ def mock_class(method="0x2a00"):
 
 
 class UnifiedTests(unittest.TestCase):
-    def run_fixture(self, method="0x2a00"):
+    def run_fixture(self, method="0x2a00", resolve_stub=True):
         with tempfile.TemporaryDirectory() as directory:
             image = FakeImage()
             image.sections[("__DATA_CONST", "__objc_classlist")] = (0x500, 8)
@@ -42,7 +42,8 @@ class UnifiedTests(unittest.TestCase):
                 with patch("unified.inventory", return_value={"classes": [mock_class(method)]}), \
                      patch("unified.header_images", return_value=fake_images), \
                      patch("unified.protocol_section", return_value=[0x2500]):
-                    errors = emit_inventory(image, cache, output)
+                    symbols = {0x2d00: {"_OBJC_CLASS_$_StubName"}} if resolve_stub else {}
+                    errors = emit_inventory(image, cache, output, symbols=symbols)
             return errors, [json.loads(line) for line in output.getvalue().splitlines()]
 
     def test_stream_integrates_all_record_types(self):
@@ -50,7 +51,7 @@ class UnifiedTests(unittest.TestCase):
         self.assertEqual(errors, 0)
         summary = records[-1]
         self.assertEqual(summary, {"kind": "summary", "classes": 1, "categories": 2,
-                                   "protocols": 2, "errors": 0})
+                                   "protocols": 2, "errors": 0, "unresolved_stub_names": 0})
         cls = next(row for row in records if row["kind"] == "class")
         self.assertEqual(cls["details"]["instance"]["methods"]["lists"][0]
                          ["methods"][0]["selector"], "hello")
@@ -70,6 +71,16 @@ class UnifiedTests(unittest.TestCase):
         cls = next(row for row in records if row["kind"] == "class")
         self.assertIn("unmapped", cls["details"]["instance"]["methods"]["error"])
         self.assertEqual(records[-1]["errors"], 1)
+
+    def test_unresolved_stub_is_reported_not_counted_as_decode_error(self):
+        errors, records = self.run_fixture(resolve_stub=False)
+        self.assertEqual(errors, 0)
+        self.assertEqual(records[-1]["unresolved_stub_names"], 1)
+        stub = next(row["metadata"]["class"] for row in records
+                    if row["kind"] == "category" and
+                    row["metadata"]["class"]["kind"] == "swift_stub")
+        self.assertIsNone(stub["name"])
+        self.assertEqual(stub["name_resolution"], "no_matching_objc_class_symbol")
 
     @unittest.skipUnless(os.environ.get("OBJC_TEST_CACHE") and os.environ.get("OBJC_TEST_IMAGE"),
                          "set OBJC_TEST_CACHE and OBJC_TEST_IMAGE for Tahoe integration")
@@ -91,7 +102,7 @@ class UnifiedTests(unittest.TestCase):
                     summary = row
         self.assertEqual(errors, 0)
         self.assertEqual(summary, {"kind": "summary", "classes": 2573, "categories": 68,
-                                   "protocols": 1031, "errors": 0})
+                                   "protocols": 1031, "errors": 0, "unresolved_stub_names": 0})
         self.assertEqual(kinds["image"], 3144)
         self.assertEqual(sum(item["count"] for item in app["details"]["instance"]
                              ["methods"]["lists"]), 915)

@@ -230,9 +230,29 @@ category, class, method, protocol and property records from the cache and
 subcaches. It records both regular and non-lazy section membership without
 double-counting a record that appears in both. The image-info `0x40` flag
 determines whether category records contain a class-properties field; absent
-fields are reported as null, not an empty list. `__objc_catlist2` entries are
-marked as Swift-stub targets, whose class names are not yet decoded. A null
-target class is preserved as null.
+fields are reported as null, not an empty list. `__objc_catlist2` targets are
+Swift stubs. The decoder checks the stub marker and resolves names only from
+defined Objective-C class symbols at the exact stub address in the extracted
+image. A null target class is preserved as null.
+
+Swift's documented stub layout contains a small `isa` marker and an
+initializer pointer, not a class name. Class symbols provide the raw Objective-C
+runtime name, which may be Swift-mangled; no demangling or runtime
+initialization is implied. Imports and debug symbols are ignored, and missing,
+conflicting, or invalid-marker cases are explicitly unresolved. Pass
+`--symbol-image <extracted-image>` (repeatable) to the category or unified
+tool to supply symbols from other extracted cache images. Use images extracted
+from the same cache: the tool checks addresses, not the supplied image UUIDs.
+It does not discover absent symbols or infer names from nearby bytes.
+
+ExtensionKit in the same build provides a real `__objc_catlist2` example:
+the stub at `0x7ffb43b37a60` has marker `1` and initializer
+`0x7ffb1315d2c0`. Its exact-address defined symbol
+`_OBJC_CLASS_$__TtC12ExtensionKit32_EXRunningUIViewServiceExtension`
+provides the raw name `_TtC12ExtensionKit32_EXRunningUIViewServiceExtension`.
+Borer confirmed both stub words in the extracted image. The unified inventory
+reports 33 classes, 5 categories, 40 reachable protocols, zero errors and zero
+unresolved stub names for this image.
 
 Build 25G229 AppKit has 68 distinct category records, with one also in the
 non-lazy list. The image reports dyld category optimization, so these cached
@@ -260,6 +280,9 @@ also appear in optimized class lists, so counts are not deduplicated runtime
 APIs. Protocol records are deduplicated by address. Individual decode failures
 appear inline or as `error` records; a nonzero summary error count causes a
 nonzero exit. Fatal setup failures can terminate the stream without a summary.
+The summary separately counts `unresolved_stub_names`; a nonzero count does
+not change the exit status. A class-filtered scan counts unresolved stubs
+before applying the filter, since their target class cannot be matched.
 The stream describes static metadata, not runtime loaded state.
 
 A build 25G229 scan produced 3,144 image-index records, 2,573 classes, 68
@@ -271,8 +294,9 @@ category contributions. Dyld also uses shared empty method lists with flags
 and count zero; both are valid and tested.
 
 Zero errors means the implemented readers decoded this input, **not** that all
-Objective-C metadata formats are covered. Swift-stub category target names
-remain unresolved; superclass names resolve only within the input class list.
+Objective-C metadata formats are covered. Swift-stub names remain unresolved
+when their defining symbols are missing or ambiguous, and Swift names are not
+demangled; superclass names resolve only within the input class list.
 The tools target modern 64-bit split caches and slide-info v2, and do not
 reconstruct runtime registration, load state, missing external images, or
 original pre-optimization categories. Other cache versions, architectures and
@@ -280,8 +304,9 @@ less common metadata encodings need independent validation.
 
 Layout interpretation was cross-checked against Apple's open-source
 [`objc4`](https://github.com/apple-oss-distributions/objc4) runtime and
-[`dyld`](https://github.com/apple-oss-distributions/dyld) source; neither is
-included in this repository.
+[`dyld`](https://github.com/apple-oss-distributions/dyld) source and Swift's
+[Objective-C interoperability documentation](https://github.com/swiftlang/swift/blob/main/docs/ObjCInterop.md);
+their source is not included in this repository.
 
 ## Host tests
 
@@ -298,11 +323,14 @@ python3 tests/test_objc_images.py
 python3 tests/test_objc_metadata.py
 python3 tests/test_objc_categories.py
 python3 tests/test_objc_unified.py
+python3 tests/test_objc_stub.py
 ```
 
 Objective-C tests use synthetic fixtures by default. To additionally check
 the specific build 25G229 image and cache, set `OBJC_TEST_CACHE` and
 `OBJC_TEST_IMAGE` to their respective paths before running the tests.
+For the ExtensionKit stub integration test, set `OBJC_TEST_CACHE` and
+`OBJC_TEST_STUB_IMAGE` to the cache and the extracted ExtensionKit image.
 On the FUSE-mounted image, the synthetic-plus-integration suite took 41.55 s
 and 62,628 KiB peak RSS; synthetic tests alone took 0.20 s and 15,816 KiB.
 Cache pages and slide tables are cached in-process; slow FUSE opens contribute
@@ -315,3 +343,5 @@ The category decoder took 40.68 s and 49,492 KiB; its synthetic and Tahoe
 integration tests took 42.54 s and 53,516 KiB on the same FUSE mount.
 The full unified scan took 44.58 s and 76,528 KiB peak RSS and wrote 16 MiB of
 JSONL. Its synthetic and Tahoe end-to-end tests took 42.94 s and 70,944 KiB.
+The ExtensionKit category scan took 37.21 s and 13,284 KiB; its synthetic and
+Tahoe stub tests took 41.75 s and 16,752 KiB on the same FUSE mount.

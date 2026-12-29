@@ -10,6 +10,7 @@ from cache import CacheSet
 from macho import MachO
 from metadata import hx, properties, protocols
 from methods import decode as decode_methods
+from symbols import PREFIX, class_symbols, merge_symbols
 
 
 def image_info(image):
@@ -45,12 +46,23 @@ def section_categories(image):
     return records
 
 
-def class_reference(cache, address, kind):
+def class_reference(cache, address, kind, symbols=None):
     if not address:
         return {"address": None, "name": None, "kind": kind}
     if kind == "swift_stub":
-        # catlist2 uses Swift stub classes, not the Objective-C class_t layout.
-        return {"address": hx(address), "name": None, "kind": kind}
+        # The stub has only a small isa marker and an initializer; it does not
+        # contain a class_ro_t or a name. Never infer a name from adjacent data.
+        marker, = cache.unpack("<Q", address)
+        if not 1 <= marker <= 15:
+            return {"address": hx(address), "name": None, "kind": kind,
+                    "name_resolution": "not_a_stub_marker", "stub_marker": marker}
+        initializer = cache.pointer(address + 8)
+        matches = sorted((symbols or {}).get(address, ()))
+        reason = ("objc_class_symbol" if len(matches) == 1 else
+                  "ambiguous_symbols" if matches else "no_matching_objc_class_symbol")
+        return {"address": hx(address), "name": matches[0][len(PREFIX):] if len(matches) == 1 else None,
+                "kind": kind, "name_resolution": reason, "symbols": matches,
+                "stub_marker": marker, "initializer_address": hx(initializer)}
     data = cache.pointer(address + 32)
     # x86-64 FAST_DATA_MASK64, including the Swift flag bits.
     ro = data & 0x00007ffffffffff8
@@ -60,7 +72,7 @@ def class_reference(cache, address, kind):
             "kind": kind}
 
 
-def category_record(cache, address, class_properties, kind="objc"):
+def category_record(cache, address, class_properties, kind="objc", symbols=None):
     """Decode one category_t; class-property field presence is image-wide."""
     if kind not in ("objc", "swift_stub"):
         raise ValueError(f"unknown category target kind {kind}")
@@ -71,7 +83,7 @@ def category_record(cache, address, class_properties, kind="objc"):
     meta_properties = cache.pointer(address + 48) if class_properties else 0
     return {
         "address": hx(address), "name": cache.string(name),
-        "class": class_reference(cache, cls, kind),
+        "class": class_reference(cache, cls, kind, symbols),
         "instance_methods": decode_methods(cache, instance),
         "class_methods": decode_methods(cache, class_methods),
         "protocols": protocols(cache, adopted),
@@ -80,12 +92,14 @@ def category_record(cache, address, class_properties, kind="objc"):
     }
 
 
-def categories(image, cache):
+def categories(image, cache, symbols=None):
     info = image_info(image)
     records = section_categories(image)
+    if symbols is None:
+        symbols = class_symbols(image) if any(kind == "swift_stub" for _, kind in records) else {}
     result = []
     for (address, kind), sections in records.items():
-        record = category_record(cache, address, info["has_category_class_properties"], kind)
+        record = category_record(cache, address, info["has_category_class_properties"], kind, symbols)
         record["sections"] = sections
         result.append(record)
     return {"image_info": info, "category_count": len(result), "categories": result}
@@ -96,12 +110,18 @@ def main():
     parser.add_argument("cache", help="main dyld cache")
     parser.add_argument("--image", required=True, help="rebased extracted Mach-O")
     parser.add_argument("--class", dest="class_name", help="filter by target class name")
+    parser.add_argument("--symbol-image", action="append", default=[],
+                        help="additional rebased Mach-O for external class symbols (repeatable)")
     args = parser.parse_args()
     try:
         with open(args.image, "rb") as file:
             image = MachO(file.read())
+        indices = [class_symbols(image)]
+        for path in args.symbol_image:
+            with open(path, "rb") as file:
+                indices.append(class_symbols(MachO(file.read())))
         with CacheSet(args.cache) as cache:
-            result = categories(image, cache)
+            result = categories(image, cache, merge_symbols(*indices))
         if args.class_name:
             result["categories"] = [item for item in result["categories"]
                                     if item["class"]["name"] == args.class_name]
