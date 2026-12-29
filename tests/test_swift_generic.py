@@ -12,7 +12,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools/objc-list"))
 from cache import CacheSet  # noqa: E402
 from macho import MachO  # noqa: E402
-from swift_generic import generic_signature, requirement_target, validate_protocol_target  # noqa: E402
+from swift_generic import (generic_signature, metadata_read, requirement_target,  # noqa: E402
+                           validate_protocol_target)
 
 
 class Memory:
@@ -32,6 +33,13 @@ class Memory:
 
 
 class GenericTests(unittest.TestCase):
+    def test_metadata_address_range(self):
+        memory = Memory()
+        for address, size in ((-1, 1), (1 << 64, 0), ((1 << 64) - 2, 3)):
+            with self.subTest(address=address, size=size):
+                with self.assertRaisesRegex(ValueError, "64-bit"):
+                    metadata_read(memory, address, size)
+
     @unittest.skipUnless(os.environ.get("OBJC_TEST_GROUP_IMAGE"),
                          "set OBJC_TEST_GROUP_IMAGE for extracted GroupActivities")
     def test_extracted_groupactivities_protocol_header(self):
@@ -39,6 +47,30 @@ class GenericTests(unittest.TestCase):
         result = validate_protocol_target(image, 0x7ffb1396a6fc, False)
         self.assertEqual(result["status"], "validated_fixed_header")
         self.assertEqual(result["descriptor_flags"], "0x30043")
+
+    @unittest.skipUnless(os.environ.get("OBJC_TEST_FOUNDATION_IMAGE"),
+                         "set OBJC_TEST_FOUNDATION_IMAGE for extracted Foundation")
+    def test_extracted_foundation_pack_shape(self):
+        class ImageMemory(MachO):
+            def pointer(self, address):
+                return self.unpack("<Q", address)[0]
+        image = ImageMemory(pathlib.Path(os.environ["OBJC_TEST_FOUNDATION_IMAGE"]).read_bytes())
+        # Foundation.PredicateExpressions.ExpressionEvaluate: two key packs and
+        # one key pack requirement, so two pack records sharing one shape class.
+        result = generic_signature(image, 0x7ff8050f6d70)
+        self.assertEqual((result["parameter_count"], result["requirement_count"],
+                          result["key_argument_count"]), (3, 3, 6))
+        self.assertEqual(result["header_flags"], "0x1")
+        shape = result["pack_shape"]
+        self.assertEqual(shape["address"], "0x7ff8050f6dc4")
+        self.assertEqual((shape["pack_count"], shape["shape_class_count"],
+                          shape["expected_pack_count"]), (2, 1, 2))
+        self.assertEqual(shape["invariant_violations"], [])
+        self.assertEqual([(r["kind"], r["index"], r["shape_class"], r["unused"])
+                          for r in shape["records"]],
+                         [("metadata", 2, 0, 0), ("witness_table", 5, 0, 0)])
+        self.assertEqual([r["pack_requirement"] for r in result["requirements"]],
+                         [False, True, False])
 
     @unittest.skipUnless(os.environ.get("OBJC_TEST_GROUP_IMAGE"),
                          "set OBJC_TEST_GROUP_IMAGE for extracted GroupActivities")
@@ -141,6 +173,78 @@ class GenericTests(unittest.TestCase):
         struct.pack_into("<HH", memory.data, start, 0xffff, 1)
         with self.assertRaisesRegex(ValueError, "unmapped"):
             generic_signature(memory, 0x20)
+
+    def test_conditional_inverted_protocols(self):
+        memory, header, base = self.fixture()
+        struct.pack_into("<H", memory.data, header + 14, 2)
+        start = base + 24
+        struct.pack_into("<HHH", memory.data, start, 0x8001, 1, 2)
+        records = (start + 6 + 3) & ~3
+        struct.pack_into("<IiI", memory.data, records, 0x1bf, 0, 0x1234)
+        struct.pack_into("<IiI", memory.data, records + 12, 30, 0, 0xabcdef)
+        result = generic_signature(memory, 0x20)["conditional_inverted_protocols"]
+        self.assertEqual(result["protocols_raw"], "0x8001")
+        self.assertEqual(result["requirements_address"], hex(records))
+        self.assertEqual(result["requirement_counts"], [1, 2])
+        self.assertEqual([group["protocol_bit"] for group in result["groups"]], [0, 15])
+        self.assertEqual(result["requirements"][0]["target"], {"kind": "layout", "value": 0x1234})
+        self.assertTrue(result["requirements"][0]["value_requirement"])
+        self.assertEqual(result["requirements"][1]["target_raw"], "0xabcdef")
+        self.assertEqual(result["requirements"][1]["kind"], "unknown")
+        struct.pack_into("<HH", memory.data, start + 2, 2, 1)
+        with self.assertRaisesRegex(ValueError, "decreasing"):
+            generic_signature(memory, 0x20)
+
+    def test_generic_values_and_unknown_flags(self):
+        memory, header, base = self.fixture()
+        struct.pack_into("<H", memory.data, header + 14, 0x84)
+        start = base + 24
+        struct.pack_into("<III", memory.data, start, 2, 0, 0xfedcba98)
+        result = generic_signature(memory, 0x20)
+        values = result["generic_values"]
+        self.assertEqual(result["unknown_header_flags"], "0x80")
+        self.assertFalse(result["trailing_generic_metadata_decoded"])
+        self.assertEqual(values["expected_value_count"], 1)
+        self.assertEqual(values["invariant_violations"], ["value_count_mismatch"])
+        self.assertEqual([r["type"] for r in values["records"]], ["Int", "unknown"])
+        self.assertEqual(values["records"][1]["type_raw"], 0xfedcba98)
+
+    def test_combined_trailing_alignment_and_empty_set(self):
+        memory, header, base = self.fixture()
+        struct.pack_into("<H", memory.data, header + 14, 7)
+        start = base + 24
+        struct.pack_into("<HH", memory.data, start, 0, 0)
+        conditional = start + 4
+        struct.pack_into("<HH", memory.data, conditional, 1, 1)
+        struct.pack_into("<IiI", memory.data, conditional + 4, 31, 0, 99)
+        value = conditional + 16
+        struct.pack_into("<II", memory.data, value, 1, 0)
+        result = generic_signature(memory, 0x20)
+        self.assertEqual(result["generic_values"]["address"], hex(value))
+        self.assertEqual(result["generic_values"]["invariant_violations"], [])
+        self.assertEqual(result["conditional_inverted_protocols"]["groups"][0]
+                         ["requirements"][0]["target"]["value"], 99)
+        # Empty bitset still aligns the following value header.
+        struct.pack_into("<H", memory.data, conditional, 0)
+        struct.pack_into("<II", memory.data, conditional + 4, 0, 0)
+        result = generic_signature(memory, 0x20)
+        self.assertEqual(result["generic_values"]["address"], hex(conditional + 4))
+        self.assertEqual(result["conditional_inverted_protocols"]["requirements"], [])
+
+    def test_truncated_conditional_and_values(self):
+        for flag, contents, lengths in (
+                (2, struct.pack("<HH", 1, 1) + bytes(12), (1, 3, 15)),
+                (4, struct.pack("<II", 1, 0), (3, 7)),
+                (4, struct.pack("<I", 0xffffffff), (4,))):
+            for length in lengths:
+                with self.subTest(flag=flag, length=length):
+                    memory, header, base = self.fixture()
+                    struct.pack_into("<H", memory.data, header + 14, flag)
+                    start = base + 24
+                    memory.data[start:start + len(contents)] = contents
+                    del memory.data[start + length:]
+                    with self.assertRaisesRegex(ValueError, "unmapped"):
+                        generic_signature(memory, 0x20)
 
     def test_unknown_flags_non_generic_and_truncated(self):
         memory, header, base = self.fixture()

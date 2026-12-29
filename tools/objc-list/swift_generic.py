@@ -11,6 +11,13 @@ from swift_context import nominal_context
 from swift_symbolic import scan_symbolic_name, validate_context_references
 
 
+def metadata_read(cache, address, size):
+    """Reject spans outside the 64-bit target address space before reading."""
+    if address < 0 or address >= 1 << 64 or size < 0 or size > (1 << 64) - address:
+        raise ValueError("metadata range outside 64-bit address space")
+    return cache.read(address, size)
+
+
 def symbolic_name(cache, address, max_bytes=4096):
     """Scan a symbolic name as bytes; keep partial scans and never demangle."""
     result = validate_context_references(cache, scan_symbolic_name(cache, address, max_bytes))
@@ -113,8 +120,9 @@ def requirement_target(cache, field, kind, raw):
 
 def pack_shapes(cache, address, parameters, requirements):
     """Read ABI pack shape records, preserving unknown kinds and unused words."""
+    metadata_read(cache, address, 4)
     count, classes = cache.unpack("<HH", address)
-    cache.read(address + 4, count * 8)
+    metadata_read(cache, address + 4, count * 8)
     expected = sum(p["kind_raw"] == 1 and p["key_argument"] for p in parameters)
     expected += sum(r["pack_requirement"] and r["key_argument"] for r in requirements)
     violations = []
@@ -143,7 +151,82 @@ def pack_shapes(cache, address, parameters, requirements):
                         "unused": unused, "invariant_violations": issues})
     return {"address": hex(address), "pack_count": count,
             "shape_class_count": classes, "expected_pack_count": expected,
-            "invariant_violations": violations, "records": records}
+             "invariant_violations": violations, "records": records}
+
+
+def requirement_records(cache, address, count):
+    """Decode both ordinary and conditional ABI requirement descriptors."""
+    metadata_read(cache, address, count * 12)
+    kinds = {0: "protocol", 1: "same_type", 2: "base_class",
+             3: "same_conformance", 4: "same_shape",
+             5: "inverted_protocols", 31: "layout"}
+    records = []
+    for index in range(count):
+        record = address + index * 12
+        req_flags, subject_rel, target_raw = cache.unpack("<IiI", record)
+        subject = record + 4 + subject_rel if subject_rel else None
+        valid_subject = subject is not None and 0 <= subject < 1 << 64
+        records.append({
+            "address": hex(record), "flags": hex(req_flags),
+            "kind": kinds.get(req_flags & 0x1f, "unknown"),
+            "kind_raw": req_flags & 0x1f,
+            "key_argument": bool(req_flags & 0x80),
+            "pack_requirement": bool(req_flags & 0x20),
+            "value_requirement": bool(req_flags & 0x100),
+            "subject_address": hex(subject) if valid_subject else None,
+            "subject_symbolic_name": symbolic_name(cache, subject) if valid_subject else None,
+            "target_raw": hex(target_raw),
+            "target": requirement_target(cache, record + 8, req_flags & 0x1f,
+                                         target_raw),
+        })
+    return records
+
+
+def conditional_inverted_protocols(cache, address):
+    """Read the bitset, cumulative counts, and aligned requirement array.
+
+    Layout and cumulative ordering: swift/ABI/GenericContext.h,
+    TrailingGenericContextObjects (swiftlang/swift).
+    """
+    metadata_read(cache, address, 2)
+    bits, = cache.unpack("<H", address)
+    count = bits.bit_count()
+    metadata_read(cache, address + 2, count * 2)
+    counts = [cache.unpack("<H", address + 2 + i * 2)[0]
+              for i in range(count)]
+    if any(a > b for a, b in zip(counts, counts[1:])):
+        raise ValueError("decreasing conditional requirement counts")
+    start = (address + 2 + count * 2 + 3) & ~3
+    records = requirement_records(cache, start, counts[-1] if counts else 0)
+    groups = []
+    previous = 0
+    for bit, end in zip((i for i in range(16) if bits & (1 << i)), counts):
+        groups.append({"protocol_bit": bit, "cumulative_requirement_count": end,
+                       "requirements": records[previous:end]})
+        previous = end
+    return ({"address": hex(address), "protocols_raw": hex(bits),
+             "requirement_counts": counts, "requirements_address": hex(start),
+             "requirements": records, "groups": groups},
+            start + len(records) * 12)
+
+
+def generic_values(cache, address, parameters):
+    """Read value *types*, not runtime values (GenericContext.h)."""
+    metadata_read(cache, address, 4)
+    count, = cache.unpack("<I", address)
+    metadata_read(cache, address + 4, count * 4)
+    records = []
+    for i in range(count):
+        record = address + 4 + i * 4
+        raw, = cache.unpack("<I", record)
+        records.append({"address": hex(record), "type_raw": raw,
+                        "type": "Int" if raw == 0 else "unknown"})
+    expected = sum(p["kind_raw"] == 2 for p in parameters)
+    return {"address": hex(address), "value_count": count,
+            "expected_value_count": expected,
+            "invariant_violations": (["value_count_mismatch"]
+                                     if count != expected else []),
+            "records": records}
 
 
 def generic_signature(cache, address):
@@ -151,8 +234,9 @@ def generic_signature(cache, address):
 
     Raw union words are preserved alongside conservative target decoding.
     Pack shape records describe argument layout, not concrete arguments.
-    Other trailing metadata is not interpreted.
+    Conditional requirements and value descriptors do not describe values.
     """
+    metadata_read(cache, address, 4)
     flags, = cache.unpack("<I", address)
     kind = flags & 0x1f
     fixed_sizes = {16: 44, 17: 28, 18: 28}
@@ -161,50 +245,39 @@ def generic_signature(cache, address):
     if not flags & 0x80:
         return None
     header = address + fixed_sizes[kind]
+    metadata_read(cache, header, 16)
     cache_rel, pattern_rel, params, requirements, key_args, header_flags = (
         cache.unpack("<iiHHHH", header))
     parameter_start = header + 16
     # Read arrays before interpreting them, so truncated input cannot yield a
     # silently partial signature. Counts are 16-bit fields in the ABI.
-    raw_params = cache.read(parameter_start, params)
+    raw_params = metadata_read(cache, parameter_start, params)
     requirement_start = (parameter_start + params + 3) & ~3
-    cache.read(requirement_start, requirements * 12)
     param_kinds = {0: "type", 1: "type_pack", 2: "value"}
-    req_kinds = {0: "protocol", 1: "same_type", 2: "base_class",
-                 3: "same_conformance", 4: "same_shape",
-                 5: "inverted_protocols", 31: "layout"}
     param_records = [{"raw": value, "kind": param_kinds.get(value & 0x3f, "unknown"),
                       "kind_raw": value & 0x3f, "key_argument": bool(value & 0x80),
                       "reserved_bits": value & 0x40} for value in raw_params]
-    req_records = []
-    for index in range(requirements):
-        record = requirement_start + index * 12
-        req_flags, subject_rel, target_raw = cache.unpack("<IiI", record)
-        subject = record + 4 + subject_rel if subject_rel else None
-        req_records.append({
-            "address": hex(record), "flags": hex(req_flags),
-            "kind": req_kinds.get(req_flags & 0x1f, "unknown"),
-            "kind_raw": req_flags & 0x1f,
-            "key_argument": bool(req_flags & 0x80),
-            "pack_requirement": bool(req_flags & 0x20),
-            "value_requirement": bool(req_flags & 0x100),
-            "subject_address": hex(subject) if subject is not None else None,
-            "subject_symbolic_name": symbolic_name(cache, subject) if subject is not None else None,
-            "target_raw": hex(target_raw),
-            "target": requirement_target(cache, record + 8, req_flags & 0x1f,
-                                         target_raw),
-        })
-    pack_shape = (pack_shapes(cache, requirement_start + requirements * 12,
+    req_records = requirement_records(cache, requirement_start, requirements)
+    cursor = requirement_start + requirements * 12
+    pack_shape = (pack_shapes(cache, cursor,
                               param_records, req_records)
                   if header_flags & 1 else None)
+    if pack_shape is not None:
+        cursor += 4 + pack_shape["pack_count"] * 8
+    conditional = None
+    if header_flags & 2:
+        conditional, cursor = conditional_inverted_protocols(cache, cursor)
+    values = generic_values(cache, (cursor + 3) & ~3, param_records) if header_flags & 4 else None
     return {
         "descriptor_address": hex(address), "header_address": hex(header),
         "instantiation_cache_address": hex(header + cache_rel) if cache_rel else None,
         "pattern_address": hex(header + 4 + pattern_rel) if pattern_rel else None,
         "parameter_count": params, "requirement_count": requirements,
         "key_argument_count": key_args, "header_flags": hex(header_flags),
+        "unknown_header_flags": hex(header_flags & ~7),
         "parameters": param_records, "requirements": req_records,
         "pack_shape": pack_shape,
+        "conditional_inverted_protocols": conditional, "generic_values": values,
         "trailing_generic_metadata_decoded": False,
     }
 

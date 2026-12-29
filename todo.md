@@ -19,8 +19,9 @@
 - [x] Decode basic Swift generic requirement target references
 - [x] Validate basic Swift protocol and symbolic context headers
 - [x] Decode Swift generic pack-shape records
-- [ ] Validate pack-shape records against real cache metadata
-- [ ] Decode symbolic names and generic trailing metadata
+- [x] Validate pack-shape records against real cache metadata
+- [x] Decode conditional requirements and generic value type records
+- [ ] Demangle Swift symbolic names and decode remaining generic metadata
 - [ ] Validate remaining generic target descriptor layouts
 - [x] Integrate Swift generic signatures into unified inventory
 - [ ] Validate a real nested generic category stub

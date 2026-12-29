@@ -338,15 +338,26 @@ descriptor validation or demangling. Unrecognized markers and truncated or
 unmapped scans retain explicit statuses. When the generic header's type-pack
 flag is present, the reader decodes the trailing pack-shape header and records,
 preserving unknown kinds and reporting count, order and shape-class invariant
-violations. These describe argument layout, not concrete arguments. Generic
-value and conditional trailing records, generic arguments, anonymous and extension
-contexts, and runtime state remain undecoded.
+violations. These describe argument layout, not concrete arguments.
+When the header's optional flags request further sections, the reader advances
+in ABI order: a conditional inverted-protocol bitset and cumulative requirement
+counts with an aligned requirement array, then an aligned value-type count and
+records. Unknown kinds, counts and ordering violations remain visible; value
+records describe parameter types, not runtime values. Generic arguments,
+anonymous and extension contexts, and runtime state remain undecoded.
 
-The pack-shape layout is based on Swift's published ABI and is tested with
-synthetic valid, unknown and malformed records; no positive Tahoe pack example
-has yet been validated. A scan of the extracted GroupActivities, ExtensionKit,
-NewsUI2 and NewsFeed nominal type lists found no flagged pack headers among
-direct generic descriptor references. This is not a cache-wide coverage claim.
+The trailing layouts follow Swift's published ABI and have synthetic valid,
+unknown and malformed-record coverage. Build 25G229 `Foundation` provides a
+real positive pack fixture: the symbol
+`_$s10Foundation20PredicateExpressionsO18ExpressionEvaluateVMn` is at
+descriptor `0x7ff8050f6d70` (reached from `__swift5_types` entry
+`0x7ff80510312c`). Its header `0x7ff8050f6d8c` has flags `0x1`, three
+parameters, three requirements and six key arguments. Its pack header
+`0x7ff8050f6dc4` reports two packs and one shape class, with metadata index 2
+and witness-table index 5, both using shape class 0. A scan of the extracted
+GroupActivities, ExtensionKit, NewsUI2 and NewsFeed nominal type lists found no
+flagged pack headers among direct generic descriptor references; this is not a
+cache-wide coverage claim.
 
 In build 25G229, `GroupActivities.GroupSession` at `0x7ffb13969be8` has one
 type parameter, one protocol requirement and two key arguments; borer verifies
@@ -463,7 +474,9 @@ The GroupActivities cache also validates nested and generic context decoding in
 The same variables enable the GroupActivities generic signature test.
 With `OBJC_TEST_GROUP_IMAGE`, file-backed tests also check the extracted
 protocol header and symbolic references without an APFS mount. Cache-backed
-symbolic tests additionally require `OBJC_TEST_CACHE`.
+symbolic tests additionally require `OBJC_TEST_CACHE`. Set
+`OBJC_TEST_FOUNDATION_IMAGE` to the extracted Foundation image to check the
+real pack-shape records without an APFS mount.
 Set `OBJC_TEST_NEWS_IMAGE` to the extracted NewsUI2 image to test the runtime
 alias and a stub without an extracted class symbol.
 On the FUSE-mounted image, the synthetic-plus-integration suite took 41.55 s
@@ -497,5 +510,8 @@ ExtensionKit unified scan took 38.26 s and 15,720 KiB; that image has no
 verified nested generic category stub.
 With the supervised FUSE process, the updated generic suite passed in 38.24 s
 and 20,360 KiB; the symbolic suite passed in 77.51 s and 19,800 KiB.
+The generic suite including pack, conditional, value and Foundation fixtures
+passed 18 tests in 38.45 s and 43,784 KiB; the symbolic suite passed 9 tests in
+75.73 s and 19,332 KiB.
 The AppKit unified scan with superclass resolution took 48.25 s and
 90,804 KiB on the same mount.
