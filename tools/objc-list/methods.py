@@ -50,7 +50,8 @@ def decode_list(cache, address, image_index=None):
     small = bool(flags & 0x80000000)
     direct = bool(flags & 0x40000000)
     type_buffer = bool(flags & 0x20000000)
-    if stride < (12 if small else 24):
+    # Dyld emits shared empty lists with flags set but no element stride.
+    if stride < (12 if small else 24) and (count or stride):
         raise ValueError(f"invalid method entry size {stride} at {address:#x}")
     if not small and (direct or type_buffer):
         raise ValueError("unsupported pointer method-list flags")

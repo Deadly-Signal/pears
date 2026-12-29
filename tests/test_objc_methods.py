@@ -84,6 +84,18 @@ class MethodTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "entry size"):
             decode_list(Fake(), 0x1000)
 
+    def test_empty_shared_method_list(self):
+        class Fake:
+            def unpack(self, fmt, address):
+                return (3, 0)
+            def read(self, address, size):
+                self.assert_size = size
+                return b""
+        cache = Fake()
+        result = decode_list(cache, 0x1000)
+        self.assertEqual(result["methods"], [])
+        self.assertEqual(cache.assert_size, 0)
+
     def test_indirect_and_pointer_methods(self):
         class Fake:
             selector_base = 0x1000

@@ -245,6 +245,39 @@ entries. `NSPointerArray`'s `AppKit` category includes
 `NSCollectionLayoutItem` reside at subcache addresses. Static category metadata
 does not establish which categories are active in a running process.
 
+### Unified inventory
+
+```sh
+python3 tools/objc-list/unified.py <cache-main> --image <extracted-image> > <output.jsonl>
+# Add --class <name> for a scoped inventory and its reachable protocols.
+```
+
+The JSON Lines stream has a schema/version header, Objective-C image-index
+records, classes with ivars and instance/metaclass methods, protocols and
+properties, category records, reachable protocol graph records, and a final
+summary. Tagged lists carry resolved image records. Category contributions may
+also appear in optimized class lists, so counts are not deduplicated runtime
+APIs. Protocol records are deduplicated by address. Individual decode failures
+appear inline or as `error` records; a nonzero summary error count causes a
+nonzero exit. Fatal setup failures can terminate the stream without a summary.
+The stream describes static metadata, not runtime loaded state.
+
+A build 25G229 scan produced 3,144 image-index records, 2,573 classes, 68
+categories and 1,031 distinct reachable protocol records, with zero reported
+decode errors. Class-attached lists contain 71,878 method entries, 13,565
+property entries and 2,317 protocol references, including duplicates and
+category contributions. Dyld also uses shared empty method lists with flags
+`3`, stride zero and count zero, and shared empty property lists with stride
+and count zero; both are valid and tested.
+
+Zero errors means the implemented readers decoded this input, **not** that all
+Objective-C metadata formats are covered. Swift-stub category target names
+remain unresolved; superclass names resolve only within the input class list.
+The tools target modern 64-bit split caches and slide-info v2, and do not
+reconstruct runtime registration, load state, missing external images, or
+original pre-optimization categories. Other cache versions, architectures and
+less common metadata encodings need independent validation.
+
 Layout interpretation was cross-checked against Apple's open-source
 [`objc4`](https://github.com/apple-oss-distributions/objc4) runtime and
 [`dyld`](https://github.com/apple-oss-distributions/dyld) source; neither is
@@ -264,11 +297,12 @@ python3 tests/test_objc_methods.py
 python3 tests/test_objc_images.py
 python3 tests/test_objc_metadata.py
 python3 tests/test_objc_categories.py
+python3 tests/test_objc_unified.py
 ```
 
-The method tests use synthetic split caches by default. To additionally check
+Objective-C tests use synthetic fixtures by default. To additionally check
 the specific build 25G229 image and cache, set `OBJC_TEST_CACHE` and
-`OBJC_TEST_IMAGE` to their respective paths before running the method tests.
+`OBJC_TEST_IMAGE` to their respective paths before running the tests.
 On the FUSE-mounted image, the synthetic-plus-integration suite took 41.55 s
 and 62,628 KiB peak RSS; synthetic tests alone took 0.20 s and 15,816 KiB.
 Cache pages and slide tables are cached in-process; slow FUSE opens contribute
@@ -279,3 +313,5 @@ The protocol/property synthetic and Tahoe integration tests took 44.24 s and
 62,676 KiB, including loading the extracted image and opening the cache set.
 The category decoder took 40.68 s and 49,492 KiB; its synthetic and Tahoe
 integration tests took 42.54 s and 53,516 KiB on the same FUSE mount.
+The full unified scan took 44.58 s and 76,528 KiB peak RSS and wrote 16 MiB of
+JSONL. Its synthetic and Tahoe end-to-end tests took 42.94 s and 70,944 KiB.

@@ -43,7 +43,8 @@ def properties(cache, pointer):
     lists = []
     for image_index, address in list_targets(cache, pointer):
         stride, count = cache.unpack("<II", address)
-        if stride < 16 or stride % 8:
+        # Optimized caches can share an all-zero empty property list.
+        if (stride < 16 and (count or stride)) or stride % 8:
             raise ValueError(f"invalid property entry size {stride} at {address:#x}")
         cache.read(address + 8, count * stride)
         entries = []

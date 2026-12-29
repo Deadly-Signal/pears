@@ -12,6 +12,7 @@
 - [x] Decode Objective-C protocols and properties across subcaches
 - [x] Decode Objective-C categories across subcaches
 - [ ] Resolve Swift-stub category target names
-- [ ] Integrate method output with the full Objective-C inventory
+- [x] Integrate Objective-C metadata into a unified inventory
+- [ ] Validate remaining Objective-C metadata formats and coverage
 - [ ] Extract dyld shared cache map/symbol metadata for AppKit
 - [ ] Set up AppKit build/tests

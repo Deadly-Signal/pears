@@ -104,6 +104,14 @@ class MetadataTests(unittest.TestCase):
         self.assertEqual(properties(None, 0), [])
         self.assertEqual(protocols(None, 0), [])
 
+    def test_shared_empty_property_list(self):
+        class Fake:
+            def unpack(self, fmt, address):
+                return (0, 0)
+            def read(self, address, size):
+                return b""
+        self.assertEqual(properties(Fake(), 0x1000)[0]["properties"], [])
+
     @unittest.skipUnless(os.environ.get("OBJC_TEST_CACHE") and os.environ.get("OBJC_TEST_IMAGE"),
                          "set OBJC_TEST_CACHE and OBJC_TEST_IMAGE for Tahoe integration")
     def test_tahoe_class_protocols_and_properties(self):

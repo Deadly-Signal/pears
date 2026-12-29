@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""Stream a cache-aware Objective-C inventory as JSON Lines."""
+
+import argparse
+from collections import deque
+import json
+import sys
+
+from cache import CacheSet
+from categories import category_record, image_info, section_categories
+from images import header_images
+from inventory import inventory
+from macho import MachO
+from metadata import properties, protocol_record, protocol_section, protocols
+from methods import decode as decode_methods
+
+
+def annotate(groups, images):
+    """Attach header-info image identity to tagged lists."""
+    for group in groups:
+        index = group["image_index"]
+        if index is not None:
+            if index >= len(images):
+                raise ValueError(f"header-info index out of range: {index}")
+            group["image"] = images[index]
+    return groups
+
+
+def list_refs(groups):
+    return [int(entry["address"], 16) for group in groups
+            for entry in group["protocols"]]
+
+
+def as_address(value):
+    return int(value, 16) if value else 0
+
+
+def emit_inventory(image, cache, out, class_filter=None):
+    """Emit records and a final summary; return the number of decode errors."""
+    count = {"classes": 0, "categories": 0, "protocols": 0, "errors": 0}
+    queue = deque()
+    seen = set()
+    images = header_images(cache)
+    classes = (inventory(image)["classes"]
+               if ("__DATA_CONST", "__objc_classlist") in image.sections else [])
+    if class_filter is not None:
+        classes = [item for item in classes if item["name"] == class_filter]
+        if not classes:
+            raise ValueError(f"class not found: {class_filter}")
+
+    def emit(kind, value):
+        out.write(json.dumps({"kind": kind, **value}, ensure_ascii=True) + "\n")
+
+    def attempt(label, fn):
+        try:
+            return fn()
+        except (ValueError, OSError, OverflowError) as error:
+            count["errors"] += 1
+            return {"error": str(error), "context": label}
+
+    def methods(pointer):
+        result = decode_methods(cache, as_address(pointer))
+        annotate(result["lists"], images)
+        return result
+
+    def adoption(pointer):
+        result = annotate(protocols(cache, as_address(pointer)), images)
+        queue.extend(list_refs(result))
+        return result
+
+    def property_lists(pointer):
+        return annotate(properties(cache, as_address(pointer)), images)
+
+    def class_side(side, label):
+        return {
+            "methods": attempt(label + ".methods", lambda: methods(side["methods_address"])),
+            "protocols": attempt(label + ".protocols", lambda: adoption(side["protocols_address"])),
+            "properties": attempt(label + ".properties", lambda: property_lists(side["properties_address"])),
+        }
+
+    emit("header", {"schema": 1, "scope": "class" if class_filter else "image",
+                    "class_filter": class_filter, "image_count": len(images)})
+    for item in images:
+        emit("image", item)
+    for cls in classes:
+        label = cls["name"] or cls["address"]
+        details = {"instance": class_side(cls, label),
+                   "class": class_side(cls["metaclass"], label + ".metaclass")}
+        emit("class", {"metadata": cls, "details": details})
+        count["classes"] += 1
+
+    # Retain section duplicates when discovering roots, then deduplicate by
+    # protocol address during graph traversal.
+    if class_filter is None and ("__DATA_CONST", "__objc_protolist") in image.sections:
+        queue.extend(protocol_section(image))
+
+    # Category records are also emitted independently: cached category
+    # contributions may already appear in class-attached lists.
+    info = image_info(image)
+    emit("category_image_info", info)
+    for (address, kind), sections in section_categories(image).items():
+        item = attempt(f"category.{address:#x}",
+                       lambda: category_record(cache, address,
+                                               info["has_category_class_properties"], kind))
+        if "error" in item:
+            emit("error", item)
+            continue
+        item["sections"] = sections
+        if class_filter is not None and item["class"]["name"] != class_filter:
+            continue
+        for key in ("instance_methods", "class_methods"):
+            problem = attempt("category." + key, lambda key=key: annotate(item[key]["lists"], images))
+            if isinstance(problem, dict) and "error" in problem:
+                emit("error", problem)
+        for key in ("protocols", "instance_properties", "class_properties"):
+            if item[key] is not None:
+                problem = attempt("category." + key, lambda key=key: annotate(item[key], images))
+                if isinstance(problem, dict) and "error" in problem:
+                    emit("error", problem)
+        queue.extend(list_refs(item["protocols"]))
+        emit("category", {"metadata": item})
+        count["categories"] += 1
+
+    while queue:
+        address = queue.popleft()
+        if address in seen:
+            continue
+        seen.add(address)
+        record = attempt(f"protocol.{address:#x}", lambda: protocol_record(cache, address))
+        if "error" in record:
+            emit("error", record)
+            continue
+        adopted = record["adopted"]
+        for label, groups in (("adopted", adopted),
+                              ("instance_properties", record["instance_properties"]),
+                              ("class_properties", record["class_properties"])):
+            problem = attempt(f"protocol.{address:#x}.{label}",
+                              lambda groups=groups: annotate(groups, images))
+            if isinstance(problem, dict) and "error" in problem:
+                emit("error", problem)
+        for name, group in record["methods"].items():
+            problem = attempt(f"protocol.{address:#x}.{name}",
+                              lambda group=group: annotate(group["lists"], images))
+            if isinstance(problem, dict) and "error" in problem:
+                emit("error", problem)
+        queue.extend(list_refs(adopted))
+        emit("protocol", {"metadata": record})
+        count["protocols"] += 1
+    emit("summary", count)
+    return count["errors"]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("cache", help="main dyld cache")
+    parser.add_argument("--image", required=True, help="rebased extracted Mach-O")
+    parser.add_argument("--class", dest="class_name", help="limit to one class and its protocol graph")
+    args = parser.parse_args()
+    try:
+        with open(args.image, "rb") as file:
+            image = MachO(file.read())
+        with CacheSet(args.cache) as cache:
+            errors = emit_inventory(image, cache, sys.stdout, args.class_name)
+        return 1 if errors else 0
+    except (OSError, ValueError, OverflowError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
