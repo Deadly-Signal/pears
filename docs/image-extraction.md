@@ -273,6 +273,23 @@ and `GroupActivities.SystemCoordinatorClientConnection` from stubs at
 `0x7ffb42fd5038` and `0x7ffb42fd5a48` with symbols disabled. More thunk forms
 remain to be investigated.
 
+An exploratory scan of the image paths in the same 25G229 x86-64h cache
+found 29 non-null `__objc_catlist2` entries with stub markers, all recognized
+by the existing two accessor patterns, with no reported header parse errors.
+This sample does not establish coverage for other caches, architectures,
+stub lists, or runtime-generated classes. Descriptor flag bits 8–15 must be
+zero in this reader; historically Swift described these as a descriptor version,
+while current Swift headers reserve them. Unrecognized layouts stay unresolved.
+
+The NewsUI2 image demonstrates why source and Objective-C runtime names must
+remain separate: its `NewsUI2.SceneDelegate` descriptor corresponds to the
+exact-address Objective-C symbol `_OBJC_CLASS_$_TSSceneDelegate`. Its
+`NewsUI2.RecipeFilterViewController` stub has no matching class symbol in the
+extracted image but its descriptor name is available. Borer confirms that the
+SceneDelegate accessor at `0x7ffb0342d3b0` references descriptor
+`0x7ffb03e8d130`. Neither descriptor proves the runtime name when the class
+symbol is absent.
+
 Build 25G229 AppKit has 68 distinct category records, with one also in the
 non-lazy list. The image reports dyld category optimization, so these cached
 records can represent optimized category contributions rather than the
@@ -362,6 +379,8 @@ For the ExtensionKit stub integration test, set `OBJC_TEST_CACHE` and
 `OBJC_TEST_STUB_IMAGE` to the cache and the extracted ExtensionKit image.
 Set `OBJC_TEST_GROUP_IMAGE` to the extracted GroupActivities image to test
 the second accessor form.
+Set `OBJC_TEST_NEWS_IMAGE` to the extracted NewsUI2 image to test the runtime
+alias and a stub without an extracted class symbol.
 On the FUSE-mounted image, the synthetic-plus-integration suite took 41.55 s
 and 62,628 KiB peak RSS; synthetic tests alone took 0.20 s and 15,816 KiB.
 Cache pages and slide tables are cached in-process; slow FUSE opens contribute
@@ -382,5 +401,7 @@ the symbol-enabled and symbol-disabled integration test took 36.90 s and
 The symbol-disabled GroupActivities category scan took 40.02 s.
 Both real-image stub integration cases plus synthetic tests took 79.48 s and
 16,864 KiB peak RSS.
+The NewsUI2 alias integration and synthetic tests took 39.39 s and 43,008 KiB;
+the exploratory cache-wide stub scan took 46.62 s and 32,332 KiB.
 The AppKit unified scan with superclass resolution took 48.25 s and
 90,804 KiB on the same mount.

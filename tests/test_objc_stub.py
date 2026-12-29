@@ -80,6 +80,11 @@ class StubTests(unittest.TestCase):
         struct.pack_into("<i", memory.data, 0x10c, 0x50 - 0x10c)
         struct.pack_into("<I", memory.data, 0x100, 16 | 0x80)
         self.assertIsNone(descriptor_name(memory, 0x10))
+        struct.pack_into("<I", memory.data, 0x100, 16 | 0x100)
+        self.assertIsNone(descriptor_name(memory, 0x10))
+        struct.pack_into("<I", memory.data, 0x100, 16)
+        struct.pack_into("<I", memory.data, 0x180, 0x100)
+        self.assertIsNone(descriptor_name(memory, 0x10))
         self.assertIsNone(descriptor_name(memory, 0x400))
 
     def test_defined_symbols_only_and_merge(self):
@@ -144,6 +149,28 @@ class StubTests(unittest.TestCase):
             "GroupActivities.SystemCoordinatorHostConnection",
             "GroupActivities.SystemCoordinatorClientConnection"})
         self.assertTrue(all(stub["name"] is None for stub in stubs))
+
+    @unittest.skipUnless(os.environ.get("OBJC_TEST_CACHE") and os.environ.get("OBJC_TEST_NEWS_IMAGE"),
+                         "set OBJC_TEST_CACHE and OBJC_TEST_NEWS_IMAGE for Tahoe integration")
+    def test_tahoe_newsui2_alias_and_missing_symbol(self):
+        image = MachO(pathlib.Path(os.environ["OBJC_TEST_NEWS_IMAGE"]).read_bytes())
+        with CacheSet(os.environ["OBJC_TEST_CACHE"]) as cache:
+            with_symbols = categories(image, cache)
+            without_symbols = categories(image, cache, symbols={})
+        def by_type(result):
+            return {item["class"]["swift_type"]["qualified_name"]: item["class"]
+                    for item in result["categories"]
+                    if item["class"]["kind"] == "swift_stub" and item["class"]["swift_type"]}
+        named = by_type(with_symbols)
+        stripped = by_type(without_symbols)
+        alias = "NewsUI2.SceneDelegate"
+        self.assertEqual(named[alias]["name"], "TSSceneDelegate")
+        self.assertIsNone(stripped[alias]["name"])
+        self.assertEqual(stripped[alias]["swift_type"], named[alias]["swift_type"])
+        missing = "NewsUI2.RecipeFilterViewController"
+        self.assertIsNone(named[missing]["name"])
+        self.assertEqual(named[missing]["name_resolution"], "no_matching_objc_class_symbol")
+        self.assertEqual(named[missing]["swift_type"], stripped[missing]["swift_type"])
 
 
 if __name__ == "__main__":

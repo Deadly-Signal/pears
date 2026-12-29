@@ -33,8 +33,10 @@ def descriptor_name(cache, initializer):
                 return None
             descriptor = accessor + 26 + struct.unpack_from("<i", code, 22)[0]
         flags, parent_rel, name_rel, access_rel = cache.unpack("<Iiii", descriptor)
-        # Non-generic class descriptor; accessor must point back to this thunk.
-        if flags & 0x1f != 16 or flags & 0x80 or not parent_rel or not name_rel or not access_rel:
+        # Only the version-zero/reserved-zero layout is supported. The class
+        # descriptor's accessor must point back to the recognized thunk.
+        if (flags & 0x1f != 16 or flags & 0x80 or flags & 0xff00 or
+                not parent_rel or not name_rel or not access_rel):
             return None
         if descriptor + 12 + access_rel != accessor:
             return None
@@ -43,7 +45,7 @@ def descriptor_name(cache, initializer):
         if parent_rel & 1:
             parent = cache.pointer(parent)
         module_flags, module_parent, module_name = cache.unpack("<Iii", parent)
-        if module_flags & 0x1f or module_parent or not module_name:
+        if module_flags & 0x1f or module_flags & 0xff00 or module_parent or not module_name:
             return None
         module = cache.string(parent + 8 + module_name)
         name = cache.string(descriptor + 8 + name_rel)
