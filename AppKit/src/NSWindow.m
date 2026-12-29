@@ -147,6 +147,10 @@ static int become_responder(void *context, void *responder)
     NSRect _frame;
     NSString *_title;
     __weak NSView *_mouseDownViews[32];
+    // Tahoe's NSWindow instance extent is 0x208. The server-backed fields
+    // above currently occupy 0x1c8 bytes; reserve the superclass tail so
+    // subclasses can begin at the correct ABI boundary.
+    unsigned char _abiTailPadding[0x40];
 }
 
 - (instancetype)initWithContentRect:(NSRect)rect

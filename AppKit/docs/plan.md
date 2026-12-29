@@ -316,6 +316,12 @@ basic column bookkeeping. Its fixture cross-links, but no browser columns are
 populated from a delegate, and matrix lookup, row rendering, navigation,
 column reuse, and autosave behavior remain incomplete.
 
+The next layout correction adds a 64-byte tail reserve to `NSWindow`, bringing
+the local class extent from `0x1c8` to Tahoe's `0x208` subclass boundary.
+This makes future subclass offsets start at the expected base extent; the
+individual server-backed `NSWindow` ivars still do not match Tahoe's names or
+offsets, so this is not full window ABI compatibility.
+
 ## Build and track from the repository root
 
 ```sh

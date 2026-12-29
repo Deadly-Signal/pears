@@ -595,6 +595,19 @@
 - [x] Run host window tests and AppKit progress validation
 - [x] Document incomplete delegate-driven browser and rendering behavior
 - [x] Update AppKit source LOC to 10,891
+- [x] Dump Tahoe NSSavePanel and NSOpenPanel declarations with ipsw
+- [x] Dump Tahoe NSWindow instance fields with ipsw
+- [x] Compare repository NSWindow offsets against Tahoe
+- [x] Identify the repository NSWindow superclass extent gap
+- [x] Reserve 64 bytes to reach Tahoe's 0x208 NSWindow extent
+- [x] Rebuild all AppKit and first-window link fixtures
+- [x] Confirm the local NSWindow tail reserve begins at 0x1c8
+- [x] Disassemble Tahoe and repository NSWindow initializer with rizin
+- [x] Recheck 101 first-window encodings after extent adjustment
+- [x] Refresh exact-artifact Finder import classification
+- [x] Run host window tests after NSWindow extent adjustment
+- [x] Document the superclass-boundary-only ABI result
+- [x] Update AppKit source LOC to 10,895
 - [x] Inspect Tahoe NSWorkspace public surface with ipsw
 - [x] Inspect Tahoe sharedWorkspace and openURL implementations with rizin
 - [x] Inspect Tahoe application URL lookup and file-label paths with rizin

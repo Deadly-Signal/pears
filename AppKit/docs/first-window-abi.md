@@ -537,6 +537,22 @@ comparisons do not establish runtime binding or desktop compatibility.
 Delegate-driven row creation, real matrices/views, navigation, drawing,
 autosave, and complete Tahoe path-selection behavior remain unimplemented.
 
+### NSWindow subclass boundary reserve
+
+The exact artifact
+`AppKit/build/abi-pass-nssavepanel/AppKit.framework/Versions/C/AppKit` has
+SHA-256 `50db653b372485fc590f67e1673bde2feee294a7b054b9dfe80138ac70185b0b`.
+Tahoe's `NSWindow` last declared field begins at `0x200`, so its rounded
+instance extent is `0x208`; the repository's local server-backed fields
+previously ended at `0x1c8`. A 64-byte tail reserve now extends the local
+class to `0x208`. `ipsw` confirms the new reserve starts at `0x1c8`, and
+Rizin inspection covered Tahoe and repository `initWithContentRect:styleMask:backing:defer:`.
+The exact-artifact first-window comparison remains 101/101, host window tests
+pass, and Finder classification is still 69 direct, 8 reexported, and 2
+missing. This aligns only the superclass extent: existing `NSWindow` ivar
+names and internal offsets remain different from Tahoe, and no subclass
+behavior or guest runtime has been validated.
+
 The Tahoe extracted image UUID is `54773882-E518-35C0-83BE-78779C3D0940`.
 The surveyed pearOS stage image UUID is `4C4C4445-5555-3144-A160-098B690D322D`;
 its contents and UUID can change when that sibling project is rebuilt.
