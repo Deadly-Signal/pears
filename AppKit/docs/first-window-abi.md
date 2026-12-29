@@ -156,9 +156,40 @@ from inherited or dynamically supplied methods. The fixture also calls
 TextKit, timer, graphics and other methods outside this nine-selector slice.
 The inputs and generated dumps stay local; use a fresh directory under `temp/`.
 
+### Raw first-window method encodings
+
+`AppKit/first-window-raw-selectors.json` adds the drawing and key-event
+path to the preceding nine selectors, for **14 manually selected messages**.
+The Tahoe side uses the cache inventory; the pearOS side reads class,
+metaclass, and category method lists directly from the staged Mach-O.
+All 14 have at least one byte-for-byte matching raw type encoding. In
+particular, pearOS `-[NSApplication run]` comes from `OpenRun` and
+`-[NSView display]` from `OpenDrawing`; both encode `v16@0:8`.
+
+```sh
+./AppKit/scripts/compare-raw-methods.sh \
+  temp/dyld-local/dyld_shared_cache_x86_64h temp/extracted/AppKit \
+  "$PEAROS_ROOT/build/darwin/stage/System/Library/Frameworks/AppKit.framework/Versions/A/AppKit" \
+  temp/raw-method-survey
+jq -c '.methods[] | {class,selector,status,target_sources}' \
+  temp/raw-method-survey/comparison.json
+```
+
+`raw-methods` is intentionally restricted to thin, zero-base x86-64 Mach-O
+with `DYLD_CHAINED_PTR_64` rebases and absolute method lists. It rejects
+unsupported pointer formats and relative lists rather than guessing. Nine
+category owner pointers are external binds and are reported unresolved; no
+methods from them are claimed. The scanner preserves multiple candidate
+encodings and origins but does not simulate category load order, inherited
+methods, forwarding, Objective-C dispatch or actual calling conventions.
+The selected messages do not cover the fixture's TextKit, Foundation,
+QuartzCore, timer, or all dynamically checked font selectors. A raw match
+is static evidence, not proof that the guest ISO contains the same staged
+binary or that this repository's framework implements it.
+
 Remaining: resolve other images' explicit reexport targets and verify flags
-and versions; extend the fixture API inventory beyond this nine-selector slice;
-compare raw method encodings, ivar layout and dynamic behavior; and test
+and versions; extend the fixture API inventory beyond these 14 selectors;
+compare the remaining raw method encodings, ivar layout and dynamic behavior; and test
 the chosen install name and compatibility versions in a guest. The existing
 pearOS `src/display/appkit_smoke.m` exercises drawing and key events, but
 it uses the sibling's existing implementation, not this repository's

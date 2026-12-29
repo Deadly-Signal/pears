@@ -14,7 +14,7 @@ services for pearOS, targeting x86-64.
 | `tools/objc-list/` | Inspect tagged Objective-C relative list-of-lists |
 | `tools/objc-list-rs/` | In-progress native Rust port; Python remains the reference |
 | `tools/appkit-progress/` | Rust CLI, live TUI, and generated AppKit milestone status |
-| `tools/appkit-abi/` | First-window Objective-C declaration, export and fixture-import checks |
+| `tools/appkit-abi/` | First-window raw Objective-C, export and fixture-import checks |
 | `tests/` | Host sanity tests |
 | `osfile/` | Cached Apple image (`os.dmg`, APFS) — never committed |
 | `temp/` | Build/tool cache, mounted image, extracted files — never committed |

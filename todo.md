@@ -127,6 +127,7 @@
 - [x] Survey export tries and whole-image reexport closure
 - [x] Check AppKit explicit reexport targets and pearOS smoke imports
 - [x] Compare nine first-window fixture declarations including categories
+- [x] Compare 14 fixture raw method encodings including local categories
 - [x] Exercise existing pearOS AppKit smoke in a guest as a baseline
 - [ ] Pin the first-slice AppKit exports and Objective-C ABI
 - [ ] Verify framework loading and first-window behavior in a pearOS guest
