@@ -249,12 +249,26 @@ static int become_responder(void *context, void *responder)
 {
     if (_contentView == view)
         return;
+    NSView *previous = _contentView;
+    // Do not leave focus or an in-progress mouse gesture aimed at a view
+    // that is about to stop belonging to this window.
+    NSResponder *firstResponder = _firstResponder;
+    if (previous != nil && [firstResponder isKindOfClass:[NSView class]]) {
+        NSView *responderView = (NSView *)firstResponder;
+        for (NSView *ancestor = responderView; ancestor != nil; ancestor = ancestor.superview) {
+            if (ancestor == previous) {
+                (void)[self makeFirstResponder:self];
+                break;
+            }
+        }
+    }
+    for (NSUInteger index = 0; index < sizeof(_mouseDownViews) / sizeof(_mouseDownViews[0]); index++)
+        _mouseDownViews[index] = nil;
     // A view tree can belong to only one window. Removing it from its old
     // window first also releases that window's strong content-view reference.
     NSWindow *owner = view.window;
     if (owner != nil && owner != self)
         [owner setContentView:nil];
-    NSView *previous = _contentView;
     if (previous.nextResponder == self)
         previous.nextResponder = nil;
     // A content view is the root of this window's view tree. Detach it from

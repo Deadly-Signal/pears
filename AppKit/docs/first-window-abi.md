@@ -93,6 +93,26 @@ comparison and do not include Tahoe reexport resolution.
 
 ## Remaining before the ABI gate
 
+### Repository-built ABI pass (2026-12-30)
+
+The exact target artifact for this pass is the freshly cross-built
+`AppKit/build/abi-pass-ownership/AppKit.framework/Versions/C/AppKit`
+(x86_64 Mach-O, install name
+`/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit`,
+compatibility `45.0.0`, current `2685.70.102`; SHA-256
+`ebf29182e627efdea840975a7fd2597344ef0952c4cf167a046307405d3070b2`).
+It was built from this checkout using the PureDarwin 26.5 SDK and cached Tahoe
+26.7 UIFoundation only as the link-time reexport input. The new 101-selector
+raw comparison reports 101 matching encodings and zero mismatches in
+`temp/abi-pass-ownership-raw/comparison.json`; this is static encoding evidence,
+not layout or runtime compatibility. The exact-binary Dock/Finder import audit
+in `temp/abi-pass-ownership-desktop.tsv` reports 79 Finder overlaps: 28 direct,
+8 through the inspected UIFoundation reexport, and 43 absent; Dock has no
+overlapping AppKit imports. The first-window executable cross-linked against
+that framework and its load commands were inspected. The build script also
+verified one UIFoundation reexport with no duplicate regular load. No guest
+boot was performed in this pass.
+
 The Tahoe extracted image UUID is `54773882-E518-35C0-83BE-78779C3D0940`.
 The surveyed pearOS stage image UUID is `4C4C4445-5555-3144-A160-098B690D322D`;
 its contents and UUID can change when that sibling project is rebuilt.

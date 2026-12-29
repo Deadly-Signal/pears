@@ -117,6 +117,14 @@ drawing are not implemented. The staged
 SkyLight interface does not expose the sibling `ws_win_set_key` operation;
 the latter uses the sibling WindowServer client protocol instead.
 
+Content-view replacement now moves first-responder focus back to the window
+when the departing subtree owned it, and clears mouse-down captures before
+detaching that subtree. The first-window fixture checks replacement and
+restoration with nested child views, including old/new `window` ownership and
+focus fallback. This fixture was cross-built in the repository-owned ABI pass;
+the assertions have not been executed in a guest and do not establish live
+server behavior.
+
 The partial framework now also contains a key-only `NSEvent` and
 `NSWindow sendEvent:` routes key-down, key-up and modifier changes to its
 first responder. The C event-type dispatcher has host tests; Objective-C

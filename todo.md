@@ -208,7 +208,17 @@
 - [x] Service Foundation run-loop timers in NSApplication.run
 - [x] Add NSApplication finishLaunching and isRunning ABI methods
 - [ ] Cross-build and verify Foundation timer delivery in a guest fixture
-- [ ] Cross-build the updated view ownership fixture with the PureDarwin SDK
-- [ ] Cross-build the NSWindow frame movement fixture with the PureDarwin SDK
+- [x] Cross-build the updated view ownership fixture with the PureDarwin SDK
+- [x] Cross-build the NSWindow frame movement fixture with the PureDarwin SDK
 - [ ] Host-test content-view replacement and cross-window reparenting
+- [x] Clear detached content-view responder and mouse-capture ownership
+- [x] Add first-window fixture checks for content-view replacement and restoration
 - [ ] Guest-test view ownership, hierarchy, drawing, and input together
+- [x] Refresh the 101-selector comparison against the exact repository build
+- [x] Refresh Dock and Finder imports against the exact repository build
+- [x] Verify the current first-window fixture links to the exact repository build
+- [x] Record exact ABI artifact identity and evidence provenance
+- [x] Verify current build architecture, install name, and version fields
+- [x] Verify a single UIFoundation reexport and no duplicate regular load
+- [x] Confirm 101 raw selector encodings match with zero mismatches
+- [x] Record current Finder direct, reexported, and missing import counts

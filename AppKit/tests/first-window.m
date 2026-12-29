@@ -72,6 +72,7 @@ __attribute__((objc_root_class))
 - (CGPoint)convertPointFromScreen:(CGPoint)point;
 - (CGRect)convertRectToScreen:(CGRect)rect;
 - (CGRect)convertRectFromScreen:(CGRect)rect;
+- (id)firstResponder;
 - (BOOL)makeFirstResponder:(id)responder;
 - (void)makeKeyAndOrderFront:(id)sender;
 - (BOOL)isVisible;
@@ -223,6 +224,26 @@ int main(void)
     if (transferWindow.contentView != nil || view.window != window ||
         nestedView.window != window) {
         fprintf(stderr, "PearsFirstWindow: FAIL view transfer back to window\n");
+        return 1;
+    }
+    NSView *replacementView = [[NSView alloc] initWithFrame:MakeRect(0, 0, 120, 80)];
+    NSView *replacementChild = [[NSView alloc] initWithFrame:MakeRect(8, 9, 20, 18)];
+    [replacementView addSubview:replacementChild];
+    if (![window makeFirstResponder:view]) {
+        fprintf(stderr, "PearsFirstWindow: FAIL select content responder\n");
+        return 1;
+    }
+    [window setContentView:replacementView];
+    if (view.window != nil || nestedView.window != nil ||
+        replacementView.window != window || replacementChild.window != window ||
+        [window firstResponder] != window) {
+        fprintf(stderr, "PearsFirstWindow: FAIL content-view replacement ownership\n");
+        return 1;
+    }
+    [window setContentView:view];
+    if (replacementView.window != nil || replacementChild.window != nil ||
+        view.window != window || nestedView.window != window) {
+        fprintf(stderr, "PearsFirstWindow: FAIL content-view replacement restore\n");
         return 1;
     }
     [transferWindow close];
