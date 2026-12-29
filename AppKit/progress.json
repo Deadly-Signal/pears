@@ -10,7 +10,8 @@
   {
     "name": "ABI and first window",
     "gates": [
-      {"id": "abi-baseline", "title": "Pin the first-slice ABI and export inventory", "requires": ["build-probe"]},
+      {"id": "class-inventory", "title": "Inventory first-window class metadata", "requires": ["build-probe"], "evidence": "tests/test_appkit_first_window_abi.py"},
+      {"id": "abi-baseline", "title": "Pin first-slice exports and verify ABI compatibility", "requires": ["class-inventory"]},
       {"id": "framework-load", "title": "Load the framework in a pearOS guest", "requires": ["abi-baseline"]},
       {"id": "first-window", "title": "Launch, draw, interact with, and close one window", "requires": ["framework-load"]}
     ]

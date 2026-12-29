@@ -43,6 +43,8 @@ changing the system image. Project setup does not install an AppKit binary.
   exports and load commands. Record the baseline build, symbol or selector,
   ABI observation and a small reproducer per contract; keep Apple images,
   generated headers and raw dumps in `temp/`, outside git.
+  The [first-window inventory](first-window-abi.md) documents the current
+  class baseline and the still-unverified ABI work.
 - Use [PureDarwin](https://github.com/PureDarwin/PureDarwin) and the existing
   pearOS-XNU-Edition `scripts/lib/darwin-toolchain.sh` and
   `scripts/build-desktop-frameworks.sh` conventions. The bootstrap smoke

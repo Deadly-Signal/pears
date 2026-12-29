@@ -14,6 +14,7 @@ services for pearOS, targeting x86-64.
 | `tools/objc-list/` | Inspect tagged Objective-C relative list-of-lists |
 | `tools/objc-list-rs/` | In-progress native Rust port; Python remains the reference |
 | `tools/appkit-progress/` | Rust CLI, live TUI, and generated AppKit milestone status |
+| `tools/appkit-abi/` | First-window Objective-C ABI inventory |
 | `tests/` | Host sanity tests |
 | `osfile/` | Cached Apple image (`os.dmg`, APFS) — never committed |
 | `temp/` | Build/tool cache, mounted image, extracted files — never committed |
@@ -36,7 +37,7 @@ services for pearOS, targeting x86-64.
 | AppKit milestone | Verified gates | Next gate |
 |---|---|---|
 | Project setup | `██████████` 100% (3/3) | Complete |
-| ABI and first window | `░░░░░░░░░░` 0% (0/3) | Pin the first-slice ABI and export inventory |
+| ABI and first window | `██░░░░░░░░` 25% (1/4) | Pin first-slice exports and verify ABI compatibility |
 | Controls and documents | `░░░░░░░░░░` 0% (0/3) | Keyboard focus, controls, and accessibility |
 | Compatibility | `░░░░░░░░░░` 0% (0/3) | Archives, images, localization, and appearance |
 
@@ -60,6 +61,8 @@ macOS 26.7 build 25G229). See `docs/image-extraction.md`.
 # Preferred: ipsw extraction and headers (falls back to dsc_extract)
 ./scripts/extract-image.sh <cache-main> <install-path> <output>
 ./scripts/dump-objc-headers.sh <cache-main> <install-path> <output-dir>
+# Generate the first-window ABI inventory into an untracked cache directory.
+./AppKit/scripts/inventory-first-window.sh <cache-main> <extracted-AppKit> temp/first-window
 ipsw --no-color -V class-dump <cache-main> <install-path> --class '^NSApplication$' --re
 ipsw dyld info --dylibs --json <cache-main>
 ./tools/dsc-extract/build.sh

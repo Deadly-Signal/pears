@@ -123,5 +123,6 @@
 - [x] Define the Tahoe AppKit scope and first-window acceptance tests
 - [x] Cross-link and inspect a PureDarwin Objective-C test dylib
 - [x] Track milestone evidence in a Rust CLI and live TUI
+- [x] Inventory first-window Objective-C class metadata
 - [ ] Pin the first-slice AppKit exports and Objective-C ABI
 - [ ] Verify framework loading and first-window behavior in a pearOS guest

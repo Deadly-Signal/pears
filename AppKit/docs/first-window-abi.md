@@ -1,0 +1,74 @@
+# First-window ABI inventory
+
+## Scope
+
+Reference: local macOS 26.7 build 25G229, x86-64h dyld split cache,
+AppKit `Versions/C`. This is a **static metadata inventory**, not evidence
+that pearOS implements or can load this ABI. The first slice includes
+`NSApplication`, `NSResponder`, `NSWindow`, `NSView`, `NSEvent`, and
+`NSGraphicsContext`. Keep generated reference artifacts in `temp/` rather
+than committing Apple images, dumps, or generated metadata.
+
+## Reproduce
+
+```sh
+./AppKit/scripts/inventory-first-window.sh \
+  temp/dyld-local/dyld_shared_cache_x86_64h temp/extracted/AppKit temp/first-window
+jq '.classes | to_entries | map({class:.key, superclass:.value.superclass,
+  instance_size:.value.instance_size, ivars:(.value.ivars|length),
+  instance_methods:(.value.instance.methods|length),
+  class_methods:(.value.class.methods|length)})' temp/first-window/first-window-abi.json
+OBJC_TEST_CACHE="$PWD/temp/dyld-local/dyld_shared_cache_x86_64h" \
+OBJC_TEST_IMAGE="$PWD/temp/extracted/AppKit" \
+  python3 -m unittest discover -s tests -p test_appkit_first_window_abi.py -v
+```
+
+The first command creates a schema 9 JSONL inventory and a smaller JSON report.
+`appkit-abi` requires all six classes, both method sides, ivars, protocol lists,
+and a schema 9 image header; malformed or incomplete input fails. The report
+retains selector type encodings and supplying image paths for each method and
+protocol list. List entries, not unique selectors, are counted: categories can
+contribute duplicates or alternate signatures. Superclass inheritance is not
+flattened, and this does not include exported C symbols or inherited methods.
+
+## Observations
+
+| Class | Superclass | Instance size | Ivars | Instance / class method entries |
+|---|---|---:|---:|---:|
+| NSApplication | NSResponder | 332 | 43 | 915 / 39 |
+| NSEvent | NSObject | 184 | 15 | 234 / 73 |
+| NSGraphicsContext | NSObject | 8 | 0 | 26 / 20 |
+| NSResponder | NSObject | 32 | 3 | 477 / 11 |
+| NSView | NSResponder | 536 | 137 | 2,403 / 110 |
+| NSWindow | NSResponder | 513 | 54 | 2,378 / 124 |
+
+The six classes have 6,810 method entries, of which 1,667 are attributed to
+non-AppKit images. Provenance covers 96 distinct image paths; it matters
+because the cache has merged category contributions. Sizes are class-RO
+metadata values, **not** a claim about allocation alignment or live layout.
+The release tool reads the 101 MB schema 9 inventory in about 1.3 seconds
+on this host.
+
+The independently generated `ipsw class-dump` for `NSWindow` confirms
+`close`, `makeKeyAndOrderFront:`, and the four-argument
+`initWithContentRect:styleMask:backing:defer:` exist. The integration test
+also checks their exact raw encodings against `objc-list`.
+
+The sibling pearOS stage currently has `Versions/C -> A`, but the open
+AppKit dylib identifies itself as `Versions/A` with compatibility version
+0.0.0; Tahoe's is `Versions/C` with compatibility version 45.0.0. This
+path alias alone does not establish dyld compatibility. A host `llvm-nm -gU`
+survey yielded 8,771 defined global symbols in the extracted Tahoe image
+versus 1,095 in the staged pearOS image; counts are not a complete export
+comparison and do not include Tahoe reexport resolution.
+
+## Remaining before the ABI gate
+
+Pin the image UUID/build fingerprint; enumerate and compare the direct export
+trie and reexported symbols; classify the API used by a first-window fixture;
+compare pearOS method signatures, ivar layout and dynamic behavior; and test
+the chosen install name and compatibility versions in a guest. The existing
+pearOS `src/display/appkit_smoke.m` exercises drawing and key events, but
+it uses the sibling's existing implementation, not this repository's
+framework. Reusing it as a baseline must not mark our framework-load or
+first-window gates complete.
