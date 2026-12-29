@@ -15,6 +15,7 @@ from objc_sections import CLASS_LISTS, PROTOCOL_LISTS, tables
 from objc_references import references
 from number_literals import numbers
 from collection_literals import collections_in_image
+from data_literals import data_literals
 from macho import MachO
 from metadata import properties, protocol_record, protocol_section, protocols
 from methods import decode as decode_methods
@@ -91,7 +92,7 @@ def emit_inventory(image, cache, out, class_filter=None, symbols=None):
             "properties": attempt(label + ".properties", lambda: property_lists(side["properties_address"])),
         }
 
-    emit("header", {"schema": 8, "scope": "class" if class_filter else "image",
+    emit("header", {"schema": 9, "scope": "class" if class_filter else "image",
                     "class_filter": class_filter, "image_count": len(images)})
     for item in images:
         emit("image", item)
@@ -197,6 +198,9 @@ def emit_inventory(image, cache, out, class_filter=None, symbols=None):
         count["standalone_stubs"] += 1
 
     if class_filter is None:
+        for row in data_literals(image, cache):
+            count["errors"] += int("error" in row)
+            emit("literal", {"metadata": row})
         for row in collections_in_image(image, cache):
             count["errors"] += int("error" in row)
             emit("collection", {"metadata": row})

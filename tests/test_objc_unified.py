@@ -125,7 +125,7 @@ class UnifiedTests(unittest.TestCase):
                                        "nominal": 0, "non_nominal": 0,
                                        "unresolved": 0, "unrecognized": 0}})
         cls = next(row for row in records if row["kind"] == "class")
-        self.assertEqual(records[0]["schema"], 8)
+        self.assertEqual(records[0]["schema"], 9)
         self.assertEqual(cls["details"]["instance"]["methods"]["lists"][0]
                          ["methods"][0]["selector"], "hello")
         method = cls["details"]["instance"]["methods"]["lists"][0]["methods"][0]

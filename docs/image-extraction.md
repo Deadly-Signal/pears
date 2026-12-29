@@ -511,8 +511,95 @@ Raw hex preserves padding and NaN payloads; nonfinite values use strings.
 AppKit decoded 483 integers, 65 doubles and two floats; Foundation decoded
 198 integers. The 3,625-header survey found 52 class-reference sections and
 1,115 integer, 429 double and 137 float sections. These are section counts,
-not a validation of every literal. Remaining sections include `__objc_dataobj`
-(4) and `__objc_dateobj` (1).
+not a validation of every literal.
+
+Schema 9 adds image-wide `literal` records for `__objc_dataobj` and
+`__objc_dateobj`. On 25G229 the class ivars confirm `NSConstantData` length
+and bytes at offsets 8 and 16, and `NSConstantDate` double `_ti` at 8.
+Keep the interval numeric without assuming a calendar conversion. Check
+nonempty byte ranges against a single local `__objc_databytes` pool in
+`__TEXT` or `__DATA*`. `bytes_hex` is extracted storage; `cache_bytes_hex`
+preserves differing original storage. All 34 differences in CoreVideo were
+24-byte payloads with one rebased pointer at offset 8.
+
+Set `OBJC_TEST_LITERAL_DIR` to the extracted fixture directory alongside
+`OBJC_TEST_CACHE` and run `python3 -m unittest tests.test_objc_data_literals`.
+The four data sections contain CoreText (30), CoreVideo (102),
+ProactiveSupport (one empty object) and libXTFontStaticRegistryData.dylib
+(518). The last image also contains the only date (`793933867.0`).
+
+The Rust port in `tools/objc-list-rs/` has a bounded 64-bit little-endian
+Mach-O section reader and modern split-cache mappings with v2 slide fixups.
+`objc-list sections <image>` emits section metadata and `objc-list pointer
+<cache> <hex-address>` reads a fixed-up pointer. The Rust cache reader uses
+positioned reads and loads slide metadata once; bounded per-reader FIFO caches
+hold up to 4,096 file pages and 4,096 decoded slide pages. `objc-list string`
+emits raw string bytes as hexadecimal (or `null` for address zero), preserving
+invalid UTF-8; strings are limited to 65,536 bytes. Six 25G229 cache pointers matched Python, including
+CoreVideo payload fixups. Set `OBJC_TEST_CACHE` for the real-cache Rust test.
+Python remains the behavioral reference for the Rust inventory.
+`objc-list inventory <image>` emits the earlier tab-separated core view.
+`objc-list methods <cache> <hex-pointer>` decodes direct and tagged relative
+list-of-lists, small relative entries and pointer entries. It emits selectors,
+implementation addresses, raw type strings and structured `decoded_types`
+including partial nodes, character spans and diagnostics. The Rust parser
+follows the Python Apple ABI grammar and limits nesting to 128 levels.
+Pass `--raw` immediately after the cache path to omit the type trees. The
+unified inventory adds image-path annotations to tagged lists.
+Synthetic parity also covers slide-fixed pointer entries, direct type-buffer
+offsets, signed list targets and shared empty lists. `methods-many` reuses one
+cache reader for an ordered batch. For 90 requests (41,610 method records),
+median end-to-end time across five local runs was 185 ms in release Rust and
+407 ms in Python. Both emitted equivalent compact JSON with type parsing
+disabled on the Python side; timings include process startup and serialization.
+With complete structured types enabled, 15 requests (6,935 method records)
+matched Python and took 136 ms in release Rust versus 324 ms in Python
+(five-run medians, including startup and compact JSON serialization).
+`objc-list inventory-json <image>` emits static JSON with class and metaclass
+records, superclass names within the image, ivars, list slots, and strong/weak
+ivar layout runs. `tests/test_objc_rust_inventory.py` compares the complete
+JSON object against Python on synthetic, AppKit and Foundation fixtures.
+Focused Rust layout tests cover null pointers, termination, scan runs,
+out-of-bounds scans and unreadable addresses. This parity is only for the
+standalone extracted-image inventory. The separate `properties`, `protocol-refs`,
+`protocol-graph` and `categories` commands decode cache metadata using shared
+tagged-list, pointer-fixup and type parsers. Category class names can use defined
+Mach-O symbols, including repeatable `--symbol-image` inputs, and verified
+x86-64 Swift stub thunks can resolve nominal Swift types.
+`tests/test_objc_rust_metadata.py` compares complete JSON for synthetic
+cross-subcache and cyclic records, AppKit metadata, and GroupActivities Swift
+categories. For the 68 AppKit categories, full JSON took 49 ms in Rust vs.
+128 ms in Python (seven-run medians with startup and serialization).
+Rust `numbers`, `collections`, `data-literals` and `references` emit ordered
+JSON arrays using rebased image storage for records and the cache for name
+resolution. They preserve raw storage, duplicate/weak slots, and per-record
+errors. Data literals additionally retain original cache bytes when different
+from the extracted payload. `tests/test_objc_rust_literals.py` compares full
+records on synthetic, AppKit and Tahoe literal fixtures. AppKit reference
+output (43,870 records) took 172 ms in Rust vs. 430 ms in Python (five-run
+medians including startup and serialization).
+Rust Swift commands decode context chains, symbolic names, generic signatures,
+and standalone stub lists. The stub resolver follows only the verified x86-64
+thunk shapes and shares the context parser with category decoding. `header-images`
+joins Objective-C header-info indices to cache paths by Mach-O address.
+`tests/test_objc_rust_swift.py` compares complete synthetic and Tahoe records,
+including Foundation pack shapes and the full stub survey. The 25G229 survey
+matched all 3,625 images and 313 stub entries (27 non-nominal); median end-to-end
+time across five runs was 65 ms in release Rust versus 288 ms in Python.
+Rust `objc-list <cache> --image <image>` streams schema 9 JSONL, with
+`--class` and repeatable `--symbol-image` options. The `unified` subcommand
+accepts the same arguments. `tests/test_objc_rust_unified.py` checks complete
+ordered records, filtering, diagnostics and exit status on synthetic, AppKit
+and GroupActivities fixtures. An `--image` option selects unified output even
+when the cache is named after an inspection command, such as `sections`.
+`objc-list unified --image <image>` uses a cache named `unified`; supplying
+another positional cache argument selects the explicit `unified` subcommand.
+AppKit emitted 51,575 rows; five-run medians
+were 2.21 s and 109,432 KiB peak RSS in Rust versus 5.23 s and 113,604 KiB in
+Python. Rust preserves invalid UTF-8 in metadata as JSON `\udcXX` escapes,
+matching Python's `surrogateescape` behavior without lossy replacements.
+Differential cases cover cache paths, class and symbol names, selectors,
+type-encoding spans, non-UTF-8 class filters, and CLI diagnostics.
 
 Schema 8 adds image-wide `collection` records. Tahoe class ivars confirm
 array count/objects at offsets 8/16 and dictionary options/count/keys/objects

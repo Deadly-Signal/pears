@@ -1,5 +1,22 @@
 # TODO
 
+- [ ] Port objc-list to Rust with parity tests and benchmarks
+- [x] Implement bounded Rust Mach-O section reader
+- [x] Port split-cache mapping and v2 pointer fixups
+- [x] Port Rust cache strings and bounded page/fixup caching
+- [x] Port static Rust class, metaclass and ivar core fields
+- [x] Port Rust cache-aware direct and relative Objective-C methods
+- [x] Verify and benchmark batched raw method JSON against Python
+- [x] Port structured method type encodings
+- [ ] Port method image annotations
+- [x] Port and verify Rust protocols, properties and categories
+- [x] Port and verify Rust number, collection, data/date literals and reference slots
+- [x] Port and verify Swift contexts, signatures, symbolic names and stub survey
+- [x] Port cache image-text paths and Objective-C header-info joins
+- [x] Port ivar layouts and Python-compatible static inventory JSON
+- [ ] Benchmark Rust metadata workloads against Python
+- [x] Port Objective-C inventory and unified schema 9 JSONL to Rust
+- [x] Preserve surrogateescaped metadata and verify unified CLI edge cases
 - [x] Basic repo layout and docs
 - [x] Verify APFS image extraction with apfs-fuse
 - [x] Build lightweight C++23 dyld shared cache extractor
@@ -13,7 +30,8 @@
 - [x] Decode static integer, double and float objects
 - [x] Decode array and dictionary objects
 - [x] Benchmark local cache staging for metadata tests
-- [ ] Decode data and date objects
+- [x] Decode all surveyed Tahoe data and date objects
+- [ ] Audit cache optimization and initializer sections
 - [x] Decode Objective-C method lists across subcaches
 - [x] Map Objective-C header-info image indices across subcaches
 - [x] Decode Objective-C protocols and properties across subcaches
