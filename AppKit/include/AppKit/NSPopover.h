@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+
+#import <AppKit/NSResponder.h>
+#import <Foundation/NSGeometry.h>
+
+@class NSView;
+@class NSWindow;
+@class NSViewController;
+@class NSAppearance;
+
+typedef unsigned long NSPopoverBehavior;
+typedef unsigned long NSPopoverAnchorEdge;
+
+// Tahoe 26 x86-64 layout: ivars retain the observed offsets through 0xb1.
+@interface NSPopover : NSResponder {
+@private
+    id _bindingAdaptor;                         // 0x20
+    __weak id _delegate;                        // 0x28
+    id _visualRepresentation;                   // 0x30
+    __weak NSView *_positioningView;             // 0x38
+    NSViewController *_contentViewController;   // 0x40
+    __weak NSWindow *_positioningWindow;         // 0x48
+    NSAppearance *_appearance;                  // 0x50
+    long long _behavior;                        // 0x58
+    id _popoverPrivateData;                     // 0x60
+    unsigned long long _preferredEdge;          // 0x68
+    NSSize _contentSize;                        // 0x70
+    NSRect _positioningRect;                    // 0x80
+    id _postCloseBlock;                         // 0xa0
+    signed char _isInDetachingDrag;             // 0xa8
+    unsigned int _flags;                        // 0xac
+    signed char _hasFullSizeContent;             // 0xb0
+}
+- (instancetype)init;
+@property (nonatomic, weak) id delegate;
+@property (nonatomic, retain) NSView *positioningView;
+@property (nonatomic, retain) NSWindow *positioningWindow;
+@property (nonatomic, retain) NSViewController *contentViewController;
+@property (nonatomic) NSPopoverBehavior behavior;
+@property (nonatomic) BOOL animates;
+@property (nonatomic) NSSize contentSize;
+@property (nonatomic) NSRect positioningRect;
+@property (nonatomic) NSPopoverAnchorEdge anchorEdge;
+@property (nonatomic, readonly, getter=isShown) BOOL shown;
+- (void)showRelativeToRect:(NSRect)rect
+                    ofView:(NSView *)view
+             preferredEdge:(NSPopoverAnchorEdge)edge;
+- (void)close;
+@end

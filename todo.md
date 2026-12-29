@@ -653,6 +653,32 @@
 - [x] Document opaque table layout and missing row behavior
 - [x] Update AppKit source LOC to 11,732
 - [x] Update AppKit source LOC to 12,790
+- [x] Add NSClipView document geometry and bounded scrolling model
+- [x] Add NSProgressIndicator range, value, and animation-state model
+- [x] Add NSPathControl property and path-item state model
+- [x] Add NSTabView item ownership and selection model
+- [x] Add NSCursor hotspot, flags, and push/pop state
+- [x] Add NSWindowController window and content-controller state
+- [x] Add NSPopover configuration and anchor state
+- [x] Add NSStepper range, increment, and wrap state
+- [x] Add NSLevelIndicator threshold and style state
+- [x] Add NSStatusItem menu, visibility, and action state
+- [x] Inspect all ten Tahoe declarations with ipsw
+- [x] Preserve measured ivar layout for nine subclass slices
+- [x] Keep NSLevelIndicator without subclass ivars
+- [x] Use associated state rather than adding NSStepper ivars
+- [x] Use associated state rather than adding NSWindowController ivars
+- [x] Preserve Tahoe NSStatusItem ivar names and offsets
+- [x] Integrate ten new implementations into framework linking
+- [x] Cross-link ten focused fixtures
+- [x] Compare selected ten-class method encodings against schema 9
+- [x] Recheck first-window encodings at 101/101
+- [x] Refresh Finder imports against exact next-ten binary
+- [x] Inspect Tahoe window-controller loadWindow with rizin
+- [x] Inspect Tahoe stepper and level-indicator cell paths with rizin
+- [x] Inspect Tahoe status-item visibility dispatch with rizin
+- [x] Run host window tests and AppKit progress checks
+- [x] Update AppKit source LOC to 13,527
 - [x] Inspect Tahoe NSWorkspace public surface with ipsw
 - [x] Inspect Tahoe sharedWorkspace and openURL implementations with rizin
 - [x] Inspect Tahoe application URL lookup and file-label paths with rizin

@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: MIT
+#import <AppKit/NSLevelIndicator.h>
+
+#include <assert.h>
+#include <math.h>
+
+int main(void)
+{
+    NSLevelIndicator *indicator =
+        [[NSLevelIndicator alloc] initWithFrame:NSMakeRect(0, 0, 100, 12)];
+    assert(indicator.minValue == 0.0);
+    assert(indicator.maxValue == 1.0);
+    indicator.minValue = -2.0;
+    indicator.maxValue = 8.0;
+    indicator.warningValue = 5.0;
+    indicator.criticalValue = 7.0;
+    indicator.doubleValue = 9.0;
+    assert(indicator.doubleValue == 8.0);
+    indicator.doubleValue = -3.0;
+    assert(indicator.doubleValue == -2.0);
+    indicator.levelIndicatorStyle = NSDiscreteCapacityLevelIndicatorStyle;
+    indicator.editable = 1;
+    assert(indicator.levelIndicatorStyle == NSDiscreteCapacityLevelIndicatorStyle);
+    assert(indicator.isEditable);
+    return 0;
+}

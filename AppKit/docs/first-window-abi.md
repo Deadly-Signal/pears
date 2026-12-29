@@ -601,6 +601,50 @@ local method uses that same forwarding shape. `rowForItem:` still returns -1,
 The fixture cross-links only; table rendering, row views, editing,
 accessibility, drag/drop, and desktop runtime remain unverified/incomplete.
 
+### Ten view, control, and transient UI slices
+
+The exact artifact
+`AppKit/build/abi-pass-next-ten-final/AppKit.framework/Versions/C/AppKit` has
+SHA-256 `8560e2d592704cbafabf4e5f88264fcfb3c86dfc5258ab05982577bc0b330483`.
+Tahoe and repository `ipsw` dumps match every declared ivar name/offset for
+`NSClipView` (12), `NSCursor` (4), `NSProgressIndicator` (10), `NSPathControl`
+(4), `NSTabView` (20), `NSWindowController` (9), `NSPopover` (16), `NSStepper`
+(4), and `NSStatusItem` (20). `NSLevelIndicator` declares no subclass ivars
+in either image. The first-window slice remains 101/101; the Finder name audit
+remains 71 direct, 8 reexported, and 0 missing.
+
+Schema-9 raw encoding checks match 224/240 local methods for these ten classes:
+NSClipView 21/25, NSCursor 18/20, NSLevelIndicator 12/14, NSPathControl 29/30,
+NSPopover 20/23, NSProgressIndicator 35/37, NSStatusItem 17/17, NSStepper
+15/17, NSTabView 33/33, and NSWindowController 24/24. Remaining entries
+include struct-encoding differences, a few local convenience methods, and
+compiler-generated destructors; this is not complete class ABI compatibility.
+
+The model slices cover clip/document geometry and bounded scrolling; progress
+range/value and animation flags; path-control settings/items; tab item
+ownership and selection; cursor hotspots, enter/exit flags, and a dynamic
+push/pop stack; window-controller window/content-controller state; popover
+configuration and anchor state; stepper bounds/increment/wrap state; level
+thresholds/style; and status-item menu/visibility/target/action state.
+Rizin inspection of Tahoe `NSWindowController -loadWindow` at
+`0x7ff806f6276b` confirms the nib-loaded flag gate and use of private
+`_moreVars`; the local fallback only constructs an empty window and does not
+implement nib loading. Tahoe `NSStepper -_doSingleStep:` is at
+`0x7ff8075ad1f7`; its cell/model delegation, tracking, and autorepeat are
+missing locally. The Tahoe `NSLevelIndicator -setMaxValue:` at
+`0x7ff807536e3c` delegates through the control cell; local value state is
+bounded but does not reproduce that cell path. `NSStatusItem -setVisible:` at
+`0x7ff807a6fd5c` reaches private visibility machinery; local visibility is
+only a bit. All ten fixtures cross-link but have not been guest-run.
+
+Presentation and OS integration remain incomplete: clip-view animation and
+document-change tracking; progress rendering/animation; path URL hierarchy and
+file-browser interaction; tab chrome/transition animation; WindowServer cursor
+resources; nib/storyboard and document lifecycle; popover windows/animation;
+stepper tracking and cell delegation; level-indicator rendering/hit-testing;
+and status-bar button rendering/menu tracking. No guest was booted, and no
+static import/export result is runtime compatibility evidence.
+
 The Tahoe extracted image UUID is `54773882-E518-35C0-83BE-78779C3D0940`.
 The surveyed pearOS stage image UUID is `4C4C4445-5555-3144-A160-098B690D322D`;
 its contents and UUID can change when that sibling project is rebuilt.

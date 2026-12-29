@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+
+#import <AppKit/NSControl.h>
+
+@class NSTrackingArea;
+
+@interface NSStepper : NSControl {
+@private
+    NSTrackingArea *_stepperTrackingArea;
+    struct {
+        NSRect trackingRect;
+        double lastActionTimestamp;
+        signed char isTrackingUp;
+        signed char isHovered;
+        signed char isTrackingWithPressure;
+    } _trackingState;
+    unsigned int _cellIsStepperCell : 1;
+    unsigned int _hasDrawRectOverride : 1;
+}
+
+- (instancetype)initWithFrame:(NSRect)frame;
+@property (nonatomic) double minValue;
+@property (nonatomic) double maxValue;
+@property (nonatomic) double increment;
+@property (nonatomic) double doubleValue;
+@property (nonatomic) signed char valueWraps;
+@property (nonatomic) signed char autorepeat;
+- (double)doubleValue;
+- (void)setDoubleValue:(double)value;
+- (void)moveUp:(id)sender;
+- (void)moveDown:(id)sender;
+- (void)_doSingleStep:(signed char)step;
+@end

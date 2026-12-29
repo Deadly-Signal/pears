@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+
+#import <AppKit/NSView.h>
+
+@class NSFont;
+@class NSProgress;
+@class NSColor;
+@class NSProgressIndicatorConfiguration;
+
+typedef NS_ENUM(NSInteger, NSProgressIndicatorStyle) {
+    NSProgressIndicatorBarStyle = 0,
+    NSProgressIndicatorSpinningStyle = 1
+};
+
+@interface NSProgressIndicator : NSView {
+@private
+    double _minimum;
+    double _maximum;
+    double _value;
+    double _animationDelay;
+    NSProgress *_observedProgress;
+    NSFont *_font;
+    id _systemColorsChangedNotificationToken;
+    id _visualProvider;
+    struct {
+        unsigned int isSpinning : 1;
+        unsigned int hideWhenStopped : 1;
+        unsigned int controlTint : 3;
+        unsigned int spinningTint : 2;
+        unsigned int isHidden : 1;
+        unsigned int isBezeled : 1;
+    } _progressIndicatorFlags;
+    NSProgressIndicatorConfiguration *_configuration;
+}
+
+- (instancetype)initWithFrame:(NSRect)frame;
+- (void)startAnimation:(id)sender;
+- (void)stopAnimation:(id)sender;
+- (void)animate:(id)sender;
+- (void)incrementBy:(double)delta;
+
+@property (nonatomic) double minValue;
+@property (nonatomic) double maxValue;
+@property (nonatomic) double doubleValue;
+@property (nonatomic, getter=isIndeterminate) BOOL indeterminate;
+@property (nonatomic) NSProgressIndicatorStyle style;
+@property (nonatomic, getter=isDisplayedWhenStopped) BOOL displayedWhenStopped;
+@property (nonatomic) double animationDelay;
+@property (nonatomic, getter=isBezeled) BOOL bezeled;
+@property (nonatomic) BOOL usesThreadedAnimation;
+@property (nonatomic) unsigned long long controlSize;
+@property (nonatomic) unsigned long long controlTint;
+@property (nonatomic) long long spinningTint;
+@property (nonatomic, strong) NSProgress *observedProgress;
+@property (nonatomic, strong) NSFont *font;
+@property (nonatomic, strong) NSColor *roundDeterminateColor;
+
+@end

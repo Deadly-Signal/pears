@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: MIT
+#import <AppKit/NSStepper.h>
+#import <Foundation/NSNumber.h>
+#import <objc/runtime.h>
+#import <math.h>
+
+@interface NSStepperState : NSObject {
+@public
+    double minimum;
+    double maximum;
+    double increment;
+    signed char wraps;
+    signed char autorepeat;
+}
+@end
+@implementation NSStepperState
+@end
+
+static char PearsStepperStateKey;
+
+static NSStepperState *PearsStepperState(NSStepper *stepper)
+{
+    NSStepperState *state = objc_getAssociatedObject(stepper, &PearsStepperStateKey);
+    if (state == nil) {
+        state = [[NSStepperState alloc] init];
+        state->minimum = 0.0;
+        state->maximum = 59.0;
+        state->increment = 1.0;
+        state->autorepeat = 1;
+        objc_setAssociatedObject(stepper, &PearsStepperStateKey, state,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return state;
+}
+
+@implementation NSStepper
+
+- (instancetype)initWithFrame:(NSRect)frame
+{
+    self = [super initWithFrame:frame];
+    if (self)
+        (void)PearsStepperState(self);
+    return self;
+}
+
+- (double)minValue { return PearsStepperState(self)->minimum; }
+- (double)maxValue { return PearsStepperState(self)->maximum; }
+- (double)increment { return PearsStepperState(self)->increment; }
+- (signed char)valueWraps { return PearsStepperState(self)->wraps; }
+- (signed char)autorepeat { return PearsStepperState(self)->autorepeat; }
+- (double)doubleValue
+{
+    id value = self.objectValue;
+    return [value respondsToSelector:@selector(doubleValue)] ?
+        [value doubleValue] : [self minValue];
+}
+
+- (void)setMinValue:(double)value
+{
+    if (!isfinite(value)) return;
+    NSStepperState *state = PearsStepperState(self);
+    state->minimum = value;
+    if (state->maximum < value) state->maximum = value;
+    [self setDoubleValue:self.doubleValue];
+}
+
+- (void)setMaxValue:(double)value
+{
+    if (!isfinite(value)) return;
+    NSStepperState *state = PearsStepperState(self);
+    state->maximum = value < state->minimum ? state->minimum : value;
+    [self setDoubleValue:self.doubleValue];
+}
+
+- (void)setIncrement:(double)value
+{
+    if (isfinite(value) && value > 0.0)
+        PearsStepperState(self)->increment = value;
+}
+
+- (void)setValueWraps:(signed char)value
+{
+    PearsStepperState(self)->wraps = value != 0;
+}
+- (void)setAutorepeat:(signed char)value
+{
+    PearsStepperState(self)->autorepeat = value != 0;
+}
+
+- (void)setDoubleValue:(double)value
+{
+    if (!isfinite(value)) return;
+    NSStepperState *state = PearsStepperState(self);
+    double bounded = fmin(state->maximum, fmax(state->minimum, value));
+    if (self.doubleValue != bounded) {
+        self.objectValue = @(bounded);
+        [self setNeedsDisplay:YES];
+    }
+}
+
+- (void)_doSingleStep:(signed char)step
+{
+    if (step == 0) return;
+    NSStepperState *state = PearsStepperState(self);
+    double value = self.doubleValue + (step > 0 ? state->increment : -state->increment);
+    if (state->wraps) {
+        double range = state->maximum - state->minimum;
+        if (range > 0.0 && value > state->maximum) value = state->minimum;
+        else if (range > 0.0 && value < state->minimum) value = state->maximum;
+    }
+    [self setDoubleValue:value];
+}
+
+- (void)moveUp:(id)sender { (void)sender; [self _doSingleStep:1]; }
+- (void)moveDown:(id)sender { (void)sender; [self _doSingleStep:-1]; }
+
+// TODO: cell/model delegation, tracking, autorepeat timing and rendering remain incomplete.
+@end

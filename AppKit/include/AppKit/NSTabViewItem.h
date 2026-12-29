@@ -42,5 +42,6 @@
 @property (nonatomic, copy) NSColor *color;
 @property (nonatomic, weak) NSView *initialFirstResponder;
 @property (nonatomic, copy) NSString *toolTip;
+@property (nonatomic, getter=isTabEnabled) BOOL tabEnabled;
 - (void)_setTabEnabled:(signed char)enabled;
 @end

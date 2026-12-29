@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: MIT
+#import <AppKit/NSWindowController.h>
+#import <AppKit/NSWindow.h>
+#import <AppKit/NSViewController.h>
+#import <Foundation/NSArray.h>
+#import <objc/runtime.h>
+
+static char PearsWindowControllerContentViewControllerKey;
+
+@implementation NSWindowController
+
+- (instancetype)init
+{
+    return [self initWithWindow:nil];
+}
+
+- (instancetype)initWithWindow:(NSWindow *)window
+{
+    self = [super init];
+    if (self != nil) {
+        _window = window;
+        _wcFlags.shouldCascade = 1;
+    }
+    return self;
+}
+
+- (instancetype)initWithWindowNibName:(NSString *)name
+{
+    return [self initWithWindowNibName:name owner:self];
+}
+
+- (instancetype)initWithWindowNibName:(NSString *)name owner:(id)owner
+{
+    self = [self initWithWindow:nil];
+    if (self != nil) {
+        _windowNibName = [name copy];
+        _owner = owner;
+    }
+    return self;
+}
+
+- (NSWindow *)window
+{
+    if (_window == nil)
+        [self loadWindow];
+    return _window;
+}
+
+- (NSWindow *)windowIfLoaded { return _window; }
+- (BOOL)isWindowLoaded { return _window != nil; }
+- (NSString *)windowNibName { return _windowNibName; }
+
+- (void)setWindow:(NSWindow *)window
+{
+    if (_window == window)
+        return;
+    _window = window;
+    if (_window != nil && self.contentViewController != nil)
+        _window.contentView = self.contentViewController.view;
+}
+
+- (NSViewController *)contentViewController
+{
+    return objc_getAssociatedObject(self, &PearsWindowControllerContentViewControllerKey);
+}
+
+- (void)setContentViewController:(NSViewController *)controller
+{
+    objc_setAssociatedObject(self, &PearsWindowControllerContentViewControllerKey,
+                             controller, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (_window != nil)
+        _window.contentView = controller.view;
+}
+
+- (void)loadWindow
+{
+    // TODO: Instantiate and connect nib/storyboard windows; this fallback
+    // supplies only an empty in-memory window.
+    if (_window != nil)
+        return;
+    _wcFlags.isLoadingNib = 1;
+    _window = [[NSWindow alloc] initWithContentRect:NSZeroRect
+        styleMask:0 backing:2 defer:NO];
+    if (self.contentViewController != nil)
+        _window.contentView = self.contentViewController.view;
+    _wcFlags.isLoadingNib = 0;
+    _wcFlags.nibIsLoaded = 1;
+    [self windowDidLoad];
+}
+
+- (void)windowDidLoad {}
+
+- (void)showWindow:(id)sender
+{
+    (void)sender;
+    [[self window] makeKeyAndOrderFront:nil];
+}
+
+- (void)close
+{
+    // TODO: Match document close policy, delegate notifications, and nib
+    // lifecycle teardown.
+    [_window close];
+}
+
+- (NSString *)windowFrameAutosaveName { return _frameAutosaveName; }
+- (void)setWindowFrameAutosaveName:(NSString *)name
+{
+    _frameAutosaveName = [name copy];
+}
+- (BOOL)shouldCascadeWindows { return _wcFlags.shouldCascade; }
+- (void)setShouldCascadeWindows:(BOOL)value { _wcFlags.shouldCascade = value; }
+- (BOOL)shouldCloseDocument { return _wcFlags.shouldCloseDocument; }
+- (void)setShouldCloseDocument:(BOOL)value { _wcFlags.shouldCloseDocument = value; }
+- (NSDocument *)document { return _document; }
+- (void)setDocument:(NSDocument *)document { _document = document; }
+
+@end

@@ -75,6 +75,8 @@ static char PearsTabViewItemToolTipKey;
 {
     _tviFlags.isTabDisabled = enabled ? 0 : 1;
 }
+- (BOOL)isTabEnabled { return !_tviFlags.isTabDisabled; }
+- (void)setTabEnabled:(BOOL)enabled { [self _setTabEnabled:enabled]; }
 
 - (instancetype)initWithCoder:(NSCoder *)coder
 {

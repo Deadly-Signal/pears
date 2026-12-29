@@ -336,6 +336,17 @@ not field-by-field parity. Reload can ask a basic row-count data source, but
 table/outline rows, cell views, expansion traversal, drawing, editing,
 accessibility, and drag/drop remain incomplete.
 
+Ten additional slices now cross-link: `NSClipView`, `NSProgressIndicator`,
+`NSPathControl`, `NSTabView`, `NSCursor`, `NSWindowController`, `NSPopover`,
+`NSStepper`, `NSLevelIndicator`, and `NSStatusItem`. Layout checks match all
+measured subclass ivars for nine of these; `NSLevelIndicator` has no Tahoe
+subclass ivars. These are state/API slices rather than full behavior. In
+particular, scroll animation and document updates, progress animation,
+path-browser interaction, tab chrome, WindowServer cursor resources, nib and
+document lifecycle, popover presentation, stepper tracking/cell delegation,
+level-indicator drawing, and status-bar rendering/menu tracking are incomplete.
+No fixture has been guest-run.
+
 ## Build and track from the repository root
 
 ```sh
