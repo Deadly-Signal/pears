@@ -29,7 +29,7 @@ def mock_class(method="0x2a00"):
 
 
 class UnifiedTests(unittest.TestCase):
-    def run_fixture(self, method="0x2a00", resolve_stub=True):
+    def run_fixture(self, method="0x2a00", resolve_stub=True, superclass=None):
         with tempfile.TemporaryDirectory() as directory:
             image = FakeImage()
             image.sections[("__DATA_CONST", "__objc_classlist")] = (0x500, 8)
@@ -39,7 +39,9 @@ class UnifiedTests(unittest.TestCase):
                            for i in range(5)]
             output = io.StringIO()
             with CacheSet(str(category_fixture(directory))) as cache:
-                with patch("unified.inventory", return_value={"classes": [mock_class(method)]}), \
+                cls = mock_class(method)
+                cls.update({"superclass_address": superclass, "superclass": None})
+                with patch("unified.inventory", return_value={"classes": [cls]}), \
                      patch("unified.header_images", return_value=fake_images), \
                      patch("unified.protocol_section", return_value=[0x2500]):
                     symbols = {0x2d00: {"_OBJC_CLASS_$_StubName"}} if resolve_stub else {}
@@ -82,6 +84,18 @@ class UnifiedTests(unittest.TestCase):
         self.assertIsNone(stub["name"])
         self.assertEqual(stub["name_resolution"], "no_matching_objc_class_symbol")
 
+    def test_cross_subcache_superclass_and_unmapped(self):
+        errors, rows = self.run_fixture(superclass="0x2b00")
+        cls = next(row["metadata"] for row in rows if row["kind"] == "class")
+        self.assertEqual(errors, 0)
+        self.assertEqual(cls["superclass"], "OtherClass")
+        self.assertEqual(cls["superclass_resolution"], "cache_class_metadata")
+        errors, rows = self.run_fixture(superclass="0x9000")
+        cls = next(row["metadata"] for row in rows if row["kind"] == "class")
+        self.assertEqual(errors, 1)
+        self.assertEqual(cls["superclass_resolution"], "unresolved")
+        self.assertIn("unmapped", cls["superclass_error"])
+
     @unittest.skipUnless(os.environ.get("OBJC_TEST_CACHE") and os.environ.get("OBJC_TEST_IMAGE"),
                          "set OBJC_TEST_CACHE and OBJC_TEST_IMAGE for Tahoe integration")
     def test_tahoe_full_inventory(self):
@@ -94,8 +108,12 @@ class UnifiedTests(unittest.TestCase):
             kinds = {}
             summary = None
             app = None
+            resolutions = {}
             for row in rows:
                 kinds[row["kind"]] = kinds.get(row["kind"], 0) + 1
+                if row["kind"] == "class":
+                    resolution = row["metadata"]["superclass_resolution"]
+                    resolutions[resolution] = resolutions.get(resolution, 0) + 1
                 if row["kind"] == "class" and row["metadata"]["name"] == "NSApplication":
                     app = row
                 if row["kind"] == "summary":
@@ -104,6 +122,8 @@ class UnifiedTests(unittest.TestCase):
         self.assertEqual(summary, {"kind": "summary", "classes": 2573, "categories": 68,
                                    "protocols": 1031, "errors": 0, "unresolved_stub_names": 0})
         self.assertEqual(kinds["image"], 3144)
+        self.assertEqual(resolutions, {"cache_class_metadata": 1202,
+                                       "image_class_list": 1371})
         self.assertEqual(sum(item["count"] for item in app["details"]["instance"]
                              ["methods"]["lists"]), 915)
 

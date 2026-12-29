@@ -293,10 +293,20 @@ category contributions. Dyld also uses shared empty method lists with flags
 `3`, stride zero and count zero, and shared empty property lists with stride
 and count zero; both are valid and tested.
 
+Superclass names in the unified inventory are first resolved from the image
+class list, then from cache-backed class metadata, including other subcaches.
+`superclass_resolution` distinguishes root classes, image-list names,
+cache-backed names, and unresolved references; failures include an error.
+The standalone class inventory still resolves names only within its image.
+For build 25G229 AppKit, 1,371 names came from the image class list and 1,202
+from cache metadata, including `_NSSolarium` → `NSObject` and
+`NSEnvironmentSceneSpecification` → `FBSSceneSpecification`. This is static
+metadata, not evidence of runtime superclass realization.
+
 Zero errors means the implemented readers decoded this input, **not** that all
 Objective-C metadata formats are covered. Swift-stub names remain unresolved
 when their defining symbols are missing or ambiguous, and Swift names are not
-demangled; superclass names resolve only within the input class list.
+demangled; unsupported superclass representations may remain unresolved.
 The tools target modern 64-bit split caches and slide-info v2, and do not
 reconstruct runtime registration, load state, missing external images, or
 original pre-optimization categories. Other cache versions, architectures and
@@ -345,3 +355,5 @@ The full unified scan took 44.58 s and 76,528 KiB peak RSS and wrote 16 MiB of
 JSONL. Its synthetic and Tahoe end-to-end tests took 42.94 s and 70,944 KiB.
 The ExtensionKit category scan took 37.21 s and 13,284 KiB; its synthetic and
 Tahoe stub tests took 41.75 s and 16,752 KiB on the same FUSE mount.
+The AppKit unified scan with superclass resolution took 48.25 s and
+90,804 KiB on the same mount.

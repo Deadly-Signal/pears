@@ -13,7 +13,7 @@
 - [x] Decode Objective-C categories across subcaches
 - [x] Resolve symbol-backed Swift-stub category target names
 - [ ] Improve Swift-stub names when symbols are missing
-- [ ] Resolve superclass names across cached images
+- [x] Resolve unified inventory superclass names across cached images
 - [x] Integrate Objective-C metadata into a unified inventory
 - [ ] Validate remaining Objective-C metadata formats and coverage
 - [ ] Extract dyld shared cache map/symbol metadata for AppKit

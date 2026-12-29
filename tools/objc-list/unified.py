@@ -8,7 +8,7 @@ import json
 import sys
 
 from cache import CacheSet
-from categories import category_record, image_info, section_categories
+from categories import category_record, class_reference, image_info, section_categories
 from images import header_images
 from inventory import inventory
 from macho import MachO
@@ -85,8 +85,31 @@ def emit_inventory(image, cache, out, class_filter=None, symbols=None):
                     "class_filter": class_filter, "image_count": len(images)})
     for item in images:
         emit("image", item)
+    superclass_cache = {}
     for cls in classes:
         label = cls["name"] or cls["address"]
+        superclass = cls.get("superclass_address")
+        if not superclass:
+            cls["superclass_resolution"] = "root"
+        elif cls.get("superclass"):
+            cls["superclass_resolution"] = "image_class_list"
+        else:
+            # Cache results, including failures: many classes share a superclass.
+            if superclass not in superclass_cache:
+                def resolve_superclass():
+                    result = class_reference(cache, as_address(superclass), "objc")
+                    if not result.get("name"):
+                        raise ValueError("class name is null")
+                    return result
+                superclass_cache[superclass] = attempt(
+                    f"superclass.{superclass}", resolve_superclass)
+            resolved = superclass_cache[superclass]
+            if resolved.get("name"):
+                cls["superclass"] = resolved["name"]
+                cls["superclass_resolution"] = "cache_class_metadata"
+            else:
+                cls["superclass_resolution"] = "unresolved"
+                cls["superclass_error"] = resolved.get("error", "class name is null")
         details = {"instance": class_side(cls, label),
                    "class": class_side(cls["metaclass"], label + ".metaclass")}
         emit("class", {"metadata": cls, "details": details})
