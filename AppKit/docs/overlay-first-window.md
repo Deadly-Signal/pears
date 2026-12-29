@@ -123,10 +123,9 @@ first responder. The C event-type dispatcher has host tests; Objective-C
 dispatch and the private event initializer are cross-built, not exercised.
 The provisional event pump constructs key events but has not run in a guest.
 
-`NSView display` synchronously invokes `drawRect:` with its bounds. A
-cross-built fixture checks repeated callbacks and dirty-rectangle arguments.
-There is no graphics context, invalidation pipeline, surface, or presentation
-behind this call; it does not render pixels.
+For a detached view, `NSView display` invokes `drawRect:` with its bounds
+without a graphics context. Attached views request a window redraw; a
+cross-built detached-view fixture checks callback arguments.
 
 The sibling SkyLight client keeps its `ws_conn` private
 (`third_party/pearOS-SkyLight/client/skylight.c`). The sibling
@@ -160,7 +159,10 @@ request fails, because that function destroys local resources on error.
 These paths are cross-built and tested with fake `ws_client` calls, not a live
 server. `NSWindow display` now creates a CoreGraphics bitmap context over the
 checked mapped BGRA buffer, invokes the content view's `drawRect:`, releases
-the context and requests a surface flush. A fake-backed host test checks draw
-ordering, pixel mutation and failure handling; the Objective-C/CoreGraphics
-path is cross-built only. Subview drawing, coordinate transforms, invalidation
-and actual presentation remain unverified or unimplemented.
+the context and requests a surface flush. It snapshots the content hierarchy,
+draws parent before children, maps unflipped frame and bounds coordinates and
+clips each subtree to its ancestors. Host fakes test nested transforms,
+clipping, sibling state and draw ordering. The Objective-C/CoreGraphics path
+is cross-built only; flipped views, invalidation, actual pixel orientation and
+presentation remain unimplemented or unverified. The dirty rectangle is the
+whole view bounds rather than the precise visible intersection.

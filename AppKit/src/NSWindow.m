@@ -12,6 +12,7 @@
 #include "window/key_dispatch.h"
 #include "window/window_events.h"
 #include "window/bitmap_draw.h"
+#include "window/view_render.h"
 
 @interface NSWindow (PearsDrawing)
 - (int)pearsFlushSurface;
@@ -44,7 +45,7 @@ static int draw_content(void *context, void *graphics)
         return -1;
     int result = 0;
     @try {
-        [view drawRect:view.bounds];
+        result = pears_render_view_tree(view, (CGContextRef)graphics);
     } @catch (id exception) {
         (void)exception;
         result = -1;

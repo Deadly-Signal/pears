@@ -43,7 +43,7 @@ services for pearOS, targeting x86-64.
 
 <!-- appkit-progress:end -->
 
-The partial window now has a provisional mapped-bitmap draw and flush path;
+The partial window has provisional mapped-bitmap and unflipped subview drawing;
 host tests use fakes and live presentation remains unverified. See
 `AppKit/docs/overlay-first-window.md` for current limitations.
 

@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: MIT
+#import "view_render.h"
+#import <AppKit/NSView.h>
+#import <Foundation/NSArray.h>
+#include "view_draw.h"
+
+// Keep the complete hierarchy alive and stable across user drawRect: calls.
+@interface PearsViewDrawNode : NSObject {
+@public
+    NSView *view;
+    PearsViewDrawNode *first;
+    PearsViewDrawNode *next;
+    NSRect frame;
+    NSRect bounds;
+}
+@end
+@implementation PearsViewDrawNode
+@end
+
+static PearsViewDrawNode *snapshot(NSView *view)
+{
+    PearsViewDrawNode *node = [PearsViewDrawNode new];
+    if (!node)
+        return nil;
+    node->view = view;
+    node->frame = view.frame;
+    node->bounds = view.bounds;
+    PearsViewDrawNode *last = nil;
+    for (NSView *child in view.subviews) {
+        PearsViewDrawNode *entry = snapshot(child);
+        if (!entry)
+            return nil;
+        if (last)
+            last->next = entry;
+        else
+            node->first = entry;
+        last = entry;
+    }
+    return node;
+}
+
+static PearsViewDrawNode *node(void *value) { return (__bridge PearsViewDrawNode *)value; }
+static void *first_child(void *ctx, void *value)
+{ (void)ctx; return (__bridge void *)node(value)->first; }
+static void *next_sibling(void *ctx, void *value)
+{ (void)ctx; return (__bridge void *)node(value)->next; }
+static PearsViewRect rect(NSRect r)
+{ return (PearsViewRect){r.origin.x, r.origin.y, r.size.width, r.size.height}; }
+static PearsViewRect frame(void *ctx, void *value)
+{ (void)ctx; return rect(node(value)->frame); }
+static PearsViewRect bounds(void *ctx, void *value)
+{ (void)ctx; return rect(node(value)->bounds); }
+static int draw(void *ctx, void *value)
+{
+    (void)ctx;
+    PearsViewDrawNode *entry = node(value);
+    [entry->view drawRect:entry->bounds];
+    return 0;
+}
+static void save(void *ctx) { CGContextSaveGState((CGContextRef)ctx); }
+static void restore(void *ctx) { CGContextRestoreGState((CGContextRef)ctx); }
+static void clip(void *ctx, PearsViewRect r)
+{ CGContextClipToRect((CGContextRef)ctx, CGRectMake(r.x, r.y, r.width, r.height)); }
+static void transform(void *ctx, PearsViewRect frame, PearsViewRect bounds, int root)
+{
+    CGContextRef graphics = (CGContextRef)ctx;
+    if (!root) {
+        CGContextTranslateCTM(graphics, frame.x, frame.y);
+        CGContextScaleCTM(graphics, frame.width / bounds.width, frame.height / bounds.height);
+    }
+    CGContextTranslateCTM(graphics, -bounds.x, -bounds.y);
+}
+int pears_render_view_tree(NSView *root, CGContextRef context)
+{
+    if (!root || !context)
+        return -1;
+    __attribute__((objc_precise_lifetime)) PearsViewDrawNode *tree = snapshot(root);
+    if (!tree)
+        return -1;
+    const PearsViewDrawOps ops = {
+        first_child, next_sibling, frame, bounds, draw, save, restore, clip, transform
+    };
+    return pears_view_draw((void *)context, (__bridge void *)tree, &ops);
+}

@@ -32,6 +32,7 @@ flags=(-std=c11 -Wall -Wextra -Werror)
     "$root/src/window/key_dispatch.c" -o "$out/ws-transport"
 "$cc" "${flags[@]}" -I"$PEAROS_ROOT/third_party/pearOS-WindowServer/include" \
     "$root/tests/bitmap_draw.c" "$root/src/window/bitmap_draw.c" -o "$out/bitmap-draw"
+"$cc" "${flags[@]}" "$root/tests/view_draw.c" "$root/src/window/view_draw.c" -lm -o "$out/view-draw"
 "$out/window-backend"
 "$out/skylight-backend"
 "$out/responder-transition"
@@ -41,3 +42,4 @@ flags=(-std=c11 -Wall -Wextra -Werror)
 "$out/ws-window-backend"
 "$out/ws-transport"
 "$out/bitmap-draw"
+"$out/view-draw"

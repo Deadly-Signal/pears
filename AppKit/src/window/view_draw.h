@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+
+/* Framework-neutral geometry and depth-first view drawing traversal. */
+typedef struct {
+    double x;
+    double y;
+    double width;
+    double height;
+} PearsViewRect;
+
+typedef struct {
+    void *(*first_child)(void *context, void *view);
+    void *(*next_sibling)(void *context, void *view);
+    PearsViewRect (*frame)(void *context, void *view);
+    PearsViewRect (*bounds)(void *context, void *view);
+    int (*draw)(void *context, void *view);
+    void (*save)(void *context);
+    void (*restore)(void *context);
+    void (*clip)(void *context, PearsViewRect rect);
+    void (*transform)(void *context, PearsViewRect frame, PearsViewRect bounds, int is_root);
+} PearsViewDrawOps;
+
+/*
+ * Draw root and its descendants. The root's frame is in parent coordinates;
+ * its bounds define the local clipping rectangle. Child frames are in their
+ * parent's bounds coordinates. Save/restore brackets each view, clip is given
+ * in that view's local coordinates, and transform moves from parent to child.
+ * Returns zero on success, -1 for invalid operations, or the first nonzero
+ * result returned by a draw callback.
+ */
+int pears_view_draw(void *context, void *root, const PearsViewDrawOps *ops);

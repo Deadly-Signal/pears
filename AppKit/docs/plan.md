@@ -33,25 +33,22 @@ AppKit objects, then verifies loading, drawing, key input, and programmatic
 close in a pearOS guest. It is not a clean-room AppKit implementation.
 The separate repository-owned responder slice is tested in a guest with the
 system AppKit replaced; it cannot yet run the desktop or a window.
-The same partial framework includes initial `NSView` geometry and a
-host-built hierarchy slice. Guest hierarchy verification, drawing and window
-integration remain outstanding.
+The partial framework includes initial `NSView` geometry, hierarchy and a
+provisional window drawing path; guest verification remains outstanding.
 The first `NSWindow` slice calls the open pearOS WindowServer client through
 a process-shared connection. It can request an undecorated, buffered server
 window and order or release it; the adapter has host-side fake-server tests. This is
 not yet an observed guest window, key-window implementation, renderer, desktop
 or Tahoe-compatible window. The current rectangle is passed directly to the
 server without Cocoa screen-coordinate or decoration conversion.
-First-responder transitions have host-tested decision logic; server focus
-and input delivery remain separate, unimplemented work. Key event type
-dispatch is host-tested and `NSView display` has a cross-built callback
-fixture, but neither is connected to a server event stream or drawing surface.
+First-responder transitions have host-tested decision logic. The provisional
+server focus, input loop and drawing surface have not been verified live.
 A host-tested `ws_client` provider uses the same connection for this
 framework's windows and surfaces. It has not been exercised against a live
 server. Host tests cover mapped pixel addressing, event routing and bitmap
 draw/flush sequencing. The CoreGraphics bridge and application loop are only
-cross-built; subview rendering, coordinate conversion and live presentation
-remain necessary.
+cross-built. Subview traversal, transforms and clipping have host fake tests;
+flipped coordinates and live presentation remain necessary.
 
 Build and stage replacements in a guest overlay first. The production
 install name will be `/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit`
