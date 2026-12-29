@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""Swift generic signature tests."""
+
+import os
+import pathlib
+import struct
+import sys
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools/objc-list"))
+from cache import CacheSet  # noqa: E402
+from swift_generic import generic_signature  # noqa: E402
+
+
+class Memory:
+    def __init__(self, size=0x200):
+        self.data = bytearray(size)
+
+    def read(self, address, size):
+        if address < 0 or size < 0 or address + size > len(self.data):
+            raise ValueError("unmapped memory")
+        return self.data[address:address + size]
+
+    def unpack(self, fmt, address):
+        return struct.unpack(fmt, self.read(address, struct.calcsize(fmt)))
+
+
+class GenericTests(unittest.TestCase):
+    def fixture(self, kind=16):
+        memory = Memory()
+        struct.pack_into("<I", memory.data, 0x20, kind | 0x80)
+        header = 0x20 + (44 if kind == 16 else 28)
+        struct.pack_into("<iiHHHH", memory.data, header, 4, -4, 3, 2, 2, 0)
+        memory.data[header + 16:header + 19] = bytes([0x80, 0x81, 0x02])
+        base = header + 20
+        struct.pack_into("<IiI", memory.data, base, 0x80, -8, 0x12345679)
+        struct.pack_into("<IiI", memory.data, base + 12, 0x1f, 12, 0)
+        return memory, header, base
+
+    def test_class_and_value_type_signatures(self):
+        for kind in (16, 17, 18):
+            with self.subTest(kind=kind):
+                memory, header, base = self.fixture(kind)
+                result = generic_signature(memory, 0x20)
+                self.assertEqual(result["header_address"], hex(header))
+                self.assertEqual(result["parameter_count"], 3)
+                self.assertEqual([item["kind"] for item in result["parameters"]],
+                                 ["type", "type_pack", "value"])
+                self.assertEqual([item["kind"] for item in result["requirements"]],
+                                 ["protocol", "layout"])
+                self.assertEqual(result["requirements"][0]["subject_address"], hex(base - 4))
+                self.assertEqual(result["requirements"][0]["target_raw"], "0x12345679")
+                self.assertFalse(result["trailing_generic_metadata_decoded"])
+
+    def test_unknown_flags_non_generic_and_truncated(self):
+        memory, header, base = self.fixture()
+        memory.data[header + 16] = 0xc5
+        struct.pack_into("<I", memory.data, base, 0x9e)
+        result = generic_signature(memory, 0x20)
+        self.assertEqual(result["parameters"][0]["kind"], "unknown")
+        self.assertEqual(result["parameters"][0]["reserved_bits"], 0x40)
+        self.assertEqual(result["requirements"][0]["kind"], "unknown")
+        struct.pack_into("<I", memory.data, 0x20, 16)
+        self.assertIsNone(generic_signature(memory, 0x20))
+        struct.pack_into("<I", memory.data, 0x20, 16 | 0x180)
+        with self.assertRaisesRegex(ValueError, "unsupported"):
+            generic_signature(memory, 0x20)
+        memory, header, _ = self.fixture()
+        struct.pack_into("<H", memory.data, header + 10, 0xffff)
+        with self.assertRaisesRegex(ValueError, "unmapped"):
+            generic_signature(memory, 0x20)
+
+    @unittest.skipUnless(os.environ.get("OBJC_TEST_CACHE") and os.environ.get("OBJC_TEST_GROUP_IMAGE"),
+                         "set OBJC_TEST_CACHE and OBJC_TEST_GROUP_IMAGE for Tahoe integration")
+    def test_tahoe_generic_class(self):
+        with CacheSet(os.environ["OBJC_TEST_CACHE"]) as cache:
+            result = generic_signature(cache, 0x7ffb13969be8)
+            nested_enum = generic_signature(cache, 0x7ffb13969c44)
+            nested_struct = generic_signature(cache, 0x7ffb13969db8)
+        self.assertEqual(result["header_address"], "0x7ffb13969c14")
+        self.assertEqual((result["parameter_count"], result["requirement_count"],
+                          result["key_argument_count"]), (1, 1, 2))
+        self.assertEqual(result["parameters"][0]["kind"], "type")
+        self.assertTrue(result["parameters"][0]["key_argument"])
+        self.assertEqual(result["requirements"][0]["kind"], "protocol")
+        self.assertEqual(result["requirements"][0]["target_raw"], "0x2e579009")
+        for item in (nested_enum, nested_struct):
+            self.assertEqual((item["parameter_count"], item["requirement_count"],
+                              item["key_argument_count"]), (1, 1, 2))
+            self.assertEqual(item["requirements"][0]["kind"], "protocol")
+
+
+if __name__ == "__main__":
+    unittest.main()

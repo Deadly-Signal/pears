@@ -301,10 +301,36 @@ category stubs: `0x7ffb13969be8` names the generic class
 nested enum `GroupActivities.GroupSession.State`. The extracted image's
 descriptor symbols independently identify `GroupSessionCMn` and
 `GroupSessionC5StateOMn`. Borer confirms class descriptor flags `0x800000d0`,
-including the generic bit. The generic descriptor's trailing parameters and
-requirements are not decoded, and no concrete generic instantiation is inferred.
+including the generic bit. No concrete generic instantiation is inferred.
 Synthetic tests separately validate nested generic parents through the stub
 accessor path; no real nested category-stub example has yet been identified.
+
+### Swift nominal generic signatures
+
+```sh
+python3 tools/objc-list/swift_generic.py <cache-main> <descriptor-vm-address>
+```
+
+Approach: for a generic class, struct or enum, read its fixed descriptor, the
+trailing type-generic header, parameter descriptor bytes and aligned 12-byte
+requirement records. This reports counts, key-argument flags, parameter kinds,
+requirement kinds, subject addresses and raw requirement target words. It is
+a separate diagnostic command, not yet part of the unified inventory.
+Unknown kinds and reserved parameter bits remain visible. The reader does not
+resolve protocol targets or interpret symbolic mangled names: these may contain
+embedded zero bytes and tagged references. Generic pack-shape, value and
+conditional trailing records, generic arguments, anonymous and extension
+contexts, and runtime state remain undecoded.
+
+In build 25G229, `GroupActivities.GroupSession` at `0x7ffb13969be8` has one
+type parameter, one protocol requirement and two key arguments; borer verifies
+its generic header at `0x7ffb13969c14` and requirement at `0x7ffb13969c28`.
+Its nested enum `State` and struct `Timestamps` independently have the same
+counts. These counts describe metadata layout, not concrete type arguments.
+The layout follows Swift's open-source
+[`GenericContext.h`](https://github.com/swiftlang/swift/blob/main/include/swift/ABI/GenericContext.h)
+and [`MetadataValues.h`](https://github.com/swiftlang/swift/blob/main/include/swift/ABI/MetadataValues.h);
+the sources are not included here.
 
 Build 25G229 AppKit has 68 distinct category records, with one also in the
 non-lazy list. The image reports dyld category optimization, so these cached
@@ -387,6 +413,7 @@ python3 tests/test_objc_categories.py
 python3 tests/test_objc_unified.py
 python3 tests/test_objc_stub.py
 python3 tests/test_swift_context.py
+python3 tests/test_swift_generic.py
 ```
 
 Objective-C tests use synthetic fixtures by default. To additionally check
@@ -398,6 +425,7 @@ Set `OBJC_TEST_GROUP_IMAGE` to the extracted GroupActivities image to test
 the second accessor form.
 The GroupActivities cache also validates nested and generic context decoding in
 `tests/test_swift_context.py` with the same environment variables.
+The same variables enable the GroupActivities generic signature test.
 Set `OBJC_TEST_NEWS_IMAGE` to the extracted NewsUI2 image to test the runtime
 alias and a stub without an extracted class symbol.
 On the FUSE-mounted image, the synthetic-plus-integration suite took 41.55 s
@@ -424,5 +452,7 @@ The NewsUI2 alias integration and synthetic tests took 39.39 s and 43,008 KiB;
 the exploratory cache-wide stub scan took 46.62 s and 32,332 KiB.
 The synthetic and GroupActivities context tests took 38.06 s and 15,260 KiB,
 including cache opening on the FUSE mount.
+The GroupSession generic CLI took 39.26 s and 12,052 KiB; its initial synthetic
+and cache-backed tests took 38.63 s and 15,404 KiB on the same mount.
 The AppKit unified scan with superclass resolution took 48.25 s and
 90,804 KiB on the same mount.

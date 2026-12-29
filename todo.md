@@ -15,7 +15,9 @@
 - [x] Recover Swift stub descriptor names for verified x86-64 thunk
 - [x] Validate Tahoe category stubs and runtime-name alias
 - [x] Decode named nested Swift context chains
-- [ ] Decode Swift generic parameters and requirements
+- [x] Decode basic Swift nominal generic signature records
+- [ ] Resolve Swift generic requirement targets and trailing metadata
+- [ ] Integrate Swift generic signatures into unified inventory
 - [ ] Improve Swift-stub names when symbols are missing
 - [ ] Investigate unrecognized Swift initializer thunk forms
 - [x] Resolve unified inventory superclass names across cached images
