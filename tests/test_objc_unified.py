@@ -121,8 +121,13 @@ class UnifiedTests(unittest.TestCase):
         self.assertEqual(summary, {"kind": "summary", "classes": 1, "categories": 2,
                                    "protocols": 2, "errors": 0, "unresolved_stub_names": 0})
         cls = next(row for row in records if row["kind"] == "class")
+        self.assertEqual(records[0]["schema"], 2)
         self.assertEqual(cls["details"]["instance"]["methods"]["lists"][0]
                          ["methods"][0]["selector"], "hello")
+        method = cls["details"]["instance"]["methods"]["lists"][0]["methods"][0]
+        self.assertEqual(method["decoded_types"]["status"], "ok")
+        prop = cls["details"]["instance"]["properties"][0]["properties"][0]
+        self.assertEqual(prop["decoded_attributes"]["type_encoding"], "@")
         self.assertEqual(cls["details"]["instance"]["properties"][0]["image"]["paths"],
                          ["/image-3"])
         self.assertEqual(cls["details"]["instance"]["protocols"][0]["protocols"][0]["name"],

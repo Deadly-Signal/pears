@@ -12,7 +12,7 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools/objc-list"))
 from cache import CacheSet  # noqa: E402
-from methods import decode, decode_list, list_targets  # noqa: E402
+from methods import decode, decode_list, decode_method_types, list_targets  # noqa: E402
 from inventory import inventory  # noqa: E402
 from macho import MachO  # noqa: E402
 
@@ -54,6 +54,12 @@ def split_cache(directory):
 
 
 class MethodTests(unittest.TestCase):
+    def test_missing_method_encoding_is_explicit(self):
+        result = decode_method_types(None)
+        self.assertIsNone(result["raw"])
+        self.assertEqual(result["status"], "missing")
+        self.assertEqual(result["issues"][0]["code"], "missing_type_encoding")
+
     def test_split_cache_tagged_direct_and_slide_v2(self):
         with tempfile.TemporaryDirectory() as directory:
             path = split_cache(directory)
@@ -63,9 +69,16 @@ class MethodTests(unittest.TestCase):
                 self.assertEqual(len(result["lists"]), 1)
                 result = result["lists"][0]
                 self.assertEqual(result["image_index"], 9)
-                self.assertEqual(result["methods"], [{
-                    "selector": "hello", "types": "v16@0:8",
-                    "implementation": "0x2250"}])
+                method = result["methods"][0]
+                self.assertEqual(
+                    {key: method[key] for key in ("selector", "types", "implementation")},
+                    {"selector": "hello", "types": "v16@0:8",
+                     "implementation": "0x2250"})
+                self.assertEqual(method["decoded_types"]["status"], "ok")
+                self.assertEqual(method["decoded_types"]["return_type"]["symbol"], "v")
+                self.assertEqual(method["decoded_types"]["frame_size"], 16)
+                self.assertEqual([arg["offset"] for arg in method["decoded_types"]["arguments"]],
+                                 [0, 8])
 
     def test_uuid_mismatch_fails(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -117,11 +130,17 @@ class MethodTests(unittest.TestCase):
                         0x5000: "encoding"}[address]
         cache = Fake()
         indirect = decode_list(cache, 0x2000)["methods"][0]
-        self.assertEqual(indirect, {"selector": "selector", "types": "encoding",
-                                    "implementation": "0x2040"})
+        self.assertEqual(
+            {key: indirect[key] for key in ("selector", "types", "implementation")},
+            {"selector": "selector", "types": "encoding",
+             "implementation": "0x2040"})
+        self.assertEqual(indirect["decoded_types"]["raw"], "encoding")
+        self.assertNotEqual(indirect["decoded_types"]["status"], "ok")
         pointer = decode_list(cache, 0x3000)["methods"][0]
-        self.assertEqual(pointer, {"selector": "selector", "types": "encoding",
-                                   "implementation": "0x6000"})
+        self.assertEqual(
+            {key: pointer[key] for key in ("selector", "types", "implementation")},
+            {"selector": "selector", "types": "encoding",
+             "implementation": "0x6000"})
 
     def test_direct_type_buffer(self):
         class Fake:
@@ -132,9 +151,17 @@ class MethodTests(unittest.TestCase):
                 return b"\0" * size
             def string(self, address):
                 return {0x1000: "hello", 0x1006: "v@:"}[address]
-        self.assertEqual(decode_list(Fake(), 0x2000)["methods"][0],
-                         {"selector": "hello", "types": "v@:",
-                          "implementation": "0x2018"})
+        method = decode_list(Fake(), 0x2000)["methods"][0]
+        self.assertEqual(
+            {key: method[key] for key in ("selector", "types", "implementation")},
+            {"selector": "hello", "types": "v@:",
+             "implementation": "0x2018"})
+        # This synthetic encoding omits frame/argument offsets; the raw bytes
+        # are preserved and the parser reports the missing metadata explicitly.
+        self.assertEqual(method["decoded_types"]["status"], "invalid")
+        self.assertEqual(method["decoded_types"]["return_type"]["symbol"], "v")
+        self.assertIn("missing_frame_size",
+                      [issue["code"] for issue in method["decoded_types"]["issues"]])
 
     def test_bad_relative_list_stride(self):
         class Fake:
@@ -153,8 +180,11 @@ class MethodTests(unittest.TestCase):
             instance = decode(cache, int(app["methods_address"], 16))["lists"]
             self.assertEqual(len(instance), 16)
             self.assertEqual(sum(item["count"] for item in instance), 915)
-            self.assertIn({"selector": "dealloc", "types": "v16@0:8",
-                           "implementation": "0x7ff80763b4dd"}, instance[-1]["methods"])
+            self.assertTrue(any(
+                method["selector"] == "dealloc" and method["types"] == "v16@0:8" and
+                method["implementation"] == "0x7ff80763b4dd" and
+                method["decoded_types"]["status"] == "ok"
+                for method in instance[-1]["methods"]))
             meta = decode(cache, int(app["metaclass"]["methods_address"], 16))["lists"]
             self.assertTrue(any(method["selector"] == "sharedApplication" and
                                 method["implementation"] == "0x7ff806d92b20"

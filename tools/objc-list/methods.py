@@ -10,6 +10,19 @@ from cache import CacheSet
 from inventory import inventory
 from images import header_images
 from macho import MachO
+from type_encoding import parse_method_type_encoding
+
+
+def decode_method_types(raw):
+    """Decode one method type encoding while preserving explicit missing data."""
+    if raw is None:
+        return {"raw": None, "status": "missing", "return_type": None,
+                "frame_size": None, "frame_size_text": None, "arguments": [],
+                "issues": [{"kind": "missing", "code": "missing_type_encoding",
+                            "message": "method type encoding string is null",
+                            "start": 0, "end": 0}],
+                "remainder": ""}
+    return parse_method_type_encoding(raw).to_dict()
 
 
 def relative(base, value):
@@ -75,9 +88,11 @@ def decode_list(cache, address, image_index=None):
             name_address = cache.pointer(entry)
             type_address = cache.pointer(entry + 8)
             imp_address = cache.pointer(entry + 16)
+        types = cache.string(type_address)
         methods.append({
             "selector": cache.string(name_address),
-            "types": cache.string(type_address),
+            "types": types,
+            "decoded_types": decode_method_types(types),
             "implementation": hex(imp_address) if imp_address else None,
         })
     return {"address": hex(address), "image_index": image_index,

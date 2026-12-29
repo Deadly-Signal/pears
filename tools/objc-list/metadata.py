@@ -10,7 +10,9 @@ import sys
 from cache import CacheSet
 from inventory import inventory
 from macho import MachO
-from methods import decode as decode_methods, list_targets
+from methods import decode as decode_methods, decode_method_types, list_targets
+from property_attributes import decode_property_attributes
+from type_encoding import parse_type_encoding
 
 
 def hx(value):
@@ -50,8 +52,14 @@ def properties(cache, pointer):
         entries = []
         for index in range(count):
             entry = address + 8 + index * stride
+            attributes = cache.string(cache.pointer(entry + 8))
+            decoded = decode_property_attributes(attributes)
+            encoding = decoded["type_encoding"]
+            decoded["decoded_type"] = (parse_type_encoding(encoding).to_dict()
+                                       if encoding is not None else None)
             entries.append({"name": cache.string(cache.pointer(entry)),
-                            "attributes": cache.string(cache.pointer(entry + 8))})
+                            "attributes": attributes,
+                            "decoded_attributes": decoded})
         lists.append({"address": hx(address), "image_index": image_index,
                       "properties": entries})
     return lists
@@ -88,6 +96,9 @@ def protocol_record(cache, address):
         "class_properties": properties(cache, class_properties),
         "extended_method_types_address": hx(extended),
         "extended_method_types": extended_types,
+        "decoded_extended_method_types": (
+            [decode_method_types(item) for item in extended_types]
+            if extended_types is not None else None),
     }
 
 

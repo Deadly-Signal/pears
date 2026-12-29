@@ -82,7 +82,7 @@ def emit_inventory(image, cache, out, class_filter=None, symbols=None):
             "properties": attempt(label + ".properties", lambda: property_lists(side["properties_address"])),
         }
 
-    emit("header", {"schema": 1, "scope": "class" if class_filter else "image",
+    emit("header", {"schema": 2, "scope": "class" if class_filter else "image",
                     "class_filter": class_filter, "image_count": len(images)})
     for item in images:
         emit("image", item)

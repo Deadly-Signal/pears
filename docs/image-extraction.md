@@ -155,7 +155,10 @@ inventory; pointers are retained for separate cache-aware analysis.
 
 The cache-aware decoder follows direct and tagged lists, including targets in
 subcaches, and emits selector, type encoding, and unslid implementation
-address. It supports relative entries (direct shared selector offsets or
+address. It parses method encodings into return and argument type trees, frame
+sizes and offsets; original strings and parser diagnostics are preserved.
+Unsupported, malformed or missing strings do not increment the inventory's
+cache-read error count. It supports relative entries (direct shared selector offsets or
 indirect selector references), optional shared type offsets, and pointer
 entries; pointer fields use v2 slide-chain fixups when applicable. Subcache
 UUIDs are checked against the main cache. The reader currently requires the
@@ -208,6 +211,8 @@ python3 tools/objc-list/metadata.py <cache-main> --image <extracted-image> --pro
 
 The decoder follows tagged or direct protocol and property lists into any
 opened subcache, retaining image indices and raw property attribute strings.
+Property records also decode flags, custom accessors, ivar and type tree,
+retaining unknown and duplicate attributes and malformed-input diagnostics.
 Protocol records include adopted-protocol references, required and optional
 instance/class method lists, instance/class properties, flags, demangled name
 and extended method type strings when present. Optional fields are gated by
@@ -310,6 +315,17 @@ including the generic bit. No concrete generic instantiation is inferred.
 Synthetic tests separately validate nested generic parents through the stub
 accessor path; no real nested category-stub example has yet been identified.
 
+The separate `swift_context.context_chain()` API also inspects anonymous and
+extension descriptors. It preserves extended symbolic name bytes, optional
+anonymous mangled names, generic header counts and parent chains, without
+assigning runtime or qualified names to unnamed contexts. It does not change the
+nominal-only category-stub fallback. In build 25G229 GroupActivities, extension
+`0x7ffb1396a8cc` has one generic parameter and two requirements; anonymous
+context `0x7ffb13969e6c` has a nominal parent. Both pass extracted-image
+fixtures; a cache-backed fixture exists but its latest run was blocked when
+the FUSE process was killed. Generic or named anonymous descriptors remain
+synthetic-only fixtures.
+
 ### Swift nominal generic signatures
 
 ```sh
@@ -343,8 +359,8 @@ When the header's optional flags request further sections, the reader advances
 in ABI order: a conditional inverted-protocol bitset and cumulative requirement
 counts with an aligned requirement array, then an aligned value-type count and
 records. Unknown kinds, counts and ordering violations remain visible; value
-records describe parameter types, not runtime values. Generic arguments,
-anonymous and extension contexts, and runtime state remain undecoded.
+records describe parameter types, not runtime values. Concrete generic
+arguments and runtime state remain undecoded.
 
 The trailing layouts follow Swift's published ABI and have synthetic valid,
 unknown and malformed-record coverage. Build 25G229 `Foundation` provides a
@@ -395,7 +411,8 @@ python3 tools/objc-list/unified.py <cache-main> --image <extracted-image> > <out
 # Add --class <name> for a scoped inventory and its reachable protocols.
 ```
 
-The JSON Lines stream has a schema/version header, Objective-C image-index
+The JSON Lines stream has a schema/version header (schema 2 adds decoded type
+and property attributes), Objective-C image-index
 records, classes with ivars and instance/metaclass methods, protocols and
 properties, category records, reachable protocol graph records, and a final
 summary. Tagged lists carry resolved image records. Category contributions may
@@ -454,6 +471,8 @@ python3 tests/test_objc_inventory.py
 python3 tests/test_objc_methods.py
 python3 tests/test_objc_images.py
 python3 tests/test_objc_metadata.py
+python3 tests/test_objc_type_encoding.py
+python3 tests/test_objc_property_attributes.py
 python3 tests/test_objc_categories.py
 python3 tests/test_objc_unified.py
 python3 tests/test_objc_stub.py
@@ -513,5 +532,11 @@ and 20,360 KiB; the symbolic suite passed in 77.51 s and 19,800 KiB.
 The generic suite including pack, conditional, value and Foundation fixtures
 passed 18 tests in 38.45 s and 43,784 KiB; the symbolic suite passed 9 tests in
 75.73 s and 19,332 KiB.
+An offline pass over the previously emitted AppKit JSONL parsed 79,826 method
+type strings: 79,820 `ok`, four `invalid` and two `unknown`; all 15,196
+property-attribute occurrences reported `ok`. Occurrences include duplicates.
+The pass took 1.47 s and 14,156 KiB; statuses describe parser support rather
+than proving all metadata is complete. The unknown examples contain `[4]`
+without an element encoding and are preserved without guessing.
 The AppKit unified scan with superclass resolution took 48.25 s and
 90,804 KiB on the same mount.

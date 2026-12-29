@@ -36,7 +36,7 @@ def fixture(directory):
     sub[0x910:0x918] = b'T@,N,R\0\0'
     sub[0x920:0x926] = b"Alpha\0"
     sub[0x930:0x935] = b"Beta\0"
-    sub[0x940:0x945] = b"v@?@\0"
+    sub[0x940:0x94c] = b"v24@0:8@?16\0"
     # Alpha adopts Beta, and Beta adopts Alpha. Records use 96-byte layout.
     for off, name, adoption in ((0x500, 0x2920, 0x2700),
                                  (0x580, 0x2930, 0x2720)):
@@ -63,14 +63,25 @@ class MetadataTests(unittest.TestCase):
                 refs = protocols(cache, 0x1721)
                 graph = protocol_graph(cache, [0x2500])
         self.assertEqual(props[0]["image_index"], 3)
-        self.assertEqual(props[0]["properties"],
-                         [{"name": "title", "attributes": "T@,N,R"}])
+        prop = props[0]["properties"][0]
+        self.assertEqual({key: prop[key] for key in ("name", "attributes")},
+                         {"name": "title", "attributes": "T@,N,R"})
+        self.assertEqual(prop["decoded_attributes"]["status"], "ok")
+        self.assertEqual(prop["decoded_attributes"]["type_encoding"], "@")
+        self.assertEqual(prop["decoded_attributes"]["decoded_type"]["status"], "ok")
+        self.assertEqual(prop["decoded_attributes"]["decoded_type"]["type"]["kind"], "object")
+        self.assertTrue(prop["decoded_attributes"]["nonatomic"])
+        self.assertTrue(prop["decoded_attributes"]["readonly"])
         self.assertEqual(refs[0]["image_index"], 4)
         self.assertEqual(refs[0]["protocols"][0]["name"], "Alpha")
         self.assertEqual([p["name"] for p in graph], ["Alpha", "Beta"])
         self.assertEqual(graph[1]["adopted"][0]["protocols"][0]["name"], "Alpha")
         self.assertEqual(graph[0]["instance_properties"][0]["properties"][0]["name"], "title")
-        self.assertEqual(graph[0]["extended_method_types"], ["v@?@"])
+        self.assertEqual(graph[0]["extended_method_types"], ["v24@0:8@?16"])
+        self.assertEqual(graph[0]["decoded_extended_method_types"][0]["status"], "ok")
+        self.assertEqual(graph[0]["decoded_extended_method_types"][0]["return_type"]
+                         ["symbol"], "v")
+        self.assertEqual(graph[0]["decoded_extended_method_types"][0]["frame_size"], 24)
         self.assertEqual(graph[0]["methods"]["required_instance"]["lists"][0]
                          ["methods"][0]["selector"], "hello")
 
@@ -84,6 +95,7 @@ class MetadataTests(unittest.TestCase):
             with CacheSet(str(path)) as cache:
                 result = protocol_graph(cache, [0x2500])[0]
         self.assertIsNone(result["extended_method_types"])
+        self.assertIsNone(result["decoded_extended_method_types"])
         self.assertEqual(result["class_properties"], [])
 
     def test_bad_property_stride_and_short_protocol(self):

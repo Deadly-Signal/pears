@@ -10,11 +10,15 @@
 - [x] Decode Objective-C method lists across subcaches
 - [x] Map Objective-C header-info image indices across subcaches
 - [x] Decode Objective-C protocols and properties across subcaches
+- [x] Parse Objective-C method and property type encodings
+- [x] Decode Objective-C property attribute strings
 - [x] Decode Objective-C categories across subcaches
 - [x] Resolve symbol-backed Swift-stub category target names
 - [x] Recover Swift stub descriptor names for verified x86-64 thunk
 - [x] Validate Tahoe category stubs and runtime-name alias
 - [x] Decode named nested Swift context chains
+- [x] Inspect Swift anonymous and extension context chains
+- [ ] Validate generic anonymous contexts against cache metadata
 - [x] Decode basic Swift nominal generic signature records
 - [x] Decode basic Swift generic requirement target references
 - [x] Validate basic Swift protocol and symbolic context headers
