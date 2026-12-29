@@ -5,6 +5,7 @@
 
 @class NSView;
 @class NSEvent;
+@class NSString;
 typedef unsigned long NSWindowStyleMask;
 typedef unsigned long NSBackingStoreType;
 
@@ -15,6 +16,7 @@ typedef unsigned long NSBackingStoreType;
                             backing:(NSBackingStoreType)backing
                               defer:(BOOL)defer;
 @property (nonatomic, strong) NSView *contentView;
+@property (nonatomic, copy) NSString *title;
 @property (nonatomic, readonly, getter=isVisible) BOOL visible;
 @property (nonatomic, readonly) NSResponder *firstResponder;
 - (BOOL)makeFirstResponder:(NSResponder *)responder;

@@ -33,10 +33,10 @@ flattened, and this does not include exported C symbols or inherited methods.
 
 ## Observations
 
-The expanded 27-selector raw comparison against repository build
-`view-coordinates` found 26 matching encodings and absent `NSWindow setTitle:`.
-It includes `NSView isFlipped`, point conversion, and provisional pointer
-event accessors and responder dispatch selectors. This is static
+The expanded 31-selector raw comparison against repository build
+`batch-final` found matching encodings for all selected entries. It includes
+`NSView isFlipped`, point and rect conversion, hit testing, title accessors,
+and pointer responder selectors. This is static
 metadata evidence, not class layout, complete selector coverage, or live ABI
 compatibility. The scanner permits a missing category section, but still
 requires a class-list section.

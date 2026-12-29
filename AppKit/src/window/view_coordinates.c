@@ -12,6 +12,16 @@ static int valid(PearsViewRect frame, PearsViewRect bounds)
         bounds.width > 0 && bounds.height > 0;
 }
 
+PearsViewRect pears_view_rect_from_corners(PearsViewPoint a, PearsViewPoint b,
+                                           PearsViewPoint c, PearsViewPoint d)
+{
+    double min_x = fmin(fmin(a.x, b.x), fmin(c.x, d.x));
+    double min_y = fmin(fmin(a.y, b.y), fmin(c.y, d.y));
+    double max_x = fmax(fmax(a.x, b.x), fmax(c.x, d.x));
+    double max_y = fmax(fmax(a.y, b.y), fmax(c.y, d.y));
+    return (PearsViewRect){min_x, min_y, max_x - min_x, max_y - min_y};
+}
+
 int pears_view_point_to_parent(PearsViewPoint point, PearsViewRect frame,
                                PearsViewRect bounds, int parent_flipped,
                                int view_flipped, PearsViewPoint *out)

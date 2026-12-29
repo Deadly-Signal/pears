@@ -27,11 +27,12 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$cc" "${compile[@]}" -c "$root/src/NSEvent.m" -o "$out/NSEvent.o"
 "$cc" "${compile[@]}" -c "$root/src/NSView.m" -o "$out/NSView.o"
 "$cc" "${compile[@]}" -c "$root/src/NSWindow.m" -o "$out/NSWindow.o"
-# The staged CoreGraphics geometry header contains an overflowing DBL_MAX literal.
-"$cc" "${compile[@]}" -Wno-error=literal-range -c "$root/src/NSGraphicsContext.m" -o "$out/NSGraphicsContext.o"
+# The staged CoreGraphics header has an overflowing DBL_MAX literal; keep it
+# from turning into a warning in our clean build without changing that dependency.
+"$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/NSGraphicsContext.m" -o "$out/NSGraphicsContext.o"
 "$cc" "${compile[@]}" -c "$root/src/NSApplication.m" -o "$out/NSApplication.o"
 "$cc" "${compile[@]}" -c "$root/src/window/window_events.m" -o "$out/window_events.o"
-"$cc" "${compile[@]}" -Wno-error=literal-range -c "$root/src/window/view_render.m" -o "$out/view_render.o"
+"$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/window/view_render.m" -o "$out/view_render.o"
 "$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
     -Wall -Wextra -Werror -c "$root/src/window/window_backend.c" -o "$out/window_backend.o"
 "$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
@@ -46,6 +47,8 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
     -Wall -Wextra -Werror -c "$root/src/window/view_draw.c" -o "$out/view_draw.o"
 "$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
     -Wall -Wextra -Werror -c "$root/src/window/view_coordinates.c" -o "$out/view_coordinates.o"
+"$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
+    -Wall -Wextra -Werror -c "$root/src/window/window_geometry.c" -o "$out/window_geometry.o"
 "$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
     -Wall -Wextra -Werror -c "$root/src/window/window_transport.c" -o "$out/window_transport.o"
 "$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
@@ -64,11 +67,14 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
     -compatibility_version 45.0.0 -current_version 2685.70.102 \
     "$out/NSResponder.o" "$out/NSEvent.o" "$out/NSView.o" "$out/NSWindow.o" "$out/NSGraphicsContext.o" "$out/NSApplication.o" "$out/window_events.o" \
     "$out/window_backend.o" "$out/responder_transition.o" "$out/key_dispatch.o" "$out/event_router.o" "$out/window_transport.o" "$out/ws_window_backend.o" "$out/ws_transport.o" \
-    "$out/event_geometry.o" "$out/bitmap_draw.o" "$out/view_draw.o" "$out/view_coordinates.o" "$out/view_render.o" "$out/skylight_backend.o" "$skylight/SkyLight" "$stage/usr/lib/libCoreGraphics.dylib" -o "$binary"
+    "$out/event_geometry.o" "$out/window_geometry.o" "$out/bitmap_draw.o" "$out/view_draw.o" "$out/view_coordinates.o" "$out/view_render.o" "$out/skylight_backend.o" "$skylight/SkyLight" "$stage/usr/lib/libCoreGraphics.dylib" -o "$binary"
 "$cc" "${compile[@]}" -c "$root/tests/responder.m" -o "$out/responder.o"
 "$ld" "${link[@]}" "$out/responder.o" "$binary" \
     -o "$out/pears-responder"
 "$cc" "${compile[@]}" -c "$root/tests/nsview_display.m" -o "$out/nsview_display.o"
 "$ld" "${link[@]}" "$out/nsview_display.o" "$binary" \
     -o "$out/pears-view-display"
+"$cc" "${compile[@]}" -c "$root/tests/nsview_coordinates.m" -o "$out/nsview_coordinates.o"
+"$ld" "${link[@]}" "$out/nsview_coordinates.o" "$binary" \
+    -o "$out/pears-view-coordinates"
 printf 'Standalone responder fixture: %s/pears-responder\n' "$out"

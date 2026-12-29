@@ -3,6 +3,7 @@
 #import <AppKit/NSView.h>
 #import <AppKit/NSEvent.h>
 #import <AppKit/NSGraphicsContext.h>
+#import <Foundation/NSString.h>
 #import <CoreGraphics/CGBitmapContext.h>
 #import <CoreGraphics/CGColorSpace.h>
 #include "window/window_backend.h"
@@ -14,6 +15,7 @@
 #include "window/bitmap_draw.h"
 #include "window/view_render.h"
 #include "window/event_geometry.h"
+#include "window/window_geometry.h"
 
 @interface NSWindow (PearsDrawing)
 - (int)pearsFlushSurface;
@@ -142,6 +144,8 @@ static int become_responder(void *context, void *responder)
     BOOL _displaying;
     BOOL _closePending;
     CGFloat _serverHeight;
+    NSString *_title;
+    __weak NSView *_mouseDownViews[32];
 }
 
 - (instancetype)initWithContentRect:(NSRect)rect
@@ -152,26 +156,39 @@ static int become_responder(void *context, void *responder)
     self = [super init];
     if (self == nil)
         return nil;
-    // Decoration, backing modes, deferred creation and coordinate conversion
-    // are not yet implemented; reject them instead of claiming support.
+    // Decoration, backing modes and deferred creation are not yet implemented.
     if (style != 0 || backing != 2 || defer)
         return nil;
-    PearsWindowRect serverRect = {rect.origin.x, rect.origin.y, rect.size.width, rect.size.height};
+    int screenWidth = 0, screenHeight = 0;
+    ws_conn *connection = pears_ws_shared_connection();
+    if (!connection || ws_conn_screen(connection, &screenWidth, &screenHeight) != 0 ||
+        screenWidth <= 0 || screenHeight <= 0)
+        return nil;
+    PearsWindowRect cocoaRect = {rect.origin.x, rect.origin.y, rect.size.width, rect.size.height};
+    PearsWindowRect serverRect;
+    if (pears_window_rect_to_server(cocoaRect, screenHeight, &serverRect) != 0)
+        return nil;
     _serverHeight = rect.size.height;
     if (pears_window_create(&_window, pears_ws_window_backend(), serverRect) != 0)
         return nil;
-    pears_ws_transport_init(&_transport, pears_ws_shared_connection());
+    pears_ws_transport_init(&_transport, connection);
     if (pears_surface_create(&_surface, pears_ws_transport_ops(), &_transport,
                              _window.connection, _window.window,
                              (unsigned)rect.size.width, (unsigned)rect.size.height) != 0)
-        return nil;
+        { [self close]; return nil; }
     _eventToken = pears_window_register_events(_window.window, (__bridge void *)self);
     if (!_eventToken)
-        return nil;
+        { [self close]; return nil; }
+    _title = @"";
     return self;
 }
 
 - (NSView *)contentView { return _contentView; }
+- (NSString *)title { return _title; }
+- (void)setTitle:(NSString *)title
+{
+    _title = [title copy] ?: @"";
+}
 - (void)setContentView:(NSView *)view
 {
     if (_contentView.nextResponder == self)
@@ -203,6 +220,25 @@ static int become_responder(void *context, void *responder)
     NSResponder *target = self.firstResponder;
     (void)pears_dispatch_key(event.type, (__bridge void *)target, (__bridge void *)event, &callbacks);
     NSResponder *mouseTarget = _contentView ?: self;
+    BOOL mouseDown = event.type == NSEventTypeLeftMouseDown ||
+        event.type == NSEventTypeRightMouseDown || event.type == NSEventTypeOtherMouseDown;
+    BOOL mouseUp = event.type == NSEventTypeLeftMouseUp ||
+        event.type == NSEventTypeRightMouseUp || event.type == NSEventTypeOtherMouseUp;
+    BOOL mouseDrag = event.type == NSEventTypeLeftMouseDragged ||
+        event.type == NSEventTypeRightMouseDragged || event.type == NSEventTypeOtherMouseDragged;
+    if (mouseDown || event.type == NSEventTypeMouseMoved) {
+        NSView *hit = [_contentView hitTest:event.locationInWindow];
+        if (hit)
+            mouseTarget = hit;
+        if (mouseDown && event.buttonNumber >= 0 && event.buttonNumber < 32)
+            _mouseDownViews[event.buttonNumber] = hit;
+    } else if ((mouseUp || mouseDrag) && event.buttonNumber >= 0 && event.buttonNumber < 32) {
+        NSView *captured = _mouseDownViews[event.buttonNumber];
+        if (captured)
+            mouseTarget = captured;
+        if (mouseUp)
+            _mouseDownViews[event.buttonNumber] = nil;
+    }
     (void)pears_dispatch_mouse(event.type, (__bridge void *)mouseTarget,
                                (__bridge void *)event, &mouseCallbacks);
 }

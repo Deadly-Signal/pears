@@ -21,6 +21,13 @@ int main(void)
     assert(pears_view_point_from_parent(parent, frame, bounds, 0, 0, &roundtrip) == 0);
     close_to(roundtrip.x, local.x);
     close_to(roundtrip.y, local.y);
+    PearsViewRect converted = pears_view_rect_from_corners(
+        (PearsViewPoint){4, 7}, (PearsViewPoint){4, 2},
+        (PearsViewPoint){-1, 7}, (PearsViewPoint){-1, 2});
+    close_to(converted.x, -1);
+    close_to(converted.y, 2);
+    close_to(converted.width, 5);
+    close_to(converted.height, 5);
 
     assert(pears_view_point_to_parent(local, frame, bounds, 0, 1, &parent) == 0);
     close_to(parent.x, 40);

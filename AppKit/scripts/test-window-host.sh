@@ -25,6 +25,8 @@ flags=(-std=c11 -Wall -Wextra -Werror)
     "$root/src/window/event_geometry.c" -o "$out/event-geometry"
 "$cc" "${flags[@]}" "$root/tests/view_coordinates.c" \
     "$root/src/window/view_coordinates.c" -lm -o "$out/view-coordinates"
+"$cc" "${flags[@]}" "$root/tests/window_geometry.c" \
+    "$root/src/window/window_geometry.c" -lm -o "$out/window-geometry"
 "$cc" "${flags[@]}" "$root/tests/window_transport.c" \
     "$root/src/window/window_transport.c" -o "$out/window-transport"
 "$cc" "${flags[@]}" -I"$PEAROS_ROOT/third_party/pearOS-WindowServer/include" \
@@ -44,6 +46,7 @@ flags=(-std=c11 -Wall -Wextra -Werror)
 "$out/event-router"
 "$out/event-geometry"
 "$out/view-coordinates"
+"$out/window-geometry"
 "$out/window-transport"
 "$out/ws-window-backend"
 "$out/ws-transport"

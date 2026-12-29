@@ -3,6 +3,7 @@
 #import <AppKit/NSWindow.h>
 #import <Foundation/NSArray.h>
 #include "window/view_coordinates.h"
+#include <math.h>
 
 @interface NSView (PearsConversionPrivate)
 - (NSView *)pearsRootView;
@@ -114,6 +115,54 @@
         return point;
     NSPoint converted;
     return [self pearsConvertPointFromWindow:inWindow result:&converted] ? converted : point;
+}
+
+static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
+{
+    PearsViewRect result = pears_view_rect_from_corners(
+        (PearsViewPoint){a.x, a.y}, (PearsViewPoint){b.x, b.y},
+        (PearsViewPoint){c.x, c.y}, (PearsViewPoint){d.x, d.y});
+    return NSMakeRect(result.x, result.y, result.width, result.height);
+}
+
+- (NSRect)convertRect:(NSRect)rect toView:(NSView *)view
+{
+    NSPoint a = [self convertPoint:rect.origin toView:view];
+    NSPoint b = [self convertPoint:NSMakePoint(NSMaxX(rect), rect.origin.y) toView:view];
+    NSPoint c = [self convertPoint:NSMakePoint(rect.origin.x, NSMaxY(rect)) toView:view];
+    NSPoint d = [self convertPoint:NSMakePoint(NSMaxX(rect), NSMaxY(rect)) toView:view];
+    return rect_from_points(a, b, c, d);
+}
+
+- (NSRect)convertRect:(NSRect)rect fromView:(NSView *)view
+{
+    NSPoint a = [self convertPoint:rect.origin fromView:view];
+    NSPoint b = [self convertPoint:NSMakePoint(NSMaxX(rect), rect.origin.y) fromView:view];
+    NSPoint c = [self convertPoint:NSMakePoint(rect.origin.x, NSMaxY(rect)) fromView:view];
+    NSPoint d = [self convertPoint:NSMakePoint(NSMaxX(rect), NSMaxY(rect)) fromView:view];
+    return rect_from_points(a, b, c, d);
+}
+
+- (NSView *)hitTest:(NSPoint)point
+{
+    PearsViewPoint local;
+    NSView *parent = _superview;
+    if (pears_view_point_from_parent((PearsViewPoint){point.x, point.y},
+            (PearsViewRect){_frame.origin.x, _frame.origin.y, _frame.size.width, _frame.size.height},
+            (PearsViewRect){_bounds.origin.x, _bounds.origin.y, _bounds.size.width, _bounds.size.height},
+            parent ? parent.isFlipped : NO, self.isFlipped, &local) != 0)
+        return nil;
+    NSPoint localPoint = NSMakePoint(local.x, local.y);
+    if (!NSPointInRect(localPoint, _bounds))
+        return nil;
+
+    NSArray<NSView *> *children = self.subviews;
+    for (NSUInteger index = children.count; index > 0; index--) {
+        NSView *hit = [children[index - 1] hitTest:localPoint];
+        if (hit)
+            return hit;
+    }
+    return self;
 }
 - (NSView *)superview { return _superview; }
 - (NSArray<NSView *> *)subviews

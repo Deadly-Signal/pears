@@ -12,6 +12,9 @@
 - (BOOL)isFlipped;
 - (NSPoint)convertPoint:(NSPoint)point toView:(NSView *)view;
 - (NSPoint)convertPoint:(NSPoint)point fromView:(NSView *)view;
+- (NSRect)convertRect:(NSRect)rect toView:(NSView *)view;
+- (NSRect)convertRect:(NSRect)rect fromView:(NSView *)view;
+- (NSView *)hitTest:(NSPoint)point;
 @property (nonatomic, readonly) NSRect frame;
 @property (nonatomic, readonly) NSRect bounds;
 @property (nonatomic, readonly, weak) NSView *superview;

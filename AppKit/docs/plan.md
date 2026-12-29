@@ -55,8 +55,16 @@ The `ipsw class-dump` Tahoe `NSView` output confirms `isFlipped` and the
 point/rect conversion API. `NSView convertPoint:toView:` and
 `convertPoint:fromView:` now map through frame/bounds and flipped orientations;
 their coordinate kernel has host tests, while Objective-C hierarchy behavior is
-cross-built only. Cross-window conversion, rectangles, and live ABI behavior
-remain unsupported.
+cross-built only. Rect conversion maps all four corners; subview hit testing
+walks front-to-back and window mouse-down captures the chosen receiver for
+subsequent drag/up events. Cross-window conversion, Objective-C runtime
+behavior, and live input remain unsupported or unverified.
+
+The `ipsw` Tahoe dump also confirms `NSWindow title` and `setTitle:`. The
+partial window stores a copied title string for ABI shape, but does not send
+it to WindowServer or display title chrome. Cocoa window placement is converted
+to the server's top-left screen origin using `ws_conn_screen`; multi-display
+origins and decorations are not supported.
 
 For desktop planning, `AppKit/scripts/audit-desktop-imports.sh` intersects
 Dock and Finder undefined names with staged AppKit exports, then checks the
