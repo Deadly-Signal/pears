@@ -30,7 +30,7 @@ services for pearOS, targeting x86-64. Goal of reaching 100% completion of the A
 | Tahoe AppKit collection literals | `██████████` 100% of 336 observed array and dictionary pointer vectors decoded |
 | Tahoe AppKit number literals | `██████████` 100% of 550 observed integer, double and float records decoded |
 | AppKit framework | [Milestone status and implementation plan](AppKit/docs/plan.md) |
-| AppKit source | 6,517 lines across `.c`, `.h`, and `.m` files (tests excluded) |
+| AppKit source | 6,869 lines across `.c`, `.h`, and `.m` files (tests excluded) |
 | Rust objc-list port | `██████████` ~95% (schema 9 JSONL, Objective-C/Swift decoders and byte-preserving metadata verified; Python remains the reference) |
 
 <!-- appkit-progress:start -->
@@ -46,13 +46,14 @@ services for pearOS, targeting x86-64. Goal of reaching 100% completion of the A
 
 Current ABI work expands the raw method slice to 101 selectors and makes
 desktop import classification reproducible. Repository-owned views now
-resolve their window through the root view. The ABI gate and Finder import
+resolve their window through the root view. Table-column and tab-item model
+slices have been added against Tahoe layouts. The ABI gate and Finder import
 audit still have open gaps; no guest boot is scheduled before code and desktop
 readiness for the full acceptance run. A fresh repository-built binary matches
 all 101 selected raw encodings with zero mismatches. Its exact path, SHA-256,
 static comparison, and refreshed Finder import report are recorded in
 `AppKit/docs/first-window-abi.md`. The latest exact-binary Finder import audit
-reports 48 direct, 8 through the inspected UIFoundation reexport, and 23
+reports 50 direct, 8 through the inspected UIFoundation reexport, and 21
 missing. Selected control, menu, image, box, color-space, color-well,
 Bezier-path, slider, text-field, scroll-view, and toolbar fixtures cross-link.
 These are static results only; no fixture has been guest-run, and visible

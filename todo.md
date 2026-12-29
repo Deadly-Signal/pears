@@ -323,6 +323,25 @@
 - [x] Verify 87 selected new method encodings against Tahoe
 - [x] Refresh first-window comparison and Finder imports to 48/8/23
 - [x] Update ABI evidence, README LOC, and desktop/runtime limitations
+- [x] Inspect Tahoe NSTableColumn and NSTabViewItem with ipsw
+- [x] Preserve NSTableColumn's 112-byte, 12-ivar layout
+- [x] Implement table-column identifier, sizing, title, and header state
+- [x] Clamp column widths against finite minimum and maximum bounds
+- [x] Implement table-column resizing, editable, hidden, and sort state
+- [x] Add bounded NSTableColumn keyed coding methods
+- [x] Add table-column cross-link and state fixture
+- [x] Preserve NSTabViewItem's 144-byte, 13-ivar layout
+- [x] Implement tab-item identifier, label, view, color, and responder state
+- [x] Implement tab-item image and tooltip state without changing ivar layout
+- [x] Implement tab-item enabled flag and bounded keyed coding
+- [x] Add tab-item cross-link state fixture
+- [x] Integrate table-column and tab-item objects into framework linking
+- [x] Cross-build both model fixtures with the PureDarwin SDK
+- [x] Verify 50 selected model method encodings against Tahoe
+- [x] Refresh Finder imports to 50 direct, 8 reexported, and 21 missing
+- [x] Recheck all 101 first-window encodings on the exact model artifact
+- [x] Run host window tests and AppKit progress validation
+- [x] Update model limitations, ABI evidence, and AppKit source LOC
 - [ ] Add real text layout/editing and visual slider implementation
 - [ ] Implement NSClipView-backed scroll geometry and input
 - [ ] Guest-run these fixtures after first-window desktop readiness

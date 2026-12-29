@@ -222,6 +222,29 @@ encoding comparison for the newly implemented class methods found 87 matching
 entries and no non-generated mismatches; one generated `NSAlert .cxx_destruct`
 entry is not in the reference method list. No guest was booted.
 
+### Table and tab model follow-up
+
+The latest exact artifact is
+`AppKit/build/abi-pass-model-items/AppKit.framework/Versions/C/AppKit`
+(SHA-256
+`142c5baefc62c3897cdbec9accd17f4a4021ac3f3ceed54b5eb74995a0227b54`).
+Tahoe 25G229 `ipsw class-dump` evidence is stored at
+`temp/tahoe-model-items-ipsw.txt`; the repository binary dump is
+`temp/repository-model-items-ipsw.txt`. `NSTableColumn` preserves 12 ivars and
+the final field at offset `0x68` (112-byte instance); `NSTabViewItem` preserves
+13 ivars and the final field at offset `0x88` (144-byte instance). The source
+also provides width clamping, selected column state, tab-item state, and basic
+NSCoding methods. Coding keys are a local bounded format, not a claim of keyed
+archive compatibility with Tahoe.
+
+Both fixtures cross-link into the exact framework. The selected Tahoe schema
+comparison found 50/50 method encodings matching; the first-window slice
+remains 101/101 matching. Finder import classification is now 50 direct, 8
+reexported, and 21 absent (`temp/finder-desktop-imports-model-items.tsv`).
+The table and tab implementations are models only: table layout/data-source
+rendering, tab switching, and view-controller integration remain unimplemented.
+The host window suite and AppKit progress check passed; no guest was booted.
+
 The Tahoe extracted image UUID is `54773882-E518-35C0-83BE-78779C3D0940`.
 The surveyed pearOS stage image UUID is `4C4C4445-5555-3144-A160-098B690D322D`;
 its contents and UUID can change when that sibling project is rebuilt.

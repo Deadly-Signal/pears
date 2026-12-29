@@ -225,6 +225,14 @@ Exact-binary Finder overlap is now 48 direct, 8 reexported, and 23 missing;
 the 101 first-window encoding comparison remains clean. Runtime acceptance is
 still deferred.
 
+The subsequent static model slice adds `NSTableColumn` and `NSTabViewItem`
+using Tahoe-confirmed 112-byte and 144-byte layouts. Selected state and basic
+coding methods are cross-built, not runtime validated. The exact-binary Finder
+classification is 50 direct, 8 reexported, and 21 missing; all 50 selected
+methods in these classes match Tahoe encodings, while the first-window slice
+remains 101/101. Table rendering, tab switching, and runtime acceptance remain
+open.
+
 ## Build and track from the repository root
 
 ```sh
