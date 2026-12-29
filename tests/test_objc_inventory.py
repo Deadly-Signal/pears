@@ -3,6 +3,7 @@
 """Host tests for the Objective-C class inventory and bounded Mach-O reader."""
 
 import importlib.util
+import os
 import pathlib
 import struct
 import sys
@@ -12,6 +13,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools/objc-list"))
 from inventory import inventory  # noqa: E402
 from macho import MachO  # noqa: E402
+from ivar_layout import decode_layout  # noqa: E402
 
 
 def image_fixture():
@@ -41,6 +43,42 @@ def image_fixture():
 
 
 class InventoryTests(unittest.TestCase):
+    def test_ivar_layout_runs_and_errors(self):
+        class Memory:
+            def __init__(self, data):
+                self.data = data
+            def read(self, address, size):
+                if address + size > len(self.data):
+                    raise ValueError("unmapped")
+                return self.data[address:address + size]
+
+        image = Memory(b"\xff\x02\x31\x00")
+        result = decode_layout(image, 1, 48)
+        self.assertEqual(result["raw_hex"], "023100")
+        self.assertEqual(result["runs"][-1]["scan_start_word"], 5)
+        self.assertEqual(result["status"], "ok")
+        self.assertIsNone(decode_layout(image, 0, 48))
+        self.assertEqual(decode_layout(Memory(b"\x00\xff"), 1, 8)["status"],
+                         "out_of_bounds")
+        self.assertEqual(decode_layout(Memory(b"\x00\x01"), 1, 16)["status"],
+                         "unreadable")
+
+    def test_metaclass_union_is_not_a_layout(self):
+        data = bytearray(image_fixture())
+        struct.pack_into("<I", data, 0x2e0, 1)
+        struct.pack_into("<Q", data, 0x2f0, 0xdead)
+        meta = inventory(MachO(data))["classes"][0]["metaclass"]
+        self.assertEqual(meta["non_metaclass_address"], "0xdead")
+        self.assertIsNone(meta["ivar_layout"])
+
+    @unittest.skipUnless(os.environ.get("OBJC_TEST_IMAGE"), "set OBJC_TEST_IMAGE for Tahoe")
+    def test_tahoe_appkit_ivar_layout(self):
+        image = MachO(pathlib.Path(os.environ["OBJC_TEST_IMAGE"]).read_bytes())
+        cls = next(x for x in inventory(image)["classes"] if x["name"] == "_NCPushRegistration")
+        self.assertEqual(cls["ivar_layout"]["raw_hex"], "023100")
+        self.assertEqual(cls["ivar_layout"]["runs"][-1]["scan_start_word"], 5)
+        self.assertEqual(cls["weak_ivar_layout"]["raw_hex"], "4100")
+        self.assertEqual(cls["weak_ivar_layout"]["runs"][0]["scan_start_word"], 4)
     def test_class_metaclass_and_ivar(self):
         result = inventory(MachO(image_fixture()))
         self.assertEqual(result["class_count"], 1)

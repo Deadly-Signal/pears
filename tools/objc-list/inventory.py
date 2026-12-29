@@ -7,6 +7,7 @@ import json
 import sys
 
 from macho import MachO
+from ivar_layout import decode_layout
 
 
 def address(value):
@@ -18,7 +19,7 @@ def class_ro(image, class_address):
     isa, superclass, _, _, data = image.unpack("<QQQQQ", class_address)
     ro = data & ~7
     flags, start, size, _ = image.unpack("<IIII", ro)
-    _, name, methods, protocols, ivars, _, properties = image.unpack("<QQQQQQQ", ro + 16)
+    layout, name, methods, protocols, ivars, weak_layout, properties = image.unpack("<QQQQQQQ", ro + 16)
     return {
         "address": address(class_address), "isa_address": address(isa),
         "superclass_address": address(superclass), "ro_address": address(ro),
@@ -26,6 +27,10 @@ def class_ro(image, class_address):
         "name": image.string(name), "methods_address": address(methods),
         "protocols_address": address(protocols), "ivars_address": address(ivars),
         "properties_address": address(properties),
+        # RO_META changes the first union member into a non-metaclass pointer.
+        "ivar_layout": None if flags & 1 else decode_layout(image, layout, size),
+        "non_metaclass_address": address(layout) if flags & 1 else None,
+        "weak_ivar_layout": decode_layout(image, weak_layout, size),
     }, isa, superclass, ivars
 
 

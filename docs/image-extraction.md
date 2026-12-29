@@ -467,7 +467,22 @@ python3 tools/objc-list/unified.py <cache-main> --image <extracted-image> > <out
 # Add --class <name> for a scoped inventory and its reachable protocols.
 ```
 
-The JSON Lines stream has a schema/version header (schema 4 adds context-status
+Class records preserve strong and weak ivar-layout pointers as bounded raw
+hex strings and skip/scan word runs. A zero pointer remains null, not an
+inferred empty ownership layout. Nonzero bytes encode a high-nibble skip and
+low-nibble scan; the terminating zero is retained. Invalid, unreadable, or
+excessively long layouts carry explicit status. The first class-ro field is a
+union: for `RO_META` it is a non-metaclass pointer, not an ivar layout.
+ARC runs are relative to the pointer-aligned instance start; GC layouts and
+runtime class realization may differ, so these static runs do not assert
+absolute ivar ownership. See Apple's open-source
+[objc4 runtime headers](https://github.com/apple-oss-distributions/objc4/blob/main/runtime/objc-runtime-new.h)
+and [runtime layout handling](https://github.com/opensource-apple/objc4/blob/master/runtime/objc-runtime-new.mm).
+In the extracted Tahoe AppKit image, 903 non-null class layouts decoded
+successfully; `_NCPushRegistration` has strong `023100` and weak `4100`.
+
+The JSON Lines stream has a schema/version header (schema 5 adds static class
+ivar layouts; schema 4 adds context-status
 counts; schema 3 added standalone stub records; schema 2 added decoded type
 and property attributes), Objective-C image-index
 records, classes with ivars and instance/metaclass methods, protocols and
