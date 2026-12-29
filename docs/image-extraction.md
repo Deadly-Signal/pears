@@ -294,8 +294,7 @@ backpointer and never executes code. Build 25G229 `__objc_stublist` examples
 include `MacinTalk.MTMacinTalkAUSPAudioUnit` (initializer `0x7ffd034193a0`,
 descriptor `0x7ffd03433a2c`) and
 `ImagePlaygroundInternal.MagicViewController` (initializer `0x7ffe1735a990`,
-descriptor `0x7ffe1773c630`). These are stub-list entries, not category stubs;
-the unified inventory does not currently enumerate `__objc_stublist`.
+descriptor `0x7ffe1773c630`). These are stub-list entries, not category stubs.
 
 An exploratory scan of this cache found 313 entries in 87 `__objc_stublist`
 sections. Of 308 tail-jump initializers, 282 yielded nominal chains; the
@@ -428,8 +427,8 @@ python3 tools/objc-list/unified.py <cache-main> --image <extracted-image> > <out
 # Add --class <name> for a scoped inventory and its reachable protocols.
 ```
 
-The JSON Lines stream has a schema/version header (schema 2 adds decoded type
-and property attributes), Objective-C image-index
+The JSON Lines stream has a schema/version header (schema 3 adds standalone
+stub records; schema 2 added decoded type and property attributes), Objective-C image-index
 records, classes with ivars and instance/metaclass methods, protocols and
 properties, category records, reachable protocol graph records, and a final
 summary. Tagged lists carry resolved image records. Category contributions may
@@ -440,7 +439,20 @@ nonzero exit. Fatal setup failures can terminate the stream without a summary.
 The summary separately counts `unresolved_stub_names`; a nonzero count does
 not change the exit status. A class-filtered scan counts unresolved stubs
 before applying the filter, since their target class cannot be matched.
-The stream describes static metadata, not runtime loaded state.
+Standalone `__objc_stublist` records retain their section slot addresses and
+are deduplicated by stub address within that list. A stub can also appear in
+a category record; both roles are retained. Verified descriptor details include
+non-nominal context chains or an explicit context error when decoding fails.
+Unknown thunk forms remain unresolved. The `standalone_stubs` summary counts
+emitted unique entries; `unresolved_standalone_stub_names` counts missing
+runtime names before class filtering. Source names are not runtime names. The
+stream describes static metadata, not runtime loaded state.
+
+On build 25G229, a GroupActivities unified scan emitted two standalone stubs
+at `0x7ffb42fd5038` and `0x7ffb42fd5a48`, 42 classes, 3 categories, 15
+protocols and zero decode errors. Both source names were recovered; neither
+runtime name was established from the extracted image's symbols. The scan
+took 37.39 s and 17,732 KiB on the FUSE mount.
 
 A build 25G229 scan produced 3,144 image-index records, 2,573 classes, 68
 categories and 1,031 distinct reachable protocol records, with zero reported

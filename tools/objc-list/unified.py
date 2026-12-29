@@ -15,6 +15,8 @@ from macho import MachO
 from metadata import properties, protocol_record, protocol_section, protocols
 from methods import decode as decode_methods
 from swift_generic import generic_signature
+from swift_stub import descriptor_details
+from stub_list import stub_sections
 from symbols import class_symbols, merge_symbols
 
 
@@ -41,7 +43,8 @@ def as_address(value):
 def emit_inventory(image, cache, out, class_filter=None, symbols=None):
     """Emit records and a final summary; return the number of decode errors."""
     count = {"classes": 0, "categories": 0, "protocols": 0, "errors": 0,
-             "unresolved_stub_names": 0}
+             "unresolved_stub_names": 0, "standalone_stubs": 0,
+             "unresolved_standalone_stub_names": 0}
     queue = deque()
     seen = set()
     images = header_images(cache)
@@ -82,7 +85,7 @@ def emit_inventory(image, cache, out, class_filter=None, symbols=None):
             "properties": attempt(label + ".properties", lambda: property_lists(side["properties_address"])),
         }
 
-    emit("header", {"schema": 2, "scope": "class" if class_filter else "image",
+    emit("header", {"schema": 3, "scope": "class" if class_filter else "image",
                     "class_filter": class_filter, "image_count": len(images)})
     for item in images:
         emit("image", item)
@@ -126,8 +129,11 @@ def emit_inventory(image, cache, out, class_filter=None, symbols=None):
     info = image_info(image)
     emit("category_image_info", info)
     section_records = section_categories(image)
+    standalone = stub_sections(image)
     if symbols is None:
-        symbols = class_symbols(image) if any(kind == "swift_stub" for _, kind in section_records) else {}
+        symbols = (class_symbols(image)
+                   if standalone or any(kind == "swift_stub" for _, kind in section_records)
+                   else {})
     for (address, kind), sections in section_records.items():
         item = attempt(f"category.{address:#x}",
                        lambda: category_record(cache, address,
@@ -162,6 +168,24 @@ def emit_inventory(image, cache, out, class_filter=None, symbols=None):
         queue.extend(list_refs(item["protocols"]))
         emit("category", {"metadata": item})
         count["categories"] += 1
+
+    # Stub-list entries are independent of category contributions. A stub can
+    # occur in both places; retain both roles rather than conflating records.
+    for address, slots in standalone.items():
+        item = attempt(f"stub.{address:#x}",
+                       lambda: class_reference(cache, address, "swift_stub", symbols))
+        if "error" in item:
+            emit("error", item)
+            continue
+        if not item["name"]:
+            count["unresolved_standalone_stub_names"] += 1
+        if class_filter is not None and item["name"] != class_filter:
+            continue
+        item["slots"] = slots
+        initializer = as_address(item.get("initializer_address"))
+        item["descriptor_details"] = descriptor_details(cache, initializer)
+        emit("stub", {"metadata": item})
+        count["standalone_stubs"] += 1
 
     while queue:
         address = queue.popleft()

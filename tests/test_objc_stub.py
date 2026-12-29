@@ -16,7 +16,7 @@ from cache import CacheSet  # noqa: E402
 from categories import categories, class_reference  # noqa: E402
 from macho import MachO  # noqa: E402
 from symbols import class_symbols, merge_symbols  # noqa: E402
-from swift_stub import descriptor_name  # noqa: E402
+from swift_stub import descriptor_details, descriptor_name  # noqa: E402
 from test_objc_categories import category_fixture  # noqa: E402
 
 
@@ -74,6 +74,15 @@ class StubTests(unittest.TestCase):
         nested = descriptor_name(memory, 0x10)
         self.assertEqual(nested["qualified_name"], "Mod.Outer.Thing")
         self.assertTrue(nested["generic_context"])
+        # Replace the nominal parent with an anonymous context and preserve
+        # its chain without fabricating a qualified/runtime class name.
+        struct.pack_into("<Ii", memory.data, 0x1c0, 2, 0x180 - 0x1c4)
+        details = descriptor_details(memory, 0x10)
+        self.assertEqual(details["context_status"], "non_nominal")
+        self.assertIsNone(details["context_chain"]["qualified_name"])
+        self.assertEqual([part["kind"] for part in details["context_chain"]["contexts"]],
+                         ["module", "anonymous", "class"])
+        self.assertIsNone(descriptor_name(memory, 0x10))
         struct.pack_into("<i", memory.data, 0x104, 0x180 - 0x104)
         alternate = bytes.fromhex(
             "488b05000000004885c0740331d2c3554889e5488d3500000000e8000000005dc3")
@@ -93,6 +102,10 @@ class StubTests(unittest.TestCase):
         struct.pack_into("<I", memory.data, 0x100, 16)
         struct.pack_into("<I", memory.data, 0x180, 0x100)
         self.assertIsNone(descriptor_name(memory, 0x10))
+        details = descriptor_details(memory, 0x10)
+        self.assertEqual(details["descriptor_address"], "0x100")
+        self.assertEqual(details["context_status"], "unresolved")
+        self.assertIn("reserved", details["context_error"])
         self.assertIsNone(descriptor_name(memory, 0x400))
 
     def test_call_initializer_metadata_accessor_forms(self):

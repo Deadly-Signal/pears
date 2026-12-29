@@ -3,7 +3,7 @@
 """Conservative static Swift stub descriptor discovery for x86-64 caches."""
 
 import struct
-from swift_context import nominal_context
+from swift_context import context_chain, nominal_context
 
 CALL_INIT_PREFIX = b"\x55\x48\x89\xe5\x31\xc0\x89\xc7\xe8"
 CALL_INIT_SUFFIX = b"\x5d\xc3"
@@ -36,7 +36,7 @@ def _metadata_accessor_descriptor(cache, accessor):
     return None
 
 
-def descriptor_name(cache, initializer):
+def descriptor_details(cache, initializer):
     """Recognize verified compiler thunk shapes; never execute initializer code.
 
     Two initializer forms are supported: a tail jump to a simple accessor, and
@@ -83,10 +83,31 @@ def descriptor_name(cache, initializer):
             return None
         if descriptor + 12 + access_rel != accessor:
             return None
-        result = nominal_context(cache, descriptor)
-        result.update({"descriptor_address": hex(descriptor),
-                       "accessor_address": hex(accessor),
-                       "source": "swift_class_descriptor_x86_64_thunk"})
+        result = {"descriptor_address": hex(descriptor),
+                  "accessor_address": hex(accessor),
+                  "source": "swift_class_descriptor_x86_64_thunk"}
+        try:
+            chain = context_chain(cache, descriptor)
+            result["context_chain"] = chain
+            result["context_status"] = "nominal" if chain["nominal"] else "non_nominal"
+        except (ValueError, OSError, OverflowError, struct.error) as error:
+            result["context_chain"] = None
+            result["context_status"] = "unresolved"
+            result["context_error"] = str(error)
+        return result
+    except (ValueError, OSError, OverflowError, struct.error):
+        return None
+
+
+def descriptor_name(cache, initializer):
+    """Return only a verified nominal source name, preserving legacy API."""
+    details = descriptor_details(cache, initializer)
+    if not details or details["context_status"] != "nominal":
+        return None
+    try:
+        result = nominal_context(cache, int(details["descriptor_address"], 16))
+        result.update({key: details[key] for key in
+                       ("descriptor_address", "accessor_address", "source")})
         return result
     except (ValueError, OSError, OverflowError, struct.error):
         return None

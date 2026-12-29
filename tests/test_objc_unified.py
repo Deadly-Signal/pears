@@ -119,9 +119,10 @@ class UnifiedTests(unittest.TestCase):
         self.assertEqual(errors, 0)
         summary = records[-1]
         self.assertEqual(summary, {"kind": "summary", "classes": 1, "categories": 2,
-                                   "protocols": 2, "errors": 0, "unresolved_stub_names": 0})
+                                   "protocols": 2, "errors": 0, "unresolved_stub_names": 0,
+                                   "standalone_stubs": 0, "unresolved_standalone_stub_names": 0})
         cls = next(row for row in records if row["kind"] == "class")
-        self.assertEqual(records[0]["schema"], 2)
+        self.assertEqual(records[0]["schema"], 3)
         self.assertEqual(cls["details"]["instance"]["methods"]["lists"][0]
                          ["methods"][0]["selector"], "hello")
         method = cls["details"]["instance"]["methods"]["lists"][0]["methods"][0]
@@ -167,6 +168,59 @@ class UnifiedTests(unittest.TestCase):
         self.assertEqual(cls["superclass_resolution"], "unresolved")
         self.assertIn("unmapped", cls["superclass_error"])
 
+    def test_standalone_stub_preserves_non_nominal_context(self):
+        class StubImage(FakeImage):
+            def __init__(self):
+                super().__init__()
+                self.sections[("__DATA", "__objc_stublist")] = (0x700, 16)
+            def unpack(self, fmt, address):
+                if address in (0x700, 0x708):
+                    return (0x2d00,)
+                return super().unpack(fmt, address)
+        detail = {"descriptor_address": "0x1234", "context_status": "non_nominal",
+                  "context_chain": {"qualified_name": None, "contexts": [
+                      {"kind": "module", "name": "Module"},
+                      {"kind": "anonymous", "name": None}]}}
+        with tempfile.TemporaryDirectory() as directory:
+            output = io.StringIO()
+            with CacheSet(str(category_fixture(directory))) as cache:
+                with patch("unified.header_images", return_value=[{}] * 5), \
+                     patch("unified.descriptor_details", return_value=detail):
+                    errors = emit_inventory(StubImage(), cache, output, symbols={})
+        records = [json.loads(line) for line in output.getvalue().splitlines()]
+        stub = next(row["metadata"] for row in records if row["kind"] == "stub")
+        self.assertEqual(errors, 0)
+        self.assertIsNone(stub["name"])
+        self.assertEqual(stub["descriptor_details"], detail)
+        self.assertEqual(len(stub["slots"]), 2)
+        self.assertEqual(records[-1]["standalone_stubs"], 1)
+        self.assertEqual(records[-1]["unresolved_standalone_stub_names"], 1)
+
+    def test_invalid_stub_sections(self):
+        from stub_list import stub_sections
+        image = FakeImage()
+        image.sections[("__DATA", "__objc_stublist")] = (0x700, 7)
+        with self.assertRaisesRegex(ValueError, "size"):
+            stub_sections(image)
+        image.sections[("__DATA", "__objc_stublist")] = (0x700, 8)
+        with patch.object(image, "unpack", return_value=(0,)):
+            with self.assertRaisesRegex(ValueError, "null stub"):
+                stub_sections(image)
+
+    @unittest.skipUnless(os.environ.get("OBJC_TEST_CACHE") and os.environ.get("OBJC_TEST_GROUP_IMAGE"),
+                         "set OBJC_TEST_CACHE and OBJC_TEST_GROUP_IMAGE for Tahoe")
+    def test_tahoe_groupactivities_standalone_stubs(self):
+        from stub_list import stub_sections
+        from categories import class_reference
+        image = MachO(pathlib.Path(os.environ["OBJC_TEST_GROUP_IMAGE"]).read_bytes())
+        stubs = stub_sections(image)
+        self.assertEqual(set(stubs), {0x7ffb42fd5038, 0x7ffb42fd5a48})
+        with CacheSet(os.environ["OBJC_TEST_CACHE"]) as cache:
+            names = {class_reference(cache, address, "swift_stub", {})["swift_type"]
+                     ["qualified_name"] for address in stubs}
+        self.assertEqual(names, {"GroupActivities.SystemCoordinatorHostConnection",
+                                 "GroupActivities.SystemCoordinatorClientConnection"})
+
     @unittest.skipUnless(os.environ.get("OBJC_TEST_CACHE") and os.environ.get("OBJC_TEST_IMAGE"),
                          "set OBJC_TEST_CACHE and OBJC_TEST_IMAGE for Tahoe integration")
     def test_tahoe_full_inventory(self):
@@ -191,7 +245,8 @@ class UnifiedTests(unittest.TestCase):
                     summary = row
         self.assertEqual(errors, 0)
         self.assertEqual(summary, {"kind": "summary", "classes": 2573, "categories": 68,
-                                   "protocols": 1031, "errors": 0, "unresolved_stub_names": 0})
+                                   "protocols": 1031, "errors": 0, "unresolved_stub_names": 0,
+                                   "standalone_stubs": 0, "unresolved_standalone_stub_names": 0})
         self.assertEqual(kinds["image"], 3144)
         self.assertEqual(resolutions, {"cache_class_metadata": 1202,
                                        "image_class_list": 1371})
