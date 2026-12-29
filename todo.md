@@ -126,5 +126,6 @@
 - [x] Inventory first-window Objective-C class metadata
 - [x] Survey export tries and whole-image reexport closure
 - [x] Check AppKit explicit reexport targets and pearOS smoke imports
+- [x] Compare nine first-window fixture declarations including categories
 - [ ] Pin the first-slice AppKit exports and Objective-C ABI
 - [ ] Verify framework loading and first-window behavior in a pearOS guest

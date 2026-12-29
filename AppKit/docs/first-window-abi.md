@@ -126,9 +126,39 @@ This check expects LLVM's chained-fixups dump and the fixture's `AppKit`
 ordinal label; it fails rather than claiming coverage for a non-chained
 fixture. Keep output under `temp/`.
 
+### Selected Objective-C declarations
+
+The checked-in `AppKit/first-window-selectors.json` manually selects nine
+messages from the sibling smoke fixture's application/view/window path;
+it is **not** an exhaustive extraction of the fixture's selectors. The
+comparison decodes the Tahoe and staged pearOS class and category metadata
+with `ipsw class-dump`, then compares decoded return and parameter type lists.
+All nine have at least one matching declaration in this build. This includes
+`-[NSApplication run]`, which is supplied by the pearOS `OpenRun` category,
+not the class's own method list. A class-only dump would misleadingly report
+it missing.
+
+```sh
+./AppKit/scripts/compare-fixture-signatures.sh \
+  temp/dyld-local/dyld_shared_cache_x86_64h \
+  /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit \
+  "$PEAROS_ROOT/build/darwin/stage/System/Library/Frameworks/AppKit.framework/Versions/A/AppKit" \
+  temp/signature-survey
+jq -c '.[] | {class,selector,status}' temp/signature-survey/results.json
+```
+
+Declarations are matched as text after decoding; this is not a raw type
+encoding, calling-convention, inheritance, or runtime dispatch test. More
+than one category declaration may match: load order and the implementation
+ultimately selected are not assessed. A missing declaration means it was not
+found in the scanned class/category dumps, not necessarily that it is absent
+from inherited or dynamically supplied methods. The fixture also calls
+TextKit, timer, graphics and other methods outside this nine-selector slice.
+The inputs and generated dumps stay local; use a fresh directory under `temp/`.
+
 Remaining: resolve other images' explicit reexport targets and verify flags
-and versions; classify the API used by a first-window fixture;
-compare pearOS method signatures, ivar layout and dynamic behavior; and test
+and versions; extend the fixture API inventory beyond this nine-selector slice;
+compare raw method encodings, ivar layout and dynamic behavior; and test
 the chosen install name and compatibility versions in a guest. The existing
 pearOS `src/display/appkit_smoke.m` exercises drawing and key events, but
 it uses the sibling's existing implementation, not this repository's
