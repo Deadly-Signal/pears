@@ -5,8 +5,8 @@
 Reference: local macOS 26.7 build 25G229, x86-64h dyld split cache,
 AppKit `Versions/C`. This is a **static metadata inventory**, not evidence
 that pearOS implements or can load this ABI. The first slice includes
-`NSApplication`, `NSResponder`, `NSWindow`, `NSView`, `NSEvent`, and
-`NSGraphicsContext`. Keep generated reference artifacts in `temp/` rather
+`NSApplication`, `NSResponder`, `NSWindow`, `NSView`, `NSEvent`,
+`NSGraphicsContext`, `NSColor`, and `NSAccessibilityElement`. Keep generated reference artifacts in `temp/` rather
 than committing Apple images, dumps, or generated metadata.
 
 ## Reproduce
@@ -24,7 +24,7 @@ OBJC_TEST_IMAGE="$PWD/temp/extracted/AppKit" \
 ```
 
 The first command creates a schema 9 JSONL inventory and a smaller JSON report.
-`appkit-abi` requires all six classes, both method sides, ivars, protocol lists,
+`appkit-abi` requires all eight classes, both method sides, ivars, protocol lists,
 and a schema 9 image header; malformed or incomplete input fails. The report
 retains selector type encodings and supplying image paths for each method and
 protocol list. List entries, not unique selectors, are counted: categories can
@@ -35,28 +35,38 @@ flattened, and this does not include exported C symbols or inherited methods.
 
 The previous 50-selector raw comparison against repository build
 `nscolor-palette` found matching encodings for all selected entries. The
-expanded 64-entry slice includes
+expanded 77-entry slice includes
 `NSView isFlipped`, point and rect conversion, hit testing, view hierarchy and
 drawing, window frame movement, screen conversion and lifecycle, title accessors, pointer responder selectors,
-and 19 selected `NSColor` factory, palette, component and drawing methods.
-The manually selected slice now contains 64 entries. This is static
+and 19 selected `NSColor` factory, palette, component and drawing methods,
+plus the `NSAccessibilityElement` factory and role/frame/label/title/parent
+accessors. This is static
 metadata evidence, not class layout, complete selector coverage, or live ABI
-compatibility. The scanner permits a missing category section, but still
+compatibility. The repository-built responder framework matches all 77
+selected raw encodings in `AppKit/build/responder`; this is static metadata
+evidence for that build, not runtime behavior. The scanner permits a missing category section, but still
 requires a class-list section.
 
 | Class | Superclass | Instance size | Ivars | Instance / class method entries |
 |---|---|---:|---:|---:|
 | NSApplication | NSResponder | 332 | 43 | 915 / 39 |
+| NSAccessibilityElement | NSObject | 8 | 0 | 333 / 1 |
+| NSColor | NSObject | 8 | 0 | 218 / 705 |
 | NSEvent | NSObject | 184 | 15 | 234 / 73 |
 | NSGraphicsContext | NSObject | 8 | 0 | 26 / 20 |
 | NSResponder | NSObject | 32 | 3 | 477 / 11 |
 | NSView | NSResponder | 536 | 137 | 2,403 / 110 |
 | NSWindow | NSResponder | 513 | 54 | 2,378 / 124 |
 
-The six classes have 6,810 method entries, of which 1,667 are attributed to
+The six window and input classes have 6,810 method entries, of which 1,667 are attributed to
 non-AppKit images. Provenance covers 96 distinct image paths; it matters
 because the cache has merged category contributions. Sizes are class-RO
 metadata values, **not** a claim about allocation alignment or live layout.
+The two additional classes add 1,257 entries. `NSAccessibilityElement` uses
+associated storage so its selected attributes do not change Tahoe's eight-byte,
+no-ivar layout; its parent link uses a weak-to-weak map. This covers the
+selected accessors only, not the full `NSAccessibility` protocol or runtime
+bridge.
 The release tool reads the 101 MB schema 9 inventory in about 1.3 seconds
 on this host.
 
@@ -171,11 +181,14 @@ The inputs and generated dumps stay local; use a fresh directory under `temp/`.
 
 `AppKit/first-window-raw-selectors.json` covers view hierarchy, coordinate
 conversion, drawing, the key and pointer event path, window frame movement,
-screen conversion, window lifecycle, and the initial color slice with **64 manually selected messages**.
+screen conversion, application loop state, window lifecycle, the initial
+color slice, and eleven accessibility element methods with **77 manually
+selected messages**.
 The Tahoe side uses the cache inventory; the pearOS side reads class,
 metaclass, and category method lists directly from the staged Mach-O.
 The reference and staged pearOS raw metadata are compared byte-for-byte. The
-current sibling baseline matches 55 of 64 entries. It does not expose
+current sibling baseline matches 67 of 77 entries. It does not expose
+`NSApplication finishLaunching`,
 `NSView convertRect:toView:`, `convertRect:fromView:`,
 `NSWindow convertPointToScreen:`, `convertPointFromScreen:`,
 `convertRectToScreen:`, `convertRectFromScreen:`, `display`, `sendEvent:`, or
@@ -183,11 +196,14 @@ current sibling baseline matches 55 of 64 entries. It does not expose
 These are explicit failures, not assumed matches. `ipsw class-dump` independently
 confirms the Tahoe `NSView` hierarchy and drawing declarations, including
 `addSubview:`, `removeFromSuperview`, `drawRect:`, and both rect conversions.
-The cached repository `uifoundation-reexport-final` framework built before
-this pass matched 57 of 64 selected encodings; `NSView window`, `NSWindow
-frame`, `setFrameOrigin:`, and the four screen conversion methods are absent
-from that artifact. The edited source and fixture still need a fresh SDK
-cross-build and runtime check. In the Tahoe schema 9 inventory,
+The staged sibling framework matched 67 of 77 selected encodings.
+Its ten misses are `NSApplication finishLaunching`, both `NSView` rect
+conversions, `NSColor contentBackgroundColor`, four `NSWindow` screen
+conversions, `NSWindow display`, and `sendEvent:`. This stage predates this
+pass's code. Separately, the freshly built repository responder image matches
+all 77 selected encodings. The source and fixtures cross-build and link with
+the PureDarwin-compatible macOS SDK; no guest runtime check was run. In the Tahoe
+schema 9 inventory,
 `-[NSView window]` has raw encoding `@16@0:8`; the focused `ipsw class-dump`
 also shows it as a readonly `NSWindow *` property. The source now computes
 window ownership through the root responder, and the fixture syntax-checks

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 //! Read local class and category method encodings from an x86-64 Mach-O
-//! using DYLD_CHAINED_PTR_64 rebases. This is not a general dyld loader.
+//! using DYLD_CHAINED_PTR_64 rebases. Supports 24-byte absolute and 12-byte
+//! relative Objective-C method entries. Relative selector fields resolve
+//! through `__objc_selrefs` when their target lands in that section, and as
+//! direct strings otherwise. This is not a general dyld loader.
 use serde_json::{json, Value};
 use std::{collections::BTreeMap, env, fs, io, process::ExitCode};
 
@@ -15,6 +18,15 @@ impl Image {
             self.data
                 .get(at..at.checked_add(4).ok_or("overflow")?)
                 .ok_or("truncated u32")?
+                .try_into()
+                .unwrap(),
+        ))
+    }
+    fn i32(&self, at: usize) -> Result<i32, String> {
+        Ok(i32::from_le_bytes(
+            self.data
+                .get(at..at.checked_add(4).ok_or("overflow")?)
+                .ok_or("truncated i32")?
                 .try_into()
                 .unwrap(),
         ))
@@ -57,6 +69,42 @@ impl Image {
     fn local(&self, addr: u64) -> Result<u64, String> {
         self.pointer(addr)?
             .ok_or_else(|| format!("bound pointer at {addr:#x}"))
+    }
+    fn relative_target(&self, field: u64) -> Result<u64, String> {
+        let offset = self.i32(self.offset(field, 4)?)?;
+        let target = field
+            .checked_add_signed(i64::from(offset))
+            .ok_or("relative pointer overflow")?;
+        self.offset(target, 1)?;
+        Ok(target)
+    }
+    fn in_section(&self, name: &str, addr: u64, size: u64) -> bool {
+        self.sections.get(name).is_some_and(|&(base, len)| {
+            addr.checked_sub(base)
+                .and_then(|delta| delta.checked_add(size))
+                .is_some_and(|end| end <= len)
+        })
+    }
+    fn method_selector(&self, field: u64, relative: bool) -> Result<String, String> {
+        let address = if relative {
+            let target = self.relative_target(field)?;
+            if self.in_section("__objc_selrefs", target, 8) {
+                self.local(target)?
+            } else {
+                target
+            }
+        } else {
+            self.local(field)?
+        };
+        self.string(address)
+    }
+    fn method_types(&self, field: u64, relative: bool) -> Result<String, String> {
+        let address = if relative {
+            self.relative_target(field)?
+        } else {
+            self.local(field)?
+        };
+        self.string(address)
     }
     fn string(&self, addr: u64) -> Result<String, String> {
         let offset = self.offset(addr, 1)?;
@@ -119,7 +167,10 @@ impl Image {
                     let bytes = &image.data[s..s + 16];
                     let name = std::str::from_utf8(bytes.split(|&b| b == 0).next().unwrap())
                         .map_err(|e| e.to_string())?;
-                    if name == "__objc_classlist" || name == "__objc_catlist" {
+                    if name == "__objc_classlist"
+                        || name == "__objc_catlist"
+                        || name == "__objc_selrefs"
+                    {
                         if image
                             .sections
                             .insert(name.to_owned(), (image.u64(s + 32)?, image.u64(s + 40)?))
@@ -177,17 +228,25 @@ impl Image {
         let off = self.offset(list, 8)?;
         let flags = self.u32(off)?;
         let count = self.u32(off + 4)? as u64;
-        let size = u64::from(flags & 0xffff);
-        if flags & 0x8000_0000 != 0 || size < 24 || count > 100_000 {
+        // Objective-C reserves the low two size bits for list state flags.
+        let size = u64::from(flags & 0xfffc);
+        let relative = flags & 0x8000_0000 != 0;
+        if (relative && size < 12) || (!relative && size < 24) || count > 100_000 {
             return Err(format!(
                 "unsupported method list at {list:#x} flags={flags:#x} count={count}"
             ));
         }
         self.offset(list, 8 + size.checked_mul(count).ok_or("list overflow")?)?;
         for i in 0..count {
-            let entry = list + 8 + i * size;
-            let selector = self.string(self.local(entry)?)?;
-            let types = self.string(self.local(entry + 8)?)?;
+            let entry = list
+                .checked_add(8)
+                .and_then(|base| {
+                    i.checked_mul(size)
+                        .and_then(|delta| base.checked_add(delta))
+                })
+                .ok_or("method entry overflow")?;
+            let selector = self.method_selector(entry, relative)?;
+            let types = self.method_types(entry + if relative { 4 } else { 8 }, relative)?;
             out.push(json!({"class":class,"side":side.to_string(),"selector":selector,"types":types,"source":source}));
         }
         Ok(())
@@ -242,6 +301,13 @@ impl Image {
 mod tests {
     use super::*;
 
+    fn write_u32(data: &mut [u8], at: usize, value: u32) {
+        data[at..at + 4].copy_from_slice(&value.to_le_bytes());
+    }
+    fn write_i32(data: &mut [u8], at: usize, value: i32) {
+        data[at..at + 4].copy_from_slice(&value.to_le_bytes());
+    }
+
     #[test]
     fn extracts_rebased_method_and_rejects_bound_or_small_lists() {
         let mut data = vec![0u8; 256];
@@ -266,10 +332,48 @@ mod tests {
         assert!(image
             .methods(32, "NSApplication", '-', "OpenRun", &mut Vec::new())
             .is_err());
-        image.data[32..36].copy_from_slice(&0x8000_000cu32.to_le_bytes());
+        image.data[32..36].copy_from_slice(&0x8000_0008u32.to_le_bytes());
         assert!(image
             .methods(32, "NSApplication", '-', "OpenRun", &mut Vec::new())
             .is_err());
+    }
+
+    #[test]
+    fn extracts_relative_method_with_selref_and_signed_type_offset() {
+        let mut data = vec![0u8; 256];
+        // Low-bit list state flags are not part of the 12-byte entry size.
+        write_u32(&mut data, 64, 0xc000_000f);
+        write_u32(&mut data, 68, 1);
+        // Small method fields are signed offsets relative to each field.
+        write_i32(&mut data, 72, 160 - 72);
+        write_i32(&mut data, 76, 32 - 76);
+        write_i32(&mut data, 80, 200 - 80);
+        data[32..40].copy_from_slice(b"v16@0:8\0");
+        data[160..168].copy_from_slice(&216u64.to_le_bytes());
+        data[216..220].copy_from_slice(b"run\0");
+
+        let mut image = Image {
+            data,
+            segments: vec![(0, 0, 256)],
+            sections: BTreeMap::from([("__objc_selrefs".into(), (160, 8))]),
+        };
+        let mut methods = Vec::new();
+        image
+            .methods(64, "NSApplication", '-', "OpenRun", &mut methods)
+            .unwrap();
+        assert_eq!(methods[0]["selector"], "run");
+        assert_eq!(methods[0]["types"], "v16@0:8");
+        assert_eq!(methods[0]["source"], "OpenRun");
+
+        // Relative selector offsets outside __objc_selrefs name the string
+        // directly, as in a shared-cache direct-selector method list.
+        write_i32(&mut image.data, 72, 216 - 72);
+        let mut methods = Vec::new();
+        image
+            .methods(64, "NSApplication", '-', "direct", &mut methods)
+            .unwrap();
+        assert_eq!(methods[0]["selector"], "run");
+        assert_eq!(methods[0]["types"], "v16@0:8");
     }
 
     #[test]

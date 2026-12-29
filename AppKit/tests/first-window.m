@@ -43,7 +43,9 @@ __attribute__((objc_root_class))
 @end
 @interface NSApplication : NSObject
 + (id)sharedApplication;
+- (void)finishLaunching;
 - (void)run;
+- (BOOL)isRunning;
 @end
 @interface NSView : NSObject
 - (id)initWithFrame:(CGRect)frame;
@@ -132,6 +134,10 @@ __attribute__((objc_root_class))
 - (void)finish:(NSTimer *)timer
 {
     (void)timer;
+    if (![[NSApplication sharedApplication] isRunning]) {
+        fprintf(__stderrp, "PearsFirstWindow: FAIL application loop state\n");
+        exit(1);
+    }
     if (![_view receivedKey]) {
         fprintf(__stderrp, "PearsFirstWindow: FAIL no key before timeout\n");
         exit(1);
@@ -230,6 +236,7 @@ int main(void)
     fprintf(__stderrp, "PearsFirstWindow: PASS window-shown visible=1\n");
     FirstWindowController *controller = [[FirstWindowController alloc]
         initWithView:view window:window];
+    [app finishLaunching];
     [NSTimer scheduledTimerWithTimeInterval:25.0 target:controller
         selector:@selector(finish:) userInfo:nil repeats:NO];
     [app run];

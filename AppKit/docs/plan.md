@@ -52,8 +52,11 @@ resizing is not included because it must replace the backing surface. The
 `NSWindow` point and rect screen conversions translate through the window's
 global frame origin and have host-tested reversible geometry. Live behavior is
 unverified, and multi-display placement remains unsupported.
-First-responder transitions have host-tested decision logic. The provisional
-server focus, input loop and drawing surface have not been verified live.
+The application loop now polls server events and services Foundation timers
+between polls; `NSApplication.isRunning` and idempotent `finishLaunching` are
+implemented for the first-window lifecycle. First-responder transitions have
+host-tested decision logic. Server focus, input delivery, and drawing remain
+unverified live.
 A host-tested `ws_client` provider uses the same connection for this
 framework's windows and surfaces. It has not been exercised against a live
 server. Host tests cover mapped pixel addressing, event routing and bitmap
@@ -110,9 +113,11 @@ For desktop planning, `AppKit/scripts/audit-desktop-imports.sh` intersects
 Dock and Finder undefined names with staged AppKit exports, then checks the
 currently available repository framework build. The 2026-12-30 snapshot had
 zero Dock overlaps and 79 Finder overlaps; one was direct, none were supplied
-by an inspected reexport, and 78 were absent. The artifact predates the latest
-source changes and the report is a name-only static audit, not a target-binding
-or runtime result. Dock's staged executable does not directly load AppKit.
+by an inspected reexport, and 78 were absent. The refreshed local report after
+the current partial-framework build has zero Dock overlaps and 79 Finder
+overlaps: 16 direct exports, eight names through inspected reexports, and 55
+still absent. The report is a name-only static audit, not a target-binding or
+runtime result. Dock's staged executable does not directly load AppKit.
 Name overlap does not inventory selectors or dynamic lookup, so neither result
 demonstrates desktop compatibility.
 
@@ -124,12 +129,23 @@ reexport closure, while preserving the console summary. Keep the report under
 `temp/`; it is a local snapshot of the staged binaries, not a checked-in ABI
 baseline.
 
-The latest available Finder report has 78 unresolved names. Two are
-`NSAccessibilityGroupRole` and `NSAccessibilityImageRole`; this pass adds them
-as `NSString * const` exports with canonical role-string values. The
-cross-link fixture and export/import checks are wired into
-`AppKit/scripts/build-responder.sh`. The report predates these source changes,
-so the rebuilt audit must confirm the resulting count. These constants do not
+The refreshed report resolves `NSAccessibilityGroupRole`,
+`NSAccessibilityImageRole`, and both `NSAccessibilityElement` class symbols as
+direct exports. `NSAccessibilityElement` implements the selected factory and
+role/frame/label/title/weak-parent accessors. Tahoe metadata reports the class
+at eight bytes with no ivars; associated objects hold values and a weak-to-weak
+`NSMapTable` holds parent links. All 11 selected method encodings match the
+Tahoe schema 9 inventory. This covers only the selected accessor surface, not
+the full `NSAccessibility` protocol or its runtime bridge. The reexport audit
+uses the cached Tahoe UIFoundation input, not an open target-compatible
+UIFoundation build.
+
+The latest refreshed Finder report has 79 overlapping imports, 16 direct
+exports, eight names through inspected reexports, and 55 still absent. The
+accessibility role constants and `NSAccessibilityElement` class now resolve
+as direct exports. Cross-link fixtures and export/import checks are wired into
+`AppKit/scripts/build-responder.sh`. These exports reduce the import gap but
+do not establish selector behavior or a visible desktop.
 implement accessibility element behavior. `ipsw dyld symaddr` and the
 extracted Tahoe AppKit export table both confirm the two symbol names.
 

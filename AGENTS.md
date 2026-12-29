@@ -34,6 +34,9 @@
 - For ABI and first-window work, separate static export/type evidence from
   runtime behavior; do not boot another guest until framework code and the
   desktop import surface are ready for the full acceptance run.
+- For each ABI pass, record the evidence source and the exact target artifact
+  used by each static comparison; never label reference-only or stale-stage
+  matches as repository runtime compatibility.
 - During an active ABI and first-window pass, advance at least five concise
   `todo.md` items and make a signed partial commit with gathered evidence.
 - Don't update this file unless user explicitly asks to.

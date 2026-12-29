@@ -166,7 +166,10 @@
 - [ ] Verify bitmap presentation on the live server
 - [x] Inventory staged Dock and Finder AppKit-name overlap
 - [x] Add public NSAccessibilityGroupRole and NSAccessibilityImageRole constants
-- [ ] Rebuild and re-audit Finder after adding accessibility role constants
+- [x] Implement NSAccessibilityElement role, frame, label, title, and weak-parent slice
+- [x] Cross-build and link the NSAccessibilityElement fixture
+- [x] Compare 11 selected NSAccessibilityElement raw ABI declarations
+- [x] Rebuild and re-audit Finder after adding accessibility support
 - [ ] Implement Finder's required AppKit classes and selectors
 - [ ] Guest-test application loop and server event delivery
 - [ ] Integrate standalone responder behavior with a repo-owned window
@@ -175,9 +178,11 @@
 - [ ] Verify framework loading and first-window behavior in a pearOS guest
 - [x] Add NSView.window ownership resolution through the view hierarchy
 - [x] Detach and clear content-view responder links on replacement
-- [x] Expand the raw first-window selector slice to 64 entries
+- [x] Expand the raw first-window selector slice to 77 entries
 - [x] Confirm Tahoe NSView.window declaration with ipsw class-dump
-- [x] Compare cached partial framework against 64 selected raw encodings
+- [x] Compare staged sibling framework against 77 selected raw encodings
+- [x] Cross-build and link accessibility and first-window ABI fixtures with the macOS SDK
+- [x] Refresh Finder import report after accessibility additions
 - [x] Classify desktop import overlap as direct, reexported, or missing
 - [x] Write a deterministic Dock/Finder import classification report
 - [x] Add a platform-neutral transactional window move operation
@@ -188,6 +193,9 @@
 - [x] Add reversible host-tested window screen geometry transforms
 - [x] Verify Tahoe NSWindow screen conversion signatures with ipsw
 - [x] Add cross-window ownership transfer assertions to the first-window fixture
+- [x] Service Foundation run-loop timers in NSApplication.run
+- [x] Add NSApplication finishLaunching and isRunning ABI methods
+- [ ] Cross-build and verify Foundation timer delivery in a guest fixture
 - [ ] Cross-build the updated view ownership fixture with the PureDarwin SDK
 - [ ] Cross-build the NSWindow frame movement fixture with the PureDarwin SDK
 - [ ] Host-test content-view replacement and cross-window reparenting

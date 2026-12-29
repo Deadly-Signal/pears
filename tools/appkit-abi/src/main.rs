@@ -11,7 +11,7 @@ use std::{
     process::ExitCode,
 };
 
-const CLASSES: [&str; 7] = [
+const CLASSES: [&str; 8] = [
     "NSApplication",
     "NSResponder",
     "NSWindow",
@@ -19,6 +19,7 @@ const CLASSES: [&str; 7] = [
     "NSEvent",
     "NSGraphicsContext",
     "NSColor",
+    "NSAccessibilityElement",
 ];
 
 fn field<'a>(value: &'a Value, key: &str) -> Result<&'a Value, String> {

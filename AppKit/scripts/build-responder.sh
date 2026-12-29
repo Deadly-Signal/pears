@@ -52,6 +52,7 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$cc" "${compile[@]}" -c "$root/src/NSColor.m" -o "$out/NSColor.o"
 "$cc" "${compile[@]}" -c "$root/src/NSApplication.m" -o "$out/NSApplication.o"
 "$cc" "${compile[@]}" -c "$root/src/NSAccessibility.m" -o "$out/NSAccessibility.o"
+"$cc" "${compile[@]}" -c "$root/src/NSAccessibilityElement.m" -o "$out/NSAccessibilityElement.o"
 "$cc" "${compile[@]}" -c "$root/src/window/window_events.m" -o "$out/window_events.o"
 "$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/window/view_render.m" -o "$out/view_render.o"
 "$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
@@ -87,7 +88,7 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$ld" "${link[@]}" -dylib -install_name /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit \
     -compatibility_version 45.0.0 -current_version 2685.70.102 \
     -reexport_framework UIFoundation \
-    "$out/NSResponder.o" "$out/NSEvent.o" "$out/NSView.o" "$out/NSWindow.o" "$out/NSGraphicsContext.o" "$out/NSColor.o" "$out/NSApplication.o" "$out/NSAccessibility.o" "$out/window_events.o" \
+    "$out/NSResponder.o" "$out/NSEvent.o" "$out/NSView.o" "$out/NSWindow.o" "$out/NSGraphicsContext.o" "$out/NSColor.o" "$out/NSApplication.o" "$out/NSAccessibility.o" "$out/NSAccessibilityElement.o" "$out/window_events.o" \
     "$out/window_backend.o" "$out/responder_transition.o" "$out/key_dispatch.o" "$out/event_router.o" "$out/window_transport.o" "$out/ws_window_backend.o" "$out/ws_transport.o" \
     "$out/event_geometry.o" "$out/window_geometry.o" "$out/bitmap_draw.o" "$out/view_draw.o" "$out/view_coordinates.o" "$out/view_render.o" "$out/skylight_backend.o" "$skylight/SkyLight" "$stage/usr/lib/libCoreGraphics.dylib" -o "$binary"
 "$host_cc" -std=c11 -O2 -Wall -Wextra -Werror \
@@ -118,6 +119,12 @@ grep -Fq '_NSAccessibilityGroupRole' <<< "$symbols"
 grep -Fq '_NSAccessibilityImageRole' <<< "$symbols"
 "$objdump" --macho --dylibs-used "$out/pears-accessibility-roles" |
     grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
+"$cc" "${compile[@]}" -c "$root/tests/accessibility_element.m" -o "$out/accessibility_element.o"
+"$ld" "${link[@]}" "$out/accessibility_element.o" "$binary" \
+    -o "$out/pears-accessibility-element"
+"$objdump" --macho --dylibs-used "$out/pears-accessibility-element" |
+    grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
 printf 'Standalone responder fixture: %s/pears-responder\n' "$out"
 printf 'UIFoundation reexport fixture: %s/pears-uifoundation-font-lookup\n' "$out"
 printf 'Accessibility role ABI fixture: %s/pears-accessibility-roles\n' "$out"
+printf 'Accessibility element ABI fixture: %s/pears-accessibility-element\n' "$out"

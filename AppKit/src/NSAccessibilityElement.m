@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: MIT
+#import <AppKit/NSAccessibilityElement.h>
+#import <Foundation/NSMapTable.h>
+#import <Foundation/NSValue.h>
+#import <objc/runtime.h>
+
+// Tahoe's NSAccessibilityElement has no instance ivars; associated values keep
+// this selected API slice from changing its eight-byte instance layout.
+static char PearsAccessibilityRoleKey;
+static char PearsAccessibilityFrameKey;
+static char PearsAccessibilityLabelKey;
+static char PearsAccessibilityTitleKey;
+static NSMapTable *PearsAccessibilityParents;
+
+static id PearsAccessibilityParent(id element)
+{
+    @synchronized ([NSAccessibilityElement class]) {
+        if (PearsAccessibilityParents == nil)
+            PearsAccessibilityParents = [NSMapTable weakToWeakObjectsMapTable];
+        return [PearsAccessibilityParents objectForKey:element];
+    }
+}
+
+static void PearsSetAccessibilityParent(id element, id parent)
+{
+    @synchronized ([NSAccessibilityElement class]) {
+        if (PearsAccessibilityParents == nil)
+            PearsAccessibilityParents = [NSMapTable weakToWeakObjectsMapTable];
+        if (parent == nil)
+            [PearsAccessibilityParents removeObjectForKey:element];
+        else
+            [PearsAccessibilityParents setObject:parent forKey:element];
+    }
+}
+
+@implementation NSAccessibilityElement
+
++ (instancetype)accessibilityElementWithRole:(NSAccessibilityRole)role
+                                       frame:(NSRect)frame
+                                       label:(NSString *)label
+                                      parent:(id)parent
+{
+    NSAccessibilityElement *element = [[self alloc] init];
+    element.accessibilityRole = role;
+    element.accessibilityFrame = frame;
+    element.accessibilityLabel = label;
+    element.accessibilityParent = parent;
+    return element;
+}
+
+- (NSAccessibilityRole)accessibilityRole
+{
+    return objc_getAssociatedObject(self, &PearsAccessibilityRoleKey);
+}
+
+- (void)setAccessibilityRole:(NSAccessibilityRole)role
+{
+    objc_setAssociatedObject(self, &PearsAccessibilityRoleKey, role,
+                             OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
+
+- (NSRect)accessibilityFrame
+{
+    NSRect frame = NSZeroRect;
+    NSValue *value = objc_getAssociatedObject(self, &PearsAccessibilityFrameKey);
+    if (value != nil)
+        [value getValue:&frame];
+    return frame;
+}
+
+- (void)setAccessibilityFrame:(NSRect)frame
+{
+    NSValue *value = [NSValue valueWithBytes:&frame objCType:@encode(NSRect)];
+    objc_setAssociatedObject(self, &PearsAccessibilityFrameKey, value,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (NSString *)accessibilityLabel
+{
+    return objc_getAssociatedObject(self, &PearsAccessibilityLabelKey);
+}
+
+- (void)setAccessibilityLabel:(NSString *)label
+{
+    objc_setAssociatedObject(self, &PearsAccessibilityLabelKey, label,
+                             OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
+
+- (NSString *)accessibilityTitle
+{
+    return objc_getAssociatedObject(self, &PearsAccessibilityTitleKey);
+}
+
+- (void)setAccessibilityTitle:(NSString *)title
+{
+    objc_setAssociatedObject(self, &PearsAccessibilityTitleKey, title,
+                             OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
+
+- (id)accessibilityParent
+{
+    return PearsAccessibilityParent(self);
+}
+
+- (void)setAccessibilityParent:(id)parent
+{
+    PearsSetAccessibilityParent(self, parent);
+}
+
+@end
