@@ -298,6 +298,11 @@ encodings match (two generated destructors are excluded), and Finder overlap is
 66 direct, 8 reexported, and 5 missing. Drag sessions, rendered images, and
 transport remain unimplemented.
 
+The subsequent `NSText` slice preserves the Tahoe `_ivars` pointer at `0x218`
+and implements string/selection editing plus text-state properties. Its 47
+selected methods match Tahoe, and Finder overlap is 67 direct, 8 reexported,
+and 4 missing. It is still not a TextKit or text-rendering implementation.
+
 ## Build and track from the repository root
 
 ```sh

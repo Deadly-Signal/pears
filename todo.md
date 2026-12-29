@@ -555,6 +555,28 @@
 - [x] Inspect dragging selectors with rizin
 - [x] Document missing drag transport and rendering behavior
 - [x] Update AppKit source LOC to 9,988
+- [x] Inspect Tahoe NSText layout and selectors with ipsw
+- [x] Preserve NSText's only declared ivar at offset 0x218
+- [x] Store NSText implementation state out of line without ABI ivars
+- [x] Implement copied string replacement and empty-string normalization
+- [x] Implement selected-range clamping against UTF-16 string length
+- [x] Implement bounded character replacement and post-edit selection
+- [x] Implement editable, selectable, rich-text, and field-editor flags
+- [x] Implement import-graphics, font-panel, and background-drawing flags
+- [x] Implement weak delegate storage without retaining the delegate
+- [x] Implement text/background color and font state
+- [x] Implement alignment and base writing-direction state
+- [x] Implement minimum and maximum text size state
+- [x] Implement selection deletion when editable
+- [x] Add a focused NSText string and selection fixture
+- [x] Integrate NSText source and fixture into AppKit cross-build
+- [x] Verify NSText storage offset with repository ipsw dump
+- [x] Verify 47 NSText method encodings against Tahoe schema 9
+- [x] Refresh exact-artifact first-window comparison to 101/101
+- [x] Refresh Finder import classification to 67/8/4
+- [x] Inspect replacement method with rizin
+- [x] Document missing TextKit, layout, and drawing behavior
+- [x] Update AppKit source LOC to 10,249
 - [x] Inspect Tahoe NSTabViewController layout and selectors with ipsw
 - [x] Preserve tab-controller fields through selection flags at 0x88
 - [x] Implement tab-controller dictionary state without adding ABI ivars

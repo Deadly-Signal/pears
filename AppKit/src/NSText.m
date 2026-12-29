@@ -1,0 +1,212 @@
+// SPDX-License-Identifier: MIT
+#import <AppKit/NSText.h>
+#import <Foundation/NSMutableDictionary.h>
+#import <Foundation/NSNumber.h>
+
+static NSString * const NSTextStringKey = @"string";
+static NSString * const NSTextDelegateKey = @"delegate";
+static NSString * const NSTextEditableKey = @"editable";
+static NSString * const NSTextSelectableKey = @"selectable";
+static NSString * const NSTextRichTextKey = @"richText";
+static NSString * const NSTextImportsGraphicsKey = @"importsGraphics";
+static NSString * const NSTextFieldEditorKey = @"fieldEditor";
+static NSString * const NSTextUsesFontPanelKey = @"usesFontPanel";
+static NSString * const NSTextDrawsBackgroundKey = @"drawsBackground";
+static NSString * const NSTextBackgroundColorKey = @"backgroundColor";
+static NSString * const NSTextSelectedRangeKey = @"selectedRange";
+static NSString * const NSTextFontKey = @"font";
+static NSString * const NSTextTextColorKey = @"textColor";
+static NSString * const NSTextAlignmentKey = @"alignment";
+static NSString * const NSTextWritingDirectionKey = @"writingDirection";
+static NSString * const NSTextMaxSizeKey = @"maxSize";
+static NSString * const NSTextMinSizeKey = @"minSize";
+static NSString * const NSTextHorizontallyResizableKey = @"horizontallyResizable";
+static NSString * const NSTextVerticallyResizableKey = @"verticallyResizable";
+
+@interface NSTextWeakReference : NSObject {
+@public
+    __weak id value;
+}
+@end
+
+@implementation NSTextWeakReference
+@end
+
+@implementation NSText
+
+- (instancetype)initWithFrame:(NSRect)frame
+{
+    self = [super initWithFrame:frame];
+    if (self != nil) {
+        _ivars = [[NSMutableDictionary alloc] init];
+        NSMutableDictionary *state = _ivars;
+        state[NSTextStringKey] = @"";
+        state[NSTextEditableKey] = @NO;
+        state[NSTextSelectableKey] = @YES;
+        state[NSTextRichTextKey] = @YES;
+        state[NSTextImportsGraphicsKey] = @NO;
+        state[NSTextFieldEditorKey] = @NO;
+        state[NSTextUsesFontPanelKey] = @YES;
+        state[NSTextDrawsBackgroundKey] = @NO;
+        state[NSTextAlignmentKey] = @0;
+        state[NSTextWritingDirectionKey] = @0;
+        state[NSTextSelectedRangeKey] = NSStringFromRange(NSMakeRange(0, 0));
+        state[NSTextMaxSizeKey] = NSStringFromSize(NSMakeSize(0.0, 0.0));
+        state[NSTextMinSizeKey] = NSStringFromSize(NSMakeSize(0.0, 0.0));
+        state[NSTextHorizontallyResizableKey] = @NO;
+        state[NSTextVerticallyResizableKey] = @NO;
+    }
+    return self;
+}
+
+- (NSString *)string { return ((NSMutableDictionary *)_ivars)[NSTextStringKey] ?: @""; }
+- (void)setString:(NSString *)string
+{
+    NSString *replacement = [string copy] ?: @"";
+    ((NSMutableDictionary *)_ivars)[NSTextStringKey] = replacement;
+    NSRange selected = self.selectedRange;
+    NSUInteger length = replacement.length;
+    if (selected.location > length)
+        selected = NSMakeRange(length, 0);
+    else if (selected.length > length - selected.location)
+        selected.length = length - selected.location;
+    self.selectedRange = selected;
+}
+
+- (id)delegate
+{
+    NSTextWeakReference *reference =
+        ((NSMutableDictionary *)_ivars)[NSTextDelegateKey];
+    return reference->value;
+}
+- (void)setDelegate:(id)delegate
+{
+    NSTextWeakReference *reference = [[NSTextWeakReference alloc] init];
+    reference->value = delegate;
+    ((NSMutableDictionary *)_ivars)[NSTextDelegateKey] = reference;
+}
+
+#define TEXT_BOOL_ACCESSORS(getter, setter, key) \
+- (BOOL)getter { return [((NSMutableDictionary *)_ivars)[key] boolValue]; } \
+- (void)setter:(BOOL)value { ((NSMutableDictionary *)_ivars)[key] = @(value); }
+
+TEXT_BOOL_ACCESSORS(isEditable, setEditable, NSTextEditableKey)
+TEXT_BOOL_ACCESSORS(isSelectable, setSelectable, NSTextSelectableKey)
+TEXT_BOOL_ACCESSORS(isRichText, setRichText, NSTextRichTextKey)
+TEXT_BOOL_ACCESSORS(importsGraphics, setImportsGraphics, NSTextImportsGraphicsKey)
+TEXT_BOOL_ACCESSORS(isFieldEditor, setFieldEditor, NSTextFieldEditorKey)
+TEXT_BOOL_ACCESSORS(usesFontPanel, setUsesFontPanel, NSTextUsesFontPanelKey)
+TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKey)
+TEXT_BOOL_ACCESSORS(isHorizontallyResizable, setHorizontallyResizable,
+    NSTextHorizontallyResizableKey)
+TEXT_BOOL_ACCESSORS(isVerticallyResizable, setVerticallyResizable,
+    NSTextVerticallyResizableKey)
+
+- (NSColor *)backgroundColor { return ((NSMutableDictionary *)_ivars)[NSTextBackgroundColorKey]; }
+- (void)setBackgroundColor:(NSColor *)color
+{
+    if (color != nil)
+        ((NSMutableDictionary *)_ivars)[NSTextBackgroundColorKey] = [color copy];
+    else
+        [(NSMutableDictionary *)_ivars removeObjectForKey:NSTextBackgroundColorKey];
+}
+
+- (BOOL)isRulerVisible
+{
+    // TODO: Provide an NSRulerView-backed implementation.
+    return NO;
+}
+
+- (NSRange)selectedRange
+{
+    NSString *encoded = ((NSMutableDictionary *)_ivars)[NSTextSelectedRangeKey];
+    return encoded == nil ? NSMakeRange(0, 0) : NSRangeFromString(encoded);
+}
+- (void)setSelectedRange:(NSRange)range
+{
+    NSUInteger length = self.string.length;
+    if (range.location > length)
+        range = NSMakeRange(length, 0);
+    else if (range.length > length - range.location)
+        range.length = length - range.location;
+    ((NSMutableDictionary *)_ivars)[NSTextSelectedRangeKey] = NSStringFromRange(range);
+}
+
+- (NSFont *)font { return ((NSMutableDictionary *)_ivars)[NSTextFontKey]; }
+- (void)setFont:(NSFont *)font { ((NSMutableDictionary *)_ivars)[NSTextFontKey] = font; }
+- (NSColor *)textColor { return ((NSMutableDictionary *)_ivars)[NSTextTextColorKey]; }
+- (void)setTextColor:(NSColor *)color
+{
+    if (color != nil)
+        ((NSMutableDictionary *)_ivars)[NSTextTextColorKey] = [color copy];
+    else
+        [(NSMutableDictionary *)_ivars removeObjectForKey:NSTextTextColorKey];
+}
+
+- (long long)alignment { return [((NSMutableDictionary *)_ivars)[NSTextAlignmentKey] longLongValue]; }
+- (void)setAlignment:(long long)value { ((NSMutableDictionary *)_ivars)[NSTextAlignmentKey] = @(value); }
+- (long long)baseWritingDirection
+{
+    return [((NSMutableDictionary *)_ivars)[NSTextWritingDirectionKey] longLongValue];
+}
+- (void)setBaseWritingDirection:(long long)value
+{
+    ((NSMutableDictionary *)_ivars)[NSTextWritingDirectionKey] = @(value);
+}
+
+- (NSSize)maxSize
+{
+    NSString *encoded = ((NSMutableDictionary *)_ivars)[NSTextMaxSizeKey];
+    return encoded == nil ? NSMakeSize(0.0, 0.0) : NSSizeFromString(encoded);
+}
+- (void)setMaxSize:(NSSize)value
+{
+    ((NSMutableDictionary *)_ivars)[NSTextMaxSizeKey] = NSStringFromSize(value);
+}
+- (NSSize)minSize
+{
+    NSString *encoded = ((NSMutableDictionary *)_ivars)[NSTextMinSizeKey];
+    return encoded == nil ? NSMakeSize(0.0, 0.0) : NSSizeFromString(encoded);
+}
+- (void)setMinSize:(NSSize)value
+{
+    ((NSMutableDictionary *)_ivars)[NSTextMinSizeKey] = NSStringFromSize(value);
+}
+
+- (void)replaceCharactersInRange:(NSRange)range withString:(NSString *)replacement
+{
+    NSString *text = self.string;
+    NSUInteger length = text.length;
+    if (range.location > length)
+        return;
+    if (range.length > length - range.location)
+        range.length = length - range.location;
+    NSMutableString *updated = [text mutableCopy];
+    [updated replaceCharactersInRange:range withString:replacement ?: @""];
+    self.string = updated;
+    self.selectedRange = NSMakeRange(range.location + (replacement ?: @"").length, 0);
+}
+
+- (NSString *)RTFFromRange:(NSRange)range
+{
+    (void)range;
+    // TODO: Export rich text once attributed-string and RTF support is present.
+    return nil;
+}
+- (NSString *)RTFDFromRange:(NSRange)range
+{
+    (void)range;
+    // TODO: Export rich text with attachments once attachment storage exists.
+    return nil;
+}
+- (void)changeSpelling:(id)sender { (void)sender; }
+- (void)ignoreSpelling:(id)sender { (void)sender; }
+- (void)delete:(id)sender
+{
+    (void)sender;
+    if (self.isEditable && self.selectedRange.length != 0)
+        [self replaceCharactersInRange:self.selectedRange withString:@""];
+}
+- (void)showGuessPanel:(id)sender { (void)sender; }
+
+@end

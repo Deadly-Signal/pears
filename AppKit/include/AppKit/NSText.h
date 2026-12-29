@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+
+#import <AppKit/NSView.h>
+#import <AppKit/NSColor.h>
+#import <Foundation/NSString.h>
+#import <Foundation/NSRange.h>
+#import <Foundation/NSGeometry.h>
+
+@class NSFont;
+@protocol NSTextDelegate;
+
+@interface NSText : NSView {
+@private
+    id _ivars;
+}
+
+@property (nonatomic, copy) NSString *string;
+@property (nonatomic, weak) id<NSTextDelegate> delegate;
+@property (nonatomic, getter=isEditable) BOOL editable;
+@property (nonatomic, getter=isSelectable) BOOL selectable;
+@property (nonatomic, getter=isRichText) BOOL richText;
+@property (nonatomic) BOOL importsGraphics;
+@property (nonatomic, getter=isFieldEditor) BOOL fieldEditor;
+@property (nonatomic) BOOL usesFontPanel;
+@property (nonatomic) BOOL drawsBackground;
+@property (nonatomic, copy) NSColor *backgroundColor;
+@property (nonatomic, readonly, getter=isRulerVisible) BOOL rulerVisible;
+@property (nonatomic) NSRange selectedRange;
+@property (nonatomic, retain) NSFont *font;
+@property (nonatomic, copy) NSColor *textColor;
+@property (nonatomic) long long alignment;
+@property (nonatomic) long long baseWritingDirection;
+@property (nonatomic) NSSize maxSize;
+@property (nonatomic) NSSize minSize;
+@property (nonatomic, getter=isHorizontallyResizable) BOOL horizontallyResizable;
+@property (nonatomic, getter=isVerticallyResizable) BOOL verticallyResizable;
+
+- (instancetype)initWithFrame:(NSRect)frame;
+- (void)replaceCharactersInRange:(NSRange)range withString:(NSString *)string;
+- (NSString *)string;
+- (void)setString:(NSString *)string;
+- (void)changeSpelling:(id)sender;
+- (void)ignoreSpelling:(id)sender;
+- (void)delete:(id)sender;
+- (void)showGuessPanel:(id)sender;
+- (NSString *)RTFFromRange:(NSRange)range;
+- (NSString *)RTFDFromRange:(NSRange)range;
+@end

@@ -476,6 +476,25 @@ This is item state only: there is no pasteboard snapshot conversion, image
 rendering, drag session, destination negotiation, or WindowServer drag
 transport. The fixture cross-links only; no guest was booted.
 
+### NSText string and selection state
+
+The exact artifact
+`AppKit/build/abi-pass-nstext/AppKit.framework/Versions/C/AppKit` has SHA-256
+`f0c9dc05421df25b13f92b8e0c8a7e69ed144967a8b78cbdbd750c35acd3d3f9`.
+Tahoe and repository `ipsw` confirm `NSText` keeps its single `_ivars` pointer
+at `0x218` after `NSView`. The implementation provides copied string state,
+bounded selected ranges, replacement/deletion, weak delegate storage, editing
+flags, colors/font/alignment/writing direction, and min/max sizing state.
+All 47 selected `NSText` method encodings match Tahoe; one additional selected
+entry is the generated destructor. The combined first-window comparison stays
+101/101 in `temp/abi-pass-nstext-raw-final/comparison.json`. Finder overlap is
+67 direct, 8 reexported, and 4 absent in
+`temp/finder-desktop-imports-nstext.tsv`.
+
+This is not TextKit: layout, glyph/line geometry, rich-text import/export,
+spelling, ruler UI, accessibility text ranges, and drawing remain incomplete.
+The text fixture cross-links only; no guest was booted.
+
 The Tahoe extracted image UUID is `54773882-E518-35C0-83BE-78779C3D0940`.
 The surveyed pearOS stage image UUID is `4C4C4445-5555-3144-A160-098B690D322D`;
 its contents and UUID can change when that sibling project is rebuilt.
