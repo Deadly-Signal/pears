@@ -489,6 +489,28 @@
 - [x] Inspect generated NSPasteboard methods with rizin
 - [x] Run host window and AppKit progress checks
 - [x] Update AppKit source LOC to 8,917
+- [x] Inspect Tahoe NSSplitViewController layout and selectors with ipsw
+- [x] Preserve split-controller superclass extent through offset 0x77
+- [x] Preserve split-controller slots at 0x78–0xa8
+- [x] Implement split-controller initialization with Tahoe superclass chain
+- [x] Implement lazy plain-view loading without claiming split layout
+- [x] Implement stable split-item list replacement and copy semantics
+- [x] Deduplicate and type-check split-item list inputs
+- [x] Implement split-item lookup by child view-controller identity
+- [x] Implement duplicate-safe split-item append
+- [x] Implement bounded split-item insertion indices
+- [x] Implement identity-based split-item removal
+- [x] Implement finite nonnegative inline-sidebar thickness state
+- [x] Implement minimum-size alias for inline sidebars
+- [x] Implement divider visibility flags
+- [x] Implement considers-window-minimum-size flag
+- [x] Add NSSplitViewController cross-link fixture
+- [x] Integrate split-controller source and fixture into build
+- [x] Verify 23 split-controller encodings against Tahoe schema 9
+- [x] Refresh first-window comparison to 101/101
+- [x] Refresh Finder imports to 64 direct, 8 reexported, and 7 missing
+- [x] Inspect split-controller methods with rizin
+- [x] Update AppKit source LOC to 9,112
 - [ ] Add real text layout/editing and visual slider implementation
 - [ ] Implement NSClipView-backed scroll geometry and input
 - [ ] Guest-run these fixtures after first-window desktop readiness

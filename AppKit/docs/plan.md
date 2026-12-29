@@ -277,6 +277,13 @@ destructor is unmatched), and Finder import overlap is 63 direct, 8 reexported, 
 missing. System clipboard transport and split-view layout/animation remain
 outside this slice.
 
+The next controller slice adds Tahoe-layout `NSSplitViewController` item
+management and bounded inline-sidebar/divider state. Its added ivars match
+through `0xa8`, and 23/24 selected encodings match (the remaining method is a
+generated destructor). Finder import overlap is 64 direct, 8 reexported, and 7
+missing. The view is currently a plain `NSView`; divider layout, real split
+view integration, child containment, overlays, and animation remain open.
+
 ## Build and track from the repository root
 
 ```sh

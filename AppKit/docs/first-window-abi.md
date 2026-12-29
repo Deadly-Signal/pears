@@ -391,6 +391,27 @@ matching Tahoe schema 9; the only unlisted method is the compiler-generated
 they were not guest-run. This remains static evidence, not runtime or
 desktop-visible compatibility.
 
+### Split-view controller item management
+
+The rebuilt artifact
+`AppKit/build/abi-pass-splitcontroller/AppKit.framework/Versions/C/AppKit`
+has SHA-256
+`474952795ab9c7c804a48f316062176aa80bd3ab544a4550cb8beda1fea6c781`.
+Tahoe and repository `ipsw` dumps agree on `NSSplitViewController`'s inherited
+base extent and added slots at `0x78`–`0xa8`, including the five-bit flag word.
+The implementation provides validated item-list replacement, stable lookup by
+view controller, duplicate-safe add/insert/remove, bounded inline-sidebar size,
+and divider/window-minimum state. Its fixture cross-links and verifies the
+state model. Of 24 selected methods, 23 encodings match Tahoe; the extra is a
+compiler-generated destructor. The combined first-window methods remain
+101/101, and Finder overlap is 64 direct, 8 reexported, and 7 missing in
+`temp/finder-desktop-imports-splitcontroller.tsv`.
+
+This is not full split-view behavior: `loadView` creates a plain `NSView`,
+the `NSSplitView` property is only stored, child-controller containment is not
+synchronized, and divider layout, resize constraints, overlay, edge reveal,
+and animation are not implemented. No guest was booted.
+
 The Tahoe extracted image UUID is `54773882-E518-35C0-83BE-78779C3D0940`.
 The surveyed pearOS stage image UUID is `4C4C4445-5555-3144-A160-098B690D322D`;
 its contents and UUID can change when that sibling project is rebuilt.
