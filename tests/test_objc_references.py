@@ -3,6 +3,8 @@
 
 from collections import Counter
 import os
+import json
+import struct
 from pathlib import Path
 import sys
 import unittest
@@ -12,9 +14,40 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools/objc-list"))
 from cache import CacheSet
 from macho import MachO
 from objc_references import references
+from number_literals import numbers
+from stub_survey import cache_sections, image_paths
 
 
 class ReferenceTests(unittest.TestCase):
+    def test_constant_storage_and_bad_class(self):
+        image = Mock()
+        image.sections = {("__DATA", "__objc_floatobj"): (16, 32)}
+        image.read.side_effect = [struct.pack("<QI4x", isa, 0x7fc00001) for isa in (64, 0)]
+        cache = Mock()
+        cache.pointer.side_effect = [256, 512]
+        cache.string.return_value = "NSConstantFloatNumber"
+        rows = list(numbers(image, cache))
+        json.dumps(rows, allow_nan=False)
+        self.assertEqual(rows[0]["value"], "nan")
+        self.assertIn("0100c07f", rows[0]["raw_hex"])
+        self.assertIn("error", rows[1])
+        image.sections = {("__DATA", "__objc_intobj"): (16, 23)}
+        with self.assertRaisesRegex(ValueError, "size"):
+            list(numbers(image, cache))
+
+    @unittest.skipUnless(os.getenv("OBJC_TEST_CACHE") and os.getenv("OBJC_TEST_IM_IMAGE"),
+                         "set Tahoe cache and IMFoundation image")
+    def test_class_reference_and_section_survey(self):
+        image = MachO(Path(os.environ["OBJC_TEST_IM_IMAGE"]).read_bytes())
+        with CacheSet(os.environ["OBJC_TEST_CACHE"]) as cache:
+            counts = Counter(name for header in image_paths(cache)
+                             for _, name, _, _ in cache_sections(cache, header))
+            rows = [r for r in references(image, cache) if r["reference_kind"] == "class"]
+        self.assertEqual(counts[b"__objc_classrefs"], 52)
+        self.assertEqual(counts[b"__objc_intobj"], 1115)
+        self.assertEqual([(r["slot_address"], r["name"]) for r in rows],
+                         [("0x7ff842295860", "NSException")])
+
     def test_duplicates_null_and_bad_target(self):
         image = Mock()
         image.sections = {("__DATA", "__objc_classrefs"): (16, 32)}
@@ -34,6 +67,13 @@ class ReferenceTests(unittest.TestCase):
         image = MachO(Path(os.environ["OBJC_TEST_IMAGE"]).read_bytes())
         counts = Counter()
         with CacheSet(os.environ["OBJC_TEST_CACHE"]) as cache:
+            literals = list(numbers(image, cache))
+            self.assertEqual(Counter(r["class_name"] for r in literals),
+                             {"NSConstantIntegerNumber": 483, "NSConstantDoubleNumber": 65,
+                              "NSConstantFloatNumber": 2})
+            self.assertEqual((literals[0]["encoding"], literals[0]["signed_storage"]), ("I", 3))
+            self.assertTrue(any(r.get("value") == "nan" for r in literals))
+            json.dumps(literals, allow_nan=False)
             for row in references(image, cache):
                 self.assertTrue(row["name"], row)
                 counts[row["reference_kind"]] += 1

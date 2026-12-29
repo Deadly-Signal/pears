@@ -499,7 +499,20 @@ do not imply adoption. Class-filtered scans omit image-wide references.
 On Tahoe 25G229, all 41,601 selector, 2,037 super and 232 protocol slots in
 AppKit resolved, as did 8,157, 609 and 39 respectively in Foundation
 (41.02 s combined, 88,460 KiB). Neither image had a class-reference section;
-that path has synthetic coverage.
+IMFoundation's `0x7ff842295860` slot resolves to `NSException`. Set
+`OBJC_TEST_IM_IMAGE` to its extracted image alongside `OBJC_TEST_CACHE`
+to check the slot and repeat the section survey.
+
+Schema 7 adds image-wide `number` records. Foundation's class ivars confirm
+integer encoding and signed storage at offsets 8 and 16, and float/double
+values at offset 8. Check the class via the cache before interpreting bytes.
+Retain the encoding separately because signed storage can box unsigned types.
+Raw hex preserves padding and NaN payloads; nonfinite values use strings.
+AppKit decoded 483 integers, 65 doubles and two floats; Foundation decoded
+198 integers. The 3,625-header survey found 52 class-reference sections and
+1,115 integer, 429 double and 137 float sections. These are section counts,
+not a validation of every literal. Remaining sections include `__objc_arrayobj`
+(874), `__objc_dictobj` (588), `__objc_dataobj` (4) and `__objc_dateobj` (1).
 
 The JSON Lines stream has a schema/version header (schema 5 adds static class
 ivar layouts; schema 4 adds context-status

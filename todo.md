@@ -9,7 +9,9 @@
 - [x] Inventory extracted Objective-C classes, metaclasses and ivars
 - [x] Preserve non-lazy class slots and discover class/protocol lists across data segments
 - [x] Inventory selector, class, super and protocol reference slots
-- [ ] Verify class-reference slots in a real image
+- [x] Verify IMFoundation class-reference slot
+- [x] Decode static integer, double and float objects
+- [ ] Decode array, dictionary, data and date objects
 - [x] Decode Objective-C method lists across subcaches
 - [x] Map Objective-C header-info image indices across subcaches
 - [x] Decode Objective-C protocols and properties across subcaches

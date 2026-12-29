@@ -13,14 +13,13 @@ from images import image_paths
 from swift_stub import descriptor_details
 
 
-def stub_slots(cache, header):
-    """Find stub-list section slots in one cache image's Mach-O load commands."""
+def cache_sections(cache, header):
+    """Yield segment, section, address and length from bounded load commands."""
     magic, _, _, _, commands, command_bytes, _, _ = cache.unpack("<IiiIIIII", header)
     if magic != 0xfeedfacf:
         raise ValueError("expected 64-bit little-endian Mach-O")
     data = cache.read(header + 32, command_bytes)
     offset = 0
-    slots = []
     for _ in range(commands):
         if offset + 8 > len(data):
             raise ValueError("truncated load command")
@@ -37,14 +36,21 @@ def stub_slots(cache, header):
                 section = offset + 72 + index * 80
                 name = data[section:section + 16].split(b"\0", 1)[0]
                 segment = data[section + 16:section + 32].split(b"\0", 1)[0]
-                if name != b"__objc_stublist" or not segment.startswith(b"__DATA"):
-                    continue
                 address, length = struct.unpack_from("<QQ", data, section + 32)
-                if length % 8:
-                    raise ValueError("invalid stub-list section size")
-                cache.read(address, length)
-                slots.extend(range(address, address + length, 8))
+                yield segment, name, address, length
         offset += size
+
+
+def stub_slots(cache, header):
+    """Find stub-list section slots in one cache image."""
+    slots = []
+    for segment, name, address, length in cache_sections(cache, header):
+        if name != b"__objc_stublist" or not segment.startswith(b"__DATA"):
+            continue
+        if length % 8:
+            raise ValueError("invalid stub-list section size")
+        cache.read(address, length)
+        slots.extend(range(address, address + length, 8))
     return slots
 
 

@@ -21,7 +21,8 @@ services for pearOS, targeting x86-64.
 |-----------|--------|
 | Image extraction tooling | `██████████` 100% (apfs-fuse mount + dsc-extract verified) |
 | AppKit extraction | `██████████` 100% (standalone Mach-O verified with llvm + borer) |
-| Objective-C metadata | `████░░░░░░` 40% estimated (unified inventory, non-lazy class slots, method/property encodings, ivar layouts, Swift stubs and contexts; other formats pending) |
+| Objective-C metadata | `████░░░░░░` 40% estimated (schema 7: references, number literals, non-lazy classes, method/property encodings, ivar layouts and Swift contexts; other formats pending) |
+| Tahoe AppKit number literals | `██████████` 100% of 550 observed integer, double and float records decoded |
 | AppKit framework | `░░░░░░░░░░` 0% |
 
 ## Image
