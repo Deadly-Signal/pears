@@ -412,6 +412,29 @@ the `NSSplitView` property is only stored, child-controller containment is not
 synchronized, and divider layout, resize constraints, overlay, edge reveal,
 and animation are not implemented. No guest was booted.
 
+### Split-view geometry and controller integration
+
+The current artifact
+`AppKit/build/abi-pass-splitview/AppKit.framework/Versions/C/AppKit` has
+SHA-256
+`9d4a3c9a6f88881d13607cfe3fd7df48affe5fd96992f974d541517644e0e9fd`.
+Tahoe `ipsw` confirms `NSSplitView` begins after the `NSView` extent at
+`0x218`, with arranged subviews at `0x280`, sidebar minimum at `0x2d0`, and
+its 39-bit state word at `0x320`; the repository dump has matching offsets.
+The implementation now provides arranged-subview bookkeeping, orientation,
+thin/thick/pane-splitter divider thickness, equal pane allocation on layout and
+resize, and bounded divider repositioning. `NSSplitViewController` creates the
+split-view as its loaded view and synchronizes item view insertion/removal.
+All 30 selected `NSSplitView` method encodings match Tahoe; the combined
+first-window slice remains 101/101. Finder classification remains 64 direct,
+8 reexported, and 7 absent in
+`temp/finder-desktop-imports-splitview.tsv`.
+
+This geometry is deliberately partial: it does not honor delegate sizing
+priorities, min/max pane constraints, collapsed or overlaid items, autosave,
+live-resize behavior, drag tracking, accessibility splitters, or actual divider
+drawing. The fixtures cross-link only and no guest was booted.
+
 The Tahoe extracted image UUID is `54773882-E518-35C0-83BE-78779C3D0940`.
 The surveyed pearOS stage image UUID is `4C4C4445-5555-3144-A160-098B690D322D`;
 its contents and UUID can change when that sibling project is rebuilt.

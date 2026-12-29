@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSSplitViewController.h>
 #import <AppKit/NSSplitViewItem.h>
+#import <AppKit/NSSplitView.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSGeometry.h>
 #include <math.h>
@@ -19,8 +20,14 @@
 
 - (void)loadView
 {
-    if (self.viewIfLoaded == nil)
-        self.view = [[NSView alloc] initWithFrame:NSZeroRect];
+    if (self.viewIfLoaded != nil)
+        return;
+    NSSplitView *view = [[NSSplitView alloc] initWithFrame:NSZeroRect];
+    _splitView = view;
+    for (NSSplitViewItem *item in _splitViewItems)
+        if (item.viewController != nil)
+            [view addArrangedSubview:item.viewController.view];
+    self.view = view;
 }
 
 - (void)setView:(NSView *)newView
@@ -29,7 +36,15 @@
 }
 
 - (NSSplitView *)splitView { return _splitView; }
-- (void)setSplitView:(NSSplitView *)splitView { _splitView = splitView; }
+- (void)setSplitView:(NSSplitView *)splitView
+{
+    if (_splitView == splitView)
+        return;
+    _splitView = splitView;
+    for (NSSplitViewItem *item in _splitViewItems)
+        if (item.viewController != nil)
+            [_splitView addArrangedSubview:item.viewController.view];
+}
 
 - (NSArray *)splitViewItems
 {
@@ -49,6 +64,15 @@
         [replacement addObject:candidate];
     }
     _splitViewItems = replacement;
+    if (_splitView != nil) {
+        for (NSView *subview in _splitView.arrangedSubviews) {
+            [_splitView removeArrangedSubview:subview];
+            [subview removeFromSuperview];
+        }
+        for (NSSplitViewItem *item in replacement)
+            if (item.viewController != nil)
+                [_splitView addArrangedSubview:item.viewController.view];
+    }
     _flags.settingSplitViewItems = 0;
 }
 
@@ -78,6 +102,8 @@
     if ((unsigned long long)index > _splitViewItems.count)
         index = (long long)_splitViewItems.count;
     [_splitViewItems insertObject:item atIndex:(NSUInteger)index];
+    if (_splitView != nil && item.viewController != nil)
+        [_splitView insertArrangedSubview:item.viewController.view atIndex:index];
 }
 
 - (void)removeSplitViewItem:(NSSplitViewItem *)item
@@ -85,6 +111,11 @@
     NSUInteger index = [_splitViewItems indexOfObjectIdenticalTo:item];
     if (index != NSNotFound)
         [_splitViewItems removeObjectAtIndex:index];
+    if (_splitView != nil && item.viewController != nil) {
+        NSView *view = item.viewController.view;
+        [_splitView removeArrangedSubview:view];
+        [view removeFromSuperview];
+    }
 }
 
 - (double)minimumThicknessForInlineSidebars
@@ -146,6 +177,6 @@
     [_splitViewItems removeObjectAtIndex:(NSUInteger)index];
 }
 
-// TODO: Create/arrange NSSplitView wrappers and synchronize child-controller containment.
-// TODO: Implement divider policy, overlay, edge reveal, and window resize behavior.
+// TODO: Synchronize child-controller containment and divider policy, overlay,
+// edge reveal, and window-resize behavior with the owning window.
 @end

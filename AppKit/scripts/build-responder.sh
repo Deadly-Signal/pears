@@ -79,6 +79,7 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$cc" "${compile[@]}" -c "$root/src/NSPasteboard.m" -o "$out/NSPasteboard.o"
 "$cc" "${compile[@]}" -c "$root/src/NSSplitViewItem.m" -o "$out/NSSplitViewItem.o"
 "$cc" "${compile[@]}" -c "$root/src/NSSplitViewController.m" -o "$out/NSSplitViewController.o"
+"$cc" "${compile[@]}" -c "$root/src/NSSplitView.m" -o "$out/NSSplitView.o"
 "$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/NSImage.m" -o "$out/NSImage.o"
 "$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/NSImageView.m" -o "$out/NSImageView.o"
 "$cc" "${compile[@]}" -c "$root/src/NSBox.m" -o "$out/NSBox.o"
@@ -124,7 +125,7 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$ld" "${link[@]}" -dylib -install_name /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit \
     -compatibility_version 45.0.0 -current_version 2685.70.102 \
     -reexport_framework UIFoundation \
-        "$out/NSResponder.o" "$out/NSEvent.o" "$out/NSView.o" "$out/NSWindow.o" "$out/NSGraphicsContext.o" "$out/NSGraphics.o" "$out/NSColor.o" "$out/NSApplication.o" "$out/NSScreen.o" "$out/NSPanel.o" "$out/NSViewController.o" "$out/NSDesktopConstants.o" "$out/NSAccessibility.o" "$out/NSAccessibilityElement.o" "$out/NSControl.o" "$out/NSSegmentedControl.o" "$out/NSVisualEffectView.o" "$out/NSTableCellView.o" "$out/NSTableRowView.o" "$out/NSPopUpButton.o" "$out/NSCell.o" "$out/NSActionCell.o" "$out/NSTextFieldCell.o" "$out/NSTableHeaderCell.o" "$out/NSPasteboard.o" "$out/NSSplitViewItem.o" "$out/NSSplitViewController.o" "$out/NSButton.o" "$out/NSMenu.o" "$out/NSMenuItem.o" "$out/NSAlert.o" "$out/NSMenuToolbarItem.o" "$out/NSSearchToolbarItem.o" "$out/NSTableColumn.o" "$out/NSTabViewItem.o" "$out/NSImage.o" "$out/NSImageView.o" "$out/NSBox.o" "$out/NSColorSpace.o" "$out/NSColorWell.o" "$out/NSBezierPath.o" "$out/NSSlider.o" "$out/NSTextField.o" "$out/NSScrollView.o" "$out/NSToolbar.o" "$out/window_events.o" \
+        "$out/NSResponder.o" "$out/NSEvent.o" "$out/NSView.o" "$out/NSWindow.o" "$out/NSGraphicsContext.o" "$out/NSGraphics.o" "$out/NSColor.o" "$out/NSApplication.o" "$out/NSScreen.o" "$out/NSPanel.o" "$out/NSViewController.o" "$out/NSDesktopConstants.o" "$out/NSAccessibility.o" "$out/NSAccessibilityElement.o" "$out/NSControl.o" "$out/NSSegmentedControl.o" "$out/NSVisualEffectView.o" "$out/NSTableCellView.o" "$out/NSTableRowView.o" "$out/NSPopUpButton.o" "$out/NSCell.o" "$out/NSActionCell.o" "$out/NSTextFieldCell.o" "$out/NSTableHeaderCell.o" "$out/NSPasteboard.o" "$out/NSSplitViewItem.o" "$out/NSSplitViewController.o" "$out/NSSplitView.o" "$out/NSButton.o" "$out/NSMenu.o" "$out/NSMenuItem.o" "$out/NSAlert.o" "$out/NSMenuToolbarItem.o" "$out/NSSearchToolbarItem.o" "$out/NSTableColumn.o" "$out/NSTabViewItem.o" "$out/NSImage.o" "$out/NSImageView.o" "$out/NSBox.o" "$out/NSColorSpace.o" "$out/NSColorWell.o" "$out/NSBezierPath.o" "$out/NSSlider.o" "$out/NSTextField.o" "$out/NSScrollView.o" "$out/NSToolbar.o" "$out/window_events.o" \
     "$out/window_backend.o" "$out/responder_transition.o" "$out/key_dispatch.o" "$out/event_router.o" "$out/window_transport.o" "$out/ws_window_backend.o" "$out/ws_transport.o" \
     "$out/event_geometry.o" "$out/window_geometry.o" "$out/bitmap_draw.o" "$out/view_draw.o" "$out/view_coordinates.o" "$out/view_render.o" "$out/skylight_backend.o" "$skylight/SkyLight" "$stage/usr/lib/libCoreGraphics.dylib" -o "$binary"
 "$host_cc" -std=c11 -O2 -Wall -Wextra -Werror \
@@ -293,6 +294,11 @@ grep -Fq '_NSRectFillUsingOperation' <<< "$symbols"
     -o "$out/pears-nssplitviewcontroller"
 "$objdump" --macho --dylibs-used "$out/pears-nssplitviewcontroller" |
     grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
+"$cc" "${compile[@]}" -c "$root/tests/nssplitview.m" -o "$out/nssplitview.o"
+"$ld" "${link[@]}" "$out/nssplitview.o" "$binary" \
+    -o "$out/pears-nssplitview"
+"$objdump" --macho --dylibs-used "$out/pears-nssplitview" |
+    grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
 "$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
     -Wall -Wextra -Werror -c "$root/src/identity.c" -o "$out/identity.o"
 "$cc" "${compile[@]}" -c "$root/tests/first-window.m" -o "$out/first-window.o"
@@ -321,5 +327,6 @@ printf 'Scroll-view fixture: %s/pears-nsscrollview\n' "$out"
 printf 'Pasteboard fixture: %s/pears-nspasteboard\n' "$out"
 printf 'Split-view item fixture: %s/pears-nssplitviewitem\n' "$out"
 printf 'Split-view controller fixture: %s/pears-nssplitviewcontroller\n' "$out"
+printf 'Split-view fixture: %s/pears-nssplitview\n' "$out"
 printf 'Toolbar fixture: %s/pears-toolbar\n' "$out"
 printf 'First-window acceptance fixture: %s/pears-first-window\n' "$out"

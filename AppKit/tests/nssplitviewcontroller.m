@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // This fixture validates item/controller state, not divider layout or animation.
 #import <AppKit/NSSplitViewController.h>
+#import <AppKit/NSSplitView.h>
 #import <AppKit/NSSplitViewItem.h>
 
 int main(void)
@@ -33,5 +34,9 @@ int main(void)
             secondChild)
         return 2;
     [controller removeChildViewControllerAtIndex:0];
-    return controller.splitViewItems.count == 1 ? 0 : 3;
+    if (controller.splitViewItems.count != 1)
+        return 3;
+    [controller loadView];
+    return controller.splitView != nil &&
+        controller.splitView.arrangedSubviews.count == 1 ? 0 : 4;
 }

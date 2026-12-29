@@ -511,6 +511,30 @@
 - [x] Refresh Finder imports to 64 direct, 8 reexported, and 7 missing
 - [x] Inspect split-controller methods with rizin
 - [x] Update AppKit source LOC to 9,112
+- [x] Inspect Tahoe NSSplitView ivar layout and public selectors with ipsw
+- [x] Preserve NSSplitView subclass slots from 0x218 through the 0x320 flags
+- [x] Preserve the complete 39-bit split-view state word
+- [x] Implement vertical/horizontal orientation state
+- [x] Implement Tahoe thin, thick, and pane-splitter divider values
+- [x] Implement autosave-name copy state
+- [x] Implement weak split-view delegate storage
+- [x] Implement retained custom divider-color state
+- [x] Implement arranged-subview add, insert, remove, and replacement
+- [x] Implement arranges-all-subviews state
+- [x] Implement equal-share pane layout with divider spacing
+- [x] Re-layout arranged panes on split-view resize
+- [x] Implement divider index validation and position lookup
+- [x] Implement bounded divider movement across adjacent panes
+- [x] Integrate NSSplitView as NSSplitViewController's loaded view
+- [x] Synchronize split-item changes with arranged child views
+- [x] Add split-view geometry fixture
+- [x] Link split-view and controller fixtures against rebuilt AppKit
+- [x] Verify 30 split-view method encodings against Tahoe schema 9
+- [x] Refresh exact-artifact first-window encoding comparison to 101/101
+- [x] Refresh Finder import classification to 64/8/7
+- [x] Inspect divider reposition implementation with rizin
+- [x] Document remaining split-view sizing, drawing, and event gaps
+- [x] Update AppKit source LOC to 9,516
 - [ ] Add real text layout/editing and visual slider implementation
 - [ ] Implement NSClipView-backed scroll geometry and input
 - [ ] Guest-run these fixtures after first-window desktop readiness
