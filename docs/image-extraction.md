@@ -245,6 +245,16 @@ tool to supply symbols from other extracted cache images. Use images extracted
 from the same cache: the tool checks addresses, not the supplied image UUIDs.
 It does not discover absent symbols or infer names from nearby bytes.
 
+As a separate, symbol-independent fallback, `swift_type` may contain a
+qualified **source-level** name recovered from a Swift class context descriptor.
+It does not replace `name`, since a source name does not establish the
+Objective-C runtime name. The current x86-64 reader recognizes a specific
+initializer tail-jump and two accessor instruction sequences, verifies the
+descriptor's accessor points back to that accessor, and requires a
+non-generic class with a module parent. It never executes code. Other thunk
+patterns, generic and nested contexts, and unsupported data are left unresolved;
+a missing `swift_type` is not proof that no descriptor exists.
+
 ExtensionKit in the same build provides a real `__objc_catlist2` example:
 the stub at `0x7ffb43b37a60` has marker `1` and initializer
 `0x7ffb1315d2c0`. Its exact-address defined symbol
@@ -253,6 +263,15 @@ provides the raw name `_TtC12ExtensionKit32_EXRunningUIViewServiceExtension`.
 Borer confirmed both stub words in the extracted image. The unified inventory
 reports 33 classes, 5 categories, 40 reachable protocols, zero errors and zero
 unresolved stub names for this image.
+With symbols deliberately disabled, borer identifies initializer
+`0x7ffb1315d2c0` jumping to accessor `0x7ffb1315c170`, which references class
+descriptor `0x7ffb1317c488`. Its descriptor and module names yield
+`ExtensionKit._EXRunningUIViewServiceExtension`; this agrees with the
+independent symbol but does not establish a general mangling rule. A second
+accessor pattern recovered `GroupActivities.SystemCoordinatorHostConnection`
+and `GroupActivities.SystemCoordinatorClientConnection` from stubs at
+`0x7ffb42fd5038` and `0x7ffb42fd5a48` with symbols disabled. More thunk forms
+remain to be investigated.
 
 Build 25G229 AppKit has 68 distinct category records, with one also in the
 non-lazy list. The image reports dyld category optimization, so these cached
@@ -341,6 +360,8 @@ the specific build 25G229 image and cache, set `OBJC_TEST_CACHE` and
 `OBJC_TEST_IMAGE` to their respective paths before running the tests.
 For the ExtensionKit stub integration test, set `OBJC_TEST_CACHE` and
 `OBJC_TEST_STUB_IMAGE` to the cache and the extracted ExtensionKit image.
+Set `OBJC_TEST_GROUP_IMAGE` to the extracted GroupActivities image to test
+the second accessor form.
 On the FUSE-mounted image, the synthetic-plus-integration suite took 41.55 s
 and 62,628 KiB peak RSS; synthetic tests alone took 0.20 s and 15,816 KiB.
 Cache pages and slide tables are cached in-process; slow FUSE opens contribute
@@ -355,5 +376,11 @@ The full unified scan took 44.58 s and 76,528 KiB peak RSS and wrote 16 MiB of
 JSONL. Its synthetic and Tahoe end-to-end tests took 42.94 s and 70,944 KiB.
 The ExtensionKit category scan took 37.21 s and 13,284 KiB; its synthetic and
 Tahoe stub tests took 41.75 s and 16,752 KiB on the same FUSE mount.
+With descriptor discovery, the ExtensionKit scan took 40.79 s and 13,292 KiB;
+the symbol-enabled and symbol-disabled integration test took 36.90 s and
+16,612 KiB.
+The symbol-disabled GroupActivities category scan took 40.02 s.
+Both real-image stub integration cases plus synthetic tests took 79.48 s and
+16,864 KiB peak RSS.
 The AppKit unified scan with superclass resolution took 48.25 s and
 90,804 KiB on the same mount.

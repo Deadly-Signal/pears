@@ -12,7 +12,9 @@
 - [x] Decode Objective-C protocols and properties across subcaches
 - [x] Decode Objective-C categories across subcaches
 - [x] Resolve symbol-backed Swift-stub category target names
+- [x] Recover Swift stub descriptor names for verified x86-64 thunk
 - [ ] Improve Swift-stub names when symbols are missing
+- [ ] Investigate unrecognized Swift initializer thunk forms
 - [x] Resolve unified inventory superclass names across cached images
 - [x] Integrate Objective-C metadata into a unified inventory
 - [ ] Validate remaining Objective-C metadata formats and coverage

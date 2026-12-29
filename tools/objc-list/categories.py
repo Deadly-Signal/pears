@@ -11,6 +11,7 @@ from macho import MachO
 from metadata import hx, properties, protocols
 from methods import decode as decode_methods
 from symbols import PREFIX, class_symbols, merge_symbols
+from swift_stub import descriptor_name
 
 
 def image_info(image):
@@ -60,9 +61,11 @@ def class_reference(cache, address, kind, symbols=None):
         matches = sorted((symbols or {}).get(address, ()))
         reason = ("objc_class_symbol" if len(matches) == 1 else
                   "ambiguous_symbols" if matches else "no_matching_objc_class_symbol")
-        return {"address": hx(address), "name": matches[0][len(PREFIX):] if len(matches) == 1 else None,
+        result = {"address": hx(address), "name": matches[0][len(PREFIX):] if len(matches) == 1 else None,
                 "kind": kind, "name_resolution": reason, "symbols": matches,
                 "stub_marker": marker, "initializer_address": hx(initializer)}
+        result["swift_type"] = descriptor_name(cache, initializer)
+        return result
     data = cache.pointer(address + 32)
     # x86-64 FAST_DATA_MASK64, including the Swift flag bits.
     ro = data & 0x00007ffffffffff8

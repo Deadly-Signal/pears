@@ -16,6 +16,7 @@ from cache import CacheSet  # noqa: E402
 from categories import categories, class_reference  # noqa: E402
 from macho import MachO  # noqa: E402
 from symbols import class_symbols, merge_symbols  # noqa: E402
+from swift_stub import descriptor_name  # noqa: E402
 from test_objc_categories import category_fixture  # noqa: E402
 
 
@@ -39,6 +40,48 @@ def symbol_image():
 
 
 class StubTests(unittest.TestCase):
+    def test_descriptor_thunk_and_rejection(self):
+        class Memory:
+            def __init__(self):
+                self.data = bytearray(0x500)
+                self.data[0x10:0x18] = b"\x55\x48\x89\xe5\x31\xff\x5d\xe9"
+                struct.pack_into("<i", self.data, 0x18, 0x50 - 0x1c)
+                self.data[0x50:0x53] = b"\x48\x8d\x35"
+                self.data[0x57:0x5a] = b"\x48\x8d\x15"
+                struct.pack_into("<i", self.data, 0x5a, 0x100 - 0x5e)
+                self.data[0x5e] = 0xe9
+                struct.pack_into("<Iiii", self.data, 0x100, 16, 0x180 - 0x104,
+                                 0x200 - 0x108, 0x50 - 0x10c)
+                struct.pack_into("<Iii", self.data, 0x180, 0, 0, 0x220 - 0x188)
+                self.data[0x200:0x206] = b"Thing\0"
+                self.data[0x220:0x224] = b"Mod\0"
+            def read(self, address, size):
+                if address < 0 or address + size > len(self.data):
+                    raise ValueError("out of bounds")
+                return self.data[address:address + size]
+            def unpack(self, fmt, address):
+                return struct.unpack(fmt, self.read(address, struct.calcsize(fmt)))
+            def string(self, address):
+                return bytes(self.data[address:self.data.index(0, address)]).decode()
+            def pointer(self, address):
+                return self.unpack("<Q", address)[0]
+        memory = Memory()
+        self.assertEqual(descriptor_name(memory, 0x10)["qualified_name"], "Mod.Thing")
+        alternate = bytes.fromhex(
+            "488b05000000004885c0740331d2c3554889e5488d3500000000e8000000005dc3")
+        memory.data[0x50:0x50 + len(alternate)] = alternate
+        struct.pack_into("<i", memory.data, 0x50 + 22, 0x100 - (0x50 + 26))
+        self.assertEqual(descriptor_name(memory, 0x10)["qualified_name"], "Mod.Thing")
+        memory.data[0x50 + 10] = 0x75
+        self.assertIsNone(descriptor_name(memory, 0x10))
+        memory.data[0x50 + 10] = 0x74
+        struct.pack_into("<i", memory.data, 0x10c, 1)
+        self.assertIsNone(descriptor_name(memory, 0x10))
+        struct.pack_into("<i", memory.data, 0x10c, 0x50 - 0x10c)
+        struct.pack_into("<I", memory.data, 0x100, 16 | 0x80)
+        self.assertIsNone(descriptor_name(memory, 0x10))
+        self.assertIsNone(descriptor_name(memory, 0x400))
+
     def test_defined_symbols_only_and_merge(self):
         index = class_symbols(MachO(symbol_image()))
         self.assertEqual(index, {0x2d00: {"_OBJC_CLASS_$_StubName"},
@@ -75,12 +118,32 @@ class StubTests(unittest.TestCase):
         image = MachO(pathlib.Path(os.environ["OBJC_TEST_STUB_IMAGE"]).read_bytes())
         with CacheSet(os.environ["OBJC_TEST_CACHE"]) as cache:
             result = categories(image, cache)
+            stripped = categories(image, cache, symbols={})
         stub = next(item["class"] for item in result["categories"]
                     if item["class"]["kind"] == "swift_stub")
         self.assertEqual(stub["name"], "_TtC12ExtensionKit32_EXRunningUIViewServiceExtension")
         self.assertEqual(stub["name_resolution"], "objc_class_symbol")
         self.assertEqual(stub["address"], "0x7ffb43b37a60")
         self.assertEqual(stub["initializer_address"], "0x7ffb1315d2c0")
+        self.assertEqual(stub["swift_type"]["qualified_name"],
+                         "ExtensionKit._EXRunningUIViewServiceExtension")
+        stripped_stub = next(item["class"] for item in stripped["categories"]
+                             if item["class"]["kind"] == "swift_stub")
+        self.assertIsNone(stripped_stub["name"])
+        self.assertEqual(stripped_stub["swift_type"], stub["swift_type"])
+
+    @unittest.skipUnless(os.environ.get("OBJC_TEST_CACHE") and os.environ.get("OBJC_TEST_GROUP_IMAGE"),
+                         "set OBJC_TEST_CACHE and OBJC_TEST_GROUP_IMAGE for Tahoe integration")
+    def test_tahoe_groupactivities_without_symbols(self):
+        image = MachO(pathlib.Path(os.environ["OBJC_TEST_GROUP_IMAGE"]).read_bytes())
+        with CacheSet(os.environ["OBJC_TEST_CACHE"]) as cache:
+            result = categories(image, cache, symbols={})
+        stubs = [item["class"] for item in result["categories"]
+                 if item["class"]["kind"] == "swift_stub"]
+        self.assertEqual({stub["swift_type"]["qualified_name"] for stub in stubs}, {
+            "GroupActivities.SystemCoordinatorHostConnection",
+            "GroupActivities.SystemCoordinatorClientConnection"})
+        self.assertTrue(all(stub["name"] is None for stub in stubs))
 
 
 if __name__ == "__main__":
