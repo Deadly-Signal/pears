@@ -1,6 +1,7 @@
 # Decompile and reimplement AppKit framework 
 # Target macOS version: 26 (Tahoe) x86-64. If you don't know, webseach.
 # os.dmg: osfile/os.dmg
+# You MUST NEVER used scripted Python/sed commands to edit source files. Use your edit tool properly.
 
 - Read `README.md` and others docs.
 - Never hardcode user home dirs anywhere in the code.
@@ -45,4 +46,5 @@
 - Use PureDarwin's toolchain. Look at `~/pearOS-XNU-Edition`.
 - Make repo directory layout as organized as possible.
 - Add a proper dedicated detailed debugging stack to your code early, that can be toggable via env, instead of raw `printf`/`sprintf`s over the code.
+- Keep your code with clear funct/variable names.
 - Always document important things you find in `docs/` of each component.

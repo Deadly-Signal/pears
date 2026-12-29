@@ -23,7 +23,7 @@ services for pearOS, targeting x86-64.
 |-----------|--------|
 | Image extraction tooling | `██████████` 100% (apfs-fuse mount + dsc-extract verified) |
 | AppKit extraction | `██████████` 100% (standalone Mach-O verified with llvm + borer) |
-| Objective-C metadata | `████░░░░░░` 40% estimated (schema 9: references, literals, non-lazy classes, method/property encodings, ivar layouts and Swift contexts; other formats pending) |
+| Objective-C metadata | `██████████` 100% of Tahoe 25G229 cache (all 40 `__objc_*` section families, 3,066,932 root slot visits, 169,272 literals, 299,238,390 backing-pool bytes accounted; zero unclassified bytes — see `docs/objc-metadata-completeness.md`) |
 | Tahoe 25G229 data/date literals | `██████████` 100% of 651 data objects and one date verified against cache storage |
 | Tahoe AppKit collection literals | `██████████` 100% of 336 observed array and dictionary pointer vectors decoded |
 | Tahoe AppKit number literals | `██████████` 100% of 550 observed integer, double and float records decoded |
@@ -69,6 +69,7 @@ cargo run --release --manifest-path tools/objc-list-rs/Cargo.toml -- <numbers|co
 cargo run --release --manifest-path tools/objc-list-rs/Cargo.toml -- cache-literals <cache-main>
 # Audit literal vector target headers and referenced backing-pool ranges.
 cargo run --release --manifest-path tools/objc-list-rs/Cargo.toml -- literal-audit <cache-main>
+cargo run --release --manifest-path tools/objc-list-rs/Cargo.toml -- objc-pool-audit <cache-main>
 cargo run --release --manifest-path tools/objc-list-rs/Cargo.toml -- <swift-context|swift-nominal|swift-extension|swift-anonymous|swift-generic|swift-stub> <cache-main> <hex-address>
 cargo run --release --manifest-path tools/objc-list-rs/Cargo.toml -- swift-symbolic <cache-main> <hex-address> [max-bytes]
 cargo run --release --manifest-path tools/objc-list-rs/Cargo.toml -- swift-stubs <cache-main> <extracted-image> [--symbol-image <extracted-image>]...
@@ -119,4 +120,5 @@ python3 tests/test_swift_generic.py
 python3 tests/test_swift_symbolic.py
 # Optional: set OBJC_TEST_CACHE and OBJC_TEST_IMAGE to Tahoe fixtures.
 python3 -m unittest discover -s tests -p 'test_objc_ipsw_reference.py'
+python3 -m unittest discover -s tests -p 'test_objc_pool_audit.py'
 ```

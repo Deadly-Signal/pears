@@ -19,6 +19,8 @@ mod literal_value;
 mod macho;
 mod methods;
 mod number_literals;
+mod objc_audit;
+mod objc_salvage;
 mod objc_references;
 mod optimization;
 mod properties;
@@ -81,6 +83,7 @@ fn run() -> Result<(), String> {
                     | "objc-coverage"
                     | "cache-literals"
                     | "literal-audit"
+                    | "objc-pool-audit"
                     | "initializers"
                     | "initializer-survey"
                     | "swift-stub-survey"
@@ -130,6 +133,12 @@ fn run() -> Result<(), String> {
             return Err("usage: objc-list literal-audit <cache>".into());
         }
         return write_json(&literal_audit::survey(&cache::Cache::open(path.as_ref())?)?);
+    }
+    if command == "objc-pool-audit" {
+        if args.next().is_some() {
+            return Err("usage: objc-list objc-pool-audit <cache>".into());
+        }
+        return write_json(&objc_audit::survey(&cache::Cache::open(path.as_ref())?)?);
     }
     if command == "objc-coverage" {
         let deep = match args.next().as_deref() {

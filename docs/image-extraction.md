@@ -792,6 +792,10 @@ nonempty duplicate-class records.
 
 ### Coverage baseline and approach
 
+See [`docs/objc-metadata-completeness.md`](objc-metadata-completeness.md) for
+the cache-wide completeness definition, final Tahoe accounting and the
+`objc-pool-audit` byte-level results.
+
 Use `objc-coverage <cache>` before adding further formats: it counts each
 class/category/protocol/stub/reference root slot, checks pointer fixups and
 tests target readability, retaining per-slot errors. On Tahoe 25G229, 3,625

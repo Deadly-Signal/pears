@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Section {
     pub segment: String,
     pub name: String,

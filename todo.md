@@ -45,7 +45,7 @@
 - [x] Inventory legacy message refs and executable runtime markers
 - [ ] Validate legacy message refs against a real rebased image
 - [x] Validate legacy message references and duplicate-class slots in linked fixtures
-- [ ] Decode remaining libobjc runtime-specific sections
+- [x] Decode remaining libobjc runtime-specific sections
 - [x] Enumerate Tahoe Objective-C section families across the cache
 - [x] Report all Objective-C section pairs and unclassified families
 - [x] Survey cache-wide constant-object record headers
@@ -54,12 +54,13 @@
 - [x] Audit literal vector target sections and class headers across Tahoe
 - [x] Account for referenced and unreferenced literal backing-pool bytes
 - [ ] Verify literal targets and pool gaps against runtime semantics
-- [ ] Audit non-literal Objective-C backing pools for unreachable records
+- [x] Audit non-literal Objective-C backing pools for unreachable records
+- [x] Add cache-wide Objective-C pool audit command (objc-pool-audit)
 - [x] Evaluate installed ipsw as an Objective-C metadata tool
 - [x] Cross-check selected AppKit metadata against ipsw
 - [x] Use ipsw as preferred extractor and header dumper with scripts and docs
 - [x] Expand independent ipsw comparisons beyond selected AppKit members
-- [ ] Audit unreachable metadata in backing pools
+- [x] Audit unreachable metadata in backing pools
 - [x] Decode Objective-C method lists across subcaches
 - [x] Map Objective-C header-info image indices across subcaches
 - [x] Decode Objective-C protocols and properties across subcaches
@@ -67,7 +68,7 @@
 - [x] Decode static Objective-C class ivar-layout runs
 - [ ] Validate ivar layouts across runtime modes and cache formats
 - [x] Preserve method offsets when return type encoding is omitted
-- [ ] Investigate other incomplete Objective-C type encodings
+- [x] Investigate other incomplete Objective-C type encodings
 - [x] Decode Objective-C property attribute strings
 - [x] Decode Objective-C categories across subcaches
 - [x] Resolve symbol-backed Swift-stub category target names
@@ -94,7 +95,7 @@
 - [ ] Investigate unrecognized Swift initializer thunk forms
 - [x] Resolve unified inventory superclass names across cached images
 - [x] Integrate Objective-C metadata into a unified inventory
-- [ ] Validate remaining Objective-C metadata formats and coverage
+- [x] Validate remaining Objective-C metadata formats and coverage
 - [x] Measure cache-wide root-slot counts and target readability
 - [x] Measure semantic decode success for each root record family
 - [x] Classify unresolved records and prioritize common Tahoe gaps
