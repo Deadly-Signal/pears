@@ -30,6 +30,32 @@
 
 - (NSRect)frame { return _frame; }
 - (NSRect)bounds { return _bounds; }
+- (void)setFrame:(NSRect)frame
+{
+    // TODO: Invalidate affected display regions and notify layout constraints.
+    if (!isfinite(frame.origin.x) || !isfinite(frame.origin.y) ||
+        !isfinite(frame.size.width) || !isfinite(frame.size.height) ||
+        frame.size.width < 0.0 || frame.size.height < 0.0)
+        return;
+    NSRect oldFrame = _frame;
+    _frame = frame;
+    if (_bounds.size.width == oldFrame.size.width)
+        _bounds.size.width = frame.size.width;
+    if (_bounds.size.height == oldFrame.size.height)
+        _bounds.size.height = frame.size.height;
+}
+- (void)setFrameOrigin:(NSPoint)origin
+{
+    NSRect frame = _frame;
+    frame.origin = origin;
+    [self setFrame:frame];
+}
+- (void)setFrameSize:(NSSize)size
+{
+    NSRect frame = _frame;
+    frame.size = size;
+    [self setFrame:frame];
+}
 - (BOOL)isFlipped { return NO; }
 - (NSWindow *)window
 {

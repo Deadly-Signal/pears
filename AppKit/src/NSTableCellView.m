@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: MIT
+#import <AppKit/NSTableCellView.h>
+#import <Foundation/NSArray.h>
+#import <math.h>
+
+static const double PearsTableCellImageGap = 6.0;
+
+@implementation NSTableCellView
+
+// TODO: Add row/source-list styling and data-source-driven display behavior.
+- (instancetype)initWithFrame:(NSRect)frame
+{
+    self = [super initWithFrame:frame];
+    if (self != nil)
+        _rowSizeStyle = 0;
+    return self;
+}
+
+- (id)objectValue { return _objectValue; }
+- (void)setObjectValue:(id)value { _objectValue = value; }
+- (NSTextField *)textField { return _textField; }
+- (void)setTextField:(NSTextField *)field
+{
+    if (_textField == field)
+        return;
+    [_textField removeFromSuperview];
+    _textField = field;
+    if (field != nil)
+        [self addSubview:field];
+    [self layout];
+}
+- (NSImageView *)imageView { return _imageView; }
+- (void)setImageView:(NSImageView *)view
+{
+    if (_imageView == view)
+        return;
+    [_imageView removeFromSuperview];
+    _imageView = view;
+    if (view != nil)
+        [self addSubview:view];
+    [self layout];
+}
+- (long long)backgroundStyle { return _backgroundStyle; }
+- (void)setBackgroundStyle:(long long)value { _backgroundStyle = value; }
+- (long long)rowSizeStyle { return _rowSizeStyle; }
+- (void)setRowSizeStyle:(long long)value { _rowSizeStyle = value; }
+- (NSTintConfiguration *)tintConfiguration { return _tintConfiguration; }
+- (void)setTintConfiguration:(NSTintConfiguration *)value
+{
+    _tintConfiguration = value;
+}
+- (NSArray *)draggingImageComponents { return @[]; }
+
+- (NSRect)_imageViewFrame
+{
+    NSRect bounds = self.bounds;
+    if (_imageView == nil)
+        return NSZeroRect;
+    double imageWidth = _imageView.frame.size.width;
+    if (!isfinite(imageWidth) || imageWidth <= 0.0)
+        imageWidth = fmin(bounds.size.height, 32.0);
+    imageWidth = fmin(imageWidth, bounds.size.width);
+    double imageHeight = fmin(bounds.size.height, imageWidth);
+    return NSMakeRect(0.0, (bounds.size.height - imageHeight) / 2.0,
+                      imageWidth, imageHeight);
+}
+
+- (NSRect)_textFieldFrame
+{
+    NSRect bounds = self.bounds;
+    double leading = _imageView == nil ? 0.0 :
+        NSMaxX([self _imageViewFrame]) + PearsTableCellImageGap;
+    return NSMakeRect(leading, 0.0,
+                      fmax(0.0, bounds.size.width - leading),
+                      bounds.size.height);
+}
+
+- (void)layout
+{
+    if (_cellFlags.doingLayout)
+        return;
+    _cellFlags.doingLayout = 1;
+    if (_imageView != nil)
+        [_imageView setFrame:[self _imageViewFrame]];
+    if (_textField != nil)
+        [_textField setFrame:[self _textFieldFrame]];
+    _cellFlags.doingLayout = 0;
+}
+
+- (void)_setIsGroupRow:(signed char)isGroupRow
+           isSourceList:(signed char)isSourceList
+         followsKeyState:(signed char)followsKeyState
+{
+    _cellFlags.isGroupRow = isGroupRow != 0;
+    _cellFlags.isSourceList = isSourceList != 0;
+    _cellFlags.followsKeyState = followsKeyState != 0;
+}
+
+@end

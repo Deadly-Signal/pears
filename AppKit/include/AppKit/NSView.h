@@ -23,6 +23,9 @@
     unsigned char _abiReservedViewState[0x188];
 }
 - (instancetype)initWithFrame:(NSRect)frame;
+- (void)setFrame:(NSRect)frame;
+- (void)setFrameOrigin:(NSPoint)origin;
+- (void)setFrameSize:(NSSize)size;
 - (BOOL)isFlipped;
 - (NSPoint)convertPoint:(NSPoint)point toView:(NSView *)view;
 - (NSPoint)convertPoint:(NSPoint)point fromView:(NSView *)view;

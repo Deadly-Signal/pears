@@ -291,6 +291,42 @@ have 64 Tahoe encoding matches; the two unlisted entries are compiler-generated
 imports in `temp/finder-desktop-imports-visual-effect-final.tsv`. Host checks
 and the progress check passed. No guest was booted.
 
+### Table-cell geometry follow-up
+
+The exact artifact is
+`AppKit/build/abi-pass-table-cell/AppKit.framework/Versions/C/AppKit`
+(SHA-256
+`e4a769a8da579f4940b5418d507cb0239879968365ae20cfc177f17076b09754`).
+Tahoe `ipsw` metadata places `NSTableCellView`'s five pointer fields at
+`0x218`–`0x238`, row/background styles at `0x240`/`0x248`, and flags at
+`0x250`; the repository class dump matches those offsets. Added `NSView`
+frame, origin, and size setters with bounds-size tracking, then implemented
+table-cell child attachment and image/text layout. The targeted 18 `NSView` /
+`NSTableCellView` selector encodings match Tahoe, and all 101 first-window
+encodings still match. Finder imports classify as 55 direct, 8 reexported,
+and 16 missing (`temp/finder-desktop-imports-table-cell.tsv`). This is static
+and host evidence only; real row rendering, selection, and data-source behavior
+are not implemented.
+
+### Popup-button menu model
+
+The exact artifact is
+`AppKit/build/abi-pass-popup-table/AppKit.framework/Versions/C/AppKit`
+(SHA-256
+`d1a2aea31095134179b8964d41ba507f7aabfbe1ba61c7cd9d815757279bf91f`).
+Tahoe `ipsw` class dumps confirm `_pbFlags` at `0x280` and the complete
+`NSTableCellView` field layout at `0x218`–`0x250`. `NSPopUpButton` delegates
+item management to `NSMenu`, stores selection against its current menu, keeps
+the title synchronized when configured to use the selected menu item, and
+supports bounded selection/navigation state. The 63 selected methods across
+`NSPopUpButton` and `NSTableCellView` all match Tahoe schema 9 encodings.
+The first-window comparison remains 101/101. Finder import classification is
+57 direct, 8 reexported, and 14 absent in
+`temp/finder-desktop-imports-popup-table.tsv`. The fixtures cross-link only:
+native popup presentation/tracking, pulls-down appearance, and full item
+validation remain unsupported; table rendering and data-source behavior also
+remain open.
+
 The Tahoe extracted image UUID is `54773882-E518-35C0-83BE-78779C3D0940`.
 The surveyed pearOS stage image UUID is `4C4C4445-5555-3144-A160-098B690D322D`;
 its contents and UUID can change when that sibling project is rebuilt.

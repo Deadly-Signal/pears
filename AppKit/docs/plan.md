@@ -247,6 +247,18 @@ reexported, and 18 missing. Sixty-four of 66 selected methods match Tahoe; the
 other two are generated destructors. State accessors are cross-built, not
 composited or visually verified.
 
+The next post-commit table slice adds `NSTableCellView` and `NSView` frame
+mutation. Tahoe offsets and 18 targeted selectors match; Finder classification
+is 55 direct, 8 reexported, and 16 missing. The cell lays out its image and
+text child views but is not a table-row renderer. Runtime acceptance remains
+deferred.
+
+The popup follow-up adds menu-backed `NSPopUpButton` selection and item
+operations while preserving Tahoe's flag-word offset. The popup and table-cell
+class slices have 63/63 selected encoding matches; Finder overlap is 57 direct,
+8 reexported, and 14 missing. Popup drawing/tracking and complete table
+rendering remain unimplemented.
+
 ## Build and track from the repository root
 
 ```sh

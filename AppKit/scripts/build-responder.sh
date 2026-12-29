@@ -69,6 +69,8 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$cc" "${compile[@]}" -c "$root/src/NSTabViewItem.m" -o "$out/NSTabViewItem.o"
 "$cc" "${compile[@]}" -c "$root/src/NSSegmentedControl.m" -o "$out/NSSegmentedControl.o"
 "$cc" "${compile[@]}" -c "$root/src/NSVisualEffectView.m" -o "$out/NSVisualEffectView.o"
+"$cc" "${compile[@]}" -c "$root/src/NSTableCellView.m" -o "$out/NSTableCellView.o"
+"$cc" "${compile[@]}" -c "$root/src/NSPopUpButton.m" -o "$out/NSPopUpButton.o"
 "$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/NSImage.m" -o "$out/NSImage.o"
 "$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/NSImageView.m" -o "$out/NSImageView.o"
 "$cc" "${compile[@]}" -c "$root/src/NSBox.m" -o "$out/NSBox.o"
@@ -114,7 +116,7 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$ld" "${link[@]}" -dylib -install_name /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit \
     -compatibility_version 45.0.0 -current_version 2685.70.102 \
     -reexport_framework UIFoundation \
-        "$out/NSResponder.o" "$out/NSEvent.o" "$out/NSView.o" "$out/NSWindow.o" "$out/NSGraphicsContext.o" "$out/NSGraphics.o" "$out/NSColor.o" "$out/NSApplication.o" "$out/NSScreen.o" "$out/NSPanel.o" "$out/NSViewController.o" "$out/NSDesktopConstants.o" "$out/NSAccessibility.o" "$out/NSAccessibilityElement.o" "$out/NSControl.o" "$out/NSSegmentedControl.o" "$out/NSVisualEffectView.o" "$out/NSButton.o" "$out/NSMenu.o" "$out/NSMenuItem.o" "$out/NSAlert.o" "$out/NSMenuToolbarItem.o" "$out/NSSearchToolbarItem.o" "$out/NSTableColumn.o" "$out/NSTabViewItem.o" "$out/NSImage.o" "$out/NSImageView.o" "$out/NSBox.o" "$out/NSColorSpace.o" "$out/NSColorWell.o" "$out/NSBezierPath.o" "$out/NSSlider.o" "$out/NSTextField.o" "$out/NSScrollView.o" "$out/NSToolbar.o" "$out/window_events.o" \
+        "$out/NSResponder.o" "$out/NSEvent.o" "$out/NSView.o" "$out/NSWindow.o" "$out/NSGraphicsContext.o" "$out/NSGraphics.o" "$out/NSColor.o" "$out/NSApplication.o" "$out/NSScreen.o" "$out/NSPanel.o" "$out/NSViewController.o" "$out/NSDesktopConstants.o" "$out/NSAccessibility.o" "$out/NSAccessibilityElement.o" "$out/NSControl.o" "$out/NSSegmentedControl.o" "$out/NSVisualEffectView.o" "$out/NSTableCellView.o" "$out/NSPopUpButton.o" "$out/NSButton.o" "$out/NSMenu.o" "$out/NSMenuItem.o" "$out/NSAlert.o" "$out/NSMenuToolbarItem.o" "$out/NSSearchToolbarItem.o" "$out/NSTableColumn.o" "$out/NSTabViewItem.o" "$out/NSImage.o" "$out/NSImageView.o" "$out/NSBox.o" "$out/NSColorSpace.o" "$out/NSColorWell.o" "$out/NSBezierPath.o" "$out/NSSlider.o" "$out/NSTextField.o" "$out/NSScrollView.o" "$out/NSToolbar.o" "$out/window_events.o" \
     "$out/window_backend.o" "$out/responder_transition.o" "$out/key_dispatch.o" "$out/event_router.o" "$out/window_transport.o" "$out/ws_window_backend.o" "$out/ws_transport.o" \
     "$out/event_geometry.o" "$out/window_geometry.o" "$out/bitmap_draw.o" "$out/view_draw.o" "$out/view_coordinates.o" "$out/view_render.o" "$out/skylight_backend.o" "$skylight/SkyLight" "$stage/usr/lib/libCoreGraphics.dylib" -o "$binary"
 "$host_cc" -std=c11 -O2 -Wall -Wextra -Werror \
@@ -249,6 +251,16 @@ grep -Fq '_NSRectFillUsingOperation' <<< "$symbols"
 "$ld" "${link[@]}" "$out/nsvisualeffectview.o" "$binary" \
     -o "$out/pears-nsvisualeffectview"
 "$objdump" --macho --dylibs-used "$out/pears-nsvisualeffectview" |
+    grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
+"$cc" "${compile[@]}" -c "$root/tests/nstablecellview.m" -o "$out/nstablecellview.o"
+"$ld" "${link[@]}" "$out/nstablecellview.o" "$binary" \
+    -o "$out/pears-nstablecellview"
+"$objdump" --macho --dylibs-used "$out/pears-nstablecellview" |
+    grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
+"$cc" "${compile[@]}" -c "$root/tests/nspopupbutton.m" -o "$out/nspopupbutton.o"
+"$ld" "${link[@]}" "$out/nspopupbutton.o" "$binary" \
+    -o "$out/pears-nspopupbutton"
+"$objdump" --macho --dylibs-used "$out/pears-nspopupbutton" |
     grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
 "$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
     -Wall -Wextra -Werror -c "$root/src/identity.c" -o "$out/identity.o"

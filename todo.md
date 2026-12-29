@@ -383,6 +383,45 @@
 - [x] Run host window tests and AppKit progress validation
 - [x] Record missing visual compositing and input behavior
 - [x] Update README source LOC and ABI evidence
+- [x] Inspect Tahoe NSTableCellView fields and selectors with ipsw
+- [x] Preserve NSTableCellView's 0x218 superclass-relative ivar offsets
+- [x] Implement table-cell object, text, image, tint, and row-style state
+- [x] Implement group-row, source-list, and key-state flags
+- [x] Attach and detach cell image/text subviews consistently
+- [x] Implement bounded image/text child layout using cell bounds
+- [x] Expose empty dragging-image components without fabricating drag content
+- [x] Add NSView setFrame:, setFrameOrigin:, and setFrameSize:
+- [x] Preserve custom bounds size during frame-only resizing
+- [x] Reject non-finite and negative NSView frame dimensions
+- [x] Add table-cell state and child-geometry link fixture
+- [x] Integrate NSTableCellView into the framework link
+- [x] Verify NSTableCellView ivar offsets against Tahoe
+- [x] Verify 18 targeted NSView/table-cell method encodings
+- [x] Refresh Finder audit to 55 direct, 8 reexported, and 16 missing
+- [x] Recheck 101 first-window encodings after NSView frame APIs
+- [x] Run host window checks and progress validation post-commit
+- [x] Document table-cell and runtime rendering limitations
+- [x] Update AppKit source LOC to 7,731
+- [x] Inspect Tahoe NSPopUpButton and NSTableCellView layouts with ipsw
+- [x] Preserve NSPopUpButton's flag word at offset 0x280
+- [x] Preserve NSTableCellView pointer, style, and flag offsets
+- [x] Implement menu-backed popup item count and item access
+- [x] Implement popup selected-item and selected-tag state
+- [x] Implement popup title synchronization with selected menu item
+- [x] Implement popup item title/tag/target lookup helpers
+- [x] Implement popup insertion and removal backed by NSMenu
+- [x] Implement popup pulls-down and item behavior properties
+- [x] Implement bounded popup up/down selection movement
+- [x] Add popup menu-selection state fixture
+- [x] Integrate NSPopUpButton into the framework link
+- [x] Link popup fixture against the staged AppKit install name
+- [x] Verify popup and table-cell ivar offsets with ipsw
+- [x] Verify all 63 selected popup/table-cell method encodings
+- [x] Refresh first-window raw-method comparison to 101/101
+- [x] Refresh Finder classification to 57 direct, 8 reexported, 14 missing
+- [x] Run host window checks and progress validation
+- [x] Document popup presentation and table rendering limitations
+- [x] Update AppKit source LOC to 7,736
 - [ ] Add real text layout/editing and visual slider implementation
 - [ ] Implement NSClipView-backed scroll geometry and input
 - [ ] Guest-run these fixtures after first-window desktop readiness
