@@ -143,8 +143,8 @@ has superclass `NSResponder` and 43 ivars, starting with `_keyWindow` at offset
 32. Superclass names are resolved only when the superclass occurs in the same
 class list; null names for other superclasses mean unresolved, not absent.
 Class, metaclass and ivar metadata must be file-backed in the extracted image.
-Protocols, properties and categories are not yet decoded by this inventory;
-pointers are retained for later cache-aware analysis.
+Protocols, properties and categories are not yet decoded by this class
+inventory; pointers are retained for cache-aware analysis.
 
 ### Method lists
 
@@ -194,6 +194,31 @@ belongs to AppKit. These are static associations, not proof of runtime loading.
 This mapper targets modern 64-bit cache headers and reads their image-text
 table; other cache layouts remain unverified.
 
+### Protocols and properties
+
+```sh
+python3 tools/objc-list/metadata.py <cache-main> --image <extracted-image> --class NSApplication
+python3 tools/objc-list/metadata.py <cache-main> --image <extracted-image> --protocol NSTableViewDataSource
+```
+
+The decoder follows tagged or direct protocol and property lists into any
+opened subcache, retaining image indices and raw property attribute strings.
+Protocol records include adopted-protocol references, required and optional
+instance/class method lists, instance/class properties, flags, demangled name
+and extended method type strings when present. Optional fields are gated by
+the on-disk protocol size. Adopted protocols form a graph, visited once per
+address so cycles do not recurse indefinitely. References are static cache
+records, not necessarily runtime-canonical protocols or loaded images.
+
+On build 25G229, `NSApplication`'s tagged pointers resolve to two protocol
+lists with 1 and 10 references, and six property lists with 200 records. The first
+protocol and property lists belong to image index 812 and are in subcache
+address space; the class's own property list has 189 records. The transitive
+protocol graph has 13 distinct records, including `NSObject`.
+`NSTableViewDataSource` adopts `NSObject` and has 12 optional instance methods,
+including `numberOfRowsInTableView:`. The input protocol section has repeated
+references: do not equate its 244 entries with 244 distinct protocols.
+
 Layout interpretation was cross-checked against Apple's open-source
 [`objc4`](https://github.com/apple-oss-distributions/objc4) runtime and
 [`dyld`](https://github.com/apple-oss-distributions/dyld) source; neither is
@@ -211,6 +236,7 @@ python3 tests/test_objc_list.py
 python3 tests/test_objc_inventory.py
 python3 tests/test_objc_methods.py
 python3 tests/test_objc_images.py
+python3 tests/test_objc_metadata.py
 ```
 
 The method tests use synthetic split caches by default. To additionally check
@@ -222,3 +248,5 @@ Cache pages and slide tables are cached in-process; slow FUSE opens contribute
 to integration setup time, so timings depend heavily on cache storage.
 The image-index mapper took 42.17 s and 13,016 KiB peak RSS on the same FUSE
 mount. Its synthetic and Tahoe integration tests took 41.92 s and 17,488 KiB.
+The protocol/property synthetic and Tahoe integration tests took 44.24 s and
+62,676 KiB, including loading the extracted image and opening the cache set.
