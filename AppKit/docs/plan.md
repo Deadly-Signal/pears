@@ -264,6 +264,12 @@ drop indentation, and reuse reset. Its ivar layout and all 55 selected methods
 match Tahoe; Finder overlap is 59 direct, 8 reexported, and 12 missing. This is
 not row rendering or runtime table compatibility.
 
+The latest static slice adds `NSCell`, `NSActionCell`, `NSTextFieldCell`, and
+`NSTableHeaderCell` state. The base ivar offsets and header-cell no-ivar layout
+match Tahoe, and 42/45 selected methods match (the other three are generated
+destructors). Finder overlap is 61 direct, 8 reexported, and 10 missing. Cell
+editing and all text/header rendering remain open.
+
 ## Build and track from the repository root
 
 ```sh

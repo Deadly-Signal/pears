@@ -58,8 +58,9 @@ static char PreferredEdgeKey, UsesItemKey, AltersStateKey;
 - (NSString *)titleOfSelectedItem { return self.selectedItem.title; }
 - (void)synchronizeTitleAndSelectedItem
 {
-    if (self.usesItemFromMenu && self.selectedItem)
-        [super setTitle:self.selectedItem.title];
+    if (!self.usesItemFromMenu)
+        return;
+    [super setTitle:self.selectedItem.title ?: @""];
 }
 - (void)addItemWithTitle:(NSString *)title
 {

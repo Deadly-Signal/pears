@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+
+#import <AppKit/NSActionCell.h>
+#import <AppKit/NSColor.h>
+
+@class NSFont, NSTintConfiguration;
+
+@interface NSTextFieldCell : NSActionCell {
+@protected
+    NSColor *_backgroundColor;
+    NSColor *_textColor;
+    struct {
+        unsigned int drawsBackground : 1;
+        unsigned int bezelStyle : 3;
+        unsigned int thcSortDirection : 2;
+        unsigned int thcSortPriority : 4;
+        unsigned int mini : 1;
+        unsigned int textColorIgnoresNormalDisableFlag : 1;
+        unsigned int textColorDisableFlag : 1;
+        unsigned int thcForceHighlightForSort : 1;
+        unsigned int invalidTextColor : 1;
+        unsigned int notificationForMarkedText : 1;
+        unsigned int inToolbar : 1;
+        unsigned int calculatingPreferredAppearance : 1;
+        unsigned int unused : 1;
+        unsigned int allowTightening : 1;
+        unsigned int thcHighlighted : 1;
+        unsigned int shouldNotClipToBounds : 1;
+        unsigned int allowsDefaultTightening : 1;
+        unsigned int enableCP : 1;
+        unsigned int automaticCompletionDisabled : 1;
+        unsigned int determiningMenuItemTextColor : 1;
+        unsigned int mouseInside : 1;
+        unsigned int wantsContentAwareTypesettingLanguage : 1;
+        unsigned int unused2 : 1;
+        unsigned int controlViewIsTextField : 1;
+        unsigned int reservedTextFieldCell : 2;
+    } _tfFlags;
+    NSFont *_cachedSynthesizedFont;
+    id _visualProvider;
+    NSTintConfiguration *__sidebarTintConfiguration;
+    signed char __forcedAppearanceBasedVisualProvider;
+}
+- (NSColor *)backgroundColor;
+- (void)setBackgroundColor:(NSColor *)color;
+- (BOOL)drawsBackground;
+- (void)setDrawsBackground:(BOOL)draws;
+- (NSColor *)textColor;
+- (void)setTextColor:(NSColor *)color;
+- (unsigned long long)bezelStyle;
+- (void)setBezelStyle:(unsigned long long)style;
+@end

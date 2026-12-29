@@ -344,6 +344,30 @@ first-window slice remains 101/101. Finder imports classify as 59 direct,
 not run in a guest. Row selection/material compositing, separator drawing,
 column geometry, and drag/drop rendering are still unimplemented.
 
+### Cell base classes and table-header sorting state
+
+The final combined artifact
+`AppKit/build/abi-pass-table-header/AppKit.framework/Versions/C/AppKit` has
+SHA-256
+`00c93ebd3ba8d02f80f7a64aca4ddd30a679aa90c280a0a001defd871a8d8274`.
+Tahoe `ipsw` confirms `NSCell` storage through offset `0x9c`, `NSActionCell`
+slots at `0xa0`–`0xb8`, and `NSTextFieldCell` fields at `0xc0`–`0xf0`;
+`NSTableHeaderCell` adds no ivars. Repository class dumps preserve those
+offsets. The source ivar corresponding to `NSActionCell._controlView` is named
+`_actionControlView` because Clang rejects a duplicate inherited ivar name;
+its ABI offset and `controlView` accessors match Tahoe.
+
+The new cell base classes store basic string/object, enabled/editable/selectable,
+target/action/tag, text/background color, draws-background, bezel, and alignment
+state. `NSTableHeaderCell` stores sortable/indicator/highlight state and returns
+a bounded indicator rectangle. Of 45 selected methods across the four classes,
+42 match Tahoe; the three unlisted methods are compiler-generated destructors.
+The combined first-window slice remains 101/101. Finder reports 61 direct,
+8 reexported, and 10 absent imports in
+`temp/finder-desktop-imports-table-header.tsv`. Cell editing/layout/drawing,
+table-header glyph rendering, and RTL-specific sort geometry remain incomplete;
+fixtures only cross-link and were not guest-run.
+
 The Tahoe extracted image UUID is `54773882-E518-35C0-83BE-78779C3D0940`.
 The surveyed pearOS stage image UUID is `4C4C4445-5555-3144-A160-098B690D322D`;
 its contents and UUID can change when that sibling project is rebuilt.

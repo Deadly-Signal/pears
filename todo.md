@@ -443,6 +443,30 @@
 - [x] Run host window checks and progress validation
 - [x] Document missing row rendering and drag/drop behavior
 - [x] Update AppKit source LOC to 8,106
+- [x] Inspect Tahoe NSCell, NSActionCell, and NSTextFieldCell with ipsw
+- [x] Preserve NSCell flag and pointer slots through offset 0x9c
+- [x] Preserve NSActionCell tag/action/target/control slots at 0xa0–0xb8
+- [x] Preserve NSTextFieldCell colors, flags, and tail slots at 0xc0–0xf0
+- [x] Implement NSCell string/object value storage
+- [x] Implement NSCell enabled, editable, selectable, and alignment state
+- [x] Implement NSCell border and bezel state
+- [x] Implement NSActionCell target, action, tag, and control-view state
+- [x] Implement NSTextFieldCell color and background-drawing state
+- [x] Implement NSTextFieldCell bounded bezel style
+- [x] Inspect Tahoe NSTableHeaderCell superclass and selectors with ipsw
+- [x] Preserve NSTableHeaderCell's zero-ivar subclass layout
+- [x] Implement sortable, sort-indicator, direction, priority, and highlight state
+- [x] Implement bounded table-header sort-indicator geometry
+- [x] Add table-header sort-state fixture
+- [x] Integrate cell base and table-header sources into AppKit link
+- [x] Link the table-header fixture against staged AppKit
+- [x] Verify cell base and header ivar offsets with ipsw
+- [x] Verify 42 cell/header method encodings; exclude generated destructors
+- [x] Refresh first-window encoding comparison to 101/101
+- [x] Refresh Finder imports to 61 direct, 8 reexported, and 10 missing
+- [x] Run host window checks and progress validation
+- [x] Document source ivar rename and unimplemented rendering behavior
+- [x] Update AppKit source LOC to 8,386
 - [ ] Add real text layout/editing and visual slider implementation
 - [ ] Implement NSClipView-backed scroll geometry and input
 - [ ] Guest-run these fixtures after first-window desktop readiness

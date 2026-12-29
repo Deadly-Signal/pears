@@ -18,7 +18,11 @@ int main(void)
     cell.rowSizeStyle = 1;
     [cell _setIsGroupRow:YES isSourceList:NO followsKeyState:YES];
     [cell layout];
-    return cell.objectValue == row && cell.backgroundStyle == 2 &&
+    [cell setFrameOrigin:NSMakePoint(4, 6)];
+    [cell setFrameSize:NSMakeSize(180, 36)];
+    return cell.frame.origin.x == 4.0 && cell.frame.origin.y == 6.0 &&
+           cell.frame.size.width == 180.0 && cell.frame.size.height == 36.0 &&
+           cell.objectValue == row && cell.backgroundStyle == 2 &&
            cell.rowSizeStyle == 1 && title.frame.origin.x > icon.frame.size.width &&
            title.frame.size.width > 0 && cell.draggingImageComponents.count == 0
         ? 0 : 1;

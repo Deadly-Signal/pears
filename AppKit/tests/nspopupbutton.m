@@ -32,5 +32,6 @@ int main(void)
         ![popup.itemTitles isEqual:@[@"Only"]])
         return 3;
     [popup removeAllItems];
-    return popup.numberOfItems == 0 && popup.selectedItem == nil ? 0 : 4;
+    return popup.numberOfItems == 0 && popup.selectedItem == nil &&
+           [popup.title isEqualToString:@""] ? 0 : 4;
 }

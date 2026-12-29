@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+
+#import <Foundation/NSObject.h>
+#import <Foundation/NSString.h>
+
+@class NSControl, NSImage, NSFont, NSMutableDictionary, NSFormatter;
+@class NSMenu, NSAttributedString, NSTouch, NSTimer;
+
+@interface NSCell : NSObject {
+@private
+    id _contents;
+    struct {
+        unsigned int state : 1;
+        unsigned int highlighted : 1;
+        unsigned int disabled : 1;
+        unsigned int editable : 1;
+        unsigned int type : 2;
+        unsigned int vCentered : 1;
+        unsigned int hCentered : 1;
+        unsigned int bordered : 1;
+        unsigned int bezeled : 1;
+        unsigned int selectable : 1;
+        unsigned int scrollable : 1;
+        unsigned int continuous : 1;
+        unsigned int actOnMouseDown : 1;
+        unsigned int isLeaf : 1;
+        unsigned int invalidObjectValue : 1;
+        unsigned int invalidFont : 1;
+        unsigned int lineBreakMode : 3;
+        unsigned int inTableView : 1;
+        unsigned int allowsAppearanceEffects : 1;
+        unsigned int singleLineMode : 1;
+        unsigned int actOnMouseDragged : 1;
+        unsigned int isLoaded : 1;
+        unsigned int truncateLastLine : 1;
+        unsigned int dontActOnMouseUp : 1;
+        unsigned int isWhite : 1;
+        unsigned int useUserKeyEquivalent : 1;
+        unsigned int showsFirstResponder : 1;
+        unsigned int focusRingType : 2;
+        unsigned int wasSelectable : 1;
+        unsigned int hasInvalidObject : 1;
+        unsigned int allowsEditingTextAttributes : 1;
+        unsigned int importsGraphics : 1;
+        unsigned int alignment : 3;
+        unsigned int layoutDirectionRTL : 1;
+        unsigned int backgroundStyle : 3;
+        unsigned int cellReserved2 : 4;
+        unsigned int refusesFirstResponder : 1;
+        unsigned int needsHighlightedText : 1;
+        unsigned int dontAllowsUndo : 1;
+        unsigned int currentlyEditing : 1;
+        unsigned int allowsMixedState : 1;
+        unsigned int inMixedState : 1;
+        unsigned int sendsActionOnEndEditing : 1;
+        unsigned int inSendAction : 1;
+        unsigned int menuWasSet : 1;
+        unsigned int controlTint : 3;
+        unsigned int controlSize : 3;
+        unsigned int drawingInRevealover : 1;
+        unsigned int needsHighlightedTextHint : 1;
+    } _cFlags;
+    NSControl *_controlView;
+    NSImage *_image;
+    NSFont *_font;
+    NSMutableDictionary *_textAttributes;
+    NSFormatter *_formatter;
+    id _representedObject;
+    NSString *_userInterfaceItemIdentifier;
+    NSMenu *_menu;
+    long long _cachedAttributedStringGeneration;
+    NSAttributedString *_cachedAttributedStringValue;
+    NSTouch *_trackingTouch;
+    NSTimer *_touchContinuousTimer;
+    void *_overrideTextBoundingRect;
+    double _fallbackBackingScaleFactor;
+    long long _fallbackBezelPresentationState;
+    long long _fallbackSemanticContext;
+    unsigned int _forceGladeMetrics : 1;
+    unsigned int _writingDirection : 2;
+    unsigned int _backgroundStyleIsSet : 1;
+    unsigned int _imageInterpolation : 3;
+    unsigned int _hasMouseTrackingInfo : 1;
+    unsigned int _okToTrack : 1;
+    unsigned int _fontWasExplicitlySet : 1;
+}
+
+- (instancetype)initTextCell:(NSString *)string;
+- (id)objectValue;
+- (void)setObjectValue:(id)value;
+- (NSString *)stringValue;
+- (void)setStringValue:(NSString *)value;
+- (NSString *)title;
+- (void)setTitle:(NSString *)value;
+- (BOOL)isEnabled;
+- (void)setEnabled:(BOOL)enabled;
+- (BOOL)isEditable;
+- (void)setEditable:(BOOL)editable;
+- (BOOL)isSelectable;
+- (void)setSelectable:(BOOL)selectable;
+- (long long)alignment;
+- (void)setAlignment:(long long)alignment;
+- (BOOL)isBezeled;
+- (void)setBezeled:(BOOL)bezeled;
+- (BOOL)isBordered;
+- (void)setBordered:(BOOL)bordered;
+@end
