@@ -15,10 +15,25 @@ from cache import CacheSet
 from macho import MachO
 from objc_references import references
 from number_literals import numbers
+from collection_literals import collections_in_image
 from stub_survey import cache_sections, image_paths
 
 
 class ReferenceTests(unittest.TestCase):
+    def test_collection_bounds_and_null_slots(self):
+        image = Mock()
+        image.sections = {("__DATA", "__objc_arrayobj"): (16, 48),
+                          ("__DATA", "__objc_arraydata"): (80, 16)}
+        image.read.side_effect = [struct.pack("<QQQ", 64, 2, 80),
+                                  struct.pack("<QQ", 0, 128),
+                                  struct.pack("<QQQ", 64, 3, 80)]
+        cache = Mock()
+        cache.pointer.side_effect = [256, 512]
+        cache.string.return_value = "NSConstantArray"
+        valid, invalid = collections_in_image(image, cache)
+        self.assertEqual(valid["objects"], [None, "0x80"])
+        self.assertIn("range", invalid["error"])
+
     def test_constant_storage_and_bad_class(self):
         image = Mock()
         image.sections = {("__DATA", "__objc_floatobj"): (16, 32)}
@@ -67,6 +82,14 @@ class ReferenceTests(unittest.TestCase):
         image = MachO(Path(os.environ["OBJC_TEST_IMAGE"]).read_bytes())
         counts = Counter()
         with CacheSet(os.environ["OBJC_TEST_CACHE"]) as cache:
+            collections = list(collections_in_image(image, cache))
+            self.assertEqual(Counter(r["class_name"] for r in collections),
+                             {"NSConstantArray": 286, "NSConstantDictionary": 50})
+            for row in collections:
+                self.assertNotIn("error", row)
+                self.assertEqual(len(row["objects"]), row["count"])
+                if row["class_name"] == "NSConstantDictionary":
+                    self.assertEqual(len(row["keys"]), row["count"])
             literals = list(numbers(image, cache))
             self.assertEqual(Counter(r["class_name"] for r in literals),
                              {"NSConstantIntegerNumber": 483, "NSConstantDoubleNumber": 65,

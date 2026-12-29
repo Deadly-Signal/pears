@@ -11,7 +11,9 @@
 - [x] Inventory selector, class, super and protocol reference slots
 - [x] Verify IMFoundation class-reference slot
 - [x] Decode static integer, double and float objects
-- [ ] Decode array, dictionary, data and date objects
+- [x] Decode array and dictionary objects
+- [x] Benchmark local cache staging for metadata tests
+- [ ] Decode data and date objects
 - [x] Decode Objective-C method lists across subcaches
 - [x] Map Objective-C header-info image indices across subcaches
 - [x] Decode Objective-C protocols and properties across subcaches

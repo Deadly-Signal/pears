@@ -511,8 +511,29 @@ Raw hex preserves padding and NaN payloads; nonfinite values use strings.
 AppKit decoded 483 integers, 65 doubles and two floats; Foundation decoded
 198 integers. The 3,625-header survey found 52 class-reference sections and
 1,115 integer, 429 double and 137 float sections. These are section counts,
-not a validation of every literal. Remaining sections include `__objc_arrayobj`
-(874), `__objc_dictobj` (588), `__objc_dataobj` (4) and `__objc_dateobj` (1).
+not a validation of every literal. Remaining sections include `__objc_dataobj`
+(4) and `__objc_dateobj` (1).
+
+Schema 8 adds image-wide `collection` records. Tahoe class ivars confirm
+array count/objects at offsets 8/16 and dictionary options/count/keys/objects
+at 8/16/24/32. Verify the class and bound each pointer vector within local
+`__objc_arraydata`. Preserve raw options and object addresses without
+recursively interpreting targets. AppKit decoded 286 arrays and 50 dictionaries;
+Foundation decoded 369 and 210 respectively, without range errors.
+
+For repeated tests on 25G229, copy the main cache and six numbered subcaches
+to a fresh ignored directory and use that main file as `OBJC_TEST_CACHE`:
+
+```bash
+mkdir -m 700 temp/dyld-local
+cp "$cache" "$cache".[0-9][0-9] temp/dyld-local/
+export OBJC_TEST_CACHE="temp/dyld-local/${cache##*/}"
+```
+
+Set `cache` to the mounted main file first. Other builds can use different
+suffixes. Staging took 71.29 s and 5.4 GiB here. The same four reference tests
+fell from 83.915 s on FUSE to 3.443 s locally; the stub survey matched byte
+for byte. Keep each build separate and never commit cache files.
 
 The JSON Lines stream has a schema/version header (schema 5 adds static class
 ivar layouts; schema 4 adds context-status
