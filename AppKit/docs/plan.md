@@ -270,6 +270,13 @@ match Tahoe, and 42/45 selected methods match (the other three are generated
 destructors). Finder overlap is 61 direct, 8 reexported, and 10 missing. Cell
 editing and all text/header rendering remain open.
 
+This static slice adds an in-process `NSPasteboard` value/type model and
+`NSSplitViewItem` state/constraint/accessory handling. Their storage offsets
+match Tahoe, 84/85 selected encodings match (only the generated pasteboard
+destructor is unmatched), and Finder import overlap is 63 direct, 8 reexported, and 8
+missing. System clipboard transport and split-view layout/animation remain
+outside this slice.
+
 ## Build and track from the repository root
 
 ```sh

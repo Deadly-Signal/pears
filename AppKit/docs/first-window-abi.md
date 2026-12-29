@@ -368,6 +368,29 @@ The combined first-window slice remains 101/101. Finder reports 61 direct,
 table-header glyph rendering, and RTL-specific sort geometry remain incomplete;
 fixtures only cross-link and were not guest-run.
 
+### Local pasteboard and split-item state
+
+The freshly linked artifact
+`AppKit/build/abi-pass-paste-splititem/AppKit.framework/Versions/C/AppKit`
+has SHA-256
+`d240a8d5888199442e274301a8a06c70cd6f42d731774d6a4c017ab82b3b887f`.
+Tahoe `ipsw` class dumps and the repository dump confirm all eight declared
+`NSPasteboard` ivars at `0x08`–`0x40` and `NSSplitViewItem` fields through the
+flags word at `0x98`. The local pasteboard supports named/general identity,
+declared type listing, clear/change count, and in-process string/data/property
+list values. It does not implement the system service, cross-process transport,
+promised data, security scopes, or conversion. The split-item slice implements
+factory behaviors, thickness constraints, appearance, collapse flags, and
+accessory controller arrays; it does not drive an owning split-view layout or
+animations. The exact-binary raw-method check reports 84/85 selected methods
+matching Tahoe schema 9; the only unlisted method is the compiler-generated
+`NSPasteboard` destructor. The first-window comparison is 101/101 in
+`temp/abi-pass-paste-splititem-raw-final/comparison.json`. Finder classification is 63 direct,
+8 reexported, and 8 absent in
+`temp/finder-desktop-imports-paste-splititem.tsv`. Both fixtures cross-link;
+they were not guest-run. This remains static evidence, not runtime or
+desktop-visible compatibility.
+
 The Tahoe extracted image UUID is `54773882-E518-35C0-83BE-78779C3D0940`.
 The surveyed pearOS stage image UUID is `4C4C4445-5555-3144-A160-098B690D322D`;
 its contents and UUID can change when that sibling project is rebuilt.

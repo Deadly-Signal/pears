@@ -1,0 +1,238 @@
+// SPDX-License-Identifier: MIT
+#import <AppKit/NSSplitViewItem.h>
+#import <AppKit/NSViewController.h>
+#import <Foundation/NSNumber.h>
+#import <objc/runtime.h>
+#include <float.h>
+#include <math.h>
+
+static char PearsPreserveSiblingSizesKey;
+
+@implementation NSSplitViewItem
+
++ (instancetype)splitViewItemWithViewController:(NSViewController *)controller
+{
+    NSSplitViewItem *item = [[self alloc] init];
+    item.viewController = controller;
+    item->_behavior = NSSplitViewItemBehaviorDefault;
+    return item;
+}
++ (instancetype)sidebarWithViewController:(NSViewController *)controller
+{
+    NSSplitViewItem *item = [self splitViewItemWithViewController:controller];
+    item->_behavior = NSSplitViewItemBehaviorSidebar;
+    return item;
+}
++ (instancetype)contentListWithViewController:(NSViewController *)controller
+{
+    NSSplitViewItem *item = [self splitViewItemWithViewController:controller];
+    item->_behavior = NSSplitViewItemBehaviorContentList;
+    return item;
+}
++ (instancetype)inspectorWithViewController:(NSViewController *)controller
+{
+    NSSplitViewItem *item = [self splitViewItemWithViewController:controller];
+    item->_behavior = NSSplitViewItemBehaviorInspector;
+    return item;
+}
+
+- (instancetype)init
+{
+    self = [super init];
+    if (self != nil) {
+        _holdingPriority = 250.0f;
+        _minimumThickness = 0.0;
+        _maximumThickness = DBL_MAX;
+        _automaticMaximumThickness = DBL_MAX;
+        _preferredThicknessFraction = 0.0;
+        _flags.canCollapse = 1;
+    }
+    return self;
+}
+
+- (NSViewController *)viewController { return _viewController; }
+- (void)setViewController:(NSViewController *)controller
+{
+    _viewController = controller;
+}
+- (long long)behavior { return _behavior; }
+- (signed char)isCollapsed { return _flags.collapsed; }
+- (void)setCollapsed:(signed char)value { _flags.collapsed = value != 0; }
+- (signed char)canCollapse { return _flags.canCollapse; }
+- (void)setCanCollapse:(signed char)value { _flags.canCollapse = value != 0; }
+- (long long)collapseBehavior { return _collapseBehavior; }
+- (void)setCollapseBehavior:(long long)value { _collapseBehavior = value; }
+- (double)minimumThickness { return _minimumThickness; }
+- (void)setMinimumThickness:(double)value
+{
+    if (isfinite(value) && value >= 0.0) {
+        _minimumThickness = value;
+        if (_maximumThickness < value)
+            _maximumThickness = value;
+    }
+}
+- (double)maximumThickness { return _maximumThickness; }
+- (void)setMaximumThickness:(double)value
+{
+    if (isfinite(value) && value >= _minimumThickness)
+        _maximumThickness = value;
+}
+- (double)automaticMaximumThickness { return _automaticMaximumThickness; }
+- (void)setAutomaticMaximumThickness:(double)value
+{
+    if (isfinite(value) && value >= 0.0)
+        _automaticMaximumThickness = value;
+}
+- (double)preferredThicknessFraction { return _preferredThicknessFraction; }
+- (void)setPreferredThicknessFraction:(double)value
+{
+    if (isfinite(value))
+        _preferredThicknessFraction = fmin(1.0, fmax(0.0, value));
+}
+- (float)holdingPriority { return _holdingPriority; }
+- (void)setHoldingPriority:(float)value
+{
+    if (isfinite(value))
+        _holdingPriority = value;
+}
+- (NSAppearance *)appearance { return _appearance; }
+- (void)setAppearance:(NSAppearance *)value { _appearance = value; }
+- (NSAppearance *)effectiveAppearance { return _appearance; }
+- (signed char)wantsFloatingAppearance { return _flags.wantsFloatingAppearance; }
+- (void)setWantsFloatingAppearance:(signed char)value
+{
+    _flags.wantsFloatingAppearance = value != 0;
+}
+- (NSView *)accessoryView { return (NSView *)_legacyAccessoryViewController; }
+- (void)setAccessoryView:(NSView *)view { _legacyAccessoryViewController = view; }
+- (signed char)isSpringLoaded { return _flags.springLoaded; }
+- (void)setSpringLoaded:(signed char)value { _flags.springLoaded = value != 0; }
+- (signed char)canCollapseFromWindowResize
+{
+    return _flags.canCollapseFromWindowResize;
+}
+- (void)setCanCollapseFromWindowResize:(signed char)value
+{
+    _flags.canCollapseFromWindowResize = value != 0;
+}
+- (signed char)allowsFullHeightLayout
+{
+    return _flags.allowsFullHeightLayout;
+}
+- (void)setAllowsFullHeightLayout:(signed char)value
+{
+    _flags.allowsFullHeightLayout = value != 0;
+}
+- (long long)titlebarSeparatorStyle { return _titlebarSeparatorStyle; }
+- (void)setTitlebarSeparatorStyle:(long long)value
+{
+    _titlebarSeparatorStyle = value;
+}
+- (signed char)automaticallyAdjustsSafeAreaInsets
+{
+    return _flags.automaticallyAdjustsSafeAreaInsets;
+}
+- (void)setAutomaticallyAdjustsSafeAreaInsets:(signed char)value
+{
+    _flags.automaticallyAdjustsSafeAreaInsets = value != 0;
+}
+- (NSArray *)topAlignedAccessoryViewControllers
+{
+    return _topAlignedAccessoryViewControllers ?: @[];
+}
+- (void)setTopAlignedAccessoryViewControllers:(NSArray *)controllers
+{
+    _topAlignedAccessoryViewControllers = [controllers mutableCopy];
+}
+- (NSArray *)bottomAlignedAccessoryViewControllers
+{
+    return _bottomAlignedAccessoryViewControllers ?: @[];
+}
+- (void)setBottomAlignedAccessoryViewControllers:(NSArray *)controllers
+{
+    _bottomAlignedAccessoryViewControllers = [controllers mutableCopy];
+}
+- (NSDictionary *)animations { return _animationsDictionary ?: @{}; }
+- (void)setAnimations:(NSDictionary *)value
+{
+    _animationsDictionary = [value copy];
+}
+- (signed char)isOverlaid { return _flags.isOverlaid; }
+- (void)setOverlaid:(signed char)value { _flags.isOverlaid = value != 0; }
+- (signed char)isSidebar
+{
+    return _behavior == NSSplitViewItemBehaviorSidebar;
+}
+- (void)setSidebar:(signed char)value
+{
+    _behavior = value ? NSSplitViewItemBehaviorSidebar
+                      : NSSplitViewItemBehaviorDefault;
+}
+- (signed char)revealsOnEdgeHoverInFullscreen
+{
+    return _flags.revealsOnEdgeHoverInFullscreen;
+}
+- (void)setRevealsOnEdgeHoverInFullscreen:(signed char)value
+{
+    _flags.revealsOnEdgeHoverInFullscreen = value != 0;
+}
+- (signed char)prefersPreservingSiblingSizesOnCollapse
+{
+    return [objc_getAssociatedObject(self, &PearsPreserveSiblingSizesKey)
+        boolValue];
+}
+- (void)setPrefersPreservingSiblingSizesOnCollapse:(signed char)value
+{
+    objc_setAssociatedObject(self, &PearsPreserveSiblingSizesKey,
+        @(value != 0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+- (double)minimumSize { return self.minimumThickness; }
+- (void)setMinimumSize:(double)value { self.minimumThickness = value; }
+- (double)maximumSize { return self.maximumThickness; }
+- (void)setMaximumSize:(double)value { self.maximumThickness = value; }
+- (double)automaticMaximumSize { return self.automaticMaximumThickness; }
+- (void)setAutomaticMaximumSize:(double)value
+{
+    self.automaticMaximumThickness = value;
+}
+- (double)preferredSizeRatio { return self.preferredThicknessFraction; }
+- (void)setPreferredSizeRatio:(double)value
+{
+    self.preferredThicknessFraction = value;
+}
+- (void)addTopAlignedAccessoryViewController:(id)controller
+{
+    NSMutableArray *items = _topAlignedAccessoryViewControllers;
+    if (items == nil) {
+        items = [[NSMutableArray alloc] init];
+        _topAlignedAccessoryViewControllers = items;
+    }
+    if (controller != nil && ![items containsObject:controller])
+        [items addObject:controller];
+}
+- (void)addBottomAlignedAccessoryViewController:(id)controller
+{
+    NSMutableArray *items = _bottomAlignedAccessoryViewControllers;
+    if (items == nil) {
+        items = [[NSMutableArray alloc] init];
+        _bottomAlignedAccessoryViewControllers = items;
+    }
+    if (controller != nil && ![items containsObject:controller])
+        [items addObject:controller];
+}
+- (void)removeTopAlignedAccessoryViewControllerAtIndex:(long long)index
+{
+    if (index >= 0 && index < (long long)_topAlignedAccessoryViewControllers.count)
+        [_topAlignedAccessoryViewControllers removeObjectAtIndex:(NSUInteger)index];
+}
+- (void)removeBottomAlignedAccessoryViewControllerAtIndex:(long long)index
+{
+    if (index >= 0 &&
+        index < (long long)_bottomAlignedAccessoryViewControllers.count)
+        [_bottomAlignedAccessoryViewControllers
+            removeObjectAtIndex:(NSUInteger)index];
+}
+- (void)setBehavior:(long long)value { _behavior = value; }
+
+// TODO: Connect thickness/behavior to an owning NSSplitViewController and animate layout.
+@end

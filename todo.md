@@ -467,6 +467,28 @@
 - [x] Run host window checks and progress validation
 - [x] Document source ivar rename and unimplemented rendering behavior
 - [x] Update AppKit source LOC to 8,386
+- [x] Inspect Tahoe NSPasteboard slots and local operation encodings with ipsw
+- [x] Preserve NSPasteboard ivars at 0x08–0x40
+- [x] Implement stable in-process named pasteboard registry
+- [x] Implement the general pasteboard singleton identity
+- [x] Implement declared pasteboard type tracking and deduplication
+- [x] Implement pasteboard clear and change-count updates
+- [x] Implement local string, data, and property-list values
+- [x] Implement available-type selection over declared types
+- [x] Add pasteboard model fixture and link it to staged AppKit
+- [x] Inspect Tahoe NSSplitViewItem offsets and flags with ipsw
+- [x] Preserve split-item fields through the flags word at 0x98
+- [x] Implement split-item default/sidebar/content-list/inspector factories
+- [x] Implement bounded split-item thickness and priority state
+- [x] Implement split-item appearance and collapse flags
+- [x] Implement split-item accessory-controller arrays
+- [x] Add split-item state fixture and link it to staged AppKit
+- [x] Refresh Finder import report to 63 direct, 8 reexported, and 8 missing
+- [x] Verify 84 of 85 selected pasteboard/split-item encodings
+- [x] Refresh exact-artifact first-window comparison to 101/101
+- [x] Inspect generated NSPasteboard methods with rizin
+- [x] Run host window and AppKit progress checks
+- [x] Update AppKit source LOC to 8,917
 - [ ] Add real text layout/editing and visual slider implementation
 - [ ] Implement NSClipView-backed scroll geometry and input
 - [ ] Guest-run these fixtures after first-window desktop readiness
