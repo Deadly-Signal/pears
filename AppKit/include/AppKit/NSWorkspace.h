@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+
+#import <Foundation/NSObject.h>
+#import <Foundation/NSArray.h>
+#import <Foundation/NSURL.h>
+#import <Foundation/NSError.h>
+#import <Foundation/NSNotification.h>
+
+@class NSImage;
+@class NSRunningApplication;
+
+@interface NSWorkspace : NSObject {
+@private
+    NSNotificationCenter *notificationCenter;
+}
+
++ (instancetype)sharedWorkspace;
+
+@property (nonatomic, readonly) BOOL accessibilityDisplayShouldUseGrayscale;
+@property (nonatomic, readonly) BOOL accessibilityDisplayShouldShowToolbarButtonShapes;
+@property (nonatomic, readonly) BOOL accessibilityDisplayShouldReduceAnimatedImages;
+@property (nonatomic, readonly) BOOL accessibilityDisplayShouldReduceHoverReveal;
+@property (nonatomic, readonly) BOOL accessibilityDisplayShouldShowWindowTitlebarIcons;
+@property (nonatomic, readonly) BOOL accessibilityDisplayShouldIncreaseContrast;
+@property (nonatomic, readonly) BOOL accessibilityDisplayShouldDifferentiateWithoutColor;
+@property (nonatomic, readonly) BOOL accessibilityDisplayShouldReduceTransparency;
+@property (nonatomic, readonly) BOOL accessibilityDisplayShouldReduceMotion;
+@property (nonatomic, readonly) BOOL accessibilityDisplayShouldInvertColors;
+@property (nonatomic, readonly, getter=isVoiceOverEnabled) BOOL voiceOverEnabled;
+@property (nonatomic, readonly, getter=isSwitchControlEnabled) BOOL switchControlEnabled;
+@property (nonatomic, readonly) NSImage *_defaultDocumentIcon;
+@property (nonatomic, readonly) NSNotificationCenter *notificationCenter;
+@property (nonatomic, readonly, copy) NSArray<NSString *> *fileLabels;
+@property (nonatomic, readonly, copy) NSArray *fileLabelColors;
+@property (nonatomic, readonly) NSRunningApplication *frontmostApplication;
+@property (nonatomic, readonly) NSRunningApplication *menuBarOwningApplication;
+
+- (BOOL)openURL:(NSURL *)url;
+- (void)openURL:(NSURL *)url configuration:(id)configuration
+    completionHandler:(void (^)(NSRunningApplication *application,
+        NSError *error))handler;
+- (NSImage *)iconForFile:(NSString *)file;
+- (NSURL *)URLForApplicationToOpenURL:(NSURL *)url;
+- (NSURL *)URLForApplicationToOpenContentType:(id)type;
+- (NSURL *)URLForApplicationWithBundleIdentifier:(NSString *)identifier;
+- (NSArray<NSURL *> *)URLsForApplicationsToOpenURL:(NSURL *)url;
+- (NSArray<NSURL *> *)URLsForApplicationsToOpenContentType:(id)type;
+- (NSArray<NSURL *> *)URLsForApplicationsWithBundleIdentifier:(NSString *)identifier;
+- (void)activateFileViewerSelectingURLs:(NSArray<NSURL *> *)urls;
+- (void)noteFileSystemChanged;
+- (void)noteUserDefaultsChanged;
+@end

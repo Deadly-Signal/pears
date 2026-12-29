@@ -576,7 +576,29 @@
 - [x] Refresh Finder import classification to 67/8/4
 - [x] Inspect replacement method with rizin
 - [x] Document missing TextKit, layout, and drawing behavior
-- [x] Update AppKit source LOC to 10,249
+- [x] Update AppKit source LOC to 10,451
+- [x] Inspect Tahoe NSWorkspace public surface with ipsw
+- [x] Inspect Tahoe sharedWorkspace and openURL implementations with rizin
+- [x] Inspect Tahoe application URL lookup and file-label paths with rizin
+- [x] Preserve NSWorkspace notification-center ivar at offset 0x8
+- [x] Implement synchronized NSWorkspace singleton creation
+- [x] Implement lazy shared notification-center access
+- [x] Implement eight file-label names
+- [x] Implement eight file-label colors
+- [x] Implement fixed accessibility display preference defaults
+- [x] Implement VoiceOver and Switch Control default state
+- [x] Implement URL launch through LaunchServices
+- [x] Implement URL handler lookup through LaunchServices
+- [x] Implement content-type handler lookup through LaunchServices
+- [x] Implement application bundle identifier lookup
+- [x] Implement URL and bundle application candidate arrays
+- [x] Implement openURL completion callback and error result
+- [x] Add workspace singleton/value fixture
+- [x] Link CoreServices for LaunchServices-backed workspace APIs
+- [x] Verify workspace ivar and selector encodings against Tahoe
+- [x] Refresh first-window comparison and Finder import classification
+- [x] Document desktop-service methods that remain incomplete
+- [x] Update AppKit source LOC to 10,451
 - [x] Inspect Tahoe NSTabViewController layout and selectors with ipsw
 - [x] Preserve tab-controller fields through selection flags at 0x88
 - [x] Implement tab-controller dictionary state without adding ABI ivars

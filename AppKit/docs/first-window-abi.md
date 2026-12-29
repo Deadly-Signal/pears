@@ -495,6 +495,28 @@ This is not TextKit: layout, glyph/line geometry, rich-text import/export,
 spelling, ruler UI, accessibility text ranges, and drawing remain incomplete.
 The text fixture cross-links only; no guest was booted.
 
+### NSWorkspace launch and query slice
+
+The exact artifact
+`AppKit/build/abi-pass-nsworkspace/AppKit.framework/Versions/C/AppKit` has
+SHA-256 `40161664db20c608ef931d08b3d4be00e9730a9bb16f995d9efa2696a4a4e54d`.
+The Tahoe and repository `ipsw` dumps agree that `notificationCenter` occupies
+the sole instance slot at `0x8`. The implementation provides a synchronized
+shared instance, notification-center access, eight label names/colors,
+accessibility defaults, and LaunchServices-backed `openURL:` and default
+application lookup. Rizin inspection of Tahoe `openURL:` showed URL validation
+followed by `LSOpenFromURLSpec`; repository disassembly confirms the local
+implementation rejects nil, calls `LSOpenCFURLRef`, and returns success iff
+the OSStatus is zero. Its binary has a direct CoreServices dependency.
+
+Of 32 selected class methods, 31 encodings match Tahoe; the remaining method
+is its compiler-generated destructor. First-window encodings remain 101/101
+in `temp/abi-pass-nsworkspace-raw-final/comparison.json`. Finder classification
+is 68 direct, 8 reexported, and 3 missing in
+`temp/finder-desktop-imports-nsworkspace.tsv`. The fixture cross-links only;
+no guest was booted. Icon lookup, live accessibility preferences, current app
+state, URL configuration details, and Finder activation are incomplete.
+
 The Tahoe extracted image UUID is `54773882-E518-35C0-83BE-78779C3D0940`.
 The surveyed pearOS stage image UUID is `4C4C4445-5555-3144-A160-098B690D322D`;
 its contents and UUID can change when that sibling project is rebuilt.

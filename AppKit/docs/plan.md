@@ -303,6 +303,12 @@ and implements string/selection editing plus text-state properties. Its 47
 selected methods match Tahoe, and Finder overlap is 67 direct, 8 reexported,
 and 4 missing. It is still not a TextKit or text-rendering implementation.
 
+The `NSWorkspace` pass adds singleton and notification-center access, fixed
+accessibility defaults, label name/color values, and LaunchServices-backed URL
+opening and default-application queries. Desktop icon lookup, live accessibility
+preferences, frontmost applications, and Finder activation still need platform
+service integration.
+
 ## Build and track from the repository root
 
 ```sh

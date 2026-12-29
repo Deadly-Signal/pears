@@ -1,0 +1,149 @@
+// SPDX-License-Identifier: MIT
+#import <AppKit/NSWorkspace.h>
+#import <AppKit/NSColor.h>
+#import <Foundation/NSMutableArray.h>
+#import <Foundation/NSDictionary.h>
+#import <CoreServices/LaunchServices.h>
+
+static NSWorkspace *NSSharedWorkspace;
+
+@implementation NSWorkspace
+
++ (instancetype)sharedWorkspace
+{
+    @synchronized(self) {
+        if (NSSharedWorkspace == nil)
+            NSSharedWorkspace = [[self alloc] init];
+    }
+    return NSSharedWorkspace;
+}
+
+- (NSNotificationCenter *)notificationCenter
+{
+    if (notificationCenter == nil)
+        notificationCenter = [NSNotificationCenter defaultCenter];
+    return notificationCenter;
+}
+
+- (NSArray<NSString *> *)fileLabels
+{
+    return @[@"None", @"Gray", @"Green", @"Purple", @"Blue", @"Yellow",
+        @"Red", @"Orange"];
+}
+
+- (NSArray *)fileLabelColors
+{
+    return @[
+        [NSColor clearColor],
+        [NSColor grayColor],
+        [NSColor greenColor],
+        [NSColor colorWithCalibratedRed:0.62 green:0.36 blue:0.72 alpha:1.0],
+        [NSColor blueColor],
+        [NSColor colorWithCalibratedRed:0.96 green:0.79 blue:0.18 alpha:1.0],
+        [NSColor redColor],
+        [NSColor colorWithCalibratedRed:0.96 green:0.48 blue:0.15 alpha:1.0]
+    ];
+}
+
+- (BOOL)accessibilityDisplayShouldUseGrayscale { return NO; }
+- (BOOL)accessibilityDisplayShouldShowToolbarButtonShapes { return NO; }
+- (BOOL)accessibilityDisplayShouldReduceAnimatedImages { return NO; }
+- (BOOL)accessibilityDisplayShouldReduceHoverReveal { return NO; }
+- (BOOL)accessibilityDisplayShouldShowWindowTitlebarIcons { return NO; }
+- (BOOL)accessibilityDisplayShouldIncreaseContrast { return NO; }
+- (BOOL)accessibilityDisplayShouldDifferentiateWithoutColor { return NO; }
+- (BOOL)accessibilityDisplayShouldReduceTransparency { return NO; }
+- (BOOL)accessibilityDisplayShouldReduceMotion { return NO; }
+- (BOOL)accessibilityDisplayShouldInvertColors { return NO; }
+- (BOOL)isVoiceOverEnabled { return NO; }
+- (BOOL)isSwitchControlEnabled { return NO; }
+- (NSImage *)_defaultDocumentIcon { return nil; }
+- (NSRunningApplication *)frontmostApplication { return nil; }
+- (NSRunningApplication *)menuBarOwningApplication { return nil; }
+
+- (BOOL)openURL:(NSURL *)url
+{
+    if (url == nil)
+        return NO;
+    return LSOpenCFURLRef((__bridge CFURLRef)url, NULL) == noErr;
+}
+
+- (void)openURL:(NSURL *)url configuration:(id)configuration
+    completionHandler:(void (^)(NSRunningApplication *, NSError *))handler
+{
+    (void)configuration;
+    BOOL opened = [self openURL:url];
+    if (handler != nil)
+        handler(nil, opened ? nil : [NSError errorWithDomain:@"NSWorkspace"
+            code:1 userInfo:@{}]);
+}
+
+- (NSImage *)iconForFile:(NSString *)file
+{
+    (void)file;
+    // TODO: Resolve file icons from metadata and the image catalog.
+    return nil;
+}
+
+- (NSURL *)URLForApplicationToOpenURL:(NSURL *)url
+{
+    if (url == nil)
+        return nil;
+    CFURLRef applicationURL = LSCopyDefaultApplicationURLForURL(
+        (__bridge CFURLRef)url, kLSRolesAll, NULL);
+    return CFBridgingRelease(applicationURL);
+}
+
+- (NSURL *)URLForApplicationToOpenContentType:(id)type
+{
+    if (type == nil)
+        return nil;
+    CFURLRef applicationURL = LSCopyDefaultApplicationURLForContentType(
+        (__bridge CFStringRef)type, kLSRolesAll, NULL);
+    return CFBridgingRelease(applicationURL);
+}
+
+- (NSURL *)URLForApplicationWithBundleIdentifier:(NSString *)identifier
+{
+    if (identifier.length == 0)
+        return nil;
+    CFArrayRef applicationURLs = LSCopyApplicationURLsForBundleIdentifier(
+        (__bridge CFStringRef)identifier, NULL);
+    NSArray *urls = CFBridgingRelease(applicationURLs);
+    return urls.firstObject;
+}
+
+- (NSArray<NSURL *> *)URLsForApplicationsToOpenURL:(NSURL *)url
+{
+    if (url == nil)
+        return @[];
+    CFArrayRef applicationURLs = LSCopyApplicationURLsForURL(
+        (__bridge CFURLRef)url, kLSRolesAll);
+    return CFBridgingRelease(applicationURLs) ?: @[];
+}
+
+- (NSArray<NSURL *> *)URLsForApplicationsToOpenContentType:(id)type
+{
+    NSURL *defaultURL = [self URLForApplicationToOpenContentType:type];
+    return defaultURL == nil ? @[] : @[defaultURL];
+}
+
+- (NSArray<NSURL *> *)URLsForApplicationsWithBundleIdentifier:(NSString *)identifier
+{
+    if (identifier.length == 0)
+        return @[];
+    CFArrayRef applicationURLs = LSCopyApplicationURLsForBundleIdentifier(
+        (__bridge CFStringRef)identifier, NULL);
+    return CFBridgingRelease(applicationURLs) ?: @[];
+}
+
+- (void)activateFileViewerSelectingURLs:(NSArray<NSURL *> *)urls
+{
+    (void)urls;
+    // TODO: Delegate selection to Finder once workspace service transport exists.
+}
+
+- (void)noteFileSystemChanged {}
+- (void)noteUserDefaultsChanged {}
+
+@end
