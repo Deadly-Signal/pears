@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: MIT
+// State and layout fixture; row drawing/material behavior is not claimed.
+#import <AppKit/NSTableRowView.h>
+
+int main(void)
+{
+    NSTableRowView *row =
+        [[NSTableRowView alloc] initWithFrame:NSMakeRect(0, 0, 300, 28)];
+    row.rowViewType = 2;
+    row.selected = YES;
+    row.emphasized = YES;
+    row.groupRowStyle = YES;
+    row.previousRowSelected = YES;
+    row.gridStyleMask = 0x1f;
+    row.indentationForDropOperation = 18.0;
+    row.selectionAlpha = 1.5;
+    row.targetForDropOperation = YES;
+    if (row.rowViewType != 2 || !row.isSelected || !row.isEmphasized ||
+        !row.isGroupRowStyle || !row.isPreviousRowSelected ||
+        row.gridStyleMask != 0xf || row.selectionAlpha != 1.0 ||
+        row.indentationForDropOperation != 18.0 ||
+        !row.isTargetForDropOperation)
+        return 1;
+    [row prepareForReuse];
+    return !row.isSelected && !row.isTargetForDropOperation &&
+           row.selectionAlpha == 1.0 ? 0 : 2;
+}

@@ -259,6 +259,11 @@ class slices have 63/63 selected encoding matches; Finder overlap is 57 direct,
 8 reexported, and 14 missing. Popup drawing/tracking and complete table
 rendering remain unimplemented.
 
+The next table slice adds `NSTableRowView` state, bounded selection alpha and
+drop indentation, and reuse reset. Its ivar layout and all 55 selected methods
+match Tahoe; Finder overlap is 59 direct, 8 reexported, and 12 missing. This is
+not row rendering or runtime table compatibility.
+
 ## Build and track from the repository root
 
 ```sh

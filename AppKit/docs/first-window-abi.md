@@ -327,6 +327,23 @@ native popup presentation/tracking, pulls-down appearance, and full item
 validation remain unsupported; table rendering and data-source behavior also
 remain open.
 
+### Table-row state and reuse
+
+The final artifact
+`AppKit/build/abi-pass-table-row/AppKit.framework/Versions/C/AppKit` has
+SHA-256
+`da234c5eea7a2a863f5868cabc23d23f0f908a54c2d568acc2d0dbac6450ed36`.
+Tahoe `ipsw` confirms the row's pointer/scalar fields through `0x2a8`, flags
+beginning at `0x2b0`, and `rowViewType` at `0x2c0`; the repository dump matches
+these offsets and total extent. The model stores selection, adjacency, drop,
+grid, background, tint, and reuse state, with bounded alpha/indentation inputs.
+All 55 selected `NSTableRowView` methods match Tahoe schema 9, and the
+first-window slice remains 101/101. Finder imports classify as 59 direct,
+8 reexported, and 12 missing
+(`temp/finder-desktop-imports-table-row.tsv`). The fixture cross-links but has
+not run in a guest. Row selection/material compositing, separator drawing,
+column geometry, and drag/drop rendering are still unimplemented.
+
 The Tahoe extracted image UUID is `54773882-E518-35C0-83BE-78779C3D0940`.
 The surveyed pearOS stage image UUID is `4C4C4445-5555-3144-A160-098B690D322D`;
 its contents and UUID can change when that sibling project is rebuilt.

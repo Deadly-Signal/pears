@@ -422,6 +422,27 @@
 - [x] Run host window checks and progress validation
 - [x] Document popup presentation and table rendering limitations
 - [x] Update AppKit source LOC to 7,736
+- [x] Inspect Tahoe NSTableRowView ivar layout and methods with ipsw
+- [x] Preserve NSTableRowView pointer and scalar offsets through 0x2a8
+- [x] Preserve row state flags at 0x2b0 and rowViewType at 0x2c0
+- [x] Implement row selected, emphasized, highlighted, and adjacency state
+- [x] Implement group-row, floating, and static state
+- [x] Implement drop-target and drop-emphasis state
+- [x] Implement bounded selection alpha and indentation values
+- [x] Implement grid-style mask state with Tahoe's four-bit limit
+- [x] Implement background, separator, and tint configuration storage
+- [x] Implement row cache, location, and key-loop flags
+- [x] Implement row reuse reset for transient selection/drop state
+- [x] Add NSTableRowView state and reuse fixture
+- [x] Integrate NSTableRowView into framework link composition
+- [x] Link row fixture against the staged AppKit install name
+- [x] Verify row ivar offsets against Tahoe ipsw output
+- [x] Verify all 55 selected NSTableRowView method encodings
+- [x] Refresh first-window encoding comparison to 101/101
+- [x] Refresh Finder import classification to 59/8/12
+- [x] Run host window checks and progress validation
+- [x] Document missing row rendering and drag/drop behavior
+- [x] Update AppKit source LOC to 8,106
 - [ ] Add real text layout/editing and visual slider implementation
 - [ ] Implement NSClipView-backed scroll geometry and input
 - [ ] Guest-run these fixtures after first-window desktop readiness

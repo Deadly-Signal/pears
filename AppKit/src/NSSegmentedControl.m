@@ -52,6 +52,7 @@ static void PearsSegmentSet(NSSegmentedControl *control, long long index,
 
 @implementation NSSegmentedControl
 
+// TODO: Render segment cells and connect pointer/keyboard tracking to selection.
 - (long long)segmentCount { return (long long)[PearsSegments(self, NO) count]; }
 
 - (void)setSegmentCount:(long long)count

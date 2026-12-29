@@ -3,6 +3,7 @@
 
 @implementation NSVisualEffectView
 
+// TODO: Build and invalidate material layers from state/window appearance.
 - (instancetype)initWithFrame:(NSRect)frame
 {
     self = [super initWithFrame:frame];
