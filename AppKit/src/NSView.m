@@ -11,12 +11,7 @@
 - (BOOL)pearsConvertPointFromWindow:(NSPoint)point result:(NSPoint *)result;
 @end
 
-@implementation NSView {
-    NSRect _frame;
-    NSRect _bounds;
-    __weak NSView *_superview;
-    NSMutableArray<NSView *> *_subviews;
-}
+@implementation NSView
 
 - (instancetype)init
 {

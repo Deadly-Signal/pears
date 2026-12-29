@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+
+#import <AppKit/NSControl.h>
+#import <AppKit/NSImage.h>
+#import <AppKit/NSColor.h>
+#import <Foundation/NSArray.h>
+#import <Foundation/NSString.h>
+
+@class NSMenu;
+
+// Tahoe 26 x86-64 adds one pointer at 0x258 to NSControl's 0x258-byte base.
+// Segment state is kept in _scAux so the subclass adds no extra ABI storage.
+@interface NSSegmentedControl : NSControl {
+@package
+    id _scAux;
+}
+
++ (instancetype)segmentedControlWithLabels:(NSArray *)labels
+                              trackingMode:(unsigned long long)mode
+                                    target:(id)target
+                                    action:(SEL)action;
++ (instancetype)segmentedControlWithImages:(NSArray *)images
+                              trackingMode:(unsigned long long)mode
+                                    target:(id)target
+                                    action:(SEL)action;
+@property (nonatomic) long long segmentCount;
+@property (nonatomic) long long selectedSegment;
+@property (nonatomic) long long segmentStyle;
+@property (nonatomic, getter=isSpringLoaded) signed char springLoaded;
+@property (nonatomic) unsigned long long trackingMode;
+@property (nonatomic) long long segmentDistribution;
+@property (nonatomic, readonly) double doubleValueForSelectedSegment;
+@property (nonatomic, copy) NSColor *selectedSegmentBezelColor;
+@property (nonatomic, readonly) long long indexOfSelectedItem;
+@property (nonatomic, readonly) long long selectedTag;
+- (NSString *)labelForSegment:(long long)segment;
+- (void)setLabel:(NSString *)label forSegment:(long long)segment;
+- (NSImage *)imageForSegment:(long long)segment;
+- (void)setImage:(NSImage *)image forSegment:(long long)segment;
+- (NSImage *)alternateImageForSegment:(long long)segment;
+- (void)setAlternateImage:(NSImage *)image forSegment:(long long)segment;
+- (signed char)isSelectedForSegment:(long long)segment;
+- (void)setSelected:(signed char)selected forSegment:(long long)segment;
+- (signed char)isEnabledForSegment:(long long)segment;
+- (void)setEnabled:(signed char)enabled forSegment:(long long)segment;
+- (long long)tagForSegment:(long long)segment;
+- (void)setTag:(long long)tag forSegment:(long long)segment;
+- (void)setWidth:(double)width forSegment:(long long)segment;
+- (double)widthForSegment:(long long)segment;
+- (void)setToolTip:(NSString *)tip forSegment:(long long)segment;
+- (NSString *)toolTipForSegment:(long long)segment;
+- (void)setMenu:(NSMenu *)menu forSegment:(long long)segment;
+- (NSMenu *)menuForSegment:(long long)segment;
+- (signed char)selectSegmentWithTag:(long long)tag;
+- (signed char)isBordered;
+- (void)setBordered:(signed char)bordered;
+@end

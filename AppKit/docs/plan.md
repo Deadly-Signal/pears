@@ -233,6 +233,20 @@ methods in these classes match Tahoe encodings, while the first-window slice
 remains 101/101. Table rendering, tab switching, and runtime acceptance remain
 open.
 
+The next pass adds `NSSegmentedControl` state and corrects the inherited
+`NSResponder`/`NSView` instance extents so the already-declared `NSControl`
+fields and segmented `_scAux` land at Tahoe offsets. Finder overlap is now
+51 direct, 8 reexported, and 20 missing. Forty selected segmented-control
+method encodings match; drawing/input and the opaque NSView ivar tail remain
+unverified. No guest boot was attempted.
+
+The following static slice adds `NSVisualEffectView` fields at the Tahoe
+offsets from `0x218` through `0x27c`, including Tahoe's custom private
+group-name and corner selectors. Finder imports move to 53 direct, 8
+reexported, and 18 missing. Sixty-four of 66 selected methods match Tahoe; the
+other two are generated destructors. State accessors are cross-built, not
+composited or visually verified.
+
 ## Build and track from the repository root
 
 ```sh

@@ -1,0 +1,278 @@
+// SPDX-License-Identifier: MIT
+#import <AppKit/NSSegmentedControl.h>
+#import <AppKit/NSMenu.h>
+#import <Foundation/NSMutableArray.h>
+#import <Foundation/NSMutableDictionary.h>
+#import <Foundation/NSNumber.h>
+#import <Foundation/NSArray.h>
+#include <math.h>
+#import <objc/runtime.h>
+
+static char PearsSegmentStyleKey;
+static char PearsSegmentTrackingKey;
+static char PearsSegmentSelectedIndexKey;
+static char PearsSegmentSpringLoadedKey;
+static char PearsSegmentDistributionKey;
+static char PearsSegmentBorderedKey;
+static char PearsSegmentBezelColorKey;
+
+static NSMutableArray *PearsSegments(NSSegmentedControl *control, BOOL create)
+{
+    if (control->_scAux == nil && create)
+        control->_scAux = [[NSMutableArray alloc] init];
+    return control->_scAux;
+}
+
+static NSMutableDictionary *PearsSegmentAt(NSSegmentedControl *control,
+                                            long long index)
+{
+    NSMutableArray *segments = PearsSegments(control, NO);
+    if (segments == nil || index < 0 || index >= (long long)segments.count)
+        return nil;
+    return [segments objectAtIndex:(NSUInteger)index];
+}
+
+static id PearsSegmentGet(NSSegmentedControl *control, long long index,
+                          NSString *key)
+{
+    return PearsSegmentAt(control, index)[key];
+}
+
+static void PearsSegmentSet(NSSegmentedControl *control, long long index,
+                            NSString *key, id value)
+{
+    NSMutableDictionary *segment = PearsSegmentAt(control, index);
+    if (segment == nil)
+        return;
+    if (value == nil)
+        [segment removeObjectForKey:key];
+    else
+        segment[key] = value;
+}
+
+@implementation NSSegmentedControl
+
+- (long long)segmentCount { return (long long)[PearsSegments(self, NO) count]; }
+
+- (void)setSegmentCount:(long long)count
+{
+    if (count < 0)
+        count = 0;
+    if (count > 4096)
+        count = 4096;
+    NSMutableArray *segments = PearsSegments(self, count != 0);
+    if (segments == nil)
+        return;
+    while ((long long)segments.count < count)
+        [segments addObject:[NSMutableDictionary dictionary]];
+    while ((long long)segments.count > count)
+        [segments removeLastObject];
+    if (self.selectedSegment >= count)
+        self.selectedSegment = -1;
+}
+
+- (long long)selectedSegment
+{
+    id index = objc_getAssociatedObject(self, &PearsSegmentSelectedIndexKey);
+    return index == nil ? -1 : [index longLongValue];
+}
+
+- (void)setSelectedSegment:(long long)segment
+{
+    if (segment < -1 || segment >= self.segmentCount)
+        segment = -1;
+    objc_setAssociatedObject(self, &PearsSegmentSelectedIndexKey, @(segment),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    for (long long index = 0; index < self.segmentCount; ++index) {
+        NSMutableDictionary *state =
+            [PearsSegments(self, NO) objectAtIndex:(NSUInteger)index];
+        [state setObject:@(index == segment) forKey:@"selected"];
+    }
+}
+
+- (long long)segmentStyle
+{
+    return [objc_getAssociatedObject(self, &PearsSegmentStyleKey) longLongValue];
+}
+- (void)setSegmentStyle:(long long)value
+{
+    objc_setAssociatedObject(self, &PearsSegmentStyleKey, @(value),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+- (unsigned long long)trackingMode
+{
+    return [objc_getAssociatedObject(self, &PearsSegmentTrackingKey) unsignedLongLongValue];
+}
+- (void)setTrackingMode:(unsigned long long)value
+{
+    objc_setAssociatedObject(self, &PearsSegmentTrackingKey, @(value),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+- (long long)segmentDistribution
+{
+    return [objc_getAssociatedObject(self, &PearsSegmentDistributionKey) longLongValue];
+}
+- (void)setSegmentDistribution:(long long)value
+{
+    objc_setAssociatedObject(self, &PearsSegmentDistributionKey, @(value),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+- (signed char)isSpringLoaded
+{
+    return [objc_getAssociatedObject(self, &PearsSegmentSpringLoadedKey) boolValue];
+}
+- (void)setSpringLoaded:(signed char)value
+{
+    objc_setAssociatedObject(self, &PearsSegmentSpringLoadedKey, @(value != 0),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+- (NSColor *)selectedSegmentBezelColor
+{
+    return objc_getAssociatedObject(self, &PearsSegmentBezelColorKey);
+}
+- (void)setSelectedSegmentBezelColor:(NSColor *)color
+{
+    objc_setAssociatedObject(self, &PearsSegmentBezelColorKey, color,
+                             OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
+- (long long)indexOfSelectedItem { return self.selectedSegment; }
+- (double)doubleValueForSelectedSegment
+{
+    return self.selectedSegment < 0 ? 0.0 : (double)self.selectedSegment;
+}
+- (long long)selectedTag
+{
+    return [self tagForSegment:self.selectedSegment];
+}
+
+- (NSString *)labelForSegment:(long long)segment
+{
+    return PearsSegmentGet(self, segment, @"label") ?: @"";
+}
+- (void)setLabel:(NSString *)label forSegment:(long long)segment
+{
+    PearsSegmentSet(self, segment, @"label", [label copy]);
+}
+- (NSImage *)imageForSegment:(long long)segment
+{
+    return PearsSegmentGet(self, segment, @"image");
+}
+- (void)setImage:(NSImage *)image forSegment:(long long)segment
+{
+    PearsSegmentSet(self, segment, @"image", image);
+}
+- (NSImage *)alternateImageForSegment:(long long)segment
+{
+    return PearsSegmentGet(self, segment, @"alternateImage");
+}
+- (void)setAlternateImage:(NSImage *)image forSegment:(long long)segment
+{
+    PearsSegmentSet(self, segment, @"alternateImage", image);
+}
+- (signed char)isSelectedForSegment:(long long)segment
+{
+    return [PearsSegmentGet(self, segment, @"selected") boolValue];
+}
+- (void)setSelected:(signed char)selected forSegment:(long long)segment
+{
+    PearsSegmentSet(self, segment, @"selected", @(selected != 0));
+    if (selected)
+        self.selectedSegment = segment;
+    else if (self.selectedSegment == segment)
+        self.selectedSegment = -1;
+}
+- (signed char)isEnabledForSegment:(long long)segment
+{
+    id enabled = PearsSegmentGet(self, segment, @"enabled");
+    return enabled == nil ? 1 : [enabled boolValue];
+}
+- (void)setEnabled:(signed char)enabled forSegment:(long long)segment
+{
+    PearsSegmentSet(self, segment, @"enabled", @(enabled != 0));
+}
+- (long long)tagForSegment:(long long)segment
+{
+    id tag = PearsSegmentGet(self, segment, @"tag");
+    return tag == nil ? 0 : [tag longLongValue];
+}
+- (void)setTag:(long long)tag forSegment:(long long)segment
+{
+    PearsSegmentSet(self, segment, @"tag", @(tag));
+}
+- (void)setWidth:(double)width forSegment:(long long)segment
+{
+    if (isfinite(width) && width >= 0.0)
+        PearsSegmentSet(self, segment, @"width", @(width));
+}
+- (double)widthForSegment:(long long)segment
+{
+    return [PearsSegmentGet(self, segment, @"width") doubleValue];
+}
+- (void)setToolTip:(NSString *)tip forSegment:(long long)segment
+{
+    PearsSegmentSet(self, segment, @"toolTip", [tip copy]);
+}
+- (NSString *)toolTipForSegment:(long long)segment
+{
+    return PearsSegmentGet(self, segment, @"toolTip");
+}
+- (void)setMenu:(NSMenu *)menu forSegment:(long long)segment
+{
+    PearsSegmentSet(self, segment, @"menu", menu);
+}
+- (NSMenu *)menuForSegment:(long long)segment
+{
+    return PearsSegmentGet(self, segment, @"menu");
+}
+- (signed char)selectSegmentWithTag:(long long)tag
+{
+    for (long long index = 0; index < self.segmentCount; ++index) {
+        if ([self isEnabledForSegment:index] && [self tagForSegment:index] == tag) {
+            self.selectedSegment = index;
+            return 1;
+        }
+    }
+    return 0;
+}
+- (signed char)isBordered
+{
+    id value = objc_getAssociatedObject(self, &PearsSegmentBorderedKey);
+    return value == nil ? 1 : [value boolValue];
+}
+- (void)setBordered:(signed char)value
+{
+    objc_setAssociatedObject(self, &PearsSegmentBorderedKey, @(value != 0),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
++ (instancetype)segmentedControlWithLabels:(NSArray *)labels
+                              trackingMode:(unsigned long long)mode
+                                    target:(id)target
+                                    action:(SEL)action
+{
+    NSSegmentedControl *control = [[self alloc] initWithFrame:NSMakeRect(0, 0, 0, 0)];
+    control.segmentCount = (long long)labels.count;
+    control.trackingMode = mode;
+    control.target = target;
+    control.action = action;
+    for (long long index = 0; index < control.segmentCount; ++index)
+        [control setLabel:labels[(NSUInteger)index] forSegment:index];
+    return control;
+}
+
++ (instancetype)segmentedControlWithImages:(NSArray *)images
+                              trackingMode:(unsigned long long)mode
+                                    target:(id)target
+                                    action:(SEL)action
+{
+    NSSegmentedControl *control = [[self alloc] initWithFrame:NSMakeRect(0, 0, 0, 0)];
+    control.segmentCount = (long long)images.count;
+    control.trackingMode = mode;
+    control.target = target;
+    control.action = action;
+    for (long long index = 0; index < control.segmentCount; ++index)
+        [control setImage:images[(NSUInteger)index] forSegment:index];
+    return control;
+}
+
+@end

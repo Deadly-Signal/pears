@@ -6,9 +6,22 @@
 
 @class NSArray<ObjectType>;
 @class NSWindow;
+@class NSMutableArray<ObjectType>;
 
-// Initial geometry slice; this is not yet the complete AppKit interface.
-@interface NSView : NSResponder
+// Keep the commonly used fields at Tahoe offsets. The opaque tail reserves
+// unimplemented Tahoe view storage so subclasses begin at the correct offset.
+@interface NSView : NSResponder {
+@private
+    id _trackingAreaHelper;
+    id _frameMatrix;
+    __weak NSView *_superview;
+    id _dragTypes;
+    id _viewRoot;
+    NSRect _frame;
+    NSRect _bounds;
+    NSMutableArray<NSView *> *_subviews;
+    unsigned char _abiReservedViewState[0x188];
+}
 - (instancetype)initWithFrame:(NSRect)frame;
 - (BOOL)isFlipped;
 - (NSPoint)convertPoint:(NSPoint)point toView:(NSView *)view;

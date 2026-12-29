@@ -245,6 +245,52 @@ The table and tab implementations are models only: table layout/data-source
 rendering, tab switching, and view-controller integration remain unimplemented.
 The host window suite and AppKit progress check passed; no guest was booted.
 
+### Segmented control and superclass-layout correction
+
+Tahoe 25G229 class dumps from the shared cache are recorded in
+`temp/tahoe-nsresponder-ipsw.txt`, `temp/tahoe-nsview-ipsw.txt`, and
+`temp/tahoe-nssegmentedcontrol-ipsw.txt`. The repository artifact is
+`AppKit/build/abi-pass-segmented/AppKit.framework/Versions/C/AppKit`
+(SHA-256
+`cb4773181e5eea091dd979e27cc81a9173b394b24349116ee2225103ff646f6d`).
+`NSResponder` now reserves its Tahoe three-pointer layout; `NSView` preserves
+the frame/bounds/subviews offsets and reserves its remaining Tahoe instance
+extent. This moves the exact existing `NSControl` field slice to offsets
+`0x218`–`0x250`. `NSSegmentedControl._scAux` lands at Tahoe's `0x258`, with
+the same 0x260-byte total instance size. The opaque `NSView` tail is a size and
+subclass-offset reservation, not full reflection parity for every Tahoe view
+ivar or behavior.
+
+`NSSegmentedControl` provides bounded segment count, label/image, selection,
+enabled, tag, width, menu, tooltip, style, tracking, and factory state. It does
+not render segments, track pointer/keyboard input, or provide glass/compression
+behavior. Tahoe encoding comparison found 40 matching methods; the only
+unlisted generated method is `.cxx_destruct`. The selected first-window
+comparison remains 101/101. Finder imports now classify as 51 direct, 8
+reexported, and 20 absent (`temp/finder-desktop-imports-segmented-final.tsv`).
+Host tests and progress checks pass; no guest was booted.
+
+The subsequent `NSVisualEffectView` slice uses the Tahoe field order beginning
+at offset `0x218`, ending with `_materialCornerRadius` at `0x270` and
+`_useContinuousCorners` at `0x27c`. Its group-name and corner properties use
+Tahoe's private getter/setter selectors. It stores material, blending, state,
+mask, emphasis, and group state only; it does not composite or render material
+layers.
+
+The exact final artifact is
+`AppKit/build/abi-pass-visual-effect/AppKit.framework/Versions/C/AppKit`
+(SHA-256
+`d525f31ca0b7302ee6204e6ea07eafe7cfcc2663aa1ec07cd5141765406cc2dc`).
+`ipsw class-dump` confirms `NSResponder` slots at `0x8`, `0x10`, and `0x18`,
+`NSView` frame/bounds/subviews at `0x48`, `0x68`, and `0x88`, `NSControl._aux`
+at `0x218`, `NSSegmentedControl._scAux` at `0x258`, and the visual-effect
+fields at their Tahoe offsets. The selected first-window slice is still
+101/101. The 66 selected methods across segmented and visual-effect classes
+have 64 Tahoe encoding matches; the two unlisted entries are compiler-generated
+`.cxx_destruct` methods. Finder reports 53 direct, 8 reexported, and 18 absent
+imports in `temp/finder-desktop-imports-visual-effect-final.tsv`. Host checks
+and the progress check passed. No guest was booted.
+
 The Tahoe extracted image UUID is `54773882-E518-35C0-83BE-78779C3D0940`.
 The surveyed pearOS stage image UUID is `4C4C4445-5555-3144-A160-098B690D322D`;
 its contents and UUID can change when that sibling project is rebuilt.

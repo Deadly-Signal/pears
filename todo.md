@@ -342,6 +342,47 @@
 - [x] Recheck all 101 first-window encodings on the exact model artifact
 - [x] Run host window tests and AppKit progress validation
 - [x] Update model limitations, ABI evidence, and AppKit source LOC
+- [x] Inspect Tahoe NSSegmentedControl, NSView, NSControl, and NSResponder layouts with ipsw
+- [x] Restore NSResponder's three Tahoe pointer slots
+- [x] Preserve NSView frame, bounds, and subviews offsets
+- [x] Reserve the Tahoe NSView instance extent for subclass alignment
+- [x] Align NSControl's first ivar at Tahoe offset 0x218
+- [x] Verify NSControl flag and pointer offsets against Tahoe
+- [x] Preserve NSSegmentedControl's `_scAux` offset at 0x258
+- [x] Implement bounded segmented-control state storage without extra ivars
+- [x] Implement segment count changes with bounded allocation
+- [x] Implement selected segment and per-segment selected state
+- [x] Implement enabled, tag, width, image, and alternate image state
+- [x] Implement segment labels, menus, tooltips, and selected-tag lookup
+- [x] Implement tracking, style, distribution, spring-loaded, and border state
+- [x] Add label- and image-based segmented-control factories
+- [x] Add and cross-link segmented-control state fixture
+- [x] Integrate segmented-control source and fixture into framework build
+- [x] Verify segmented-control class and metaclass exports
+- [x] Verify 40 segmented-control method encodings against Tahoe
+- [x] Refresh Finder classification to 51 direct, 8 reexported, and 20 missing
+- [x] Recheck 101 first-window encodings after superclass layout correction
+- [x] Run host window checks and AppKit progress validation
+- [x] Document opaque NSView-tail and segmented rendering/input limitations
+- [x] Update source LOC and exact artifact evidence
+- [x] Inspect Tahoe NSVisualEffectView ivars and selectors with ipsw
+- [x] Preserve NSVisualEffectView ivar order and subclass layout
+- [x] Implement material, blending, and active-state properties
+- [x] Implement mask image, emphasis, and darker appearance state
+- [x] Implement custom Tahoe group-name getter/setter selectors
+- [x] Implement custom Tahoe corner-radius getter/setter selectors
+- [x] Implement continuous-corner and inherited-blend-group state
+- [x] Add visual-effect material, blend, and state enums
+- [x] Add bounded NSVisualEffectView state fixture
+- [x] Integrate NSVisualEffectView into the framework link
+- [x] Link the visual-effect fixture against the exact AppKit install name
+- [x] Verify NSVisualEffectView ivar offsets against Tahoe
+- [x] Verify 64 selected segmented/visual-effect encodings against Tahoe
+- [x] Refresh exact-binary Finder classification to 53/8/18
+- [x] Refresh 101 first-window encodings after link composition
+- [x] Run host window tests and AppKit progress validation
+- [x] Record missing visual compositing and input behavior
+- [x] Update README source LOC and ABI evidence
 - [ ] Add real text layout/editing and visual slider implementation
 - [ ] Implement NSClipView-backed scroll geometry and input
 - [ ] Guest-run these fixtures after first-window desktop readiness

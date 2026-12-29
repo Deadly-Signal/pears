@@ -5,7 +5,14 @@
 
 @class NSEvent;
 
-@interface NSResponder : NSObject
+@interface NSResponder : NSObject {
+@private
+    // Tahoe's first responder field is followed by dependency and reverse-link
+    // pointers. They are reserved until those relationship behaviors are ported.
+    __weak NSResponder *_nextResponder;
+    id _dependencyInfo;
+    id _respondersWeAreNextFor;
+}
 @property (nonatomic, weak) NSResponder *nextResponder;
 - (BOOL)acceptsFirstResponder;
 - (BOOL)becomeFirstResponder;
