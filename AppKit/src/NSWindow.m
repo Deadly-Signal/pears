@@ -133,25 +133,7 @@ static int become_responder(void *context, void *responder)
     return [(__bridge NSResponder *)responder becomeFirstResponder];
 }
 
-@implementation NSWindow {
-    PearsWindow _window;
-    PearsWSTransport _transport;
-    PearsSurface _surface;
-    uint64_t _eventToken;
-    NSView *_contentView;
-    __weak NSResponder *_firstResponder;
-    BOOL _changingFirstResponder;
-    BOOL _displaying;
-    BOOL _closePending;
-    double _screenHeight;
-    NSRect _frame;
-    NSString *_title;
-    __weak NSView *_mouseDownViews[32];
-    // Tahoe's NSWindow instance extent is 0x208. The server-backed fields
-    // above currently occupy 0x1c8 bytes; reserve the superclass tail so
-    // subclasses can begin at the correct ABI boundary.
-    unsigned char _abiTailPadding[0x40];
-}
+@implementation NSWindow
 
 - (instancetype)initWithContentRect:(NSRect)rect
                           styleMask:(NSWindowStyleMask)style
@@ -175,10 +157,12 @@ static int become_responder(void *context, void *responder)
         return nil;
     _screenHeight = screenHeight;
     _frame = rect;
-    if (pears_window_create(&_window, pears_ws_window_backend(), serverRect) != 0)
+    if (pears_window_create((PearsWindow *)&_window,
+                            pears_ws_window_backend(), serverRect) != 0)
         return nil;
-    pears_ws_transport_init(&_transport, connection);
-    if (pears_surface_create(&_surface, pears_ws_transport_ops(), &_transport,
+    pears_ws_transport_init((PearsWSTransport *)&_transport, connection);
+    if (pears_surface_create((PearsSurface *)&_surface,
+                             pears_ws_transport_ops(), &_transport,
                              _window.connection, _window.window,
                              (unsigned)rect.size.width, (unsigned)rect.size.height) != 0)
         { [self close]; return nil; }
@@ -198,7 +182,8 @@ static int become_responder(void *context, void *responder)
     };
     PearsWindowRect serverRect;
     if (pears_window_rect_to_server(cocoaRect, _screenHeight, &serverRect) != 0 ||
-        pears_window_move(&_window, serverRect.x, serverRect.y) != 0)
+        pears_window_move((PearsWindow *)&_window,
+                          serverRect.x, serverRect.y) != 0)
         return;
     _frame.origin = origin;
 }
@@ -350,17 +335,20 @@ static int become_responder(void *context, void *responder)
 {
     (void)sender;
     [self display];
-    if (_window.window && pears_window_order(&_window, 1) == 0)
+    if (_window.window && pears_window_order((PearsWindow *)&_window, 1) == 0)
         (void)pears_transport_set_key(pears_ws_transport_ops(), &_transport,
                                       _window.connection, _window.window);
 }
-- (int)pearsFlushSurface { return pears_surface_flush(&_surface); }
+- (int)pearsFlushSurface
+{
+    return pears_surface_flush((PearsSurface *)&_surface);
+}
 - (void)display
 {
     if (_displaying || !_window.window || !_contentView)
         return;
     PearsWSBitmap bitmap;
-    if (pears_ws_surface_bitmap(&_surface, &bitmap) != 0)
+    if (pears_ws_surface_bitmap((PearsSurface *)&_surface, &bitmap) != 0)
         return;
     _displaying = YES;
     const PearsBitmapDrawOps ops = {
@@ -384,9 +372,9 @@ static int become_responder(void *context, void *responder)
         _closePending = YES;
         return;
     }
-    if (_surface.ops && pears_surface_destroy(&_surface) != 0)
+    if (_surface.ops && pears_surface_destroy((PearsSurface *)&_surface) != 0)
         return;
-    if (_window.window && pears_window_destroy(&_window) == 0) {
+    if (_window.window && pears_window_destroy((PearsWindow *)&_window) == 0) {
         pears_window_unregister_events(_eventToken);
         _eventToken = 0;
     }
@@ -394,9 +382,9 @@ static int become_responder(void *context, void *responder)
 - (void)dealloc
 {
     pears_window_unregister_events(_eventToken);
-    if (_surface.ops && pears_surface_destroy(&_surface) != 0)
+    if (_surface.ops && pears_surface_destroy((PearsSurface *)&_surface) != 0)
         return;
     if (_window.window)
-        (void)pears_window_destroy(&_window);
+        (void)pears_window_destroy((PearsWindow *)&_window);
 }
 @end

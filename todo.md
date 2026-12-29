@@ -608,6 +608,26 @@
 - [x] Run host window tests after NSWindow extent adjustment
 - [x] Document the superclass-boundary-only ABI result
 - [x] Update AppKit source LOC to 10,895
+- [x] Inspect Tahoe NSSavePanel and NSOpenPanel declarations and ivars with ipsw
+- [x] Declare local NSWindow state in the class interface for subclass layout
+- [x] Preserve the Tahoe NSWindow 0x208 subclass boundary
+- [x] Preserve all 29 NSSavePanel ivar names and offsets
+- [x] Preserve NSOpenPanel's no-extra-ivars subclass layout
+- [x] Implement NSSavePanel URLs, content types, tags, and naming state
+- [x] Implement NSSavePanel accessory, delegate, and extension state
+- [x] Implement open-panel file, directory, alias, and multi-selection state
+- [x] Implement open-panel URL and filename result access
+- [x] Match Tahoe openPanel factory defaults
+- [x] Document modal and file-service behavior as incomplete
+- [x] Add an NSOpenPanel state and URL fixture
+- [x] Integrate save/open panel sources and fixture into framework build
+- [x] Cross-build the panel fixture against repository AppKit
+- [x] Verify 84 NSSavePanel and 17 NSOpenPanel method encodings
+- [x] Recheck first-window encodings to 101/101
+- [x] Refresh Finder imports to 70 direct, 8 reexported, and 1 missing
+- [x] Inspect Tahoe and repository openPanel factory with rizin
+- [x] Run host window tests and AppKit progress validation
+- [x] Update AppKit source LOC to 11,264
 - [x] Inspect Tahoe NSWorkspace public surface with ipsw
 - [x] Inspect Tahoe sharedWorkspace and openURL implementations with rizin
 - [x] Inspect Tahoe application URL lookup and file-label paths with rizin

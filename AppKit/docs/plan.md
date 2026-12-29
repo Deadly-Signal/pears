@@ -322,6 +322,13 @@ This makes future subclass offsets start at the expected base extent; the
 individual server-backed `NSWindow` ivars still do not match Tahoe's names or
 offsets, so this is not full window ABI compatibility.
 
+With the superclass storage declared in `NSWindow.h`, `NSSavePanel` now
+preserves all 29 Tahoe ivar names and offsets, and `NSOpenPanel` adds no
+instance fields. The implementation stores panel options and selected URL
+state, but does not present the system open/save service: `runModal` cancels
+and sheet completion is immediate. URL security scopes, delegate validation,
+file coordination, and Finder-style panel UI remain absent.
+
 ## Build and track from the repository root
 
 ```sh

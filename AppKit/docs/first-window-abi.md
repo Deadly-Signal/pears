@@ -553,6 +553,30 @@ missing. This aligns only the superclass extent: existing `NSWindow` ivar
 names and internal offsets remain different from Tahoe, and no subclass
 behavior or guest runtime has been validated.
 
+### NSSavePanel and NSOpenPanel state
+
+The exact artifact
+`AppKit/build/abi-pass-openpanel-final/AppKit.framework/Versions/C/AppKit` has
+SHA-256 `4ba9273d3b96ca28a6c4e33c66807ea9313dfbdc9a8a66f97d5f1c7a184c323c`.
+After declaring the local `NSWindow` state in its public class interface,
+repository `ipsw` shows all 29 Tahoe `NSSavePanel` ivar names at identical
+offsets, from `_nameField` at `0x208` through `_lastReportedAccessorySize` at
+`0x298`. `NSOpenPanel` adds no instance fields in either dump. Of the selected
+methods, 84/84 for `NSSavePanel` and 17/17 for `NSOpenPanel` match Tahoe schema
+9 encodings. The first-window slice remains 101/101.
+
+The state model covers content types, URLs, directory and name state,
+accessory/delegate references, tags, hidden-extension preferences, open-panel
+file/directory/multiple-selection flags, and ubiquitous-content options.
+Rizin comparison of Tahoe and repository `+[NSOpenPanel openPanel]` confirms
+the default file/directory/multiple-selection/alias settings. `runModal`
+returns cancellation and sheet completion is immediate; no document picker,
+save service, file coordination, security-scoped URL handling, or delegate
+validation is implemented. The `pears-nsopenpanel` fixture cross-links only.
+The exact-binary Finder name audit is 70 direct, 8 reexported, and 1 absent
+(`NSOutlineView`); Dock has no name overlap. No guest was booted, and import
+overlap is not runtime compatibility.
+
 The Tahoe extracted image UUID is `54773882-E518-35C0-83BE-78779C3D0940`.
 The surveyed pearOS stage image UUID is `4C4C4445-5555-3144-A160-098B690D322D`;
 its contents and UUID can change when that sibling project is rebuilt.
