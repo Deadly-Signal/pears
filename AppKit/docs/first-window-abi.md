@@ -94,8 +94,40 @@ Use a fresh output directory under `temp/`: it contains extracted Apple
 images and dumps. The script requires the locally built `dsc_extract` and
 `llvm-objdump`; a missing reexport or unrecognized dump format is an error.
 
-Remaining: resolve explicit reexport targets and verify their flags and
-versions; classify the API used by a first-window fixture;
+### Explicit reexports and existing smoke fixture
+
+For this Tahoe build, AppKit's 22 explicit reexports all name CoreText.
+All 22 corresponding names occur as **direct export-trie entries** in the
+extracted CoreText image (UUID `3BE7E4F6-73AB-3849-A9C3-F6625386F597`).
+This verifies the declared targets exist statically; it does not execute
+dyld or establish flags, compatibility versions, or complete resolution
+of explicit reexports in the other 28 images.
+
+The sibling's prebuilt `appkit-smoke` (UUID
+`4C4C4481-5555-3144-A1B8-1FD479FA7B3E`) has 12 distinct chained imports
+attributed to AppKit; all 12 are direct exports of the surveyed staged
+pearOS AppKit. This fixture was linked against `Versions/A`, not Tahoe's
+`Versions/C`; it exercises additional frameworks and TextKit. The check
+does not cover selector dispatch, non-AppKit imports, compatibility version
+checks, or whether a window appears.
+
+```sh
+./AppKit/scripts/check-fixture-imports.sh \
+  temp/extracted/AppKit temp/extracted/CoreText \
+  "$PEAROS_ROOT/build/darwin/stage/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit" \
+  "$PEAROS_ROOT/build/darwin/appkit-smoke" temp/fixture-survey
+jq '{reexports:(.explicit_reexports_resolved_to_coretext_direct|length),
+  unresolved:(.explicit_reexports_unresolved|length),
+  fixture_present:(.fixture_appkit_imports_present|length),
+  fixture_missing:.fixture_appkit_imports_missing}' temp/fixture-survey/result.json
+```
+
+This check expects LLVM's chained-fixups dump and the fixture's `AppKit`
+ordinal label; it fails rather than claiming coverage for a non-chained
+fixture. Keep output under `temp/`.
+
+Remaining: resolve other images' explicit reexport targets and verify flags
+and versions; classify the API used by a first-window fixture;
 compare pearOS method signatures, ivar layout and dynamic behavior; and test
 the chosen install name and compatibility versions in a guest. The existing
 pearOS `src/display/appkit_smoke.m` exercises drawing and key events, but
