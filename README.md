@@ -23,7 +23,7 @@ services for pearOS, targeting x86-64.
 |-----------|--------|
 | Image extraction tooling | `██████████` 100% (apfs-fuse mount + dsc-extract verified) |
 | AppKit extraction | `██████████` 100% (standalone Mach-O verified with llvm + borer) |
-| Objective-C metadata | `██████████` 100% of Tahoe 25G229 cache (all 40 `__objc_*` section families, 3,066,932 root slot visits, 169,272 literals, 299,238,390 backing-pool bytes accounted; zero unclassified bytes — see `docs/objc-metadata-completeness.md`) |
+| Objective-C metadata | `██████████` 100% static coverage of the Tahoe 25G229 x86-64h cache (3,066,932 root slot visits, 169,272 literals, 299,238,390 backing-pool bytes, all 23,643 residual Swift gaps validated; [scope and evidence](docs/objc-metadata-completeness.md)) |
 | Tahoe 25G229 data/date literals | `██████████` 100% of 651 data objects and one date verified against cache storage |
 | Tahoe AppKit collection literals | `██████████` 100% of 336 observed array and dictionary pointer vectors decoded |
 | Tahoe AppKit number literals | `██████████` 100% of 550 observed integer, double and float records decoded |

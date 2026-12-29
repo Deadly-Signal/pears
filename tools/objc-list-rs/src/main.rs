@@ -21,6 +21,7 @@ mod methods;
 mod number_literals;
 mod objc_audit;
 mod objc_salvage;
+mod objc_swift_metadata;
 mod objc_references;
 mod optimization;
 mod properties;

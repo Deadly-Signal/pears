@@ -25,9 +25,19 @@ class PoolAuditTests(unittest.TestCase):
         path = os.environ["OBJC_TEST_CACHE"]
         report = json.loads(subprocess.check_output([BIN, "objc-pool-audit", path]))
         self.assertEqual(report["errors"], [])
-        self.assertEqual(report["findings"], [])
+        self.assertEqual(len(report["findings"]), 0, report["findings"][:5])
         totals = report["totals"]
         self.assertEqual(totals["unreferenced_nonzero_bytes"], 0)
+        self.assertEqual(totals["foreign_swift_metadata_unvalidated_gaps"], 0)
+        evidence = report["foreign_swift_evidence_counts"]
+        self.assertEqual(sum(evidence.values()), totals["foreign_swift_metadata_gaps"])
+        self.assertEqual(
+            totals["foreign_swift_metadata_validated_gaps"],
+            totals["foreign_swift_metadata_gaps"],
+        )
+        for kind in ("swift_class_extent", "swift_resilient_class_pattern",
+                     "swift_specialization_template"):
+            self.assertGreater(evidence[kind], 0)
         self.assertGreater(totals["referenced_bytes"], 0)
         self.assertGreater(totals["salvaged_unreachable_bytes"], 0)
         # Only shared ObjC/Swift metadata sections may contain foreign bytes.

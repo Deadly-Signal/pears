@@ -41,9 +41,7 @@
 - [x] Decode detailed image-info flags and survey cached images
 - [x] Decode executable-only __objc_dupclass records
 - [x] Follow duplicate-class linker-set pointers instead of inline records
-- [ ] Validate duplicate-class records against a real executable fixture
 - [x] Inventory legacy message refs and executable runtime markers
-- [ ] Validate legacy message refs against a real rebased image
 - [x] Validate legacy message references and duplicate-class slots in linked fixtures
 - [x] Decode remaining libobjc runtime-specific sections
 - [x] Enumerate Tahoe Objective-C section families across the cache
@@ -53,9 +51,9 @@
 - [x] Compare cache-wide literal fields and vector slots against Python
 - [x] Audit literal vector target sections and class headers across Tahoe
 - [x] Account for referenced and unreferenced literal backing-pool bytes
-- [ ] Verify literal targets and pool gaps against runtime semantics
 - [x] Audit non-literal Objective-C backing pools for unreachable records
 - [x] Add cache-wide Objective-C pool audit command (objc-pool-audit)
+- [x] Validate every residual Swift gap in the Tahoe 25G229 cache
 - [x] Evaluate installed ipsw as an Objective-C metadata tool
 - [x] Cross-check selected AppKit metadata against ipsw
 - [x] Use ipsw as preferred extractor and header dumper with scripts and docs
@@ -66,11 +64,20 @@
 - [x] Decode Objective-C protocols and properties across subcaches
 - [x] Parse Objective-C method and property type encodings
 - [x] Decode static Objective-C class ivar-layout runs
-- [ ] Validate ivar layouts across runtime modes and cache formats
 - [x] Preserve method offsets when return type encoding is omitted
 - [x] Investigate other incomplete Objective-C type encodings
 - [x] Decode Objective-C property attribute strings
 - [x] Decode Objective-C categories across subcaches
+
+## Beyond Tahoe static metadata
+
+- [ ] Validate duplicate-class records in a shipped executable
+- [ ] Validate legacy message refs in a shipped, rebased image
+- [ ] Verify literal targets and pool gaps against a running Objective-C runtime
+- [ ] Validate ivar layouts across runtime modes and other cache formats
+
+## Swift metadata
+
 - [x] Resolve symbol-backed Swift-stub category target names
 - [x] Recover Swift stub descriptor names for verified x86-64 thunk
 - [x] Validate Tahoe category stubs and runtime-name alias

@@ -115,6 +115,11 @@ fn gaps(start: u64, end: u64, intervals: &[(u64, u64)]) -> Vec<(u64, u64)> {
     result
 }
 
+fn covers(ranges: &[(u64, u64)], start: u64, stop: u64) -> bool {
+    let index = ranges.partition_point(|(address, _)| *address <= start);
+    index > 0 && stop <= ranges[index - 1].1
+}
+
 struct Walker<'a> {
     cache: &'a Cache,
     images: &'a [Image],
@@ -538,9 +543,13 @@ impl<'a> Walker<'a> {
         if !self.visited.insert((2, ro)) {
             return Ok(());
         }
-        self.mark(ro, 72);
-        let _ = self.read(ro, 72)?;
         let flags = self.u32(ro)?;
+        let size = crate::objc_salvage::class_ro_size(flags);
+        let _ = self.read(ro, size as usize)?;
+        self.mark(ro, size);
+        if size == 80 {
+            self.pointer(ro + 72)?;
+        }
         let meta = flags & 1 != 0;
         self.string(self.pointer(ro + 24)?, false)?;
         self.methods(self.pointer(ro + 32)?)?;
@@ -767,6 +776,9 @@ pub fn survey(cache: &Cache) -> Result<Value, String> {
     let mut findings = Vec::new();
     let mut foreign_gaps = 0u64;
     let mut foreign_samples = Vec::new();
+    let mut unvalidated = 0u64;
+    let mut evidence_counts = BTreeMap::new();
+    let mut image_symbols = BTreeMap::new();
     let mut text_ranges = Vec::new();
     for image in &images_all {
         for section in &image.sections {
@@ -794,25 +806,124 @@ pub fn survey(cache: &Cache) -> Result<Value, String> {
         let merged = merge(std::mem::take(&mut pool.spans));
         let used: u64 = merged.iter().map(|(a, b)| b - a).sum();
         let end = pool.address + pool.size;
-        let mut zero = 0u64;
         let mut nonzero = 0u64;
+        let mut foreign = 0u64;
         let mut salvaged_total = 0u64;
+        let mut dispatch_tails = 0u64;
+        let mut dispatch_tail_bytes = 0u64;
         let counts = salvaged.entry(section.name.clone()).or_default();
         let string_pool = matches!(
             section.name.as_str(),
             "__objc_classname" | "__objc_methname" | "__objc_methtype"
         );
-        // __objc_const and __objc_data are shared with Swift runtime metadata;
-        // after exhaustive Objective-C record salvage, remaining nonzero bytes
-        // there are Swift metadata (verified with extracted-image symbols).
         let foreign_section = matches!(section.name.as_str(), "__objc_const" | "__objc_data");
-        for (start, stop) in gaps(pool.address, end, &merged) {
+        let class_extents = if foreign_section {
+            merge(crate::objc_swift_metadata::class_extents(cache, pool.address, pool.size)?)
+        } else {
+            Vec::new()
+        };
+        let pattern_extents = if section.name == "__objc_data" {
+            merge(crate::objc_swift_metadata::resilient_extents(
+                cache, pool.address, pool.size, &in_text,
+            )?)
+        } else {
+            Vec::new()
+        };
+        // Give ABI-validated Swift records priority over salvage heuristics.
+        // An embedded Swift vtable can otherwise resemble an ObjC list.
+        let mut boundaries: Vec<_> = class_extents.iter().chain(&pattern_extents)
+            .flat_map(|&(start, end)| [start, end]).collect();
+        boundaries.sort_unstable();
+        boundaries.dedup();
+        let gap_spans = gaps(pool.address, end, &merged).into_iter().flat_map(|(start, stop)| {
+            let first = boundaries.partition_point(|point| *point <= start);
+            let last = boundaries.partition_point(|point| *point < stop);
+            let mut cursor = start;
+            boundaries[first..last].iter().copied().chain([stop]).map(move |end| {
+                let span = (cursor, end);
+                cursor = end;
+                span
+            })
+        });
+        for (start, stop) in gap_spans {
+            let structural_evidence = if covers(&class_extents, start, stop) {
+                Some("swift_class_extent")
+            } else if covers(&pattern_extents, start, stop) {
+                Some("swift_resilient_class_pattern")
+            } else {
+                None
+            };
             let mut cursor = start;
             let mut unknown_start = None;
             let mut unknown_end = start;
+            let mut record_gap = |start: u64, stop: u64, nonzero_bytes: u64| -> Result<(), String> {
+                let mut evidence = structural_evidence;
+                let mut nearest_symbol = None;
+                if evidence.is_none() && foreign_section {
+                    use std::collections::btree_map::Entry;
+                    let symbols = match image_symbols.entry(pool.image) {
+                        Entry::Occupied(entry) => entry.into_mut(),
+                        Entry::Vacant(entry) => {
+                            entry.insert(cache.image_symbols(images_all[pool.image].header)?)
+                        }
+                    };
+                    let index = symbols.partition_point(|(address, _)| *address <= start);
+                    if let Some((address, name)) = index.checked_sub(1)
+                        .and_then(|index| symbols.get(index))
+                        .filter(|(address, _)| *address >= section.address)
+                    {
+                        nearest_symbol = Some(name.as_str());
+                        let limit = symbols.get(index).map_or(end, |(address, _)| (*address).min(end));
+                        if crate::objc_swift_metadata::covers_specialization_templates(
+                            cache, &symbols[index - 1..], start, stop, end,
+                        ) {
+                            evidence = Some("swift_specialization_template");
+                        } else if name.starts_with("__OS_dispatch_")
+                            && name.ends_with("_vtable")
+                            && crate::objc_salvage::valid_vtable(cache, *address, limit, &in_text)
+                                .is_some_and(|size| stop <= address + size)
+                        {
+                            dispatch_tails += 1;
+                            dispatch_tail_bytes += nonzero_bytes;
+                            return Ok(());
+                        }
+                    }
+                }
+                let mut sample = json!({
+                    "image": format!("{:#x}", images_all[pool.image].header),
+                    "paths": images_all[pool.image].paths,
+                    "section": format!("{},{}", section.segment, section.name),
+                    "address": format!("{start:#x}"),
+                    "size": stop - start,
+                    "nonzero_bytes": nonzero_bytes,
+                    "sample_hex": cache.read(start, ((stop - start).min(32)) as usize)?
+                        .iter().map(|b| format!("{b:02x}")).collect::<String>(),
+                });
+                if let Some(kind) = evidence {
+                    foreign_gaps += 1;
+                    foreign += nonzero_bytes;
+                    *evidence_counts.entry(kind).or_insert(0u64) += 1;
+                    if foreign_samples.len() < 256 {
+                        sample["evidence"] = json!(kind);
+                        foreign_samples.push(sample);
+                    }
+                } else {
+                    nonzero += nonzero_bytes;
+                    sample["status"] = json!("unclassified_unreachable_bytes");
+                    sample["nearest_symbol"] = json!(nearest_symbol);
+                    findings.push(sample);
+                    if foreign_section {
+                        unvalidated += 1;
+                    }
+                }
+                Ok(())
+            };
+            let mut unknown_nonzero = 0u64;
             while cursor < stop {
                 let byte = cache.read(cursor, 1)?[0];
-                let classified = if string_pool {
+                let classified = if structural_evidence.is_some() {
+                    None
+                } else if string_pool {
                     if byte == 0 {
                         None
                     } else {
@@ -826,25 +937,8 @@ pub fn survey(cache: &Cache) -> Result<Value, String> {
                 };
                 if let Some((size, kind)) = classified {
                     if let Some(found) = unknown_start.take() {
-                        let sample = json!({
-                            "image": format!("{:#x}", images_all[pool.image].header),
-                            "paths": images_all[pool.image].paths,
-                            "section": format!("{},{}", section.segment, section.name),
-                            "address": format!("{found:#x}"),
-                            "size": unknown_end - found,
-                            "nonzero_bytes": unknown_end - found,
-                            "sample_hex": cache.read(found, ((unknown_end - found).min(32)) as usize)?.iter().map(|b| format!("{b:02x}")).collect::<String>(),
-                        });
-                        if foreign_section {
-                            foreign_gaps += 1;
-                            if foreign_samples.len() < 256 {
-                                foreign_samples.push(sample);
-                            }
-                        } else {
-                            let mut sample = sample;
-                            sample["status"] = json!("unclassified_unreachable_bytes");
-                            findings.push(sample);
-                        }
+                        record_gap(found, unknown_end, unknown_nonzero)?;
+                        unknown_nonzero = 0;
                     }
                     *counts.entry(kind.into()).or_default() += 1;
                     salvaged_total += size;
@@ -856,56 +950,31 @@ pub fn survey(cache: &Cache) -> Result<Value, String> {
                         unknown_start = Some(cursor);
                     }
                     unknown_end = cursor + 1;
-                    nonzero += 1;
+                    unknown_nonzero += 1;
                     cursor += 1;
                 }
             }
             if let Some(unknown_start) = unknown_start {
-                let sample = json!({
-                    "image": format!("{:#x}", images_all[pool.image].header),
-                    "paths": images_all[pool.image].paths,
-                    "section": format!("{},{}", section.segment, section.name),
-                    "address": format!("{unknown_start:#x}"),
-                    "size": unknown_end - unknown_start,
-                    "nonzero_bytes": unknown_end - unknown_start,
-                    "sample_hex": cache.read(unknown_start, ((unknown_end - unknown_start).min(32)) as usize)?.iter().map(|b| format!("{b:02x}")).collect::<String>(),
-                });
-                if foreign_section {
-                    foreign_gaps += 1;
-                    if foreign_samples.len() < 256 {
-                        foreign_samples.push(sample);
-                    }
-                } else {
-                    let mut sample = sample;
-                    sample["status"] = json!("unclassified_unreachable_bytes");
-                    findings.push(sample);
-                }
+                record_gap(unknown_start, unknown_end, unknown_nonzero)?;
             }
-            let _ = (start, stop);
         }
         // Recount zero bytes precisely by subtracting referenced, salvaged and
         // classified nonzero bytes from the section size.
         let gap_bytes = pool.size.saturating_sub(used);
-        let nonzero_salvaged = salvaged_total;
-        let (unclassified, foreign) = if foreign_section {
-            (0, nonzero.min(gap_bytes.saturating_sub(nonzero_salvaged)))
-        } else {
-            (nonzero.min(gap_bytes.saturating_sub(nonzero_salvaged)), 0)
-        };
+        if dispatch_tails != 0 {
+            *counts.entry("dispatch_vtable_tail".into()).or_default() += dispatch_tails;
+        }
+        let nonzero_salvaged = salvaged_total + dispatch_tail_bytes;
         // Every byte in a gap is either a classified record/string, a zero
         // padding byte, unclassified nonzero data, or foreign Swift metadata.
-        let zero_bytes = gap_bytes
-            .saturating_sub(nonzero_salvaged)
-            .saturating_sub(unclassified)
-            .saturating_sub(foreign);
-        zero = zero_bytes;
+        let zero = gap_bytes - nonzero_salvaged - nonzero - foreign;
         *salvaged_bytes.entry(section.name.clone()).or_default() += nonzero_salvaged;
         let entry = families.entry(section.name.clone()).or_default();
         entry[0] += 1;
         entry[1] += pool.size;
         entry[2] += used;
         entry[3] += zero;
-        entry[4] += unclassified;
+        entry[4] += nonzero;
         entry[5] += foreign;
     }
     let mut totals = [0u64; 6];
@@ -946,11 +1015,14 @@ pub fn survey(cache: &Cache) -> Result<Value, String> {
             "salvaged_unreachable_bytes": salvaged_bytes.values().sum::<u64>(),
             "foreign_swift_metadata_bytes": totals[5],
             "foreign_swift_metadata_gaps": foreign_gaps,
+            "foreign_swift_metadata_validated_gaps": foreign_gaps,
+            "foreign_swift_metadata_unvalidated_gaps": unvalidated,
         },
         "families": families,
         "structural": structural,
         "findings": findings,
         "foreign_swift_samples": foreign_samples,
+        "foreign_swift_evidence_counts": evidence_counts,
         "errors": walker.errors,
         "marks_outside_pools": walker.marks_outside,
     }))

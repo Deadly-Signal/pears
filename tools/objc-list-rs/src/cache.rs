@@ -77,6 +77,13 @@ fn table_size(count: u64, stride: u64) -> Result<usize, String> {
     usize::try_from(count.checked_mul(stride).ok_or("table overflow")?)
         .map_err(|_| "table too large".into())
 }
+struct Symtab {
+    file: usize,
+    symoff: u64,
+    nsyms: usize,
+    stroff: u64,
+    strsize: usize,
+}
 struct Mapping {
     vm: u64,
     size: u64,
@@ -191,6 +198,104 @@ impl Cache {
     }
     pub(crate) fn read_main(&self, offset: u64, size: usize) -> Result<Vec<u8>, String> {
         file_read(&self.files[0], offset, size)
+    }
+
+    /// File index and byte offset containing a shared-cache VM address.
+    fn file_for_vm(&self, address: u64) -> Result<usize, String> {
+        let pos = self.maps.partition_point(|m| m.vm <= address);
+        let mapping = pos
+            .checked_sub(1)
+            .and_then(|index| self.maps.get(index))
+            .ok_or_else(|| format!("unmapped cache address {address:#x}"))?;
+        let within = address - mapping.vm;
+        if within >= mapping.size {
+            return Err(format!("unmapped cache address {address:#x}"));
+        }
+        Ok(mapping.file)
+    }
+
+    /// Parse an image's LC_SYMTAB from cache load commands.
+    fn image_symtab(&self, header: u64) -> Result<Option<Symtab>, String> {
+        let head = self.read(header, 32)?;
+        let ncmds = num(&head, 16, 4)? as usize;
+        let sizeofcmds = num(&head, 20, 4)? as usize;
+        let commands = self.read(header + 32, sizeofcmds)?;
+        let mut offset = 0usize;
+        let mut linkedit_vm = None;
+        let mut symtab = None;
+        for _ in 0..ncmds {
+            if offset + 8 > commands.len() {
+                return Err("truncated load command".into());
+            }
+            let cmd = num(&commands, offset, 4)? as u32;
+            let size = num(&commands, offset + 4, 4)? as usize;
+            if size < 8 || offset + size > commands.len() {
+                return Err("invalid load command size".into());
+            }
+            if cmd == 0x19 && size >= 72 {
+                let name = &commands[offset + 8..offset + 24];
+                let end = name.iter().position(|b| *b == 0).unwrap_or(16);
+                if &name[..end] == b"__LINKEDIT" {
+                    linkedit_vm = Some(num(&commands, offset + 24, 8)?);
+                }
+            } else if cmd == 0x2 && size >= 24 {
+                symtab = Some((
+                    num(&commands, offset + 8, 4)?,
+                    num(&commands, offset + 12, 4)? as usize,
+                    num(&commands, offset + 16, 4)?,
+                    num(&commands, offset + 20, 4)? as usize,
+                ));
+            }
+            offset += size;
+        }
+        let (Some(vm), Some((symoff, nsyms, stroff, strsize))) = (linkedit_vm, symtab) else {
+            return Ok(None);
+        };
+        let file = self.file_for_vm(vm)?;
+        Ok(Some(Symtab {
+            file,
+            symoff,
+            nsyms,
+            stroff,
+            strsize,
+        }))
+    }
+
+    /// Return sorted (address, name) symbols for one cache image.
+    pub(crate) fn image_symbols(&self, header: u64) -> Result<Vec<(u64, String)>, String> {
+        let Some(table) = self.image_symtab(header)? else {
+            return Ok(Vec::new());
+        };
+        let file = &self.files[table.file];
+        let bytes = file_read(file, table.symoff, table_size(table.nsyms as u64, 16)?)?;
+        let mut result = Vec::new();
+        for entry in bytes.chunks_exact(16) {
+            let strx = num(entry, 0, 4)? as u64;
+            let value = num(entry, 8, 8)?;
+            // n_type: accept N_SECT symbols only, excluding N_STAB entries.
+            if entry[4] & 0xee != 0x0e || value == 0 || strx == 0 || strx >= table.strsize as u64 {
+                continue;
+            }
+            let mut buffer = Vec::new();
+            let mut cursor = table.stroff + strx;
+            let mut remaining = (table.strsize as u64).saturating_sub(strx).min(4096);
+            while remaining > 0 {
+                let take = remaining.min(256) as usize;
+                let chunk = file_read(file, cursor, take)?;
+                if let Some(end) = chunk.iter().position(|b| *b == 0) {
+                    buffer.extend_from_slice(&chunk[..end]);
+                    if !buffer.is_empty() {
+                        result.push((value, String::from_utf8_lossy(&buffer).into_owned()));
+                    }
+                    break;
+                }
+                buffer.extend_from_slice(&chunk);
+                cursor += take as u64;
+                remaining -= take as u64;
+            }
+        }
+        result.sort_unstable();
+        Ok(result)
     }
 
     pub(crate) fn main_len(&self) -> Result<u64, String> {

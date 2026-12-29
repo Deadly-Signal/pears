@@ -340,11 +340,16 @@ fn valid_protocols_ptr(cache: &Cache, pointer: u64) -> bool {
     })
 }
 
+/// objc4 class_ro_t appends a pointer when RO_HAS_SWIFT_INITIALIZER is set.
+pub fn class_ro_size(flags: u32) -> u64 {
+    72 + if flags & (1 << 6) != 0 { 8 } else { 0 }
+}
+
 pub fn valid_class_ro(cache: &Cache, addr: u64, end: u64) -> Option<u64> {
-    if addr.checked_add(72)? > end || !readable(cache, addr, 72) {
+    let size = class_ro_size(u32(cache, addr)?);
+    if addr.checked_add(size)? > end || !readable(cache, addr, size as usize) {
         return None;
     }
-    let flags = u32(cache, addr)?;
     let instance_start = u32(cache, addr + 4)?;
     let instance_size = u32(cache, addr + 8)?;
     if instance_start > instance_size || instance_size > 1 << 24 {
@@ -370,8 +375,13 @@ pub fn valid_class_ro(cache: &Cache, addr: u64, end: u64) -> Option<u64> {
     if !valid_properties_ptr(cache, properties) {
         return None;
     }
-    let _ = flags;
-    Some(72)
+    if size == 80 {
+        let initializer = ptr(cache, addr + 72)?;
+        if initializer == 0 || !readable(cache, initializer, 1) {
+            return None;
+        }
+    }
+    Some(size)
 }
 
 /// `_OBJC_EHTYPE_$_*` exception metadata: type-info pointer, name, class.
@@ -382,7 +392,13 @@ fn valid_ehtype(cache: &Cache, addr: u64, end: u64) -> Option<u64> {
     let type_info = ptr(cache, addr)?;
     let name = ptr(cache, addr + 8)?;
     let class = ptr(cache, addr + 16)?;
-    if type_info == 0 || !readable(cache, type_info, 8) {
+    // objc_ehtype_vtable's address point is two words into the table;
+    // the preceding word points back to the canonical id exception record.
+    let id_type = ptr(cache, type_info.checked_sub(8)?)?;
+    if ptr(cache, id_type)? != type_info
+        || ptr(cache, id_type.checked_add(16)?)? != 0
+        || cache.string_bytes(ptr(cache, id_type.checked_add(8)?)?).ok()?? != b"id"
+    {
         return None;
     }
     if !string_ok(cache, name, false, true) {
@@ -551,23 +567,7 @@ pub fn classify(
             let size = valid_method_list(cache, addr, end)?;
             Some((size, "method_list"))
         }
-        "__objc_data" => {
-            if let Some(size) = valid_vtable(cache, addr, end, in_text) {
-                return Some((size, "vtable"));
-            }
-            if let Some(size) = valid_string_pointer_array(cache, addr, end) {
-                return Some((size, "string_pointer_array"));
-            }
-            if let Some(size) = valid_stub(cache, addr, end) {
-                return Some((size, "stub"));
-            }
-            if let Some(size) = valid_category(cache, addr, end) {
-                return Some((size, "category"));
-            }
-            let size = valid_class(cache, addr, end)?;
-            Some((size, "class"))
-        }
-        "__objc_const" => {
+        "__objc_const" | "__objc_data" if addr % 4 == 0 => {
             if let Some(size) = valid_ehtype(cache, addr, end) {
                 return Some((size, "ehtype"));
             }
@@ -591,6 +591,17 @@ pub fn classify(
             }
             if let Some(size) = valid_relative_list(cache, addr, end) {
                 return Some((size, "relative_list"));
+            }
+            if section == "__objc_data" {
+                if let Some(size) = valid_class(cache, addr, end) {
+                    return Some((size, "class"));
+                }
+                if let Some(size) = valid_vtable(cache, addr, end, in_text) {
+                    return Some((size, "vtable"));
+                }
+                if let Some(size) = valid_stub(cache, addr, end) {
+                    return Some((size, "stub"));
+                }
             }
             if let Some(size) = valid_string_pointer_array(cache, addr, end) {
                 return Some((size, "string_pointer_array"));
