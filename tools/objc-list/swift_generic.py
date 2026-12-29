@@ -8,6 +8,48 @@ import sys
 
 from cache import CacheSet
 from swift_context import nominal_context
+from swift_symbolic import scan_symbolic_name, validate_context_references
+
+
+def symbolic_name(cache, address, max_bytes=4096):
+    """Scan a symbolic name as bytes; keep partial scans and never demangle."""
+    result = validate_context_references(cache, scan_symbolic_name(cache, address, max_bytes))
+    result["raw_hex"] = result.pop("raw").hex()
+    for reference in result["references"]:
+        reference["payload_hex"] = reference.pop("payload").hex()
+    return result
+
+
+def validate_protocol_target(cache, address, objc):
+    """Check only the static fixed header, never runtime registration or identity.
+
+    Swift ABI Metadata.h defines a 24-byte protocol context descriptor. ObjC
+    protocols use a different, runtime-specific layout, which is not decoded
+    here. Even a valid Swift header does not validate its trailing records.
+    """
+    try:
+        if objc:
+            cache.read(address, 8)
+            return {"status": "unknown_objc_layout"}
+        flags, _, name, _, _, _ = cache.unpack("<IIiIIi", address)
+    except (ValueError, OSError, OverflowError):
+        return {"status": "unmapped_target"}
+    details = {"descriptor_flags": hex(flags)}
+    if flags & 0x1f != 3:
+        details["status"] = "invalid_descriptor_kind"
+    elif flags & 0xff00:
+        details["status"] = "unknown_descriptor_version"
+    elif not name or not 0 <= address + 8 + name < 1 << 64:
+        details["status"] = "invalid_name_offset"
+    else:
+        try:
+            first = cache.read(address + 8 + name, 1)
+        except (ValueError, OSError, OverflowError):
+            details["status"] = "unmapped_name"
+        else:
+            details["status"] = ("validated_fixed_header" if first != b"\0"
+                                 else "invalid_name")
+    return details
 
 
 def requirement_target(cache, field, kind, raw):
@@ -45,17 +87,22 @@ def requirement_target(cache, field, kind, raw):
                 result["status"] = "null_pointer"
                 return result
         result["address"] = hex(location)
-        # The destination's mapping and descriptor kind have not been
-        # verified; an address alone does not establish the referent.
         result["status"] = "pointer_read" if indirect else "address_computed"
+        if kind == 0:
+            # Keep reference resolution and fixed-layout validation distinct.
+            result["validation"] = validate_protocol_target(cache, location,
+                                                            result["objc"])
         return result
     if kind in (1, 2, 4):
         location = field + signed
         valid = signed != 0 and 0 <= location < 1 << 64
-        return {"kind": "symbolic_mangled_type",
-                "address": hex(location) if valid else None,
-                "status": "address_computed" if valid else "invalid_offset" if not signed
-                else "invalid_address"}
+        result = {"kind": "symbolic_mangled_type",
+                  "address": hex(location) if valid else None,
+                  "status": "address_computed" if valid else "invalid_offset" if not signed
+                  else "invalid_address"}
+        if valid:
+            result["symbolic_name"] = symbolic_name(cache, location)
+        return result
     if kind == 31:
         return {"kind": "layout", "value": raw}
     if kind == 5:
@@ -97,6 +144,7 @@ def generic_signature(cache, address):
     for index in range(requirements):
         record = requirement_start + index * 12
         req_flags, subject_rel, target_raw = cache.unpack("<IiI", record)
+        subject = record + 4 + subject_rel if subject_rel else None
         req_records.append({
             "address": hex(record), "flags": hex(req_flags),
             "kind": req_kinds.get(req_flags & 0x1f, "unknown"),
@@ -104,7 +152,8 @@ def generic_signature(cache, address):
             "key_argument": bool(req_flags & 0x80),
             "pack_requirement": bool(req_flags & 0x20),
             "value_requirement": bool(req_flags & 0x100),
-            "subject_address": hex(record + 4 + subject_rel) if subject_rel else None,
+            "subject_address": hex(subject) if subject is not None else None,
+            "subject_symbolic_name": symbolic_name(cache, subject) if subject is not None else None,
             "target_raw": hex(target_raw),
             "target": requirement_target(cache, record + 8, req_flags & 0x1f,
                                          target_raw),

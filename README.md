@@ -58,4 +58,5 @@ python3 tests/test_objc_unified.py
 python3 tests/test_objc_stub.py
 python3 tests/test_swift_context.py
 python3 tests/test_swift_generic.py
+python3 tests/test_swift_symbolic.py
 ```

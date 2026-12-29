@@ -17,7 +17,9 @@
 - [x] Decode named nested Swift context chains
 - [x] Decode basic Swift nominal generic signature records
 - [x] Decode basic Swift generic requirement target references
-- [ ] Validate generic targets and decode trailing metadata
+- [x] Validate basic Swift protocol and symbolic context headers
+- [ ] Decode symbolic names and generic trailing metadata
+- [ ] Validate remaining generic target descriptor layouts
 - [x] Integrate Swift generic signatures into unified inventory
 - [ ] Validate a real nested generic category stub
 - [ ] Improve Swift-stub names when symbols are missing

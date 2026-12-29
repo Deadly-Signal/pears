@@ -316,16 +316,21 @@ trailing type-generic header, parameter descriptor bytes and aligned 12-byte
 requirement records. This reports counts, key-argument flags, parameter kinds,
 requirement kinds, subject addresses, raw target words and kind-specific target
 information. Tagged protocol and conformance references retain direct/indirect
-status; indirect slots use cache pointer fixups. A computed address or read
-pointer is not a validated descriptor. Unmapped and null indirect slots are
-marked in the target record rather than counted as decode errors. The
+status; indirect slots use cache pointer fixups. Swift protocol targets receive
+a limited fixed-header check; Objective-C protocol layouts and conformance
+targets are not validated. An address alone is not a validated descriptor.
+Unmapped and null indirect slots are marked in the target record rather than
+counted as decode errors. The
 unified inventory also attaches `generic_signature` to each generic context in
 a verified category-stub descriptor chain, after class filtering. Decode errors
 are inline on that context and included in the summary error count. This does
 not infer a runtime name; no real nested category stub has yet been validated.
-Unknown kinds and reserved parameter bits remain visible. The reader does not
-validate target descriptor kinds or interpret symbolic mangled names: these may contain
-embedded zero bytes and tagged references. Generic pack-shape, value and
+Unknown kinds and reserved parameter bits remain visible. Subject and
+same-type/base-class/same-shape target names are scanned as binary symbolic
+names, with a 4,096-byte bound. Payload bytes can include zeroes; marker 1 and
+2 context references receive a limited context-header check, not full
+descriptor validation or demangling. Unrecognized markers and truncated or
+unmapped scans retain explicit statuses. Generic pack-shape, value and
 conditional trailing records, generic arguments, anonymous and extension
 contexts, and runtime state remain undecoded.
 
@@ -335,6 +340,11 @@ its generic header at `0x7ffb13969c14` and requirement at `0x7ffb13969c28`.
 Its indirect protocol slot `0x7ffb41ee2c38` resolves to `0x7ffb1396a6fc`,
 independently identified by the image symbol as the Swift `GroupActivity`
 protocol descriptor.
+In the extracted GroupActivities image a same-type target at
+`0x7ffb1395ff9a` contains a complete indirect reference followed by a
+terminator. The adjacent name at `0x7ffb1395ffa0` has payload `e7a60000` and
+points to struct descriptor `0x7ffb1396a688`, independently identified by its
+symbol as `GroupSessionObserver`. The payload's zeroes are not terminators.
 Its nested enum `State` and struct `Timestamps` independently have the same
 counts. These counts describe metadata layout, not concrete type arguments.
 The layout follows Swift's open-source
@@ -424,6 +434,7 @@ python3 tests/test_objc_unified.py
 python3 tests/test_objc_stub.py
 python3 tests/test_swift_context.py
 python3 tests/test_swift_generic.py
+python3 tests/test_swift_symbolic.py
 ```
 
 Objective-C tests use synthetic fixtures by default. To additionally check
@@ -436,6 +447,9 @@ the second accessor form.
 The GroupActivities cache also validates nested and generic context decoding in
 `tests/test_swift_context.py` with the same environment variables.
 The same variables enable the GroupActivities generic signature test.
+With `OBJC_TEST_GROUP_IMAGE`, file-backed tests also check the extracted
+protocol header and symbolic references without an APFS mount. Cache-backed
+symbolic tests additionally require `OBJC_TEST_CACHE`.
 Set `OBJC_TEST_NEWS_IMAGE` to the extracted NewsUI2 image to test the runtime
 alias and a stub without an extracted class symbol.
 On the FUSE-mounted image, the synthetic-plus-integration suite took 41.55 s

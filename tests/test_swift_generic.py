@@ -11,7 +11,8 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools/objc-list"))
 from cache import CacheSet  # noqa: E402
-from swift_generic import generic_signature  # noqa: E402
+from macho import MachO  # noqa: E402
+from swift_generic import generic_signature, requirement_target, validate_protocol_target  # noqa: E402
 
 
 class Memory:
@@ -31,6 +32,30 @@ class Memory:
 
 
 class GenericTests(unittest.TestCase):
+    @unittest.skipUnless(os.environ.get("OBJC_TEST_GROUP_IMAGE"),
+                         "set OBJC_TEST_GROUP_IMAGE for extracted GroupActivities")
+    def test_extracted_groupactivities_protocol_header(self):
+        image = MachO(pathlib.Path(os.environ["OBJC_TEST_GROUP_IMAGE"]).read_bytes())
+        result = validate_protocol_target(image, 0x7ffb1396a6fc, False)
+        self.assertEqual(result["status"], "validated_fixed_header")
+        self.assertEqual(result["descriptor_flags"], "0x30043")
+
+    @unittest.skipUnless(os.environ.get("OBJC_TEST_GROUP_IMAGE"),
+                         "set OBJC_TEST_GROUP_IMAGE for extracted GroupActivities")
+    def test_extracted_same_type_symbolic_reference(self):
+        class ImageMemory(MachO):
+            def pointer(self, address):
+                return self.unpack("<Q", address)[0]
+        image = ImageMemory(pathlib.Path(os.environ["OBJC_TEST_GROUP_IMAGE"]).read_bytes())
+        result = generic_signature(image, 0x7ffb1396ae2c)
+        target = next(req["target"] for req in result["requirements"]
+                      if req["kind"] == "same_type")
+        self.assertEqual(target["address"], "0x7ffb1395ff9a")
+        self.assertEqual(target["symbolic_name"]["raw_hex"], "02bd38732c")
+        self.assertEqual(target["symbolic_name"]["status"], "terminated")
+        self.assertEqual(target["symbolic_name"]["references"][0]["status"],
+                         "slot_address_computed")
+
     def fixture(self, kind=16):
         memory = Memory()
         struct.pack_into("<I", memory.data, 0x20, kind | 0x80)
@@ -128,6 +153,38 @@ class GenericTests(unittest.TestCase):
                 self.assertEqual(target["status"], status)
                 self.assertIsNone(target["address"])
 
+    def test_protocol_fixed_header_validation(self):
+        memory = Memory()
+        field, descriptor = 0x20, 0x80
+        # Protocol context descriptor, with a relative name at offset 8.
+        struct.pack_into("<IIiIIi", memory.data, descriptor, 3, 0, 0x18, 0, 0, 0)
+        memory.data[0xa0:0xa4] = b"Foo\0"
+        target = requirement_target(memory, field, 0, descriptor - field)
+        self.assertEqual(target["status"], "address_computed")
+        self.assertEqual(target["validation"]["status"], "validated_fixed_header")
+        for flags, status in ((0, "invalid_descriptor_kind"),
+                              (0x103, "unknown_descriptor_version")):
+            struct.pack_into("<I", memory.data, descriptor, flags)
+            self.assertEqual(requirement_target(memory, field, 0, descriptor - field)
+                             ["validation"]["status"], status)
+        struct.pack_into("<I", memory.data, descriptor, 3)
+        for name, status in ((0, "invalid_name_offset"), (0x1000, "unmapped_name"),
+                             (0x19, "invalid_name")):
+            struct.pack_into("<i", memory.data, descriptor + 8, name)
+            if name == 0x19:
+                memory.data[0xa1] = 0
+            self.assertEqual(requirement_target(memory, field, 0, descriptor - field)
+                             ["validation"]["status"], status)
+        self.assertEqual(requirement_target(memory, field, 0, 0x1000)
+                         ["validation"]["status"], "unmapped_target")
+        objc = requirement_target(memory, field, 0, (descriptor - field) | 2)
+        self.assertEqual(objc["validation"]["status"], "unknown_objc_layout")
+        self.assertEqual(requirement_target(memory, field, 0, 0x1002)
+                         ["validation"]["status"], "unmapped_target")
+        # Truncated fixed header is not a validated descriptor.
+        self.assertEqual(requirement_target(memory, field, 0, 0x1d0)
+                         ["validation"]["status"], "unmapped_target")
+
     @unittest.skipUnless(os.environ.get("OBJC_TEST_CACHE") and os.environ.get("OBJC_TEST_GROUP_IMAGE"),
                          "set OBJC_TEST_CACHE and OBJC_TEST_GROUP_IMAGE for Tahoe integration")
     def test_tahoe_generic_class(self):
@@ -146,6 +203,8 @@ class GenericTests(unittest.TestCase):
                          "0x7ffb41ee2c38")
         self.assertEqual(result["requirements"][0]["target"]["address"],
                          "0x7ffb1396a6fc")
+        self.assertEqual(result["requirements"][0]["target"]["validation"]["status"],
+                         "validated_fixed_header")
         for item in (nested_enum, nested_struct):
             self.assertEqual((item["parameter_count"], item["requirement_count"],
                               item["key_argument_count"]), (1, 1, 2))
