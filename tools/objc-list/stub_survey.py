@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""Survey static Swift stub-list contexts in a modern split dyld cache."""
+
+import argparse
+from collections import Counter
+import json
+import struct
+import sys
+
+from cache import CacheSet
+from images import image_paths
+from swift_stub import descriptor_details
+
+
+def stub_slots(cache, header):
+    """Find stub-list section slots in one cache image's Mach-O load commands."""
+    magic, _, _, _, commands, command_bytes, _, _ = cache.unpack("<IiiIIIII", header)
+    if magic != 0xfeedfacf:
+        raise ValueError("expected 64-bit little-endian Mach-O")
+    data = cache.read(header + 32, command_bytes)
+    offset = 0
+    slots = []
+    for _ in range(commands):
+        if offset + 8 > len(data):
+            raise ValueError("truncated load command")
+        cmd, size = struct.unpack_from("<II", data, offset)
+        if size < 8 or offset + size > len(data):
+            raise ValueError("invalid load command size")
+        if cmd == 0x19:
+            if size < 72:
+                raise ValueError("truncated segment command")
+            count, = struct.unpack_from("<I", data, offset + 64)
+            if count > (size - 72) // 80:
+                raise ValueError("truncated section table")
+            for index in range(count):
+                section = offset + 72 + index * 80
+                name = data[section:section + 16].split(b"\0", 1)[0]
+                segment = data[section + 16:section + 32].split(b"\0", 1)[0]
+                if name != b"__objc_stublist" or not segment.startswith(b"__DATA"):
+                    continue
+                address, length = struct.unpack_from("<QQ", data, section + 32)
+                if length % 8:
+                    raise ValueError("invalid stub-list section size")
+                cache.read(address, length)
+                slots.extend(range(address, address + length, 8))
+        offset += size
+    return slots
+
+
+def survey(cache):
+    """Report every non-nominal or unresolved entry, retaining errors."""
+    counts = Counter()
+    findings = []
+    errors = []
+    paths = image_paths(cache)
+    for header, names in paths.items():
+        try:
+            slots = stub_slots(cache, header)
+        except (ValueError, OSError, OverflowError, struct.error) as error:
+            errors.append({"image_address": hex(header), "paths": names, "error": str(error)})
+            continue
+        if slots:
+            counts["images_with_stub_lists"] += 1
+        for slot in slots:
+            try:
+                stub = cache.pointer(slot)
+                if not stub:
+                    raise ValueError("null stub pointer")
+                marker, = cache.unpack("<Q", stub)
+                if not 1 <= marker <= 15:
+                    raise ValueError(f"invalid stub marker {marker:#x}")
+                initializer = cache.pointer(stub + 8)
+                detail = descriptor_details(cache, initializer)
+                status = detail["context_status"] if detail else "unrecognized"
+                counts[status] += 1
+                counts["entries"] += 1
+                if status != "nominal":
+                    findings.append({"paths": names, "slot": hex(slot),
+                                     "stub": hex(stub), "initializer": hex(initializer),
+                                     "status": status, "descriptor_details": detail})
+            except (ValueError, OSError, OverflowError, struct.error) as error:
+                errors.append({"paths": names, "slot": hex(slot), "error": str(error)})
+    return {"image_count": len(paths), "counts": dict(counts),
+            "findings": findings, "errors": errors}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("cache", help="main dyld shared cache")
+    args = parser.parse_args()
+    try:
+        with CacheSet(args.cache) as cache:
+            result = survey(cache)
+        print(json.dumps(result, indent=2, ensure_ascii=True))
+        return 1 if result["errors"] else 0
+    except (ValueError, OSError, OverflowError, struct.error) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

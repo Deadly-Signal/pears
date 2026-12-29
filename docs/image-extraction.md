@@ -349,7 +349,28 @@ module `MailUI`, named anonymous context `0x7ffa0c4fb3cc`, and class
 substituted for an Objective-C runtime name. Cache-backed unified inventory
 and synthetic tests validate this case. NewsUI2's 14 standalone stubs include
 13 nominal chains and one anonymous-parent chain (`FollowingTouchInsetsButton`).
-Other non-nominal cases remain unsurveyed with the current chain reader.
+
+Survey all cache image headers and static stub-list slots with:
+
+```sh
+python3 tools/objc-list/stub_survey.py <cache-main> > <survey.json>
+```
+
+The survey follows cache pointer fixups, checks each marker, and reports
+non-nominal or unrecognized entries and image/slot errors explicitly. On build
+25G229 it examined 3,625 image headers and found 313 entries in 87 images:
+286 nominal and 27 non-nominal chains, with zero reported read errors and no
+unrecognized initializer among those entries. The 27 chains contain three
+extension contexts, one named anonymous context and 24 unnamed anonymous
+contexts (one chain has two anonymous contexts). SwiftUI's
+`0x7ff94415df08` has an extension parent whose symbolic name bytes are
+`024de53a28`; SensitiveContentAnalysisUI's `0x7ffe44edab18` has two anonymous
+parents, and WorkflowEditor's `0x7ffe45121a50` has an anonymous, struct and
+class parent chain. These three shapes have cache-backed regression tests.
+The names describe static descriptor components, not Objective-C runtime names
+or concrete generic instances. Other cache builds, architectures, stub
+sections outside `__DATA*`, and unsupported context/thunk formats remain
+unvalidated. The survey took 38.56 s and 35,024 KiB on the FUSE mount.
 
 ### Swift nominal generic signatures
 
@@ -517,6 +538,7 @@ python3 tests/test_objc_property_attributes.py
 python3 tests/test_objc_categories.py
 python3 tests/test_objc_unified.py
 python3 tests/test_objc_stub.py
+python3 tests/test_objc_stub_survey.py
 python3 tests/test_swift_context.py
 python3 tests/test_swift_generic.py
 python3 tests/test_swift_symbolic.py

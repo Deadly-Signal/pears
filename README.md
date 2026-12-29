@@ -42,6 +42,7 @@ python3 tools/objc-list/images.py <cache-main> [--index <number>]
 python3 tools/objc-list/metadata.py <cache-main> --image <extracted-image> --class <name>
 python3 tools/objc-list/categories.py <cache-main> --image <extracted-image> [--class <name>]
 python3 tools/objc-list/unified.py <cache-main> --image <extracted-image> > <output.jsonl>
+python3 tools/objc-list/stub_survey.py <cache-main> > <survey.json>
 python3 tools/objc-list/swift_generic.py <cache-main> <descriptor-vm-address>
 ```
 
@@ -59,6 +60,7 @@ python3 tests/test_objc_property_attributes.py
 python3 tests/test_objc_categories.py
 python3 tests/test_objc_unified.py
 python3 tests/test_objc_stub.py
+python3 tests/test_objc_stub_survey.py
 python3 tests/test_swift_context.py
 python3 tests/test_swift_generic.py
 python3 tests/test_swift_symbolic.py
