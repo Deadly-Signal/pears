@@ -1,0 +1,89 @@
+# AppKit implementation plan
+
+**Target:** macOS 26.7 Tahoe build `25G229`, x86-64h ABI, running on
+pearOS XNU with an x86-64 Mach-O framework. The first release scope is
+the AppKit API used by the selected pearOS apps. Pin the exact public
+declarations, exports, and behavior per slice before claiming coverage.
+Private SPI and Swift-only entry points are tracked separately when a
+target app needs them.
+
+## Sequence and exit tests
+
+| Milestone | Build order and acceptance |
+|---|---|
+| Project setup | Cross-link the test-only Objective-C dylib with staged PureDarwin libobjc/libSystem. Inspect architecture, install name, dependencies, and class export on the host. |
+| ABI and first window | Inventory exports, class and metaclass method types, ivar offsets, protocols, and dependencies for `NSApplication`, `NSResponder`, `NSWindow`, `NSView`, `NSEvent`, and `NSGraphicsContext`. Then load the versioned framework in pearOS and close the loop from application startup to drawing, click/key dispatch, and window close. |
+| Controls and documents | Add `NSControl`/`NSButton`, menu and key routing, then text layout and editing through CoreText. Verify focus and accessibility, then document open/save, pasteboard, and drag/drop with guest fixtures. |
+| Compatibility | Add resources, nibs/archives, localization, image and appearance behavior needed by target apps. Run a fixture app, TextEdit, and a menu-heavy pearOS app; publish supported and missing ABI entries with the release. |
+
+The framework boundary is Objective-C/C on top of the open PureDarwin
+Foundation, CoreGraphics, CoreText and QuartzCore stack. Route window,
+input and compositor operations through narrow internal adapters to the
+pearOS WindowServer/Skylight client, leaving class behavior testable
+without a server. Keep implementation files under `AppKit/src/` by feature,
+public declarations under `AppKit/include/AppKit/`, and fixtures under
+`AppKit/tests/`. Introduce an environment-controlled logging sink before
+adding code paths that cross the runtime or server boundary.
+
+Build and stage replacements in a guest overlay first. The production
+install name will be `/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit`
+for the Tahoe ABI. The extracted 25G229 image reports compatibility
+version `45.0.0`, current version `2685.70.102`, and reexports
+UIFoundation and CollectionViewCore. Include those reexported symbols in
+the ABI inventory before choosing which need open substitutes. The
+existing pearOS desktop recipe stages `Versions/A`;
+validate both dyld client bindings and any required alias in the overlay before
+changing the system image. Project setup does not install an AppKit binary.
+
+## Evidence and toolchain
+
+- Reuse the [pears image inventory](../../docs/image-extraction.md) and
+  [metadata audit](../../docs/objc-metadata-completeness.md). Use Rust
+  `objc-list` JSONL for class contracts and `llvm-nm`/`llvm-objdump` for
+  exports and load commands. Record the baseline build, symbol or selector,
+  ABI observation and a small reproducer per contract; keep Apple images,
+  generated headers and raw dumps in `temp/`, outside git.
+- Use [PureDarwin](https://github.com/PureDarwin/PureDarwin) and the existing
+  pearOS-XNU-Edition `scripts/lib/darwin-toolchain.sh` and
+  `scripts/build-desktop-frameworks.sh` conventions. The bootstrap smoke
+  uses the sibling build's staged **open** runtime and the same
+  Clang/ld64.lld environment knobs (`DARWIN_CC`, `LD64_LLD`). Its default
+  deployment version is `26.5` to match the current pearOS desktop build;
+  Tahoe `25G229` remains the reference for AppKit behavior.
+- At each implementation gate, test selector/type and symbol parity on the
+  host, test observable behavior in a QEMU pearOS guest, and compare a small
+  original fixture against the Tahoe reference where available. For visual
+  gates, pin resolution, scale, font and appearance; verify geometry and a
+  screenshot of the rendered fixture. Capture first-window time and input
+  latency before adding controls so later changes have a comparison.
+
+## Build and track from the repository root
+
+```sh
+PEAROS_ROOT=/path/to/pearOS-XNU-Edition bash AppKit/build-smoke.sh
+cargo test --manifest-path tools/appkit-progress/Cargo.toml
+cargo run --quiet --manifest-path tools/appkit-progress/Cargo.toml
+cargo run --quiet --manifest-path tools/appkit-progress/Cargo.toml -- --watch
+cargo run --quiet --manifest-path tools/appkit-progress/Cargo.toml -- --write
+cargo run --quiet --manifest-path tools/appkit-progress/Cargo.toml -- --check
+cargo build --release --locked --manifest-path tools/appkit-progress/Cargo.toml
+python3 -m unittest discover -s tests -p test_appkit_progress.py -v
+```
+
+Set `PEAROS_DARWIN_STAGE` if the open runtime is staged outside
+`$PEAROS_ROOT/build/darwin/stage`. The smoke output goes to ignored
+`AppKit/build/smoke/`; it is a probe dylib, not a guest execution test.
+
+[`AppKit/progress.json`](../progress.json) is the source of truth. Give each
+gate a stable ID and list prerequisites before dependent gates. Add
+`evidence` with the repository-relative path to the passing test or recorded
+verification when a gate is met. The tracker checks prerequisites and file
+existence; a reviewer checks what the evidence demonstrates. `--watch`
+updates in the terminal as the manifest changes (arrows to scroll, `q` to
+quit); `--write` updates only the README's generated block; `--check` fails
+on drift. Percentages count verified gates **within each milestone**,
+not estimated API coverage. The setup milestone can reach 100% while
+framework implementation remains at 0%.
+
+The terminal view uses [Crossterm](https://github.com/crossterm-rs/crossterm)
+(MIT).

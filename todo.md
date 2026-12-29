@@ -117,4 +117,11 @@
 - [x] Resolve single symbolic Swift extension names in stub reports
 - [x] Report verified imported and private textual Swift class manglings
 - [ ] Extract dyld shared cache map/symbol metadata for AppKit
-- [ ] Set up AppKit build/tests
+
+## AppKit framework
+
+- [x] Define the Tahoe AppKit scope and first-window acceptance tests
+- [x] Cross-link and inspect a PureDarwin Objective-C test dylib
+- [x] Track milestone evidence in a Rust CLI and live TUI
+- [ ] Pin the first-slice AppKit exports and Objective-C ABI
+- [ ] Verify framework loading and first-window behavior in a pearOS guest

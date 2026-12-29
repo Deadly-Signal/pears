@@ -1,0 +1,34 @@
+[
+  {
+    "name": "Project setup",
+    "gates": [
+      {"id": "plan", "title": "Scope, milestones, and test strategy", "evidence": "AppKit/docs/plan.md"},
+      {"id": "tracker", "title": "Reproducible progress report", "requires": ["plan"], "evidence": "tools/appkit-progress/src/main.rs"},
+      {"id": "build-probe", "title": "PureDarwin Objective-C cross-link and Mach-O checks", "requires": ["plan"], "evidence": "AppKit/build-smoke.sh"}
+    ]
+  },
+  {
+    "name": "ABI and first window",
+    "gates": [
+      {"id": "abi-baseline", "title": "Pin the first-slice ABI and export inventory", "requires": ["build-probe"]},
+      {"id": "framework-load", "title": "Load the framework in a pearOS guest", "requires": ["abi-baseline"]},
+      {"id": "first-window", "title": "Launch, draw, interact with, and close one window", "requires": ["framework-load"]}
+    ]
+  },
+  {
+    "name": "Controls and documents",
+    "gates": [
+      {"id": "controls", "title": "Keyboard focus, controls, and accessibility", "requires": ["first-window"]},
+      {"id": "text", "title": "Editing, selection, and text layout", "requires": ["controls"]},
+      {"id": "documents", "title": "Document lifecycle, pasteboard, and drag and drop", "requires": ["text"]}
+    ]
+  },
+  {
+    "name": "Compatibility",
+    "gates": [
+      {"id": "resources", "title": "Archives, images, localization, and appearance", "requires": ["first-window"]},
+      {"id": "app-matrix", "title": "Run the application compatibility matrix", "requires": ["documents", "resources"]},
+      {"id": "release", "title": "Verify the pinned public ABI and ship the supported scope", "requires": ["app-matrix"]}
+    ]
+  }
+]

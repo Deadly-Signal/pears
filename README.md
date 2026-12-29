@@ -13,6 +13,7 @@ services for pearOS, targeting x86-64.
 | `tools/dsc-extract/` | Lightweight C++23 dyld shared cache extractor (fallback, MIT) |
 | `tools/objc-list/` | Inspect tagged Objective-C relative list-of-lists |
 | `tools/objc-list-rs/` | In-progress native Rust port; Python remains the reference |
+| `tools/appkit-progress/` | Rust CLI, live TUI, and generated AppKit milestone status |
 | `tests/` | Host sanity tests |
 | `osfile/` | Cached Apple image (`os.dmg`, APFS) — never committed |
 | `temp/` | Build/tool cache, mounted image, extracted files — never committed |
@@ -27,8 +28,19 @@ services for pearOS, targeting x86-64.
 | Tahoe 25G229 data/date literals | `██████████` 100% of 651 data objects and one date verified against cache storage |
 | Tahoe AppKit collection literals | `██████████` 100% of 336 observed array and dictionary pointer vectors decoded |
 | Tahoe AppKit number literals | `██████████` 100% of 550 observed integer, double and float records decoded |
-| AppKit framework | `░░░░░░░░░░` 0% |
+| AppKit framework | [Milestone status and implementation plan](AppKit/docs/plan.md) |
 | Rust objc-list port | `██████████` ~95% (schema 9 JSONL, Objective-C/Swift decoders and byte-preserving metadata verified; Python remains the reference) |
+
+<!-- appkit-progress:start -->
+
+| AppKit milestone | Verified gates | Next gate |
+|---|---|---|
+| Project setup | `██████████` 100% (3/3) | Complete |
+| ABI and first window | `░░░░░░░░░░` 0% (0/3) | Pin the first-slice ABI and export inventory |
+| Controls and documents | `░░░░░░░░░░` 0% (0/3) | Keyboard focus, controls, and accessibility |
+| Compatibility | `░░░░░░░░░░` 0% (0/3) | Archives, images, localization, and appearance |
+
+<!-- appkit-progress:end -->
 
 The optional [ipsw](https://github.com/blacktop/ipsw) tool (MIT) is the
 preferred extractor and header-dump tool (slide-info, subcaches, ObjC symbols,
