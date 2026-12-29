@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+
+#import <AppKit/NSDraggingImageComponent.h>
+#import <Foundation/NSArray.h>
+
+@interface NSDraggingItem : NSObject {
+@private
+    id _item;
+    id _localObject;
+    NSRect _frame;
+    NSArray<NSDraggingImageComponent *> *_components;
+    id _componentsProvider;
+}
+
+- (instancetype)initWithPasteboardWriter:(id)writer;
+- (instancetype)initWithPasteboardWriter:(id)writer
+                                   frame:(NSRect)frame
+                                contents:(id)contents;
+@property (nonatomic, copy) NSArray<NSDraggingImageComponent *> *imageComponents;
+@property (nonatomic, retain) id localObject;
+@property (nonatomic, readonly) id item;
+@property (nonatomic) NSRect draggingFrame;
+@property (nonatomic, copy) NSArray<NSDraggingImageComponent *> *(^imageComponentsProvider)(void);
+- (void)setDraggingFrame:(NSRect)frame contents:(id)contents;
+@end

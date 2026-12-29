@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: MIT
+#import <AppKit/NSDraggingItem.h>
+
+@implementation NSDraggingItem
+
+- (instancetype)initWithPasteboardWriter:(id)writer
+{
+    self = [super init];
+    if (self != nil)
+        _item = writer;
+    return self;
+}
+
+- (instancetype)initWithPasteboardWriter:(id)writer
+                                   frame:(NSRect)frame
+                                contents:(id)contents
+{
+    self = [self initWithPasteboardWriter:writer];
+    if (self != nil)
+        [self setDraggingFrame:frame contents:contents];
+    return self;
+}
+
+- (id)item { return _item; }
+- (id)localObject { return _localObject; }
+- (void)setLocalObject:(id)object { _localObject = object; }
+- (NSRect)draggingFrame { return _frame; }
+- (void)setDraggingFrame:(NSRect)frame { _frame = frame; }
+- (NSArray<NSDraggingImageComponent *> *)imageComponents
+{
+    if (_componentsProvider != nil) {
+        NSArray<NSDraggingImageComponent *> *(^provider)(void) =
+            (NSArray<NSDraggingImageComponent *> *(^)(void))_componentsProvider;
+        return provider() ?: @[];
+    }
+    return _components ?: @[];
+}
+- (void)setImageComponents:(NSArray<NSDraggingImageComponent *> *)components
+{
+    _components = [components copy];
+}
+- (NSArray<NSDraggingImageComponent *> *(^)(void))imageComponentsProvider
+{
+    return _componentsProvider;
+}
+- (void)setImageComponentsProvider:
+    (NSArray<NSDraggingImageComponent *> *(^)(void))provider
+{
+    _componentsProvider = [provider copy];
+}
+
+- (void)setDraggingFrame:(NSRect)frame contents:(id)contents
+{
+    _frame = frame;
+    if (contents == nil) {
+        _components = nil;
+        return;
+    }
+    NSDraggingImageComponent *component =
+        [NSDraggingImageComponent draggingImageComponentWithKey:@"contents"];
+    component.contents = contents;
+    component.frame = frame;
+    _components = @[component];
+}
+
+- (NSString *)description
+{
+    return [NSString stringWithFormat:@"<NSDraggingItem item=%@ frame=%@>",
+        _item, NSStringFromRect(_frame)];
+}
+
+// TODO: Connect drag items to pasteboard snapshots, image rendering, and drag sessions.
+@end

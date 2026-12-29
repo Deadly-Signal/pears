@@ -292,6 +292,12 @@ Its storage matches through `0x88` and all 23 selected methods match Tahoe.
 Finder import overlap is 65 direct, 8 reexported, and 6 missing. Tab chrome,
 window tabs, and transition animations still require a real `NSTabView`.
 
+The next drag slice adds `NSDraggingItem` and `NSDraggingImageComponent`
+storage and value accessors. Their Tahoe ivar layouts match, 24/26 selected
+encodings match (two generated destructors are excluded), and Finder overlap is
+66 direct, 8 reexported, and 5 missing. Drag sessions, rendered images, and
+transport remain unimplemented.
+
 ## Build and track from the repository root
 
 ```sh

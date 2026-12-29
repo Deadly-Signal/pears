@@ -41,4 +41,5 @@
 - (void)insertChildViewController:(NSViewController *)controller
                           atIndex:(long long)index;
 - (void)removeChildViewControllerAtIndex:(long long)index;
+- (void)loadView;
 @end

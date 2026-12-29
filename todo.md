@@ -535,6 +535,26 @@
 - [x] Inspect divider reposition implementation with rizin
 - [x] Document remaining split-view sizing, drawing, and event gaps
 - [x] Update AppKit source LOC to 9,832
+- [x] Inspect Tahoe NSDraggingItem and NSDraggingImageComponent with ipsw
+- [x] Preserve NSDraggingImageComponent fields through frame at 0x18
+- [x] Preserve NSDraggingItem writer/local/frame/components/provider slots
+- [x] Implement NSDraggingImageComponent factory and initialized key
+- [x] Implement NSDraggingImageComponent key, contents, and frame accessors
+- [x] Implement NSDraggingImageComponent image alias and block-return encoding
+- [x] Implement NSDraggingItem writer and frame/contents initializers
+- [x] Implement NSDraggingItem local-object and frame state
+- [x] Implement copy semantics for image component arrays
+- [x] Implement lazy image-component provider invocation
+- [x] Implement frame/contents to image-component conversion
+- [x] Add drag-item model fixture
+- [x] Verify drag-item and image-component ABI offsets with ipsw
+- [x] Verify 24 drag method encodings; exclude generated destructors
+- [x] Integrate drag sources and fixture into AppKit build
+- [x] Refresh first-window comparison to 101/101
+- [x] Refresh Finder imports to 66 direct, 8 reexported, and 5 missing
+- [x] Inspect dragging selectors with rizin
+- [x] Document missing drag transport and rendering behavior
+- [x] Update AppKit source LOC to 9,988
 - [x] Inspect Tahoe NSTabViewController layout and selectors with ipsw
 - [x] Preserve tab-controller fields through selection flags at 0x88
 - [x] Implement tab-controller dictionary state without adding ABI ivars

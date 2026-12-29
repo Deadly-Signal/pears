@@ -456,6 +456,26 @@ This is not an `NSTabView` implementation: no tab chrome, tab bar, window-tab
 integration, transition animation, or actual title propagation is provided.
 The fixture cross-links only and no guest was booted.
 
+### Drag-item and image-component state
+
+The exact artifact
+`AppKit/build/abi-pass-draggingitem/AppKit.framework/Versions/C/AppKit`
+has SHA-256
+`4405712610b68436b48d72f8b2bcb32128281d046edb6644ab8fc5c36cbbfb1f`.
+Tahoe and repository `ipsw` dumps match `NSDraggingImageComponent` storage at
+`0x08`–`0x38` and `NSDraggingItem` storage at `0x08`–`0x48`. Component key,
+contents, and frame state are implemented. Drag items preserve their writer,
+local object, frame, component list, and lazy component-provider block; the
+frame/contents initializer creates one component. Of 26 selected methods across
+the two classes, 24 encodings match Tahoe; the remaining two are generated
+destructors. The combined first-window slice remains 101/101 and Finder import
+classification is 66 direct, 8 reexported, and 5 absent in
+`temp/finder-desktop-imports-draggingitem.tsv`.
+
+This is item state only: there is no pasteboard snapshot conversion, image
+rendering, drag session, destination negotiation, or WindowServer drag
+transport. The fixture cross-links only; no guest was booted.
+
 The Tahoe extracted image UUID is `54773882-E518-35C0-83BE-78779C3D0940`.
 The surveyed pearOS stage image UUID is `4C4C4445-5555-3144-A160-098B690D322D`;
 its contents and UUID can change when that sibling project is rebuilt.
