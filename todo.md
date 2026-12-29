@@ -16,8 +16,10 @@
 - [x] Validate Tahoe category stubs and runtime-name alias
 - [x] Decode named nested Swift context chains
 - [x] Decode basic Swift nominal generic signature records
-- [ ] Resolve Swift generic requirement targets and trailing metadata
-- [ ] Integrate Swift generic signatures into unified inventory
+- [x] Decode basic Swift generic requirement target references
+- [ ] Validate generic targets and decode trailing metadata
+- [x] Integrate Swift generic signatures into unified inventory
+- [ ] Validate a real nested generic category stub
 - [ ] Improve Swift-stub names when symbols are missing
 - [ ] Investigate unrecognized Swift initializer thunk forms
 - [x] Resolve unified inventory superclass names across cached images

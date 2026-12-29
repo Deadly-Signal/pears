@@ -314,10 +314,17 @@ python3 tools/objc-list/swift_generic.py <cache-main> <descriptor-vm-address>
 Approach: for a generic class, struct or enum, read its fixed descriptor, the
 trailing type-generic header, parameter descriptor bytes and aligned 12-byte
 requirement records. This reports counts, key-argument flags, parameter kinds,
-requirement kinds, subject addresses and raw requirement target words. It is
-a separate diagnostic command, not yet part of the unified inventory.
+requirement kinds, subject addresses, raw target words and kind-specific target
+information. Tagged protocol and conformance references retain direct/indirect
+status; indirect slots use cache pointer fixups. A computed address or read
+pointer is not a validated descriptor. Unmapped and null indirect slots are
+marked in the target record rather than counted as decode errors. The
+unified inventory also attaches `generic_signature` to each generic context in
+a verified category-stub descriptor chain, after class filtering. Decode errors
+are inline on that context and included in the summary error count. This does
+not infer a runtime name; no real nested category stub has yet been validated.
 Unknown kinds and reserved parameter bits remain visible. The reader does not
-resolve protocol targets or interpret symbolic mangled names: these may contain
+validate target descriptor kinds or interpret symbolic mangled names: these may contain
 embedded zero bytes and tagged references. Generic pack-shape, value and
 conditional trailing records, generic arguments, anonymous and extension
 contexts, and runtime state remain undecoded.
@@ -325,6 +332,9 @@ contexts, and runtime state remain undecoded.
 In build 25G229, `GroupActivities.GroupSession` at `0x7ffb13969be8` has one
 type parameter, one protocol requirement and two key arguments; borer verifies
 its generic header at `0x7ffb13969c14` and requirement at `0x7ffb13969c28`.
+Its indirect protocol slot `0x7ffb41ee2c38` resolves to `0x7ffb1396a6fc`,
+independently identified by the image symbol as the Swift `GroupActivity`
+protocol descriptor.
 Its nested enum `State` and struct `Timestamps` independently have the same
 counts. These counts describe metadata layout, not concrete type arguments.
 The layout follows Swift's open-source
@@ -454,5 +464,8 @@ The synthetic and GroupActivities context tests took 38.06 s and 15,260 KiB,
 including cache opening on the FUSE mount.
 The GroupSession generic CLI took 39.26 s and 12,052 KiB; its initial synthetic
 and cache-backed tests took 38.63 s and 15,404 KiB on the same mount.
+The expanded generic-reference tests took 38.06 s and 15,636 KiB, and the
+ExtensionKit unified scan took 38.26 s and 15,720 KiB; that image has no
+verified nested generic category stub.
 The AppKit unified scan with superclass resolution took 48.25 s and
 90,804 KiB on the same mount.

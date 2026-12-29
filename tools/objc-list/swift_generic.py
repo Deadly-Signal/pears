@@ -10,11 +10,64 @@ from cache import CacheSet
 from swift_context import nominal_context
 
 
+def requirement_target(cache, field, kind, raw):
+    """Decode only the ABI-defined union member; never read symbolic names.
+
+    Swift GenericContext.h and MetadataRef.h define the union and protocol
+    tags. Relative offsets are signed 32-bit, based at the union field.
+    Unmapped indirect slots remain explicitly unresolved.
+    """
+    signed = raw if raw < 0x80000000 else raw - 0x100000000
+    if kind in (0, 3):
+        mask = 3 if kind == 0 else 1
+        indirect = bool(raw & 1)
+        offset = signed & ~mask
+        result = {"kind": "protocol" if kind == 0 else "conformance",
+                  "indirect": indirect, "address": None}
+        if kind == 0:
+            result["objc"] = bool(raw & 2)
+        # These pointers are non-nullable; a zero displacement is malformed.
+        if not offset:
+            result["status"] = "invalid_offset"
+            return result
+        location = field + offset
+        if location < 0 or location >= 1 << 64:
+            result["status"] = "invalid_address"
+            return result
+        if indirect:
+            result["slot_address"] = hex(location)
+            try:
+                location = cache.pointer(location)
+            except (ValueError, OSError, OverflowError):
+                result["status"] = "unmapped_slot"
+                return result
+            if not location:
+                result["status"] = "null_pointer"
+                return result
+        result["address"] = hex(location)
+        # The destination's mapping and descriptor kind have not been
+        # verified; an address alone does not establish the referent.
+        result["status"] = "pointer_read" if indirect else "address_computed"
+        return result
+    if kind in (1, 2, 4):
+        location = field + signed
+        valid = signed != 0 and 0 <= location < 1 << 64
+        return {"kind": "symbolic_mangled_type",
+                "address": hex(location) if valid else None,
+                "status": "address_computed" if valid else "invalid_offset" if not signed
+                else "invalid_address"}
+    if kind == 31:
+        return {"kind": "layout", "value": raw}
+    if kind == 5:
+        return {"kind": "inverted_protocols", "generic_parameter_index": raw & 0xffff,
+                "protocols_raw": hex(raw >> 16)}
+    return {"kind": "unknown"}
+
+
 def generic_signature(cache, address):
     """Decode nominal generic header, parameter bytes and requirement records.
 
-    References in requirement unions remain raw: Swift symbolic names may
-    contain embedded zero bytes, and protocol references have tagged forms.
+    Raw union words are preserved alongside conservative target decoding.
     Extra trailing pack/value metadata is not interpreted.
     """
     flags, = cache.unpack("<I", address)
@@ -53,6 +106,8 @@ def generic_signature(cache, address):
             "value_requirement": bool(req_flags & 0x100),
             "subject_address": hex(record + 4 + subject_rel) if subject_rel else None,
             "target_raw": hex(target_raw),
+            "target": requirement_target(cache, record + 8, req_flags & 0x1f,
+                                         target_raw),
         })
     return {
         "descriptor_address": hex(address), "header_address": hex(header),

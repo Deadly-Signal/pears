@@ -26,6 +26,9 @@ class Memory:
     def unpack(self, fmt, address):
         return struct.unpack(fmt, self.read(address, struct.calcsize(fmt)))
 
+    def pointer(self, address):
+        return self.unpack("<Q", address)[0]
+
 
 class GenericTests(unittest.TestCase):
     def fixture(self, kind=16):
@@ -72,6 +75,59 @@ class GenericTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unmapped"):
             generic_signature(memory, 0x20)
 
+    def test_tagged_protocol_targets(self):
+        memory, _, base = self.fixture()
+        field = base + 8
+        for tag in range(4):
+            with self.subTest(tag=tag):
+                struct.pack_into("<I", memory.data, field, 0x40 | tag)
+                struct.pack_into("<Q", memory.data, field + 0x40, 0x1234)
+                target = generic_signature(memory, 0x20)["requirements"][0]["target"]
+                self.assertEqual(target["objc"], bool(tag & 2))
+                self.assertEqual(target["indirect"], bool(tag & 1))
+                self.assertEqual(target["address"],
+                                 hex(0x1234 if tag & 1 else field + 0x40))
+                self.assertEqual(target["status"],
+                                 "pointer_read" if tag & 1 else "address_computed")
+
+    def test_signed_offsets_and_union_kinds(self):
+        memory, _, base = self.fixture()
+        field = base + 8
+        struct.pack_into("<I", memory.data, field, (-0x20 & 0xffffffff) | 1)
+        struct.pack_into("<Q", memory.data, field - 0x20, 0x1234)
+        target = generic_signature(memory, 0x20)["requirements"][0]["target"]
+        self.assertEqual(target["slot_address"], hex(field - 0x20))
+        self.assertEqual(target["address"], "0x1234")
+        for kind in (1, 2, 4):
+            struct.pack_into("<I", memory.data, base, kind)
+            struct.pack_into("<I", memory.data, field, 0xfffffff9)
+            target = generic_signature(memory, 0x20)["requirements"][0]["target"]
+            self.assertEqual(target["address"], hex(field - 7))
+            self.assertEqual(target["kind"], "symbolic_mangled_type")
+        struct.pack_into("<I", memory.data, base, 3)
+        struct.pack_into("<I", memory.data, field, 0x41)
+        struct.pack_into("<Q", memory.data, field + 0x40, 0x5678)
+        self.assertEqual(generic_signature(memory, 0x20)["requirements"][0]
+                         ["target"]["address"], "0x5678")
+        struct.pack_into("<II", memory.data, base + 12, 31, 0)
+        struct.pack_into("<I", memory.data, base + 20, 0x12345678)
+        self.assertEqual(generic_signature(memory, 0x20)["requirements"][1]
+                         ["target"], {"kind": "layout", "value": 0x12345678})
+        struct.pack_into("<I", memory.data, base, 30)
+        self.assertEqual(generic_signature(memory, 0x20)["requirements"][0]
+                         ["target"], {"kind": "unknown"})
+
+    def test_bad_indirect_slots_and_zero_offset(self):
+        memory, _, base = self.fixture()
+        field = base + 8
+        for raw, status in ((0, "invalid_offset"), (1, "invalid_offset"),
+                            (0x1001, "unmapped_slot"), (0x41, "null_pointer")):
+            with self.subTest(raw=raw):
+                struct.pack_into("<I", memory.data, field, raw)
+                target = generic_signature(memory, 0x20)["requirements"][0]["target"]
+                self.assertEqual(target["status"], status)
+                self.assertIsNone(target["address"])
+
     @unittest.skipUnless(os.environ.get("OBJC_TEST_CACHE") and os.environ.get("OBJC_TEST_GROUP_IMAGE"),
                          "set OBJC_TEST_CACHE and OBJC_TEST_GROUP_IMAGE for Tahoe integration")
     def test_tahoe_generic_class(self):
@@ -86,6 +142,10 @@ class GenericTests(unittest.TestCase):
         self.assertTrue(result["parameters"][0]["key_argument"])
         self.assertEqual(result["requirements"][0]["kind"], "protocol")
         self.assertEqual(result["requirements"][0]["target_raw"], "0x2e579009")
+        self.assertEqual(result["requirements"][0]["target"]["slot_address"],
+                         "0x7ffb41ee2c38")
+        self.assertEqual(result["requirements"][0]["target"]["address"],
+                         "0x7ffb1396a6fc")
         for item in (nested_enum, nested_struct):
             self.assertEqual((item["parameter_count"], item["requirement_count"],
                               item["key_argument_count"]), (1, 1, 2))

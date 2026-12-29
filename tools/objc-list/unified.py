@@ -14,6 +14,7 @@ from inventory import inventory
 from macho import MachO
 from metadata import properties, protocol_record, protocol_section, protocols
 from methods import decode as decode_methods
+from swift_generic import generic_signature
 from symbols import class_symbols, merge_symbols
 
 
@@ -139,6 +140,16 @@ def emit_inventory(image, cache, out, class_filter=None, symbols=None):
             count["unresolved_stub_names"] += 1
         if class_filter is not None and item["class"]["name"] != class_filter:
             continue
+        # Only verified descriptor chains supply addresses; do not derive names
+        # or signatures for stubs excluded by the class filter.
+        swift_type = item["class"].get("swift_type")
+        if kind == "swift_stub" and swift_type:
+            for context in swift_type["contexts"]:
+                if context["generic"]:
+                    descriptor = as_address(context["address"])
+                    context["generic_signature"] = attempt(
+                        f"swift_generic.{context['address']}",
+                        lambda descriptor=descriptor: generic_signature(cache, descriptor))
         for key in ("instance_methods", "class_methods"):
             problem = attempt("category." + key, lambda key=key: annotate(item[key]["lists"], images))
             if isinstance(problem, dict) and "error" in problem:

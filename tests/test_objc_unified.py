@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 from cache import CacheSet  # noqa: E402
 from macho import MachO  # noqa: E402
 from test_objc_categories import FakeImage, category_fixture  # noqa: E402
+from categories import category_record  # noqa: E402
 from unified import emit_inventory  # noqa: E402
 
 
@@ -29,6 +30,71 @@ def mock_class(method="0x2a00"):
 
 
 class UnifiedTests(unittest.TestCase):
+    def run_generic_fixture(self, class_filter=None, failure=False):
+        contexts = [
+            {"address": "0x1000", "kind": "module", "generic": False},
+            {"address": "0x1100", "kind": "class", "generic": True},
+            {"address": "0x1200", "kind": "struct", "generic": True},
+            {"address": "0x1300", "kind": "class", "generic": False},
+        ]
+
+        def category(*args):
+            result = category_record(*args)
+            if args[3] == "swift_stub":
+                result["class"]["swift_type"] = {"contexts": contexts}
+            return result
+
+        def signature(cache, address):
+            if failure and address == 0x1200:
+                raise ValueError("malformed signature")
+            return {"descriptor_address": hex(address)}
+
+        with tempfile.TemporaryDirectory() as directory:
+            image = FakeImage()
+            image.sections[("__DATA_CONST", "__objc_classlist")] = (0x500, 8)
+            output = io.StringIO()
+            with CacheSet(str(category_fixture(directory))) as cache:
+                with patch("unified.inventory", return_value={"classes": [mock_class()]}), \
+                     patch("unified.header_images", return_value=[{}] * 5), \
+                     patch("unified.category_record", side_effect=category), \
+                     patch("unified.generic_signature", side_effect=signature) as decode:
+                    errors = emit_inventory(image, cache, output, class_filter,
+                                            {0x2d00: {"_OBJC_CLASS_$_StubName"}})
+                    calls = [call.args[1] for call in decode.call_args_list]
+        return errors, [json.loads(line) for line in output.getvalue().splitlines()], calls
+
+    def test_generic_signatures_for_multiple_ancestors(self):
+        errors, records, calls = self.run_generic_fixture()
+        self.assertEqual(errors, 0)
+        self.assertEqual(calls, [0x1100, 0x1200])
+        stub = next(row["metadata"]["class"] for row in records
+                    if row["kind"] == "category" and
+                    row["metadata"]["class"]["kind"] == "swift_stub")
+        contexts = stub["swift_type"]["contexts"]
+        self.assertEqual(contexts[1]["generic_signature"]["descriptor_address"], "0x1100")
+        self.assertEqual(contexts[2]["generic_signature"]["descriptor_address"], "0x1200")
+        self.assertNotIn("generic_signature", contexts[0])
+        self.assertNotIn("generic_signature", contexts[3])
+
+    def test_malformed_generic_signature_is_inline(self):
+        errors, records, calls = self.run_generic_fixture(failure=True)
+        self.assertEqual(calls, [0x1100, 0x1200])
+        self.assertEqual(errors, 1)
+        self.assertEqual(records[-1]["errors"], 1)
+        stub = next(row["metadata"]["class"] for row in records
+                    if row["kind"] == "category" and
+                    row["metadata"]["class"]["kind"] == "swift_stub")
+        self.assertEqual(stub["swift_type"]["contexts"][2]["generic_signature"],
+                         {"error": "malformed signature", "context": "swift_generic.0x1200"})
+
+    def test_filtered_stub_does_not_decode_signatures(self):
+        errors, records, calls = self.run_generic_fixture(class_filter="OtherClass", failure=True)
+        self.assertEqual(errors, 0)
+        self.assertEqual(calls, [])
+        self.assertFalse(any(row["kind"] == "category" and
+                             row["metadata"]["class"]["kind"] == "swift_stub"
+                             for row in records))
+
     def run_fixture(self, method="0x2a00", resolve_stub=True, superclass=None):
         with tempfile.TemporaryDirectory() as directory:
             image = FakeImage()
