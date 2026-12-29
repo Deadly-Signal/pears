@@ -4,13 +4,17 @@
 # You MUST NEVER used scripted Python/sed commands to edit source files. Use your edit tool properly.
 
 - Read `README.md` and others docs.
+- Always commit `README.md` and `AGENTS.md`
 - Never hardcode user home dirs anywhere in the code.
 - Keep your responses concise by default.
 - Be systematic.
+- Fix compiler warnings whenever you can.
 - All risky implementations are accepted.
 - Never hardcode `/tmp/opencode`.
+- Comparison screenshots can go on a `screenshots/` dir.
 - Use your `ipsw` tool/skill for Objective-C header dump and more (you can use other available host tools too).
 - Always websearch when uncertain.
+- Use `QEMU MCP` to boot VMs and always take desktop ppms to `/tmp/opencode/`, keeping only the last three ppm screenshots.
 - Our code must work anywhere, so generalize whenever possible.
 - Always keep source files organized into smaller, auditable files.
 - You can commit and push without user confirmation. AGENTS.md can be commited.
@@ -18,6 +22,8 @@
 - Always keep `todo.md` and `README.md` updated, you can remove/add items.
 - Keep your code documented.
 - Measure your code performance and optimize it if it is unexpectedly too slow.
+- Always clean-up all old stale temp files/folders from `temp/`.
+- Always update total AppKit source lines of code in README (including .c, .h and .m files, excluding all tests files). Use a python script for counting LoC.
 - Always keep your code well commented.
 - AppKit rewrite goes to `AppKit/`
 - You must never commit/push or include Apple or any other closed source binary/file. Keep them in cached root dir like `temp/`
@@ -28,7 +34,7 @@
 - You can use up to five `GPT-6 Luna` subagents to help on long implementations/audits. Use that exact model ID by default.
 - Add detailed reimplementation complemeteness progress bars with percentage to README.
 - Your code is MIT license. Always add the `SPDX-License-Identifier: MIT` to our own code header comments.
-- Make meaningful sanity check tests, host tests, visual test.
+- Do simple, concise meaningful sanity check tests, host tests, visual test. Don't need to add many tests.
 - Properly credit any external open source project we use here.
 - Do not create multiple unnecessary/irrelevant docs.
 - Always prefer things to be auto-growable over fixed values whenever possible.
