@@ -122,7 +122,9 @@ class SwiftParityTests(unittest.TestCase):
         result = subprocess.run([BIN, command, path], capture_output=True)
         self.assertEqual(result.returncode, int(command == "swift-stub-survey" and bool(expected["errors"])),
                          result.stderr)
-        self.assertEqual(json.loads(result.stdout), expected)
+        actual = json.loads(result.stdout)
+        self.assertEqual(actual, expected)
+        return actual
 
     def test_synthetic(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -137,6 +139,46 @@ class SwiftParityTests(unittest.TestCase):
             self.compare_stubs(path, image)
             self.compare_cache_table(path, "header-images", header_images)
             self.compare_cache_table(path, "swift-stub-survey", survey)
+            sub_path = Path(path).with_name("cache.01")
+            sub = bytearray(sub_path.read_bytes())
+            struct.pack_into("<i", sub, 0x854, 0x730 - 0x854)
+            sub_path.write_bytes(sub)
+            result = self.compare_cache_table(path, "swift-stub-survey", survey)
+            evidence = result["findings"][0]["symbolic_extensions"][0]
+            self.assertEqual(evidence["reference"]["marker"], 1)
+            self.assertEqual(evidence["referenced_swift_descriptor"]["qualified_name"], "Mod.Pack")
+            # A text suffix makes this a compound mangling, not a single reference.
+            sub[0x935:0x937] = b"C\0"
+            sub_path.write_bytes(sub)
+            result = self.compare_cache_table(path, "swift-stub-survey", survey)
+            self.assertNotIn("symbolic_extensions", result["findings"][0])
+            self.assertNotIn("textual_contexts", result["findings"][0])
+
+    def test_textual_survey_contexts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path, _ = synthetic_swift(directory)
+            sub_path = Path(path).with_name("cache.01")
+            sub = bytearray(sub_path.read_bytes())
+            struct.pack_into("<i", sub, 0x704, 0x730 - 0x704)
+            struct.pack_into("<i", sub, 0x708, 0x9a0 - 0x708)
+            imported = b"So19AMPTrackTableLockupC"
+            private = b"$s6MailUI32HighlightedMessageViewController33_3C455271E3A1741BE17F4489BD4B4A1FLLC"
+            for extension, anonymous, expected in (
+                (imported, private, ["objc_imported_class", "swift_private_class"]),
+                (imported + b"Ma", private + b"Ma", []),
+                (b"So019AMPTrackTableLockupC", private.replace(b"LLC", b"LLV"), []),
+                (b"So19AMPTrackTableLockupV", private.replace(b"3C45", b"3c45"), []),
+                (b"So20AMPTrackTableLockupC", b"$s6MailUI32HighlightedMessageViewControllerC", []),
+            ):
+                with self.subTest(extension=extension, anonymous=anonymous):
+                    sub[0x930:0x950] = extension.ljust(0x20, b"\0")
+                    sub[0x9a0:0xa00] = anonymous.ljust(0x60, b"\0")
+                    sub_path.write_bytes(sub)
+                    result = self.compare_cache_table(path, "swift-stub-survey", survey)
+                    finding = result["findings"][0]
+                    self.assertEqual(finding["status"], "non_nominal")
+                    self.assertEqual([evidence["kind"] for evidence in finding.get("textual_contexts", [])],
+                                     expected)
 
     @unittest.skipUnless(os.getenv("OBJC_TEST_CACHE"), "set Tahoe cache")
     def test_tahoe(self):
@@ -152,7 +194,31 @@ class SwiftParityTests(unittest.TestCase):
         for address in (0x7ffb1395ff9a, 0x7ffb1395ffa0):
             self.compare(path, "swift-symbolic", address, 24)
         self.compare_cache_table(path, "header-images", header_images)
-        self.compare_cache_table(path, "swift-stub-survey", survey)
+        report = self.compare_cache_table(path, "swift-stub-survey", survey)
+        findings = {row["slot"]: row for row in report["findings"]}
+        for slot, raw in (("0x7ff9441a8c20", "024de53a28"), ("0x7ffa43e4f3f0", "0293e19c25")):
+            row = findings[slot]
+            self.assertEqual(row["status"], "non_nominal")
+            self.assertEqual(row["descriptor_details"]["context_chain"]["contexts"][1]
+                             ["extended_context"]["raw_hex"], raw)
+            evidence, = row["symbolic_extensions"]
+            self.assertEqual(evidence["reference"]["marker"], 2)
+            self.assertEqual(evidence["reference"]["validation"]["descriptor_address"], "0x7ffb1929ccac")
+            self.assertEqual(evidence["referenced_swift_descriptor"]["qualified_name"],
+                             "SwiftUI._IntelligenceSupport")
+        amp = findings["0x7ffb44651308"]
+        self.assertEqual(amp["status"], "non_nominal")
+        self.assertEqual(amp["textual_contexts"], [{
+            "context_descriptor": "0x7ffb1addb198", "kind": "objc_imported_class",
+            "mangled_name": "So19AMPTrackTableLockupC", "class_name": "AMPTrackTableLockup",
+        }])
+        mail = findings["0x7ffa4340e4a8"]
+        self.assertEqual(mail["status"], "non_nominal")
+        evidence, = mail["textual_contexts"]
+        self.assertEqual(evidence["kind"], "swift_private_class")
+        self.assertEqual(evidence["module"], "MailUI")
+        self.assertEqual(evidence["class_name"], "HighlightedMessageViewController")
+        self.assertEqual(evidence["private_discriminator"], "_3C455271E3A1741BE17F4489BD4B4A1F")
 
     @unittest.skipUnless(os.getenv("OBJC_TEST_CACHE") and os.getenv("OBJC_TEST_GROUPACTIVITIES_IMAGE"),
                          "set Tahoe cache and GroupActivities image")

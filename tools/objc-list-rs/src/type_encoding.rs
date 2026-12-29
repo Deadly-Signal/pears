@@ -128,6 +128,10 @@ impl<'a> Parser<'a> {
     }
 
     fn ty(&mut self, depth: usize) -> Value {
+        self.field_type(depth, false)
+    }
+
+    fn field_type(&mut self, depth: usize, named: bool) -> Value {
         let Some(ch) = self.peek() else {
             return Value::Null;
         };
@@ -172,7 +176,17 @@ impl<'a> Parser<'a> {
                 fields["qualifiers"] =
                     json!(self.span(start, self.pos).chars().collect::<Vec<_>>());
             }
-            let inner = self.ty(depth);
+            // A missing pointee must not swallow frame/offset digits,
+            // the next field name, or a containing aggregate's delimiter.
+            if ch == '^'
+                && self
+                    .peek()
+                    .is_some_and(|c| c.is_ascii_digit() || "])}>\"+-".contains(c))
+            {
+                self.issue(Unknown, code, start, message);
+                return self.node(kind, start, false, fields);
+            }
+            let inner = self.field_type(depth, named);
             let complete = inner["complete"] == true;
             if inner.is_null() {
                 self.issue(Truncated, code, start, message);
@@ -182,7 +196,7 @@ impl<'a> Parser<'a> {
             return self.node(kind, start, complete, fields);
         }
         match ch {
-            '@' => return self.object(start, depth),
+            '@' => return self.object(start, depth, named),
             '[' => return self.array(start, depth),
             '{' | '(' => return self.record(start, ch, depth),
             'b' => return self.bitfield(start),
@@ -209,6 +223,16 @@ impl<'a> Parser<'a> {
             'T' => "unsigned __int128",
             '#' => return self.node("class", start, true, json!({"symbol":ch,"name":"Class"})),
             ':' => return self.node("selector", start, true, json!({"symbol":ch,"name":"SEL"})),
+            ' ' => {
+                let detail = "Clang did not encode the concrete builtin type";
+                self.issue(Unknown, "opaque_builtin", start, detail);
+                return self.node(
+                    "opaque_builtin",
+                    start,
+                    false,
+                    json!({"symbol":ch,"detail":detail}),
+                );
+            }
             '?' => {
                 return self.node(
                     "function",
@@ -415,4 +439,34 @@ pub fn single(raw: &str) -> Value {
     result["type"] = ty;
     result["issues"] = Value::Array(parser.issues);
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn opaque_builtin_is_one_token() {
+        let parsed = method(Some("v32@0:8^ 16@24"));
+        assert_eq!(parsed["status"], "unknown");
+        assert_eq!(parsed["issues"][0]["code"], "opaque_builtin");
+        assert_eq!(parsed["arguments"][2]["offset"], 16);
+        assert_eq!(parsed["arguments"][2]["type"]["inner"]["raw"], " ");
+        assert_eq!(parsed["arguments"][3]["offset"], 24);
+        let record = single("{Payload=f  [4 ]i}");
+        assert_eq!(record["issues"].as_array().unwrap().len(), 3);
+        assert_eq!(record["remainder"], "");
+    }
+    #[test]
+    fn missing_pointee_preserves_boundaries() {
+        let parsed = method(Some("r^32@0:8^16^f24"));
+        assert_eq!(parsed["status"], "unknown");
+        assert_eq!(parsed["frame_size"], 32);
+        assert_eq!(parsed["arguments"][2]["offset"], 16);
+        assert_eq!(parsed["arguments"][3]["type"]["raw"], "^f");
+        for encoding in ["[4^]", "{X=\"a\"^\"b\"i}", "{X=^}"] {
+            let parsed = single(encoding);
+            assert_eq!(parsed["status"], "unknown");
+            assert_eq!(parsed["remainder"], "");
+        }
+    }
 }

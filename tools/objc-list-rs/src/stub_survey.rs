@@ -5,6 +5,59 @@ use crate::{cache::Cache, macho, swift_stub};
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 
+/// Only a complete single context reference can stand for the entire name.
+fn symbolic_extensions(cache: &Cache, detail: &Value) -> Vec<Value> {
+    detail["context_chain"]["contexts"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|context| {
+            let name = &context["extended_context"];
+            if context["kind"] != "extension"
+                || name["status"] != "terminated"
+                || name["has_symbolic_references"] != true
+                || name["raw_hex"].as_str()?.len() != 10
+            {
+                return None;
+            }
+            let address =
+                u64::from_str_radix(name["address"].as_str()?.strip_prefix("0x")?, 16).ok()?;
+            let scan = crate::swift_symbolic::decode(cache, address, 6, 8).ok()?;
+            let [reference] = scan["references"].as_array()?.as_slice() else {
+                return None;
+            };
+            if scan["status"] != "terminated"
+                || !matches!(reference["marker"].as_u64(), Some(1 | 2))
+            {
+                return None;
+            }
+            let validation = &reference["validation"];
+            let nominal = (|| {
+                if validation["status"] != "validated_context_header"
+                    || !matches!(
+                        validation["kind"].as_str(),
+                        Some("class" | "struct" | "enum")
+                    )
+                {
+                    return None;
+                }
+                let target = u64::from_str_radix(
+                    validation["descriptor_address"]
+                        .as_str()?
+                        .strip_prefix("0x")?,
+                    16,
+                )
+                .ok()?;
+                crate::swift_context::nominal_context(cache, target).ok()
+            })();
+            Some(
+                json!({"extension_descriptor":context["address"],"reference":reference,
+                "referenced_swift_descriptor":nominal}),
+            )
+        })
+        .collect()
+}
+
 /// Report non-nominal and unresolved stub entries while retaining read errors.
 pub fn decode(cache: &Cache) -> Result<Value, String> {
     let paths = crate::images::paths(cache)?;
@@ -133,14 +186,28 @@ pub fn decode(cache: &Cache) -> Result<Value, String> {
                     *counts.entry(status.clone()).or_default() += 1;
                     *counts.entry("entries".into()).or_default() += 1;
                     if status != "nominal" {
-                        findings.push(json!({
+                        let extensions = symbolic_extensions(cache, &detail);
+                        let textual: Vec<_> = detail["context_chain"]["contexts"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .filter_map(crate::swift_symbolic::textual_class_context)
+                            .collect();
+                        let mut finding = json!({
                             "paths": names,
                             "slot": format!("0x{slot:x}"),
                             "stub": format!("0x{stub:x}"),
                             "initializer": format!("0x{initializer:x}"),
                             "status": status,
                             "descriptor_details": detail
-                        }));
+                        });
+                        if !extensions.is_empty() {
+                            finding["symbolic_extensions"] = json!(extensions);
+                        }
+                        if !textual.is_empty() {
+                            finding["textual_contexts"] = json!(textual);
+                        }
+                        findings.push(finding);
                     }
                 }
                 Err(error) => errors.push(json!({

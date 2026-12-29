@@ -9,6 +9,72 @@ fn hex(value: u64) -> String {
     format!("0x{value:x}")
 }
 
+// Only plain length-prefixed ASCII identifiers, within the 4096-byte context
+// scan bound. Word substitutions and punycode start with a zero.
+fn take_identifier(text: &str) -> Option<(&str, &str)> {
+    if text.starts_with('0') {
+        return None;
+    }
+    let digit_count = text.bytes().take_while(u8::is_ascii_digit).count();
+    if digit_count > 4 {
+        return None;
+    }
+    let length: usize = text[..digit_count].parse().ok()?;
+    let end = digit_count + length;
+    let identifier = text.get(digit_count..end)?;
+    let mut bytes = identifier.bytes();
+    let first = bytes.next()?;
+    if (first.is_ascii_alphabetic() || first == b'_')
+        && bytes.all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+    {
+        return Some((identifier, &text[end..]));
+    }
+    None
+}
+
+/// Extract naming evidence from two complete Tahoe textual class forms.
+pub fn textual_class_context(context: &Value) -> Option<Value> {
+    let (field, prefix) = match context["kind"].as_str()? {
+        "extension" => ("extended_context", "So"),
+        "anonymous" => ("mangled_context_name", "$s"),
+        _ => return None,
+    };
+    let name = &context[field];
+    if name["status"] != "terminated" || name["has_symbolic_references"] != false {
+        return None;
+    }
+    let text = name["mangled_text"].as_str()?;
+    let (identifier, tail) = take_identifier(text.strip_prefix(prefix)?)?;
+    let mut evidence = json!({
+        "context_descriptor": context["address"],
+        "mangled_name": text,
+    });
+    if prefix == "So" {
+        if tail != "C" {
+            return None;
+        }
+        evidence["kind"] = json!("objc_imported_class");
+        evidence["class_name"] = json!(identifier);
+    } else {
+        let (class_name, tail) = take_identifier(tail)?;
+        let (discriminator, tail) = take_identifier(tail)?;
+        let hash = discriminator.strip_prefix('_')?;
+        if tail != "LLC"
+            || hash.len() != 32
+            || !hash
+                .bytes()
+                .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_lowercase())
+        {
+            return None;
+        }
+        evidence["kind"] = json!("swift_private_class");
+        evidence["module"] = json!(identifier);
+        evidence["class_name"] = json!(class_name);
+        evidence["private_discriminator"] = json!(discriminator);
+    }
+    Some(evidence)
+}
+
 /// Scan symbolic name bytes while preserving incomplete reference payloads.
 /// Relative displacements are based at the first payload byte. Neither
 /// indirect slots nor computed targets are dereferenced by this function.

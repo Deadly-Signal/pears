@@ -65,6 +65,11 @@ class MethodParityTests(unittest.TestCase):
             (b"v24@0:8i+-4", b"offset"),
             (b"^{Opaque}18446744073709551616@0:8", b"opaque"),
             (b"v24@0:8(Variant=ib3)16", b"union"),
+            (b'{vector<id>="__begin_"^@"__end_"^@""{?="__cap_"^@}}16@0:8', b"vector"),
+            (b'v24@0:8(Union="a"r^^@"b"@"Class<P>""c"@"Last")16', b"labels"),
+            (b'{Pair="first"@"second"i}16@0:8', b"bare-id"),
+            (b"v32@0:8^ 16@24", b"opaque-pointee"),
+            (b"{Payload=f  [4 ]i}16@0:8", b"opaque-members"),
             (b"v24@0:8@?<vi>16", b"bad-block"),
             (b"v24@0:8[3ii]16", b"extra-element"),
             (b"v24@0:8@\"C<Bad\"16", b"bad-protocol"),
@@ -96,6 +101,18 @@ class MethodParityTests(unittest.TestCase):
             int(classes[name]["methods_address"], 16)
             for name in ("NSApplication", "NSColor", "NSButton")
         ])
+        pointer = classes["NSColor"]["methods_address"]
+        expected = json.loads(subprocess.check_output([
+            sys.executable, ROOT / "tools/objc-list/methods.py", cache_path, "--pointer", pointer,
+            "--resolve-images",
+        ]))
+        self.assertTrue(any(group.get("image") for group in expected["lists"]))
+        result = subprocess.check_output([BIN, "methods", cache_path, pointer, "--resolve-images"])
+        self.assertEqual(json.loads(result), expected)
+        result = subprocess.check_output([
+            BIN, "methods-many", cache_path, "--resolve-images", pointer, pointer,
+        ])
+        self.assertEqual(json.loads(result), [expected, expected])
 
 
 if __name__ == "__main__":

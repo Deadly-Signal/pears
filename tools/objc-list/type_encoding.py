@@ -330,7 +330,7 @@ class _Parser:
         return None
 
     # -- type parsing -------------------------------------------------------
-    def parse_type(self):
+    def parse_type(self, named_field=False):
         if self.pos >= len(self.text):
             return None
         if self.depth >= _MAX_DEPTH:
@@ -344,11 +344,11 @@ class _Parser:
                                       complete=False, symbol=char)
         self.depth += 1
         try:
-            return self._parse_type_inner()
+            return self._parse_type_inner(named_field)
         finally:
             self.depth -= 1
 
-    def _parse_type_inner(self):
+    def _parse_type_inner(self, named_field):
         text = self.text
         start = self.pos
         char = text[start]
@@ -358,7 +358,7 @@ class _Parser:
             while self.pos < len(text) and text[self.pos] in QUALIFIERS:
                 qualifiers.append(text[self.pos])
                 self.pos += 1
-            inner = self.parse_type()
+            inner = self.parse_type(named_field)
             if inner is None:
                 self._add_issue("missing_qualified_type", start, self.pos,
                                 "qualifier is not followed by a type",
@@ -372,13 +372,20 @@ class _Parser:
 
         if char == "^":
             self.pos += 1
+            # Preserve enclosing field, offset and aggregate boundaries.
+            if self.pos < len(text) and text[self.pos] in '0123456789])}>"+-':
+                self._add_issue("missing_pointee", start, self.pos,
+                                "pointer is missing its pointee type",
+                                STATUS_UNKNOWN)
+                return TypeNode("pointer", text[start:self.pos], start,
+                                self.pos, complete=False, inner=None)
             if self.pos >= len(text):
                 self._add_issue("missing_pointee", start, self.pos,
                                 "pointer is missing its pointee type",
                                 STATUS_TRUNCATED)
                 return TypeNode("pointer", text[start:self.pos], start,
                                 self.pos, complete=False, inner=None)
-            inner = self.parse_type()
+            inner = self.parse_type(named_field)
             return TypeNode("pointer", text[start:inner.end], start,
                             inner.end, complete=inner.complete, inner=inner)
 
@@ -390,12 +397,12 @@ class _Parser:
                                 STATUS_TRUNCATED)
                 return TypeNode("complex", text[start:self.pos], start,
                                 self.pos, complete=False, inner=None)
-            inner = self.parse_type()
+            inner = self.parse_type(named_field)
             return TypeNode("complex", text[start:inner.end], start,
                             inner.end, complete=inner.complete, inner=inner)
 
         if char == "@":
-            return self._parse_object()
+            return self._parse_object(named_field)
 
         if char == "b":
             return self._parse_bitfield()
@@ -417,6 +424,13 @@ class _Parser:
             return TypeNode(kind, char, start, self.pos,
                             symbol=char, name=name)
 
+        if char == " ":
+            self.pos += 1
+            detail = "Clang did not encode the concrete builtin type"
+            self._add_issue("opaque_builtin", start, self.pos, detail, STATUS_UNKNOWN)
+            return TypeNode("opaque_builtin", char, start, self.pos,
+                            complete=False, symbol=char, detail=detail)
+
         if "0" <= char <= "9":
             while self.pos < len(text) and "0" <= text[self.pos] <= "9":
                 self.pos += 1
@@ -435,7 +449,7 @@ class _Parser:
                                   symbol=char)
 
     # -- objects and blocks -------------------------------------------------
-    def _parse_object(self):
+    def _parse_object(self, named_field):
         text = self.text
         start = self.pos
         self.pos += 1  # '@'
@@ -467,6 +481,12 @@ class _Parser:
                                 detail="unterminated quoted object name")
             content = text[content_start:end_quote]
             self.pos = end_quote + 1
+            # Bare id followed by the next quoted label in a named record.
+            if (named_field and "<" not in content and ">" not in content
+                    and self.pos < len(text)
+                    and text[self.pos] in "^jrnNoORVA@[{(bcislqCISLQfdDBv*tT#:?"):
+                self.pos = content_start - 1
+                return TypeNode("object", "@", start, self.pos, symbol="@")
             class_name, protocols, malformed = self._parse_object_content(
                 content)
             if malformed:
@@ -726,7 +746,7 @@ class _Parser:
                     bad_start, self.pos, "mismatched closing delimiter",
                     complete=False, symbol=char))
                 continue
-            member = self.parse_type()
+            member = self.parse_type(bool(members and members[-1].kind == "field_name"))
             if member is None:
                 break
             members.append(member)

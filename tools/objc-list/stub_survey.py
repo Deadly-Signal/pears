@@ -11,6 +11,35 @@ import sys
 from cache import CacheSet
 from images import image_paths
 from swift_stub import descriptor_details
+from swift_context import nominal_context
+from swift_symbolic import scan_symbolic_name, textual_class_context, validate_context_references
+
+
+def symbolic_extensions(cache, detail):
+    results = []
+    for context in ((detail or {}).get("context_chain") or {}).get("contexts", []):
+        name = context.get("extended_context") or {}
+        if (context["kind"] != "extension" or name.get("status") != "terminated"
+                or not name.get("has_symbolic_references") or len(name["raw_hex"]) != 10):
+            continue
+        address = int(name["address"], 16)
+        scan = validate_context_references(cache, scan_symbolic_name(cache, address, 6))
+        refs = scan["references"]
+        if scan["status"] != "terminated" or len(refs) != 1 or refs[0]["marker"] not in (1, 2):
+            continue
+        ref = dict(refs[0])
+        ref["payload_hex"] = ref.pop("payload").hex()
+        validation = ref.get("validation", {})
+        nominal = None
+        if (validation.get("status") == "validated_context_header"
+                and validation["kind"] in ("class", "struct", "enum")):
+            try:
+                nominal = nominal_context(cache, int(validation["descriptor_address"], 16))
+            except (ValueError, OSError, OverflowError, struct.error):
+                pass
+        results.append({"extension_descriptor": context["address"], "reference": ref,
+                        "referenced_swift_descriptor": nominal})
+    return results
 
 
 def cache_sections(cache, header):
@@ -82,9 +111,18 @@ def survey(cache):
                 counts[status] += 1
                 counts["entries"] += 1
                 if status != "nominal":
-                    findings.append({"paths": names, "slot": hex(slot),
+                    finding = {"paths": names, "slot": hex(slot),
                                      "stub": hex(stub), "initializer": hex(initializer),
-                                     "status": status, "descriptor_details": detail})
+                                     "status": status, "descriptor_details": detail}
+                    extensions = symbolic_extensions(cache, detail)
+                    if extensions:
+                        finding["symbolic_extensions"] = extensions
+                    contexts = ((detail or {}).get("context_chain") or {}).get("contexts", [])
+                    textual = [evidence for context in contexts
+                               if (evidence := textual_class_context(context)) is not None]
+                    if textual:
+                        finding["textual_contexts"] = textual
+                    findings.append(finding)
             except (ValueError, OSError, OverflowError, struct.error) as error:
                 errors.append({"paths": names, "slot": hex(slot), "error": str(error)})
     return {"image_count": len(paths), "counts": dict(counts),

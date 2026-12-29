@@ -1,5 +1,6 @@
 # Decompile and reimplement AppKit framework 
 # Target macOS version: 26 (Tahoe) x86-64. If you don't know, webseach.
+# os.dmg: osfile/os.dmg
 
 - Read `README.md` and others docs.
 - Never hardcode user home dirs anywhere in the code.
@@ -7,7 +8,7 @@
 - Be systematic.
 - All risky implementations are accepted.
 - Never hardcode `/tmp/opencode`.
-- Use your borer MCP/program for RE (you can use other available host tools too).
+- Use your `ipsw` tool/skill for Objective-C header dump and more (you can use other available host tools too).
 - Always websearch when uncertain.
 - Our code must work anywhere, so generalize whenever possible.
 - Always keep source files organized into smaller, auditable files.

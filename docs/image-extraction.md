@@ -1,5 +1,77 @@
 # Image extraction
 
+## ipsw integration
+
+[blacktop/ipsw](https://github.com/blacktop/ipsw) is MIT licensed. Installed
+version 3.1.764 (commit `f5b9a9a59cc54fcf7fbc28c86de1b8c760080133`) is the
+preferred extraction and header-dump tool because it handles slide-info v2
+rebasing, subcaches, and Objective-C symbol generation out of the box.
+
+### Extraction (ipsw preferred)
+
+```sh
+ipsw dyld extract <cache-main> \
+  /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit \
+  --objc -o temp/ipsw-extracted
+```
+
+Or use the wrapper that falls back to `dsc_extract` when ipsw is absent:
+
+```sh
+./scripts/extract-image.sh <cache-main> <install-path> <output>
+```
+
+On Tahoe 25G229, `ipsw dyld extract --objc` took 4.1 s and produced a 39,308,800
+byte standalone Mach-O with 179,876 `llvm-nm` lines (vs 168,922 for
+`dsc_extract`) thanks to added Objective-C metadata symbols. Running the Rust
+unified inventory on either extracted image produced byte-identical JSONL
+(51,575 lines). Keep `tools/dsc-extract/` as the dependency-free fallback and
+for its host test.
+
+### Header dumps and inspection
+
+`ipsw` is also the fastest way to get human-readable headers, structural diffs,
+disassembly, and Swift dumps:
+
+```sh
+# One class with implementation addresses
+ipsw --no-color -V class-dump <cache-main> \
+  /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit \
+  --class '^NSApplication$' --re
+# Every Objective-C header for an image
+./scripts/dump-objc-headers.sh <cache-main> <install-path> <output-dir>
+ipsw class-dump <new-cache> <dylib> --diff <old-cache>
+ipsw swift-dump <cache-main> <dylib> --demangle
+ipsw dyld info --dylibs --json <cache-main>
+```
+
+On Tahoe AppKit, a full `class-dump --re` took 1.59 s and 671,588 KiB peak RSS
+to emit 193,736 lines covering all 2,573 classes; Rust's full structured scan
+took 2.23 s and 102,316 KiB. The optional
+`tests/test_objc_ipsw_reference.py` (set `OBJC_TEST_CACHE`, `OBJC_TEST_IMAGE`;
+`IPSW` overrides the executable) checks:
+
+- all 2,573 AppKit class addresses match between ipsw and Rust;
+- ipsw's method implementation addresses for every class are a subset of
+  Rust's (Rust has 71,878 method entries vs 66,820 address-annotated methods in
+  ipsw class blocks because ipsw omits some category-contributed lists);
+- named ivar offsets agree wherever both emit them;
+- `ipsw dyld extract --objc` output yields byte-identical unified JSONL to the
+  `dsc_extract` fixture.
+
+### Objective-C metadata: keep Rust as the structured inventory
+
+ipsw is not a replacement for `tools/objc-list-rs` for the Objective-C
+metadata goal: its class-dump emits formatted text, has no schema 9 JSONL,
+omits category-contributed method lists (71,878 Rust vs 66,820 ipsw methods),
+and the installed version rejects our extracted AppKit as needing
+cache-shared selectors. Its cache-direct AudioDSPGraph dump prints a blank
+category target where Rust preserves the null pointer and separately provides
+the `RPBHost` symbol hint. ipsw covers 13,137 ivars vs Rust's 13,541 named
+ivars. These checks do not establish which tool is generally more complete;
+use ipsw for extraction, quick headers, comparison and diffs, and Rust for the
+structured inventory.
+
 `osfile/os.dmg` is a raw APFS volume (not a DMG wrapper), sealed, case-insensitive:
 `CheerSecurityFizz25G229.x86_64SystemCryptex`, macOS 26.7 (build 25G229).
 
@@ -544,8 +616,9 @@ list-of-lists, small relative entries and pointer entries. It emits selectors,
 implementation addresses, raw type strings and structured `decoded_types`
 including partial nodes, character spans and diagnostics. The Rust parser
 follows the Python Apple ABI grammar and limits nesting to 128 levels.
-Pass `--raw` immediately after the cache path to omit the type trees. The
-unified inventory adds image-path annotations to tagged lists.
+Pass `--raw` to omit type trees and `--resolve-images` to attach cache image
+records to tagged groups. `methods-many` loads the image table once per batch.
+Unified inventory always annotates tagged lists.
 Synthetic parity also covers slide-fixed pointer entries, direct type-buffer
 offsets, signed list targets and shared empty lists. `methods-many` reuses one
 cache reader for an ordered batch. For 90 requests (41,610 method records),
@@ -600,6 +673,295 @@ Python. Rust preserves invalid UTF-8 in metadata as JSON `\udcXX` escapes,
 matching Python's `surrogateescape` behavior without lossy replacements.
 Differential cases cover cache paths, class and symbol names, selectors,
 type-encoding spans, non-UTF-8 class filters, and CLI diagnostics.
+
+### Tahoe section coverage
+
+Enumerating load commands across all 3,625 image headers on 25G229 found five
+runtime-specific sections, all in `libobjc.A.dylib`: `__objc_opt_ro`
+(16,384 bytes), `__objc_opt_ptrs` (8), `__objc_scoffs` (48),
+`__objc_msg_break` (16), and `__objc_init_offs` (empty). General Mach-O
+`__init_offsets` appeared in 137 images. The class, protocol, and category
+walkers already follow records into `__objc_data`, `__objc_const`,
+`__objc_ivar`, `__objc_methlist`, and the name/type string pools; this does
+not measure whether every byte in those pools is reachable.
+
+Use Apple's open-source [dyld optimization header][objc-opt-header] and
+[objc4 initializer rewrite][objc-markgc] as layout references. Verify the
+on-cache version and lengths before decoding offsets. `objc-list
+objc-optimization <cache> [selector|class|protocol]` streams the modern v1/v2
+header and version-zero lookup tables as separate cache-wide JSONL. String
+offsets are signed and table-relative; object addresses are cache-relative.
+Duplicate targets preserve order, repeated addresses, and image indices
+(join with `header-images`). The command enumerates occupied slots directly.
+The bounded table reader rejects arrays outside their cache mapping.
+
+On 25G229, the v2 header's six addresses agree with `libobjc`'s v16 header.
+The tables emitted 1,318,686 selector, 186,366 class, and 27,449 protocol
+entries. The integration test independently reads sampled table slots and
+cross-checks `NSApplication` against the extracted AppKit class list and
+`NSObject` against protocol metadata.
+
+`objc-list initializers <rebased-image>` and `initializer-survey <cache>
+[install-name]` emit linked `-init` routines in `LC_ROUTINES_64`
+load-command order, then static function arrays in Mach-O section order and
+slot order. The survey applies slide fixups to pointer-array slots; routine
+targets are absolute unslid addresses. Routine records retain `init_module`.
+Offset slots are unsigned 32-bit displacements from the Mach-O header; a
+zero offset denotes that base, while a zero pointer is null. General sections
+are recognized by Mach-O section type. libobjc's `__objc_init_offs`,
+`__objc_init_func`, and `__objc_term_func` are recognized by name because
+objc4 clears the section type. Empty sections are retained. A null
+`LC_ROUTINES_64` target is rejected. This is a static inventory in file
+order, not runtime execution order.
+
+The Tahoe survey matched an independent Python decode of all 3,958 slots
+in 137 standard `__init_offsets` sections and found no `LC_ROUTINES_64`
+commands in cached images. libobjc's `__objc_init_offs` was present and
+empty. Synthetic fixtures cover two ordered routines, renamed pointer
+arrays, terminators, duplicate and null slots, and split-cache pointer
+fixups.
+
+`objc-runtime-sections <cache>` inventories libobjc's `__objc_scoffs`,
+`__objc_msg_break` and `__objc_opt_ptrs` words in section order. It resolves
+cache pointers in the optimization-pointer section and the address word of
+each messenger breakpoint pair; other words remain raw. The objc4
+[messenger source](https://github.com/opensource-apple/objc4/blob/master/runtime/Messengers.subproj/objc-msg-x86_64.s)
+describes breakpoint pairs and their zero terminator. The decoded breakpoint
+list retains numeric types and maps 1–4 to enter, fast exit, slow exit and
+nil exit; unknown types remain numeric. It reports whether a terminator is
+present and the number of trailing pairs, while retaining all raw words.
+In 25G229 `__objc_scoffs`
+begins with 4 followed by five zero words, the breakpoint section contains
+two zero words, and `__objc_opt_ptrs` resolves to `0x7ff8437ad888`.
+The first optimization pointer is `protocolClass` in dyld's
+[shared-cache header][objc-opt-header]; its Tahoe target also matches the
+`Protocol` class hash-table entry. Subsequent pointer words remain unlabelled.
+`objc-scoffs <rebased-libobjc>` locates the version and offset array via
+symbols, checks their section bounds and decodes the four version-4 pointer
+slots: method-name start/end and inlined-selector start/end. It requires
+rebased input with an nlist symbol table. The version is a 32-bit integer;
+padding and placement are not assumed. Tahoe's array starts 16 bytes into
+the section, and all four pointers are zero. Apple's
+[objc4 declarations](https://github.com/apple-oss-distributions/objc4/blob/main/runtime/objc-internal.h)
+and [dyld builder](https://github.com/apple-oss-distributions/dyld/blob/main/cache_builder/NewSharedCacheBuilder.cpp)
+confirm the roles and symbol-based discovery. This does not establish
+complete metadata coverage.
+
+`image-info <rebased-image>` and `image-info-survey <cache>` expose the
+image-info version, individual low-byte flags and packed Swift ABI version
+fields, without modifying unified schema 9. Bits are interpreted using
+the current [objc4 ABI definitions](https://github.com/apple-oss-distributions/objc4/blob/main/runtime/objc-abi.h);
+older runtimes may assign historical meanings to individual flags. Raw
+flags and the original version are always retained.
+On 25G229 the survey matched independent section reads for 3,144 images:
+all have version 0, with 1,479 Swift ABI byte 0 and 1,665 byte 7.
+objc4 also defines `__objc_dupclass` records consulted in the main image;
+the shared-cache survey alone cannot establish coverage of executable-only
+metadata.
+`duplicate-classes <rebased-image>` inventories the pointer-sized linker-set
+slots in `__objc_dupclass`, then follows each non-null pointer to its 72-byte
+record (version, flags, and 64-byte name). It preserves unterminated names,
+unknown flags, and null slots. The command does not imply the image is a main
+executable. The pointer indirection follows
+[dyld's duplicate-class reader](https://github.com/apple-oss-distributions/dyld/blob/dyld-852.2/dyld3/ClosureBuilder.cpp).
+Synthetic tests cover the layout; no real executable fixture has been checked.
+
+The 25G229 shared-cache section audit found 33 distinct `__objc_*` names.
+These comprise the decoded list and reference sections, literal pools,
+metadata backing pools, Swift stub lists, image info, initializers and the
+libobjc-specific sections above. Section-name enumeration alone cannot prove
+that every nested record, executable-only section, or Swift descriptor is
+decoded. In particular `__objc_dupclass` did not appear in the cache survey.
+
+`legacy-metadata <rebased-image>` inventories legacy `__objc_msgrefs`
+two-pointer records (messenger, selector), resolving selector names only
+when readable inside the image, and records `__objc_rawisa` and
+`__objc_fork_ok` section declarations including empty markers. Raw pointer
+values require a rebased image; external selectors may be unresolved. See
+[objc4 section readers](https://github.com/opensource-apple/objc4/blob/master/runtime/objc-file.mm)
+and [Clang's message-reference layout](https://github.com/llvm/llvm-project/blob/main/clang/lib/CodeGen/CGObjCMac.cpp).
+The runtime interprets the raw-ISA marker conditionally for the main
+executable; merely finding a marker does not establish runtime behavior.
+Neither message refs nor these markers appeared in the 25G229 cache survey;
+the synthetic fixtures do not substitute for a real legacy image.
+
+The local APFS image mounted successfully at a user-owned mount point.
+Seven x86-64 executables inspected (six WebKit services and `jsc`) contained
+neither `__objc_dupclass` nor `__objc_rawisa`; this does not validate
+nonempty duplicate-class records.
+
+### Coverage baseline and approach
+
+Use `objc-coverage <cache>` before adding further formats: it counts each
+class/category/protocol/stub/reference root slot, checks pointer fixups and
+tests target readability, retaining per-slot errors. On Tahoe 25G229, 3,625
+images contain 203,741 class-list slots, 58,760 protocol-list slots,
+10,758 category-list slots, 313 stub slots, and 2,653,257 selector-reference
+slots; no root-read errors were reported. A 5.49 s run used 78,880 KiB peak
+RSS. An independent Python section walk checks all section and slot counts.
+Readability is **not** a semantic decode or completeness claim: tagged stub
+targets, nested metadata, duplicate roots, executable-only sections, Swift
+contexts, and actual runtime behavior require separate checks.
+
+`section_census` lists every `__objc_*` segment/section pair, total byte
+size and an audit role; unknown pairs include image addresses and paths in
+`unclassified`. The 25G229 cache has 40 such pairs across 33 distinct
+names and no unclassified pairs. Role classification is **not** proof of
+content decoding: metadata backing pools may contain unreachable records,
+and section-name checks do not cover differently named sections.
+
+`--semantic` additionally checks cache-side section sizes, record reads and
+fixed-up `isa` class names for 169,272 constant-object records: 54,688
+integers, 877 floats, 9,561 doubles, 40,807 arrays, 62,687 dictionaries,
+651 data objects and one date. It also checks bounds and reads of 166,181
+array/dictionary vectors (1,398,187 fixup slots) and 473,341 data bytes,
+plus integer encoding strings. No errors were found. The report's historical
+`valid_headers` field counts records passing all these checks. That audit is
+not itself an independent comparison of decoded values or proof that vector targets
+are valid objects. A full semantic survey took 58.39 s and 130,680 KiB peak
+RSS. Python independently counts all section pairs, bytes and literal
+record slots.
+
+`cache-literals <cache>` streams JSONL for each cache-resident number,
+array, dictionary, data and date literal without extracting images. The
+records preserve addresses, fixed-up pointers, integer encoding and signed
+storage, floating-point bits and values, vector entries, and data bytes.
+Out-of-range vectors or payloads stop the command with the record address;
+partial output must not be treated as complete unless the command succeeds.
+On 25G229, `tests/test_objc_rust_cache_literals.py` independently compared
+all 169,272 streamed records with Python's cache reader, including 1,398,187
+vector slots and 473,341 data bytes; it also matched 886 AppKit records to
+the existing extracted-image decoders. The two parity tests took 12.60 s
+and 276,864 KiB peak RSS; the Rust stream alone to `/dev/null` took 1.58 s
+and 78,676 KiB. This validates the represented fields, not object target
+validity, unrepresented padding, runtime semantics, or all metadata families.
+
+`literal-audit <cache>` indexes section ranges across images, checks every
+collection pointer against its containing section and class header, and
+reports ambiguous, unknown, null or malformed targets with source slots.
+For `__objc_*obj` and `__cfstring`, it also checks record boundaries and
+expected class names; `__const_cfobj2` targets are only checked for a
+resolvable class, not a known record boundary. It unions referenced ranges
+in each image's `__objc_arraydata` and `__objc_databytes`, preserving every
+gap's address, size and nonzero-byte count. Aliased payloads count once.
+
+On 25G229, 1,398,187 slots reference 548,023 distinct targets with no audit
+findings. They include 1,049,677 `__NSCFConstantString` slots and 25,761
+`__const_cfobj2` slots naming `__NSCFBoolean`, `__NSArray0` or
+`__NSDictionary0`, plus the previously enumerated Objective-C literal
+families. Of 11,623,968 array-data bytes, 11,185,496 are referenced and
+438,472 unreferenced; of 478,086 data bytes, 473,341 are referenced and
+4,745 unreferenced. All 443,217 unreferenced bytes are zero in cache
+storage. Zero gaps are not proven padding or unreachable: other metadata
+or runtime uses may refer to them. Other backing pools, such as
+`__objc_const` and `__objc_methlist`, are not covered by this audit.
+
+`tests/test_objc_rust_literal_audit.py` independently verifies every target
+classification and gap against Python cache reads and per-byte bitmaps:
+1,398,187 slots and 999 pools passed in 16.77 s, using 395,020 KiB peak RSS.
+Rust's survey took 2.24 s and 276,500 KiB. A class header and section
+boundary are static evidence, not proof of runtime object behavior.
+
+`objc-coverage <cache> --semantic` adds outcomes per readable slot and
+retains exceptional records in `semantic_findings`. Check both `errors` and
+`semantic_findings`. The 25G229 run covered 3,066,932 slots (including repeats):
+
+- 203,741 ordinary and 225 non-lazy class slots passed class/metaclass
+  name and RO_META checks, raw method, property and adoption list decoding,
+  and ivar entry, offset cell and string reads. `MTLIGAccelDevice.hwInfo`
+  contains a 65,671-byte Intel structure encoding. The Rust cache ivar reader
+  allows 1 MiB; ordinary cache strings retain the Python 64 KiB bound.
+- 58,760 protocol records decoded. Of 10,758 ordinary categories, 10,757
+  resolved their class. AudioDSPGraph's `CADSPGraphThreadCounterProfiler`
+  has a null target; its full record matches Python and remains partial.
+  All 10 non-lazy and 29 Swift-stub category slots decoded.
+- 313 standalone Swift stubs yielded context chains: 286 nominal, 24 with
+  anonymous scopes and 3 with extensions. Non-nominal chains match Python;
+  they do not establish Objective-C runtime names.
+- Reference checks read selector strings or class/protocol names. These
+  results do not certify type-parser completeness, layout semantics, full
+  graph traversal, or runtime behavior. Schema 9 is unchanged.
+
+`nested.counts` counts occurrences along the traversed paths, including
+repeated lists. `nested.top_prefixes` shows up to ten frequent 160-character
+prefixes per exceptional status. Repeated method and ivar signatures share
+parse results. On 25G229:
+
+| Encoding | OK | Unknown | Invalid | Truncated | Empty or missing |
+|---|---:|---:|---:|---:|---:|
+| Method | 3,525,275 | 3,595 | 0 | 0 | 0 |
+| Extended method | 458,375 | 209 | 0 | 0 | 0 |
+| Property | 1,068,278 | 434 | 0 | 81 | 596 |
+| Ivar | 719,499 | 629 | 0 | 33 | 154,924 |
+
+Missing pointees before digits and delimiters now preserve offsets and
+aggregate boundaries in both parsers. For example `r^16@0:8` retains frame
+size 16 and an unknown pointee. Empty ivar strings contain no type evidence.
+In named aggregate fields, a quote after `@` followed by a type token
+is treated as the next field label, including empty labels. Protocol
+qualifiers, consecutive quoted names and final class annotations are
+preserved. This assumes consistent field naming; mixed named and unnamed
+members can be ambiguous. The change moved 107 invalid ivars to OK and
+one to unknown.
+
+`nested.first_issues` counts the first diagnostic per parsed non-OK
+occurrence. Of 4,867 unknowns, 2,927 first report missing array elements,
+1,303 missing return types, 537 missing pointees and 100 opaque builtin
+placeholders. Every former unknown-token occurrence was a literal ASCII
+space in a type position. [Clang's encoder](https://github.com/llvm/llvm-project/blob/llvmorg-20.1.8/clang/lib/AST/ASTContext.cpp#L8775-L8827)
+uses it for multiple builtin types. Both readers consume one byte without
+inferring a concrete type or skipping whitespace. `nested.unknown_tokens`
+retains full encodings, diagnostics and source slots/list entries for any
+remaining first `unknown_token` diagnostics; the 25G229 rerun found none.
+All 114 truncations are `^` or `r^`. A first diagnostic does not rule out
+additional issues in the same encoding.
+
+All 87,791 present strong and 12,885 present weak layouts terminated within
+the inventory's rounded instance-size bounds. The remaining 116,175 strong
+and 191,081 weak fields were null. This checks static run lengths and
+termination only; ownership and runtime-adjusted offsets remain unverified.
+
+The AudioDSPGraph category record's symbol identifies its intended target
+as `RPBHost`. Its class field is zero and that class is absent from the
+cache optimization table. The standalone `categories` command reports
+`intended_class_target` when a defined symbol in the extracted image
+uniquely matches the category's address and name. The `class` field stays
+null. Set `OBJC_TEST_AUDIODSPGRAPH_IMAGE` to the extracted image to run the
+25G229 regression; it checks the unchanged raw category record against
+Python. Use the cache image path
+`/System/Library/PrivateFrameworks/AudioDSPGraph.framework/Versions/A/AudioDSPGraph`
+with `dsc_extract extract` to build the fixture locally.
+
+Of the 27 non-nominal Swift stub chains, four
+carry naming evidence: two references to `SwiftUI._IntelligenceSupport`,
+an `AMPTrackTableLockup` extension mangling, and a private MailUI mangling.
+The other 23 chains have unnamed anonymous scopes.
+
+`swift-stub-survey` reports `symbolic_extensions` for an extension name
+consisting solely of a terminated direct or indirect Swift context
+reference. It keeps the payload and validation, and reports the referenced
+nominal Swift descriptor when readable. Both 25G229 SwiftUI copies reference
+enum descriptor `0x7ffb1929ccac` (`SwiftUI._IntelligenceSupport`). The
+enclosing stub chain remains non-nominal; this does not supply an Objective-C
+runtime name or demangle compound symbolic names.
+
+`textual_contexts` separately reports supported textual class manglings.
+The Tahoe survey identifies the imported Objective-C class
+`AMPTrackTableLockup` and preserves the private discriminator of
+`MailUI.HighlightedMessageViewController`. These describe referenced or
+enclosing types; the original stub chains remain non-nominal.
+
+Clang 19 can generate nonempty legacy message references without an SDK
+using `-target x86_64-apple-macos10.6 -Xclang -fobjc-dispatch-method=mixed`.
+A source-authored `__DATA,__objc_dupclass` pointer linker set also decodes
+after linking with `ld64.lld`. These generated executables validate the
+layouts but do not provide historical runtime fixtures.
+`tests/test_objc_rust_legacy_linked.py` builds both sections into one
+SDK-free executable and verifies message reference stride and selector
+names, as well as terminated, fixed-width and null duplicate-class slots.
+
+[objc-opt-header]: https://github.com/apple-oss-distributions/dyld/blob/main/include/objc-shared-cache.h
+[objc-markgc]: https://github.com/apple-oss-distributions/objc4/blob/objc4-928.2/markgc.cpp
 
 Schema 8 adds image-wide `collection` records. Tahoe class ivars confirm
 array count/objects at offsets 8/16 and dictionary options/count/keys/objects

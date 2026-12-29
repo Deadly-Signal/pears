@@ -103,6 +103,23 @@ impl<'a> Parser<'a> {
                 }),
             );
         };
+        // An incomplete element such as '^]' can consume the delimiter.
+        // Never rewind into the element or slice a reversed byte range.
+        if close < self.pos {
+            self.issue(
+                Invalid,
+                "invalid_array_element",
+                start,
+                "array element consumed closing ']'",
+            );
+            return self.node(
+                "array",
+                start,
+                false,
+                json!({"symbol":"[","length":length,
+                "length_text":length_text,"inner":element}),
+            );
+        }
         let unparsed = self.span(self.pos, close);
         self.issue_span(
             Invalid,
@@ -164,7 +181,7 @@ impl<'a> Parser<'a> {
         }
 
         self.pos += 1; // '='
-        let mut members = Vec::new();
+        let mut members: Vec<Value> = Vec::new();
         let mut closed = false;
         while let Some(ch) = self.peek() {
             if ch == close {
@@ -214,7 +231,8 @@ impl<'a> Parser<'a> {
                 members.push(self.unknown(bad_start, false, ch, "mismatched closing delimiter"));
                 continue;
             }
-            let member = self.ty(depth);
+            let named = members.last().is_some_and(|m| m["kind"] == "field_name");
+            let member = self.field_type(depth, named);
             if member.is_null() {
                 break;
             }

@@ -21,6 +21,13 @@ fn string(image: &Image<'_>, pointer: u64) -> Result<Value, String> {
     }
 }
 fn layout(image: &Image<'_>, pointer: u64, size: u32) -> Value {
+    layout_with(pointer, size, |a| image.read(a, 1).map(|b| b[0]))
+}
+pub(crate) fn layout_with(
+    pointer: u64,
+    size: u32,
+    read: impl Fn(u64) -> Result<u8, String>,
+) -> Value {
     if pointer == 0 {
         return Value::Null;
     }
@@ -33,7 +40,7 @@ fn layout(image: &Image<'_>, pointer: u64, size: u32) -> Value {
     let mut word = 0u64;
     let mut terminated = false;
     for i in 0..limit {
-        let byte = match add(pointer, i).and_then(|a| image.read(a, 1).map(|b| b[0])) {
+        let byte = match add(pointer, i).and_then(&read) {
             Ok(v) => v,
             Err(e) => {
                 status = "unreadable";

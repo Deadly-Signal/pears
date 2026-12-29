@@ -6,7 +6,12 @@ use serde_json::{json, Value};
 
 impl Parser<'_> {
     /// Parse an object or block after its leading `@` has already been consumed.
-    pub(in crate::type_encoding) fn object(&mut self, start: usize, depth: usize) -> Value {
+    pub(in crate::type_encoding) fn object(
+        &mut self,
+        start: usize,
+        depth: usize,
+        named: bool,
+    ) -> Value {
         if self.take('?') {
             let signature = if self.peek() == Some('<') {
                 Some(self.block_signature(depth))
@@ -54,6 +59,18 @@ impl Parser<'_> {
         let content_end = self.pos;
         let content = self.span(content_start, content_end).to_owned();
         self.pos += 1;
+        // In a named record, a bare id may be followed immediately by
+        // the next field's quoted label (including an anonymous "" field).
+        // A class annotation instead precedes another quote or record end.
+        if named
+            && !content.contains(['<', '>'])
+            && self
+                .peek()
+                .is_some_and(|c| "^jrnNoORVA@[{(bcislqCISLQfdDBv*tT#:?".contains(c))
+        {
+            self.pos = content_start - 1;
+            return self.node("object", start, true, json!({"symbol":"@"}));
+        }
         let (class_name, protocols, malformed) = parse_object_content(&content);
         if malformed {
             self.issue_span(

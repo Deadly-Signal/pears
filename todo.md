@@ -8,7 +8,7 @@
 - [x] Port Rust cache-aware direct and relative Objective-C methods
 - [x] Verify and benchmark batched raw method JSON against Python
 - [x] Port structured method type encodings
-- [ ] Port method image annotations
+- [x] Port method image annotations
 - [x] Port and verify Rust protocols, properties and categories
 - [x] Port and verify Rust number, collection, data/date literals and reference slots
 - [x] Port and verify Swift contexts, signatures, symbolic names and stub survey
@@ -31,7 +31,35 @@
 - [x] Decode array and dictionary objects
 - [x] Benchmark local cache staging for metadata tests
 - [x] Decode all surveyed Tahoe data and date objects
-- [ ] Audit cache optimization and initializer sections
+- [x] Decode modern cache optimization header and lookup tables
+- [x] Decode Mach-O and libobjc initializer and terminator arrays
+- [x] Decode LC_ROUTINES_64 commands and ordered initializer targets
+- [x] Inventory libobjc runtime section words and pointer fixups
+- [x] Identify optimization pointer's Protocol class target
+- [x] Decode symbol-located version-4 scoffs pointers in rebased libobjc
+- [x] Decode debugger messenger breakpoint pairs and termination
+- [x] Decode detailed image-info flags and survey cached images
+- [x] Decode executable-only __objc_dupclass records
+- [x] Follow duplicate-class linker-set pointers instead of inline records
+- [ ] Validate duplicate-class records against a real executable fixture
+- [x] Inventory legacy message refs and executable runtime markers
+- [ ] Validate legacy message refs against a real rebased image
+- [x] Validate legacy message references and duplicate-class slots in linked fixtures
+- [ ] Decode remaining libobjc runtime-specific sections
+- [x] Enumerate Tahoe Objective-C section families across the cache
+- [x] Report all Objective-C section pairs and unclassified families
+- [x] Survey cache-wide constant-object record headers
+- [x] Check literal payload bounds and pointer vectors across the cache
+- [x] Compare cache-wide literal fields and vector slots against Python
+- [x] Audit literal vector target sections and class headers across Tahoe
+- [x] Account for referenced and unreferenced literal backing-pool bytes
+- [ ] Verify literal targets and pool gaps against runtime semantics
+- [ ] Audit non-literal Objective-C backing pools for unreachable records
+- [x] Evaluate installed ipsw as an Objective-C metadata tool
+- [x] Cross-check selected AppKit metadata against ipsw
+- [x] Use ipsw as preferred extractor and header dumper with scripts and docs
+- [x] Expand independent ipsw comparisons beyond selected AppKit members
+- [ ] Audit unreachable metadata in backing pools
 - [x] Decode Objective-C method lists across subcaches
 - [x] Map Objective-C header-info image indices across subcaches
 - [x] Decode Objective-C protocols and properties across subcaches
@@ -67,5 +95,18 @@
 - [x] Resolve unified inventory superclass names across cached images
 - [x] Integrate Objective-C metadata into a unified inventory
 - [ ] Validate remaining Objective-C metadata formats and coverage
+- [x] Measure cache-wide root-slot counts and target readability
+- [x] Measure semantic decode success for each root record family
+- [x] Classify unresolved records and prioritize common Tahoe gaps
+- [x] Read expanded Intel driver ivar encodings beyond 64 KiB
+- [x] Audit nested type parse statuses and ivar layouts cache-wide
+- [x] Preserve offsets and record boundaries after omitted pointees
+- [x] Disambiguate quoted field names after object pointers in C++ ivars
+- [x] Count first diagnostics for incomplete nested type encodings
+- [x] Decode Clang's opaque builtin placeholder in all 100 Tahoe occurrences
+- [x] Identify AudioDSPGraph's intended category target from symbols
+- [x] Report symbol-derived category target hints without replacing null pointers
+- [x] Resolve single symbolic Swift extension names in stub reports
+- [x] Report verified imported and private textual Swift class manglings
 - [ ] Extract dyld shared cache map/symbol metadata for AppKit
 - [ ] Set up AppKit build/tests

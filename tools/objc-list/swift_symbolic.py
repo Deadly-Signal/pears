@@ -3,9 +3,54 @@
 """Bounded byte scanner for compiler-emitted Swift symbolic mangled names.
 
 See Swift's docs/ABI/Mangling.rst, "Symbolic references". This is not a
-demangler or a validation of the referents. Call only on trusted metadata:
+general-purpose demangler or a validation of the referents. Call only on trusted metadata:
 the ABI forbids interpreting symbolic references in uncontrolled input.
 """
+
+import re
+
+
+# Only plain length-prefixed ASCII identifiers; exclude word substitutions,
+# punycode and noncanonical lengths. Context scans cap input at 4096 bytes.
+_IDENTIFIER = re.compile(r"([1-9][0-9]{0,3})([A-Za-z_][A-Za-z_0-9]*)")
+
+
+def _take_identifier(text):
+    match = _IDENTIFIER.match(text)
+    if not match:
+        raise ValueError("expected plain Swift identifier")
+    start = match.start(2)
+    end = start + int(match[1])
+    if end > match.end():
+        raise ValueError("short Swift identifier")
+    return text[start:end], text[end:]
+
+
+def textual_class_context(context):
+    """Extract naming evidence from two complete Tahoe textual class forms."""
+    kind = context["kind"]
+    field = {"extension": "extended_context", "anonymous": "mangled_context_name"}.get(kind)
+    name = context.get(field) or {}
+    text = name.get("mangled_text")
+    if (name.get("status") != "terminated"
+            or name.get("has_symbolic_references") is not False or not text):
+        return None
+    evidence = {"context_descriptor": context["address"], "mangled_name": text}
+    try:
+        if kind == "extension" and text.startswith("So"):
+            class_name, tail = _take_identifier(text[2:])
+            if tail == "C":
+                return dict(evidence, kind="objc_imported_class", class_name=class_name)
+        if kind == "anonymous" and text.startswith("$s"):
+            module, tail = _take_identifier(text[2:])
+            class_name, tail = _take_identifier(tail)
+            discriminator, tail = _take_identifier(tail)
+            if tail == "LLC" and re.fullmatch(r"_[0-9A-F]{32}", discriminator):
+                return dict(evidence, kind="swift_private_class", module=module,
+                            class_name=class_name, private_discriminator=discriminator)
+    except ValueError:
+        pass
+    return None
 
 
 def scan_symbolic_name(cache, address, max_bytes, pointer_size=8):

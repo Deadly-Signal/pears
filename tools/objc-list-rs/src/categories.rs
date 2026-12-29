@@ -172,8 +172,27 @@ pub(super) fn category_record(
     Ok(result)
 }
 
-/// Decode category records with the same default JSON shape as the Python tool.
-pub fn decode(image: &Image<'_>, cache: &Cache, symbols: &ClassSymbols) -> Result<Value, String> {
+fn intended_target(symbols: &ClassSymbols, address: u64, name: &str) -> Option<Value> {
+    let mut matches = symbols.get(&address)?.iter().filter_map(|symbol| {
+        let (class, category) = symbol
+            .strip_prefix(crate::symbols::CATEGORY_PREFIX)?
+            .split_once("_$_")?;
+        (!class.is_empty() && category == name).then_some((class, symbol))
+    });
+    let (class, symbol) = matches.next()?;
+    if matches.next().is_some() {
+        return None;
+    }
+    Some(json!({"name":class,"source":"objc_category_symbol","symbol":symbol}))
+}
+
+/// Decode category records and annotate null class pointers with local symbol evidence.
+pub fn decode(
+    image: &Image<'_>,
+    cache: &Cache,
+    symbols: &ClassSymbols,
+    category_symbols: &ClassSymbols,
+) -> Result<Value, String> {
     let info = image_info(image)?;
     let records = section_categories(image)?;
     let has_class_properties = info["has_category_class_properties"]
@@ -182,10 +201,36 @@ pub fn decode(image: &Image<'_>, cache: &Cache, symbols: &ClassSymbols) -> Resul
     let mut categories = Vec::with_capacity(records.len());
     for (address, kind, sections) in records {
         let mut record = category_record(cache, address, has_class_properties, kind, symbols)?;
+        if record["class"]["address"].is_null() {
+            if let Some(hint) = record["name"]
+                .as_str()
+                .and_then(|name| intended_target(category_symbols, address, name))
+            {
+                record["intended_class_target"] = hint;
+            }
+        }
         record["sections"] = json!(sections);
         categories.push(record);
     }
     let mut result = json!({"image_info": info, "category_count": categories.len()});
     result["categories"] = Value::Array(categories);
     Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn category_hints_require_exact_unambiguous_evidence() {
+        let mut symbols =
+            ClassSymbols::from([(1, ["__OBJC_$_CATEGORY_A_$_Demo".to_owned()].into())]);
+        assert_eq!(intended_target(&symbols, 1, "Demo").unwrap()["name"], "A");
+        assert!(intended_target(&symbols, 2, "Demo").is_none());
+        assert!(intended_target(&symbols, 1, "Dem").is_none());
+        symbols
+            .get_mut(&1)
+            .unwrap()
+            .insert("__OBJC_$_CATEGORY_B_$_Demo".into());
+        assert!(intended_target(&symbols, 1, "Demo").is_none());
+    }
 }

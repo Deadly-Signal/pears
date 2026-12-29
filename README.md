@@ -9,7 +9,8 @@ services for pearOS, targeting x86-64.
 |------|---------|
 | `AppKit/` | AppKit reimplementation (MIT) |
 | `docs/` | Component notes and reverse-engineering findings |
-| `tools/dsc-extract/` | Lightweight C++23 dyld shared cache extractor (MIT) |
+| `scripts/` | ipsw-based extraction/header helpers |
+| `tools/dsc-extract/` | Lightweight C++23 dyld shared cache extractor (fallback, MIT) |
 | `tools/objc-list/` | Inspect tagged Objective-C relative list-of-lists |
 | `tools/objc-list-rs/` | In-progress native Rust port; Python remains the reference |
 | `tests/` | Host sanity tests |
@@ -29,6 +30,13 @@ services for pearOS, targeting x86-64.
 | AppKit framework | `░░░░░░░░░░` 0% |
 | Rust objc-list port | `██████████` ~95% (schema 9 JSONL, Objective-C/Swift decoders and byte-preserving metadata verified; Python remains the reference) |
 
+The optional [ipsw](https://github.com/blacktop/ipsw) tool (MIT) is the
+preferred extractor and header-dump tool (slide-info, subcaches, ObjC symbols,
+Swift dumps, diffs). `scripts/extract-image.sh` and `scripts/dump-objc-headers.sh`
+wrap it, with `dsc-extract` as a dependency-free fallback. Rust remains the
+structured schema 9 inventory: ipsw emits text, omits some category-contributed
+method lists, and has no JSONL output. See `docs/image-extraction.md`.
+
 ## Image
 
 `osfile/os.dmg` is a raw APFS volume (`CheerSecurityFizz25G229.x86_64SystemCryptex`,
@@ -37,6 +45,11 @@ macOS 26.7 build 25G229). See `docs/image-extraction.md`.
 ## Tools
 
 ```sh
+# Preferred: ipsw extraction and headers (falls back to dsc_extract)
+./scripts/extract-image.sh <cache-main> <install-path> <output>
+./scripts/dump-objc-headers.sh <cache-main> <install-path> <output-dir>
+ipsw --no-color -V class-dump <cache-main> <install-path> --class '^NSApplication$' --re
+ipsw dyld info --dylibs --json <cache-main>
 ./tools/dsc-extract/build.sh
 cargo test --manifest-path tools/objc-list-rs/Cargo.toml
 cargo run --release --manifest-path tools/objc-list-rs/Cargo.toml -- sections <extracted-image>
@@ -49,12 +62,28 @@ cargo run --release --manifest-path tools/objc-list-rs/Cargo.toml -- methods-man
 cargo run --release --manifest-path tools/objc-list-rs/Cargo.toml -- properties <cache-main> <hex-list-pointer>
 cargo run --release --manifest-path tools/objc-list-rs/Cargo.toml -- protocol-refs <cache-main> <hex-list-pointer>
 cargo run --release --manifest-path tools/objc-list-rs/Cargo.toml -- protocol-graph <cache-main> <hex-protocol-address> [...]
+# Null class pointers can carry an intended_class_target hint from local symbols.
 cargo run --release --manifest-path tools/objc-list-rs/Cargo.toml -- categories <cache-main> <extracted-image> [--symbol-image <extracted-image>]...
 cargo run --release --manifest-path tools/objc-list-rs/Cargo.toml -- <numbers|collections|data-literals|references> <cache-main> <extracted-image>
+# Stream cache-resident literal values and vectors as JSON Lines.
+cargo run --release --manifest-path tools/objc-list-rs/Cargo.toml -- cache-literals <cache-main>
+# Audit literal vector target headers and referenced backing-pool ranges.
+cargo run --release --manifest-path tools/objc-list-rs/Cargo.toml -- literal-audit <cache-main>
 cargo run --release --manifest-path tools/objc-list-rs/Cargo.toml -- <swift-context|swift-nominal|swift-extension|swift-anonymous|swift-generic|swift-stub> <cache-main> <hex-address>
 cargo run --release --manifest-path tools/objc-list-rs/Cargo.toml -- swift-symbolic <cache-main> <hex-address> [max-bytes]
 cargo run --release --manifest-path tools/objc-list-rs/Cargo.toml -- swift-stubs <cache-main> <extracted-image> [--symbol-image <extracted-image>]...
 cargo run --release --manifest-path tools/objc-list-rs/Cargo.toml -- <swift-stub-survey|header-images> <cache-main>
+cargo run --release --manifest-path tools/objc-list-rs/Cargo.toml -- objc-optimization <cache-main> [selector|class|protocol]
+cargo run --release --manifest-path tools/objc-list-rs/Cargo.toml -- objc-runtime-sections <cache-main>
+cargo run --release --manifest-path tools/objc-list-rs/Cargo.toml -- objc-scoffs <rebased-libobjc>
+cargo run --release --manifest-path tools/objc-list-rs/Cargo.toml -- image-info <rebased-image>
+cargo run --release --manifest-path tools/objc-list-rs/Cargo.toml -- image-info-survey <cache-main>
+cargo run --release --manifest-path tools/objc-list-rs/Cargo.toml -- duplicate-classes <rebased-image>
+cargo run --release --manifest-path tools/objc-list-rs/Cargo.toml -- legacy-metadata <rebased-image>
+# Includes section census; --semantic adds type, layout, and literal-header checks.
+cargo run --release --manifest-path tools/objc-list-rs/Cargo.toml -- objc-coverage <cache-main> [--semantic]
+cargo run --release --manifest-path tools/objc-list-rs/Cargo.toml -- initializers <rebased-image>
+cargo run --release --manifest-path tools/objc-list-rs/Cargo.toml -- initializer-survey <cache-main> [install-name]
 ./tools/dsc-extract/build/dsc_extract list <cache-main> [filter]
 ./tools/dsc-extract/build/dsc_extract extract <cache-main> <image-path> <output>
 python3 tools/objc-list/inspect.py <cache-file> <tagged-pointer>
@@ -88,4 +117,6 @@ python3 tests/test_objc_stub_survey.py
 python3 tests/test_swift_context.py
 python3 tests/test_swift_generic.py
 python3 tests/test_swift_symbolic.py
+# Optional: set OBJC_TEST_CACHE and OBJC_TEST_IMAGE to Tahoe fixtures.
+python3 -m unittest discover -s tests -p 'test_objc_ipsw_reference.py'
 ```

@@ -369,6 +369,14 @@ class TypeEncodingTests(unittest.TestCase):
                           if item.kind == "field_name"], ["x", "y"])
         self.assertEqual(named_fields.type.members[0].raw, '"x"')
 
+        vector = parse_type_encoding('{vector<id>="__begin_"^@"__end_"^@""{?="__cap_"^@}}')
+        self.assertEqual(vector.status, STATUS_OK)
+        self.assertEqual([m.raw for m in vector.type.members],
+                         ['"__begin_"', '^@', '"__end_"', '^@', '""', '{?="__cap_"^@}'])
+        union = parse_type_encoding('(U="a"r^^@"b"@"Class<P>""c"@"Last")')
+        self.assertEqual([m.raw for m in union.type.members],
+                         ['"a"', 'r^^@', '"b"', '@"Class<P>"', '"c"', '@"Last"'])
+
         truncated = parse_type_encoding("{Foo=ii")
         self.assertEqual(truncated.status, STATUS_TRUNCATED)
         self.assertFalse(truncated.type.complete)

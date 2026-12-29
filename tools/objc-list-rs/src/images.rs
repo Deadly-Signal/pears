@@ -4,6 +4,19 @@ use crate::cache::Cache;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
+/// Attach cache image records to tagged list groups in traversal order.
+pub fn annotate(groups: &mut Value, images: &[Value]) -> Result<(), String> {
+    for group in groups.as_array_mut().expect("decoder returns list groups") {
+        if let Some(index) = group["image_index"].as_u64() {
+            let image = images
+                .get(index as usize)
+                .ok_or_else(|| format!("header-info index out of range: {index}"))?;
+            group["image"] = image.clone();
+        }
+    }
+    Ok(())
+}
+
 pub fn paths(cache: &Cache) -> Result<Vec<(u64, Vec<String>)>, String> {
     let header = cache.read_main(0x88, 16)?;
     let offset = u64::from_le_bytes(header[..8].try_into().unwrap());

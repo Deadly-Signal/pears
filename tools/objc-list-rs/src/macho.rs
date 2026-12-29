@@ -9,6 +9,18 @@ pub struct Section {
     pub name: String,
     pub address: u64,
     pub size: u64,
+    pub flags: u32,
+}
+
+pub struct Routine {
+    pub command_offset: usize,
+    pub init_address: u64,
+    pub init_module: u64,
+}
+
+pub struct Layout {
+    pub sections: Vec<Section>,
+    pub routines: Vec<Routine>,
 }
 
 fn bytes(data: &[u8], start: usize, len: usize) -> Result<&[u8], String> {
@@ -27,10 +39,11 @@ pub struct Image<'a> {
     data: &'a [u8],
     segments: Vec<(u64, u64, u64)>,
     pub sections: Vec<Section>,
+    pub routines: Vec<Routine>,
 }
 impl<'a> Image<'a> {
     pub fn new(data: &'a [u8]) -> Result<Self, String> {
-        let sections = sections(data)?;
+        let Layout { sections, routines } = parse_layout(data, true)?;
         let mut offset = 32usize;
         let mut segments = Vec::new();
         for _ in 0..u32le(data, 16)? {
@@ -49,6 +62,7 @@ impl<'a> Image<'a> {
             data,
             segments,
             sections,
+            routines,
         })
     }
     pub fn read(&self, address: u64, size: usize) -> Result<&'a [u8], String> {
@@ -69,6 +83,15 @@ impl<'a> Image<'a> {
         Ok(u32::from_le_bytes(
             self.read(address, 4)?.try_into().unwrap(),
         ))
+    }
+
+    /// A rebased image's Mach-O header is the file-backed segment at offset zero.
+    pub fn header_address(&self) -> Result<u64, String> {
+        self.segments
+            .iter()
+            .find(|&&(_, length, offset)| offset == 0 && length >= 32)
+            .map(|&(address, _, _)| address)
+            .ok_or_else(|| "no file-backed Mach-O header segment".into())
     }
     pub fn u64(&self, address: u64) -> Result<u64, String> {
         Ok(u64::from_le_bytes(
@@ -108,15 +131,19 @@ fn name(data: &[u8], at: usize) -> Result<String, String> {
 }
 
 pub fn sections(data: &[u8]) -> Result<Vec<Section>, String> {
-    parse_sections(data, true)
+    Ok(parse_layout(data, true)?.sections)
 }
 
 /// In-cache load commands use offsets in the original image's file layout.
 pub fn cache_sections(header_and_commands: &[u8]) -> Result<Vec<Section>, String> {
-    parse_sections(header_and_commands, false)
+    Ok(cache_layout(header_and_commands)?.sections)
 }
 
-fn parse_sections(data: &[u8], extracted: bool) -> Result<Vec<Section>, String> {
+pub fn cache_layout(header_and_commands: &[u8]) -> Result<Layout, String> {
+    parse_layout(header_and_commands, false)
+}
+
+fn parse_layout(data: &[u8], extracted: bool) -> Result<Layout, String> {
     if data.len() < 32 || u32le(data, 0)? != 0xfeedfacf {
         return Err(if extracted {
             "expected a little-endian 64-bit Mach-O"
@@ -134,7 +161,8 @@ fn parse_sections(data: &[u8], extracted: bool) -> Result<Vec<Section>, String> 
     }
     let mut offset = 32usize;
     let mut seen = HashSet::new();
-    let mut result = Vec::new();
+    let mut sections = Vec::new();
+    let mut routines = Vec::new();
     for _ in 0..count {
         if offset.checked_add(8).ok_or("command overflow")? > end {
             return Err("truncated load command".into());
@@ -168,16 +196,27 @@ fn parse_sections(data: &[u8], extracted: bool) -> Result<Vec<Section>, String> 
                     segment: name(data, at + 16)?,
                     address: u64le(data, at + 32)?,
                     size: u64le(data, at + 40)?,
+                    flags: u32le(data, at + 64)?,
                 };
                 if extracted && !seen.insert((section.segment.clone(), section.name.clone())) {
                     return Err("duplicate section".into());
                 }
-                result.push(section);
+                sections.push(section);
             }
+        } else if command == 0x1a {
+            // routines_command_64 includes six reserved words after init_module.
+            if size != 72 {
+                return Err("invalid LC_ROUTINES_64 size".into());
+            }
+            routines.push(Routine {
+                command_offset: offset,
+                init_address: u64le(data, offset + 8)?,
+                init_module: u64le(data, offset + 16)?,
+            });
         }
         offset = next;
     }
-    Ok(result)
+    Ok(Layout { sections, routines })
 }
 
 #[cfg(test)]

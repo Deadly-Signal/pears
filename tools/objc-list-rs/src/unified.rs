@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 //! Streaming schema 9 JSONL with the Python inventory's ordering and diagnostics.
 mod category_stage;
+use crate::images::annotate;
 
 use crate::{
     cache::Cache, categories, collection_literals, data_literals, images, json_inventory,
@@ -175,18 +176,6 @@ fn metadata(value: Value, details: Option<Value>) -> Value {
 
 fn nonempty(value: &Value) -> Option<&str> {
     value.as_str().filter(|text| !text.is_empty())
-}
-
-fn annotate(groups: &mut Value, images: &[Value]) -> Result<(), String> {
-    for group in groups.as_array_mut().expect("decoder returns list groups") {
-        if let Some(index) = group["image_index"].as_u64() {
-            let image = images
-                .get(index as usize)
-                .ok_or_else(|| format!("header-info index out of range: {index}"))?;
-            group["image"] = image.clone();
-        }
-    }
-    Ok(())
 }
 
 fn address(value: &Value) -> u64 {

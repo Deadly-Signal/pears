@@ -1,20 +1,30 @@
 // SPDX-License-Identifier: MIT
 //! Native cache-aware inventory and focused metadata inspection commands.
 mod cache;
+mod cache_literals;
 mod categories;
 mod collection_literals;
+mod coverage;
 mod data_literals;
+mod duplicate_classes;
+mod image_info;
 mod images;
+mod initializers;
 mod inventory;
 mod json_inventory;
 mod json_text;
+mod legacy_metadata;
+mod literal_audit;
 mod literal_value;
 mod macho;
 mod methods;
 mod number_literals;
 mod objc_references;
+mod optimization;
 mod properties;
 mod protocols;
+mod runtime_sections;
+mod scoffs;
 mod stub_survey;
 mod swift_context;
 mod swift_generic;
@@ -61,6 +71,18 @@ fn run() -> Result<(), String> {
             command.to_str(),
             Some(
                 "header-images"
+                    | "objc-optimization"
+                    | "objc-runtime-sections"
+                    | "objc-scoffs"
+                    | "image-info"
+                    | "image-info-survey"
+                    | "duplicate-classes"
+                    | "legacy-metadata"
+                    | "objc-coverage"
+                    | "cache-literals"
+                    | "literal-audit"
+                    | "initializers"
+                    | "initializer-survey"
                     | "swift-stub-survey"
                     | "pointer"
                     | "string"
@@ -94,6 +116,107 @@ fn run() -> Result<(), String> {
     let path = args
         .next()
         .ok_or("usage: objc-list sections <rebased-image>")?;
+    if command == "cache-literals" {
+        if args.next().is_some() {
+            return Err("usage: objc-list cache-literals <cache>".into());
+        }
+        let cache = cache::Cache::open(path.as_ref())?;
+        let mut output = io::BufWriter::new(io::stdout().lock());
+        cache_literals::stream(&cache, &mut output)?;
+        return output.flush().map_err(|error| error.to_string());
+    }
+    if command == "literal-audit" {
+        if args.next().is_some() {
+            return Err("usage: objc-list literal-audit <cache>".into());
+        }
+        return write_json(&literal_audit::survey(&cache::Cache::open(path.as_ref())?)?);
+    }
+    if command == "objc-coverage" {
+        let deep = match args.next().as_deref() {
+            None => false,
+            Some(flag) if flag == "--semantic" && args.next().is_none() => true,
+            _ => return Err("usage: objc-list objc-coverage <cache> [--semantic]".into()),
+        };
+        return write_json(&coverage::survey(
+            &cache::Cache::open(path.as_ref())?,
+            deep,
+        )?);
+    }
+    if command == "legacy-metadata" {
+        if args.next().is_some() {
+            return Err("usage: objc-list legacy-metadata <rebased-image>".into());
+        }
+        let data = fs::read(&path).map_err(|error| cache::path_error(path.as_ref(), error))?;
+        return write_json(&legacy_metadata::decode(&macho::Image::new(&data)?)?);
+    }
+    if command == "duplicate-classes" {
+        if args.next().is_some() {
+            return Err("usage: objc-list duplicate-classes <rebased-image>".into());
+        }
+        let data = fs::read(&path).map_err(|error| cache::path_error(path.as_ref(), error))?;
+        return write_json(&duplicate_classes::decode(&macho::Image::new(&data)?)?);
+    }
+    if command == "image-info" || command == "image-info-survey" {
+        if args.next().is_some() {
+            return Err(
+                "usage: objc-list image-info <rebased-image> | image-info-survey <cache>".into(),
+            );
+        }
+        if command == "image-info-survey" {
+            return write_json(&image_info::survey(&cache::Cache::open(path.as_ref())?)?);
+        }
+        let data = fs::read(&path).map_err(|error| cache::path_error(path.as_ref(), error))?;
+        return write_json(&image_info::extracted(&macho::Image::new(&data)?)?);
+    }
+    if command == "objc-scoffs" {
+        if args.next().is_some() {
+            return Err("usage: objc-list objc-scoffs <rebased-libobjc>".into());
+        }
+        let data = fs::read(&path).map_err(|error| cache::path_error(path.as_ref(), error))?;
+        return write_json(&scoffs::decode(&data)?);
+    }
+    if command == "objc-runtime-sections" {
+        if args.next().is_some() {
+            return Err("usage: objc-list objc-runtime-sections <cache>".into());
+        }
+        return write_json(&runtime_sections::decode(&cache::Cache::open(
+            path.as_ref(),
+        )?)?);
+    }
+    if command == "initializers" {
+        if args.next().is_some() {
+            return Err("usage: objc-list initializers <rebased-image>".into());
+        }
+        let data = fs::read(&path).map_err(|error| cache::path_error(path.as_ref(), error))?;
+        return write_json(&initializers::extracted(&macho::Image::new(&data)?)?);
+    }
+    if command == "initializer-survey" {
+        let image = args.next();
+        if args.next().is_some() {
+            return Err("usage: objc-list initializer-survey <cache> [install-name]".into());
+        }
+        let image = image
+            .as_deref()
+            .map(|name| name.to_str().ok_or("invalid install name"))
+            .transpose()?;
+        let cache = cache::Cache::open(path.as_ref())?;
+        return write_json(&initializers::survey(&cache, image)?);
+    }
+    if command == "objc-optimization" {
+        let selection = args.next();
+        let name = selection.as_deref().and_then(OsStr::to_str);
+        if args.next().is_some()
+            || selection.is_some() && !matches!(name, Some("selector" | "class" | "protocol"))
+        {
+            return Err(
+                "usage: objc-list objc-optimization <cache> [selector|class|protocol]".into(),
+            );
+        }
+        let cache = cache::Cache::open(path.as_ref())?;
+        let mut out = io::BufWriter::new(io::stdout().lock());
+        optimization::stream(&cache, name, &mut out)?;
+        return out.flush().map_err(|error| error.to_string());
+    }
     if command == "header-images" {
         if args.next().is_some() {
             return Err("usage: objc-list header-images <cache>".into());
@@ -138,13 +261,16 @@ fn run() -> Result<(), String> {
         return Ok(());
     }
     if command == "methods" || command == "methods-many" {
-        let mut args = args.peekable();
-        let raw = args.peek().is_some_and(|arg| arg == "--raw");
-        if raw {
-            args.next();
+        let mut raw = false;
+        let mut resolve_images = false;
+        let mut pointers = Vec::new();
+        for arg in args {
+            match arg.to_str() {
+                Some("--raw") => raw = true,
+                Some("--resolve-images") => resolve_images = true,
+                _ => pointers.push(hex_address(&arg)?),
+            }
         }
-        let pointers: Result<Vec<u64>, String> = args.map(|arg| hex_address(&arg)).collect();
-        let pointers = pointers?;
         if pointers.is_empty() {
             return Err("at least one method-list pointer is required".into());
         }
@@ -152,9 +278,20 @@ fn run() -> Result<(), String> {
             return Err("methods accepts one pointer; use methods-many for a batch".into());
         }
         let cache = cache::Cache::open(path.as_ref())?;
-        let result: Result<Vec<_>, _> = pointers
+        let image_table = if resolve_images {
+            Some(images::header_images(&cache)?)
+        } else {
+            None
+        };
+        let result: Result<Vec<_>, String> = pointers
             .into_iter()
-            .map(|pointer| methods::decode(&cache, pointer, !raw))
+            .map(|pointer| {
+                let mut result = methods::decode(&cache, pointer, !raw)?;
+                if let Some(serde_json::Value::Array(table)) = &image_table {
+                    images::annotate(&mut result["lists"], table)?;
+                }
+                Ok(result)
+            })
             .collect();
         let mut result = result?;
         let output = if command == "methods" {
@@ -182,7 +319,13 @@ fn run() -> Result<(), String> {
             symbols::extend_class_symbols(&data, &mut symbols)?;
         }
         return write_json(&if command == "categories" {
-            categories::decode(&image, &cache, &symbols)?
+            let mut category_symbols = symbols::ClassSymbols::new();
+            symbols::extend_prefixed_symbols(
+                &data,
+                symbols::CATEGORY_PREFIX,
+                &mut category_symbols,
+            )?;
+            categories::decode(&image, &cache, &symbols, &category_symbols)?
         } else {
             swift_stubs::decode(&image, &cache, &symbols)?
         });

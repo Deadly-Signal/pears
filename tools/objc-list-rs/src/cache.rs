@@ -149,19 +149,14 @@ impl Cache {
                 return Err("overlapping cache mappings".into());
             }
         }
-        let opts_size = num(&header, 0x1d8, 8)?;
+        let (base, opts_offset, opts_size) = cache.objc_optimization_location()?;
         if opts_size < 56 {
             return Err("missing Objective-C optimization header".into());
         }
-        let opts = file_read(
-            &cache.files[0],
-            num(&header, 0x1d0, 8)?,
-            opts_size.min(72) as usize,
-        )?;
+        let opts = file_read(&cache.files[0], opts_offset, opts_size.min(72) as usize)?;
         if !matches!(num(&opts, 0, 4)?, 1 | 2) {
             return Err("unsupported optimization version".into());
         }
-        let base = num(&header, 0xe0, 8)?;
         let offset = num(&opts, 48, 8)?;
         if base == 0 || offset == 0 {
             return Err("missing selector base".into());
@@ -172,6 +167,27 @@ impl Cache {
             cache.header_info_ro = Some(base.checked_add(ro_offset).ok_or("header-info overflow")?);
         }
         Ok(cache)
+    }
+
+    /// Shared-region base and main-file optimization header location.
+    pub(crate) fn objc_optimization_location(&self) -> Result<(u64, u64, u64), String> {
+        let header = self.read_main(0, 0x1e0)?;
+        Ok((
+            num(&header, 0xe0, 8)?,
+            num(&header, 0x1d0, 8)?,
+            num(&header, 0x1d8, 8)?,
+        ))
+    }
+
+    /// Read a cache image's section declarations, without assuming file offsets
+    /// in its load commands still describe the shared cache's physical layout.
+    pub(crate) fn image_layout(&self, address: u64) -> Result<crate::macho::Layout, String> {
+        let header = self.read(address, 32)?;
+        if num(&header, 0, 4)? != 0xfeedfacf {
+            return Err("expected 64-bit little-endian Mach-O".into());
+        }
+        let total = table_size(num(&header, 20, 4)? + 32, 1)?;
+        crate::macho::cache_layout(&self.read(address, total)?)
     }
     pub(crate) fn read_main(&self, offset: u64, size: usize) -> Result<Vec<u8>, String> {
         file_read(&self.files[0], offset, size)
@@ -264,13 +280,43 @@ impl Cache {
         }
         Ok(result)
     }
+
+    /// Bulk read for a table contained in one mapping, without filling page caches.
+    pub(crate) fn read_contiguous(&self, address: u64, size: usize) -> Result<Vec<u8>, String> {
+        if size == 0 {
+            return Ok(Vec::new());
+        }
+        let index = self.maps.partition_point(|mapping| mapping.vm <= address);
+        let mapping = index
+            .checked_sub(1)
+            .and_then(|index| self.maps.get(index))
+            .filter(|mapping| {
+                let within = address - mapping.vm;
+                within < mapping.size && size as u64 <= mapping.size - within
+            })
+            .ok_or_else(|| format!("table span outside cache mapping at {address:#x}"))?;
+        file_read(
+            &self.files[mapping.file],
+            mapping.off + (address - mapping.vm),
+            size,
+        )
+    }
     /// Return raw string bytes so Python's surrogateescape data is not lost.
-    pub fn string_bytes(&self, mut address: u64) -> Result<Option<Vec<u8>>, String> {
+    pub fn string_bytes(&self, address: u64) -> Result<Option<Vec<u8>>, String> {
+        self.bounded_string(address, 65536)
+    }
+
+    /// Expanded nested C structs can exceed the ordinary name limit.
+    pub fn ivar_encoding(&self, address: u64) -> Result<Option<Vec<u8>>, String> {
+        self.bounded_string(address, 1024 * 1024)
+    }
+
+    fn bounded_string(&self, mut address: u64, limit: usize) -> Result<Option<Vec<u8>>, String> {
         if address == 0 {
             return Ok(None);
         }
         let mut out = Vec::new();
-        for _ in 0..256 {
+        while out.len() < limit {
             let pos = self.maps.partition_point(|m| m.vm <= address);
             let m = pos
                 .checked_sub(1)
@@ -280,7 +326,7 @@ impl Cache {
             if within >= m.size {
                 return Err(format!("unmapped cache address {address:#x}"));
             }
-            let count = (m.size - within).min(256) as usize;
+            let count = ((m.size - within).min(256) as usize).min(limit - out.len());
             let chunk = self.read(address, count)?;
             if let Some(end) = chunk.iter().position(|b| *b == 0) {
                 out.extend_from_slice(&chunk[..end]);
@@ -291,7 +337,7 @@ impl Cache {
                 .checked_add(count as u64)
                 .ok_or("address overflow")?;
         }
-        Err("cache string exceeds 65536 bytes".into())
+        Err(format!("cache string exceeds {limit} bytes"))
     }
     pub fn pointer(&self, address: u64) -> Result<u64, String> {
         let raw = num(&self.read(address, 8)?, 0, 8)?;
@@ -459,6 +505,13 @@ mod tests {
             return;
         };
         let cache = Cache::open(Path::new(&path)).unwrap();
+        // 25G229 MTLIGAccelDevice.hwInfo, independently measured to NUL.
+        let hw_info = 0x7ffb0d035db1;
+        assert!(cache.string_bytes(hw_info).is_err());
+        let encoding = cache.ivar_encoding(hw_info).unwrap().unwrap();
+        assert_eq!(encoding.len(), 65671);
+        assert!(encoding.starts_with(b"{IntelHwInfoRec="));
+        assert_eq!(encoding.last(), Some(&b'}'));
         for (address, expected) in [
             (0x7ff842295860, 0x7ff8437c4968),
             (0x7ff843cc3f10, 0x7ff843cc4890),
