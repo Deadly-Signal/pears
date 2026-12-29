@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Guest fixture for the projected first-window slice. Declares only the ABI
 // it uses, so it does not depend on the full Foundation/AppKit header tree.
+#include <stdio.h>
+#include <stdlib.h>
 typedef signed char BOOL;
 #define YES ((BOOL)1)
 #define NO ((BOOL)0)
@@ -27,9 +29,6 @@ enum {
     PearsWindowStyleTitled = 1,
     PearsBackingStoreBuffered = 2
 };
-extern int fprintf(void *, const char *, ...);
-extern void *__stderrp;
-extern void exit(int);
 extern const char *PearsAppKitIdentityVersion(void);
 extern void CGContextSetRGBFillColor(CGContextRef, double, double, double, double);
 extern void CGContextFillRect(CGContextRef, CGRect);
@@ -109,7 +108,7 @@ __attribute__((objc_root_class))
 - (void)keyDown:(NSEvent *)event
 {
     _receivedKey = YES;
-    fprintf(__stderrp, "PearsFirstWindow: PASS key-code=%u\n",
+    fprintf(stderr, "PearsFirstWindow: PASS key-code=%u\n",
         (unsigned)[event keyCode]);
     [self display];
 }
@@ -135,22 +134,22 @@ __attribute__((objc_root_class))
 {
     (void)timer;
     if (![[NSApplication sharedApplication] isRunning]) {
-        fprintf(__stderrp, "PearsFirstWindow: FAIL application loop state\n");
+        fprintf(stderr, "PearsFirstWindow: FAIL application loop state\n");
         exit(1);
     }
     if (![_view receivedKey]) {
-        fprintf(__stderrp, "PearsFirstWindow: FAIL no key before timeout\n");
+        fprintf(stderr, "PearsFirstWindow: FAIL no key before timeout\n");
         exit(1);
     }
     BOOL before = [_window isVisible];
     [_window close];
     BOOL after = [_window isVisible];
     if (!before || after) {
-        fprintf(__stderrp, "PearsFirstWindow: FAIL close visible=%d->%d\n",
+        fprintf(stderr, "PearsFirstWindow: FAIL close visible=%d->%d\n",
             (int)before, (int)after);
         exit(1);
     }
-    fprintf(__stderrp, "PearsFirstWindow: PASS window-close visible=1->0\n");
+    fprintf(stderr, "PearsFirstWindow: PASS window-close visible=1->0\n");
     exit(0);
 }
 @end
@@ -167,10 +166,10 @@ int main(void)
         i++;
     }
     if (!valid) {
-        fprintf(__stderrp, "PearsFirstWindow: FAIL identity\n");
+        fprintf(stderr, "PearsFirstWindow: FAIL identity\n");
         return 1;
     }
-    fprintf(__stderrp, "PearsFirstWindow: PASS framework-loaded identity=%s\n", identity);
+    fprintf(stderr, "PearsFirstWindow: PASS framework-loaded identity=%s\n", identity);
     id app = [NSApplication sharedApplication];
     FirstWindowView *view = [[FirstWindowView alloc]
         initWithFrame:MakeRect(0, 0, 360, 220)];
@@ -180,12 +179,12 @@ int main(void)
         backing:PearsBackingStoreBuffered defer:NO];
     if (window.frame.origin.x != 140 || window.frame.origin.y != 120 ||
         window.frame.size.width != 360 || window.frame.size.height != 220) {
-        fprintf(__stderrp, "PearsFirstWindow: FAIL initial frame\n");
+        fprintf(stderr, "PearsFirstWindow: FAIL initial frame\n");
         return 1;
     }
     [window setFrameOrigin:NSMakePoint(160, 140)];
     if (window.frame.origin.x != 160 || window.frame.origin.y != 140) {
-        fprintf(__stderrp, "PearsFirstWindow: FAIL frame origin update\n");
+        fprintf(stderr, "PearsFirstWindow: FAIL frame origin update\n");
         return 1;
     }
     NSPoint screenPoint = [window convertPointToScreen:NSMakePoint(3, 4)];
@@ -196,7 +195,7 @@ int main(void)
         windowPoint.x != 3 || windowPoint.y != 4 ||
         screenRect.origin.x != 165 || screenRect.origin.y != 146 ||
         windowRect.origin.x != 5 || windowRect.origin.y != 6) {
-        fprintf(__stderrp, "PearsFirstWindow: FAIL window screen conversion\n");
+        fprintf(stderr, "PearsFirstWindow: FAIL window screen conversion\n");
         return 1;
     }
     [window setTitle:[NSString stringWithUTF8String:"pears first window"]];
@@ -204,36 +203,36 @@ int main(void)
     NSView *nestedView = [[NSView alloc] initWithFrame:MakeRect(12, 14, 40, 30)];
     [view addSubview:nestedView];
     if (view.window != window || nestedView.window != window) {
-        fprintf(__stderrp, "PearsFirstWindow: FAIL view window propagation\n");
+        fprintf(stderr, "PearsFirstWindow: FAIL view window propagation\n");
         return 1;
     }
     NSWindow *transferWindow = [[NSWindow alloc]
         initWithContentRect:MakeRect(500, 120, 240, 160)
                   styleMask:0 backing:PearsBackingStoreBuffered defer:NO];
     if (transferWindow == nil) {
-        fprintf(__stderrp, "PearsFirstWindow: FAIL second window creation\n");
+        fprintf(stderr, "PearsFirstWindow: FAIL second window creation\n");
         return 1;
     }
     [transferWindow setContentView:view];
     if (window.contentView != nil || view.window != transferWindow ||
         nestedView.window != transferWindow) {
-        fprintf(__stderrp, "PearsFirstWindow: FAIL view transfer between windows\n");
+        fprintf(stderr, "PearsFirstWindow: FAIL view transfer between windows\n");
         return 1;
     }
     [window setContentView:view];
     if (transferWindow.contentView != nil || view.window != window ||
         nestedView.window != window) {
-        fprintf(__stderrp, "PearsFirstWindow: FAIL view transfer back to window\n");
+        fprintf(stderr, "PearsFirstWindow: FAIL view transfer back to window\n");
         return 1;
     }
     [transferWindow close];
     [window makeFirstResponder:view];
     [window makeKeyAndOrderFront:nil];
     if (![window isVisible]) {
-        fprintf(__stderrp, "PearsFirstWindow: FAIL window not visible\n");
+        fprintf(stderr, "PearsFirstWindow: FAIL window not visible\n");
         return 1;
     }
-    fprintf(__stderrp, "PearsFirstWindow: PASS window-shown visible=1\n");
+    fprintf(stderr, "PearsFirstWindow: PASS window-shown visible=1\n");
     FirstWindowController *controller = [[FirstWindowController alloc]
         initWithView:view window:window];
     [app finishLaunching];

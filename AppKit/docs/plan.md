@@ -115,7 +115,7 @@ currently available repository framework build. The 2026-12-30 snapshot had
 zero Dock overlaps and 79 Finder overlaps; one was direct, none were supplied
 by an inspected reexport, and 78 were absent. The refreshed local report after
 the current partial-framework build has zero Dock overlaps and 79 Finder
-overlaps: 16 direct exports, eight names through inspected reexports, and 55
+overlaps: 28 direct exports, eight names through inspected reexports, and 43
 still absent. The report is a name-only static audit, not a target-binding or
 runtime result. Dock's staged executable does not directly load AppKit.
 Name overlap does not inventory selectors or dynamic lookup, so neither result
@@ -140,14 +140,26 @@ the full `NSAccessibility` protocol or its runtime bridge. The reexport audit
 uses the cached Tahoe UIFoundation input, not an open target-compatible
 UIFoundation build.
 
-The latest refreshed Finder report has 79 overlapping imports, 16 direct
-exports, eight names through inspected reexports, and 55 still absent. The
+The latest refreshed Finder report has 79 overlapping imports, 28 direct
+exports, eight names through inspected reexports, and 43 still absent. The
 accessibility role constants and `NSAccessibilityElement` class now resolve
 as direct exports. Cross-link fixtures and export/import checks are wired into
 `AppKit/scripts/build-responder.sh`. These exports reduce the import gap but
 do not establish selector behavior or a visible desktop.
 implement accessibility element behavior. `ipsw dyld symaddr` and the
 extracted Tahoe AppKit export table both confirm the two symbol names.
+
+The current ABI slice also includes `NSScreen`, `NSPanel`, and
+`NSViewController`. Tahoe metadata confirms `NSScreen`'s 312-byte layout and
+`_state` offset; its selected frame APIs read the one screen exposed by the
+WindowServer connection. `NSPanel` keeps its selected flags in associated
+storage, preserving its zero-ivar layout. `NSViewController` preserves its
+116-byte layout and selected title, represented-object, and lazy-view methods;
+nib loading and containment remain unimplemented. Seven Tahoe-exported
+desktop constants and `NSRectFillUsingOperation` are now direct definitions;
+cache values confirm font weights and the pasteboard and toolbar string data.
+The graphics wrapper maps compositing operations to Core Graphics while
+restoring the caller's graphics state.
 
 Build and stage replacements in a guest overlay first. The production
 install name will be `/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit`

@@ -178,11 +178,23 @@
 - [ ] Verify framework loading and first-window behavior in a pearOS guest
 - [x] Add NSView.window ownership resolution through the view hierarchy
 - [x] Detach and clear content-view responder links on replacement
-- [x] Expand the raw first-window selector slice to 77 entries
+- [x] Expand the raw first-window selector slice to 101 entries
 - [x] Confirm Tahoe NSView.window declaration with ipsw class-dump
-- [x] Compare staged sibling framework against 77 selected raw encodings
+- [x] Compare staged sibling framework against the 77-entry prior slice
+- [x] Compare current repository framework against all 101 selected encodings
 - [x] Cross-build and link accessibility and first-window ABI fixtures with the macOS SDK
 - [x] Refresh Finder import report after accessibility additions
+- [x] Implement server-backed single-display NSScreen geometry
+- [x] Preserve NSScreen Tahoe instance size and `_state` offset
+- [x] Implement NSPanel selected state properties with no added ivars
+- [x] Implement NSViewController title, represented object, and lazy view slice
+- [x] Export selected Finder font, pasteboard, and toolbar constants
+- [x] Implement NSRectFillUsingOperation over the current graphics context
+- [x] Cross-build and link screen, panel, controller, and constants fixtures
+- [x] Cross-link the full first-window acceptance fixture against the AppKit dylib
+- [x] Cross-build the updated view ownership and NSWindow movement fixture
+- [x] Expand and compare the raw selector slice to 101 messages
+- [x] Refresh Finder import audit after the new desktop exports
 - [x] Classify desktop import overlap as direct, reexported, or missing
 - [x] Write a deterministic Dock/Finder import classification report
 - [x] Add a platform-neutral transactional window move operation

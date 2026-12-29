@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+
+#import <AppKit/NSResponder.h>
+#import <AppKit/NSView.h>
+#import <Foundation/NSBundle.h>
+#import <Foundation/NSString.h>
+
+// First useful view-controller slice. Nib loading and containment are not yet
+// part of this implementation.
+@interface NSViewController : NSResponder {
+@private
+    NSString *_nibName;
+    NSBundle *_nibBundle;
+    id _representedObject;
+    NSString *_title;
+    NSView *view;
+    id _topLevelObjects;
+    id _editors;
+    id _autounbinder;
+    NSString *_designNibBundleIdentifier;
+    id __privateData;
+    unsigned int _viewIsAppearing : 1;
+    unsigned int _delayViewDidAppear : 1;
+    unsigned int _isContentViewController : 1;
+    unsigned int _shouldDirtyLayoutOnSizeChanges : 1;
+    unsigned int _hasObservationTrackingDictionary : 1;
+    unsigned int _reserved : 27;
+}
+
+- (instancetype)initWithNibName:(NSString *)nibName bundle:(NSBundle *)nibBundle;
+@property (nonatomic, readonly, copy) NSString *nibName;
+@property (nonatomic, readonly, retain) NSBundle *nibBundle;
+@property (nonatomic, retain) id representedObject;
+@property (nonatomic, copy) NSString *title;
+@property (nonatomic, retain) NSView *view;
+@property (nonatomic, readonly) NSView *viewIfLoaded;
+@property (nonatomic, readonly, getter=isViewLoaded) BOOL viewLoaded;
+@end

@@ -6,7 +6,8 @@ Reference: local macOS 26.7 build 25G229, x86-64h dyld split cache,
 AppKit `Versions/C`. This is a **static metadata inventory**, not evidence
 that pearOS implements or can load this ABI. The first slice includes
 `NSApplication`, `NSResponder`, `NSWindow`, `NSView`, `NSEvent`,
-`NSGraphicsContext`, `NSColor`, and `NSAccessibilityElement`. Keep generated reference artifacts in `temp/` rather
+`NSGraphicsContext`, `NSColor`, `NSAccessibilityElement`, `NSScreen`, `NSPanel`,
+and `NSViewController`. Keep generated reference artifacts in `temp/` rather
 than committing Apple images, dumps, or generated metadata.
 
 ## Reproduce
@@ -24,7 +25,7 @@ OBJC_TEST_IMAGE="$PWD/temp/extracted/AppKit" \
 ```
 
 The first command creates a schema 9 JSONL inventory and a smaller JSON report.
-`appkit-abi` requires all eight classes, both method sides, ivars, protocol lists,
+`appkit-abi` requires all eleven classes, both method sides, ivars, protocol lists,
 and a schema 9 image header; malformed or incomplete input fails. The report
 retains selector type encodings and supplying image paths for each method and
 protocol list. List entries, not unique selectors, are counted: categories can
@@ -35,16 +36,15 @@ flattened, and this does not include exported C symbols or inherited methods.
 
 The previous 50-selector raw comparison against repository build
 `nscolor-palette` found matching encodings for all selected entries. The
-expanded 77-entry slice includes
+expanded 101-entry slice includes
 `NSView isFlipped`, point and rect conversion, hit testing, view hierarchy and
 drawing, window frame movement, screen conversion and lifecycle, title accessors, pointer responder selectors,
 and 19 selected `NSColor` factory, palette, component and drawing methods,
-plus the `NSAccessibilityElement` factory and role/frame/label/title/parent
-accessors. This is static
+plus selected accessibility element, screen, panel, and view-controller
+methods. This is static
 metadata evidence, not class layout, complete selector coverage, or live ABI
-compatibility. The repository-built responder framework matches all 77
-selected raw encodings in `AppKit/build/responder`; this is static metadata
-evidence for that build, not runtime behavior. The scanner permits a missing category section, but still
+compatibility. The current repository-built responder framework matches all
+101 selected raw encodings. The scanner permits a missing category section, but still
 requires a class-list section.
 
 | Class | Superclass | Instance size | Ivars | Instance / class method entries |
@@ -54,19 +54,27 @@ requires a class-list section.
 | NSColor | NSObject | 8 | 0 | 218 / 705 |
 | NSEvent | NSObject | 184 | 15 | 234 / 73 |
 | NSGraphicsContext | NSObject | 8 | 0 | 26 / 20 |
+| NSScreen | NSObject | 312 | 1 | 96 / 42 |
+| NSPanel | NSWindow | 513 | 0 | 24 / 2 |
 | NSResponder | NSObject | 32 | 3 | 477 / 11 |
 | NSView | NSResponder | 536 | 137 | 2,403 / 110 |
+| NSViewController | NSResponder | 116 | 16 | 341 / 5 |
 | NSWindow | NSResponder | 513 | 54 | 2,378 / 124 |
 
 The six window and input classes have 6,810 method entries, of which 1,667 are attributed to
 non-AppKit images. Provenance covers 96 distinct image paths; it matters
 because the cache has merged category contributions. Sizes are class-RO
 metadata values, **not** a claim about allocation alignment or live layout.
-The two additional classes add 1,257 entries. `NSAccessibilityElement` uses
+`NSColor` and `NSAccessibilityElement` add 1,257 entries; the screen, panel,
+and view-controller classes add 510. `NSAccessibilityElement` uses
 associated storage so its selected attributes do not change Tahoe's eight-byte,
 no-ivar layout; its parent link uses a weak-to-weak map. This covers the
 selected accessors only, not the full `NSAccessibility` protocol or runtime
-bridge.
+bridge. `NSScreen` preserves Tahoe's 312-byte size and `_state` offset while
+exposing server-backed single-display geometry. `NSPanel` stores selected
+flags out of line to preserve its zero-ivar 513-byte layout. `NSViewController`
+preserves Tahoe's 116-byte size and measured ivar offsets; nib loading and
+controller containment are not implemented.
 The release tool reads the 101 MB schema 9 inventory in about 1.3 seconds
 on this host.
 
@@ -182,12 +190,14 @@ The inputs and generated dumps stay local; use a fresh directory under `temp/`.
 `AppKit/first-window-raw-selectors.json` covers view hierarchy, coordinate
 conversion, drawing, the key and pointer event path, window frame movement,
 screen conversion, application loop state, window lifecycle, the initial
-color slice, and eleven accessibility element methods with **77 manually
-selected messages**.
-The Tahoe side uses the cache inventory; the pearOS side reads class,
-metaclass, and category method lists directly from the staged Mach-O.
-The reference and staged pearOS raw metadata are compared byte-for-byte. The
-current sibling baseline matches 67 of 77 entries. It does not expose
+color slice, and selected screen, panel, and controller methods with **101
+manually selected messages**.
+The Tahoe side uses the cache inventory; the target side reads class,
+metaclass, and category method lists directly from the local Mach-O. The
+scanner handles absolute and small relative Objective-C method entries,
+including relative selector references. Tahoe reference and target encodings
+are compared byte-for-byte. The
+prior sibling baseline matched 67 of 77 entries. It does not expose
 `NSApplication finishLaunching`,
 `NSView convertRect:toView:`, `convertRect:fromView:`,
 `NSWindow convertPointToScreen:`, `convertPointFromScreen:`,
@@ -200,9 +210,10 @@ The staged sibling framework matched 67 of 77 selected encodings.
 Its ten misses are `NSApplication finishLaunching`, both `NSView` rect
 conversions, `NSColor contentBackgroundColor`, four `NSWindow` screen
 conversions, `NSWindow display`, and `sendEvent:`. This stage predates this
-pass's code. Separately, the freshly built repository responder image matches
-all 77 selected encodings. The source and fixtures cross-build and link with
-the PureDarwin-compatible macOS SDK; no guest runtime check was run. In the Tahoe
+pass's code. The current repository-built framework matches all 101 selected
+encodings. The expanded Finder import audit records 28 direct exports, eight
+reexports, and 43 missing names. The source and fixtures cross-build and link with the
+PureDarwin-compatible macOS SDK; no guest runtime check was run. In the Tahoe
 schema 9 inventory,
 `-[NSView window]` has raw encoding `@16@0:8`; the focused `ipsw class-dump`
 also shows it as a readonly `NSWindow *` property. The source now computes

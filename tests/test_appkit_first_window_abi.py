@@ -17,7 +17,7 @@ IMAGE = os.getenv("OBJC_TEST_IMAGE")
 @unittest.skipUnless(CACHE and IMAGE and OBJC.exists() and ABI.exists(),
                      "requires release tools, OBJC_TEST_CACHE and OBJC_TEST_IMAGE")
 class FirstWindowAbiTests(unittest.TestCase):
-    def test_real_nswindow_and_accessibility_types_and_eight_classes(self):
+    def test_real_window_accessibility_screen_and_panel_types(self):
         # Keep generated Apple metadata outside the tracked repository tree.
         with tempfile.TemporaryDirectory() as directory:
             inventory = Path(directory) / "inventory.jsonl"
@@ -28,6 +28,9 @@ class FirstWindowAbiTests(unittest.TestCase):
         self.assertEqual(set(classes), {
             "NSApplication", "NSResponder", "NSWindow", "NSView",
             "NSEvent", "NSGraphicsContext", "NSColor", "NSAccessibilityElement",
+            "NSScreen",
+            "NSPanel",
+            "NSViewController",
         })
         window = classes["NSWindow"]
         self.assertEqual(window["superclass"], "NSResponder")
@@ -53,6 +56,30 @@ class FirstWindowAbiTests(unittest.TestCase):
         self.assertEqual(factory_types, {
             "@72@0:8@16{CGRect={CGPoint=dd}{CGSize=dd}}24@56@64",
         })
+
+        screen = classes["NSScreen"]
+        self.assertEqual(screen["superclass"], "NSObject")
+        self.assertEqual(screen["instance_size"], 312)
+        self.assertEqual(len(screen["ivars"]), 1)
+        self.assertEqual(screen["ivars"][0]["name"], "_state")
+        self.assertEqual(screen["ivars"][0]["offset"], 8)
+        self.assertEqual(screen["ivars"][0]["size"], 304)
+
+        panel = classes["NSPanel"]
+        self.assertEqual(panel["superclass"], "NSWindow")
+        self.assertEqual(panel["instance_size"], 513)
+        self.assertEqual(panel["ivars"], [])
+
+        controller = classes["NSViewController"]
+        self.assertEqual(controller["superclass"], "NSResponder")
+        self.assertEqual(controller["instance_size"], 116)
+        controller_ivars = {
+            item["name"]: (item["offset"], item["size"])
+            for item in controller["ivars"]
+        }
+        self.assertEqual(controller_ivars["_nibName"], (32, 8))
+        self.assertEqual(controller_ivars["view"], (64, 8))
+        self.assertEqual(controller_ivars["_reserved"], (112, 4))
 
 
 if __name__ == "__main__":

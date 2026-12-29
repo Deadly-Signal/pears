@@ -51,6 +51,11 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/NSGraphicsContext.m" -o "$out/NSGraphicsContext.o"
 "$cc" "${compile[@]}" -c "$root/src/NSColor.m" -o "$out/NSColor.o"
 "$cc" "${compile[@]}" -c "$root/src/NSApplication.m" -o "$out/NSApplication.o"
+"$cc" "${compile[@]}" -c "$root/src/NSScreen.m" -o "$out/NSScreen.o"
+"$cc" "${compile[@]}" -c "$root/src/NSPanel.m" -o "$out/NSPanel.o"
+"$cc" "${compile[@]}" -c "$root/src/NSViewController.m" -o "$out/NSViewController.o"
+"$cc" "${compile[@]}" -c "$root/src/NSDesktopConstants.m" -o "$out/NSDesktopConstants.o"
+"$cc" "${compile[@]}" -c "$root/src/NSGraphics.m" -o "$out/NSGraphics.o"
 "$cc" "${compile[@]}" -c "$root/src/NSAccessibility.m" -o "$out/NSAccessibility.o"
 "$cc" "${compile[@]}" -c "$root/src/NSAccessibilityElement.m" -o "$out/NSAccessibilityElement.o"
 "$cc" "${compile[@]}" -c "$root/src/window/window_events.m" -o "$out/window_events.o"
@@ -88,7 +93,7 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$ld" "${link[@]}" -dylib -install_name /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit \
     -compatibility_version 45.0.0 -current_version 2685.70.102 \
     -reexport_framework UIFoundation \
-    "$out/NSResponder.o" "$out/NSEvent.o" "$out/NSView.o" "$out/NSWindow.o" "$out/NSGraphicsContext.o" "$out/NSColor.o" "$out/NSApplication.o" "$out/NSAccessibility.o" "$out/NSAccessibilityElement.o" "$out/window_events.o" \
+    "$out/NSResponder.o" "$out/NSEvent.o" "$out/NSView.o" "$out/NSWindow.o" "$out/NSGraphicsContext.o" "$out/NSGraphics.o" "$out/NSColor.o" "$out/NSApplication.o" "$out/NSScreen.o" "$out/NSPanel.o" "$out/NSViewController.o" "$out/NSDesktopConstants.o" "$out/NSAccessibility.o" "$out/NSAccessibilityElement.o" "$out/window_events.o" \
     "$out/window_backend.o" "$out/responder_transition.o" "$out/key_dispatch.o" "$out/event_router.o" "$out/window_transport.o" "$out/ws_window_backend.o" "$out/ws_transport.o" \
     "$out/event_geometry.o" "$out/window_geometry.o" "$out/bitmap_draw.o" "$out/view_draw.o" "$out/view_coordinates.o" "$out/view_render.o" "$out/skylight_backend.o" "$skylight/SkyLight" "$stage/usr/lib/libCoreGraphics.dylib" -o "$binary"
 "$host_cc" -std=c11 -O2 -Wall -Wextra -Werror \
@@ -124,7 +129,45 @@ grep -Fq '_NSAccessibilityImageRole' <<< "$symbols"
     -o "$out/pears-accessibility-element"
 "$objdump" --macho --dylibs-used "$out/pears-accessibility-element" |
     grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
+"$cc" "${compile[@]}" -c "$root/tests/screen.m" -o "$out/screen.o"
+"$ld" "${link[@]}" "$out/screen.o" "$binary" -o "$out/pears-screen"
+"$objdump" --macho --dylibs-used "$out/pears-screen" |
+    grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
+"$cc" "${compile[@]}" -c "$root/tests/nspanel.m" -o "$out/nspanel.o"
+"$ld" "${link[@]}" "$out/nspanel.o" "$binary" -o "$out/pears-panel"
+"$objdump" --macho --dylibs-used "$out/pears-panel" |
+    grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
+"$cc" "${compile[@]}" -c "$root/tests/view_controller.m" -o "$out/view_controller.o"
+"$ld" "${link[@]}" "$out/view_controller.o" "$binary" -o "$out/pears-view-controller"
+"$objdump" --macho --dylibs-used "$out/pears-view-controller" |
+    grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
+"$cc" "${compile[@]}" -c "$root/tests/desktop_constants.m" -o "$out/desktop_constants.o"
+"$ld" "${link[@]}" "$out/desktop_constants.o" "$binary" \
+    -o "$out/pears-desktop-constants"
+symbols=$("$nm" --defined-only "$binary")
+grep -Fq '_NSFontWeightRegular' <<< "$symbols"
+grep -Fq '_NSFontWeightMedium' <<< "$symbols"
+grep -Fq '_NSFontWeightSemibold' <<< "$symbols"
+grep -Fq '_NSPasteboardTypeFileURL' <<< "$symbols"
+grep -Fq '_NSPasteboardURLReadingFileURLsOnlyKey' <<< "$symbols"
+grep -Fq '_NSToolbarFlexibleSpaceItemIdentifier' <<< "$symbols"
+grep -Fq '_NSToolbarSpaceItemIdentifier' <<< "$symbols"
+grep -Fq '_NSRectFillUsingOperation' <<< "$symbols"
+"$objdump" --macho --dylibs-used "$out/pears-desktop-constants" |
+    grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
+"$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
+    -Wall -Wextra -Werror -c "$root/src/identity.c" -o "$out/identity.o"
+"$cc" "${compile[@]}" -c "$root/tests/first-window.m" -o "$out/first-window.o"
+"$ld" "${link[@]}" "$out/first-window.o" "$out/identity.o" "$binary" \
+    "$stage/usr/lib/libCoreGraphics.dylib" -o "$out/pears-first-window"
+"$objdump" --macho --dylibs-used "$out/pears-first-window" |
+    grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
 printf 'Standalone responder fixture: %s/pears-responder\n' "$out"
 printf 'UIFoundation reexport fixture: %s/pears-uifoundation-font-lookup\n' "$out"
 printf 'Accessibility role ABI fixture: %s/pears-accessibility-roles\n' "$out"
 printf 'Accessibility element ABI fixture: %s/pears-accessibility-element\n' "$out"
+printf 'Screen geometry fixture: %s/pears-screen\n' "$out"
+printf 'Panel state fixture: %s/pears-panel\n' "$out"
+printf 'View-controller fixture: %s/pears-view-controller\n' "$out"
+printf 'Desktop constants fixture: %s/pears-desktop-constants\n' "$out"
+printf 'First-window acceptance fixture: %s/pears-first-window\n' "$out"

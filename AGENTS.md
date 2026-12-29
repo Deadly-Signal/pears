@@ -37,10 +37,12 @@
 - For each ABI pass, record the evidence source and the exact target artifact
   used by each static comparison; never label reference-only or stale-stage
   matches as repository runtime compatibility.
+- After changing the framework link composition, refresh both the raw method
+  comparison and the desktop import classification against that exact binary.
 - During an active ABI and first-window pass, advance at least five concise
   `todo.md` items and make a signed partial commit with gathered evidence.
 - Don't update this file unless user explicitly asks to.
-- You can use up to five `GPT-6 Luna` subagents to help on long implementations/audits. Use that exact model ID by default.
+- You can use up to seven `GPT-6 Luna` subagents to help on long implementations/audits. Use that exact model ID by default, fallback to another if unavailable.
 - Add detailed reimplementation complemeteness progress bars with percentage to README.
 - Your code is MIT license. Always add the `SPDX-License-Identifier: MIT` to our own code header comments.
 - Do simple, concise meaningful sanity check tests, host tests, visual test. Don't need to add many tests.
