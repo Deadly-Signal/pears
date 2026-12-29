@@ -1,0 +1,334 @@
+// SPDX-License-Identifier: MIT
+#import <AppKit/NSBrowser.h>
+#import <Foundation/NSMutableArray.h>
+#import <Foundation/NSMutableDictionary.h>
+#import <Foundation/NSNumber.h>
+#include <limits.h>
+#include <math.h>
+
+static NSString * const NSBrowserPathKey = @"path";
+static NSString * const NSBrowserSelectedPathKey = @"selectionIndexPath";
+static NSString * const NSBrowserSelectionPathsKey = @"selectionIndexPaths";
+static NSString * const NSBrowserClickedColumnKey = @"clickedColumn";
+static NSString * const NSBrowserClickedRowKey = @"clickedRow";
+static NSString * const NSBrowserSelectedColumnKey = @"selectedColumn";
+static NSString * const NSBrowserSelectedCellKey = @"selectedCell";
+static NSString * const NSBrowserSelectedCellsKey = @"selectedCells";
+static NSString * const NSBrowserLastColumnKey = @"lastColumn";
+static NSString * const NSBrowserColumnResizingTypeKey = @"columnResizingType";
+static NSString * const NSBrowserRowHeightKey = @"rowHeight";
+static NSString * const NSBrowserAutosaveNameKey = @"columnsAutosaveName";
+static NSString * const NSBrowserBackgroundColorKey = @"backgroundColor";
+static NSString * const NSBrowserAllowsTypeSelectKey = @"allowsTypeSelect";
+static NSString * const NSBrowserAutohidesScrollerKey = @"autohidesScroller";
+
+@implementation NSBrowser
+
+- (instancetype)initWithFrame:(NSRect)frame
+{
+    self = [super initWithFrame:frame];
+    if (self != nil) {
+        _titles = [[NSMutableArray alloc] init];
+        _columns = [[NSMutableArray alloc] init];
+        _brAuxiliaryStorage = [[NSMutableDictionary alloc] init];
+        _pathSeparator = [@"/" copy];
+        _minColumnWidth = 80;
+        _maxVisibleColumns = 5;
+        _numberOfVisibleColumns = 0;
+        _firstVisibleColumn = 0;
+        _columnSize = NSMakeSize(0.0, 0.0);
+        _brflags.reuseColumns = 1;
+        _brflags.isTitled = 1;
+        _brflags.hasHorizontalScroller = 1;
+        _brflags.prohibitEmptySel = 1;
+        NSMutableDictionary *state = _brAuxiliaryStorage;
+        state[NSBrowserClickedColumnKey] = @(-1);
+        state[NSBrowserClickedRowKey] = @(-1);
+        state[NSBrowserSelectedColumnKey] = @(-1);
+        state[NSBrowserSelectedCellsKey] = @[];
+        state[NSBrowserLastColumnKey] = @(-1);
+        state[NSBrowserRowHeightKey] = @17.0;
+        state[NSBrowserColumnResizingTypeKey] = @0;
+        state[NSBrowserAllowsTypeSelectKey] = @NO;
+        state[NSBrowserAutohidesScrollerKey] = @YES;
+    }
+    return self;
+}
+
+- (BOOL)isLoaded { return _columns.count != 0; }
+- (SEL)doubleAction { return _doubleAction; }
+- (void)setDoubleAction:(SEL)action { _doubleAction = action; }
+- (id)cellPrototype { return _cellPrototype; }
+- (void)setCellPrototype:(id)prototype { _cellPrototype = prototype; }
+- (id)delegate { return _delegate; }
+- (void)setDelegate:(id)delegate { _delegate = delegate; }
+
+- (BOOL)reusesColumns { return _brflags.reuseColumns; }
+- (void)setReusesColumns:(BOOL)value { _brflags.reuseColumns = value != NO; }
+- (BOOL)hasHorizontalScroller { return _brflags.hasHorizontalScroller; }
+- (void)setHasHorizontalScroller:(BOOL)value
+{
+    _brflags.hasHorizontalScroller = value != NO;
+}
+- (BOOL)autohidesScroller
+{
+    return [((NSMutableDictionary *)_brAuxiliaryStorage)
+        [NSBrowserAutohidesScrollerKey] boolValue];
+}
+- (void)setAutohidesScroller:(BOOL)value
+{
+    ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserAutohidesScrollerKey] = @(value);
+}
+- (BOOL)separatesColumns { return _brflags.separateColumns; }
+- (void)setSeparatesColumns:(BOOL)value { _brflags.separateColumns = value != NO; }
+- (BOOL)isTitled { return _brflags.isTitled; }
+- (void)setTitled:(BOOL)value { _brflags.isTitled = value != NO; }
+
+- (double)minColumnWidth { return _minColumnWidth; }
+- (void)setMinColumnWidth:(double)value
+{
+    if (!isfinite(value) || value < 0.0)
+        value = 0.0;
+    if (value > SHRT_MAX)
+        value = SHRT_MAX;
+    _minColumnWidth = (short)ceil(value);
+}
+- (long long)maxVisibleColumns { return _maxVisibleColumns; }
+- (void)setMaxVisibleColumns:(long long)value
+{
+    if (value < 1)
+        value = 1;
+    if (value > SHRT_MAX)
+        value = SHRT_MAX;
+    _maxVisibleColumns = (short)value;
+    [self validateVisibleColumns];
+}
+
+- (BOOL)allowsMultipleSelection { return _brflags.allowsMultipleSelection; }
+- (void)setAllowsMultipleSelection:(BOOL)value
+{
+    _brflags.allowsMultipleSelection = value != NO;
+    if (!value && self.selectionIndexPaths.count > 1)
+        self.selectionIndexPaths = @[self.selectionIndexPaths.firstObject];
+}
+- (BOOL)allowsBranchSelection { return _brflags.allowsBranchSelection; }
+- (void)setAllowsBranchSelection:(BOOL)value
+{
+    _brflags.allowsBranchSelection = value != NO;
+}
+- (BOOL)allowsEmptySelection { return !_brflags.prohibitEmptySel; }
+- (void)setAllowsEmptySelection:(BOOL)value
+{
+    _brflags.prohibitEmptySel = value == NO;
+}
+- (BOOL)takesTitleFromPreviousColumn { return _brflags.titleFromPrevious; }
+- (void)setTakesTitleFromPreviousColumn:(BOOL)value
+{
+    _brflags.titleFromPrevious = value != NO;
+}
+- (BOOL)sendsActionOnArrowKeys { return _brflags.sendActionOnArrowKeys; }
+- (void)setSendsActionOnArrowKeys:(BOOL)value
+{
+    _brflags.sendActionOnArrowKeys = value != NO;
+}
+
+- (NSString *)pathSeparator { return _pathSeparator; }
+- (void)setPathSeparator:(NSString *)separator
+{
+    _pathSeparator = separator.length == 0 ? [@"/" copy] : [separator copy];
+}
+
+- (long long)clickedColumn
+{
+    return [((NSMutableDictionary *)_brAuxiliaryStorage)
+        [NSBrowserClickedColumnKey] longLongValue];
+}
+- (long long)clickedRow
+{
+    return [((NSMutableDictionary *)_brAuxiliaryStorage)
+        [NSBrowserClickedRowKey] longLongValue];
+}
+- (long long)selectedColumn
+{
+    return [((NSMutableDictionary *)_brAuxiliaryStorage)
+        [NSBrowserSelectedColumnKey] longLongValue];
+}
+- (id)selectedCell
+{
+    return ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserSelectedCellKey];
+}
+- (NSArray *)selectedCells
+{
+    return [((NSMutableDictionary *)_brAuxiliaryStorage)
+        [NSBrowserSelectedCellsKey] copy] ?: @[];
+}
+
+- (id)selectionIndexPath
+{
+    return ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserSelectedPathKey];
+}
+- (void)setSelectionIndexPath:(id)indexPath
+{
+    if (indexPath == nil)
+        [(NSMutableDictionary *)_brAuxiliaryStorage
+            removeObjectForKey:NSBrowserSelectedPathKey];
+    else
+        ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserSelectedPathKey] =
+            [indexPath copy];
+    ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserSelectionPathsKey] =
+        indexPath == nil ? @[] : @[[indexPath copy]];
+}
+- (NSArray *)selectionIndexPaths
+{
+    return [((NSMutableDictionary *)_brAuxiliaryStorage)
+        [NSBrowserSelectionPathsKey] copy] ?: @[];
+}
+- (void)setSelectionIndexPaths:(NSArray *)paths
+{
+    NSArray *replacement = [paths copy] ?: @[];
+    if (!self.allowsMultipleSelection && replacement.count > 1)
+        replacement = @[replacement.firstObject];
+    ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserSelectionPathsKey] = replacement;
+    ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserSelectedPathKey] =
+        replacement.firstObject;
+}
+
+- (long long)lastColumn
+{
+    return [((NSMutableDictionary *)_brAuxiliaryStorage)
+        [NSBrowserLastColumnKey] longLongValue];
+}
+- (void)setLastColumn:(long long)column
+{
+    if (column < -1)
+        column = -1;
+    ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserLastColumnKey] = @(column);
+    NSUInteger required = column < 0 ? 0 : (NSUInteger)column + 1;
+    if (required > _columns.count)
+        _numberOfVisibleColumns = (short)MIN(required, (NSUInteger)_maxVisibleColumns);
+    [self validateVisibleColumns];
+}
+- (long long)numberOfVisibleColumns { return _numberOfVisibleColumns; }
+- (long long)firstVisibleColumn { return _firstVisibleColumn; }
+- (long long)lastVisibleColumn
+{
+    return _numberOfVisibleColumns == 0 ? -1 :
+        (long long)_firstVisibleColumn + _numberOfVisibleColumns - 1;
+}
+- (double)titleHeight { return self.isTitled ? 18.0 : 0.0; }
+
+- (unsigned long long)columnResizingType
+{
+    return [((NSMutableDictionary *)_brAuxiliaryStorage)
+        [NSBrowserColumnResizingTypeKey]
+        unsignedLongLongValue];
+}
+- (void)setColumnResizingType:(unsigned long long)value
+{
+    ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserColumnResizingTypeKey] = @(value);
+}
+- (BOOL)prefersAllColumnUserResizing
+{
+    return _brflags.prefersAllColumnUserResizing;
+}
+- (void)setPrefersAllColumnUserResizing:(BOOL)value
+{
+    _brflags.prefersAllColumnUserResizing = value != NO;
+}
+- (double)rowHeight
+{
+    return [((NSMutableDictionary *)_brAuxiliaryStorage)
+        [NSBrowserRowHeightKey] doubleValue];
+}
+- (void)setRowHeight:(double)value
+{
+    if (!isfinite(value) || value < 0.0)
+        value = 0.0;
+    ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserRowHeightKey] = @(value);
+}
+- (NSString *)columnsAutosaveName
+{
+    return ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserAutosaveNameKey];
+}
+- (void)setColumnsAutosaveName:(NSString *)name
+{
+    if (name == nil)
+        [(NSMutableDictionary *)_brAuxiliaryStorage
+            removeObjectForKey:NSBrowserAutosaveNameKey];
+    else
+        ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserAutosaveNameKey] =
+            [name copy];
+}
+- (BOOL)allowsTypeSelect
+{
+    return [((NSMutableDictionary *)_brAuxiliaryStorage)
+        [NSBrowserAllowsTypeSelectKey] boolValue];
+}
+- (void)setAllowsTypeSelect:(BOOL)value
+{
+    ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserAllowsTypeSelectKey] = @(value);
+}
+- (NSColor *)backgroundColor
+{
+    return ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserBackgroundColorKey];
+}
+- (void)setBackgroundColor:(NSColor *)color
+{
+    if (color == nil)
+        [(NSMutableDictionary *)_brAuxiliaryStorage
+            removeObjectForKey:NSBrowserBackgroundColorKey];
+    else
+        ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserBackgroundColorKey] = color;
+}
+
+- (NSString *)path
+{
+    return ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserPathKey];
+}
+- (BOOL)setPath:(NSString *)path
+{
+    if (![path isKindOfClass:[NSString class]])
+        return NO;
+    NSArray<NSString *> *components =
+        [path componentsSeparatedByString:self.pathSeparator];
+    NSMutableArray *nonempty = [[NSMutableArray alloc] init];
+    for (NSString *component in components)
+        if (component.length != 0)
+            [nonempty addObject:component];
+    ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserPathKey] =
+        [nonempty componentsJoinedByString:self.pathSeparator];
+    self.lastColumn = (long long)nonempty.count - 1;
+    return YES;
+}
+
+- (void)addColumn
+{
+    [_columns addObject:@(_columns.count)];
+    _numberOfVisibleColumns = (short)MIN(_columns.count,
+        (NSUInteger)_maxVisibleColumns);
+    [self validateVisibleColumns];
+}
+- (void)addColumnForItem:(id)item
+{
+    (void)item;
+    [self addColumn];
+    // TODO: Ask NSBrowserDelegate for row contents and build a real column view.
+}
+- (void)validateVisibleColumns
+{
+    if (_firstVisibleColumn < 0)
+        _firstVisibleColumn = 0;
+    if (_numberOfVisibleColumns < 0)
+        _numberOfVisibleColumns = 0;
+    if (_numberOfVisibleColumns > _maxVisibleColumns)
+        _numberOfVisibleColumns = _maxVisibleColumns;
+    if ((NSUInteger)_firstVisibleColumn > _columns.count)
+        _firstVisibleColumn = (short)_columns.count;
+}
+- (id)matrixInColumn:(long long)column
+{
+    (void)column;
+    return nil;
+}
+
+@end

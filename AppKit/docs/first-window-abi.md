@@ -517,6 +517,26 @@ is 68 direct, 8 reexported, and 3 missing in
 no guest was booted. Icon lookup, live accessibility preferences, current app
 state, URL configuration details, and Finder activation are incomplete.
 
+### NSBrowser state slice
+
+The exact artifact
+`AppKit/build/abi-pass-nsbrowser/AppKit.framework/Versions/C/AppKit` has
+SHA-256 `3c97cf2a45c8c3059d8556fd3e48b5ff1726d5bd2f40d6246defda1910a53e17`.
+Tahoe and repository `ipsw` class dumps agree on the NSBrowser instance layout:
+the `_delegate` starts at `0x258`, and the final observation slot is at
+`0x2f0`. The implementation adds basic stored property, selection, path, and
+visible-column state. `ipsw`/schema-9 comparison finds 68 of 68 selected
+NSBrowser method encodings matching Tahoe. Rizin inspection covered Tahoe
+`setPath:` and the repository implementation; the fixture links against the
+repository framework but is not guest-run.
+
+On this artifact, the first-window raw encoding comparison remains 101/101.
+Finder's name-only import audit is 69 direct, 8 reexported, and 2 absent;
+the remaining names are `NSOpenPanel` and `NSOutlineView`. These static
+comparisons do not establish runtime binding or desktop compatibility.
+Delegate-driven row creation, real matrices/views, navigation, drawing,
+autosave, and complete Tahoe path-selection behavior remain unimplemented.
+
 The Tahoe extracted image UUID is `54773882-E518-35C0-83BE-78779C3D0940`.
 The surveyed pearOS stage image UUID is `4C4C4445-5555-3144-A160-098B690D322D`;
 its contents and UUID can change when that sibling project is rebuilt.

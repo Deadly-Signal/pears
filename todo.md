@@ -577,6 +577,24 @@
 - [x] Inspect replacement method with rizin
 - [x] Document missing TextKit, layout, and drawing behavior
 - [x] Update AppKit source LOC to 10,451
+- [x] Inspect Tahoe NSBrowser ivars and public selectors with ipsw
+- [x] Confirm NSBrowser ivar offsets from 0x258 through 0x2f0
+- [x] Inspect Tahoe setPath implementation with rizin
+- [x] Implement NSBrowser weak delegate and action storage
+- [x] Implement NSBrowser path separator and normalized path state
+- [x] Implement NSBrowser visible-column bounds
+- [x] Implement NSBrowser selection paths and multiple-selection policy
+- [x] Implement NSBrowser title, scroller, resize, and row-height state
+- [x] Implement NSBrowser autosave-name and background-color storage
+- [x] Add NSBrowser state and path fixture
+- [x] Integrate NSBrowser source and fixture into framework build
+- [x] Cross-build and link NSBrowser fixture against staged AppKit
+- [x] Verify 68 selected NSBrowser method encodings against Tahoe
+- [x] Recheck all 101 first-window encodings against the exact browser artifact
+- [x] Refresh Finder imports to 69 direct, 8 reexported, and 2 missing
+- [x] Run host window tests and AppKit progress validation
+- [x] Document incomplete delegate-driven browser and rendering behavior
+- [x] Update AppKit source LOC to 10,891
 - [x] Inspect Tahoe NSWorkspace public surface with ipsw
 - [x] Inspect Tahoe sharedWorkspace and openURL implementations with rizin
 - [x] Inspect Tahoe application URL lookup and file-label paths with rizin

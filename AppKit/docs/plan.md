@@ -309,6 +309,13 @@ opening and default-application queries. Desktop icon lookup, live accessibility
 preferences, frontmost applications, and Finder activation still need platform
 service integration.
 
+The `NSBrowser` pass preserves the Tahoe ivar sequence from `_delegate` at
+`0x258` through `_titlebarOverhangObservation` at `0x2f0` and implements
+stored browser options, selection/path state, visible-column bounds, and
+basic column bookkeeping. Its fixture cross-links, but no browser columns are
+populated from a delegate, and matrix lookup, row rendering, navigation,
+column reuse, and autosave behavior remain incomplete.
+
 ## Build and track from the repository root
 
 ```sh
