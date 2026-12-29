@@ -467,6 +467,15 @@ python3 tools/objc-list/unified.py <cache-main> --image <extracted-image> > <out
 # Add --class <name> for a scoped inventory and its reachable protocols.
 ```
 
+The inventory reads `__objc_classlist`, `__objc_nlclslist` and
+`__objc_protolist` in `__DATA*` segments of rebased x86-64 images. Class
+records group slots by target address in `class_list_slots`, retaining each
+section and slot address. Non-lazy membership alone does not establish that
+`+load` ran. Tahoe AppKit's four non-lazy slots target `NSApplication`,
+`NSBinder`, `NSNextStepFrame` and `NSColor`, all among its 2,573 classes.
+Foundation has seven non-lazy slots. Protocol roots retain duplicates until
+graph traversal.
+
 Class records preserve strong and weak ivar-layout pointers as bounded raw
 hex strings and skip/scan word runs. A zero pointer remains null, not an
 inferred empty ownership layout. Nonzero bytes encode a high-nibble skip and
@@ -480,6 +489,17 @@ absolute ivar ownership. See Apple's open-source
 and [runtime layout handling](https://github.com/opensource-apple/objc4/blob/master/runtime/objc-runtime-new.mm).
 In the extracted Tahoe AppKit image, 903 non-null class layouts decoded
 successfully; `_NCPushRegistration` has strong `023100` and weak `4100`.
+
+Schema 6 adds `class_list_slots` and image-wide `reference` records for
+`__objc_selrefs`, `__objc_classrefs`, `__objc_superrefs` and `__objc_protorefs`.
+Each rebased slot retains its target and cache-resolved name, including
+duplicates. Null targets remain null; read failures carry errors. Super
+references identify the pointed-to class or metaclass. Protocol references
+do not imply adoption. Class-filtered scans omit image-wide references.
+On Tahoe 25G229, all 41,601 selector, 2,037 super and 232 protocol slots in
+AppKit resolved, as did 8,157, 609 and 39 respectively in Foundation
+(41.02 s combined, 88,460 KiB). Neither image had a class-reference section;
+that path has synthetic coverage.
 
 The JSON Lines stream has a schema/version header (schema 5 adds static class
 ivar layouts; schema 4 adds context-status

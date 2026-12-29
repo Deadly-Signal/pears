@@ -9,6 +9,7 @@ import sys
 
 from cache import CacheSet
 from inventory import inventory
+from objc_sections import PROTOCOL_LISTS, slots
 from macho import MachO
 from methods import decode as decode_methods, decode_method_types, list_targets
 from property_attributes import decode_property_attributes
@@ -120,13 +121,7 @@ def protocol_graph(cache, roots):
 
 
 def protocol_section(image):
-    key = ("__DATA_CONST", "__objc_protolist")
-    if key not in image.sections:
-        raise ValueError("missing __DATA_CONST,__objc_protolist")
-    start, length = image.sections[key]
-    if length % 8:
-        raise ValueError("invalid protocol section size")
-    return image.unpack("<" + "Q" * (length // 8), start)
+    return tuple(target for target, _ in slots(image, PROTOCOL_LISTS))
 
 
 def main():

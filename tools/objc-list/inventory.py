@@ -8,6 +8,7 @@ import sys
 
 from macho import MachO
 from ivar_layout import decode_layout
+from objc_sections import CLASS_LISTS, slots
 
 
 def address(value):
@@ -52,16 +53,13 @@ def ivar_list(image, pointer):
 
 
 def inventory(image):
-    key = ("__DATA_CONST", "__objc_classlist")
-    if key not in image.sections:
-        raise ValueError("missing __DATA_CONST,__objc_classlist")
-    start, length = image.sections[key]
-    if length % 8:
-        raise ValueError("invalid class list size")
-    pointers = image.unpack("<" + "Q" * (length // 8), start)
+    pointers = {}
+    for pointer, slot in slots(image, CLASS_LISTS):
+        pointers.setdefault(pointer, []).append(slot)
     classes = []
     for pointer in pointers:
         info, isa, _, ivars = class_ro(image, pointer)
+        info["class_list_slots"] = pointers[pointer]
         info["ivars"] = ivar_list(image, ivars)
         info["metaclass"], _, _, _ = class_ro(image, isa)
         classes.append(info)

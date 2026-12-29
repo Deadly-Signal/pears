@@ -7,6 +7,9 @@
 - [x] Add host sanity test for dsc_extract
 - [x] Decode tagged Objective-C relative list-of-lists
 - [x] Inventory extracted Objective-C classes, metaclasses and ivars
+- [x] Preserve non-lazy class slots and discover class/protocol lists across data segments
+- [x] Inventory selector, class, super and protocol reference slots
+- [ ] Verify class-reference slots in a real image
 - [x] Decode Objective-C method lists across subcaches
 - [x] Map Objective-C header-info image indices across subcaches
 - [x] Decode Objective-C protocols and properties across subcaches

@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT / "tools/objc-list"))
 from inventory import inventory  # noqa: E402
 from macho import MachO  # noqa: E402
 from ivar_layout import decode_layout  # noqa: E402
+from metadata import protocol_section  # noqa: E402
 
 
 def image_fixture():
@@ -43,6 +44,32 @@ def image_fixture():
 
 
 class InventoryTests(unittest.TestCase):
+    def test_list_membership_and_alternate_segments(self):
+        image = MachO(image_fixture())
+        image.sections = {("__DATA", "__objc_nlclslist"): (0x1200, 8)}
+        self.assertEqual(inventory(image)["class_count"], 1)
+        image.sections["__DATA_DIRTY", "__objc_classlist"] = (0x1200, 8)
+        result = inventory(image)
+        self.assertEqual(result["class_count"], 1)
+        self.assertEqual([s["section"] for s in result["classes"][0]["class_list_slots"]],
+                         ["__DATA,__objc_nlclslist", "__DATA_DIRTY,__objc_classlist"])
+        image.sections["__DATA", "__objc_protolist"] = (0x1200, 8)
+        self.assertEqual(protocol_section(image), (0x1210,))
+        image.sections["__DATA", "__objc_nlclslist"] = (0x1200, 7)
+        with self.assertRaisesRegex(ValueError, "size"):
+            inventory(image)
+        image.sections["__DATA", "__objc_nlclslist"] = (0x1208, 8)
+        with self.assertRaisesRegex(ValueError, "null"):
+            inventory(image)
+
+    @unittest.skipUnless(os.environ.get("OBJC_TEST_IMAGE"), "set OBJC_TEST_IMAGE for Tahoe")
+    def test_tahoe_non_lazy_classes(self):
+        image = MachO(pathlib.Path(os.environ["OBJC_TEST_IMAGE"]).read_bytes())
+        classes = inventory(image)["classes"]
+        self.assertEqual(len(classes), 2573)
+        self.assertCountEqual([c["name"] for c in classes for s in c["class_list_slots"]
+                               if s["section"].endswith(",__objc_nlclslist")],
+                              ["NSApplication", "NSBinder", "NSNextStepFrame", "NSColor"])
     def test_ivar_layout_runs_and_errors(self):
         class Memory:
             def __init__(self, data):
