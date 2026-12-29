@@ -32,6 +32,7 @@
 - [ ] Improve Swift-stub names when symbols are missing
 - [x] Inventory standalone Swift stub-list entries
 - [ ] Resolve unrecognized standalone stub contexts and thunk forms
+- [ ] Survey remaining non-nominal standalone stub contexts
 - [ ] Investigate unrecognized Swift initializer thunk forms
 - [x] Resolve unified inventory superclass names across cached images
 - [x] Integrate Objective-C metadata into a unified inventory

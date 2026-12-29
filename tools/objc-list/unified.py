@@ -44,7 +44,9 @@ def emit_inventory(image, cache, out, class_filter=None, symbols=None):
     """Emit records and a final summary; return the number of decode errors."""
     count = {"classes": 0, "categories": 0, "protocols": 0, "errors": 0,
              "unresolved_stub_names": 0, "standalone_stubs": 0,
-             "unresolved_standalone_stub_names": 0}
+             "unresolved_standalone_stub_names": 0,
+             "standalone_stub_contexts": {"nominal": 0, "non_nominal": 0,
+                                          "unresolved": 0, "unrecognized": 0}}
     queue = deque()
     seen = set()
     images = header_images(cache)
@@ -85,7 +87,7 @@ def emit_inventory(image, cache, out, class_filter=None, symbols=None):
             "properties": attempt(label + ".properties", lambda: property_lists(side["properties_address"])),
         }
 
-    emit("header", {"schema": 3, "scope": "class" if class_filter else "image",
+    emit("header", {"schema": 4, "scope": "class" if class_filter else "image",
                     "class_filter": class_filter, "image_count": len(images)})
     for item in images:
         emit("image", item)
@@ -184,6 +186,9 @@ def emit_inventory(image, cache, out, class_filter=None, symbols=None):
         item["slots"] = slots
         initializer = as_address(item.get("initializer_address"))
         item["descriptor_details"] = descriptor_details(cache, initializer)
+        status = (item["descriptor_details"]["context_status"]
+                  if item["descriptor_details"] else "unrecognized")
+        count["standalone_stub_contexts"][status] += 1
         emit("stub", {"metadata": item})
         count["standalone_stubs"] += 1
 

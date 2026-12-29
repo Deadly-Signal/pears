@@ -256,6 +256,7 @@ class StubTests(unittest.TestCase):
             variant_a = descriptor_name(cache, 0x7ffd034193a0)
             variant_b = descriptor_name(cache, 0x7ffe1735a990)
             anonymous_parent = descriptor_name(cache, 0x7ffa0c43d1f0)
+            anonymous_details = descriptor_details(cache, 0x7ffa0c43d1f0)
         self.assertEqual(variant_a["qualified_name"], "MacinTalk.MTMacinTalkAUSPAudioUnit")
         self.assertEqual(variant_a["descriptor_address"], "0x7ffd03433a2c")
         self.assertEqual(variant_a["accessor_address"], "0x7ffd0340ccd0")
@@ -264,6 +265,19 @@ class StubTests(unittest.TestCase):
         self.assertEqual(variant_b["descriptor_address"], "0x7ffe1773c630")
         self.assertEqual(variant_b["accessor_address"], "0x7ffe1735a8c0")
         self.assertIsNone(anonymous_parent)
+        self.assertEqual(anonymous_details["descriptor_address"], "0x7ffa0c4fb3d8")
+        self.assertEqual(anonymous_details["context_status"], "non_nominal")
+        chain = anonymous_details["context_chain"]
+        self.assertIsNone(chain["qualified_name"])
+        self.assertEqual([part["kind"] for part in chain["contexts"]],
+                         ["module", "anonymous", "class"])
+        self.assertEqual(chain["contexts"][0]["name"], "MailUI")
+        self.assertEqual(chain["contexts"][2]["name"], "HighlightedMessageViewController")
+        anonymous = chain["contexts"][1]
+        self.assertEqual(anonymous["address"], "0x7ffa0c4fb3cc")
+        self.assertTrue(anonymous["has_mangled_name"])
+        self.assertTrue(anonymous["mangled_context_name"]["mangled_text"].startswith(
+            "$s6MailUI32HighlightedMessageViewController"))
 
 
 if __name__ == "__main__":

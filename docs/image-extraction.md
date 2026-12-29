@@ -298,7 +298,8 @@ descriptor `0x7ffe1773c630`). These are stub-list entries, not category stubs.
 
 An exploratory scan of this cache found 313 entries in 87 `__objc_stublist`
 sections. Of 308 tail-jump initializers, 282 yielded nominal chains; the
-remaining 26 had non-nominal contexts. All five call/return initializers
+remaining 26 had non-nominal contexts under the original nominal-only reader.
+All five call/return initializers
 matched the new forms, of which four yielded nominal chains and one had an
 anonymous parent. Together with the 29 category-stub entries, 315 of 342
 entries yielded nominal names. No generic contexts were observed in that
@@ -339,8 +340,16 @@ nominal-only category-stub fallback. In build 25G229 GroupActivities, extension
 `0x7ffb1396a8cc` has one generic parameter and two requirements; anonymous
 context `0x7ffb13969e6c` has a nominal parent. Both pass extracted-image
 fixtures; a cache-backed fixture exists but its latest run was blocked when
-the FUSE process was killed. Generic or named anonymous descriptors remain
-synthetic-only fixtures.
+the FUSE process was killed. Generic anonymous descriptors remain synthetic-only.
+
+The MailUI standalone stub at `0x7ffa4340d418` uses initializer
+`0x7ffa0c43d1f0` and class descriptor `0x7ffa0c4fb3d8`. Its chain includes
+module `MailUI`, named anonymous context `0x7ffa0c4fb3cc`, and class
+`HighlightedMessageViewController`. Its mangled name is preserved, not
+substituted for an Objective-C runtime name. Cache-backed unified inventory
+and synthetic tests validate this case. NewsUI2's 14 standalone stubs include
+13 nominal chains and one anonymous-parent chain (`FollowingTouchInsetsButton`).
+Other non-nominal cases remain unsurveyed with the current chain reader.
 
 ### Swift nominal generic signatures
 
@@ -427,8 +436,9 @@ python3 tools/objc-list/unified.py <cache-main> --image <extracted-image> > <out
 # Add --class <name> for a scoped inventory and its reachable protocols.
 ```
 
-The JSON Lines stream has a schema/version header (schema 3 adds standalone
-stub records; schema 2 added decoded type and property attributes), Objective-C image-index
+The JSON Lines stream has a schema/version header (schema 4 adds context-status
+counts; schema 3 added standalone stub records; schema 2 added decoded type
+and property attributes), Objective-C image-index
 records, classes with ivars and instance/metaclass methods, protocols and
 properties, category records, reachable protocol graph records, and a final
 summary. Tagged lists carry resolved image records. Category contributions may
@@ -445,8 +455,10 @@ a category record; both roles are retained. Verified descriptor details include
 non-nominal context chains or an explicit context error when decoding fails.
 Unknown thunk forms remain unresolved. The `standalone_stubs` summary counts
 emitted unique entries; `unresolved_standalone_stub_names` counts missing
-runtime names before class filtering. Source names are not runtime names. The
-stream describes static metadata, not runtime loaded state.
+runtime names before class filtering. Source names are not runtime names.
+`standalone_stub_contexts` counts nominal, non-nominal, unresolved and
+unrecognized contexts among emitted stubs. The stream describes static
+metadata, not runtime loaded state.
 
 On build 25G229, a GroupActivities unified scan emitted two standalone stubs
 at `0x7ffb42fd5038` and `0x7ffb42fd5a48`, 42 classes, 3 categories, 15
@@ -525,6 +537,8 @@ protocol header and symbolic references without an APFS mount. Cache-backed
 symbolic tests additionally require `OBJC_TEST_CACHE`. Set
 `OBJC_TEST_FOUNDATION_IMAGE` to the extracted Foundation image to check the
 real pack-shape records without an APFS mount.
+Set `OBJC_TEST_MAIL_IMAGE` and `OBJC_TEST_CACHE` for the MailUI anonymous-parent
+stub integration test.
 Set `OBJC_TEST_NEWS_IMAGE` to the extracted NewsUI2 image to test the runtime
 alias and a stub without an extracted class symbol.
 On the FUSE-mounted image, the synthetic-plus-integration suite took 41.55 s

@@ -120,9 +120,12 @@ class UnifiedTests(unittest.TestCase):
         summary = records[-1]
         self.assertEqual(summary, {"kind": "summary", "classes": 1, "categories": 2,
                                    "protocols": 2, "errors": 0, "unresolved_stub_names": 0,
-                                   "standalone_stubs": 0, "unresolved_standalone_stub_names": 0})
+                                   "standalone_stubs": 0, "unresolved_standalone_stub_names": 0,
+                                   "standalone_stub_contexts": {
+                                       "nominal": 0, "non_nominal": 0,
+                                       "unresolved": 0, "unrecognized": 0}})
         cls = next(row for row in records if row["kind"] == "class")
-        self.assertEqual(records[0]["schema"], 3)
+        self.assertEqual(records[0]["schema"], 4)
         self.assertEqual(cls["details"]["instance"]["methods"]["lists"][0]
                          ["methods"][0]["selector"], "hello")
         method = cls["details"]["instance"]["methods"]["lists"][0]["methods"][0]
@@ -195,6 +198,7 @@ class UnifiedTests(unittest.TestCase):
         self.assertEqual(len(stub["slots"]), 2)
         self.assertEqual(records[-1]["standalone_stubs"], 1)
         self.assertEqual(records[-1]["unresolved_standalone_stub_names"], 1)
+        self.assertEqual(records[-1]["standalone_stub_contexts"]["non_nominal"], 1)
 
     def test_invalid_stub_sections(self):
         from stub_list import stub_sections
@@ -206,6 +210,30 @@ class UnifiedTests(unittest.TestCase):
         with patch.object(image, "unpack", return_value=(0,)):
             with self.assertRaisesRegex(ValueError, "null stub"):
                 stub_sections(image)
+
+    def test_standalone_context_summary_states(self):
+        output = io.StringIO()
+        addresses = {address: [] for address in range(1, 5)}
+        statuses = iter(("nominal", "non_nominal", "unresolved", None))
+        def stub(*args):
+            return {"address": hex(args[1]), "name": None,
+                    "initializer_address": hex(args[1] + 100)}
+        def details(*args):
+            status = next(statuses)
+            return {"context_status": status} if status else None
+        with tempfile.TemporaryDirectory() as directory:
+            with CacheSet(str(category_fixture(directory))) as cache:
+                with patch("unified.header_images", return_value=[]), \
+                     patch("unified.section_categories", return_value={}), \
+                     patch("unified.stub_sections", return_value=addresses), \
+                     patch("unified.class_reference", side_effect=stub), \
+                     patch("unified.descriptor_details", side_effect=details):
+                    errors = emit_inventory(FakeImage(), cache, output, symbols={})
+        summary = json.loads(output.getvalue().splitlines()[-1])
+        self.assertEqual(errors, 0)
+        self.assertEqual(summary["standalone_stub_contexts"], {
+            "nominal": 1, "non_nominal": 1, "unresolved": 1, "unrecognized": 1})
+        self.assertEqual(summary["unresolved_standalone_stub_names"], 4)
 
     @unittest.skipUnless(os.environ.get("OBJC_TEST_CACHE") and os.environ.get("OBJC_TEST_GROUP_IMAGE"),
                          "set OBJC_TEST_CACHE and OBJC_TEST_GROUP_IMAGE for Tahoe")
@@ -220,6 +248,28 @@ class UnifiedTests(unittest.TestCase):
                      ["qualified_name"] for address in stubs}
         self.assertEqual(names, {"GroupActivities.SystemCoordinatorHostConnection",
                                  "GroupActivities.SystemCoordinatorClientConnection"})
+
+    @unittest.skipUnless(os.environ.get("OBJC_TEST_CACHE") and os.environ.get("OBJC_TEST_MAIL_IMAGE"),
+                         "set OBJC_TEST_CACHE and OBJC_TEST_MAIL_IMAGE for Tahoe")
+    def test_tahoe_mailui_anonymous_stub(self):
+        image = MachO(pathlib.Path(os.environ["OBJC_TEST_MAIL_IMAGE"]).read_bytes())
+        output = io.StringIO()
+        with CacheSet(os.environ["OBJC_TEST_CACHE"]) as cache:
+            errors = emit_inventory(image, cache, output)
+        records = [json.loads(line) for line in output.getvalue().splitlines()]
+        self.assertEqual(errors, 0)
+        stub = next(row["metadata"] for row in records if row["kind"] == "stub")
+        self.assertEqual(stub["address"], "0x7ffa4340d418")
+        self.assertIsNone(stub["name"])
+        self.assertEqual(stub["initializer_address"], "0x7ffa0c43d1f0")
+        details = stub["descriptor_details"]
+        self.assertEqual(details["context_status"], "non_nominal")
+        self.assertEqual([part["kind"] for part in details["context_chain"]["contexts"]],
+                         ["module", "anonymous", "class"])
+        self.assertTrue(details["context_chain"]["contexts"][1]["has_mangled_name"])
+        self.assertEqual(records[-1]["standalone_stubs"], 1)
+        self.assertEqual(records[-1]["unresolved_standalone_stub_names"], 1)
+        self.assertEqual(records[-1]["standalone_stub_contexts"]["non_nominal"], 1)
 
     @unittest.skipUnless(os.environ.get("OBJC_TEST_CACHE") and os.environ.get("OBJC_TEST_IMAGE"),
                          "set OBJC_TEST_CACHE and OBJC_TEST_IMAGE for Tahoe integration")
@@ -246,7 +296,10 @@ class UnifiedTests(unittest.TestCase):
         self.assertEqual(errors, 0)
         self.assertEqual(summary, {"kind": "summary", "classes": 2573, "categories": 68,
                                    "protocols": 1031, "errors": 0, "unresolved_stub_names": 0,
-                                   "standalone_stubs": 0, "unresolved_standalone_stub_names": 0})
+                                   "standalone_stubs": 0, "unresolved_standalone_stub_names": 0,
+                                   "standalone_stub_contexts": {
+                                       "nominal": 0, "non_nominal": 0,
+                                       "unresolved": 0, "unrecognized": 0}})
         self.assertEqual(kinds["image"], 3144)
         self.assertEqual(resolutions, {"cache_class_metadata": 1202,
                                        "image_class_list": 1371})
