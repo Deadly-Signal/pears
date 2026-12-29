@@ -70,9 +70,21 @@ appearance, color spaces, catalog colors, patterns, compositing variants and
 live drawing are not implemented.
 
 `ipsw class-dump` locates Tahoe `NSFont` in UIFoundation, not AppKit, and
-confirms its common system-font factories there. Do not add a duplicate
-`NSFont` class to this framework: first build and verify the open UIFoundation
-reexport/lookup path and its CoreText-backed text behavior.
+confirms `systemFontOfSize:` and `pointSize` there
+(`AppKit/uifoundation-font-abi.json`). Do not add a duplicate
+`NSFont` class to this framework. The build now requires a target-compatible
+UIFoundation dylib, reexports it, and cross-links a fixture that references
+`NSFont systemFontOfSize:` through AppKit. Local validation may point the
+reexport input at the cached Tahoe dylib under `temp/`; that closed binary is
+never copied into the repository or guest. This proves link metadata and class
+lookup routing only, not an open UIFoundation implementation or runtime font
+behavior. Tahoe also reexports CollectionViewCore; that dependency is not yet
+provided by this partial build. The current ld64.lld output includes both
+`LC_REEXPORT_DYLIB` and `LC_LOAD_DYLIB` for UIFoundation; the fixture proves
+symbol routing, but this extra load command differs from Tahoe and remains an
+ABI cleanup item. The local cache is Tahoe 26.7 while this framework targets
+26.5, so ld64.lld warns about that version mismatch; use a compatible open
+target input before treating this as a release build.
 
 The `ipsw` Tahoe dump also confirms `NSWindow title` and `setTitle:`. The
 partial window stores a copied title string for ABI shape, but does not send
@@ -83,7 +95,10 @@ origins and decorations are not supported.
 For desktop planning, `AppKit/scripts/audit-desktop-imports.sh` intersects
 Dock and Finder undefined names with staged AppKit exports, then checks the
 partial framework. On the current stage, Dock has zero overlapping names and
-Finder has 79, of which 70 are absent from the partial build. Dock's staged
+Finder has 79, of which 67 are absent from direct exports and 59 remain absent
+after counting the new UIFoundation reexport. This is a name-only static audit:
+the local count includes export names from the cached Tahoe UIFoundation and
+does not prove target binding or runtime availability. Dock's staged
 executable does not directly load AppKit. Name overlap does not prove which
 library binds a symbol, nor does it inventory selectors or dynamic lookup.
 Neither result demonstrates desktop compatibility.

@@ -153,7 +153,11 @@
 - [x] Add NSColor to the first-window ABI metadata inventory
 - [x] Cross-build and link NSColor drawing fixture
 - [x] Add Tahoe-confirmed static control/text color palette methods
-- [ ] Build UIFoundation reexport and verify NSFont lookup before text APIs
+- [x] Add UIFoundation reexport and NSFont lookup link fixture
+- [x] Verify reexport load command and NSFont fixture dependency
+- [ ] Remove ld64.lld duplicate UIFoundation load command and compare load commands
+- [ ] Provide open UIFoundation in the pearOS target and runtime-test font lookup
+- [ ] Add target-compatible CollectionViewCore reexport
 - [ ] Implement multi-display screen-coordinate conversion and title chrome
 - [ ] Host-test Objective-C NSView point-conversion hierarchy
 - [ ] Verify bitmap presentation on the live server

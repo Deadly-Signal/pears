@@ -10,9 +10,23 @@ ld=$(find_darwin_ld64)
 stage=${PEAROS_DARWIN_STAGE:-$PEAROS_ROOT/build/darwin/stage}
 out=${APPKIT_RESPONDER_OUT:-$root/build/responder}
 target=${APPKIT_MACOS_VERSION:-26.5}
+uifoundation=${APPKIT_UIFOUNDATION_DYLIB:-$stage/System/Library/PrivateFrameworks/UIFoundation.framework/Versions/A/UIFoundation}
 framework=$out/AppKit.framework
 binary=$framework/Versions/C/AppKit
+if [[ ! -f "$uifoundation" ]]; then
+    echo "Missing UIFoundation reexport input: $uifoundation" >&2
+    echo "Set APPKIT_UIFOUNDATION_DYLIB to the target-compatible UIFoundation dylib." >&2
+    exit 1
+fi
 mkdir -p "$framework/Versions/C"
+uifoundation_sysroot=$out/reexport-sysroot
+mkdir -p "$uifoundation_sysroot/System/Library/PrivateFrameworks/UIFoundation.framework/Versions/A"
+ln -sf "$uifoundation" \
+    "$uifoundation_sysroot/System/Library/PrivateFrameworks/UIFoundation.framework/Versions/A/UIFoundation"
+ln -sfn A \
+    "$uifoundation_sysroot/System/Library/PrivateFrameworks/UIFoundation.framework/Versions/Current"
+ln -sfn Versions/Current/UIFoundation \
+    "$uifoundation_sysroot/System/Library/PrivateFrameworks/UIFoundation.framework/UIFoundation"
 
 compile=(--target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK"
     -fobjc-arc -fblocks -Wall -Wextra -Werror -I"$root/include"
@@ -20,7 +34,9 @@ compile=(--target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK"
     -isystem "$stage/usr/include" -F"$stage/System/Library/Frameworks")
 skylight="$stage/System/Library/PrivateFrameworks/SkyLight.framework"
 link=(-arch x86_64 -platform_version macos "$target" "$target"
-    -syslibroot "$stage" -L"$stage/usr/lib" -L"$stage/usr/lib/system"
+    -syslibroot "$uifoundation_sysroot"
+    -F"$uifoundation_sysroot/System/Library/PrivateFrameworks"
+    -L"$stage/usr/lib" -L"$stage/usr/lib/system"
     -lFoundation "$stage/usr/lib/libobjc.A.dylib" "$stage/usr/lib/libSystem.B.dylib")
 
 "$cc" "${compile[@]}" -c "$root/src/NSResponder.m" -o "$out/NSResponder.o"
@@ -66,6 +82,7 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
     -c "$root/src/window/skylight_backend.c" -o "$out/skylight_backend.o"
 "$ld" "${link[@]}" -dylib -install_name /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit \
     -compatibility_version 45.0.0 -current_version 2685.70.102 \
+    -reexport_framework UIFoundation \
      "$out/NSResponder.o" "$out/NSEvent.o" "$out/NSView.o" "$out/NSWindow.o" "$out/NSGraphicsContext.o" "$out/NSColor.o" "$out/NSApplication.o" "$out/window_events.o" \
     "$out/window_backend.o" "$out/responder_transition.o" "$out/key_dispatch.o" "$out/event_router.o" "$out/window_transport.o" "$out/ws_window_backend.o" "$out/ws_transport.o" \
     "$out/event_geometry.o" "$out/window_geometry.o" "$out/bitmap_draw.o" "$out/view_draw.o" "$out/view_coordinates.o" "$out/view_render.o" "$out/skylight_backend.o" "$skylight/SkyLight" "$stage/usr/lib/libCoreGraphics.dylib" -o "$binary"
@@ -81,4 +98,9 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$cc" "${compile[@]}" -c "$root/tests/nscolor.m" -o "$out/nscolor.o"
 "$ld" "${link[@]}" "$out/nscolor.o" "$binary" \
     -o "$out/pears-nscolor"
+"$cc" "${compile[@]}" -c "$root/tests/uifoundation_font_lookup.m" -o "$out/uifoundation_font_lookup.o"
+"$ld" "${link[@]}" "$out/uifoundation_font_lookup.o" "$binary" \
+    -o "$out/pears-uifoundation-font-lookup"
+bash "$root/scripts/verify-uifoundation-reexport.sh" "$binary" "$out/pears-uifoundation-font-lookup"
 printf 'Standalone responder fixture: %s/pears-responder\n' "$out"
+printf 'UIFoundation reexport fixture: %s/pears-uifoundation-font-lookup\n' "$out"

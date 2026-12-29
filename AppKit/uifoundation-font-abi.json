@@ -1,0 +1,16 @@
+[
+  {
+    "class": "NSFont",
+    "image": "/System/Library/PrivateFrameworks/UIFoundation.framework/Versions/A/UIFoundation",
+    "side": "+",
+    "selector": "systemFontOfSize:",
+    "types": "@24@0:8d16"
+  },
+  {
+    "class": "NSFont",
+    "image": "/System/Library/PrivateFrameworks/UIFoundation.framework/Versions/A/UIFoundation",
+    "side": "-",
+    "selector": "pointSize",
+    "types": "d16@0:8"
+  }
+]
