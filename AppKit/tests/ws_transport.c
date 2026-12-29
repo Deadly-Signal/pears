@@ -34,6 +34,7 @@ int ws_cbuf_create(ws_conn *c, int w, int h, ws_cbuf *out)
     assert(c == &fake_connection && w == 80 && h == 40);
     memset(out, 0, sizeof(*out));
     out->id = 23;
+    out->buf.fourcc = WS_FOURCC_ARGB8888;
     fake_pixels = (ws_surface){.w = w, .h = h, .stride = sizeof(pixel_bytes) / 40,
                                .px = pixel_bytes};
     out->buf.cpu = &fake_pixels;
@@ -69,6 +70,9 @@ int main(void)
     assert(ops && ops->connection_id(&transport) == 42);
     PearsSurface surface = {0};
     assert(pears_surface_create(&surface, ops, &transport, 42, 9, 80, 40) == 0);
+    PearsWSBitmap bitmap = {0};
+    assert(pears_ws_surface_bitmap(&surface, &bitmap) == 0);
+    assert(bitmap.pixels == pixel_bytes && bitmap.width == 80 && bitmap.height == 40);
     assert(pears_ws_surface_pixel(&surface, 79, 39) ==
            pixel_bytes + (size_t)39 * fake_pixels.stride + (size_t)79 * 4);
     assert(pears_ws_surface_pixel(&surface, 80, 0) == NULL);

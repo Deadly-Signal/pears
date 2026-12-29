@@ -27,6 +27,8 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$cc" "${compile[@]}" -c "$root/src/NSEvent.m" -o "$out/NSEvent.o"
 "$cc" "${compile[@]}" -c "$root/src/NSView.m" -o "$out/NSView.o"
 "$cc" "${compile[@]}" -c "$root/src/NSWindow.m" -o "$out/NSWindow.o"
+# The staged CoreGraphics geometry header contains an overflowing DBL_MAX literal.
+"$cc" "${compile[@]}" -Wno-error=literal-range -c "$root/src/NSGraphicsContext.m" -o "$out/NSGraphicsContext.o"
 "$cc" "${compile[@]}" -c "$root/src/NSApplication.m" -o "$out/NSApplication.o"
 "$cc" "${compile[@]}" -c "$root/src/window/window_events.m" -o "$out/window_events.o"
 "$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
@@ -46,13 +48,16 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
     -Wall -Wextra -Werror -I"$PEAROS_ROOT/third_party/pearOS-WindowServer/include" \
     -c "$root/src/window/ws_transport.c" -o "$out/ws_transport.o"
 "$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
+    -Wall -Wextra -Werror -I"$PEAROS_ROOT/third_party/pearOS-WindowServer/include" \
+    -c "$root/src/window/bitmap_draw.c" -o "$out/bitmap_draw.o"
+"$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
     -Wall -Wextra -Werror -I"$skylight/Headers" \
     -c "$root/src/window/skylight_backend.c" -o "$out/skylight_backend.o"
 "$ld" "${link[@]}" -dylib -install_name /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit \
     -compatibility_version 45.0.0 -current_version 2685.70.102 \
-    "$out/NSResponder.o" "$out/NSEvent.o" "$out/NSView.o" "$out/NSWindow.o" "$out/NSApplication.o" "$out/window_events.o" \
+    "$out/NSResponder.o" "$out/NSEvent.o" "$out/NSView.o" "$out/NSWindow.o" "$out/NSGraphicsContext.o" "$out/NSApplication.o" "$out/window_events.o" \
     "$out/window_backend.o" "$out/responder_transition.o" "$out/key_dispatch.o" "$out/event_router.o" "$out/window_transport.o" "$out/ws_window_backend.o" "$out/ws_transport.o" \
-    "$out/skylight_backend.o" "$skylight/SkyLight" -o "$binary"
+    "$out/bitmap_draw.o" "$out/skylight_backend.o" "$skylight/SkyLight" "$stage/usr/lib/libCoreGraphics.dylib" -o "$binary"
 "$cc" "${compile[@]}" -c "$root/tests/responder.m" -o "$out/responder.o"
 "$ld" "${link[@]}" "$out/responder.o" "$binary" \
     -o "$out/pears-responder"

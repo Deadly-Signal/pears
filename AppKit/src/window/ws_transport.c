@@ -161,26 +161,27 @@ const PearsTransportOps *pears_ws_transport_ops(void)
     return &ws_ops;
 }
 
-uint8_t *pears_ws_surface_pixel(PearsSurface *surface, unsigned x, unsigned y)
+int pears_ws_surface_bitmap(PearsSurface *surface, PearsWSBitmap *bitmap)
 {
-    if (!surface || surface->ops != &ws_ops || !surface->bound || !surface->buffer)
-        return NULL;
-
+    if (!surface || surface->ops != &ws_ops || !surface->bound || !surface->buffer || !bitmap)
+        return -1;
     WSBuffer *buffer = surface->buffer;
     ws_surface *pixels = buffer->cbuf.buf.cpu;
     if (!pixels || !pixels->px || pixels->w <= 0 || pixels->h <= 0 ||
-        x >= (unsigned)pixels->w || y >= (unsigned)pixels->h ||
-        pixels->stride < (size_t)pixels->w * 4)
-        return NULL;
+        buffer->cbuf.buf.fourcc != WS_FOURCC_ARGB8888 ||
+        pixels->stride < (size_t)pixels->w * 4 ||
+        (size_t)pixels->h > SIZE_MAX / pixels->stride ||
+        (pixels->map && pixels->stride * (size_t)pixels->h > pixels->maplen))
+        return -1;
+    *bitmap = (PearsWSBitmap){pixels->px, (size_t)pixels->w,
+                              (size_t)pixels->h, pixels->stride};
+    return 0;
+}
 
-    // Check both the row offset and pixel offset before pointer arithmetic.
-    if ((size_t)y > SIZE_MAX / pixels->stride)
+uint8_t *pears_ws_surface_pixel(PearsSurface *surface, unsigned x, unsigned y)
+{
+    PearsWSBitmap bitmap;
+    if (pears_ws_surface_bitmap(surface, &bitmap) || x >= bitmap.width || y >= bitmap.height)
         return NULL;
-    size_t row = (size_t)y * pixels->stride;
-    size_t column = (size_t)x * 4;
-    if (column > SIZE_MAX - row || row + column > SIZE_MAX - 4)
-        return NULL;
-    if (pixels->map && row + column + 4 > pixels->maplen)
-        return NULL;
-    return pixels->px + row + column;
+    return bitmap.pixels + (size_t)y * bitmap.stride + (size_t)x * 4;
 }

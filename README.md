@@ -43,6 +43,10 @@ services for pearOS, targeting x86-64.
 
 <!-- appkit-progress:end -->
 
+The partial window now has a provisional mapped-bitmap draw and flush path;
+host tests use fakes and live presentation remains unverified. See
+`AppKit/docs/overlay-first-window.md` for current limitations.
+
 The optional [ipsw](https://github.com/blacktop/ipsw) tool (MIT) is the
 preferred extractor and header-dump tool (slide-info, subcaches, ObjC symbols,
 Swift dumps, diffs). `scripts/extract-image.sh` and `scripts/dump-objc-headers.sh`

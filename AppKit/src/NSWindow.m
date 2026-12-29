@@ -2,12 +2,67 @@
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSView.h>
 #import <AppKit/NSEvent.h>
+#import <AppKit/NSGraphicsContext.h>
+#import <CoreGraphics/CGBitmapContext.h>
+#import <CoreGraphics/CGColorSpace.h>
 #include "window/window_backend.h"
 #include "window/ws_window_backend.h"
 #include "window/ws_transport.h"
 #include "window/responder_transition.h"
 #include "window/key_dispatch.h"
 #include "window/window_events.h"
+#include "window/bitmap_draw.h"
+
+@interface NSWindow (PearsDrawing)
+- (int)pearsFlushSurface;
+@end
+
+typedef struct {
+    __unsafe_unretained NSWindow *window;
+    __unsafe_unretained NSView *view;
+} PearsDrawContext;
+
+static void *create_bitmap_context(void *context, const PearsWSBitmap *bitmap)
+{
+    (void)context;
+    CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
+    if (!colorSpace)
+        return NULL;
+    CGContextRef graphics = CGBitmapContextCreate(bitmap->pixels, bitmap->width,
+        bitmap->height, 8, bitmap->stride, colorSpace,
+        kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
+    CGColorSpaceRelease(colorSpace);
+    return graphics;
+}
+static int draw_content(void *context, void *graphics)
+{
+    NSView *view = ((PearsDrawContext *)context)->view;
+    NSGraphicsContext *previous = [NSGraphicsContext currentContext];
+    NSGraphicsContext *current = [[NSGraphicsContext alloc] initWithCGContext:(CGContextRef)graphics];
+    [NSGraphicsContext setCurrentContext:current];
+    if ([NSGraphicsContext currentContext] != current)
+        return -1;
+    int result = 0;
+    @try {
+        [view drawRect:view.bounds];
+    } @catch (id exception) {
+        (void)exception;
+        result = -1;
+    } @finally {
+        [NSGraphicsContext setCurrentContext:previous];
+    }
+    return result;
+}
+static void destroy_bitmap_context(void *context, void *graphics)
+{
+    (void)context;
+    CGContextRelease((CGContextRef)graphics);
+}
+static int flush_window_surface(void *context)
+{
+    return [((PearsDrawContext *)context)->window pearsFlushSurface];
+}
+
 
 static void send_key_down(void *context, void *event)
 {
@@ -41,6 +96,8 @@ static int become_responder(void *context, void *responder)
     NSView *_contentView;
     __weak NSResponder *_firstResponder;
     BOOL _changingFirstResponder;
+    BOOL _displaying;
+    BOOL _closePending;
 }
 
 - (instancetype)initWithContentRect:(NSRect)rect
@@ -107,12 +164,41 @@ static int become_responder(void *context, void *responder)
 - (void)makeKeyAndOrderFront:(id)sender
 {
     (void)sender;
-    if (pears_window_order(&_window, 1) == 0)
+    [self display];
+    if (_window.window && pears_window_order(&_window, 1) == 0)
         (void)pears_transport_set_key(pears_ws_transport_ops(), &_transport,
                                       _window.connection, _window.window);
 }
+- (int)pearsFlushSurface { return pears_surface_flush(&_surface); }
+- (void)display
+{
+    if (_displaying || !_window.window || !_contentView)
+        return;
+    PearsWSBitmap bitmap;
+    if (pears_ws_surface_bitmap(&_surface, &bitmap) != 0)
+        return;
+    _displaying = YES;
+    const PearsBitmapDrawOps ops = {
+        create_bitmap_context, draw_content, destroy_bitmap_context, flush_window_surface
+    };
+    __attribute__((objc_precise_lifetime)) NSView *view = _contentView;
+    PearsDrawContext context = {self, view};
+    @try {
+        (void)pears_bitmap_draw(&bitmap, &ops, &context);
+    } @finally {
+        _displaying = NO;
+        if (_closePending) {
+            _closePending = NO;
+            [self close];
+        }
+    }
+}
 - (void)close
 {
+    if (_displaying) {
+        _closePending = YES;
+        return;
+    }
     if (_surface.ops && pears_surface_destroy(&_surface) != 0)
         return;
     if (_window.window && pears_window_destroy(&_window) == 0) {

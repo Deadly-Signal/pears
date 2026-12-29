@@ -158,5 +158,9 @@ events.
 The provider treats `ws_cbuf_release` as locally final even if its server
 request fails, because that function destroys local resources on error.
 These paths are cross-built and tested with fake `ws_client` calls, not a live
-server. The provider exposes checked addresses in the mapped BGRA buffer, but
-no graphics context uses those pixels and no view rendering is presented yet.
+server. `NSWindow display` now creates a CoreGraphics bitmap context over the
+checked mapped BGRA buffer, invokes the content view's `drawRect:`, releases
+the context and requests a surface flush. A fake-backed host test checks draw
+ordering, pixel mutation and failure handling; the Objective-C/CoreGraphics
+path is cross-built only. Subview drawing, coordinate transforms, invalidation
+and actual presentation remain unverified or unimplemented.

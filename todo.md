@@ -142,7 +142,9 @@
 - [x] Host-test same-connection transport lifecycle contract
 - [x] Add same-connection ws_client surface and event provider
 - [x] Host-test mapped surface pixel access and event routing
-- [ ] Connect mapped pixels to view rendering and presentation
+- [x] Add provisional content-view bitmap draw and flush path
+- [ ] Implement subview drawing and coordinate conversion
+- [ ] Verify bitmap presentation on the live server
 - [ ] Guest-test application loop and server event delivery
 - [ ] Integrate standalone responder behavior with a repo-owned window
 - [x] Exercise existing pearOS AppKit smoke in a guest as a baseline

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSView.h>
+#import <AppKit/NSWindow.h>
 #import <Foundation/NSArray.h>
 
 @implementation NSView {
@@ -38,11 +39,17 @@
     (void)dirtyRect;
 }
 
-// Until a graphics-context invalidation pipeline exists, display is synchronous
-// and asks the view to redraw its complete local coordinate bounds.
+// A window redraws the entire content tree; detached views have no context.
 - (void)display
 {
-    [self drawRect:_bounds];
+    NSView *root = self;
+    while (root.superview)
+        root = root.superview;
+    NSResponder *responder = root.nextResponder;
+    if ([responder isKindOfClass:[NSWindow class]])
+        [(NSWindow *)responder display];
+    else
+        [self drawRect:_bounds];
 }
 
 - (void)addSubview:(NSView *)view

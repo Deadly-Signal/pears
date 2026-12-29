@@ -19,6 +19,7 @@ typedef unsigned long NSBackingStoreType;
 @property (nonatomic, readonly) NSResponder *firstResponder;
 - (BOOL)makeFirstResponder:(NSResponder *)responder;
 - (void)sendEvent:(NSEvent *)event;
+- (void)display;
 - (void)makeKeyAndOrderFront:(id)sender;
 - (void)close;
 @end

@@ -48,9 +48,10 @@ dispatch is host-tested and `NSView display` has a cross-built callback
 fixture, but neither is connected to a server event stream or drawing surface.
 A host-tested `ws_client` provider uses the same connection for this
 framework's windows and surfaces. It has not been exercised against a live
-server. Host tests cover mapped pixel addressing and event routing; the
-provisional application loop is only cross-built. Graphics contexts, view
-rendering and presentation remain necessary.
+server. Host tests cover mapped pixel addressing, event routing and bitmap
+draw/flush sequencing. The CoreGraphics bridge and application loop are only
+cross-built; subview rendering, coordinate conversion and live presentation
+remain necessary.
 
 Build and stage replacements in a guest overlay first. The production
 install name will be `/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit`
