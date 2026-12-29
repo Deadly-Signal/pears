@@ -30,6 +30,7 @@ services for pearOS, targeting x86-64.
 | Tahoe AppKit collection literals | `██████████` 100% of 336 observed array and dictionary pointer vectors decoded |
 | Tahoe AppKit number literals | `██████████` 100% of 550 observed integer, double and float records decoded |
 | AppKit framework | [Milestone status and implementation plan](AppKit/docs/plan.md) |
+| AppKit source | 2,102 lines across implementation `.c`, `.h`, and `.m` files (tests excluded) |
 | Rust objc-list port | `██████████` ~95% (schema 9 JSONL, Objective-C/Swift decoders and byte-preserving metadata verified; Python remains the reference) |
 
 <!-- appkit-progress:start -->

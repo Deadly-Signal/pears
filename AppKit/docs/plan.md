@@ -12,7 +12,7 @@ target app needs them.
 | Milestone | Build order and acceptance |
 |---|---|
 | Project setup | Cross-link the test-only Objective-C dylib with staged PureDarwin libobjc/libSystem. Inspect architecture, install name, dependencies, and class export on the host. |
-| ABI and first window | Inventory exports, class and metaclass method types, ivar offsets, protocols, and dependencies for `NSApplication`, `NSResponder`, `NSWindow`, `NSView`, `NSEvent`, and `NSGraphicsContext`. Then load the versioned framework in pearOS and close the loop from application startup to drawing, click/key dispatch, and window close. |
+| ABI and first window | Inventory exports, class and metaclass method types, ivar offsets, protocols, and dependencies for `NSApplication`, `NSResponder`, `NSWindow`, `NSView`, `NSEvent`, `NSGraphicsContext`, and the initial `NSColor` slice. Then load the versioned framework in pearOS and close the loop from application startup to drawing, click/key dispatch, and window close. |
 | Controls and documents | Add `NSControl`/`NSButton`, menu and key routing, then text layout and editing through CoreText. Verify focus and accessibility, then document open/save, pasteboard, and drag/drop with guest fixtures. |
 | Compatibility | Add resources, nibs/archives, localization, image and appearance behavior needed by target apps. Run a fixture app, TextEdit, and a menu-heavy pearOS app; publish supported and missing ABI entries with the release. |
 
@@ -37,10 +37,11 @@ The partial framework includes initial `NSView` geometry, hierarchy and a
 provisional window drawing path; guest verification remains outstanding.
 The first `NSWindow` slice calls the open pearOS WindowServer client through
 a process-shared connection. It can request an undecorated, buffered server
-window and order or release it; the adapter has host-side fake-server tests. This is
-not yet an observed guest window, key-window implementation, renderer, desktop
-or Tahoe-compatible window. The current rectangle is passed directly to the
-server without Cocoa screen-coordinate or decoration conversion.
+window and order or release it; the adapter has host-side fake-server tests.
+It is not yet an observed guest window, key-window implementation, renderer,
+desktop or Tahoe-compatible window. Single-display screen-origin conversion
+maps Cocoa rectangles to the server convention; decorations and multi-display
+origins remain unsupported.
 First-responder transitions have host-tested decision logic. The provisional
 server focus, input loop and drawing surface have not been verified live.
 A host-tested `ws_client` provider uses the same connection for this
@@ -50,7 +51,8 @@ draw/flush sequencing. The CoreGraphics bridge and application loop are only
 cross-built. Subview traversal, flipped transforms and clipping have host fake
 tests; live presentation remains necessary.
 Mouse move/down/up/drag mapping and window-local y conversion also have
-host-tested slices, but live delivery and view hit testing are still absent.
+host-tested slices; live delivery remains unverified. View hit testing is
+implemented but needs a runtime hierarchy test.
 The `ipsw class-dump` Tahoe `NSView` output confirms `isFlipped` and the
 point/rect conversion API. `NSView convertPoint:toView:` and
 `convertPoint:fromView:` now map through frame/bounds and flipped orientations;
@@ -59,6 +61,12 @@ cross-built only. Rect conversion maps all four corners; subview hit testing
 walks front-to-back and window mouse-down captures the chosen receiver for
 subsequent drag/up events. Cross-window conversion, Objective-C runtime
 behavior, and live input remain unsupported or unverified.
+
+The initial `NSColor` slice provides calibrated RGB/white construction,
+immutable component access and solid fill/stroke context state, plus
+`NSRectFill`/`NSFrameRect`. It is cross-built and linked by a fixture. Dynamic
+appearance, color spaces, catalog colors, patterns, compositing variants and
+live drawing are not implemented.
 
 The `ipsw` Tahoe dump also confirms `NSWindow title` and `setTitle:`. The
 partial window stores a copied title string for ABI shape, but does not send

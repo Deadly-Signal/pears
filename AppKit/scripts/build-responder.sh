@@ -30,6 +30,7 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 # The staged CoreGraphics header has an overflowing DBL_MAX literal; keep it
 # from turning into a warning in our clean build without changing that dependency.
 "$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/NSGraphicsContext.m" -o "$out/NSGraphicsContext.o"
+"$cc" "${compile[@]}" -c "$root/src/NSColor.m" -o "$out/NSColor.o"
 "$cc" "${compile[@]}" -c "$root/src/NSApplication.m" -o "$out/NSApplication.o"
 "$cc" "${compile[@]}" -c "$root/src/window/window_events.m" -o "$out/window_events.o"
 "$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/window/view_render.m" -o "$out/view_render.o"
@@ -65,7 +66,7 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
     -c "$root/src/window/skylight_backend.c" -o "$out/skylight_backend.o"
 "$ld" "${link[@]}" -dylib -install_name /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit \
     -compatibility_version 45.0.0 -current_version 2685.70.102 \
-    "$out/NSResponder.o" "$out/NSEvent.o" "$out/NSView.o" "$out/NSWindow.o" "$out/NSGraphicsContext.o" "$out/NSApplication.o" "$out/window_events.o" \
+     "$out/NSResponder.o" "$out/NSEvent.o" "$out/NSView.o" "$out/NSWindow.o" "$out/NSGraphicsContext.o" "$out/NSColor.o" "$out/NSApplication.o" "$out/window_events.o" \
     "$out/window_backend.o" "$out/responder_transition.o" "$out/key_dispatch.o" "$out/event_router.o" "$out/window_transport.o" "$out/ws_window_backend.o" "$out/ws_transport.o" \
     "$out/event_geometry.o" "$out/window_geometry.o" "$out/bitmap_draw.o" "$out/view_draw.o" "$out/view_coordinates.o" "$out/view_render.o" "$out/skylight_backend.o" "$skylight/SkyLight" "$stage/usr/lib/libCoreGraphics.dylib" -o "$binary"
 "$cc" "${compile[@]}" -c "$root/tests/responder.m" -o "$out/responder.o"
@@ -77,4 +78,7 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$cc" "${compile[@]}" -c "$root/tests/nsview_coordinates.m" -o "$out/nsview_coordinates.o"
 "$ld" "${link[@]}" "$out/nsview_coordinates.o" "$binary" \
     -o "$out/pears-view-coordinates"
+"$cc" "${compile[@]}" -c "$root/tests/nscolor.m" -o "$out/nscolor.o"
+"$ld" "${link[@]}" "$out/nscolor.o" "$binary" \
+    -o "$out/pears-nscolor"
 printf 'Standalone responder fixture: %s/pears-responder\n' "$out"

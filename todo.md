@@ -149,6 +149,9 @@
 - [x] Add host-tested point transform kernel for views
 - [x] Implement single-display window origin conversion and subview hit testing
 - [x] Retain window titles for the selected ABI slice
+- [x] Add calibrated RGB/white NSColor and solid fill/stroke drawing slice
+- [x] Add NSColor to the first-window ABI metadata inventory
+- [x] Cross-build and link NSColor drawing fixture
 - [ ] Implement multi-display screen-coordinate conversion and title chrome
 - [ ] Host-test Objective-C NSView point-conversion hierarchy
 - [ ] Verify bitmap presentation on the live server

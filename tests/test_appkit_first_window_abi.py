@@ -17,7 +17,7 @@ IMAGE = os.getenv("OBJC_TEST_IMAGE")
 @unittest.skipUnless(CACHE and IMAGE and OBJC.exists() and ABI.exists(),
                      "requires release tools, OBJC_TEST_CACHE and OBJC_TEST_IMAGE")
 class FirstWindowAbiTests(unittest.TestCase):
-    def test_real_nswindow_types_and_six_classes(self):
+    def test_real_nswindow_types_and_seven_classes(self):
         # Keep generated Apple metadata outside the tracked repository tree.
         with tempfile.TemporaryDirectory() as directory:
             inventory = Path(directory) / "inventory.jsonl"
@@ -27,7 +27,7 @@ class FirstWindowAbiTests(unittest.TestCase):
         classes = result["classes"]
         self.assertEqual(set(classes), {
             "NSApplication", "NSResponder", "NSWindow", "NSView",
-            "NSEvent", "NSGraphicsContext",
+            "NSEvent", "NSGraphicsContext", "NSColor",
         })
         window = classes["NSWindow"]
         self.assertEqual(window["superclass"], "NSResponder")
