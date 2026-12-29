@@ -17,6 +17,11 @@ fusermount3 -u temp/mnt
 ```
 
 Notes:
+- If the daemonized mount disconnects, unmount it and run
+  `./temp/apfs-fuse/build/apfs-fuse -d 1 osfile/os.dmg temp/mnt` as a
+  supervised background process. In this environment that foreground process
+  stayed available through sequential generic and symbolic integration tests;
+  the cause of the earlier disconnections was not established.
 - Opening files through the apfs-fuse mount is slow (~5 s per `openat` for the
   large cache files), so avoid per-entry/per-byte reads over the mount. Copy the
   needed cache files locally, or extract in one process that reads tables in
@@ -330,9 +335,18 @@ same-type/base-class/same-shape target names are scanned as binary symbolic
 names, with a 4,096-byte bound. Payload bytes can include zeroes; marker 1 and
 2 context references receive a limited context-header check, not full
 descriptor validation or demangling. Unrecognized markers and truncated or
-unmapped scans retain explicit statuses. Generic pack-shape, value and
-conditional trailing records, generic arguments, anonymous and extension
+unmapped scans retain explicit statuses. When the generic header's type-pack
+flag is present, the reader decodes the trailing pack-shape header and records,
+preserving unknown kinds and reporting count, order and shape-class invariant
+violations. These describe argument layout, not concrete arguments. Generic
+value and conditional trailing records, generic arguments, anonymous and extension
 contexts, and runtime state remain undecoded.
+
+The pack-shape layout is based on Swift's published ABI and is tested with
+synthetic valid, unknown and malformed records; no positive Tahoe pack example
+has yet been validated. A scan of the extracted GroupActivities, ExtensionKit,
+NewsUI2 and NewsFeed nominal type lists found no flagged pack headers among
+direct generic descriptor references. This is not a cache-wide coverage claim.
 
 In build 25G229, `GroupActivities.GroupSession` at `0x7ffb13969be8` has one
 type parameter, one protocol requirement and two key arguments; borer verifies
@@ -481,5 +495,7 @@ and cache-backed tests took 38.63 s and 15,404 KiB on the same mount.
 The expanded generic-reference tests took 38.06 s and 15,636 KiB, and the
 ExtensionKit unified scan took 38.26 s and 15,720 KiB; that image has no
 verified nested generic category stub.
+With the supervised FUSE process, the updated generic suite passed in 38.24 s
+and 20,360 KiB; the symbolic suite passed in 77.51 s and 19,800 KiB.
 The AppKit unified scan with superclass resolution took 48.25 s and
 90,804 KiB on the same mount.

@@ -81,6 +81,66 @@ class GenericTests(unittest.TestCase):
                 self.assertEqual(result["requirements"][0]["subject_address"], hex(base - 4))
                 self.assertEqual(result["requirements"][0]["target_raw"], "0x12345679")
                 self.assertFalse(result["trailing_generic_metadata_decoded"])
+                self.assertIsNone(result["pack_shape"])
+
+    def test_pack_shape_records_and_unknowns(self):
+        memory, header, base = self.fixture()
+        struct.pack_into("<H", memory.data, header + 14, 1)
+        # One key type pack and one key pack requirement.
+        struct.pack_into("<I", memory.data, base, 0xa0)
+        start = base + 24
+        struct.pack_into("<HH", memory.data, start, 2, 1)
+        struct.pack_into("<HHHH", memory.data, start + 4, 0, 1, 0, 0)
+        struct.pack_into("<HHHH", memory.data, start + 12, 1, 3, 0, 7)
+        shape = generic_signature(memory, 0x20)["pack_shape"]
+        self.assertEqual((shape["pack_count"], shape["shape_class_count"],
+                          shape["expected_pack_count"]), (2, 1, 2))
+        self.assertEqual(shape["invariant_violations"], [])
+        self.assertEqual([r["kind"] for r in shape["records"]],
+                         ["metadata", "witness_table"])
+        self.assertEqual(shape["records"][1]["unused"], 7)
+        self.assertEqual(shape["records"][0]["invariant_violations"], [])
+        struct.pack_into("<H", memory.data, start + 12, 99)
+        record = generic_signature(memory, 0x20)["pack_shape"]["records"][1]
+        self.assertEqual((record["kind"], record["kind_raw"]), ("unknown", 99))
+
+    def test_pack_shape_invariants(self):
+        memory, header, base = self.fixture()
+        struct.pack_into("<H", memory.data, header + 14, 1)
+        start = base + 24
+        struct.pack_into("<HH", memory.data, start, 4, 1)
+        for i, record in enumerate(((1, 4, 0, 0), (1, 2, 1, 0),
+                                    (0, 5, 0, 0), (0, 3, 0, 0))):
+            struct.pack_into("<HHHH", memory.data, start + 4 + i * 8, *record)
+        shape = generic_signature(memory, 0x20)["pack_shape"]
+        self.assertIn("pack_count_mismatch", shape["invariant_violations"])
+        self.assertEqual(shape["records"][1]["invariant_violations"],
+                         ["shape_class_out_of_range", "index_out_of_order"])
+        self.assertIn("metadata_after_witness_table",
+                      shape["records"][2]["invariant_violations"])
+        self.assertIn("index_out_of_order", shape["records"][3]["invariant_violations"])
+
+    def test_pack_shape_zero_count_and_truncation(self):
+        memory, header, base = self.fixture()
+        struct.pack_into("<H", memory.data, header + 14, 1)
+        start = base + 24
+        struct.pack_into("<HH", memory.data, start, 0, 0)
+        shape = generic_signature(memory, 0x20)["pack_shape"]
+        self.assertEqual(shape["records"], [])
+        self.assertIn("pack_count_mismatch", shape["invariant_violations"])
+        for length in (start + 3, start + 4 + 7):
+            with self.subTest(length=length):
+                memory, header, base = self.fixture()
+                struct.pack_into("<H", memory.data, header + 14, 1)
+                struct.pack_into("<HH", memory.data, start, 1, 1)
+                del memory.data[length:]
+                with self.assertRaisesRegex(ValueError, "unmapped"):
+                    generic_signature(memory, 0x20)
+        memory, header, base = self.fixture()
+        struct.pack_into("<H", memory.data, header + 14, 1)
+        struct.pack_into("<HH", memory.data, start, 0xffff, 1)
+        with self.assertRaisesRegex(ValueError, "unmapped"):
+            generic_signature(memory, 0x20)
 
     def test_unknown_flags_non_generic_and_truncated(self):
         memory, header, base = self.fixture()
@@ -196,6 +256,8 @@ class GenericTests(unittest.TestCase):
         self.assertEqual((result["parameter_count"], result["requirement_count"],
                           result["key_argument_count"]), (1, 1, 2))
         self.assertEqual(result["parameters"][0]["kind"], "type")
+        self.assertEqual(result["header_flags"], "0x0")
+        self.assertIsNone(result["pack_shape"])
         self.assertTrue(result["parameters"][0]["key_argument"])
         self.assertEqual(result["requirements"][0]["kind"], "protocol")
         self.assertEqual(result["requirements"][0]["target_raw"], "0x2e579009")

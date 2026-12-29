@@ -111,11 +111,47 @@ def requirement_target(cache, field, kind, raw):
     return {"kind": "unknown"}
 
 
+def pack_shapes(cache, address, parameters, requirements):
+    """Read ABI pack shape records, preserving unknown kinds and unused words."""
+    count, classes = cache.unpack("<HH", address)
+    cache.read(address + 4, count * 8)
+    expected = sum(p["kind_raw"] == 1 and p["key_argument"] for p in parameters)
+    expected += sum(r["pack_requirement"] and r["key_argument"] for r in requirements)
+    violations = []
+    if count != expected:
+        violations.append("pack_count_mismatch")
+    records = []
+    last_indices = {}
+    seen_witness = False
+    for i in range(count):
+        record_address = address + 4 + i * 8
+        kind, index, shape, unused = cache.unpack("<HHHH", record_address)
+        issues = []
+        if shape >= classes:
+            issues.append("shape_class_out_of_range")
+        if kind == 0 and seen_witness:
+            issues.append("metadata_after_witness_table")
+        if kind == 1:
+            seen_witness = True
+        if kind in (0, 1):
+            if kind in last_indices and index < last_indices[kind]:
+                issues.append("index_out_of_order")
+            last_indices[kind] = index
+        records.append({"address": hex(record_address),
+                        "kind": {0: "metadata", 1: "witness_table"}.get(kind, "unknown"),
+                        "kind_raw": kind, "index": index, "shape_class": shape,
+                        "unused": unused, "invariant_violations": issues})
+    return {"address": hex(address), "pack_count": count,
+            "shape_class_count": classes, "expected_pack_count": expected,
+            "invariant_violations": violations, "records": records}
+
+
 def generic_signature(cache, address):
     """Decode nominal generic header, parameter bytes and requirement records.
 
     Raw union words are preserved alongside conservative target decoding.
-    Extra trailing pack/value metadata is not interpreted.
+    Pack shape records describe argument layout, not concrete arguments.
+    Other trailing metadata is not interpreted.
     """
     flags, = cache.unpack("<I", address)
     kind = flags & 0x1f
@@ -158,6 +194,9 @@ def generic_signature(cache, address):
             "target": requirement_target(cache, record + 8, req_flags & 0x1f,
                                          target_raw),
         })
+    pack_shape = (pack_shapes(cache, requirement_start + requirements * 12,
+                              param_records, req_records)
+                  if header_flags & 1 else None)
     return {
         "descriptor_address": hex(address), "header_address": hex(header),
         "instantiation_cache_address": hex(header + cache_rel) if cache_rel else None,
@@ -165,6 +204,7 @@ def generic_signature(cache, address):
         "parameter_count": params, "requirement_count": requirements,
         "key_argument_count": key_args, "header_flags": hex(header_flags),
         "parameters": param_records, "requirements": req_records,
+        "pack_shape": pack_shape,
         "trailing_generic_metadata_decoded": False,
     }
 

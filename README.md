@@ -42,6 +42,7 @@ python3 tools/objc-list/images.py <cache-main> [--index <number>]
 python3 tools/objc-list/metadata.py <cache-main> --image <extracted-image> --class <name>
 python3 tools/objc-list/categories.py <cache-main> --image <extracted-image> [--class <name>]
 python3 tools/objc-list/unified.py <cache-main> --image <extracted-image> > <output.jsonl>
+python3 tools/objc-list/swift_generic.py <cache-main> <descriptor-vm-address>
 ```
 
 ## Tests
