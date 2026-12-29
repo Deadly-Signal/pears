@@ -577,6 +577,30 @@ The exact-binary Finder name audit is 70 direct, 8 reexported, and 1 absent
 (`NSOutlineView`); Dock has no name overlap. No guest was booted, and import
 overlap is not runtime compatibility.
 
+### NSTableView and NSOutlineView state
+
+The exact artifact
+`AppKit/build/abi-pass-outline-final/AppKit.framework/Versions/C/AppKit` has
+SHA-256 `4db269972841fa718e9af7f29bcbfdfbbd163413a4cf7bf5bb3a22d6ecace0cd`.
+Tahoe declares `NSOutlineView : NSTableView`, with 28 subclass ivars from
+`_numberOfRows` at `0x4e0` through `_ovFlags` at `0x5d0`. The repository
+`ipsw` dump matches all 28 names and offsets. `NSTableView` begins its Tahoe
+storage at `0x258` and ends at subclass extent `0x4e0`; this implementation
+uses one opaque 648-byte reserve beginning at `0x251` to retain the same
+rounded base extent. It is not field-by-field NSTableView ABI parity.
+
+The implemented state covers table columns, data-source row counts, bounded
+selection, row height, outline-column/indentation settings, and item expansion
+bookkeeping. `ipsw`/schema-9 method checks match 23/23 selected NSTableView
+encodings and 23/24 NSOutlineView encodings (the extra is compiler-generated
+`.cxx_destruct`). The first-window slice remains 101/101, and Finder's static
+name audit is now 71 direct, 8 reexported, and 0 missing. Rizin inspection
+shows Tahoe `expandItem:` dispatching `expandItem:expandChildren:NO`; the
+local method uses that same forwarding shape. `rowForItem:` still returns -1,
+`itemAtRow:` returns nil, and outline expansion does not query a data source.
+The fixture cross-links only; table rendering, row views, editing,
+accessibility, drag/drop, and desktop runtime remain unverified/incomplete.
+
 The Tahoe extracted image UUID is `54773882-E518-35C0-83BE-78779C3D0940`.
 The surveyed pearOS stage image UUID is `4C4C4445-5555-3144-A160-098B690D322D`;
 its contents and UUID can change when that sibling project is rebuilt.

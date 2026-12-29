@@ -628,6 +628,31 @@
 - [x] Inspect Tahoe and repository openPanel factory with rizin
 - [x] Run host window tests and AppKit progress validation
 - [x] Update AppKit source LOC to 11,264
+- [x] Inspect Tahoe NSTableView and NSOutlineView inheritance with ipsw
+- [x] Inventory NSTableView and NSOutlineView ivar offsets
+- [x] Anchor NSTableView's rounded superclass extent at 0x4e0
+- [x] Preserve all 28 NSOutlineView ivar names and offsets
+- [x] Implement weak NSTableView data-source and delegate associations
+- [x] Implement table-column add, remove, and replacement state
+- [x] Implement data-source row-count reload behavior
+- [x] Implement bounded selected-row state and empty-selection policy
+- [x] Implement NSTableView row-height and background-color state
+- [x] Implement NSTableView user-interface layout-direction state
+- [x] Implement NSOutlineView outline-column state
+- [x] Implement NSOutlineView indentation and marker settings
+- [x] Implement NSOutlineView expansion-set bookkeeping
+- [x] Add NSOutlineView table/selection/expansion fixture
+- [x] Integrate table and outline sources into framework link
+- [x] Cross-build the outline-view fixture against AppKit
+- [x] Verify 23 NSTableView selected method encodings
+- [x] Verify 23 NSOutlineView encodings plus generated destructor
+- [x] Recheck all 101 first-window encodings
+- [x] Refresh Finder imports to 71 direct, 8 reexported, and 0 missing
+- [x] Inspect Tahoe expandItem dispatch with rizin
+- [x] Run host window checks and AppKit progress validation
+- [x] Document opaque table layout and missing row behavior
+- [x] Update AppKit source LOC to 11,732
+- [x] Update AppKit source LOC to 12,790
 - [x] Inspect Tahoe NSWorkspace public surface with ipsw
 - [x] Inspect Tahoe sharedWorkspace and openURL implementations with rizin
 - [x] Inspect Tahoe application URL lookup and file-label paths with rizin

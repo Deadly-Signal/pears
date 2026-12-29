@@ -329,6 +329,13 @@ state, but does not present the system open/save service: `runModal` cancels
 and sheet completion is immediate. URL security scopes, delegate validation,
 file coordination, and Finder-style panel UI remain absent.
 
+The `NSTableView`/`NSOutlineView` pass adds a base-size anchor, table column
+and selection state, and the outline subclass's 28 exact ivar names/offsets.
+The base table's 50 Tahoe ivars are represented by an opaque reserved span,
+not field-by-field parity. Reload can ask a basic row-count data source, but
+table/outline rows, cell views, expansion traversal, drawing, editing,
+accessibility, and drag/drop remain incomplete.
+
 ## Build and track from the repository root
 
 ```sh
