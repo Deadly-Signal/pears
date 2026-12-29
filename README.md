@@ -56,4 +56,5 @@ python3 tests/test_objc_metadata.py
 python3 tests/test_objc_categories.py
 python3 tests/test_objc_unified.py
 python3 tests/test_objc_stub.py
+python3 tests/test_swift_context.py
 ```

@@ -67,6 +67,14 @@ class StubTests(unittest.TestCase):
                 return self.unpack("<Q", address)[0]
         memory = Memory()
         self.assertEqual(descriptor_name(memory, 0x10)["qualified_name"], "Mod.Thing")
+        struct.pack_into("<Iii", memory.data, 0x1c0, 17 | 0x80, 0x180 - 0x1c4,
+                         0x240 - 0x1c8)
+        memory.data[0x240:0x246] = b"Outer\0"
+        struct.pack_into("<i", memory.data, 0x104, 0x1c0 - 0x104)
+        nested = descriptor_name(memory, 0x10)
+        self.assertEqual(nested["qualified_name"], "Mod.Outer.Thing")
+        self.assertTrue(nested["generic_context"])
+        struct.pack_into("<i", memory.data, 0x104, 0x180 - 0x104)
         alternate = bytes.fromhex(
             "488b05000000004885c0740331d2c3554889e5488d3500000000e8000000005dc3")
         memory.data[0x50:0x50 + len(alternate)] = alternate

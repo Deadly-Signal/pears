@@ -3,6 +3,7 @@
 """Conservative static Swift stub descriptor discovery for x86-64 caches."""
 
 import struct
+from swift_context import nominal_context
 
 
 def descriptor_name(cache, initializer):
@@ -40,20 +41,10 @@ def descriptor_name(cache, initializer):
             return None
         if descriptor + 12 + access_rel != accessor:
             return None
-        parent_slot = descriptor + 4
-        parent = parent_slot + (parent_rel & ~1)
-        if parent_rel & 1:
-            parent = cache.pointer(parent)
-        module_flags, module_parent, module_name = cache.unpack("<Iii", parent)
-        if module_flags & 0x1f or module_flags & 0xff00 or module_parent or not module_name:
-            return None
-        module = cache.string(parent + 8 + module_name)
-        name = cache.string(descriptor + 8 + name_rel)
-        if not module or not name:
-            return None
-        return {"qualified_name": module + "." + name,
-                "descriptor_address": hex(descriptor),
-                "accessor_address": hex(accessor),
-                "source": "swift_class_descriptor_x86_64_thunk"}
+        result = nominal_context(cache, descriptor)
+        result.update({"descriptor_address": hex(descriptor),
+                       "accessor_address": hex(accessor),
+                       "source": "swift_class_descriptor_x86_64_thunk"})
+        return result
     except (ValueError, OSError, OverflowError, struct.error):
         return None

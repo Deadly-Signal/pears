@@ -251,9 +251,14 @@ It does not replace `name`, since a source name does not establish the
 Objective-C runtime name. The current x86-64 reader recognizes a specific
 initializer tail-jump and two accessor instruction sequences, verifies the
 descriptor's accessor points back to that accessor, and requires a
-non-generic class with a module parent. It never executes code. Other thunk
-patterns, generic and nested contexts, and unsupported data are left unresolved;
-a missing `swift_type` is not proof that no descriptor exists.
+non-generic class. Its parent chain may contain named class, struct, or enum
+contexts followed by a module; indirect parents and cycles are handled.
+`contexts` records each nominal name, kind, address, and generic flag;
+`generic_context` indicates whether any context is generic. These are nominal
+names, not specialized type names, generic arguments, or runtime names. The
+stub's own generic descriptor, anonymous and extension contexts, other thunk
+patterns, and unsupported data remain unresolved. The decoder never executes
+code; a missing `swift_type` does not prove no descriptor exists.
 
 ExtensionKit in the same build provides a real `__objc_catlist2` example:
 the stub at `0x7ffb43b37a60` has marker `1` and initializer
@@ -289,6 +294,17 @@ extracted image but its descriptor name is available. Borer confirms that the
 SceneDelegate accessor at `0x7ffb0342d3b0` references descriptor
 `0x7ffb03e8d130`. Neither descriptor proves the runtime name when the class
 symbol is absent.
+
+Independent context-chain tests use real GroupActivities descriptors, not
+category stubs: `0x7ffb13969be8` names the generic class
+`GroupActivities.GroupSession`, and `0x7ffb13969c44` names its generic-context
+nested enum `GroupActivities.GroupSession.State`. The extracted image's
+descriptor symbols independently identify `GroupSessionCMn` and
+`GroupSessionC5StateOMn`. Borer confirms class descriptor flags `0x800000d0`,
+including the generic bit. The generic descriptor's trailing parameters and
+requirements are not decoded, and no concrete generic instantiation is inferred.
+Synthetic tests separately validate nested generic parents through the stub
+accessor path; no real nested category-stub example has yet been identified.
 
 Build 25G229 AppKit has 68 distinct category records, with one also in the
 non-lazy list. The image reports dyld category optimization, so these cached
@@ -370,6 +386,7 @@ python3 tests/test_objc_metadata.py
 python3 tests/test_objc_categories.py
 python3 tests/test_objc_unified.py
 python3 tests/test_objc_stub.py
+python3 tests/test_swift_context.py
 ```
 
 Objective-C tests use synthetic fixtures by default. To additionally check
@@ -379,6 +396,8 @@ For the ExtensionKit stub integration test, set `OBJC_TEST_CACHE` and
 `OBJC_TEST_STUB_IMAGE` to the cache and the extracted ExtensionKit image.
 Set `OBJC_TEST_GROUP_IMAGE` to the extracted GroupActivities image to test
 the second accessor form.
+The GroupActivities cache also validates nested and generic context decoding in
+`tests/test_swift_context.py` with the same environment variables.
 Set `OBJC_TEST_NEWS_IMAGE` to the extracted NewsUI2 image to test the runtime
 alias and a stub without an extracted class symbol.
 On the FUSE-mounted image, the synthetic-plus-integration suite took 41.55 s
@@ -403,5 +422,7 @@ Both real-image stub integration cases plus synthetic tests took 79.48 s and
 16,864 KiB peak RSS.
 The NewsUI2 alias integration and synthetic tests took 39.39 s and 43,008 KiB;
 the exploratory cache-wide stub scan took 46.62 s and 32,332 KiB.
+The synthetic and GroupActivities context tests took 38.06 s and 15,260 KiB,
+including cache opening on the FUSE mount.
 The AppKit unified scan with superclass resolution took 48.25 s and
 90,804 KiB on the same mount.
