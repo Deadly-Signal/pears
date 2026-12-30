@@ -1,14 +1,28 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSStatusItem.h>
+#import <AppKit/NSMenu.h>
+#import <AppKit/NSMenuItem.h>
+#import <AppKit/NSView.h>
 #import <Foundation/NSString.h>
+#import <Foundation/NSMapTable.h>
 #import <Foundation/NSValue.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 #import <math.h>
 
 static char PearsStatusItemTitleKey;
 static char PearsStatusItemEnabledKey;
-static char PearsStatusItemTargetKey;
 static char PearsStatusItemActionKey;
+static NSMapTable *PearsStatusItemTargets;
+
+static NSMapTable *PearsStatusItemTargetMap(void)
+{
+    @synchronized ([NSStatusItem class]) {
+        if (PearsStatusItemTargets == nil)
+            PearsStatusItemTargets = [NSMapTable weakToWeakObjectsMapTable];
+        return PearsStatusItemTargets;
+    }
+}
 
 @implementation NSStatusItem
 
@@ -46,12 +60,19 @@ static char PearsStatusItemActionKey;
 }
 - (id)target
 {
-    return objc_getAssociatedObject(self, &PearsStatusItemTargetKey);
+    @synchronized ([NSStatusItem class]) {
+        return [PearsStatusItemTargetMap() objectForKey:self];
+    }
 }
 - (void)setTarget:(id)value
 {
-    objc_setAssociatedObject(self, &PearsStatusItemTargetKey, value,
-                             OBJC_ASSOCIATION_ASSIGN);
+    @synchronized ([NSStatusItem class]) {
+        NSMapTable *targets = PearsStatusItemTargetMap();
+        if (value == nil)
+            [targets removeObjectForKey:self];
+        else
+            [targets setObject:value forKey:self];
+    }
 }
 - (SEL)action
 {
@@ -65,7 +86,42 @@ static char PearsStatusItemActionKey;
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
-// TODO: Integrate status-item visibility, button rendering, and menu tracking
-// with the window server and menu event system.
+- (void)popUpStatusItemMenu:(NSMenu *)menu
+{
+    if (menu == nil || !self.isEnabled || !self.isVisible)
+        return;
+
+    NSView *button = (NSView *)_fView;
+    NSRect frame = button == nil ? NSZeroRect : [button frame];
+    NSPoint anchor = NSMakePoint(NSMinX(frame), NSMaxY(frame));
+    NSMenuItem *initialItem = nil;
+    for (NSInteger index = 0; index < menu.numberOfItems; index++) {
+        NSMenuItem *candidate = [menu itemAtIndex:index];
+        if (candidate.enabled && !candidate.hidden && !candidate.separatorItem) {
+            initialItem = candidate;
+            break;
+        }
+    }
+    (void)[menu popUpMenuPositioningItem:initialItem atLocation:anchor
+                                  inView:button];
+}
+
+- (void)performClick:(id)sender
+{
+    if (!self.isEnabled || !self.isVisible)
+        return;
+
+    NSMenu *menu = self.menu;
+    if (menu != nil) {
+        [self popUpStatusItemMenu:menu];
+        return;
+    }
+
+    id target = self.target;
+    SEL action = self.action;
+    if (target != nil && action != NULL && [target respondsToSelector:action])
+        ((void (*)(id, SEL, id))objc_msgSend)(target, action,
+                                               sender ?: (id)self);
+}
 
 @end

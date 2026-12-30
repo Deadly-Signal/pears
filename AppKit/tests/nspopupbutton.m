@@ -1,10 +1,28 @@
 // SPDX-License-Identifier: MIT
-// Fixture covers menu-backed selection only. Native popup drawing, tracking,
-// keyboard navigation, item validation, and pulls-down presentation are unsupported.
+// Fixture covers menu-backed selection, navigation, and logical tracking.
 #import <AppKit/NSPopUpButton.h>
 #import <AppKit/NSMenu.h>
 #import <AppKit/NSMenuItem.h>
+#import <AppKit/NSEvent.h>
 #import <Foundation/NSArray.h>
+
+@interface PopupArrowEvent : NSEvent {
+    unsigned short _keyCode;
+}
+- (instancetype)initWithKeyCode:(unsigned short)keyCode;
+@end
+
+@implementation PopupArrowEvent
+- (instancetype)initWithKeyCode:(unsigned short)keyCode
+{
+    self = [super init];
+    if (self != nil)
+        _keyCode = keyCode;
+    return self;
+}
+- (NSEventType)type { return NSEventTypeKeyDown; }
+- (unsigned short)keyCode { return _keyCode; }
+@end
 
 int main(void)
 {
@@ -32,6 +50,42 @@ int main(void)
         ![popup.itemTitles isEqual:@[@"Only"]])
         return 3;
     [popup removeAllItems];
-    return popup.numberOfItems == 0 && popup.selectedItem == nil &&
-           [popup.title isEqualToString:@""] ? 0 : 4;
+    if (popup.numberOfItems != 0 || popup.selectedItem != nil ||
+        ![popup.title isEqualToString:@""])
+        return 4;
+
+    NSPopUpButton *navigation = [[NSPopUpButton alloc] initWithFrame:NSZeroRect];
+    [navigation addItemsWithTitles:@[@"First", @"Disabled", @"Hidden"]];
+    [navigation itemAtIndex:1].enabled = NO;
+    [navigation itemAtIndex:2].hidden = YES;
+    [navigation.menu addItem:[NSMenuItem separatorItem]];
+    [navigation addItemWithTitle:@"Last"];
+    [navigation moveDown:nil];
+    if (navigation.indexOfSelectedItem != 4 || [navigation itemAtIndex:0].state != 0 ||
+        navigation.selectedItem.state != 1)
+        return 5;
+    [navigation moveUp:nil];
+    if (navigation.indexOfSelectedItem != 0)
+        return 6;
+    PopupArrowEvent *down = [[PopupArrowEvent alloc] initWithKeyCode:125];
+    [navigation keyDown:down];
+    if (navigation.indexOfSelectedItem != 4)
+        return 7;
+    [navigation performClick:nil];
+    if (navigation.menu.highlightedItem != navigation.selectedItem)
+        return 8;
+    [navigation.menu cancelTracking];
+    navigation.enabled = NO;
+    [navigation performClick:nil];
+    if (navigation.menu.highlightedItem != nil)
+        return 9;
+    navigation.enabled = YES;
+    NSMenu *unavailable = [[NSMenu alloc] initWithTitle:@"Unavailable"];
+    NSMenuItem *onlyDisabled = [unavailable addItemWithTitle:@"Disabled"
+                                                       action:NULL
+                                                keyEquivalent:@""];
+    onlyDisabled.enabled = NO;
+    navigation.menu = unavailable;
+    [navigation performClick:nil];
+    return navigation.menu.highlightedItem == nil ? 0 : 10;
 }

@@ -157,5 +157,12 @@ enum {
 - (id)delegate;
 - (void)setDelegate:(id)delegate;
 - (void)orderOut:(id)sender;
+- (void)beginSheet:(NSWindow *)sheet completionHandler:(void (^)(NSInteger returnCode))handler;
+- (void)endSheet:(NSWindow *)sheet;
+- (void)endSheet:(NSWindow *)sheet returnCode:(NSInteger)returnCode;
+@property (nonatomic, readonly) NSWindow *attachedSheet;
+@property (nonatomic, readonly) NSWindow *sheetParent;
+@property (nonatomic, readonly, getter=isSheet) BOOL sheet;
+@property (nonatomic, readonly) NSArray *sheets;
 - (void)close;
 @end

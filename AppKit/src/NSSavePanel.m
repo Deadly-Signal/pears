@@ -2,6 +2,7 @@
 #import <AppKit/NSSavePanel.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSURL.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 
 static char PearsSaveContentTypeNamesKey;
@@ -20,6 +21,49 @@ static char PearsSaveShowsHiddenFilesKey;
 static char PearsSaveShowsTagFieldKey;
 static char PearsSaveTagNamesKey;
 static char PearsSaveIdentifierKey;
+
+static NSString *PearsSavePreferredExtension(id contentType)
+{
+    SEL selector = sel_registerName("preferredFilenameExtension");
+    if (contentType == nil || ![contentType respondsToSelector:selector])
+        return nil;
+    id (*send)(id, SEL) = (id (*)(id, SEL))objc_msgSend;
+    id extension = send(contentType, selector);
+    return [extension isKindOfClass:[NSString class]] &&
+            [extension length] > 0 ? extension : nil;
+}
+
+static id PearsSaveTypeForExtension(NSArray *types, NSString *extension)
+{
+    if (extension.length == 0)
+        return nil;
+    for (id type in types) {
+        NSString *candidate = PearsSavePreferredExtension(type);
+        if (candidate != nil &&
+            [candidate caseInsensitiveCompare:extension] == NSOrderedSame)
+            return type;
+    }
+    return nil;
+}
+
+static NSURL *PearsSaveURLByApplyingCurrentExtension(NSSavePanel *panel,
+                                                     NSURL *url)
+{
+    if (url == nil || !url.isFileURL || panel.allowsOtherFileTypes)
+        return url;
+    NSString *extension = panel.currentExtension;
+    if (extension.length == 0)
+        return url;
+
+    NSString *existing = url.pathExtension;
+    if ([existing caseInsensitiveCompare:extension] == NSOrderedSame)
+        return url;
+    if (PearsSaveTypeForExtension(panel.allowedContentTypes, existing) != nil)
+        return url;
+
+    NSURL *baseURL = existing.length == 0 ? url : [url URLByDeletingPathExtension];
+    return [baseURL URLByAppendingPathExtension:extension] ?: url;
+}
 
 static id PearsSaveGet(id object, const void *key)
 {
@@ -67,7 +111,17 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
 
 - (NSDictionary *)contentTypeNames { return PearsSaveGet(self, &PearsSaveContentTypeNamesKey); }
 - (void)setContentTypeNames:(NSDictionary *)value { PearsSaveSet(self, &PearsSaveContentTypeNamesKey, value, YES); }
-- (NSString *)currentExtension { return nil; }
+- (NSString *)currentExtension
+{
+    NSString *preferred = PearsSavePreferredExtension(self.currentContentType);
+    if (preferred != nil)
+        return preferred;
+    NSString *typedExtension =
+        [[NSURL fileURLWithPath:self.nameFieldStringValue ?: @""] pathExtension];
+    id matchingType = PearsSaveTypeForExtension(self.allowedContentTypes,
+                                                typedExtension);
+    return PearsSavePreferredExtension(matchingType);
+}
 - (id)advanceToRunPhaseIfNeededSemaphore { return _advanceToRunPhaseIfNeededSemaphore; }
 - (void)setAdvanceToRunPhaseIfNeededSemaphore:(id)value { _advanceToRunPhaseIfNeededSemaphore = value; }
 - (NSSize)lastReportedAccessorySize { return _lastReportedAccessorySize; }
@@ -85,7 +139,14 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
 - (NSSavePanel *)retainedSelf { return _retainedSelf; }
 - (void)setRetainedSelf:(NSSavePanel *)value { _retainedSelf = value; }
 - (NSURL *)finalURL { return _finalURL; }
-- (void)setFinalURL:(NSURL *)value { _finalURL = value; }
+- (void)setFinalURL:(NSURL *)value
+{
+    id matchingType = PearsSaveTypeForExtension(_allowedContentTypes,
+                                                value.pathExtension);
+    if (matchingType != nil)
+        _currentContentType = matchingType;
+    _finalURL = PearsSaveURLByApplyingCurrentExtension(self, value);
+}
 - (NSArray *)finalURLs { return _finalURLs; }
 - (void)setFinalURLs:(NSArray *)value { _finalURLs = [value copy] ?: @[]; }
 - (BOOL)observingBridge { return _observingBridge; }
@@ -116,7 +177,14 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
 - (NSURL *)directoryURL { return PearsSaveGet(self, &PearsSaveDirectoryURLKey); }
 - (void)setDirectoryURL:(NSURL *)value { PearsSaveSet(self, &PearsSaveDirectoryURLKey, value, YES); }
 - (NSArray *)allowedContentTypes { return _allowedContentTypes; }
-- (void)setAllowedContentTypes:(NSArray *)value { _allowedContentTypes = [value copy] ?: @[]; }
+- (void)setAllowedContentTypes:(NSArray *)value
+{
+    _allowedContentTypes = [value copy] ?: @[];
+    if (_currentContentType == nil ||
+        ![_allowedContentTypes containsObject:_currentContentType])
+        _currentContentType = [_allowedContentTypes count] == 0 ? nil :
+            [_allowedContentTypes objectAtIndex:0];
+}
 - (BOOL)allowsOtherFileTypes { return PearsSaveFlag(self, &PearsSaveAllowsOtherFileTypesKey); }
 - (void)setAllowsOtherFileTypes:(BOOL)value { PearsSaveSetFlag(self, &PearsSaveAllowsOtherFileTypesKey, value); }
 - (id)currentContentType { return _currentContentType; }
@@ -139,7 +207,18 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
 - (NSString *)nameFieldLabel { return PearsSaveGet(self, &PearsSaveNameFieldLabelKey); }
 - (void)setNameFieldLabel:(NSString *)value { PearsSaveSet(self, &PearsSaveNameFieldLabelKey, value, YES); }
 - (NSString *)nameFieldStringValue { return PearsSaveGet(self, &PearsSaveNameFieldStringKey); }
-- (void)setNameFieldStringValue:(NSString *)value { PearsSaveSet(self, &PearsSaveNameFieldStringKey, value, YES); }
+- (void)setNameFieldStringValue:(NSString *)value
+{
+    NSString *name = [value copy] ?: @"";
+    NSString *extension = [[NSURL fileURLWithPath:name] pathExtension];
+    id matchingType = PearsSaveTypeForExtension(_allowedContentTypes, extension);
+    if (matchingType != nil)
+        _currentContentType = matchingType;
+    else if (extension.length != 0 && !self.allowsOtherFileTypes &&
+             [_allowedContentTypes count] != 0)
+        _currentContentType = nil;
+    PearsSaveSet(self, &PearsSaveNameFieldStringKey, name, NO);
+}
 - (NSString *)message { return PearsSaveGet(self, &PearsSaveMessageKey); }
 - (void)setMessage:(NSString *)value { PearsSaveSet(self, &PearsSaveMessageKey, value, YES); }
 - (BOOL)showsHiddenFiles { return PearsSaveFlag(self, &PearsSaveShowsHiddenFilesKey); }

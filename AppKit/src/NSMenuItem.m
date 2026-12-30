@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSMenuItem.h>
 #import <AppKit/NSEvent.h>
+#import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
 #import <objc/runtime.h>
 
 static char PearsMenuItemRepresentedObjectKey;
 static char PearsMenuItemPresentationStateKey;
+static char PearsMenuItemAllowsHiddenKeyEquivalentKey;
 
 @interface PearsMenuItemPresentationState : NSObject
 @property (nonatomic) NSInteger indentationLevel;
@@ -68,6 +70,17 @@ static PearsMenuItemPresentationState *presentation_state(NSMenuItem *item,
 - (void)setKeyEquivalentModifierMask:(unsigned long long)mask
 {
     _keyEquivalentModifierMask = (unsigned char)((mask >> 16) & 0xff);
+}
+- (signed char)allowsKeyEquivalentWhenHidden
+{
+    NSNumber *allowed = objc_getAssociatedObject(
+        self, &PearsMenuItemAllowsHiddenKeyEquivalentKey);
+    return allowed == nil ? 0 : (signed char)allowed.boolValue;
+}
+- (void)setAllowsKeyEquivalentWhenHidden:(signed char)allowed
+{
+    objc_setAssociatedObject(self, &PearsMenuItemAllowsHiddenKeyEquivalentKey,
+                             @(allowed != 0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 - (SEL)action { return _action; }
 - (void)setAction:(SEL)action { _action = action; }

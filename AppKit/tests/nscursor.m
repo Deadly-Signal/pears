@@ -18,6 +18,30 @@ int main(void)
     [cursor push];
     if (NSCursor.currentCursor != cursor)
         return 3;
+    [NSCursor pop];
+    if (NSCursor.currentCursor != cursor)
+        return 4;
+
+    NSCursor *base = [NSCursor arrowCursor];
+    [base set];
+    [cursor push];
+    if (NSCursor.currentCursor != cursor)
+        return 5;
     [cursor pop];
+    if (NSCursor.currentCursor != base)
+        return 6;
+
+    [NSCursor pop];
+    if (NSCursor.currentCursor != base)
+        return 7;
+
+    [cursor push];
+    [cursor push];
+    [cursor pop];
+    if (NSCursor.currentCursor != cursor)
+        return 8;
+    [cursor pop];
+    if (NSCursor.currentCursor != base)
+        return 9;
     return 0;
 }

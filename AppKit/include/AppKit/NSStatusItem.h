@@ -70,5 +70,7 @@
 @property (nonatomic, getter=isEnabled) signed char enabled;
 @property (nonatomic, assign) id target;
 @property (nonatomic) SEL action;
+- (void)popUpStatusItemMenu:(NSMenu *)menu;
+- (void)performClick:(id)sender;
 
 @end

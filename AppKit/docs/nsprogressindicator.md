@@ -23,11 +23,35 @@ stop, determinate style changes, and destruction invalidate it. Drawing uses
 the existing AppKit graphics context for a clamped horizontal bar and a
 twelve-spoke indeterminate spinner. Incrementing compares against the remaining
 range before addition, so finite extreme deltas saturate without overflowing.
-`observedProgress` synchronization and Tahoe's threaded-animation preference
-remain TODOs.
+`observedProgress` observes `fractionCompleted` and `indeterminate` using a
+private context. Replacing or clearing the progress removes both observation
+registrations, and deallocation unregisters before releasing the progress. Each
+change clamps the fraction to `[0, 1]`, maps it to the indicator's `0...100`
+range, and follows the progress object's determinate state. The range is reset
+when a new progress object is attached, and callbacks from an old object are
+ignored. Tahoe's threaded-animation preference remains TODO.
+
+Tahoe's `setObservedProgress:` at `0x7ff8079d6bb8` registers observations for
+`fractionCompleted` and `indeterminate`, then removes them from the previous
+object. `_updateStateFromObservedProgress` at `0x7ff8079d6aa0` reads the
+progress's indeterminate state and fraction, sets the indicator's range to
+`0...100`, and multiplies the fraction by 100 before updating the value. These
+addresses were obtained with `ipsw class-dump` from the Tahoe cache and checked
+with Rizin on the extracted AppKit artifact identified above.
+
+Evidence inputs and captured outputs:
+
+| Artifact | SHA-256 |
+| --- | --- |
+| `temp/dyld-local/dyld_shared_cache_x86_64h` | `9683fb41ee1890a0b57abe1d3c15ed1fd54a983e13f7d48f5031457e6906b8b3` |
+| `temp/extracted/AppKit` | `398ca14c0d75f8f67709cc60a66d0a8d5ffe606e7d43bce6d453e334bbda3646` |
+| `temp/tahoe-nsprogressindicator-ipsw.txt` | `03e7ffb6c792fce21c92061d1cf76c56ae047aaf8efd3006b4fb6322a1e27487` |
+| `temp/rizin-nsprogress-set-observed.txt` | `8e907e9bb8cd627434b05af17c1a7765bdd32a5c126af181c0b0d3d289843dab` |
+| `temp/rizin-nsprogress-update-observed.txt` | `adc872c4b157bdab5630caa9cd17ef35002e3273f08368b7286fb315a4f2297d` |
 
 `AppKit/tests/nsprogressindicator.m` covers clamping, ordinary and extreme
-incrementing, style
-survival across start/stop, displayed-when-stopped, bezel, control size, and a
-zero-delay scheduling edge case. This fixture does not claim pixel-level
-reference equivalence.
+incrementing, style survival across start/stop, displayed-when-stopped, bezel,
+control size, a zero-delay scheduling edge case, observed-progress initial and
+live updates, replacement isolation, determinate/indeterminate transitions,
+and clearing observation. This fixture does not claim pixel-level reference
+equivalence.

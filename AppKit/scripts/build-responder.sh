@@ -48,6 +48,7 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$cc" "${compile[@]}" -c "$root/src/NSEvent.m" -o "$out/NSEvent.o"
 "$cc" "${compile[@]}" -c "$root/src/NSView.m" -o "$out/NSView.o"
 "$cc" "${compile[@]}" -c "$root/src/NSWindow.m" -o "$out/NSWindow.o"
+"$cc" "${compile[@]}" -c "$root/src/window/window_chrome.m" -o "$out/window_chrome.o"
 # The staged CoreGraphics header has an overflowing DBL_MAX literal; keep it
 # from turning into a warning in our clean build without changing that dependency.
 "$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/NSGraphicsContext.m" -o "$out/NSGraphicsContext.o"
@@ -120,6 +121,7 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/NSBezierPath.m" -o "$out/NSBezierPath.o"
 "$cc" "${compile[@]}" -c "$root/src/NSSlider.m" -o "$out/NSSlider.o"
 "$cc" "${compile[@]}" -c "$root/src/NSTextField.m" -o "$out/NSTextField.o"
+"$cc" "${compile[@]}" -c "$root/src/NSSearchField.m" -o "$out/NSSearchField.o"
 "$cc" "${compile[@]}" -c "$root/src/NSTextFieldInput.m" -o "$out/NSTextFieldInput.o"
 "$cc" "${compile[@]}" -c "$root/src/NSScrollView.m" -o "$out/NSScrollView.o"
 "$cc" "${compile[@]}" -c "$root/src/NSToolbar.m" -o "$out/NSToolbar.o"
@@ -180,8 +182,9 @@ framework_objects=(
     "$out/NSTableColumn.o" "$out/NSTabViewItem.o" "$out/NSImage.o"
     "$out/NSImageView.o" "$out/NSBox.o" "$out/NSColorSpace.o" "$out/NSColorWell.o"
     "$out/NSBezierPath.o" "$out/NSSlider.o" "$out/NSTextField.o"
+    "$out/NSSearchField.o"
     "$out/NSTextFieldInput.o" "$out/NSScrollView.o" "$out/NSToolbar.o"
-    "$out/window_events.o"
+    "$out/window_events.o" "$out/window_chrome.o"
 )
 "$ld" "${link[@]}" -dylib -install_name /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit \
     -compatibility_version 45.0.0 -current_version 2685.70.102 \
@@ -292,6 +295,10 @@ grep -Fq '_NSRectFillUsingOperation' <<< "$symbols"
 "$ld" "${link[@]}" "$out/nstextfield.o" "$binary" -o "$out/pears-nstextfield"
 "$objdump" --macho --dylibs-used "$out/pears-nstextfield" |
     grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
+"$cc" "${compile[@]}" -c "$root/tests/nssearchfield.m" -o "$out/nssearchfield.o"
+"$ld" "${link[@]}" "$out/nssearchfield.o" "$binary" -o "$out/pears-nssearchfield"
+"$objdump" --macho --dylibs-used "$out/pears-nssearchfield" |
+    grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
 "$cc" "${compile[@]}" -c "$root/tests/nsscrollview.m" -o "$out/nsscrollview.o"
 "$ld" "${link[@]}" "$out/nsscrollview.o" "$binary" -o "$out/pears-nsscrollview"
 "$objdump" --macho --dylibs-used "$out/pears-nsscrollview" |
@@ -389,6 +396,8 @@ grep -Fq '_NSRectFillUsingOperation' <<< "$symbols"
     grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
 "$cc" "${compile[@]}" -c "$root/tests/nsopenpanel.m" -o "$out/nsopenpanel.o"
 "$ld" "${link[@]}" "$out/nsopenpanel.o" "$binary" -o "$out/pears-nsopenpanel"
+"$cc" "${compile[@]}" -c "$root/tests/nssavepanel.m" -o "$out/nssavepanel.o"
+"$ld" "${link[@]}" "$out/nssavepanel.o" "$binary" -o "$out/pears-nssavepanel"
 "$objdump" --macho --dylibs-used "$out/pears-nsopenpanel" |
     grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
 "$cc" "${compile[@]}" -c "$root/tests/nsoutlineview.m" -o "$out/nsoutlineview.o"
@@ -440,6 +449,10 @@ grep -Fq '_NSRectFillUsingOperation' <<< "$symbols"
 "$cc" "${compile[@]}" -c "$root/tests/first-window.m" -o "$out/first-window.o"
 "$ld" "${link[@]}" "$out/first-window.o" "$out/identity.o" "$binary" \
     "$stage/usr/lib/libCoreGraphics.dylib" -o "$out/pears-first-window"
+"$cc" "${compile[@]}" -c "$root/tests/nswindow_sheet.m" -o "$out/nswindow_sheet.o"
+"$ld" "${link[@]}" "$out/nswindow_sheet.o" "$binary" -o "$out/pears-nswindow-sheet"
+"$objdump" --macho --dylibs-used "$out/pears-nswindow-sheet" |
+    grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
 "$objdump" --macho --dylibs-used "$out/pears-first-window" |
     grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
 printf 'Standalone responder fixture: %s/pears-responder\n' "$out"
@@ -459,6 +472,7 @@ printf 'Color-well fixture: %s/pears-nscolorwell\n' "$out"
 printf 'Bezier-path fixture: %s/pears-bezier-path\n' "$out"
 printf 'Slider fixture: %s/pears-nsslider\n' "$out"
 printf 'Text-field fixture: %s/pears-nstextfield\n' "$out"
+printf 'Search-field fixture: %s/pears-nssearchfield\n' "$out"
 printf 'Scroll-view fixture: %s/pears-nsscrollview\n' "$out"
 printf 'Pasteboard fixture: %s/pears-nspasteboard\n' "$out"
 printf 'Split-view item fixture: %s/pears-nssplitviewitem\n' "$out"
@@ -470,6 +484,8 @@ printf 'Text fixture: %s/pears-nstext\n' "$out"
 printf 'Workspace fixture: %s/pears-nsworkspace\n' "$out"
 printf 'Browser fixture: %s/pears-nsbrowser\n' "$out"
 printf 'Open-panel fixture: %s/pears-nsopenpanel\n' "$out"
+printf 'Save-panel fixture: %s/pears-nssavepanel\n' "$out"
+printf 'Window-sheet fixture: %s/pears-nswindow-sheet\n' "$out"
 printf 'Outline-view fixture: %s/pears-nsoutlineview\n' "$out"
 printf 'Clip-view fixture: %s/pears-nsclipview\n' "$out"
 printf 'Progress-indicator fixture: %s/pears-nsprogressindicator\n' "$out"

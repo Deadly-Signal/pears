@@ -128,6 +128,15 @@ int main(void)
     [menu performActionForItemAtIndex:1];
     if (actionCount != 0)
         return 17;
+    open.allowsKeyEquivalentWhenHidden = 1;
+    [menu performActionForItemAtIndex:1];
+    if (!open.allowsKeyEquivalentWhenHidden || actionCount != 0 ||
+        ![menu performKeyEquivalent:@"o"] || actionCount != 1)
+        return 27;
+    open.allowsKeyEquivalentWhenHidden = 0;
+    if (open.allowsKeyEquivalentWhenHidden ||
+        [menu performKeyEquivalent:@"o"] || actionCount != 1)
+        return 28;
     open.hidden = NO;
     open.alternate = YES;
     open.indentationLevel = 3;
@@ -142,8 +151,8 @@ int main(void)
         return 19;
 
     [menu performActionForItemAtIndex:1];
-    if (actionCount != 1 || ![menu performKeyEquivalent:@"o"] ||
-        actionCount != 2 || [menu performKeyEquivalent:@"missing"])
+    if (actionCount != 2 || ![menu performKeyEquivalent:@"o"] ||
+        actionCount != 3 || [menu performKeyEquivalent:@"missing"])
         return 5;
 
     open.keyEquivalentModifierMask = NSEventModifierFlagCommand |
@@ -155,19 +164,19 @@ int main(void)
     keyEvent.type = NSEventTypeKeyDown;
     keyEvent.charactersIgnoringModifiers = @"o";
     keyEvent.modifierFlags = NSEventModifierFlagCommand;
-    if ([menu performKeyEquivalent:keyEvent] || actionCount != 2)
+    if ([menu performKeyEquivalent:keyEvent] || actionCount != 3)
         return 9;
     keyEvent.modifierFlags |= NSEventModifierFlagShift;
-    if (![menu performKeyEquivalent:keyEvent] || actionCount != 3)
+    if (![menu performKeyEquivalent:keyEvent] || actionCount != 4)
         return 10;
     keyEvent.type = NSEventTypeKeyUp;
-    if ([menu performKeyEquivalent:keyEvent] || actionCount != 3)
+    if ([menu performKeyEquivalent:keyEvent] || actionCount != 4)
         return 11;
 
     keyEvent.type = NSEventTypeKeyDown;
     keyEvent.charactersIgnoringModifiers = @"x";
     delegate->keyTarget = target;
-    if (![menu performKeyEquivalent:keyEvent] || actionCount != 4)
+    if (![menu performKeyEquivalent:keyEvent] || actionCount != 5)
         return 13;
     open.tag = 99;
     [menu update];
@@ -187,7 +196,7 @@ int main(void)
         ![open.keyEquivalent isEqualToString:@"O"])
         return 2;
     [menu performActionForItemAtIndex:1];
-    if (actionCount != 4)
+    if (actionCount != 5)
         return 7;
 
     open.enabled = YES;

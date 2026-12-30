@@ -1,9 +1,38 @@
 // SPDX-License-Identifier: MIT
-// Cross-link NSAlert state and button construction; no modal UI is asserted.
+// Exercise NSAlert button responses through a lightweight sheet host.
 #import <AppKit/NSAlert.h>
 #import <AppKit/NSButton.h>
+#import <AppKit/NSWindow.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSAttributedString.h>
+
+@interface AlertSheetWindow : NSWindow {
+    NSWindow *_sheet;
+    void (^_sheetCompletion)(NSInteger);
+}
+@property (readonly) NSWindow *testSheet;
+- (void)beginSheet:(NSWindow *)sheet completionHandler:(void (^)(NSInteger))handler;
+- (void)endSheet:(NSWindow *)sheet returnCode:(NSInteger)returnCode;
+@end
+
+@implementation AlertSheetWindow
+- (NSWindow *)testSheet { return _sheet; }
+- (void)beginSheet:(NSWindow *)sheet completionHandler:(void (^)(NSInteger))handler
+{
+    _sheet = sheet;
+    _sheetCompletion = [handler copy];
+}
+- (void)endSheet:(NSWindow *)sheet returnCode:(NSInteger)returnCode
+{
+    if (sheet != _sheet)
+        return;
+    _sheet = nil;
+    void (^completion)(NSInteger) = _sheetCompletion;
+    _sheetCompletion = nil;
+    if (completion != nil)
+        completion(returnCode);
+}
+@end
 
 int main(void)
 {
@@ -18,13 +47,25 @@ int main(void)
     alert.attributedMessageText = styled;
     NSButton *cancel = [alert addButtonWithTitle:@"Cancel"];
     NSButton *confirm = [alert addButtonWithTitle:@"Replace"];
+    NSButton *other = [alert addButtonWithTitle:@"Keep Both"];
+    NSButton *tooMany = [alert addButtonWithTitle:@"Extra"];
     alert.showsSuppressionButton = YES;
     NSAlert *factory = [NSAlert alertWithMessageText:@"Ready"
                                        defaultButton:@"OK"
                                      alternateButton:nil
                                          otherButton:nil
                         informativeTextWithFormat:@"Count %d", 3];
-    return alert.buttons.count == 2 && cancel != nil && confirm != nil &&
+    AlertSheetWindow *parent = [[AlertSheetWindow alloc]
+        initWithContentRect:NSZeroRect styleMask:0 backing:2 defer:NO];
+    __block long long response = -1;
+    [alert beginSheetModalForWindow:parent
+                  completionHandler:^(long long value) { response = value; }];
+    BOOL sheetWasCreated = parent.testSheet == alert.window;
+    [confirm performClick:nil];
+    return alert.buttons.count == 3 && cancel != nil && confirm != nil &&
+           other != nil && tooMany == nil && sheetWasCreated &&
+           response == NSAlertSecondButtonReturn &&
+           [alert runModal] == NSAlertSecondButtonReturn &&
            [alert.messageText isEqualToString:@"Replace file?"] &&
            [alert.informativeText isEqualToString:@"This cannot be undone."] &&
            [alert.attributedMessageText.string isEqualToString:@"Replace file?"] &&

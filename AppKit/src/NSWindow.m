@@ -7,6 +7,7 @@
 #import <AppKit/NSApplication.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSArray.h>
+#import <Foundation/NSMutableArray.h>
 #import <CoreGraphics/CGBitmapContext.h>
 #import <CoreGraphics/CGColorSpace.h>
 #import <objc/runtime.h>
@@ -22,6 +23,7 @@
 #include "window/window_events.h"
 #include "window/bitmap_draw.h"
 #include "window/view_render.h"
+#include "window/window_chrome.h"
 #include "window/event_geometry.h"
 #include "window/window_geometry.h"
 
@@ -65,6 +67,33 @@ typedef struct {
 @end
 
 static char pearsNSWindowStateKey;
+static char pearsNSWindowSheetsKey;
+static char pearsNSWindowSheetParentKey;
+static char pearsNSWindowSheetCompletionKey;
+
+@interface PearsWindowSheetParent : NSObject
+@property (nonatomic, weak) NSWindow *window;
+@end
+@implementation PearsWindowSheetParent
+@end
+
+static NSWindow *sheet_parent(NSWindow *sheet)
+{
+    PearsWindowSheetParent *parent = objc_getAssociatedObject(sheet,
+                                                               &pearsNSWindowSheetParentKey);
+    return parent.window;
+}
+
+static NSMutableArray *mutable_sheets(NSWindow *window, BOOL create)
+{
+    NSMutableArray *sheets = objc_getAssociatedObject(window, &pearsNSWindowSheetsKey);
+    if (!sheets && create) {
+        sheets = [[NSMutableArray alloc] init];
+        objc_setAssociatedObject(window, &pearsNSWindowSheetsKey, sheets,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return sheets;
+}
 
 static PearsNSWindowState *window_state(NSWindow *window)
 {
@@ -112,6 +141,11 @@ static int draw_content(void *context, void *graphics)
     int result = 0;
     @try {
         result = pears_render_view_tree(view, (CGContextRef)graphics);
+        if (result == 0) {
+            NSRect bounds = view.bounds;
+            result = pears_draw_window_chrome(((PearsDrawContext *)context)->window,
+                (CGContextRef)graphics, bounds.size.width, bounds.size.height);
+        }
     } @catch (id exception) {
         (void)exception;
         result = -1;
@@ -570,6 +604,48 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
     _wFlags.visible = _window.visible ? 1 : 0;
     [self resignKeyWindow];
     [self resignMainWindow];
+}
+- (NSArray<NSWindow *> *)sheets
+{
+    return [mutable_sheets(self, NO) copy] ?: @[];
+}
+- (NSWindow *)attachedSheet { return self.sheets.lastObject; }
+- (NSWindow *)sheetParent { return sheet_parent(self); }
+- (BOOL)isSheet { return self.sheetParent != nil; }
+- (void)beginSheet:(NSWindow *)sheet completionHandler:(void (^)(NSInteger))handler
+{
+    if (!sheet || sheet == self || sheet.sheetParent)
+        return;
+    NSMutableArray *children = mutable_sheets(self, YES);
+    if ([children containsObject:sheet])
+        return;
+    [children addObject:sheet];
+    PearsWindowSheetParent *parent = [[PearsWindowSheetParent alloc] init];
+    parent.window = self;
+    objc_setAssociatedObject(sheet, &pearsNSWindowSheetParentKey, parent,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(sheet, &pearsNSWindowSheetCompletionKey,
+                             [handler copy], OBJC_ASSOCIATION_COPY_NONATOMIC);
+    [sheet makeKeyAndOrderFront:nil];
+}
+- (void)endSheet:(NSWindow *)sheet
+{
+    [self endSheet:sheet returnCode:-1000];
+}
+- (void)endSheet:(NSWindow *)sheet returnCode:(NSInteger)returnCode
+{
+    if (!sheet || sheet_parent(sheet) != self)
+        return;
+    [sheet orderOut:nil];
+    [mutable_sheets(self, NO) removeObjectIdenticalTo:sheet];
+    objc_setAssociatedObject(sheet, &pearsNSWindowSheetParentKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    void (^completion)(NSInteger) = objc_getAssociatedObject(
+        sheet, &pearsNSWindowSheetCompletionKey);
+    objc_setAssociatedObject(sheet, &pearsNSWindowSheetCompletionKey, nil,
+                             OBJC_ASSOCIATION_COPY_NONATOMIC);
+    if (completion)
+        completion(returnCode);
 }
 - (void)performClose:(id)sender
 {

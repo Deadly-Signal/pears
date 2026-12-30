@@ -25,6 +25,7 @@
 + (instancetype)openHandCursor;
 + (instancetype)closedHandCursor;
 + (instancetype)currentCursor;
++ (void)pop;
 @property (class, nonatomic, readonly) NSCursor *currentCursor;
 
 - (instancetype)initWithImage:(NSImage *)image hotSpot:(NSPoint)spot;

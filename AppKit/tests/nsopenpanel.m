@@ -16,18 +16,43 @@ int main(void)
     panel.canResolveUbiquitousConflicts = YES;
     panel.canDownloadUbiquitousContents = YES;
     panel.accessoryViewDisclosed = YES;
-    panel.finalURLs = @[[NSURL fileURLWithPath:@"/Users/example/one.txt"],
+    panel.finalURLs = @[[NSURL fileURLWithPath:@"/Users/example/../example/one.txt"],
                         [NSURL fileURLWithPath:@"/Users/example/two.txt"]];
     if (!panel.canChooseDirectories || !panel.allowsMultipleSelection ||
         panel.canChooseFiles || !panel.canResolveUbiquitousConflicts ||
-        !panel.canDownloadUbiquitousContents || !panel.isAccessoryViewDisclosed ||
-        panel.URLs.count != 2 || panel.filenames.count != 2)
+        !panel.canDownloadUbiquitousContents || !panel.isAccessoryViewDisclosed)
         return 2;
+
+    panel.canChooseFiles = YES;
+    panel.canChooseDirectories = NO;
+    panel.allowsMultipleSelection = NO;
+    panel.allowedContentTypes = @[@"txt"];
+    if (panel.URLs.count != 1 || panel.filenames.count != 1 ||
+        ![[[panel.URLs objectAtIndex:0] path] isEqualToString:@"/Users/example/one.txt"])
+        return 3;
+
+    panel.allowsMultipleSelection = YES;
+    panel.finalURLs = @[[NSURL fileURLWithPath:@"/Users/example/one.txt"],
+                        [NSURL fileURLWithPath:@"/Users/example/two.pdf"]];
+    if (panel.URLs.count != 1 || panel.filenames.count != 1)
+        return 4;
+
+    panel.canChooseFiles = NO;
+    panel.canChooseDirectories = YES;
+    panel.finalURLs = @[[NSURL fileURLWithPath:@"/" isDirectory:YES],
+                        [NSURL fileURLWithPath:@"/Users/example/one.txt"]];
+    if (panel.URLs.count != 1 ||
+        ![[[panel.URLs objectAtIndex:0] path] isEqualToString:@"/"])
+        return 5;
+
+    panel.canChooseDirectories = NO;
+    if (panel.URLs.count != 0)
+        return 6;
 
     panel.allowedContentTypes = @[];
     panel.tagNames = @[@"Review"];
     panel.title = @"Choose a document";
     return panel.allowedContentTypes.count == 0 &&
         [panel.tagNames.firstObject isEqualToString:@"Review"] &&
-        [panel.title isEqualToString:@"Choose a document"] ? 0 : 3;
+        [panel.title isEqualToString:@"Choose a document"] ? 0 : 7;
 }

@@ -2,6 +2,7 @@
 #import <AppKit/NSPopUpButton.h>
 #import <AppKit/NSMenu.h>
 #import <AppKit/NSMenuItem.h>
+#import <AppKit/NSEvent.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSNumber.h>
@@ -9,6 +10,30 @@
 
 static char MenuKey, SelectedItemKey, PullsDownKey, AutoenablesKey;
 static char PreferredEdgeKey, UsesItemKey, AltersStateKey;
+
+static BOOL NSPopUpButtonCanSelectItem(NSPopUpButton *button, NSInteger index)
+{
+    if (index < 0 || index >= button.numberOfItems)
+        return NO;
+    NSMenuItem *item = [button itemAtIndex:index];
+    return item != nil && item.isEnabled && !item.isHidden && !item.isSeparatorItem;
+}
+
+static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger direction)
+{
+    NSInteger count = button.numberOfItems;
+    if (count <= 0 || (direction != -1 && direction != 1))
+        return;
+    NSInteger index = button.indexOfSelectedItem;
+    if (index < 0)
+        index = direction > 0 ? -1 : count;
+    for (index += direction; index >= 0 && index < count; index += direction) {
+        if (NSPopUpButtonCanSelectItem(button, index)) {
+            [button selectItemAtIndex:index];
+            return;
+        }
+    }
+}
 
 @implementation NSPopUpButton
 
@@ -106,7 +131,12 @@ static char PreferredEdgeKey, UsesItemKey, AltersStateKey;
 - (void)selectItem:(NSMenuItem *)item
 {
     if ([self.menu indexOfItem:item] < 0) return;
+    NSMenuItem *previous = self.selectedItem;
+    if (self.altersStateOfSelectedItem && previous != item)
+        previous.state = 0;
     objc_setAssociatedObject(self, &SelectedItemKey, item, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (self.altersStateOfSelectedItem)
+        item.state = 1;
     [self synchronizeTitleAndSelectedItem];
 }
 - (void)selectItemAtIndex:(NSInteger)index { [self selectItem:[self itemAtIndex:index]]; }
@@ -145,6 +175,55 @@ static char PreferredEdgeKey, UsesItemKey, AltersStateKey;
 { return [objc_getAssociatedObject(self, &PreferredEdgeKey) unsignedLongLongValue]; }
 - (void)setPreferredEdge:(unsigned long long)value
 { objc_setAssociatedObject(self, &PreferredEdgeKey, @(value), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
-- (void)moveUp:(id)sender { (void)sender; [self selectItemAtIndex:self.indexOfSelectedItem - 1]; }
-- (void)moveDown:(id)sender { (void)sender; [self selectItemAtIndex:self.indexOfSelectedItem + 1]; }
+- (void)moveUp:(id)sender
+{
+    (void)sender;
+    NSPopUpButtonMoveSelection(self, -1);
+}
+- (void)moveDown:(id)sender
+{
+    (void)sender;
+    NSPopUpButtonMoveSelection(self, 1);
+}
+
+- (void)keyDown:(NSEvent *)event
+{
+    if (!self.isEnabled || event.type != NSEventTypeKeyDown) {
+        [super keyDown:event];
+        return;
+    }
+    if (event.keyCode == 126) {
+        [self moveUp:event];
+        return;
+    }
+    if (event.keyCode == 125) {
+        [self moveDown:event];
+        return;
+    }
+    [super keyDown:event];
+}
+
+- (void)performClick:(id)sender
+{
+    (void)sender;
+    if (!self.isEnabled || self.menu.numberOfItems == 0)
+        return;
+
+    NSMenuItem *initialItem = self.selectedItem;
+    NSInteger initialIndex = [self.menu indexOfItem:initialItem];
+    if (!NSPopUpButtonCanSelectItem(self, initialIndex)) {
+        initialItem = nil;
+        for (NSInteger index = 0; index < self.numberOfItems; index++) {
+            if (NSPopUpButtonCanSelectItem(self, index)) {
+                initialItem = [self itemAtIndex:index];
+                break;
+            }
+        }
+    }
+    if (initialItem == nil)
+        return;
+    (void)[self.menu popUpMenuPositioningItem:initialItem
+                                  atLocation:self.bounds.origin
+                                      inView:self];
+}
 @end

@@ -3,6 +3,9 @@
 #import <AppKit/NSColor.h>
 #import <AppKit/NSGraphicsContext.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSString.h>
+#import <Foundation/NSProgress.h>
+#import <Foundation/NSKeyValueObserving.h>
 #import <Foundation/NSRunLoop.h>
 #import <Foundation/NSTimer.h>
 
@@ -14,6 +17,7 @@ static char NSProgressIndicatorPhaseKey;
 static char NSProgressIndicatorControlSizeKey;
 static char NSProgressIndicatorRoundColorKey;
 static char NSProgressIndicatorStyleKey;
+static char NSProgressIndicatorObservedProgressContext;
 
 static NSTimer *NSProgressIndicatorTimer(NSProgressIndicator *indicator)
 {
@@ -34,10 +38,37 @@ static double NSProgressIndicatorPhase(NSProgressIndicator *indicator)
     return phase == nil ? 0.0 : phase.doubleValue;
 }
 
+static void NSProgressIndicatorUpdateObservedProgress(
+    NSProgressIndicator *indicator)
+{
+    NSProgress *progress = indicator.observedProgress;
+    if (progress == nil)
+        return;
+
+    double fraction = progress.fractionCompleted;
+    if (!isfinite(fraction))
+        fraction = 0.0;
+    fraction = fmin(1.0, fmax(0.0, fraction));
+
+    indicator.indeterminate = progress.indeterminate;
+    indicator.minValue = 0.0;
+    indicator.maxValue = 100.0;
+    indicator.doubleValue = fraction * 100.0;
+}
+
 @implementation NSProgressIndicator
 
 - (void)dealloc
 {
+    NSProgress *progress = _observedProgress;
+    if (progress != nil) {
+        [progress removeObserver:self
+                      forKeyPath:@"fractionCompleted"
+                         context:&NSProgressIndicatorObservedProgressContext];
+        [progress removeObserver:self
+                      forKeyPath:@"indeterminate"
+                         context:&NSProgressIndicatorObservedProgressContext];
+    }
     [NSProgressIndicatorTimer(self) invalidate];
 }
 
@@ -274,8 +305,49 @@ static double NSProgressIndicatorPhase(NSProgressIndicator *indicator)
 {
     if (_observedProgress == progress)
         return;
+
+    NSProgress *previousProgress = _observedProgress;
+    if (previousProgress != nil) {
+        [previousProgress removeObserver:self
+                              forKeyPath:@"fractionCompleted"
+                                 context:&NSProgressIndicatorObservedProgressContext];
+        [previousProgress removeObserver:self
+                              forKeyPath:@"indeterminate"
+                                 context:&NSProgressIndicatorObservedProgressContext];
+    }
+
     _observedProgress = progress;
-    // TODO: Observe NSProgress fractionCompleted and synchronize range/value.
+    if (progress == nil)
+        return;
+
+    [progress addObserver:self
+               forKeyPath:@"fractionCompleted"
+                  options:NSKeyValueObservingOptionNew
+                  context:&NSProgressIndicatorObservedProgressContext];
+    [progress addObserver:self
+               forKeyPath:@"indeterminate"
+                  options:NSKeyValueObservingOptionNew
+                  context:&NSProgressIndicatorObservedProgressContext];
+    NSProgressIndicatorUpdateObservedProgress(self);
+}
+
+- (void)observeValueForKeyPath:(NSString *)keyPath
+                      ofObject:(id)object
+                        change:(NSDictionary *)change
+                       context:(void *)context
+{
+    (void)change;
+    if (context == &NSProgressIndicatorObservedProgressContext &&
+        object == _observedProgress &&
+        ([keyPath isEqualToString:@"fractionCompleted"] ||
+         [keyPath isEqualToString:@"indeterminate"])) {
+        NSProgressIndicatorUpdateObservedProgress(self);
+        return;
+    }
+    [super observeValueForKeyPath:keyPath
+                         ofObject:object
+                           change:change
+                          context:context];
 }
 
 - (NSFont *)font { return _font; }

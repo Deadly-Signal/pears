@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Determinate state and basic animation-state fixture; rendering is not asserted.
 #import <AppKit/NSProgressIndicator.h>
+#import <Foundation/NSProgress.h>
 #include <float.h>
 
 int main(void)
@@ -49,5 +50,38 @@ int main(void)
     indicator.indeterminate = NO;
     if (indicator.isIndeterminate)
         return 8;
+
+    NSProgress *progress = [NSProgress progressWithTotalUnitCount:100];
+    progress.completedUnitCount = 25;
+    indicator.observedProgress = progress;
+    if (indicator.isIndeterminate || indicator.minValue != 0.0 ||
+        indicator.maxValue != 100.0 || indicator.doubleValue != 25.0)
+        return 11;
+
+    progress.completedUnitCount = 60;
+    if (indicator.doubleValue != 60.0)
+        return 12;
+
+    NSProgress *replacement = [NSProgress progressWithTotalUnitCount:200];
+    replacement.completedUnitCount = 50;
+    indicator.observedProgress = replacement;
+    if (indicator.doubleValue != 25.0)
+        return 13;
+
+    progress.completedUnitCount = 90;
+    if (indicator.doubleValue != 25.0)
+        return 14;
+
+    replacement.totalUnitCount = 0;
+    if (!indicator.isIndeterminate)
+        return 15;
+    replacement.totalUnitCount = 200;
+    if (indicator.isIndeterminate || indicator.doubleValue != 45.0)
+        return 16;
+
+    indicator.observedProgress = nil;
+    replacement.completedUnitCount = 100;
+    if (indicator.observedProgress != nil || indicator.doubleValue != 45.0)
+        return 17;
     return 0;
 }

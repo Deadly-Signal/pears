@@ -10,6 +10,18 @@ typedef NS_ENUM(NSUInteger, NSAnimationCurve) {
     NSAnimationLinear = 3
 };
 
+@class NSArray;
+@class NSAnimation;
+
+@protocol NSAnimationDelegate <NSObject>
+@optional
+- (void)animation:(NSAnimation *)animation didReachProgressMark:(float)mark;
+- (float)animation:(NSAnimation *)animation valueForProgress:(float)progress;
+- (void)animationDidEnd:(NSAnimation *)animation;
+- (void)animationDidStop:(NSAnimation *)animation;
+- (signed char)animationShouldStart:(NSAnimation *)animation;
+@end
+
 @interface NSAnimation : NSObject {
 @private
     double _duration;
@@ -49,4 +61,9 @@ typedef NS_ENUM(NSUInteger, NSAnimationCurve) {
 @property (nonatomic) float currentProgress;
 @property (nonatomic, readonly, getter=isAnimating) signed char animating;
 @property (nonatomic, readonly) float currentValue;
+@property (nonatomic, weak) id<NSAnimationDelegate> delegate;
+@property (nonatomic, copy) NSArray *progressMarks;
+@property (nonatomic, readonly, copy) NSArray *runLoopModesForAnimating;
+- (void)addProgressMark:(float)progress;
+- (void)removeProgressMark:(float)progress;
 @end

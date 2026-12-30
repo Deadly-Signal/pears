@@ -66,6 +66,22 @@ static BOOL pears_menu_key_equivalent_input(id input, NSString **characters,
     return [*characters length] != 0;
 }
 
+static void pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
+                                      BOOL allowHidden)
+{
+    if (item == nil || !item.enabled || (item.hidden && !allowHidden) ||
+        item.separatorItem || item.action == NULL)
+        return;
+    id target = item.target;
+    if (target == nil || ![target respondsToSelector:item.action])
+        return;
+
+    PearsNSMenuState *state = pears_menu_state(menu, YES);
+    state.tracking = NO;
+    state.highlightedItem = nil;
+    ((void (*)(id, SEL, id))objc_msgSend)(target, item.action, item);
+}
+
 @implementation NSMenu
 
 - (instancetype)initWithTitle:(NSString *)title
@@ -240,17 +256,7 @@ static BOOL pears_menu_key_equivalent_input(id input, NSString **characters,
 - (void)performActionForItemAtIndex:(NSInteger)index
 {
     NSMenuItem *item = [self itemAtIndex:index];
-    if (item == nil || !item.enabled || item.hidden || item.separatorItem ||
-        item.action == NULL)
-        return;
-    id target = item.target;
-    if (target == nil || ![target respondsToSelector:item.action])
-        return;
-
-    PearsNSMenuState *state = pears_menu_state(self, YES);
-    state.tracking = NO;
-    state.highlightedItem = nil;
-    ((void (*)(id, SEL, id))objc_msgSend)(target, item.action, item);
+    pears_menu_perform_action(self, item, NO);
 }
 
 - (NSMenuItem *)highlightedItem
@@ -293,12 +299,13 @@ static BOOL pears_menu_key_equivalent_input(id input, NSString **characters,
         NSMenuItem *item = [_itemArray objectAtIndex:index];
         unsigned long long required = item.keyEquivalentModifierMask & 0x00ff0000ULL;
         unsigned long long actual = modifiers & 0x00ff0000ULL;
-        if (item.enabled && !item.hidden &&
+        if (item.enabled && (!item.hidden || item.allowsKeyEquivalentWhenHidden) &&
             (!item.alternate || (required & actual) != 0) &&
             [item.keyEquivalent isEqualToString:characters] &&
             (!requiresModifierMatch || required == actual) &&
             item.action != NULL && item.target != nil) {
-            [self performActionForItemAtIndex:(NSInteger)index];
+            pears_menu_perform_action(self, item, item.hidden &&
+                                      item.allowsKeyEquivalentWhenHidden);
             return YES;
         }
     }

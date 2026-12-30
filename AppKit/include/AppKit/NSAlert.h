@@ -8,6 +8,12 @@
 @class NSArray, NSMutableArray, NSAttributedString, NSButton, NSImage;
 @class NSImageView, NSStackView, NSTextField, NSView, NSWindow, _NSAlertPanel;
 
+enum {
+    NSAlertFirstButtonReturn = 1000,
+    NSAlertSecondButtonReturn = 1001,
+    NSAlertThirdButtonReturn = 1002,
+};
+
 // Keep Tahoe's ivar order: the final slot is at 0x138 and the instance size
 // is 320 bytes on x86-64.
 @interface NSAlert : NSObject {

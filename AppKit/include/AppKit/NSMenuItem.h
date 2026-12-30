@@ -66,6 +66,7 @@
 @property (nonatomic, copy) NSString *title;
 @property (nonatomic, copy) NSString *keyEquivalent;
 @property (nonatomic) unsigned long long keyEquivalentModifierMask;
+@property (nonatomic) signed char allowsKeyEquivalentWhenHidden;
 @property (nonatomic, readonly) SEL action;
 @property (nonatomic) NSInteger tag;
 @property (nonatomic, readonly, getter=isEnabled) BOOL enabled;

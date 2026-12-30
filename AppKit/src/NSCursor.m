@@ -20,6 +20,8 @@ static NSCursor *NSCursorCurrent;
 + (instancetype)_cursorWithType:(unsigned int)type
 {
     static NSCursor *cursors[6];
+    if (type >= sizeof(cursors) / sizeof(cursors[0]))
+        return [self arrowCursor];
     @synchronized(self) {
         if (cursors[type] == nil) {
             NSCursor *cursor = [[self alloc] init];
@@ -37,7 +39,7 @@ static NSCursor *NSCursorCurrent;
 + (instancetype)closedHandCursor { return [self _cursorWithType:5]; }
 + (instancetype)currentCursor
 {
-    @synchronized(self) {
+    @synchronized([NSCursor class]) {
         return NSCursorCurrent ?: [self arrowCursor];
     }
 }
@@ -85,18 +87,25 @@ static NSCursor *NSCursorCurrent;
             NSCursorStack = [[NSMutableArray alloc] init];
         if (NSCursorCurrent != nil)
             [NSCursorStack addObject:NSCursorCurrent];
+        NSCursorCurrent = self;
     }
-    [self set];
+    // TODO: send cursor image and hotspot to WindowServer.
+}
+
++ (void)pop
+{
+    @synchronized([NSCursor class]) {
+        if (NSCursorStack.count == 0)
+            return;
+        NSCursorCurrent = NSCursorStack.lastObject;
+        [NSCursorStack removeLastObject];
+    }
+    // TODO: restore the WindowServer cursor resource when popping.
 }
 
 - (void)pop
 {
-    @synchronized([NSCursor class]) {
-        NSCursorCurrent = NSCursorStack.lastObject;
-        if (NSCursorStack.count > 0)
-            [NSCursorStack removeLastObject];
-    }
-    // TODO: restore the WindowServer cursor resource when popping.
+    [[self class] pop];
 }
 
 @end

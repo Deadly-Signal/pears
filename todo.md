@@ -1,5 +1,7 @@
 # TODO
 
+- [x] Add NSSearchField query, recents, menu, and cancel surface
+
 - [ ] Port objc-list to Rust with parity tests and benchmarks
 - [x] Add NSWindow orderOut visibility transition
 - [x] Implement bounded Rust Mach-O section reader
@@ -120,6 +122,9 @@
 - [ ] Extract dyld shared cache map/symbol metadata for AppKit
 
 ## AppKit framework
+
+- [x] Add NSCursor class pop and safe stack underflow handling
+- [ ] Send cursor changes to WindowServer
 
 - [x] Define the Tahoe AppKit scope and first-window acceptance tests
 - [x] Cross-link and inspect a PureDarwin Objective-C test dylib
@@ -651,8 +656,15 @@
 - [x] Preserve NSOpenPanel's no-extra-ivars subclass layout
 - [x] Implement NSSavePanel URLs, content types, tags, and naming state
 - [x] Implement NSSavePanel accessory, delegate, and extension state
+- [x] Derive currentExtension from the selected UTType or allowed filename type
+- [x] Synchronize NSSavePanel currentContentType with typed filename extensions
+- [x] Append or replace finalURL extensions under allowsOtherFileTypes policy
+- [x] Add a focused NSSavePanel extension and final-URL fixture
+- [ ] Match Tahoe invalid filename-character sanitization and save-service validation
 - [x] Implement open-panel file, directory, alias, and multi-selection state
 - [x] Implement open-panel URL and filename result access
+- [x] Normalize selected file URLs and enforce file/directory selection flags
+- [x] Enforce open-panel multi-selection and filename-extension restrictions
 - [x] Match Tahoe openPanel factory defaults
 - [x] Document modal and file-service behavior as incomplete
 - [x] Add an NSOpenPanel state and URL fixture
@@ -695,6 +707,7 @@
 - [x] Schedule and invalidate indeterminate animation timers
 - [x] Render determinate progress and indeterminate spinner states
 - [x] Honor progress indicator bezel, spinning tint, and control-size state
+- [x] Synchronize NSProgressIndicator with observed NSProgress changes
 - [x] Add NSPathControl property and path-item state model
 - [x] Add NSTabView item ownership and selection model
 - [x] Add NSCursor hotspot, flags, and push/pop state
@@ -822,6 +835,7 @@
 - [x] Preserve string-key matching for existing menu fixtures
 - [x] Exercise modifier match, mismatch, and event-type behavior
 - [x] Add menu keyboard-equivalent selectors to the raw ABI fixture
+- [x] Dispatch NSMenuItem key equivalents when hidden only by explicit policy
 - [x] Preserve WS_EV_SCROLL deltas, precision, and modifier flags
 - [x] Expose Tahoe scroll delta and modifier properties on NSEvent
 - [x] Route scroll-wheel events through NSResponder
@@ -830,6 +844,13 @@
 - [x] End continuous scrolling after a generation-checked idle interval
 - [x] Keep discrete legacy wheel updates outside gesture start/end bracketing
 - [ ] Add explicit gesture and momentum phases to the WindowServer event ABI
+- [x] Map NSAlert's first three button actions to Tahoe response codes
+- [x] Lay out NSAlert message, informative text, accessory, and response buttons
+- [x] Route NSAlert sheet responses through a completion handler when supported
+- [x] Add NSWindow sheet attachment, completion, and relationship selectors
+- [x] Record Tahoe NSWindow sheet ABI and disassembly evidence
+- [x] Add a WindowServer-free sheet lifecycle fixture
+- [ ] Complete Tahoe alert styles, image/help rows, and modal run-loop behavior
 - [x] Cross-build scroll event and responder sources with warnings as errors
 - [x] Host-check scroll transport and event dispatch mapping
 - [x] Add associated NSApplication event queue storage
@@ -867,6 +888,11 @@
 - [x] Expose the Tahoe NSBezelStyle property and legacy aliases
 - [x] Draw rounded, textured, square, recessed, and inline NSButton bezels
 - [x] Check NSButton bezel-style values in the control fixture
+- [x] Skip disabled, hidden, and separator items during popup keyboard movement
+- [x] Keep selected menu-item state synchronized with NSPopUpButton selection
+- [x] Route focused Up/Down and performClick through the logical popup menu
+- [x] Cover popup tracking and disabled interaction in a focused fixture
+- [ ] Render and pointer-track native popup menus before action dispatch
 - [x] Match all 236 selected raw encodings against the final built artifact
 - [x] Add Tahoe NSToolbarDelegate allowed/default/selectable identifier hooks
 - [x] Build delegate-created toolbar items and reject disallowed insertions
@@ -923,10 +949,13 @@
 - [x] Expose Tahoe NSWindow title-visibility and transparent-titlebar selectors
 - [x] Store NSWindow titlebar state without changing the measured ivar layout
 - [x] Add Tahoe title-visibility constants and first-window round-trip coverage
+- [x] Draw titlebar background and divider into titled window surfaces
+- [x] Draw clipped window title and three traffic-light indicators
+- [ ] Connect titlebar button hit targets to close, miniaturize, and zoom
+- [ ] Match appearance-specific Tahoe titlebar colors and toolbar placement
 - [x] Add NSAccessibilityElement children and navigation-order attributes
 - [x] Add NSAccessibilityElement help, role-description, and value attributes
 - [x] Preserve the zero-ivar accessibility element layout with associated values
-- [ ] Draw titlebar visibility and transparency in the window surface
 - [x] Guard NSWindowController lazy loading against recursive entry and retry failed allocation
 - [x] Keep windowIfLoaded and isWindowLoaded passive and test windowDidLoad once-only behavior
 - [x] Sync NSViewController content views when NSWindowController window/controller changes
@@ -943,3 +972,11 @@
 - [x] Route NSPathControl component clicks and Tahoe doubleAction
 - [x] Expose NSEvent clickCount from the Tahoe mouse-event field without ivars
 - [ ] Complete NSPathControl hover, mouse-up, drag/drop, and pop-up menu tracking
+- [x] Add weak NSStatusItem targets and logical popup/action dispatch
+- [ ] Connect status-item button tracking to the event loop and status bar
+- [x] Schedule NSAnimation ticks in common run-loop modes
+- [x] Add NSAnimation start approval, stop, and natural completion callbacks
+- [x] Preserve NSAnimation delegate and timer state without changing its ivar layout
+- [x] Normalize and deliver NSAnimation progress marks
+- [x] Cross-compile NSAnimation scheduler and callback fixture with warnings as errors
+- [ ] Implement NSAnimation display-link timing, blocking modes, and chained animations
