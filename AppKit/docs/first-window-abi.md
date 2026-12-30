@@ -5,8 +5,9 @@
 Reference: local macOS 26.7 build 25G229, x86-64h dyld split cache,
 AppKit `Versions/C`. This is a **static metadata inventory**, not evidence
 that pearOS implements or can load this ABI. The first slice includes
-`NSApplication`, `NSResponder`, `NSWindow`, `NSView`, `NSEvent`,
-`NSGraphicsContext`, `NSColor`, `NSAccessibilityElement`, `NSScreen`, `NSPanel`,
+`NSApplication`, `NSResponder`, `NSWindow`, `NSView`, `NSButton`, `NSImage`,
+`NSTextField`, `NSControl`, `NSEvent`, `NSGraphicsContext`, `NSColor`, `NSMenu`,
+`NSMenuItem`, `NSScrollView`, `NSClipView`, `NSAccessibilityElement`, `NSScreen`, `NSPanel`,
 and `NSViewController`. Keep generated reference artifacts in `temp/` rather
 than committing Apple images, dumps, or generated metadata.
 
@@ -25,7 +26,7 @@ OBJC_TEST_IMAGE="$PWD/temp/extracted/AppKit" \
 ```
 
 The first command creates a schema 9 JSONL inventory and a smaller JSON report.
-`appkit-abi` requires all eleven classes, both method sides, ivars, protocol lists,
+`appkit-abi` requires all nineteen classes, both method sides, ivars, protocol lists,
 and a schema 9 image header; malformed or incomplete input fails. The report
 retains selector type encodings and supplying image paths for each method and
 protocol list. List entries, not unique selectors, are counted: categories can
@@ -52,12 +53,20 @@ requires a class-list section.
 |---|---|---:|---:|---:|
 | NSApplication | NSResponder | 332 | 43 | 915 / 39 |
 | NSAccessibilityElement | NSObject | 8 | 0 | 333 / 1 |
+| NSButton | NSControl | 640 | 7 | 254 / 31 |
 | NSColor | NSObject | 8 | 0 | 218 / 705 |
+| NSControl | NSView | 593 | 14 | 291 / 14 |
 | NSEvent | NSObject | 184 | 15 | 234 / 73 |
 | NSGraphicsContext | NSObject | 8 | 0 | 26 / 20 |
+| NSImage | NSObject | 156 | 12 | 566 / 417 |
+| NSMenu | NSObject | 56 | 6 | 783 / 89 |
+| NSMenuItem | NSObject | 160 | 18 | 639 / 78 |
+| NSClipView | NSView | 712 | 12 | 143 / 12 |
 | NSScreen | NSObject | 312 | 1 | 96 / 42 |
 | NSPanel | NSWindow | 513 | 0 | 24 / 2 |
 | NSResponder | NSObject | 32 | 3 | 477 / 11 |
+| NSScrollView | NSView | 1167 | 91 | 418 / 20 |
+| NSTextField | NSControl | 800 | 31 | 285 / 35 |
 | NSView | NSResponder | 536 | 137 | 2,403 / 110 |
 | NSViewController | NSResponder | 116 | 16 | 341 / 5 |
 | NSWindow | NSResponder | 513 | 54 | 2,378 / 124 |
@@ -891,7 +900,7 @@ local `dyld_shared_cache_x86_64h`; `NSWindow -close` is present at
 grid-layout behavior. Both are reference-only observations and do not alter
 the target binary's runtime status.
 
-### Current repository artifact (2026-12-30)
+### Previous repository artifact (2026-12-30)
 
 The fresh PureDarwin cross-build is
 `AppKit/build/abi-pass-active/AppKit.framework/Versions/C/AppKit`, SHA-256
@@ -920,3 +929,143 @@ redraw. It does not yet implement Tahoe's button styles, alternate content,
 image placement options, keyboard equivalents, or pressed-state tracking.
 The fixture and full framework cross-linked, but no guest was booted; the
 bitmap presentation and interactive behavior remain unverified.
+
+### NSButton alternate content and image position
+
+The local Tahoe 25G229 cache dump reports `alternateTitle` and
+`alternateImage` as object properties and `imagePosition` as an unsigned
+integer property. Its class layout already contains the required tail, so the
+repository stores these values as associated objects and adds no ivars.
+`ipsw class-dump` places `-[NSButton alternateTitle]` at `0x7ff807134f7b`
+and `-[NSButton imagePosition]` at `0x7ff80704a730`; Rizin shows both getters
+forward through `NSControl`'s `_cell`. This pass provides a local state model:
+the selected state chooses alternate title/image, and left/right/leading/
+trailing/no-image/image-only modes affect drawing. Vertical and overlapping
+image positions remain a TODO. The selector fixture now includes the six
+getters/setters, but the current modified tree still needs a completed build
+and exact-binary comparison before these signatures can be reported as
+verified.
+
+### Menu keyboard-equivalent dispatch
+
+The local Tahoe cache declares `-[NSMenu performKeyEquivalent:]` at
+`0x7ff807090003`, `-[NSMenuItem keyEquivalentModifierMask]` at
+`0x7ff806dbef1c`, and its setter at `0x7ff806dbee3c`. Rizin shows
+`NSMenu performKeyEquivalent:` checking event type 10 (key down) before key
+matching, and `NSMenuItem` initializes its compact modifier byte to `0x10`
+(Command). The public modifier mask maps onto the byte's modifier bits without
+adding ivars.
+
+`NSMenu performKeyEquivalent:` now accepts a key-down event when it exposes
+`charactersIgnoringModifiers` and `modifierFlags`, requires the exact item
+modifier mask, and dispatches only enabled items with a direct target/action.
+The existing string-input compatibility path remains available for the local
+fixture. The current pearOS event payload supplies key code and flags but no
+characters, so it cannot drive menu equivalents until keyboard-layout text
+translation is provided. Delegate validation, responder-chain target lookup,
+localized shortcuts, and system menu matching remain absent.
+
+### NSView bounds and visibility follow-up
+
+The Tahoe reference is the local 25G229 x86-64h cache at
+`temp/dyld-local/dyld_shared_cache_x86_64h`; its extracted AppKit artifact
+`temp/extracted/AppKit` has SHA-256
+`398ca14c0d75f8f67709cc60a66d0a8d5ffe606e7d43bce6d453e334bbda3646`.
+`ipsw class-dump` locates `-[NSView setBounds:]` at `0x7ff806e9b5d8` and
+`-[NSView setHidden:]` at `0x7ff806dec402`. Rizin shows bounds validation and
+dirty-state/geometry work in `setBounds:`; `setHidden:` forwards to an internal
+helper with display invalidation enabled. The cache schema-9 encodings are
+recorded directly in the first-window inventory.
+
+The repository slice now implements `setBounds:`, `setBoundsOrigin:`, and
+`setBoundsSize:` with finite/nonnegative geometry checks and redraw on change.
+Hidden state and autoresizing-mask storage use associated objects, preserving
+the Tahoe ivar tail. Hit testing and view-tree rendering skip hidden views and
+hidden ancestors. Automatic resizing from the mask remains TODO; no layout,
+tracking-area, or Tahoe `_vFlags` behavior is claimed. The fixture is in the
+full cross-build but has not been guest-run.
+
+### NSTextField drawing slice
+
+The reference cache is Tahoe 25G229 x86-64h. `ipsw class-dump` locates
+`-[NSTextField setDrawsBackground:]` at `0x7ff806e04827`; Rizin shows this
+entry forwarding to the inherited `NSControl` cell. This is static reference
+evidence only. The target preserves `NSTextField`'s existing declared ivars
+and keeps the added visible state out of line.
+
+`NSTextField drawRect:` paints its configured/default background and border,
+then a CoreText line from `stringValue` or `placeholderString`, with horizontal
+alignment, color selection, and bounds clipping. Changes to displayed
+properties and value setters request a redraw. Multiline wrapping, truncation,
+editing, selection, marked text, and live rendering are still absent. The
+implementation and fixture pass PureDarwin syntax compilation with
+`-Wall -Wextra -Werror`; no guest was run.
+
+### NSButton pointer tracking
+
+Tahoe's `NSButton` class dump does not list a local `mouseDown:` override;
+the inherited `NSControl -mouseDown:` is at `0x7ff807516eb9`. Rizin shows
+that reference entering control tracking based on the event and forwarding
+through its auxiliary/cell path. The repository button overrides inherited
+down, drag, and up dispatch because the window already captures the original
+mouse-down view and later routes matching drag/up events to it.
+
+Associated state tracks whether a press is active and whether the current
+pointer remains inside bounds. Leaving cancels the visual press, re-entering
+restores it, and release invokes target/action only when enabled and inside.
+The control fixture uses private synthetic NSEvent initializers to exercise
+cancel, re-entry, and disabled sequences. It syntax-compiles with the
+PureDarwin SDK; no live pointer sequence or window capture has been guest-run.
+
+### File-backed NSImage representation
+
+Tahoe's local cache dump confirms `initWithContentsOfFile:` at
+`0x7ff807024d95`, `initWithContentsOfURL:` at `0x7ff806f9f495`, and
+`initWithCGImage:size:` at `0x7ff806ee7bcb`, and
+`drawInRect:fromRect:operation:fraction:` at `0x7ff806f0d458`. Rizin shows the
+draw method as a short dispatch tail, not a readable body. Rizin on the exact Tahoe
+`temp/extracted/AppKit` artifact (`398ca14c0d75f8f67709cc60a66d0a8d5ffe606e7d43bce6d453e334bbda3646`)
+shows the file initializer forwarding to a URL/source path. PureDarwin's staged
+ImageIO API is implemented through CoreGraphics `CGImageSource` symbols.
+
+The repository now accepts local file URLs, reads raster dimensions before
+decoding, rejects empty images, dimensions above 16,384, and rasters above 64M
+pixels, then retains the decoded `CGImage` in the existing `_reps` slot. This
+preserves NSImage's Tahoe ivar layout. Direct CGImage construction and drawing
+are supported too. Source rectangles are clipped to the image's logical bounds,
+mapped to top-down raster pixels, and proportionally clipped in the destination.
+All thirteen AppKit compositing operations map explicitly to CoreGraphics blend
+modes; invalid operation values are ignored. The fixture references cropped
+and full-image draws. Only the first image frame is loaded; vector/EPS,
+animation, and live visual orientation have not been validated. No guest-render
+test was run.
+
+### Current exact repository artifact (2026-12-30)
+
+The latest full PureDarwin cross-build is
+`AppKit/build/abi-pass-next-window-final/AppKit.framework/Versions/C/AppKit`,
+SHA-256 `133bb90f33cc067cc838ef92aa457fc25588b8c053e9d162efd0e75797a39c69`.
+The raw-method comparison against the local Tahoe 25G229 x86-64h cache has
+178/178 matching selected encodings, zero mismatches, and zero unresolved
+category owners in `temp/abi-pass-next-window-final-raw/comparison.json`.
+The expanded inventory covers 19 classes. This is selector/type evidence for
+the exact built artifact, not runtime compatibility.
+
+The matching desktop import audit is
+`temp/abi-pass-next-window-final-desktop.tsv`; its provenance sidecar identifies
+the exact target and staged reference hashes. Finder has 71 direct exports and
+eight names through the inspected UIFoundation reexport among 79 overlapping
+names, with zero missing; Dock has no overlap. The link used cached Tahoe 26.7
+UIFoundation against the 26.5 target SDK, so the build emitted a version
+warning. This does not establish compatibility with a target-version
+UIFoundation implementation.
+
+The full framework and AppKit ABI fixture cross-linked, and the host window
+suite passed. No VM was booted and no fixture was guest-run. Consequently this
+pass verifies static encodings, export-name classification, and host-side
+window/event kernels; it does not verify dyld binding, visible desktop
+presentation, or interactive behavior. Remaining implementation gaps include
+keyboard-layout translation for menu equivalents, text editing and multiline
+layout, button styles and vertical image placement, automatic autoresizing,
+scroll gestures/momentum, live WindowServer resize, display scheduling, and
+desktop runtime acceptance.

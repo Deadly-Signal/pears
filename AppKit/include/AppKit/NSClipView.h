@@ -6,7 +6,7 @@
 @class NSColor;
 @class NSCursor;
 
-typedef struct {
+typedef struct NSEdgeInsets {
     double top;
     double left;
     double bottom;

@@ -42,6 +42,6 @@
 - (void)removeItemAtIndex:(NSInteger)index;
 - (void)removeAllItems;
 - (void)performActionForItemAtIndex:(NSInteger)index;
-- (BOOL)performKeyEquivalent:(NSString *)keyEquivalent;
+- (BOOL)performKeyEquivalent:(id)event;
 - (void)update;
 @end

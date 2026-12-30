@@ -1,9 +1,43 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSMenu.h>
 #import <AppKit/NSMenuItem.h>
+#import <AppKit/NSEvent.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSMutableArray.h>
 #import <objc/message.h>
+
+static BOOL pears_menu_key_equivalent_input(id input, NSString **characters,
+                                            unsigned long long *modifierFlags,
+                                            BOOL *requiresModifierMatch)
+{
+    if ([input isKindOfClass:[NSString class]]) {
+        *characters = input;
+        *modifierFlags = 0;
+        *requiresModifierMatch = NO;
+        return [*characters length] != 0;
+    }
+    SEL typeSelector = @selector(type);
+    SEL modifiersSelector = @selector(modifierFlags);
+    SEL charactersSelector = @selector(charactersIgnoringModifiers);
+    // TODO: Translate keyCode through the active keyboard layout when the
+    // pearOS event payload exposes no character string.
+    if (![input respondsToSelector:typeSelector] ||
+        ![input respondsToSelector:modifiersSelector] ||
+        ![input respondsToSelector:charactersSelector])
+        return NO;
+
+    NSEventType (*getType)(id, SEL) = (NSEventType (*)(id, SEL))objc_msgSend;
+    unsigned long long (*getModifiers)(id, SEL) =
+        (unsigned long long (*)(id, SEL))objc_msgSend;
+    NSString *(*getCharacters)(id, SEL) =
+        (NSString *(*)(id, SEL))objc_msgSend;
+    if (getType(input, typeSelector) != NSEventTypeKeyDown)
+        return NO;
+    *characters = getCharacters(input, charactersSelector);
+    *modifierFlags = getModifiers(input, modifiersSelector);
+    *requiresModifierMatch = YES;
+    return [*characters length] != 0;
+}
 
 @implementation NSMenu
 
@@ -161,13 +195,20 @@
         ((void (*)(id, SEL, id))objc_msgSend)(item.target, item.action, item);
 }
 
-- (BOOL)performKeyEquivalent:(NSString *)keyEquivalent
+- (BOOL)performKeyEquivalent:(id)event
 {
-    if (keyEquivalent == nil)
+    NSString *characters = nil;
+    unsigned long long modifiers = 0;
+    BOOL requiresModifierMatch = NO;
+    if (!pears_menu_key_equivalent_input(event, &characters, &modifiers,
+                                         &requiresModifierMatch))
         return NO;
     for (NSUInteger index = 0; index < [_itemArray count]; index++) {
         NSMenuItem *item = [_itemArray objectAtIndex:index];
-        if (item.enabled && [item.keyEquivalent isEqualToString:keyEquivalent] &&
+        unsigned long long required = item.keyEquivalentModifierMask & 0x00ff0000ULL;
+        unsigned long long actual = modifiers & 0x00ff0000ULL;
+        if (item.enabled && [item.keyEquivalent isEqualToString:characters] &&
+            (!requiresModifierMatch || required == actual) &&
             item.action != NULL && item.target != nil) {
             [self performActionForItemAtIndex:(NSInteger)index];
             return YES;

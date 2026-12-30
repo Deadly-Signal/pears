@@ -30,5 +30,6 @@
 - (void)otherMouseDown:(NSEvent *)event;
 - (void)otherMouseUp:(NSEvent *)event;
 - (void)otherMouseDragged:(NSEvent *)event;
+- (void)scrollWheel:(NSEvent *)event;
 - (void)noResponderFor:(SEL)selector;
 @end

@@ -14,12 +14,13 @@
     NSRect frame;
     NSRect bounds;
     BOOL flipped;
+    BOOL hidden;
 }
 @end
 @implementation PearsViewDrawNode
 @end
 
-static PearsViewDrawNode *snapshot(NSView *view)
+static PearsViewDrawNode *snapshot(NSView *view, BOOL ancestorHidden)
 {
     PearsViewDrawNode *node = [PearsViewDrawNode new];
     if (!node)
@@ -28,9 +29,10 @@ static PearsViewDrawNode *snapshot(NSView *view)
     node->frame = view.frame;
     node->bounds = view.bounds;
     node->flipped = view.isFlipped;
+    node->hidden = ancestorHidden || view.isHidden;
     PearsViewDrawNode *last = nil;
     for (NSView *child in view.subviews) {
-        PearsViewDrawNode *entry = snapshot(child);
+        PearsViewDrawNode *entry = snapshot(child, node->hidden);
         if (!entry)
             return nil;
         if (last)
@@ -44,7 +46,7 @@ static PearsViewDrawNode *snapshot(NSView *view)
 
 static PearsViewDrawNode *node(void *value) { return (__bridge PearsViewDrawNode *)value; }
 static void *first_child(void *ctx, void *value)
-{ (void)ctx; return (__bridge void *)node(value)->first; }
+{ (void)ctx; return node(value)->hidden ? NULL : (__bridge void *)node(value)->first; }
 static void *next_sibling(void *ctx, void *value)
 { (void)ctx; return (__bridge void *)node(value)->next; }
 static PearsViewRect rect(NSRect r)
@@ -59,6 +61,8 @@ static int draw(void *ctx, void *value)
 {
     (void)ctx;
     PearsViewDrawNode *entry = node(value);
+    if (entry->hidden)
+        return 0;
     [entry->view drawRect:entry->bounds];
     return 0;
 }
@@ -86,7 +90,7 @@ int pears_render_view_tree(NSView *root, CGContextRef context)
 {
     if (!root || !context)
         return -1;
-    __attribute__((objc_precise_lifetime)) PearsViewDrawNode *tree = snapshot(root);
+    __attribute__((objc_precise_lifetime)) PearsViewDrawNode *tree = snapshot(root, NO);
     if (!tree)
         return -1;
     const PearsViewDrawOps ops = {

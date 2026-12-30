@@ -14,6 +14,10 @@ typedef struct {
     // Window-server local coordinates, preserved without coordinate conversion.
     int x, y;
     int button;
+    // Window-server scroll deltas remain in their provided point/pixel units.
+    int delta_x, delta_y;
+    int precise_scrolling;
+    uint32_t modifier_flags;
 } PearsTransportEvent;
 
 typedef struct {

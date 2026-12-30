@@ -49,12 +49,14 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
         _docRect = documentView.frame;
         _oldDocFrame = documentView.frame;
         if (_cvFlags.automaticallyCalculateContentSize)
-            _contentSize = documentView.frame.size;
+            _contentSize = documentView.bounds.size;
     } else {
         _docRect = NSMakeRect(0, 0, 0, 0);
         if (_cvFlags.automaticallyCalculateContentSize)
             _contentSize = NSMakeSize(0, 0);
     }
+    [self setBoundsOrigin:self.bounds.origin];
+    [self setNeedsDisplay:YES];
 }
 
 - (NSRect)documentRect
@@ -64,14 +66,18 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
 
 - (NSRect)documentVisibleRect
 {
-    NSRect bounds = self.bounds;
     if (!_docView)
         return NSMakeRect(0, 0, 0, 0);
-    NSRect visible = NSClipViewRectFromEdges(
-        NSMakeRect(0, 0, bounds.size.width, bounds.size.height), _contentInsets);
-    visible.origin.x += bounds.origin.x;
-    visible.origin.y += bounds.origin.y;
-    return visible;
+    NSRect documentVisible = NSClipViewRectFromEdges(self.bounds, _contentInsets);
+    NSRect documentBounds = _docView.bounds;
+    if (!_cvFlags.automaticallyCalculateContentSize)
+        documentBounds.size = _contentSize;
+    double minX = fmax(documentVisible.origin.x, documentBounds.origin.x);
+    double minY = fmax(documentVisible.origin.y, documentBounds.origin.y);
+    double maxX = fmin(NSMaxX(documentVisible), NSMaxX(documentBounds));
+    double maxY = fmin(NSMaxY(documentVisible), NSMaxY(documentBounds));
+    return NSMakeRect(minX, minY, fmax(0.0, maxX - minX),
+                      fmax(0.0, maxY - minY));
 }
 
 - (NSEdgeInsets)contentInsets { return _contentInsets; }
@@ -81,6 +87,8 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
     _contentInsets.left = NSClipViewFiniteNonnegative(insets.left);
     _contentInsets.bottom = NSClipViewFiniteNonnegative(insets.bottom);
     _contentInsets.right = NSClipViewFiniteNonnegative(insets.right);
+    [self setBoundsOrigin:self.bounds.origin];
+    [self setNeedsDisplay:YES];
 }
 
 - (NSSize)contentSize { return _contentSize; }
@@ -89,6 +97,7 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
     _contentSize = NSMakeSize(NSClipViewFiniteNonnegative(size.width),
                               NSClipViewFiniteNonnegative(size.height));
     _cvFlags.automaticallyCalculateContentSize = NO;
+    [self setBoundsOrigin:self.bounds.origin];
 }
 
 - (signed char)automaticallyAdjustsContentInsets
@@ -107,7 +116,8 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
 {
     _cvFlags.automaticallyCalculateContentSize = flag != 0;
     if (flag && _docView)
-        _contentSize = _docView.frame.size;
+        _contentSize = _docView.bounds.size;
+    [self setBoundsOrigin:self.bounds.origin];
 }
 - (signed char)drawsBackground { return _cvFlags.drawsBackground; }
 - (void)setDrawsBackground:(signed char)flag
@@ -134,15 +144,28 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
 - (void)setBoundsOrigin:(NSPoint)origin
 {
     NSRect visible = [self bounds];
-    double maxX = fmax(0.0, _contentSize.width - visible.size.width);
-    double maxY = fmax(0.0, _contentSize.height - visible.size.height);
+    NSRect documentBounds = _docView ? _docView.bounds :
+        NSMakeRect(0.0, 0.0, _contentSize.width, _contentSize.height);
+    if (_docView && !_cvFlags.automaticallyCalculateContentSize)
+        documentBounds.size = _contentSize;
+    if (!isfinite(origin.x))
+        origin.x = visible.origin.x;
+    if (!isfinite(origin.y))
+        origin.y = visible.origin.y;
+    double maxX = fmax(documentBounds.origin.x,
+                       NSMaxX(documentBounds) - visible.size.width);
+    double maxY = fmax(documentBounds.origin.y,
+                       NSMaxY(documentBounds) - visible.size.height);
     if (!_cvFlags.dontConstrainScroll) {
-        origin.x = fmin(maxX, fmax(0.0, origin.x));
-        origin.y = fmin(maxY, fmax(0.0, origin.y));
+        origin.x = fmin(maxX, fmax(documentBounds.origin.x, origin.x));
+        origin.y = fmin(maxY, fmax(documentBounds.origin.y, origin.y));
     }
+    if (origin.x == visible.origin.x && origin.y == visible.origin.y)
+        return;
     objc_setAssociatedObject(self, &NSClipViewBoundsOriginKey,
                              [NSValue valueWithPoint:origin],
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
 }
 
 - (NSRect)bounds

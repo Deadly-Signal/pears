@@ -748,13 +748,70 @@
 - [x] Document missing tab chrome and transitions
 - [x] Update AppKit source LOC to 9,832
 - [ ] Add real text layout/editing and visual slider implementation
-- [ ] Implement NSClipView-backed scroll geometry and input
+- [x] Wire NSScrollView content and document views through NSClipView
+- [x] Route NSScrollView scroll requests into its active content clip
+- [x] Resize the NSScrollView content clip with its bounds
+- [x] Clamp clip scrolling to document geometry and report visible intersection
+- [x] Route scroll-wheel deltas into NSClipView bounds
+- [ ] Add NSClipView gesture and momentum forwarding
+- [ ] Add shared-connection WindowServer resize and buffer replacement
 - [ ] Guest-run these fixtures after first-window desktop readiness
 - [x] Add `NSWindow orderOut:` visibility transition
 - [x] Redraw view trees after frame and hierarchy changes
 - [x] Draw NSButton titles and images in the framework renderer
 - [x] Link CoreText and CoreFoundation for button rendering
 - [x] Audit desktop imports from export-trie names with binary provenance
-- [x] Compare 102 first-window encodings against the exact fresh binary
+- [x] Compare 102 first-window encodings against the previous exact binary
 - [x] Record current ABI artifact identity and static results
-- [x] Update AppKit source LOC to 15,618
+- [x] Update AppKit source LOC to 16,553
+- [x] Add Tahoe NSButton alternate-title state without ABI ivars
+- [x] Add Tahoe NSButton alternate-image state without ABI ivars
+- [x] Add image-position state and horizontal drawing modes
+- [x] Add six NSButton selector entries to the raw ABI fixture
+- [x] Document NSButton reference addresses and renderer limitations
+- [x] Defer event-router destruction until active dispatch returns
+- [x] Add NSImage local file and file-URL initializers
+- [x] Decode image metadata and reject oversized raster dimensions
+- [x] Draw retained CGImage representations without changing NSImage ivars
+- [x] Add NSImage CGImage initializer and cross-link fixture references
+- [x] Crop NSImage source rectangles and proportionally clip destinations
+- [x] Map all NSCompositingOperation values to CoreGraphics blend modes
+- [x] Preserve top-down raster crop orientation in Cocoa image coordinates
+- [x] Add Tahoe-sized NSMenuItem key-equivalent modifier storage
+- [x] Default menu item key equivalents to the Tahoe Command mask
+- [x] Match NSMenu key-down events against modifier masks
+- [x] Reject menu equivalents for non-key-down events
+- [x] Preserve string-key matching for existing menu fixtures
+- [x] Exercise modifier match, mismatch, and event-type behavior
+- [x] Add menu keyboard-equivalent selectors to the raw ABI fixture
+- [x] Preserve WS_EV_SCROLL deltas, precision, and modifier flags
+- [x] Expose Tahoe scroll delta and modifier properties on NSEvent
+- [x] Route scroll-wheel events through NSResponder
+- [x] Apply scroll deltas to the NSScrollView clip bounds
+- [x] Cross-build scroll event and responder sources with warnings as errors
+- [x] Host-check scroll transport and event dispatch mapping
+- [x] Add associated NSApplication event queue storage
+- [x] Implement Tahoe-shaped event posting and masked dequeue
+- [x] Pump the shared server event source through NSApplication's queue
+- [x] Add an NSApplication event queue fixture and build target
+- [x] Document unsupported mask and run-loop mode behavior
+- [x] Associate queued NSEvent instances with their originating window
+- [x] Draw NSTextField values and placeholders with clipped CoreText lines
+- [x] Invalidate text fields after value and presentation-property changes
+- [x] Preserve NSTextField ivar layout while adding visual state
+- [ ] Implement NSTextField editing, selection, and multiline layout
+- [x] Add NSView bounds rectangle mutation with geometry validation
+- [x] Add NSView bounds-origin and bounds-size mutation
+- [x] Store NSView hidden state without changing Tahoe ivar offsets
+- [x] Add inherited hidden-state query for nested views
+- [x] Skip hidden views during hit testing and drawing
+- [x] Store NSView autoresizing mask in associated state
+- [x] Cross-build the expanded NSView geometry and visibility fixture
+- [x] Track NSButton pointer press, drag-out, re-entry, and release
+- [x] Dispatch target/action only for enabled inside releases
+- [x] Highlight the pressed button while the pointer is inside
+- [x] Cover pointer cancel, re-entry, and disabled behavior
+- [x] Match all 178 selected raw encodings against the final built artifact
+- [x] Audit Finder and Dock imports against the same exact artifact
+- [x] Cross-link the complete framework and first-window fixture set
+- [ ] Run the full first-window acceptance suite in a guest

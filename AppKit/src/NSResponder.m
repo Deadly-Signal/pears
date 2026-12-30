@@ -34,6 +34,7 @@ FORWARD_EVENT(rightMouseDragged)
 FORWARD_EVENT(otherMouseDown)
 FORWARD_EVENT(otherMouseUp)
 FORWARD_EVENT(otherMouseDragged)
+FORWARD_EVENT(scrollWheel)
 #undef FORWARD_EVENT
 
 - (void)noResponderFor:(SEL)selector

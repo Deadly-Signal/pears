@@ -11,11 +11,19 @@ use std::{
     process::ExitCode,
 };
 
-const CLASSES: [&str; 11] = [
+const CLASSES: [&str; 19] = [
     "NSApplication",
     "NSResponder",
     "NSWindow",
     "NSView",
+    "NSButton",
+    "NSImage",
+    "NSTextField",
+    "NSControl",
+    "NSMenu",
+    "NSMenuItem",
+    "NSScrollView",
+    "NSClipView",
     "NSEvent",
     "NSGraphicsContext",
     "NSColor",

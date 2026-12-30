@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSScrollView.h>
-#import <objc/runtime.h>
-
-static char PearsScrollViewDocumentViewKey;
+#import <AppKit/NSClipView.h>
+#import <math.h>
 
 @implementation NSScrollView
 
@@ -10,21 +9,31 @@ static char PearsScrollViewDocumentViewKey;
 {
     self = [super initWithFrame:frame];
     if (self) {
-        _contentView = nil;
+        NSClipView *contentView = [[NSClipView alloc] initWithFrame:self.bounds];
+        [self setContentView:contentView];
     }
     return self;
 }
 
 - (NSClipView *)contentView { return _contentView; }
-- (void)setContentView:(NSClipView *)contentView { _contentView = contentView; }
-- (NSView *)documentView
+- (void)setContentView:(NSClipView *)contentView
 {
-    return objc_getAssociatedObject(self, &PearsScrollViewDocumentViewKey);
+    if (_contentView == contentView)
+        return;
+    [_contentView removeFromSuperview];
+    _contentView = contentView;
+    if (contentView != nil) {
+        contentView.frame = self.bounds;
+        [self addSubview:contentView];
+    }
+    [self setNeedsDisplay:YES];
 }
+
+- (NSView *)documentView { return _contentView.documentView; }
 - (void)setDocumentView:(NSView *)documentView
 {
-    objc_setAssociatedObject(self, &PearsScrollViewDocumentViewKey, documentView,
-                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [_contentView setDocumentView:documentView];
+    [self setNeedsDisplay:YES];
 }
 - (BOOL)hasVerticalScroller { return _sFlags.vScrollerRequired; }
 - (void)setHasVerticalScroller:(BOOL)flag { _sFlags.vScrollerRequired = flag != NO; }
@@ -39,18 +48,37 @@ static char PearsScrollViewDocumentViewKey;
         _sFlags.borderType = (unsigned int)borderType;
 }
 
-// No clip-view implementation exists yet. These report the document's own
-// bounds and deliberately do not pretend to move or resize a subview.
 - (NSRect)documentVisibleRect
 {
-    NSView *document = self.documentView;
-    return document ? document.bounds : NSMakeRect(0, 0, 0, 0);
+    return _contentView.documentVisibleRect;
 }
 
 - (void)scrollClipView:(NSClipView *)clipView toPoint:(NSPoint)point
 {
-    (void)clipView;
-    (void)point;
+    if (clipView != _contentView)
+        return;
+    [clipView scrollToPoint:point];
+}
+
+- (void)scrollWheel:(NSEvent *)event
+{
+    if (event == nil || event.type != NSEventTypeScrollWheel || _contentView == nil)
+        return;
+    NSPoint origin = _contentView.bounds.origin;
+    double deltaX = event.scrollingDeltaX;
+    double deltaY = event.scrollingDeltaY;
+    if (!isfinite(deltaX) || !isfinite(deltaY) ||
+        !isfinite(origin.x + deltaX) || !isfinite(origin.y + deltaY))
+        return;
+    [self scrollClipView:_contentView
+                 toPoint:NSMakePoint(origin.x + deltaX, origin.y + deltaY)];
+}
+
+- (void)setFrameSize:(NSSize)size
+{
+    [super setFrameSize:size];
+    if (_contentView != nil)
+        _contentView.frame = self.bounds;
 }
 
 @end

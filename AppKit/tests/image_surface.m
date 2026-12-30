@@ -1,29 +1,42 @@
 // SPDX-License-Identifier: MIT
-// Cross-link the solid-color NSImage and NSImageView subset.
+// Cross-link NSImage file/source initializers and the NSImageView subset.
 #import <AppKit/NSImage.h>
 #import <AppKit/NSImageView.h>
 
 int main(void)
 {
+    if ([[NSImage alloc] initWithContentsOfFile:nil] != nil ||
+        [[NSImage alloc] initWithContentsOfURL:nil] != nil ||
+        [[NSImage alloc] initWithCGImage:NULL size:NSZeroSize] != nil)
+        return 1;
+
     NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(32, 24)];
     if (image == nil || !image.isValid || image.size.width != 32 ||
         image.size.height != 24)
-        return 1;
+        return 2;
 
     image.backgroundColor = [NSColor colorWithCalibratedRed:0.2 green:0.4
                                                         blue:0.6 alpha:1.0];
+    [image drawInRect:NSMakeRect(0, 0, 16, 12)
+             fromRect:NSMakeRect(4, 3, 20, 15)
+            operation:NSCompositeCopy
+             fraction:0.75];
+    [image drawInRect:NSMakeRect(16, 0, 16, 12)
+             fromRect:NSZeroRect
+            operation:NSCompositeSourceOver
+             fraction:1.0];
     if (![image setName:@"desktop-icon"] ||
         ![image.name isEqualToString:@"desktop-icon"])
-        return 2;
+        return 3;
 
     NSImageView *view = [NSImageView imageViewWithImage:image];
     if (view == nil || view.image != image)
-        return 3;
+        return 4;
     view.imageAlignment = 1;
     view.imageScaling = 2;
     view.imageFrameStyle = 1;
     return view.imageAlignment == 1 && view.imageScaling == 2 &&
                    view.imageFrameStyle == 1
                ? 0
-               : 4;
+               : 5;
 }

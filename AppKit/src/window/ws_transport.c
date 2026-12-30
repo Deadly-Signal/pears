@@ -136,6 +136,7 @@ static int poll_event(void *context, PearsTransportEvent *out)
     case WS_EV_KEY_DOWN: type = 10; break;
     case WS_EV_KEY_UP: type = 11; break;
     case WS_EV_FLAGS: type = 12; break;
+    case WS_EV_SCROLL: type = 22; break;
     case WS_EV_MOUSE_MOVE:
         event_button = 0;
         while (event_button < (int)(sizeof(int) * 8 - 1) &&
@@ -186,7 +187,11 @@ static int poll_event(void *context, PearsTransportEvent *out)
         .key_code = (unsigned short)event.key,
         .x = event.x,
         .y = event.y,
-        .button = event_button
+        .button = event_button,
+        .delta_x = event.dx,
+        .delta_y = event.dy,
+        .precise_scrolling = event.continuous != 0,
+        .modifier_flags = event.flags
     };
     return 1;
 }

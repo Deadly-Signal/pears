@@ -9,6 +9,9 @@ typedef struct {
     unsigned long type;
     unsigned short key_code;
     int x, y, button;
+    int delta_x, delta_y;
+    int precise_scrolling;
+    uint32_t modifier_flags;
 } PearsRoutedEvent;
 
 typedef void (*PearsEventCallback)(void *context, const PearsRoutedEvent *event);
@@ -23,7 +26,9 @@ uint64_t pears_event_router_add(PearsEventRouter *router, uint32_t window,
                                 PearsEventCallback callback, void *context);
 int pears_event_router_remove(PearsEventRouter *router, uint64_t token);
 
-// Route one polled event to every callback registered for its window.
+// Route one polled event to every callback registered for its window. A
+// callback may request destruction; storage is released when the outermost
+// active route returns, and the pointer must not be reused after that return.
 // Returns the number of callbacks invoked; zero means no matching receiver.
 size_t pears_event_router_route(PearsEventRouter *router,
                                 const PearsRoutedEvent *event);

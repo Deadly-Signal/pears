@@ -130,6 +130,37 @@ The partial framework now also contains a key-only `NSEvent` and
 first responder. The C event-type dispatcher has host tests; Objective-C
 dispatch and the private event initializer are cross-built, not exercised.
 The provisional event pump constructs key events but has not run in a guest.
+`NSApplication` now exposes Tahoe-shaped `postEvent:atStart:` and
+`nextEventMatchingMask:untilDate:inMode:dequeue:` methods. They use an
+associated, synchronized queue; the run loop pumps the shared WindowServer
+connection, queues events with a weak owning-window mapping, then dispatches
+the dequeued event. Masks match the low 64 event-type bits, and `dequeue:NO`
+peeks without removal. Run-loop mode is used only while waiting for events;
+modal/tracking-mode filtering and event classes above bit 63 are unsupported.
+The focused fixture cross-compiles for ordering, masking, peeking, dequeue,
+and expired deadlines. The full fixture link and live dispatch remain pending.
+Queued `NSEvent` instances also retain their source-window association through
+weak-to-weak storage, matching Tahoe without adding ivars. Tahoe's
+`-[NSEvent window]` is at `0x7ff806f1dfd3`; Rizin confirms weak loading and an
+`NSApp` fallback path. The queue fixture checks that association.
+The C event router now defers storage release when its owner is destroyed from
+inside a callback, stops dispatching later receivers, and frees its storage
+when the outermost route unwinds. A host fixture covers this lifetime edge;
+this does not change the current key and pointer event surface.
+
+The server's `WS_EV_SCROLL` includes `dx`, `dy`, a continuous-delta flag, and
+CGEvent modifier flags. The transport now preserves those fields in `NSEvent`
+and routes type 22 through `NSResponder scrollWheel:`. `NSScrollView` applies
+the deltas to its clip-view bounds, which clamp to the document extent. Tahoe
+`ipsw class-dump` confirms the scroll selectors; Rizin shows Tahoe
+`NSScrollView scrollWheel:` delegates to its scrolling behavior. The local
+implementation is a basic delta path: it does not model phases, momentum,
+natural-direction inversion, or animated scrolling. Cross-build and fake
+transport checks pass; visible and live input remain unverified.
+The Rizin input was `temp/extracted/AppKit` (SHA-256
+`398ca14c0d75f8f67709cc60a66d0a8d5ffe606e7d43bce6d453e334bbda3646`), and
+the declarations came from
+`temp/dyld-local/dyld_shared_cache_x86_64h` via `ipsw class-dump`.
 
 For a detached view, `NSView display` invokes `drawRect:` with its bounds
 without a graphics context. Attached views request a window redraw. Frame
@@ -145,8 +176,41 @@ deferred display scheduling, layout notification, or live guest verification.
 transition while retaining the window and surface for a later order-front.
 `NSButton` paints its title through CoreText and its image through the current
 graphics context. Its content and selected state setters request redraws.
-Style variants, text truncation policy, image placement options, pressed-state
-tracking, and live presentation remain incomplete.
+The button now tracks left-button down, drag-out/drag-in, and up through the
+window's captured mouse target. It highlights while the pointer is inside and
+fires target/action only on release inside; a cross-link fixture covers cancel,
+re-entry, and disabled cases. This behavior is local to the current discrete
+pointer events and is not guest-verified. Style variants, keyboard equivalents,
+full image-position layout, and live presentation remain incomplete.
+
+`NSScrollView` now owns a child `NSClipView`, routes its document view and
+scroll requests through that clip, and resizes the clip with the scroll
+view. `NSClipView` constrains finite bounds origins to document extents and
+reports the visible rectangle clipped to document bounds and content insets.
+Explicit content size is honored for scroll-range calculation. Tahoe
+`ipsw class-dump` locates `NSClipView setDocumentView:` at `0x7ff806e32652`,
+`setBoundsOrigin:` at `0x7ff806e32f48`, and `scrollToPoint:` at
+`0x7ff806e81fd3`; Rizin confirms the setter path updates bounds before
+additional scroll handling. The reference artifact is
+`temp/extracted/AppKit` (SHA-256
+`398ca14c0d75f8f67709cc60a66d0a8d5ffe606e7d43bce6d453e334bbda3646`).
+The scroll fixture checks clip ownership, viewport sizing, bounded scroll,
+inset clipping, and invalid coordinates. The expanded fixture and framework
+cross-linked in the final 2026-12-30 build. Wheel deltas route through
+`NSResponder` into `NSClipView`; gesture and momentum forwarding and live
+presentation remain absent.
+
+Window content-size mutation is still intentionally unavailable. Tahoe's
+cache `ipsw class-dump` locates `-[NSWindow setContentSize:]` at
+`0x7ff80701add2` with raw encoding `v32@0:8{CGSize=dd}16`; Rizin shows it computes and commits a new frame through
+additional window/frame handling. The staged pearOS `ws_client.h` exposes
+window create, move, order, and release, but no resize operation. Although the
+server-side `ws.h` declares `ws_resize_window`, that function is not a client
+protocol entry point. The current AppKit surface owns a mapped buffer with
+fixed dimensions, so merely changing `_frame` would desynchronize the server
+window, surface, and CoreGraphics bitmap. Add a shared-connection resize
+request and failure-safe buffer replacement to the WindowServer client before
+exposing `setContentSize:` or frame-size setters.
 
 The sibling SkyLight client keeps its `ws_conn` private
 (`third_party/pearOS-SkyLight/client/skylight.c`). The sibling
@@ -196,3 +260,11 @@ clipping, sibling state and draw ordering. The Objective-C/CoreGraphics path
 is cross-built only; invalidation, actual pixel orientation and
 presentation remain unimplemented or unverified. The dirty rectangle is the
 whole view bounds rather than the precise visible intersection.
+
+`NSTextField` now draws its current string or placeholder with CoreText,
+using its stored text color, text alignment, background, bezel/border flags,
+and content clipping. Text and display-property setters invalidate the view.
+This is still a one-line, noneditable visual slice: wrapping, truncation,
+selection, and keyboard editing are not implemented. The implementation and
+fixture cross-linked in the final framework build; no live presentation was
+attempted.

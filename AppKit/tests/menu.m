@@ -2,6 +2,7 @@
 // Exercise menu membership, lookup, dispatch, and enabled-state behavior.
 #import <AppKit/NSMenu.h>
 #import <AppKit/NSMenuItem.h>
+#import <AppKit/NSEvent.h>
 
 static NSInteger actionCount;
 @interface MenuActionTarget : NSObject
@@ -9,6 +10,14 @@ static NSInteger actionCount;
 @end
 @implementation MenuActionTarget
 - (void)openDocument:(id)sender { (void)sender; actionCount++; }
+@end
+
+@interface MenuKeyEvent : NSObject
+@property (nonatomic) NSEventType type;
+@property (nonatomic) unsigned long long modifierFlags;
+@property (nonatomic, copy) NSString *charactersIgnoringModifiers;
+@end
+@implementation MenuKeyEvent
 @end
 
 int main(void)
@@ -51,6 +60,24 @@ int main(void)
         actionCount != 2 || [menu performKeyEquivalent:@"missing"])
         return 5;
 
+    open.keyEquivalentModifierMask = NSEventModifierFlagCommand |
+                                     NSEventModifierFlagShift;
+    if (open.keyEquivalentModifierMask != (NSEventModifierFlagCommand |
+                                           NSEventModifierFlagShift))
+        return 8;
+    MenuKeyEvent *keyEvent = [[MenuKeyEvent alloc] init];
+    keyEvent.type = NSEventTypeKeyDown;
+    keyEvent.charactersIgnoringModifiers = @"o";
+    keyEvent.modifierFlags = NSEventModifierFlagCommand;
+    if ([menu performKeyEquivalent:keyEvent] || actionCount != 2)
+        return 9;
+    keyEvent.modifierFlags |= NSEventModifierFlagShift;
+    if (![menu performKeyEquivalent:keyEvent] || actionCount != 3)
+        return 10;
+    keyEvent.type = NSEventTypeKeyUp;
+    if ([menu performKeyEquivalent:keyEvent] || actionCount != 3)
+        return 11;
+
     open.enabled = NO;
     open.title = @"Open…";
     open.keyEquivalent = @"O";
@@ -58,7 +85,7 @@ int main(void)
         ![open.keyEquivalent isEqualToString:@"O"])
         return 2;
     [menu performActionForItemAtIndex:1];
-    if (actionCount != 2)
+    if (actionCount != 3)
         return 7;
 
     [menu removeItem:close];

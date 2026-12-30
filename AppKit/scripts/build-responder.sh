@@ -264,6 +264,8 @@ grep -Fq '_NSRectFillUsingOperation' <<< "$symbols"
 "$ld" "${link[@]}" "$out/nsscrollview.o" "$binary" -o "$out/pears-nsscrollview"
 "$objdump" --macho --dylibs-used "$out/pears-nsscrollview" |
     grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
+"$cc" "${compile[@]}" -c "$root/tests/nsapplication_events.m" -o "$out/nsapplication_events.o"
+"$ld" "${link[@]}" "$out/nsapplication_events.o" "$binary" -o "$out/pears-nsapplication-events"
 "$cc" "${compile[@]}" -c "$root/tests/toolbar.m" -o "$out/toolbar.o"
 "$ld" "${link[@]}" "$out/toolbar.o" "$binary" -o "$out/pears-toolbar"
 "$objdump" --macho --dylibs-used "$out/pears-toolbar" |

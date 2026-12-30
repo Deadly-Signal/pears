@@ -23,6 +23,9 @@
     unsigned char _abiReservedViewState[0x188];
 }
 - (instancetype)initWithFrame:(NSRect)frame;
+- (void)setBounds:(NSRect)bounds;
+- (void)setBoundsOrigin:(NSPoint)origin;
+- (void)setBoundsSize:(NSSize)size;
 - (void)setFrame:(NSRect)frame;
 - (void)setFrameOrigin:(NSPoint)origin;
 - (void)setFrameSize:(NSSize)size;
@@ -34,6 +37,9 @@
 - (NSView *)hitTest:(NSPoint)point;
 @property (nonatomic, readonly) NSRect frame;
 @property (nonatomic, readonly) NSRect bounds;
+@property (nonatomic, getter=isHidden) BOOL hidden;
+@property (nonatomic, readonly, getter=isHiddenOrHasHiddenAncestor) BOOL hiddenOrHasHiddenAncestor;
+@property (nonatomic) NSUInteger autoresizingMask;
 @property (nonatomic, readonly, weak) NSWindow *window;
 @property (nonatomic, readonly, weak) NSView *superview;
 @property (nonatomic, readonly, copy) NSArray<NSView *> *subviews;

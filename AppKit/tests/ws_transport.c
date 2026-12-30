@@ -12,6 +12,8 @@ static ws_surface fake_pixels;
 static uint8_t pixel_bytes[80 * 40 * 4 + 16];
 static int released, removed, flushed, keyed, event_ready, event_type = WS_EV_KEY_DOWN;
 static int event_x = 0, event_y = 0, event_buttons = 0;
+static int event_delta_x = 0, event_delta_y = 0, event_continuous = 0;
+static uint32_t event_flags = 0;
 static int received;
 static void key_down(void *context, void *event)
 {
@@ -60,7 +62,9 @@ int ws_conn_next_pushed_event(ws_conn *c, int timeout, ws_event *out)
     if (!event_ready) return 0;
     event_ready = 0;
     *out = (ws_event){.type = event_type, .wid = 9, .key = 12,
-                      .x = event_x, .y = event_y, .buttons = event_buttons};
+                      .x = event_x, .y = event_y, .buttons = event_buttons,
+                      .dx = event_delta_x, .dy = event_delta_y,
+                      .continuous = event_continuous, .flags = event_flags};
     return 1;
 }
 
@@ -90,6 +94,20 @@ int main(void)
     assert(pears_transport_poll(ops, &transport, 42, &event) == 1);
     assert(event.window == 9 && event.type == 10 && event.key_code == 12);
     assert(event.x == 0 && event.y == 0);
+    event_ready = 1;
+    event_type = WS_EV_SCROLL;
+    event_delta_x = 6;
+    event_delta_y = -9;
+    event_continuous = 1;
+    event_flags = 1U << 17;
+    assert(pears_transport_poll(ops, &transport, 42, &event) == 1);
+    assert(event.type == 22 && event.delta_x == 6 && event.delta_y == -9 &&
+           event.precise_scrolling && event.modifier_flags == (1U << 17));
+    event_delta_x = event_delta_y = event_continuous = 0;
+    event_flags = 0;
+    event_ready = 1;
+    event_type = WS_EV_KEY_DOWN;
+    assert(pears_transport_poll(ops, &transport, 42, &event) == 1);
     PearsEventRouter *router = pears_event_router_create();
     assert(router && pears_event_router_add(router, 9, route_key, &received));
     PearsRoutedEvent routed = {.window = event.window, .type = event.type, .key_code = event.key_code};

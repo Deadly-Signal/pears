@@ -2,6 +2,7 @@
 #pragma once
 
 #import <AppKit/NSView.h>
+#import <AppKit/NSEvent.h>
 
 @class NSClipView;
 @class NSScroller;
@@ -147,4 +148,5 @@ typedef NS_ENUM(NSUInteger, NSBorderType) {
 - (void)setBorderType:(NSBorderType)borderType;
 - (NSRect)documentVisibleRect;
 - (void)scrollClipView:(NSClipView *)clipView toPoint:(NSPoint)point;
+- (void)scrollWheel:(NSEvent *)event;
 @end

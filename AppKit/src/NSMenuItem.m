@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSMenuItem.h>
+#import <AppKit/NSEvent.h>
 #import <Foundation/NSString.h>
 #import <objc/runtime.h>
 
@@ -16,6 +17,8 @@ static char PearsMenuItemRepresentedObjectKey;
         _title = [title copy] ?: @"";
         _keyEquivalent = [keyEquivalent copy] ?: @"";
         _action = action;
+        // Tahoe stores the public command modifier as bit 0x10 in this byte.
+        _keyEquivalentModifierMask = 0x10;
         _miFlags.words[0] &= ~(1U << 8); // The Tahoe bit marks disabled items.
     }
     return self;
@@ -27,6 +30,14 @@ static char PearsMenuItemRepresentedObjectKey;
 - (void)setKeyEquivalent:(NSString *)keyEquivalent
 {
     _keyEquivalent = [keyEquivalent copy] ?: @"";
+}
+- (unsigned long long)keyEquivalentModifierMask
+{
+    return (unsigned long long)_keyEquivalentModifierMask << 16;
+}
+- (void)setKeyEquivalentModifierMask:(unsigned long long)mask
+{
+    _keyEquivalentModifierMask = (unsigned char)((mask >> 16) & 0xff);
 }
 - (SEL)action { return _action; }
 - (void)setAction:(SEL)action { _action = action; }

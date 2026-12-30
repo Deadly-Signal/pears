@@ -10,6 +10,7 @@ typedef struct {
     int calls;
     uint32_t last_window;
     int remove_on_call;
+    int destroy_on_call;
 } Receiver;
 
 static void receive(void *context, const PearsRoutedEvent *event)
@@ -21,6 +22,11 @@ static void receive(void *context, const PearsRoutedEvent *event)
         receiver->remove_on_call = 0;
         assert(pears_event_router_remove(receiver->router,
                                          receiver->remove_token));
+    }
+    if (receiver->destroy_on_call) {
+        receiver->destroy_on_call = 0;
+        pears_event_router_destroy(receiver->router);
+        receiver->router = NULL;
     }
 }
 
@@ -58,6 +64,18 @@ int main(void)
     assert(pears_event_router_route(router, &(PearsRoutedEvent){.window = 12}) == 0);
     assert(!pears_event_router_add(router, 1, NULL, NULL));
     pears_event_router_destroy(router);
-    puts("event router: PASS routing, fan-out, unknown window, and callback removal");
+
+    // A callback may release the router owner. The current dispatch is
+    // stopped safely and storage is freed after the active route unwinds.
+    router = pears_event_router_create();
+    assert(router);
+    Receiver destroyer = {.router = router, .destroy_on_call = 1};
+    Receiver skipped = {.router = router};
+    assert(pears_event_router_add(router, 27, receive, &destroyer));
+    assert(pears_event_router_add(router, 27, receive, &skipped));
+    assert(pears_event_router_route(router,
+                                    &(PearsRoutedEvent){.window = 27}) == 1);
+    assert(destroyer.calls == 1 && skipped.calls == 0);
+    puts("event router: PASS routing, callback removal, and deferred destruction");
     return 0;
 }

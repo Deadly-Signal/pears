@@ -17,6 +17,7 @@ struct PearsEventRouter {
     size_t capacity;
     uint64_t next_token;
     size_t dispatch_depth;
+    int destruction_pending;
 };
 
 PearsEventRouter *pears_event_router_create(void)
@@ -31,6 +32,12 @@ void pears_event_router_destroy(PearsEventRouter *router)
 {
     if (!router)
         return;
+    // A callback may own the last reference and request destruction while a
+    // route is walking this storage. Let the outermost route release it.
+    if (router->dispatch_depth) {
+        router->destruction_pending = 1;
+        return;
+    }
     free(router->registrations);
     free(router);
 }
@@ -99,6 +106,8 @@ size_t pears_event_router_route(PearsEventRouter *router,
     // The fixed end boundary excludes callbacks added during this dispatch.
     size_t end = router->count;
     for (size_t i = 0; i < end; i++) {
+        if (router->destruction_pending)
+            break;
         PearsEventRegistration *registration = &router->registrations[i];
         if (registration->active && registration->window == event->window) {
             PearsEventCallback callback = registration->callback;
@@ -108,6 +117,11 @@ size_t pears_event_router_route(PearsEventRouter *router,
         }
     }
     router->dispatch_depth--;
+    if (router->destruction_pending && !router->dispatch_depth) {
+        free(router->registrations);
+        free(router);
+        return invoked;
+    }
     compact(router);
     return invoked;
 }

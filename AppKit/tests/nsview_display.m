@@ -37,5 +37,37 @@ int main(void)
         moved.size.width != 320 || moved.size.height != 180)
         return 1;
     [view setFrameOrigin:NSMakePoint(20, 30)];
-    return view.drawCount == 2 ? 0 : 1;
+    if (view.drawCount != 2)
+        return 1;
+
+    [view setBounds:NSMakeRect(1, 2, 300, 170)];
+    if (view.bounds.origin.x != 1 || view.bounds.origin.y != 2 ||
+        view.bounds.size.width != 300 || view.bounds.size.height != 170 ||
+        view.frame.origin.x != 20 || view.drawCount != 3)
+        return 1;
+    [view setBoundsOrigin:NSMakePoint(4, 6)];
+    [view setBoundsSize:NSMakeSize(280, 160)];
+    if (view.bounds.origin.x != 4 || view.bounds.origin.y != 6 ||
+        view.bounds.size.width != 280 || view.bounds.size.height != 160 ||
+        view.drawCount != 5)
+        return 1;
+
+    view.autoresizingMask = 0x25;
+    if (view.autoresizingMask != 0x25)
+        return 1;
+    view.hidden = YES;
+    if (!view.isHidden || !view.isHiddenOrHasHiddenAncestor || view.drawCount != 5)
+        return 1;
+    view.hidden = NO;
+    if (view.isHidden || view.isHiddenOrHasHiddenAncestor || view.drawCount != 6)
+        return 1;
+
+    NSView *parent = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 100, 100)];
+    NSView *child = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 20, 20)];
+    [parent addSubview:child];
+    parent.hidden = YES;
+    if (!child.isHiddenOrHasHiddenAncestor || [parent hitTest:NSMakePoint(2, 2)] != nil)
+        return 1;
+    parent.hidden = NO;
+    return child.isHiddenOrHasHiddenAncestor ? 1 : 0;
 }

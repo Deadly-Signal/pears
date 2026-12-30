@@ -6,6 +6,9 @@
 #import <Foundation/NSGeometry.h>
 #import <Foundation/NSObject.h>
 #import <Foundation/NSString.h>
+#import <CoreGraphics/CGImage.h>
+
+@class NSURL;
 
 // Tahoe-compatible image state subset. Keep the private storage order and
 // bitfield width in sync with the 25G229 x86-64 class metadata.
@@ -49,6 +52,9 @@
 }
 
 - (instancetype)initWithSize:(NSSize)size;
+- (instancetype)initWithContentsOfFile:(NSString *)path;
+- (instancetype)initWithContentsOfURL:(NSURL *)url;
+- (instancetype)initWithCGImage:(CGImageRef)image size:(NSSize)size;
 @property (nonatomic, readonly, copy) NSString *name;
 @property (nonatomic) NSSize size;
 @property (nonatomic, copy) NSColor *backgroundColor;

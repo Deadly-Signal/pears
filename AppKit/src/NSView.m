@@ -2,8 +2,13 @@
 #import <AppKit/NSView.h>
 #import <AppKit/NSWindow.h>
 #import <Foundation/NSArray.h>
+#import <Foundation/NSNumber.h>
+#import <objc/runtime.h>
 #include "window/view_coordinates.h"
 #include <math.h>
+
+static char PearsViewHiddenKey;
+static char PearsViewAutoresizingMaskKey;
 
 @interface NSView (PearsConversionPrivate)
 - (NSView *)pearsRootView;
@@ -30,6 +35,35 @@
 
 - (NSRect)frame { return _frame; }
 - (NSRect)bounds { return _bounds; }
+- (void)setBounds:(NSRect)bounds
+{
+    if (!isfinite(bounds.origin.x) || !isfinite(bounds.origin.y) ||
+        !isfinite(bounds.size.width) || !isfinite(bounds.size.height) ||
+        bounds.size.width < 0.0 || bounds.size.height < 0.0)
+        return;
+    if (_bounds.origin.x == bounds.origin.x && _bounds.origin.y == bounds.origin.y &&
+        _bounds.size.width == bounds.size.width && _bounds.size.height == bounds.size.height)
+        return;
+    _bounds = bounds;
+    [self setNeedsDisplay:YES];
+}
+- (void)setBoundsOrigin:(NSPoint)origin
+{
+    if (!isfinite(origin.x) || !isfinite(origin.y))
+        return;
+    NSRect bounds = _bounds;
+    bounds.origin = origin;
+    [self setBounds:bounds];
+}
+- (void)setBoundsSize:(NSSize)size
+{
+    if (!isfinite(size.width) || !isfinite(size.height) ||
+        size.width < 0.0 || size.height < 0.0)
+        return;
+    NSRect bounds = _bounds;
+    bounds.size = size;
+    [self setBounds:bounds];
+}
 - (void)setFrame:(NSRect)frame
 {
     if (!isfinite(frame.origin.x) || !isfinite(frame.origin.y) ||
@@ -177,6 +211,8 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
 
 - (NSView *)hitTest:(NSPoint)point
 {
+    if (self.isHiddenOrHasHiddenAncestor)
+        return nil;
     PearsViewPoint local;
     NSView *parent = _superview;
     if (pears_view_point_from_parent((PearsViewPoint){point.x, point.y},
@@ -197,6 +233,37 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     return self;
 }
 - (NSView *)superview { return _superview; }
+- (BOOL)isHidden
+{
+    return [objc_getAssociatedObject(self, &PearsViewHiddenKey) boolValue];
+}
+- (void)setHidden:(BOOL)hidden
+{
+    if (self.isHidden == hidden)
+        return;
+    objc_setAssociatedObject(self, &PearsViewHiddenKey, @(hidden),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
+}
+- (BOOL)isHiddenOrHasHiddenAncestor
+{
+    for (NSView *view = self; view != nil; view = view.superview) {
+        if (view.isHidden)
+            return YES;
+    }
+    return NO;
+}
+- (NSUInteger)autoresizingMask
+{
+    return [objc_getAssociatedObject(self, &PearsViewAutoresizingMaskKey)
+        unsignedIntegerValue];
+}
+- (void)setAutoresizingMask:(NSUInteger)mask
+{
+    // TODO: Apply the stored mask when the superview's bounds change.
+    objc_setAssociatedObject(self, &PearsViewAutoresizingMaskKey, @(mask),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
 - (NSArray<NSView *> *)subviews
 {
     return _subviews == nil ? @[] : [_subviews copy];
@@ -218,6 +285,8 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
 // A window redraws the entire content tree; detached views have no context.
 - (void)display
 {
+    if (self.isHiddenOrHasHiddenAncestor)
+        return;
     NSView *root = self;
     while (root.superview)
         root = root.superview;

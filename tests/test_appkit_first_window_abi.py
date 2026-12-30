@@ -27,6 +27,8 @@ class FirstWindowAbiTests(unittest.TestCase):
         classes = result["classes"]
         self.assertEqual(set(classes), {
             "NSApplication", "NSResponder", "NSWindow", "NSView",
+            "NSButton", "NSImage", "NSTextField", "NSControl", "NSMenu", "NSMenuItem",
+            "NSScrollView", "NSClipView",
             "NSEvent", "NSGraphicsContext", "NSColor", "NSAccessibilityElement",
             "NSScreen",
             "NSPanel",

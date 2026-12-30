@@ -7,6 +7,7 @@ typedef struct {
 } PearsKeyCallbacks;
 typedef struct {
     void (*mouse_moved)(void *context, void *event);
+    void (*scroll_wheel)(void *context, void *event);
     void (*mouse_dragged)(void *context, void *event);
     void (*mouse_down)(void *context, void *event);
     void (*mouse_up)(void *context, void *event);

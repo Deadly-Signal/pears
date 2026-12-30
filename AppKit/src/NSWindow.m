@@ -93,6 +93,10 @@ static void send_mouse_moved(void *context, void *event)
 {
     [(__bridge NSResponder *)context mouseMoved:(__bridge NSEvent *)event];
 }
+static void send_scroll_wheel(void *context, void *event)
+{
+    [(__bridge NSResponder *)context scrollWheel:(__bridge NSEvent *)event];
+}
 static void send_mouse_dragged(void *context, void *event)
 {
     [(__bridge NSResponder *)context mouseDragged:(__bridge NSEvent *)event];
@@ -281,7 +285,8 @@ static int become_responder(void *context, void *responder)
         .flags_changed = send_flags_changed
     };
     const PearsMouseCallbacks mouseCallbacks = {
-        .mouse_moved = send_mouse_moved, .mouse_dragged = send_mouse_dragged,
+        .mouse_moved = send_mouse_moved, .scroll_wheel = send_scroll_wheel,
+        .mouse_dragged = send_mouse_dragged,
         .mouse_down = send_mouse_down,
         .mouse_up = send_mouse_up, .right_mouse_down = send_right_mouse_down,
         .right_mouse_up = send_right_mouse_up, .right_mouse_dragged = send_right_mouse_dragged,
@@ -297,7 +302,8 @@ static int become_responder(void *context, void *responder)
         event.type == NSEventTypeRightMouseUp || event.type == NSEventTypeOtherMouseUp;
     BOOL mouseDrag = event.type == NSEventTypeLeftMouseDragged ||
         event.type == NSEventTypeRightMouseDragged || event.type == NSEventTypeOtherMouseDragged;
-    if (mouseDown || event.type == NSEventTypeMouseMoved) {
+    if (mouseDown || event.type == NSEventTypeMouseMoved ||
+        event.type == NSEventTypeScrollWheel) {
         NSView *hit = [_contentView hitTest:event.locationInWindow];
         if (hit)
             mouseTarget = hit;
