@@ -1447,3 +1447,11 @@
 - [x] Add NSView lifecycle dispatch and NSAlert panel resizing
 - [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the lifecycle batch
 - [x] Update AppKit source LOC to 45,654
+- [x] Add NSText visual validation and NSComboBox completion snapshot
+- [x] Add NSAlert CoreText button sizing and NSImage resizingMode
+- [x] Add NSTableCellView styling hooks and NSForm entry-width state
+- [x] Add NSSegmentedControl segment insertion and NSWorkspace openFile
+- [x] Add NSDraggingItem lazy frames and NSView layout invalidation
+- [x] Add NSClipView autoscroll and NSImageView copy/cut
+- [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the metrics batch
+- [x] Update AppKit source LOC to 45,955

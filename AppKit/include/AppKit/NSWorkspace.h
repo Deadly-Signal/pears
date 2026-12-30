@@ -37,6 +37,7 @@
 @property (nonatomic, readonly) NSRunningApplication *menuBarOwningApplication;
 
 - (BOOL)openURL:(NSURL *)url;
+- (BOOL)openFile:(NSString *)file;
 - (void)openURL:(NSURL *)url configuration:(id)configuration
     completionHandler:(void (^)(NSRunningApplication *application,
         NSError *error))handler;

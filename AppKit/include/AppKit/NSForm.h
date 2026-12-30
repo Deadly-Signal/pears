@@ -13,6 +13,10 @@
 - (NSInteger)indexOfSelectedItem;
 - (id)insertEntry:(NSString *)title atIndex:(NSInteger)index;
 - (void)removeEntryAtIndex:(NSInteger)index;
+- (void)setEntryWidth:(CGFloat)width;
+- (CGFloat)entryWidth;
+- (void)setInterlineSpacing:(CGFloat)spacing;
+- (CGFloat)interlineSpacing;
 - (NSCell *)cellAtIndex:(NSInteger)index;
 - (NSCell *)cellOfColumn:(NSInteger)column;
 - (NSCell *)entryAtIndex:(NSInteger)index;

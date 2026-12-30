@@ -95,6 +95,9 @@ int main(void)
     box.completes = 0;
     if (![[box comboBox:nil completedString:@"Al"] isEqual:@"Al"])
         return 9;
+    box.completes = 1;
+    if (![[box comboBox:nil completedString:@""] isEqual:@""])
+        return 10;
     [box removeAllItems];
-    return box.numberOfItems == 0 && box.indexOfSelectedItem == -1 ? 0 : 10;
+    return box.numberOfItems == 0 && box.indexOfSelectedItem == -1 ? 0 : 11;
 }

@@ -72,6 +72,7 @@
 @property (nonatomic, readonly, copy) NSArray *representations;
 @property (nonatomic) unsigned long long cacheMode;
 @property (nonatomic, getter=isTemplate) BOOL template;
+@property (nonatomic) long long resizingMode;
 - (BOOL)setName:(NSString *)name;
 - (void)addRepresentation:(id)representation;
 - (void)removeRepresentation:(id)representation;

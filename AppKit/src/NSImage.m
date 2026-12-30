@@ -725,6 +725,16 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
     _flags.isTemplate = isTemplate ? 1U : 0U;
 }
 
+- (long long)resizingMode
+{
+    return _resizingMode;
+}
+
+- (void)setResizingMode:(long long)resizingMode
+{
+    _resizingMode = resizingMode;
+}
+
 - (void)drawInRect:(NSRect)rect
           fromRect:(NSRect)fromRect
          operation:(NSCompositingOperation)operation

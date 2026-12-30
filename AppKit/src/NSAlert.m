@@ -147,12 +147,6 @@ static NSImage *PearsAlertComposeCriticalIcon(NSImage *applicationIcon,
     return composed;
 }
 
-static double PearsAlertButtonWidth(NSString *title)
-{
-    double estimated = 28.0 + (double)title.length * 7.2;
-    return fmax(72.0, fmin(220.0, estimated));
-}
-
 typedef struct {
     double naturalWidth;
     double height;
@@ -208,6 +202,19 @@ static PearsAlertTextMetrics PearsAlertMeasureText(NSString *text,
     }
     CFRelease(typesetter);
     return metrics;
+}
+
+static double PearsAlertButtonWidth(NSString *title)
+{
+    PearsAlertTextMetrics metrics = PearsAlertMeasureText(title, 1000000.0,
+                                                          13.0);
+    // Tahoe's legacy button placement receives measured widths from the
+    // button cells. Keep measured text plus horizontal bezel allowance,
+    // bounded by the standard alert button minimum and a usable maximum.
+    double measured = metrics.naturalWidth + 32.0;
+    if (!isfinite(measured))
+        measured = 72.0;
+    return fmax(72.0, fmin(220.0, measured));
 }
 
 @implementation NSAlert

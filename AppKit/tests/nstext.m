@@ -41,6 +41,13 @@ int main(void)
     [text alignCenter:nil];
     if (text.alignment != 2)
         return 6;
+    text.alignment = 99;
+    text.baseWritingDirection = 99;
+    if (text.alignment != 2 || text.baseWritingDirection != 0)
+        return 15;
+    text.baseWritingDirection = 2;
+    if (text.baseWritingDirection != 2)
+        return 16;
     text.selectedRange = NSMakeRange(1, 3);
     text.editable = YES;
     if (![text.string isEqualToString:@"hello"] ||
@@ -64,6 +71,9 @@ int main(void)
     text.selectedRange = NSMakeRange(99, 5);
     if (!NSEqualRanges(text.selectedRange, NSMakeRange(3, 0)))
         return 3;
+    text.selectedRange = NSMakeRange(2, 99);
+    if (!NSEqualRanges(text.selectedRange, NSMakeRange(2, 1)))
+        return 17;
     text.selectedRange = NSMakeRange(1, 2);
     [text delete:nil];
     if (![text.string isEqualToString:@"h"] ||

@@ -87,6 +87,48 @@ static void PearsSegmentSetCopied(NSSegmentedControl *control, long long index,
         [self setNeedsDisplay:YES];
 }
 
+- (void)insertSegmentWithLabel:(NSString *)label atIndex:(long long)segment
+                       animated:(signed char)animated
+{
+    (void)animated;
+    NSMutableArray *segments = PearsSegments(self, YES);
+    if (segment < 0 || segment > (long long)segments.count ||
+        segments.count >= 4096)
+        return;
+
+    NSMutableDictionary *inserted = [NSMutableDictionary dictionary];
+    if (label != nil)
+        inserted[@"label"] = [label copy];
+    [segments insertObject:inserted atIndex:(NSUInteger)segment];
+
+    long long selected = self.selectedSegment;
+    if (selected >= segment) {
+        objc_setAssociatedObject(self, &PearsSegmentSelectedIndexKey,
+                                 @(selected + 1),
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    [self setNeedsDisplay:YES];
+}
+
+- (void)removeSegmentAtIndex:(long long)segment animated:(signed char)animated
+{
+    (void)animated;
+    NSMutableArray *segments = PearsSegments(self, NO);
+    if (segments == nil || segment < 0 ||
+        segment >= (long long)segments.count)
+        return;
+
+    long long selected = self.selectedSegment;
+    [segments removeObjectAtIndex:(NSUInteger)segment];
+    if (selected == segment)
+        self.selectedSegment = -1;
+    else if (selected > segment)
+        objc_setAssociatedObject(self, &PearsSegmentSelectedIndexKey,
+                                 @(selected - 1),
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
+}
+
 - (long long)selectedSegment
 {
     id index = objc_getAssociatedObject(self, &PearsSegmentSelectedIndexKey);

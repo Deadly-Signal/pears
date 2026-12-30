@@ -40,6 +40,11 @@ int main(void)
     cell.backgroundStyle = 3;
     BOOL changedStyleRedrawsOutlets =
         title.needsDisplay && icon.needsDisplay;
+    [title setNeedsDisplay:NO];
+    [icon setNeedsDisplay:NO];
+    [cell _updateViewsForTintConfiguration];
+    BOOL tintRefreshRedrawsCurrentStylingTargets =
+        title.needsDisplay && icon.needsDisplay;
     cell.textField = replacementTitle;
     [replacementTitle setNeedsDisplay:NO];
     cell.backgroundStyle = 3;
@@ -64,7 +69,8 @@ int main(void)
            clearsDisplayedValue && staleTitle.superview == nil &&
             title.superview == nil && cell.backgroundStyle == 5 &&
             unchangedStyleLeavesOutletsClean && changedStyleRedrawsOutlets &&
-            unchangedStyleKeepsReplacementClean && changedStyleRedrawsReplacement &&
+             unchangedStyleKeepsReplacementClean && changedStyleRedrawsReplacement &&
+             tintRefreshRedrawsCurrentStylingTargets &&
             installingOutletDoesNotInventStyleChange &&
             changedStyleRedrawsAllCurrentOutlets &&
             cell.rowSizeStyle == 1 &&

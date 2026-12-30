@@ -334,6 +334,49 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
     _cvFlags.reflectScroll = 1;
 }
 
+- (BOOL)autoscroll:(NSEvent *)event
+{
+    if (!event || !_docView)
+        return NO;
+
+    NSPoint pointer = self.window
+        ? [self convertPoint:event.locationInWindow fromView:nil]
+        : event.locationInWindow;
+    NSRect viewport = self.bounds;
+    if (!isfinite(pointer.x) || !isfinite(pointer.y) ||
+        !isfinite(viewport.size.width) || !isfinite(viewport.size.height) ||
+        viewport.size.width <= 0.0 || viewport.size.height <= 0.0)
+        return NO;
+
+    // AppKit's edge autoscroll responds only when the drag pointer exits the
+    // clip bounds. Use penetration depth to scale movement smoothly, with a
+    // bounded step so a distant drag point cannot jump across the document.
+    NSPoint proposed = viewport.origin;
+    double horizontalLimit = fmax(1.0, fmin(32.0, viewport.size.width / 4.0));
+    double verticalLimit = fmax(1.0, fmin(32.0, viewport.size.height / 4.0));
+    if (pointer.x < viewport.origin.x) {
+        double depth = fmin(horizontalLimit, viewport.origin.x - pointer.x);
+        proposed.x -= fmax(1.0, depth * 0.5);
+    } else if (pointer.x > NSMaxX(viewport)) {
+        double depth = fmin(horizontalLimit, pointer.x - NSMaxX(viewport));
+        proposed.x += fmax(1.0, depth * 0.5);
+    }
+    if (pointer.y < viewport.origin.y) {
+        double depth = fmin(verticalLimit, viewport.origin.y - pointer.y);
+        proposed.y -= fmax(1.0, depth * 0.5);
+    } else if (pointer.y > NSMaxY(viewport)) {
+        double depth = fmin(verticalLimit, pointer.y - NSMaxY(viewport));
+        proposed.y += fmax(1.0, depth * 0.5);
+    }
+
+    NSPoint constrained = [self constrainScrollPoint:proposed];
+    if (constrained.x == viewport.origin.x &&
+        constrained.y == viewport.origin.y)
+        return NO;
+    [self scrollToPoint:constrained];
+    return YES;
+}
+
 - (BOOL)scrollRectToVisible:(NSRect)rect
 {
     if (!_docView || !isfinite(rect.origin.x) || !isfinite(rect.origin.y) ||
@@ -478,6 +521,6 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
     [super scrollWheel:event];
 }
 
-// TODO: implement Tahoe's document alignment, animation, overhang, autoscroll,
-// backing-pixel alignment, scroll completion callbacks, and inset propagation.
+// TODO: implement Tahoe's animation, overhang, backing-pixel alignment,
+// scroll completion callbacks, and inset propagation.
 @end

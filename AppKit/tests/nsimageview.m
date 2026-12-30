@@ -3,9 +3,12 @@
 #import <AppKit/NSImageView.h>
 #import <AppKit/NSImage.h>
 #import <AppKit/NSMenuItem.h>
+#import <AppKit/NSPasteboard.h>
+#import <Foundation/NSData.h>
 
 @interface NSImageViewDrawProbe : NSImage
 @property (nonatomic) unsigned int drawCount;
+- (NSData *)TIFFRepresentation;
 @end
 
 @implementation NSImageViewDrawProbe
@@ -24,6 +27,12 @@
     (void)operation;
     (void)fraction;
     self.drawCount++;
+}
+
+- (NSData *)TIFFRepresentation
+{
+    const unsigned char bytes[] = { 0x49, 0x49, 0x2a, 0x00 };
+    return [NSData dataWithBytes:bytes length:sizeof(bytes)];
 }
 @end
 
@@ -66,6 +75,24 @@ int main(void)
     view.editable = 1;
     if (!view.isEditable)
         return 13;
+
+    NSPasteboard *pasteboard = [NSPasteboard generalPasteboard];
+    [pasteboard clearContents];
+    view.allowsCutCopyPaste = 1;
+    [view copy:nil];
+    NSData *copiedImage = [pasteboard dataForType:@"NSTIFFPboardType"];
+    if (copiedImage == nil || copiedImage.length != 4 ||
+        view.image != probe)
+        return 14;
+    [view cut:nil];
+    if (view.image != nil ||
+        [pasteboard dataForType:@"NSTIFFPboardType"] == nil)
+        return 15;
+    view.image = probe;
+    view.editable = 0;
+    [view cut:nil];
+    if (view.image != probe)
+        return 16;
 
     NSMenuItem *copyItem = [[NSMenuItem alloc] initWithTitle:@"Copy"
         action:@selector(copy:) keyEquivalent:@""];

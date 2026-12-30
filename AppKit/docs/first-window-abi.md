@@ -2231,3 +2231,37 @@ material rendering (CoreUI/vibrancy), font-exact menu title measurement, live
 desktop/first-window acceptance, dynamic appearance-aware NSColor system
 colors, and the broader NSMatrix/NSDrawer/NSMenuView behavior surfaces beyond
 their initial slices.
+
+### Twelve-slice metrics batch (2026-12-31)
+
+The latest exact artifact is
+`AppKit/build/abi-pass-metrics-batch/AppKit.framework/Versions/C/AppKit`,
+SHA-256
+`ac53ae1f873d6c6cb4ca82e9a54f49ec7d9d5741f3d9e1f359a11e5c1a6b6731`.
+The PureDarwin 26.5 cross-build completed for the framework and all fixtures
+with the cached UIFoundation version warnings only, all 13 host-window checks
+passed, and `AppKit/build-smoke.sh` passed.
+
+Against this exact target, the raw comparison remains 378/378 encodings and
+31/31 memory layouts (26 exact ivar types) in
+`temp/abi-pass-metrics-raw/comparison.json`. Desktop import classification in
+`temp/abi-pass-metrics-desktop.tsv` reports Finder 72 direct and 7 reexported
+names with 0 absent, and Dock 0 overlaps. Static evidence only; no VM was
+booted and fixtures were not guest-run.
+
+This pass addressed tracked TODOs across twelve classes: NSText visual-state
+validation with range-clamped selection; NSComboBox completion count
+snapshots; NSAlert CoreText-measured button sizing with 72-220 point bounds;
+NSImage resizingMode accessors; NSTableCellView styling and tint-refresh
+hooks; NSForm entry-width and interline-spacing state;
+NSSegmentedControl segment insertion/removal with selection remapping;
+NSWorkspace openFile with absolute-URL delegation; NSDraggingItem lazy
+setDraggingFrame:contents: providers; NSView ancestor-aware layout
+invalidation; NSClipView bounded autoscroll with penetration-depth steps;
+and NSImageView TIFF copy/cut export with editability gates.
+
+Remaining gaps include rendered-pixel parity for the new drawing paths, glass
+material rendering (CoreUI/vibrancy), live desktop/first-window acceptance,
+dynamic appearance-aware NSColor system colors, NSImageView paste import
+(pending a TIFF decoder), and the broader NSMatrix/NSDrawer/NSMenuView
+behavior surfaces beyond their initial slices.

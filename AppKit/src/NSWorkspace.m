@@ -125,6 +125,26 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
     return status == noErr;
 }
 
+- (BOOL)openFile:(NSString *)file
+{
+    if (![file isKindOfClass:[NSString class]] || file.length == 0 ||
+        ![file hasPrefix:@"/"])
+        return NO;
+
+    const char *filesystemPath = file.fileSystemRepresentation;
+    if (filesystemPath == NULL)
+        return NO;
+    CFURLRef fileURL = CFURLCreateFromFileSystemRepresentation(
+        kCFAllocatorDefault, (const UInt8 *)filesystemPath,
+        (CFIndex)strlen(filesystemPath), true);
+    if (fileURL == NULL)
+        return NO;
+
+    BOOL opened = [self openURL:(__bridge NSURL *)fileURL];
+    CFRelease(fileURL);
+    return opened;
+}
+
 - (void)openURL:(NSURL *)url configuration:(id)configuration
     completionHandler:(void (^)(NSRunningApplication *, NSError *))handler
 {

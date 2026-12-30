@@ -29,6 +29,9 @@
                                     action:(SEL)action;
 @property (nonatomic) long long segmentCount;
 @property (nonatomic) long long selectedSegment;
+- (void)insertSegmentWithLabel:(NSString *)label atIndex:(long long)segment
+                       animated:(signed char)animated;
+- (void)removeSegmentAtIndex:(long long)segment animated:(signed char)animated;
 @property (nonatomic) long long segmentStyle;
 @property (nonatomic, getter=isSpringLoaded) signed char springLoaded;
 @property (nonatomic) unsigned long long trackingMode;

@@ -35,6 +35,8 @@ static const double PearsTableCellImageGap = 6.0;
         [self addSubview:field];
         // Keep the displayed value authoritative even when the cell value is nil.
         [field setObjectValue:_objectValue];
+        // A newly installed styling target must reflect the current row style.
+        [field setNeedsDisplay:YES];
     }
     [self layout];
 }
@@ -45,8 +47,10 @@ static const double PearsTableCellImageGap = 6.0;
         return;
     [_imageView removeFromSuperview];
     _imageView = view;
-    if (view != nil)
+    if (view != nil) {
         [self addSubview:view];
+        [view setNeedsDisplay:YES];
+    }
     [self layout];
 }
 - (long long)backgroundStyle { return _backgroundStyle; }
@@ -61,21 +65,37 @@ static const double PearsTableCellImageGap = 6.0;
 
 - (void)_setBackgroundStyleForSubtree:(long long)value
 {
-    // Tahoe refreshes the cell's styling subtree only when the style changes.
-    // The local subtree consists of these outlets; the enclosing row/table
-    // styling hooks are not implemented yet.
-    if (_textField != nil)
-        [_textField setNeedsDisplay:YES];
+    // Tahoe dispatches through a styling-field accessor before refreshing the
+    // cell's image. Keep this local equivalent safe for missing/replaced outlets.
+    NSTextField *stylingField = [self _textFieldForStyling];
+    if (stylingField != nil)
+        [stylingField setNeedsDisplay:YES];
     if (_imageView != nil)
         [_imageView setNeedsDisplay:YES];
     (void)value;
+}
+- (NSTextField *)_textFieldForStyling
+{
+    return _textField;
+}
+
+- (void)_updateViewsForTintConfiguration
+{
+    // TODO: Apply tint-specific configurations once NSImageView and NSTextField
+    // expose Tahoe's image/text tint APIs; invalidate current styling targets.
+    NSTextField *stylingField = [self _textFieldForStyling];
+    [stylingField setNeedsDisplay:YES];
+    [_imageView setNeedsDisplay:YES];
 }
 - (long long)rowSizeStyle { return _rowSizeStyle; }
 - (void)setRowSizeStyle:(long long)value { _rowSizeStyle = value; }
 - (NSTintConfiguration *)tintConfiguration { return _tintConfiguration; }
 - (void)setTintConfiguration:(NSTintConfiguration *)value
 {
+    if (_tintConfiguration == value)
+        return;
     _tintConfiguration = value;
+    [self _updateViewsForTintConfiguration];
 }
 - (NSArray *)draggingImageComponents { return @[]; }
 

@@ -23,6 +23,11 @@ int main(void)
         [form insertEntry:@"Invalid" atIndex:-1] != nil ||
         [form insertEntry:@"Invalid" atIndex:9] != nil) return 1;
 
+    [form setEntryWidth:120.5];
+    [form setInterlineSpacing:4.25];
+    if (form.entryWidth != 120.5 || form.interlineSpacing != 4.25)
+        return 1;
+
     [form removeEntryAtIndex:1];
     [form removeEntryAtIndex:99];
     return [form entryAtIndex:1] == last && form.numberOfRows == 2 &&

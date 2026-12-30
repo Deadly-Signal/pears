@@ -118,5 +118,27 @@ int main(void)
         ![[control toolTipForSegment:0] isEqualToString:@"Hint"] ||
         [control widthForSegment:0] != 0.0)
         return 12;
+
+    // Structural edits preserve segment data and remap the selected index.
+    control.segmentCount = 3;
+    [control setLabel:@"Tail" forSegment:2];
+    control.selectedSegment = 2;
+    [control insertSegmentWithLabel:@"Inserted" atIndex:1 animated:NO];
+    if (control.segmentCount != 4 || control.selectedSegment != 3 ||
+        ![[control labelForSegment:1] isEqualToString:@"Inserted"] ||
+        ![[control labelForSegment:3] isEqualToString:@"Tail"] ||
+        ![control isSelectedForSegment:3])
+        return 19;
+    [control removeSegmentAtIndex:0 animated:NO];
+    if (control.segmentCount != 3 || control.selectedSegment != 2 ||
+        ![[control labelForSegment:2] isEqualToString:@"Tail"])
+        return 20;
+    [control removeSegmentAtIndex:2 animated:NO];
+    if (control.selectedSegment != -1 || control.segmentCount != 2)
+        return 21;
+    [control insertSegmentWithLabel:@"Ignored" atIndex:4 animated:NO];
+    [control removeSegmentAtIndex:-1 animated:NO];
+    if (control.segmentCount != 2)
+        return 22;
     return 0;
 }

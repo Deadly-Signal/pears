@@ -237,6 +237,12 @@ int main(void)
     image.cacheMode = 2;
     if (!image.isTemplate || image.cacheMode != 2)
         return 9;
+    image.resizingMode = 2;
+    if (image.resizingMode != 2)
+        return 24;
+    image.resizingMode = -1;
+    if (image.resizingMode != -1)
+        return 25;
     image.cacheMode = 3;
     if (image.cacheMode != 2)
         return 10;

@@ -95,20 +95,24 @@ int main(void)
         item.imageComponents.count != 1 || item.imageComponents[0] != component)
         return 6;
 
-    // Supplying contents replaces the component list with the canonical
-    // contents component and synchronizes its frame with the item.
+    // Supplying contents installs a lazy provider. The provider captures the
+    // supplied contents and normalized frame and resolves only on demand.
     id replacementContents = [[NSObject alloc] init];
     [item setDraggingFrame:frame contents:replacementContents];
+    if (item.imageComponentsProvider == nil)
+        return 15;
     if (item.imageComponents.count != 1 ||
         item.imageComponents[0] == component ||
         item.imageComponents[0].contents != replacementContents ||
         !NSEqualRects(item.imageComponents[0].frame, frame))
         return 7;
 
-    // Nil contents clears the generated components but leaves the new frame.
+    // Nil contents is also represented by the canonical generated component.
     [item setDraggingFrame:replacementFrame contents:nil];
     if (!NSEqualRects(item.draggingFrame, replacementFrame) ||
-        item.imageComponents.count != 0)
+        item.imageComponents.count != 1 ||
+        item.imageComponents[0].contents != nil ||
+        !NSEqualRects(item.imageComponents[0].frame, replacementFrame))
         return 8;
     return 0;
 }

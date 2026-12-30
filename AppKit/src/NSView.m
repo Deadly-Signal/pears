@@ -818,12 +818,25 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
 
 - (void)setNeedsLayout:(BOOL)needsLayout
 {
-    _layoutIsClean = needsLayout == NO;
+    BOOL isClean = needsLayout == NO;
+    if (_layoutIsClean != isClean)
+        _layoutIsClean = isClean;
     if (needsLayout) {
+        // A dirty descendant makes each ancestor's subtree dirty, but does not
+        // make the ancestor's own layout dirty. Preserve that distinction.
         for (NSView *ancestor = self.superview; ancestor != nil;
-             ancestor = ancestor.superview)
+             ancestor = ancestor.superview) {
             ancestor->_subviewLayoutIsClean = 0;
+        }
     }
+}
+
+- (void)pearsInvalidateLayoutForHierarchyChange
+{
+    // Adding or removing a child changes the parent's layout inputs and every
+    // ancestor's cached subtree state. The layout engine is still incomplete;
+    // this maintains the Tahoe dirty-state contract without forcing a flush.
+    [self setNeedsLayout:YES];
 }
 
 - (NSView *)viewWithTag:(NSInteger)tag
@@ -901,6 +914,7 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     [(NSMutableArray<NSView *> *)_subviews addObject:view];
     view->_superview = self;
     view.nextResponder = self;
+    [self pearsInvalidateLayoutForHierarchyChange];
     [self didAddSubview:view];
     [view viewDidMoveToSuperview];
     if (oldWindow != newWindow)
@@ -934,6 +948,7 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
         self.nextResponder = nil;
     _superview = nil;
     [(NSMutableArray<NSView *> *)parent->_subviews removeObjectIdenticalTo:self];
+    [parent pearsInvalidateLayoutForHierarchyChange];
     [self viewDidMoveToSuperview];
     if (notifyWindow && oldWindow != nil)
         [self pearsNotifyWindowTransition:nil willMove:NO];

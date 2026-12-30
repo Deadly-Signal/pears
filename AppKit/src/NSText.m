@@ -74,6 +74,7 @@ static NSString * const NSTextVerticallyResizableKey = @"verticallyResizable";
     else if (selected.length > length - selected.location)
         selected.length = length - selected.location;
     self.selectedRange = selected;
+    [self setNeedsDisplay:YES];
 }
 
 - (NSAttributedString *)attributedString
@@ -96,6 +97,7 @@ static NSString * const NSTextVerticallyResizableKey = @"verticallyResizable";
     else if (selected.length > length - selected.location)
         selected.length = length - selected.location;
     self.selectedRange = selected;
+    [self setNeedsDisplay:YES];
 }
 
 - (id)delegate
@@ -123,12 +125,15 @@ TEXT_BOOL_ACCESSORS(isSelectable, setSelectable, NSTextSelectableKey)
 }
 - (void)setRichText:(BOOL)value
 {
+    if (self.isRichText == value)
+        return;
     ((NSMutableDictionary *)_ivars)[NSTextRichTextKey] = @(value);
     if (!value) {
         NSAttributedString *plain =
             [[NSAttributedString alloc] initWithString:self.string];
         ((NSMutableDictionary *)_ivars)[NSTextAttributedStringKey] = plain;
     }
+    [self setNeedsDisplay:YES];
 }
 TEXT_BOOL_ACCESSORS(importsGraphics, setImportsGraphics, NSTextImportsGraphicsKey)
 TEXT_BOOL_ACCESSORS(isFieldEditor, setFieldEditor, NSTextFieldEditorKey)
@@ -142,10 +147,14 @@ TEXT_BOOL_ACCESSORS(isVerticallyResizable, setVerticallyResizable,
 - (NSColor *)backgroundColor { return ((NSMutableDictionary *)_ivars)[NSTextBackgroundColorKey]; }
 - (void)setBackgroundColor:(NSColor *)color
 {
+    NSColor *oldColor = ((NSMutableDictionary *)_ivars)[NSTextBackgroundColorKey];
+    if (oldColor == color || [oldColor isEqual:color])
+        return;
     if (color != nil)
         ((NSMutableDictionary *)_ivars)[NSTextBackgroundColorKey] = [color copy];
     else
         [(NSMutableDictionary *)_ivars removeObjectForKey:NSTextBackgroundColorKey];
+    [self setNeedsDisplay:YES];
 }
 
 - (BOOL)isRulerVisible
@@ -166,29 +175,63 @@ TEXT_BOOL_ACCESSORS(isVerticallyResizable, setVerticallyResizable,
         range = NSMakeRange(length, 0);
     else if (range.length > length - range.location)
         range.length = length - range.location;
+    NSRange oldRange = self.selectedRange;
+    if (NSEqualRanges(oldRange, range))
+        return;
     ((NSMutableDictionary *)_ivars)[NSTextSelectedRangeKey] = NSStringFromRange(range);
+    [self setNeedsDisplay:YES];
 }
 
 - (NSFont *)font { return ((NSMutableDictionary *)_ivars)[NSTextFontKey]; }
-- (void)setFont:(NSFont *)font { ((NSMutableDictionary *)_ivars)[NSTextFontKey] = font; }
+- (void)setFont:(NSFont *)font
+{
+    NSMutableDictionary *state = _ivars;
+    NSFont *oldFont = state[NSTextFontKey];
+    if (oldFont == font)
+        return;
+    if (font != nil)
+        state[NSTextFontKey] = font;
+    else
+        [state removeObjectForKey:NSTextFontKey];
+    [self setNeedsDisplay:YES];
+}
 - (NSColor *)textColor { return ((NSMutableDictionary *)_ivars)[NSTextTextColorKey]; }
 - (void)setTextColor:(NSColor *)color
 {
+    NSColor *oldColor = ((NSMutableDictionary *)_ivars)[NSTextTextColorKey];
+    if (oldColor == color || [oldColor isEqual:color])
+        return;
     if (color != nil)
         ((NSMutableDictionary *)_ivars)[NSTextTextColorKey] = [color copy];
     else
         [(NSMutableDictionary *)_ivars removeObjectForKey:NSTextTextColorKey];
+    [self setNeedsDisplay:YES];
 }
 
 - (long long)alignment { return [((NSMutableDictionary *)_ivars)[NSTextAlignmentKey] longLongValue]; }
-- (void)setAlignment:(long long)value { ((NSMutableDictionary *)_ivars)[NSTextAlignmentKey] = @(value); }
+- (void)setAlignment:(long long)value
+{
+    // NSTextAlignment values are left, right, center, justified, natural.
+    if (value < 0 || value > 4)
+        return;
+    if (self.alignment == value)
+        return;
+    ((NSMutableDictionary *)_ivars)[NSTextAlignmentKey] = @(value);
+    [self setNeedsDisplay:YES];
+}
 - (long long)baseWritingDirection
 {
     return [((NSMutableDictionary *)_ivars)[NSTextWritingDirectionKey] longLongValue];
 }
 - (void)setBaseWritingDirection:(long long)value
 {
+    // NSWritingDirection values are natural, left-to-right, right-to-left.
+    if (value < 0 || value > 2)
+        return;
+    if (self.baseWritingDirection == value)
+        return;
     ((NSMutableDictionary *)_ivars)[NSTextWritingDirectionKey] = @(value);
+    [self setNeedsDisplay:YES];
 }
 
 - (NSSize)maxSize
@@ -229,6 +272,7 @@ TEXT_BOOL_ACCESSORS(isVerticallyResizable, setVerticallyResizable,
     [updated replaceCharactersInRange:range withString:inserted];
     [self setAttributedString:updated];
     self.selectedRange = NSMakeRange(range.location + inserted.length, 0);
+    [self setNeedsDisplay:YES];
     if ([delegate respondsToSelector:@selector(textDidChange:)])
         [delegate textDidChange:nil];
 }

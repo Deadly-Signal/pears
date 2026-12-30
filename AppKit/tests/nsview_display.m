@@ -167,6 +167,23 @@ int main(void)
     if (!parent.needsLayout)
         return 1;
     [parent setNeedsLayout:NO];
+    DisplayProbeView *layoutAncestor = [[DisplayProbeView alloc]
+        initWithFrame:NSMakeRect(0, 0, 200, 200)];
+    DisplayProbeView *layoutParent = [[DisplayProbeView alloc]
+        initWithFrame:NSMakeRect(0, 0, 100, 100)];
+    NSView *layoutChild = [[NSView alloc]
+        initWithFrame:NSMakeRect(0, 0, 10, 10)];
+    [layoutAncestor addSubview:layoutParent];
+    [layoutAncestor setNeedsLayout:NO];
+    [layoutParent setNeedsLayout:NO];
+    [layoutParent addSubview:layoutChild];
+    if (!layoutParent.needsLayout || layoutAncestor.needsLayout)
+        return 1;
+    [layoutChild setNeedsLayout:YES];
+    [layoutChild setNeedsLayout:NO];
+    [layoutChild removeFromSuperview];
+    if (!layoutParent.needsLayout || layoutAncestor.needsLayout)
+        return 1;
     [parent viewDidChangeEffectiveAppearance];
     if (parent.appearanceCount != 1 || child.appearanceCount != 1 ||
         !parent.needsDisplay || !child.needsDisplay)

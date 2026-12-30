@@ -272,8 +272,11 @@ static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
     if (!self.completes || ![string isKindOfClass:[NSString class]])
         return string;
 
+    // Completion is only unambiguous when every distinct matching string
+    // agrees. Keep the first spelling when candidates differ only by case.
     NSString *match = nil;
-    for (NSInteger index = 0; index < self.numberOfItems; index++) {
+    NSInteger itemCount = self.numberOfItems;
+    for (NSInteger index = 0; index < itemCount; index++) {
         id item = [self itemObjectValueAtIndex:index];
         if (![item isKindOfClass:[NSString class]] ||
             [item length] < [string length] ||

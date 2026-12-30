@@ -4,6 +4,8 @@
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSArray.h>
 #import <objc/runtime.h>
+#import <math.h>
+#import <string.h>
 
 @interface NSMatrix (PearsNSFormRowOperations)
 - (void)addRowWithCells:(NSArray *)cells;
@@ -23,6 +25,27 @@ static void PearsNSFormSetSelectedIndex(NSForm *form, NSInteger index)
 {
     objc_setAssociatedObject(form, &PearsNSFormSelectedIndexKey, @(index),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static NSSize PearsNSFormMatrixSize(NSForm *form, const char *name)
+{
+    Ivar ivar = class_getInstanceVariable([NSMatrix class], name);
+    NSSize size = NSZeroSize;
+    if (ivar != NULL)
+        memcpy(&size, (const char *)(__bridge void *)form + ivar_getOffset(ivar),
+               sizeof(size));
+    return size;
+}
+
+static void PearsNSFormSetMatrixDimension(NSForm *form, const char *name,
+                                          BOOL height, CGFloat value)
+{
+    Ivar ivar = class_getInstanceVariable([NSMatrix class], name);
+    if (ivar == NULL) return;
+    NSSize size = PearsNSFormMatrixSize(form, name);
+    if (height) size.height = value;
+    else size.width = value;
+    memcpy((char *)(__bridge void *)form + ivar_getOffset(ivar), &size, sizeof(size));
 }
 
 @implementation NSForm
@@ -65,6 +88,30 @@ static void PearsNSFormSetSelectedIndex(NSForm *form, NSInteger index)
                                     (NSInteger)MIN(index, rowCount - 2));
     else if (selected > index)
         PearsNSFormSetSelectedIndex(self, selected - 1);
+}
+
+- (void)setEntryWidth:(CGFloat)width
+{
+    if (!isfinite(width) || width < 0.0) return;
+    PearsNSFormSetMatrixDimension(self, "_cellSize", NO, width);
+    [self setNeedsDisplay:YES];
+}
+
+- (CGFloat)entryWidth
+{
+    return PearsNSFormMatrixSize(self, "_cellSize").width;
+}
+
+- (void)setInterlineSpacing:(CGFloat)spacing
+{
+    if (!isfinite(spacing) || spacing < 0.0) return;
+    PearsNSFormSetMatrixDimension(self, "_intercell", YES, spacing);
+    [self setNeedsDisplay:YES];
+}
+
+- (CGFloat)interlineSpacing
+{
+    return PearsNSFormMatrixSize(self, "_intercell").height;
 }
 
 - (NSCell *)cellOfColumn:(NSInteger)column

@@ -83,27 +83,35 @@
 }
 - (NSArray<NSDraggingImageComponent *> *(^)(void))imageComponentsProvider
 {
-    return _componentsProvider;
+    NSArray<NSDraggingImageComponent *> *(^provider)(void);
+    @synchronized (self) {
+        provider = _componentsProvider;
+    }
+    return provider;
 }
 - (void)setImageComponentsProvider:
     (NSArray<NSDraggingImageComponent *> *(^)(void))provider
 {
-    _componentsProvider = [provider copy];
+    NSArray<NSDraggingImageComponent *> *(^snapshot)(void) = [provider copy];
+    @synchronized (self) {
+        _componentsProvider = snapshot;
+    }
 }
 
 - (void)setDraggingFrame:(NSRect)frame contents:(id)contents
 {
     [self setDraggingFrame:frame];
     frame = self.draggingFrame;
-    if (contents == nil) {
-        _components = nil;
-        return;
-    }
-    NSDraggingImageComponent *component =
-        [NSDraggingImageComponent draggingImageComponentWithKey:@"contents"];
-    component.contents = contents;
-    component.frame = frame;
-    _components = @[component];
+    // Tahoe defers creation until imageComponents is requested; capturing the
+    // normalized frame here keeps later frame-only changes from moving it.
+    self.imageComponentsProvider = ^NSArray<NSDraggingImageComponent *> *{
+        NSDraggingImageComponent *component =
+            [NSDraggingImageComponent draggingImageComponentWithKey:@"contents"];
+        component.contents = contents;
+        component.frame = frame;
+        return @[component];
+    };
+    self.imageComponents = nil;
 }
 
 - (NSString *)description

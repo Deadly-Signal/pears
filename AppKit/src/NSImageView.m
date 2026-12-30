@@ -5,6 +5,8 @@
 #import <AppKit/NSColor.h>
 #import <AppKit/NSMenuItem.h>
 #import <AppKit/NSCell.h>
+#import <AppKit/NSPasteboard.h>
+#import <Foundation/NSData.h>
 #import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
 #import <math.h>
@@ -14,6 +16,12 @@ static char PearsImageViewAlignmentKey;
 static char PearsImageViewScalingKey;
 static char PearsImageViewFrameStyleKey;
 static char PearsImageViewAnimatesKey;
+
+@interface NSImage (NSImageViewPasteboardRepresentation)
+- (NSData *)TIFFRepresentation;
+@end
+
+static NSString * const PearsImageViewTIFFPasteboardType = @"NSTIFFPboardType";
 
 static unsigned long long PearsImageViewValue(id view, const void *key)
 {
@@ -282,16 +290,31 @@ static NSRect PearsImageViewDestinationRect(NSRect bounds, NSSize imageSize,
     (void)sender;
     if (!self.allowsCutCopyPaste)
         return;
-    // TODO: implement image TIFF/PNG pasteboard export and NSPasteboard
-    // ownership once the pasteboard service contract is complete.
+    NSImage *image = self.image;
+    if (image == nil)
+        return;
+    NSData *imageData = [image TIFFRepresentation];
+    if (imageData == nil)
+        return;
+    NSPasteboard *pasteboard = [NSPasteboard generalPasteboard];
+    if (pasteboard == nil)
+        return;
+    [pasteboard declareTypes:@[PearsImageViewTIFFPasteboardType] owner:nil];
+    [pasteboard setData:imageData forType:PearsImageViewTIFFPasteboardType];
 }
 
 - (void)cut:(id)sender
 {
     (void)sender;
-    if (!self.allowsCutCopyPaste)
+    if (!self.allowsCutCopyPaste || !self.isEditable || self.image == nil)
         return;
-    // TODO: implement cut after copy/export and image-removal semantics land.
+    NSPasteboard *pasteboard = [NSPasteboard generalPasteboard];
+    long long previousChangeCount = pasteboard.changeCount;
+    [self copy:nil];
+    // A successful declaration and data write advances the board generation.
+    if (pasteboard.changeCount > previousChangeCount &&
+        [pasteboard dataForType:PearsImageViewTIFFPasteboardType] != nil)
+        self.image = nil;
 }
 
 - (void)paste:(id)sender
@@ -299,7 +322,14 @@ static NSRect PearsImageViewDestinationRect(NSRect bounds, NSSize imageSize,
     (void)sender;
     if (!self.allowsCutCopyPaste || !self.isEditable)
         return;
-    // TODO: implement image-type negotiation and NSPasteboard import.
+    NSPasteboard *pasteboard = [NSPasteboard generalPasteboard];
+    if (pasteboard == nil ||
+        [pasteboard availableTypeFromArray:@[
+            PearsImageViewTIFFPasteboardType
+        ]] == nil)
+        return;
+    // TODO: decode TIFF payloads once NSImage's data/pasteboard initializer is
+    // implemented in this framework; the current NSImage slice has no decoder.
 }
 
 - (signed char)animates

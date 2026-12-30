@@ -87,6 +87,23 @@ int main(void)
     if (constrained.bounds.origin.x != 320 ||
         constrained.bounds.origin.y != 230)
         return 11;
+    NSClipView *dragClip = [[NSClipView alloc]
+        initWithFrame:NSMakeRect(0, 0, 100, 80)];
+    dragClip.documentView = [[NSView alloc]
+        initWithFrame:NSMakeRect(0, 0, 300, 200)];
+    NSEvent *outsideDrag = [[NSEvent alloc]
+        initPearsWithType:NSEventTypeLeftMouseDragged keyCode:0
+        location:NSMakePoint(110, -10) button:0 deltaX:0 deltaY:0 precise:NO
+        modifierFlags:0];
+    if (![dragClip autoscroll:outsideDrag] ||
+        dragClip.bounds.origin.x != 5 || dragClip.bounds.origin.y != -5)
+        return 21;
+    [dragClip _setDocumentViewAlignment:1];
+    NSPoint dragBeforeEdge = dragClip.bounds.origin;
+    if ([dragClip autoscroll:outsideDrag] ||
+        dragClip.bounds.origin.x != dragBeforeEdge.x ||
+        dragClip.bounds.origin.y != dragBeforeEdge.y)
+        return 22;
     NSClipView *rectClip = [[NSClipView alloc]
         initWithFrame:NSMakeRect(0, 0, 100, 80)];
     rectClip.documentView = [[NSView alloc]

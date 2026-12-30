@@ -4,6 +4,7 @@
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSError.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSString.h>
 
 @interface WorkspaceTestContentType : NSObject
 @property (nonatomic, copy) NSString *identifier;
@@ -38,6 +39,10 @@ int main(void)
     if ([first openURL:nil] ||
         [first openURL:(NSURL *)(id)@42] ||
         [first openURL:[NSURL URLWithString:@"relative/path"]] ||
+        [first openFile:nil] ||
+        [first openFile:@""] ||
+        [first openFile:@"relative/path"] ||
+        [first openFile:(NSString *)(id)@42] ||
         first.frontmostApplication != nil ||
         first.menuBarOwningApplication != nil ||
         [first URLsForApplicationsToOpenURL:nil].count != 0 ||

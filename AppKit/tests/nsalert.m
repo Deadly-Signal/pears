@@ -98,6 +98,19 @@ int main(void)
         wrappedTextWindow != nil &&
         wrappedTextWindow.frame.size.width >= shortTextWindow.frame.size.width &&
         wrappedTextWindow.frame.size.height > shortTextWindow.frame.size.height;
+    NSAlert *buttonGeometryAlert = [[NSAlert alloc] init];
+    NSButton *shortButton = [buttonGeometryAlert addButtonWithTitle:@"OK"];
+    NSButton *longButton = [buttonGeometryAlert
+        addButtonWithTitle:@"Apply changes to every selected document"];
+    NSWindow *buttonGeometryWindow = buttonGeometryAlert.window;
+    BOOL buttonsUseMeasuredWidthAndTrailingPlacement =
+        buttonGeometryWindow != nil &&
+        shortButton.frame.size.width >= 72.0 &&
+        longButton.frame.size.width > shortButton.frame.size.width &&
+        longButton.frame.size.width <= 220.0 &&
+        longButton.frame.origin.x > shortButton.frame.origin.x &&
+        longButton.frame.origin.x + longButton.frame.size.width <
+            buttonGeometryWindow.contentView.frame.size.width;
     NSAlert *resizedAlert = [[NSAlert alloc] init];
     resizedAlert.messageText = @"Brief";
     NSWindow *initiallySizedWindow = resizedAlert.window;
@@ -267,8 +280,9 @@ int main(void)
              suppressionStateToggled && criticalDefaultUsesAvailableResources &&
             hiddenSuppressionButtonWasRetained &&
             suppressionStateSurvivedVisibilityChange &&
-               textLayoutUsesMeasuredWrapping && reentrantSheetCanFinish &&
-               panelTracksRecomputedContent &&
+              textLayoutUsesMeasuredWrapping && reentrantSheetCanFinish &&
+              buttonsUseMeasuredWidthAndTrailingPlacement &&
+                panelTracksRecomputedContent &&
               identicalAccessoryDidNotRelayout && replacementAccessoryWasInstalled &&
                accessoryHasDedicatedCenteredRow &&
                accessoryCallerSizeSurvivesReflow &&
