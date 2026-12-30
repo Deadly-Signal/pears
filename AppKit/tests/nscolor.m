@@ -2,6 +2,13 @@
 // Cross-build/link fixture for solid-color construction and drawing.
 #import <AppKit/NSColor.h>
 #import <AppKit/NSGraphicsContext.h>
+#import <CoreGraphics/CGBitmapContext.h>
+#import <CoreGraphics/CGColorSpace.h>
+#import <CoreGraphics/CGContext.h>
+
+@interface NSColor (NSColorSwatchFixture)
+- (void)drawSwatchInRect:(NSRect)rect;
+@end
 
 int main(void)
 {
@@ -51,6 +58,31 @@ int main(void)
     // setFill/setStroke are also safe without an installed graphics context.
     [color setFill];
     [color setStroke];
+    [color drawSwatchInRect:NSMakeRect(0, 0, 10, 10)];
+    unsigned char pixels[16] = {0};
+    CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
+    CGContextRef bitmap = colorSpace == NULL ? NULL : CGBitmapContextCreate(
+        pixels, 2, 2, 8, 8, colorSpace,
+        kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+    if (colorSpace != NULL)
+        CGColorSpaceRelease(colorSpace);
+    if (bitmap == NULL)
+        return 9;
+    NSGraphicsContext *priorContext = [NSGraphicsContext currentContext];
+    NSGraphicsContext *bitmapContext = [[NSGraphicsContext alloc]
+        initWithCGContext:bitmap];
+    if (bitmapContext == nil) {
+        CGContextRelease(bitmap);
+        return 10;
+    }
+    [NSGraphicsContext setCurrentContext:bitmapContext];
+    [[NSColor colorWithCalibratedRed:1.0 green:0.0 blue:0.0 alpha:0.5]
+        drawSwatchInRect:NSMakeRect(0, 0, 2, 2)];
+    [NSGraphicsContext setCurrentContext:priorContext];
+    CGContextRelease(bitmap);
+    if (pixels[0] <= pixels[1] || pixels[1] == 0 ||
+        pixels[1] != pixels[2] || pixels[3] != 255)
+        return 11;
     NSRectFill(NSMakeRect(0, 0, 10, 10));
     NSFrameRect(NSMakeRect(0, 0, 10, 10));
     return 0;

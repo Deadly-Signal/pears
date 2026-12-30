@@ -14,18 +14,25 @@
 
 @interface NSResponder (PearsTestMarker)
 - (BOOL)pearsStandaloneResponder;
+- (BOOL)performKeyEquivalent:(NSEvent *)event;
 @end
 
 @interface RecordingResponder : NSResponder
 @property (nonatomic, strong) NSEvent *receivedEvent;
 @property (nonatomic) SEL unhandledSelector;
 @property (nonatomic, strong) id receivedSender;
+@property (nonatomic) BOOL handledKeyEquivalent;
 @end
 
 @implementation RecordingResponder
 - (void)keyDown:(NSEvent *)event { self.receivedEvent = event; }
 - (void)noResponderFor:(SEL)selector { self.unhandledSelector = selector; }
 - (void)recordAction:(id)sender { self.receivedSender = sender; }
+- (BOOL)performKeyEquivalent:(NSEvent *)event
+{
+    (void)event;
+    return self.handledKeyEquivalent;
+}
 @end
 
 int main(void)
@@ -53,11 +60,16 @@ int main(void)
             [first keyUp:event];
             NSObject *sender = [NSObject new];
             if (last.receivedEvent != event || last.unhandledSelector != @selector(keyUp:) ||
+                [first performKeyEquivalent:event] ||
+                [last performKeyEquivalent:event] ||
                 ![first tryToPerform:@selector(recordAction:) with:sender] ||
                 last.receivedSender != sender ||
                 [first supplementalTargetForAction:@selector(recordAction:) sender:sender] != nil ||
                 [first tryToPerform:@selector(responderFixtureMissingAction) with:nil])
                 return 1;
+            last.handledKeyEquivalent = YES;
+            if (![last performKeyEquivalent:event])
+                return 13;
         }
         if (middle.nextResponder != nil || first.nextResponder != middle ||
             first.acceptsFirstResponder || !first.becomeFirstResponder ||

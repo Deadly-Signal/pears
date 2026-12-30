@@ -35,6 +35,8 @@ static NSGraphicsContextRenderingState NSGraphicsContextGetRenderingState(NSGrap
     return state;
 }
 
+// TODO: CGContext has no getter for pattern phase, so adopt only values set
+// through NSGraphicsContext and use the zero phase as the initial default.
 static void NSGraphicsContextSetRenderingState(NSGraphicsContext *context,
                                                NSGraphicsContextRenderingState state)
 {

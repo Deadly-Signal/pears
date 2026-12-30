@@ -503,7 +503,6 @@ static NSInteger PearsModalSessionResponse(NSApplication *application,
         _running = YES;
     }
     [self finishLaunching];
-    NSRunLoop *runLoop = [NSRunLoop currentRunLoop];
     for (;;) {
         @synchronized (self) {
             if (!_running)
@@ -515,9 +514,6 @@ static NSInteger PearsModalSessionResponse(NSApplication *application,
                 untilDate:pollDeadline inMode:NSDefaultRunLoopMode dequeue:YES];
             if (event != nil)
                 [self sendEvent:event];
-            else
-                (void)[runLoop runMode:NSDefaultRunLoopMode
-                             beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
         }
     }
 }
@@ -572,7 +568,6 @@ static NSInteger PearsModalSessionResponse(NSApplication *application,
     } else {
         [self replyToApplicationShouldTerminate:NO];
     }
-    // TODO: Publish termination notifications and close application windows before stopping.
 }
 - (void)replyToApplicationShouldTerminate:(BOOL)shouldTerminate
 {
@@ -593,6 +588,13 @@ static NSInteger PearsModalSessionResponse(NSApplication *application,
         }
     }
     if (shouldTerminate) {
+        // Close a stable back-to-front snapshot: close callbacks may reorder,
+        // remove, or add windows, and must not invalidate this traversal.
+        NSArray *windows = self.orderedWindows;
+        for (NSWindow *window in [windows reverseObjectEnumerator])
+            [window close];
+        // TODO: Confirm Tahoe's exact close-versus-delegate callback ordering;
+        // the indirect native termination path does not establish it yet.
         SEL callback = @selector(applicationWillTerminate:);
         if ([delegate respondsToSelector:callback])
             ((void (*)(id, SEL, id))objc_msgSend)(delegate, callback, self);

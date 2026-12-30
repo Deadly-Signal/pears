@@ -62,6 +62,15 @@
 - (BOOL)becomeFirstResponder { return YES; }
 - (BOOL)resignFirstResponder { return YES; }
 
+// Tahoe's base responder declines key equivalents; windows and controls decide
+// which responder receives this query rather than forwarding it as an event.
+- (BOOL)performKeyEquivalent:(NSEvent *)event
+{
+    (void)event;
+    // TODO: Match AppKit's internal event-notification and key-equivalent routing.
+    return NO;
+}
+
 // Search this responder and then its dynamic nextResponder chain. The visited
 // set makes malformed cycles finite while preserving first-match dispatch.
 - (BOOL)tryToPerform:(SEL)action with:(id)sender

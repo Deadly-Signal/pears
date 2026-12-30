@@ -3,12 +3,17 @@
 #import <AppKit/NSColor.h>
 #import <AppKit/NSGraphics.h>
 #import <AppKit/NSGraphicsContext.h>
+#import <AppKit/NSApplication.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSMapTable.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSValue.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
+
+@interface NSApplication (PearsControlActionDispatch)
+- (BOOL)sendAction:(SEL)action to:(id)target from:(id)sender;
+@end
 
 static char PearsControlActionKey;
 static char PearsControlStorageKey;
@@ -242,8 +247,8 @@ static NSMutableDictionary *PearsControlStorage(NSControl *control, BOOL create)
 
 - (void)mouseDown:(id)event
 {
-    // The current event loop does not expose a tracking sequence, so dispatch
-    // the control's normal action on the initial press.
+    // TODO: Replace initial-press dispatch with Tahoe's cell/control tracking
+    // sequence once the event loop exposes tracking events.
     [self performClick:event];
 }
 
@@ -261,6 +266,13 @@ static NSMutableDictionary *PearsControlStorage(NSControl *control, BOOL create)
         return YES;
     }
 
+    NSApplication *application = NSApp;
+    if (application != nil &&
+        [application respondsToSelector:@selector(sendAction:to:from:)])
+        return [application sendAction:action to:nil from:self];
+
+    // TODO: Match Tahoe's application-level no-responder feedback when NSApp
+    // is unavailable; this fallback only searches the control responder chain.
     return [self tryToPerform:action with:self];
 }
 

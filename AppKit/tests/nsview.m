@@ -2,6 +2,19 @@
 // Focused checks for geometry-driven corner invalidation.
 #import <AppKit/NSView.h>
 #import <AppKit/NSViewCornerConfiguration.h>
+#import <Foundation/NSArray.h>
+
+static NSComparisonResult compareSubviewsByX(id left, id right, void *context)
+{
+    (void)context;
+    CGFloat leftX = ((NSView *)left).frame.origin.x;
+    CGFloat rightX = ((NSView *)right).frame.origin.x;
+    if (leftX < rightX)
+        return NSOrderedAscending;
+    if (leftX > rightX)
+        return NSOrderedDescending;
+    return NSOrderedSame;
+}
 
 @interface NSView (PearsCornerFixture)
 - (void)_setObservingEffectiveCornerConfiguration:(BOOL)observing;
@@ -60,6 +73,27 @@ int main(void)
     [constraintRoot updateConstraintsForSubtreeIfNeeded];
     if (constraintRoot.constraintUpdates != 1 ||
         constraintChild.constraintUpdates != 1)
+        return 1;
+
+    NSView *orderRoot = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 80, 40)];
+    NSView *rightSubview = [[NSView alloc] initWithFrame:NSMakeRect(30, 0, 10, 10)];
+    NSView *leftSubview = [[NSView alloc] initWithFrame:NSMakeRect(10, 0, 10, 10)];
+    [orderRoot addSubview:rightSubview];
+    [orderRoot addSubview:leftSubview];
+    [orderRoot setNeedsDisplay:NO];
+    [orderRoot sortSubviewsUsingFunction:compareSubviewsByX context:NULL];
+    if ([orderRoot.subviews objectAtIndex:0] != leftSubview ||
+        [orderRoot.subviews objectAtIndex:1] != rightSubview || !orderRoot.needsDisplay)
+        return 1;
+
+    NSView *hitRoot = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 80, 40)];
+    NSView *ignoredContainer = [[NSView alloc] initWithFrame:NSMakeRect(10, 5, 30, 20)];
+    NSView *hitTarget = [[NSView alloc] initWithFrame:NSMakeRect(5, 4, 12, 10)];
+    [hitRoot addSubview:ignoredContainer];
+    [ignoredContainer addSubview:hitTarget];
+    ignoredContainer.ignoresMouseEvents = YES;
+    if ([hitRoot hitTest:NSMakePoint(17, 10)] != hitTarget ||
+        [hitRoot hitTest:NSMakePoint(45, 10)] != hitRoot)
         return 1;
 
     NSView *container = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 100, 80)];

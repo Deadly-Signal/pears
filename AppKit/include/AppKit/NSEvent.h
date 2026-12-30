@@ -128,6 +128,7 @@ enum {
 @property (nonatomic, readonly) NSEventType type;
 @property (nonatomic, readonly) long long clickCount;
 @property (nonatomic, readonly, weak) NSWindow *window;
+@property (nonatomic, readonly) long long windowNumber;
 @property (nonatomic, readonly) unsigned short keyCode;
 @property (nonatomic, readonly, copy) NSString *characters;
 @property (nonatomic, readonly, copy) NSString *charactersIgnoringModifiers;

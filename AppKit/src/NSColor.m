@@ -318,6 +318,47 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
         CGColorRelease(color);
     }
 }
+
+- (void)drawSwatchInRect:(NSRect)rect
+{
+    CGContextRef context = NSGraphicsContext.currentContext.CGContext;
+    if (context == NULL || !isfinite(rect.origin.x) ||
+        !isfinite(rect.origin.y) || !isfinite(rect.size.width) ||
+        !isfinite(rect.size.height) || rect.size.width <= 0.0 ||
+        rect.size.height <= 0.0)
+        return;
+
+    // Tahoe's inspected implementation paints white, lays down a black
+    // diagonal triangle, and composites the color into that triangle. This
+    // checkerboard is an intentional approximation for visibly representing
+    // transparency; the exact Tahoe geometry and compositing remain TODO.
+    CGContextSaveGState(context);
+    CGContextClipToRect(context, rect);
+    CGContextSetGrayFillColor(context, 1.0, 1.0);
+    CGContextFillRect(context, rect);
+
+    double tile = fmax(1.0, fmin(rect.size.width, rect.size.height) / 4.0);
+    CGContextBeginPath(context);
+    CGContextSetGrayFillColor(context, 0.82, 1.0);
+    for (double y = rect.origin.y; y < rect.origin.y + rect.size.height; y += tile) {
+        for (double x = rect.origin.x; x < rect.origin.x + rect.size.width; x += tile) {
+            long column = (long)floor((x - rect.origin.x) / tile);
+            long row = (long)floor((y - rect.origin.y) / tile);
+            if (((column + row) & 1L) == 0)
+                CGContextAddRect(context, CGRectMake(x, y, tile, tile));
+        }
+    }
+    CGContextFillPath(context);
+
+    CGColorRef color = CGColorCreateGenericRGB(self.redComponent,
+        self.greenComponent, self.blueComponent, self.alphaComponent);
+    if (color != NULL) {
+        CGContextSetFillColorWithColor(context, color);
+        CGContextFillRect(context, rect);
+        CGColorRelease(color);
+    }
+    CGContextRestoreGState(context);
+}
 @end
 
 void NSRectFill(NSRect rect)

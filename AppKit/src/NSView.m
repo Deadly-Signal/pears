@@ -558,7 +558,7 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
 
 - (NSView *)hitTest:(NSPoint)point
 {
-    if (self.isHiddenOrHasHiddenAncestor || self.ignoresMouseEvents)
+    if (self.isHiddenOrHasHiddenAncestor)
         return nil;
     PearsViewPoint local;
     NSView *parent = _superview;
@@ -577,7 +577,7 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
         if (hit)
             return hit;
     }
-    return self;
+    return self.ignoresMouseEvents ? nil : self;
 }
 - (BOOL)ignoresMouseEvents
 {
@@ -653,6 +653,19 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
 - (NSArray<NSView *> *)subviews
 {
     return _subviews == nil ? @[] : [_subviews copy];
+}
+
+- (void)sortSubviewsUsingFunction:(NSComparisonResult (*)(id, id, void *))compare
+                          context:(void *)context
+{
+    if (compare == NULL || _subviews.count < 2)
+        return;
+    NSMutableArray<NSView *> *orderedSubviews = [_subviews mutableCopy];
+    [orderedSubviews sortUsingComparator:^NSComparisonResult(NSView *left, NSView *right) {
+        return compare(left, right, context);
+    }];
+    _subviews = orderedSubviews;
+    [self setNeedsDisplay:YES];
 }
 
 - (NSString *)toolTip

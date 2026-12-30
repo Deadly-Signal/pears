@@ -245,6 +245,7 @@ framework_objects=(
     -o "$out/pears-view-keyview"
 "$cc" "${compile[@]}" -c "$root/tests/nscolor.m" -o "$out/nscolor.o"
 "$ld" "${link[@]}" "$out/nscolor.o" "$binary" \
+    "$stage/usr/lib/libCoreGraphics.dylib" \
     -o "$out/pears-nscolor"
 "$cc" "${compile[@]}" -c "$root/tests/uifoundation_font_lookup.m" -o "$out/uifoundation_font_lookup.o"
 "$ld" "${link[@]}" "$out/uifoundation_font_lookup.o" "$binary" \

@@ -74,7 +74,15 @@ static char PearsWindowControllerContentViewControllerKey;
 {
     if (_window == window)
         return;
+    NSWindow *previousWindow = _window;
     _window = window;
+    SEL setWindowControllerSelector = sel_registerName("setWindowController:");
+    if ([previousWindow respondsToSelector:setWindowControllerSelector])
+        ((void (*)(id, SEL, id))objc_msgSend)(previousWindow,
+            setWindowControllerSelector, nil);
+    if (window != nil && [window respondsToSelector:setWindowControllerSelector])
+        ((void (*)(id, SEL, id))objc_msgSend)(window,
+            setWindowControllerSelector, self);
     if (_window != nil && _frameAutosaveName != nil) {
         SEL setter = sel_registerName("setFrameAutosaveName:");
         if ([_window respondsToSelector:setter])
@@ -83,6 +91,7 @@ static char PearsWindowControllerContentViewControllerKey;
     }
     if (_window != nil && self.contentViewController != nil)
         _window.contentView = self.contentViewController.view;
+    // TODO: Match Tahoe's remaining window/document reassociation and load-time flags.
 }
 
 - (NSViewController *)contentViewController

@@ -2370,3 +2370,31 @@ limits; NSStackView RTL-aware leading/trailing alignment; NSView
 wantsLayer/layer accessors on Tahoe's atomic flags; NSBrowserCell
 imageRectForBounds: proportional downscaling and centering; and NSWorkspace
 selectFile:inFileViewerRootedAtPath: with Finder-replacement delegation.
+
+### Current key routing and first-window ABI recheck (2026-12-31)
+
+The exact target is
+`AppKit/build/abi-pass-window-route/AppKit.framework/Versions/C/AppKit`,
+SHA-256
+`a2b18182701426ef5e9d0d16bcd79b7aa8a76fbf9e1d11e882c3ff517b080273`.
+It was rebuilt from this checkout with the PureDarwin 26.5 SDK. Cached Tahoe
+26.7 UIFoundation was used only as the link-time reexport input.
+
+The expanded raw selector manifest now covers 388 methods. The exact-binary
+comparison reports 388 matching Tahoe encodings, zero mismatches, and matching
+memory layout for all 31 inventoried classes; 26 also match ivar type
+encodings. The five remaining opaque/reserved type surfaces are
+`NSBackgroundExtensionView`, `NSGlassEffectContainerView`, `NSGlassEffectView`,
+`NSScreen`, and `NSScrollView`. Reports are in
+`temp/abi-pass-window-route-raw2/comparison.json`. Newly pinned signatures
+include NSApplication event/termination dispatch, NSColor swatch drawing,
+NSGraphicsContext pattern phase, NSEvent window number, NSResponder key
+equivalents, NSView function-pointer subview sorting, and NSWindowController
+window ownership.
+
+Against this same binary, the export-trie import audit reports Finder 72 direct
+exports and 7 through the inspected UIFoundation reexport, with zero absent;
+Dock has zero AppKit name overlaps. Exact artifact hashes are in
+`temp/abi-pass-window-route-desktop.tsv.provenance.tsv`. This is static ABI and
+name evidence only: fixtures cross-link but were not executed, and the
+framework has not been loaded in a guest. The first-window gate remains open.

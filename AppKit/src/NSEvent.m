@@ -91,6 +91,10 @@ static char NSEventUnmodifiedCharactersKey;
 {
     return _window;
 }
+- (long long)windowNumber
+{
+    return _windowNumber;
+}
 - (void)pearsSetWindow:(NSWindow *)window
 {
     _window = window;

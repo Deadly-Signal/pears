@@ -292,6 +292,8 @@ typedef NSInteger NSTrackingRectTag;
 - (void)setAutoresizesSubviews:(BOOL)autoresizesSubviews;
 - (void)display;
 - (void)addSubview:(NSView *)view;
+- (void)sortSubviewsUsingFunction:(NSComparisonResult (*)(id, id, void *))compare
+                          context:(void *)context;
 - (void)removeFromSuperview;
 - (NSView *)viewWithTag:(NSInteger)tag;
 @property (nonatomic, copy) NSString *toolTip;

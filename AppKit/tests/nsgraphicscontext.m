@@ -31,6 +31,14 @@ int main(void)
         !context.isFlipped)
         return 1;
 
+    // Pattern phase is a context-local rendering option and must survive a
+    // nested graphics-state save/restore without leaking the inner phase.
+    [context saveGraphicsState];
+    context.patternPhase = CGPointMake(20.0, 21.0);
+    [context restoreGraphicsState];
+    if (context.patternPhase.x != 2.5 || context.patternPhase.y != -3.0)
+        return 10;
+
     [NSGraphicsContext setCurrentContext:context];
     NSGraphicsContext *outerContext = [[NSGraphicsContext alloc] initWithCGContext:NULL];
     [NSGraphicsContext _pushGraphicsContext:outerContext];

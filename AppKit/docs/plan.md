@@ -120,15 +120,16 @@ origins and decorations are not supported.
 
 For desktop planning, `AppKit/scripts/audit-desktop-imports.sh` intersects
 Dock and Finder undefined names with staged AppKit exports, then checks the
-currently available repository framework build. The 2026-12-30 snapshot had
-zero Dock overlaps and 79 Finder overlaps; one was direct, none were supplied
-by an inspected reexport, and 78 were absent. The refreshed local report after
-the current partial-framework build has zero Dock overlaps and 79 Finder
-overlaps: 28 direct exports, eight names through inspected reexports, and 43
-still absent. The report is a name-only static audit, not a target-binding or
-runtime result. Dock's staged executable does not directly load AppKit.
-Name overlap does not inventory selectors or dynamic lookup, so neither result
-demonstrates desktop compatibility.
+currently available repository framework build. The latest exact binary is
+`AppKit/build/abi-pass-window-route/AppKit.framework/Versions/C/AppKit`.
+Against it, Finder has 72 direct exports, seven through the inspected
+UIFoundation reexport, and zero absent names; Dock has no AppKit name overlap.
+The matching raw selector report has 388/388 encodings and 31/31 memory
+layouts. See [`first-window-abi.md`](first-window-abi.md) for artifact hashes,
+remaining type differences, and evidence limits. These are static checks, not
+target binding or runtime results. Dock's staged executable does not directly
+load AppKit. Name overlap does not inventory selectors or dynamic lookup and
+does not demonstrate desktop compatibility.
 
 Set `APPKIT_DESKTOP_IMPORT_REPORT=temp/desktop-imports.tsv` to write a
 deterministic TSV with one row per overlapping app symbol and a `direct`,

@@ -1117,6 +1117,8 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
     if (!pears_menu_key_equivalent_input(event, &characters, &modifiers,
                                          &requiresModifierMatch))
         return NO;
+    // TODO: Resolve duplicate-equivalent precedence against Tahoe's full
+    // key-equivalent uniquing rules; continue past entries that cannot dispatch.
     for (NSUInteger index = 0; index < [_itemArray count]; index++) {
         NSMenuItem *item = [_itemArray objectAtIndex:index];
         unsigned long long required = item.keyEquivalentModifierMask & 0x00ff0000ULL;

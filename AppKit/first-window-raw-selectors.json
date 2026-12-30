@@ -307,6 +307,21 @@
     "selector": "abortModal"
   },
   {
+    "class": "NSApplication",
+    "side": "-",
+    "selector": "sendEvent:"
+  },
+  {
+    "class": "NSApplication",
+    "side": "-",
+    "selector": "terminate:"
+  },
+  {
+    "class": "NSApplication",
+    "side": "-",
+    "selector": "replyToApplicationShouldTerminate:"
+  },
+  {
     "class": "NSBox",
     "side": "-",
     "selector": "borderRect",
@@ -672,6 +687,11 @@
   {
     "class": "NSView",
     "side": "-",
+    "selector": "sortSubviewsUsingFunction:context:"
+  },
+  {
+    "class": "NSView",
+    "side": "-",
     "selector": "nextKeyView",
     "types": "@16@0:8"
   },
@@ -711,6 +731,16 @@
     "class": "NSEvent",
     "side": "-",
     "selector": "buttonNumber"
+  },
+  {
+    "class": "NSEvent",
+    "side": "-",
+    "selector": "windowNumber"
+  },
+  {
+    "class": "NSResponder",
+    "side": "-",
+    "selector": "performKeyEquivalent:"
   },
   {
     "class": "NSResponder",
@@ -756,6 +786,16 @@
     "class": "NSGraphicsContext",
     "side": "-",
     "selector": "CGContext"
+  },
+  {
+    "class": "NSGraphicsContext",
+    "side": "-",
+    "selector": "patternPhase"
+  },
+  {
+    "class": "NSGraphicsContext",
+    "side": "-",
+    "selector": "setPatternPhase:"
   },
   {
     "class": "NSColor",
@@ -851,6 +891,11 @@
     "class": "NSColor",
     "side": "-",
     "selector": "setStroke"
+  },
+  {
+    "class": "NSColor",
+    "side": "-",
+    "selector": "drawSwatchInRect:"
   },
   {
     "class": "NSWindow",
@@ -2034,5 +2079,10 @@
     "class": "NSBackgroundExtensionView",
     "side": "-",
     "selector": "setContentView:"
+  },
+  {
+    "class": "NSWindowController",
+    "side": "-",
+    "selector": "setWindow:"
   }
 ]

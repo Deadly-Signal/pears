@@ -63,6 +63,15 @@
 @property unsigned int closeCalls;
 @end
 
+@interface WindowControllerOwnershipProbe : NSWindow {
+    NSWindowController *_observedController;
+    unsigned int _ownershipAssignments;
+}
+@property (readonly) NSWindowController *observedController;
+@property (readonly) unsigned int ownershipAssignments;
+- (void)setWindowController:(NSWindowController *)controller;
+@end
+
 @interface DocumentEditedProbe : NSObject {
     BOOL _documentEdited;
     unsigned int _setCalls;
@@ -156,6 +165,16 @@
 }
 @end
 
+@implementation WindowControllerOwnershipProbe
+- (NSWindowController *)observedController { return _observedController; }
+- (unsigned int)ownershipAssignments { return _ownershipAssignments; }
+- (void)setWindowController:(NSWindowController *)controller
+{
+    _observedController = controller;
+    _ownershipAssignments++;
+}
+@end
+
 @implementation CountingWindowController
 - (unsigned int)loadAttempts { return _loadAttempts; }
 - (unsigned int)willLoadCalls { return _willLoadCalls; }
@@ -238,6 +257,18 @@ int main(void)
     if (controller.windowIfLoaded != replacement ||
         replacement.contentView != content.view)
         return 6;
+
+    WindowControllerOwnershipProbe *ownedWindow =
+        [[WindowControllerOwnershipProbe alloc] initWithContentRect:NSZeroRect
+            styleMask:0 backing:0 defer:NO];
+    controller.window = ownedWindow;
+    if (ownedWindow.observedController != controller ||
+        ownedWindow.ownershipAssignments != 1)
+        return 27;
+    controller.window = replacement;
+    if (ownedWindow.observedController != nil ||
+        ownedWindow.ownershipAssignments != 2)
+        return 28;
 
     controller.contentViewController = nil;
     if (replacement.contentView != nil)
