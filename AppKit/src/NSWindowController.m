@@ -79,8 +79,14 @@ static char PearsWindowControllerContentViewControllerKey;
     if (_window != nil || _wcFlags.isLoadingNib)
         return;
     _wcFlags.isLoadingNib = 1;
-    NSWindow *loadedWindow = [[NSWindow alloc] initWithContentRect:NSZeroRect
-        styleMask:0 backing:2 defer:NO];
+    if (!_wcFlags.sentWindowWillLoad) {
+        _wcFlags.sentWindowWillLoad = 1;
+        [self windowWillLoad];
+    }
+    NSWindow *loadedWindow = _window;
+    if (loadedWindow == nil)
+        loadedWindow = [[NSWindow alloc] initWithContentRect:NSZeroRect
+            styleMask:0 backing:2 defer:NO];
     if (loadedWindow == nil) {
         _wcFlags.isLoadingNib = 0;
         return;
@@ -92,6 +98,8 @@ static char PearsWindowControllerContentViewControllerKey;
     _wcFlags.isLoadingNib = 0;
     [self windowDidLoad];
 }
+
+- (void)windowWillLoad {}
 
 - (void)windowDidLoad {}
 

@@ -5,6 +5,7 @@
 #import <AppKit/NSGraphicsContext.h>
 #import <AppKit/NSEvent.h>
 #import <AppKit/NSMenu.h>
+#import <AppKit/NSImage.h>
 #import <AppKit/NSPasteboard.h>
 #import <Foundation/NSAttributedString.h>
 #import <Foundation/NSMutableDictionary.h>
@@ -91,8 +92,8 @@ static NSUInteger NSPathDraggedItemIndex(NSPathControl *control, id info)
         _attributedTitle = [value copy];
     }
 }
-- (id)image { return _image; }
-- (void)setImage:(id)value
+- (NSImage *)image { return _image; }
+- (void)setImage:(NSImage *)value
 {
     if (_image != value) {
         _image = value;
@@ -167,13 +168,27 @@ static double NSPathTitleWidth(NSString *title, CTFontRef font)
     return isfinite(width) && width > 0.0 ? width : 0.0;
 }
 
+static NSSize NSPathItemImageSlotSize(NSPathControlItem *item)
+{
+    NSImage *image = item.image;
+    NSSize size = image.size;
+    if (!isfinite(size.width) || size.width <= 0.0 ||
+        !isfinite(size.height) || size.height <= 0.0)
+        return NSZeroSize;
+    double scale = fmin(16.0 / size.width, 16.0 / size.height);
+    return NSMakeSize(size.width * scale, size.height * scale);
+}
+
 static NSArray<NSNumber *> *NSPathComponentWidths(NSArray *items, CTFontRef font,
                                                    double availableWidth)
 {
     NSMutableArray<NSNumber *> *widths = [[NSMutableArray alloc] init];
     double total = 0.0;
     for (NSPathControlItem *item in items) {
-        double width = fmax(28.0, NSPathTitleWidth(NSPathTitle(item), font) + 20.0);
+        NSSize iconSize = NSPathItemImageSlotSize(item);
+        double iconAllowance = iconSize.width > 0.0 ? iconSize.width + 5.0 : 0.0;
+        double width = fmax(28.0,
+            NSPathTitleWidth(NSPathTitle(item), font) + 20.0 + iconAllowance);
         [widths addObject:@(width)];
         total += width;
     }
@@ -464,7 +479,21 @@ static void NSPathUpdateHoveredItem(NSPathControl *control, NSUInteger index)
         CTLineRef line = NSPathCreateLine(NSPathTitle(item), font);
         if (line != NULL) {
             double textWidth = CTLineGetTypographicBounds(line, NULL, NULL, NULL);
-            CGContextSetTextPosition(context, x + fmax(4.0, (width - textWidth) * 0.5), baseline);
+            NSSize iconSize = NSPathItemImageSlotSize(item);
+            NSImage *image = item.image;
+            BOOL drawsImage = image != nil && iconSize.width > 0.0 &&
+                width >= iconSize.width + 12.0;
+            double contentLeft = x + (drawsImage ? iconSize.width + 9.0 : 4.0);
+            double contentWidth = fmax(0.0, width - (contentLeft - x) - 4.0);
+            double textX = contentLeft + fmax(0.0, (contentWidth - textWidth) * 0.5);
+            if (drawsImage) {
+                NSRect imageFrame = NSMakeRect(x + 4.0,
+                    bounds.origin.y + (bounds.size.height - iconSize.height) * 0.5,
+                    iconSize.width, iconSize.height);
+                [image drawInRect:imageFrame fromRect:NSZeroRect
+                       operation:NSCompositeSourceOver fraction:1.0];
+            }
+            CGContextSetTextPosition(context, textX, baseline);
             NSColor *textColor = !self.isEnabled ? [NSColor disabledControlTextColor] :
                 (hovered ? [NSColor selectedControlTextColor] : [NSColor controlTextColor]);
             [textColor set];

@@ -38,6 +38,7 @@
 - (instancetype)initWithWindowNibName:(NSString *)windowNibName;
 - (instancetype)initWithWindowNibName:(NSString *)windowNibName owner:(id)owner;
 - (void)loadWindow;
+- (void)windowWillLoad;
 - (void)windowDidLoad;
 - (void)showWindow:(id)sender;
 - (void)close;

@@ -108,8 +108,8 @@ selected accessors only, not the full `NSAccessibility` protocol or runtime
 bridge. `NSScreen` preserves Tahoe's 312-byte size and `_state` offset while
 exposing server-backed single-display geometry. `NSPanel` stores selected
 flags out of line to preserve its zero-ivar 513-byte layout. `NSViewController`
-preserves Tahoe's 116-byte size and measured ivar offsets; nib loading and
-controller containment are not implemented.
+preserves Tahoe's 116-byte size and measured ivar offsets and supports
+controller containment; nib loading remains unimplemented.
 The release tool reads the 101 MB schema 9 inventory in about 1.3 seconds
 on this host.
 
@@ -192,24 +192,27 @@ is static name and encoding evidence, not runtime compatibility.
 The menu slice now has title/tag/represented-object/submenu/target lookup,
 indexed removal, direct action and string key-equivalent dispatch, plus
 `update` as a documented no-op until a real application/delegate menu loop is
-available. Key-equivalent modifiers and user-equivalent mapping are not
-implemented. `NSBox` stores its selected state via associated objects and does
-not change inherited `NSView` layout; its title and border are not rendered.
+available. Key equivalents, pointer tracking, keyboard navigation, and
+type-ahead are implemented in the local popup surface. `NSBox` keeps its
+selected state out of line and draws its border and measured, clipped title;
+visual-provider styling remains open.
 `NSColorSpace` wraps named/device CoreGraphics spaces, but ICC profile import
 and export return nil, and Adobe RGB/DCI-P3 have documented approximations.
-`NSColorWell` stores color and state but does not present the system color
-panel or popover. `NSBezierPath` now stores paths as `CGPath`, supports a
+`NSColorWell` synchronizes color and actions with the shared panel; external
+pickers and persistence remain open. `NSBezierPath` now stores paths as `CGPath`, supports a
 selected path-building and fill/stroke surface, and uses a scalar-record
 secure archive; other path conveniences remain absent. `NSSlider` clamps its
-numeric range and draws a basic track and knob, but has no pointer or keyboard
-tracking.
-`NSTextField` stores inherited value and selected presentation properties but
-does not draw, layout, edit, or dispatch text input. `NSScrollView` stores
-selected flags and its document view, but does not provide `NSClipView` or
-actual scrolling; its visible rect is the document bounds. Buttons remain
-unstyled and `NSImage` supports only solid-color fills. Do not boot: these
-fixtures are link-only, and desktop/runtime/visible-window acceptance remains
-open.
+numeric range and draws a basic track and knob; complete pointer and keyboard
+tracking remains open.
+`NSTextField` draws and lays out a basic field and now has an ANSI virtual-key
+editing path with selection, deletion, callbacks, and Return commit; active
+keyboard layouts and marked-text/IME input remain open. `NSScrollView` now
+owns a document `NSClipView`, handles wheel deltas and live-scroll events, and
+lays out local autohiding indicators; Tahoe overlay and draggable scroller
+behavior remain open. `NSBox` measures and draws a clipped title with its
+title-cell font and alignment. `NSImage` decodes common file-backed formats
+and draws representations. These fixtures are source evidence until the
+incomplete SDK build and desktop/runtime acceptance can run.
 
 ### Toolbar and first-window follow-up
 
@@ -686,6 +689,24 @@ missing locally. The Tahoe `NSLevelIndicator -setMaxValue:` at
 bounded but does not reproduce that cell path. `NSStatusItem -setVisible:` at
 `0x7ff807a6fd5c` reaches private visibility machinery; local visibility is
 only a bit. All ten fixtures cross-link but have not been guest-run.
+
+The local window-controller load sequence now sends `windowWillLoad` once,
+before constructing its fallback window, and retains the recursive-load guard
+while the callback runs. A callback may install a window directly; that window
+is then used for the remaining content-controller and `windowDidLoad` steps.
+Evidence uses the 25G229 x86-64h cache
+`temp/dyld-local/dyld_shared_cache_x86_64h` (SHA-256
+`9683fb41ee1890a0b57abe1d3c15ed1fd54a983e13f7d48f5031457e6906b8b3`) and
+the exact extracted AppKit image `temp/extracted/AppKit` (SHA-256
+`398ca14c0d75f8f67709cc60a66d0a8d5ffe606e7d43bce6d453e334bbda3646`).
+Tahoe `windowWillLoad` is at `0x7ff806f62754` and is a no-op base hook;
+`_windowWillLoad` at `0x7ff806f62676` is the internal path that prepares
+top-level objects and dispatches the public hook. `loadWindow` at
+`0x7ff806f6276b` checks the loading flag and performs the later nib work. These
+static findings support lifecycle ordering only; the local fallback still
+does not load nibs or storyboards. The fixture checks once-only callback order
+and recursive access while the window remains unloaded; it has not been run
+with a complete SDK.
 
 Presentation and OS integration remain incomplete: clip-view animation and
 document-change tracking; progress rendering/animation; path URL hierarchy and
@@ -1246,6 +1267,10 @@ fixture is source evidence until a complete SDK build runs it.
 The selector manifest now includes the new sheet, modal-session, box drawing,
 path-control drag, tracking, title-font, named-image, window-toolbar,
 menu-supermenu, accessibility-element geometry, and toolbar overflow APIs.
+It also includes the `NSPathControlItem` image type, scroll-view scroller
+visibility accessors, and the window-controller `windowWillLoad` hook. Static
+types for these added entries come from the same schema 9 inventory; no exact
+current repository binary comparison is available.
 Their signatures were checked against
 the cached schema at
 `temp/abi-pass-post-df2c5fe-final-raw/tahoe/appkit-schema9.jsonl`, which is

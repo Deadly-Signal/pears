@@ -6,16 +6,21 @@
 
 @interface CountingWindowController : NSWindowController {
     unsigned int _loadAttempts;
+    unsigned int _willLoadCalls;
     unsigned int _didLoadCalls;
+    BOOL _recursiveWindowAccessReturnedNil;
 }
 @property (readonly) unsigned int loadAttempts;
+@property (readonly) unsigned int willLoadCalls;
 @property (readonly) unsigned int didLoadCalls;
+@property (readonly) BOOL recursiveWindowAccessReturnedNil;
 - (void)loadWindow;
 - (void)windowDidLoad;
 @end
 
 @implementation CountingWindowController
 - (unsigned int)loadAttempts { return _loadAttempts; }
+- (unsigned int)willLoadCalls { return _willLoadCalls; }
 - (unsigned int)didLoadCalls { return _didLoadCalls; }
 - (void)loadWindow
 {
@@ -23,6 +28,11 @@
     [super loadWindow];
 }
 - (void)windowDidLoad { _didLoadCalls++; }
+- (void)windowWillLoad
+{
+    _willLoadCalls++;
+    _recursiveWindowAccessReturnedNil = self.window == nil;
+}
 @end
 
 int main(void)
@@ -33,11 +43,13 @@ int main(void)
     if (counting.isWindowLoaded || counting.loadAttempts != 0)
         return 1;
     NSWindow *loadedOnce = counting.window;
-    if (loadedOnce == nil || counting.loadAttempts != 1 ||
-        counting.didLoadCalls != 1 || counting.windowIfLoaded != loadedOnce)
+    if (loadedOnce == nil || counting.loadAttempts != 2 ||
+        counting.willLoadCalls != 1 || counting.didLoadCalls != 1 ||
+        !counting.recursiveWindowAccessReturnedNil ||
+        counting.windowIfLoaded != loadedOnce)
         return 2;
-    if (counting.window != loadedOnce || counting.loadAttempts != 1 ||
-        counting.didLoadCalls != 1)
+    if (counting.window != loadedOnce || counting.loadAttempts != 2 ||
+        counting.willLoadCalls != 1 || counting.didLoadCalls != 1)
         return 3;
 
     NSWindowController *controller =

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSClipView.h>
 #import <AppKit/NSScrollView.h>
+#import <AppKit/NSColor.h>
+#import <AppKit/NSGraphics.h>
 #import <math.h>
 #import <dispatch/dispatch.h>
 #import <Foundation/NSNotification.h>
@@ -8,7 +10,88 @@
 #import <objc/runtime.h>
 
 static char NSScrollViewLiveScrollGenerationKey;
+static char NSScrollViewVerticalIndicatorKey;
+static char NSScrollViewHorizontalIndicatorKey;
 static const int64_t NSScrollViewLiveScrollIdleNanoseconds = 150 * NSEC_PER_MSEC;
+static const double NSScrollViewIndicatorThickness = 13.0;
+
+@interface PearsScrollIndicatorView : NSView {
+    __weak NSScrollView *_scrollView;
+    BOOL _vertical;
+}
+- (instancetype)initWithScrollView:(NSScrollView *)scrollView vertical:(BOOL)vertical;
+@end
+
+@implementation PearsScrollIndicatorView
+- (instancetype)initWithScrollView:(NSScrollView *)scrollView vertical:(BOOL)vertical
+{
+    self = [super initWithFrame:NSZeroRect];
+    if (self != nil) {
+        _scrollView = scrollView;
+        _vertical = vertical;
+    }
+    return self;
+}
+- (void)drawRect:(NSRect)dirtyRect
+{
+    (void)dirtyRect;
+    NSRect bounds = self.bounds;
+    if (NSWidth(bounds) <= 0.0 || NSHeight(bounds) <= 0.0)
+        return;
+    [[NSColor grayColor] setFill];
+    NSRectFill(bounds);
+
+    NSScrollView *scrollView = _scrollView;
+    NSClipView *clipView = scrollView.contentView;
+    NSView *documentView = clipView.documentView;
+    if (clipView == nil || documentView == nil)
+        return;
+    NSRect clipBounds = clipView.bounds;
+    NSSize documentSize = clipView.contentSize;
+    NSRect documentBounds = documentView.bounds;
+    double documentExtent = _vertical ? documentSize.height :
+                                        documentSize.width;
+    double visibleExtent = _vertical ? clipBounds.size.height : clipBounds.size.width;
+    double documentOrigin = _vertical ? documentBounds.origin.y :
+                                        documentBounds.origin.x;
+    double visibleOrigin = _vertical ? clipBounds.origin.y : clipBounds.origin.x;
+    double trackLength = _vertical ? NSHeight(bounds) : NSWidth(bounds);
+    if (!isfinite(documentExtent) || documentExtent <= 0.0 ||
+        !isfinite(visibleExtent) || visibleExtent <= 0.0 ||
+        !isfinite(trackLength) || trackLength <= 0.0)
+        return;
+
+    double thumbLength = fmin(trackLength,
+        fmax(18.0, trackLength * fmin(1.0, visibleExtent / documentExtent)));
+    double scrollableExtent = fmax(0.0, documentExtent - visibleExtent);
+    double progress = scrollableExtent <= 0.0 ? 0.0 :
+        fmin(1.0, fmax(0.0, (visibleOrigin - documentOrigin) / scrollableExtent));
+    double thumbOrigin = (trackLength - thumbLength) * progress;
+    NSRect thumb = _vertical ?
+        NSMakeRect(NSMinX(bounds) + 3.0, NSMinY(bounds) + thumbOrigin,
+                   fmax(0.0, NSWidth(bounds) - 6.0), thumbLength) :
+        NSMakeRect(NSMinX(bounds) + thumbOrigin, NSMinY(bounds) + 3.0,
+                   thumbLength, fmax(0.0, NSHeight(bounds) - 6.0));
+    [[NSColor blackColor] setFill];
+    NSRectFill(thumb);
+}
+@end
+
+static PearsScrollIndicatorView *NSScrollViewIndicator(NSScrollView *scrollView,
+                                                        BOOL vertical,
+                                                        BOOL create)
+{
+    char *key = vertical ? &NSScrollViewVerticalIndicatorKey :
+                           &NSScrollViewHorizontalIndicatorKey;
+    PearsScrollIndicatorView *indicator = objc_getAssociatedObject(scrollView, key);
+    if (indicator == nil && create) {
+        indicator = [[PearsScrollIndicatorView alloc]
+            initWithScrollView:scrollView vertical:vertical];
+        objc_setAssociatedObject(scrollView, key, indicator,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return indicator;
+}
 
 static unsigned long long NSScrollViewAdvanceLiveScrollGeneration(NSScrollView *scrollView)
 {
@@ -47,6 +130,7 @@ static unsigned long long NSScrollViewAdvanceLiveScrollGeneration(NSScrollView *
         contentView.frame = self.bounds;
         [self addSubview:contentView];
     }
+    [self tile];
     [self setNeedsDisplay:YES];
 }
 
@@ -54,14 +138,27 @@ static unsigned long long NSScrollViewAdvanceLiveScrollGeneration(NSScrollView *
 - (void)setDocumentView:(NSView *)documentView
 {
     [_contentView setDocumentView:documentView];
+    [self tile];
     [self setNeedsDisplay:YES];
 }
 - (BOOL)hasVerticalScroller { return _sFlags.vScrollerRequired; }
-- (void)setHasVerticalScroller:(BOOL)flag { _sFlags.vScrollerRequired = flag != NO; }
+- (void)setHasVerticalScroller:(BOOL)flag
+{
+    _sFlags.vScrollerRequired = flag != NO;
+    [self tile];
+}
 - (BOOL)hasHorizontalScroller { return _sFlags.hScrollerRequired; }
-- (void)setHasHorizontalScroller:(BOOL)flag { _sFlags.hScrollerRequired = flag != NO; }
+- (void)setHasHorizontalScroller:(BOOL)flag
+{
+    _sFlags.hScrollerRequired = flag != NO;
+    [self tile];
+}
 - (BOOL)autohidesScrollers { return _sFlags.autohidesScrollers; }
-- (void)setAutohidesScrollers:(BOOL)flag { _sFlags.autohidesScrollers = flag != NO; }
+- (void)setAutohidesScrollers:(BOOL)flag
+{
+    _sFlags.autohidesScrollers = flag != NO;
+    [self tile];
+}
 - (NSBorderType)borderType { return (NSBorderType)_sFlags.borderType; }
 - (void)setBorderType:(NSBorderType)borderType
 {
@@ -79,6 +176,77 @@ static unsigned long long NSScrollViewAdvanceLiveScrollGeneration(NSScrollView *
     if (clipView != _contentView)
         return;
     [clipView scrollToPoint:point];
+    [NSScrollViewIndicator(self, YES, NO) setNeedsDisplay:YES];
+    [NSScrollViewIndicator(self, NO, NO) setNeedsDisplay:YES];
+}
+
+- (void)tile
+{
+    NSRect bounds = self.bounds;
+    if (_contentView == nil) {
+        _sFlags.hScrollerStatus = 0;
+        _sFlags.vScrollerStatus = 0;
+        _sFlags.needsTile = 0;
+        return;
+    }
+
+    NSSize documentSize = _contentView.contentSize;
+    double availableWidth = fmax(0.0, NSWidth(bounds));
+    double availableHeight = fmax(0.0, NSHeight(bounds));
+    BOOL showVertical = _sFlags.vScrollerRequired != 0;
+    BOOL showHorizontal = _sFlags.hScrollerRequired != 0;
+    if (_sFlags.autohidesScrollers) {
+        for (NSUInteger pass = 0; pass < 3; pass++) {
+            double contentWidth = fmax(0.0, availableWidth -
+                (showVertical ? NSScrollViewIndicatorThickness : 0.0));
+            double contentHeight = fmax(0.0, availableHeight -
+                (showHorizontal ? NSScrollViewIndicatorThickness : 0.0));
+            BOOL nextVertical = _sFlags.vScrollerRequired &&
+                documentSize.height > contentHeight;
+            BOOL nextHorizontal = _sFlags.hScrollerRequired &&
+                documentSize.width > contentWidth;
+            if (nextVertical == showVertical && nextHorizontal == showHorizontal)
+                break;
+            showVertical = nextVertical;
+            showHorizontal = nextHorizontal;
+        }
+    }
+
+    double contentWidth = fmax(0.0, availableWidth -
+        (showVertical ? NSScrollViewIndicatorThickness : 0.0));
+    double contentHeight = fmax(0.0, availableHeight -
+        (showHorizontal ? NSScrollViewIndicatorThickness : 0.0));
+    _sFlags.hScrollerStatus = showHorizontal;
+    _sFlags.vScrollerStatus = showVertical;
+    _sFlags.needsTile = 0;
+    [_contentView setFrame:NSMakeRect(NSMinX(bounds), NSMinY(bounds),
+                                      contentWidth, contentHeight)];
+
+    PearsScrollIndicatorView *vertical = NSScrollViewIndicator(self, YES,
+                                                                showVertical);
+    if (showVertical) {
+        [vertical setFrame:NSMakeRect(NSMaxX(bounds) - NSScrollViewIndicatorThickness,
+            NSMinY(bounds) + (showHorizontal ? NSScrollViewIndicatorThickness : 0.0),
+            NSScrollViewIndicatorThickness, contentHeight)];
+        if (vertical.superview != self)
+            [self addSubview:vertical];
+        [vertical setNeedsDisplay:YES];
+    } else {
+        [vertical removeFromSuperview];
+    }
+
+    PearsScrollIndicatorView *horizontal = NSScrollViewIndicator(self, NO,
+                                                                  showHorizontal);
+    if (showHorizontal) {
+        [horizontal setFrame:NSMakeRect(NSMinX(bounds), NSMinY(bounds),
+            contentWidth, NSScrollViewIndicatorThickness)];
+        if (horizontal.superview != self)
+            [self addSubview:horizontal];
+        [horizontal setNeedsDisplay:YES];
+    } else {
+        [horizontal removeFromSuperview];
+    }
+    [self setNeedsDisplay:YES];
 }
 
 - (void)scrollWheel:(NSEvent *)event
@@ -166,8 +334,7 @@ static unsigned long long NSScrollViewAdvanceLiveScrollGeneration(NSScrollView *
 - (void)setFrameSize:(NSSize)size
 {
     [super setFrameSize:size];
-    if (_contentView != nil)
-        _contentView.frame = self.bounds;
+    [self tile];
 }
 
 @end

@@ -229,6 +229,8 @@
   {"class":"NSPathControl","side":"-","selector":"draggingEntered:","types":"Q24@0:8@16"},
   {"class":"NSPathControl","side":"-","selector":"draggingUpdated:","types":"Q24@0:8@16"},
   {"class":"NSPathControl","side":"-","selector":"draggingExited:","types":"v24@0:8@16"},
+  {"class":"NSPathControlItem","side":"-","selector":"image","types":"@16@0:8"},
+  {"class":"NSPathControlItem","side":"-","selector":"setImage:","types":"v24@0:8@16"},
   {"class":"NSResponder","side":"-","selector":"scrollWheel:"},
   {"class":"NSScrollView","side":"-","selector":"scrollWheel:"},
   {"class":"NSMenu","side":"-","selector":"performKeyEquivalent:"},
@@ -272,6 +274,13 @@
   {"class":"NSScrollView","side":"-","selector":"documentView"},
   {"class":"NSScrollView","side":"-","selector":"setDocumentView:"},
   {"class":"NSScrollView","side":"-","selector":"documentVisibleRect"},
+  {"class":"NSScrollView","side":"-","selector":"tile","types":"v16@0:8"},
+  {"class":"NSScrollView","side":"-","selector":"hasVerticalScroller","types":"c16@0:8"},
+  {"class":"NSScrollView","side":"-","selector":"setHasVerticalScroller:","types":"v20@0:8c16"},
+  {"class":"NSScrollView","side":"-","selector":"hasHorizontalScroller","types":"c16@0:8"},
+  {"class":"NSScrollView","side":"-","selector":"setHasHorizontalScroller:","types":"v20@0:8c16"},
+  {"class":"NSScrollView","side":"-","selector":"autohidesScrollers","types":"c16@0:8"},
+  {"class":"NSScrollView","side":"-","selector":"setAutohidesScrollers:","types":"v20@0:8c16"},
   {"class":"NSScrollView","side":"-","selector":"setFrameSize:"},
   {"class":"NSClipView","side":"-","selector":"documentView"},
   {"class":"NSClipView","side":"-","selector":"setDocumentView:"},
@@ -316,5 +325,6 @@
   {"class":"NSWindow","side":"-","selector":"deminiaturize:","types":"v24@0:8@16"},
   {"class":"NSWindow","side":"-","selector":"performMiniaturize:","types":"v24@0:8@16"},
   {"class":"NSWindow","side":"-","selector":"zoom:","types":"v24@0:8@16"},
-  {"class":"NSWindow","side":"-","selector":"performZoom:","types":"v24@0:8@16"}
+  {"class":"NSWindow","side":"-","selector":"performZoom:","types":"v24@0:8@16"},
+  {"class":"NSWindowController","side":"-","selector":"windowWillLoad","types":"v16@0:8"}
 ]

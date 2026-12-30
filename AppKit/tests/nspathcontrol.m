@@ -3,8 +3,13 @@
 #import <AppKit/NSEvent.h>
 #import <AppKit/NSMenu.h>
 #import <AppKit/NSPasteboard.h>
+#import <AppKit/NSImage.h>
+#import <AppKit/NSGraphicsContext.h>
 #import <Foundation/NSURL.h>
+#import <CoreGraphics/CGBitmapContext.h>
+#import <CoreGraphics/CGColorSpace.h>
 #include <assert.h>
+#include <stdint.h>
 
 @interface PathControlTestEvent : NSEvent {
     NSPoint _testLocation;
@@ -37,6 +42,27 @@
 @implementation PathControlActionProbe
 - (void)selectPath:(id)sender { (void)sender; self.singleActions++; }
 - (void)openPath:(id)sender { (void)sender; self.doubleActions++; }
+@end
+
+@interface PathControlImageProbe : NSImage
+@property (nonatomic) NSUInteger drawCount;
+@property (nonatomic) NSRect lastDrawRect;
+@end
+
+@implementation PathControlImageProbe
+- (instancetype)init
+{
+    return [super initWithSize:NSMakeSize(32.0, 16.0)];
+}
+- (void)drawInRect:(NSRect)rect fromRect:(NSRect)fromRect
+         operation:(NSCompositingOperation)operation fraction:(double)fraction
+{
+    (void)fromRect;
+    (void)operation;
+    (void)fraction;
+    self.drawCount++;
+    self.lastDrawRect = rect;
+}
 @end
 
 @interface PathControlMenuProbe : NSMenu
@@ -154,11 +180,25 @@ int main(void)
     NSPathControlItem *custom = [[NSPathControlItem alloc] init];
     custom.URL = [NSURL URLWithString:@"file:///tmp/custom"];
     custom.title = @"Custom";
+    PathControlImageProbe *componentImage = [[PathControlImageProbe alloc] init];
+    custom.image = componentImage;
     control.pathItems = @[custom];
     assert(control.URL == custom.URL || [control.URL isEqual:custom.URL]);
     assert(control.pathItems.count == 1);
     NSPathControlItem *selected = [control.pathItems objectAtIndex:0];
-    assert([selected.title isEqualToString:@"Custom"]);
+    assert([selected.title isEqualToString:@"Custom"] && selected.image == componentImage);
+    uint8_t pixels[240 * 24 * 4] = {0};
+    CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
+    CGContextRef bitmap = CGBitmapContextCreate(pixels, 240, 24, 8, 240 * 4,
+        colorSpace, kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+    CGColorSpaceRelease(colorSpace);
+    NSGraphicsContext *graphics = [[NSGraphicsContext alloc] initWithCGContext:bitmap];
+    [NSGraphicsContext setCurrentContext:graphics];
+    [control drawRect:control.bounds];
+    [NSGraphicsContext setCurrentContext:nil];
+    CGContextRelease(bitmap);
+    assert(componentImage.drawCount == 1 && componentImage.lastDrawRect.size.width <= 16.0 &&
+           componentImage.lastDrawRect.size.height <= 16.0);
 
     control.pathStyle = NSPathStyleNavigationBar;
     assert(control.pathStyle == NSPathStyleNavigationBar);

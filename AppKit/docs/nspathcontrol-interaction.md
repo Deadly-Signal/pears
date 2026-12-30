@@ -1,3 +1,4 @@
+<!-- SPDX-License-Identifier: MIT -->
 # NSPathControl interaction slice
 
 `NSPathControl` now keeps a tracking rectangle synchronized with its bounds,
@@ -7,6 +8,12 @@ destination callbacks validate the pasteboard against `allowedTypes` (or file
 URL defaults), restrict accepted operations to copy, and update the highlighted
 component as the drag moves. Local drags advertise copy and link; nonlocal
 drags advertise copy.
+
+`NSPathControlItem.image` is now typed as `NSImage` and drawn in a bounded
+16-point component slot before the title. The component width estimate includes
+that slot, while the image keeps its aspect ratio and the remaining label stays
+centered. The focused fixture assigns a non-square image probe, draws into a
+bitmap context, and checks that the image draw call receives bounded geometry.
 
 Static reference evidence is from
 `temp/dyld-local/dyld_shared_cache_x86_64h` (SHA-256
@@ -18,6 +25,13 @@ matching extracted Tahoe binary `temp/extracted/AppKit` (SHA-256
 `updateTrackingAreas`. Rizin inspection of the exact extracted binary covered
 `draggingEntered:` at `0x7ff807d3f2e8`, `draggingUpdated:` at
 `0x7ff807d3f37d`, and `mouseEntered:` at `0x7ff807d3ba1d`.
+
+`ipsw class-dump` reports `NSPathControlItem.image` as `NSImage *` and
+`NSPathComponentCell.drawWithFrame:inView:` at `0x7ff807d41388`. `ipsw dyld
+a2s` maps that exact address to the same selector in AppKit; Rizin shows the
+component-cell path reading its image and computing image/title geometry before
+delegating the draw operations. The repository uses a local aspect-fit 16-point
+slot and does not claim Tahoe visual parity.
 
 The NSView tracking manager in this repository does not yet provide the legacy
 tracking-rectangle selectors. NSPathControl checks for those selectors and

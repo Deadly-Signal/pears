@@ -89,7 +89,12 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
     [self setNeedsDisplay:YES];
 }
 
-- (NSSize)contentSize { return _contentSize; }
+- (NSSize)contentSize
+{
+    if (_cvFlags.automaticallyCalculateContentSize && _docView != nil)
+        return _docView.bounds.size;
+    return _contentSize;
+}
 - (void)setContentSize:(NSSize)size
 {
     _contentSize = NSMakeSize(NSClipViewFiniteNonnegative(size.width),

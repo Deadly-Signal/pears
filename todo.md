@@ -336,6 +336,8 @@
 - [x] Implement NSScrollView document, scroller, autohide, and border state
 - [x] Keep NSScrollView document state out of unrelated ABI ivars
 - [x] Document missing NSClipView and unimplemented scrolling behavior
+- [x] Tile the scroll viewport and draw document-proportional scroller indicators
+- [ ] Add draggable, overlay-style NSScroller behavior and animation
 - [x] Integrate three new classes and fixtures into the PureDarwin build
 - [x] Cross-build all three fixtures against the repository AppKit install name
 - [x] Verify 229 implemented method encodings against Tahoe schema 9
@@ -982,7 +984,7 @@
 - [x] Restrict nested modal pumping and teardown to the top distinct window
 - [x] Route key input to the active sheet and reject covered-parent pointer events
 - [x] Record and reject conflicting Tahoe `sendEvent:` address evidence
-- [x] Add Tahoe-typed NSBox, NSImage, NSWindow, NSMenu, accessibility, and toolbar methods to the 318-selector manifest
+- [x] Add Tahoe-typed AppKit methods to the 328-selector ABI manifest
 - [ ] Rebuild AppKit and run the active-sheet event fixture with a complete SDK
 - [ ] Run the modal-session fixture in a valid SDK build
 - [ ] Run the modal response and key-restoration fixture in a valid SDK build
@@ -1030,6 +1032,7 @@
 - [x] Add element state, parent-space frame, and activation-point attributes
 - [x] Preserve the zero-ivar accessibility element layout with associated values
 - [x] Guard NSWindowController lazy loading against recursive entry and retry failed allocation
+- [x] Send the one-time windowWillLoad hook before local window construction
 - [x] Keep windowIfLoaded and isWindowLoaded passive and test windowDidLoad once-only behavior
 - [x] Sync NSViewController content views when NSWindowController window/controller changes
 - [ ] Load NSWindowController nibs and reproduce document close and segue lifecycles
@@ -1041,7 +1044,7 @@
 - [x] Reparent child controllers with ordered will/did movement callbacks
 - [x] Reject NSViewController self-parent and ancestor-cycle insertions
 - [x] Test controller detach, duplicate attach, indexed removal, and transfer
-- [x] Draw bounded NSPathControl components, separators, and placeholders
+- [x] Draw bounded NSPathControl components, images, separators, and placeholders
 - [x] Route NSPathControl component clicks and Tahoe doubleAction
 - [x] Expose NSEvent clickCount from the Tahoe mouse-event field without ivars
 - [x] Add NSPathControl hover, safe mouse-up activation, and menu callback routing

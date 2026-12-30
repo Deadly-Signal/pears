@@ -152,6 +152,7 @@ FOUNDATION_EXPORT NSString * const NSScrollViewDidEndLiveScrollNotification;
 - (NSBorderType)borderType;
 - (void)setBorderType:(NSBorderType)borderType;
 - (NSRect)documentVisibleRect;
+- (void)tile;
 - (void)scrollClipView:(NSClipView *)clipView toPoint:(NSPoint)point;
 - (void)scrollWheel:(NSEvent *)event;
 @end

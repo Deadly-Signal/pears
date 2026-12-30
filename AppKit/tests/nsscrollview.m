@@ -32,6 +32,20 @@ int main(void)
     scrollView.hasHorizontalScroller = YES;
     scrollView.autohidesScrollers = YES;
     scrollView.borderType = NSBezelBorder;
+    if (scrollView.subviews.count != 3 ||
+        scrollView.contentView.frame.size.width != 227.0 ||
+        scrollView.contentView.frame.size.height != 147.0)
+        return 2;
+    NSView *smallDocument = [[NSView alloc]
+        initWithFrame:NSMakeRect(0, 0, 80, 60)];
+    scrollView.documentView = smallDocument;
+    if (scrollView.subviews.count != 1 ||
+        scrollView.contentView.frame.size.width != 240.0 ||
+        scrollView.contentView.frame.size.height != 160.0)
+        return 3;
+    scrollView.documentView = document;
+    if (scrollView.subviews.count != 3)
+        return 4;
     [scrollView scrollClipView:scrollView.contentView toPoint:NSMakePoint(4, 8)];
     NSEvent *wheel = [[NSEvent alloc]
         initPearsWithType:NSEventTypeScrollWheel keyCode:0
@@ -91,6 +105,6 @@ int main(void)
            momentumWheel.momentumPhase == NSEventPhaseEnded &&
            scrollView.hasVerticalScroller && scrollView.hasHorizontalScroller &&
            scrollView.autohidesScrollers && scrollView.borderType == NSBezelBorder &&
-           scrollView.documentVisibleRect.size.width == 240 &&
-           scrollView.documentVisibleRect.size.height == 160 ? 0 : 1;
+           scrollView.documentVisibleRect.size.width == 227 &&
+           scrollView.documentVisibleRect.size.height == 147 ? 0 : 1;
 }

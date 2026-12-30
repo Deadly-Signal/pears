@@ -9,6 +9,7 @@
 @class NSAttributedString;
 @class NSColor;
 @class NSMenu;
+@class NSImage;
 @class NSEvent;
 @class NSURL;
 @class NSPathControlItem;
@@ -71,5 +72,5 @@ typedef NS_ENUM(NSInteger, NSPathStyle) {
 @property (nonatomic, copy) NSURL *URL;
 @property (nonatomic, copy) NSString *title;
 @property (nonatomic, copy) NSAttributedString *attributedTitle;
-@property (nonatomic, retain) id image;
+@property (nonatomic, retain) NSImage *image;
 @end
