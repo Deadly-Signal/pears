@@ -11,6 +11,16 @@
     return self;
 }
 
+- (instancetype)_initWithPasteboardItem:(id)item localItem:(id)localItem
+{
+    self = [super init];
+    if (self != nil) {
+        _item = item;
+        _localObject = localItem;
+    }
+    return self;
+}
+
 - (instancetype)initWithPasteboardWriter:(id)writer
                                    frame:(NSRect)frame
                                 contents:(id)contents

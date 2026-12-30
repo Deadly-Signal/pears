@@ -3,8 +3,10 @@
 
 @interface PearsInvalidationVisualEffectView : NSVisualEffectView {
     unsigned int _invalidationCount;
+    unsigned int _materialReactionCount;
 }
 - (unsigned int)invalidationCount;
+- (unsigned int)materialReactionCount;
 @end
 
 @implementation PearsInvalidationVisualEffectView
@@ -15,6 +17,14 @@
     [super setNeedsDisplay:needsDisplay];
 }
 - (unsigned int)invalidationCount { return _invalidationCount; }
+- (void)_reactToMaterialChangeDiscardingMaterialLayers:(BOOL)discardLayers
+    invalidatingPreferredAppearance:(BOOL)invalidateAppearance
+{
+    _materialReactionCount++;
+    [super _reactToMaterialChangeDiscardingMaterialLayers:discardLayers
+        invalidatingPreferredAppearance:invalidateAppearance];
+}
+- (unsigned int)materialReactionCount { return _materialReactionCount; }
 @end
 
 int main(void)
@@ -29,7 +39,7 @@ int main(void)
         return 2;
 
     view.material = NSVisualEffectMaterialSidebar;
-    if (view.invalidationCount != 1)
+    if (view.invalidationCount != 1 || view.materialReactionCount != 1)
         return 3;
     view.material = NSVisualEffectMaterialSidebar;
     if (view.invalidationCount != 1)
@@ -66,7 +76,8 @@ int main(void)
     if (view.invalidationCount != 10)
         return 8;
     view.material = (NSVisualEffectMaterial)999;
-    if (view.material != (NSVisualEffectMaterial)999 || view.invalidationCount != 11)
+    if (view.material != (NSVisualEffectMaterial)999 || view.invalidationCount != 11 ||
+        view.materialReactionCount != 2)
         return 10;
     return view.allowsVibrancy && view.interiorBackgroundStyle == 0 ? 0 : 9;
 }

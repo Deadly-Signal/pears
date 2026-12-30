@@ -5,6 +5,7 @@
 #import <Foundation/NSGeometry.h>
 
 @class NSAttributedString;
+@class NSImage;
 @class NSView;
 
 // Preserve Tahoe's 160-byte instance size, field order, and weak-reference
@@ -76,6 +77,10 @@
 @property (nonatomic, readonly, getter=isEnabled) BOOL enabled;
 @property (nonatomic, getter=isHidden) BOOL hidden;
 @property (nonatomic, getter=isAlternate) BOOL alternate;
+@property (nonatomic, strong) NSImage *image;
+@property (nonatomic, strong) NSImage *onStateImage;
+@property (nonatomic, strong) NSImage *offStateImage;
+@property (nonatomic, strong) NSImage *mixedStateImage;
 @property (nonatomic) NSInteger indentationLevel;
 @property (nonatomic) NSInteger state;
 @property (nonatomic, getter=isHiddenInRepresentation) BOOL hiddenInRepresentation;

@@ -86,6 +86,21 @@ int main(void)
         !nearly_equal(large.frame.origin.x, 2.0 + 2.0 * (equalWidth + 5.0)))
         return 4;
 
+    // Property mutations invalidate and recompute the affected geometry;
+    // assigning the current value must leave that geometry unchanged.
+    horizontal.spacing = 9.0;
+    if (!nearly_equal(medium.frame.origin.x,
+                      small.frame.origin.x + small.frame.size.width + 9.0))
+        return 30;
+    NSRect unchangedMediumFrame = medium.frame;
+    horizontal.spacing = 9.0;
+    if (!NSEqualRects(medium.frame, unchangedMediumFrame))
+        return 31;
+    horizontal.edgeInsets = (NSEdgeInsets){ 4, 12, 6, 3 };
+    if (!nearly_equal(small.frame.origin.x, 12.0))
+        return 32;
+    horizontal.edgeInsets = (NSEdgeInsets){ 4, 2, 6, 3 };
+
     [horizontal setCustomSpacing:11.0 afterView:small];
     if ([horizontal customSpacingAfterView:small] != 11.0 ||
         [horizontal effectiveSpacingAfterView:small] != 11.0 ||
@@ -109,6 +124,11 @@ int main(void)
     if (!nearly_equal(medium.frame.origin.x + medium.frame.size.width * 0.5 - firstCenter,
                       centerGap))
         return 6;
+    horizontal.orientation = NSUserInterfaceLayoutOrientationVertical;
+    if (!nearly_equal(small.frame.size.height, 10.0) ||
+        nearly_equal(medium.frame.origin.y, small.frame.origin.y))
+        return 33;
+    horizontal.orientation = NSUserInterfaceLayoutOrientationHorizontal;
 
     NSStackView *vertical = [[NSStackView alloc]
         initWithFrame:NSMakeRect(0.0, 0.0, 80.0, 100.0)];

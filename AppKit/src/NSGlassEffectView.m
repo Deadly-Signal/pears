@@ -1,0 +1,292 @@
+// SPDX-License-Identifier: MIT
+#import <AppKit/NSGlassEffectView.h>
+#import <AppKit/NSGlassEffectContainerView.h>
+#import <AppKit/NSGraphicsContext.h>
+#import <Foundation/NSGeometry.h>
+
+@implementation NSGlassEffectView
+
+// The `_path` property backs the Tahoe ivar `__path` (0x278); dynamic
+// dispatch keeps the autosynthesis from expecting an ivar name match.
+@dynamic _path;
+
+- (instancetype)initWithFrame:(NSRect)frame
+{
+    self = [super initWithFrame:frame];
+    if (self) {
+        _variant = 0;
+        _interactionState = 0;
+        _subduedState = 0;
+        _scrimState = 0;
+        _contentLensing = 0;
+        _adaptiveAppearance = 0;
+        _useReducedShadowRadius = 0;
+        _groupIdentifier.object = nil;
+        _groupIdentifier.reserved = NULL;
+        _actualCornerRadius = 0.0;
+        __path = NULL;
+        _disableEmbeddingCount = 0;
+    }
+    return self;
+}
+
+// Public macOS 26 surface ----------------------------------------------------
+
+- (double)cornerRadius { return _actualCornerRadius; }
+- (void)setCornerRadius:(double)radius
+{
+    if (_actualCornerRadius == radius)
+        return;
+    // Negative radii are clamped to zero, matching AppKit's validation of
+    // geometric values.
+    _actualCornerRadius = radius > 0.0 ? radius : 0.0;
+    // TODO: Propagate the resolved corner radius to the effects layer and
+    // intersect with any enclosing container's concentric radii.
+    [self setNeedsDisplay:YES];
+}
+
+- (NSColor *)tintColor { return _tintColor; }
+- (void)setTintColor:(NSColor *)color
+{
+    if (_tintColor == color)
+        return;
+    _tintColor = color;
+    // TODO: Rebuild the material's tint layer from the color's CGColor.
+    [self setNeedsDisplay:YES];
+}
+
+- (NSView *)contentView { return _contentView; }
+- (void)setContentView:(NSView *)view
+{
+    if (_contentView == view)
+        return;
+    [_contentView removeFromSuperview];
+    _contentView = view;
+    if (view != nil) {
+        // The content view always fills the glass surface.
+        view.frame = NSMakeRect(0, 0, self.bounds.size.width,
+                                self.bounds.size.height);
+        if (view.superview != self)
+            [self addSubview:view];
+        // TODO: Install the Tahoe content-view constraints instead of frame
+        // pinning once the layout constraint surface exists.
+    }
+}
+
+- (BOOL)clipsToBounds
+{
+    // TODO: Route through the layer-backed clipping surface when available.
+    return NO;
+}
+- (void)setClipsToBounds:(BOOL)bounds
+{
+    // TODO: Route through the layer-backed clipping surface when available.
+    (void)bounds;
+    [self setNeedsDisplay:YES];
+}
+
+// Private Tahoe surface ------------------------------------------------------
+
+- (long long)style { return _variant; }
+- (void)setStyle:(long long)style
+{
+    if (_variant == style)
+        return;
+    _variant = style;
+    // TODO: Map the style to a CoreUI material and refresh the effects view.
+    [self setNeedsDisplay:YES];
+}
+
+- (long long)_variant { return _variant; }
+- (void)set_variant:(long long)variant
+{
+    if (_variant == variant)
+        return;
+    _variant = variant;
+    [self setNeedsDisplay:YES];
+}
+
+- (NSString *)_subvariant { return _subvariant; }
+- (void)set_subvariant:(NSString *)subvariant
+{
+    if (_subvariant == subvariant)
+        return;
+    _subvariant = subvariant;
+    [self setNeedsDisplay:YES];
+}
+
+- (NSString *)_groupIdentifier { return _groupIdentifier.object; }
+- (void)set_groupIdentifier:(NSString *)identifier
+{
+    if (_groupIdentifier.object == identifier)
+        return;
+    _groupIdentifier.object = identifier;
+    // TODO: Register with the enclosing glass container's blend group.
+    [self setNeedsDisplay:YES];
+}
+
+- (long long)_interactionState { return _interactionState; }
+- (void)set_interactionState:(long long)state
+{
+    if (_interactionState == state)
+        return;
+    _interactionState = state;
+    [self setNeedsDisplay:YES];
+}
+
+- (long long)_subduedState { return _subduedState; }
+- (void)set_subduedState:(long long)state
+{
+    if (_subduedState == state)
+        return;
+    _subduedState = state;
+    [self setNeedsDisplay:YES];
+}
+
+- (long long)_scrimState { return _scrimState; }
+- (void)set_scrimState:(long long)state
+{
+    if (_scrimState == state)
+        return;
+    _scrimState = state;
+    [self setNeedsDisplay:YES];
+}
+
+- (long long)_contentLensing { return _contentLensing; }
+- (void)set_contentLensing:(long long)lensing
+{
+    if (_contentLensing == lensing)
+        return;
+    _contentLensing = lensing;
+    [self setNeedsDisplay:YES];
+}
+
+- (long long)_adaptiveAppearance { return _adaptiveAppearance; }
+- (void)set_adaptiveAppearance:(long long)appearance
+{
+    if (_adaptiveAppearance == appearance)
+        return;
+    _adaptiveAppearance = appearance;
+    [self setNeedsDisplay:YES];
+}
+
+- (BOOL)_useReducedShadowRadius { return _useReducedShadowRadius; }
+- (void)set_useReducedShadowRadius:(BOOL)radius
+{
+    if (_useReducedShadowRadius == radius)
+        return;
+    _useReducedShadowRadius = radius;
+    [self setNeedsDisplay:YES];
+}
+
+- (void *)_path { return __path; }
+- (void)_setPath:(void *)path
+{
+    if (__path == path)
+        return;
+    // TODO: Retain the CF path with CGPathRetain once CoreGraphics symbol
+    // availability is confirmed in the target runtime.
+    __path = path;
+    [self setNeedsDisplay:YES];
+}
+
+- (unsigned long long)_vibrantBlendingStyleForSubtree
+{
+    // Tahoe reads the blending style from the vibrancy system; the local
+    // surface reports the style resolved from the enclosing container.
+    return 0;
+}
+- (void)_setVibrantBlendingStyleForSubtree:(unsigned long long)subtree
+{
+    // TODO: Propagate the subtree blending style to the effects layer.
+    (void)subtree;
+}
+
+- (long long)_disableEmbeddingCount { return _disableEmbeddingCount; }
+- (void)set_disableEmbeddingCount:(long long)count
+{
+    _disableEmbeddingCount = count > 0 ? count : 0;
+}
+
+- (void)_incrementDisableEmbedding
+{
+    if (_disableEmbeddingCount == -1)
+        return; // Sticky sentinel: embedding stays permanently disabled.
+    _disableEmbeddingCount += 1;
+}
+
+- (void)_decrementDisableEmbedding
+{
+    if (_disableEmbeddingCount <= 0)
+        return;
+    _disableEmbeddingCount -= 1;
+}
+
+- (NSGlassEffectContainerView *)_enclosingGlassEffectContainerView
+{
+    return _enclosingGlassEffectContainerView;
+}
+
+- (void)layout
+{
+    [super layout];
+    if (_contentView != nil) {
+        NSRect bounds = self.bounds;
+        _contentView.frame = NSMakeRect(0, 0, bounds.size.width,
+                                        bounds.size.height);
+    }
+    // TODO: Rebuild the glass effects view when the frame changes.
+}
+
+- (void)renewGState
+{
+    [super renewGState];
+    // TODO: Renew the window-server glass state for the effects layer.
+}
+
+- (void)viewDidChangeEffectiveAppearance
+{
+    [super viewDidChangeEffectiveAppearance];
+    // TODO: Resolve the adaptive appearance into the material tint.
+    [self setNeedsDisplay:YES];
+}
+
+- (void)viewDidMoveToWindow
+{
+    [super viewDidMoveToWindow];
+    // TODO: Rebind to the window's glass blend group on move.
+}
+
+- (void)viewWillMoveToWindow:(NSWindow *)window
+{
+    [super viewWillMoveToWindow:window];
+    (void)window;
+}
+
+- (void)viewDidHide
+{
+    [super viewDidHide];
+    // TODO: Suspend the effects layer while hidden.
+}
+
+- (void)viewDidUnhide
+{
+    [super viewDidUnhide];
+    // TODO: Resume the effects layer when unhidden.
+}
+
+- (void)_windowChangedKeyState
+{
+    [super _windowChangedKeyState];
+    // TODO: Refresh the interaction state from the window's key state.
+    [self setNeedsDisplay:YES];
+}
+
+- (void)_viewDidChangeEffectiveCornerRadii
+{
+    [super _viewDidChangeEffectiveCornerRadii];
+    // TODO: Intersect the view's effective radii with the glass corner.
+    [self setNeedsDisplay:YES];
+}
+
+@end

@@ -14,6 +14,7 @@
 }
 
 - (instancetype)initWithPasteboardWriter:(id)writer;
+- (instancetype)_initWithPasteboardItem:(id)item localItem:(id)localItem;
 - (instancetype)initWithPasteboardWriter:(id)writer
                                    frame:(NSRect)frame
                                 contents:(id)contents;

@@ -1,355 +1,2038 @@
 [
-  {"class":"NSAccessibilityElement","side":"+","selector":"accessibilityElementWithRole:frame:label:parent:"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"accessibilityRole"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"setAccessibilityRole:"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"accessibilityFrame"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"setAccessibilityFrame:"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"accessibilityFrameInParentSpace","types":"{CGRect={CGPoint=dd}{CGSize=dd}}16@0:8"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"setAccessibilityFrameInParentSpace:","types":"v48@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"isAccessibilityElement","types":"c16@0:8"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"setAccessibilityElement:","types":"v20@0:8c16"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"accessibilityActivationPoint","types":"{CGPoint=dd}16@0:8"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"setAccessibilityActivationPoint:","types":"v32@0:8{CGPoint=dd}16"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"accessibilityLabel"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"setAccessibilityLabel:"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"accessibilityTitle"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"setAccessibilityTitle:"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"accessibilityParent"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"setAccessibilityParent:"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"accessibilityChildren","types":"@16@0:8"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"setAccessibilityChildren:","types":"v24@0:8@16"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"accessibilityChildrenInNavigationOrder","types":"@16@0:8"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"setAccessibilityChildrenInNavigationOrder:","types":"v24@0:8@16"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"accessibilityHelp","types":"@16@0:8"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"setAccessibilityHelp:","types":"v24@0:8@16"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"accessibilityRoleDescription","types":"@16@0:8"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"setAccessibilityRoleDescription:","types":"v24@0:8@16"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"accessibilityValue","types":"@16@0:8"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"setAccessibilityValue:","types":"v24@0:8@16"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"accessibilityPerformCancel","types":"c16@0:8"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"accessibilityPerformConfirm","types":"c16@0:8"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"accessibilityPerformDecrement","types":"c16@0:8"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"accessibilityPerformDelete","types":"c16@0:8"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"accessibilityPerformIncrement","types":"c16@0:8"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"accessibilityPerformPick","types":"c16@0:8"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"accessibilityPerformPress","types":"c16@0:8"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"accessibilityPerformRaise","types":"c16@0:8"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"accessibilityPerformShowAlternateUI","types":"c16@0:8"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"accessibilityPerformShowDefaultUI","types":"c16@0:8"},
-  {"class":"NSAccessibilityElement","side":"-","selector":"accessibilityPerformShowMenu","types":"c16@0:8"},
-  {"class":"NSAlert","side":"-","selector":"icon","types":"@16@0:8"},
-  {"class":"NSAlert","side":"-","selector":"setIcon:","types":"v24@0:8@16"},
-  {"class":"NSApplication","side":"+","selector":"sharedApplication"},
-  {"class":"NSApplication","side":"-","selector":"keyWindow","types":"@16@0:8"},
-  {"class":"NSApplication","side":"-","selector":"mainWindow","types":"@16@0:8"},
-  {"class":"NSApplication","side":"-","selector":"modalWindow","types":"@16@0:8"},
-  {"class":"NSApplication","side":"-","selector":"run"},
-  {"class":"NSApplication","side":"-","selector":"finishLaunching"},
-  {"class":"NSApplication","side":"-","selector":"isRunning"},
-  {"class":"NSApplication","side":"-","selector":"runModalForWindow:","types":"q24@0:8@16"},
-  {"class":"NSApplication","side":"-","selector":"beginModalSessionForWindow:","types":"^{_NSModalSession=@@^{_NSModalSession}icqQcccsq@@:^vq@@?@c}24@0:8@16"},
-  {"class":"NSApplication","side":"-","selector":"runModalSession:","types":"q24@0:8^{_NSModalSession=@@^{_NSModalSession}icqQcccsq@@:^vq@@?@c}16"},
-  {"class":"NSApplication","side":"-","selector":"endModalSession:","types":"v24@0:8^{_NSModalSession=@@^{_NSModalSession}icqQcccsq@@:^vq@@?@c}16"},
-  {"class":"NSApplication","side":"-","selector":"stopModal"},
-  {"class":"NSApplication","side":"-","selector":"stopModalWithCode:","types":"v24@0:8q16"},
-  {"class":"NSApplication","side":"-","selector":"abortModal"},
-  {"class":"NSBox","side":"-","selector":"borderRect","types":"{CGRect={CGPoint=dd}{CGSize=dd}}16@0:8"},
-  {"class":"NSBox","side":"-","selector":"titleRect","types":"{CGRect={CGPoint=dd}{CGSize=dd}}16@0:8"},
-  {"class":"NSBox","side":"-","selector":"titleCell","types":"@16@0:8"},
-  {"class":"NSBox","side":"-","selector":"borderColor","types":"@16@0:8"},
-  {"class":"NSBox","side":"-","selector":"setBorderColor:","types":"v24@0:8@16"},
-  {"class":"NSBox","side":"-","selector":"fillColor","types":"@16@0:8"},
-  {"class":"NSBox","side":"-","selector":"setFillColor:","types":"v24@0:8@16"},
-  {"class":"NSBox","side":"-","selector":"titleFont","types":"@16@0:8"},
-  {"class":"NSBox","side":"-","selector":"setTitleFont:","types":"v24@0:8@16"},
-  {"class":"NSBox","side":"-","selector":"drawRect:","types":"v48@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16"},
-  {"class":"NSView","side":"-","selector":"addTrackingRect:owner:userData:assumeInside:","types":"q68@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16@48^v56c64"},
-  {"class":"NSView","side":"-","selector":"removeTrackingRect:","types":"v24@0:8q16"},
-  {"class":"NSScreen","side":"+","selector":"screens"},
-  {"class":"NSScreen","side":"+","selector":"mainScreen"},
-  {"class":"NSScreen","side":"-","selector":"frame"},
-  {"class":"NSScreen","side":"-","selector":"visibleFrame"},
-  {"class":"NSScreen","side":"-","selector":"depth"},
-  {"class":"NSScreen","side":"-","selector":"backingScaleFactor"},
-  {"class":"NSScreen","side":"-","selector":"colorSpace"},
-  {"class":"NSScreen","side":"-","selector":"screenNumber"},
-  {"class":"NSPanel","side":"-","selector":"isFloatingPanel"},
-  {"class":"NSPanel","side":"-","selector":"setFloatingPanel:"},
-  {"class":"NSPanel","side":"-","selector":"becomesKeyOnlyIfNeeded"},
-  {"class":"NSPanel","side":"-","selector":"setBecomesKeyOnlyIfNeeded:"},
-  {"class":"NSPanel","side":"-","selector":"worksWhenModal"},
-  {"class":"NSPanel","side":"-","selector":"setWorksWhenModal:"},
-  {"class":"NSPanel","side":"-","selector":"resignKeyWindow","types":"v16@0:8"},
-  {"class":"NSViewController","side":"-","selector":"initWithNibName:bundle:"},
-  {"class":"NSViewController","side":"-","selector":"nibName"},
-  {"class":"NSViewController","side":"-","selector":"nibBundle"},
-  {"class":"NSViewController","side":"-","selector":"representedObject"},
-  {"class":"NSViewController","side":"-","selector":"setRepresentedObject:"},
-  {"class":"NSViewController","side":"-","selector":"title"},
-  {"class":"NSViewController","side":"-","selector":"setTitle:"},
-  {"class":"NSViewController","side":"-","selector":"view"},
-  {"class":"NSViewController","side":"-","selector":"setView:"},
-  {"class":"NSViewController","side":"-","selector":"viewIfLoaded"},
-  {"class":"NSViewController","side":"-","selector":"parentViewController"},
-  {"class":"NSViewController","side":"-","selector":"childViewControllers"},
-  {"class":"NSViewController","side":"-","selector":"addChildViewController:"},
-  {"class":"NSViewController","side":"-","selector":"removeChildViewControllerAtIndex:"},
-  {"class":"NSViewController","side":"-","selector":"removeFromParentViewController"},
-  {"class":"NSViewController","side":"-","selector":"willMoveToParentViewController:"},
-  {"class":"NSViewController","side":"-","selector":"didMoveToParentViewController:"},
-  {"class":"NSViewController","side":"-","selector":"loadView"},
-  {"class":"NSViewController","side":"-","selector":"loadViewIfNeeded"},
-  {"class":"NSViewController","side":"-","selector":"isViewLoaded"},
-  {"class":"NSView","side":"-","selector":"initWithFrame:"},
-  {"class":"NSView","side":"-","selector":"bounds"},
-  {"class":"NSView","side":"-","selector":"setBounds:"},
-  {"class":"NSView","side":"-","selector":"setBoundsOrigin:"},
-  {"class":"NSView","side":"-","selector":"setBoundsSize:"},
-  {"class":"NSView","side":"-","selector":"isHidden"},
-  {"class":"NSView","side":"-","selector":"setHidden:"},
-  {"class":"NSView","side":"-","selector":"isHiddenOrHasHiddenAncestor"},
-  {"class":"NSView","side":"-","selector":"autoresizingMask"},
-  {"class":"NSView","side":"-","selector":"setAutoresizingMask:"},
-  {"class":"NSView","side":"-","selector":"window"},
-  {"class":"NSView","side":"-","selector":"superview"},
-  {"class":"NSView","side":"-","selector":"subviews"},
-  {"class":"NSView","side":"-","selector":"addSubview:"},
-  {"class":"NSView","side":"-","selector":"removeFromSuperview"},
-  {"class":"NSView","side":"-","selector":"display"},
-  {"class":"NSView","side":"-","selector":"drawRect:"},
-  {"class":"NSView","side":"-","selector":"isFlipped"},
-  {"class":"NSView","side":"-","selector":"convertPoint:toView:"},
-  {"class":"NSView","side":"-","selector":"convertPoint:fromView:"},
-  {"class":"NSView","side":"-","selector":"convertRect:toView:"},
-  {"class":"NSView","side":"-","selector":"convertRect:fromView:"},
-  {"class":"NSView","side":"-","selector":"hitTest:"},
-  {"class":"NSView","side":"-","selector":"nextKeyView","types":"@16@0:8"},
-  {"class":"NSView","side":"-","selector":"setNextKeyView:","types":"v24@0:8@16"},
-  {"class":"NSView","side":"-","selector":"previousKeyView","types":"@16@0:8"},
-  {"class":"NSEvent","side":"-","selector":"keyCode"},
-  {"class":"NSEvent","side":"-","selector":"clickCount"},
-  {"class":"NSEvent","side":"-","selector":"window"},
-  {"class":"NSEvent","side":"-","selector":"locationInWindow"},
-  {"class":"NSEvent","side":"-","selector":"buttonNumber"},
-  {"class":"NSResponder","side":"-","selector":"mouseDragged:"},
-  {"class":"NSResponder","side":"-","selector":"rightMouseDown:"},
-  {"class":"NSResponder","side":"-","selector":"rightMouseUp:"},
-  {"class":"NSResponder","side":"-","selector":"rightMouseDragged:"},
-  {"class":"NSResponder","side":"-","selector":"otherMouseDown:"},
-  {"class":"NSResponder","side":"-","selector":"otherMouseUp:"},
-  {"class":"NSResponder","side":"-","selector":"otherMouseDragged:"},
-  {"class":"NSGraphicsContext","side":"+","selector":"currentContext"},
-  {"class":"NSGraphicsContext","side":"-","selector":"CGContext"},
-  {"class":"NSColor","side":"+","selector":"colorWithCalibratedRed:green:blue:alpha:"},
-  {"class":"NSColor","side":"+","selector":"colorWithCalibratedWhite:alpha:"},
-  {"class":"NSColor","side":"+","selector":"blackColor"},
-  {"class":"NSColor","side":"+","selector":"clearColor"},
-  {"class":"NSColor","side":"+","selector":"controlTextColor"},
-  {"class":"NSColor","side":"+","selector":"disabledControlTextColor"},
-  {"class":"NSColor","side":"+","selector":"selectedControlColor"},
-  {"class":"NSColor","side":"+","selector":"selectedControlTextColor"},
-  {"class":"NSColor","side":"+","selector":"controlBackgroundColor"},
-  {"class":"NSColor","side":"+","selector":"windowBackgroundColor"},
-  {"class":"NSColor","side":"+","selector":"textColor"},
-  {"class":"NSColor","side":"+","selector":"textBackgroundColor"},
-  {"class":"NSColor","side":"+","selector":"contentBackgroundColor"},
-  {"class":"NSColor","side":"-","selector":"redComponent"},
-  {"class":"NSColor","side":"-","selector":"greenComponent"},
-  {"class":"NSColor","side":"-","selector":"blueComponent"},
-  {"class":"NSColor","side":"-","selector":"alphaComponent"},
-  {"class":"NSColor","side":"-","selector":"setFill"},
-  {"class":"NSColor","side":"-","selector":"setStroke"},
-  {"class":"NSWindow","side":"-","selector":"initWithContentRect:styleMask:backing:defer:"},
-  {"class":"NSWindow","side":"-","selector":"frame"},
-  {"class":"NSWindow","side":"-","selector":"setFrameOrigin:"},
-  {"class":"NSWindow","side":"-","selector":"convertPointToScreen:"},
-  {"class":"NSWindow","side":"-","selector":"convertPointFromScreen:"},
-  {"class":"NSWindow","side":"-","selector":"convertRectToScreen:"},
-  {"class":"NSWindow","side":"-","selector":"convertRectFromScreen:"},
-  {"class":"NSWindow","side":"-","selector":"selectKeyViewFollowingView:","types":"v24@0:8@16"},
-  {"class":"NSWindow","side":"-","selector":"selectNextKeyView:","types":"v24@0:8@16"},
-  {"class":"NSWindow","side":"-","selector":"selectPreviousKeyView:","types":"v24@0:8@16"},
-  {"class":"NSWindow","side":"-","selector":"setTitle:"},
-  {"class":"NSWindow","side":"-","selector":"title"},
-  {"class":"NSWindow","side":"-","selector":"titleVisibility","types":"q16@0:8"},
-  {"class":"NSWindow","side":"-","selector":"setTitleVisibility:","types":"v24@0:8q16"},
-  {"class":"NSWindow","side":"-","selector":"titlebarAppearsTransparent","types":"c16@0:8"},
-  {"class":"NSWindow","side":"-","selector":"setTitlebarAppearsTransparent:","types":"v20@0:8c16"},
-  {"class":"NSWindow","side":"-","selector":"setContentView:"},
-  {"class":"NSWindow","side":"-","selector":"display"},
-  {"class":"NSWindow","side":"-","selector":"close","types":"v16@0:8"},
-  {"class":"NSWindow","side":"-","selector":"makeFirstResponder:"},
-  {"class":"NSWindow","side":"-","selector":"makeKeyAndOrderFront:"},
-  {"class":"NSWindow","side":"-","selector":"delegate","types":"@16@0:8"},
-  {"class":"NSWindow","side":"-","selector":"setDelegate:","types":"v24@0:8@16"},
-  {"class":"NSWindow","side":"-","selector":"isKeyWindow","types":"c16@0:8"},
-  {"class":"NSWindow","side":"-","selector":"isMainWindow","types":"c16@0:8"},
-  {"class":"NSWindow","side":"-","selector":"canBecomeKeyWindow","types":"c16@0:8"},
-  {"class":"NSWindow","side":"-","selector":"canBecomeMainWindow","types":"c16@0:8"},
-  {"class":"NSWindow","side":"-","selector":"makeKeyWindow","types":"v16@0:8"},
-  {"class":"NSWindow","side":"-","selector":"resignKeyWindow","types":"v16@0:8"},
-  {"class":"NSWindow","side":"-","selector":"makeMainWindow","types":"v16@0:8"},
-  {"class":"NSWindow","side":"-","selector":"resignMainWindow","types":"v16@0:8"},
-  {"class":"NSWindow","side":"-","selector":"performClose:","types":"v24@0:8@16"},
-  {"class":"NSWindow","side":"-","selector":"orderOut:"},
-  {"class":"NSWindow","side":"-","selector":"isVisible"},
-  {"class":"NSWindow","side":"-","selector":"beginSheet:completionHandler:","types":"v32@0:8@16@?24"},
-  {"class":"NSWindow","side":"-","selector":"endSheet:","types":"v24@0:8@16"},
-  {"class":"NSWindow","side":"-","selector":"endSheet:returnCode:","types":"v32@0:8@16q24"},
-  {"class":"NSWindow","side":"-","selector":"attachedSheet","types":"@16@0:8"},
-  {"class":"NSWindow","side":"-","selector":"sheetParent","types":"@16@0:8"},
-  {"class":"NSWindow","side":"-","selector":"isSheet","types":"c16@0:8"},
-  {"class":"NSWindow","side":"-","selector":"sheets","types":"@16@0:8"},
-  {"class":"NSWindow","side":"-","selector":"sendEvent:"},
-  {"class":"NSButton","side":"-","selector":"alternateTitle"},
-  {"class":"NSButton","side":"-","selector":"setAlternateTitle:"},
-  {"class":"NSButton","side":"-","selector":"alternateImage"},
-  {"class":"NSButton","side":"-","selector":"setAlternateImage:"},
-  {"class":"NSButton","side":"-","selector":"imagePosition"},
-  {"class":"NSButton","side":"-","selector":"setImagePosition:"},
-  {"class":"NSButton","side":"-","selector":"becomeFirstResponder"},
-  {"class":"NSButton","side":"-","selector":"bezelStyle"},
-  {"class":"NSButton","side":"-","selector":"setBezelStyle:"},
-  {"class":"NSEvent","side":"-","selector":"modifierFlags"},
-  {"class":"NSEvent","side":"-","selector":"scrollingDeltaX"},
-  {"class":"NSEvent","side":"-","selector":"scrollingDeltaY"},
-  {"class":"NSEvent","side":"-","selector":"momentumPhase","types":"Q16@0:8"},
-  {"class":"NSEvent","side":"-","selector":"phase","types":"Q16@0:8"},
-  {"class":"NSEvent","side":"-","selector":"hasPreciseScrollingDeltas"},
-  {"class":"NSEvent","side":"-","selector":"trackingNumber","types":"q16@0:8"},
-  {"class":"NSEvent","side":"-","selector":"userData","types":"^v16@0:8"},
-  {"class":"NSEvent","side":"-","selector":"timestamp","types":"d16@0:8"},
-  {"class":"NSEvent","side":"+","selector":"enterExitEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:trackingNumber:userData:","types":"@96@0:8Q16{CGPoint=dd}24Q40d48q56@64q72q80^v88"},
-  {"class":"NSStatusBar","side":"+","selector":"systemStatusBar","types":"@16@0:8"},
-  {"class":"NSStatusBar","side":"-","selector":"statusItemWithLength:","types":"@24@0:8d16"},
-  {"class":"NSStatusBar","side":"-","selector":"removeStatusItem:","types":"v24@0:8@16"},
-  {"class":"NSStatusBar","side":"-","selector":"isVertical","types":"c16@0:8"},
-  {"class":"NSStatusBar","side":"-","selector":"thickness","types":"d16@0:8"},
-  {"class":"NSStatusBarButton","side":"-","selector":"initWithFrame:inStatusBar:","types":"@56@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16@48"},
-  {"class":"NSStatusBarButton","side":"-","selector":"appearsDisabled","types":"c16@0:8"},
-  {"class":"NSStatusBarButton","side":"-","selector":"setAppearsDisabled:","types":"v20@0:8c16"},
-  {"class":"NSToolbar","side":"-","selector":"visibleItems","types":"@16@0:8"},
-  {"class":"NSToolbar","side":"-","selector":"allowsUserCustomization","types":"c16@0:8"},
-  {"class":"NSToolbar","side":"-","selector":"customizationPaletteIsRunning","types":"c16@0:8"},
-  {"class":"NSToolbar","side":"-","selector":"runCustomizationPalette:","types":"v24@0:8@16"},
-  {"class":"NSToolbarItem","side":"-","selector":"minSize","types":"{CGSize=dd}16@0:8"},
-  {"class":"NSToolbarItem","side":"-","selector":"maxSize","types":"{CGSize=dd}16@0:8"},
-  {"class":"NSToolbarItem","side":"-","selector":"setMinSize:","types":"v32@0:8{CGSize=dd}16"},
-  {"class":"NSToolbarItem","side":"-","selector":"setMaxSize:","types":"v32@0:8{CGSize=dd}16"},
-  {"class":"NSToolbarItem","side":"-","selector":"visibilityPriority","types":"q16@0:8"},
-  {"class":"NSToolbarItem","side":"-","selector":"setVisibilityPriority:","types":"v24@0:8q16"},
-  {"class":"NSToolbarItem","side":"-","selector":"menuFormRepresentation","types":"@16@0:8"},
-  {"class":"NSToolbarItem","side":"-","selector":"setMenuFormRepresentation:","types":"v24@0:8@16"},
-  {"class":"NSToolbarItem","side":"-","selector":"_menuFormRepresentationForOverflowMenu","types":"@16@0:8"},
-  {"class":"NSToolbarItem","side":"-","selector":"isVisible","types":"c16@0:8"},
-  {"class":"NSToolbarItem","side":"-","selector":"isHidden","types":"c16@0:8"},
-  {"class":"NSToolbarItem","side":"-","selector":"setHidden:","types":"v20@0:8c16"},
-  {"class":"NSPathControl","side":"-","selector":"updateTrackingAreas","types":"v16@0:8"},
-  {"class":"NSPathControl","side":"-","selector":"draggingSourceOperationMaskForLocal:","types":"Q20@0:8c16"},
-  {"class":"NSPathControl","side":"-","selector":"draggingEntered:","types":"Q24@0:8@16"},
-  {"class":"NSPathControl","side":"-","selector":"draggingUpdated:","types":"Q24@0:8@16"},
-  {"class":"NSPathControl","side":"-","selector":"draggingExited:","types":"v24@0:8@16"},
-  {"class":"NSPathControlItem","side":"-","selector":"image","types":"@16@0:8"},
-  {"class":"NSPathControlItem","side":"-","selector":"setImage:","types":"v24@0:8@16"},
-  {"class":"NSResponder","side":"-","selector":"scrollWheel:"},
-  {"class":"NSScrollView","side":"-","selector":"scrollWheel:"},
-  {"class":"NSMenu","side":"-","selector":"performKeyEquivalent:"},
-  {"class":"NSMenu","side":"-","selector":"supermenu","types":"@16@0:8"},
-  {"class":"NSMenu","side":"-","selector":"setSupermenu:","types":"v24@0:8@16"},
-  {"class":"NSMenu","side":"-","selector":"performActionForItemAtIndex:","types":"v24@0:8q16"},
-  {"class":"NSMenu","side":"-","selector":"highlightedItem","types":"@16@0:8"},
-  {"class":"NSMenu","side":"-","selector":"highlightItem:","types":"v24@0:8@16"},
-  {"class":"NSMenu","side":"-","selector":"popUpMenuPositioningItem:atLocation:inView:","types":"c48@0:8@16{CGPoint=dd}24@40"},
-  {"class":"NSMenu","side":"-","selector":"cancelTracking","types":"v16@0:8"},
-  {"class":"NSMenuItem","side":"-","selector":"keyEquivalentModifierMask"},
-  {"class":"NSMenuItem","side":"-","selector":"setKeyEquivalentModifierMask:"},
-  {"class":"NSMenuItem","side":"-","selector":"allowsKeyEquivalentWhenHidden"},
-  {"class":"NSMenuItem","side":"-","selector":"setAllowsKeyEquivalentWhenHidden:"},
-  {"class":"NSControl","side":"-","selector":"objectValue"},
-  {"class":"NSControl","side":"-","selector":"setObjectValue:"},
-  {"class":"NSControl","side":"-","selector":"stringValue"},
-  {"class":"NSControl","side":"-","selector":"setStringValue:"},
-  {"class":"NSControl","side":"-","selector":"isEnabled"},
-  {"class":"NSControl","side":"-","selector":"setEnabled:"},
-  {"class":"NSControl","side":"-","selector":"performClick:"},
-  {"class":"NSControl","side":"-","selector":"mouseDown:"},
-  {"class":"NSControl","side":"-","selector":"sendAction:to:"},
-  {"class":"NSTextField","side":"-","selector":"placeholderString"},
-  {"class":"NSTextField","side":"-","selector":"setPlaceholderString:"},
-  {"class":"NSTextField","side":"-","selector":"placeholderAttributedString"},
-  {"class":"NSTextField","side":"-","selector":"setPlaceholderAttributedString:"},
-  {"class":"NSTextField","side":"-","selector":"maximumNumberOfLines"},
-  {"class":"NSTextField","side":"-","selector":"setMaximumNumberOfLines:"},
-  {"class":"NSTextField","side":"-","selector":"drawsBackground"},
-  {"class":"NSTextField","side":"-","selector":"setDrawsBackground:"},
-  {"class":"NSTextField","side":"-","selector":"isBezeled"},
-  {"class":"NSTextField","side":"-","selector":"setBezeled:"},
-  {"class":"NSTextField","side":"-","selector":"textColor"},
-  {"class":"NSTextField","side":"-","selector":"setTextColor:"},
-  {"class":"NSTextField","side":"-","selector":"textAlignment"},
-  {"class":"NSTextField","side":"-","selector":"setTextAlignment:"},
-  {"class":"NSTextField","side":"-","selector":"selectText:"},
-  {"class":"NSScrollView","side":"-","selector":"contentView"},
-  {"class":"NSScrollView","side":"-","selector":"setContentView:"},
-  {"class":"NSScrollView","side":"-","selector":"documentView"},
-  {"class":"NSScrollView","side":"-","selector":"setDocumentView:"},
-  {"class":"NSScrollView","side":"-","selector":"documentVisibleRect"},
-  {"class":"NSScrollView","side":"-","selector":"tile","types":"v16@0:8"},
-  {"class":"NSScrollView","side":"-","selector":"hasVerticalScroller","types":"c16@0:8"},
-  {"class":"NSScrollView","side":"-","selector":"setHasVerticalScroller:","types":"v20@0:8c16"},
-  {"class":"NSScrollView","side":"-","selector":"hasHorizontalScroller","types":"c16@0:8"},
-  {"class":"NSScrollView","side":"-","selector":"setHasHorizontalScroller:","types":"v20@0:8c16"},
-  {"class":"NSScrollView","side":"-","selector":"autohidesScrollers","types":"c16@0:8"},
-  {"class":"NSScrollView","side":"-","selector":"setAutohidesScrollers:","types":"v20@0:8c16"},
-  {"class":"NSScrollView","side":"-","selector":"scrollerStyle","types":"q16@0:8"},
-  {"class":"NSScrollView","side":"-","selector":"setScrollerStyle:","types":"v24@0:8q16"},
-  {"class":"NSScrollView","side":"-","selector":"flashScrollers","types":"v16@0:8"},
-  {"class":"NSScrollView","side":"-","selector":"setFrameSize:"},
-  {"class":"NSClipView","side":"-","selector":"documentView"},
-  {"class":"NSClipView","side":"-","selector":"setDocumentView:"},
-  {"class":"NSClipView","side":"-","selector":"documentVisibleRect"},
-  {"class":"NSClipView","side":"-","selector":"scrollToPoint:"},
-  {"class":"NSClipView","side":"-","selector":"setBoundsOrigin:"},
-  {"class":"NSClipView","side":"-","selector":"contentInsets"},
-  {"class":"NSClipView","side":"-","selector":"setContentInsets:"},
-  {"class":"NSClipView","side":"-","selector":"contentSize"},
-  {"class":"NSClipView","side":"-","selector":"setContentSize:"},
-  {"class":"NSClipView","side":"-","selector":"drawsBackground"},
-  {"class":"NSClipView","side":"-","selector":"setDrawsBackground:"},
-  {"class":"NSClipView","side":"-","selector":"copiesOnScroll"},
-  {"class":"NSClipView","side":"-","selector":"setCopiesOnScroll:"},
-  {"class":"NSImage","side":"-","selector":"initWithSize:"},
-  {"class":"NSImage","side":"-","selector":"initWithContentsOfFile:"},
-  {"class":"NSImage","side":"-","selector":"initWithContentsOfURL:"},
-  {"class":"NSImage","side":"-","selector":"initWithCGImage:size:"},
-  {"class":"NSImage","side":"-","selector":"drawInRect:fromRect:operation:fraction:"},
-  {"class":"NSImage","side":"-","selector":"isValid"},
-  {"class":"NSImage","side":"-","selector":"size"},
-  {"class":"NSImage","side":"-","selector":"setSize:"},
-  {"class":"NSImage","side":"-","selector":"setName:"},
-  {"class":"NSImage","side":"-","selector":"name"},
-  {"class":"NSImage","side":"-","selector":"backgroundColor"},
-  {"class":"NSImage","side":"-","selector":"setBackgroundColor:"},
-  {"class":"NSImage","side":"+","selector":"imageNamed:","types":"@24@0:8@16"},
-  {"class":"NSApplication","side":"-","selector":"nextEventMatchingMask:untilDate:inMode:dequeue:"},
-  {"class":"NSApplication","side":"-","selector":"postEvent:atStart:"},
-  {"class":"NSWindow","side":"-","selector":"setContentSize:"},
-  {"class":"NSWindow","side":"-","selector":"setFrame:display:"},
-  {"class":"NSWindow","side":"+","selector":"frameRectForContentRect:styleMask:"},
-  {"class":"NSWindow","side":"+","selector":"contentRectForFrameRect:styleMask:"},
-  {"class":"NSWindow","side":"-","selector":"screen"},
-  {"class":"NSWindow","side":"-","selector":"deepestScreen"},
-  {"class":"NSWindow","side":"-","selector":"styleMask"},
-  {"class":"NSWindow","side":"-","selector":"autorecalculatesKeyViewLoop","types":"c16@0:8"},
-  {"class":"NSWindow","side":"-","selector":"setAutorecalculatesKeyViewLoop:","types":"v24@0:8c16"},
-  {"class":"NSWindow","side":"-","selector":"toolbar","types":"@16@0:8"},
-  {"class":"NSWindow","side":"-","selector":"setToolbar:","types":"v24@0:8@16"},
-  {"class":"NSWindow","side":"-","selector":"endEditingFor:","types":"v24@0:8@16"},
-  {"class":"NSWindow","side":"-","selector":"isMiniaturized","types":"c16@0:8"},
-  {"class":"NSWindow","side":"-","selector":"miniaturize:","types":"v24@0:8@16"},
-  {"class":"NSWindow","side":"-","selector":"deminiaturize:","types":"v24@0:8@16"},
-  {"class":"NSWindow","side":"-","selector":"performMiniaturize:","types":"v24@0:8@16"},
-  {"class":"NSWindow","side":"-","selector":"zoom:","types":"v24@0:8@16"},
-  {"class":"NSWindow","side":"-","selector":"performZoom:","types":"v24@0:8@16"},
-  {"class":"NSWindowController","side":"-","selector":"windowWillLoad","types":"v16@0:8"}
+  {
+    "class": "NSAccessibilityElement",
+    "side": "+",
+    "selector": "accessibilityElementWithRole:frame:label:parent:"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "accessibilityRole"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "setAccessibilityRole:"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "accessibilityFrame"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "setAccessibilityFrame:"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "accessibilityFrameInParentSpace",
+    "types": "{CGRect={CGPoint=dd}{CGSize=dd}}16@0:8"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "setAccessibilityFrameInParentSpace:",
+    "types": "v48@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "isAccessibilityElement",
+    "types": "c16@0:8"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "setAccessibilityElement:",
+    "types": "v20@0:8c16"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "accessibilityActivationPoint",
+    "types": "{CGPoint=dd}16@0:8"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "setAccessibilityActivationPoint:",
+    "types": "v32@0:8{CGPoint=dd}16"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "accessibilityLabel"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "setAccessibilityLabel:"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "accessibilityTitle"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "setAccessibilityTitle:"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "accessibilityParent"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "setAccessibilityParent:"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "accessibilityChildren",
+    "types": "@16@0:8"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "setAccessibilityChildren:",
+    "types": "v24@0:8@16"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "accessibilityChildrenInNavigationOrder",
+    "types": "@16@0:8"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "setAccessibilityChildrenInNavigationOrder:",
+    "types": "v24@0:8@16"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "accessibilityHelp",
+    "types": "@16@0:8"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "setAccessibilityHelp:",
+    "types": "v24@0:8@16"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "accessibilityRoleDescription",
+    "types": "@16@0:8"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "setAccessibilityRoleDescription:",
+    "types": "v24@0:8@16"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "accessibilityValue",
+    "types": "@16@0:8"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "setAccessibilityValue:",
+    "types": "v24@0:8@16"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "accessibilityPerformCancel",
+    "types": "c16@0:8"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "accessibilityPerformConfirm",
+    "types": "c16@0:8"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "accessibilityPerformDecrement",
+    "types": "c16@0:8"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "accessibilityPerformDelete",
+    "types": "c16@0:8"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "accessibilityPerformIncrement",
+    "types": "c16@0:8"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "accessibilityPerformPick",
+    "types": "c16@0:8"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "accessibilityPerformPress",
+    "types": "c16@0:8"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "accessibilityPerformRaise",
+    "types": "c16@0:8"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "accessibilityPerformShowAlternateUI",
+    "types": "c16@0:8"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "accessibilityPerformShowDefaultUI",
+    "types": "c16@0:8"
+  },
+  {
+    "class": "NSAccessibilityElement",
+    "side": "-",
+    "selector": "accessibilityPerformShowMenu",
+    "types": "c16@0:8"
+  },
+  {
+    "class": "NSAlert",
+    "side": "-",
+    "selector": "icon",
+    "types": "@16@0:8"
+  },
+  {
+    "class": "NSAlert",
+    "side": "-",
+    "selector": "setIcon:",
+    "types": "v24@0:8@16"
+  },
+  {
+    "class": "NSApplication",
+    "side": "+",
+    "selector": "sharedApplication"
+  },
+  {
+    "class": "NSApplication",
+    "side": "-",
+    "selector": "keyWindow",
+    "types": "@16@0:8"
+  },
+  {
+    "class": "NSApplication",
+    "side": "-",
+    "selector": "mainWindow",
+    "types": "@16@0:8"
+  },
+  {
+    "class": "NSApplication",
+    "side": "-",
+    "selector": "modalWindow",
+    "types": "@16@0:8"
+  },
+  {
+    "class": "NSApplication",
+    "side": "-",
+    "selector": "run"
+  },
+  {
+    "class": "NSApplication",
+    "side": "-",
+    "selector": "finishLaunching"
+  },
+  {
+    "class": "NSApplication",
+    "side": "-",
+    "selector": "isRunning"
+  },
+  {
+    "class": "NSApplication",
+    "side": "-",
+    "selector": "runModalForWindow:",
+    "types": "q24@0:8@16"
+  },
+  {
+    "class": "NSApplication",
+    "side": "-",
+    "selector": "beginModalSessionForWindow:",
+    "types": "^{_NSModalSession=@@^{_NSModalSession}icqQcccsq@@:^vq@@?@c}24@0:8@16"
+  },
+  {
+    "class": "NSApplication",
+    "side": "-",
+    "selector": "runModalSession:",
+    "types": "q24@0:8^{_NSModalSession=@@^{_NSModalSession}icqQcccsq@@:^vq@@?@c}16"
+  },
+  {
+    "class": "NSApplication",
+    "side": "-",
+    "selector": "endModalSession:",
+    "types": "v24@0:8^{_NSModalSession=@@^{_NSModalSession}icqQcccsq@@:^vq@@?@c}16"
+  },
+  {
+    "class": "NSApplication",
+    "side": "-",
+    "selector": "stopModal"
+  },
+  {
+    "class": "NSApplication",
+    "side": "-",
+    "selector": "stopModalWithCode:",
+    "types": "v24@0:8q16"
+  },
+  {
+    "class": "NSApplication",
+    "side": "-",
+    "selector": "abortModal"
+  },
+  {
+    "class": "NSBox",
+    "side": "-",
+    "selector": "borderRect",
+    "types": "{CGRect={CGPoint=dd}{CGSize=dd}}16@0:8"
+  },
+  {
+    "class": "NSBox",
+    "side": "-",
+    "selector": "titleRect",
+    "types": "{CGRect={CGPoint=dd}{CGSize=dd}}16@0:8"
+  },
+  {
+    "class": "NSBox",
+    "side": "-",
+    "selector": "titleCell",
+    "types": "@16@0:8"
+  },
+  {
+    "class": "NSBox",
+    "side": "-",
+    "selector": "borderColor",
+    "types": "@16@0:8"
+  },
+  {
+    "class": "NSBox",
+    "side": "-",
+    "selector": "setBorderColor:",
+    "types": "v24@0:8@16"
+  },
+  {
+    "class": "NSBox",
+    "side": "-",
+    "selector": "fillColor",
+    "types": "@16@0:8"
+  },
+  {
+    "class": "NSBox",
+    "side": "-",
+    "selector": "setFillColor:",
+    "types": "v24@0:8@16"
+  },
+  {
+    "class": "NSBox",
+    "side": "-",
+    "selector": "titleFont",
+    "types": "@16@0:8"
+  },
+  {
+    "class": "NSBox",
+    "side": "-",
+    "selector": "setTitleFont:",
+    "types": "v24@0:8@16"
+  },
+  {
+    "class": "NSBox",
+    "side": "-",
+    "selector": "drawRect:",
+    "types": "v48@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16"
+  },
+  {
+    "class": "NSView",
+    "side": "-",
+    "selector": "addTrackingRect:owner:userData:assumeInside:",
+    "types": "q68@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16@48^v56c64"
+  },
+  {
+    "class": "NSView",
+    "side": "-",
+    "selector": "removeTrackingRect:",
+    "types": "v24@0:8q16"
+  },
+  {
+    "class": "NSScreen",
+    "side": "+",
+    "selector": "screens"
+  },
+  {
+    "class": "NSScreen",
+    "side": "+",
+    "selector": "mainScreen"
+  },
+  {
+    "class": "NSScreen",
+    "side": "-",
+    "selector": "frame"
+  },
+  {
+    "class": "NSScreen",
+    "side": "-",
+    "selector": "visibleFrame"
+  },
+  {
+    "class": "NSScreen",
+    "side": "-",
+    "selector": "depth"
+  },
+  {
+    "class": "NSScreen",
+    "side": "-",
+    "selector": "backingScaleFactor"
+  },
+  {
+    "class": "NSScreen",
+    "side": "-",
+    "selector": "colorSpace"
+  },
+  {
+    "class": "NSScreen",
+    "side": "-",
+    "selector": "screenNumber"
+  },
+  {
+    "class": "NSPanel",
+    "side": "-",
+    "selector": "isFloatingPanel"
+  },
+  {
+    "class": "NSPanel",
+    "side": "-",
+    "selector": "setFloatingPanel:"
+  },
+  {
+    "class": "NSPanel",
+    "side": "-",
+    "selector": "becomesKeyOnlyIfNeeded"
+  },
+  {
+    "class": "NSPanel",
+    "side": "-",
+    "selector": "setBecomesKeyOnlyIfNeeded:"
+  },
+  {
+    "class": "NSPanel",
+    "side": "-",
+    "selector": "worksWhenModal"
+  },
+  {
+    "class": "NSPanel",
+    "side": "-",
+    "selector": "setWorksWhenModal:"
+  },
+  {
+    "class": "NSPanel",
+    "side": "-",
+    "selector": "resignKeyWindow",
+    "types": "v16@0:8"
+  },
+  {
+    "class": "NSViewController",
+    "side": "-",
+    "selector": "initWithNibName:bundle:"
+  },
+  {
+    "class": "NSViewController",
+    "side": "-",
+    "selector": "nibName"
+  },
+  {
+    "class": "NSViewController",
+    "side": "-",
+    "selector": "nibBundle"
+  },
+  {
+    "class": "NSViewController",
+    "side": "-",
+    "selector": "representedObject"
+  },
+  {
+    "class": "NSViewController",
+    "side": "-",
+    "selector": "setRepresentedObject:"
+  },
+  {
+    "class": "NSViewController",
+    "side": "-",
+    "selector": "title"
+  },
+  {
+    "class": "NSViewController",
+    "side": "-",
+    "selector": "setTitle:"
+  },
+  {
+    "class": "NSViewController",
+    "side": "-",
+    "selector": "view"
+  },
+  {
+    "class": "NSViewController",
+    "side": "-",
+    "selector": "setView:"
+  },
+  {
+    "class": "NSViewController",
+    "side": "-",
+    "selector": "viewIfLoaded"
+  },
+  {
+    "class": "NSViewController",
+    "side": "-",
+    "selector": "parentViewController"
+  },
+  {
+    "class": "NSViewController",
+    "side": "-",
+    "selector": "childViewControllers"
+  },
+  {
+    "class": "NSViewController",
+    "side": "-",
+    "selector": "addChildViewController:"
+  },
+  {
+    "class": "NSViewController",
+    "side": "-",
+    "selector": "removeChildViewControllerAtIndex:"
+  },
+  {
+    "class": "NSViewController",
+    "side": "-",
+    "selector": "removeFromParentViewController"
+  },
+  {
+    "class": "NSViewController",
+    "side": "-",
+    "selector": "willMoveToParentViewController:"
+  },
+  {
+    "class": "NSViewController",
+    "side": "-",
+    "selector": "didMoveToParentViewController:"
+  },
+  {
+    "class": "NSViewController",
+    "side": "-",
+    "selector": "loadView"
+  },
+  {
+    "class": "NSViewController",
+    "side": "-",
+    "selector": "loadViewIfNeeded"
+  },
+  {
+    "class": "NSViewController",
+    "side": "-",
+    "selector": "isViewLoaded"
+  },
+  {
+    "class": "NSView",
+    "side": "-",
+    "selector": "initWithFrame:"
+  },
+  {
+    "class": "NSView",
+    "side": "-",
+    "selector": "bounds"
+  },
+  {
+    "class": "NSView",
+    "side": "-",
+    "selector": "setBounds:"
+  },
+  {
+    "class": "NSView",
+    "side": "-",
+    "selector": "setBoundsOrigin:"
+  },
+  {
+    "class": "NSView",
+    "side": "-",
+    "selector": "setBoundsSize:"
+  },
+  {
+    "class": "NSView",
+    "side": "-",
+    "selector": "isHidden"
+  },
+  {
+    "class": "NSView",
+    "side": "-",
+    "selector": "setHidden:"
+  },
+  {
+    "class": "NSView",
+    "side": "-",
+    "selector": "isHiddenOrHasHiddenAncestor"
+  },
+  {
+    "class": "NSView",
+    "side": "-",
+    "selector": "autoresizingMask"
+  },
+  {
+    "class": "NSView",
+    "side": "-",
+    "selector": "setAutoresizingMask:"
+  },
+  {
+    "class": "NSView",
+    "side": "-",
+    "selector": "window"
+  },
+  {
+    "class": "NSView",
+    "side": "-",
+    "selector": "superview"
+  },
+  {
+    "class": "NSView",
+    "side": "-",
+    "selector": "subviews"
+  },
+  {
+    "class": "NSView",
+    "side": "-",
+    "selector": "addSubview:"
+  },
+  {
+    "class": "NSView",
+    "side": "-",
+    "selector": "removeFromSuperview"
+  },
+  {
+    "class": "NSView",
+    "side": "-",
+    "selector": "display"
+  },
+  {
+    "class": "NSView",
+    "side": "-",
+    "selector": "drawRect:"
+  },
+  {
+    "class": "NSView",
+    "side": "-",
+    "selector": "isFlipped"
+  },
+  {
+    "class": "NSView",
+    "side": "-",
+    "selector": "convertPoint:toView:"
+  },
+  {
+    "class": "NSView",
+    "side": "-",
+    "selector": "convertPoint:fromView:"
+  },
+  {
+    "class": "NSView",
+    "side": "-",
+    "selector": "convertRect:toView:"
+  },
+  {
+    "class": "NSView",
+    "side": "-",
+    "selector": "convertRect:fromView:"
+  },
+  {
+    "class": "NSView",
+    "side": "-",
+    "selector": "hitTest:"
+  },
+  {
+    "class": "NSView",
+    "side": "-",
+    "selector": "nextKeyView",
+    "types": "@16@0:8"
+  },
+  {
+    "class": "NSView",
+    "side": "-",
+    "selector": "setNextKeyView:",
+    "types": "v24@0:8@16"
+  },
+  {
+    "class": "NSView",
+    "side": "-",
+    "selector": "previousKeyView",
+    "types": "@16@0:8"
+  },
+  {
+    "class": "NSEvent",
+    "side": "-",
+    "selector": "keyCode"
+  },
+  {
+    "class": "NSEvent",
+    "side": "-",
+    "selector": "clickCount"
+  },
+  {
+    "class": "NSEvent",
+    "side": "-",
+    "selector": "window"
+  },
+  {
+    "class": "NSEvent",
+    "side": "-",
+    "selector": "locationInWindow"
+  },
+  {
+    "class": "NSEvent",
+    "side": "-",
+    "selector": "buttonNumber"
+  },
+  {
+    "class": "NSResponder",
+    "side": "-",
+    "selector": "mouseDragged:"
+  },
+  {
+    "class": "NSResponder",
+    "side": "-",
+    "selector": "rightMouseDown:"
+  },
+  {
+    "class": "NSResponder",
+    "side": "-",
+    "selector": "rightMouseUp:"
+  },
+  {
+    "class": "NSResponder",
+    "side": "-",
+    "selector": "rightMouseDragged:"
+  },
+  {
+    "class": "NSResponder",
+    "side": "-",
+    "selector": "otherMouseDown:"
+  },
+  {
+    "class": "NSResponder",
+    "side": "-",
+    "selector": "otherMouseUp:"
+  },
+  {
+    "class": "NSResponder",
+    "side": "-",
+    "selector": "otherMouseDragged:"
+  },
+  {
+    "class": "NSGraphicsContext",
+    "side": "+",
+    "selector": "currentContext"
+  },
+  {
+    "class": "NSGraphicsContext",
+    "side": "-",
+    "selector": "CGContext"
+  },
+  {
+    "class": "NSColor",
+    "side": "+",
+    "selector": "colorWithCalibratedRed:green:blue:alpha:"
+  },
+  {
+    "class": "NSColor",
+    "side": "+",
+    "selector": "colorWithCalibratedWhite:alpha:"
+  },
+  {
+    "class": "NSColor",
+    "side": "+",
+    "selector": "blackColor"
+  },
+  {
+    "class": "NSColor",
+    "side": "+",
+    "selector": "clearColor"
+  },
+  {
+    "class": "NSColor",
+    "side": "+",
+    "selector": "controlTextColor"
+  },
+  {
+    "class": "NSColor",
+    "side": "+",
+    "selector": "disabledControlTextColor"
+  },
+  {
+    "class": "NSColor",
+    "side": "+",
+    "selector": "selectedControlColor"
+  },
+  {
+    "class": "NSColor",
+    "side": "+",
+    "selector": "selectedControlTextColor"
+  },
+  {
+    "class": "NSColor",
+    "side": "+",
+    "selector": "controlBackgroundColor"
+  },
+  {
+    "class": "NSColor",
+    "side": "+",
+    "selector": "windowBackgroundColor"
+  },
+  {
+    "class": "NSColor",
+    "side": "+",
+    "selector": "textColor"
+  },
+  {
+    "class": "NSColor",
+    "side": "+",
+    "selector": "textBackgroundColor"
+  },
+  {
+    "class": "NSColor",
+    "side": "+",
+    "selector": "contentBackgroundColor"
+  },
+  {
+    "class": "NSColor",
+    "side": "-",
+    "selector": "redComponent"
+  },
+  {
+    "class": "NSColor",
+    "side": "-",
+    "selector": "greenComponent"
+  },
+  {
+    "class": "NSColor",
+    "side": "-",
+    "selector": "blueComponent"
+  },
+  {
+    "class": "NSColor",
+    "side": "-",
+    "selector": "alphaComponent"
+  },
+  {
+    "class": "NSColor",
+    "side": "-",
+    "selector": "setFill"
+  },
+  {
+    "class": "NSColor",
+    "side": "-",
+    "selector": "setStroke"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "initWithContentRect:styleMask:backing:defer:"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "frame"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "setFrameOrigin:"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "convertPointToScreen:"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "convertPointFromScreen:"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "convertRectToScreen:"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "convertRectFromScreen:"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "selectKeyViewFollowingView:",
+    "types": "v24@0:8@16"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "selectNextKeyView:",
+    "types": "v24@0:8@16"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "selectPreviousKeyView:",
+    "types": "v24@0:8@16"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "setTitle:"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "title"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "titleVisibility",
+    "types": "q16@0:8"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "setTitleVisibility:",
+    "types": "v24@0:8q16"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "titlebarAppearsTransparent",
+    "types": "c16@0:8"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "setTitlebarAppearsTransparent:",
+    "types": "v20@0:8c16"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "setContentView:"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "display"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "close",
+    "types": "v16@0:8"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "makeFirstResponder:"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "makeKeyAndOrderFront:"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "delegate",
+    "types": "@16@0:8"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "setDelegate:",
+    "types": "v24@0:8@16"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "isKeyWindow",
+    "types": "c16@0:8"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "isMainWindow",
+    "types": "c16@0:8"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "canBecomeKeyWindow",
+    "types": "c16@0:8"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "canBecomeMainWindow",
+    "types": "c16@0:8"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "makeKeyWindow",
+    "types": "v16@0:8"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "resignKeyWindow",
+    "types": "v16@0:8"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "makeMainWindow",
+    "types": "v16@0:8"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "resignMainWindow",
+    "types": "v16@0:8"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "performClose:",
+    "types": "v24@0:8@16"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "orderOut:"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "isVisible"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "beginSheet:completionHandler:",
+    "types": "v32@0:8@16@?24"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "endSheet:",
+    "types": "v24@0:8@16"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "endSheet:returnCode:",
+    "types": "v32@0:8@16q24"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "attachedSheet",
+    "types": "@16@0:8"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "sheetParent",
+    "types": "@16@0:8"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "isSheet",
+    "types": "c16@0:8"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "sheets",
+    "types": "@16@0:8"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "sendEvent:"
+  },
+  {
+    "class": "NSButton",
+    "side": "-",
+    "selector": "alternateTitle"
+  },
+  {
+    "class": "NSButton",
+    "side": "-",
+    "selector": "setAlternateTitle:"
+  },
+  {
+    "class": "NSButton",
+    "side": "-",
+    "selector": "alternateImage"
+  },
+  {
+    "class": "NSButton",
+    "side": "-",
+    "selector": "setAlternateImage:"
+  },
+  {
+    "class": "NSButton",
+    "side": "-",
+    "selector": "imagePosition"
+  },
+  {
+    "class": "NSButton",
+    "side": "-",
+    "selector": "setImagePosition:"
+  },
+  {
+    "class": "NSButton",
+    "side": "-",
+    "selector": "becomeFirstResponder"
+  },
+  {
+    "class": "NSButton",
+    "side": "-",
+    "selector": "bezelStyle"
+  },
+  {
+    "class": "NSButton",
+    "side": "-",
+    "selector": "setBezelStyle:"
+  },
+  {
+    "class": "NSEvent",
+    "side": "-",
+    "selector": "modifierFlags"
+  },
+  {
+    "class": "NSEvent",
+    "side": "-",
+    "selector": "scrollingDeltaX"
+  },
+  {
+    "class": "NSEvent",
+    "side": "-",
+    "selector": "scrollingDeltaY"
+  },
+  {
+    "class": "NSEvent",
+    "side": "-",
+    "selector": "momentumPhase",
+    "types": "Q16@0:8"
+  },
+  {
+    "class": "NSEvent",
+    "side": "-",
+    "selector": "phase",
+    "types": "Q16@0:8"
+  },
+  {
+    "class": "NSEvent",
+    "side": "-",
+    "selector": "hasPreciseScrollingDeltas"
+  },
+  {
+    "class": "NSEvent",
+    "side": "-",
+    "selector": "trackingNumber",
+    "types": "q16@0:8"
+  },
+  {
+    "class": "NSEvent",
+    "side": "-",
+    "selector": "userData",
+    "types": "^v16@0:8"
+  },
+  {
+    "class": "NSEvent",
+    "side": "-",
+    "selector": "timestamp",
+    "types": "d16@0:8"
+  },
+  {
+    "class": "NSEvent",
+    "side": "+",
+    "selector": "enterExitEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:trackingNumber:userData:",
+    "types": "@96@0:8Q16{CGPoint=dd}24Q40d48q56@64q72q80^v88"
+  },
+  {
+    "class": "NSStatusBar",
+    "side": "+",
+    "selector": "systemStatusBar",
+    "types": "@16@0:8"
+  },
+  {
+    "class": "NSStatusBar",
+    "side": "-",
+    "selector": "statusItemWithLength:",
+    "types": "@24@0:8d16"
+  },
+  {
+    "class": "NSStatusBar",
+    "side": "-",
+    "selector": "removeStatusItem:",
+    "types": "v24@0:8@16"
+  },
+  {
+    "class": "NSStatusBar",
+    "side": "-",
+    "selector": "isVertical",
+    "types": "c16@0:8"
+  },
+  {
+    "class": "NSStatusBar",
+    "side": "-",
+    "selector": "thickness",
+    "types": "d16@0:8"
+  },
+  {
+    "class": "NSStatusBarButton",
+    "side": "-",
+    "selector": "initWithFrame:inStatusBar:",
+    "types": "@56@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16@48"
+  },
+  {
+    "class": "NSStatusBarButton",
+    "side": "-",
+    "selector": "appearsDisabled",
+    "types": "c16@0:8"
+  },
+  {
+    "class": "NSStatusBarButton",
+    "side": "-",
+    "selector": "setAppearsDisabled:",
+    "types": "v20@0:8c16"
+  },
+  {
+    "class": "NSToolbar",
+    "side": "-",
+    "selector": "visibleItems",
+    "types": "@16@0:8"
+  },
+  {
+    "class": "NSToolbar",
+    "side": "-",
+    "selector": "allowsUserCustomization",
+    "types": "c16@0:8"
+  },
+  {
+    "class": "NSToolbar",
+    "side": "-",
+    "selector": "customizationPaletteIsRunning",
+    "types": "c16@0:8"
+  },
+  {
+    "class": "NSToolbar",
+    "side": "-",
+    "selector": "runCustomizationPalette:",
+    "types": "v24@0:8@16"
+  },
+  {
+    "class": "NSToolbarItem",
+    "side": "-",
+    "selector": "minSize",
+    "types": "{CGSize=dd}16@0:8"
+  },
+  {
+    "class": "NSToolbarItem",
+    "side": "-",
+    "selector": "maxSize",
+    "types": "{CGSize=dd}16@0:8"
+  },
+  {
+    "class": "NSToolbarItem",
+    "side": "-",
+    "selector": "setMinSize:",
+    "types": "v32@0:8{CGSize=dd}16"
+  },
+  {
+    "class": "NSToolbarItem",
+    "side": "-",
+    "selector": "setMaxSize:",
+    "types": "v32@0:8{CGSize=dd}16"
+  },
+  {
+    "class": "NSToolbarItem",
+    "side": "-",
+    "selector": "visibilityPriority",
+    "types": "q16@0:8"
+  },
+  {
+    "class": "NSToolbarItem",
+    "side": "-",
+    "selector": "setVisibilityPriority:",
+    "types": "v24@0:8q16"
+  },
+  {
+    "class": "NSToolbarItem",
+    "side": "-",
+    "selector": "menuFormRepresentation",
+    "types": "@16@0:8"
+  },
+  {
+    "class": "NSToolbarItem",
+    "side": "-",
+    "selector": "setMenuFormRepresentation:",
+    "types": "v24@0:8@16"
+  },
+  {
+    "class": "NSToolbarItem",
+    "side": "-",
+    "selector": "_menuFormRepresentationForOverflowMenu",
+    "types": "@16@0:8"
+  },
+  {
+    "class": "NSToolbarItem",
+    "side": "-",
+    "selector": "isVisible",
+    "types": "c16@0:8"
+  },
+  {
+    "class": "NSToolbarItem",
+    "side": "-",
+    "selector": "isHidden",
+    "types": "c16@0:8"
+  },
+  {
+    "class": "NSToolbarItem",
+    "side": "-",
+    "selector": "setHidden:",
+    "types": "v20@0:8c16"
+  },
+  {
+    "class": "NSPathControl",
+    "side": "-",
+    "selector": "updateTrackingAreas",
+    "types": "v16@0:8"
+  },
+  {
+    "class": "NSPathControl",
+    "side": "-",
+    "selector": "draggingSourceOperationMaskForLocal:",
+    "types": "Q20@0:8c16"
+  },
+  {
+    "class": "NSPathControl",
+    "side": "-",
+    "selector": "draggingEntered:",
+    "types": "Q24@0:8@16"
+  },
+  {
+    "class": "NSPathControl",
+    "side": "-",
+    "selector": "draggingUpdated:",
+    "types": "Q24@0:8@16"
+  },
+  {
+    "class": "NSPathControl",
+    "side": "-",
+    "selector": "draggingExited:",
+    "types": "v24@0:8@16"
+  },
+  {
+    "class": "NSPathControlItem",
+    "side": "-",
+    "selector": "image",
+    "types": "@16@0:8"
+  },
+  {
+    "class": "NSPathControlItem",
+    "side": "-",
+    "selector": "setImage:",
+    "types": "v24@0:8@16"
+  },
+  {
+    "class": "NSResponder",
+    "side": "-",
+    "selector": "scrollWheel:"
+  },
+  {
+    "class": "NSScrollView",
+    "side": "-",
+    "selector": "scrollWheel:"
+  },
+  {
+    "class": "NSMenu",
+    "side": "-",
+    "selector": "performKeyEquivalent:"
+  },
+  {
+    "class": "NSMenu",
+    "side": "-",
+    "selector": "supermenu",
+    "types": "@16@0:8"
+  },
+  {
+    "class": "NSMenu",
+    "side": "-",
+    "selector": "setSupermenu:",
+    "types": "v24@0:8@16"
+  },
+  {
+    "class": "NSMenu",
+    "side": "-",
+    "selector": "performActionForItemAtIndex:",
+    "types": "v24@0:8q16"
+  },
+  {
+    "class": "NSMenu",
+    "side": "-",
+    "selector": "highlightedItem",
+    "types": "@16@0:8"
+  },
+  {
+    "class": "NSMenu",
+    "side": "-",
+    "selector": "highlightItem:",
+    "types": "v24@0:8@16"
+  },
+  {
+    "class": "NSMenu",
+    "side": "-",
+    "selector": "popUpMenuPositioningItem:atLocation:inView:",
+    "types": "c48@0:8@16{CGPoint=dd}24@40"
+  },
+  {
+    "class": "NSMenu",
+    "side": "-",
+    "selector": "cancelTracking",
+    "types": "v16@0:8"
+  },
+  {
+    "class": "NSMenuItem",
+    "side": "-",
+    "selector": "keyEquivalentModifierMask"
+  },
+  {
+    "class": "NSMenuItem",
+    "side": "-",
+    "selector": "setKeyEquivalentModifierMask:"
+  },
+  {
+    "class": "NSMenuItem",
+    "side": "-",
+    "selector": "allowsKeyEquivalentWhenHidden"
+  },
+  {
+    "class": "NSMenuItem",
+    "side": "-",
+    "selector": "setAllowsKeyEquivalentWhenHidden:"
+  },
+  {
+    "class": "NSControl",
+    "side": "-",
+    "selector": "objectValue"
+  },
+  {
+    "class": "NSControl",
+    "side": "-",
+    "selector": "setObjectValue:"
+  },
+  {
+    "class": "NSControl",
+    "side": "-",
+    "selector": "stringValue"
+  },
+  {
+    "class": "NSControl",
+    "side": "-",
+    "selector": "setStringValue:"
+  },
+  {
+    "class": "NSControl",
+    "side": "-",
+    "selector": "isEnabled"
+  },
+  {
+    "class": "NSControl",
+    "side": "-",
+    "selector": "setEnabled:"
+  },
+  {
+    "class": "NSControl",
+    "side": "-",
+    "selector": "performClick:"
+  },
+  {
+    "class": "NSControl",
+    "side": "-",
+    "selector": "mouseDown:"
+  },
+  {
+    "class": "NSControl",
+    "side": "-",
+    "selector": "sendAction:to:"
+  },
+  {
+    "class": "NSTextField",
+    "side": "-",
+    "selector": "placeholderString"
+  },
+  {
+    "class": "NSTextField",
+    "side": "-",
+    "selector": "setPlaceholderString:"
+  },
+  {
+    "class": "NSTextField",
+    "side": "-",
+    "selector": "placeholderAttributedString"
+  },
+  {
+    "class": "NSTextField",
+    "side": "-",
+    "selector": "setPlaceholderAttributedString:"
+  },
+  {
+    "class": "NSTextField",
+    "side": "-",
+    "selector": "maximumNumberOfLines"
+  },
+  {
+    "class": "NSTextField",
+    "side": "-",
+    "selector": "setMaximumNumberOfLines:"
+  },
+  {
+    "class": "NSTextField",
+    "side": "-",
+    "selector": "drawsBackground"
+  },
+  {
+    "class": "NSTextField",
+    "side": "-",
+    "selector": "setDrawsBackground:"
+  },
+  {
+    "class": "NSTextField",
+    "side": "-",
+    "selector": "isBezeled"
+  },
+  {
+    "class": "NSTextField",
+    "side": "-",
+    "selector": "setBezeled:"
+  },
+  {
+    "class": "NSTextField",
+    "side": "-",
+    "selector": "textColor"
+  },
+  {
+    "class": "NSTextField",
+    "side": "-",
+    "selector": "setTextColor:"
+  },
+  {
+    "class": "NSTextField",
+    "side": "-",
+    "selector": "textAlignment"
+  },
+  {
+    "class": "NSTextField",
+    "side": "-",
+    "selector": "setTextAlignment:"
+  },
+  {
+    "class": "NSTextField",
+    "side": "-",
+    "selector": "selectText:"
+  },
+  {
+    "class": "NSScrollView",
+    "side": "-",
+    "selector": "contentView"
+  },
+  {
+    "class": "NSScrollView",
+    "side": "-",
+    "selector": "setContentView:"
+  },
+  {
+    "class": "NSScrollView",
+    "side": "-",
+    "selector": "documentView"
+  },
+  {
+    "class": "NSScrollView",
+    "side": "-",
+    "selector": "setDocumentView:"
+  },
+  {
+    "class": "NSScrollView",
+    "side": "-",
+    "selector": "documentVisibleRect"
+  },
+  {
+    "class": "NSScrollView",
+    "side": "-",
+    "selector": "tile",
+    "types": "v16@0:8"
+  },
+  {
+    "class": "NSScrollView",
+    "side": "-",
+    "selector": "hasVerticalScroller",
+    "types": "c16@0:8"
+  },
+  {
+    "class": "NSScrollView",
+    "side": "-",
+    "selector": "setHasVerticalScroller:",
+    "types": "v20@0:8c16"
+  },
+  {
+    "class": "NSScrollView",
+    "side": "-",
+    "selector": "hasHorizontalScroller",
+    "types": "c16@0:8"
+  },
+  {
+    "class": "NSScrollView",
+    "side": "-",
+    "selector": "setHasHorizontalScroller:",
+    "types": "v20@0:8c16"
+  },
+  {
+    "class": "NSScrollView",
+    "side": "-",
+    "selector": "autohidesScrollers",
+    "types": "c16@0:8"
+  },
+  {
+    "class": "NSScrollView",
+    "side": "-",
+    "selector": "setAutohidesScrollers:",
+    "types": "v20@0:8c16"
+  },
+  {
+    "class": "NSScrollView",
+    "side": "-",
+    "selector": "scrollerStyle",
+    "types": "q16@0:8"
+  },
+  {
+    "class": "NSScrollView",
+    "side": "-",
+    "selector": "setScrollerStyle:",
+    "types": "v24@0:8q16"
+  },
+  {
+    "class": "NSScrollView",
+    "side": "-",
+    "selector": "flashScrollers",
+    "types": "v16@0:8"
+  },
+  {
+    "class": "NSScrollView",
+    "side": "-",
+    "selector": "setFrameSize:"
+  },
+  {
+    "class": "NSClipView",
+    "side": "-",
+    "selector": "documentView"
+  },
+  {
+    "class": "NSClipView",
+    "side": "-",
+    "selector": "setDocumentView:"
+  },
+  {
+    "class": "NSClipView",
+    "side": "-",
+    "selector": "documentVisibleRect"
+  },
+  {
+    "class": "NSClipView",
+    "side": "-",
+    "selector": "scrollToPoint:"
+  },
+  {
+    "class": "NSClipView",
+    "side": "-",
+    "selector": "setBoundsOrigin:"
+  },
+  {
+    "class": "NSClipView",
+    "side": "-",
+    "selector": "contentInsets"
+  },
+  {
+    "class": "NSClipView",
+    "side": "-",
+    "selector": "setContentInsets:"
+  },
+  {
+    "class": "NSClipView",
+    "side": "-",
+    "selector": "contentSize"
+  },
+  {
+    "class": "NSClipView",
+    "side": "-",
+    "selector": "setContentSize:"
+  },
+  {
+    "class": "NSClipView",
+    "side": "-",
+    "selector": "drawsBackground"
+  },
+  {
+    "class": "NSClipView",
+    "side": "-",
+    "selector": "setDrawsBackground:"
+  },
+  {
+    "class": "NSClipView",
+    "side": "-",
+    "selector": "copiesOnScroll"
+  },
+  {
+    "class": "NSClipView",
+    "side": "-",
+    "selector": "setCopiesOnScroll:"
+  },
+  {
+    "class": "NSImage",
+    "side": "-",
+    "selector": "initWithSize:"
+  },
+  {
+    "class": "NSImage",
+    "side": "-",
+    "selector": "initWithContentsOfFile:"
+  },
+  {
+    "class": "NSImage",
+    "side": "-",
+    "selector": "initWithContentsOfURL:"
+  },
+  {
+    "class": "NSImage",
+    "side": "-",
+    "selector": "initWithCGImage:size:"
+  },
+  {
+    "class": "NSImage",
+    "side": "-",
+    "selector": "drawInRect:fromRect:operation:fraction:"
+  },
+  {
+    "class": "NSImage",
+    "side": "-",
+    "selector": "isValid"
+  },
+  {
+    "class": "NSImage",
+    "side": "-",
+    "selector": "size"
+  },
+  {
+    "class": "NSImage",
+    "side": "-",
+    "selector": "setSize:"
+  },
+  {
+    "class": "NSImage",
+    "side": "-",
+    "selector": "setName:"
+  },
+  {
+    "class": "NSImage",
+    "side": "-",
+    "selector": "name"
+  },
+  {
+    "class": "NSImage",
+    "side": "-",
+    "selector": "backgroundColor"
+  },
+  {
+    "class": "NSImage",
+    "side": "-",
+    "selector": "setBackgroundColor:"
+  },
+  {
+    "class": "NSImage",
+    "side": "+",
+    "selector": "imageNamed:",
+    "types": "@24@0:8@16"
+  },
+  {
+    "class": "NSApplication",
+    "side": "-",
+    "selector": "nextEventMatchingMask:untilDate:inMode:dequeue:"
+  },
+  {
+    "class": "NSApplication",
+    "side": "-",
+    "selector": "postEvent:atStart:"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "setContentSize:"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "setFrame:display:"
+  },
+  {
+    "class": "NSWindow",
+    "side": "+",
+    "selector": "frameRectForContentRect:styleMask:"
+  },
+  {
+    "class": "NSWindow",
+    "side": "+",
+    "selector": "contentRectForFrameRect:styleMask:"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "screen"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "deepestScreen"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "styleMask"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "autorecalculatesKeyViewLoop",
+    "types": "c16@0:8"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "setAutorecalculatesKeyViewLoop:",
+    "types": "v24@0:8c16"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "toolbar",
+    "types": "@16@0:8"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "setToolbar:",
+    "types": "v24@0:8@16"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "endEditingFor:",
+    "types": "v24@0:8@16"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "isMiniaturized",
+    "types": "c16@0:8"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "miniaturize:",
+    "types": "v24@0:8@16"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "deminiaturize:",
+    "types": "v24@0:8@16"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "performMiniaturize:",
+    "types": "v24@0:8@16"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "zoom:",
+    "types": "v24@0:8@16"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "performZoom:",
+    "types": "v24@0:8@16"
+  },
+  {
+    "class": "NSWindowController",
+    "side": "-",
+    "selector": "windowWillLoad",
+    "types": "v16@0:8"
+  },
+  {
+    "class": "NSGlassEffectView",
+    "side": "-",
+    "selector": "initWithFrame:"
+  },
+  {
+    "class": "NSGlassEffectView",
+    "side": "-",
+    "selector": "cornerRadius"
+  },
+  {
+    "class": "NSGlassEffectView",
+    "side": "-",
+    "selector": "setCornerRadius:"
+  },
+  {
+    "class": "NSGlassEffectView",
+    "side": "-",
+    "selector": "tintColor"
+  },
+  {
+    "class": "NSGlassEffectView",
+    "side": "-",
+    "selector": "setTintColor:"
+  },
+  {
+    "class": "NSGlassEffectView",
+    "side": "-",
+    "selector": "contentView"
+  },
+  {
+    "class": "NSGlassEffectView",
+    "side": "-",
+    "selector": "setContentView:"
+  },
+  {
+    "class": "NSGlassEffectView",
+    "side": "-",
+    "selector": "style"
+  },
+  {
+    "class": "NSGlassEffectView",
+    "side": "-",
+    "selector": "setStyle:"
+  },
+  {
+    "class": "NSGlassEffectContainerView",
+    "side": "-",
+    "selector": "initWithFrame:"
+  },
+  {
+    "class": "NSGlassEffectContainerView",
+    "side": "-",
+    "selector": "spacing"
+  },
+  {
+    "class": "NSGlassEffectContainerView",
+    "side": "-",
+    "selector": "setSpacing:"
+  },
+  {
+    "class": "NSGlassEffectContainerView",
+    "side": "-",
+    "selector": "contentView"
+  },
+  {
+    "class": "NSGlassEffectContainerView",
+    "side": "-",
+    "selector": "setContentView:"
+  },
+  {
+    "class": "NSBackgroundExtensionView",
+    "side": "-",
+    "selector": "initWithFrame:"
+  },
+  {
+    "class": "NSBackgroundExtensionView",
+    "side": "-",
+    "selector": "disableBlurEffects"
+  },
+  {
+    "class": "NSBackgroundExtensionView",
+    "side": "-",
+    "selector": "setDisableBlurEffects:"
+  },
+  {
+    "class": "NSBackgroundExtensionView",
+    "side": "-",
+    "selector": "automaticallyPlacesContentView"
+  },
+  {
+    "class": "NSBackgroundExtensionView",
+    "side": "-",
+    "selector": "setAutomaticallyPlacesContentView:"
+  },
+  {
+    "class": "NSBackgroundExtensionView",
+    "side": "-",
+    "selector": "disableAutomaticLayout"
+  },
+  {
+    "class": "NSBackgroundExtensionView",
+    "side": "-",
+    "selector": "setDisableAutomaticLayout:"
+  },
+  {
+    "class": "NSBackgroundExtensionView",
+    "side": "-",
+    "selector": "observationToken"
+  },
+  {
+    "class": "NSBackgroundExtensionView",
+    "side": "-",
+    "selector": "setObservationToken:"
+  },
+  {
+    "class": "NSBackgroundExtensionView",
+    "side": "-",
+    "selector": "contentView"
+  },
+  {
+    "class": "NSBackgroundExtensionView",
+    "side": "-",
+    "selector": "setContentView:"
+  }
 ]

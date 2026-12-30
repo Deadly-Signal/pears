@@ -59,6 +59,8 @@ static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger directio
 - (void)setMenu:(NSMenu *)menu
 {
     objc_setAssociatedObject(self, &MenuKey, menu, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (menu != nil)
+        menu.autoenablesItems = self.autoenablesItems;
     NSMenuItem *selected = self.selectedItem;
     if (selected == nil && !self.pullsDown) {
         for (NSInteger index = 0; index < menu.numberOfItems; index++) {
@@ -229,7 +231,12 @@ static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger directio
 - (signed char)autoenablesItems
 { return [objc_getAssociatedObject(self, &AutoenablesKey) charValue]; }
 - (void)setAutoenablesItems:(signed char)value
-{ objc_setAssociatedObject(self, &AutoenablesKey, @(value), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+{
+    objc_setAssociatedObject(self, &AutoenablesKey, @(value), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    // The popup's menu owns validation and item enablement during tracking.
+    // Keep that policy in sync both when configured and when a menu is replaced.
+    self.menu.autoenablesItems = value;
+}
 - (signed char)usesItemFromMenu
 { return [objc_getAssociatedObject(self, &UsesItemKey) charValue]; }
 - (void)setUsesItemFromMenu:(signed char)value

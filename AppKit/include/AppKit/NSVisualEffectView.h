@@ -81,4 +81,6 @@ enum {
 @property (nonatomic, readonly) long long interiorBackgroundStyle;
 @property (nonatomic, readonly) BOOL allowsVibrancy;
 @property (nonatomic) BOOL inheritsBlendGroup;
+- (void)_reactToMaterialChangeDiscardingMaterialLayers:(BOOL)discardLayers
+    invalidatingPreferredAppearance:(BOOL)invalidateAppearance;
 @end

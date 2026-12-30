@@ -43,6 +43,15 @@
 - (void)setImage:(NSImage *)image forSegment:(long long)segment;
 - (NSImage *)alternateImageForSegment:(long long)segment;
 - (void)setAlternateImage:(NSImage *)image forSegment:(long long)segment;
+- (long long)alignmentForSegment:(long long)segment;
+- (void)setAlignment:(long long)alignment forSegment:(long long)segment;
+- (unsigned long long)imageScalingForSegment:(long long)segment;
+- (void)setImageScaling:(unsigned long long)scaling forSegment:(long long)segment;
+- (signed char)showsMenuIndicatorForSegment:(long long)segment;
+- (void)setShowsMenuIndicator:(signed char)shows forSegment:(long long)segment;
+- (void)setAccessibilityIdentifier:(NSString *)identifier forSegment:(long long)segment;
+- (void)setAccessibilityLabel:(NSString *)label forSegment:(long long)segment;
+- (void)setAccessibilityUserInputLabels:(NSArray *)labels forSegment:(long long)segment;
 - (signed char)isSelectedForSegment:(long long)segment;
 - (void)setSelected:(signed char)selected forSegment:(long long)segment;
 - (signed char)isEnabledForSegment:(long long)segment;

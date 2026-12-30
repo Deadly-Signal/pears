@@ -178,6 +178,46 @@ static void PearsSegmentSetCopied(NSSegmentedControl *control, long long index,
 {
     PearsSegmentSet(self, segment, @"alternateImage", image);
 }
+- (long long)alignmentForSegment:(long long)segment
+{
+    return [PearsSegmentGet(self, segment, @"alignment") longLongValue];
+}
+- (void)setAlignment:(long long)alignment forSegment:(long long)segment
+{
+    PearsSegmentSet(self, segment, @"alignment", @(alignment));
+}
+- (unsigned long long)imageScalingForSegment:(long long)segment
+{
+    return [PearsSegmentGet(self, segment, @"imageScaling") unsignedLongLongValue];
+}
+- (void)setImageScaling:(unsigned long long)scaling forSegment:(long long)segment
+{
+    PearsSegmentSet(self, segment, @"imageScaling", @(scaling));
+}
+- (signed char)showsMenuIndicatorForSegment:(long long)segment
+{
+    id value = PearsSegmentGet(self, segment, @"showsMenuIndicator");
+    return value == nil ? 0 : [value boolValue];
+}
+- (void)setShowsMenuIndicator:(signed char)shows forSegment:(long long)segment
+{
+    PearsSegmentSet(self, segment, @"showsMenuIndicator", @(shows != 0));
+}
+- (void)setAccessibilityIdentifier:(NSString *)identifier
+                       forSegment:(long long)segment
+{
+    PearsSegmentSetCopied(self, segment, @"accessibilityIdentifier", identifier);
+}
+- (void)setAccessibilityLabel:(NSString *)label forSegment:(long long)segment
+{
+    PearsSegmentSetCopied(self, segment, @"accessibilityLabel", label);
+}
+- (void)setAccessibilityUserInputLabels:(NSArray *)labels
+                            forSegment:(long long)segment
+{
+    PearsSegmentSet(self, segment, @"accessibilityUserInputLabels",
+                    labels == nil ? nil : [labels copy]);
+}
 - (signed char)isSelectedForSegment:(long long)segment
 {
     return [PearsSegmentGet(self, segment, @"selected") boolValue];

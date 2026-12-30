@@ -264,6 +264,17 @@ FIELD_BOOL_PROPERTY(Bordered, "bordered", YES)
     [self setNeedsDisplay:YES];
 }
 
+- (BOOL)textShouldBeginEditing:(id)editor
+{
+    if (!self.isEnabled || !self.isEditable)
+        return NO;
+
+    id<NSTextFieldDelegate> delegate = self.delegate;
+    if ([delegate respondsToSelector:@selector(control:textShouldBeginEditing:)])
+        return [delegate control:self textShouldBeginEditing:editor];
+    return YES;
+}
+
 - (void)drawRect:(NSRect)dirtyRect
 {
     (void)dirtyRect;

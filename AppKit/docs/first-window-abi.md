@@ -1711,3 +1711,37 @@ bezierPathByFlatteningPath.
 
 Remaining gaps include rendered-pixel parity for the new drawing paths, live
 desktop/first-window acceptance, and font-exact menu title measurement.
+
+### macOS 26 glass and background views (2026-12-31)
+
+The latest exact artifact is
+`AppKit/build/abi-pass-glass-batch/AppKit.framework/Versions/C/AppKit`,
+SHA-256
+`f83317ccb99bf3f5bdd116fef0a2fd458e9caf10141305331eebf77d97e34f67`.
+The PureDarwin 26.5 cross-build completed for the framework and all fixtures
+with the cached UIFoundation version warnings only, all 13 host-window checks
+passed, and `AppKit/build-smoke.sh` passed.
+
+This pass implemented the macOS 26 additions `NSGlassEffectView`,
+`NSGlassEffectContainerView`, and `NSBackgroundExtensionView` (plus the
+public `spacing`/`contentView` container surface and the Tahoe
+`automaticallyPlacesContentView`/`disableAutomaticLayout` pairing), verified
+against the Tahoe cache class dumps (`NSGlassEffectView` at
+`0x7ff8437ef000`, `NSGlassEffectContainerView` at `0x7ff8437eb508`,
+`NSBackgroundExtensionView` at `0x7ff843b6cef8`). Tahoe ivar order and
+offsets are preserved exactly, including the 16-byte `_groupIdentifier`
+region at 0x258, the 32-byte `observationToken` region at 0x218, and the
+Tahoe ivar name `__path` at 0x278.
+
+Against this exact target, the comparison set in
+`tools/appkit-abi/src/main.rs` grew to 31 classes and
+`AppKit/first-window-raw-selectors.json` to 378 pairs. The result in
+`temp/abi-pass-glass-raw2/comparison.json` is 378/378 method encodings and
+31/31 memory layouts matching, with 26 exact ivar type matches; the five
+type-only differences are the Tahoe dump's unknown-type markers (`?`) on
+`NSScreen`, `NSScrollView`, and the three new glass/background classes.
+Desktop import classification in `temp/abi-pass-glass-desktop.tsv` reports
+Finder 71 direct and 8 reexported names with 0 absent, and Dock 0 overlaps.
+Static evidence only; no VM was booted and fixtures were not guest-run. The
+glass material rendering itself (CoreUI/vibrancy plumbing) remains a
+documented TODO behind the setter invalidation surface.

@@ -39,7 +39,20 @@ static char PearsTabViewItemToolTipKey;
 - (NSString *)label { return __label; }
 - (void)setLabel:(NSString *)label
 {
-    __label = [label copy] ?: @"";
+    NSString *replacement = [label copy] ?: @"";
+    if ((__label == replacement) || [__label isEqual:replacement])
+        return;
+
+    __label = replacement;
+    [self _invalidLabelSize];
+
+    // The item owns the cached label measurement; the tab view owns the
+    // resulting chrome and must redraw when the label changes.
+    [_tabView setNeedsDisplay:YES];
+}
+
+- (void)_invalidLabelSize
+{
     _tviFlags.labelSizeIsValid = 0;
 }
 - (NSView *)view { return _view; }

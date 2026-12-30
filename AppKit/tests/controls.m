@@ -14,6 +14,19 @@
 - (void)activate:(id)sender;
 @end
 
+@interface PearsControlResponder : NSResponder
+@property (nonatomic) NSInteger calls;
+- (void)activate:(id)sender;
+@end
+
+@implementation PearsControlResponder
+- (void)activate:(id)sender
+{
+    (void)sender;
+    self.calls++;
+}
+@end
+
 @implementation PearsControlTarget
 - (void)activate:(id)sender
 {
@@ -142,5 +155,16 @@ int main(void)
         [control sendAction:NULL to:target] ||
         [control sendAction:@selector(activate:) to:nil])
         return 20;
+    PearsControlResponder *responder = [[PearsControlResponder alloc] init];
+    control.nextResponder = responder;
+    control.target = nil;
+    [control performClick:nil];
+    if (responder.calls != 1 || target.calls != 4 ||
+        [control sendAction:@selector(activate:) to:control])
+        return 23;
+    control.enabled = NO;
+    [control performClick:nil];
+    if (responder.calls != 1 || target.calls != 4)
+        return 24;
     return 0;
 }

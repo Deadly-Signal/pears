@@ -11,7 +11,7 @@ use std::{
     process::ExitCode,
 };
 
-const CLASSES: [&str; 28] = [
+const CLASSES: [&str; 31] = [
     "NSApplication",
     "NSAlert",
     "NSBox",
@@ -40,6 +40,10 @@ const CLASSES: [&str; 28] = [
     "NSStatusBarButton",
     "NSToolbar",
     "NSToolbarItem",
+    // macOS 26 (Tahoe) additions.
+    "NSGlassEffectView",
+    "NSGlassEffectContainerView",
+    "NSBackgroundExtensionView",
 ];
 
 fn field<'a>(value: &'a Value, key: &str) -> Result<&'a Value, String> {

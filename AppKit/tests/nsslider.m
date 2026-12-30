@@ -49,6 +49,20 @@ int main(void)
         [slider normalizedTickMarkValueAtIndex:4] != 1.0 ||
         [slider closestTickMarkValueToValue:3.9] != 3.0)
         return 2;
+    NSRect mark = [slider rectOfTickMarkAtIndex:2];
+    NSPoint markCenter = NSMakePoint(mark.origin.x + mark.size.width * 0.5,
+                                     mark.origin.y + mark.size.height * 0.5);
+    if (mark.size.width <= 0.0 || mark.size.height <= 0.0 ||
+        [slider indexOfTickMarkAtPoint:markCenter] != 2 ||
+        !NSEqualRects([slider rectOfTickMarkAtIndex:-1], NSZeroRect) ||
+        [slider indexOfTickMarkAtPoint:NSMakePoint(-100.0, -100.0)] != -1)
+        return 15;
+    slider.vertical = YES;
+    NSRect verticalMark = [slider rectOfTickMarkAtIndex:2];
+    if (verticalMark.origin.x == mark.origin.x &&
+        verticalMark.origin.y == mark.origin.y)
+        return 16;
+    slider.vertical = NO;
     slider.allowsTickMarkValuesOnly = YES;
     slider.value = 4.1;
     if (slider.value != 3.0)

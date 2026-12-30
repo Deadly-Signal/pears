@@ -15,6 +15,14 @@ int main(void)
         !NSEqualRects(item.imageComponents[0].frame, frame))
         return 1;
 
+    NSObject *pasteboardItem = [[NSObject alloc] init];
+    NSObject *localPasteboardItem = [[NSObject alloc] init];
+    NSDraggingItem *initializedItem = [[NSDraggingItem alloc]
+        _initWithPasteboardItem:pasteboardItem localItem:localPasteboardItem];
+    if (initializedItem.item != pasteboardItem ||
+        initializedItem.localObject != localPasteboardItem)
+        return 12;
+
     NSObject *local = [[NSObject alloc] init];
     item.localObject = local;
     item.draggingFrame = NSMakeRect(0.0, 0.0, 20.0, 20.0);

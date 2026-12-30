@@ -2,6 +2,7 @@
 #pragma once
 #import <AppKit/NSResponder.h>
 #import <AppKit/NSEvent.h>
+#import <Foundation/NSArray.h>
 
 @class NSApplication;
 @class NSDate;
@@ -127,6 +128,7 @@ extern NSApplication *NSApp;
 @property (nonatomic, readonly) NSWindow *keyWindow;
 @property (nonatomic, readonly) NSWindow *mainWindow;
 @property (nonatomic, readonly) NSWindow *modalWindow;
+@property (nonatomic, readonly, copy) NSArray *orderedWindows;
 @property (nonatomic, readonly, getter=isActive) BOOL active;
 @property (nonatomic, readonly, getter=isHidden) BOOL hidden;
 - (NSApplicationActivationPolicy)activationPolicy;
@@ -136,6 +138,7 @@ extern NSApplication *NSApp;
 - (void)deactivate;
 - (void)hide:(id)sender;
 - (void)unhide:(id)sender;
+- (NSArray *)makeWindowsPerform:(SEL)selector inOrder:(BOOL)order;
 - (void)finishLaunching;
 - (void)run;
 - (NSEvent *)nextEventMatchingMask:(NSEventMask)mask untilDate:(NSDate *)expiration

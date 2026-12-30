@@ -892,4 +892,39 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
         [child pearsNotifyWindowTransition:window willMove:willMove];
 }
 
+- (void)layout
+{
+    // The base layout is a no-op; subclasses tile content here.
+}
+
+- (void)renewGState
+{
+    // TODO: Renew window-server drawing state for layer-backed views.
+}
+
+- (void)viewDidChangeEffectiveAppearance
+{
+    // TODO: Notify the view hierarchy of appearance changes.
+}
+
+- (void)viewDidHide
+{
+    // TODO: Suspend drawing state while hidden.
+}
+
+- (void)viewDidUnhide
+{
+    // TODO: Resume drawing state when unhidden.
+}
+
+- (void)_windowChangedKeyState
+{
+    // TODO: Refresh appearance-dependent state from the window key state.
+}
+
+- (void)_viewDidChangeEffectiveCornerRadii
+{
+    // TODO: Propagate effective corner radii to material layers.
+}
+
 @end

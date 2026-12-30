@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: MIT
+#import <AppKit/NSGlassEffectView.h>
+#import <AppKit/NSGlassEffectContainerView.h>
+#import <AppKit/NSView.h>
+#import <AppKit/NSColor.h>
+#import <Foundation/NSString.h>
+#include <assert.h>
+
+int main(void)
+{
+    NSGlassEffectView *glass =
+        [[NSGlassEffectView alloc] initWithFrame:NSMakeRect(0, 0, 100, 50)];
+    assert(glass != nil);
+
+    // Defaults.
+    assert(glass.cornerRadius == 0.0);
+    assert(glass.tintColor == nil);
+    assert(glass.contentView == nil);
+    assert(glass.style == 0);
+    assert(glass._variant == 0);
+    assert(glass._interactionState == 0);
+    assert(glass._disableEmbeddingCount == 0);
+    assert(glass._enclosingGlassEffectContainerView == nil);
+
+    // Corner radius is clamped to zero and propagates redraw.
+    glass.cornerRadius = 12.0;
+    assert(glass.cornerRadius == 12.0);
+    glass.cornerRadius = -4.0;
+    assert(glass.cornerRadius == 0.0);
+
+    // Tint and content view lifecycle.
+    NSColor *tint = [NSColor redColor];
+    glass.tintColor = tint;
+    assert(glass.tintColor == tint);
+
+    NSView *content = [[NSView alloc] initWithFrame:NSZeroRect];
+    glass.contentView = content;
+    assert(glass.contentView == content);
+    assert(content.superview == glass);
+    // The content view fills the glass surface.
+    assert(content.frame.origin.x == 0 && content.frame.origin.y == 0);
+    assert(content.frame.size.width == 100 && content.frame.size.height == 50);
+
+    // Replacement swaps the content and reparents it.
+    NSView *replacement = [[NSView alloc] initWithFrame:NSZeroRect];
+    glass.contentView = replacement;
+    assert(glass.contentView == replacement);
+    assert(replacement.superview == glass);
+    assert(content.superview == nil);
+
+    // Style and private state.
+    glass.style = 2;
+    assert(glass.style == 2 && glass._variant == 2);
+    glass._subvariant = @"sub";
+    assert([glass._subvariant isEqualToString:@"sub"]);
+    glass._groupIdentifier = @"group";
+    assert([glass._groupIdentifier isEqualToString:@"group"]);
+    glass._interactionState = 1;
+    glass._subduedState = 2;
+    glass._scrimState = 3;
+    glass._contentLensing = 4;
+    glass._adaptiveAppearance = 5;
+    glass._useReducedShadowRadius = YES;
+    assert(glass._interactionState == 1 && glass._subduedState == 2);
+    assert(glass._scrimState == 3 && glass._contentLensing == 4);
+    assert(glass._adaptiveAppearance == 5 && glass._useReducedShadowRadius);
+
+    // Disable-embedding counting with the sticky negative sentinel.
+    [glass _incrementDisableEmbedding];
+    assert(glass._disableEmbeddingCount == 2);
+    [glass _decrementDisableEmbedding];
+    assert(glass._disableEmbeddingCount == 1);
+    [glass _decrementDisableEmbedding];
+    assert(glass._disableEmbeddingCount == 0);
+    [glass _decrementDisableEmbedding];
+    assert(glass._disableEmbeddingCount == 0);
+
+    // Layout keeps the content view filling the bounds.
+    glass.frame = NSMakeRect(0, 0, 200, 80);
+    [glass layout];
+    assert(replacement.frame.size.width == 200 &&
+           replacement.frame.size.height == 80);
+
+    // Container: spacing clamps and content lifecycle matches the surface.
+    NSGlassEffectContainerView *container =
+        [[NSGlassEffectContainerView alloc] initWithFrame:NSMakeRect(0, 0, 200,
+                                                                         100)];
+    assert(container.spacing == 0.0);
+    container.spacing = 8.0;
+    assert(container.spacing == 8.0);
+    container.spacing = -1.0;
+    assert(container.spacing == 0.0);
+
+    NSView *containerContent = [[NSView alloc] initWithFrame:NSZeroRect];
+    container.contentView = containerContent;
+    assert(container.contentView == containerContent);
+    assert(containerContent.superview == container);
+    [container layout];
+    assert(containerContent.frame.size.width == 200 &&
+           containerContent.frame.size.height == 100);
+
+    return 0;
+}

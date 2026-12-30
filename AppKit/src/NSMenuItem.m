@@ -11,6 +11,10 @@ static char PearsMenuItemRepresentedObjectKey;
 static char PearsMenuItemAllowsHiddenKeyEquivalentKey;
 static char PearsMenuItemAttributedTitleKey;
 static char PearsMenuItemViewKey;
+static char PearsMenuItemImageKey;
+static char PearsMenuItemOnStateImageKey;
+static char PearsMenuItemOffStateImageKey;
+static char PearsMenuItemMixedStateImageKey;
 
 @implementation NSMenuItem
 
@@ -145,6 +149,50 @@ static char PearsMenuItemViewKey;
 - (void)setHidden:(BOOL)hidden { _miFlags.hidden = hidden; }
 - (BOOL)isAlternate { return _miFlags.alternate; }
 - (void)setAlternate:(BOOL)alternate { _miFlags.alternate = alternate; }
+- (NSImage *)image
+{
+    return objc_getAssociatedObject(self, &PearsMenuItemImageKey);
+}
+
+- (void)setImage:(NSImage *)image
+{
+    objc_setAssociatedObject(self, &PearsMenuItemImageKey, image,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (NSImage *)onStateImage
+{
+    return objc_getAssociatedObject(self, &PearsMenuItemOnStateImageKey);
+}
+
+- (void)setOnStateImage:(NSImage *)image
+{
+    objc_setAssociatedObject(self, &PearsMenuItemOnStateImageKey, image,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (NSImage *)offStateImage
+{
+    return objc_getAssociatedObject(self, &PearsMenuItemOffStateImageKey);
+}
+
+- (void)setOffStateImage:(NSImage *)image
+{
+    objc_setAssociatedObject(self, &PearsMenuItemOffStateImageKey, image,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (NSImage *)mixedStateImage
+{
+    return objc_getAssociatedObject(self, &PearsMenuItemMixedStateImageKey);
+}
+
+- (void)setMixedStateImage:(NSImage *)image
+{
+    objc_setAssociatedObject(self, &PearsMenuItemMixedStateImageKey, image,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
 - (NSInteger)indentationLevel
 {
     return (NSInteger)_miFlags.indent;

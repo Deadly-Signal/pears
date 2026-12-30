@@ -26,6 +26,7 @@ static char PearsApplicationModalStackKey;
 static char PearsApplicationModalSessionsKey;
 static char PearsApplicationActivationPolicyKey;
 static char PearsApplicationPresentationOptionsKey;
+static char PearsApplicationOrderedWindowsKey;
 
 static BOOL PearsPresentationOptionsAreValid(NSApplicationPresentationOptions options)
 {
@@ -230,6 +231,44 @@ static NSInteger PearsModalSessionResponse(NSApplication *application,
 }
 - (NSWindow *)keyWindow { return _keyWindow; }
 - (NSWindow *)mainWindow { return _mainWindow; }
+- (NSMutableArray *)pearsMutableOrderedWindows
+{
+    NSMutableArray *windows = objc_getAssociatedObject(self, &PearsApplicationOrderedWindowsKey);
+    if (windows == nil) {
+        @synchronized (self) {
+            windows = objc_getAssociatedObject(self, &PearsApplicationOrderedWindowsKey);
+            if (windows == nil) {
+                windows = [[NSMutableArray alloc] init];
+                objc_setAssociatedObject(self, &PearsApplicationOrderedWindowsKey, windows,
+                                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            }
+        }
+    }
+    return windows;
+}
+- (NSArray *)orderedWindows
+{
+    @synchronized (self) {
+        return [[self pearsMutableOrderedWindows] copy];
+    }
+}
+- (NSArray *)makeWindowsPerform:(SEL)selector inOrder:(BOOL)order
+{
+    if (selector == NULL)
+        return @[];
+    NSArray *windows = self.orderedWindows;
+    NSMutableArray *results = [[NSMutableArray alloc] init];
+    NSEnumerator *enumerator = order ? [windows reverseObjectEnumerator] :
+        [windows objectEnumerator];
+    for (NSWindow *window in enumerator) {
+        if (![window respondsToSelector:selector])
+            continue;
+        id result = ((id (*)(id, SEL))objc_msgSend)(window, selector);
+        if (result != nil)
+            [results addObject:window];
+    }
+    return [results copy];
+}
 - (id)delegate { return _delegate; }
 - (void)setDelegate:(id)delegate { _delegate = delegate; }
 - (NSApplicationActivationPolicy)activationPolicy
@@ -355,6 +394,11 @@ static NSInteger PearsModalSessionResponse(NSApplication *application,
     _previousKeyWindowX = previous;
     _keyWindow = window;
     [window pearsSetKeyWindowFlag:YES];
+    NSMutableArray *ordered = [self pearsMutableOrderedWindows];
+    @synchronized (self) {
+        [ordered removeObject:window];
+        [ordered insertObject:window atIndex:0];
+    }
 }
 
 - (void)pearsWindowDidResignKey:(NSWindow *)window
@@ -395,6 +439,9 @@ static NSInteger PearsModalSessionResponse(NSApplication *application,
     [self pearsWindowDidResignMain:window];
     if (_previousKeyWindowX == window)
         _previousKeyWindowX = nil;
+    @synchronized (self) {
+        [[self pearsMutableOrderedWindows] removeObject:window];
+    }
 
     BOOL cancelledModal = NO;
     @synchronized (self) {

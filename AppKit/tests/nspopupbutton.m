@@ -27,6 +27,12 @@
 int main(void)
 {
     NSPopUpButton *popup = [[NSPopUpButton alloc] initWithFrame:NSZeroRect];
+    if (!popup.autoenablesItems || !popup.menu.autoenablesItems)
+        return 20;
+    popup.autoenablesItems = 0;
+    if (popup.menu.autoenablesItems)
+        return 21;
+    popup.autoenablesItems = 1;
     [popup addItemsWithTitles:@[@"First", @"Second", @"Third"]];
     if (popup.numberOfItems != 3 || popup.indexOfSelectedItem != 0 ||
         ![popup.titleOfSelectedItem isEqualToString:@"First"] ||
@@ -45,6 +51,8 @@ int main(void)
                                                action:NULL
                                         keyEquivalent:@""];
     popup.menu = replacement;
+    if (!replacement.autoenablesItems)
+        return 22;
     [popup selectItem:only];
     if (popup.selectedItem != only || popup.numberOfItems != 1 ||
         ![popup.itemTitles isEqual:@[@"Only"]])

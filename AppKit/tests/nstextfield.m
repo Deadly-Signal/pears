@@ -59,10 +59,12 @@ static NSEvent *TextFieldKeyEvent(unsigned short keyCode, NSEventModifierFlags f
 @property (nonatomic) NSUInteger notificationCount;
 @property (nonatomic) NSUInteger commandCount;
 @property (nonatomic) BOOL allowsEndEditing;
+@property (nonatomic) BOOL allowsBeginEditing;
 @property (nonatomic) BOOL consumesCommands;
 @property (nonatomic) SEL lastCommand;
 @property (nonatomic, strong) NSNotification *lastNotification;
 - (BOOL)control:(id)control textShouldEndEditing:(id)editor;
+- (BOOL)control:(id)control textShouldBeginEditing:(id)editor;
 - (void)controlTextDidEndEditing:(NSNotification *)notification;
 - (void)controlTextDidBeginEditing:(NSNotification *)notification;
 - (void)recordEndNotification:(NSNotification *)notification;
@@ -70,6 +72,12 @@ static NSEvent *TextFieldKeyEvent(unsigned short keyCode, NSEventModifierFlags f
 @end
 
 @implementation TextFieldEditingProbe
+- (BOOL)control:(id)control textShouldBeginEditing:(id)editor
+{
+    (void)control;
+    (void)editor;
+    return self.allowsBeginEditing;
+}
 - (void)controlTextDidBeginEditing:(NSNotification *)notification
 {
     self.delegateBeginCount++;
@@ -293,6 +301,17 @@ int main(void)
     field.delegate = probe;
     if (field.delegate != probe)
         return 19;
+    field.enabled = YES;
+    field.editable = YES;
+    if ([field textShouldBeginEditing:field])
+        return 42;
+    probe.allowsBeginEditing = YES;
+    if (![field textShouldBeginEditing:field])
+        return 43;
+    field.editable = NO;
+    if ([field textShouldBeginEditing:field])
+        return 44;
+    field.editable = YES;
     if ([field resignFirstResponder])
         return 20;
     probe.allowsEndEditing = YES;

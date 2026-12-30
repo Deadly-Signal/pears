@@ -38,6 +38,13 @@ int main(void)
     NSTabViewItem *other = [[NSTabViewItem alloc] initWithIdentifier:@"other"];
     [tabView addTabViewItem:item];
     [tabView addTabViewItem:other];
+    [tabView setNeedsDisplay:NO];
+    item.label = @"General";
+    if (tabView.needsDisplay)
+        return 8;
+    item.label = @"Advanced";
+    if (!tabView.needsDisplay || ![item.label isEqual:@"Advanced"])
+        return 9;
     [tabView selectTabViewItem:item];
     [item setTabEnabled:NO];
     if (item.isTabEnabled || tabView.selectedTabViewItem != nil)

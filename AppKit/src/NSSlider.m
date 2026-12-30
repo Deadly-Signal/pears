@@ -139,6 +139,68 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
     return closest;
 }
 
+- (NSRect)rectOfTickMarkAtIndex:(long long)index
+{
+    if (index < 0 || index >= self.numberOfTickMarks)
+        return NSZeroRect;
+
+    NSRect bounds = self.bounds;
+    double thickness = self.knobThickness;
+    if (!isfinite(bounds.origin.x) || !isfinite(bounds.origin.y) ||
+        !isfinite(bounds.size.width) || !isfinite(bounds.size.height) ||
+        bounds.size.width <= 0.0 || bounds.size.height <= 0.0)
+        return NSZeroRect;
+
+    double fraction = [self normalizedTickMarkValueAtIndex:index];
+    if (!isfinite(fraction))
+        return NSZeroRect;
+    double markSize = 2.0;
+    double trackThickness = fmin(4.0, self.isVertical ? bounds.size.width : bounds.size.height);
+    if (self.isVertical) {
+        double trackX = bounds.origin.x + (bounds.size.width - trackThickness) * 0.5;
+        double centerY = bounds.origin.y + fraction * fmax(0.0, bounds.size.height - thickness) +
+                         thickness * 0.5;
+        unsigned long long position = self.tickMarkPosition;
+        double x = position == 0 ? trackX - markSize :
+                   position == 1 ? trackX + trackThickness : trackX - markSize;
+        return NSMakeRect(x, centerY - markSize * 0.5, markSize, markSize);
+    }
+
+    double trackY = bounds.origin.y + (bounds.size.height - trackThickness) * 0.5;
+    double centerX = bounds.origin.x + fraction * fmax(0.0, bounds.size.width - thickness) +
+                     thickness * 0.5;
+    unsigned long long position = self.tickMarkPosition;
+    double y = position == 0 ? trackY - markSize :
+               position == 1 ? trackY + trackThickness : trackY - markSize;
+    return NSMakeRect(centerX - markSize * 0.5, y, markSize, markSize);
+}
+
+- (long long)indexOfTickMarkAtPoint:(NSPoint)point
+{
+    long long count = self.numberOfTickMarks;
+    if (count <= 0 || !isfinite(point.x) || !isfinite(point.y))
+        return -1;
+
+    long long nearestIndex = -1;
+    double nearestDistance = INFINITY;
+    for (long long index = 0; index < count; index++) {
+        NSRect mark = [self rectOfTickMarkAtIndex:index];
+        if (point.x >= mark.origin.x && point.x <= mark.origin.x + mark.size.width &&
+            point.y >= mark.origin.y && point.y <= mark.origin.y + mark.size.height)
+            return index;
+        double dx = point.x - (mark.origin.x + mark.size.width * 0.5);
+        double dy = point.y - (mark.origin.y + mark.size.height * 0.5);
+        double distance = dx * dx + dy * dy;
+        if (distance < nearestDistance) {
+            nearestDistance = distance;
+            nearestIndex = index;
+        }
+    }
+    // A small hit slop keeps point queries practical without claiming arbitrary
+    // distant points are on a tick mark.
+    return nearestDistance <= 16.0 ? nearestIndex : -1;
+}
+
 - (double)minimumValue
 {
     return [PearsSliderStorage(self, NO)[@"minimumValue"] doubleValue];

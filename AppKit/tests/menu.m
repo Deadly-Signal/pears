@@ -6,6 +6,7 @@
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSView.h>
+#import <AppKit/NSImage.h>
 #import <AppKit/NSScreen.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSValue.h>
@@ -155,6 +156,29 @@ int main(void)
     attributedItem.attributedTitle = nil;
     if (attributedItem.attributedTitle != nil)
         return 70;
+
+    NSImage *baseImage = [[NSImage alloc] initWithSize:NSMakeSize(12.0, 12.0)];
+    NSImage *onImage = [[NSImage alloc] initWithSize:NSMakeSize(10.0, 10.0)];
+    NSImage *offImage = [[NSImage alloc] initWithSize:NSMakeSize(8.0, 8.0)];
+    NSImage *mixedImage = [[NSImage alloc] initWithSize:NSMakeSize(6.0, 6.0)];
+    attributedItem.image = baseImage;
+    attributedItem.onStateImage = onImage;
+    attributedItem.offStateImage = offImage;
+    attributedItem.mixedStateImage = mixedImage;
+    if (attributedItem.image != baseImage || attributedItem.onStateImage != onImage ||
+        attributedItem.offStateImage != offImage ||
+        attributedItem.mixedStateImage != mixedImage)
+        return 90;
+    attributedItem.state = -1;
+    if (attributedItem.state != -1 || attributedItem.mixedStateImage != mixedImage)
+        return 91;
+    attributedItem.mixedStateImage = nil;
+    attributedItem.image = nil;
+    attributedItem.onStateImage = nil;
+    attributedItem.offStateImage = nil;
+    if (attributedItem.image != nil || attributedItem.onStateImage != nil ||
+        attributedItem.offStateImage != nil || attributedItem.mixedStateImage != nil)
+        return 92;
 
     NSMenu *separatorSource = [[NSMenu alloc] initWithTitle:@"Source"];
     NSMenu *separatorDestination = [[NSMenu alloc] initWithTitle:@"Destination"];

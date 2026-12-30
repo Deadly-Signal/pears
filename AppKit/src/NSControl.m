@@ -241,14 +241,19 @@ static NSMutableDictionary *PearsControlStorage(NSControl *control, BOOL create)
 
 - (BOOL)sendAction:(SEL)action to:(id)target
 {
-    // NSControl delegates dispatch to NSApplication so a nil target can be
-    // resolved through the responder chain. This compact implementation does
-    // not yet provide that application-level route; avoid messaging nil or an
-    // object that cannot handle the selector.
-    if (action == NULL || target == nil || ![target respondsToSelector:action])
+    if (action == NULL)
         return NO;
-    ((void (*)(id, SEL, id))objc_msgSend)(target, action, self);
-    return YES;
+
+    // An explicit target is authoritative: do not silently redirect an invalid
+    // action to another responder. A nil target follows the responder chain.
+    if (target != nil) {
+        if (![target respondsToSelector:action])
+            return NO;
+        ((void (*)(id, SEL, id))objc_msgSend)(target, action, self);
+        return YES;
+    }
+
+    return [self tryToPerform:action with:self];
 }
 
 @end

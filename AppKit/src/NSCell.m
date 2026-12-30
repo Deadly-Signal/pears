@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSCell.h>
 #import <AppKit/NSControl.h>
+#import <Foundation/NSNumber.h>
 
 @implementation NSCell
 
@@ -37,6 +38,50 @@
 - (void)setStringValue:(NSString *)value
 {
     _contents = [value isKindOfClass:[NSString class]] ? [value copy] : @"";
+}
+- (int)intValue
+{
+    if ([_contents respondsToSelector:@selector(intValue)]) {
+        return (int)[_contents intValue];
+    }
+    return (int)[self.stringValue intValue];
+}
+- (void)setIntValue:(int)value
+{
+    _contents = @(value);
+}
+- (NSInteger)integerValue
+{
+    if ([_contents respondsToSelector:@selector(integerValue)]) {
+        return (NSInteger)[_contents integerValue];
+    }
+    return (NSInteger)[self.stringValue integerValue];
+}
+- (void)setIntegerValue:(NSInteger)value
+{
+    _contents = @(value);
+}
+- (float)floatValue
+{
+    if ([_contents respondsToSelector:@selector(floatValue)]) {
+        return (float)[_contents floatValue];
+    }
+    return [self.stringValue floatValue];
+}
+- (void)setFloatValue:(float)value
+{
+    [self setDoubleValue:(double)value];
+}
+- (double)doubleValue
+{
+    if ([_contents respondsToSelector:@selector(doubleValue)]) {
+        return (double)[_contents doubleValue];
+    }
+    return [self.stringValue doubleValue];
+}
+- (void)setDoubleValue:(double)value
+{
+    _contents = @(value);
 }
 - (NSString *)title { return [self stringValue]; }
 - (void)setTitle:(NSString *)value { [self setStringValue:value]; }

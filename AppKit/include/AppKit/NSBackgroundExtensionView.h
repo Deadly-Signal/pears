@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+
+#import <AppKit/NSView.h>
+#import <Foundation/NSObject.h>
+
+// NSBackgroundExtensionView is new in macOS 26 (Tahoe). It renders an
+// extended background that can reach beyond its frame edges and can place
+// its content view automatically inside the background. This clean-room
+// reimplementation mirrors the Tahoe class surface and preserves the Tahoe
+// ivar order and offsets (0x218 onward).
+@interface NSBackgroundExtensionView : NSView {
+@private
+    // Tahoe stores a 32-byte observation token region; the observed layout
+    // places the next ivar at 0x238, so this must occupy 32 bytes.
+    struct PearsBackgroundObservationToken {
+        id object;
+        void *reserved[3];
+    } observationToken;                    // 0x218
+    NSView *contentView;                   // 0x238
+    signed char _disableBlurEffects;       // 0x240
+    signed char automaticallyPlacesContentView; // 0x241
+    NSView *effectsView;                   // 0x248
+}
+- (instancetype)initWithFrame:(NSRect)frame;
+
+// Public macOS 26 surface.
+@property (nonatomic) signed char disableBlurEffects;
+@property (nonatomic) signed char automaticallyPlacesContentView;
+// Tahoe exposes disableAutomaticLayout as the inverse of
+// automaticallyPlacesContentView.
+@property (nonatomic) signed char disableAutomaticLayout;
+@property (nonatomic, copy) id observationToken;
+@property (nonatomic, retain) NSView *contentView;
+
+- (void)updateEffectsView;
+@end

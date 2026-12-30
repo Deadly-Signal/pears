@@ -23,6 +23,22 @@ int main(void)
         ![cell.stringValue isEqualToString:@"Updated"]) {
         return 1;
     }
+    cell.objectValue = @42;
+    if (cell.intValue != 42 || cell.integerValue != 42 ||
+        cell.floatValue != 42.0f || cell.doubleValue != 42.0) {
+        return 1;
+    }
+    [cell setIntegerValue:123];
+    if (![cell.stringValue isEqualToString:@"123"] ||
+        cell.integerValue != 123) {
+        return 1;
+    }
+    [cell setDoubleValue:2.5];
+    if (cell.doubleValue != 2.5 || cell.floatValue != 2.5f) return 1;
+    [cell setIntValue:-7];
+    if (cell.intValue != -7 || ![cell.stringValue isEqualToString:@"-7"]) {
+        return 1;
+    }
 
     if (cell.state != 0 || cell.isHighlighted || cell.controlView != nil) {
         return 1;

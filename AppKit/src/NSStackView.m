@@ -101,22 +101,31 @@ static NSMapTable *PearsStackVisibilityPriorityMap(NSStackView *stack,
 - (NSUserInterfaceLayoutOrientation)orientation { return _orientation; }
 - (void)setOrientation:(NSUserInterfaceLayoutOrientation)value
 {
-    if (value == NSUserInterfaceLayoutOrientationHorizontal ||
-        value == NSUserInterfaceLayoutOrientationVertical) {
-        _orientation = value;
-        [self pearsLayoutArrangedSubviews];
-    }
+    if ((value != NSUserInterfaceLayoutOrientationHorizontal &&
+         value != NSUserInterfaceLayoutOrientationVertical) ||
+        _orientation == value)
+        return;
+    _orientation = value;
+    [self setNeedsLayout:YES];
+    [self pearsLayoutArrangedSubviews];
 }
 - (NSLayoutAttribute)alignment { return _alignment; }
 - (void)setAlignment:(NSLayoutAttribute)value
 {
+    if (_alignment == value)
+        return;
     _alignment = value;
+    [self setNeedsLayout:YES];
     [self pearsLayoutArrangedSubviews];
 }
 - (NSEdgeInsets)edgeInsets { return _edgeInsets; }
 - (void)setEdgeInsets:(NSEdgeInsets)value
 {
+    if (_edgeInsets.top == value.top && _edgeInsets.left == value.left &&
+        _edgeInsets.bottom == value.bottom && _edgeInsets.right == value.right)
+        return;
     _edgeInsets = value;
+    [self setNeedsLayout:YES];
     [self pearsLayoutArrangedSubviews];
 }
 - (NSStackViewDistribution)distribution
@@ -127,16 +136,22 @@ static NSMapTable *PearsStackVisibilityPriorityMap(NSStackView *stack,
 - (void)setDistribution:(NSStackViewDistribution)value
 {
     if (value >= NSStackViewDistributionGravityAreas &&
-        value <= NSStackViewDistributionEqualCentering) {
+        value <= NSStackViewDistributionEqualCentering &&
+        value != self.distribution) {
         objc_setAssociatedObject(self, &PearsStackDistributionKey, @(value),
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [self setNeedsLayout:YES];
         [self pearsLayoutArrangedSubviews];
     }
 }
 - (double)spacing { return _spacing; }
 - (void)setSpacing:(double)value
 {
-    _spacing = isfinite(value) ? value : 0.0;
+    double spacing = isfinite(value) ? value : 0.0;
+    if (_spacing == spacing)
+        return;
+    _spacing = spacing;
+    [self setNeedsLayout:YES];
     [self pearsLayoutArrangedSubviews];
 }
 - (void)setCustomSpacing:(double)value afterView:(NSView *)view

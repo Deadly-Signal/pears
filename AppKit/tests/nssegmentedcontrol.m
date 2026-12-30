@@ -49,6 +49,25 @@ int main(void)
         return 8;
     if (![control isEnabledForSegment:0])
         return 3;
+    [control setAlignment:3 forSegment:0];
+    [control setImageScaling:2 forSegment:0];
+    [control setShowsMenuIndicator:YES forSegment:0];
+    NSMutableString *accessibilityLabel =
+        [NSMutableString stringWithString:@"List segment"];
+    NSMutableArray *inputLabels =
+        [NSMutableArray arrayWithObject:@"Browse lists"];
+    [control setAccessibilityIdentifier:@"list-segment" forSegment:0];
+    [control setAccessibilityLabel:accessibilityLabel forSegment:0];
+    [control setAccessibilityUserInputLabels:inputLabels forSegment:0];
+    [accessibilityLabel appendString:@" changed"];
+    [inputLabels addObject:@"changed"];
+    if ([control alignmentForSegment:0] != 3 ||
+        [control imageScalingForSegment:0] != 2 ||
+        ![control showsMenuIndicatorForSegment:0] ||
+        [control alignmentForSegment:-1] != 0 ||
+        [control imageScalingForSegment:2] != 0 ||
+        [control showsMenuIndicatorForSegment:2])
+        return 13;
 
     // Resizing removes truncated segment state, clears a truncated selection,
     // and creates clean defaults when the control grows again.

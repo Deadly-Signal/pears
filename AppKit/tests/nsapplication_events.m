@@ -22,6 +22,11 @@
 - (void)pearsWindowDidClose:(NSWindow *)window;
 @end
 
+@interface NSApplication (PearsOrderedWindowsFixture)
+@property (nonatomic, readonly, copy) NSArray *orderedWindows;
+- (NSArray *)makeWindowsPerform:(SEL)selector inOrder:(BOOL)order;
+@end
+
 @interface NSApplication (PearsLaunchFixture)
 - (void)setDelegate:(id)delegate;
 @end
@@ -92,6 +97,7 @@
 @property (nonatomic, weak) NSWindow *attachedSheet;
 @property (nonatomic) NSInteger deliveredEventCount;
 @property (nonatomic) NSEventType lastDeliveredEventType;
+- (id)windowProbeResult;
 - (BOOL)isVisible;
 - (BOOL)isSheet;
 - (BOOL)canBecomeKeyWindow;
@@ -105,6 +111,7 @@
 - (BOOL)isVisible { return self.visible; }
 - (BOOL)isSheet { return self.sheet; }
 - (BOOL)canBecomeKeyWindow { return YES; }
+- (id)windowProbeResult { return self.key ? self : nil; }
 - (void)makeKeyWindow
 {
     [self.application pearsWindowDidBecomeKey:(NSWindow *)self];
@@ -275,6 +282,14 @@ int main(void)
     [application pearsWindowDidBecomeKey:(NSWindow *)second];
     if (application.keyWindow != (NSWindow *)second || first.key || !second.key)
         return 7;
+    NSArray *ordered = application.orderedWindows;
+    if (ordered.count != 2 || ordered[0] != (NSWindow *)second ||
+        ordered[1] != (NSWindow *)first)
+        return 49;
+    NSArray *performed = [application makeWindowsPerform:@selector(windowProbeResult)
+                                                  inOrder:NO];
+    if (performed.count != 1 || performed[0] != (NSWindow *)second)
+        return 50;
     [application pearsWindowDidResignKey:(NSWindow *)second];
     if (application.keyWindow != (NSWindow *)first || !first.key || second.key)
         return 8;

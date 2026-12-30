@@ -275,4 +275,14 @@ typedef NSInteger NSTrackingRectTag;
 - (void)display;
 - (void)addSubview:(NSView *)view;
 - (void)removeFromSuperview;
+// View lifecycle and display hooks that subclasses override.
+- (void)layout;
+- (void)renewGState;
+- (void)viewDidChangeEffectiveAppearance;
+- (void)viewDidMoveToWindow;
+- (void)viewWillMoveToWindow:(NSWindow *)window;
+- (void)viewDidHide;
+- (void)viewDidUnhide;
+- (void)_windowChangedKeyState;
+- (void)_viewDidChangeEffectiveCornerRadii;
 @end

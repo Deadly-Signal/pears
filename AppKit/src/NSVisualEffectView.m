@@ -1,6 +1,18 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSVisualEffectView.h>
 
+@interface NSVisualEffectView (PearsMaterialChangePrivate)
+- (void)didChangeValueForKey:(NSString *)key;
+- (void)_updateWithinWindowBackdropLayerGroupName;
+- (void)_freeCachedMaskImages;
+- (void)_removeColorFillLayerIfNeeded;
+- (void)_removeMaterialLayerIfNeeded;
+- (void)_updateClearState;
+- (void)_updateColorFillLayer;
+- (void)_updateMaterialLayer;
+- (void)viewDidChangeEffectiveAppearance;
+@end
+
 @implementation NSVisualEffectView
 
 - (instancetype)initWithFrame:(NSRect)frame
@@ -20,8 +32,8 @@
     if (_material == value)
         return;
     _material = value;
-    // TODO: Discard cached material layers and invalidate preferred appearance.
-    [self setNeedsDisplay:YES];
+    [self _reactToMaterialChangeDiscardingMaterialLayers:YES
+        invalidatingPreferredAppearance:YES];
 }
 
 - (NSVisualEffectBlendingMode)blendingMode { return _blendingMode; }
@@ -30,7 +42,27 @@
     if (_blendingMode == value)
         return;
     _blendingMode = value;
-    // TODO: Invalidate material-layer and backdrop-group derivations.
+    [self didChangeValueForKey:@"effectiveWithinWindowBackdropGroupName"];
+    [self _updateWithinWindowBackdropLayerGroupName];
+    [self setNeedsDisplay:YES];
+}
+
+- (void)_reactToMaterialChangeDiscardingMaterialLayers:(BOOL)discardLayers
+    invalidatingPreferredAppearance:(BOOL)invalidateAppearance
+{
+    // The material determines both cached CoreUI inputs and generated mask/fill
+    // state. Drop all derived state before asking the view system to refresh.
+    _coreUIOptions = nil;
+    _coreUIMetadata = nil;
+    [self _freeCachedMaskImages];
+    [self _removeColorFillLayerIfNeeded];
+    if (discardLayers)
+        [self _removeMaterialLayerIfNeeded];
+    [self _updateClearState];
+    [self _updateColorFillLayer];
+    [self _updateMaterialLayer];
+    if (invalidateAppearance)
+        [self viewDidChangeEffectiveAppearance];
     [self setNeedsDisplay:YES];
 }
 

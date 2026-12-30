@@ -91,6 +91,14 @@
 - (void)setObjectValue:(id)value;
 - (NSString *)stringValue;
 - (void)setStringValue:(NSString *)value;
+- (int)intValue;
+- (void)setIntValue:(int)value;
+- (NSInteger)integerValue;
+- (void)setIntegerValue:(NSInteger)value;
+- (float)floatValue;
+- (void)setFloatValue:(float)value;
+- (double)doubleValue;
+- (void)setDoubleValue:(double)value;
 - (NSString *)title;
 - (void)setTitle:(NSString *)value;
 - (BOOL)isEnabled;

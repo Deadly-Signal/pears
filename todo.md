@@ -1317,3 +1317,13 @@
 - [x] Add NSAnimation curve formulas and NSBezierPath flattening
 - [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the rendering batch
 - [x] Update AppKit source LOC to 38,991
+- [x] Add NSSegmentedControl segment metadata and NSSlider tick-mark geometry
+- [x] Add NSPopUpButton autoenables sync, NSStackView setter invalidation, NSVisualEffectView material changes
+- [x] Add NSTextField editing gate, NSControl nil-target dispatch, NSCell numeric conversion
+- [x] Add NSMenuItem image accessors, NSApplication ordered windows, NSDraggingItem pasteboard init
+- [x] Add NSTabViewItem label invalidation
+- [x] Implement macOS 26 NSGlassEffectView, NSGlassEffectContainerView, NSBackgroundExtensionView
+- [x] Add NSView layout/renewGState/appearance and key-state lifecycle hooks
+- [x] Extend the ABI comparison set to 31 classes and 378 selector pairs
+- [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the glass batch
+- [x] Update AppKit source LOC to 40,027
