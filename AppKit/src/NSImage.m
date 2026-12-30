@@ -355,6 +355,30 @@ static PearsCGImageRepresentation *image_representation_for_draw(
     return adequate ?: largest;
 }
 
+static NSSize image_default_size_from_provider(id provider)
+{
+    if (provider == nil)
+        return NSZeroSize;
+    SEL defaultSizeSelector = @selector(defaultSize);
+    if (![provider isKindOfClass:[NSArray class]]) {
+        if (![provider respondsToSelector:defaultSizeSelector])
+            return NSZeroSize;
+        return ((NSSize (*)(id, SEL))objc_msgSend)(provider,
+                                                    defaultSizeSelector);
+    }
+
+    for (id representation in (NSArray *)provider) {
+        if (![representation respondsToSelector:defaultSizeSelector])
+            continue;
+        NSSize size = ((NSSize (*)(id, SEL))objc_msgSend)(
+            representation, defaultSizeSelector);
+        if (isfinite(size.width) && isfinite(size.height) &&
+            size.width > 0.0 && size.height > 0.0)
+            return size;
+    }
+    return NSZeroSize;
+}
+
 static NSSize image_representation_size_hint(NSDictionary *hints)
 {
     if (hints == nil)
@@ -563,17 +587,10 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
     // lazy so callers that assign a size later are not overridden by metadata.
     if (!_flags.sizeWasExplicitlySet &&
         (_size.width <= 0.0 || _size.height <= 0.0)) {
-        id provider = (id)_reps;
-        SEL defaultSizeSelector = @selector(defaultSize);
-        if (provider != nil && [provider respondsToSelector:defaultSizeSelector]) {
-            NSSize derived = ((NSSize (*)(id, SEL))objc_msgSend)(
-                provider, defaultSizeSelector);
-            if (isfinite(derived.width) && isfinite(derived.height) &&
-                derived.width > 0.0 && derived.height > 0.0)
-                _size = derived;
-            else
-                _size = NSZeroSize;
-        }
+        NSSize derived = image_default_size_from_provider((id)_reps);
+        _size = isfinite(derived.width) && isfinite(derived.height) &&
+                derived.width > 0.0 && derived.height > 0.0 ?
+            derived : NSZeroSize;
     }
     return _size;
 }
@@ -637,6 +654,10 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
         [updated addObject:existing];
     [updated addObject:representation];
     _reps = (id<NSImageRepProvider>)[updated copy];
+    _flags.dirtied = 1;
+    if (!_flags.sizeWasExplicitlySet)
+        _size = NSZeroSize;
+    (void)self.size;
 }
 
 - (void)removeRepresentation:(id)representation
@@ -661,6 +682,10 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
         _reps = (id<NSImageRepProvider>)updated[0];
     else
         _reps = (id<NSImageRepProvider>)[updated copy];
+    _flags.dirtied = 1;
+    if (!_flags.sizeWasExplicitlySet)
+        _size = NSZeroSize;
+    (void)self.size;
 }
 
 - (id)bestRepresentationForRect:(NSRect)rect

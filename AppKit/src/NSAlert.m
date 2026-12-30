@@ -457,7 +457,16 @@ static double PearsAlertButtonWidth(NSString *title)
                                                                       1000000.0, 12.0);
     double naturalTextWidth = fmax(naturalMessage.naturalWidth,
                                    naturalInformative.naturalWidth);
-    double textWidth = fmax(212.0, fmin(472.0, naturalTextWidth));
+    // Tahoe selects different constraint appearances by alert style. Preserve
+    // the shared measured-text baseline while giving informational alerts a
+    // compact column and critical alerts extra room for their more prominent
+    // presentation.
+    double minimumTextWidth = _alertStyle == NSInformationalAlertStyle ?
+        196.0 : 212.0;
+    double maximumTextWidth = _alertStyle == NSCriticalAlertStyle ?
+        520.0 : 472.0;
+    double textWidth = fmax(minimumTextWidth,
+                            fmin(maximumTextWidth, naturalTextWidth));
     PearsAlertTextMetrics messageMetrics = PearsAlertMeasureText(message,
                                                                   textWidth, 13.0);
     PearsAlertTextMetrics informativeMetrics = PearsAlertMeasureText(informative,

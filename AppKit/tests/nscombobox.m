@@ -8,6 +8,7 @@
     NSTextFieldDelegate>
 @property (nonatomic) NSInteger didChangeCount;
 @property (nonatomic) NSInteger isChangingCount;
+@property (nonatomic) NSUInteger stringValueIndex;
 @end
 @implementation ComboBoxFixtureSource
 - (NSInteger)numberOfItemsInComboBox:(id)comboBox { (void)comboBox; return 2; }
@@ -20,6 +21,12 @@
 {
     (void)comboBox;
     return [string isEqualToString:@"Al"] ? @"Alpha" : string;
+}
+- (NSUInteger)comboBox:(id)comboBox indexOfItemWithStringValue:(NSString *)value
+{
+    (void)comboBox;
+    (void)value;
+    return self.stringValueIndex;
 }
 - (void)comboBoxSelectionDidChange:(id)notification
 {
@@ -53,6 +60,13 @@ int main(void)
     box.delegate = source;
     box.usesDataSource = 1;
     box.completes = 1;
+    source.stringValueIndex = 1;
+    if ([box comboBoxCell:nil indexOfItemWithStringValue:@"Beta"] != 1 ||
+        [box comboBoxCell:nil indexOfItemWithStringValue:nil] != NSNotFound)
+        return 12;
+    source.stringValueIndex = NSNotFound;
+    if ([box comboBoxCell:nil indexOfItemWithStringValue:@"Beta"] != NSNotFound)
+        return 13;
     __block NSInteger didChangeNotifications = 0;
     __block NSInteger changingNotifications = 0;
     id didChangeObserver = [[NSNotificationCenter defaultCenter]
@@ -80,6 +94,10 @@ int main(void)
     box.usesDataSource = 0;
     [box removeAllItems];
     [box addItemsWithObjectValues:@[@"Alpine", @"Beta"]];
+    if ([box comboBoxCell:nil indexOfItemWithStringValue:@"Beta"] != 1 ||
+        [box comboBoxCell:nil indexOfItemWithStringValue:@"beta"] != NSNotFound ||
+        [box comboBoxCell:nil indexOfItemWithStringValue:nil] != NSNotFound)
+        return 14;
     if (![[box comboBox:nil completedString:@"al"] isEqual:@"Alpine"])
         return 5;
     [box addItemWithObjectValue:@"Albatross"];

@@ -7,6 +7,10 @@
 #import <Foundation/NSGeometry.h>
 #import <CoreGraphics/CGPath.h>
 
+@interface NSGlassEffectView ()
+- (void)_sizeContentViewToBounds;
+@end
+
 @implementation NSGlassEffectView
 
 // The `_path` property backs the Tahoe ivar `__path` (0x278); dynamic
@@ -45,11 +49,11 @@
 
 - (void)setCornerRadius:(double)radius
 {
+    if (!(radius > 0.0))
+        radius = 0.0;
     if (_actualCornerRadius == radius)
         return;
-    // Negative radii are clamped to zero, matching AppKit's validation of
-    // geometric values.
-    _actualCornerRadius = radius > 0.0 ? radius : 0.0;
+    _actualCornerRadius = radius;
     // TODO: Propagate the resolved corner radius to the effects layer and
     // intersect with any enclosing container's concentric radii.
     [self setNeedsDisplay:YES];
@@ -241,13 +245,37 @@
 - (void)layout
 {
     [super layout];
+    [self _sizeContentViewToBounds];
+    // TODO: Rebuild the material backing when CoreUI/window-server glass
+    // surfaces are available.
+}
+
+- (void)_sizeContentViewToBounds
+{
     if (_contentView != nil) {
         NSRect bounds = self.bounds;
-        _contentView.frame = NSMakeRect(0, 0, bounds.size.width,
+        _contentView.frame = NSMakeRect(bounds.origin.x, bounds.origin.y,
+                                        bounds.size.width,
                                         bounds.size.height);
     }
-    // TODO: Rebuild the material backing when CoreUI/window-server glass
-    // surfaces are available. Keep content geometry synchronized meanwhile.
+}
+
+- (void)setFrameSize:(NSSize)size
+{
+    [super setFrameSize:size];
+    [self _sizeContentViewToBounds];
+}
+
+- (void)setBounds:(NSRect)bounds
+{
+    [super setBounds:bounds];
+    [self _sizeContentViewToBounds];
+}
+
+- (void)setBoundsSize:(NSSize)size
+{
+    [super setBoundsSize:size];
+    [self _sizeContentViewToBounds];
 }
 
 - (void)renewGState

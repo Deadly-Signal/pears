@@ -26,6 +26,9 @@
 
 // Public macOS 26 surface.
 @property (nonatomic) signed char disableBlurEffects;
+// Tahoe's private safe-area clipping state is not part of the public
+// declaration; the class implementation owns this API for compatible clients.
+@property (nonatomic) signed char clipsToBoundsToSafeArea;
 @property (nonatomic) signed char automaticallyPlacesContentView;
 // Tahoe exposes disableAutomaticLayout as the inverse of
 // automaticallyPlacesContentView.

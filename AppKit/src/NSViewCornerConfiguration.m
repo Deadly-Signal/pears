@@ -2,6 +2,7 @@
 #import <AppKit/NSViewCornerConfiguration.h>
 #import <AppKit/NSView.h>
 #import <Foundation/NSGeometry.h>
+#import <float.h>
 #import <math.h>
 
 @implementation NSViewCornerRadii
@@ -26,6 +27,7 @@
     // optional minimum and resolve from the view hierarchy at draw time.
     double _fixedValue;
     double _concentricMinimum;
+    BOOL _capsule;
 }
 - (instancetype)initWithRadius:(double)radius
 {
@@ -33,6 +35,7 @@
     if (self) {
         _fixedValue = radius;
         _concentricMinimum = 0.0;
+        _capsule = NO;
     }
     return self;
 }
@@ -50,11 +53,22 @@
     radius->_concentricMinimum = minimum;
     return radius;
 }
+- (void)_setCapsuleMaximumRadius:(double)radius
+{
+    _fixedValue = isfinite(radius) ? fmax(0.0, radius) : DBL_MAX;
+    _capsule = YES;
+}
+- (double)_resolvedRadiusForHeight:(double)height
+{
+    if (!_capsule)
+        return _fixedValue;
+    return fmin(_fixedValue, fmax(0.0, height) * 0.5);
+}
 - (BOOL)_isDependentOnOwnGeometry
 {
     // Container-concentric radii resolve against the view's own geometry.
-    return _concentricMinimum >= 0.0 && _fixedValue == 0.0
-        && _concentricMinimum == 0.0;
+    return _capsule || (_concentricMinimum >= 0.0 && _fixedValue == 0.0
+        && _concentricMinimum == 0.0);
 }
 - (BOOL)_isDependentOnContainerCornerRadii { return NO; }
 - (double)_resolvedRadiusForView:(NSView *)view
@@ -101,13 +115,13 @@
 }
 + (instancetype)capsuleCornerConfiguration
 {
-    // TODO: Derive the capsule radius from the view's bounds height once
-    // the geometry hook is available to class factories.
-    return [self configurationWithRadius:[_NSCornerRadius fixedRadius:0.0]];
+    return [self capsuleCornerConfigurationWithMaximumRadius:DBL_MAX];
 }
 + (instancetype)capsuleCornerConfigurationWithMaximumRadius:(double)radius
 {
-    return [self configurationWithRadius:[_NSCornerRadius fixedRadius:radius]];
+    _NSCornerRadius *capsule = [_NSCornerRadius fixedRadius:radius];
+    [capsule _setCapsuleMaximumRadius:radius];
+    return [self configurationWithRadius:capsule];
 }
 - (instancetype)init
 {
@@ -147,10 +161,10 @@
     double topInset = fmax(0.0, NSMaxY(containerRect) - NSMaxY(rect));
     double bottomInset = fmax(0.0, NSMinY(rect) - NSMinY(containerRect));
     double values[4] = {
-        [_topLeftRadius _resolvedRadiusForView:nil corner:1],
-        [_topRightRadius _resolvedRadiusForView:nil corner:2],
-        [_bottomLeftRadius _resolvedRadiusForView:nil corner:4],
-        [_bottomRightRadius _resolvedRadiusForView:nil corner:8]
+        [_topLeftRadius _resolvedRadiusForHeight:rect.size.height],
+        [_topRightRadius _resolvedRadiusForHeight:rect.size.height],
+        [_bottomLeftRadius _resolvedRadiusForHeight:rect.size.height],
+        [_bottomRightRadius _resolvedRadiusForHeight:rect.size.height]
     };
     double containerValues[4] = {
         containerTL - fmax(leftInset, topInset),

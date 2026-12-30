@@ -4,6 +4,9 @@
 
 @interface NSBrowserCell (PearsBrowserCellTestSurface)
 - (NSImage *)_currentImageWithView:(id)view;
+- (NSImage *)_currentBranchImageWithView:(id)view;
+- (signed char)_branchImageEnabled;
+- (void)_setBranchImageEnabled:(signed char)enabled;
 @end
 
 int main(void)
@@ -37,5 +40,15 @@ int main(void)
     if ([cell _currentImageWithView:nil] != alternateImage) return 8;
     cell.alternateImage = nil;
     if ([cell _currentImageWithView:nil] != normalImage) return 9;
+
+    // Class-level branch artwork is absent in the minimal test environment;
+    // branch visibility still follows the cell's enablement and enabled flag.
+    if ([cell _currentBranchImageWithView:nil] != nil) return 10;
+    [cell _setBranchImageEnabled:NO];
+    if ([cell _branchImageEnabled] || [cell _currentBranchImageWithView:nil] != nil) return 11;
+    [cell _setBranchImageEnabled:YES];
+    if (![cell _branchImageEnabled] || [cell _currentBranchImageWithView:nil] != nil) return 12;
+    [cell setEnabled:NO];
+    if ([cell _currentBranchImageWithView:nil] != nil) return 13;
     return 0;
 }

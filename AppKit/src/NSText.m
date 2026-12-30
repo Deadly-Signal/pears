@@ -139,10 +139,33 @@ TEXT_BOOL_ACCESSORS(importsGraphics, setImportsGraphics, NSTextImportsGraphicsKe
 TEXT_BOOL_ACCESSORS(isFieldEditor, setFieldEditor, NSTextFieldEditorKey)
 TEXT_BOOL_ACCESSORS(usesFontPanel, setUsesFontPanel, NSTextUsesFontPanelKey)
 TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKey)
-TEXT_BOOL_ACCESSORS(isHorizontallyResizable, setHorizontallyResizable,
-    NSTextHorizontallyResizableKey)
-TEXT_BOOL_ACCESSORS(isVerticallyResizable, setVerticallyResizable,
-    NSTextVerticallyResizableKey)
+
+- (BOOL)isHorizontallyResizable
+{
+    return [((NSMutableDictionary *)_ivars)[NSTextHorizontallyResizableKey]
+        boolValue];
+}
+- (void)setHorizontallyResizable:(BOOL)value
+{
+    NSMutableDictionary *state = _ivars;
+    if (self.isHorizontallyResizable == value)
+        return;
+    state[NSTextHorizontallyResizableKey] = @(value);
+    [self setNeedsDisplay:YES];
+}
+- (BOOL)isVerticallyResizable
+{
+    return [((NSMutableDictionary *)_ivars)[NSTextVerticallyResizableKey]
+        boolValue];
+}
+- (void)setVerticallyResizable:(BOOL)value
+{
+    NSMutableDictionary *state = _ivars;
+    if (self.isVerticallyResizable == value)
+        return;
+    state[NSTextVerticallyResizableKey] = @(value);
+    [self setNeedsDisplay:YES];
+}
 
 - (NSColor *)backgroundColor { return ((NSMutableDictionary *)_ivars)[NSTextBackgroundColorKey]; }
 - (void)setBackgroundColor:(NSColor *)color
@@ -241,6 +264,17 @@ TEXT_BOOL_ACCESSORS(isVerticallyResizable, setVerticallyResizable,
 }
 - (void)setMaxSize:(NSSize)value
 {
+    value.width = MAX(0.0, value.width);
+    value.height = MAX(0.0, value.height);
+    NSSize minimum = self.minSize;
+    if (minimum.width > value.width)
+        minimum.width = value.width;
+    if (minimum.height > value.height)
+        minimum.height = value.height;
+    if (!NSEqualSizes(minimum, self.minSize))
+        [self setMinSize:minimum];
+    if (NSEqualSizes(self.maxSize, value))
+        return;
     ((NSMutableDictionary *)_ivars)[NSTextMaxSizeKey] = NSStringFromSize(value);
 }
 - (NSSize)minSize
@@ -250,6 +284,15 @@ TEXT_BOOL_ACCESSORS(isVerticallyResizable, setVerticallyResizable,
 }
 - (void)setMinSize:(NSSize)value
 {
+    value.width = MAX(0.0, value.width);
+    value.height = MAX(0.0, value.height);
+    NSSize maximum = self.maxSize;
+    if (maximum.width > 0.0 && value.width > maximum.width)
+        value.width = maximum.width;
+    if (maximum.height > 0.0 && value.height > maximum.height)
+        value.height = maximum.height;
+    if (NSEqualSizes(self.minSize, value))
+        return;
     ((NSMutableDictionary *)_ivars)[NSTextMinSizeKey] = NSStringFromSize(value);
 }
 

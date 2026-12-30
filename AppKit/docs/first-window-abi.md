@@ -2303,3 +2303,39 @@ dynamic appearance-aware NSColor system colors, NSImageView paste import
 (pending a TIFF decoder), NSMenu keyboard-layout keyCode translation, and the
 broader NSMatrix/NSDrawer/NSMenuView behavior surfaces beyond their initial
 slices.
+
+### Twelve-slice glass batch (2026-12-31)
+
+The latest exact artifact is
+`AppKit/build/abi-pass-glass-batch/AppKit.framework/Versions/C/AppKit`,
+SHA-256
+`ed0c4ca4ee138e9dc7ca4c5a2f3b33a33944e718c6a9b0798930cb05108a60c6`.
+The PureDarwin 26.5 cross-build completed for the framework and all fixtures
+with the cached UIFoundation version warnings only, all 13 host-window checks
+passed, and `AppKit/build-smoke.sh` passed.
+
+Against this exact target, the raw comparison remains 378/378 encodings and
+31/31 memory layouts (26 exact ivar types) in
+`temp/abi-pass-glass-raw/comparison.json`. Desktop import classification in
+`temp/abi-pass-glass-desktop.tsv` reports Finder 72 direct and 7 reexported
+names with 0 absent, and Dock 0 overlaps. Static evidence only; no VM was
+booted and fixtures were not guest-run.
+
+This pass addressed tracked TODOs across twelve classes: NSAlert style-aware
+text-column sizing; NSBrowser titled/separatesColumns setters with visible
+column validation; NSDraggingItem Tahoe-matched dealloc teardown; NSText
+size-bound normalization and idempotent resize setters; NSComboBox
+indexOfItemWithStringValue hardening; NSLevelIndicator tick-value
+delegation with midpoint fallback; NSImage representation-provider sizes
+with derived-size refresh; NSView cornerRadius state with selective
+descendant invalidation; NSViewCornerConfiguration bounds-height capsule
+radii; NSBackgroundExtensionView clipsToBoundsToSafeArea state;
+NSBrowserCell _currentBranchImageWithView: selection; and NSGlassEffectView
+immediate content-view synchronization on frame and bounds changes.
+
+Remaining gaps include rendered-pixel parity for the new drawing paths, glass
+material rendering (CoreUI/vibrancy), live desktop/first-window acceptance,
+dynamic appearance-aware NSColor system colors, NSImageView paste import
+(pending a TIFF decoder), NSMenu keyboard-layout keyCode translation, and the
+broader NSMatrix/NSDrawer/NSMenuView behavior surfaces beyond their initial
+slices.

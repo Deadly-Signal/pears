@@ -19,6 +19,9 @@
 - (void)pearsDispatchTrackingEvent:(NSEvent *)event;
 - (void)pearsExitTrackingRects;
 @end
+@interface NSView (PearsCornerFixture)
+- (void)_setObservingEffectiveCornerConfiguration:(BOOL)observing;
+@end
 
 @interface DisplayProbeView : NSView {
     NSRect _lastDirtyRect;
@@ -96,6 +99,18 @@ int main(void)
     [view setNeedsDisplayInRect:NSMakeRect(0, 0, 0, 10)];
     if (view.needsDisplay)
         return 1;
+    if (view.cornerRadius != 0.0)
+        return 1;
+    view.cornerRadius = 8.5;
+    if (view.cornerRadius != 8.5 || !view.needsDisplay)
+        return 1;
+    [view setNeedsDisplay:NO];
+    view.cornerRadius = NAN;
+    if (view.cornerRadius != 8.5 || view.needsDisplay)
+        return 1;
+    view.cornerRadius = 8.5;
+    if (view.needsDisplay)
+        return 1;
     [view display];
     NSRect dirty = view.lastDirtyRect;
     if (view.drawCount != 2 || dirty.origin.x != 0 || dirty.origin.y != 0 ||
@@ -151,6 +166,16 @@ int main(void)
     DisplayProbeView *child = [[DisplayProbeView alloc]
         initWithFrame:NSMakeRect(0, 0, 20, 20)];
     [parent addSubview:child];
+    NSView *cornerDependent = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 5, 5)];
+    NSView *cornerIndependent = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 5, 5)];
+    [parent addSubview:cornerDependent];
+    [parent addSubview:cornerIndependent];
+    [cornerDependent _setObservingEffectiveCornerConfiguration:YES];
+    [cornerDependent setNeedsDisplay:NO];
+    [cornerIndependent setNeedsDisplay:NO];
+    [parent _viewDidChangeEffectiveCornerRadii];
+    if (!cornerDependent.needsDisplay || cornerIndependent.needsDisplay)
+        return 1;
     parent.hidden = YES;
     if (!child.isHiddenOrHasHiddenAncestor || [parent hitTest:NSMakePoint(2, 2)] != nil ||
         parent.hiddenCount != 1 || child.needsDisplay == NO)

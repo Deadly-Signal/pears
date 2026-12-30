@@ -61,11 +61,18 @@ int main(void)
     browser.titled = NO;
     browser.hasHorizontalScroller = NO;
     browser.reusesColumns = NO;
+    browser.separatesColumns = YES;
     if (browser.minColumnWidth != 101.0 || browser.rowHeight != 22.5 ||
         !browser.allowsMultipleSelection || !browser.allowsEmptySelection ||
         browser.titleHeight != 0.0 || browser.hasHorizontalScroller ||
-        browser.reusesColumns || browser.selectedCells.count != 0)
+        browser.reusesColumns || !browser.separatesColumns ||
+        browser.selectedCells.count != 0)
         return 3;
+    browser.separatesColumns = NO;
+    browser.titled = YES;
+    if (browser.separatesColumns || !browser.isTitled ||
+        browser.titleHeight != 18.0)
+        return 23;
     browser.selectionIndexPaths = @[];
     BrowserDelegate *delegate = [[BrowserDelegate alloc] init];
     delegate.notifiedRow = -1;

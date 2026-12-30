@@ -33,6 +33,7 @@ int main(void)
 
     // Defaults: blur enabled, automatic content placement on.
     assert(background.disableBlurEffects == 0);
+    assert(background.clipsToBoundsToSafeArea == 0);
     assert(background.automaticallyPlacesContentView == 1);
     assert(background.disableAutomaticLayout == 0);
     assert(background.observationToken == nil);
@@ -48,6 +49,16 @@ int main(void)
     // Blur disable toggles independently.
     background.disableBlurEffects = 1;
     assert(background.disableBlurEffects == 1);
+    background.disableBlurEffects = -7;
+    assert(background.disableBlurEffects == 1);
+    background.disableBlurEffects = 0;
+
+    // Safe-area clipping state is normalized and invalidates layout/display
+    // through the same view-facing state transition.
+    background.clipsToBoundsToSafeArea = -1;
+    assert(background.clipsToBoundsToSafeArea == 1);
+    background.clipsToBoundsToSafeArea = 0;
+    assert(background.clipsToBoundsToSafeArea == 0);
 
     // Observation tokens are strongly retained and replaceable.
     NSObject *token = [[NSObject alloc] init];
@@ -107,6 +118,10 @@ int main(void)
     [background layout];
     assert(measured.frame.origin.x == 0 && measured.frame.origin.y == 0);
     assert(measured.frame.size.width == 220 && measured.frame.size.height == 90);
+
+    // Boolean-like controls accept any nonzero value as true.
+    background.automaticallyPlacesContentView = -1;
+    assert(background.automaticallyPlacesContentView == 1);
 
     return 0;
 }

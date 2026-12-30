@@ -251,13 +251,22 @@ static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
 - (NSUInteger)comboBoxCell:(id)cell indexOfItemWithStringValue:(NSString *)value
 {
     (void)cell;
+    if (![value isKindOfClass:[NSString class]])
+        return NSNotFound;
+
     id source = self.dataSource;
     if (self.usesDataSource &&
-        [source respondsToSelector:@selector(comboBox:indexOfItemWithStringValue:)])
-        return [source comboBox:self indexOfItemWithStringValue:value];
-    for (NSInteger index = 0; index < self.numberOfItems; index++)
-        if ([[self itemObjectValueAtIndex:index] isEqual:value])
+        [source respondsToSelector:@selector(comboBox:indexOfItemWithStringValue:)]) {
+        NSUInteger index = [source comboBox:self indexOfItemWithStringValue:value];
+        return index < (NSUInteger)self.numberOfItems ? index : NSNotFound;
+    }
+
+    NSInteger itemCount = self.numberOfItems;
+    for (NSInteger index = 0; index < itemCount; index++) {
+        id item = [self itemObjectValueAtIndex:index];
+        if ([item isKindOfClass:[NSString class]] && [item isEqualToString:value])
             return (NSUInteger)index;
+    }
     return NSNotFound;
 }
 

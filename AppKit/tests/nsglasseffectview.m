@@ -90,9 +90,17 @@ int main(void)
 
     // Layout keeps the content view filling the bounds.
     glass.frame = NSMakeRect(0, 0, 200, 80);
-    [glass layout];
+    // Geometry mutations pin content immediately, without waiting for layout.
     assert(replacement.frame.size.width == 200 &&
            replacement.frame.size.height == 80);
+    [glass setBounds:NSMakeRect(3, 4, 180, 70)];
+    assert(replacement.frame.origin.x == 3 && replacement.frame.origin.y == 4);
+    assert(replacement.frame.size.width == 180 &&
+           replacement.frame.size.height == 70);
+    [glass layout];
+    assert(replacement.frame.origin.x == 3 && replacement.frame.origin.y == 4);
+    assert(replacement.frame.size.width == 180 &&
+           replacement.frame.size.height == 70);
 
     // Container: spacing clamps and content lifecycle matches the surface.
     NSGlassEffectContainerView *container =

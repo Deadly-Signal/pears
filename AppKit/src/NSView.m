@@ -1011,6 +1011,36 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     [self setNeedsDisplay:YES];
 }
 
+- (double)cornerRadius
+{
+    return _cornerRadius;
+}
+
+- (void)setCornerRadius:(double)radius
+{
+    [self _setCornerRadius:radius];
+}
+
+- (void)_setCornerRadius:(double)radius
+{
+    if (!isfinite(radius))
+        return;
+    if (_cornerRadius == radius)
+        return;
+
+    _cornerRadius = radius;
+    // The backing layer's corner shape and Tahoe's constraint-based corner
+    // guides must be updated by their full subsystems when those are available.
+    [self setNeedsDisplay:YES];
+    [self _viewDidChangeEffectiveCornerRadii];
+    // TODO: Update backing-layer corner constraints and window-server state.
+}
+
+- (void)_setObservingEffectiveCornerConfiguration:(BOOL)observing
+{
+    _isObservingEffectiveCornerConfiguration = observing;
+}
+
 - (void)_windowChangedKeyState
 {
     // TODO: Refresh appearance-dependent state from the window key state.
@@ -1018,7 +1048,18 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
 
 - (void)_viewDidChangeEffectiveCornerRadii
 {
-    // TODO: Propagate effective corner radii to material layers.
+    // Corner configuration may depend on a container's radius. Notify only
+    // descendants which opted into that relationship; independent branches
+    // are left untouched. The flag matches Tahoe's existing ivar slot.
+    NSArray<NSView *> *children = [self.subviews copy];
+    for (NSView *child in children) {
+        if (child->_isObservingEffectiveCornerConfiguration) {
+            [child setNeedsDisplay:YES];
+            [child _viewDidChangeEffectiveCornerRadii];
+        }
+    }
+    // TODO: Resolve NSViewCornerConfiguration values and propagate radii to
+    // material/backing layers once CoreUI and layer-tree support are present.
 }
 
 @end

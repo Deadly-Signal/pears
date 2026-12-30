@@ -48,6 +48,25 @@ int main(void)
     text.baseWritingDirection = 2;
     if (text.baseWritingDirection != 2)
         return 16;
+    text.maxSize = NSMakeSize(-1.0, 120.0);
+    if (!NSEqualSizes(text.maxSize, NSMakeSize(0.0, 120.0)))
+        return 18;
+    text.minSize = NSMakeSize(40.0, 60.0);
+    text.maxSize = NSMakeSize(30.0, 50.0);
+    if (!NSEqualSizes(text.minSize, NSMakeSize(30.0, 50.0)) ||
+        !NSEqualSizes(text.maxSize, NSMakeSize(30.0, 50.0)))
+        return 19;
+    text.minSize = NSMakeSize(80.0, 90.0);
+    if (!NSEqualSizes(text.minSize, NSMakeSize(30.0, 50.0)))
+        return 20;
+    text.horizontallyResizable = YES;
+    text.verticallyResizable = YES;
+    if (!text.isHorizontallyResizable || !text.isVerticallyResizable)
+        return 21;
+    text.horizontallyResizable = YES;
+    text.verticallyResizable = NO;
+    if (!text.isHorizontallyResizable || text.isVerticallyResizable)
+        return 22;
     text.selectedRange = NSMakeRange(1, 3);
     text.editable = YES;
     if (![text.string isEqualToString:@"hello"] ||

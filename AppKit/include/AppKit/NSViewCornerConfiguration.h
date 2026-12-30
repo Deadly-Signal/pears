@@ -15,6 +15,8 @@
 @property (nonatomic, readonly) BOOL _isDependentOnContainerCornerRadii;
 - (double)_resolvedRadiusForView:(NSView *)view
                           corner:(unsigned long long)corner;
+- (double)_resolvedRadiusForHeight:(double)height;
+- (void)_setCapsuleMaximumRadius:(double)radius;
 @end
 
 // Resolved corner radii are ordered top-left, top-right, bottom-left,

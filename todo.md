@@ -1463,3 +1463,11 @@
 - [x] Add NSHelpManager mode notifications and NSMenu key-equivalent matching
 - [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the panels batch
 - [x] Update AppKit source LOC to 46,157
+- [x] Add NSAlert style sizing and NSBrowser titled/separatesColumns setters
+- [x] Add NSDraggingItem teardown and NSText size-bound setters
+- [x] Add NSComboBox index hardening and NSLevelIndicator tick delegation
+- [x] Add NSImage representation sizes and NSView cornerRadius state
+- [x] Add NSViewCornerConfiguration capsules and NSBackgroundExtensionView clipping
+- [x] Add NSBrowserCell branch images and NSGlassEffectView content sync
+- [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the glass batch
+- [x] Update AppKit source LOC to 46,406

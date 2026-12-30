@@ -98,6 +98,16 @@ int main(void)
         wrappedTextWindow != nil &&
         wrappedTextWindow.frame.size.width >= shortTextWindow.frame.size.width &&
         wrappedTextWindow.frame.size.height > shortTextWindow.frame.size.height;
+    NSAlert *informationalGeometryAlert = [[NSAlert alloc] init];
+    informationalGeometryAlert.alertStyle = NSInformationalAlertStyle;
+    NSWindow *informationalGeometryWindow = informationalGeometryAlert.window;
+    NSAlert *criticalGeometryAlert = [[NSAlert alloc] init];
+    criticalGeometryAlert.alertStyle = NSCriticalAlertStyle;
+    NSWindow *criticalGeometryWindow = criticalGeometryAlert.window;
+    BOOL alertStylesSelectDistinctTextColumnWidths =
+        informationalGeometryWindow != nil && criticalGeometryWindow != nil &&
+        criticalGeometryWindow.contentView.frame.size.width >
+            informationalGeometryWindow.contentView.frame.size.width;
     NSAlert *buttonGeometryAlert = [[NSAlert alloc] init];
     NSButton *shortButton = [buttonGeometryAlert addButtonWithTitle:@"OK"];
     NSButton *longButton = [buttonGeometryAlert
@@ -280,7 +290,8 @@ int main(void)
              suppressionStateToggled && criticalDefaultUsesAvailableResources &&
             hiddenSuppressionButtonWasRetained &&
             suppressionStateSurvivedVisibilityChange &&
-              textLayoutUsesMeasuredWrapping && reentrantSheetCanFinish &&
+               textLayoutUsesMeasuredWrapping && reentrantSheetCanFinish &&
+               alertStylesSelectDistinctTextColumnWidths &&
               buttonsUseMeasuredWidthAndTrailingPlacement &&
                 panelTracksRecomputedContent &&
               identicalAccessoryDidNotRelayout && replacementAccessoryWasInstalled &&

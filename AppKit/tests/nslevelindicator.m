@@ -21,6 +21,19 @@
 }
 @end
 
+@interface NSLevelIndicatorCellForValueTest : NSCell
+@property double returnedValue;
+@property long long receivedIndex;
+@end
+
+@implementation NSLevelIndicatorCellForValueTest
+- (double)tickMarkValueAtIndex:(long long)index
+{
+    self.receivedIndex = index;
+    return self.returnedValue;
+}
+@end
+
 @interface NSLevelIndicatorCellForTieredTest : NSCell
 @property signed char drawsTieredCapacityLevels;
 @property unsigned long long levelIndicatorStyle;
@@ -56,6 +69,13 @@ int main(void)
     assert(NSEqualRects([indicator rectOfTickMarkAtIndex:3],
                         NSMakeRect(7, 3, 2, 5)));
     assert(geometryCell.receivedIndex == 3);
+    NSLevelIndicatorCellForValueTest *valueCell =
+        [[NSLevelIndicatorCellForValueTest alloc] init];
+    valueCell.returnedValue = 42.5;
+    ((void (*)(id, SEL, id))objc_msgSend)(
+        indicator, sel_registerName("setCell:"), valueCell);
+    assert([indicator tickMarkValueAtIndex:77] == 42.5);
+    assert(valueCell.receivedIndex == 77);
     NSLevelIndicatorCellForTieredTest *tieredCell =
         [[NSLevelIndicatorCellForTieredTest alloc] init];
     ((void (*)(id, SEL, id))objc_msgSend)(
@@ -151,6 +171,8 @@ int main(void)
     assert([indicator tickMarkValueAtIndex:4] == 8.0);
     assert(isnan([indicator tickMarkValueAtIndex:-1]));
     assert(isnan([indicator tickMarkValueAtIndex:5]));
+    indicator.numberOfTickMarks = 1;
+    assert([indicator tickMarkValueAtIndex:0] == 3.0);
     indicator.numberOfTickMarks = -3;
     assert(indicator.numberOfTickMarks == 0);
     assert(indicator.numberOfMajorTickMarks == 0);

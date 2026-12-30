@@ -155,6 +155,19 @@ static char PearsBrowserHighlightedBranchImageKey;
     _branchImageEnabled = enabled != 0;
 }
 
+- (NSImage *)_currentBranchImageWithView:(id)view
+{
+    (void)view;
+    if (![self isEnabled] || ![self _branchImageEnabled]) {
+        return nil;
+    }
+
+    // Tahoe's branch-image selector is state-sensitive; highlighted rows use
+    // the highlighted class image while ordinary rows use the standard one.
+    return self.isHighlighted ? [[self class] highlightedBranchImage]
+                              : [[self class] branchImage];
+}
+
 // TODO: Implement Tahoe's browser-specific drawing, hit-testing, and geometry
 // after the NSBrowser view surface is available.
 

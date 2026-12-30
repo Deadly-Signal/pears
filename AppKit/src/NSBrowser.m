@@ -81,9 +81,25 @@ static NSString * const NSBrowserAutohidesScrollerKey = @"autohidesScroller";
     ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserAutohidesScrollerKey] = @(value);
 }
 - (BOOL)separatesColumns { return _brflags.separateColumns; }
-- (void)setSeparatesColumns:(BOOL)value { _brflags.separateColumns = value != NO; }
+- (void)setSeparatesColumns:(BOOL)value
+{
+    BOOL separates = value != NO;
+    if (_brflags.separateColumns == separates)
+        return;
+    _brflags.separateColumns = separates;
+    [self validateVisibleColumns];
+    [self setNeedsDisplay:YES];
+}
 - (BOOL)isTitled { return _brflags.isTitled; }
-- (void)setTitled:(BOOL)value { _brflags.isTitled = value != NO; }
+- (void)setTitled:(BOOL)value
+{
+    BOOL titled = value != NO;
+    if (_brflags.isTitled == titled)
+        return;
+    _brflags.isTitled = titled;
+    [self validateVisibleColumns];
+    [self setNeedsDisplay:YES];
+}
 
 - (double)minColumnWidth { return _minColumnWidth; }
 - (void)setMinColumnWidth:(double)value

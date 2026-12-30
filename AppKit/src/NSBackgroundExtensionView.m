@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSBackgroundExtensionView.h>
 #import <Foundation/NSGeometry.h>
+#import <Foundation/NSNumber.h>
+#import <objc/runtime.h>
+
+static const void *PearsBackgroundClipsToSafeAreaKey =
+    &PearsBackgroundClipsToSafeAreaKey;
 
 static BOOL PearsBackgroundSizeIsUsable(double value)
 {
@@ -29,10 +34,28 @@ static BOOL PearsBackgroundSizeIsUsable(double value)
 - (signed char)disableBlurEffects { return _disableBlurEffects; }
 - (void)setDisableBlurEffects:(signed char)effects
 {
+    effects = effects ? 1 : 0;
     if (_disableBlurEffects == effects)
         return;
     _disableBlurEffects = effects;
     [self updateEffectsView];
+    [self setNeedsDisplay:YES];
+}
+
+- (signed char)clipsToBoundsToSafeArea
+{
+    return [objc_getAssociatedObject(self, PearsBackgroundClipsToSafeAreaKey)
+                boolValue] ? 1 : 0;
+}
+
+- (void)setClipsToBoundsToSafeArea:(signed char)clips
+{
+    clips = clips ? 1 : 0;
+    if (self.clipsToBoundsToSafeArea == clips)
+        return;
+    objc_setAssociatedObject(self, PearsBackgroundClipsToSafeAreaKey,
+                             @(clips), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }
 
@@ -42,6 +65,7 @@ static BOOL PearsBackgroundSizeIsUsable(double value)
 }
 - (void)setAutomaticallyPlacesContentView:(signed char)places
 {
+    places = places ? 1 : 0;
     if (automaticallyPlacesContentView == places)
         return;
     automaticallyPlacesContentView = places;
@@ -114,6 +138,10 @@ static BOOL PearsBackgroundSizeIsUsable(double value)
     if (contentView != nil) {
         NSRect bounds = self.bounds;
         NSSize size = bounds.size;
+        if (!automaticallyPlacesContentView) {
+            contentView.frame = bounds;
+            return;
+        }
         if (automaticallyPlacesContentView) {
             NSSize intrinsicSize = [contentView intrinsicContentSize];
             // Resolve each axis independently: NSView permits an intrinsic

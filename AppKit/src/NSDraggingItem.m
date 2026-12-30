@@ -4,6 +4,16 @@
 
 @implementation NSDraggingItem
 
+- (void)dealloc
+{
+    // Match Tahoe's explicit ownership teardown for the pasteboard payload,
+    // local object, resolved image components, and copied provider block.
+    _item = nil;
+    _localObject = nil;
+    _components = nil;
+    _componentsProvider = nil;
+}
+
 - (instancetype)initWithPasteboardWriter:(id)writer
 {
     self = [super init];

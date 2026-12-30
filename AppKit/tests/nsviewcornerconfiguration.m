@@ -35,5 +35,26 @@ int main(void)
                                         bottomLeft:4.0 bottomRight:8.0];
     if (clamped.topLeft != 0.0 || clamped.topRight != 0.0)
         return 3;
+
+    NSViewCornerConfiguration *capsule =
+        [NSViewCornerConfiguration capsuleCornerConfiguration];
+    resolved = [capsule _resolvedCornerRadiiForSubviewRect:NSMakeRect(0, 0, 90, 24)
+                                             containerRect:NSMakeRect(0, 0, 90, 24)
+                                     containerCornerRadii:container
+                                                isFlipped:NO];
+    if (resolved.topLeft != 12.0 || resolved.topRight != 12.0 ||
+        resolved.bottomLeft != 12.0 || resolved.bottomRight != 12.0)
+        return 4;
+    if (![capsule _isDependentOnOwnGeometry])
+        return 5;
+
+    capsule = [NSViewCornerConfiguration capsuleCornerConfigurationWithMaximumRadius:7.0];
+    resolved = [capsule _resolvedCornerRadiiForSubviewRect:NSMakeRect(0, 0, 90, 24)
+                                             containerRect:NSMakeRect(0, 0, 90, 24)
+                                     containerCornerRadii:container
+                                                isFlipped:NO];
+    if (resolved.topLeft != 7.0 || resolved.topRight != 7.0 ||
+        resolved.bottomLeft != 7.0 || resolved.bottomRight != 7.0)
+        return 6;
     return 0;
 }

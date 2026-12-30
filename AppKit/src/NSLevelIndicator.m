@@ -221,15 +221,20 @@ static void PearsSyncLevelIndicatorCell(NSLevelIndicator *indicator, id cell)
 
 - (double)tickMarkValueAtIndex:(long long)index
 {
+    id cell = ((id (*)(id, SEL))objc_msgSend)(self, sel_registerName("cell"));
+    SEL selector = @selector(tickMarkValueAtIndex:);
+    if (cell != nil && [cell respondsToSelector:selector]) {
+        return ((double (*)(id, SEL, long long))objc_msgSend)(
+            cell, selector, index);
+    }
+
     NSLevelIndicatorState *state = PearsLevelState(self);
     if (index < 0 || index >= state->numberOfTickMarks) return NAN;
-    if (state->numberOfTickMarks <= 1) return state->minimum;
+    if (state->numberOfTickMarks == 1) {
+        return (state->minimum + state->maximum) * 0.5;
+    }
     double fraction = (double)index / (double)(state->numberOfTickMarks - 1);
-    /*
-     * Weighted interpolation avoids overflowing (maximum - minimum) for a
-     * valid finite range spanning most of the double domain.
-     */
-    return state->minimum * (1.0 - fraction) + state->maximum * fraction;
+    return state->minimum + (state->maximum - state->minimum) * fraction;
 }
 
 - (NSRect)rectOfTickMarkAtIndex:(long long)index
