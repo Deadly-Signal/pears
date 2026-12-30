@@ -2,6 +2,7 @@
 // Focused NSButton title storage and presentation-state fixture.
 #import <AppKit/NSButton.h>
 #import <AppKit/NSEvent.h>
+#import <AppKit/NSSound.h>
 #import <Foundation/NSAttributedString.h>
 
 int main(void)
@@ -113,5 +114,12 @@ int main(void)
     button.keyEquivalent = nil;
     if (button.keyEquivalent.length != 0)
         return 17;
+    NSSound *sound = [[NSSound alloc] initWithData:[NSData data]];
+    button.sound = sound;
+    if (button.sound != sound)
+        return 31;
+    button.sound = nil;
+    if (button.sound != nil)
+        return 32;
     return 0;
 }

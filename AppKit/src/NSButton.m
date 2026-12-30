@@ -5,6 +5,7 @@
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSGraphicsContext.h>
 #import <AppKit/NSEvent.h>
+#import <AppKit/NSSound.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSAttributedString.h>
@@ -25,6 +26,7 @@ static char PearsButtonBorderedKey;
 static char PearsButtonTransparentKey;
 static char PearsButtonImageKey;
 static char PearsButtonAlternateImageKey;
+static char PearsButtonSoundKey;
 static char PearsButtonImagePositionKey;
 static char PearsButtonImageScalingKey;
 static char PearsButtonBezelStyleKey;
@@ -351,6 +353,9 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
         default:
             break;
     }
+    NSSound *sound = self.sound;
+    if (sound != nil)
+        (void)[sound play];
     [super performClick:sender];
     if (self.buttonType == NSButtonTypeMomentaryChange ||
         self.buttonType == NSButtonTypeMomentaryLight)
@@ -493,6 +498,17 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
     objc_setAssociatedObject(self, &PearsButtonAlternateImageKey, image,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];
+}
+
+- (NSSound *)sound
+{
+    return objc_getAssociatedObject(self, &PearsButtonSoundKey);
+}
+
+- (void)setSound:(NSSound *)sound
+{
+    objc_setAssociatedObject(self, &PearsButtonSoundKey, sound,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 - (NSCellImagePosition)imagePosition

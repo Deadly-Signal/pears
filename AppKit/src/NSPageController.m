@@ -24,6 +24,13 @@ static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
 
 @implementation NSPageController
 
+- (NSRect)_frameForRepresentedObject:(id)object defaultFrame:(NSRect)frame
+{
+    if (!_pcDelegateFlags.delegateRespondsToFrameForRepresentedObject)
+        return frame;
+    return [_delegate pageController:self frameForRepresentedObject:object];
+}
+
 - (instancetype)init
 {
     self = [super init];
@@ -188,8 +195,15 @@ static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
     if (oldView.superview == _contentView)
         [oldView removeFromSuperview];
     _selectedViewController = controller;
-    if (_selectedViewController != nil && _contentView != nil)
-        [_contentView addSubview:_selectedViewController.view];
+    if (_selectedViewController != nil && _contentView != nil) {
+        NSView *selectedView = _selectedViewController.view;
+        id object = _selectedIndex >= 0 &&
+            (unsigned long long)_selectedIndex < _arrangedObjects.count
+                ? _arrangedObjects[(NSUInteger)_selectedIndex] : nil;
+        selectedView.frame = [self _frameForRepresentedObject:object
+            defaultFrame:_contentView.bounds];
+        [_contentView addSubview:selectedView];
+    }
 }
 
 - (NSView *)contentView { return _contentView; }
@@ -202,8 +216,14 @@ static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
     if (selected.superview == _contentView)
         [selected removeFromSuperview];
     _contentView = view;
-    if (selected != nil && view != nil)
+    if (selected != nil && view != nil) {
+        selected.frame = [self _frameForRepresentedObject:
+            (_selectedIndex >= 0 &&
+                (unsigned long long)_selectedIndex < _arrangedObjects.count
+                    ? _arrangedObjects[(NSUInteger)_selectedIndex] : nil)
+            defaultFrame:view.bounds];
         [view addSubview:selected];
+    }
 }
 
 - (NSString *)currentIdentifier { return _currentIdentifier; }

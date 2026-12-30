@@ -53,6 +53,29 @@ static void PearsGlassUpdateContentFrame(NSGlassEffectContainerView *container)
         contentView.frame = contentFrame;
 }
 
+static NSRect PearsGlassMemberBounds(NSView *container)
+{
+    NSRect memberBounds = NSZeroRect;
+    BOOL hasMember = NO;
+
+    for (NSView *subview in container.subviews) {
+        // The content host is only a grouping boundary. Include its children
+        // as members, rather than expanding the union to the host's full frame.
+        NSArray<NSView *> *members = subview == [(NSGlassEffectContainerView *)container contentView]
+            ? subview.subviews : @[ subview ];
+        for (NSView *member in members) {
+            NSRect frame = [container convertRect:member.bounds fromView:member];
+            if (!hasMember) {
+                memberBounds = frame;
+                hasMember = YES;
+            } else {
+                memberBounds = NSUnionRect(memberBounds, frame);
+            }
+        }
+    }
+    return memberBounds;
+}
+
 @implementation NSGlassEffectContainerView
 
 - (instancetype)initWithFrame:(NSRect)frame
@@ -120,6 +143,11 @@ static void PearsGlassUpdateContentFrame(NSGlassEffectContainerView *container)
     PearsGlassUpdateContentFrame(self);
     PearsGlassApplyBlendingToMembers(self);
     PearsGlassRefreshMembers(self);
+    // Invalidate only the region occupied by members. Surface rebuilding
+    // remains TODO until the CoreUI/window-server effects surface exists.
+    NSRect memberBounds = PearsGlassMemberBounds(self);
+    if (memberBounds.size.width > 0.0 && memberBounds.size.height > 0.0)
+        [self setNeedsDisplayInRect:memberBounds];
     // TODO: Rebuild Tahoe's shared effects view and member constraints when
     // CoreUI material and Auto Layout activation are available.
 }

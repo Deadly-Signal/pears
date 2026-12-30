@@ -15,6 +15,7 @@
     NSUInteger didSelect;
     BOOL replaceModelDuringWillSelect;
     BOOL returnControllerWithoutView;
+    NSRect requestedFrame;
     id lastObject;
     NSViewController *lastController;
 }
@@ -60,6 +61,12 @@
     (void)controller;
     return [object description];
 }
+- (NSRect)pageController:(id)controller frameForRepresentedObject:(id)object
+{
+    (void)controller;
+    (void)object;
+    return requestedFrame;
+}
 - (NSViewController *)pageController:(id)controller
     viewControllerForIdentifier:(NSString *)identifier
 {
@@ -91,6 +98,7 @@ int main(void)
 {
     NSPageController *pages = [[NSPageController alloc] init];
     PageControllerDelegate *delegate = [[PageControllerDelegate alloc] init];
+    delegate->requestedFrame = NSMakeRect(3, 4, 50, 60);
     pages.delegate = delegate;
     NSArray *objects = [NSArray arrayWithObjects:@"first", @"second",
         @"third", nil];
@@ -102,6 +110,14 @@ int main(void)
         delegate->willSelect != 1 || delegate->didSelect != 1 ||
         delegate->lastObject != objects[0])
         return 7;
+    if (!NSEqualRects(pages.selectedViewController.view.frame,
+        delegate->requestedFrame))
+        return 25;
+    pages.delegate = delegate;
+    pages.contentView = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 90, 80)];
+    if (!NSEqualRects(pages.selectedViewController.view.frame,
+        delegate->requestedFrame))
+        return 26;
     [pages navigateForward:nil];
     if (pages.selectedIndex != 1 || pages.selectedViewController == nil ||
         ![pages.currentIdentifier isEqual:@"second"] ||

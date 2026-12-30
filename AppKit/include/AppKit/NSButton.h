@@ -7,6 +7,7 @@
 
 @class NSImage;
 @class NSAttributedString;
+@class NSSound;
 @class NSSymbolContentTransition;
 @class NSSymbolEffectOptions;
 
@@ -103,6 +104,7 @@ enum {
 @property (nonatomic) NSBezelStyle bezelStyle;
 @property (nonatomic, strong) NSImage *image;
 @property (nonatomic, strong) NSImage *alternateImage;
+@property (nonatomic, strong) NSSound *sound;
 @property (nonatomic) NSCellImagePosition imagePosition;
 @property (nonatomic) NSImageScaling imageScaling;
 @property (nonatomic, copy) NSString *keyEquivalent;

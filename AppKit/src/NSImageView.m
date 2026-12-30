@@ -176,6 +176,21 @@ static NSRect PearsImageViewDestinationRect(NSRect bounds, NSSize imageSize,
     return destination;
 }
 
+static double PearsImageViewFrameInset(NSImageFrameStyle frameStyle)
+{
+    switch (frameStyle) {
+        case NSImageFramePhoto:
+            return 4.0;
+        case NSImageFrameGrayBezel:
+        case NSImageFrameGroove:
+        case NSImageFrameButton:
+            return 2.0;
+        case NSImageFrameNone:
+            return 0.0;
+    }
+    return 0.0;
+}
+
 @implementation NSImageView
 
 + (instancetype)imageViewWithImage:(NSImage *)image
@@ -242,6 +257,19 @@ static NSRect PearsImageViewDestinationRect(NSRect bounds, NSSize imageSize,
         return;
     PearsSetImageViewValue(self, &PearsImageViewFrameStyleKey, frameStyle);
     [self setNeedsDisplay:YES];
+}
+
+- (struct CGRect)_drawingRectForImage
+{
+    NSImage *image = self.image;
+    if (image == nil)
+        return NSZeroRect;
+    NSRect bounds = self.bounds;
+    NSRect contentBounds = PearsImageViewInsetRect(
+        bounds, PearsImageViewFrameInset(self.imageFrameStyle));
+    return PearsImageViewDestinationRect(contentBounds, image.size,
+                                         self.imageScaling, self.imageAlignment,
+                                         self.isFlipped);
 }
 
 - (signed char)isEditable
@@ -353,8 +381,7 @@ static NSRect PearsImageViewDestinationRect(NSRect bounds, NSSize imageSize,
         return;
 
     NSImageFrameStyle frameStyle = self.imageFrameStyle;
-    double frameWidth = frameStyle == NSImageFramePhoto ? 4.0 :
-                        frameStyle == NSImageFrameNone ? 0.0 : 2.0;
+    double frameWidth = PearsImageViewFrameInset(frameStyle);
     if (frameStyle != NSImageFrameNone)
         PearsDrawImageViewFrame(bounds, frameStyle, frameWidth);
 
@@ -365,10 +392,7 @@ static NSRect PearsImageViewDestinationRect(NSRect bounds, NSSize imageSize,
         imageSize.width <= 0.0 || imageSize.height <= 0.0)
         return;
 
-    NSRect imageBounds = PearsImageViewInsetRect(bounds, frameWidth);
-    NSRect destination = PearsImageViewDestinationRect(
-        imageBounds, imageSize, self.imageScaling, self.imageAlignment,
-        self.isFlipped);
+    NSRect destination = [self _drawingRectForImage];
     // Skip image representation work when this update only covers the bezel
     // or another part of the view. Partial overlap remains context-clipped.
     if (!PearsImageViewRectsIntersect(destination, dirtyRect))

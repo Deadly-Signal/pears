@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSPageLayout.h>
+#import <AppKit/NSPrintInfo.h>
 #import <dispatch/dispatch.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 
 static char PearsPagePrintInfoKey;
@@ -121,10 +123,29 @@ static id PearsPageLayoutCopyPrintInfo(id info)
 - (void)readPrintInfo
 {
     _presentedPrintInfo = PearsPageLayoutCopyPrintInfo(_originalPrintInfo);
+    if (_presentedPrintInfo == nil)
+        return;
+
 }
 
 - (void)writePrintInfo
 {
-    _originalPrintInfo = PearsPageLayoutCopyPrintInfo(_presentedPrintInfo);
+    id original = _originalPrintInfo;
+    id presented = _presentedPrintInfo;
+    if (original == nil || presented == nil)
+        return;
+
+    SEL dictionarySelector = @selector(dictionary);
+    SEL setDictionarySelector = @selector(setDictionary:);
+    if ([original respondsToSelector:setDictionarySelector] &&
+        [presented respondsToSelector:dictionarySelector]) {
+        id dictionary = ((id (*)(id, SEL))objc_msgSend)(presented, dictionarySelector);
+        if ([dictionary isKindOfClass:[NSDictionary class]])
+            ((void (*)(id, SEL, id))objc_msgSend)(original, setDictionarySelector, dictionary);
+    } else {
+        // TODO: Preserve value updates for non-NSPrintInfo copyable objects.
+        _originalPrintInfo = PearsPageLayoutCopyPrintInfo(presented);
+    }
+
 }
 @end

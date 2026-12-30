@@ -15,6 +15,8 @@
 @interface TestSavePanelDelegate : NSObject <NSOpenSavePanelDelegate>
 @property BOOL acceptsURL;
 @property NSUInteger validationCount;
+@property (nonatomic, copy) NSString *replacementName;
+@property BOOL returnsInvalidName;
 @end
 
 @implementation TestSavePanelDelegate
@@ -25,6 +27,14 @@
     (void)error;
     self.validationCount++;
     return self.acceptsURL;
+}
+- (NSString *)panel:(NSSavePanel *)panel
+    nameFieldStringValueForEntered:(NSString *)enteredString
+{
+    (void)panel;
+    if (self.returnsInvalidName)
+        return (NSString *)(id)@42;
+    return self.replacementName ?: enteredString;
 }
 @end
 
@@ -136,6 +146,20 @@ int main(void)
     if (![panel.nameFieldStringValue isEqualToString:@"notes.pdf"])
         return 12;
 
+    TestSavePanelDelegate *delegate = [[TestSavePanelDelegate alloc] init];
+    delegate.replacementName = @"renamed.txt";
+    panel.openSaveDelegate = delegate;
+    panel.nameFieldStringValue = @"entered";
+    if (![panel.nameFieldStringValue isEqualToString:@"renamed.txt"] ||
+        panel.currentContentType != text)
+        return 25;
+    delegate.returnsInvalidName = YES;
+    panel.nameFieldStringValue = @"fallback.pdf";
+    if (![panel.nameFieldStringValue isEqualToString:@"fallback.pdf"] ||
+        panel.currentContentType != pdf)
+        return 26;
+    panel.openSaveDelegate = nil;
+
     panel.finalURL = [NSURL fileURLWithPath:@"/tmp/report"];
     if (![panel.finalURL.lastPathComponent isEqualToString:@"report.pdf"] ||
         ![panel.URL.pathExtension isEqualToString:@"pdf"])
@@ -152,7 +176,7 @@ int main(void)
     if (![panel.finalURL.lastPathComponent isEqualToString:@"report.txt"])
         return 5;
 
-    TestSavePanelDelegate *delegate = [[TestSavePanelDelegate alloc] init];
+    delegate = [[TestSavePanelDelegate alloc] init];
     panel.delegate = delegate;
     NSURL *acceptedURL = panel.finalURL;
     panel.finalURL = [NSURL fileURLWithPath:@"/tmp/rejected.txt"];

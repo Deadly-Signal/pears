@@ -1,9 +1,37 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSPageLayout.h>
+#import <Foundation/NSDictionary.h>
 #import <Foundation/NSObject.h>
+#import <Foundation/NSNumber.h>
 #import <assert.h>
 
 @interface PageLayoutCopyableInfo : NSObject <NSCopying>
+@end
+
+@interface PageLayoutDictionaryInfo : NSObject <NSCopying>
+{
+    NSDictionary *_values;
+}
+- (instancetype)initWithValues:(NSDictionary *)values;
+- (NSDictionary *)dictionary;
+- (void)setDictionary:(NSDictionary *)values;
+@end
+
+@implementation PageLayoutDictionaryInfo
+- (instancetype)initWithValues:(NSDictionary *)values
+{
+    self = [super init];
+    if (self != nil)
+        _values = [values copy];
+    return self;
+}
+- (id)copyWithZone:(NSZone *)zone
+{
+    (void)zone;
+    return [[PageLayoutDictionaryInfo alloc] initWithValues:_values];
+}
+- (NSDictionary *)dictionary { return _values; }
+- (void)setDictionary:(NSDictionary *)values { _values = [values copy]; }
 @end
 
 @implementation PageLayoutCopyableInfo
@@ -60,6 +88,16 @@ int main(void)
     [layout writePrintInfo];
     assert(layout.printInfo != presentedInfo);
     assert([(id)layout.printInfo isKindOfClass:[PageLayoutCopyableInfo class]]);
+
+    PageLayoutDictionaryInfo *dictionaryOriginal =
+        [[PageLayoutDictionaryInfo alloc] initWithValues:@{ @"value": @1 }];
+    [layout runModalUsingPrintInfo:(id)dictionaryOriginal];
+    id dictionaryPresented = layout.printInfo;
+    assert(dictionaryPresented != (id)dictionaryOriginal);
+    [(PageLayoutDictionaryInfo *)dictionaryPresented setDictionary:@{ @"value": @2 }];
+    [layout writePrintInfo];
+    assert(layout.printInfo == (id)dictionaryPresented);
+    assert([[(PageLayoutDictionaryInfo *)dictionaryOriginal dictionary][@"value"] intValue] == 2);
 
     [layout readPrintInfo];
     assert(layout.printInfo != nil);

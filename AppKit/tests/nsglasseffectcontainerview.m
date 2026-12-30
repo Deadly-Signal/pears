@@ -35,6 +35,7 @@ int main(void)
     [container layout];
     assert(NSEqualRects(content.frame, NSMakeRect(0, 0, 200, 110)));
     assert(member.needsLayout);
+    assert(container.needsDisplay);
 
     NSView *replacement = [[NSView alloc] initWithFrame:NSZeroRect];
     container.contentView = replacement;

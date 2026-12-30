@@ -45,7 +45,12 @@ int main(void)
         [first openFile:(NSString *)(id)@42] ||
         first.frontmostApplication != nil ||
         first.menuBarOwningApplication != nil ||
-        [first URLsForApplicationsToOpenURL:nil].count != 0 ||
+         [first URLsForApplicationsToOpenURL:nil].count != 0 ||
+         [first URLForApplicationToOpenURL:nil] != nil ||
+         [first URLForApplicationToOpenURL:
+             [NSURL URLWithString:@"relative/path"]] != nil ||
+         [first URLsForApplicationsToOpenURL:
+             [NSURL URLWithString:@"relative/path"]].count != 0 ||
         [first URLsForApplicationsToOpenContentType:nil].count != 0 ||
         [first URLsForApplicationsToOpenContentType:@42].count != 0 ||
         [first fullPathForApplication:nil] != nil ||

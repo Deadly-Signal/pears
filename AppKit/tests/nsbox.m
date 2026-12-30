@@ -73,6 +73,11 @@ int main(void)
     BOOL boxTypeUsesThreeBitStorage = box.boxType == 1;
     box.borderType = 6;
     BOOL borderTypeUsesTwoBitStorage = box.borderType == 2;
+    box.boxType = NSBoxSeparator;
+    box.borderType = 0;
+    [box setBounds:NSMakeRect(4.0, 6.0, 80.0, 20.0)];
+    NSRect separator = box.borderRect;
+    box.boxType = NSBoxPrimary;
     return box.boxType == 1 && box.borderType == 2 &&
            box.titlePosition == 3 && [box.title isEqualToString:@"Finder"] &&
            box.borderWidth == 1.5 && box.cornerRadius == 4.0 &&
@@ -111,5 +116,8 @@ int main(void)
               mnemonicTitleStored &&
              boxTypeUsesThreeBitStorage && borderTypeUsesTwoBitStorage &&
              leftTitle.origin.x < centeredTitle.origin.x &&
-           centeredTitle.origin.x < rightTitle.origin.x ? 0 : 1;
+            centeredTitle.origin.x < rightTitle.origin.x &&
+            separator.origin.x == 4.0 && separator.origin.y == 16.0 &&
+            separator.size.width == 80.0 && separator.size.height == 1.0
+                ? 0 : 1;
 }

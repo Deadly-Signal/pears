@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSStepper.h>
 #import <Foundation/NSNumber.h>
+#import <float.h>
 #import <math.h>
 
 int main(void)
@@ -84,5 +85,16 @@ int main(void)
     stepper.enabled = NO;
     [stepper moveUp:nil];
     if (stepper.doubleValue != 0.0) return 20;
+    stepper.enabled = YES;
+    stepper.minValue = -DBL_MAX;
+    stepper.maxValue = DBL_MAX;
+    stepper.increment = DBL_MAX;
+    stepper.valueWraps = YES;
+    stepper.doubleValue = DBL_MAX;
+    [stepper moveUp:nil];
+    if (stepper.doubleValue != 0.0) return 28;
+    stepper.doubleValue = -DBL_MAX;
+    [stepper moveDown:nil];
+    if (stepper.doubleValue != 0.0) return 29;
     return 0;
 }

@@ -151,6 +151,15 @@ static CTLineRef PearsBoxCreateTitleLine(NSString *title, CTFontRef font)
 static NSRect PearsBoxBorderRectForStyle(NSBox *box, NSInteger style)
 {
     NSRect bounds = box.bounds;
+    if ([box boxType] == NSBoxSeparator &&
+        style == PearsBoxProviderSeparator) {
+        // A separator's visual border is a one-point horizontal rule, not a
+        // four-sided box. Its long axis follows the box's available width.
+        double y = bounds.origin.y + floor(MAX(0.0, bounds.size.height) * 0.5);
+        return NSMakeRect(bounds.origin.x, y,
+                          MAX(0.0, bounds.size.width),
+                          MIN(1.0, MAX(0.0, bounds.size.height)));
+    }
     double inset = [box borderType] == PearsBoxNoBorder ? 0.0 :
         MAX(0.0, box.borderWidth);
     inset = MIN(inset, MIN(bounds.size.width, bounds.size.height) * 0.5);
@@ -266,6 +275,20 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
         if (font != NULL) CFRelease(font);
     }
 
+    if ([box boxType] == NSBoxSeparator &&
+        style == PearsBoxProviderSeparator) {
+        if (bounds.size.width > 0.0 && bounds.size.height > 0.0) {
+            NSBezierPath *rule = [NSBezierPath bezierPath];
+            rule.lineWidth = 1.0;
+            double y = bounds.origin.y +
+                floor(MAX(0.0, bounds.size.height) * 0.5) + 0.5;
+            [rule moveToPoint:NSMakePoint(bounds.origin.x, y)];
+            [rule lineToPoint:NSMakePoint(NSMaxX(bounds), y)];
+            [box.borderColor setStroke];
+            [rule stroke];
+        }
+        return;
+    }
     if (box.borderType == PearsBoxNoBorder)
         return;
     NSRect frame = PearsBoxBorderRectForStyle(box, style);

@@ -65,6 +65,10 @@ int main(void)
     view.imageFrameStyle = NSImageFramePhoto;
     if (view.image != probe)
         return 12;
+    struct CGRect drawingRect = [view _drawingRectForImage];
+    if (drawingRect.origin.x != 4.0 || drawingRect.origin.y != 4.0 ||
+        drawingRect.size.width != 72.0 || drawingRect.size.height != 52.0)
+        return 17;
 
     // Nonzero signed-char inputs are normalized to a stable boolean value.
     view.editable = -1;
@@ -133,6 +137,11 @@ int main(void)
 
     view.imageAlignment = NSImageAlignCenter;
     view.imageScaling = NSImageScaleProportionallyDown;
+    view.imageFrameStyle = NSImageFrameNone;
+    drawingRect = [view _drawingRectForImage];
+    if (drawingRect.origin.x != 35.0 || drawingRect.origin.y != 25.0 ||
+        drawingRect.size.width != 10.0 || drawingRect.size.height != 10.0)
+        return 18;
     [view drawRect:NSMakeRect(0.0, 0.0, 5.0, 5.0)];
     if (probe.drawCount != 0)
         return 10;

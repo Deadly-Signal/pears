@@ -124,8 +124,17 @@ int main(void)
     [background layout];
     assert(larger.frame.size.width == 20 && larger.frame.size.height == 10);
 
+    // Invalid available extents are clamped to zero rather than producing
+    // negative content dimensions or a non-finite centered origin.
+    background.frame = NSMakeRect(0, 0, -30, 10);
+    background.contentView = larger;
+    [background layout];
+    assert(larger.frame.size.width == 0 && larger.frame.size.height == 10);
+    assert(larger.frame.origin.x == 0 && larger.frame.origin.y == 0);
+
     // Disabling automatic placement restores full-bounds content geometry.
     background.frame = NSMakeRect(0, 0, 220, 90);
+    background.contentView = measured;
     background.automaticallyPlacesContentView = 0;
     [background layout];
     assert(measured.frame.origin.x == 0 && measured.frame.origin.y == 0);

@@ -1503,3 +1503,18 @@
 - [x] Add NSPopover positioningRect bounds-relative anchor tracking
 - [x] Re-check strict compile, host tests, and smoke build for the material batch
 - [x] Update AppKit source LOC to 47,396
+- [x] Add NSButton sound state with Tahoe-confirmed _sound forwarders
+- [x] Add NSStepper overflow-safe full-range wrap math
+- [x] Add NSSlider finite-positive increment validation
+- [x] Add NSImageView _drawingRectForImage frame-aware geometry
+- [x] Add NSSavePanel delegate nameFieldStringValueForEntered hook
+- [x] Add NSPageLayout writePrintInfo dictionary-backed state writeback
+- [x] Add NSBackgroundExtensionView content-extent clamping
+- [x] Add NSGlassEffectContainerView member-union layout invalidation
+- [x] Add NSWorkspace openURL query validation and normalization
+- [x] Add NSMenu highlighted-item lifecycle cleanup on removal
+- [x] Add NSViewCornerConfiguration radius sanitization and overflow caps
+- [x] Add NSBox NSBoxSeparator one-point rule geometry
+- [x] Add NSPageController delegate-driven represented-object frames
+- [x] Re-check strict compile, host tests, and smoke build for the controls batch
+- [x] Update AppKit source LOC to 47,602

@@ -373,7 +373,20 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
 {
     if ([self isKindOfClass:[NSOpenPanel class]])
         return;
-    NSString *name = [PearsSaveSanitizeFilename(value) copy];
+    NSString *enteredName = value;
+    id delegate = self.openSaveDelegate;
+    SEL selector = sel_registerName(
+        "panel:nameFieldStringValueForEntered:");
+    if (enteredName != nil && delegate != nil &&
+        [delegate respondsToSelector:selector]) {
+        id (*transformName)(id, SEL, id, id) =
+            (id (*)(id, SEL, id, id))objc_msgSend;
+        id transformed = transformName(delegate, selector, self, enteredName);
+        if ([transformed isKindOfClass:[NSString class]])
+            enteredName = transformed;
+    }
+
+    NSString *name = [PearsSaveSanitizeFilename(enteredName) copy];
     NSString *extension = [[NSURL fileURLWithPath:name] pathExtension];
     id matchingType = PearsSaveTypeForExtension(_allowedContentTypes, extension);
     if (matchingType != nil)

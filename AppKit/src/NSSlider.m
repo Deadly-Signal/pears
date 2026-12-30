@@ -280,7 +280,14 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
 
 - (void)setIncrementValue:(double)value
 {
-    PearsSliderStorage(self, YES)[@"incrementValue"] = @(value);
+    // A non-positive or non-finite primary step disables it; accessibility
+    // actions may then fall back to a valid alternate step.
+    if (!isfinite(value) || value <= 0.0)
+        value = 0.0;
+    NSMutableDictionary *storage = PearsSliderStorage(self, YES);
+    if ([storage[@"incrementValue"] doubleValue] == value)
+        return;
+    storage[@"incrementValue"] = @(value);
 }
 
 - (double)altIncrementValue
@@ -291,7 +298,12 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
 
 - (void)setAltIncrementValue:(double)value
 {
-    PearsSliderStorage(self, YES)[@"altIncrementValue"] = @(value);
+    if (!isfinite(value) || value <= 0.0)
+        value = 0.0;
+    NSMutableDictionary *storage = PearsSliderStorage(self, YES);
+    if ([storage[@"altIncrementValue"] doubleValue] == value)
+        return;
+    storage[@"altIncrementValue"] = @(value);
 }
 
 - (double)knobThickness
@@ -309,7 +321,7 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
 - (BOOL)accessibilityPerformIncrement
 {
     double increment = self.incrementValue;
-    if (increment <= 0.0)
+    if (!isfinite(increment) || increment <= 0.0)
         increment = self.altIncrementValue;
     if (!isfinite(increment) || increment <= 0.0)
         return NO;
@@ -323,7 +335,7 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
 - (BOOL)accessibilityPerformDecrement
 {
     double increment = self.incrementValue;
-    if (increment <= 0.0)
+    if (!isfinite(increment) || increment <= 0.0)
         increment = self.altIncrementValue;
     if (!isfinite(increment) || increment <= 0.0)
         return NO;

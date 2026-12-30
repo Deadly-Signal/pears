@@ -14,6 +14,15 @@ static BOOL PearsBackgroundSizeIsUsable(double value)
     return value >= 0.0 && value < 1.0e100;
 }
 
+static double PearsBackgroundAvailableSize(double value)
+{
+    // A view can temporarily have non-finite or negative bounds during
+    // constraint updates. Those values cannot describe usable content area.
+    if (!(value > 0.0) || value >= 1.0e100)
+        return 0.0;
+    return value;
+}
+
 @implementation NSBackgroundExtensionView
 
 - (instancetype)initWithFrame:(NSRect)frame
@@ -139,22 +148,23 @@ static BOOL PearsBackgroundSizeIsUsable(double value)
     [super layout];
     if (contentView != nil) {
         NSRect bounds = self.bounds;
+        bounds.size.width = PearsBackgroundAvailableSize(bounds.size.width);
+        bounds.size.height = PearsBackgroundAvailableSize(bounds.size.height);
         NSSize size = bounds.size;
         if (!automaticallyPlacesContentView) {
             contentView.frame = bounds;
             return;
         }
-        if (automaticallyPlacesContentView) {
-            NSSize intrinsicSize = [contentView intrinsicContentSize];
-            // Resolve each axis independently: NSView permits an intrinsic
-            // size to be unspecified on one axis while providing the other.
-            if (PearsBackgroundSizeIsUsable(intrinsicSize.width))
-                size.width = intrinsicSize.width < bounds.size.width
-                                 ? intrinsicSize.width : bounds.size.width;
-            if (PearsBackgroundSizeIsUsable(intrinsicSize.height))
-                size.height = intrinsicSize.height < bounds.size.height
-                                  ? intrinsicSize.height : bounds.size.height;
-        }
+        NSSize intrinsicSize = [contentView intrinsicContentSize];
+        // Resolve each axis independently: NSView permits an intrinsic size
+        // to be unspecified on one axis while providing the other. Clamp each
+        // usable intrinsic dimension to the available extent before centering.
+        if (PearsBackgroundSizeIsUsable(intrinsicSize.width))
+            size.width = intrinsicSize.width < bounds.size.width
+                             ? intrinsicSize.width : bounds.size.width;
+        if (PearsBackgroundSizeIsUsable(intrinsicSize.height))
+            size.height = intrinsicSize.height < bounds.size.height
+                              ? intrinsicSize.height : bounds.size.height;
         contentView.frame = NSMakeRect(
             bounds.origin.x + (bounds.size.width - size.width) / 2.0,
             bounds.origin.y + (bounds.size.height - size.height) / 2.0,

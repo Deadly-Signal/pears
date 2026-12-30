@@ -62,7 +62,8 @@
 {
     if (!_capsule)
         return _fixedValue;
-    return fmin(_fixedValue, fmax(0.0, height) * 0.5);
+    double safeHeight = isfinite(height) ? fmax(0.0, height) : 0.0;
+    return fmin(_fixedValue, safeHeight * 0.5);
 }
 - (BOOL)_isDependentOnOwnGeometry
 {
@@ -176,8 +177,14 @@
         _topLeftRadius, _topRightRadius, _bottomLeftRadius, _bottomRightRadius
     };
     for (NSUInteger index = 0; index < 4; index++) {
+        // Treat malformed or overflowed intermediate values as no radius.
+        // Radius objects normally sanitize fixed inputs, but concentric
+        // arithmetic can still overflow when supplied extreme rectangles.
+        if (!isfinite(values[index]))
+            values[index] = DBL_MAX;
         if ([sources[index] _isDependentOnContainerCornerRadii])
-            values[index] = fmax(0.0, containerValues[index]);
+            values[index] = isfinite(containerValues[index])
+                ? fmax(0.0, containerValues[index]) : 0.0;
     }
     // Tahoe uniformity values encode which edge pairs share a radius; each
     // constrained pair uses the larger radius so neither corner cuts inward.
@@ -209,8 +216,12 @@
     default:
         break;
     }
-    double width = fmax(0.0, rect.size.width);
-    double height = fmax(0.0, rect.size.height);
+    double width = isfinite(rect.size.width) ? fmax(0.0, rect.size.width) : 0.0;
+    double height = isfinite(rect.size.height) ? fmax(0.0, rect.size.height) : 0.0;
+    // A radius larger than the available geometry cannot affect the result
+    // beyond that geometry. Capping first also keeps pair sums finite.
+    for (NSUInteger index = 0; index < 4; index++)
+        values[index] = fmin(values[index], fmax(width, height));
     double scale = 1.0;
     double sum = values[0] + values[1];
     if (sum > width && sum > 0.0)

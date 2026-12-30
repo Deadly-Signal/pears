@@ -206,10 +206,11 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
 
 - (NSURL *)URLForApplicationToOpenURL:(NSURL *)url
 {
-    if (![url isKindOfClass:[NSURL class]])
+    NSURL *absoluteURL = NSWorkspaceValidatedURL(url);
+    if (absoluteURL == nil)
         return nil;
     CFURLRef applicationURL = LSCopyDefaultApplicationURLForURL(
-        (__bridge CFURLRef)url, kLSRolesAll, NULL);
+        (__bridge CFURLRef)absoluteURL, kLSRolesAll, NULL);
     return CFBridgingRelease(applicationURL);
 }
 
@@ -267,10 +268,11 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
 
 - (NSArray<NSURL *> *)URLsForApplicationsToOpenURL:(NSURL *)url
 {
-    if (![url isKindOfClass:[NSURL class]])
+    NSURL *absoluteURL = NSWorkspaceValidatedURL(url);
+    if (absoluteURL == nil)
         return @[];
     CFArrayRef applicationURLs = LSCopyApplicationURLsForURL(
-        (__bridge CFURLRef)url, kLSRolesAll);
+        (__bridge CFURLRef)absoluteURL, kLSRolesAll);
     return CFBridgingRelease(applicationURLs) ?: @[];
 }
 

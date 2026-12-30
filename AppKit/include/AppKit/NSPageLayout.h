@@ -28,4 +28,5 @@
 - (void)readPrintInfo;
 - (void)writePrintInfo;
 - (void)_clearPerPanelIvars;
+- (void)_setOriginalPrintInfo:(NSPrintInfo *)printInfo;
 @end

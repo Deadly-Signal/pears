@@ -973,6 +973,11 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
     if (item == nil)
         return;
     NSUInteger index = [_itemArray indexOfObjectIdenticalTo:item];
+    // A highlighted row can own a live submenu popup. Clear the selection
+    // while the item is still a member so highlightItem: can close that child
+    // and release the menu's weak selection consistently.
+    if (index != NSNotFound && self.highlightedItem == item)
+        [self highlightItem:nil];
     if (index != NSNotFound)
         [_itemArray removeObjectAtIndex:index];
     if (index != NSNotFound && item.menu == self)
@@ -1256,6 +1261,9 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
 
 - (void)removeAllItems
 {
+    // Close an open child before detaching the rows that identify its owner.
+    if (self.highlightedItem != nil)
+        [self highlightItem:nil];
     for (NSMenuItem *item in _itemArray) {
         if (item.menu == self)
             [item setMenu:nil];

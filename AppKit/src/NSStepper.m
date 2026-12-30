@@ -126,27 +126,38 @@ static NSStepperState *PearsStepperState(NSStepper *stepper)
     double current = self.doubleValue;
     double delta = step > 0 ? state->increment : -state->increment;
     double value = current + delta;
-    if (!isfinite(value)) {
+    if (!isfinite(value) && !state->wraps) {
         /* Avoid overflowing the numeric domain on an otherwise valid step. */
         value = delta > 0.0 ? state->maximum : state->minimum;
     }
     if (state->wraps) {
-        double range = state->maximum - state->minimum;
+        long double minimum = (long double)state->minimum;
+        long double maximum = (long double)state->maximum;
+        long double range = maximum - minimum;
         /*
          * A step that crosses either endpoint wraps to the opposite endpoint.
          * Keep an oversized increment bounded as well; wrapping by the
          * remainder preserves the configured step instead of discarding it.
+         * Widen before subtracting: two finite double endpoints can have a
+         * difference larger than DBL_MAX, even though that range is valid.
          */
-        if (range > 0.0 && isfinite(range)) {
-            if (value > state->maximum) {
-                double remainder = fmod(value - state->minimum, range);
-                value = remainder == 0.0 ? state->minimum :
-                    state->minimum + remainder;
-            } else if (value < state->minimum) {
-                double remainder = fmod(state->minimum - value, range);
-                value = remainder == 0.0 ? state->maximum :
-                    state->maximum - remainder;
-            }
+        if (range > 0.0L) {
+            long double position = (long double)current - minimum;
+            long double movement = (long double)delta;
+            long double wrapped = fmodl(position + movement, range);
+            if (wrapped < 0.0L) wrapped += range;
+            /*
+             * The upper endpoint is included in the control's value domain.
+             * Preserve it when a decrement lands there exactly; incrementing
+             * through the upper endpoint still wraps to the minimum.
+             */
+            if (step < 0 && wrapped == 0.0L && position + movement < 0.0L)
+                value = state->maximum;
+            else
+                value = (double)(minimum + wrapped);
+        } else {
+            /* Equal bounds have no distinct value to wrap to. */
+            value = state->minimum;
         }
     }
     if (value == current) return;

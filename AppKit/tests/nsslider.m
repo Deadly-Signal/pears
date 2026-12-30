@@ -49,6 +49,13 @@ int main(void)
         [slider normalizedTickMarkValueAtIndex:4] != 1.0 ||
         [slider closestTickMarkValueToValue:3.9] != 3.0)
         return 2;
+    slider.incrementValue = -1.0;
+    slider.altIncrementValue = NAN;
+    if (slider.incrementValue != 0.0 || slider.altIncrementValue != 0.0 ||
+        [slider accessibilityPerformIncrement])
+        return 18;
+    slider.incrementValue = 0.5;
+    slider.altIncrementValue = 2.0;
     NSRect mark = [slider rectOfTickMarkAtIndex:2];
     NSPoint markCenter = NSMakePoint(mark.origin.x + mark.size.width * 0.5,
                                      mark.origin.y + mark.size.height * 0.5);

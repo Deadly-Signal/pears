@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Focused geometry checks for corner-radius resolution and normalization.
 #import <AppKit/NSViewCornerConfiguration.h>
+#import <float.h>
+#import <math.h>
 
 int main(void)
 {
@@ -56,5 +58,26 @@ int main(void)
     if (resolved.topLeft != 7.0 || resolved.topRight != 7.0 ||
         resolved.bottomLeft != 7.0 || resolved.bottomRight != 7.0)
         return 6;
+
+    resolved = [capsule _resolvedCornerRadiiForSubviewRect:
+        NSMakeRect(0, 0, INFINITY, 24)
+                                             containerRect:NSMakeRect(0, 0, 90, 24)
+                                     containerCornerRadii:container
+                                                isFlipped:NO];
+    if (resolved.topLeft != 0.0 || resolved.topRight != 0.0 ||
+        resolved.bottomLeft != 0.0 || resolved.bottomRight != 0.0)
+        return 7;
+
+    NSViewCornerConfiguration *largeFixed =
+        [NSViewCornerConfiguration configurationWithRadius:
+            [_NSCornerRadius fixedRadius:DBL_MAX]];
+    resolved = [largeFixed _resolvedCornerRadiiForSubviewRect:
+        NSMakeRect(0, 0, DBL_MAX, DBL_MAX)
+                                             containerRect:NSMakeRect(0, 0, 1, 1)
+                                     containerCornerRadii:container
+                                                isFlipped:NO];
+    if (!isfinite(resolved.topLeft) || resolved.topLeft < 0.0 ||
+        resolved.topLeft > DBL_MAX)
+        return 8;
     return 0;
 }
