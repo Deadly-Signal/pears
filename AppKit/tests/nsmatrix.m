@@ -29,8 +29,15 @@ int main(void) {
     [matrix selectCellAtRow:1 column:2];
     if (matrix.selectedCell != [matrix cellAtRow:1 column:2] || matrix.selectedRow != 1 || matrix.selectedColumn != 2) return 8;
     if ([matrix.selectedCells count] != 1 || [matrix.selectedCells objectAtIndex:0] != matrix.selectedCell) return 9;
+    [matrix setSelectionFrom:1 to:4 anchor:3 highlight:YES];
+    if ([matrix.selectedCells count] != 4 || matrix.selectedCell != [matrix cellAtRow:1 column:0] ||
+        matrix.selectedRow != 1 || matrix.selectedColumn != 0) return 19;
+    if ([matrix.selectedCells objectAtIndex:0] != [matrix cellAtRow:0 column:1] ||
+        [matrix.selectedCells objectAtIndex:3] != [matrix cellAtRow:1 column:1]) return 20;
+    [matrix setSelectionFrom:-1 to:4 anchor:3 highlight:NO];
+    if ([matrix.selectedCells count] != 4 || matrix.selectedRow != 1 || matrix.selectedColumn != 0) return 21;
     [matrix selectCellAtRow:2 column:0];
-    if (matrix.selectedRow != 1 || matrix.selectedColumn != 2) return 10;
+    if (matrix.selectedRow != 1 || matrix.selectedColumn != 2 || [matrix.selectedCells count] != 1) return 10;
     [matrix deselectSelectedCell];
     if (!matrix.selectedCell) return 11;
     matrix.allowsEmptySelection = YES;

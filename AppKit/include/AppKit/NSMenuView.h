@@ -12,6 +12,7 @@
 - (instancetype)initWithFrame:(NSRect)frame menu:(NSMenu *)menu;
 @property (nonatomic, readonly) NSMenu *menu;
 @property (nonatomic, weak) NSMenuItem *highlightedItem;
+@property (nonatomic, getter=isHorizontal) BOOL horizontal;
 - (NSMenuItem *)itemAtIndex:(NSInteger)index;
 - (NSInteger)indexOfItemAtPoint:(NSPoint)point;
 - (void)menuDidChange;

@@ -8,6 +8,7 @@
 @implementation NSMatrix
 
 static const void *NSMatrixAllowsEmptySelectionKey = &NSMatrixAllowsEmptySelectionKey;
+static const void *NSMatrixSelectedCellsKey = &NSMatrixSelectedCellsKey;
 
 - (instancetype)initWithFrame:(NSRect)frame mode:(NSUInteger)mode cellClass:(Class)cellClass numberOfRows:(NSInteger)rows numberOfColumns:(NSInteger)columns {
     if (mode > NSListModeMatrix || rows < 0 || columns < 0) return nil;
@@ -63,7 +64,8 @@ static const void *NSMatrixAllowsEmptySelectionKey = &NSMatrixAllowsEmptySelecti
 }
 
 - (NSArray *)selectedCells {
-    return _selectedCell ? @[_selectedCell] : @[];
+    NSArray *cells = objc_getAssociatedObject(self, NSMatrixSelectedCellsKey);
+    return cells ?: (_selectedCell ? @[_selectedCell] : @[]);
 }
 
 - (void)selectCellAtRow:(NSInteger)row column:(NSInteger)column {
@@ -72,6 +74,31 @@ static const void *NSMatrixAllowsEmptySelectionKey = &NSMatrixAllowsEmptySelecti
     _selectedCell = cell;
     _selectedRow = row;
     _selectedCol = column;
+    objc_setAssociatedObject(self, NSMatrixSelectedCellsKey, @[cell], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (void)setSelectionFrom:(NSInteger)from to:(NSInteger)to anchor:(NSInteger)anchor highlight:(BOOL)highlight {
+    (void)highlight;
+    // TODO: Apply native cell highlight state when NSCell exposes its highlight API.
+    NSInteger cellCount = _numRows * _numCols;
+    if (from < 0 || to < 0 || anchor < 0 || from >= cellCount || to >= cellCount ||
+        anchor >= cellCount || _numCols <= 0) {
+        return;
+    }
+
+    NSInteger first = from < to ? from : to;
+    NSInteger last = from < to ? to : from;
+    NSMutableArray *selection = [NSMutableArray arrayWithCapacity:(NSUInteger)(last - first + 1)];
+    for (NSInteger index = first; index <= last; index++) {
+        NSCell *cell = _cells[(NSUInteger)index];
+        if (cell) [selection addObject:cell];
+    }
+    if (selection.count == 0) return;
+
+    _selectedCell = _cells[(NSUInteger)anchor];
+    _selectedRow = anchor / _numCols;
+    _selectedCol = anchor % _numCols;
+    objc_setAssociatedObject(self, NSMatrixSelectedCellsKey, [selection copy], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 - (void)deselectSelectedCell {
@@ -83,6 +110,7 @@ static const void *NSMatrixAllowsEmptySelectionKey = &NSMatrixAllowsEmptySelecti
     _selectedCell = nil;
     _selectedRow = -1;
     _selectedCol = -1;
+    objc_setAssociatedObject(self, NSMatrixSelectedCellsKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 - (BOOL)isSelectionByRect { return _mFlags.selectionByRect != 0; }
@@ -103,6 +131,7 @@ static const void *NSMatrixAllowsEmptySelectionKey = &NSMatrixAllowsEmptySelecti
     _selectedCell = nil;
     _selectedRow = -1;
     _selectedCol = -1;
+    objc_setAssociatedObject(self, NSMatrixSelectedCellsKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 - (NSCell *)prototype { return _protoCell; }
@@ -130,6 +159,7 @@ static const void *NSMatrixAllowsEmptySelectionKey = &NSMatrixAllowsEmptySelecti
         _selectedCell = nil;
         _selectedRow = -1;
         _selectedCol = -1;
+        objc_setAssociatedObject(self, NSMatrixSelectedCellsKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
 }
 @end

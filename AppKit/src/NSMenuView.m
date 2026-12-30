@@ -11,6 +11,7 @@
 static void *NSMenuViewMenuKey = &NSMenuViewMenuKey;
 static void *NSMenuViewHighlightedItemKey = &NSMenuViewHighlightedItemKey;
 static void *NSMenuViewItemFramesKey = &NSMenuViewItemFramesKey;
+static void *NSMenuViewHorizontalKey = &NSMenuViewHorizontalKey;
 
 @implementation NSMenuView
 
@@ -32,6 +33,19 @@ static void *NSMenuViewItemFramesKey = &NSMenuViewItemFramesKey;
     return objc_getAssociatedObject(self, NSMenuViewHighlightedItemKey);
 }
 
+- (BOOL)isHorizontal {
+    return [objc_getAssociatedObject(self, NSMenuViewHorizontalKey) boolValue];
+}
+
+- (void)setHorizontal:(BOOL)horizontal {
+    if (self.horizontal == horizontal) {
+        return;
+    }
+    objc_setAssociatedObject(self, NSMenuViewHorizontalKey, @(horizontal),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self menuDidChange];
+}
+
 - (void)setHighlightedItem:(NSMenuItem *)item {
     NSMenu *menu = self.menu;
     if (item != nil && (menu == nil || [menu indexOfItem:item] == NSNotFound)) {
@@ -51,11 +65,15 @@ static void *NSMenuViewItemFramesKey = &NSMenuViewItemFramesKey;
 }
 
 - (NSInteger)indexOfItemAtPoint:(NSPoint)point {
+    NSMenu *menu = self.menu;
     NSArray<NSValue *> *frames =
         objc_getAssociatedObject(self, NSMenuViewItemFramesKey);
     for (NSUInteger index = 0; index < frames.count; index++) {
         NSRect frame = frames[index].rectValue;
-        if (NSPointInRect(point, frame)) {
+        NSMenuItem *item = index < (NSUInteger)menu.numberOfItems
+                               ? [menu itemAtIndex:(NSInteger)index]
+                               : nil;
+        if (item != nil && !item.separatorItem && NSPointInRect(point, frame)) {
             return (NSInteger)index;
         }
     }
@@ -65,14 +83,16 @@ static void *NSMenuViewItemFramesKey = &NSMenuViewItemFramesKey;
 - (void)menuDidChange {
     NSMenu *menu = self.menu;
     NSMutableArray<NSValue *> *frames = [NSMutableArray array];
-    CGFloat y = 0.0;
+    BOOL horizontal = self.horizontal;
+    CGFloat offset = 0.0;
     for (NSInteger index = 0; menu != nil && index < menu.numberOfItems; index++) {
         NSMenuItem *item = [menu itemAtIndex:index];
-        CGFloat height = item.separatorItem ? 9.0 : 22.0;
-        [frames addObject:[NSValue valueWithRect:NSMakeRect(0.0, y,
-                                                           self.bounds.size.width,
-                                                           height)]];
-        y += height;
+        CGFloat extent = item.separatorItem ? 9.0 : 22.0;
+        NSRect frame = horizontal
+                           ? NSMakeRect(offset, 0.0, extent, self.bounds.size.height)
+                           : NSMakeRect(0.0, offset, self.bounds.size.width, extent);
+        [frames addObject:[NSValue valueWithRect:frame]];
+        offset += extent;
     }
     objc_setAssociatedObject(self, NSMenuViewItemFramesKey, frames,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);

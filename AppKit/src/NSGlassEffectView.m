@@ -248,6 +248,12 @@
     return _enclosingGlassEffectContainerView;
 }
 
+- (long long)_scrollPocketElementStyle
+{
+    // Tahoe uses the scroll-pocket glass element style for this view.
+    return 1;
+}
+
 - (void)layout
 {
     [super layout];

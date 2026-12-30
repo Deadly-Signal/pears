@@ -65,6 +65,7 @@
 @property (nonatomic, readonly) long long _disableEmbeddingCount;
 @property (nonatomic, readonly) NSGlassEffectContainerView
     *_enclosingGlassEffectContainerView;
+- (long long)_scrollPocketElementStyle;
 
 - (void)_incrementDisableEmbedding;
 - (void)_decrementDisableEmbedding;

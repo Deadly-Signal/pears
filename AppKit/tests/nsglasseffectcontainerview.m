@@ -19,11 +19,15 @@ int main(void)
     assert(content.superview == container);
     assert(NSEqualRects(content.frame, NSMakeRect(0, 0, 120, 80)));
 
+    NSGlassEffectView *nestedMember =
+        [[NSGlassEffectView alloc] initWithFrame:NSMakeRect(2, 3, 8, 9)];
+    [content addSubview:nestedMember];
     NSGlassEffectView *member =
         [[NSGlassEffectView alloc] initWithFrame:NSMakeRect(10, 10, 40, 30)];
     [container addSubview:member];
     [container _setVibrantBlendingStyleForSubtree:3];
     assert([container _vibrantBlendingStyleForSubtree] == 3);
+    assert([nestedMember _vibrantBlendingStyleForSubtree] == 3);
 
     container.spacing = 14.0;
     assert(container.spacing == 14.0);
@@ -41,5 +45,6 @@ int main(void)
     container.contentView = nil;
     assert(container.contentView == nil);
     assert(replacement.superview == nil);
+    assert(nestedMember.superview == content);
     return 0;
 }

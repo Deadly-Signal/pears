@@ -18,6 +18,21 @@ static void PearsGlassApplyBlendingStyle(NSView *view,
         PearsGlassApplyBlendingStyle(subview, style);
 }
 
+static void PearsGlassApplyBlendingToMembers(NSGlassEffectContainerView *container)
+{
+    unsigned long long style = [container _vibrantBlendingStyleForSubtree];
+    for (NSView *subview in container.subviews) {
+        // The content host is an implementation boundary, not itself a glass
+        // member. Its descendants are still traversed for actual glass views.
+        if (subview == container.contentView) {
+            for (NSView *member in subview.subviews)
+                PearsGlassApplyBlendingStyle(member, style);
+        } else {
+            PearsGlassApplyBlendingStyle(subview, style);
+        }
+    }
+}
+
 static void PearsGlassRefreshMembers(NSView *view)
 {
     if ([view isKindOfClass:[NSGlassEffectView class]])
@@ -95,8 +110,7 @@ static void PearsGlassUpdateContentFrame(NSGlassEffectContainerView *container)
         return;
     objc_setAssociatedObject(self, &PearsGlassContainerBlendingStyleKey,
                              @(subtree), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    for (NSView *subview in self.subviews)
-        PearsGlassApplyBlendingStyle(subview, subtree);
+    PearsGlassApplyBlendingToMembers(self);
     [self setNeedsDisplay:YES];
 }
 
@@ -104,12 +118,20 @@ static void PearsGlassUpdateContentFrame(NSGlassEffectContainerView *container)
 {
     [super layout];
     PearsGlassUpdateContentFrame(self);
-    unsigned long long style = [self _vibrantBlendingStyleForSubtree];
-    for (NSView *subview in self.subviews)
-        PearsGlassApplyBlendingStyle(subview, style);
+    PearsGlassApplyBlendingToMembers(self);
     PearsGlassRefreshMembers(self);
     // TODO: Rebuild Tahoe's shared effects view and member constraints when
     // CoreUI material and Auto Layout activation are available.
+}
+
+- (void)viewDidMoveToWindow
+{
+    [super viewDidMoveToWindow];
+    PearsGlassUpdateContentFrame(self);
+    PearsGlassApplyBlendingToMembers(self);
+    PearsGlassRefreshMembers(self);
+    [self setNeedsLayout:YES];
+    [self setNeedsDisplay:YES];
 }
 
 - (void)_windowChangedKeyState

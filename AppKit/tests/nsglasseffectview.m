@@ -21,6 +21,7 @@ int main(void)
     assert(glass._interactionState == 0);
     assert(glass._disableEmbeddingCount == 0);
     assert(glass._enclosingGlassEffectContainerView == nil);
+    assert(glass._scrollPocketElementStyle == 1);
 
     // Corner radius is clamped to zero and propagates redraw.
     glass.cornerRadius = 12.0;

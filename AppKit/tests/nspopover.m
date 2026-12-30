@@ -89,6 +89,12 @@ int main(void)
     popover.contentSize = NSMakeSize(240, 160);
     NSSize resizedView = controller.view.frame.size;
     if (resizedView.width != 240 || resizedView.height != 160) return 1;
+    popover.contentSize = NSMakeSize(-1, 80);
+    NSSize afterInvalidSize = popover.contentSize;
+    NSSize viewAfterInvalidSize = controller.view.frame.size;
+    if (afterInvalidSize.width != 240 || afterInvalidSize.height != 160 ||
+        viewAfterInvalidSize.width != 240 || viewAfterInvalidSize.height != 160)
+        return 1;
     NSRect rect = NSMakeRect(2, 3, 40, 12);
     popover.behavior = 1;
     if (popover.behavior != NSPopoverBehaviorTransient) return 1;

@@ -3,6 +3,7 @@
 #import <AppKit/NSView.h>
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSViewController.h>
+#include <math.h>
 
 @interface NSView (NSPopoverAppearanceForwarding)
 - (void)setAppearance:(NSAppearance *)appearance;
@@ -67,8 +68,10 @@ enum {
         return;
     _appearance = appearance;
     NSView *contentView = _contentViewController.viewIfLoaded;
-    if (contentView != nil)
+    if (contentView != nil) {
         [contentView setAppearance:appearance];
+        [contentView setNeedsDisplay:YES];
+    }
 }
 - (BOOL)animates { return (_flags & NSPopoverAnimatesFlag) != 0; }
 - (void)setAnimates:(BOOL)value
@@ -79,6 +82,13 @@ enum {
 - (NSSize)contentSize { return _contentSize; }
 - (void)setContentSize:(NSSize)value
 {
+    // Reject invalid dimensions rather than propagating NaNs or negative
+    // sizes into the content view and any future popover window geometry.
+    if (!isfinite(value.width) || !isfinite(value.height) ||
+        value.width < 0.0 || value.height < 0.0)
+        return;
+    if (NSEqualSizes(_contentSize, value))
+        return;
     _contentSize = value;
     NSView *contentView = _contentViewController.viewIfLoaded;
     if (contentView != nil)

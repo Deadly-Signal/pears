@@ -4,11 +4,13 @@
 #import <AppKit/NSControl.h>
 #import <AppKit/NSColor.h>
 #import <Foundation/NSArray.h>
+#import <Foundation/NSIndexSet.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSGeometry.h>
 
 @class NSScroller;
 @class NSBrowser;
+@class NSBrowserCell;
 @protocol NSBrowserDelegate <NSObject>
 @optional
 - (long long)browser:(NSBrowser *)browser numberOfRowsInColumn:(long long)column;
@@ -16,6 +18,7 @@
 - (BOOL)browser:(NSBrowser *)browser isLeafItem:(id)item;
 - (BOOL)browser:(NSBrowser *)browser shouldSelectRow:(long long)row inColumn:(long long)column;
 - (BOOL)browser:(NSBrowser *)browser isColumnValid:(long long)column;
+- (double)browser:(NSBrowser *)browser columnWidthForColumn:(long long)column;
 - (void)browser:(NSBrowser *)browser selectRow:(long long)row inColumn:(long long)column;
 - (void)browser:(NSBrowser *)browser willDisplayCell:(id)cell atRow:(long long)row column:(long long)column;
 @end
@@ -71,6 +74,9 @@
     id _titlebarOverhangObservation;
 }
 
++ (Class)cellClass;
+- (void)setCellClass:(Class)cellClass;
+
 @property (nonatomic, readonly, getter=isLoaded) BOOL loaded;
 @property (nonatomic) SEL doubleAction;
 @property (nonatomic, retain) id cellPrototype;
@@ -115,12 +121,16 @@
 - (NSString *)titleOfColumn:(long long)column;
 - (void)setTitle:(NSString *)title ofColumn:(long long)column;
 - (double)columnWidthForColumnContentWidth:(double)width;
+- (double)columnWidthForColumn:(long long)column;
 - (void)validateVisibleColumns;
 - (id)matrixInColumn:(long long)column;
 - (long long)numberOfRowsInColumn:(long long)column;
 - (id)itemAtRow:(long long)row inColumn:(long long)column;
+- (BOOL)isLeafItem:(id)item;
 - (id)preparedCellAtRow:(long long)row inColumn:(long long)column;
 - (void)selectRow:(long long)row inColumn:(long long)column;
+- (void)selectRowIndexes:(NSIndexSet *)indexes inColumn:(long long)column;
+- (NSIndexSet *)selectionIndexesInColumn:(long long)column;
 - (long long)selectedRowInColumn:(long long)column;
 - (id)selectedCellInColumn:(long long)column;
 - (void)reloadColumn:(long long)column;

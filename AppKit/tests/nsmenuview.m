@@ -25,6 +25,21 @@ int main(void)
         [view indexOfItemAtPoint:NSMakePoint(140, 30)] != NSNotFound) {
         return 2;
     }
+    NSMenuItem *separator = [NSMenuItem separatorItem];
+    [menu insertItem:separator atIndex:1];
+    [view menuDidChange];
+    if ([view indexOfItemAtPoint:NSMakePoint(5, 25)] != NSNotFound ||
+        [view itemAtIndex:1] != separator) {
+        return 5;
+    }
+    view.horizontal = YES;
+    if ([view indexOfItemAtPoint:NSMakePoint(25, 5)] != 2 ||
+        [view indexOfItemAtPoint:NSMakePoint(25, 30)] != NSNotFound) {
+        return 6;
+    }
+    view.horizontal = NO;
+    [menu removeItem:separator];
+    [view menuDidChange];
     view.highlightedItem = second;
     if (view.highlightedItem != second) {
         return 3;

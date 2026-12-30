@@ -76,6 +76,7 @@ typedef NS_ENUM(NSUInteger, NSMatrixMode) {
 @property BOOL allowsEmptySelection;
 - (NSArray *)selectedCells;
 - (void)selectCellAtRow:(NSInteger)row column:(NSInteger)column;
+- (void)setSelectionFrom:(NSInteger)from to:(NSInteger)to anchor:(NSInteger)anchor highlight:(BOOL)highlight;
 - (void)deselectSelectedCell;
 - (void)deselectAllCells;
 @property (getter=isSelectionByRect) BOOL selectionByRect;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSBrowser.h>
+#import <AppKit/NSBrowserCell.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSNumber.h>
@@ -22,8 +23,21 @@ static NSString * const NSBrowserAutosaveNameKey = @"columnsAutosaveName";
 static NSString * const NSBrowserBackgroundColorKey = @"backgroundColor";
 static NSString * const NSBrowserAllowsTypeSelectKey = @"allowsTypeSelect";
 static NSString * const NSBrowserAutohidesScrollerKey = @"autohidesScroller";
+static NSString * const NSBrowserColumnLoadingKey = @"loading";
 
 @implementation NSBrowser
+
++ (Class)cellClass
+{
+    return [NSBrowserCell class];
+}
+
+- (void)setCellClass:(Class)cellClass
+{
+    if (cellClass == Nil || ![cellClass isSubclassOfClass:[NSBrowserCell class]])
+        return;
+    _cellPrototype = [[cellClass alloc] init];
+}
 
 - (instancetype)initWithFrame:(NSRect)frame
 {
@@ -439,6 +453,30 @@ static NSString * const NSBrowserAutohidesScrollerKey = @"autohidesScroller";
     return MAX((double)_minColumnWidth, width);
 }
 
+- (double)_standardWidthForColumn:(long long)column
+{
+    if (column < 0 || (NSUInteger)column >= _columns.count)
+        return _columnSize.width;
+    NSNumber *storedWidth = _columns[(NSUInteger)column][@"width"];
+    return storedWidth == nil
+        ? MAX((double)_minColumnWidth, _columnSize.width)
+        : MAX((double)_minColumnWidth, storedWidth.doubleValue);
+}
+
+- (double)columnWidthForColumn:(long long)column
+{
+    double standardWidth = [self _standardWidthForColumn:column];
+    id<NSBrowserDelegate> delegate = self.delegate;
+    if (![delegate respondsToSelector:
+            @selector(browser:columnWidthForColumn:)])
+        return standardWidth;
+
+    double proposedWidth = [delegate browser:self columnWidthForColumn:column];
+    if (!isfinite(proposedWidth) || proposedWidth <= 0.0)
+        return standardWidth;
+    return MAX((double)_minColumnWidth, proposedWidth);
+}
+
 - (void)addColumn
 {
     [_columns addObject:[NSMutableDictionary dictionary]];
@@ -455,6 +493,9 @@ static NSString * const NSBrowserAutohidesScrollerKey = @"autohidesScroller";
     state[@"items"] = @[];
     id<NSBrowserDelegate> delegate = self.delegate;
     if ([delegate respondsToSelector:@selector(browser:numberOfRowsInColumn:)]) {
+        // Mark the column before invoking user code: delegates may reenter the
+        // browser and request the same column while its contents are loading.
+        state[NSBrowserColumnLoadingKey] = @YES;
         long long count = [delegate browser:self numberOfRowsInColumn:column];
         if (count < 0)
             count = 0;
@@ -467,7 +508,13 @@ static NSString * const NSBrowserAutohidesScrollerKey = @"autohidesScroller";
                 child = [delegate browser:self child:row ofItem:item];
             [items addObject:child ?: [NSNull null]];
         }
-        state[@"items"] = items;
+        // A callback can mutate the browser's columns. Only publish into the
+        // original state object if it still belongs to this column.
+        if ((NSUInteger)column < _columns.count &&
+            _columns[(NSUInteger)column] == state) {
+            state[@"items"] = items;
+            [state removeObjectForKey:NSBrowserColumnLoadingKey];
+        }
     }
 }
 
@@ -485,6 +532,26 @@ static NSString * const NSBrowserAutohidesScrollerKey = @"autohidesScroller";
         return nil;
     id item = _columns[(NSUInteger)column][@"items"][(NSUInteger)row];
     return item == [NSNull null] ? nil : item;
+}
+
+- (BOOL)isLeafItem:(id)item
+{
+    if (item == nil)
+        return YES;
+    id<NSBrowserDelegate> delegate = self.delegate;
+    if ([delegate respondsToSelector:@selector(browser:isLeafItem:)])
+        return [delegate browser:self isLeafItem:item];
+
+    // TODO: Query an unloaded item's child count when the delegate omits its
+    // explicit leaf answer; only already-loaded columns can be inspected here.
+    for (NSDictionary *columnState in _columns) {
+        NSArray *items = columnState[@"items"];
+        for (id candidate in items) {
+            if (candidate != [NSNull null] && candidate == item)
+                return NO;
+        }
+    }
+    return YES;
 }
 
 - (id)preparedCellAtRow:(long long)row inColumn:(long long)column
@@ -557,6 +624,51 @@ static NSString * const NSBrowserAutohidesScrollerKey = @"autohidesScroller";
     [self setLastColumn:column];
 }
 
+- (NSIndexSet *)selectionIndexesInColumn:(long long)column
+{
+    if (column < 0 || (NSUInteger)column >= _columns.count)
+        return [NSIndexSet indexSet];
+    NSMutableIndexSet *indexes = [[NSMutableIndexSet alloc] init];
+    for (NSArray *path in self.selectionIndexPaths) {
+        if ((NSUInteger)column < path.count)
+            [indexes addIndex:(NSUInteger)[path[(NSUInteger)column] unsignedLongLongValue]];
+    }
+    return [indexes copy];
+}
+
+- (void)selectRowIndexes:(NSIndexSet *)indexes inColumn:(long long)column
+{
+    if (column < 0 || (NSUInteger)column >= _columns.count || indexes == nil)
+        return;
+    NSMutableArray *paths = [[NSMutableArray alloc] init];
+    NSUInteger row = [indexes firstIndex];
+    while (row != NSNotFound) {
+        if (row >= (NSUInteger)[self numberOfRowsInColumn:column])
+            break;
+        id<NSBrowserDelegate> delegate = self.delegate;
+        if ([delegate respondsToSelector:@selector(browser:shouldSelectRow:inColumn:)] &&
+            ![delegate browser:self shouldSelectRow:(long long)row inColumn:column]) {
+            row = [indexes indexGreaterThanIndex:row];
+            continue;
+        }
+        NSMutableArray *path = [[NSMutableArray alloc] init];
+        NSArray *current = self.selectionIndexPath;
+        for (long long prefix = 0; prefix < column; prefix++)
+            [path addObject:(NSUInteger)prefix < current.count
+                ? current[(NSUInteger)prefix] : @0];
+        [path addObject:@(row)];
+        [paths addObject:[path copy]];
+        row = [indexes indexGreaterThanIndex:row];
+    }
+    if (self.allowsMultipleSelection)
+        self.selectionIndexPaths = paths;
+    else
+        self.selectionIndexPath = paths.firstObject;
+    long long selected = [self selectedRowInColumn:column];
+    if (selected >= 0)
+        [self selectRow:selected inColumn:column];
+}
+
 - (id)selectedCellInColumn:(long long)column
 {
     long long row = [self selectedRowInColumn:column];
@@ -569,6 +681,8 @@ static NSString * const NSBrowserAutohidesScrollerKey = @"autohidesScroller";
         return;
 
     NSMutableDictionary *columnState = _columns[(NSUInteger)column];
+    if ([columnState[NSBrowserColumnLoadingKey] boolValue])
+        return;
     id parent = columnState[@"parent"];
     if (parent == [NSNull null])
         parent = nil;
@@ -576,6 +690,7 @@ static NSString * const NSBrowserAutohidesScrollerKey = @"autohidesScroller";
     NSMutableArray *items = [[NSMutableArray alloc] init];
     id<NSBrowserDelegate> delegate = self.delegate;
     if ([delegate respondsToSelector:@selector(browser:numberOfRowsInColumn:)]) {
+        columnState[NSBrowserColumnLoadingKey] = @YES;
         long long count = [delegate browser:self numberOfRowsInColumn:column];
         if (count < 0)
             count = 0;
@@ -587,7 +702,11 @@ static NSString * const NSBrowserAutohidesScrollerKey = @"autohidesScroller";
             [items addObject:child ?: [NSNull null]];
         }
     }
+    if ((NSUInteger)column >= _columns.count ||
+        _columns[(NSUInteger)column] != columnState)
+        return;
     columnState[@"items"] = items;
+    [columnState removeObjectForKey:NSBrowserColumnLoadingKey];
 
     NSArray *oldPaths = self.selectionIndexPaths;
     NSMutableArray *validPaths = [[NSMutableArray alloc] init];

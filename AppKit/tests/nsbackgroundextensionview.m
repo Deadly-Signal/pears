@@ -79,6 +79,18 @@ int main(void)
     assert(replacement.superview == background);
     assert(content.superview == nil);
 
+    // Replacing the tracked view must not detach it from a different owner if
+    // it was reparented independently while still held as contentView.
+    NSView *externalOwner = [[NSView alloc] initWithFrame:NSZeroRect];
+    [externalOwner addSubview:replacement];
+    assert(replacement.superview == externalOwner);
+    background.contentView = nil;
+    assert(replacement.superview == externalOwner);
+
+    // Installing a view already owned elsewhere transfers it to this view.
+    background.contentView = replacement;
+    assert(replacement.superview == background);
+
     // updateEffectsView is part of the Tahoe surface.
     [background updateEffectsView];
 

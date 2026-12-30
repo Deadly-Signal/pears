@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Covers NSBrowser options plus delegate-backed column and selection state.
 #import <AppKit/NSBrowser.h>
+#import <AppKit/NSBrowserCell.h>
+#import <AppKit/NSCell.h>
 #import <Foundation/NSNumber.h>
+#include <math.h>
 
 @interface BrowserDelegate : NSObject <NSBrowserDelegate>
 @property (nonatomic) BOOL invalidColumnOne;
@@ -11,12 +14,20 @@
 @property (nonatomic) long long displayedRow;
 @property (nonatomic) long long displayedColumn;
 @property (nonatomic) long long displayCount;
+@property (nonatomic) double proposedColumnWidth;
+@property (nonatomic) long long widthColumn;
+@property (nonatomic) long long widthQueryCount;
+@property (nonatomic) BOOL reloadDuringCount;
+@property (nonatomic) BOOL leafAnswer;
+@property (nonatomic) long long leafQueryCount;
+@property (nonatomic, weak) NSBrowser *browser;
 @end
 
 @implementation BrowserDelegate
 - (long long)browser:(NSBrowser *)browser numberOfRowsInColumn:(long long)column
 {
-    (void)browser;
+    if (self.reloadDuringCount)
+        [browser reloadColumn:column];
     return self.rowCount > 0 ? self.rowCount : (column == 0 ? 3 : 2);
 }
 - (id)browser:(NSBrowser *)browser child:(long long)index ofItem:(id)item
@@ -24,6 +35,13 @@
     (void)browser;
     (void)item;
     return [NSString stringWithFormat:@"item-%lld", index];
+}
+- (BOOL)browser:(NSBrowser *)browser isLeafItem:(id)item
+{
+    (void)browser;
+    (void)item;
+    self.leafQueryCount++;
+    return self.leafAnswer;
 }
 - (BOOL)browser:(NSBrowser *)browser shouldSelectRow:(long long)row inColumn:(long long)column
 {
@@ -34,6 +52,13 @@
 {
     (void)browser;
     return !(self.invalidColumnOne && column == 1);
+}
+- (double)browser:(NSBrowser *)browser columnWidthForColumn:(long long)column
+{
+    (void)browser;
+    self.widthColumn = column;
+    self.widthQueryCount++;
+    return self.proposedColumnWidth;
 }
 - (void)browser:(NSBrowser *)browser selectRow:(long long)row inColumn:(long long)column
 {
@@ -55,6 +80,14 @@ int main(void)
 {
     NSBrowser *browser = [[NSBrowser alloc]
         initWithFrame:NSMakeRect(0.0, 0.0, 400.0, 240.0)];
+    if ([NSBrowser cellClass] != [NSBrowserCell class])
+        return 25;
+    [browser setCellClass:[NSCell class]];
+    if (browser.cellPrototype != nil)
+        return 26;
+    [browser setCellClass:[NSBrowserCell class]];
+    if (![browser.cellPrototype isKindOfClass:[NSBrowserCell class]])
+        return 27;
     browser.pathSeparator = @":";
     if (![browser setPath:@"root:child:leaf"] ||
         ![browser.path isEqualToString:@"root:child:leaf"] ||
@@ -86,13 +119,35 @@ int main(void)
         return 23;
     browser.selectionIndexPaths = @[];
     BrowserDelegate *delegate = [[BrowserDelegate alloc] init];
+    delegate.browser = browser;
     delegate.notifiedRow = -1;
     delegate.notifiedColumn = -1;
     browser.delegate = delegate;
+    delegate.proposedColumnWidth = 145.5;
     [browser addColumnForItem:nil];
     if ([browser numberOfRowsInColumn:0] != 3 ||
         ![[browser itemAtRow:2 inColumn:0] isEqualToString:@"item-2"])
         return 4;
+    delegate.leafAnswer = NO;
+    if ([browser isLeafItem:@"item-2"] || delegate.leafQueryCount != 1)
+        return 28;
+    delegate.leafAnswer = YES;
+    if (![browser isLeafItem:@"item-2"] || delegate.leafQueryCount != 2)
+        return 29;
+    if ([browser columnWidthForColumn:0] != 145.5 ||
+        delegate.widthColumn != 0 || delegate.widthQueryCount != 1)
+        return 25;
+    delegate.proposedColumnWidth = NAN;
+    if ([browser columnWidthForColumn:0] != 101.0)
+        return 26;
+    delegate.proposedColumnWidth = 40.0;
+    if ([browser columnWidthForColumn:0] != 101.0)
+        return 27;
+    delegate.reloadDuringCount = YES;
+    [browser reloadColumn:0];
+    delegate.reloadDuringCount = NO;
+    if ([browser numberOfRowsInColumn:0] != 3)
+        return 25;
     delegate.displayedRow = -1;
     delegate.displayedColumn = -1;
     if (![[browser preparedCellAtRow:2 inColumn:0] isEqualToString:@"item-2"] ||
@@ -137,6 +192,16 @@ int main(void)
         browser.selectedCells.count != 2 ||
         [browser selectedRowInColumn:0] != 2)
         return 20;
+    NSIndexSet *columnSelections = [browser selectionIndexesInColumn:0];
+    if (columnSelections.count != 2 || ![columnSelections containsIndex:1] ||
+        ![columnSelections containsIndex:2])
+        return 25;
+    [browser selectRowIndexes:[NSIndexSet indexSetWithIndexesInRange:
+        NSMakeRange(0, 3)] inColumn:0];
+    if ([browser selectionIndexesInColumn:0].count != 2 ||
+        ![[browser selectionIndexesInColumn:0] containsIndex:0] ||
+        ![[browser selectionIndexesInColumn:0] containsIndex:2])
+        return 26;
     browser.selectionIndexPath = @[@99];
     if (browser.selectionIndexPaths.count != 0 || browser.selectedCell != nil)
         return 21;

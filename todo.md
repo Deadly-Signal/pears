@@ -1479,3 +1479,13 @@
 - [x] Add NSBrowserCell imageRect geometry and NSWorkspace selectFile
 - [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the snapshot batch
 - [x] Update AppKit source LOC to 46,708
+- [x] Add NSBrowserCell branch/image/title reservation geometry (Tahoe-backed)
+- [x] Add NSBrowser per-column selection index sets and delegate column widths
+- [x] Add NSMatrix setSelectionFrom:to:anchor:highlight: range selection
+- [x] Add NSMenuView horizontal layout and separator-aware hit-testing
+- [x] Add NSPopover content-size validation and appearance redraw
+- [x] Add NSGlassEffectView container-member blending and window resync
+- [x] Add NSBackgroundExtensionView reparenting-safe content tracking
+- [x] Add NSBrowser cell-class validation and reentrant load guard
+- [x] Re-check strict compile, host tests, and smoke build for the selection batch
+- [x] Update AppKit source LOC to 47,057

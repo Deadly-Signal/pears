@@ -100,8 +100,10 @@ static BOOL PearsBackgroundSizeIsUsable(double value)
 {
     if (contentView == view)
         return;
-    [contentView removeFromSuperview];
+    NSView *oldContentView = contentView;
     contentView = view;
+    if (oldContentView.superview == self)
+        [oldContentView removeFromSuperview];
     if (view != nil && view.superview != self)
         [self addSubview:view];
     [self setNeedsLayout:YES];

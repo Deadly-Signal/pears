@@ -31,4 +31,12 @@
 - (void)setLeaf:(signed char)leaf;
 - (void)setLoaded:(signed char)loaded;
 - (struct CGRect)imageRectForBounds:(struct CGRect)bounds;
+- (struct CGSize)_branchImageReservedSize;
+- (struct CGRect)_branchImageReservedRectForBounds:(struct CGRect)bounds
+                                            inView:(id)view;
+- (struct CGRect)_branchImageRectForBounds:(struct CGRect)bounds
+                                    inView:(id)view;
+- (struct CGRect)_titleReservedRectForBounds:(struct CGRect)bounds;
+- (struct CGRect)_imageReservedRectForBounds:(struct CGRect)bounds;
+- (struct CGRect)_browserCell_imageRectForBounds:(struct CGRect)bounds;
 @end

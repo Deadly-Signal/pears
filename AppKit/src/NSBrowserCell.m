@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSBrowserCell.h>
 #import <AppKit/NSImage.h>
+#import <AppKit/NSGraphics.h>
 #import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
 
@@ -170,11 +171,20 @@ static char PearsBrowserHighlightedBranchImageKey;
 
 - (struct CGRect)imageRectForBounds:(struct CGRect)bounds
 {
+    return [self _browserCell_imageRectForBounds:bounds];
+}
+
+- (struct CGRect)_browserCell_imageRectForBounds:(struct CGRect)bounds
+{
     NSImage *image = [self _currentImageWithView:nil];
     if (image == nil || bounds.size.width <= 0.0 || bounds.size.height <= 0.0) {
         return (struct CGRect){ { bounds.origin.x, bounds.origin.y }, { 0.0, 0.0 } };
     }
 
+    struct CGRect imageBounds = [self _imageReservedRectForBounds:bounds];
+    if (imageBounds.size.width <= 0.0 || imageBounds.size.height <= 0.0) {
+        return (struct CGRect){ imageBounds.origin, { 0.0, 0.0 } };
+    }
     struct CGSize imageSize = image.size;
     if (imageSize.width <= 0.0 || imageSize.height <= 0.0) {
         return (struct CGRect){ { bounds.origin.x, bounds.origin.y }, { 0.0, 0.0 } };
@@ -182,8 +192,8 @@ static char PearsBrowserHighlightedBranchImageKey;
 
     // Tahoe's imageRectForBounds: delegates to the shared cell image-rect
     // helper with proportional-down scaling and centered placement.
-    double scaleX = bounds.size.width / imageSize.width;
-    double scaleY = bounds.size.height / imageSize.height;
+    double scaleX = imageBounds.size.width / imageSize.width;
+    double scaleY = imageBounds.size.height / imageSize.height;
     double scale = scaleX < scaleY ? scaleX : scaleY;
     if (scale > 1.0) {
         scale = 1.0;
@@ -192,12 +202,121 @@ static char PearsBrowserHighlightedBranchImageKey;
     double width = imageSize.width * scale;
     double height = imageSize.height * scale;
     return (struct CGRect){
-        { bounds.origin.x + (bounds.size.width - width) / 2.0,
-          bounds.origin.y + (bounds.size.height - height) / 2.0 },
+        { imageBounds.origin.x + (imageBounds.size.width - width) / 2.0,
+          imageBounds.origin.y + (imageBounds.size.height - height) / 2.0 },
         { width, height }
     };
 }
 
-// TODO: Implement the remaining Tahoe browser drawing and hit-testing paths.
+- (signed char)_shouldDrawBranchImage
+{
+    return !self.isLeaf && [self _currentBranchImageWithView:nil] != nil;
+}
 
+- (struct CGSize)_branchImageReservedSize
+{
+    if (![self _shouldDrawBranchImage]) {
+        return (struct CGSize){ 0.0, 0.0 };
+    }
+
+    NSImage *image = [self _currentBranchImageWithView:nil];
+    struct CGSize size = image.size;
+    if (size.width < 0.0) size.width = 0.0;
+    if (size.height < 0.0) size.height = 0.0;
+    return size;
+}
+
+- (struct CGRect)_branchImageReservedRectForBounds:(struct CGRect)bounds
+                                            inView:(id)view
+{
+    NSImage *branchImage = [self _currentBranchImageWithView:view];
+    if (self.isLeaf || branchImage == nil ||
+        bounds.size.width <= 0.0 || bounds.size.height <= 0.0) {
+        return (struct CGRect){ bounds.origin, { 0.0, 0.0 } };
+    }
+
+    // The reference reserves the branch-image width at the trailing edge.
+    // In RTL layouts the trailing edge is the left edge.
+    BOOL rightToLeft = view != nil &&
+        [(id)view respondsToSelector:@selector(userInterfaceLayoutDirection)] &&
+        [(id)view userInterfaceLayoutDirection] == 1;
+    struct CGRect slice = { { 0.0, 0.0 }, { 0.0, 0.0 } };
+    struct CGRect remainder = bounds;
+    NSDivideRect(bounds, &slice, &remainder, branchImage.size.width,
+                 rightToLeft ? NSMinXEdge : NSMaxXEdge);
+    return slice;
+}
+
+- (struct CGRect)_branchImageRectForBounds:(struct CGRect)bounds inView:(id)view
+{
+    struct CGRect reserved = [self _branchImageReservedRectForBounds:bounds
+                                                              inView:view];
+    NSImage *image = [self _currentBranchImageWithView:view];
+    if (image == nil || reserved.size.width <= 0.0 ||
+        reserved.size.height <= 0.0) {
+        return (struct CGRect){ reserved.origin, { 0.0, 0.0 } };
+    }
+
+    struct CGSize imageSize = image.size;
+    if (imageSize.width <= 0.0 || imageSize.height <= 0.0) {
+        return (struct CGRect){ reserved.origin, { 0.0, 0.0 } };
+    }
+    double scaleX = reserved.size.width / imageSize.width;
+    double scaleY = reserved.size.height / imageSize.height;
+    double scale = scaleX < scaleY ? scaleX : scaleY;
+    if (scale > 1.0) scale = 1.0;
+    double width = imageSize.width * scale;
+    double height = imageSize.height * scale;
+    return (struct CGRect){
+        { reserved.origin.x + (reserved.size.width - width) / 2.0,
+          reserved.origin.y + (reserved.size.height - height) / 2.0 },
+        { width, height }
+    };
+}
+
+- (struct CGRect)_titleReservedRectForBounds:(struct CGRect)bounds
+{
+    struct CGRect imageSlice = { { 0.0, 0.0 }, { 0.0, 0.0 } };
+    NSRect remainder = bounds;
+    double imageWidth = self.image.size.width;
+    double alternateWidth = self.alternateImage.size.width;
+    if (alternateWidth > imageWidth) imageWidth = alternateWidth;
+    NSDivideRect(bounds, &imageSlice, &remainder,
+                 imageWidth > bounds.size.width ? bounds.size.width : imageWidth,
+                 [self userInterfaceLayoutDirection] == 1
+                     ? NSMaxXEdge : NSMinXEdge);
+    struct CGRect titleRect = remainder;
+    struct CGSize branchSize = [self _branchImageReservedSize];
+    if (branchSize.width > 0.0) {
+        NSRect branchSlice = { { 0.0, 0.0 }, { 0.0, 0.0 } };
+        NSRect titleRemainder = titleRect;
+        NSDivideRect(titleRect, &branchSlice, &titleRemainder,
+                     branchSize.width,
+                     [self userInterfaceLayoutDirection] == 1
+                         ? NSMinXEdge : NSMaxXEdge);
+        titleRect = titleRemainder;
+    }
+    return titleRect;
+}
+
+- (struct CGRect)_imageReservedRectForBounds:(struct CGRect)bounds
+{
+    struct CGRect reserved = { bounds.origin, { 0.0, 0.0 } };
+    if (self.image == nil || bounds.size.width <= 0.0 ||
+        bounds.size.height <= 0.0) {
+        return reserved;
+    }
+
+    BOOL rightToLeft = [self userInterfaceLayoutDirection] == 1;
+    double imageWidth = self.image.size.width;
+    double alternateWidth = self.alternateImage.size.width;
+    if (alternateWidth > imageWidth) imageWidth = alternateWidth;
+    NSRect remainder = bounds;
+    NSDivideRect(bounds, &reserved, &remainder,
+                 imageWidth > bounds.size.width ? bounds.size.width : imageWidth,
+                 rightToLeft ? NSMaxXEdge : NSMinXEdge);
+    return reserved;
+}
+
+// TODO: Match Tahoe's view-specific golden metrics and hitTestForEvent: behavior.
 @end
