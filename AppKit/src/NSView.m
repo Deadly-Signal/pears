@@ -32,17 +32,22 @@
 - (NSRect)bounds { return _bounds; }
 - (void)setFrame:(NSRect)frame
 {
-    // TODO: Invalidate affected display regions and notify layout constraints.
     if (!isfinite(frame.origin.x) || !isfinite(frame.origin.y) ||
         !isfinite(frame.size.width) || !isfinite(frame.size.height) ||
         frame.size.width < 0.0 || frame.size.height < 0.0)
         return;
     NSRect oldFrame = _frame;
+    if (oldFrame.origin.x == frame.origin.x && oldFrame.origin.y == frame.origin.y &&
+        oldFrame.size.width == frame.size.width && oldFrame.size.height == frame.size.height)
+        return;
     _frame = frame;
     if (_bounds.size.width == oldFrame.size.width)
         _bounds.size.width = frame.size.width;
     if (_bounds.size.height == oldFrame.size.height)
         _bounds.size.height = frame.size.height;
+    // The window renderer repaints the full content tree, clearing the old
+    // frame before drawing the view at its new geometry.
+    [self setNeedsDisplay:YES];
 }
 - (void)setFrameOrigin:(NSPoint)origin
 {
@@ -238,6 +243,7 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     [_subviews addObject:view];
     view->_superview = self;
     view.nextResponder = self;
+    [self setNeedsDisplay:YES];
 }
 
 - (void)removeFromSuperview
@@ -252,6 +258,7 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
         self.nextResponder = nil;
     _superview = nil;
     [parent->_subviews removeObjectIdenticalTo:self];
+    [parent setNeedsDisplay:YES];
 }
 
 @end

@@ -98,6 +98,7 @@
   {"class":"NSWindow","side":"-","selector":"close"},
   {"class":"NSWindow","side":"-","selector":"makeFirstResponder:"},
   {"class":"NSWindow","side":"-","selector":"makeKeyAndOrderFront:"},
+  {"class":"NSWindow","side":"-","selector":"orderOut:"},
   {"class":"NSWindow","side":"-","selector":"isVisible"},
   {"class":"NSWindow","side":"-","selector":"sendEvent:"}
 ]

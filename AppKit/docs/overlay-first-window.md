@@ -132,8 +132,21 @@ dispatch and the private event initializer are cross-built, not exercised.
 The provisional event pump constructs key events but has not run in a guest.
 
 For a detached view, `NSView display` invokes `drawRect:` with its bounds
-without a graphics context. Attached views request a window redraw; a
-cross-built detached-view fixture checks callback arguments.
+without a graphics context. Attached views request a window redraw. Frame
+changes, subview attachment, and removal now invoke that invalidation path, so
+the current full-tree renderer clears the previous placement and draws the new
+tree. The detached-view fixture checks callback arguments and that a changed
+frame redraws once while an identical frame does not; both fixture and
+framework cross-linked in the 2026-12-30 PureDarwin build. This is still
+synchronous whole-window drawing: there is no dirty-rectangle accumulation,
+deferred display scheduling, layout notification, or live guest verification.
+
+`NSWindow orderOut:` now requests the existing WindowServer visibility
+transition while retaining the window and surface for a later order-front.
+`NSButton` paints its title through CoreText and its image through the current
+graphics context. Its content and selected state setters request redraws.
+Style variants, text truncation policy, image placement options, pressed-state
+tracking, and live presentation remain incomplete.
 
 The sibling SkyLight client keeps its `ws_conn` private
 (`third_party/pearOS-SkyLight/client/skylight.c`). The sibling

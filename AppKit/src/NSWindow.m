@@ -339,6 +339,12 @@ static int become_responder(void *context, void *responder)
         (void)pears_transport_set_key(pears_ws_transport_ops(), &_transport,
                                       _window.connection, _window.window);
 }
+- (void)orderOut:(id)sender
+{
+    (void)sender;
+    if (_window.window)
+        (void)pears_window_order((PearsWindow *)&_window, 0);
+}
 - (int)pearsFlushSurface
 {
     return pears_surface_flush((PearsSurface *)&_surface);

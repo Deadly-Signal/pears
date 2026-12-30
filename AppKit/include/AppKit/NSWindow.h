@@ -64,5 +64,6 @@ typedef unsigned long NSBackingStoreType;
 - (void)sendEvent:(NSEvent *)event;
 - (void)display;
 - (void)makeKeyAndOrderFront:(id)sender;
+- (void)orderOut:(id)sender;
 - (void)close;
 @end

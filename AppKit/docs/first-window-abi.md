@@ -44,7 +44,8 @@ plus selected accessibility element, screen, panel, and view-controller
 methods. This is static
 metadata evidence, not class layout, complete selector coverage, or live ABI
 compatibility. The current repository-built responder framework matches all
-101 selected raw encodings. The scanner permits a missing category section, but still
+101 previously selected raw encodings; `orderOut:` has now been added as entry
+102 and needs a refreshed exact-binary comparison. The scanner permits a missing category section, but still
 requires a class-list section.
 
 | Class | Superclass | Instance size | Ivars | Instance / class method entries |
@@ -80,8 +81,18 @@ on this host.
 
 The independently generated `ipsw class-dump` for `NSWindow` confirms
 `close`, `makeKeyAndOrderFront:`, and the four-argument
-`initWithContentRect:styleMask:backing:defer:` exist. The integration test
-also checks their exact raw encodings against `objc-list`.
+`initWithContentRect:styleMask:backing:defer:` exist. It also confirms
+`orderOut:` with raw encoding `v24@0:8@16`. `NSWindow orderOut:` now uses the
+existing window backend visibility transition, so ordering out does not
+destroy the window or its surface and a later order-front request can reuse
+them. The selector is in the raw comparison fixture, but its encoding needs a
+refreshed exact-binary comparison. This implementation is cross-build-only and
+has not been guest-run.
+
+The Tahoe `orderOut:` entry at `0x7ff807006cf4` in the extracted AppKit image
+was inspected with `rizin`; it is a short symbol stub ending in an indirect
+tail jump. It does not expose the implementation body, so this is address and
+dispatch-shape evidence only, not behavior evidence for this repository's code.
 
 The sibling pearOS stage currently has `Versions/C -> A`, but the open
 AppKit dylib identifies itself as `Versions/A` with compatibility version
@@ -803,6 +814,16 @@ prior sibling baseline matched 67 of 77 entries. It does not expose
 These are explicit failures, not assumed matches. `ipsw class-dump` independently
 confirms the Tahoe `NSView` hierarchy and drawing declarations, including
 `addSubview:`, `removeFromSuperview`, `drawRect:`, and both rect conversions.
+For the frame-invalidation change, the evidence source is the local Tahoe
+25G229 x86-64h cache at `temp/dyld-local/dyld_shared_cache_x86_64h`;
+`ipsw class-dump` locates `-[NSView setFrame:]` at `0x7ff806e09d1a`.
+The exact extracted reference artifact `temp/extracted/AppKit` has SHA-256
+`398ca14c0d75f8f67709cc60a66d0a8d5ffe606e7d43bce6d453e334bbda3646`.
+`rizin` disassembly at that address shows frame validation, equality checks,
+flag updates, and subsequent geometry handling. That reference behavior
+supports invalidating on changed geometry; it does not prove runtime behavior
+of this repository build. The repository implementation redraws synchronously
+through `setNeedsDisplay:YES` and repaints the whole tree.
 The staged sibling framework matched 67 of 77 selected encodings.
 Its ten misses are `NSApplication finishLaunching`, both `NSView` rect
 conversions, `NSColor contentBackgroundColor`, four `NSWindow` screen
@@ -846,3 +867,56 @@ pearOS `src/display/appkit_smoke.m` exercises drawing and key events, but
 it uses the sibling's existing implementation, not this repository's
 framework. Reusing it as a baseline must not mark our framework-load or
 first-window gates complete.
+
+### Export-trie based desktop import audit
+
+`audit-desktop-imports.sh` now reads `llvm-objdump --macho --exports-trie`
+instead of treating every global symbol-table entry as an exported name. With
+the exact target binary
+`AppKit/build/abi-pass-next-ten-b/AppKit.framework/Versions/C/AppKit`
+(SHA-256
+`66a06818cf6c637cfeb9d9afc4b703f9ac5cee527abd3a698fae7b06f91df13b`), the
+refreshed audit reports 71 Finder imports exported directly and eight found
+through the inspected UIFoundation reexport; none of the 79 AppKit-name
+overlaps is missing. Dock has no matching AppKit names. The audit emits a
+separate `.provenance.tsv` with exact reference and target binary paths and
+SHA-256 values. The result is static name evidence only: it does not attribute
+each undefined name to the AppKit ordinal or prove runtime binding, selector
+dispatch, compatibility-version acceptance, or desktop behavior.
+
+Tahoe metadata was independently inspected with `ipsw class-dump` against the
+local `dyld_shared_cache_x86_64h`; `NSWindow -close` is present at
+`0x7ff8070afc4f`. Rizin inspection of Tahoe `NSGridView -addRowWithViews:` at
+`0x7ff8077d4a17` shows the short unavailable-stub tail (`jmp rax`), not usable
+grid-layout behavior. Both are reference-only observations and do not alter
+the target binary's runtime status.
+
+### Current repository artifact (2026-12-30)
+
+The fresh PureDarwin cross-build is
+`AppKit/build/abi-pass-active/AppKit.framework/Versions/C/AppKit`, SHA-256
+`c2224244b0b6cfa730def41fc2b29f0e0e4c80dd0d362cd9d37e8d98802f842b`.
+`llvm-objdump` confirms the Tahoe install name, compatibility version
+`45.0.0`, and current version `2685.70.102`. The exact binary has 102/102
+selected raw Objective-C encodings matching the Tahoe cache inventory, with
+zero mismatches and zero unresolved category owners in
+`temp/abi-pass-active-raw/comparison.json`.
+
+The desktop import report for this same target is
+`temp/abi-pass-active-desktop.tsv`; its adjacent provenance file records the
+exact staged reference and target paths and SHA-256 values. Finder has 71
+direct exports and eight names reached through the inspected UIFoundation
+reexport among 79 overlapping names; Dock has no overlap. Matching export
+names are static evidence and do not prove dyld binding or desktop behavior.
+The link used cached Tahoe 26.7 UIFoundation as an input for a macOS 26.5
+target, so the build emitted a version warning. It is not evidence of a
+target-compatible open UIFoundation implementation.
+
+This build adds `NSWindow orderOut:` using the existing visibility transition,
+and redraw invalidation for changed view frames and hierarchy mutations.
+`NSButton` now paints its title with CoreText and its image with the current
+graphics context, and its title, image, state, and border setters request a
+redraw. It does not yet implement Tahoe's button styles, alternate content,
+image placement options, keyboard equivalents, or pressed-state tracking.
+The fixture and full framework cross-linked, but no guest was booted; the
+bitmap presentation and interactive behavior remain unverified.

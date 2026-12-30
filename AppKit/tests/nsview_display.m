@@ -29,6 +29,13 @@ int main(void)
     if (view.drawCount != 1 || dirty.origin.x != 0 || dirty.origin.y != 0 ||
         dirty.size.width != 320 || dirty.size.height != 180)
         return 1;
-    [view display];
+    [view setFrameOrigin:NSMakePoint(20, 30)];
+    if (view.drawCount != 2)
+        return 1;
+    NSRect moved = view.lastDirtyRect;
+    if (moved.origin.x != 0 || moved.origin.y != 0 ||
+        moved.size.width != 320 || moved.size.height != 180)
+        return 1;
+    [view setFrameOrigin:NSMakePoint(20, 30)];
     return view.drawCount == 2 ? 0 : 1;
 }

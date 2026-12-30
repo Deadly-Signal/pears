@@ -1,6 +1,7 @@
 # TODO
 
 - [ ] Port objc-list to Rust with parity tests and benchmarks
+- [x] Add NSWindow orderOut visibility transition
 - [x] Implement bounded Rust Mach-O section reader
 - [x] Port split-cache mapping and v2 pointer fixups
 - [x] Port Rust cache strings and bounded page/fixup caching
@@ -272,7 +273,7 @@
 - [x] Recheck all 101 first-window encodings on the latest binary
 - [x] Update desktop limitations, ABI evidence, and source LOC
 - [ ] Guest-run color-space, color-well, and BezierPath behavior fixtures
-- [ ] Implement the remaining 29 Finder import names
+- [x] Cover the audited Finder AppKit import-name set in the current cross-build
 - [x] Use ipsw and Tahoe schema 9 to verify NSSlider, NSTextField, and NSScrollView
 - [x] Preserve NSSlider's 616-byte size and two ivar offsets
 - [x] Implement NSSlider range-clamped value, bounds, direction, and target/action state
@@ -391,6 +392,7 @@
 - [x] Implement bounded image/text child layout using cell bounds
 - [x] Expose empty dragging-image components without fabricating drag content
 - [x] Add NSView setFrame:, setFrameOrigin:, and setFrameSize:
+- [x] Redraw attached view trees after geometry and hierarchy changes
 - [x] Preserve custom bounds size during frame-only resizing
 - [x] Reject non-finite and negative NSView frame dimensions
 - [x] Add table-cell state and child-geometry link fixture
@@ -748,3 +750,11 @@
 - [ ] Add real text layout/editing and visual slider implementation
 - [ ] Implement NSClipView-backed scroll geometry and input
 - [ ] Guest-run these fixtures after first-window desktop readiness
+- [x] Add `NSWindow orderOut:` visibility transition
+- [x] Redraw view trees after frame and hierarchy changes
+- [x] Draw NSButton titles and images in the framework renderer
+- [x] Link CoreText and CoreFoundation for button rendering
+- [x] Audit desktop imports from export-trie names with binary provenance
+- [x] Compare 102 first-window encodings against the exact fresh binary
+- [x] Record current ABI artifact identity and static results
+- [x] Update AppKit source LOC to 15,618

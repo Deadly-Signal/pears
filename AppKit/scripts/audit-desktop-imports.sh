@@ -19,9 +19,22 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/pears-appkit-imports.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 
 test -f "$partial" && test -f "$reference"
-"$nm" -g --defined-only "$reference" | awk '{print $NF}' | LC_ALL=C sort -u > "$work/reference"
-"$nm" -g --defined-only "$partial" | awk '{print $NF}' | LC_ALL=C sort -u > "$work/partial"
-cp "$work/partial" "$work/partial-direct"
+
+# Use dyld's export trie rather than the Mach-O symbol table. The latter can
+# contain global symbols that are not part of the library's exported namespace.
+export_trie_symbols() {
+    "$objdump" --macho --exports-trie "$1" | awk '
+        /^Exports trie:$/ { in_trie = 1; next }
+        in_trie && /^0x[[:xdigit:]]+[[:space:]]+/ {
+            sub(/^0x[[:xdigit:]]+[[:space:]]+/, "")
+            print
+        }
+    ' | LC_ALL=C sort -u
+}
+
+export_trie_symbols "$reference" > "$work/reference"
+export_trie_symbols "$partial" > "$work/partial-direct"
+cp "$work/partial-direct" "$work/partial"
 
 # A framework's public symbol surface includes each LC_REEXPORT_DYLIB target.
 # Resolve those install names first from the target stage, then from the build
@@ -46,8 +59,7 @@ while IFS= read -r install_name; do
         dependency=${APPKIT_UIFOUNDATION_DYLIB:-}
     fi
     if [[ -f "$dependency" ]]; then
-        "$nm" -g --defined-only "$dependency" |
-            awk '{print $NF}' >> "$work/partial"
+        export_trie_symbols "$dependency" >> "$work/partial"
     else
         printf 'note: unable to inspect partial reexport %s\n' "$install_name" >&2
     fi
@@ -58,6 +70,18 @@ comm -23 "$work/partial" "$work/partial-direct" > "$work/partial-reexport"
 if [[ -n "$report" ]]; then
     mkdir -p "$(dirname "$report")"
     printf 'app\tsymbol\tstatus\n' > "$report"
+    provenance="$report.provenance.tsv"
+    printf 'role\tbinary\tsha256\n' > "$provenance"
+    if command -v sha256sum >/dev/null 2>&1; then
+        hash_file() { sha256sum "$1" | awk '{print $1}'; }
+    elif command -v shasum >/dev/null 2>&1; then
+        hash_file() { shasum -a 256 "$1" | awk '{print $1}'; }
+    else
+        echo 'need sha256sum or shasum to write artifact provenance' >&2
+        exit 1
+    fi
+    printf 'reference-appkit\t%s\t%s\n' "$reference" "$(hash_file "$reference")" >> "$provenance"
+    printf 'target-appkit\t%s\t%s\n' "$partial" "$(hash_file "$partial")" >> "$provenance"
 fi
 
 for app in Dock Finder; do
@@ -86,5 +110,6 @@ for app in Dock Finder; do
 done
 if [[ -n "$report" ]]; then
     printf 'wrote import classification TSV: %s\n' "$report"
+    printf 'wrote exact-binary SHA-256 provenance: %s.provenance.tsv\n' "$report"
 fi
-printf '%s\n' 'Name overlap is not binding attribution; selectors, weak/dynamic lookup and behavior are excluded.'
+printf '%s\n' 'Import candidates are matched against export-trie names; this is not binding attribution. Selectors, weak/dynamic lookup and behavior are excluded.'
