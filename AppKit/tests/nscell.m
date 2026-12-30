@@ -9,6 +9,7 @@ int main(void)
     NSCell *cell = [[NSCell alloc] initTextCell:@"Value"];
     NSControl *control = [[NSControl alloc] initWithFrame:NSZeroRect];
     NSAttributedString *rich = [[NSAttributedString alloc] initWithString:@"Rich"];
+    if (!cell.hasValidObjectValue) return 1;
     cell.attributedStringValue = rich;
     if (![cell.attributedStringValue.string isEqualToString:@"Rich"] ||
         ![cell.stringValue isEqualToString:@"Rich"]) {
@@ -22,6 +23,7 @@ int main(void)
     }
 
     cell.objectValue = @42;
+    if (!cell.hasValidObjectValue) return 1;
     if (cell.objectValue != nil && ![cell.stringValue isEqualToString:@"42"]) {
         return 1;
     }

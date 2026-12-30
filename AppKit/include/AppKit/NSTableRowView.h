@@ -73,6 +73,14 @@
 - (instancetype)initWithFrame:(NSRect)frame;
 - (void)layout;
 - (void)prepareForReuse;
+- (void)setView:(NSView *)view atColumn:(long long)column;
+- (NSView *)viewAtColumn:(long long)column;
+- (void)insertColumnAtIndex:(long long)column;
+- (void)removeColumnAtIndex:(long long)column;
+- (void)moveViewsFromColumn:(long long)sourceColumn
+                  toColumn:(long long)destinationColumn;
+- (void)removeViewAtUnknownColumn:(NSView *)view;
+- (void)setNumberOfColumns:(long long)count;
 @property (nonatomic) unsigned long long rowViewType;
 @property (nonatomic, getter=isSelected) signed char selected;
 @property (nonatomic, getter=isEmphasized) signed char emphasized;

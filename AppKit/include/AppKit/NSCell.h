@@ -103,6 +103,7 @@
 - (void)setFloatValue:(float)value;
 - (double)doubleValue;
 - (void)setDoubleValue:(double)value;
+- (BOOL)hasValidObjectValue;
 - (NSString *)title;
 - (void)setTitle:(NSString *)value;
 - (BOOL)isEnabled;

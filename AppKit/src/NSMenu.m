@@ -1129,6 +1129,13 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
 
 - (void)update
 {
+    PearsNSMenuState *state = pears_menu_state(self, YES);
+    // Delegate callbacks may synchronously call update again. Treat one
+    // update pass per menu as active across callbacks and submenu traversal.
+    if (state.updateRecursionDepth != 0)
+        return;
+    state.updateRecursionDepth = 1;
+    @try {
     id<NSMenuDelegate> delegate = self.delegate;
     SEL needsUpdateSelector = @selector(menuNeedsUpdate:);
     if ([delegate respondsToSelector:needsUpdateSelector])
@@ -1190,20 +1197,15 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
     // same refresh as their parent. Keep the guard per-menu so malformed
     // submenu cycles cannot recurse indefinitely, without changing Tahoe's
     // fixed NSMenu ivar layout.
-    PearsNSMenuState *state = pears_menu_state(self, YES);
-    if (state.updateRecursionDepth >= 64)
-        return;
-    state.updateRecursionDepth++;
-    @try {
-        for (NSMenuItem *item in items) {
-            if ([self indexOfItem:item] < 0)
-                continue;
-            NSMenu *submenu = item.submenu;
-            if (submenu != nil && submenu != self)
-                [submenu update];
-        }
+    for (NSMenuItem *item in items) {
+        if ([self indexOfItem:item] < 0)
+            continue;
+        NSMenu *submenu = item.submenu;
+        if (submenu != nil && submenu != self)
+            [submenu update];
+    }
     } @finally {
-        state.updateRecursionDepth--;
+        state.updateRecursionDepth = 0;
     }
 }
 

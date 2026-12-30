@@ -110,6 +110,14 @@ int main(void)
         installedAccessoryFrame.origin.y >= 0.0 &&
         installedAccessoryFrame.origin.y + installedAccessoryFrame.size.height <
             accessoryWindow.frame.size.height;
+    accessory.frame = NSMakeRect(7.0, 9.0, 160.0, 36.0);
+    NSWindow *accessoryReflowWindow = accessoryAlert.window;
+    BOOL accessoryCallerSizeSurvivesReflow =
+        accessoryReflowWindow == accessoryWindow &&
+        accessory.frame.size.width == 160.0 &&
+        accessory.frame.size.height == 36.0 &&
+        accessory.frame.origin.x ==
+            (accessoryWindow.frame.size.width - 160.0) * 0.5;
     accessoryAlert.accessoryView = accessory;
     BOOL identicalAccessoryDidNotRelayout =
         accessoryAlert.window == accessoryWindow &&
@@ -247,7 +255,8 @@ int main(void)
             suppressionStateSurvivedVisibilityChange &&
                textLayoutUsesMeasuredWrapping && reentrantSheetCanFinish &&
               identicalAccessoryDidNotRelayout && replacementAccessoryWasInstalled &&
-              accessoryHasDedicatedCenteredRow &&
+               accessoryHasDedicatedCenteredRow &&
+               accessoryCallerSizeSurvivesReflow &&
              reusedAlertWasPresented &&
            factory.buttons.count == 1 &&
            [factory.informativeText isEqualToString:@"Count 3"]

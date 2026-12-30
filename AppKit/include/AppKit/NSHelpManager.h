@@ -22,6 +22,9 @@
 + (BOOL)isContextHelpModeActive;
 + (void)setContextHelpModeActive:(BOOL)active;
 - (BOOL)registerHelpBook;
+- (void)setContextHelp:(NSString *)help forObject:(id)object;
+- (NSString *)contextHelpForObject:(id)object;
+- (void)removeContextHelpForObject:(id)object;
 - (void)showHelp:(id)sender;
 - (void)openHelpAnchor:(NSString *)anchor inBook:(NSString *)book;
 @end

@@ -1415,3 +1415,11 @@
 - [x] Add NSImageView idempotent setters, NSColorWell redraw, NSWorkspace URL opening
 - [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the twentycore batch
 - [x] Update AppKit source LOC to 44,458
+- [x] Add NSCell validity state and NSDraggingItem image-components snapshots
+- [x] Add NSComboBox completion uniqueness and NSAlert accessory frames
+- [x] Add NSStackView orientation remap and NSPageController navigation
+- [x] Add NSMenu update reentrancy and NSHelpManager context help
+- [x] Add NSTableCellView background propagation and NSTableRowView columns
+- [x] Add NSGlassEffectView path ownership and NSImage rep-size hints
+- [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the todo batch
+- [x] Update AppKit source LOC to 44,746

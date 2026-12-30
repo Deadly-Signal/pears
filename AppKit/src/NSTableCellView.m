@@ -7,7 +7,6 @@ static const double PearsTableCellImageGap = 6.0;
 
 @implementation NSTableCellView
 
-// TODO: Add row/source-list styling and data-source-driven display behavior.
 - (instancetype)initWithFrame:(NSRect)frame
 {
     self = [super initWithFrame:frame];
@@ -55,15 +54,21 @@ static const double PearsTableCellImageGap = 6.0;
 {
     BOOL changed = _backgroundStyle != value;
     _backgroundStyle = value;
-    // NSTableCellView's Tahoe setter always forwards the style through NSView;
-    // changed values additionally refresh the row-specific subtree styling.
     [super setNeedsDisplay:YES];
-    if (changed) {
-        if (_textField != nil)
-            [_textField setNeedsDisplay:YES];
-        if (_imageView != nil)
-            [_imageView setNeedsDisplay:YES];
-    }
+    if (changed)
+        [self _setBackgroundStyleForSubtree:value];
+}
+
+- (void)_setBackgroundStyleForSubtree:(long long)value
+{
+    // Tahoe refreshes the cell's styling subtree only when the style changes.
+    // The local subtree consists of these outlets; the enclosing row/table
+    // styling hooks are not implemented yet.
+    if (_textField != nil)
+        [_textField setNeedsDisplay:YES];
+    if (_imageView != nil)
+        [_imageView setNeedsDisplay:YES];
+    (void)value;
 }
 - (long long)rowSizeStyle { return _rowSizeStyle; }
 - (void)setRowSizeStyle:(long long)value { _rowSizeStyle = value; }

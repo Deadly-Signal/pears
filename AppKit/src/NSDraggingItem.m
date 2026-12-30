@@ -58,18 +58,28 @@
 }
 - (NSArray<NSDraggingImageComponent *> *)imageComponents
 {
-    if (_components == nil && _componentsProvider != nil) {
-        NSArray<NSDraggingImageComponent *> *(^provider)(void) =
-            (NSArray<NSDraggingImageComponent *> *(^)(void))_componentsProvider;
-        _components = [provider() copy];
-        if (_components == nil)
-            _components = @[];
+    NSArray<NSDraggingImageComponent *> *components;
+    @synchronized (self) {
+        components = _components;
+        if (components == nil && _componentsProvider != nil) {
+            NSArray<NSDraggingImageComponent *> *(^provider)(void) =
+                (NSArray<NSDraggingImageComponent *> *(^)(void))_componentsProvider;
+            components = [provider() copy];
+            if (components == nil)
+                components = @[];
+            _components = components;
+        }
+        if (components == nil)
+            components = @[];
     }
-    return _components ?: @[];
+    return components;
 }
 - (void)setImageComponents:(NSArray<NSDraggingImageComponent *> *)components
 {
-    _components = [components copy];
+    NSArray<NSDraggingImageComponent *> *snapshot = [components copy];
+    @synchronized (self) {
+        _components = snapshot;
+    }
 }
 - (NSArray<NSDraggingImageComponent *> *(^)(void))imageComponentsProvider
 {

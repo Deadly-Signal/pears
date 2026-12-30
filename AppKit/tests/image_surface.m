@@ -14,6 +14,25 @@
 #include <stdlib.h>
 #include <unistd.h>
 
+@interface PearsImageSizeHint : NSObject
+@property (nonatomic) NSSize sizeValue;
+@end
+
+@implementation PearsImageSizeHint
+@end
+
+@interface PearsImageHintMap : NSObject
+@property (nonatomic, strong) id value;
+- (id)objectForKey:(id)key;
+@end
+
+@implementation PearsImageHintMap
+- (id)objectForKey:(id)key
+{
+    return [key isEqual:@"NSImageHintRepSize"] ? self.value : nil;
+}
+@end
+
 static int test_multi_resolution_file_backing(void)
 {
     const char *temporaryRoot = getenv("TMPDIR");
@@ -80,6 +99,31 @@ static int test_multi_resolution_file_backing(void)
                 unlink(highPath);
                 rmdir(directory);
                 return 76;
+            }
+            PearsImageSizeHint *smallHint = [[PearsImageSizeHint alloc] init];
+            smallHint.sizeValue = NSMakeSize(1.0, 1.0);
+            PearsImageSizeHint *largeHint = [[PearsImageSizeHint alloc] init];
+            largeHint.sizeValue = NSMakeSize(2.0, 2.0);
+            PearsImageHintMap *smallHints = [[PearsImageHintMap alloc] init];
+            smallHints.value = smallHint;
+            PearsImageHintMap *largeHints = [[PearsImageHintMap alloc] init];
+            largeHints.value = largeHint;
+            if ([image bestRepresentationForRect:NSMakeRect(0, 0, 1, 1)
+                                          context:nil
+                                            hints:(NSDictionary *)smallHints] !=
+                    imageRepresentations[0] ||
+                [image bestRepresentationForRect:NSMakeRect(0, 0, 1, 1)
+                                          context:nil
+                                            hints:(NSDictionary *)largeHints] !=
+                    imageRepresentations[1]) {
+                [NSGraphicsContext setCurrentContext:priorContext];
+                CGContextRelease(bitmap);
+                if (colorSpace != NULL)
+                    CGColorSpaceRelease(colorSpace);
+                unlink(basePath);
+                unlink(highPath);
+                rmdir(directory);
+                return 77;
             }
             [image drawInRect:NSMakeRect(0, 0, 1, 1)
                      fromRect:NSZeroRect

@@ -34,6 +34,40 @@ int main(void)
     row.floating = YES;
     if (!row.emphasizedForDropOperation || !row.isFloating)
         return 6;
+    NSView *firstColumn = [[NSView alloc]
+        initWithFrame:NSMakeRect(0, 0, 40, 28)];
+    NSView *secondColumn = [[NSView alloc]
+        initWithFrame:NSMakeRect(40, 0, 60, 28)];
+    [row setNumberOfColumns:2];
+    [row setView:firstColumn atColumn:0];
+    [row setView:secondColumn atColumn:1];
+    if (row.numberOfColumns != 2 || [row viewAtColumn:0] != firstColumn ||
+        [row viewAtColumn:1] != secondColumn ||
+        firstColumn.superview != row || secondColumn.superview != row ||
+        [row viewAtColumn:-1] != nil || [row viewAtColumn:2] != nil)
+        return 7;
+    NSView *replacementColumn = [[NSView alloc]
+        initWithFrame:NSMakeRect(0, 0, 20, 28)];
+    [row setView:replacementColumn atColumn:0];
+    if (firstColumn.superview != nil ||
+        [row viewAtColumn:0] != replacementColumn)
+        return 8;
+    [row insertColumnAtIndex:1];
+    if (row.numberOfColumns != 3 || [row viewAtColumn:1] != nil ||
+        [row viewAtColumn:2] != secondColumn)
+        return 9;
+    [row moveViewsFromColumn:2 toColumn:0];
+    if ([row viewAtColumn:0] != secondColumn ||
+        [row viewAtColumn:1] != replacementColumn)
+        return 10;
+    [row removeViewAtUnknownColumn:secondColumn];
+    if (row.numberOfColumns != 2 || secondColumn.superview != nil ||
+        [row viewAtColumn:0] != replacementColumn)
+        return 11;
+    [row removeColumnAtIndex:0];
+    if (row.numberOfColumns != 1 || replacementColumn.superview != nil)
+        return 12;
+    [row setNumberOfColumns:0];
     [row drawRect:row.bounds];
     row.selected = NO;
     if (row.selectionAlpha != 0.0 || row.interiorBackgroundStyle != 1)

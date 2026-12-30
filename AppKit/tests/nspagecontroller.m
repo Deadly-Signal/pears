@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSPageController.h>
 
+@interface NSPageController (PageControllerAnimatorTesting)
+- (void)_navigateToIndex:(long long)index animated:(signed char)animated;
+@end
+
 @interface PageControllerDelegate : NSObject <NSPageControllerDelegate> {
 @public
     NSUInteger prepared;
@@ -99,6 +103,13 @@ int main(void)
     if (pages.selectedIndex != 1 ||
         pages.selectedViewController != secondController)
         return 12;
+    [pages _navigateToIndex:0 animated:0];
+    if (pages.selectedIndex != 0 ||
+        ![pages.currentIdentifier isEqual:@"first"])
+        return 17;
+    [pages _navigateToIndex:99 animated:1];
+    if (pages.selectedIndex != 0)
+        return 18;
     [pages setDontCacheViewControllers:YES];
     [pages navigateForward:nil];
     [pages navigateBack:nil];

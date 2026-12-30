@@ -39,6 +39,9 @@ int main(void)
     NSColor *tint = [NSColor redColor];
     glass.tintColor = tint;
     assert(glass.tintColor == tint);
+    glass.tintColor = nil;
+    assert(glass.tintColor == nil);
+    glass.tintColor = tint;
 
     NSView *content = [[NSView alloc] initWithFrame:NSZeroRect];
     glass.contentView = content;
@@ -71,6 +74,9 @@ int main(void)
     assert(glass._interactionState == 1 && glass._subduedState == 2);
     assert(glass._scrimState == 3 && glass._contentLensing == 4);
     assert(glass._adaptiveAppearance == 5 && glass._useReducedShadowRadius);
+    [glass _setPath:NULL];
+    assert(glass._path == NULL);
+    [glass _setVibrantBlendingStyleForSubtree:7];
 
     // Disable-embedding counting with the sticky negative sentinel.
     [glass _incrementDisableEmbedding];

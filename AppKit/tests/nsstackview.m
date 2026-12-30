@@ -178,6 +178,24 @@ int main(void)
     if (vertical.detachedViews.count != 0 || vertical.arrangedSubviews.count != 2)
         return 18;
 
+    // A detached arranged view keeps its natural dimensions remapped to the
+    // new stacking axis, rather than retaining stale horizontal geometry.
+    NSStackView *detachedGeometry = [[NSStackView alloc]
+        initWithFrame:NSMakeRect(0, 0, 80, 40)];
+    NSView *detached = [[NSView alloc] initWithFrame:NSMakeRect(3, 4, 12, 7)];
+    [detachedGeometry addArrangedSubview:detached];
+    detachedGeometry.detachesHiddenViews = YES;
+    detached.hidden = YES;
+    detachedGeometry.orientation = NSUserInterfaceLayoutOrientationVertical;
+    if (!nearly_equal(detached.frame.size.width, 7.0) ||
+        !nearly_equal(detached.frame.size.height, 12.0) ||
+        detached.superview != nil)
+        return 34;
+    detachedGeometry.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+    if (!nearly_equal(detached.frame.size.width, 12.0) ||
+        !nearly_equal(detached.frame.size.height, 7.0))
+        return 35;
+
     [horizontal setFrameSize:NSMakeSize(130.0, 40.0)];
     equalWidth = (130.0 - 2.0 - 3.0 - 10.0) / 3.0;
     horizontal.distribution = NSStackViewDistributionFillEqually;

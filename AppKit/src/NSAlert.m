@@ -13,6 +13,7 @@
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSValue.h>
 #import <CoreText/CTFont.h>
 #import <CoreText/CTLine.h>
 #import <CoreText/CTTypesetter.h>
@@ -32,6 +33,7 @@ static char PearsAlertAttributedInformativeKey;
 static char PearsAlertReturnCodeKey;
 static char PearsAlertModalRunningKey;
 static char PearsAlertHasCustomIconKey;
+static char PearsAlertAccessoryOriginalFrameKey;
 
 enum { PearsAlertDefaultIconPixels = 64 };
 
@@ -364,6 +366,11 @@ static PearsAlertTextMetrics PearsAlertMeasureText(NSString *text,
     // preserves any caller-adjusted frame on the currently installed view.
     if (_accessoryView == value)
         return;
+    if (value != nil) {
+        NSRect frame = value.frame;
+        objc_setAssociatedObject(value, &PearsAlertAccessoryOriginalFrameKey,
+            [NSValue valueWithRect:frame], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
     _accessoryView = value;
     _layoutDone = 0;
 }
@@ -424,7 +431,8 @@ static PearsAlertTextMetrics PearsAlertMeasureText(NSString *text,
     if (_layoutDone)
         return;
 
-    // TODO: Match Tahoe's narrow/wide constraint layouts, image, and help rows.
+    // Accessory views participate in alert layout but keep their caller-sized
+    // dimensions. Reject unusable geometry before it can poison panel sizing.
 
     NSString *message = self.messageText ?: @"";
     NSString *informative = self.informativeText ?: @"";
@@ -458,8 +466,11 @@ static PearsAlertTextMetrics PearsAlertMeasureText(NSString *text,
     double iconHeight = _imageView == nil ? 0.0 :
         fmin(64.0, fmax(0.0, _imageView.image.size.height));
     double contentRowHeight = fmax(textBlockHeight, iconHeight);
-    NSRect accessoryBounds = _accessoryView == nil ? NSZeroRect :
-        _accessoryView.frame;
+    NSValue *savedAccessoryFrame = _accessoryView == nil ? nil :
+        objc_getAssociatedObject(_accessoryView, &PearsAlertAccessoryOriginalFrameKey);
+    NSRect accessoryBounds = savedAccessoryFrame != nil ?
+        savedAccessoryFrame.rectValue : (_accessoryView == nil ? NSZeroRect :
+                                        _accessoryView.frame);
     double accessoryWidth = isfinite(accessoryBounds.size.width) ?
         fmax(0.0, accessoryBounds.size.width) : 0.0;
     double accessoryContentHeight = isfinite(accessoryBounds.size.height) ?

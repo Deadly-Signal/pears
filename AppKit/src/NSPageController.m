@@ -137,6 +137,14 @@
         [_delegate pageController:self didTransitionToObject:object];
 }
 
+// Keep the public property path and the animator path on the same selection
+// implementation; the animated flag is reserved for transition composition.
+- (void)_navigateToIndex:(long long)index animated:(signed char)animated
+{
+    (void)animated;
+    self.selectedIndex = index;
+}
+
 - (NSViewController *)selectedViewController { return _selectedViewController; }
 
 - (void)setSelectedViewController:(NSViewController *)controller

@@ -52,9 +52,16 @@ int main(void)
     [box addItemWithObjectValue:@"Albatross"];
     if (![[box comboBox:nil completedString:@"Al"] isEqual:@"Al"])
         return 6;
+    [box removeAllItems];
+    [box addItemsWithObjectValues:@[@"Alpine", @"ALPINE"]];
+    if (![[box comboBox:nil completedString:@"al"] isEqual:@"Alpine"])
+        return 7;
+    [box addItemWithObjectValue:@"Albatross"];
+    if (![[box comboBox:nil completedString:@"al"] isEqual:@"al"])
+        return 8;
     box.completes = 0;
     if (![[box comboBox:nil completedString:@"Al"] isEqual:@"Al"])
-        return 7;
+        return 9;
     [box removeAllItems];
-    return box.numberOfItems == 0 && box.indexOfSelectedItem == -1 ? 0 : 8;
+    return box.numberOfItems == 0 && box.indexOfSelectedItem == -1 ? 0 : 10;
 }

@@ -25,6 +25,8 @@
     // stringValue is the textual projection used by text-oriented callers.
     if (_contents != value) {
         _contents = [value copy];
+        _cFlags.invalidObjectValue = 0;
+        _cFlags.hasInvalidObject = 0;
         _cachedAttributedStringValue = nil;
         _cachedAttributedStringGeneration = 0;
     }
@@ -54,6 +56,8 @@
     _cachedAttributedStringValue = [value copy];
     _cachedAttributedStringGeneration = 0;
     _contents = [[value string] copy] ?: @"";
+    _cFlags.invalidObjectValue = 0;
+    _cFlags.hasInvalidObject = 0;
 }
 - (NSFormatter *)formatter { return _formatter; }
 - (void)setFormatter:(NSFormatter *)formatter
@@ -66,8 +70,14 @@
 - (void)setStringValue:(NSString *)value
 {
     _contents = [value isKindOfClass:[NSString class]] ? [value copy] : @"";
+    _cFlags.invalidObjectValue = 0;
+    _cFlags.hasInvalidObject = 0;
     _cachedAttributedStringValue = nil;
     _cachedAttributedStringGeneration = 0;
+}
+- (BOOL)hasValidObjectValue
+{
+    return !_cFlags.invalidObjectValue;
 }
 - (int)intValue
 {
@@ -79,6 +89,8 @@
 - (void)setIntValue:(int)value
 {
     _contents = @(value);
+    _cFlags.invalidObjectValue = 0;
+    _cFlags.hasInvalidObject = 0;
     _cachedAttributedStringValue = nil;
     _cachedAttributedStringGeneration = 0;
 }
@@ -92,6 +104,8 @@
 - (void)setIntegerValue:(NSInteger)value
 {
     _contents = @(value);
+    _cFlags.invalidObjectValue = 0;
+    _cFlags.hasInvalidObject = 0;
     _cachedAttributedStringValue = nil;
     _cachedAttributedStringGeneration = 0;
 }
@@ -116,6 +130,8 @@
 - (void)setDoubleValue:(double)value
 {
     _contents = @(value);
+    _cFlags.invalidObjectValue = 0;
+    _cFlags.hasInvalidObject = 0;
     _cachedAttributedStringValue = nil;
     _cachedAttributedStringGeneration = 0;
 }
@@ -162,6 +178,5 @@
 - (BOOL)isBordered { return _cFlags.bordered; }
 - (void)setBordered:(BOOL)value { _cFlags.bordered = value != NO; }
 
-// TODO: Implement the full NSCell value conversion, coding, tracking, layout,
-// accessibility, focus, and drawing contracts.
+// TODO: Implement coding, tracking, layout, accessibility, focus, and drawing contracts.
 @end

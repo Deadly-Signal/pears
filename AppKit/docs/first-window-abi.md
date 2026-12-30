@@ -2084,3 +2084,39 @@ material rendering (CoreUI/vibrancy), font-exact menu title measurement, live
 desktop/first-window acceptance, dynamic appearance-aware NSColor system
 colors, the broader NSMatrix/NSDrawer/NSMenuView behavior surfaces beyond
 their initial slices, and the 105 tracked TODO items across AppKit/src.
+
+### Twelve-slice TODO batch (2026-12-31)
+
+The latest exact artifact is
+`AppKit/build/abi-pass-todo-batch/AppKit.framework/Versions/C/AppKit`,
+SHA-256
+`5edbe735f30b6f86feb40b060dc494014beb14231f7b439c8fc6763234a4292c`.
+The PureDarwin 26.5 cross-build completed for the framework and all fixtures
+with the cached UIFoundation version warnings only, all 13 host-window checks
+passed, and `AppKit/build-smoke.sh` passed.
+
+Against this exact target, the raw comparison remains 378/378 encodings and
+31/31 memory layouts (26 exact ivar types) in
+`temp/abi-pass-todo-raw/comparison.json`. Desktop import classification in
+`temp/abi-pass-todo-desktop.tsv` reports Finder 72 direct and 7 reexported
+names with 0 absent, and Dock 0 overlaps. Static evidence only; no VM was
+booted and fixtures were not guest-run.
+
+This TODO-driven pass addressed tracked code TODOs across twelve classes:
+NSCell hasValidObjectValue with validity flags in the value setters;
+NSDraggingItem lazy copied image-components resolution; NSComboBox
+case-insensitive completion with case-only-duplicate uniqueness; NSAlert
+accessory-view frame preservation across reflows; NSStackView detached-view
+axis remapping on orientation changes; NSPageController
+_navigateToIndex:animated: with delegate and view-controller preparation;
+NSMenu update reentrancy guarding; NSHelpManager contextHelp map
+bookkeeping; NSTableCellView background-style subtree propagation;
+NSTableRowView validated column view management; NSGlassEffectView
+CGPathRetain/Release ownership with key-state and hidden refresh; and
+NSImage NSImageHintRepSize hint selection.
+
+Remaining gaps include rendered-pixel parity for the new drawing paths, glass
+material rendering (CoreUI/vibrancy), font-exact menu title measurement, live
+desktop/first-window acceptance, dynamic appearance-aware NSColor system
+colors, and the broader NSMatrix/NSDrawer/NSMenuView behavior surfaces beyond
+their initial slices.

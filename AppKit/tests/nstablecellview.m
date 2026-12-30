@@ -46,6 +46,15 @@ int main(void)
     BOOL unchangedStyleKeepsReplacementClean = !replacementTitle.needsDisplay;
     cell.backgroundStyle = 4;
     BOOL changedStyleRedrawsReplacement = replacementTitle.needsDisplay;
+    NSImageView *lateIcon =
+        [[NSImageView alloc] initWithFrame:NSMakeRect(0, 0, 12, 12)];
+    cell.imageView = lateIcon;
+    [lateIcon setNeedsDisplay:NO];
+    BOOL installingOutletDoesNotInventStyleChange = !lateIcon.needsDisplay;
+    [lateIcon setNeedsDisplay:NO];
+    cell.backgroundStyle = 5;
+    BOOL changedStyleRedrawsAllCurrentOutlets =
+        replacementTitle.needsDisplay && lateIcon.needsDisplay;
     [cell setFrameSize:NSMakeSize(220, 40)];
     return cell.frame.origin.x == 4.0 && cell.frame.origin.y == 6.0 &&
            cell.frame.size.width == 220.0 && cell.frame.size.height == 40.0 &&
@@ -53,10 +62,12 @@ int main(void)
            title.objectValue == replacement &&
            replacementTitle.objectValue == replacement &&
            clearsDisplayedValue && staleTitle.superview == nil &&
-            title.superview == nil && cell.backgroundStyle == 4 &&
+            title.superview == nil && cell.backgroundStyle == 5 &&
             unchangedStyleLeavesOutletsClean && changedStyleRedrawsOutlets &&
             unchangedStyleKeepsReplacementClean && changedStyleRedrawsReplacement &&
-           cell.rowSizeStyle == 1 &&
+            installingOutletDoesNotInventStyleChange &&
+            changedStyleRedrawsAllCurrentOutlets &&
+            cell.rowSizeStyle == 1 &&
            replacementTitle.frame.origin.x > icon.frame.size.width &&
            replacementTitle.frame.size.width > 0 &&
            replacementTitle.frame.size.height == 40.0 &&

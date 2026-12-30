@@ -56,6 +56,12 @@ int main(void)
         return 4;
     if (providerCalls != 1 || item.imageComponents.count != 1 || providerCalls != 1)
         return 5;
+    NSMutableArray<NSDraggingImageComponent *> *mutableComponents =
+        [NSMutableArray arrayWithObject:component];
+    item.imageComponents = mutableComponents;
+    [mutableComponents removeAllObjects];
+    if (item.imageComponents.count != 1 || item.imageComponents[0] != component)
+        return 14;
 
     // Replacing resolved components must take precedence over a retained
     // provider; assigning nil returns the item to lazy-provider behavior.

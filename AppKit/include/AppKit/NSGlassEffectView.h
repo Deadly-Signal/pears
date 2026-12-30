@@ -68,6 +68,7 @@
 
 - (void)_incrementDisableEmbedding;
 - (void)_decrementDisableEmbedding;
+- (void)_setPath:(void *)path;
 // Tahoe's blending style resolves through the inherited NSView vibrancy
 // state; expose it as methods rather than a colliding property.
 - (unsigned long long)_vibrantBlendingStyleForSubtree;

@@ -355,6 +355,21 @@ static PearsCGImageRepresentation *image_representation_for_draw(
     return adequate ?: largest;
 }
 
+static NSSize image_representation_size_hint(NSDictionary *hints)
+{
+    if (hints == nil)
+        return NSZeroSize;
+    id value = [hints objectForKey:@"NSImageHintRepSize"];
+    SEL sizeValueSelector = @selector(sizeValue);
+    if (value == nil || ![value respondsToSelector:sizeValueSelector])
+        return NSZeroSize;
+    NSSize size = ((NSSize (*)(id, SEL))objc_msgSend)(value, sizeValueSelector);
+    if (!isfinite(size.width) || !isfinite(size.height) ||
+        size.width <= 0.0 || size.height <= 0.0)
+        return NSZeroSize;
+    return size;
+}
+
 static BOOL image_source_crop(NSRect requested, NSSize imageSize,
                               size_t pixelWidth, size_t pixelHeight,
                               NSRect destination, CGRect *pixelCrop,
@@ -652,8 +667,6 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
                         context:(NSGraphicsContext *)context
                           hints:(NSDictionary *)hints
 {
-    // TODO: Apply Tahoe's validated representation-size and color-space hints.
-    (void)hints;
     if (!isfinite(rect.origin.x) || !isfinite(rect.origin.y) ||
         !isfinite(rect.size.width) || !isfinite(rect.size.height) ||
         rect.size.width <= 0.0 || rect.size.height <= 0.0)
@@ -670,8 +683,13 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
     }
 
     CGContextRef graphicsContext = context != nil ? context.CGContext : NULL;
+    NSSize hintedSize = image_representation_size_hint(hints);
+    // TODO: Prefer reps matching Tahoe's NSImageHintColorSpace hint.
+    NSRect selectionRect = rect;
+    if (hintedSize.width > 0.0 && hintedSize.height > 0.0)
+        selectionRect.size = hintedSize;
     PearsCGImageRepresentation *selected = image_representation_for_draw(
-        provider, graphicsContext, rect, NSZeroRect, self.size);
+        provider, graphicsContext, selectionRect, NSZeroRect, self.size);
     if (selected != nil)
         return selected;
 

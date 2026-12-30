@@ -74,6 +74,8 @@ static NSInteger actionCount;
     NSInteger countQueryCount;
     NSInteger cancelAtIndex;
     MenuActionTarget *keyTarget;
+    NSMenu *reentrantMenu;
+    BOOL reenterUpdate;
 }
 @end
 @implementation MenuDelegateFixture
@@ -81,6 +83,10 @@ static NSInteger actionCount;
 {
     (void)menu;
     needsUpdateCount++;
+    if (reenterUpdate) {
+        reenterUpdate = NO;
+        [reentrantMenu update];
+    }
 }
 - (signed char)menu:(NSMenu *)menu updateItem:(NSMenuItem *)item
              atIndex:(NSInteger)index shouldCancel:(signed char)shouldCancel
@@ -280,6 +286,16 @@ int main(void)
         delegate->countQueryCount != 1 || menu.delegate != delegate ||
         !menu.autoenablesItems)
         return 12;
+    NSMenu *reentrantMenu = [[NSMenu alloc] initWithTitle:@"Reentrant update"];
+    MenuDelegateFixture *reentrantDelegate = [[MenuDelegateFixture alloc] init];
+    reentrantDelegate->cancelAtIndex = -1;
+    reentrantDelegate->reentrantMenu = reentrantMenu;
+    reentrantDelegate->reenterUpdate = YES;
+    reentrantMenu.delegate = reentrantDelegate;
+    [reentrantMenu update];
+    if (reentrantDelegate->needsUpdateCount != 1 ||
+        reentrantDelegate->countQueryCount != 1)
+        return 100;
     delegate->requestedItemCount = 1;
     [menu update];
     if (menu.numberOfItems != 1 || [menu itemAtIndex:0] != close ||

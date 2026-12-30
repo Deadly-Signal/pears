@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSGlassEffectView.h>
 #import <AppKit/NSGlassEffectContainerView.h>
+#import <AppKit/NSWindow.h>
 #import <AppKit/NSViewCornerConfiguration.h>
 #import <AppKit/NSGraphicsContext.h>
 #import <Foundation/NSGeometry.h>
+#import <CoreGraphics/CGPath.h>
 
 @implementation NSGlassEffectView
 
@@ -192,9 +194,10 @@
 {
     if (__path == path)
         return;
-    // TODO: Retain the CF path with CGPathRetain once CoreGraphics symbol
-    // availability is confirmed in the target runtime.
-    __path = path;
+    CGPathRef replacement = path == NULL ? NULL : CGPathRetain((CGPathRef)path);
+    if (__path != NULL)
+        CGPathRelease((CGPathRef)__path);
+    __path = (void *)replacement;
     [self setNeedsDisplay:YES];
 }
 
@@ -243,7 +246,8 @@
         _contentView.frame = NSMakeRect(0, 0, bounds.size.width,
                                         bounds.size.height);
     }
-    // TODO: Rebuild the glass effects view when the frame changes.
+    // TODO: Rebuild the material backing when CoreUI/window-server glass
+    // surfaces are available. Keep content geometry synchronized meanwhile.
 }
 
 - (void)renewGState
@@ -262,7 +266,9 @@
 - (void)viewDidMoveToWindow
 {
     [super viewDidMoveToWindow];
-    // TODO: Rebind to the window's glass blend group on move.
+    // TODO: Rebind to the window-server glass blend group when that service is
+    // implemented. A window move still changes key-dependent local state.
+    [self _windowChangedKeyState];
 }
 
 - (void)viewWillMoveToWindow:(NSWindow *)window
@@ -274,27 +280,39 @@
 - (void)viewDidHide
 {
     [super viewDidHide];
-    // TODO: Suspend the effects layer while hidden.
+    // TODO: Suspend the effects layer when a window-server backing exists.
+    [self setNeedsDisplay:YES];
 }
 
 - (void)viewDidUnhide
 {
     [super viewDidUnhide];
-    // TODO: Resume the effects layer when unhidden.
+    // TODO: Resume the effects layer when a window-server backing exists.
+    [self setNeedsDisplay:YES];
 }
 
 - (void)_windowChangedKeyState
 {
     [super _windowChangedKeyState];
-    // TODO: Refresh the interaction state from the window's key state.
+    // State zero follows the containing window's active state; explicit
+    // interaction values remain caller-controlled.
+    if (_interactionState == 0)
+        _interactionState = self.window != nil && self.window.isKeyWindow ? 1 : 0;
     [self setNeedsDisplay:YES];
 }
 
 - (void)_viewDidChangeEffectiveCornerRadii
 {
     [super _viewDidChangeEffectiveCornerRadii];
-    // TODO: Intersect the view's effective radii with the glass corner.
+    // TODO: Intersect effective per-corner radii once NSView exposes them to
+    // the local renderer.
     [self setNeedsDisplay:YES];
+}
+
+- (void)dealloc
+{
+    if (__path != NULL)
+        CGPathRelease((CGPathRef)__path);
 }
 
 @end

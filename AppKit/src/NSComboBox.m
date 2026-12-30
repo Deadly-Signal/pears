@@ -263,7 +263,6 @@ static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
         [source respondsToSelector:@selector(comboBox:completedString:)])
         return [source comboBox:self completedString:string];
 
-    // TODO: Match NSTextFieldCell's full completion search and uniqueness rules.
     if (!self.completes || ![string isKindOfClass:[NSString class]])
         return string;
 
@@ -276,9 +275,16 @@ static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
                         options:(NSAnchoredSearch | NSCaseInsensitiveSearch)].location != 0)
             continue;
 
-        if (match != nil)
+        if (match == nil) {
+            match = item;
+            continue;
+        }
+
+        // Repeated copies of the same completion are not ambiguous. Treat
+        // case-only variants as the same candidate, while preserving the
+        // first item's spelling as the completion result.
+        if ([match compare:item options:NSCaseInsensitiveSearch] != NSOrderedSame)
             return string;
-        match = item;
     }
     return match ?: string;
 }

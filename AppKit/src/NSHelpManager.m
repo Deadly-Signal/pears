@@ -4,6 +4,7 @@
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSObject.h>
+#import <Foundation/NSMapTable.h>
 #import <Foundation/NSString.h>
 #import <objc/runtime.h>
 
@@ -11,6 +12,47 @@ static char NSHelpManagerContextHelpModeKey;
 static NSHelpManager *NSHelpManagerSharedInstance;
 
 @implementation NSHelpManager
+
+- (void)setContextHelp:(NSString *)help forObject:(id)object
+{
+    if (object == nil) {
+        return;
+    }
+
+    @synchronized(self) {
+        if (_helpMapTable == nil) {
+            _helpMapTable = [NSMapTable strongToStrongObjectsMapTable];
+        }
+        if (help == nil) {
+            [_helpMapTable removeObjectForKey:object];
+        } else {
+            [_helpMapTable setObject:[help copy] forKey:object];
+        }
+    }
+}
+
+- (NSString *)contextHelpForObject:(id)object
+{
+    if (object == nil) {
+        return nil;
+    }
+
+    @synchronized(self) {
+        NSString *help = [_helpMapTable objectForKey:object];
+        return [help isKindOfClass:[NSString class]] ? help : nil;
+    }
+}
+
+- (void)removeContextHelpForObject:(id)object
+{
+    if (object == nil) {
+        return;
+    }
+
+    @synchronized(self) {
+        [_helpMapTable removeObjectForKey:object];
+    }
+}
 
 + (instancetype)sharedHelpManager
 {
@@ -63,8 +105,8 @@ static NSHelpManager *NSHelpManagerSharedInstance;
 
 - (void)showHelp:(id)sender
 {
-    (void)sender;
-    // TODO: Resolve the sender's context-help key and present the Help window.
+    (void)[self contextHelpForObject:sender];
+    // TODO: Present the resolved help text through the platform Help service.
 }
 
 - (void)openHelpAnchor:(NSString *)anchor inBook:(NSString *)book

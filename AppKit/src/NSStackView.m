@@ -106,6 +106,29 @@ static NSMapTable *PearsStackVisibilityPriorityMap(NSStackView *stack,
          value != NSUserInterfaceLayoutOrientationVertical) ||
         _orientation == value)
         return;
+    // Detached arranged views are not visited by the layout pass. Preserve
+    // their natural dimensions while translating dimensions between axes.
+    NSArray<NSView *> *views = [_private copy];
+    for (id candidate in views) {
+        if (![candidate isKindOfClass:[NSView class]])
+            continue;
+        NSView *view = candidate;
+        if (view.superview == self)
+            continue;
+        NSRect frame = view.frame;
+        double oldMain = _orientation == NSUserInterfaceLayoutOrientationHorizontal ?
+            frame.size.width : frame.size.height;
+        double oldCross = _orientation == NSUserInterfaceLayoutOrientationHorizontal ?
+            frame.size.height : frame.size.width;
+        if (value == NSUserInterfaceLayoutOrientationHorizontal) {
+            frame.size.width = oldMain;
+            frame.size.height = oldCross;
+        } else {
+            frame.size.width = oldCross;
+            frame.size.height = oldMain;
+        }
+        [view setFrame:frame];
+    }
     _orientation = value;
     [self setNeedsLayout:YES];
     [self pearsLayoutArrangedSubviews];

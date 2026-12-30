@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSTableRowView.h>
 #include <math.h>
+#include <limits.h>
+#include <stdlib.h>
+#include <string.h>
 
 @implementation NSTableRowView
 
@@ -217,6 +220,121 @@
     // Row subviews are positioned by the table's layout engine.
 }
 
+- (void)setNumberOfColumns:(long long)count
+{
+    if (count < 0)
+        return;
+    if (count == _columnCount)
+        return;
+    if (count > 0 && _columnViews == NULL) {
+        // TODO: Use a growable backing store for very wide tables; Tahoe's
+        // column view slots are contiguous and sized to the current count.
+        _columnViews = (id __unsafe_unretained *)calloc((size_t)count,
+                                                        sizeof(id));
+        if (_columnViews == NULL)
+            return;
+    } else if (count > _columnCount) {
+        id __unsafe_unretained *views =
+            (id __unsafe_unretained *)realloc(_columnViews,
+                                              (size_t)count * sizeof(id));
+        if (views == NULL)
+            return;
+        memset(views + _columnCount, 0,
+               (size_t)(count - _columnCount) * sizeof(id));
+        _columnViews = views;
+    } else if (count < _columnCount) {
+        for (long long index = count; index < _columnCount; index++)
+            [_columnViews[index] removeFromSuperview];
+        if (count == 0) {
+            free(_columnViews);
+            _columnViews = NULL;
+        } else {
+            id __unsafe_unretained *views =
+                (id __unsafe_unretained *)realloc(_columnViews,
+                                                  (size_t)count * sizeof(id));
+            if (views != NULL)
+                _columnViews = views;
+        }
+    }
+    _columnCount = count;
+}
+
+- (void)setView:(NSView *)view atColumn:(long long)column
+{
+    if (column < 0 || column >= _columnCount)
+        return;
+    NSView *oldView = _columnViews[column];
+    if (oldView == view)
+        return;
+    if (oldView != nil)
+        [oldView removeFromSuperview];
+    _columnViews[column] = view;
+    if (view != nil && view.superview != self)
+        [self addSubview:view];
+}
+
+- (NSView *)viewAtColumn:(long long)column
+{
+    if (column < 0 || column >= _columnCount)
+        return nil;
+    return _columnViews[column];
+}
+
+- (void)insertColumnAtIndex:(long long)column
+{
+    if (column < 0 || column > _columnCount || _columnCount == LLONG_MAX)
+        return;
+    long long oldCount = _columnCount;
+    [self setNumberOfColumns:oldCount + 1];
+    if (_columnCount != oldCount + 1)
+        return;
+    for (long long index = oldCount; index > column; index--)
+        _columnViews[index] = _columnViews[index - 1];
+    _columnViews[column] = nil;
+}
+
+- (void)removeColumnAtIndex:(long long)column
+{
+    if (column < 0 || column >= _columnCount)
+        return;
+    [_columnViews[column] removeFromSuperview];
+    for (long long index = column; index + 1 < _columnCount; index++)
+        _columnViews[index] = _columnViews[index + 1];
+    _columnViews[_columnCount - 1] = nil;
+    [self setNumberOfColumns:_columnCount - 1];
+}
+
+- (void)moveViewsFromColumn:(long long)sourceColumn
+                  toColumn:(long long)destinationColumn
+{
+    if (sourceColumn < 0 || sourceColumn >= _columnCount ||
+        destinationColumn < 0 || destinationColumn >= _columnCount ||
+        sourceColumn == destinationColumn)
+        return;
+    id __unsafe_unretained view = _columnViews[sourceColumn];
+    if (sourceColumn < destinationColumn) {
+        for (long long index = sourceColumn; index < destinationColumn; index++)
+            _columnViews[index] = _columnViews[index + 1];
+    } else {
+        for (long long index = sourceColumn; index > destinationColumn; index--)
+            _columnViews[index] = _columnViews[index - 1];
+    }
+    _columnViews[destinationColumn] = view;
+}
+
+- (void)removeViewAtUnknownColumn:(NSView *)view
+{
+    if (view == nil)
+        return;
+    for (long long column = 0; column < _columnCount; column++) {
+        if (_columnViews[column] == view) {
+            [self removeColumnAtIndex:column];
+            return;
+        }
+    }
+    [view removeFromSuperview];
+}
+
 - (void)drawRect:(NSRect)dirtyRect
 {
     NSRect bounds = self.bounds;
@@ -277,6 +395,5 @@
     [self setNeedsDisplay:YES];
 }
 
-// TODO: Implement Tahoe selection materials, floating/group-row layers, and
-// indentation-aware drop feedback.
+// TODO: Implement Tahoe selection materials and floating/group-row layers.
 @end
