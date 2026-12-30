@@ -623,6 +623,19 @@ for fixture in \
     "$objdump" --macho --dylibs-used "$out/pears-$fixture" |
         grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
 done
+# Fourth batch fixtures: lifecycle, tracking, graphics, dragging, nibs, and
+# remaining drawing/color-format slices.
+for fixture in \
+    nsapplication_batch nsbezierpath_draw_batch nscolor_formats_batch \
+    nsdocumentcontroller_batch nsevent_native_batch nsfont_traits_batch \
+    nsgraphics_batch nsimage_catalog_batch nsprint_batch nstable_drag_batch \
+    nsview_tracking_batch nswindow_nib_batch; do
+    "$cc" "${compile[@]}" -c "$root/tests/$fixture.m" -o "$out/$fixture.o"
+    "$ld" "${link[@]}" "$out/$fixture.o" "$binary" \
+        "$stage/usr/lib/libCoreGraphics.dylib" -o "$out/pears-$fixture"
+    "$objdump" --macho --dylibs-used "$out/pears-$fixture" |
+        grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
+done
 printf 'Standalone responder fixture: %s/pears-responder\n' "$out"
 printf 'UIFoundation reexport fixture: %s/pears-uifoundation-font-lookup\n' "$out"
 printf 'Accessibility role ABI fixture: %s/pears-accessibility-roles\n' "$out"

@@ -13,6 +13,8 @@
 @class NSDictionary;
 @class NSArray;
 @class NSData;
+@class NSCoder;
+@class NSBundle;
 @class NSGraphicsContext;
 @class NSPasteboard;
 @protocol NSImageDelegate;
@@ -59,12 +61,15 @@
     } _flags;
 }
 
++ (instancetype)imageWithSystemSymbolName:(NSString *)name;
++ (instancetype)imageWithSymbolName:(NSString *)name bundle:(NSBundle *)bundle;
 - (instancetype)initWithSize:(NSSize)size;
 - (instancetype)initWithData:(NSData *)data;
 - (instancetype)initWithPasteboard:(NSPasteboard *)pasteboard;
 - (instancetype)initWithContentsOfFile:(NSString *)path;
 - (instancetype)initWithContentsOfURL:(NSURL *)url;
 - (instancetype)initWithCGImage:(CGImageRef)image size:(NSSize)size;
+- (instancetype)initWithCoder:(NSCoder *)coder;
 + (instancetype)imageNamed:(NSString *)name;
 + (void)registerImage:(NSImage *)image forName:(NSString *)name;
 + (void)unregisterImageForName:(NSString *)name;
@@ -82,6 +87,7 @@
 - (BOOL)setName:(NSString *)name;
 - (void)addRepresentation:(id)representation;
 - (void)removeRepresentation:(id)representation;
+- (void)encodeWithCoder:(NSCoder *)coder;
 - (id)bestRepresentationForRect:(NSRect)rect
                         context:(NSGraphicsContext *)context
                           hints:(NSDictionary *)hints;

@@ -34,6 +34,11 @@ static char PearsTableViewReusePoolsKey;
 static char PearsTableViewReuseIdentifierKey;
 static char PearsTableViewRowViewCacheKey;
 static char PearsTableViewDragRowsKey;
+static char PearsTableDropRowKey;
+static char PearsTableDropOperationKey;
+static char PearsTableDragInfoKey;
+static char PearsTableMouseAnchorKey;
+static char PearsTableFeedbackStyleKey;
 static NSMapTable *PearsTableDataSources;
 static NSMapTable *PearsTableDelegates;
 
@@ -657,6 +662,192 @@ static void PearsTableSetColumns(NSTableView *table,
             [bounded addIndex:row];
     }];
     objc_setAssociatedObject(self, &PearsTableViewDragRowsKey, [bounded copy],
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static unsigned long long PearsTableDragMask(id info)
+{
+    SEL selector = sel_registerName("draggingSourceOperationMask");
+    if ([info respondsToSelector:selector])
+        return ((unsigned long long (*)(id, SEL))[info methodForSelector:selector])
+            (info, selector);
+    return 0x0f;
+}
+
+- (unsigned long long)draggingDestinationFeedbackStyle
+{
+    return [objc_getAssociatedObject(self, &PearsTableFeedbackStyleKey)
+        unsignedLongLongValue];
+}
+- (void)setDraggingDestinationFeedbackStyle:(unsigned long long)style
+{
+    objc_setAssociatedObject(self, &PearsTableFeedbackStyleKey, @(style),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
+}
+- (NSInteger)dropRow
+{
+    id value = objc_getAssociatedObject(self, &PearsTableDropRowKey);
+    return value == nil ? -1 : [value integerValue];
+}
+- (unsigned long long)dropOperation
+{
+    return [objc_getAssociatedObject(self, &PearsTableDropOperationKey)
+        unsignedLongLongValue];
+}
+- (void)setDropRow:(NSInteger)row dropOperation:(unsigned long long)operation
+{
+    if (row < -1 || row > self.numberOfRows)
+        row = -1;
+    NSInteger prior = self.dropRow;
+    if (prior >= 0) {
+        id view = [self rowViewAtRow:prior makeIfNecessary:NO];
+        SEL target = sel_registerName("setTargetForDropOperation:");
+        SEL emphasized = sel_registerName("setEmphasizedForDropOperation:");
+        if ([view respondsToSelector:target])
+            ((void (*)(id, SEL, signed char))[view methodForSelector:target])
+                (view, target, NO);
+        if ([view respondsToSelector:emphasized])
+            ((void (*)(id, SEL, signed char))[view methodForSelector:emphasized])
+                (view, emphasized, NO);
+    }
+    objc_setAssociatedObject(self, &PearsTableDropRowKey,
+        row < 0 ? nil : @(row), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsTableDropOperationKey, @(operation),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (row >= 0) {
+        id view = [self rowViewAtRow:row makeIfNecessary:YES];
+        SEL style = sel_registerName("setDraggingDestinationFeedbackStyle:");
+        SEL target = sel_registerName("setTargetForDropOperation:");
+        SEL emphasized = sel_registerName("setEmphasizedForDropOperation:");
+        if ([view respondsToSelector:style])
+            ((void (*)(id, SEL, long long))[view methodForSelector:style])
+                (view, style, (long long)self.draggingDestinationFeedbackStyle);
+        if ([view respondsToSelector:target])
+            ((void (*)(id, SEL, signed char))[view methodForSelector:target])
+                (view, target, YES);
+        if ([view respondsToSelector:emphasized])
+            ((void (*)(id, SEL, signed char))[view methodForSelector:emphasized])
+                (view, emphasized, operation == 1);
+    }
+    [self setNeedsDisplay:YES];
+}
+- (unsigned long long)draggingEntered:(id)info
+{
+    objc_setAssociatedObject(self, &PearsTableDragInfoKey, info,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return [self draggingUpdated:info];
+}
+- (unsigned long long)draggingUpdated:(id)info
+{
+    id source = self.dataSource;
+    SEL validate = sel_registerName(
+        "tableView:validateDrop:proposedRow:proposedDropOperation:");
+    if (info == nil || source == nil || ![source respondsToSelector:validate]) {
+        [self setDropRow:-1 dropOperation:0];
+        return 0;
+    }
+    NSPoint point = NSZeroPoint;
+    SEL location = sel_registerName("draggingLocation");
+    if ([info respondsToSelector:location])
+        point = ((NSPoint (*)(id, SEL))[info methodForSelector:location])(info, location);
+    NSInteger row = [self rowAtPoint:point];
+    unsigned long long operation = 0;
+    NSInteger proposedRow = row < 0 ? self.numberOfRows : row;
+    BOOL accepted = ((BOOL (*)(id, SEL, id, id, NSInteger,
+                               unsigned long long *))
+        [source methodForSelector:validate])(source, validate, self, info,
+                                              proposedRow, &operation);
+    if (!accepted) {
+        [self setDropRow:-1 dropOperation:0];
+        return 0;
+    }
+    [self setDropRow:proposedRow dropOperation:operation];
+    return PearsTableDragMask(info);
+}
+- (void)draggingExited:(id)info
+{
+    (void)info;
+    objc_setAssociatedObject(self, &PearsTableDragInfoKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setDropRow:-1 dropOperation:0];
+}
+- (BOOL)prepareForDragOperation:(id)info
+{
+    return info != nil && self.dropRow >= 0;
+}
+- (BOOL)performDragOperation:(id)info
+{
+    NSInteger row = self.dropRow;
+    if (info == nil || row < 0)
+        return NO;
+    id source = self.dataSource;
+    SEL accept = sel_registerName("tableView:acceptDrop:row:dropOperation:");
+    BOOL result = [source respondsToSelector:accept] &&
+        ((BOOL (*)(id, SEL, id, id, NSInteger, unsigned long long))
+         [source methodForSelector:accept])(source, accept, self, info, row,
+                                             self.dropOperation);
+    [self draggingExited:info];
+    return result;
+}
+- (void)concludeDragOperation:(id)info { [self draggingExited:info]; }
+
+- (void)mouseDown:(id)event
+{
+    NSPoint point = [event locationInWindow];
+    NSInteger row = [self rowAtPoint:[self convertPoint:point fromView:nil]];
+    if (row < 0) {
+        if (self.allowsEmptySelection)
+            [self deselectAll:event];
+        return;
+    }
+    NSEventModifierFlags flags = [event modifierFlags];
+    if ((flags & NSEventModifierFlagCommand) != 0) {
+        if ([self.selectedRowIndexes containsIndex:(NSUInteger)row])
+            [self deselectRow:row];
+        else
+            [self selectRow:row byExtendingSelection:YES];
+    } else if ((flags & NSEventModifierFlagShift) != 0 &&
+               self.allowsMultipleSelection) {
+        NSNumber *anchor = objc_getAssociatedObject(self,
+            &PearsTableSelectionAnchorKey);
+        NSUInteger first = anchor == nil ? (NSUInteger)row :
+            MIN(anchor.unsignedIntegerValue, (NSUInteger)row);
+        NSUInteger last = anchor == nil ? (NSUInteger)row :
+            MAX(anchor.unsignedIntegerValue, (NSUInteger)row);
+        [self selectRowIndexes:[NSIndexSet indexSetWithIndexesInRange:
+            NSMakeRange(first, last - first + 1)] byExtendingSelection:NO];
+    } else if (![self.selectedRowIndexes containsIndex:(NSUInteger)row]) {
+        [self selectRow:row byExtendingSelection:NO];
+    }
+    objc_setAssociatedObject(self, &PearsTableMouseAnchorKey, @(row),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+- (void)mouseDragged:(id)event
+{
+    NSNumber *anchorValue = objc_getAssociatedObject(self,
+        &PearsTableMouseAnchorKey);
+    if (anchorValue == nil || !self.allowsMultipleSelection)
+        return;
+    NSPoint point = [self convertPoint:[event locationInWindow] fromView:nil];
+    NSInteger row = [self rowAtPoint:point];
+    if (row < 0)
+        row = point.y < 0.0 ? 0 : (NSInteger)self.numberOfRows - 1;
+    NSUInteger anchor = anchorValue.unsignedIntegerValue;
+    NSUInteger destination = (NSUInteger)MAX(0, row);
+    NSUInteger first = MIN(anchor, destination);
+    NSUInteger last = MAX(anchor, destination);
+    [self selectRowIndexes:[NSIndexSet indexSetWithIndexesInRange:
+        NSMakeRange(first, last - first + 1)] byExtendingSelection:NO];
+    objc_setAssociatedObject(self, &PearsTableSelectionAnchorKey, @(anchor),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsTableKeyboardActiveRowKey, @(destination),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+- (void)mouseUp:(id)event
+{
+    (void)event;
+    objc_setAssociatedObject(self, &PearsTableMouseAnchorKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 - (void)_invalidateTableGeometry

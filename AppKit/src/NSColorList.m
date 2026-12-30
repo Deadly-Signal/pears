@@ -229,9 +229,48 @@ static void PearsRegisterColorList(NSColorList *list)
         for (NSString *key in [[namedColors allKeys] sortedArrayUsingSelector:
                 @selector(compare:)]) {
             id value = namedColors[key];
-            if (![value isKindOfClass:[NSArray class]] || [value count] < 3)
+            NSArray *rgba = nil;
+            if ([value isKindOfClass:[NSArray class]]) {
+                rgba = value;
+            } else if ([value isKindOfClass:[NSDictionary class]]) {
+                id components = value[@"components"] ?: value[@"rgba"];
+                if ([components isKindOfClass:[NSArray class]])
+                    rgba = components;
+                else if ([value[@"red"] isKindOfClass:[NSNumber class]] &&
+                         [value[@"green"] isKindOfClass:[NSNumber class]] &&
+                         [value[@"blue"] isKindOfClass:[NSNumber class]]) {
+                    [orderedRecords addObject:@{
+                        @"key": key, @"red": value[@"red"],
+                        @"green": value[@"green"], @"blue": value[@"blue"],
+                        @"alpha": [value[@"alpha"] isKindOfClass:[NSNumber class]]
+                            ? value[@"alpha"] : @1
+                    }];
+                    continue;
+                }
+            } else if ([value isKindOfClass:[NSString class]]) {
+                // TODO: Resolve localized color-name references through their source bundle.
+                NSString *hex = [(NSString *)value
+                    stringByTrimmingCharactersInSet:
+                        [NSCharacterSet characterSetWithCharactersInString:@"#"]];
+                unsigned int packed = 0;
+                NSScanner *scanner = [NSScanner scannerWithString:hex];
+                if ((hex.length == 6 || hex.length == 8) &&
+                    [scanner scanHexInt:&packed] && scanner.isAtEnd) {
+                    double alpha = hex.length == 8
+                        ? (double)(packed & 0xffU) / 255.0 : 1.0;
+                    if (hex.length == 8)
+                        packed >>= 8;
+                    [orderedRecords addObject:@{
+                        @"key": key, @"red": @((double)((packed >> 16) & 0xffU) / 255.0),
+                        @"green": @((double)((packed >> 8) & 0xffU) / 255.0),
+                        @"blue": @((double)(packed & 0xffU) / 255.0),
+                        @"alpha": @(alpha)
+                    }];
+                    continue;
+                }
+            }
+            if (rgba.count < 3)
                 return NO;
-            NSArray *rgba = value;
             [orderedRecords addObject:@{ @"key": key, @"red": rgba[0],
                 @"green": rgba[1], @"blue": rgba[2],
                 @"alpha": rgba.count > 3 ? rgba[3] : @1 }];
@@ -323,7 +362,41 @@ static void PearsRegisterColorList(NSColorList *list)
 
 + (NSColorList *)_findColorListNamed:(NSString *)name forDeviceType:(NSString *)type
 {
-    return [self _colorListNamed:name forDeviceType:type];
+    NSColorList *registered = [self _colorListNamed:name forDeviceType:type];
+    if (registered != nil || name.length == 0)
+        return registered;
+    if (![name isEqualToString:name.lastPathComponent] ||
+        (type.length > 0 && ![type isEqualToString:type.lastPathComponent]))
+        return nil;
+    NSFileManager *manager = [NSFileManager defaultManager];
+    NSMutableArray<NSString *> *roots = [[NSMutableArray alloc] init];
+    for (NSURL *library in [manager URLsForDirectory:NSLibraryDirectory
+            inDomains:NSUserDomainMask | NSLocalDomainMask]) {
+        if (library.path.length > 0)
+            [roots addObject:[library.path stringByAppendingPathComponent:@"Colors"]];
+    }
+    [roots addObject:@"/Library/Colors"];
+    NSMutableArray<NSString *> *candidates = [[NSMutableArray alloc] init];
+    for (NSString *root in roots) {
+        if (type.length > 0)
+            [candidates addObject:[[root stringByAppendingPathComponent:type]
+                stringByAppendingPathComponent:[name stringByAppendingPathExtension:@"clr"]]];
+        [candidates addObject:[root stringByAppendingPathComponent:
+            [name stringByAppendingPathExtension:@"clr"]]];
+    }
+    for (NSString *path in candidates) {
+        if (![manager fileExistsAtPath:path])
+            continue;
+        NSColorList *list = [[self alloc] initWithName:name fromFile:path];
+        if (list != nil) {
+            if (type.length > 0)
+                [self _setColorList:list forDeviceType:type];
+            else
+                PearsRegisterColorList(list);
+            return list;
+        }
+    }
+    return nil;
 }
 
 + (void)_setColorList:(NSColorList *)list forDeviceType:(NSString *)type

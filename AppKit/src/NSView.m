@@ -12,6 +12,7 @@
 #import <objc/message.h>
 #import <objc/runtime.h>
 #include "window/view_coordinates.h"
+#include "window/ws_window_backend.h"
 #include <math.h>
 
 @interface NSWindow (PearsAutomaticKeyViewLookup)
@@ -52,6 +53,7 @@ static NSMapTable *PearsViewKeyViewMap(BOOL previous, BOOL create)
 @property (nonatomic, weak) id owner;
 @property (nonatomic) void *userData;
 @property (nonatomic) BOOL inside;
+@property (nonatomic) uint32_t registeredWindowIdentifier;
 @end
 @implementation PearsViewTrackingRect
 @end
@@ -92,6 +94,40 @@ static BOOL PearsRectContainsPoint(NSRect rect, NSPoint point)
     return point.x >= rect.origin.x && point.y >= rect.origin.y &&
         point.x < rect.origin.x + rect.size.width &&
         point.y < rect.origin.y + rect.size.height;
+}
+
+static uint32_t PearsViewWindowIdentifier(NSWindow *window)
+{
+    SEL selector = NSSelectorFromString(@"pearsWindowServerIdentifier");
+    if (window == nil || ![window respondsToSelector:selector])
+        return 0;
+    uint32_t (*invoke)(id, SEL) = (uint32_t (*)(id, SEL))objc_msgSend;
+    return invoke(window, selector);
+}
+
+static void PearsRegisterTrackingRect(NSView *view,
+                                      PearsViewTrackingRect *trackingRect)
+{
+    uint32_t identifier = PearsViewWindowIdentifier(view.window);
+    if (identifier == 0 || trackingRect.registeredWindowIdentifier == identifier)
+        return;
+    NSRect rect = [view convertRect:trackingRect.rect toView:nil];
+    double left = floor(rect.origin.x), top = floor(rect.origin.y);
+    double right = ceil(NSMaxX(rect)), bottom = ceil(NSMaxY(rect));
+    PearsWindowRect serverRect = {left, top, fmax(0.0, right - left),
+                                  fmax(0.0, bottom - top)};
+    if (pears_ws_tracking_set(identifier, (uint64_t)trackingRect.tag,
+                              serverRect) == 0)
+        trackingRect.registeredWindowIdentifier = identifier;
+}
+
+static void PearsRemoveServerTrackingRect(PearsViewTrackingRect *trackingRect)
+{
+    if (trackingRect.registeredWindowIdentifier == 0)
+        return;
+    (void)pears_ws_tracking_remove(trackingRect.registeredWindowIdentifier,
+                                   (uint64_t)trackingRect.tag);
+    trackingRect.registeredWindowIdentifier = 0;
 }
 
 static BOOL PearsPointInsideRoundedBounds(NSPoint point, NSRect bounds,
@@ -337,6 +373,7 @@ static void distribute_axis(double oldOrigin, double oldLength,
     // geometry, so a frame change invalidates only opted-in branches.
     [self _viewDidChangeEffectiveCornerRadii];
     [self pearsUpdateLayerGeometry];
+    [self pearsRefreshTrackingRects];
 }
 - (void)setFrameOrigin:(NSPoint)origin
 {
@@ -386,6 +423,7 @@ static void distribute_axis(double oldOrigin, double oldLength,
     trackingRect.inside = assumeInside;
     NSMutableArray *rects = PearsViewTrackingRects(self, YES);
     @synchronized (self) { [rects addObject:trackingRect]; }
+    PearsRegisterTrackingRect(self, trackingRect);
     return trackingRect.tag;
 }
 
@@ -399,8 +437,10 @@ static void distribute_axis(double oldOrigin, double oldLength,
     @synchronized (self) {
         for (NSInteger index = (NSInteger)rects.count - 1; index >= 0; index--) {
             PearsViewTrackingRect *trackingRect = rects[(NSUInteger)index];
-            if (trackingRect.tag == tag)
+            if (trackingRect.tag == tag) {
+                PearsRemoveServerTrackingRect(trackingRect);
                 [rects removeObjectAtIndex:(NSUInteger)index];
+            }
         }
     }
 }
@@ -447,6 +487,37 @@ static void distribute_axis(double oldOrigin, double oldLength,
         }
         PearsDispatchTrackingTransition(self, trackingRect, NO, NSZeroPoint, 0, 0,
                                         self.window);
+    }
+}
+
+- (BOOL)mouse:(NSPoint)point inRect:(NSRect)rect
+{
+    return PearsRectContainsPoint(rect, [self convertPoint:point fromView:nil]);
+}
+
+- (BOOL)isMouseInside
+{
+    NSMutableArray *rects = PearsViewTrackingRects(self, NO);
+    if (rects == nil)
+        return NO;
+    @synchronized (self) {
+        for (PearsViewTrackingRect *trackingRect in rects)
+            if (trackingRect.inside)
+                return YES;
+    }
+    return NO;
+}
+
+- (void)pearsRefreshTrackingRects
+{
+    NSMutableArray *rects = PearsViewTrackingRects(self, NO);
+    if (rects == nil)
+        return;
+    NSArray<PearsViewTrackingRect *> *snapshot;
+    @synchronized (self) { snapshot = [rects copy]; }
+    for (PearsViewTrackingRect *trackingRect in snapshot) {
+        PearsRemoveServerTrackingRect(trackingRect);
+        PearsRegisterTrackingRect(self, trackingRect);
     }
 }
 
@@ -655,6 +726,7 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     }
     [self setNeedsDisplay:YES];
     [self pearsUpdateLayerGeometry];
+    [self pearsRefreshTrackingRects];
 }
 - (void)pearsNotifyHiddenTransition:(BOOL)hidden
 {
@@ -921,7 +993,18 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
 - (void)viewWillMoveToSuperview:(NSView *)superview { (void)superview; }
 - (void)viewDidMoveToSuperview {}
 - (void)viewWillMoveToWindow:(NSWindow *)window { (void)window; }
-- (void)viewDidMoveToWindow {}
+- (void)viewDidMoveToWindow
+{
+    NSMutableArray *rects = PearsViewTrackingRects(self, NO);
+    if (rects != nil) {
+        NSArray<PearsViewTrackingRect *> *snapshot;
+        @synchronized (self) { snapshot = [rects copy]; }
+        for (PearsViewTrackingRect *trackingRect in snapshot) {
+            PearsRemoveServerTrackingRect(trackingRect);
+            PearsRegisterTrackingRect(self, trackingRect);
+        }
+    }
+}
 - (void)willRemoveSubview:(NSView *)subview { (void)subview; }
 - (void)didAddSubview:(NSView *)subview { (void)subview; }
 

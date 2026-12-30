@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSPrintOperation.h>
+#import <AppKit/NSPrintInfo.h>
 #import <AppKit/NSView.h>
 #import <Foundation/NSThread.h>
 #import <Foundation/NSInvocation.h>
@@ -87,7 +88,11 @@ static NSPrintOperationState *PearsPrintState(NSPrintOperation *operation,
 - (void)setPrintInfo:(NSPrintInfo *)info {
     // NSPrintOperation exposes printInfo as a copy property. Keep the
     // associated state independent of later mutations to the caller's object.
-    PearsPrintState(self, YES)->printInfo = [(id)info copy];
+    NSPrintOperationState *state = PearsPrintState(self, YES);
+    state->printInfo = [(id)info copy];
+    if ([state->printInfo respondsToSelector:@selector(setUpPrintOperationDefaultValues)])
+        ((void (*)(id, SEL))objc_msgSend)(state->printInfo,
+                                          @selector(setUpPrintOperationDefaultValues));
 }
 - (NSGraphicsContext *)context { return PearsPrintState(self, YES)->context; }
 - (NSRange)pageRange { return PearsPrintState(self, YES)->pageRange; }
@@ -112,6 +117,10 @@ static NSPrintOperationState *PearsPrintState(NSPrintOperation *operation,
 - (NSPrintPanel *)printPanel { return PearsPrintState(self, YES)->printPanel; }
 - (void)setPrintPanel:(NSPrintPanel *)panel {
     PearsPrintState(self, YES)->printPanel = panel;
+    NSPrintOperationState *state = PearsPrintState(self, YES);
+    if (panel != nil && state->printInfo != nil &&
+        [(id)panel respondsToSelector:@selector(setPrintInfo:)])
+        ((void (*)(id, SEL, id))objc_msgSend)(panel, @selector(setPrintInfo:), state->printInfo);
 }
 - (NSPDFPanel *)PDFPanel { return PearsPrintState(self, YES)->PDFPanel; }
 - (void)setPDFPanel:(NSPDFPanel *)panel {
@@ -127,6 +136,12 @@ static NSPrintOperationState *PearsPrintState(NSPrintOperation *operation,
     // Cancellation is sticky until the next run, including a request issued
     // just before the operation starts.
     state->cancelled = YES;
+}
+- (void)_setPageRange:(NSRange)range currentPage:(NSInteger)page
+{
+    NSPrintOperationState *state = PearsPrintState(self, YES);
+    state->pageRange = range;
+    state->currentPage = page;
 }
 - (BOOL)runOperation {
     NSPrintOperationState *state = PearsPrintState(self, YES);

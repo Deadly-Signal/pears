@@ -47,5 +47,19 @@
 - (long long)weightOfFont:(NSFont *)font;
 - (NSFont *)fontWithFamily:(NSString *)family traits:(unsigned long long)traits weight:(long long)weight size:(double)size;
 - (NSArray *)availableMembersOfFontFamily:(NSString *)family;
+- (NSArray *)availableFontNamesMatchingFontDescriptor:(id)descriptor;
+- (NSString *)fontNameWithFamily:(NSString *)family traits:(unsigned long long)traits weight:(long long)weight;
+- (BOOL)fontNamed:(NSString *)name hasTraits:(unsigned long long)traits;
+- (unsigned long long)convertFontTraits:(unsigned long long)traits;
+- (void)addFontTrait:(unsigned long long)trait;
+- (void)removeFontTrait:(unsigned long long)trait;
+- (void)modifyFont:(id)sender;
+- (void)modifyFontTrait:(id)sender;
+- (void)modifyFontViaPanel:(id)sender;
+- (NSFontPanel *)fontPanel:(BOOL)create;
+- (void)orderFrontFontPanel:(id)sender;
+- (void)toggleFontPanelShown:(id)sender;
+- (unsigned long long)currentFontAction;
+- (BOOL)worksWhenModal;
 - (BOOL)sendAction;
 @end

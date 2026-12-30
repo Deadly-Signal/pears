@@ -140,9 +140,10 @@ static char PearsWindowControllerContentViewControllerKey;
             SEL initSelector = sel_registerName("initWithNibNamed:bundle:");
             id allocatedNib = ((id (*)(id, SEL))objc_msgSend)(
                 nibClass, sel_registerName("alloc"));
-            if ([allocatedNib respondsToSelector:initSelector])
+            if ([allocatedNib respondsToSelector:initSelector]) {
                 nib = ((id (*)(id, SEL, id, id))objc_msgSend)(
                     allocatedNib, initSelector, _windowNibName, nil);
+            }
         }
         if (nib != nil) {
             SEL instantiateSelector =
@@ -151,7 +152,7 @@ static char PearsWindowControllerContentViewControllerKey;
                 NSArray *objects = nil;
                 BOOL success = ((BOOL (*)(id, SEL, id, id *))objc_msgSend)(
                     nib, instantiateSelector, _owner ?: self, &objects);
-                if (success)
+                if (success && [objects isKindOfClass:[NSArray class]])
                     loadedObjects = objects;
             } else {
                 SEL legacySelector =
@@ -160,7 +161,7 @@ static char PearsWindowControllerContentViewControllerKey;
                     NSArray *objects = nil;
                     BOOL success = ((BOOL (*)(id, SEL, id, id *))objc_msgSend)(
                         nib, legacySelector, _owner ?: self, &objects);
-                    if (success)
+                    if (success && [objects isKindOfClass:[NSArray class]])
                         loadedObjects = objects;
                 }
             }
@@ -183,7 +184,7 @@ static char PearsWindowControllerContentViewControllerKey;
     // configured before loading (notably frame autosave) is applied uniformly.
     [self setWindow:loadedWindow];
     if (loadedObjects != nil)
-        _topLevelObjects = loadedObjects;
+        _topLevelObjects = [loadedObjects copy];
     else if (_topLevelObjects == nil)
         _topLevelObjects = @[loadedWindow];
     if (self.contentViewController != nil)

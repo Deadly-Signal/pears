@@ -1656,3 +1656,17 @@
 - [x] Advance browser navigation, tab chrome, drawer/popover, sound/help, alert, and Bezier reversal
 - [x] Integrate 15 new batch fixtures and refresh ABI/desktop audits
 - [x] Update AppKit source LOC to 57,949
+- [x] Advance application menus/services and key-equivalent dispatch
+- [x] Advance document MRU persistence and close/save-all flows
+- [x] Register view tracking rectangles with WindowServer
+- [x] Harden native event factories and metadata accessors
+- [x] Advance graphics fills/frames/rounded shapes and focus rings
+- [x] Advance Bezier bounds/cache and drawing/bridging
+- [x] Advance image symbol/catalog lookup and coding
+- [x] Advance font trait actions, metrics, and panel routing
+- [x] Advance print PM snapshot and operation state
+- [x] Advance table/outline drag-drop selection lifecycle
+- [x] Advance window nib loading and document/segue hooks
+- [x] Advance color-list binary formats and picker discovery
+- [x] Integrate 12 new batch fixtures and refresh ABI/desktop audits
+- [x] Update AppKit source LOC to 59,234

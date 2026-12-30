@@ -25,6 +25,11 @@ FOUNDATION_EXPORT void NSRectFillUsingOperation(NSRect rect,
                                                 NSCompositingOperation operation);
 FOUNDATION_EXPORT void NSRectFill(NSRect rect);
 FOUNDATION_EXPORT void NSFrameRect(NSRect rect);
+FOUNDATION_EXPORT void NSFrameRectWithWidth(NSRect rect, CGFloat width);
+FOUNDATION_EXPORT void NSRectFillList(const NSRect *rects, NSInteger count);
+FOUNDATION_EXPORT void NSDrawFocusRing(NSRect rect);
+FOUNDATION_EXPORT void NSDrawRoundedRect(NSRect rect, CGFloat radius,
+                                         NSCompositingOperation operation);
 FOUNDATION_EXPORT void NSRectClip(NSRect rect);
 FOUNDATION_EXPORT void NSRectClipList(const NSRect *rects, NSInteger count);
 FOUNDATION_EXPORT void NSDrawImage(NSRect rect, CGImageRef image,

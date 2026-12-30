@@ -162,17 +162,73 @@ void NSRectFill(NSRect rect)
     NSRectFillUsingOperation(rect, NSCompositeSourceOver);
 }
 
-void NSFrameRect(NSRect rect)
+void NSRectFillList(const NSRect *rects, NSInteger count)
 {
     NSGraphicsContext *graphicsContext = NSGraphicsContext.currentContext;
     CGContextRef context = graphicsContext.CGContext;
-    if (context == NULL) return;
+    if (context == NULL || rects == NULL || count <= 0)
+        return;
+    CGContextSaveGState(context);
+    CGContextSetBlendMode(context, NSBlendModeForCompositingOperation(
+        (NSCompositingOperation)graphicsContext.compositingOperation));
+    CGPoint phase = graphicsContext.patternPhase;
+    CGContextSetPatternPhase(context, CGSizeMake(phase.x, phase.y));
+    for (NSInteger index = 0; index < count; index++)
+        CGContextFillRect(context, rects[index]);
+    CGContextRestoreGState(context);
+}
+
+void NSFrameRect(NSRect rect)
+{
+    NSFrameRectWithWidth(rect, 1.0);
+}
+
+void NSFrameRectWithWidth(NSRect rect, CGFloat width)
+{
+    NSGraphicsContext *graphicsContext = NSGraphicsContext.currentContext;
+    CGContextRef context = graphicsContext.CGContext;
+    if (context == NULL || !isfinite(width) || width <= 0.0) return;
     CGContextSaveGState(context);
     CGContextSetPatternPhase(context, CGSizeMake(graphicsContext.patternPhase.x,
                                                   graphicsContext.patternPhase.y));
     CGContextSetBlendMode(context, NSBlendModeForCompositingOperation(
         graphicsContext.compositingOperation));
+    CGContextSetLineWidth(context, width);
     CGContextStrokeRect(context, rect);
+    CGContextRestoreGState(context);
+}
+
+void NSDrawFocusRing(NSRect rect)
+{
+    NSGraphicsContext *graphicsContext = NSGraphicsContext.currentContext;
+    CGContextRef context = graphicsContext.CGContext;
+    if (context == NULL)
+        return;
+    CGContextSaveGState(context);
+    CGContextSetBlendMode(context, kCGBlendModeNormal);
+    CGContextSetAlpha(context, 0.45);
+    CGContextSetLineWidth(context, 3.0);
+    CGContextSetLineJoin(context, kCGLineJoinRound);
+    CGContextStrokeRect(context, NSInsetRect(rect, 1.5, 1.5));
+    CGContextRestoreGState(context);
+}
+
+void NSDrawRoundedRect(NSRect rect, CGFloat radius, NSCompositingOperation operation)
+{
+    NSGraphicsContext *graphicsContext = NSGraphicsContext.currentContext;
+    CGContextRef context = graphicsContext.CGContext;
+    if (context == NULL || !isfinite(radius) || NSIsEmptyRect(rect))
+        return;
+    CGFloat limit = fmin(fabs(rect.size.width), fabs(rect.size.height)) * 0.5;
+    radius = fmin(fmax(radius, 0.0), limit);
+    CGContextSaveGState(context);
+    CGContextSetBlendMode(context, NSBlendModeForCompositingOperation(operation));
+    CGPoint phase = graphicsContext.patternPhase;
+    CGContextSetPatternPhase(context, CGSizeMake(phase.x, phase.y));
+    CGPathRef path = CGPathCreateWithRoundedRect(rect, radius, radius, NULL);
+    CGContextAddPath(context, path);
+    CGContextFillPath(context);
+    CGPathRelease(path);
     CGContextRestoreGState(context);
 }
 
@@ -186,6 +242,8 @@ void NSDrawImage(NSRect rect, CGImageRef image, NSCompositingOperation operation
     CGContextSaveGState(context);
     CGContextSetBlendMode(context, NSBlendModeForCompositingOperation(operation));
     CGContextSetAlpha(context, fraction > 1.0 ? 1.0 : fraction);
+    CGPoint phase = graphicsContext.patternPhase;
+    CGContextSetPatternPhase(context, CGSizeMake(phase.x, phase.y));
     CGContextSetShouldAntialias(context, graphicsContext.shouldAntialias != 0);
     CGContextSetInterpolationQuality(context, (CGInterpolationQuality)graphicsContext.imageInterpolation);
     CGContextDrawImage(context, rect, image);
@@ -208,5 +266,5 @@ void NSRectClipList(const NSRect *rects, NSInteger count)
     CGContextBeginPath(context);
     for (NSInteger index = 0; index < count; index++)
         CGContextAddRect(context, rects[index]);
-    CGContextClip(context);
+    CGContextEOClip(context);
 }

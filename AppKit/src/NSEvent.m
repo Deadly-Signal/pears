@@ -10,11 +10,45 @@ static char NSEventMomentumPhaseKey;
 static char NSEventCharactersKey;
 static char NSEventUnmodifiedCharactersKey;
 static char NSEventWindowNumberKey;
+static char NSEventEventRefKey;
+static char NSEventPressureKey;
+static char NSEventDirectionInvertedKey;
+
+static BOOL NSEventIsMouseType(NSEventType type)
+{
+    return type == NSEventTypeLeftMouseDown || type == NSEventTypeLeftMouseUp ||
+        type == NSEventTypeLeftMouseDragged || type == NSEventTypeRightMouseDown ||
+        type == NSEventTypeRightMouseUp || type == NSEventTypeRightMouseDragged ||
+        type == NSEventTypeOtherMouseDown || type == NSEventTypeOtherMouseUp ||
+        type == NSEventTypeOtherMouseDragged || type == NSEventTypeMouseMoved;
+}
+
+static BOOL NSEventIsValidType(NSEventType type)
+{
+    switch (type) {
+        case NSEventTypeLeftMouseDown: case NSEventTypeLeftMouseUp:
+        case NSEventTypeRightMouseDown: case NSEventTypeRightMouseUp:
+        case NSEventTypeMouseMoved: case NSEventTypeLeftMouseDragged:
+        case NSEventTypeRightMouseDragged: case NSEventTypeMouseEntered:
+        case NSEventTypeMouseExited: case NSEventTypeKeyDown:
+        case NSEventTypeKeyUp: case NSEventTypeFlagsChanged:
+        case NSEventTypeRotate: case NSEventTypeBeginGesture:
+        case NSEventTypeEndGesture: case NSEventTypeScrollWheel:
+        case NSEventTypeOtherMouseDown: case NSEventTypeOtherMouseUp:
+        case NSEventTypeOtherMouseDragged: case NSEventTypeMagnify:
+        case NSEventTypeSwipe:
+            return YES;
+        default:
+            return NO;
+    }
+}
 
 @implementation NSEvent {
 }
 - (instancetype)initPearsWithType:(NSEventType)type keyCode:(unsigned short)keyCode
 {
+    if (!NSEventIsValidType(type))
+        return nil;
     self = [super init];
     if (self != nil) {
         _type = type;
@@ -135,6 +169,18 @@ static char NSEventWindowNumberKey;
 - (double)deltaX { return _data.scrollWheel.deltaX; }
 - (double)deltaY { return _data.scrollWheel.deltaY; }
 - (double)deltaZ { return _data.scrollWheel.deltaZ; }
+- (float)pressure
+{
+    return [objc_getAssociatedObject(self, &NSEventPressureKey) floatValue];
+}
+- (signed char)isDirectionInvertedFromDevice
+{
+    return [objc_getAssociatedObject(self, &NSEventDirectionInvertedKey) boolValue];
+}
+- (const void *)eventRef
+{
+    return (__bridge const void *)objc_getAssociatedObject(self, &NSEventEventRefKey);
+}
 - (signed char)hasPreciseScrollingDeltas
 {
     return [objc_getAssociatedObject(self, &NSEventPreciseScrollingKey) boolValue];
@@ -206,7 +252,7 @@ static char NSEventWindowNumberKey;
                     eventNumber:(long long)eventNumber clickCount:(long long)clickCount
                        pressure:(float)pressure
 {
-    if (type < NSEventTypeLeftMouseDown || type > NSEventTypeRightMouseDragged)
+    if (!NSEventIsMouseType(type) || type == NSEventTypeMouseMoved)
         return nil;
     NSEvent *event = [[self alloc] initPearsWithType:type keyCode:0 location:location button:0];
     [event pearsSetTransport:location flags:flags timestamp:timestamp
@@ -214,6 +260,8 @@ static char NSEventWindowNumberKey;
     event->_data.mouse.eventNumber = (int)eventNumber;
     event->_data.mouse.clickCount = (int)clickCount;
     event->_data.mouse.pressure = pressure;
+    objc_setAssociatedObject(event, &NSEventPressureKey, @(pressure),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     return event;
 }
 + (NSEvent *)otherEventWithType:(NSEventType)type location:(NSPoint)location
@@ -221,6 +269,8 @@ static char NSEventWindowNumberKey;
                     windowNumber:(long long)windowNumber context:(NSGraphicsContext *)context
                          subtype:(short)subtype data1:(long long)data1 data2:(long long)data2
 {
+    if (!NSEventIsValidType(type))
+        return nil;
     NSEvent *event = [[self alloc] init];
     if (event == nil) return nil;
     event->_type = type;
@@ -240,5 +290,19 @@ static char NSEventWindowNumberKey;
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(self, &NSEventMomentumPhaseKey, @(momentumPhase),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (instancetype)initWithEventRef:(const void *)eventRef
+{
+    if (eventRef == NULL)
+        return nil;
+    // TODO: translate the opaque CoreGraphics EventRef once the SDK exposes
+    // its field accessors; interpreting the pointer as PearOS wire bytes is unsafe.
+    return nil;
+}
+
++ (NSEvent *)eventWithEventRef:(const void *)eventRef
+{
+    return [[self alloc] initWithEventRef:eventRef];
 }
 @end

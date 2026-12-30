@@ -246,6 +246,8 @@ typedef NSInteger NSTrackingRectTag;
 - (NSTrackingRectTag)addTrackingRect:(NSRect)rect owner:(id)owner
                             userData:(void *)userData assumeInside:(BOOL)assumeInside;
 - (void)removeTrackingRect:(NSTrackingRectTag)tag;
+- (BOOL)mouse:(NSPoint)point inRect:(NSRect)rect;
+- (BOOL)isMouseInside;
 - (NSRect)convertRect:(NSRect)rect toView:(NSView *)view;
 - (NSRect)convertRect:(NSRect)rect fromView:(NSView *)view;
 - (NSView *)hitTest:(NSPoint)point;

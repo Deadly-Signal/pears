@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSWindow.h>
+#import <AppKit/NSMenu.h>
+#import <AppKit/NSHelpManager.h>
 #import <Foundation/NSDate.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSMapTable.h>
@@ -34,6 +36,17 @@ static char PearsApplicationPresentationOptionsKey;
 static char PearsApplicationOrderedWindowsKey;
 static char PearsApplicationTerminationPendingKey;
 static char PearsApplicationHiddenWindowsKey;
+static char PearsApplicationDockMenuKey;
+static char PearsApplicationServicesMenuKey;
+static char PearsApplicationServicesProviderKey;
+static char PearsApplicationServiceSendTypesKey;
+static char PearsApplicationServiceReturnTypesKey;
+
+@interface PearsApplicationWeakReference : NSObject
+@property (nonatomic, weak) id object;
+@end
+@implementation PearsApplicationWeakReference
+@end
 
 static BOOL PearsPresentationOptionsAreValid(NSApplicationPresentationOptions options)
 {
@@ -243,6 +256,67 @@ static NSInteger PearsModalSessionResponse(NSApplication *application,
 - (NSWindow *)keyWindow { return _keyWindow; }
 - (NSWindow *)mainWindow { return _mainWindow; }
 - (NSEvent *)currentEvent { return _currentEvent; }
+- (NSMenu *)mainMenu { return _mainMenu; }
+- (void)setMainMenu:(NSMenu *)menu { _mainMenu = menu; }
+- (NSMenu *)dockMenu
+{
+    return objc_getAssociatedObject(self, &PearsApplicationDockMenuKey);
+}
+- (void)setDockMenu:(NSMenu *)menu
+{
+    objc_setAssociatedObject(self, &PearsApplicationDockMenuKey, menu,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+- (NSMenu *)servicesMenu
+{
+    return objc_getAssociatedObject(self, &PearsApplicationServicesMenuKey);
+}
+- (void)setServicesMenu:(NSMenu *)menu
+{
+    objc_setAssociatedObject(self, &PearsApplicationServicesMenuKey, menu,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+- (id)servicesProvider
+{
+    PearsApplicationWeakReference *reference =
+        objc_getAssociatedObject(self, &PearsApplicationServicesProviderKey);
+    return reference.object;
+}
+- (void)setServicesProvider:(id)provider
+{
+    PearsApplicationWeakReference *reference = [[PearsApplicationWeakReference alloc] init];
+    reference.object = provider;
+    objc_setAssociatedObject(self, &PearsApplicationServicesProviderKey, reference,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+- (void)registerServicesMenuSendTypes:(NSArray *)sendTypes returnTypes:(NSArray *)returnTypes
+{
+    objc_setAssociatedObject(self, &PearsApplicationServiceSendTypesKey,
+                             [sendTypes copy] ?: @[], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsApplicationServiceReturnTypesKey,
+                             [returnTypes copy] ?: @[], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+- (id)validRequestorForSendType:(NSString *)sendType returnType:(NSString *)returnType
+{
+    id provider = self.servicesProvider;
+    if (provider == nil)
+        provider = self.keyWindow.firstResponder;
+    BOOL canSend = sendType == nil || sendType.length == 0;
+    BOOL canReturn = returnType == nil || returnType.length == 0;
+    if (provider != nil && sendType.length != 0 &&
+        [provider respondsToSelector:@selector(readSelectionFromPasteboard:)])
+        canSend |= [objc_getAssociatedObject(self, &PearsApplicationServiceSendTypesKey)
+            containsObject:sendType];
+    if (provider != nil && returnType.length != 0 &&
+        [provider respondsToSelector:@selector(writeSelectionToPasteboard:)])
+        canReturn |= [objc_getAssociatedObject(self, &PearsApplicationServiceReturnTypesKey)
+            containsObject:returnType];
+    return canSend && canReturn ? provider : nil;
+}
+- (void)showHelp:(id)sender
+{
+    [[NSHelpManager sharedHelpManager] showHelp:sender];
+}
 - (NSMutableArray *)pearsMutableOrderedWindows
 {
     NSMutableArray *windows = objc_getAssociatedObject(self, &PearsApplicationOrderedWindowsKey);
@@ -784,7 +858,12 @@ static NSInteger PearsModalSessionResponse(NSApplication *application,
         _currentEvent = event;
     }
     @try {
-        [window sendEvent:event];
+        BOOL handled = NO;
+        if (keyboardEvent && event.type == NSEventTypeKeyDown &&
+            activeSheet == nil && self.modalWindow == nil)
+            handled = [self.mainMenu performKeyEquivalent:event];
+        if (!handled)
+            [window sendEvent:event];
     } @finally {
         @synchronized (self) {
             _currentEvent = previousEvent;

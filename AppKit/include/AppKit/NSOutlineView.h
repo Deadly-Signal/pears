@@ -111,4 +111,5 @@ FOUNDATION_EXPORT NSNotificationName const NSOutlineViewItemWillCollapseNotifica
 - (void)collapseItem:(id)item;
 - (void)expandItem:(id)item expandChildren:(BOOL)expandChildren;
 - (void)collapseItem:(id)item collapseChildren:(BOOL)collapseChildren;
+- (void)setDropItem:(id)item dropChildIndex:(long long)index;
 @end

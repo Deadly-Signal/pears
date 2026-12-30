@@ -11,6 +11,8 @@
 #include <limits.h>
 
 static char PearsOutlineChildrenCacheKey;
+static char PearsOutlineDropItemKey;
+static char PearsOutlineDropChildIndexKey;
 
 @interface NSOutlineView (PearsVisibleRows)
 - (long long)_visibleItemCount;
@@ -409,6 +411,75 @@ NSNotificationName const NSOutlineViewItemDidCollapseNotification =
 - (long long)levelForRow:(long long)row
 {
     return [self levelForItem:[self itemAtRow:row]];
+}
+
+- (void)setDropItem:(id)item dropChildIndex:(long long)index
+{
+    if (item == nil) {
+        objc_setAssociatedObject(self, &PearsOutlineDropItemKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(self, &PearsOutlineDropChildIndexKey, @(-1),
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [self setDropRow:-1 dropOperation:0];
+        return;
+    }
+    long long count = [self numberOfChildrenOfItem:item];
+    if (index < -1 || index > count)
+        index = -1;
+    objc_setAssociatedObject(self, &PearsOutlineDropItemKey, item,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsOutlineDropChildIndexKey, @(index),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    long long row = [self rowForItem:item];
+    [self setDropRow:row dropOperation:index < 0 ? 0 : 1];
+}
+- (unsigned long long)draggingUpdated:(id)info
+{
+    unsigned long long operation = [super draggingUpdated:info];
+    if (operation == 0) {
+        [self setDropItem:nil dropChildIndex:-1];
+        return 0;
+    }
+    long long row = self.dropRow;
+    id item = row >= 0 && row < self.numberOfRows ? [self itemAtRow:row] : nil;
+    if (item == nil) {
+        [self setDropItem:nil dropChildIndex:-1];
+        return 0;
+    }
+    NSPoint point = NSZeroPoint;
+    SEL location = sel_registerName("draggingLocation");
+    if ([info respondsToSelector:location])
+        point = ((NSPoint (*)(id, SEL))[info methodForSelector:location])(info, location);
+    NSRect rowRect = [self rectOfRow:row];
+    long long childIndex = point.y >= NSMidY(rowRect) ?
+        [self numberOfChildrenOfItem:item] : -1;
+    [self setDropItem:item dropChildIndex:childIndex];
+    return operation;
+}
+- (void)draggingExited:(id)info
+{
+    [super draggingExited:info];
+    objc_setAssociatedObject(self, &PearsOutlineDropItemKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsOutlineDropChildIndexKey, @(-1),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+- (BOOL)performDragOperation:(id)info
+{
+    BOOL accepted = [super performDragOperation:info];
+    if (accepted) {
+        id item = objc_getAssociatedObject(self, &PearsOutlineDropItemKey);
+        NSNumber *index = objc_getAssociatedObject(self,
+            &PearsOutlineDropChildIndexKey);
+        id source = self.dataSource;
+        SEL move = sel_registerName("outlineView:acceptDrop:item:childIndex:");
+        if (item != nil && [source respondsToSelector:move])
+            accepted = ((BOOL (*)(id, SEL, id, id, id, long long))
+                [source methodForSelector:move])(source, move, self, info, item,
+                    index.longLongValue);
+    }
+    [self draggingExited:info];
+    return accepted;
 }
 
 @end

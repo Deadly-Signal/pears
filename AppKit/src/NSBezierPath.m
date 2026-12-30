@@ -496,6 +496,30 @@ static NSBezierPathCachedElement *NSBezierPathBuildElementCache(
     _localPathCache = NULL;
 }
 
+- (void)appendBezierPathWithOvalInRect:(NSRect)rect
+{
+    if (_cgPath == NULL || !isfinite(rect.origin.x) || !isfinite(rect.origin.y) ||
+        !isfinite(rect.size.width) || !isfinite(rect.size.height))
+        return;
+    CGPathAddEllipseInRect((CGMutablePathRef)_cgPath, NULL, rect);
+    free(_localPathCache);
+    _localPathCache = NULL;
+}
+
+- (void)appendBezierPathWithPoints:(const NSPoint *)points count:(long long)count
+{
+    if (_cgPath == NULL || points == NULL || count <= 0 ||
+        (unsigned long long)count > SIZE_MAX / sizeof(*points))
+        return;
+    for (long long index = 0; index < count; ++index) {
+        if (!isfinite(points[index].x) || !isfinite(points[index].y))
+            return;
+    }
+    CGPathAddLines((CGMutablePathRef)_cgPath, NULL, points, (size_t)count);
+    free(_localPathCache);
+    _localPathCache = NULL;
+}
+
 - (void)setCGPath:(CGPathRef)path
 {
     CGMutablePathRef replacement = path == NULL ? CGPathCreateMutable() :
@@ -634,7 +658,20 @@ static NSBezierPathCachedElement *NSBezierPathBuildElementCache(
 
 - (NSRect)bounds
 {
-    return _cgPath == NULL ? NSZeroRect : CGPathGetPathBoundingBox((CGPathRef)_cgPath);
+    if (_cgPath == NULL) return NSZeroRect;
+    if (_localPathCache != NULL)
+        return (NSRect){ .origin = _localPathCache->currentPoint,
+                         .size = CGSizeMake(_localPathCache->subpathPoint.x,
+                                            _localPathCache->subpathPoint.y) };
+    NSRect result = CGPathGetPathBoundingBox((CGPathRef)_cgPath);
+    _localPathCache = calloc(1, sizeof(*_localPathCache));
+    if (_localPathCache != NULL) {
+        _localPathCache->currentPoint = result.origin;
+        _localPathCache->subpathPoint = CGPointMake(result.size.width,
+                                                     result.size.height);
+        _localPathCache->count = (unsigned long long)[self elementCount];
+    }
+    return result;
 }
 
 - (NSRect)controlPointBounds
@@ -681,6 +718,15 @@ static NSBezierPathCachedElement *NSBezierPathBuildElementCache(
         CGPathApply((CGPathRef)_cgPath, &context, NSBezierPathFlattenElement);
     }
     return flattened;
+}
+
+- (void)flattenIntoPath:(NSBezierPath *)path
+{
+    if (path == nil || path == self)
+        return;
+    NSBezierPath *flattened = [self bezierPathByFlatteningPath];
+    if (flattened != nil)
+        [path appendBezierPath:flattened];
 }
 
 - (long long)elementCount
@@ -821,11 +867,17 @@ static NSBezierPathCachedElement *NSBezierPathBuildElementCache(
 {
     CGContextRef context = NSGraphicsContext.currentContext.CGContext;
     if (context != NULL && _cgPath != NULL) {
+        NSGraphicsContext *graphicsContext = NSGraphicsContext.currentContext;
+        CGContextSaveGState(context);
+        CGContextSetFlatness(context, _flatness);
+        if (graphicsContext != nil)
+            CGContextSetBlendMode(context, (CGBlendMode)graphicsContext.compositingOperation);
         CGContextAddPath(context, (CGPathRef)_cgPath);
         if (self.windingRule == NSEvenOddWindingRule)
             CGContextEOFillPath(context);
         else
             CGContextFillPath(context);
+        CGContextRestoreGState(context);
     }
 }
 
@@ -858,6 +910,9 @@ static NSBezierPathCachedElement *NSBezierPathBuildElementCache(
     CGContextRef context = NSGraphicsContext.currentContext.CGContext;
     if (context != NULL && _cgPath != NULL) {
         CGContextSaveGState(context);
+        NSGraphicsContext *graphicsContext = NSGraphicsContext.currentContext;
+        if (graphicsContext != nil)
+            CGContextSetBlendMode(context, (CGBlendMode)graphicsContext.compositingOperation);
         CGContextSetLineWidth(context, _lineWidth);
         CGContextSetFlatness(context, _flatness);
         CGContextSetMiterLimit(context, _miterLimit);

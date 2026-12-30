@@ -5,8 +5,11 @@
 #import <AppKit/NSGraphics.h>
 #import <AppKit/NSEvent.h>
 #import <AppKit/NSView.h>
+#import <Foundation/NSBundle.h>
+#import <Foundation/NSMutableArray.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSNotification.h>
+#import <Foundation/NSUserDefaults.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 #import <math.h>
@@ -20,6 +23,9 @@ static char NSColorPanelColorKey;
 static char NSColorPanelModeKey;
 static char NSColorPanelColorMaskKey;
 static char NSColorPanelDeferredColorActionKey;
+static char NSColorPanelExternalPickersLoadedKey;
+static char NSColorPanelExternalPickerInstancesKey;
+static NSString * const NSColorPanelSavedModeKey = @"NSColorPanelMode";
 
 NSString * const NSColorPanelColorDidChangeNotification =
     @"NSColorPanelColorDidChangeNotification";
@@ -183,9 +189,46 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
 
 + (void)warmupExternalColorPickersIfNecessary
 {
-    // External NSColorPicking plug-ins require bundle loading and lifecycle
-    // integration not present in this framework slice.
-    // TODO: Discover and instantiate NSColorPicking bundles when bundle loading is available.
+    NSColorPanel *panel = [self sharedColorPanel];
+    if (!NSColorPanelLoadsExternalPickers ||
+        [objc_getAssociatedObject(panel, &NSColorPanelExternalPickersLoadedKey)
+            boolValue])
+        return;
+    objc_setAssociatedObject(panel, &NSColorPanelExternalPickersLoadedKey, @YES,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    SEL allBundlesSelector = @selector(allBundles);
+    if (![NSBundle respondsToSelector:allBundlesSelector])
+        return;
+    id bundles = ((id (*)(id, SEL))objc_msgSend)([NSBundle class],
+                                                 allBundlesSelector);
+    if (![bundles isKindOfClass:[NSArray class]])
+        return;
+    SEL principalClassSelector = @selector(principalClass);
+    SEL pickerInitializer = NSSelectorFromString(
+        @"initWithPickerMask:colorPanel:");
+    for (id bundle in bundles) {
+        if (![bundle respondsToSelector:principalClassSelector])
+            continue;
+        Class pickerClass = ((Class (*)(id, SEL))objc_msgSend)(
+            bundle, principalClassSelector);
+        if (pickerClass == Nil ||
+            ![pickerClass instancesRespondToSelector:pickerInitializer])
+            continue;
+        id picker = ((id (*)(id, SEL, unsigned long long, id))objc_msgSend)(
+            [pickerClass alloc], pickerInitializer, ~0ULL, panel);
+        if (picker != nil) {
+            NSMutableArray *instances = objc_getAssociatedObject(
+                panel, &NSColorPanelExternalPickerInstancesKey);
+            if (instances == nil) {
+                instances = [[NSMutableArray alloc] init];
+                objc_setAssociatedObject(panel,
+                    &NSColorPanelExternalPickerInstancesKey, instances,
+                    OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            }
+            [instances addObject:picker];
+        }
+        // TODO: Connect external picker instances to Tahoe's picker protocol and toolbar lifecycle.
+    }
 }
 
 - (instancetype)init
@@ -299,7 +342,11 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
 - (NSInteger)mode
 {
     id value = objc_getAssociatedObject(self, &NSColorPanelModeKey);
-    return value == nil ? NSColorPanelDefaultMode : [value integerValue];
+    if (value != nil)
+        return [value integerValue];
+    NSInteger savedMode = [[NSUserDefaults standardUserDefaults]
+        integerForKey:NSColorPanelSavedModeKey];
+    return savedMode >= 0 && savedMode <= 7 ? savedMode : NSColorPanelDefaultMode;
 }
 - (void)setMode:(NSInteger)mode
 {
@@ -323,6 +370,8 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
     }
     objc_setAssociatedObject(self, &NSColorPanelModeKey, @(mode),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [[NSUserDefaults standardUserDefaults] setInteger:mode
+                                               forKey:NSColorPanelSavedModeKey];
     // Keep the visible picker surface aligned and refreshed when selection changes.
     [_pickerView setFrame:self.contentView.bounds];
     [_pickerView setNeedsDisplay:YES];

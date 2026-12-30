@@ -147,12 +147,15 @@ enum {
 @property (nonatomic, readonly) double deltaX;
 @property (nonatomic, readonly) double deltaY;
 @property (nonatomic, readonly) double deltaZ;
+@property (nonatomic, readonly) float pressure;
+@property (nonatomic, readonly, getter=isDirectionInvertedFromDevice) signed char directionInvertedFromDevice;
 @property (nonatomic, readonly) signed char hasPreciseScrollingDeltas;
 @property (nonatomic, readonly) NSEventPhase phase;
 @property (nonatomic, readonly) NSEventPhase momentumPhase;
 @property (nonatomic, readonly) long long trackingNumber;
 @property (nonatomic, readonly) void *userData;
 @property (nonatomic, readonly) double timestamp;
+@property (nonatomic, readonly) const void *eventRef;
 + (NSEvent *)enterExitEventWithType:(NSEventType)type location:(NSPoint)location
                       modifierFlags:(NSEventModifierFlags)flags timestamp:(double)timestamp
                        windowNumber:(long long)windowNumber context:(NSGraphicsContext *)context
@@ -172,5 +175,7 @@ enum {
 + (NSEvent *)otherEventWithType:(NSEventType)type location:(NSPoint)location
                    modifierFlags:(NSEventModifierFlags)flags timestamp:(double)timestamp
                     windowNumber:(long long)windowNumber context:(NSGraphicsContext *)context
-                         subtype:(short)subtype data1:(long long)data1 data2:(long long)data2;
+                          subtype:(short)subtype data1:(long long)data1 data2:(long long)data2;
++ (NSEvent *)eventWithEventRef:(const void *)eventRef;
+- (instancetype)initWithEventRef:(const void *)eventRef;
 @end

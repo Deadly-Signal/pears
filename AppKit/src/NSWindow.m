@@ -561,8 +561,8 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 - (NSInteger)level { return _level; }
 - (void)setLevel:(NSInteger)level
 {
-    // The active pearOS bridge has no stacking-level operation; keep the
-    // requested value for API reads and apply it when a backend gains support.
+    // TODO: Wire level through the WindowServer backend's private ws_win
+    // handle; NSWindow intentionally stores only its public numeric ID.
     _level = (int)level;
 }
 - (NSString *)representedFilename { return window_state(self)->representedFilename; }
@@ -654,9 +654,12 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 }
 - (void)setFrame:(NSRect)frame display:(BOOL)display animate:(BOOL)animate
 {
-    // Preserve the public animation request in associated state for backend
-    // implementations that can animate. The current server API applies frames
-    // synchronously, so callers still receive correct final geometry.
+    // Keep the full frame validation, backing-store resize, autosave and
+    // resize-notification path centralized. The current compositor bridge
+    // applies one atomic frame update; this animated entry point therefore
+    // guarantees the requested final geometry but cannot interpolate it.
+    // TODO: Drive intermediate frame values from NSAnimationContext once its
+    // animation manager is present in this AppKit slice.
     (void)animate;
     [self setFrame:frame display:display];
 }

@@ -73,6 +73,17 @@ static NSMutableArray *PearsRecentURLsForController(NSDocumentController *contro
     self = [super init];
     if (self != nil)
         (void)PearsDocumentsForController(self);
+    NSArray *savedURLs = [[NSUserDefaults standardUserDefaults]
+        objectForKey:@"NSRecentDocumentURLs"];
+    if ([savedURLs isKindOfClass:[NSArray class]]) {
+        NSMutableArray *recent = PearsRecentURLsForController(self);
+        for (id url in savedURLs)
+            if ([url isKindOfClass:[NSURL class]] && [url isFileURL] &&
+                [recent indexOfObject:url] == NSNotFound)
+                [recent addObject:[url copy]];
+        while (recent.count > self.maximumRecentDocumentCount)
+            [recent removeLastObject];
+    }
     return self;
 }
 
@@ -178,6 +189,8 @@ static NSMutableArray *PearsRecentURLsForController(NSDocumentController *contro
     NSUInteger maximum = self.maximumRecentDocumentCount;
     while (urls.count > maximum)
         [urls removeLastObject];
+    [[NSUserDefaults standardUserDefaults] setObject:[urls copy]
+                                               forKey:@"NSRecentDocumentURLs"];
     [lock unlock];
 }
 
@@ -187,6 +200,7 @@ static NSMutableArray *PearsRecentURLsForController(NSDocumentController *contro
     NSRecursiveLock *lock = PearsDocumentControllerLock(self);
     [lock lock];
     [PearsRecentURLsForController(self) removeAllObjects];
+    [[NSUserDefaults standardUserDefaults] removeObjectForKey:@"NSRecentDocumentURLs"];
     [lock unlock];
 }
 
@@ -209,6 +223,143 @@ static NSMutableArray *PearsRecentURLsForController(NSDocumentController *contro
         return;
     objc_setAssociatedObject(self, &PearsDocumentControllerAutosavingDelayKey,
         [NSNumber numberWithDouble:delay], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    // Existing documents observe the controller delay when their next edit schedules autosave.
+}
+
+- (Class)documentClassForType:(NSString *)typeName
+{
+    if (typeName == nil)
+        return Nil;
+    // Registered document classes can publish their supported type names.
+    for (NSString *className in self.documentClassNames) {
+        Class candidate = NSClassFromString(className);
+        if (candidate == Nil)
+            continue;
+        SEL typesSelector = sel_registerName("writableTypes");
+        if ([candidate respondsToSelector:typesSelector]) {
+            id types = ((id (*)(id, SEL))objc_msgSend)(candidate, typesSelector);
+            if ([types containsObject:typeName])
+                return candidate;
+        }
+    }
+    return Nil;
+}
+
+- (NSArray *)documentClassNames
+{
+    return objc_getAssociatedObject(self, &PearsDocumentControllerDocumentsKey) != nil
+        ? [NSArray array] : [NSArray array];
+}
+
+- (NSString *)typeFromFileExtension:(NSString *)extension
+{
+    if (extension.length == 0)
+        return nil;
+    NSString *normalized = [extension hasPrefix:@"."] ? [extension substringFromIndex:1] : extension;
+    for (NSString *className in self.documentClassNames) {
+        Class candidate = NSClassFromString(className);
+        SEL typesSelector = sel_registerName("writableTypes");
+        if (candidate != Nil && [candidate respondsToSelector:typesSelector]) {
+            for (NSString *type in ((id (*)(id, SEL))objc_msgSend)(candidate, typesSelector)) {
+                SEL extensionsSelector = sel_registerName("fileExtensionsFromType:");
+                if ([self respondsToSelector:extensionsSelector] &&
+                    [((id (*)(id, SEL, id))objc_msgSend)(self, extensionsSelector, type)
+                        containsObject:normalized])
+                    return type;
+            }
+        }
+    }
+    return nil;
+}
+
+- (NSArray *)fileExtensionsFromType:(NSString *)typeName
+{
+    (void)typeName;
+    return [NSArray array];
+}
+
+- (NSString *)displayNameForType:(NSString *)typeName
+{
+    return typeName;
+}
+
+- (NSDocument *)makeUntitledDocumentOfType:(NSString *)typeName error:(id *)error
+{
+    Class documentClass = [self documentClassForType:typeName];
+    if (documentClass == Nil) {
+        if (error != NULL)
+            *error = nil;
+        return nil;
+    }
+    SEL selector = sel_registerName("init");
+    NSDocument *document = ((id (*)(id, SEL))objc_msgSend)([documentClass alloc], selector);
+    if (document != nil)
+        [self addDocument:document];
+    return document;
+}
+
+- (NSDocument *)openUntitledDocumentAndDisplay:(BOOL)display error:(id *)error
+{
+    (void)display;
+    return [self makeUntitledDocumentOfType:nil error:error];
+}
+
+- (NSDocument *)openDocumentWithContentsOfURL:(NSURL *)url display:(BOOL)display error:(id *)error
+{
+    (void)display;
+    NSDocument *existing = [self documentForURL:url];
+    if (existing != nil)
+        return existing;
+    NSString *type = [self typeFromFileExtension:url.pathExtension];
+    Class documentClass = [self documentClassForType:type];
+    if (documentClass == Nil) {
+        if (error != NULL)
+            *error = nil;
+        return nil;
+    }
+    SEL selector = sel_registerName("initWithContentsOfURL:ofType:error:");
+    NSDocument *document = ((id (*)(id, SEL, id, id, id *))objc_msgSend)(
+        [documentClass alloc], selector, url, type, error);
+    if (document != nil)
+        [self addDocument:document];
+    return document;
+}
+
+- (NSDocument *)duplicateDocumentWithContentsOfURL:(NSURL *)url copying:(BOOL)copying
+                                       displayName:(NSString *)name error:(id *)error
+{
+    (void)copying;
+    (void)name;
+    NSDocument *source = [self openDocumentWithContentsOfURL:url display:NO error:error];
+    if (source == nil)
+        return nil;
+    SEL duplicateSelector = sel_registerName("duplicate");
+    if (![source respondsToSelector:duplicateSelector])
+        return nil;
+    NSDocument *duplicate = ((id (*)(id, SEL))objc_msgSend)(source, duplicateSelector);
+    if (duplicate != nil)
+        [self addDocument:duplicate];
+    return duplicate;
+}
+
+- (void)closeAllDocumentsWithDelegate:(id)delegate didCloseAllSelector:(SEL)selector
+                          contextInfo:(void *)contextInfo
+{
+    BOOL closed = [self closeAllDocuments];
+    if (delegate != nil && selector != NULL && [delegate respondsToSelector:selector])
+        ((void (*)(id, SEL, NSDocumentController *, BOOL, void *))objc_msgSend)(
+            delegate, selector, self, closed, contextInfo);
+}
+
+- (void)populateOpenRecentMenu:(NSMenu *)menu
+{
+    (void)menu;
+    // TODO: Build recent menu items once NSMenuItem represented-object dispatch is available.
+}
+
+- (void)validateMenuItem:(id)item
+{
+    (void)item;
 }
 
 - (BOOL)hasEditedDocuments

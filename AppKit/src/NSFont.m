@@ -17,6 +17,11 @@ static CGFloat NSFontSanitizedSize(CGFloat size)
     return isfinite(size) && size > 0.0 ? size : 12.0;
 }
 
+static CTFontRef NSFontGetCoreTextFont(NSFont *font)
+{
+    return (__bridge CTFontRef)objc_getAssociatedObject(font, NSFontCoreTextFontKey);
+}
+
 static CTFontRef NSFontCreateNamed(NSString *name, CGFloat size)
 {
     if (name == nil || [name length] == 0) {
@@ -48,8 +53,20 @@ static CTFontRef NSFontCreateSystem(CGFloat size, BOOL bold, BOOL monospaced, CG
     }
 
     CTFontSymbolicTraits traits = bold ? kCTFontBoldTrait : 0;
+    CGFloat normalizedWeight = fmax(-1.0, fmin(1.0, weight));
+    CFNumberRef weightNumber = CFNumberCreate(kCFAllocatorDefault, kCFNumberCGFloatType,
+                                               &normalizedWeight);
+    const void *keys[] = { kCTFontWeightTrait };
+    const void *values[] = { weightNumber };
+    CFDictionaryRef traitValues = CFDictionaryCreate(kCFAllocatorDefault, keys, values, 1,
+        &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    CFRelease(weightNumber);
+    CTFontDescriptorRef weighted = CTFontDescriptorCreateCopyWithAttributes(
+        descriptor, traitValues);
+    CFRelease(traitValues);
     CTFontDescriptorRef styled = CTFontDescriptorCreateCopyWithSymbolicTraits(
-        descriptor, traits, kCTFontBoldTrait);
+        weighted ?: descriptor, traits, kCTFontBoldTrait);
+    if (weighted != NULL) CFRelease(weighted);
     CFRelease(descriptor);
     if (styled == NULL) {
         return NULL;
@@ -66,7 +83,6 @@ static CTFontRef NSFontCreateSystem(CGFloat size, BOOL bold, BOOL monospaced, CG
             CFRelease(monoDescriptor);
         }
     }
-    (void)weight;
     return result;
 }
 
@@ -128,7 +144,6 @@ static CTFontRef NSFontCreateSystem(CGFloat size, BOOL bold, BOOL monospaced, CG
 
 + (instancetype)monospacedSystemFontOfSize:(CGFloat)fontSize weight:(CGFloat)weight
 {
-    (void)weight;
     CGFloat size = NSFontSanitizedSize(fontSize);
     CTFontRef coreTextFont = NSFontCreateSystem(size, NO, YES, weight);
     if (coreTextFont == NULL) {
@@ -180,14 +195,11 @@ static CTFontRef NSFontCreateSystem(CGFloat size, BOOL bold, BOOL monospaced, CG
     return self;
 }
 
-static CTFontRef NSFontGetCoreTextFont(NSFont *font)
-{
-    return (__bridge CTFontRef)objc_getAssociatedObject(font, NSFontCoreTextFontKey);
-}
-
 - (NSString *)familyName
 {
-    CFStringRef value = CTFontCopyFamilyName(NSFontGetCoreTextFont(self));
+    CTFontRef font = NSFontGetCoreTextFont(self);
+    if (font == NULL) return nil;
+    CFStringRef value = CTFontCopyFamilyName(font);
     return CFBridgingRelease(value);
 }
 - (CGFloat)ascender { return CTFontGetAscent(NSFontGetCoreTextFont(self)); }

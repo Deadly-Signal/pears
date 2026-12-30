@@ -361,7 +361,9 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
         !isfinite(size.width) || !isfinite(size.height))
         return;
     [_attributes setObject:[NSValue valueWithSize:size] forKey:PearsPaperSizeKey];
-    PearsBridge(self, YES).pageFormatDirty = YES;
+    PearsPrintInfoBridge *bridge = PearsBridge(self, YES);
+    bridge.pageFormatDirty = YES;
+    bridge.pageFormatSnapshot = [_attributes copy];
 }
 - (NSPrintingOrientation)orientation
 {
@@ -371,7 +373,9 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
 {
     [_attributes setObject:@(value == NSLandscapeOrientation ? value : NSPortraitOrientation)
                     forKey:PearsOrientationKey];
-    PearsBridge(self, YES).pageFormatDirty = YES;
+    PearsPrintInfoBridge *bridge = PearsBridge(self, YES);
+    bridge.pageFormatDirty = YES;
+    bridge.pageFormatSnapshot = [_attributes copy];
 }
 - (double)scalingFactor
 {
@@ -380,10 +384,12 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
 }
 - (void)setScalingFactor:(double)value
 {
-    if (value > 0.0 && isfinite(value))
+    if (value > 0.0 && isfinite(value)) {
         [_attributes setObject:@(value) forKey:PearsScalingKey];
-    if (value > 0.0 && isfinite(value))
-        PearsBridge(self, YES).printSettingsDirty = YES;
+        PearsPrintInfoBridge *bridge = PearsBridge(self, YES);
+        bridge.printSettingsDirty = YES;
+        bridge.printSettingsSnapshot = [_attributes copy];
+    }
 }
 - (NSString *)jobDisposition
 {
@@ -426,6 +432,8 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
         bridge.printSettingsSnapshot = [_attributes copy];
         bridge.printSettingsDirty = NO;
     }
+    // This is a live dictionary by design: callers expect mutations to feed
+    // back into NSPrintInfo. Snapshots are refreshed at PM bridge boundaries.
     return _attributes;
 }
 - (void)setUpPrintOperationDefaultValues
@@ -439,15 +447,29 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
 - (void)updateFromPMPageFormat
 {
     PearsPrintInfoBridge *bridge = PearsBridge(self, YES);
-    if (bridge.pageFormatSnapshot != nil && !bridge.pageFormatDirty) {
+    if (bridge.pageFormatDirty || bridge.pageFormatSnapshot == nil) {
+        NSMutableDictionary *snapshot = [NSMutableDictionary dictionary];
+        for (NSString *key in @[PearsPaperNameKey, PearsPaperSizeKey,
+                                PearsOrientationKey, PearsLeftMarginKey,
+                                PearsRightMarginKey, PearsTopMarginKey,
+                                PearsBottomMarginKey])
+            if ([_attributes objectForKey:key] != nil)
+                [snapshot setObject:[_attributes objectForKey:key] forKey:key];
+        bridge.pageFormatSnapshot = snapshot;
+        bridge.pageFormatDirty = NO;
+    } else {
         [_attributes addEntriesFromDictionary:bridge.pageFormatSnapshot];
         [self _validatePaperAttributes];
+        [self _validateMarginAttributes];
     }
 }
 - (void)updateFromPMPrintSettings
 {
     PearsPrintInfoBridge *bridge = PearsBridge(self, YES);
-    if (bridge.printSettingsSnapshot != nil && !bridge.printSettingsDirty) {
+    if (bridge.printSettingsDirty || bridge.printSettingsSnapshot == nil) {
+        bridge.printSettingsSnapshot = [_attributes copy];
+        bridge.printSettingsDirty = NO;
+    } else {
         [_attributes addEntriesFromDictionary:bridge.printSettingsSnapshot];
         [self _validateDictionaryValues];
     }

@@ -183,7 +183,7 @@ static NSArray *NSFontManagerCopyFontNames(void)
 
 - (NSFont *)convertFont:(NSFont *)font
 {
-    return font;
+    return [self convertFont:font toApproximateTraits:[self traitsOfFont:font]];
 }
 
 - (NSFont *)convertFont:(NSFont *)font toFamily:(NSString *)family
@@ -243,6 +243,121 @@ static NSArray *NSFontManagerCopyFontNames(void)
     }
     return [matches sortedArrayUsingSelector:@selector(compare:)];
 }
+
+- (unsigned long long)convertFontTraits:(unsigned long long)traits
+{
+    NSFont *selected = self.selectedFont;
+    return selected == nil ? traits : [self traitsOfFont:
+        [self convertFont:selected toApproximateTraits:traits]];
+}
+
+- (BOOL)fontNamed:(NSString *)name hasTraits:(unsigned long long)traits
+{
+    if (name == nil || ![name isKindOfClass:[NSString class]]) return NO;
+    NSFont *font = ((id (*)(id, SEL, id, double))objc_msgSend)(
+        NSFont.class, @selector(fontWithName:size:), name, 12.0);
+    return font != nil && ([self traitsOfFont:font] & traits) == traits;
+}
+
+- (NSString *)fontNameWithFamily:(NSString *)family traits:(unsigned long long)traits
+                           weight:(long long)weight
+{
+    NSFont *font = [self fontWithFamily:family traits:traits weight:weight size:12.0];
+    return [font respondsToSelector:@selector(fontName)] ? [font fontName] : nil;
+}
+
+- (NSArray *)availableFontNamesMatchingFontDescriptor:(id)descriptor
+{
+    if (descriptor == nil) return @[];
+    unsigned long long traits = [descriptor respondsToSelector:@selector(symbolicTraits)]
+        ? ((unsigned long long (*)(id, SEL))objc_msgSend)(descriptor,
+            @selector(symbolicTraits)) : 0;
+    id family = [descriptor respondsToSelector:@selector(objectForKey:)]
+        ? ((id (*)(id, SEL, id))objc_msgSend)(descriptor, @selector(objectForKey:),
+            (__bridge NSString *)kCTFontFamilyNameAttribute) : nil;
+    NSMutableArray *matches = [NSMutableArray array];
+    for (NSString *name in self.availableFonts) {
+        NSFont *font = ((id (*)(id, SEL, id, double))objc_msgSend)(
+            NSFont.class, @selector(fontWithName:size:), name, 12.0);
+        if (font == nil || ([self traitsOfFont:font] & traits) != traits) continue;
+        if (family != nil &&
+            [[font familyName] caseInsensitiveCompare:family] != NSOrderedSame)
+            continue;
+        [matches addObject:name];
+    }
+    return matches;
+}
+
+- (void)addFontTrait:(unsigned long long)trait
+{
+    if (_fmFlags.disabled || trait == 0) return;
+    _actionOrigin = @(trait);
+    _fmFlags.senderTagMode = 1;
+    [self sendAction];
+    _fmFlags.senderTagMode = 0;
+    _actionOrigin = nil;
+}
+
+- (void)removeFontTrait:(unsigned long long)trait
+{
+    if (_fmFlags.disabled || trait == 0) return;
+    _actionOrigin = @(trait);
+    _fmFlags.senderTagMode = 2;
+    [self sendAction];
+    _fmFlags.senderTagMode = 0;
+    _actionOrigin = nil;
+}
+
+- (void)modifyFont:(id)sender
+{
+    if (_fmFlags.disabled || _selFont == nil) return;
+    [self sendAction];
+    (void)sender;
+}
+
+- (void)modifyFontTrait:(id)sender
+{
+    [self modifyFont:sender];
+}
+
+- (void)modifyFontViaPanel:(id)sender
+{
+    (void)sender;
+    [self orderFrontFontPanel:self];
+}
+
+- (void)orderFrontFontPanel:(id)sender
+{
+    NSFontPanel *panel = [self fontPanel:YES];
+    if (panel == nil) return;
+    _panel = panel;
+    [panel setPanelFont:_selFont isMultiple:self.isMultiple];
+    [panel orderFront:sender];
+}
+
+- (NSFontPanel *)fontPanel:(BOOL)create
+{
+    if (_panel != nil || !create) return _panel;
+    _panel = [NSFontPanel sharedFontPanel];
+    return _panel;
+}
+
+- (void)toggleFontPanelShown:(id)sender
+{
+    NSFontPanel *panel = [self fontPanel:YES];
+    if ([panel isVisible]) [panel orderOut:sender];
+    else [self orderFrontFontPanel:sender];
+}
+
+- (unsigned long long)currentFontAction
+{
+    if (_actionOrigin == nil) return 0;
+    if (_fmFlags.senderTagMode == 1) return 2;
+    if (_fmFlags.senderTagMode == 2) return 3;
+    return 1;
+}
+
+- (BOOL)worksWhenModal { return YES; }
 
 - (NSArray *)availableFonts
 {

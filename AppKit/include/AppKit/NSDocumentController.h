@@ -8,6 +8,7 @@
 @class NSDocument;
 @class NSURL;
 @class NSSet;
+@class NSMenu;
 
 @interface NSDocumentController : NSObject
 - (instancetype)init;
@@ -27,6 +28,17 @@
 - (void)clearRecentDocuments:(id)sender;
 - (BOOL)closeAllDocuments;
 - (void)saveAllDocuments:(id)sender;
+- (Class)documentClassForType:(NSString *)typeName;
+- (NSString *)typeFromFileExtension:(NSString *)extension;
+- (NSArray *)fileExtensionsFromType:(NSString *)typeName;
+- (NSString *)displayNameForType:(NSString *)typeName;
+- (NSDocument *)makeUntitledDocumentOfType:(NSString *)typeName error:(id *)error;
+- (NSDocument *)openUntitledDocumentAndDisplay:(BOOL)display error:(id *)error;
+- (NSDocument *)openDocumentWithContentsOfURL:(NSURL *)url display:(BOOL)display error:(id *)error;
+- (NSDocument *)duplicateDocumentWithContentsOfURL:(NSURL *)url copying:(BOOL)copying displayName:(NSString *)name error:(id *)error;
+- (void)closeAllDocumentsWithDelegate:(id)delegate didCloseAllSelector:(SEL)selector contextInfo:(void *)contextInfo;
+- (void)populateOpenRecentMenu:(NSMenu *)menu;
+- (void)validateMenuItem:(id)item;
 @end
 
 #endif

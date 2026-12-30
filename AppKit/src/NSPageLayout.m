@@ -159,9 +159,18 @@ static id PearsPageLayoutCopyPrintInfo(id info)
     if (_presentedPrintInfo == nil)
         return;
 
+    SEL defaultsSelector = @selector(setUpPrintOperationDefaultValues);
+    if ([_presentedPrintInfo respondsToSelector:defaultsSelector])
+        ((void (*)(id, SEL))objc_msgSend)(_presentedPrintInfo, defaultsSelector);
     SEL selector = @selector(readPrintInfo);
     if ([_presentedPrintInfo respondsToSelector:selector])
         ((void (*)(id, SEL))objc_msgSend)(_presentedPrintInfo, selector);
+    SEL pageFormatSelector = @selector(updateFromPMPageFormat);
+    if ([_presentedPrintInfo respondsToSelector:pageFormatSelector])
+        ((void (*)(id, SEL))objc_msgSend)(_presentedPrintInfo, pageFormatSelector);
+    SEL settingsSelector = @selector(updateFromPMPrintSettings);
+    if ([_presentedPrintInfo respondsToSelector:settingsSelector])
+        ((void (*)(id, SEL))objc_msgSend)(_presentedPrintInfo, settingsSelector);
 }
 
 - (void)writePrintInfo
@@ -174,6 +183,12 @@ static id PearsPageLayoutCopyPrintInfo(id info)
     SEL selector = @selector(writePrintInfo);
     if ([presented respondsToSelector:selector])
         ((void (*)(id, SEL))objc_msgSend)(presented, selector);
+    SEL pageFormatSelector = @selector(updateFromPMPageFormat);
+    if ([presented respondsToSelector:pageFormatSelector])
+        ((void (*)(id, SEL))objc_msgSend)(presented, pageFormatSelector);
+    SEL settingsSelector = @selector(updateFromPMPrintSettings);
+    if ([presented respondsToSelector:settingsSelector])
+        ((void (*)(id, SEL))objc_msgSend)(presented, settingsSelector);
     SEL dictionarySelector = @selector(dictionary);
     SEL setDictionarySelector = @selector(setDictionary:);
     if ([original respondsToSelector:setDictionarySelector] &&

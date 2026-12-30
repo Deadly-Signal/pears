@@ -23,6 +23,9 @@ enum {
 
 static NSMutableDictionary *PearsNamedImageCache;
 static NSMutableDictionary *PearsRegisteredImages;
+static NSMutableDictionary *PearsSymbolImageCache;
+static NSImage *image_catalog_named(Class imageClass, NSString *name,
+                                    NSBundle *bundle);
 
 static NSMutableDictionary *PearsImageNamedCache(void)
 {
@@ -42,6 +45,15 @@ static NSMutableDictionary *PearsRegisteredImageTable(void)
     }
 }
 
+static NSMutableDictionary *PearsImageSymbolCache(void)
+{
+    @synchronized ([NSImage class]) {
+        if (PearsSymbolImageCache == nil)
+            PearsSymbolImageCache = [[NSMutableDictionary alloc] init];
+        return PearsSymbolImageCache;
+    }
+}
+
 static NSImage *PearsImageNamedInBundle(Class imageClass, NSString *name,
                                         NSBundle *bundle)
 {
@@ -54,13 +66,9 @@ static NSImage *PearsImageNamedInBundle(Class imageClass, NSString *name,
     // NSBundle's resource lookup also consults asset catalogs on platforms
     // that provide a catalog-backed image resolver. Keep file lookup as the
     // portable fallback when the catalog lookup is unavailable.
-    SEL catalogSelector = NSSelectorFromString(@"_catalogImageWithName:bundle:");
-    if ([imageClass respondsToSelector:catalogSelector]) {
-        NSImage *catalogImage = ((id (*)(id, SEL, id, id))objc_msgSend)(
-            imageClass, catalogSelector, name, bundle);
-        if (catalogImage != nil)
-            return catalogImage;
-    }
+    NSImage *catalogImage = image_catalog_named(imageClass, name, bundle);
+    if (catalogImage != nil)
+        return catalogImage;
     NSString *path = [bundle pathForResource:name ofType:@""];
     if (path != nil) {
         NSImage *image = [[imageClass alloc] initWithContentsOfFile:path];
@@ -77,6 +85,16 @@ static NSImage *PearsImageNamedInBundle(Class imageClass, NSString *name,
             return image;
     }
     return nil;
+}
+
+static NSImage *image_catalog_named(Class imageClass, NSString *name,
+                                    NSBundle *bundle)
+{
+    SEL selector = NSSelectorFromString(@"_catalogImageWithName:bundle:");
+    if (bundle == nil || ![imageClass respondsToSelector:selector])
+        return nil;
+    return ((id (*)(id, SEL, id, id))objc_msgSend)(imageClass, selector,
+                                                   name, bundle);
 }
 
 static BOOL PearsImageBundleWasSearched(NSArray *searchedBundles,
@@ -505,6 +523,52 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
 
 @implementation NSImage
 
++ (instancetype)imageWithSymbolName:(NSString *)name bundle:(NSBundle *)bundle
+{
+    if (name.length == 0)
+        return nil;
+    NSBundle *sourceBundle = bundle ?: [NSBundle mainBundle];
+    NSImage *catalogImage = image_catalog_named(self, name, sourceBundle);
+    if (catalogImage != nil)
+        return catalogImage;
+    // System symbols are resolved by the platform symbol provider when
+    // available; this keeps private symbol APIs optional on pearOS.
+    SEL selector = NSSelectorFromString(
+        @"_imageWithSymbolName:bundle:variableValue:accessibilityDescription:");
+    if (![self respondsToSelector:selector])
+        return nil;
+    return ((id (*)(id, SEL, id, id, double, id))objc_msgSend)(
+        self, selector, name, sourceBundle, 0.0, nil);
+}
+
++ (instancetype)imageWithSystemSymbolName:(NSString *)name
+{
+    if (name.length == 0)
+        return nil;
+    @synchronized ([NSImage class]) {
+        NSImage *cached = [PearsImageSymbolCache() objectForKey:name];
+        if (cached != nil)
+            return cached;
+    }
+    SEL selector = NSSelectorFromString(
+        @"_imageWithSystemSymbolName:variableValue:accessibilityDescription:allowPrivateLookup:");
+    NSImage *image = nil;
+    if ([self respondsToSelector:selector])
+        image = ((id (*)(id, SEL, id, double, id, BOOL))objc_msgSend)(
+            self, selector, name, 0.0, nil, NO);
+    if (image == nil) {
+        SEL fallback = NSSelectorFromString(@"_imageWithSystemSymbolName:");
+        if ([self respondsToSelector:fallback])
+            image = ((id (*)(id, SEL, id))objc_msgSend)(self, fallback, name);
+    }
+    if (image != nil) {
+        @synchronized ([NSImage class]) {
+            [PearsImageSymbolCache() setObject:image forKey:name];
+        }
+    }
+    return image;
+}
+
 + (instancetype)imageNamed:(NSString *)name
 {
     if (name == nil || name.length == 0)
@@ -583,6 +647,85 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
     if (self != nil)
         self.size = size;
     return self;
+}
+
+- (instancetype)initWithCoder:(NSCoder *)coder
+{
+    if (coder == nil)
+        return nil;
+    self = [super init];
+    if (self == nil)
+        return nil;
+    if ([coder respondsToSelector:NSSelectorFromString(@"decodeObjectForKey:")]) {
+        id name = [coder decodeObjectForKey:@"NSName"];
+        id reps = [coder decodeObjectForKey:@"NSReps"];
+        id background = [coder decodeObjectForKey:@"NSBackgroundColor"];
+        id tint = [coder decodeObjectForKey:@"NSTintColor"];
+        id description = [coder decodeObjectForKey:@"NSAccessibilityDescription"];
+        if ([name isKindOfClass:[NSString class]])
+            _name = [name copy];
+        SEL decodeDouble = NSSelectorFromString(@"decodeDoubleForKey:");
+        if ([coder respondsToSelector:decodeDouble]) {
+            _size.width = ((double (*)(id, SEL, id))objc_msgSend)(
+                coder, decodeDouble, @"NSWidth");
+            _size.height = ((double (*)(id, SEL, id))objc_msgSend)(
+                coder, decodeDouble, @"NSHeight");
+        }
+        if ([reps isKindOfClass:[NSArray class]])
+            _reps = (id<NSImageRepProvider>)[reps copy];
+        if ([background isKindOfClass:[NSColor class]])
+            _backgroundColor = [background copy];
+        if ([tint isKindOfClass:[NSColor class]])
+            _tintColor = [tint copy];
+        if ([description isKindOfClass:[NSString class]])
+            _accessibilityDescriptionBacking = [description copy];
+        _flags.sizeWasExplicitlySet = _size.width > 0.0 && _size.height > 0.0;
+        SEL decodeBool = NSSelectorFromString(@"decodeBoolForKey:");
+        SEL decodeInteger = NSSelectorFromString(@"decodeIntegerForKey:");
+        _flags.isTemplate = [coder respondsToSelector:decodeBool] &&
+            ((BOOL (*)(id, SEL, id))objc_msgSend)(coder, decodeBool,
+                                                  @"NSTemplate") ? 1U : 0U;
+        NSInteger mode = [coder respondsToSelector:decodeInteger] ?
+            ((NSInteger (*)(id, SEL, id))objc_msgSend)(
+                coder, decodeInteger, @"NSCacheMode") : 0;
+        _flags.cacheMode = mode >= 0 && mode <= 2 ? (unsigned int)mode : 0;
+    }
+    return self;
+}
+
+- (void)encodeWithCoder:(NSCoder *)coder
+{
+    if (coder == nil)
+        return;
+    SEL encodeObject = NSSelectorFromString(@"encodeObject:forKey:");
+    if ([coder respondsToSelector:encodeObject]) {
+        ((void (*)(id, SEL, id, id))objc_msgSend)(coder, encodeObject, _name,
+                                                   @"NSName");
+        ((void (*)(id, SEL, id, id))objc_msgSend)(coder, encodeObject,
+            self.representations, @"NSReps");
+        ((void (*)(id, SEL, id, id))objc_msgSend)(coder, encodeObject,
+            _backgroundColor, @"NSBackgroundColor");
+        ((void (*)(id, SEL, id, id))objc_msgSend)(coder, encodeObject,
+            _tintColor, @"NSTintColor");
+        ((void (*)(id, SEL, id, id))objc_msgSend)(coder, encodeObject,
+            _accessibilityDescriptionBacking, @"NSAccessibilityDescription");
+        SEL encodeDouble = NSSelectorFromString(@"encodeDouble:forKey:");
+        if ([coder respondsToSelector:encodeDouble]) {
+            ((void (*)(id, SEL, double, id))objc_msgSend)(
+                coder, encodeDouble, self.size.width, @"NSWidth");
+            ((void (*)(id, SEL, double, id))objc_msgSend)(
+                coder, encodeDouble, self.size.height, @"NSHeight");
+        }
+    }
+    SEL encodeBool = NSSelectorFromString(@"encodeBool:forKey:");
+    if ([coder respondsToSelector:encodeBool])
+        ((void (*)(id, SEL, BOOL, id))objc_msgSend)(coder, encodeBool,
+                                                    self.isTemplate,
+                                                    @"NSTemplate");
+    SEL encodeInteger = NSSelectorFromString(@"encodeInteger:forKey:");
+    if ([coder respondsToSelector:encodeInteger])
+        ((void (*)(id, SEL, NSInteger, id))objc_msgSend)(coder, encodeInteger,
+            (NSInteger)self.cacheMode, @"NSCacheMode");
 }
 
 - (instancetype)initWithContentsOfFile:(NSString *)path
@@ -818,6 +961,16 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
             return ((PearsCGImageRepresentation *)provider)->image != NULL ?
                 provider : nil;
         return provider;
+    }
+
+    // Providers may lazily expose catalog-backed representations. Prefer the
+    // provider's image-aware method when present, as Tahoe does.
+    SEL allForImage = NSSelectorFromString(@"allRepresentationsForImage:");
+    if ([provider respondsToSelector:allForImage]) {
+        id resolved = ((id (*)(id, SEL, id))objc_msgSend)(provider, allForImage,
+                                                          self);
+        if ([resolved isKindOfClass:[NSArray class]] && [resolved count] > 0)
+            provider = resolved;
     }
 
     CGContextRef graphicsContext = context != nil ? context.CGContext : NULL;

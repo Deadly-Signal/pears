@@ -16,6 +16,13 @@
 @protocol NSTableViewDataSource
 - (NSInteger)numberOfRowsInTableView:(id)tableView;
 @optional
+- (BOOL)tableView:(id)tableView writeRowsWithIndexes:(NSIndexSet *)rows
+    toPasteboard:(id)pasteboard;
+- (BOOL)tableView:(id)tableView validateDrop:(id)info
+     proposedRow:(NSInteger)row
+    proposedDropOperation:(unsigned long long *)operation;
+- (BOOL)tableView:(id)tableView acceptDrop:(id)info
+              row:(NSInteger)row dropOperation:(unsigned long long)operation;
 - (id)tableView:(id)tableView objectValueForTableColumn:(NSTableColumn *)column
             row:(NSInteger)row;
 @end
@@ -54,6 +61,7 @@
 @property (nonatomic) unsigned long long gridStyleMask;
 @property (nonatomic) NSSize intercellSpacing;
 @property (nonatomic) BOOL usesAlternatingRowBackgroundColors;
+@property (nonatomic) unsigned long long draggingDestinationFeedbackStyle;
 
 - (void)addTableColumn:(NSTableColumn *)column;
 - (void)removeTableColumn:(NSTableColumn *)column;
@@ -79,4 +87,16 @@
 - (void)selectRowIndexes:(NSIndexSet *)indexes byExtendingSelection:(BOOL)extend;
 - (void)deselectAll:(id)sender;
 - (void)selectAll:(id)sender;
+- (void)setDropRow:(NSInteger)row dropOperation:(unsigned long long)operation;
+- (NSInteger)dropRow;
+- (unsigned long long)dropOperation;
+- (unsigned long long)draggingEntered:(id)draggingInfo;
+- (unsigned long long)draggingUpdated:(id)draggingInfo;
+- (void)draggingExited:(id)draggingInfo;
+- (BOOL)prepareForDragOperation:(id)draggingInfo;
+- (BOOL)performDragOperation:(id)draggingInfo;
+- (void)concludeDragOperation:(id)draggingInfo;
+- (void)mouseDown:(id)event;
+- (void)mouseDragged:(id)event;
+- (void)mouseUp:(id)event;
 @end

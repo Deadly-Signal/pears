@@ -63,8 +63,11 @@ enum { NSMiterLineJoinStyle = 0, NSRoundLineJoinStyle = 1, NSBevelLineJoinStyle 
 - (void)appendBezierPathWithRect:(NSRect)rect;
 - (void)appendBezierPath:(NSBezierPath *)path;
 - (void)appendBezierPathWithCGPath:(CGPathRef)path;
+- (void)appendBezierPathWithOvalInRect:(NSRect)rect;
+- (void)appendBezierPathWithPoints:(const NSPoint *)points count:(long long)count;
 - (void)transformUsingAffineTransform:(NSAffineTransform *)transform;
 - (void)setCGPath:(CGPathRef)path;
+- (void)flattenIntoPath:(NSBezierPath *)path;
 - (NSBezierPath *)bezierPathByReversingPath;
 - (void)removeAllPoints;
 @property (readonly) CGPathRef CGPath;
