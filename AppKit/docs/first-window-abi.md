@@ -1231,7 +1231,8 @@ window with no later event still needs a server-side exit notification. The
 fixture is source evidence until a complete SDK build runs it.
 
 The selector manifest now includes the new sheet, modal-session, box drawing,
-path-control drag, tracking, title-font, named-image, and window-toolbar APIs.
+path-control drag, tracking, title-font, named-image, window-toolbar, and
+menu-supermenu APIs.
 Their signatures were checked against
 the cached schema at
 `temp/abi-pass-post-df2c5fe-final-raw/tahoe/appkit-schema9.jsonl`, which is

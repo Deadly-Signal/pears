@@ -24,6 +24,8 @@ static NSMapTable *PearsTextFieldDelegates;
 static NSString * const PearsTextFieldAttributedPlaceholderKey = @"placeholderAttributedString";
 NSString * const NSControlTextDidEndEditingNotification =
     @"NSControlTextDidEndEditingNotification";
+NSString * const NSControlTextDidChangeNotification =
+    @"NSControlTextDidChangeNotification";
 
 static NSMapTable *PearsTextFieldDelegateMap(void)
 {

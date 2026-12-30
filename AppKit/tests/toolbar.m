@@ -2,6 +2,8 @@
 // Cross-check toolbar ownership, item state, and group selection behavior.
 #import <AppKit/NSToolbar.h>
 #import <AppKit/NSWindow.h>
+#import <AppKit/NSView.h>
+#import <AppKit/NSButton.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSUserDefaults.h>
@@ -10,6 +12,7 @@
 - (void)pearsSetAvailableWidth:(double)width;
 - (NSArray *)pearsClippedItems;
 - (BOOL)pearsHasOverflowItems;
+- (NSView *)pearsToolbarView;
 @end
 
 @interface ToolbarDelegate : NSObject <NSToolbarDelegate>
@@ -144,16 +147,55 @@ int main(void)
     /* Window width changes feed the same layout input used by visibleItems. */
     NSWindow *layoutWindow = [[NSWindow alloc]
         initWithContentRect:NSMakeRect(0.0, 0.0, 100.0, 300.0)
-        styleMask:0 backing:0 defer:YES];
+        styleMask:0 backing:2 defer:NO];
+    NSView *documentView = [[NSView alloc]
+        initWithFrame:NSMakeRect(0.0, 0.0, 100.0, 300.0)];
+    layoutWindow.contentView = documentView;
     layoutWindow.toolbar = layoutToolbar;
+    NSView *toolbarView = [layoutToolbar pearsToolbarView];
     if (layoutWindow.toolbar != layoutToolbar ||
+        layoutWindow.contentView != documentView ||
+        documentView.superview == nil ||
+        fabs(NSHeight(documentView.frame) - 262.0) > 0.01 ||
+        toolbarView.superview == nil || toolbarView.subviews.count != 1 ||
         layoutToolbar.visibleItems.count != 2 ||
         layoutToolbar.pearsClippedItems.count != 1)
         return 14;
     [layoutWindow setContentSize:NSMakeSize(200.0, 300.0)];
     if (layoutToolbar.visibleItems.count != 3 ||
-        layoutToolbar.pearsClippedItems.count != 0)
+        layoutToolbar.pearsClippedItems.count != 0 ||
+        toolbarView.subviews.count != 2)
         return 15;
+    NSView *replacementDocument = [[NSView alloc]
+        initWithFrame:NSMakeRect(0.0, 0.0, 200.0, 300.0)];
+    layoutWindow.contentView = replacementDocument;
+    if (layoutWindow.contentView != replacementDocument ||
+        replacementDocument.superview == nil || toolbarView.superview == nil ||
+        fabs(NSHeight(replacementDocument.frame) - 262.0) > 0.01)
+        return 16;
+    NSToolbar *replacementToolbar = [[NSToolbar alloc]
+        initWithIdentifier:@"replacement-layout"];
+    [replacementToolbar insertItemWithItemIdentifier:@"replacement" atIndex:0];
+    layoutWindow.toolbar = replacementToolbar;
+    NSView *replacementToolbarView = [replacementToolbar pearsToolbarView];
+    if (layoutWindow.toolbar != replacementToolbar || toolbarView.superview != nil ||
+        replacementToolbarView.superview == nil ||
+        replacementToolbarView.subviews.count != 1)
+        return 17;
+    layoutWindow.contentView = nil;
+    if (layoutWindow.contentView != nil || layoutWindow.toolbar != replacementToolbar ||
+        replacementToolbarView.superview == nil)
+        return 18;
+    layoutWindow.contentView = replacementDocument;
+    if (layoutWindow.contentView != replacementDocument ||
+        replacementDocument.superview == nil)
+        return 19;
+    layoutWindow.toolbar = nil;
+    if (layoutWindow.contentView != replacementDocument ||
+        replacementDocument.superview != nil || toolbarView.superview != nil ||
+        replacementToolbarView.superview != nil ||
+        fabs(NSHeight(replacementDocument.frame) - 300.0) > 0.01)
+        return 20;
 
     ToolbarValidationTarget *validationTarget =
         [[ToolbarValidationTarget alloc] init];

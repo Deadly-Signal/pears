@@ -39,6 +39,9 @@
 
 @interface NSToolbar (PearsWindowWidth)
 - (void)pearsSetAvailableWidth:(double)width;
+- (NSView *)pearsToolbarView;
+- (double)pearsToolbarHeight;
+- (void)pearsSetLogicalWindow:(NSWindow *)window;
 @end
 
 @interface NSApplication (PearsWindowLifecycle)
@@ -74,6 +77,8 @@ typedef struct {
     NSString *title;
     NSWindowTitleVisibility titleVisibility;
     BOOL titlebarAppearsTransparent;
+    NSView *documentContentView;
+    NSView *toolbarContentHost;
     __weak NSView *mouseDownViews[32];
 }
 @end
@@ -358,7 +363,62 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
     return self;
 }
 
-- (NSView *)contentView { return _contentView; }
+- (NSView *)contentView
+{
+    PearsNSWindowState *state = window_state(self);
+    return state->toolbarContentHost != nil ? state->documentContentView : _contentView;
+}
+- (void)pearsToolbarDidChange
+{
+    PearsNSWindowState *state = window_state(self);
+    NSView *documentView = state->toolbarContentHost != nil ?
+        state->documentContentView : _contentView;
+    if (_toolbar == nil) {
+        if (state->toolbarContentHost != nil) {
+            NSView *host = state->toolbarContentHost;
+            NSView *toolbarView = host.subviews.lastObject;
+            [toolbarView removeFromSuperview];
+            [documentView removeFromSuperview];
+            documentView.nextResponder = self;
+            state->documentContentView = nil;
+            state->toolbarContentHost = nil;
+            _contentView = documentView;
+        }
+        if (_contentView != nil)
+            [_contentView setFrame:(NSRect){NSZeroPoint, _frame.size}];
+        return;
+    }
+
+    NSView *host = state->toolbarContentHost;
+    if (host == nil) {
+        host = [[NSView alloc] initWithFrame:(NSRect){NSZeroPoint, _frame.size}];
+        state->toolbarContentHost = host;
+        state->documentContentView = documentView;
+    }
+    if (_contentView != host)
+        _contentView = host;
+    host.nextResponder = self;
+
+    NSView *toolbarView = [_toolbar pearsToolbarView];
+    if (documentView != nil && documentView.superview != host)
+        [host addSubview:documentView];
+    if (toolbarView.superview != host)
+        [host addSubview:toolbarView];
+
+    double titlebarHeight = (_styleMask & NSWindowStyleMaskTitled) != 0 ?
+        fmin(30.0, _frame.size.height) : 0.0;
+    double availableHeight = fmax(0.0, _frame.size.height - titlebarHeight);
+    double toolbarHeight = fmin(availableHeight, [_toolbar pearsToolbarHeight]);
+    double documentHeight = fmax(0.0, availableHeight - toolbarHeight);
+    [host setFrame:(NSRect){NSZeroPoint, _frame.size}];
+    [documentView setFrame:NSMakeRect(0.0, 0.0, _frame.size.width, documentHeight)];
+    documentView.nextResponder = host;
+    toolbarView.frame = NSMakeRect(0.0, documentHeight, _frame.size.width,
+                                   toolbarHeight);
+    toolbarView.nextResponder = host;
+    [_toolbar pearsSetAvailableWidth:_frame.size.width];
+    [self display];
+}
 - (NSWindowStyleMask)styleMask { return _styleMask; }
 - (NSRect)frame { return _frame; }
 - (NSToolbar *)toolbar { return _toolbar; }
@@ -366,9 +426,16 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 {
     if (_toolbar == toolbar)
         return;
+    if (toolbar != nil) {
+        NSView *previousToolbarView = [_toolbar pearsToolbarView];
+        [previousToolbarView removeFromSuperview];
+    }
+    [_toolbar pearsSetLogicalWindow:nil];
     _toolbar = toolbar;
+    [_toolbar pearsSetLogicalWindow:self];
     [_toolbar pearsSetAvailableWidth:_contentView == nil ? _frame.size.width :
         NSWidth(_contentView.frame)];
+    [self pearsToolbarDidChange];
 }
 - (NSScreen *)screen { return screen_for_window_frame(_frame, YES); }
 - (NSScreen *)deepestScreen { return screen_for_window_frame(_frame, NO); }
@@ -397,8 +464,8 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
     _frame = frame;
     if (_contentView)
         [_contentView setFrame:(NSRect){NSZeroPoint, frame.size}];
-    [_toolbar pearsSetAvailableWidth:_contentView == nil ? frame.size.width :
-        NSWidth(_contentView.frame)];
+    if (_toolbar != nil)
+        [self pearsToolbarDidChange];
     if (display)
         [self display];
 }
@@ -488,9 +555,11 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 - (void)setDelegate:(id)delegate { _delegate = delegate; }
 - (void)setContentView:(NSView *)view
 {
-    if (_contentView == view)
+    PearsNSWindowState *state = window_state(self);
+    NSView *previous = state->toolbarContentHost != nil ?
+        state->documentContentView : _contentView;
+    if (previous == view)
         return;
-    NSView *previous = _contentView;
     // Do not leave focus or an in-progress mouse gesture aimed at a view
     // that is about to stop belonging to this window.
     NSResponder *firstResponder = _firstResponder;
@@ -510,16 +579,21 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
     NSWindow *owner = view.window;
     if (owner != nil && owner != self)
         [owner setContentView:nil];
-    if (previous.nextResponder == self)
+    if (previous.nextResponder == self ||
+        (state->toolbarContentHost != nil &&
+         previous.nextResponder == state->toolbarContentHost))
         previous.nextResponder = nil;
     // A content view is the root of this window's view tree. Detach it from
     // any former parent before making the window its responder successor.
     if (view.superview)
         [view removeFromSuperview];
-    _contentView = view;
-    view.nextResponder = view ? self : nil;
-    [_toolbar pearsSetAvailableWidth:view == nil ? _frame.size.width :
-        NSWidth(view.frame)];
+    if (_toolbar != nil) {
+        state->documentContentView = view;
+        [self pearsToolbarDidChange];
+    } else {
+        _contentView = view;
+        view.nextResponder = view ? self : nil;
+    }
 }
 - (BOOL)isVisible { return _window.visible != 0; }
 - (BOOL)isKeyWindow { return _wFlags.isKeyWindow != 0; }

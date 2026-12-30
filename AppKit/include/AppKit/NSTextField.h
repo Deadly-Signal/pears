@@ -38,6 +38,7 @@
 @end
 
 FOUNDATION_EXPORT NSString * const NSControlTextDidEndEditingNotification;
+FOUNDATION_EXPORT NSString * const NSControlTextDidChangeNotification;
 
 // Tahoe 26.7 x86-64 layout: 31 declared ivars, instance size 800 bytes.
 // User-visible control state is inherited from NSControl or stored out of line.

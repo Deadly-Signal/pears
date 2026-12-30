@@ -294,6 +294,10 @@
 - [x] Restore the prior key window when menu tracking ends
 - [ ] Dismiss a visible menu when the pointer leaves its window
 - [x] Add delayed pointer-driven submenu opening with timer cancellation
+- [x] Navigate visible NSMenu items with keyboard arrows and activation keys
+- [x] Open submenus with Right and restore parent selection with Left
+- [x] Add timed, prefix-based type-ahead selection to visible menus
+- [ ] Run the NSMenu keyboard-navigation fixture with a complete SDK
 - [x] Add Tahoe NSMenuItem separator factory and readonly query
 - [x] Transfer menu items safely between owners without duplicates
 - [x] Keep stale-menu removal from clearing a different owner's item
@@ -900,11 +904,12 @@
 - [x] Preserve and draw the Tahoe attributed placeholder string property
 - [x] Add NSTextField UTF-16 click/drag selection, caret movement, replacement, and deletion
 - [x] Add CoreText multiline wrapping and maximum line count to NSTextField
+- [x] Insert printable ANSI keys with modifiers and commit Return through the control action
 - [x] Keep NSTextFieldDelegate weak and deliver field-end callbacks
 - [x] Allow NSTextFieldDelegate to veto first-responder resignation
 - [x] Post NSControlTextDidEndEditingNotification with the field as object
 - [ ] Match Tahoe field-editor ownership, marked-text, and validation handshake
-- [ ] Complete NSTextField keyboard layout and input method delivery
+- [ ] Complete active keyboard-layout translation and NSTextField input method delivery
 - [x] Add NSView bounds rectangle mutation with geometry validation
 - [x] Add NSView bounds-origin and bounds-size mutation
 - [x] Store NSView hidden state without changing Tahoe ivar offsets
@@ -945,7 +950,7 @@
 - [x] Save and restore NSToolbar item order and selection by autosave name
 - [x] Calculate visible and clipped toolbar items by available width and priority
 - [x] Preserve flexible spaces and original order in toolbar overflow results
-- [ ] Connect the available-width handoff to a live NSToolbarView layout
+- [x] Connect toolbar visible item views to window content layout
 - [x] Audit Finder and Dock imports against the same exact artifact
 - [x] Cross-link the complete framework and first-window fixture set
 - [ ] Run the full first-window acceptance suite in a guest
@@ -974,7 +979,7 @@
 - [x] Return Tahoe continue, stop, and abort responses from modal sessions
 - [x] Route key input to the active sheet and reject covered-parent pointer events
 - [x] Record and reject conflicting Tahoe `sendEvent:` address evidence
-- [x] Add Tahoe-typed NSBox title-font, NSImage named-resource, and NSWindow toolbar entries to the 306-selector manifest
+- [x] Add Tahoe-typed NSBox, NSImage, NSWindow, and NSMenu methods to the 308-selector manifest
 - [ ] Rebuild AppKit and run the active-sheet event fixture with a complete SDK
 - [ ] Run the modal-session fixture in a valid SDK build
 - [ ] Run the modal response and key-restoration fixture in a valid SDK build
@@ -1050,7 +1055,8 @@
 - [x] Forward NSStatusItem target, action, and menu to an existing button view
 - [x] Create status-bar buttons and route WindowServer events to them
 - [x] Feed NSWindow content width into NSToolbar overflow recalculation
-- [ ] Construct NSToolbarView and lay out visible item viewers in window chrome
+- [x] Lay out toolbar item views and spaces in window chrome
+- [ ] Match Tahoe toolbar overflow menu, customization, and key-view behavior
 - [x] Retain status items in the system status bar and relayout visible buttons
 - [x] Recompute status-bar bounds and clamp item widths on each layout pass
 - [x] Route status-button actions through NSStatusItem menu and target handling

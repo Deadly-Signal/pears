@@ -13,6 +13,13 @@
                          location:(NSPoint)location button:(NSInteger)button;
 @end
 
+static void sendMenuKey(NSWindow *window, unsigned short keyCode)
+{
+    NSEvent *event = [[NSEvent alloc] initPearsWithType:NSEventTypeKeyDown
+        keyCode:keyCode location:NSZeroPoint button:0];
+    [window sendEvent:event];
+}
+
 static NSInteger actionCount;
 @interface MenuActionTarget : NSObject
 - (void)openDocument:(id)sender;
@@ -303,6 +310,128 @@ int main(void)
     NSApp = previousApplication;
     if (!resolvedThroughResponderChain)
         return 31;
+
+    NSApp = menuApplication;
+    NSMenu *keyboardMenu = [[NSMenu alloc] initWithTitle:@"Keyboard" ];
+    NSMenuItem *runItem = [keyboardMenu addItemWithTitle:@"Run"
+        action:@selector(openDocument:) keyEquivalent:@""];
+    runItem.target = target;
+    NSMenuItem *keyboardSeparator = [NSMenuItem separatorItem];
+    [keyboardMenu addItem:keyboardSeparator];
+    NSMenuItem *disabledItem = [[NSMenuItem alloc] initWithTitle:@"Unavailable"
+        action:NULL keyEquivalent:@""];
+    disabledItem.enabled = NO;
+    [keyboardMenu addItem:disabledItem];
+    NSMenu *keyboardSubmenu = [[NSMenu alloc] initWithTitle:@"More"];
+    NSMenuItem *submenuAction = [keyboardSubmenu addItemWithTitle:@"Run More"
+        action:@selector(openDocument:) keyEquivalent:@""];
+    submenuAction.target = target;
+    NSMenuItem *submenuItem = [keyboardMenu addItemWithTitle:@"More"
+        action:NULL keyEquivalent:@""];
+    submenuItem.submenu = keyboardSubmenu;
+    NSWindow *keyBeforeKeyboardMenu = menuApplication.keyWindow;
+    if (keyboardSubmenu.supermenu != keyboardMenu ||
+        ![keyboardMenu popUpMenuPositioningItem:nil
+                                    atLocation:NSMakePoint(20, 30) inView:nil])
+        return 37;
+    NSWindow *keyboardWindow = menuApplication.keyWindow;
+    sendMenuKey(keyboardWindow, 125);
+    if (keyboardMenu.highlightedItem != runItem)
+        return 38;
+    sendMenuKey(keyboardWindow, 126);
+    if (keyboardMenu.highlightedItem != submenuItem)
+        return 39;
+    sendMenuKey(keyboardWindow, 125);
+    if (keyboardMenu.highlightedItem != runItem)
+        return 40;
+    sendMenuKey(keyboardWindow, 125);
+    if (keyboardMenu.highlightedItem != submenuItem)
+        return 41;
+    sendMenuKey(keyboardWindow, 124);
+    NSWindow *childMenuWindow = menuApplication.keyWindow;
+    if (childMenuWindow == nil || childMenuWindow == keyboardWindow ||
+        !childMenuWindow.isVisible)
+        return 42;
+    sendMenuKey(childMenuWindow, 123);
+    if (menuApplication.keyWindow != keyboardWindow ||
+        keyboardMenu.highlightedItem != submenuItem)
+        return 43;
+    sendMenuKey(keyboardWindow, 53);
+    if (keyboardMenu.highlightedItem != nil ||
+        menuApplication.keyWindow != keyBeforeKeyboardMenu)
+        return 44;
+
+    if (![keyboardMenu popUpMenuPositioningItem:runItem
+                                    atLocation:NSMakePoint(20, 30) inView:nil])
+        return 45;
+    keyboardWindow = menuApplication.keyWindow;
+    NSInteger actionCountBeforeReturn = actionCount;
+    sendMenuKey(keyboardWindow, 36);
+    if (actionCount != actionCountBeforeReturn + 1 ||
+        keyboardMenu.highlightedItem != nil)
+        return 46;
+    if (![keyboardMenu popUpMenuPositioningItem:runItem
+                                    atLocation:NSMakePoint(20, 30) inView:nil])
+        return 47;
+    keyboardWindow = menuApplication.keyWindow;
+    actionCountBeforeReturn = actionCount;
+    sendMenuKey(keyboardWindow, 49);
+    if (actionCount != actionCountBeforeReturn + 1 ||
+        keyboardMenu.highlightedItem != nil)
+        return 48;
+    NSApp = previousApplication;
+    [keyboardMenu removeItem:submenuItem];
+    if (keyboardSubmenu.supermenu != nil)
+        return 49;
+
+    NSApp = menuApplication;
+    NSMenu *typeAheadMenu = [[NSMenu alloc] initWithTitle:@"Type Ahead"];
+    NSMenuItem *appleItem = [typeAheadMenu addItemWithTitle:@"Apple"
+        action:NULL keyEquivalent:@""];
+    NSMenuItem *apricotItem = [typeAheadMenu addItemWithTitle:@"Apricot"
+        action:NULL keyEquivalent:@""];
+    NSMenuItem *pineItem = [typeAheadMenu addItemWithTitle:@"Pine"
+        action:NULL keyEquivalent:@""];
+    NSMenuItem *newYorkItem = [typeAheadMenu addItemWithTitle:@"New York"
+        action:NULL keyEquivalent:@""];
+    if (![typeAheadMenu popUpMenuPositioningItem:nil
+                                     atLocation:NSMakePoint(20, 30) inView:nil])
+        return 50;
+    NSWindow *typeAheadWindow = menuApplication.keyWindow;
+    sendMenuKey(typeAheadWindow, 0);  // a
+    sendMenuKey(typeAheadWindow, 35); // p
+    sendMenuKey(typeAheadWindow, 15); // r
+    if (typeAheadMenu.highlightedItem != apricotItem)
+        return 51;
+    [typeAheadMenu cancelTracking];
+
+    if (![typeAheadMenu popUpMenuPositioningItem:nil
+                                     atLocation:NSMakePoint(20, 30) inView:nil])
+        return 55;
+    typeAheadWindow = menuApplication.keyWindow;
+    sendMenuKey(typeAheadWindow, 45); // n
+    sendMenuKey(typeAheadWindow, 14); // e
+    sendMenuKey(typeAheadWindow, 13); // w
+    sendMenuKey(typeAheadWindow, 49); // space in "New York"
+    sendMenuKey(typeAheadWindow, 16); // y
+    if (typeAheadMenu.highlightedItem != newYorkItem)
+        return 56;
+    [typeAheadMenu cancelTracking];
+
+    if (![typeAheadMenu popUpMenuPositioningItem:nil
+                                     atLocation:NSMakePoint(20, 30) inView:nil])
+        return 52;
+    typeAheadWindow = menuApplication.keyWindow;
+    sendMenuKey(typeAheadWindow, 0); // a
+    if (typeAheadMenu.highlightedItem != appleItem)
+        return 53;
+    [[NSRunLoop currentRunLoop] runUntilDate:
+        [NSDate dateWithTimeIntervalSinceNow:0.9]];
+    sendMenuKey(typeAheadWindow, 35); // p, after prefix timeout
+    if (typeAheadMenu.highlightedItem != pineItem)
+        return 54;
+    [typeAheadMenu cancelTracking];
+    NSApp = previousApplication;
 
     [menu removeItem:close];
     if (menu.numberOfItems != 1 || close.menu != nil)

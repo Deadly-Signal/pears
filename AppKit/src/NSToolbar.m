@@ -2,6 +2,10 @@
 #import <AppKit/NSToolbar.h>
 #import <AppKit/NSDesktopConstants.h>
 #import <AppKit/NSImage.h>
+#import <AppKit/NSView.h>
+#import <AppKit/NSButton.h>
+#import <AppKit/NSColor.h>
+#import <AppKit/NSGraphics.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSMutableArray.h>
@@ -22,11 +26,39 @@ static char PearsToolbarApplyingConfigurationKey;
 static char PearsToolbarAvailableWidthKey;
 static char PearsToolbarClippedItemsKey;
 static char PearsToolbarItemVisibilityPriorityKey;
+static char PearsToolbarItemGeneratedViewKey;
+static char PearsToolbarLogicalWindowKey;
+
+@interface PearsToolbarLogicalWindow : NSObject
+@property (nonatomic, weak) NSWindow *window;
+@end
+@implementation PearsToolbarLogicalWindow
+@end
+
+@interface PearsToolbarView : NSView {
+    __weak NSToolbar *_toolbar;
+}
+- (void)setToolbar:(NSToolbar *)toolbar;
+- (void)layoutToolbar;
+@end
+
+@interface NSToolbarItem (PearsToolbarItemLayout)
+- (void)pearsToolbarItemDidChange;
+@end
 
 @interface NSToolbar (PearsToolbarLayout)
 - (void)pearsSetAvailableWidth:(double)width;
 - (NSArray *)pearsClippedItems;
 - (BOOL)pearsHasOverflowItems;
+- (NSView *)pearsToolbarView;
+- (double)pearsToolbarHeight;
+- (void)pearsToolbarItemsDidChange;
+@end
+
+@interface NSWindow (PearsToolbarLayoutNotification)
+- (NSToolbar *)toolbar;
+- (void)setToolbar:(NSToolbar *)toolbar;
+- (void)pearsToolbarDidChange;
 @end
 
 static NSString *PearsToolbarConfigurationDefaultsKey(NSString *name)
@@ -168,6 +200,133 @@ static NSToolbarItem *PearsToolbarExistingItem(NSToolbar *toolbar,
         return nil;
     return [items objectAtIndex:index];
 }
+
+@interface PearsToolbarSeparatorView : NSView
+@end
+@implementation PearsToolbarSeparatorView
+- (void)drawRect:(NSRect)dirtyRect
+{
+    (void)dirtyRect;
+    [[NSColor grayColor] setFill];
+    NSRect line = NSMakeRect(NSMidX(self.bounds), NSMinY(self.bounds) + 4.0,
+                             1.0, fmax(0.0, NSHeight(self.bounds) - 8.0));
+    NSRectFill(line);
+}
+@end
+
+static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
+{
+    NSString *identifier = item.itemIdentifier;
+    if (PearsToolbarIdentifierIsFlexibleSpace(identifier) ||
+        PearsToolbarIdentifierIsFixedSpace(identifier))
+        return nil;
+    if (PearsToolbarIdentifierIsSeparator(identifier)) {
+        NSView *separator = objc_getAssociatedObject(item,
+            &PearsToolbarItemGeneratedViewKey);
+        if (separator == nil) {
+            separator = [[PearsToolbarSeparatorView alloc] initWithFrame:NSZeroRect];
+            objc_setAssociatedObject(item, &PearsToolbarItemGeneratedViewKey,
+                                     separator, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        return separator;
+    }
+    if (item.view != nil)
+        return item.view;
+
+    NSButton *button = objc_getAssociatedObject(item,
+        &PearsToolbarItemGeneratedViewKey);
+    if (button == nil) {
+        button = [[NSButton alloc] initWithFrame:NSZeroRect];
+        button.bezelStyle = NSBezelStyleToolbar;
+        button.target = item.target;
+        button.action = item.action;
+        objc_setAssociatedObject(item, &PearsToolbarItemGeneratedViewKey,
+                                 button, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    button.title = item.label.length > 0 ? item.label : (item.title ?: @"");
+    button.image = item.image;
+    button.enabled = item.isEnabled;
+    button.target = item.target;
+    button.action = item.action;
+    return button;
+}
+
+@implementation PearsToolbarView
+- (BOOL)isFlipped { return YES; }
+- (void)setToolbar:(NSToolbar *)toolbar
+{
+    _toolbar = toolbar;
+    [self layoutToolbar];
+}
+- (void)drawRect:(NSRect)dirtyRect
+{
+    (void)dirtyRect;
+    [[NSColor windowBackgroundColor] setFill];
+    NSRectFill(self.bounds);
+    [[NSColor grayColor] setStroke];
+    NSRect bottom = NSMakeRect(NSMinX(self.bounds), NSMaxY(self.bounds) - 1.0,
+                               NSWidth(self.bounds), 1.0);
+    NSRectFill(bottom);
+}
+- (void)layoutToolbar
+{
+    NSToolbar *toolbar = _toolbar;
+    NSArray *visibleItems = toolbar.visibleItems ?: @[];
+    NSMutableArray *wantedViews = [[NSMutableArray alloc] init];
+    double usedWidth = 0.0;
+    NSUInteger flexibleCount = 0;
+    for (NSToolbarItem *item in visibleItems) {
+        if (PearsToolbarIdentifierIsFlexibleSpace(item.itemIdentifier)) {
+            flexibleCount++;
+            usedWidth += fmax(0.0, item.minSize.width);
+        } else {
+            usedWidth += PearsToolbarItemWidth(item);
+        }
+    }
+    double remaining = fmax(0.0, NSWidth(self.bounds) - usedWidth);
+    double sharedFlexibleWidth = flexibleCount == 0 ? 0.0 :
+        remaining / (double)flexibleCount;
+    double x = 0.0;
+    for (NSToolbarItem *item in visibleItems) {
+        NSString *identifier = item.itemIdentifier;
+        double width = PearsToolbarItemWidth(item);
+        if (PearsToolbarIdentifierIsFlexibleSpace(identifier)) {
+            double minimumWidth = fmax(0.0, item.minSize.width);
+            width = minimumWidth + sharedFlexibleWidth;
+            if (item.maxSize.width > 0.0 && isfinite(item.maxSize.width))
+                width = fmax(minimumWidth, fmin(width, item.maxSize.width));
+        }
+        NSView *view = PearsToolbarViewForItem(item);
+        if (view != nil) {
+            double requestedHeight = NSHeight(view.frame);
+            if (!isfinite(requestedHeight) || requestedHeight <= 0.0)
+                requestedHeight = 24.0;
+            double height = fmin(NSHeight(self.bounds), requestedHeight);
+            double y = (NSHeight(self.bounds) - height) * 0.5;
+            view.frame = NSMakeRect(x, y, width, height);
+            [wantedViews addObject:view];
+        }
+        x += width;
+    }
+    NSArray *currentViews = [self.subviews copy];
+    BOOL unchanged = currentViews.count == wantedViews.count;
+    if (unchanged) {
+        for (NSUInteger index = 0; index < currentViews.count; index++) {
+            if (currentViews[index] != wantedViews[index]) {
+                unchanged = NO;
+                break;
+            }
+        }
+    }
+    if (!unchanged) {
+        for (NSView *view in currentViews)
+            [view removeFromSuperview];
+        for (NSView *view in wantedViews)
+            [self addSubview:view];
+    }
+    [self setNeedsDisplay:YES];
+}
+@end
 
 @implementation NSToolbar
 - (instancetype)initWithIdentifier:(NSString *)identifier
@@ -335,6 +494,48 @@ static NSToolbarItem *PearsToolbarExistingItem(NSToolbar *toolbar,
     }
     objc_setAssociatedObject(self, &PearsToolbarAvailableWidthKey, @(width),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [(PearsToolbarView *)_toolbarView layoutToolbar];
+}
+- (NSView *)pearsToolbarView
+{
+    if (_toolbarView == nil)
+        _toolbarView = (NSToolbarView *)[[PearsToolbarView alloc] initWithFrame:NSZeroRect];
+    [(PearsToolbarView *)_toolbarView setToolbar:self];
+    return (NSView *)_toolbarView;
+}
+- (void)pearsSetLogicalWindow:(NSWindow *)window
+{
+    PearsToolbarLogicalWindow *association = objc_getAssociatedObject(
+        self, &PearsToolbarLogicalWindowKey);
+    if (association == nil) {
+        association = [[PearsToolbarLogicalWindow alloc] init];
+        objc_setAssociatedObject(self, &PearsToolbarLogicalWindowKey, association,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    NSWindow *previousWindow = association.window;
+    if (window != nil && previousWindow != nil && previousWindow != window &&
+        previousWindow.toolbar == self)
+        previousWindow.toolbar = nil;
+    association.window = window;
+}
+- (double)pearsToolbarHeight
+{
+    double height = 38.0;
+    for (NSToolbarItem *item in self.visibleItems) {
+        double itemHeight = fmax(NSHeight(item.view.frame), item.minSize.height);
+        if (isfinite(itemHeight) && itemHeight > height - 8.0)
+            height = itemHeight + 8.0;
+    }
+    return height;
+}
+- (void)pearsToolbarItemsDidChange
+{
+    if (_toolbarView != nil)
+        [(PearsToolbarView *)_toolbarView layoutToolbar];
+    NSWindow *window = ((PearsToolbarLogicalWindow *)objc_getAssociatedObject(
+        self, &PearsToolbarLogicalWindowKey)).window;
+    if ([window respondsToSelector:@selector(pearsToolbarDidChange)])
+        [window pearsToolbarDidChange];
 }
 - (NSArray *)pearsClippedItems
 {
@@ -391,6 +592,7 @@ static NSToolbarItem *PearsToolbarExistingItem(NSToolbar *toolbar,
     [item _setToolbar:self];
     [_currentItems insertObject:item atIndex:(NSUInteger)index];
     [_currentItemIdentifiers insertObject:[identifier copy] atIndex:(NSUInteger)index];
+    [self pearsToolbarItemsDidChange];
     PearsToolbarSaveIfNeeded(self);
 }
 - (void)validateVisibleItems
@@ -420,6 +622,7 @@ static NSToolbarItem *PearsToolbarExistingItem(NSToolbar *toolbar,
     [_currentItemIdentifiers removeObjectAtIndex:(NSUInteger)index];
     if ([_selectedItemIdentifier isEqualToString:item.itemIdentifier])
         _selectedItemIdentifier = nil;
+    [self pearsToolbarItemsDidChange];
     PearsToolbarSaveIfNeeded(self);
 }
 - (void)removeItemWithItemIdentifier:(NSString *)identifier
@@ -443,17 +646,33 @@ static NSToolbarItem *PearsToolbarExistingItem(NSToolbar *toolbar,
 }
 - (NSString *)itemIdentifier { return _itemIdentifier; }
 - (NSString *)title { return _title; }
-- (void)setTitle:(NSString *)value { _title = [value copy]; }
+- (void)setTitle:(NSString *)value
+{
+    _title = [value copy];
+    [self pearsToolbarItemDidChange];
+}
 - (NSString *)label { return _label; }
-- (void)setLabel:(NSString *)value { _label = [value copy]; }
+- (void)setLabel:(NSString *)value
+{
+    _label = [value copy];
+    [self pearsToolbarItemDidChange];
+}
 - (NSString *)paletteLabel { return _paletteLabel; }
 - (void)setPaletteLabel:(NSString *)value { _paletteLabel = [value copy]; }
 - (NSString *)toolTip { return _toolTip; }
 - (void)setToolTip:(NSString *)value { _toolTip = [value copy]; }
 - (NSImage *)image { return _image; }
-- (void)setImage:(NSImage *)value { _image = value; }
+- (void)setImage:(NSImage *)value
+{
+    _image = value;
+    [self pearsToolbarItemDidChange];
+}
 - (NSView *)view { return _view; }
-- (void)setView:(NSView *)value { _view = value; }
+- (void)setView:(NSView *)value
+{
+    _view = value;
+    [self pearsToolbarItemDidChange];
+}
 - (long long)tag { return _tag; }
 - (void)setTag:(long long)value { _tag = value; }
 - (id)target
@@ -471,6 +690,7 @@ static NSToolbarItem *PearsToolbarExistingItem(NSToolbar *toolbar,
         else
             [targets setObject:value forKey:self];
     }
+    [self pearsToolbarItemDidChange];
 }
 - (SEL)action
 {
@@ -481,14 +701,20 @@ static NSToolbarItem *PearsToolbarExistingItem(NSToolbar *toolbar,
     NSValue *boxed = value == NULL ? nil : [NSValue valueWithPointer:(const void *)value];
     objc_setAssociatedObject(self, &PearsToolbarItemActionKey, boxed,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self pearsToolbarItemDidChange];
 }
 - (signed char)isEnabled { return _tbiFlags.isEnabled; }
 - (void)setEnabled:(signed char)value
 {
     _tbiFlags.isEnabled = value != 0;
+    [self pearsToolbarItemDidChange];
 }
 - (NSToolbar *)toolbar { return _toolbar; }
 - (void)_setToolbar:(NSToolbar *)toolbar { _toolbar = toolbar; }
+- (void)pearsToolbarItemDidChange
+{
+    [self.toolbar pearsToolbarItemsDidChange];
+}
 - (NSToolbarItemGroup *)itemGroup { return _itemGroup; }
 - (void)setItemGroup:(NSToolbarItemGroup *)group { _itemGroup = group; }
 - (NSSize)minSize { return NSMakeSize(_minSize.width, _minSize.height); }
@@ -496,12 +722,14 @@ static NSToolbarItem *PearsToolbarExistingItem(NSToolbar *toolbar,
 {
     _minSize.width = isfinite(size.width) ? fmax(0.0, size.width) : 0.0;
     _minSize.height = isfinite(size.height) ? fmax(0.0, size.height) : 0.0;
+    [self pearsToolbarItemDidChange];
 }
 - (NSSize)maxSize { return NSMakeSize(_maxSize.width, _maxSize.height); }
 - (void)setMaxSize:(NSSize)size
 {
     _maxSize.width = isfinite(size.width) ? fmax(0.0, size.width) : 0.0;
     _maxSize.height = isfinite(size.height) ? fmax(0.0, size.height) : 0.0;
+    [self pearsToolbarItemDidChange];
 }
 - (long long)visibilityPriority
 {
@@ -513,9 +741,14 @@ static NSToolbarItem *PearsToolbarExistingItem(NSToolbar *toolbar,
 {
     objc_setAssociatedObject(self, &PearsToolbarItemVisibilityPriorityKey, @(priority),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self pearsToolbarItemDidChange];
 }
 - (signed char)isHidden { return _tbiFlags.hidden; }
-- (void)setHidden:(signed char)hidden { _tbiFlags.hidden = hidden != 0; }
+- (void)setHidden:(signed char)hidden
+{
+    _tbiFlags.hidden = hidden != 0;
+    [self pearsToolbarItemDidChange];
+}
 - (signed char)isVisible
 {
     if (_tbiFlags.hidden)

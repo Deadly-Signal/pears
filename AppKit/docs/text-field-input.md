@@ -15,12 +15,33 @@ field wraps multiline strings with CoreText and honors `maximumNumberOfLines`;
 the `lineBreakStrategy` property is stored, but its strategy flags still need
 mapping to CoreText's typesetter options.
 
+The focused field now accepts printable US ANSI virtual keys with Shift and
+Caps Lock casing, handles Backspace/Delete through the existing composed-
+character-safe ranges, and commits Return by resigning through the window,
+posting text-end/change notifications, and sending the control action. Command,
+Control, Option, and Function modified printable keys are passed through. This
+is a first keyboard path; it does not replace the field editor or support
+non-US layouts, dead keys, marked text, or IME composition. The local
+WindowServer client provides key codes and modifier flags without the text
+strings that Tahoe's field-editor path receives.
+
 Tahoe's `NSTextField -selectText:` selector and encoding were confirmed in the
 25G229 x86-64h dyld shared cache with `ipsw class-dump` (`v24@0:8@16`). Rizin
 disassembled `0x7ff806f88eb0` in `temp/extracted/AppKit` (SHA-256
 `398ca14c0d75f8f67709cc60a66d0a8d5ffe606e7d43bce6d453e334bbda3646`) and
 confirmed the method gates on field editability/selectability and asks its
-window to make the field first responder. The
-Objective-C fixture in `AppKit/tests/nstextfield.m` covers selection replacement,
-surrogate/composed-character-safe deletion, key navigation, and the noneditable guard; the PureDarwin build
-compiles and links it. The fixture has not been run in a guest.
+window to make the field first responder. Tahoe's `NSTextView -keyDown:` at
+`0x7ff806fad3ac` and `-insertText:` at `0x7ff806fb1503` were identified by
+`ipsw class-dump`, cross-checked with `ipsw dyld a2s`, and disassembled with
+Rizin in the exact extracted AppKit image (SHA-256
+`398ca14c0d75f8f67709cc60a66d0a8d5ffe606e7d43bce6d453e334bbda3646`). The
+cache used was `temp/dyld-local/dyld_shared_cache_x86_64h` (SHA-256
+`9683fb41ee1890a0b57abe1d3c15ed1fd54a983e13f7d48f5031457e6906b8b3`). Those
+methods show Tahoe's text-view key dispatch and insertion/replacement paths;
+they do not establish runtime parity for this ANSI fallback. The Objective-C
+fixture in `AppKit/tests/nstextfield.m` covers selection replacement,
+surrogate/composed-character-safe deletion, key navigation, modifier-aware
+printable insertion, text change/end callbacks, Return action dispatch, and
+the noneditable guard. An earlier fixture version cross-linked in a staged
+build; the updated keyboard fixture has not been rebuilt because the available
+PureDarwin stage is incomplete. No guest run is claimed.

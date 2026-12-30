@@ -222,6 +222,8 @@
   {"class":"NSResponder","side":"-","selector":"scrollWheel:"},
   {"class":"NSScrollView","side":"-","selector":"scrollWheel:"},
   {"class":"NSMenu","side":"-","selector":"performKeyEquivalent:"},
+  {"class":"NSMenu","side":"-","selector":"supermenu","types":"@16@0:8"},
+  {"class":"NSMenu","side":"-","selector":"setSupermenu:","types":"v24@0:8@16"},
   {"class":"NSMenu","side":"-","selector":"performActionForItemAtIndex:","types":"v24@0:8q16"},
   {"class":"NSMenu","side":"-","selector":"highlightedItem","types":"@16@0:8"},
   {"class":"NSMenu","side":"-","selector":"highlightItem:","types":"v24@0:8@16"},

@@ -23,7 +23,7 @@
 // A compact item-list slice with Tahoe's measured six-ivar object layout.
 @interface NSMenu : NSObject {
 @private
-    NSMenu *_supermenu;
+    __unsafe_unretained NSMenu *_supermenu;
     NSString *_title;
     id _itemArray;
     id _extra;
@@ -58,6 +58,7 @@
 }
 - (instancetype)initWithTitle:(NSString *)title;
 @property (nonatomic, copy) NSString *title;
+@property (nonatomic, assign) NSMenu *supermenu;
 @property (nonatomic, readonly) NSArray *itemArray;
 @property (nonatomic, readonly) NSInteger numberOfItems;
 @property (nonatomic, weak) id<NSMenuDelegate> delegate;

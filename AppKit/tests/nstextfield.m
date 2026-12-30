@@ -9,6 +9,45 @@
 
 @interface NSEvent (PearsTextFieldFixtureCreation)
 - (instancetype)initPearsWithType:(NSEventType)type keyCode:(unsigned short)keyCode;
+- (instancetype)initPearsWithType:(NSEventType)type keyCode:(unsigned short)keyCode
+                         location:(NSPoint)location button:(NSInteger)button
+                           deltaX:(double)deltaX deltaY:(double)deltaY
+                          precise:(BOOL)precise modifierFlags:(NSEventModifierFlags)flags;
+@end
+
+static NSEvent *TextFieldKeyEvent(unsigned short keyCode, NSEventModifierFlags flags)
+{
+    return [[NSEvent alloc] initPearsWithType:NSEventTypeKeyDown keyCode:keyCode
+        location:NSZeroPoint button:0 deltaX:0.0 deltaY:0.0 precise:NO
+        modifierFlags:flags];
+}
+
+@interface TextFieldActionProbe : NSObject <NSTextFieldDelegate>
+@property (nonatomic) NSUInteger actionCount;
+@property (nonatomic) NSUInteger changeCount;
+@property (nonatomic) NSUInteger endCount;
+@property (nonatomic, copy) NSString *committedValue;
+- (void)commitTextField:(NSTextField *)field;
+- (void)controlTextDidChange:(NSNotification *)notification;
+- (void)controlTextDidEndEditing:(NSNotification *)notification;
+@end
+
+@implementation TextFieldActionProbe
+- (void)commitTextField:(NSTextField *)field
+{
+    self.actionCount++;
+    self.committedValue = field.stringValue;
+}
+- (void)controlTextDidChange:(NSNotification *)notification
+{
+    if ([notification.object isKindOfClass:[NSTextField class]])
+        self.changeCount++;
+}
+- (void)controlTextDidEndEditing:(NSNotification *)notification
+{
+    if ([notification.object isKindOfClass:[NSTextField class]])
+        self.endCount++;
+}
 @end
 
 @interface TextFieldEditingProbe : NSObject <NSTextFieldDelegate>
@@ -113,24 +152,66 @@ int main(void)
         field.selectedRange.location != 1)
         return 11;
 
+    TextFieldActionProbe *actionProbe = [[TextFieldActionProbe alloc] init];
+    field.delegate = actionProbe;
+    field.target = actionProbe;
+    field.action = @selector(commitTextField:);
+    field.stringValue = @"";
+    field.selectedRange = NSMakeRange(0, 0);
+    [field keyDown:TextFieldKeyEvent(0, 0)];
+    [field keyDown:TextFieldKeyEvent(1, NSEventModifierFlagShift)];
+    [field keyDown:TextFieldKeyEvent(2, NSEventModifierFlagCapsLock)];
+    [field keyDown:TextFieldKeyEvent(3, NSEventModifierFlagShift |
+                                        NSEventModifierFlagCapsLock)];
+    [field keyDown:TextFieldKeyEvent(18, 0)];
+    [field keyDown:TextFieldKeyEvent(18, NSEventModifierFlagShift)];
+    if (![field.stringValue isEqualToString:@"aSDf1!"] ||
+        field.selectedRange.location != field.stringValue.length)
+        return 12;
+    [field keyDown:TextFieldKeyEvent(1, NSEventModifierFlagCommand)];
+    [field keyDown:TextFieldKeyEvent(1, NSEventModifierFlagControl)];
+    if (![field.stringValue isEqualToString:@"aSDf1!"])
+        return 13;
+
+    if (actionProbe.changeCount != 6)
+        return 13;
+    [field keyDown:TextFieldKeyEvent(36, 0)];
+    if (actionProbe.actionCount != 1 || actionProbe.endCount != 1 ||
+        ![actionProbe.committedValue isEqualToString:@"aSDf1!"])
+        return 14;
+
+    field.stringValue = @"AB";
+    field.selectedRange = NSMakeRange(2, 0);
+    [field keyDown:TextFieldKeyEvent(51, 0)];
+    [field keyDown:TextFieldKeyEvent(117, 0)];
+    if (![field.stringValue isEqualToString:@""])
+        return 15;
+
+    field.stringValue = @"abc";
+    field.selectedRange = NSMakeRange(1, 0);
+    [field keyDown:TextFieldKeyEvent(124, NSEventModifierFlagShift)];
+    if (field.selectedRange.location != 1 || field.selectedRange.length != 1)
+        return 16;
+
+    field.stringValue = @"ac";
     field.editable = NO;
     field.selectedRange = NSMakeRange(1, 0);
     [field insertText:@"ignored"];
     if (![field.stringValue isEqualToString:@"ac"])
-        return 12;
+        return 17;
     field.enabled = NO;
     if ([field acceptsFirstResponder])
-        return 13;
+        return 18;
 
     TextFieldEditingProbe *probe = [[TextFieldEditingProbe alloc] init];
     field.delegate = probe;
     if (field.delegate != probe)
-        return 14;
+        return 19;
     if ([field resignFirstResponder])
-        return 15;
+        return 20;
     probe.allowsEndEditing = YES;
     if (![field resignFirstResponder])
-        return 16;
+        return 21;
     NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
     [center addObserver:probe
                selector:@selector(recordEndNotification:)
@@ -148,6 +229,6 @@ int main(void)
     if (probe.delegateEndCount != 1 || probe.notificationCount != 1 ||
         probe.lastNotification.object != field ||
         ![probe.lastNotification.userInfo isEqual:userInfo])
-        return 17;
+        return 22;
     return 0;
 }

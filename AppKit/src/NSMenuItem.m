@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSMenuItem.h>
+#import <AppKit/NSMenu.h>
 #import <AppKit/NSEvent.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
@@ -87,9 +88,27 @@ static PearsMenuItemPresentationState *presentation_state(NSMenuItem *item,
 - (NSInteger)tag { return _tag; }
 - (void)setTag:(NSInteger)tag { _tag = tag; }
 - (NSMenu *)menu { return _menu; }
-- (void)setMenu:(NSMenu *)menu { _menu = menu; }
+- (void)setMenu:(NSMenu *)menu
+{
+    if (_menu == menu)
+        return;
+    if (_submenu.supermenu == _menu)
+        _submenu.supermenu = nil;
+    _menu = menu;
+    if (_menu != nil && _submenu != nil)
+        _submenu.supermenu = _menu;
+}
 - (NSMenu *)submenu { return _submenu; }
-- (void)setSubmenu:(NSMenu *)submenu { _submenu = submenu; }
+- (void)setSubmenu:(NSMenu *)submenu
+{
+    if (_submenu == submenu)
+        return;
+    if (_submenu.supermenu == _menu)
+        _submenu.supermenu = nil;
+    _submenu = submenu;
+    if (_menu != nil && _submenu != nil)
+        _submenu.supermenu = _menu;
+}
 - (BOOL)hasSubmenu { return _submenu != nil; }
 - (id)target { return _target; }
 - (void)setTarget:(id)target { _target = target; }

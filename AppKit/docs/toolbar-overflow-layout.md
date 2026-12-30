@@ -10,13 +10,16 @@ min/max size storage and adds Tahoe visibility priority and hidden state
 without changing instance layout. Item widths use a custom view's frame when
 available, then a stable label/image estimate bounded by min/max size.
 
-`NSWindow.toolbar` supplies the content-view width when attached and again
-after each successful frame resize. `visibleItems` therefore recomputes the
-clipped set from the current window width on demand. This connects the current
-width-aware algorithm to window geometry; it does not yet construct or draw an
-`NSToolbarView` or position individual item views. The toolbar fixture checks
-that a narrow-to-wide resize changes the visible and clipped sets; it has not
-run in the current incomplete SDK stage.
+`NSWindow.toolbar` supplies the content width when attached and after frame
+resizes. A private `PearsToolbarView` in `NSToolbar.m` lays out current
+`visibleItems` inside an out-of-line window content host. It handles custom
+item views, generated buttons, separators, fixed spaces, and flexible spaces.
+Toolbar height follows the tallest visible custom view (including minimum
+size) with an 8-point inset and 38-point minimum/default. Replacing the
+document view keeps the toolbar attached, and removing the toolbar restores
+the document view as the window content root. `toolbar.m` covers resizing,
+document replacement and removal, toolbar replacement, and a nil document
+view; the fixture has not run in the current incomplete SDK stage.
 
 ## Tahoe evidence
 
@@ -37,7 +40,9 @@ a built binary or guest runtime.
 The window toolbar accessors are `NSWindow.toolbar` at `0x7ff806df2643` and
 `setToolbar:` at `0x7ff807c94dbe`; `NSToolbarView.setFrameSize:` is
 `0x7ff806ecc9ac`. Rizin inspection of Tahoe `NSToolbarView.layout` at
-`0x7ff806ed399a` shows layout work consuming the toolbar view's bounds and
-toolbar state. The implementation uses the window content width as its current
-available-width input because this repository does not yet construct that
-view.
+`0x7ff806ed399a` resolves to the private layout path that tiles item viewers
+and recalculates the key-view loop using toolbar view bounds and state. This
+supports the bounds-driven strip strategy, but does not establish runtime
+equivalence: this implementation is a private repository view and does not
+reproduce Tahoe's private item-viewer classes, native overflow menu, drag
+customization, key-view loop, or animation behavior.

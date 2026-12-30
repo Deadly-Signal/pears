@@ -27,6 +27,8 @@
 @property (nonatomic, weak) id trackingView;
 @property (nonatomic, strong) NSTimer *submenuTimer;
 @property (nonatomic, weak) NSMenuItem *pendingSubmenuItem;
+@property (nonatomic, copy) NSString *typeAheadPrefix;
+@property (nonatomic, strong) NSTimer *typeAheadTimer;
 @end
 
 @implementation PearsNSMenuState
@@ -34,6 +36,71 @@
 
 static char PearsNSMenuStateAssociationKey;
 static PearsNSMenuState *pears_menu_state(NSMenu *menu, BOOL create);
+
+static void pears_menu_reset_type_ahead(NSMenu *menu)
+{
+    PearsNSMenuState *state = pears_menu_state(menu, NO);
+    if (state == nil)
+        return;
+    [state.typeAheadTimer invalidate];
+    state.typeAheadTimer = nil;
+    state.typeAheadPrefix = @"";
+}
+
+static void pears_menu_schedule_type_ahead_reset(NSMenu *menu)
+{
+    PearsNSMenuState *state = pears_menu_state(menu, YES);
+    [state.typeAheadTimer invalidate];
+    __weak NSMenu *weakMenu = menu;
+    NSTimer *timer = [NSTimer timerWithTimeInterval:0.75 repeats:NO
+        block:^(NSTimer *firedTimer) {
+            NSMenu *strongMenu = weakMenu;
+            if (strongMenu == nil)
+                return;
+            PearsNSMenuState *current = pears_menu_state(strongMenu, NO);
+            if (current.typeAheadTimer != firedTimer)
+                return;
+            current.typeAheadTimer = nil;
+            current.typeAheadPrefix = @"";
+        }];
+    state.typeAheadTimer = timer;
+    [[NSRunLoop currentRunLoop] addTimer:timer forMode:NSRunLoopCommonModes];
+}
+
+static unichar pears_menu_type_ahead_character(NSEvent *event)
+{
+    NSEventModifierFlags forbidden = NSEventModifierFlagCommand |
+        NSEventModifierFlagControl | NSEventModifierFlagOption |
+        NSEventModifierFlagFunction;
+    if (event == nil || (event.modifierFlags & forbidden) != 0)
+        return 0;
+
+    // Prefer translated event text when an event provider supplies it.
+    SEL charactersSelector = @selector(charactersIgnoringModifiers);
+    if ([event respondsToSelector:charactersSelector]) {
+        NSString *characters = ((id (*)(id, SEL))objc_msgSend)(event,
+                                                               charactersSelector);
+        if (characters.length == 1)
+            return [[characters lowercaseString] characterAtIndex:0];
+    }
+
+    // The local WindowServer event currently carries hardware key codes only.
+    // Keep a US ANSI fallback for common menu labels until text input is wired.
+    static const struct { unsigned short keyCode; unichar character; } keys[] = {
+        {0, 'a'}, {1, 's'}, {2, 'd'}, {3, 'f'}, {4, 'h'}, {5, 'g'},
+        {6, 'z'}, {7, 'x'}, {8, 'c'}, {9, 'v'}, {11, 'b'}, {12, 'q'},
+        {13, 'w'}, {14, 'e'}, {15, 'r'}, {16, 'y'}, {17, 't'},
+        {18, '1'}, {19, '2'}, {20, '3'}, {21, '4'}, {22, '6'},
+        {23, '5'}, {25, '9'}, {26, '7'}, {28, '8'}, {29, '0'},
+        {31, 'o'}, {32, 'u'}, {34, 'i'}, {35, 'p'}, {37, 'l'},
+        {38, 'j'}, {40, 'k'}, {45, 'n'}, {46, 'm'}, {49, ' '}
+    };
+    for (NSUInteger index = 0; index < sizeof(keys) / sizeof(keys[0]); index++) {
+        if (keys[index].keyCode == event.keyCode)
+            return keys[index].character;
+    }
+    return 0;
+}
 
 static void pears_menu_close_tracking(NSMenu *menu)
 {
@@ -43,6 +110,7 @@ static void pears_menu_close_tracking(NSMenu *menu)
     [state.submenuTimer invalidate];
     state.submenuTimer = nil;
     state.pendingSubmenuItem = nil;
+    pears_menu_reset_type_ahead(menu);
     NSWindow *window = state.trackingWindow;
     NSWindow *previousKeyWindow = state.previousKeyWindow;
     state.tracking = NO;
@@ -68,6 +136,7 @@ static void pears_menu_close_tracking(NSMenu *menu)
 @property (nonatomic, copy) NSArray *rowFrames;
 - (instancetype)initWithMenu:(NSMenu *)menu width:(CGFloat)width;
 - (NSMenuItem *)itemAtPoint:(NSPoint)point;
+- (void)keyDown:(NSEvent *)event;
 @end
 
 static void pears_menu_schedule_submenu(NSMenu *menu, NSMenuItem *item);
@@ -140,6 +209,168 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
             return _rowItems[index];
     }
     return nil;
+}
+- (void)setKeyboardHighlight:(NSMenuItem *)item
+{
+    PearsNSMenuState *state = pears_menu_state(_menu, NO);
+    [state.submenuTimer invalidate];
+    state.submenuTimer = nil;
+    state.pendingSubmenuItem = nil;
+    [_menu highlightItem:item];
+    [self setNeedsDisplay:YES];
+}
+- (void)moveKeyboardSelectionBy:(NSInteger)direction
+{
+    NSUInteger count = _rowItems.count;
+    if (count == 0 || (direction != -1 && direction != 1))
+        return;
+    NSInteger current = _menu.highlightedItem == nil ? -1 :
+        (NSInteger)[_rowItems indexOfObjectIdenticalTo:_menu.highlightedItem];
+    for (NSUInteger step = 0; step < count; step++) {
+        NSInteger next = current + direction;
+        if (next < 0)
+            next = (NSInteger)count - 1;
+        else if ((NSUInteger)next >= count)
+            next = 0;
+        current = next;
+        NSMenuItem *candidate = _rowItems[(NSUInteger)next];
+        if (candidate.enabled && !candidate.hidden && !candidate.separatorItem) {
+            [self setKeyboardHighlight:candidate];
+            return;
+        }
+    }
+}
+- (void)activateKeyboardSelection
+{
+    NSMenuItem *item = _menu.highlightedItem;
+    if (item == nil || !item.enabled || item.hidden || item.separatorItem)
+        return;
+    if (item.hasSubmenu) {
+        pears_menu_open_submenu(_menu, item);
+        return;
+    }
+    NSInteger index = [_menu indexOfItem:item];
+    if (index >= 0)
+        [_menu performActionForItemAtIndex:index];
+}
+- (void)returnToParentMenu
+{
+    pears_menu_reset_type_ahead(_menu);
+    NSMenu *parent = _menu.supermenu;
+    NSInteger index = parent == nil ? -1 : [parent indexOfItemWithSubmenu:_menu];
+    if (parent == nil || index < 0) {
+        [_menu cancelTracking];
+        return;
+    }
+    NSMenuItem *parentItem = [parent itemAtIndex:index];
+    [parent highlightItem:parentItem];
+    id parentView = pears_menu_state(parent, NO).trackingView;
+    if ([parentView respondsToSelector:@selector(setNeedsDisplay:)])
+        [parentView setNeedsDisplay:YES];
+    [_menu cancelTracking];
+}
+- (BOOL)selectByTypeAhead:(NSEvent *)event
+{
+    unichar character = pears_menu_type_ahead_character(event);
+    if (character == 0)
+        return NO;
+
+    NSString *typedCharacter = [[NSString alloc] initWithCharacters:&character length:1];
+    PearsNSMenuState *state = pears_menu_state(_menu, YES);
+    NSString *oldPrefix = state.typeAheadPrefix ?: @"";
+    BOOL repeatedCharacter = oldPrefix.length == 1 &&
+        [[oldPrefix lowercaseString] isEqualToString:typedCharacter];
+    NSString *prefix = repeatedCharacter ? typedCharacter :
+        [oldPrefix stringByAppendingString:typedCharacter];
+    NSInteger current = _menu.highlightedItem == nil ? -1 :
+        (NSInteger)[_rowItems indexOfObjectIdenticalTo:_menu.highlightedItem];
+    NSUInteger firstIndex = repeatedCharacter && current >= 0 ?
+        ((NSUInteger)current + 1) % _rowItems.count : 0;
+
+    for (NSUInteger step = 0; step < _rowItems.count; step++) {
+        NSUInteger index = (firstIndex + step) % _rowItems.count;
+        NSMenuItem *candidate = _rowItems[index];
+        NSString *title = candidate.title ?: @"";
+        if (!candidate.enabled || candidate.hidden || candidate.separatorItem ||
+            title.length < prefix.length ||
+            ![[title lowercaseString] hasPrefix:[prefix lowercaseString]])
+            continue;
+        state.typeAheadPrefix = prefix;
+        pears_menu_schedule_type_ahead_reset(_menu);
+        [self setKeyboardHighlight:candidate];
+        return YES;
+    }
+
+    // A stale multi-character prefix should not swallow a useful new first
+    // character. Retry with only this key before clearing the buffer.
+    if (oldPrefix.length > 0 && !repeatedCharacter) {
+        for (NSUInteger index = 0; index < _rowItems.count; index++) {
+            NSMenuItem *candidate = _rowItems[index];
+            NSString *title = candidate.title ?: @"";
+            if (!candidate.enabled || candidate.hidden || candidate.separatorItem ||
+                title.length == 0 ||
+                ![[title lowercaseString] hasPrefix:typedCharacter])
+                continue;
+            state.typeAheadPrefix = typedCharacter;
+            pears_menu_schedule_type_ahead_reset(_menu);
+            [self setKeyboardHighlight:candidate];
+            return YES;
+        }
+    }
+    pears_menu_reset_type_ahead(_menu);
+    return YES;
+}
+- (void)keyDown:(NSEvent *)event
+{
+    if (event == nil) {
+        [super keyDown:event];
+        return;
+    }
+    switch (event.keyCode) {
+    case 126: // Up
+        pears_menu_reset_type_ahead(_menu);
+        [self moveKeyboardSelectionBy:-1];
+        return;
+    case 125: // Down
+        pears_menu_reset_type_ahead(_menu);
+        [self moveKeyboardSelectionBy:1];
+        return;
+    case 124: // Right
+        pears_menu_reset_type_ahead(_menu);
+        if (_menu.highlightedItem.hasSubmenu)
+            pears_menu_open_submenu(_menu, _menu.highlightedItem);
+        return;
+    case 123: // Left
+        [self returnToParentMenu];
+        return;
+    case 36: // Return
+    case 76: // Keypad Enter
+        pears_menu_reset_type_ahead(_menu);
+        [self activateKeyboardSelection];
+        return;
+    case 49: // Space
+        if ((pears_menu_state(_menu, NO).typeAheadPrefix ?: @"").length > 0) {
+            if ([self selectByTypeAhead:event])
+                return;
+        } else {
+            pears_menu_reset_type_ahead(_menu);
+            [self activateKeyboardSelection];
+            return;
+        }
+        return;
+    case 53: // Escape
+        [_menu cancelTracking];
+        return;
+    default:
+        if ([_menu performKeyEquivalent:event]) {
+            pears_menu_reset_type_ahead(_menu);
+            return;
+        }
+        if ([self selectByTypeAhead:event])
+            return;
+        [super keyDown:event];
+        return;
+    }
 }
 - (void)updateHighlightAtEvent:(NSEvent *)event
 {
@@ -366,6 +597,16 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
 
 - (NSArray *)itemArray { return _itemArray; }
 - (NSInteger)numberOfItems { return (NSInteger)[_itemArray count]; }
+- (NSMenu *)supermenu { return _supermenu; }
+- (void)setSupermenu:(NSMenu *)supermenu
+{
+    for (NSMenu *ancestor = supermenu; ancestor != nil;
+         ancestor = ancestor.supermenu) {
+        if (ancestor == self)
+            return;
+    }
+    _supermenu = supermenu;
+}
 
 - (id<NSMenuDelegate>)delegate { return pears_menu_state(self, YES).delegate; }
 - (void)setDelegate:(id<NSMenuDelegate>)delegate
