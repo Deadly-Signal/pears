@@ -2,6 +2,27 @@
 #import <AppKit/NSColor.h>
 #import <AppKit/NSGraphicsContext.h>
 #import <CoreGraphics/CGContext.h>
+#import <Foundation/NSNumber.h>
+#import <objc/runtime.h>
+
+static char NSColorRedKey;
+static char NSColorGreenKey;
+static char NSColorBlueKey;
+static char NSColorAlphaKey;
+
+static double NSColorComponent(NSColor *color, const void *key)
+{
+    return [objc_getAssociatedObject(color, key) doubleValue];
+}
+
+static void NSColorSetComponents(NSColor *color, double red, double green,
+                                 double blue, double alpha)
+{
+    objc_setAssociatedObject(color, &NSColorRedKey, @(red), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(color, &NSColorGreenKey, @(green), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(color, &NSColorBlueKey, @(blue), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(color, &NSColorAlphaKey, @(alpha), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
 
 static double NSColorClamp(double component)
 {
@@ -12,23 +33,15 @@ static double NSColorClamp(double component)
     return component;
 }
 
-@implementation NSColor {
-    double _red;
-    double _green;
-    double _blue;
-    double _alpha;
-}
+@implementation NSColor
 
 + (instancetype)colorWithCalibratedRed:(double)red green:(double)green
                                    blue:(double)blue alpha:(double)alpha
 {
     NSColor *color = [[self alloc] init];
-    if (color != nil) {
-        color->_red = NSColorClamp(red);
-        color->_green = NSColorClamp(green);
-        color->_blue = NSColorClamp(blue);
-        color->_alpha = NSColorClamp(alpha);
-    }
+    if (color != nil)
+        NSColorSetComponents(color, NSColorClamp(red), NSColorClamp(green),
+                             NSColorClamp(blue), NSColorClamp(alpha));
     return color;
 }
 
@@ -92,10 +105,10 @@ static double NSColorClamp(double component)
     return [self colorWithCalibratedWhite:0.96 alpha:1.0];
 }
 
-- (double)redComponent { return _red; }
-- (double)greenComponent { return _green; }
-- (double)blueComponent { return _blue; }
-- (double)alphaComponent { return _alpha; }
+- (double)redComponent { return NSColorComponent(self, &NSColorRedKey); }
+- (double)greenComponent { return NSColorComponent(self, &NSColorGreenKey); }
+- (double)blueComponent { return NSColorComponent(self, &NSColorBlueKey); }
+- (double)alphaComponent { return NSColorComponent(self, &NSColorAlphaKey); }
 
 - (id)copyWithZone:(NSZone *)zone
 {
@@ -109,14 +122,16 @@ static double NSColorClamp(double component)
 {
     CGContextRef context = NSGraphicsContext.currentContext.CGContext;
     if (context != NULL)
-        CGContextSetRGBFillColor(context, _red, _green, _blue, _alpha);
+        CGContextSetRGBFillColor(context, self.redComponent, self.greenComponent,
+                                 self.blueComponent, self.alphaComponent);
 }
 
 - (void)setStroke
 {
     CGContextRef context = NSGraphicsContext.currentContext.CGContext;
     if (context != NULL)
-        CGContextSetRGBStrokeColor(context, _red, _green, _blue, _alpha);
+        CGContextSetRGBStrokeColor(context, self.redComponent, self.greenComponent,
+                                   self.blueComponent, self.alphaComponent);
 }
 @end
 

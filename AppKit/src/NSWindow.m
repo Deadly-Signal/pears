@@ -6,6 +6,9 @@
 #import <Foundation/NSString.h>
 #import <CoreGraphics/CGBitmapContext.h>
 #import <CoreGraphics/CGColorSpace.h>
+#import <objc/runtime.h>
+#include <limits.h>
+#include <math.h>
 #include "window/window_backend.h"
 #include "window/ws_window_backend.h"
 #include "window/ws_transport.h"
@@ -26,6 +29,50 @@ typedef struct {
     __unsafe_unretained NSWindow *window;
     __unsafe_unretained NSView *view;
 } PearsDrawContext;
+
+// Backend-only state is kept out of NSWindow's ABI-visible instance layout.
+@interface PearsNSWindowState : NSObject {
+@public
+    PearsWindow window;
+    PearsWSTransport transport;
+    PearsSurface surface;
+    uint64_t eventToken;
+    BOOL changingFirstResponder;
+    BOOL displaying;
+    BOOL closePending;
+    double screenHeight;
+    NSString *title;
+    __weak NSView *mouseDownViews[32];
+}
+@end
+
+@implementation PearsNSWindowState
+@end
+
+static char pearsNSWindowStateKey;
+
+static PearsNSWindowState *window_state(NSWindow *window)
+{
+    PearsNSWindowState *state = objc_getAssociatedObject(window, &pearsNSWindowStateKey);
+    if (!state) {
+        state = [[PearsNSWindowState alloc] init];
+        state->title = @"";
+        objc_setAssociatedObject(window, &pearsNSWindowStateKey, state,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return state;
+}
+
+#define _window (window_state(self)->window)
+#define _transport (window_state(self)->transport)
+#define _surface (window_state(self)->surface)
+#define _eventToken (window_state(self)->eventToken)
+#define _changingFirstResponder (window_state(self)->changingFirstResponder)
+#define _displaying (window_state(self)->displaying)
+#define _closePending (window_state(self)->closePending)
+#define _screenHeight (window_state(self)->screenHeight)
+#define _title (window_state(self)->title)
+#define _mouseDownViews (window_state(self)->mouseDownViews)
 
 static void *create_bitmap_context(void *context, const PearsWSBitmap *bitmap)
 {
@@ -179,6 +226,38 @@ static int become_responder(void *context, void *responder)
 
 - (NSView *)contentView { return _contentView; }
 - (NSRect)frame { return _frame; }
+- (void)setFrame:(NSRect)frame display:(BOOL)display
+{
+    if (!_window.window || frame.size.width <= 0 || frame.size.height <= 0 ||
+        frame.size.width > INT_MAX || frame.size.height > INT_MAX ||
+        trunc(frame.size.width) != frame.size.width || trunc(frame.size.height) != frame.size.height)
+        return;
+    PearsWindowRect cocoaRect = {frame.origin.x, frame.origin.y,
+                                 frame.size.width, frame.size.height};
+    PearsWindowRect serverRect;
+    if (pears_window_rect_to_server(cocoaRect, _screenHeight, &serverRect) != 0)
+        return;
+    PearsWindowRect oldServerRect;
+    if (pears_window_rect_to_server((PearsWindowRect){_frame.origin.x, _frame.origin.y,
+            _frame.size.width, _frame.size.height}, _screenHeight, &oldServerRect) != 0 ||
+        pears_window_set_frame((PearsWindow *)&_window, serverRect) != 0)
+        return;
+    if (pears_surface_resize((PearsSurface *)&_surface,
+                             (unsigned)frame.size.width, (unsigned)frame.size.height) != 0) {
+        // Keep the old backing and restore geometry if replacement allocation failed.
+        (void)pears_window_set_frame((PearsWindow *)&_window, oldServerRect);
+        return;
+    }
+    _frame = frame;
+    if (_contentView)
+        [_contentView setFrame:(NSRect){NSZeroPoint, frame.size}];
+    if (display)
+        [self display];
+}
+- (void)setContentSize:(NSSize)size
+{
+    [self setFrame:(NSRect){_frame.origin, size} display:YES];
+}
 - (void)setFrameOrigin:(NSPoint)origin
 {
     PearsWindowRect cocoaRect = {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-//! Read local class and category method encodings from an x86-64 Mach-O
+//! Read local class layouts and method encodings from an x86-64 Mach-O
 //! using DYLD_CHAINED_PTR_64 rebases. Supports 24-byte absolute and 12-byte
 //! relative Objective-C method entries. Relative selector fields resolve
 //! through `__objc_selrefs` when their target lands in that section, and as
@@ -11,7 +11,14 @@ struct Image {
     data: Vec<u8>,
     segments: Vec<(u64, u64, u64)>, // vmaddr, fileoff, filesize
     sections: BTreeMap<String, (u64, u64)>,
+    chained_import_names: Vec<String>,
 }
+
+fn superclass_name_from_symbol(symbol: &str) -> Option<&str> {
+    let (_, class_name) = symbol.rsplit_once("$_")?;
+    (!class_name.is_empty()).then_some(class_name)
+}
+
 impl Image {
     fn u32(&self, at: usize) -> Result<u32, String> {
         Ok(u32::from_le_bytes(
@@ -53,6 +60,20 @@ impl Image {
     }
     fn word(&self, addr: u64) -> Result<u64, String> {
         self.u64(self.offset(addr, 8)?)
+    }
+    fn bound_symbol(&self, addr: u64) -> Result<Option<&str>, String> {
+        let raw = self.word(addr)?;
+        if raw >> 63 == 0 {
+            return Ok(None);
+        }
+        if self.chained_import_names.is_empty() {
+            return Ok(None);
+        }
+        let ordinal = (raw & 0x00ff_ffff) as usize;
+        self.chained_import_names
+            .get(ordinal)
+            .map(|name| Some(name.as_str()))
+            .ok_or_else(|| format!("invalid chained import ordinal {ordinal} at {addr:#x}"))
     }
     fn pointer(&self, addr: u64) -> Result<Option<u64>, String> {
         let raw = self.word(addr)?;
@@ -122,6 +143,7 @@ impl Image {
             data,
             segments: Vec::new(),
             sections: BTreeMap::new(),
+            chained_import_names: Vec::new(),
         };
         if image.u32(0)? != 0xfeedfacf || image.u32(4)? != 0x01000007 {
             return Err("expected thin little-endian x86-64 Mach-O".into());
@@ -189,6 +211,49 @@ impl Image {
             at += size;
         }
         let start = fixups.ok_or("missing chained fixups")?;
+        let imports_offset = image.u32(start + 8)? as usize;
+        let symbols_offset = image.u32(start + 12)? as usize;
+        let imports_count = image.u32(start + 16)? as usize;
+        let imports_format = image.u32(start + 20)?;
+        let symbols_format = image.u32(start + 24)?;
+        let import_entry_size = match imports_format {
+            1 => 4usize,
+            2 => 8usize,
+            3 => 16usize,
+            _ => {
+                return Err(format!(
+                    "unsupported chained import format {imports_format}"
+                ))
+            }
+        };
+        if symbols_format == 0 {
+            for index in 0..imports_count {
+                let entry = start
+                    .checked_add(imports_offset)
+                    .and_then(|base| base.checked_add(index.checked_mul(import_entry_size)?))
+                    .ok_or("chained import offset overflow")?;
+                let name_offset = match imports_format {
+                    1 => (image.u32(entry)? >> 9) as usize,
+                    2 | 3 => (image.u64(entry)? >> 32) as usize,
+                    _ => unreachable!(),
+                };
+                let name_start = start
+                    .checked_add(symbols_offset)
+                    .and_then(|base| base.checked_add(name_offset))
+                    .ok_or("chained import name offset overflow")?;
+                let available = image
+                    .data
+                    .get(name_start..)
+                    .ok_or("chained import name outside file")?;
+                let end = available
+                    .iter()
+                    .position(|byte| *byte == 0)
+                    .ok_or("unterminated chained import name")?;
+                let name =
+                    std::str::from_utf8(&available[..end]).map_err(|error| error.to_string())?;
+                image.chained_import_names.push(name.to_owned());
+            }
+        }
         let starts = start
             .checked_add(image.u32(start + 4)? as usize)
             .ok_or("starts overflow")?;
@@ -214,6 +279,61 @@ impl Image {
         let ro = self.local(class + 32)? & !7;
         self.string(self.local(ro + 24)?)
     }
+    fn class_layout(&self, class: u64, name: &str) -> Result<Value, String> {
+        let superclass = match self.pointer(class + 8)? {
+            Some(address) if address != 0 => self.class_name(address).ok(),
+            None => self
+                .bound_symbol(class + 8)?
+                .and_then(superclass_name_from_symbol)
+                .map(str::to_owned),
+            _ => None,
+        };
+        let ro = self.local(class + 32)? & !7;
+        let instance_start = self.u32(self.offset(ro + 4, 4)?)?;
+        let instance_size = self.u32(self.offset(ro + 8, 4)?)?;
+        let list = self.local(ro + 48)?;
+        let mut ivars = Vec::new();
+        if list != 0 {
+            let off = self.offset(list, 8)?;
+            let flags = self.u32(off)?;
+            let count = self.u32(off + 4)?;
+            let entry_size = u64::from(flags & 0xffff);
+            if entry_size < 32 || count > 100_000 {
+                return Err(format!(
+                    "unsupported ivar list for {name} at {list:#x} flags={flags:#x} count={count}"
+                ));
+            }
+            self.offset(
+                list + 8,
+                entry_size
+                    .checked_mul(u64::from(count))
+                    .ok_or("ivar list overflow")?,
+            )?;
+            for index in 0..u64::from(count) {
+                let entry = list
+                    .checked_add(8)
+                    .and_then(|base| base.checked_add(index.checked_mul(entry_size)?))
+                    .ok_or("ivar entry overflow")?;
+                let offset_pointer = self.local(entry)?;
+                let offset = self.u32(self.offset(offset_pointer, 4)?)?;
+                let ivar_name = self.string(self.local(entry + 8)?)?;
+                let ivar_type = self.string(self.local(entry + 16)?)?;
+                let alignment_log2 = self.u32(self.offset(entry + 24, 4)?)?;
+                let size = self.u32(self.offset(entry + 28, 4)?)?;
+                ivars.push(json!({
+                    "name": ivar_name,
+                    "type": ivar_type,
+                    "offset": offset,
+                    "alignment_log2": alignment_log2,
+                    "size": size,
+                }));
+            }
+        }
+        Ok(
+            json!({"name":name,"superclass":superclass,"instance_start":instance_start,"instance_size":instance_size,"ivars":ivars}),
+        )
+    }
+
     fn methods(
         &self,
         list: u64,
@@ -253,6 +373,7 @@ impl Image {
     }
     fn inventory(&self) -> Result<Value, String> {
         let mut out = Vec::new();
+        let mut classes = BTreeMap::new();
         let mut unresolved_categories = 0;
         for section in ["__objc_classlist", "__objc_catlist"] {
             let Some(&(base, size)) = self.sections.get(section) else {
@@ -273,6 +394,10 @@ impl Image {
                 if section == "__objc_classlist" {
                     let class = self.class_name(addr)?;
                     let ro = self.local(addr + 32)? & !7;
+                    let layout = self.class_layout(addr, &class)?;
+                    if classes.insert(class.clone(), layout).is_some() {
+                        return Err(format!("duplicate class: {class}"));
+                    }
                     self.methods(self.local(ro + 32)?, &class, '-', "class", &mut out)?;
                     let meta = self.local(addr)?;
                     let meta_ro = self.local(meta + 32)? & !7;
@@ -293,7 +418,9 @@ impl Image {
                 }
             }
         }
-        Ok(json!({"methods":out,"unresolved_external_categories":unresolved_categories}))
+        Ok(
+            json!({"classes":classes,"methods":out,"unresolved_external_categories":unresolved_categories}),
+        )
     }
 }
 
@@ -321,6 +448,7 @@ mod tests {
             data,
             segments: vec![(0, 0, 256)],
             sections: BTreeMap::new(),
+            chained_import_names: Vec::new(),
         };
         let mut methods = Vec::new();
         image
@@ -356,6 +484,7 @@ mod tests {
             data,
             segments: vec![(0, 0, 256)],
             sections: BTreeMap::from([("__objc_selrefs".into(), (160, 8))]),
+            chained_import_names: Vec::new(),
         };
         let mut methods = Vec::new();
         image
@@ -382,17 +511,63 @@ mod tests {
     }
 
     #[test]
+    fn normalizes_external_objective_c_class_symbols() {
+        assert_eq!(
+            superclass_name_from_symbol("_OBJC_CLASS_$_NSObject"),
+            Some("NSObject")
+        );
+        assert_eq!(superclass_name_from_symbol("_some_function"), None);
+    }
+
+    #[test]
     fn permits_absent_category_section_but_requires_classlist() {
         let mut image = Image {
             data: vec![],
             segments: vec![],
             sections: BTreeMap::new(),
+            chained_import_names: Vec::new(),
         };
         assert!(image.inventory().is_err());
         image.sections.insert("__objc_classlist".into(), (0, 0));
         let inventory = image.inventory().unwrap();
         assert_eq!(inventory["methods"].as_array().unwrap().len(), 0);
         assert_eq!(inventory["unresolved_external_categories"], 0);
+    }
+
+    #[test]
+    fn reads_instance_size_and_ivar_offsets_from_class_ro() {
+        let mut data = vec![0u8; 384];
+        // class_t.ro -> class_ro_t; class_ro_t has instanceSize at +8 and
+        // ivarLayout at +48 for the 64-bit Objective-C ABI.
+        data[96..104].copy_from_slice(&160u64.to_le_bytes());
+        write_u32(&mut data, 164, 8);
+        write_u32(&mut data, 168, 16);
+        data[208..216].copy_from_slice(&216u64.to_le_bytes());
+        write_u32(&mut data, 216, 32);
+        write_u32(&mut data, 220, 1);
+        data[224..232].copy_from_slice(&256u64.to_le_bytes());
+        data[232..240].copy_from_slice(&280u64.to_le_bytes());
+        data[240..248].copy_from_slice(&288u64.to_le_bytes());
+        write_u32(&mut data, 248, 2);
+        write_u32(&mut data, 252, 4);
+        write_u32(&mut data, 256, 12);
+        data[280..287].copy_from_slice(b"_value\0");
+        data[288..290].copy_from_slice(b"i\0");
+
+        let image = Image {
+            data,
+            segments: vec![(0, 0, 384)],
+            sections: BTreeMap::new(),
+            chained_import_names: Vec::new(),
+        };
+        let layout = image.class_layout(64, "Example").unwrap();
+        assert_eq!(layout["instance_start"], 8);
+        assert_eq!(layout["instance_size"], 16);
+        assert_eq!(layout["ivars"][0]["name"], "_value");
+        assert_eq!(layout["ivars"][0]["type"], "i");
+        assert_eq!(layout["ivars"][0]["offset"], 12);
+        assert_eq!(layout["ivars"][0]["alignment_log2"], 2);
+        assert_eq!(layout["ivars"][0]["size"], 4);
     }
 }
 fn run() -> Result<(), String> {

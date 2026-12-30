@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "window_transport.h"
+#include <stddef.h>
 
 static int same_connection(const PearsTransportOps *ops, void *context, int connection)
 {
@@ -22,6 +23,11 @@ int pears_surface_destroy(PearsSurface *surface)
         if (surface->ops->buffer_destroy(surface->context, surface->buffer))
             return -1;
         surface->buffer = 0;
+    }
+    if (surface->retired_buffer) {
+        if (surface->ops->buffer_destroy(surface->context, surface->retired_buffer))
+            return -1;
+        surface->retired_buffer = 0;
     }
     *surface = (PearsSurface){0};
     return 0;
@@ -53,6 +59,48 @@ int pears_surface_flush(PearsSurface *surface)
         !surface->surface || !surface->buffer || !surface->bound)
         return -1;
     return surface->ops->surface_flush(surface->context, surface->surface);
+}
+
+int pears_surface_resize(PearsSurface *surface, unsigned width, unsigned height)
+{
+    if (!surface || !same_connection(surface->ops, surface->context, surface->connection) ||
+        !surface->surface || !surface->buffer || !surface->bound || !width || !height ||
+        !surface->ops->buffer_create || !surface->ops->buffer_destroy ||
+        !surface->ops->surface_bind)
+        return -1;
+    if (surface->retired_buffer) {
+        if (surface->ops->buffer_destroy(surface->context, surface->retired_buffer))
+            return -1;
+        surface->retired_buffer = NULL;
+    }
+    void *replacement = NULL;
+    if (surface->ops->buffer_create(surface->context, width, height, &replacement) || !replacement) {
+        if (replacement && surface->ops->buffer_destroy(surface->context, replacement) != 0)
+            surface->retired_buffer = replacement;
+        return -1;
+    }
+    if (surface->ops->surface_bind(surface->context, surface->surface, replacement)) {
+        if (surface->ops->buffer_destroy(surface->context, replacement) != 0)
+            surface->retired_buffer = replacement;
+        return -1;
+    }
+    void *previous = surface->buffer;
+    surface->buffer = replacement;
+    if (surface->ops->buffer_destroy(surface->context, previous) == 0)
+        return 0;
+    // A retryable release failure can be rolled back because the old handle is
+    // still valid according to the transport ownership contract.
+    if (surface->ops->surface_bind(surface->context, surface->surface, previous) == 0) {
+        surface->buffer = previous;
+        if (surface->ops->buffer_destroy(surface->context, replacement) != 0)
+            surface->retired_buffer = replacement;
+    } else {
+        // Rollback failed, so the replacement is committed. Report success so
+        // callers keep the new frame paired with its new-sized backing.
+        surface->retired_buffer = previous;
+        return 0;
+    }
+    return -1;
 }
 
 int pears_transport_set_key(const PearsTransportOps *ops, void *context, int connection,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
-#import <AppKit/NSView.h>
+#import <AppKit/NSClipView.h>
 #import <AppKit/NSEvent.h>
 
 @class NSClipView;
@@ -40,29 +40,29 @@ typedef NS_ENUM(NSUInteger, NSBorderType) {
     NSClipView *_contentView;
     NSClipView *_headerClipView;
     struct {
-        unsigned int reserved0:5;
-        unsigned int findBarPosition:2;
-        unsigned int predominantAxisScrolling:1;
-        unsigned int hContentElasticity:2;
-        unsigned int vContentElasticity:2;
-        unsigned int reserved1:1;
-        unsigned int findBarVisible:1;
-        unsigned int autoforwardsScrollWheelEvents:1;
-        unsigned int autohidesScrollers:1;
-        unsigned int reserved2:2;
-        unsigned int skipRemoveSuperviewCheck:1;
-        unsigned int reserved3:1;
-        unsigned int needsTile:1;
-        unsigned int hasVerticalRuler:1;
-        unsigned int hasHorizontalRuler:1;
-        unsigned int showRulers:1;
-        unsigned int reserved4:1;
-        unsigned int borderType:2;
-        unsigned int noDynamicScrolling:1;
-        unsigned int hScrollerStatus:1;
-        unsigned int vScrollerStatus:1;
-        unsigned int hScrollerRequired:1;
-        unsigned int vScrollerRequired:1;
+        unsigned long long reserved0:5;
+        unsigned long long findBarPosition:2;
+        unsigned long long predominantAxisScrolling:1;
+        unsigned long long hContentElasticity:2;
+        unsigned long long vContentElasticity:2;
+        unsigned long long reserved1:1;
+        unsigned long long findBarVisible:1;
+        unsigned long long autoforwardsScrollWheelEvents:1;
+        unsigned long long autohidesScrollers:1;
+        unsigned long long reserved2:2;
+        unsigned long long skipRemoveSuperviewCheck:1;
+        unsigned long long reserved3:1;
+        unsigned long long needsTile:1;
+        unsigned long long hasVerticalRuler:1;
+        unsigned long long hasHorizontalRuler:1;
+        unsigned long long showRulers:1;
+        unsigned long long reserved4:1;
+        unsigned long long borderType:2;
+        unsigned long long noDynamicScrolling:1;
+        unsigned long long hScrollerStatus:1;
+        unsigned long long vScrollerStatus:1;
+        unsigned long long hScrollerRequired:1;
+        unsigned long long vScrollerRequired:1;
     } _sFlags;
     NSScroller *_vScroller, *_hScroller;
     NSView *_cornerView;

@@ -77,6 +77,19 @@ static int move_window(int cid, uint32_t id, int x, int y)
         return -1;
     return ws_win_move(connection, &entry->window, x, y);
 }
+static int set_frame(int cid, uint32_t id, PearsWindowRect rect)
+{
+    WindowEntry *entry = find_window(id);
+    if (!connection || cid != ws_conn_id(connection) || !entry ||
+        rect.x < INT_MIN || rect.x > INT_MAX || rect.y < INT_MIN || rect.y > INT_MAX ||
+        rect.width <= 0 || rect.width > INT_MAX || rect.height <= 0 || rect.height > INT_MAX ||
+        trunc(rect.x) != rect.x || trunc(rect.y) != rect.y ||
+        trunc(rect.width) != rect.width || trunc(rect.height) != rect.height)
+        return -1;
+    return ws_win_set_frame(connection, &entry->window,
+                            (ws_rect){(int)rect.x, (int)rect.y,
+                                      (int)rect.width, (int)rect.height});
+}
 static int release_window(int cid, uint32_t id)
 {
     if (!connection || cid != ws_conn_id(connection))
@@ -98,7 +111,7 @@ const PearsWindowBackend *pears_ws_window_backend(void)
 {
     static const PearsWindowBackend backend = {
         connection_id, new_region, release_region, new_window, order_window,
-        move_window, release_window
+        move_window, set_frame, release_window
     };
     return &backend;
 }

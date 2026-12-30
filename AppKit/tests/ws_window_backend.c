@@ -3,7 +3,7 @@
 #include <assert.h>
 #include <stdio.h>
 
-static int token, connects, creates, orders, moves, releases, fail_release;
+static int token, connects, creates, orders, moves, frames, releases, fail_release;
 ws_conn *ws_connect(const char *path)
 {
     assert(!path);
@@ -31,6 +31,13 @@ int ws_win_move(ws_conn *c, ws_win *w, int x, int y)
     moves++;
     return 0;
 }
+int ws_win_set_frame(ws_conn *c, ws_win *w, ws_rect rect)
+{
+    assert(c == (ws_conn *)&token && w->id == 123 && rect.x == -5 && rect.y == 55 &&
+           rect.w == 200 && rect.h == 75);
+    frames++;
+    return 0;
+}
 int ws_win_release(ws_conn *c, ws_win *w)
 {
     assert(c == (ws_conn *)&token && w->id == 123);
@@ -47,6 +54,7 @@ int main(void)
     assert(pears_ws_shared_connection() == (ws_conn *)&token && connects == 1);
     assert(window.connection == 42 && window.window == 123);
     assert(pears_window_move(&window, -5, 55) == 0 && moves == 1);
+    assert(pears_window_set_frame(&window, (PearsWindowRect){-5, 55, 200, 75}) == 0 && frames == 1);
     assert(pears_window_order(&window, 1) == 0 && orders == 1);
     fail_release = 1;
     assert(pears_window_destroy(&window) != 0 && window.window == 123);

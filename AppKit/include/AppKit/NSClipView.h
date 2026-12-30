@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+// NSView and NSClipView each have a Tahoe background-color ivar. Clang
+// rejects duplicate inherited names, so NSView uses a private spelling for
+// this declaration context while retaining its own runtime ivar name elsewhere.
+#define PEARS_NSView_BACKGROUND_COLOR_SHADOWED 1
 #import <AppKit/NSView.h>
+#undef PEARS_NSView_BACKGROUND_COLOR_SHADOWED
 
 @class NSColor;
 @class NSCursor;
+@class NSScrollAnimationHelper;
 
 typedef struct NSEdgeInsets {
     double top;
@@ -13,8 +19,8 @@ typedef struct NSEdgeInsets {
     double right;
 } NSEdgeInsets;
 
-// Tahoe 26.7 x86-64 storage order. NSView reserves its opaque tail so the
-// first subclass field starts at the reference offset 0x218.
+// Tahoe 26.7 x86-64 storage order. The first subclass field starts at 0x218,
+// immediately after NSView's complete 536-byte instance layout.
 @interface NSClipView : NSView {
 @private
     NSView *_docView;                                      // 0x218
@@ -25,7 +31,7 @@ typedef struct NSEdgeInsets {
     NSColor *_backgroundColor;                             // 0x280
     NSRect _oldDocFrame;                                   // 0x288
     NSCursor *_cursor;                                     // 0x2a8
-    id _scrollAnimationHelper;                             // 0x2b0
+    NSScrollAnimationHelper *_scrollAnimationHelper;       // 0x2b0
     signed char _automaticallyAdjustsContentInsets;        // 0x2b8
     struct {
         unsigned int reflectScroll:1;
@@ -42,7 +48,7 @@ typedef struct NSEdgeInsets {
         unsigned int viewFrameChangedOverridden:1;
         unsigned int documentViewAlignment:4;
         unsigned int dontConstrainScroll:1;
-        unsigned int x14:4;
+        unsigned int :4;
         unsigned int showOverlayScrollersForScrollStep:1;
         unsigned int scrollerKnobFlashSpecifier:2;
         unsigned int drawsContentShadow:1;
@@ -50,7 +56,7 @@ typedef struct NSEdgeInsets {
         unsigned int isScrollDueToUserAction:1;
         unsigned int automaticallyCalculateContentSize:1;
     } _cvFlags;                                            // 0x2bc
-    id __scrollCompletionHandler;                          // 0x2c0
+    void (^__scrollCompletionHandler)(void);               // 0x2c0
 }
 
 @property (nonatomic, retain) NSView *documentView;

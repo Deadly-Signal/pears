@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-#import <AppKit/NSScrollView.h>
 #import <AppKit/NSClipView.h>
+#import <AppKit/NSScrollView.h>
 #import <math.h>
 
 @implementation NSScrollView

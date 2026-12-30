@@ -4,6 +4,7 @@
 #import <Foundation/NSDate.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSMapTable.h>
+#import <Foundation/NSLock.h>
 #import <Foundation/NSRunLoop.h>
 #import <objc/runtime.h>
 #include "window/window_events.h"
@@ -16,6 +17,7 @@ NSApplication *NSApp;
 
 static char PearsApplicationEventQueueKey;
 static char PearsApplicationEventWindowsKey;
+static char PearsApplicationEventConditionKey;
 
 static NSMutableArray *PearsApplicationEventQueue(NSApplication *application, BOOL create)
 {
@@ -41,6 +43,20 @@ static NSMapTable *PearsApplicationEventWindows(NSApplication *application, BOOL
     return windows;
 }
 
+static NSCondition *PearsApplicationEventCondition(NSApplication *application, BOOL create)
+{
+    NSCondition *condition;
+    @synchronized (application) {
+        condition = objc_getAssociatedObject(application, &PearsApplicationEventConditionKey);
+        if (condition == nil && create) {
+            condition = [[NSCondition alloc] init];
+            objc_setAssociatedObject(application, &PearsApplicationEventConditionKey, condition,
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+    }
+    return condition;
+}
+
 static BOOL PearsEventMatchesMask(NSEvent *event, NSEventMask mask)
 {
     if (event == nil)
@@ -51,10 +67,7 @@ static BOOL PearsEventMatchesMask(NSEvent *event, NSEventMask mask)
     return type < 64 && (mask & (1ULL << type)) != 0;
 }
 
-@implementation NSApplication {
-    BOOL _running;
-    BOOL _finishedLaunching;
-}
+@implementation NSApplication
 + (NSApplication *)sharedApplication
 {
     @synchronized(self) {
@@ -65,12 +78,18 @@ static BOOL PearsEventMatchesMask(NSEvent *event, NSEventMask mask)
 }
 - (void)run
 {
-    if (_running)
-        return;
+    @synchronized (self) {
+        if (_running)
+            return;
+        _running = YES;
+    }
     [self finishLaunching];
-    _running = YES;
     NSRunLoop *runLoop = [NSRunLoop currentRunLoop];
-    while (_running) {
+    for (;;) {
+        @synchronized (self) {
+            if (!_running)
+                break;
+        }
         @autoreleasepool {
             NSDate *pollDeadline = [NSDate dateWithTimeIntervalSinceNow:0.01];
             NSEvent *event = [self nextEventMatchingMask:NSEventMaskAny
@@ -85,18 +104,23 @@ static BOOL PearsEventMatchesMask(NSEvent *event, NSEventMask mask)
 }
 - (void)finishLaunching
 {
-    if (_finishedLaunching)
+    if (_appFlags._finishedLaunching)
         return;
-    _finishedLaunching = YES;
+    _appFlags._finishedLaunching = YES;
 }
-- (BOOL)isRunning { return _running; }
+- (BOOL)isRunning
+{
+    @synchronized (self) { return _running; }
+}
 - (NSEvent *)nextEventMatchingMask:(NSEventMask)mask untilDate:(NSDate *)expiration
                             inMode:(NSString *)mode dequeue:(BOOL)dequeue
 {
     NSRunLoop *runLoop = [NSRunLoop currentRunLoop];
     NSString *runLoopMode = mode ?: NSDefaultRunLoopMode;
     for (;;) {
-        @synchronized (self) {
+        NSCondition *condition = PearsApplicationEventCondition(self, YES);
+        [condition lock];
+        {
             NSMutableArray *queue = PearsApplicationEventQueue(self, NO);
             for (NSUInteger index = 0; index < queue.count; index++) {
                 NSEvent *event = [queue objectAtIndex:index];
@@ -104,22 +128,28 @@ static BOOL PearsEventMatchesMask(NSEvent *event, NSEventMask mask)
                     continue;
                 if (dequeue)
                     [queue removeObjectAtIndex:index];
+                [condition unlock];
                 return event;
             }
+            if (expiration != nil && expiration.timeIntervalSinceNow <= 0.0) {
+                [condition unlock];
+                return nil;
+            }
+            NSDate *wakeDate = [NSDate dateWithTimeIntervalSinceNow:0.01];
+            if (expiration != nil && expiration.timeIntervalSinceNow < 0.01)
+                wakeDate = expiration;
+            (void)[condition waitUntilDate:wakeDate];
         }
+        [condition unlock];
 
-        if (expiration != nil && expiration.timeIntervalSinceNow <= 0.0)
-            return nil;
         int result = pears_window_poll_event();
         if (result < 0)
             return nil;
         if (result > 0)
             continue;
 
-        NSDate *runLoopDeadline = [NSDate dateWithTimeIntervalSinceNow:0.01];
-        if (expiration != nil && expiration.timeIntervalSinceNow < 0.01)
-            runLoopDeadline = expiration;
-        (void)[runLoop runMode:runLoopMode beforeDate:runLoopDeadline];
+        (void)[runLoop runMode:runLoopMode
+                     beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
     }
 }
 
@@ -127,13 +157,17 @@ static BOOL PearsEventMatchesMask(NSEvent *event, NSEventMask mask)
 {
     if (event == nil)
         return;
-    @synchronized (self) {
+    NSCondition *condition = PearsApplicationEventCondition(self, YES);
+    [condition lock];
+    {
         NSMutableArray *queue = PearsApplicationEventQueue(self, YES);
         if (atStart)
             [queue insertObject:event atIndex:0];
         else
             [queue addObject:event];
+        [condition signal];
     }
+    [condition unlock];
 }
 
 - (void)pearsQueueEvent:(NSEvent *)event forWindow:(NSWindow *)window
@@ -141,10 +175,14 @@ static BOOL PearsEventMatchesMask(NSEvent *event, NSEventMask mask)
     if (event == nil || window == nil)
         return;
     [event pearsSetWindow:window];
-    @synchronized (self) {
+    NSCondition *condition = PearsApplicationEventCondition(self, YES);
+    [condition lock];
+    {
         [PearsApplicationEventWindows(self, YES) setObject:window forKey:event];
         [PearsApplicationEventQueue(self, YES) addObject:event];
+        [condition signal];
     }
+    [condition unlock];
 }
 
 - (void)sendEvent:(NSEvent *)event
@@ -152,11 +190,14 @@ static BOOL PearsEventMatchesMask(NSEvent *event, NSEventMask mask)
     if (event == nil)
         return;
     NSWindow *window = nil;
-    @synchronized (self) {
+    NSCondition *condition = PearsApplicationEventCondition(self, YES);
+    [condition lock];
+    {
         NSMapTable *windows = PearsApplicationEventWindows(self, NO);
         window = [windows objectForKey:event];
         [windows removeObjectForKey:event];
     }
+    [condition unlock];
     if (window == nil)
         window = event.window;
     [window sendEvent:event];
@@ -164,6 +205,12 @@ static BOOL PearsEventMatchesMask(NSEvent *event, NSEventMask mask)
 - (void)stop:(id)sender
 {
     (void)sender;
-    _running = NO;
+    @synchronized (self) { _running = NO; }
+    NSCondition *condition = PearsApplicationEventCondition(self, NO);
+    if (condition != nil) {
+        [condition lock];
+        [condition broadcast];
+        [condition unlock];
+    }
 }
 @end

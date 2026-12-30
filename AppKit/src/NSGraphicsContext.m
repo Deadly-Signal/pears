@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSGraphicsContext.h>
+#import <Foundation/NSValue.h>
+#import <objc/runtime.h>
 
 #include <pthread.h>
 
 static pthread_key_t NSGraphicsContextCurrentKey;
 static pthread_once_t NSGraphicsContextCurrentKeyOnce = PTHREAD_ONCE_INIT;
 static int NSGraphicsContextKeyReady;
+static char NSGraphicsContextCGContextKey;
 
 // pthread TLS has no ARC ownership semantics, so retain the Objective-C object
 // when storing it and transfer that ownership back in the thread destructor.
@@ -21,21 +24,21 @@ static void NSGraphicsContextCreateThreadKey(void)
         pthread_key_create(&NSGraphicsContextCurrentKey, NSGraphicsContextReleaseThreadValue) == 0;
 }
 
-@implementation NSGraphicsContext {
-    CGContextRef _CGContext; // borrowed; deliberately not retained/released
-}
+@implementation NSGraphicsContext
 
 - (instancetype)initWithCGContext:(CGContextRef)context
 {
     self = [super init];
     if (self != nil)
-        _CGContext = context;
+        objc_setAssociatedObject(self, &NSGraphicsContextCGContextKey,
+                                 context == NULL ? nil : [NSValue valueWithPointer:context],
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     return self;
 }
 
 - (CGContextRef)CGContext
 {
-    return _CGContext;
+    return [objc_getAssociatedObject(self, &NSGraphicsContextCGContextKey) pointerValue];
 }
 
 + (NSGraphicsContext *)currentContext

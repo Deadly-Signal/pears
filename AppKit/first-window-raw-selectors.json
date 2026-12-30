@@ -176,5 +176,7 @@
   {"class":"NSImage","side":"-","selector":"backgroundColor"},
   {"class":"NSImage","side":"-","selector":"setBackgroundColor:"},
   {"class":"NSApplication","side":"-","selector":"nextEventMatchingMask:untilDate:inMode:dequeue:"},
-  {"class":"NSApplication","side":"-","selector":"postEvent:atStart:"}
+  {"class":"NSApplication","side":"-","selector":"postEvent:atStart:"},
+  {"class":"NSWindow","side":"-","selector":"setContentSize:"},
+  {"class":"NSWindow","side":"-","selector":"setFrame:display:"}
 ]

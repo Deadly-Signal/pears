@@ -30,7 +30,7 @@ services for pearOS, targeting x86-64. Goal of reaching 100% completion of the A
 | Tahoe AppKit collection literals | `██████████` 100% of 336 observed array and dictionary pointer vectors decoded |
 | Tahoe AppKit number literals | `██████████` 100% of 550 observed integer, double and float records decoded |
 | AppKit framework | [Milestone status and implementation plan](AppKit/docs/plan.md) |
-| AppKit source | 16,553 lines across `.c`, `.h`, and `.m` files (tests excluded) |
+| AppKit source | 17,280 lines across `.c`, `.h`, and `.m` files (tests excluded) |
 | Rust objc-list port | `██████████` ~95% (schema 9 JSONL, Objective-C/Swift decoders and byte-preserving metadata verified; Python remains the reference) |
 
 <!-- appkit-progress:start -->
@@ -44,13 +44,13 @@ services for pearOS, targeting x86-64. Goal of reaching 100% completion of the A
 
 <!-- appkit-progress:end -->
 
-Current ABI work expands the raw method slice to 178 selectors and makes
+Current ABI work expands the raw method slice to 180 selectors and makes
 desktop import classification reproducible. Repository-owned views now
 resolve their window through the root view. Table-column and tab-item model
 slices have been added against Tahoe layouts. The ABI gate and Finder import
 audit still have open gaps; no guest boot is scheduled before code and desktop
 readiness for the full acceptance run. A fresh repository-built binary matches
-all 178 selected raw encodings with zero mismatches. Its exact path, SHA-256,
+all 180 selected raw encodings with zero mismatches. Its exact path, SHA-256,
 static comparison, and refreshed Finder import report are recorded in
 `AppKit/docs/first-window-abi.md`. The latest exact-binary Finder import audit
 reports 71 direct, 8 through the inspected UIFoundation reexport, and 0
@@ -74,7 +74,7 @@ For the latest ten additional classes, measured Tahoe ivar names/offsets match
 in 10/10 (`██████████`); 218/235 local selected method entries match schema-9
 raw encodings (`█████████░`, 92.8%). These are declaration/layout checks, not
 overall class completeness or runtime behavior. The first-window slice remains
-178/178 and the latest Finder import name audit is 71 direct, 8 reexported,
+180/180 and the latest Finder import name audit is 71 direct, 8 reexported,
 0 missing; the desktop and first-window acceptance gates are still open.
 
 The partial window has provisional mapped-bitmap and unflipped subview drawing;

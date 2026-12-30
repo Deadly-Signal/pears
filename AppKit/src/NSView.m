@@ -10,6 +10,48 @@
 static char PearsViewHiddenKey;
 static char PearsViewAutoresizingMaskKey;
 
+static void distribute_axis(double oldOrigin, double oldLength,
+                            double newLength,
+                            double childOrigin, double childLength,
+                            BOOL flexibleLeading, BOOL flexibleSize,
+                            BOOL flexibleTrailing,
+                            double *resultOrigin, double *resultLength)
+{
+    double leading = childOrigin - oldOrigin;
+    double trailing = oldOrigin + oldLength - childOrigin - childLength;
+    double delta = newLength - oldLength;
+    double leadingDelta = 0.0;
+    double sizeDelta = 0.0;
+    double total = (flexibleLeading ? leading : 0.0) +
+                   (flexibleSize ? childLength : 0.0) +
+                   (flexibleTrailing ? trailing : 0.0);
+    unsigned flexibleCount = (unsigned)flexibleLeading + (unsigned)flexibleSize +
+                             (unsigned)flexibleTrailing;
+
+    if (flexibleCount != 0) {
+        if (isfinite(total) && fabs(total) > 1e-12) {
+            if (flexibleLeading)
+                leadingDelta = delta * leading / total;
+            if (flexibleSize)
+                sizeDelta = delta * childLength / total;
+        } else {
+            double each = delta / flexibleCount;
+            leadingDelta = flexibleLeading ? each : 0.0;
+            sizeDelta = flexibleSize ? each : 0.0;
+        }
+    }
+
+    double adjustedLength = childLength + sizeDelta;
+    if (adjustedLength < 0.0)
+        adjustedLength = 0.0;
+    *resultOrigin = childOrigin + leadingDelta;
+    *resultLength = adjustedLength;
+}
+
+@interface NSView (PearsAutoresizingPrivate)
+- (void)pearsResizeSubviewsFromBounds:(NSRect)oldBounds toBounds:(NSRect)newBounds;
+@end
+
 @interface NSView (PearsConversionPrivate)
 - (NSView *)pearsRootView;
 - (BOOL)pearsConvertPointToWindow:(NSPoint)point result:(NSPoint *)result;
@@ -17,6 +59,44 @@ static char PearsViewAutoresizingMaskKey;
 @end
 
 @implementation NSView
+
+- (void)pearsResizeSubviewsFromBounds:(NSRect)oldBounds toBounds:(NSRect)newBounds
+{
+    NSArray<NSView *> *children = self.subviews;
+    for (NSView *child in children) {
+        NSUInteger mask = child.autoresizingMask;
+        NSRect oldFrame = child->_frame;
+        NSRect newFrame = oldFrame;
+        distribute_axis(oldBounds.origin.x, oldBounds.size.width,
+                        newBounds.size.width,
+                        oldFrame.origin.x, oldFrame.size.width,
+                        (mask & NSViewMinXMargin) != 0,
+                        (mask & NSViewWidthSizable) != 0,
+                        (mask & NSViewMaxXMargin) != 0,
+                        &newFrame.origin.x, &newFrame.size.width);
+        distribute_axis(oldBounds.origin.y, oldBounds.size.height,
+                        newBounds.size.height,
+                        oldFrame.origin.y, oldFrame.size.height,
+                        (mask & NSViewMinYMargin) != 0,
+                        (mask & NSViewHeightSizable) != 0,
+                        (mask & NSViewMaxYMargin) != 0,
+                        &newFrame.origin.y, &newFrame.size.height);
+        if (oldFrame.origin.x == newFrame.origin.x &&
+            oldFrame.origin.y == newFrame.origin.y &&
+            oldFrame.size.width == newFrame.size.width &&
+            oldFrame.size.height == newFrame.size.height)
+            continue;
+        NSRect oldChildBounds = child->_bounds;
+        child->_frame = newFrame;
+        if (child->_bounds.size.width == oldFrame.size.width)
+            child->_bounds.size.width = newFrame.size.width;
+        if (child->_bounds.size.height == oldFrame.size.height)
+            child->_bounds.size.height = newFrame.size.height;
+        if (oldChildBounds.size.width != child->_bounds.size.width ||
+            oldChildBounds.size.height != child->_bounds.size.height)
+            [child pearsResizeSubviewsFromBounds:oldChildBounds toBounds:child->_bounds];
+    }
+}
 
 - (instancetype)init
 {
@@ -44,7 +124,11 @@ static char PearsViewAutoresizingMaskKey;
     if (_bounds.origin.x == bounds.origin.x && _bounds.origin.y == bounds.origin.y &&
         _bounds.size.width == bounds.size.width && _bounds.size.height == bounds.size.height)
         return;
+    NSRect oldBounds = _bounds;
     _bounds = bounds;
+    if (oldBounds.size.width != bounds.size.width ||
+        oldBounds.size.height != bounds.size.height)
+        [self pearsResizeSubviewsFromBounds:oldBounds toBounds:bounds];
     [self setNeedsDisplay:YES];
 }
 - (void)setBoundsOrigin:(NSPoint)origin
@@ -71,6 +155,7 @@ static char PearsViewAutoresizingMaskKey;
         frame.size.width < 0.0 || frame.size.height < 0.0)
         return;
     NSRect oldFrame = _frame;
+    NSRect oldBounds = _bounds;
     if (oldFrame.origin.x == frame.origin.x && oldFrame.origin.y == frame.origin.y &&
         oldFrame.size.width == frame.size.width && oldFrame.size.height == frame.size.height)
         return;
@@ -79,6 +164,9 @@ static char PearsViewAutoresizingMaskKey;
         _bounds.size.width = frame.size.width;
     if (_bounds.size.height == oldFrame.size.height)
         _bounds.size.height = frame.size.height;
+    if (oldBounds.size.width != _bounds.size.width ||
+        oldBounds.size.height != _bounds.size.height)
+        [self pearsResizeSubviewsFromBounds:oldBounds toBounds:_bounds];
     // The window renderer repaints the full content tree, clearing the old
     // frame before drawing the view at its new geometry.
     [self setNeedsDisplay:YES];
@@ -260,7 +348,6 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
 }
 - (void)setAutoresizingMask:(NSUInteger)mask
 {
-    // TODO: Apply the stored mask when the superview's bounds change.
     objc_setAssociatedObject(self, &PearsViewAutoresizingMaskKey, @(mask),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
@@ -309,7 +396,7 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     [view removeFromSuperview];
     if (_subviews == nil)
         _subviews = [NSMutableArray new];
-    [_subviews addObject:view];
+    [(NSMutableArray<NSView *> *)_subviews addObject:view];
     view->_superview = self;
     view.nextResponder = self;
     [self setNeedsDisplay:YES];
@@ -326,7 +413,7 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     if (self.nextResponder == parent)
         self.nextResponder = nil;
     _superview = nil;
-    [parent->_subviews removeObjectIdenticalTo:self];
+    [(NSMutableArray<NSView *> *)parent->_subviews removeObjectIdenticalTo:self];
     [parent setNeedsDisplay:YES];
 }
 

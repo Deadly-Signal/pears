@@ -60,6 +60,19 @@ int pears_window_move(PearsWindow *window, double x, double y)
                                         (int)x, (int)y);
 }
 
+int pears_window_set_frame(PearsWindow *window, PearsWindowRect rect)
+{
+    if (!window || !window->window || !window->backend || !window->backend->set_frame ||
+        !isfinite(rect.x) || !isfinite(rect.y) || !isfinite(rect.width) ||
+        !isfinite(rect.height) || rect.x < INT_MIN || rect.x > INT_MAX ||
+        rect.y < INT_MIN || rect.y > INT_MAX || rect.width <= 0 || rect.width > INT_MAX ||
+        rect.height <= 0 || rect.height > INT_MAX || trunc(rect.x) != rect.x ||
+        trunc(rect.y) != rect.y || trunc(rect.width) != rect.width ||
+        trunc(rect.height) != rect.height)
+        return -1;
+    return window->backend->set_frame(window->connection, window->window, rect);
+}
+
 int pears_window_destroy(PearsWindow *window)
 {
     if (!window || !window->window || !window->backend)

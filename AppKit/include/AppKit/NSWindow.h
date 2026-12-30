@@ -7,44 +7,108 @@
 @class NSView;
 @class NSEvent;
 @class NSString;
+@class NSColor;
+@class NSImage;
+@class NSToolbar;
+@class NSMutableDictionary;
+@class NSWindowAuxiliary;
+@class _NSTrackingAreaManager;
+@class NSMutableSet;
+@class NSScreen;
+@class CAContext;
+@class CALayer;
+@class NSArray;
+@class NSKVOForwarder;
+@class _NSWMWindowTilingStateController;
+@class NSHostedViewScene;
 typedef unsigned long NSWindowStyleMask;
 typedef unsigned long NSBackingStoreType;
 
-// A provisional, undecorated window slice; not yet Tahoe ABI complete.
+// Partial implementation with Tahoe's measured NSWindow instance layout.
 @interface NSWindow : NSResponder {
 @private
-    struct {
-        void *backend;
-        int connection;
-        uint32_t window;
-        int visible;
-    } _window;
-    struct {
-        void *connection;
-        uint32_t held_window;
-        int held_buttons;
-    } _transport;
-    struct {
-        const void *ops;
-        void *context;
-        int connection;
-        uint32_t window;
-        void *surface;
-        void *buffer;
-        int bound;
-    } _surface;
-    uint64_t _eventToken;
-    NSView *_contentView;
     __weak NSResponder *_firstResponder;
-    BOOL _changingFirstResponder;
-    BOOL _displaying;
-    BOOL _closePending;
-    double _screenHeight;
+    int _level;
+    NSColor *_backgroundColor;
+    unsigned int _flushDisabled:1;
+    unsigned int _ignoreResignEvent:1;
+    NSImage *_miniIcon;
+    NSSize *_sizeLimits;
+    NSString *_frameSaveName;
+    NSToolbar *_toolbar;
+    id _defaultButtonCell;
+    NSView *_initialFirstResponderX;
+    NSMutableDictionary *_windowLayoutsByScreenLayout;
+    NSMutableDictionary *_lastUserWindowLayoutsByScreenUUID;
+    unsigned long long _moveGenerationForScreenLayout;
+    unsigned long long _resizeGenerationForScreenLayout;
+    unsigned long long _saveWindowLayoutSuspensionCount;
+    unsigned int _autoPositionMask;
+    signed char _didSetAutoPositionMask;
+    NSView *_overlaidSidebar;
+    NSView *_overlaidInspector;
+    long long _windowNum;
+    _NSTrackingAreaManager *_trackingAreaManager;
+    NSEvent *_lastWindowMovedEvent;
+    NSView *_contentView;
+    id _delegate;
+    unsigned char _styleMask;
+    struct __wFlags {
+        unsigned int backing:2; unsigned int visible:1; unsigned int isMainWindow:1;
+        unsigned int isKeyWindow:1; unsigned int hidesOnDeactivate:1;
+        unsigned int dontFreeWhenClosed:1; unsigned int oneShot:1; unsigned int deferred:1;
+        unsigned int unused0:3; unsigned int docEdited:1; unsigned int staticDepthLimit:1;
+        unsigned int worksWhenModal:1; unsigned int limitedBecomeKey:1; unsigned int needsFlush:1;
+        unsigned int viewsNeedDisplay:1; unsigned int ignoredFirstMouse:1;
+        unsigned int repostedFirstMouse:1; unsigned int hasPendingMiniaturize:1;
+        unsigned int tempHidden:1; unsigned int floatingPanel:1;
+        unsigned int wantsToBeOnMainScreen:1; unsigned int needsBuildLayerTree:1;
+        unsigned int deferCanDraw:1; unsigned int titleIsRepresentedFilename:1;
+        unsigned int excludedFromWindowsMenu:1; unsigned int depthLimit:4;
+        unsigned int delegateReturnsValidRequestor:1; unsigned int lmouseupPending:1;
+        unsigned int rmouseupPending:1; unsigned int hasColorSensitiveUI:1;
+        unsigned int wantsToRegDragTypes:1; unsigned int needsSyncDeminiaturize:1;
+        unsigned int avoidsActivation:1; unsigned int frameSavedUsingTitle:1;
+        unsigned int didRegDragTypes:1; unsigned int delayedOneShot:1;
+        unsigned int postedNeedsDisplayNote:1; unsigned int unused2:1;
+        unsigned int initialFirstResponderTempSet:1; unsigned int autodisplay:1;
+        unsigned int tossedFirstEvent:1; unsigned int unused6:1;
+        unsigned int autolayoutEngagedSomewhere:1; unsigned int hasRegisteredBackdropViews:1;
+        unsigned int unused3:1; unsigned int keyViewSelectionDirection:2;
+        unsigned int defaultButtonCellKETemporarilyDisabled:1;
+        unsigned int defaultButtonCellKEDisabled:1; unsigned int menuHasBeenSet:1;
+        unsigned int unused7:1; unsigned int showingModalFrame:1; unsigned int unused4:1;
+        unsigned int makingFirstResponderForMouseDown:1; unsigned int needsZoom:1;
+        unsigned int sentWindowNeedsDisplayMsg:1; unsigned int wasModalAtSometime:1;
+        unsigned int unused8:1;
+    } _wFlags;
+    NSWindowAuxiliary *_auxiliaryStorage;
     NSRect _frame;
-    NSString *_title;
-    __weak NSView *_mouseDownViews[32];
-    // TODO: Replace local window state with Tahoe field-by-field layout.
-    unsigned char _abiTailPadding[0x40];
+    NSView *_lastLeftHit;
+    NSView *_lastRightHit;
+    id _fieldEditor;
+    NSView *_borderView;
+    NSMutableSet *_dragTypes;
+    int _winEventMask;
+    unsigned long long _currentZoomState;
+    unsigned long long _previousZoomState;
+    long long _previousScreenNumber;
+    NSRect _previousFrameForScreenChange;
+    NSRect _frameAtStartMove;
+    NSPoint _cursorLocationAtStartMove;
+    NSScreen *_screenAtStartMove;
+    signed char _didStartMove;
+    signed char _hidesTitlebarWhenShared;
+    CAContext *_contentContext;
+    CALayer *_contentLayer;
+    NSArray *_previewRepresentableActivityItems;
+    NSKVOForwarder *_KVOForwarder;
+    _NSWMWindowTilingStateController *_tilingStateController;
+    long long _orderFrontAnimationType;
+    long long _orderOutAnimationType;
+    double _effectiveCornerRadius;
+    NSHostedViewScene *_hostedViewScene;
+    signed char _dontPassResponderSearchBackToApp;
 }
 - (instancetype)initWithContentRect:(NSRect)rect
                           styleMask:(NSWindowStyleMask)style
@@ -56,6 +120,8 @@ typedef unsigned long NSBackingStoreType;
 @property (nonatomic, readonly) NSRect frame;
 @property (nonatomic, readonly) NSResponder *firstResponder;
 - (void)setFrameOrigin:(NSPoint)origin;
+- (void)setFrame:(NSRect)frame display:(BOOL)display;
+- (void)setContentSize:(NSSize)size;
 - (NSPoint)convertPointToScreen:(NSPoint)point;
 - (NSPoint)convertPointFromScreen:(NSPoint)point;
 - (NSRect)convertRectToScreen:(NSRect)rect;

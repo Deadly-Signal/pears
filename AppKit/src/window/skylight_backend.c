@@ -32,8 +32,10 @@ static int release_window(int connection, uint32_t id)
 const PearsWindowBackend *pears_skylight_backend(void)
 {
     static const PearsWindowBackend backend = {
-        SLSMainConnectionID, new_region, release_region, new_window, order_window,
-        move_window, release_window
+        .connection = SLSMainConnectionID, .new_region = new_region,
+        .release_region = release_region, .new_window = new_window,
+        .order_window = order_window, .move_window = move_window,
+        .set_frame = NULL, .release_window = release_window
     };
     return &backend;
 }

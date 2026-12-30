@@ -33,6 +33,20 @@ protocol list. List entries, not unique selectors, are counted: categories can
 contribute duplicates or alternate signatures. Superclass inheritance is not
 flattened, and this does not include exported C symbols or inherited methods.
 
+Compare every unique local signature in those classes with the cache report:
+
+```sh
+cargo run --release --manifest-path tools/appkit-abi/Cargo.toml --bin compare-inventory -- \
+  temp/first-window/first-window-abi.json temp/abi-pass-next-window-final-raw/pear-raw.json
+```
+
+The command emits machine-readable JSON. Add `--format=summary` for a concise
+count report or `--format=both` for both. Reference-only signatures retain
+their supplying image paths and split into Tahoe AppKit, known external,
+mixed-source, and unknown provenance. External reference contributions are
+not counted as missing local AppKit runtime implementations. The local
+`source` field retains its class/category owner from `raw-methods`.
+
 ## Observations
 
 The previous 50-selector raw comparison against repository build
@@ -57,6 +71,17 @@ requires a class-list section.
 | NSColor | NSObject | 8 | 0 | 218 / 705 |
 | NSControl | NSView | 593 | 14 | 291 / 14 |
 | NSEvent | NSObject | 184 | 15 | 234 / 73 |
+
+The 25G229 x86-64h reference lays out `NSEvent` as 15 ivars with a 0xb8
+instance extent: `_location` (0x08, 0x10), `_modifierFlags` (0x18, 0x04),
+weak `_window` (0x20, 0x08), `_windowNumber` (0x28, 0x08), `_data` (0x30,
+0x38), `_eventRef` (0x68), `_type` (0x70), `_timestamp` (0x78), `_viewRoot`
+(0x80), `_context` (0x88), `_cgEventRef` (0x90), `_touches` (0x98),
+`_touchContextId` (0xa0), `_touchDevice` (0xa8), and
+`_previousCoalescedTouches` (0xb0), with pointer/integer/double fields 8 bytes.
+Evidence: `ipsw class-dump temp/dyld-local/dyld_shared_cache_x86_64h AppKit
+--class NSEvent --re -V`; Rizin at `0x7ff806f1dfd3` confirms `window` loads
+the weak slot at `self+0x20` and consults `_windowNumber` at `self+0x28`.
 | NSGraphicsContext | NSObject | 8 | 0 | 26 / 20 |
 | NSImage | NSObject | 156 | 12 | 566 / 417 |
 | NSMenu | NSObject | 56 | 6 | 783 / 89 |
@@ -557,21 +582,26 @@ comparisons do not establish runtime binding or desktop compatibility.
 Delegate-driven row creation, real matrices/views, navigation, drawing,
 autosave, and complete Tahoe path-selection behavior remain unimplemented.
 
-### NSWindow subclass boundary reserve
+### NSWindow instance layout
 
-The exact artifact
-`AppKit/build/abi-pass-nssavepanel/AppKit.framework/Versions/C/AppKit` has
-SHA-256 `50db653b372485fc590f67e1673bde2feee294a7b054b9dfe80138ac70185b0b`.
-Tahoe's `NSWindow` last declared field begins at `0x200`, so its rounded
-instance extent is `0x208`; the repository's local server-backed fields
-previously ended at `0x1c8`. A 64-byte tail reserve now extends the local
-class to `0x208`. `ipsw` confirms the new reserve starts at `0x1c8`, and
-Rizin inspection covered Tahoe and repository `initWithContentRect:styleMask:backing:defer:`.
-The exact-artifact first-window comparison remains 101/101, host window tests
-pass, and Finder classification is still 69 direct, 8 reexported, and 2
-missing. This aligns only the superclass extent: existing `NSWindow` ivar
-names and internal offsets remain different from Tahoe, and no subclass
-behavior or guest runtime has been validated.
+The build artifact
+`AppKit/build/abi-pass-active-nswindow-layout/AppKit.framework/Versions/C/AppKit`
+has SHA-256 `9a2db30e2b83417f64f2c6de34bd408249bd7eee673825ae69702d5a258cd6c9`.
+`ipsw class-dump` against that exact binary matches the Tahoe reference on all
+54 declared ivars: names, encodings/types, sizes and offsets match entry for
+entry. The first responder starts at `0x20`, the content view at `0xc8`, the
+window flags at `0xdc`, and `_frame` at `0xf0`; the final
+`_dontPassResponderSearchBackToApp` byte is at `0x200`, ending at `0x201`
+(513 bytes from instance offset zero). The Tahoe cache used for the reference
+was `temp/dyld-local/dyld_shared_cache_x86_64h`
+(SHA-256 `9683fb41ee1890a0b57abe1d3c15ed1fd54a983e13f7d48f5031457e6906b8b3`);
+Rizin used `temp/extracted/AppKit`
+(SHA-256 `398ca14c0d75f8f67709cc60a66d0a8d5ffe606e7d43bce6d453e334bbda3646`).
+Pear-specific window, transport, surface, title, tracking and display state
+now lives in an associated `PearsNSWindowState`, while native `_frame`,
+`_contentView` and `_firstResponder` use their measured Tahoe fields. NSPanel
+inherits the corrected base extent. This is static layout evidence; it does
+not establish runtime compatibility for the rest of NSWindow's API.
 
 ### NSSavePanel and NSOpenPanel state
 
@@ -1040,7 +1070,7 @@ and full-image draws. Only the first image frame is loaded; vector/EPS,
 animation, and live visual orientation have not been validated. No guest-render
 test was run.
 
-### Current exact repository artifact (2026-12-30)
+### Previous exact repository artifact (2026-12-30)
 
 The latest full PureDarwin cross-build is
 `AppKit/build/abi-pass-next-window-final/AppKit.framework/Versions/C/AppKit`,
@@ -1069,3 +1099,78 @@ keyboard-layout translation for menu equivalents, text editing and multiline
 layout, button styles and vertical image placement, automatic autoresizing,
 scroll gestures/momentum, live WindowServer resize, display scheduling, and
 desktop runtime acceptance.
+
+### Previous exact class-layout audit (superseded 2026-12-30)
+
+`tools/appkit-abi` now reads local x86-64 Objective-C class RO records and
+reports class instance extents plus each declared ivar's name, offset, size,
+and type encoding alongside the selected method comparison. The exact target
+for this audit is
+`AppKit/build/abi-pass-active-nswindow-layout/AppKit.framework/Versions/C/AppKit`,
+SHA-256 `9a2db30e2b83417f64f2c6de34bd408249bd7eee673825ae69702d5a258cd6c9`.
+Its comparison in `temp/abi-pass-nswindow-layout-comparison.json` reports
+180/180 selected method encodings, 8/19 full class-layout matches, and 16/19
+classes with matching memory layout (instance size, ivar names, offsets, and
+sizes). No target superclass binds remain unresolved. The `NSWindow` 54-ivar layout and inherited `NSPanel` extent now match
+the Tahoe cache exactly. `NSView` and `NSScrollView` still have memory-layout
+mismatches; other classes with matching memory layout have some differing
+ivar type encodings. This is static evidence for the named artifact, not a
+claim that the layout gaps are resolved in the current source tree.
+
+The full unique-signature comparison for that same target in
+`temp/abi-pass-nswindow-layout-inventory-comparison.json` finds 313 exact
+method signatures and 29 local-only signatures. Of the reference-only
+signatures, 8,260 are attributed to Tahoe AppKit, 3,576 to other image paths,
+14 to both AppKit and external images, and 325 have unknown source provenance.
+These categories keep reexported/external declarations separate from methods
+absent in the local AppKit image. The original seven-class first-window slice
+has the following local coverage in this artifact:
+
+| Class | Local unique | Tahoe unique | Exact | Local only | Tahoe AppKit only |
+|---|---:|---:|---:|---:|---:|
+| NSApplication | 10 | 948 | 9 | 1 | 794 |
+| NSResponder | 22 | 486 | 20 | 2 | 449 |
+| NSWindow | 26 | 2,498 | 23 | 3 | 2,182 |
+| NSView | 34 | 2,478 | 30 | 4 | 1,392 |
+| NSEvent | 14 | 306 | 10 | 4 | 185 |
+| NSGraphicsContext | 4 | 46 | 3 | 1 | 39 |
+| NSColor | 26 | 890 | 26 | 0 | 266 |
+
+The method inventory deduplicates exact `(side, selector, type encoding)`
+signatures and preserves class/category ownership and reference image paths.
+It does not treat external-only signatures as implementations in this AppKit
+image or as verified desktop runtime bindings.
+
+### Current ABI and desktop snapshot (2026-12-30)
+
+The current cross-built framework is
+`AppKit/build/abi-pass-current-layout/AppKit.framework/Versions/C/AppKit`,
+SHA-256 `0b32a916b5e7a08d78f57c5dbb53942e851e71f8c351909c2f43c06f02f25528`.
+It is built from the current repository sources with the PureDarwin 26.5 SDK
+and the cached Tahoe 26.7 UIFoundation reexport input. The version warning
+remains a local build caveat; no guest runtime claim is made.
+
+The exact Tahoe comparison was regenerated from
+`temp/dyld-local/dyld_shared_cache_x86_64h` and
+`temp/extracted/AppKit` into
+`temp/abi-pass-current-layout-verified-raw/`. All 180 selected method
+encodings match. Of 19 compared classes, 12 match instance size, superclass,
+ivar names, offsets, sizes, alignments, and type encodings; 18 match the
+memory layout fields. `NSEvent`, `NSClipView`, and `NSScrollView` now match
+their complete declared layouts. `NSScreen` is the sole memory-layout
+mismatch: its `_state` extent and offset match, but the target field alignment
+is 0 while Tahoe's opaque field alignment is 3. `NSImage`, `NSMenu`,
+`NSMenuItem`, `NSTextField`, and `NSViewController` have matching memory
+layouts but remaining ivar type-encoding differences.
+
+The all-method inventory for this exact target is
+`temp/abi-pass-current-layout-verified-inventory.json`: 313 exact unique
+signatures and 28 target-only signatures; Tahoe has 8,260 AppKit-only, 3,576
+external-only, 14 mixed-provenance, and 325 unknown-provenance reference-only
+signatures. The desktop import classification was refreshed against this same
+binary at `temp/abi-pass-current-layout-verified-desktop.tsv`; its provenance
+sidecar binds the target SHA above. Finder has 79 names overlapping staged
+AppKit exports: 71 direct, 8 through the inspected UIFoundation reexport, and
+0 absent from the repository framework closure. Dock has no direct-name
+overlap. These export-name results do not prove runtime symbol binding or
+desktop behavior.

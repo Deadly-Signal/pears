@@ -40,6 +40,7 @@ typedef struct {
     uint32_t window;
     void *surface;
     void *buffer;
+    void *retired_buffer;
     int bound;
 } PearsSurface;
 
@@ -47,6 +48,9 @@ typedef struct {
 int pears_surface_create(PearsSurface *surface, const PearsTransportOps *ops, void *context,
                          int connection, uint32_t window, unsigned width, unsigned height);
 int pears_surface_flush(PearsSurface *surface);
+// Allocate and bind a replacement backing before releasing the current buffer.
+// On allocation/bind failure the original backing remains usable.
+int pears_surface_resize(PearsSurface *surface, unsigned width, unsigned height);
 int pears_surface_destroy(PearsSurface *surface);
 int pears_transport_set_key(const PearsTransportOps *ops, void *context, int connection,
                             uint32_t window);

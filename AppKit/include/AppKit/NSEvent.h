@@ -4,6 +4,13 @@
 #import <Foundation/NSGeometry.h>
 
 @class NSWindow;
+@class NSDictionary;
+@class NSGraphicsContext;
+@class NSSet;
+@class NSTouchDevice;
+@class NSString;
+@protocol NSViewRoot;
+struct __CGEvent;
 
 typedef NS_ENUM(NSUInteger, NSEventType) {
     NSEventTypeKeyDown = 10,
@@ -36,8 +43,73 @@ enum {
     NSEventModifierFlagFunction = 1UL << 23,
 };
 
-// Provisional key, pointer, and scroll subset supplied by the pearOS server.
+// Tahoe 26 x86-64h instance storage. PearOS-only transport state is associated
+// out of line so this declared object extent remains 0xb8 bytes.
 @interface NSEvent : NSObject
+{
+@protected
+    NSPoint _location;                 // 0x08, 0x10
+    unsigned int _modifierFlags;       // 0x18, 0x04
+    __weak NSWindow *_window;          // 0x20, 0x08
+    long long _windowNumber;           // 0x28, 0x08
+    union {                            // 0x30, 0x38
+        struct {
+            int eventNumber;
+            int clickCount;
+            float pressure;
+            double deltaX;
+            double deltaY;
+            int subtype;
+            short buttonNumber;
+            short reserved1;
+            int reserved2[3];
+        } mouse;
+        struct {
+            NSString *keys;
+            NSString *unmodKeys;
+            unsigned short keyCode;
+            signed char isARepeat;
+            int eventFlags;
+            int reserved[5];
+        } key;
+        struct {
+            int eventNumber;
+            long long trackingNumber;
+            void *userData;
+            int reserved[6];
+        } tracking;
+        struct {
+            double deltaX;
+            double deltaY;
+            double deltaZ;
+            short subtype;
+            short reserved1;
+            int reserved2[6];
+        } scrollWheel;
+        struct { double deltaX, deltaY, deltaZ; int reserved[7]; } axisGesture;
+        struct {
+            short subtype;
+            signed char gestureEnded;
+            signed char reserved;
+            int value;
+            float percentage;
+            int reserved2[7];
+        } miscGesture;
+        struct { int subtype; long long data1, data2; int reserved[6]; } misc;
+        int tabletPointData[14];
+        int tabletProximityData[14];
+    } _data;
+    void *_eventRef;                   // 0x68, 0x08
+    unsigned long long _type;          // 0x70, 0x08
+    double _timestamp;                 // 0x78, 0x08
+    id<NSViewRoot> _viewRoot;          // 0x80, 0x08
+    NSGraphicsContext *_context;       // 0x88, 0x08
+    struct __CGEvent *_cgEventRef;     // 0x90, 0x08
+    NSSet *_touches;                   // 0x98, 0x08
+    long long _touchContextId;         // 0xa0, 0x08
+    NSTouchDevice *_touchDevice;       // 0xa8, 0x08
+    NSDictionary *_previousCoalescedTouches; // 0xb0, 0x08
+}
 @property (nonatomic, readonly) NSEventType type;
 @property (nonatomic, readonly, weak) NSWindow *window;
 @property (nonatomic, readonly) unsigned short keyCode;

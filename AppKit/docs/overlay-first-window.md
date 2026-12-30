@@ -137,6 +137,15 @@ connection, queues events with a weak owning-window mapping, then dispatches
 the dequeued event. Masks match the low 64 event-type bits, and `dequeue:NO`
 peeks without removal. Run-loop mode is used only while waiting for events;
 modal/tracking-mode filtering and event classes above bit 63 are unsupported.
+Queue waits share an associated `NSCondition` with producers, so posted events
+wake a waiting dequeue and `stop:` broadcasts to the run loop. The native
+WindowServer poll remains capped at 10 ms to keep its source and run-loop work
+moving. Running-state reads and writes are synchronized. This is repository
+behavior; Tahoe's `stop:` at `0x7ff80763d672` also updates modal return and
+process-wide app-running state, which this slice does not implement. Tahoe's
+event dequeue entry at `0x7ff807a7890e` delegates into its event-routing
+implementation and tracks recursive dequeue state; it does not establish the
+repository queue's wake behavior.
 The focused fixture cross-compiles for ordering, masking, peeking, dequeue,
 and expired deadlines. The full fixture link and live dispatch remain pending.
 Queued `NSEvent` instances also retain their source-window association through
@@ -200,17 +209,35 @@ cross-linked in the final 2026-12-30 build. Wheel deltas route through
 `NSResponder` into `NSClipView`; gesture and momentum forwarding and live
 presentation remain absent.
 
-Window content-size mutation is still intentionally unavailable. Tahoe's
-cache `ipsw class-dump` locates `-[NSWindow setContentSize:]` at
-`0x7ff80701add2` with raw encoding `v32@0:8{CGSize=dd}16`; Rizin shows it computes and commits a new frame through
-additional window/frame handling. The staged pearOS `ws_client.h` exposes
-window create, move, order, and release, but no resize operation. Although the
-server-side `ws.h` declares `ws_resize_window`, that function is not a client
-protocol entry point. The current AppKit surface owns a mapped buffer with
-fixed dimensions, so merely changing `_frame` would desynchronize the server
-window, surface, and CoreGraphics bitmap. Add a shared-connection resize
-request and failure-safe buffer replacement to the WindowServer client before
-exposing `setContentSize:` or frame-size setters.
+Window resizing uses the shared `ws_conn` and `ws_win_set_frame` ShapeWindow
+request, then allocates and binds a replacement shared buffer before releasing
+the old one. If replacement fails, it restores the previous server frame and
+keeps the old backing. `setContentSize:` and `setFrame:display:` are wired to
+this path. Host fakes cover validation,
+buffer replacement and allocation failure; live WindowServer resize behavior
+has not been guest-tested. Static Tahoe evidence remains separate:
+`ipsw class-dump` reports `-[NSWindow setContentSize:]` at `0x7ff80701add2`
+with raw encoding `v32@0:8{CGSize=dd}16`; Rizin confirms the implementation
+performs additional frame handling. That reference does not establish
+repository runtime compatibility. The class dump used
+`temp/dyld-local/dyld_shared_cache_x86_64h`
+(SHA-256 `9683fb41ee1890a0b57abe1d3c15ed1fd54a983e13f7d48f5031457e6906b8b3`);
+Rizin used the extracted `temp/extracted/AppKit`
+(SHA-256 `398ca14c0d75f8f67709cc60a66d0a8d5ffe606e7d43bce6d453e334bbda3646`).
+
+The NSApplication declaration now matches Tahoe's 43 ivars, names, offsets,
+sizes, and type encodings, with a 332-byte instance size. Reference metadata
+comes from the cache inventory generated from
+`temp/dyld-local/dyld_shared_cache_x86_64h`; repository metadata comes from
+`raw-methods` reading the exact rebuilt
+`AppKit/build/responder/AppKit.framework/Versions/C/AppKit` (SHA-256
+`be9c61ed4f3e46a4bd0656776dc517c95176b147c8d8423f6fd922ccfd9706a3`). A
+normalized comparison of instance size and each ivar's name, offset, size,
+and type encoding is byte-for-byte equal. The event queue, window map, and
+wake condition remain associated out-of-line, so they add no instance ivars.
+Rizin inspection of Tahoe `-[NSApplication isRunning]` at `0x7ff806dd0b61`
+reads the `_running` short at ivar offset `0x118` (280), matching the
+repository declaration and use.
 
 The sibling SkyLight client keeps its `ws_conn` private
 (`third_party/pearOS-SkyLight/client/skylight.c`). The sibling

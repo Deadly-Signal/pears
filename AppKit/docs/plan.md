@@ -325,11 +325,10 @@ basic column bookkeeping. Its fixture cross-links, but no browser columns are
 populated from a delegate, and matrix lookup, row rendering, navigation,
 column reuse, and autosave behavior remain incomplete.
 
-The next layout correction adds a 64-byte tail reserve to `NSWindow`, bringing
-the local class extent from `0x1c8` to Tahoe's `0x208` subclass boundary.
-This makes future subclass offsets start at the expected base extent; the
-individual server-backed `NSWindow` ivars still do not match Tahoe's names or
-offsets, so this is not full window ABI compatibility.
+`NSWindow` now declares all 54 Tahoe ivars at matching names, types, sizes and
+offsets. Pear-specific server and drawing state is associated out of line.
+This aligns the measured base layout and NSPanel's inherited boundary; the
+remaining NSWindow API behavior is still partial.
 
 With the superclass storage declared in `NSWindow.h`, `NSSavePanel` now
 preserves all 29 Tahoe ivar names and offsets, and `NSOpenPanel` adds no

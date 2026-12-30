@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+// Tahoe gives this subclass its own _backgroundColor ivar. Temporarily use a
+// private spelling for the same superclass slot so Clang can model both.
+#define PEARS_NSView_BACKGROUND_COLOR_SHADOWED 1
 #import <AppKit/NSView.h>
+#undef PEARS_NSView_BACKGROUND_COLOR_SHADOWED
 #import <AppKit/NSColor.h>
 #import <Foundation/NSDictionary.h>
 

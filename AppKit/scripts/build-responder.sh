@@ -173,6 +173,9 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$cc" "${compile[@]}" -c "$root/tests/nsview_coordinates.m" -o "$out/nsview_coordinates.o"
 "$ld" "${link[@]}" "$out/nsview_coordinates.o" "$binary" \
     -o "$out/pears-view-coordinates"
+"$cc" "${compile[@]}" -c "$root/tests/nsview_autoresizing.m" -o "$out/nsview_autoresizing.o"
+"$ld" "${link[@]}" "$out/nsview_autoresizing.o" "$binary" \
+    -o "$out/pears-view-autoresizing"
 "$cc" "${compile[@]}" -c "$root/tests/nscolor.m" -o "$out/nscolor.o"
 "$ld" "${link[@]}" "$out/nscolor.o" "$binary" \
     -o "$out/pears-nscolor"

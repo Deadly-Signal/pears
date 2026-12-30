@@ -603,7 +603,14 @@
 - [x] Identify the repository NSWindow superclass extent gap
 - [x] Reserve 64 bytes to reach Tahoe's 0x208 NSWindow extent
 - [x] Rebuild all AppKit and first-window link fixtures
-- [x] Confirm the local NSWindow tail reserve begins at 0x1c8
+- [x] Replace the temporary NSWindow tail reserve with measured ivars
+- [x] Match all 54 NSWindow ivar names, types, sizes, offsets, and instance extent
+- [x] Dump Tahoe NSWindow ivar names, types, sizes, and offsets
+- [x] Move pear-specific NSWindow state to associated storage
+- [x] Declare Tahoe NSWindow ivars in measured order
+- [x] Compare all 54 local NSWindow entries to Tahoe
+- [x] Cross-build NSWindow layout with the supplied PureDarwin SDK
+- [x] Host-check resize transport after layout migration
 - [x] Disassemble Tahoe and repository NSWindow initializer with rizin
 - [x] Recheck 101 first-window encodings after extent adjustment
 - [x] Refresh exact-artifact Finder import classification
@@ -754,7 +761,7 @@
 - [x] Clamp clip scrolling to document geometry and report visible intersection
 - [x] Route scroll-wheel deltas into NSClipView bounds
 - [ ] Add NSClipView gesture and momentum forwarding
-- [ ] Add shared-connection WindowServer resize and buffer replacement
+- [x] Add shared-connection WindowServer resize and buffer replacement
 - [ ] Guest-run these fixtures after first-window desktop readiness
 - [x] Add `NSWindow orderOut:` visibility transition
 - [x] Redraw view trees after frame and hierarchy changes
@@ -763,7 +770,7 @@
 - [x] Audit desktop imports from export-trie names with binary provenance
 - [x] Compare 102 first-window encodings against the previous exact binary
 - [x] Record current ABI artifact identity and static results
-- [x] Update AppKit source LOC to 16,553
+- [x] Update AppKit source LOC to 17,280
 - [x] Add Tahoe NSButton alternate-title state without ABI ivars
 - [x] Add Tahoe NSButton alternate-image state without ABI ivars
 - [x] Add image-position state and horizontal drawing modes
@@ -791,6 +798,7 @@
 - [x] Cross-build scroll event and responder sources with warnings as errors
 - [x] Host-check scroll transport and event dispatch mapping
 - [x] Add associated NSApplication event queue storage
+- [x] Wake queued event waits on producer posts and application stop
 - [x] Implement Tahoe-shaped event posting and masked dequeue
 - [x] Pump the shared server event source through NSApplication's queue
 - [x] Add an NSApplication event queue fixture and build target
@@ -806,12 +814,38 @@
 - [x] Add inherited hidden-state query for nested views
 - [x] Skip hidden views during hit testing and drawing
 - [x] Store NSView autoresizing mask in associated state
+- [x] Distribute parent bounds-size changes across NSView flexible segments
+- [x] Add a focused NSView autoresizing-mask fixture
+- [x] Restore and statically verify the full Tahoe NSView ivar layout
 - [x] Cross-build the expanded NSView geometry and visibility fixture
 - [x] Track NSButton pointer press, drag-out, re-entry, and release
 - [x] Dispatch target/action only for enabled inside releases
 - [x] Highlight the pressed button while the pointer is inside
 - [x] Cover pointer cancel, re-entry, and disabled behavior
-- [x] Match all 178 selected raw encodings against the final built artifact
+- [x] Match all 180 selected raw encodings against the final built artifact
 - [x] Audit Finder and Dock imports against the same exact artifact
 - [x] Cross-link the complete framework and first-window fixture set
 - [ ] Run the full first-window acceptance suite in a guest
+- [x] Inspect Tahoe NSEvent ivars and weak-window access with ipsw and Rizin
+- [x] Match NSEvent's 15 ivars, field types, and 0xb8 instance extent
+- [x] Match NSEvent's complete Tahoe ivar type encodings
+- [x] Keep NSEvent transport-only precise-scroll state out of line
+- [x] Add a focused NSEvent layout check to the scroll-view fixture
+- [x] Cross-build the NSEvent ABI and scroll-view fixture
+- [x] Document exact Tahoe NSEvent offsets and evidence source
+- [x] Compare all local first-window method signatures with Tahoe schema 9
+- [x] Preserve AppKit and external method source-image provenance in comparison
+- [x] Add per-class JSON and concise summary output for full signature comparison
+- [x] Test exact, local-only, and separately classified reference-only signatures
+- [x] Extract local Objective-C class sizes and ivar records from Mach-O
+- [x] Compare target class layouts against Tahoe by name, offset, size, and type
+- [x] Report first-window class-layout mismatches separately from method encodings
+- [x] Preserve NSColor's Tahoe zero-ivar layout with associated component state
+- [x] Preserve NSGraphicsContext's Tahoe zero-ivar layout with associated context state
+- [x] Restore NSApplication's Tahoe instance size and 43 ivar entries
+- [x] Match NSClipView callback and helper ivar encodings
+- [x] Preserve the full 64-bit NSScrollView flag storage extent
+- [x] Refresh raw-method and desktop import reports against the same binary
+- [x] Record current framework SHA-256 and comparison artifact paths
+- [x] Match NSView and NSEvent class layouts exactly
+- [ ] Match remaining NSScreen, NSImage, NSMenu, and controller ivar encodings

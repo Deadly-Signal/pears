@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSScrollView.h>
 #import <AppKit/NSClipView.h>
+#import <objc/runtime.h>
 
 @interface NSEvent (PearsScrollFixture)
 - (instancetype)initPearsWithType:(NSEventType)type keyCode:(unsigned short)keyCode
@@ -11,6 +12,17 @@
 
 int main(void)
 {
+    Ivar locationIvar = class_getInstanceVariable([NSEvent class], "_location");
+    Ivar flagsIvar = class_getInstanceVariable([NSEvent class], "_modifierFlags");
+    Ivar windowIvar = class_getInstanceVariable([NSEvent class], "_window");
+    Ivar dataIvar = class_getInstanceVariable([NSEvent class], "_data");
+    Ivar finalIvar = class_getInstanceVariable([NSEvent class], "_previousCoalescedTouches");
+    if (locationIvar == NULL || flagsIvar == NULL || windowIvar == NULL ||
+        dataIvar == NULL || finalIvar == NULL || class_getInstanceSize([NSEvent class]) != 184 ||
+        ivar_getOffset(locationIvar) != 8 || ivar_getOffset(flagsIvar) != 24 ||
+        ivar_getOffset(windowIvar) != 32 || ivar_getOffset(dataIvar) != 48 ||
+        ivar_getOffset(finalIvar) != 176)
+        return 1;
     NSScrollView *scrollView = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, 240, 160)];
     NSView *document = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 480, 320)];
     scrollView.documentView = document;
