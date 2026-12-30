@@ -145,6 +145,14 @@ static NSValue *PearsModalSessionKey(NSModalSession session)
     return session == NULL ? nil : [NSValue valueWithPointer:session];
 }
 
+static NSWindow *PearsActiveSheetWindow(NSApplication *application)
+{
+    NSWindow *window = application.keyWindow;
+    while (window.attachedSheet != nil)
+        window = window.attachedSheet;
+    return window.isSheet ? window : nil;
+}
+
 @interface NSWindow (PearsApplicationWindowState)
 - (void)pearsSetKeyWindowFlag:(BOOL)key;
 - (void)pearsSetMainWindowFlag:(BOOL)main;
@@ -344,12 +352,15 @@ static NSValue *PearsModalSessionKey(NSModalSession session)
     [condition unlock];
     if (window == nil)
         window = event.window;
+    NSWindow *activeSheet = PearsActiveSheetWindow(self);
     if (event.type == NSEventTypeKeyDown || event.type == NSEventTypeKeyUp ||
         event.type == NSEventTypeFlagsChanged) {
-        NSWindow *keyWindow = self.keyWindow;
+        NSWindow *keyWindow = activeSheet ?: self.keyWindow;
         if (keyWindow != nil)
             window = keyWindow;
     }
+    if (activeSheet != nil && window != activeSheet)
+        return;
     NSWindow *modal = self.modalWindow;
     if (modal != nil && window != modal)
         return;

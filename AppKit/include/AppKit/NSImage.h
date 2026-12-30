@@ -59,6 +59,7 @@
 - (instancetype)initWithContentsOfFile:(NSString *)path;
 - (instancetype)initWithContentsOfURL:(NSURL *)url;
 - (instancetype)initWithCGImage:(CGImageRef)image size:(NSSize)size;
++ (instancetype)imageNamed:(NSString *)name;
 @property (nonatomic, readonly, copy) NSString *name;
 @property (nonatomic) NSSize size;
 @property (nonatomic, copy) NSColor *backgroundColor;

@@ -18,6 +18,7 @@ typedef struct {
     int delta_x, delta_y;
     int precise_scrolling;
     uint32_t modifier_flags;
+    int64_t tracking_number;
 } PearsTransportEvent;
 
 typedef struct {

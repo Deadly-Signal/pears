@@ -4,10 +4,12 @@
 #import <AppKit/NSStatusBar.h>
 #import <AppKit/NSStatusBarButton.h>
 #import <AppKit/NSWindow.h>
+#import <AppKit/NSScreen.h>
 #import <AppKit/NSMenu.h>
 #import <AppKit/NSMenuItem.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
+#include <math.h>
 
 @interface StatusItemActionTarget : NSObject
 @property (nonatomic) NSUInteger activationCount;
@@ -121,5 +123,26 @@ int main(void)
     nativeItem.target = nativeTarget;
     nativeItem.action = @selector(activate:);
     [nativeButton performClick:nil];
-    return nativeTarget.activationCount == 1 && nativeItem.button == nativeButton ? 0 : 13;
+    if (nativeTarget.activationCount != 1 || nativeItem.button != nativeButton)
+        return 13;
+
+    NSStatusItem *layoutItem = [statusBar statusItemWithLength:64.0];
+    Ivar windowSlot = class_getInstanceVariable([NSStatusItem class], "_fWindow");
+    NSWindow *statusWindow = windowSlot == NULL ? nil : object_getIvar(layoutItem, windowSlot);
+    NSScreen *screen = [NSScreen mainScreen];
+    if (layoutItem == nil || statusWindow == nil || screen == nil)
+        return 14;
+    NSRect screenFrame = screen.frame;
+    NSRect expectedBarFrame = NSMakeRect(NSMinX(screenFrame),
+        NSMaxY(screenFrame) - statusBar.thickness, NSWidth(screenFrame),
+        statusBar.thickness);
+    if (!NSEqualRects(statusWindow.frame, expectedBarFrame) ||
+        fabs(NSWidth(layoutItem.button.frame) - 64.0) > 0.01)
+        return 15;
+
+    layoutItem.length = 32.0;
+    if (fabs(NSWidth(layoutItem.button.frame) - 32.0) > 0.01)
+        return 16;
+    [statusBar removeStatusItem:layoutItem];
+    return 0;
 }

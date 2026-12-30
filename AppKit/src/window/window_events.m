@@ -5,6 +5,7 @@
 #include "ws_window_backend.h"
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSEvent.h>
+#import <AppKit/NSView.h>
 #import <AppKit/NSWindow.h>
 
 @interface NSApplication (PearsServerEventQueue)
@@ -22,6 +23,11 @@
 @end
 @interface NSWindow (PearsEventCoordinates)
 - (NSPoint)pearsLocationFromServer:(NSPoint)point;
+- (void)pearsPointerLeftWindow;
+@end
+@interface NSView (PearsWindowTrackingEvents)
+- (void)pearsDispatchTrackingEvent:(NSEvent *)event;
+- (void)pearsExitTrackingRects;
 @end
 
 static PearsEventRouter *router;
@@ -33,7 +39,21 @@ static void deliver(void *owner, const PearsRoutedEvent *event)
     if (event->type == 0)
         return;
     NSWindow *window = (__bridge NSWindow *)owner;
+    if (event->type == PEARS_EVENT_POINTER_LEFT_WINDOW) {
+        [window pearsPointerLeftWindow];
+        [window.contentView pearsExitTrackingRects];
+        return;
+    }
     NSPoint location = [window pearsLocationFromServer:NSMakePoint(event->x, event->y)];
+    if (event->type == NSEventTypeMouseEntered || event->type == NSEventTypeMouseExited) {
+        NSEvent *trackingEvent = [NSEvent enterExitEventWithType:(NSEventType)event->type
+            location:location modifierFlags:(NSEventModifierFlags)event->modifier_flags
+            timestamp:0.0 windowNumber:0 context:nil eventNumber:event->tracking_number
+            trackingNumber:event->tracking_number userData:NULL];
+        [trackingEvent pearsSetWindow:window];
+        [window.contentView pearsDispatchTrackingEvent:trackingEvent];
+        return;
+    }
     NSEvent *nativeEvent = [[NSEvent alloc] initPearsWithType:(NSEventType)event->type
         keyCode:event->key_code location:location button:event->button
         deltaX:event->delta_x deltaY:event->delta_y
@@ -78,7 +98,19 @@ int pears_window_poll_event(void)
             .key_code = event.key_code, .x = event.x, .y = event.y,
             .button = event.button, .delta_x = event.delta_x,
             .delta_y = event.delta_y, .precise_scrolling = event.precise_scrolling,
-            .modifier_flags = event.modifier_flags};
+            .modifier_flags = event.modifier_flags,
+            .tracking_number = event.tracking_number,
+            .pointer_event = event.type == NSEventTypeMouseMoved ||
+                event.type == NSEventTypeLeftMouseDown ||
+                event.type == NSEventTypeLeftMouseUp ||
+                event.type == NSEventTypeLeftMouseDragged ||
+                event.type == NSEventTypeRightMouseDown ||
+                event.type == NSEventTypeRightMouseUp ||
+                event.type == NSEventTypeRightMouseDragged ||
+                event.type == NSEventTypeOtherMouseDown ||
+                event.type == NSEventTypeOtherMouseUp ||
+                event.type == NSEventTypeOtherMouseDragged ||
+                event.type == NSEventTypeScrollWheel};
         (void)pears_event_router_route(router, &routed);
     }
     return result;

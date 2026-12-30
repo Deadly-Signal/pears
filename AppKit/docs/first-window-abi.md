@@ -1197,6 +1197,9 @@ not been compared under a guest runtime.
 `NSWindow.close` now ends attached sheets with the stopped response before
 tearing down the parent. Closing a sheet clears its parent's attachment and
 calls its completion once. A closing parent rejects new sheet attachments.
+NSApplication routes key events to the active sheet and blocks pointer events
+targeted at the covered parent while that sheet is key. The application event
+fixture includes both routes.
 Tahoe reference evidence is from the same cache and extracted AppKit
 hashes above: `ipsw class-dump` confirms the sheet API, and Rizin inspected
 `beginSheet:completionHandler:` at `0x7ff807094ad6` and
@@ -1204,6 +1207,16 @@ hashes above: `ipsw class-dump` confirms the sheet API, and Rizin inspected
 parent-close and reattachment-rejection cases; it awaits a complete SDK build.
 `NSWindow.close` itself is present at `0x7ff8070afc4f` in the same extracted
 artifact; Tahoe forwards it into its close implementation.
+
+For the active-sheet routing audit, `ipsw class-dump` printed
+`NSApplication sendEvent:` at `0x7ff806d9c052`, but `ipsw dyld a2s` resolves
+that address to `-[NSApplication setDelegate:]`, and Rizin disassembles the
+same address as that setter. The address association is therefore rejected as
+unreliable and is not used as behavioral evidence. `ipsw` independently
+identifies `-[NSWindow isSheet]` at `0x7ff806defca9`; Rizin confirms it reads
+the sheet bit from `_styleMask`. This supports the sheet predicate only, not
+the event-routing behavior, which remains fixture-source evidence pending a
+valid build.
 
 ### Tracking-rectangle event path
 
@@ -1218,7 +1231,8 @@ window with no later event still needs a server-side exit notification. The
 fixture is source evidence until a complete SDK build runs it.
 
 The selector manifest now includes the new sheet, modal-session, box drawing,
-path-control drag, and tracking APIs. Their signatures were checked against
+path-control drag, tracking, title-font, named-image, and window-toolbar APIs.
+Their signatures were checked against
 the cached schema at
 `temp/abi-pass-post-df2c5fe-final-raw/tahoe/appkit-schema9.jsonl`, which is
 bound to the same Tahoe cache and extracted AppKit hashes above. This checks
@@ -1227,3 +1241,16 @@ built for an exact raw comparison.
 All explicit `types` values in the current selector manifest were checked
 against the cached schema9 inventory at that path; this validates each
 reference-side declaration and does not compare the unbuilt repository source.
+
+### NSBox title rendering
+
+NSBox title widths now come from CoreText line metrics instead of a fixed
+characters-times-seven estimate. `drawRect:` draws the title clipped to
+`titleRect`, using the system font at the optional title font's point size;
+the NSBox title font property and state remain out of line so Tahoe's inherited
+ivar layout is unchanged. The focused fixture checks that a longer heading
+gets a wider measured title gap. Tahoe evidence: the cache and extracted
+AppKit hashes above; `ipsw class-dump` reports the `titleFont`, `titleRect`,
+and `setTitle:` surface, and Rizin disassembly of `setTitle:` at
+`0x7ff807e4d7e8` shows the title-cell update path. This is static guidance;
+the focused fixture has not run against a complete SDK or guest.

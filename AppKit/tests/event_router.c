@@ -9,6 +9,7 @@ typedef struct {
     uint64_t remove_token;
     int calls;
     uint32_t last_window;
+    unsigned long last_type;
     int remove_on_call;
     int destroy_on_call;
 } Receiver;
@@ -18,6 +19,7 @@ static void receive(void *context, const PearsRoutedEvent *event)
     Receiver *receiver = context;
     receiver->calls++;
     receiver->last_window = event->window;
+    receiver->last_type = event->type;
     if (receiver->remove_on_call) {
         receiver->remove_on_call = 0;
         assert(pears_event_router_remove(receiver->router,
@@ -64,6 +66,54 @@ int main(void)
     assert(pears_event_router_route(router, &(PearsRoutedEvent){.window = 12}) == 0);
     assert(!pears_event_router_add(router, 1, NULL, NULL));
     pears_event_router_destroy(router);
+
+    // Crossing to another registered window synthesizes a leave for the
+    // previous window before routing the new pointer event.
+    router = pears_event_router_create();
+    assert(router);
+    Receiver left = {.router = router};
+    Receiver entered = {.router = router};
+    assert(pears_event_router_add(router, 30, receive, &left));
+    assert(pears_event_router_add(router, 31, receive, &entered));
+    PearsRoutedEvent pointer = {.window = 30, .type = 5, .pointer_event = 1};
+    assert(pears_event_router_route(router, &pointer) == 1);
+    pointer.window = 31;
+    assert(pears_event_router_route(router, &pointer) == 2);
+    assert(left.calls == 2 && left.last_window == 30 &&
+           left.last_type == PEARS_EVENT_POINTER_LEFT_WINDOW);
+    assert(entered.calls == 1 && entered.last_window == 31 && entered.last_type == 5);
+    pears_event_router_destroy(router);
+
+    router = pears_event_router_create();
+    assert(router);
+    Receiver removing = {.router = router};
+    Receiver removed = {.router = router};
+    Receiver destination = {.router = router};
+    assert(pears_event_router_add(router, 40, receive, &removing));
+    uint64_t removed_token = pears_event_router_add(router, 40, receive, &removed);
+    assert(removed_token);
+    assert(pears_event_router_add(router, 41, receive, &destination));
+    pointer = (PearsRoutedEvent){.window = 40, .type = 5, .pointer_event = 1};
+    assert(pears_event_router_route(router, &pointer) == 2);
+    removing.remove_token = removed_token;
+    removing.remove_on_call = 1;
+    pointer.window = 41;
+    assert(pears_event_router_route(router, &pointer) == 2);
+    assert(removed.calls == 1 && removing.calls == 2 && destination.calls == 1);
+    pears_event_router_destroy(router);
+
+    router = pears_event_router_create();
+    assert(router);
+    Receiver destroyOnLeave = {.router = router};
+    Receiver skippedDestination = {.router = router};
+    assert(pears_event_router_add(router, 50, receive, &destroyOnLeave));
+    assert(pears_event_router_add(router, 51, receive, &skippedDestination));
+    pointer = (PearsRoutedEvent){.window = 50, .type = 5, .pointer_event = 1};
+    assert(pears_event_router_route(router, &pointer) == 1);
+    destroyOnLeave.destroy_on_call = 1;
+    pointer.window = 51;
+    assert(pears_event_router_route(router, &pointer) == 1);
+    assert(destroyOnLeave.calls == 2 && skippedDestination.calls == 0);
 
     // A callback may release the router owner. The current dispatch is
     // stopped safely and storage is freed after the active route unwinds.

@@ -12,8 +12,9 @@ matching close, miniaturize, or zoom action. Miniaturize/restoration and zoom
 toggle state live in the existing associated window state.
 
 Tahoe declarations came from `ipsw class-dump` against
-`temp/dyld-local/dyld_shared_cache_x86_64h`. The exact Rizin input was
-`temp/extracted/AppKit`, SHA-256
+`temp/dyld-local/dyld_shared_cache_x86_64h`, SHA-256
+`9683fb41ee1890a0b57abe1d3c15ed1fd54a983e13f7d48f5031457e6906b8b3`. The
+exact Rizin input was `temp/extracted/AppKit`, SHA-256
 `398ca14c0d75f8f67709cc60a6d0a8d5ffe606e7d43bce6d453e334bbda3646`. Tahoe's
 `setTitleVisibility:` at `0x7ff806f78145` updates auxiliary titlebar flags and
 asks its border view to refresh; `setTitlebarAppearsTransparent:` at
@@ -29,6 +30,21 @@ checks the window's permission before invoking the action; the zoom path checks
 its delegate before toggling the frame. The local implementation uses the same
 delegate hooks and the screen's visible frame.
 
-Appearance-specific colors, hover/pressed indicator states, toolbar integration,
-and exact Tahoe titlebar layout remain open. No guest screenshot has been taken
-for this change.
+Traffic-light controls now redraw when the pointer enters, moves between, or
+leaves a control. Hover draws the close/minimize/zoom mark; a press darkens the
+control only while the pointer remains inside its target. The local pointer-
+leave route clears hover before views receive tracking exits. Until AppKit
+tracking rectangles are registered with WindowServer, a leave to another
+process can still leave hover state uncleared. The fixture
+checks redraw transitions, press/release dispatch, and drag-out cancellation;
+it does not capture pixels, so actual color/mark appearance remains visually
+unverified.
+
+Tahoe `NSWindow(NSEventRouting) _updateMouseMovedState` is at
+`0x7ff806ee703d` in the extracted AppKit image above. `ipsw dyld a2s` confirms
+the method identity, and Rizin shows it reading window mouse-move state and
+iterating the window's tracking/mouse-moved registrations. This supports the
+need to update chrome state on pointer transitions; it does not verify the
+local traffic-light placement, symbols, or colors against Tahoe. Toolbar
+integration, appearance-specific colors, and exact titlebar layout remain
+open. No guest screenshot has been taken for this change.

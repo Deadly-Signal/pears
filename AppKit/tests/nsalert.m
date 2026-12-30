@@ -37,6 +37,19 @@
 }
 @end
 
+@interface AlertHelpDelegate : NSObject
+@property (nonatomic, strong) NSAlert *receivedAlert;
+- (signed char)alertShowHelp:(NSAlert *)alert;
+@end
+
+@implementation AlertHelpDelegate
+- (signed char)alertShowHelp:(NSAlert *)alert
+{
+    self.receivedAlert = alert;
+    return alert.helpAnchor.length > 0;
+}
+@end
+
 int main(void)
 {
     NSAlert *alert = [[NSAlert alloc] init];
@@ -47,6 +60,8 @@ int main(void)
     alert.icon = alertIcon;
     alert.showsHelp = YES;
     alert.helpAnchor = @"replace";
+    AlertHelpDelegate *helpDelegate = [[AlertHelpDelegate alloc] init];
+    alert.delegate = helpDelegate;
     NSAttributedString *styled =
         [[NSAttributedString alloc] initWithString:@"Replace file?"];
     alert.attributedMessageText = styled;
@@ -60,6 +75,20 @@ int main(void)
                                      alternateButton:nil
                                          otherButton:nil
                         informativeTextWithFormat:@"Count %d", 3];
+    NSAlert *shortTextAlert = [[NSAlert alloc] init];
+    shortTextAlert.messageText = @"Short";
+    shortTextAlert.informativeText = @"One line";
+    NSWindow *shortTextWindow = shortTextAlert.window;
+    NSAlert *wrappedTextAlert = [[NSAlert alloc] init];
+    wrappedTextAlert.messageText =
+        @"This alert message is intentionally long enough to wrap into multiple measured lines.";
+    wrappedTextAlert.informativeText =
+        @"The informative message also uses measured glyph widths and line wrapping.";
+    NSWindow *wrappedTextWindow = wrappedTextAlert.window;
+    BOOL textLayoutUsesMeasuredWrapping = shortTextWindow != nil &&
+        wrappedTextWindow != nil &&
+        wrappedTextWindow.frame.size.width >= shortTextWindow.frame.size.width &&
+        wrappedTextWindow.frame.size.height > shortTextWindow.frame.size.height;
     AlertSheetWindow *parent = [[AlertSheetWindow alloc]
         initWithContentRect:NSZeroRect styleMask:0 backing:2 defer:NO];
     __block long long response = -1;
@@ -67,6 +96,8 @@ int main(void)
                   completionHandler:^(long long value) { response = value; }];
     BOOL sheetWasCreated = parent.testSheet == alert.window;
     BOOL iconWasLaidOut = NO;
+    NSButton *helpButton = nil;
+    BOOL suppressionRowWasSized = NO;
     for (NSView *view in alert.window.contentView.subviews) {
         if ([view isKindOfClass:[NSImageView class]]) {
             NSImageView *imageView = (NSImageView *)view;
@@ -74,7 +105,24 @@ int main(void)
                 imageView.frame.size.width == 48.0 &&
                 imageView.frame.size.height == 56.0;
         }
+        if ([view isKindOfClass:[NSButton class]] &&
+            ((NSButton *)view).bezelStyle == NSHelpButtonBezelStyle)
+            helpButton = (NSButton *)view;
+        if (view == alert.suppressionButton)
+            suppressionRowWasSized = view.frame.size.width > 100.0 &&
+                view.frame.size.height >= 20.0 &&
+                ((NSButton *)view).title.length > 0;
     }
+    if (helpButton != nil)
+        [helpButton performClick:nil];
+    BOOL helpCallbackReceivedAlert = helpButton != nil &&
+        helpDelegate.receivedAlert == alert &&
+        [helpDelegate.receivedAlert.helpAnchor isEqualToString:@"replace"];
+    [alert.suppressionButton performClick:nil];
+    BOOL suppressionStateToggled = alert.suppressionButton.state == 1;
+    [alert.suppressionButton performClick:nil];
+    suppressionStateToggled = suppressionStateToggled &&
+        alert.suppressionButton.state == 0;
     alert.alertStyle = NSInformationalAlertStyle;
     BOOL customIconSurvivedStyleChange = alert.icon == alertIcon;
     alert.alertStyle = NSCriticalAlertStyle;
@@ -92,6 +140,9 @@ int main(void)
            alert.showsSuppressionButton &&
            alert.suppressionButton != nil &&
            [alert.helpAnchor isEqualToString:@"replace"] &&
+           helpCallbackReceivedAlert && suppressionRowWasSized &&
+           suppressionStateToggled &&
+           textLayoutUsesMeasuredWrapping &&
            factory.buttons.count == 1 &&
            [factory.informativeText isEqualToString:@"Count 3"]
         ? 0 : 1;

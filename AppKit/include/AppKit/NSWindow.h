@@ -124,6 +124,7 @@ enum {
                             backing:(NSBackingStoreType)backing
                               defer:(BOOL)defer;
 @property (nonatomic, strong) NSView *contentView;
+@property (nonatomic, strong) NSToolbar *toolbar;
 @property (nonatomic, weak) id delegate;
 @property (nonatomic, copy) NSString *title;
 @property NSWindowTitleVisibility titleVisibility;

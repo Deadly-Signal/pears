@@ -47,6 +47,34 @@ static char PearsStatusBarWindowKey;
 - (BOOL)isVertical { return NO; }
 - (double)thickness { return 24.0; }
 
+- (NSRect)pearsFrameForScreen:(NSScreen *)screen
+{
+    NSRect frame = screen.frame;
+    if (!isfinite(frame.origin.x) || !isfinite(frame.origin.y) ||
+        !isfinite(frame.size.width) || !isfinite(frame.size.height) ||
+        frame.size.width <= 0.0 || frame.size.height <= 0.0)
+        return NSZeroRect;
+    double height = fmin(self.thickness, frame.size.height);
+    return NSMakeRect(NSMinX(frame), NSMaxY(frame) - height,
+                      frame.size.width, height);
+}
+
+- (void)pearsSynchronizeWindowGeometry:(NSWindow *)window
+{
+    NSScreen *screen = [NSScreen mainScreen];
+    if (screen == nil || window == nil)
+        return;
+    NSRect frame = [self pearsFrameForScreen:screen];
+    if (NSWidth(frame) <= 0.0 || NSHeight(frame) <= 0.0)
+        return;
+    if (!NSEqualRects(window.frame, frame))
+        [window setFrame:frame display:NO];
+
+    NSView *root = window.contentView;
+    if (root != nil && !NSEqualSizes(root.frame.size, frame.size))
+        [root setFrameSize:frame.size];
+}
+
 - (NSWindow *)pearsStatusWindowCreatingIfNeeded
 {
     NSWindow *window = objc_getAssociatedObject(self, &PearsStatusBarWindowKey);
@@ -55,11 +83,11 @@ static char PearsStatusBarWindowKey;
     NSScreen *screen = [NSScreen mainScreen];
     if (screen == nil)
         return nil;
-    NSRect screenFrame = screen.frame;
+    NSRect frame = [self pearsFrameForScreen:screen];
+    if (NSWidth(frame) <= 0.0 || NSHeight(frame) <= 0.0)
+        return nil;
     // TODO: Follow per-display menu-bar placement and active-space changes.
-    double height = self.thickness;
-    NSRect frame = NSMakeRect(NSMinX(screenFrame), NSMaxY(screenFrame) - height,
-                              NSWidth(screenFrame), height);
+    double height = NSHeight(frame);
     NSWindow *candidate = [[PearsStatusBarWindow alloc]
         initWithContentRect:frame styleMask:0 backing:2 defer:NO];
     if (candidate == nil)
@@ -91,6 +119,7 @@ static char PearsStatusBarWindowKey;
 - (void)pearsLayoutItems
 {
     NSWindow *window = objc_getAssociatedObject(self, &PearsStatusBarWindowKey);
+    [self pearsSynchronizeWindowGeometry:window];
     NSView *root = window.contentView;
     if (root == nil)
         return;
@@ -99,9 +128,10 @@ static char PearsStatusBarWindowKey;
         NSStatusBarButton *button = item.button;
         if (button == nil || !item.isVisible)
             continue;
-        double width = [self pearsWidthForItem:item];
-        right = fmax(0.0, right - width);
-        [button setFrame:NSMakeRect(right, 0.0, width, self.thickness)];
+        double width = fmin([self pearsWidthForItem:item], right);
+        right -= width;
+        button.hidden = width <= 0.0;
+        [button setFrame:NSMakeRect(right, 0.0, width, NSHeight(root.bounds))];
     }
 }
 

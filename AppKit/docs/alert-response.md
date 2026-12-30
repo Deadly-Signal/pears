@@ -21,14 +21,17 @@ uses the same button response values and calls the application modal bridge
 when that selector exists.
 
 The local panel uses adaptive text and button layout with a 64-point image
-column. An explicit `icon` takes precedence across style changes; setting it
+column. Text width comes from CoreText's measured natural line widths, then
+CoreText line breaks at that width determine each text field's height. This
+replaces the character-count estimate while keeping button and icon rows in
+the same layout pass. An explicit `icon` takes precedence across style changes; setting it
 to `nil` restores the style default. Warning and informational styles request
 `NSApplicationIcon`, following Tahoe's documented shared default appearance.
 Critical style requests `IconAlertCautionBadge`, then falls back to
-`NSCaution`. Image lookup is optional because this repository's `NSImage`
-does not yet implement the Tahoe `imageNamed:` resource provider; without a
-provider, the default image is nil. The critical caution/app-icon composition
-also remains incomplete when only the fallback image is available.
+`NSCaution`. `NSImage imageNamed:` now resolves common file-backed formats from
+the main bundle; it does not yet resolve Tahoe image catalogs or symbol assets.
+The critical caution/app-icon composition also remains incomplete when only
+the fallback image is available.
 
 `icon` uses Tahoe's retained NSImage property and the existing `_imageView`
 ivar; its dimensions are capped for layout and the view uses proportional
@@ -43,8 +46,32 @@ used the exact extracted `temp/extracted/AppKit` artifact (SHA-256
 Apple documents warning and informational styles as sharing the default app
 icon treatment and critical style as caution-badged ([NSAlert styles](https://developer.apple.com/documentation/appkit/nsalert/style)).
 
-Full Tahoe constraint priorities, document delegate callbacks, the help row,
-and critical caution/application-icon composition remain incomplete. The
-fixture checks explicit icon placement, sizing, and retention across style
-changes; default resource lookup and guest appearance behavior have not been
-tested.
+Full Tahoe constraint priorities, document delegate callbacks, HelpManager
+integration, suppression persistence, and critical caution/application-icon
+composition remain incomplete. The fixture checks explicit icon placement,
+sizing, and retention across style changes; default resource lookup and guest
+appearance behavior have not been tested. See `nsimage-named-resources.md` for
+lookup scope and evidence.
+
+For text layout, `ipsw dyld a2s` confirms the cached Tahoe
+`NSAlert layout` implementation at `0x7ff8070cb58d`; Rizin disassembly of that
+exact address branches on alert style, message-field, and image/help state
+before rebuilding content. The local CoreText measurement is an implementation
+choice for this slice, not a claim about Tahoe's private constraint constants.
+The fixture compares short and long messages to check that measured width and
+wrapping affect panel width and height; it remains unbuilt because the
+available SDK stage is incomplete.
+
+When `showsHelp` is enabled, the alert adds a help-style button to the lower
+left of the action row. It forwards the click to the optional
+`NSAlertDelegate -alertShowHelp:` callback with the alert itself, so the
+delegate can read `helpAnchor`. A visible suppression button receives a full
+text row above the actions and toggles its local `state`. Tahoe's optional
+delegate selector was recovered with `ipsw class-dump --proto`; `layout` at
+`0x7ff8070cb58d` checks alert state and accesses the suppression button at
+ivar offset `0xe8`. The matching cache SHA-256 is
+`9683fb41ee1890a0b57abe1d3c15ed1fd54a983e13f7d48f5031457e6906b8b3`, and the
+Rizin target `temp/extracted/AppKit` SHA-256 is
+`398ca14c0d75f8f67709cc60a6d0a8d5ffe606e7d43bce6d453e334bbda3646`. The
+fixture checks callback delivery, anchor visibility, suppression geometry, and
+state toggling; it has not been built with the incomplete SDK.

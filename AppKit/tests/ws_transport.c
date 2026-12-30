@@ -113,9 +113,18 @@ int main(void)
     PearsRoutedEvent routed = {.window = event.window, .type = event.type, .key_code = event.key_code};
     assert(pears_event_router_route(router, &routed) == 1 && received == 1);
     event_ready = 1;
-    event_type = WS_EV_TRACK_ENTER; // Its raw value is 10, not a key-down.
+    event_type = WS_EV_TRACK_ENTER;
     assert(pears_transport_poll(ops, &transport, 42, &event) == 1);
-    assert(event.window == 9 && event.type == 0);
+    assert(event.window == 9 && event.type == 8 && event.tracking_number == 12);
+    event_type = WS_EV_TRACK_EXIT;
+    event_x = 2;
+    event_y = 3;
+    event_delta_y = -2;
+    event_ready = 1;
+    assert(pears_transport_poll(ops, &transport, 42, &event) == 1);
+    assert(event.type == 9 &&
+           (uint64_t)event.tracking_number == UINT64_C(0xfffffffe0000000c));
+    event_delta_y = 0;
     event_type = WS_EV_MOUSE_DOWN;
     event_x = 31;
     event_y = 17;

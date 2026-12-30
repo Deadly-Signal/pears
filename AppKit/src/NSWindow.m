@@ -5,6 +5,7 @@
 #import <AppKit/NSGraphicsContext.h>
 #import <AppKit/NSScreen.h>
 #import <AppKit/NSApplication.h>
+#import <AppKit/NSToolbar.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSMutableArray.h>
@@ -36,6 +37,10 @@
 - (NSPoint)pearsLocationFromServer:(NSPoint)point;
 @end
 
+@interface NSToolbar (PearsWindowWidth)
+- (void)pearsSetAvailableWidth:(double)width;
+@end
+
 @interface NSApplication (PearsWindowLifecycle)
 - (void)pearsWindowDidBecomeKey:(NSWindow *)window;
 - (void)pearsWindowDidResignKey:(NSWindow *)window;
@@ -59,6 +64,7 @@ typedef struct {
     BOOL changingFirstResponder;
     BOOL displaying;
     BOOL closePending;
+    int hoveredChromeButton;
     int pressedChromeButton;
     BOOL miniaturized;
     BOOL zoomed;
@@ -122,6 +128,7 @@ static PearsNSWindowState *window_state(NSWindow *window)
     if (!state) {
         state = [[PearsNSWindowState alloc] init];
         state->title = @"";
+        state->hoveredChromeButton = -1;
         state->pressedChromeButton = -1;
         objc_setAssociatedObject(window, &pearsNSWindowStateKey, state,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -165,8 +172,11 @@ static int draw_content(void *context, void *graphics)
         result = pears_render_view_tree(view, (CGContextRef)graphics);
         if (result == 0) {
             NSRect bounds = view.bounds;
+            NSWindow *window = ((PearsDrawContext *)context)->window;
+            PearsNSWindowState *state = window_state(window);
             result = pears_draw_window_chrome(((PearsDrawContext *)context)->window,
-                (CGContextRef)graphics, bounds.size.width, bounds.size.height);
+                (CGContextRef)graphics, bounds.size.width, bounds.size.height,
+                state->hoveredChromeButton, state->pressedChromeButton);
         }
     } @catch (id exception) {
         (void)exception;
@@ -351,6 +361,15 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 - (NSView *)contentView { return _contentView; }
 - (NSWindowStyleMask)styleMask { return _styleMask; }
 - (NSRect)frame { return _frame; }
+- (NSToolbar *)toolbar { return _toolbar; }
+- (void)setToolbar:(NSToolbar *)toolbar
+{
+    if (_toolbar == toolbar)
+        return;
+    _toolbar = toolbar;
+    [_toolbar pearsSetAvailableWidth:_contentView == nil ? _frame.size.width :
+        NSWidth(_contentView.frame)];
+}
 - (NSScreen *)screen { return screen_for_window_frame(_frame, YES); }
 - (NSScreen *)deepestScreen { return screen_for_window_frame(_frame, NO); }
 - (void)setFrame:(NSRect)frame display:(BOOL)display
@@ -378,6 +397,8 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
     _frame = frame;
     if (_contentView)
         [_contentView setFrame:(NSRect){NSZeroPoint, frame.size}];
+    [_toolbar pearsSetAvailableWidth:_contentView == nil ? frame.size.width :
+        NSWidth(_contentView.frame)];
     if (display)
         [self display];
 }
@@ -497,6 +518,8 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
         [view removeFromSuperview];
     _contentView = view;
     view.nextResponder = view ? self : nil;
+    [_toolbar pearsSetAvailableWidth:view == nil ? _frame.size.width :
+        NSWidth(view.frame)];
 }
 - (BOOL)isVisible { return _window.visible != 0; }
 - (BOOL)isKeyWindow { return _wFlags.isKeyWindow != 0; }
@@ -555,19 +578,28 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
     if (event.type == NSEventTypeLeftMouseDown) {
         int button = pears_window_chrome_button_at_point(self,
                                                          event.locationInWindow);
-        if (button >= 0) {
+        BOOL redraw = state->hoveredChromeButton != button ||
+            (button >= 0 && state->pressedChromeButton != button);
+        state->hoveredChromeButton = button;
+        if (button >= 0)
             state->pressedChromeButton = button;
+        if (redraw)
+            [self display];
+        if (button >= 0)
             return;
-        }
-    } else if (event.type == NSEventTypeLeftMouseDragged &&
-               state->pressedChromeButton >= 0) {
-        return;
-    } else if (event.type == NSEventTypeLeftMouseUp &&
-               state->pressedChromeButton >= 0) {
+    }
+    if (event.type == NSEventTypeLeftMouseUp &&
+        state->pressedChromeButton >= 0) {
         int pressed = state->pressedChromeButton;
+        int hovered = pears_window_chrome_button_at_point(self,
+                                                           event.locationInWindow);
+        BOOL redraw = state->hoveredChromeButton != hovered ||
+                      state->pressedChromeButton != -1;
+        state->hoveredChromeButton = hovered;
         state->pressedChromeButton = -1;
-        if (pears_window_chrome_button_at_point(self, event.locationInWindow) ==
-            pressed) {
+        if (redraw)
+            [self display];
+        if (hovered == pressed) {
             if (pressed == 0)
                 [self performClose:nil];
             else if (pressed == 1)
@@ -575,6 +607,22 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
             else
                 [self performZoom:nil];
         }
+        return;
+    }
+    if (event.type == NSEventTypeMouseMoved ||
+        event.type == NSEventTypeMouseEntered ||
+        event.type == NSEventTypeMouseExited ||
+        event.type == NSEventTypeLeftMouseDragged ||
+        event.type == NSEventTypeLeftMouseUp) {
+        int hovered = event.type == NSEventTypeMouseExited ? -1 :
+            pears_window_chrome_button_at_point(self, event.locationInWindow);
+        if (state->hoveredChromeButton != hovered) {
+            state->hoveredChromeButton = hovered;
+            [self display];
+        }
+    }
+    if (event.type == NSEventTypeLeftMouseDragged &&
+        state->pressedChromeButton >= 0) {
         return;
     }
     const PearsKeyCallbacks callbacks = {
@@ -794,6 +842,14 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 
     (void)[self makeFirstResponder:nil];
 }
+- (void)pearsPointerLeftWindow
+{
+    PearsNSWindowState *state = window_state(self);
+    if (state->hoveredChromeButton < 0)
+        return;
+    state->hoveredChromeButton = -1;
+    [self display];
+}
 - (int)pearsFlushSurface
 {
     return pears_surface_flush((PearsSurface *)&_surface);
@@ -830,6 +886,10 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
     if (window_is_closing(self))
         return;
     set_window_closing(self, YES);
+    // Commit any active field editor while its owning window is still intact.
+    // Marking the close first keeps an editor callback from recursively closing
+    // this window a second time.
+    [self endEditingFor:self];
     NSWindow *parent = sheet_parent(self);
     if (parent != nil)
         [parent endSheet:self returnCode:-1000];

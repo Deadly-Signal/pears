@@ -62,6 +62,36 @@ static BOOL PearsRectContainsPoint(NSRect rect, NSPoint point)
         point.y < rect.origin.y + rect.size.height;
 }
 
+static void PearsDispatchTrackingTransition(NSView *view,
+                                            PearsViewTrackingRect *trackingRect,
+                                            BOOL inside, NSPoint location,
+                                            NSEventModifierFlags modifiers,
+                                            NSTimeInterval timestamp,
+                                            NSWindow *window)
+{
+    id owner = trackingRect.owner;
+    if (owner == nil) {
+        [view removeTrackingRect:trackingRect.tag];
+        return;
+    }
+    if (trackingRect.inside == inside)
+        return;
+    trackingRect.inside = inside;
+    NSEventType type = inside ? NSEventTypeMouseEntered : NSEventTypeMouseExited;
+    SEL callback = inside ? @selector(mouseEntered:) : @selector(mouseExited:);
+    if (![owner respondsToSelector:callback])
+        return;
+    NSEvent *trackingEvent = [NSEvent enterExitEventWithType:type location:location
+        modifierFlags:modifiers timestamp:timestamp windowNumber:0 context:nil
+        eventNumber:trackingRect.tag trackingNumber:trackingRect.tag
+        userData:trackingRect.userData];
+    [trackingEvent pearsSetWindow:window];
+    if (inside)
+        [owner mouseEntered:trackingEvent];
+    else
+        [owner mouseExited:trackingEvent];
+}
+
 static void distribute_axis(double oldOrigin, double oldLength,
                             double newLength,
                             double childOrigin, double childLength,
@@ -303,6 +333,51 @@ static void distribute_axis(double oldOrigin, double oldLength,
     }
 }
 
+- (void)pearsDispatchTrackingEvent:(NSEvent *)event
+{
+    if (event == nil || (event.type != NSEventTypeMouseEntered &&
+                         event.type != NSEventTypeMouseExited))
+        return;
+    for (NSView *child in [self.subviews copy])
+        [child pearsDispatchTrackingEvent:event];
+    NSMutableArray *rects = PearsViewTrackingRects(self, NO);
+    if (rects == nil)
+        return;
+    NSArray<PearsViewTrackingRect *> *snapshot;
+    @synchronized (self) { snapshot = [rects copy]; }
+    for (PearsViewTrackingRect *trackingRect in snapshot) {
+        if (trackingRect.tag != event.trackingNumber)
+            continue;
+        @synchronized (self) {
+            if (![rects containsObject:trackingRect])
+                return;
+        }
+        PearsDispatchTrackingTransition(self, trackingRect,
+            event.type == NSEventTypeMouseEntered, event.locationInWindow,
+            event.modifierFlags, event.timestamp, event.window ?: self.window);
+        return;
+    }
+}
+
+- (void)pearsExitTrackingRects
+{
+    for (NSView *child in [self.subviews copy])
+        [child pearsExitTrackingRects];
+    NSMutableArray *rects = PearsViewTrackingRects(self, NO);
+    if (rects == nil)
+        return;
+    NSArray<PearsViewTrackingRect *> *snapshot;
+    @synchronized (self) { snapshot = [rects copy]; }
+    for (PearsViewTrackingRect *trackingRect in snapshot) {
+        @synchronized (self) {
+            if (![rects containsObject:trackingRect])
+                continue;
+        }
+        PearsDispatchTrackingTransition(self, trackingRect, NO, NSZeroPoint, 0, 0,
+                                        self.window);
+    }
+}
+
 - (void)pearsUpdateTrackingRectsForEvent:(NSEvent *)event
 {
     if (event == nil)
@@ -334,29 +409,10 @@ static void distribute_axis(double oldOrigin, double oldLength,
             if (![rects containsObject:trackingRect])
                 continue;
         }
-        id owner = trackingRect.owner;
-        if (owner == nil) {
-            [self removeTrackingRect:trackingRect.tag];
-            continue;
-        }
         BOOL nowInside = !self.isHiddenOrHasHiddenAncestor &&
             PearsRectContainsPoint(trackingRect.rect, localPoint);
-        if (nowInside == trackingRect.inside)
-            continue;
-        trackingRect.inside = nowInside;
-        NSEventType callbackType = nowInside ? NSEventTypeMouseEntered : NSEventTypeMouseExited;
-        SEL callback = nowInside ? @selector(mouseEntered:) : @selector(mouseExited:);
-        if (![owner respondsToSelector:callback])
-            continue;
-        NSEvent *trackingEvent = [NSEvent enterExitEventWithType:callbackType
-            location:event.locationInWindow modifierFlags:event.modifierFlags
-            timestamp:event.timestamp windowNumber:0 context:nil eventNumber:trackingRect.tag
-            trackingNumber:trackingRect.tag userData:trackingRect.userData];
-        [trackingEvent pearsSetWindow:event.window];
-        if (nowInside)
-            [owner mouseEntered:trackingEvent];
-        else
-            [owner mouseExited:trackingEvent];
+        PearsDispatchTrackingTransition(self, trackingRect, nowInside,
+            event.locationInWindow, event.modifierFlags, event.timestamp, event.window);
     }
 }
 

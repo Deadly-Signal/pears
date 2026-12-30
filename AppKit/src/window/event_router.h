@@ -12,7 +12,13 @@ typedef struct {
     int delta_x, delta_y;
     int precise_scrolling;
     uint32_t modifier_flags;
+    int64_t tracking_number;
+    int pointer_event;
 } PearsRoutedEvent;
+
+// Internal marker delivered to the previous window when pointer input moves
+// to another registered window in this process.
+#define PEARS_EVENT_POINTER_LEFT_WINDOW ((unsigned long)-1)
 
 typedef void (*PearsEventCallback)(void *context, const PearsRoutedEvent *event);
 

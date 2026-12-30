@@ -177,6 +177,8 @@
 - [x] Add key/main transition and close-veto checks to the first-window fixture
 - [x] Check NSPanel's Tahoe resign condition before superclass transition
 - [x] Route NSWindow endEditingFor: to the matching field editor
+- [x] End the active field editor before NSWindow close teardown
+- [ ] Run the NSWindow close/editor fixture against a complete SDK
 - [ ] Complete marked-text cleanup and control commit callbacks on endEditingFor:
 - [x] Restore a visible prior key window after resignation or close
 - [x] Implement frame/content rectangle mapping for accepted window styles
@@ -273,7 +275,8 @@
 - [x] Update ABI evidence, desktop status, and AppKit source LOC
 - [ ] Run menu and NSBox behavior fixtures in a pearOS guest
 - [x] Add NSBox border and title geometry with ABI-preserving storage
-- [ ] Add shaped NSBox title text drawing when string layout APIs are ready
+- [x] Measure and render NSBox titles with clipped CoreText lines
+- [ ] Match NSBox title-cell font traits, alignment, and visual-provider styling
 - [x] Reduce Finder's remaining import gap from 35 to 32 symbols
 - [ ] Run controls, menu, and image fixtures in pearOS
 - [x] Implement menu modifier matching and delegate-driven validation
@@ -874,7 +877,13 @@
 - [x] End attached sheets with a cancellation response when their parent closes
 - [x] Reject new sheet attachment once parent window close begins
 - [x] Complete parent sheet bookkeeping when the sheet itself closes
+- [x] Route active sheet key input and block parent-window pointer events
 - [ ] Verify parent-sheet close ordering in a valid SDK build
+- [x] Measure NSAlert text width and wrapped height with CoreText
+- [x] Lay out NSAlert help and suppression controls in the action area
+- [x] Forward the NSAlert help button to its optional delegate callback
+- [ ] Run the NSAlert help and suppression fixture in a complete SDK build
+- [ ] Run NSAlert measured-text fixture in a complete SDK build
 - [ ] Complete Tahoe alert styles, image/help rows, and modal run-loop behavior
 - [x] Cross-build scroll event and responder sources with warnings as errors
 - [x] Host-check scroll transport and event dispatch mapping
@@ -963,6 +972,10 @@
 - [x] Add modal response and key-restoration coverage to the event fixture
 - [x] Add nonblocking NSApplication modal-session begin, pump, and end paths
 - [x] Return Tahoe continue, stop, and abort responses from modal sessions
+- [x] Route key input to the active sheet and reject covered-parent pointer events
+- [x] Record and reject conflicting Tahoe `sendEvent:` address evidence
+- [x] Add Tahoe-typed NSBox title-font, NSImage named-resource, and NSWindow toolbar entries to the 306-selector manifest
+- [ ] Rebuild AppKit and run the active-sheet event fixture with a complete SDK
 - [ ] Run the modal-session fixture in a valid SDK build
 - [ ] Run the modal response and key-restoration fixture in a valid SDK build
 - [ ] Match NSApplication modal rejection and nested-window behavior against Tahoe runtime
@@ -999,7 +1012,9 @@
 - [x] Draw titlebar background and divider into titled window surfaces
 - [x] Draw clipped window title and three traffic-light indicators
 - [x] Route titlebar close, miniaturize, and zoom button hit targets
-- [ ] Match titlebar button hover state and full Tahoe frame behavior
+- [x] Draw NSWindow titlebar hover and pressed feedback for traffic-light buttons
+- [x] Clear titlebar hover state when pointer leaves the window
+- [ ] Compare titlebar button colors, marks, and frame behavior in a guest screenshot
 - [ ] Match appearance-specific Tahoe titlebar colors and toolbar placement
 - [x] Add NSAccessibilityElement children and navigation-order attributes
 - [x] Add NSAccessibilityElement help, role-description, and value attributes
@@ -1027,17 +1042,25 @@
 - [x] Synthesize Tahoe enter/exit NSEvents with tracking number and user data
 - [x] Dispatch tracking-rectangle transitions from NSWindow pointer events
 - [x] Cover enter, exit, metadata, and removal in the NSView fixture
-- [ ] Deliver tracking exits when the pointer leaves a window without a later in-window event
+- [x] Deliver tracking exits when pointer input moves to another local window
+- [x] Translate WindowServer tracking enter/exit events with 64-bit tags
+- [ ] Register AppKit tracking rectangles with the WindowServer client API
 - [ ] Connect NSPathControl tracking rectangles to server-side tracking-area registration
 - [x] Add weak NSStatusItem targets and logical popup/action dispatch
 - [x] Forward NSStatusItem target, action, and menu to an existing button view
 - [x] Create status-bar buttons and route WindowServer events to them
+- [x] Feed NSWindow content width into NSToolbar overflow recalculation
+- [ ] Construct NSToolbarView and lay out visible item viewers in window chrome
 - [x] Retain status items in the system status bar and relayout visible buttons
+- [x] Recompute status-bar bounds and clamp item widths on each layout pass
 - [x] Route status-button actions through NSStatusItem menu and target handling
-- [ ] Run the native status-button routing fixture in a valid SDK build
+- [ ] Run status-bar screen geometry and button routing fixtures in a valid SDK build
 - [x] Schedule NSAnimation ticks in common run-loop modes
 - [x] Add NSAnimation start approval, stop, and natural completion callbacks
 - [x] Preserve NSAnimation delegate and timer state without changing its ivar layout
 - [x] Normalize and deliver NSAnimation progress marks
 - [x] Cross-compile NSAnimation scheduler and callback fixture with warnings as errors
 - [ ] Implement NSAnimation display-link timing, blocking modes, and chained animations
+- [x] Resolve NSImage named raster and PDF resources from the main bundle
+- [x] Cache named NSImages and fall back to the receiving class bundle
+- [ ] Resolve named images from asset catalogs and additional loaded bundles

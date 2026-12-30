@@ -30,3 +30,23 @@ now checks `becomesKeyOnlyIfNeeded`, conditionally dispatches
 `NSWindow` does not yet implement the field-editor end-editing hook; details and
 exact artifact evidence are recorded in [ns-panel-resign-condition.md](ns-panel-resign-condition.md).
 No guest runtime result is claimed.
+
+`NSWindow.close` now calls `endEditingFor:self` once after the close guard is
+set and before attached-sheet or server teardown. This lets the current field
+editor resign while its window is still intact and makes recursive close calls
+from editor callbacks harmless. The focused source fixture attaches a field
+editor and verifies that close requests its resignation. It has not run against
+a complete SDK.
+
+The static reference is Tahoe 25G229, cache SHA-256
+`9683fb41ee1890a0b57abe1d3c15ed1fd54a983e13f7d48f5031457e6906b8b3`, extracted
+AppKit SHA-256
+`398ca14c0d75f8f67709cc60a66d0a8d5ffe606e7d43bce6d453e334bbda3646`. `ipsw`
+reports `close` at `0x7ff8070afc4f` and `endEditingFor:` in the method inventory,
+but its printed `endEditingFor:` address `0x7ff80709c6df` resolves through
+`ipsw dyld a2s` and Rizin to `endSheet:`. That selector-to-IMP association is
+rejected. Rizin confirms `close` at `0x7ff8070afc4f` forwards into `_close` at
+`0x7ff8070afc61`; the inspected `_close` path includes document-close
+deferral. This does not establish Tahoe's field-editor ordering, so the new
+local ordering is documented as implementation behavior rather than verified
+reference parity.

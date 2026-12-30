@@ -5,6 +5,17 @@
 
 int main(void)
 {
+    if ([NSImage imageNamed:nil] != nil ||
+        [NSImage imageNamed:@""] != nil ||
+        [NSImage imageNamed:@"pears-fixture-resource-that-does-not-exist"] != nil)
+        return 7;
+    NSImage *frameworkImage = [NSImage imageNamed:@"NSApplicationIcon"];
+    NSImage *repeatedFrameworkImage = [NSImage imageNamed:@"NSApplicationIcon"];
+    if (frameworkImage != nil &&
+        (frameworkImage != repeatedFrameworkImage || !frameworkImage.isValid ||
+         ![frameworkImage.name isEqualToString:@"NSApplicationIcon"]))
+        return 8;
+
     if ([[NSImage alloc] initWithContentsOfFile:nil] != nil ||
         [[NSImage alloc] initWithContentsOfURL:nil] != nil ||
         [[NSImage alloc] initWithCGImage:NULL size:NSZeroSize] != nil)

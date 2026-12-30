@@ -9,17 +9,44 @@
 
 static void PearsFillTrafficLight(CGContextRef context, double centerX,
                                   double centerY, double red, double green,
-                                  double blue)
+                                  double blue, BOOL highlighted, BOOL pressed,
+                                  int button)
 {
-    double radius = 5.5;
+    double radius = highlighted ? 6.0 : 5.5;
     CGContextSetRGBFillColor(context, 0.0, 0.0, 0.0, 0.16);
     CGContextFillEllipseInRect(context,
         CGRectMake(centerX - radius - 0.5, centerY - radius - 0.5,
                    (radius + 0.5) * 2.0, (radius + 0.5) * 2.0));
-    CGContextSetRGBFillColor(context, red, green, blue, 1.0);
+    double shade = pressed ? 0.78 : 1.0;
+    CGContextSetRGBFillColor(context, red * shade, green * shade,
+                             blue * shade, 1.0);
     CGContextFillEllipseInRect(context,
         CGRectMake(centerX - radius, centerY - radius,
                    radius * 2.0, radius * 2.0));
+
+    if (!highlighted)
+        return;
+
+    CGContextSetRGBStrokeColor(context, button == 0 ? 0.30 : 0.17,
+                               button == 1 ? 0.26 : 0.22,
+                               button == 2 ? 0.24 : 0.20, 0.92);
+    CGContextSetLineWidth(context, 1.15);
+    double mark = 2.4;
+    if (button == 0) {
+        CGContextMoveToPoint(context, centerX - mark, centerY - mark);
+        CGContextAddLineToPoint(context, centerX + mark, centerY + mark);
+        CGContextMoveToPoint(context, centerX - mark, centerY + mark);
+        CGContextAddLineToPoint(context, centerX + mark, centerY - mark);
+    } else if (button == 1) {
+        CGContextMoveToPoint(context, centerX - mark, centerY);
+        CGContextAddLineToPoint(context, centerX + mark, centerY);
+    } else {
+        CGContextMoveToPoint(context, centerX - mark, centerY);
+        CGContextAddLineToPoint(context, centerX + mark, centerY);
+        CGContextMoveToPoint(context, centerX, centerY - mark);
+        CGContextAddLineToPoint(context, centerX, centerY + mark);
+    }
+    CGContextStrokePath(context);
 }
 
 static void PearsDrawWindowTitle(NSWindow *window, CGContextRef context,
@@ -81,7 +108,8 @@ int pears_window_chrome_button_at_point(NSWindow *window, NSPoint point)
 }
 
 int pears_draw_window_chrome(NSWindow *window, CGContextRef context,
-                             double width, double height)
+                             double width, double height,
+                             int hoveredButton, int pressedButton)
 {
     if (window == nil || context == NULL || !isfinite(width) ||
         !isfinite(height) || width <= 0.0 || height <= 0.0)
@@ -103,9 +131,16 @@ int pears_draw_window_chrome(NSWindow *window, CGContextRef context,
     CGContextFillRect(context, titlebar);
 
     double centerY = titlebar.origin.y + titlebar.size.height * 0.5;
-    PearsFillTrafficLight(context, 14.0, centerY, 0.98, 0.27, 0.24);
-    PearsFillTrafficLight(context, 31.0, centerY, 1.0, 0.74, 0.19);
-    PearsFillTrafficLight(context, 48.0, centerY, 0.16, 0.78, 0.34);
+    BOOL active = window.isKeyWindow;
+    PearsFillTrafficLight(context, 14.0, centerY, 0.98, 0.27, 0.24,
+                          active && hoveredButton == 0,
+                          active && pressedButton == 0 && hoveredButton == 0, 0);
+    PearsFillTrafficLight(context, 31.0, centerY, 1.0, 0.74, 0.19,
+                          active && hoveredButton == 1,
+                          active && pressedButton == 1 && hoveredButton == 1, 1);
+    PearsFillTrafficLight(context, 48.0, centerY, 0.16, 0.78, 0.34,
+                          active && hoveredButton == 2,
+                          active && pressedButton == 2 && hoveredButton == 2, 2);
     PearsDrawWindowTitle(window, context, titlebar);
 
     CGContextSetRGBFillColor(context, 0.25, 0.26, 0.28, 0.20);

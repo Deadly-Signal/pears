@@ -5,7 +5,13 @@
 #import <AppKit/NSColor.h>
 #import <AppKit/NSBezierPath.h>
 #import <AppKit/NSGraphics.h>
+#import <AppKit/NSGraphicsContext.h>
+#import <CoreText/CTFont.h>
+#import <CoreText/CTLine.h>
+#import <CoreText/CTStringAttributes.h>
+#import <CoreGraphics/CGContext.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 #include <math.h>
 
 // Association storage preserves NSView's existing instance layout.
@@ -18,6 +24,7 @@ static char PearsBoxCornerRadiusKey;
 static char PearsBoxTransparentKey;
 static char PearsBoxBorderColorKey;
 static char PearsBoxFillColorKey;
+static char PearsBoxTitleFontKey;
 
 enum { PearsBoxNoBorder = 0, PearsBoxLineBorder = 1, PearsBoxBezelBorder = 2,
        PearsBoxGrooveBorder = 3 };
@@ -45,6 +52,28 @@ static void PearsBoxSetDouble(id box, const void *key, double value)
     objc_setAssociatedObject(box, key, @(value), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
+static CTFontRef PearsBoxCreateTitleFont(NSBox *box)
+{
+    id font = [box titleFont];
+    double size = [font respondsToSelector:@selector(pointSize)] ?
+        ((double (*)(id, SEL))objc_msgSend)(font, @selector(pointSize)) : 13.0;
+    if (!isfinite(size) || size <= 0.0)
+        size = 13.0;
+    return CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, size, NULL);
+}
+
+static CTLineRef PearsBoxCreateTitleLine(NSString *title, CTFontRef font)
+{
+    if (title.length == 0 || font == NULL)
+        return NULL;
+    NSDictionary *attributes = @{
+        (__bridge id)kCTFontAttributeName: (__bridge id)font
+    };
+    NSAttributedString *attributed = [[NSAttributedString alloc]
+        initWithString:title attributes:attributes];
+    return CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)attributed);
+}
+
 @implementation NSBox
 
 - (instancetype)initWithFrame:(NSRect)frame { return [super initWithFrame:frame]; }
@@ -58,6 +87,13 @@ static void PearsBoxSetDouble(id box, const void *key, double value)
 - (void)setTitle:(NSString *)title
 {
     objc_setAssociatedObject(self, &PearsBoxTitleKey, [title copy],
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
+}
+- (id)titleFont { return objc_getAssociatedObject(self, &PearsBoxTitleFontKey); }
+- (void)setTitleFont:(id)font
+{
+    objc_setAssociatedObject(self, &PearsBoxTitleFontKey, font,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];
 }
@@ -99,10 +135,17 @@ static void PearsBoxSetDouble(id box, const void *key, double value)
     NSRect bounds = self.bounds;
     if (title.length == 0 || [self titlePosition] == PearsBoxNoTitle ||
         bounds.size.width <= 0.0 || bounds.size.height <= 0.0) return NSZeroRect;
-    // NSString drawing metrics are not part of this SDK slice yet. This
-    // deterministic estimate keeps the title gap bounded until text layout lands.
-    double titleWidth = MIN(bounds.size.width, MAX(8.0, (double)title.length * 7.0 + 8.0));
-    double titleHeight = MIN(bounds.size.height, 16.0);
+    CTFontRef font = PearsBoxCreateTitleFont(self);
+    if (font == NULL)
+        return NSZeroRect;
+    CTLineRef line = PearsBoxCreateTitleLine(title, font);
+    double ascent = 0.0, descent = 0.0, leading = 0.0;
+    double measuredWidth = line == NULL ? 0.0 :
+        CTLineGetTypographicBounds(line, &ascent, &descent, &leading);
+    if (line != NULL) CFRelease(line);
+    CFRelease(font);
+    double titleWidth = MIN(bounds.size.width, MAX(8.0, measuredWidth + 8.0));
+    double titleHeight = MIN(bounds.size.height, MAX(1.0, ascent + descent + leading));
     double top = bounds.origin.y + bounds.size.height;
     double y = top - titleHeight;
     NSTitlePosition position = [self titlePosition];
@@ -165,12 +208,31 @@ static void PearsBoxSetDouble(id box, const void *key, double value)
     }
 
     NSBorderType type = [self borderType];
+    NSRect title = [self titleRect];
+    NSString *titleText = [self title];
+    if (titleText.length > 0 && title.size.width > 0.0 && title.size.height > 0.0) {
+        CGContextRef context = [NSGraphicsContext currentContext].CGContext;
+        CTFontRef font = PearsBoxCreateTitleFont(self);
+        CTLineRef line = PearsBoxCreateTitleLine(titleText, font);
+        if (context != NULL && font != NULL && line != NULL) {
+            double ascent = 0.0, descent = 0.0, leading = 0.0;
+            (void)CTLineGetTypographicBounds(line, &ascent, &descent, &leading);
+            CGContextSaveGState(context);
+            CGContextClipToRect(context, title);
+            [[NSColor textColor] setFill];
+            CGContextSetTextPosition(context, title.origin.x + 4.0,
+                title.origin.y + (title.size.height - ascent - descent - leading) * 0.5 + descent);
+            CTLineDraw(line, context);
+            CGContextRestoreGState(context);
+        }
+        if (line != NULL) CFRelease(line);
+        if (font != NULL) CFRelease(font);
+    }
     if (type == PearsBoxNoBorder) return;
     NSRect frame = [self borderRect];
     if (frame.size.width <= 0.0 || frame.size.height <= 0.0) return;
     [[self borderColor] setStroke];
     double width = MAX(1.0, [self borderWidth]);
-    NSRect title = [self titleRect];
     NSTitlePosition position = [self titlePosition];
     BOOL topTitle = position >= PearsBoxAboveTop && position <= PearsBoxBelowTop;
     BOOL bottomTitle = position >= PearsBoxAboveBottom && position <= PearsBoxBelowBottom;

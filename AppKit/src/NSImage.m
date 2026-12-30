@@ -2,6 +2,8 @@
 #import <AppKit/NSImage.h>
 #import <AppKit/NSGraphicsContext.h>
 #import <Foundation/NSURL.h>
+#import <Foundation/NSBundle.h>
+#import <Foundation/NSMutableDictionary.h>
 #import <CoreGraphics/CGImageSource.h>
 #import <CoreGraphics/CGImageProperties.h>
 #import <CoreGraphics/CGContext.h>
@@ -13,6 +15,44 @@ enum {
     PearsImageMaximumDimension = 16384,
     PearsImageMaximumPixels = 64 * 1024 * 1024,
 };
+
+static NSMutableDictionary *PearsNamedImageCache;
+
+static NSMutableDictionary *PearsImageNamedCache(void)
+{
+    @synchronized ([NSImage class]) {
+        if (PearsNamedImageCache == nil)
+            PearsNamedImageCache = [[NSMutableDictionary alloc] init];
+        return PearsNamedImageCache;
+    }
+}
+
+static NSImage *PearsImageNamedInBundle(Class imageClass, NSString *name,
+                                        NSBundle *bundle)
+{
+    if (bundle == nil)
+        return nil;
+
+    static NSString * const extensions[] = {
+        @"png", @"pdf", @"tiff", @"tif", @"jpg", @"jpeg", @"gif", @"icns"
+    };
+    NSString *path = [bundle pathForResource:name ofType:nil];
+    if (path != nil) {
+        NSImage *image = [[imageClass alloc] initWithContentsOfFile:path];
+        if (image != nil)
+            return image;
+    }
+    for (NSUInteger index = 0;
+         index < sizeof(extensions) / sizeof(extensions[0]); index++) {
+        path = [bundle pathForResource:name ofType:extensions[index]];
+        if (path == nil)
+            continue;
+        NSImage *image = [[imageClass alloc] initWithContentsOfFile:path];
+        if (image != nil)
+            return image;
+    }
+    return nil;
+}
 
 @interface PearsCGImageRepresentation : NSObject {
 @public
@@ -148,6 +188,38 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
 }
 
 @implementation NSImage
+
++ (instancetype)imageNamed:(NSString *)name
+{
+    if (name == nil || name.length == 0)
+        return nil;
+
+    NSMutableDictionary *cache = PearsImageNamedCache();
+    @synchronized ([NSImage class]) {
+        NSImage *cached = [cache objectForKey:name];
+        if (cached != nil)
+            return cached;
+    }
+
+    NSBundle *mainBundle = [NSBundle mainBundle];
+    NSBundle *classBundle = [NSBundle bundleForClass:self];
+    NSImage *image = PearsImageNamedInBundle(self, name, mainBundle);
+    if (image == nil && classBundle != mainBundle)
+        image = PearsImageNamedInBundle(self, name, classBundle);
+    if (image == nil)
+        return nil;
+
+    [image setName:name];
+    @synchronized ([NSImage class]) {
+        NSImage *cached = [cache objectForKey:name];
+        if (cached == nil) {
+            [cache setObject:image forKey:name];
+        } else {
+            image = cached;
+        }
+    }
+    return image;
+}
 
 - (instancetype)initWithSize:(NSSize)size
 {

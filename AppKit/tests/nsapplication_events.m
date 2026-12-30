@@ -24,19 +24,31 @@
 @property (nonatomic, weak) NSApplication *application;
 @property (nonatomic) BOOL key;
 @property (nonatomic) BOOL visible;
+@property (nonatomic) BOOL sheet;
+@property (nonatomic, weak) NSWindow *attachedSheet;
+@property (nonatomic) NSInteger deliveredEventCount;
+@property (nonatomic) NSEventType lastDeliveredEventType;
 - (BOOL)isVisible;
+- (BOOL)isSheet;
 - (BOOL)canBecomeKeyWindow;
 - (void)pearsSetKeyWindowFlag:(BOOL)key;
 - (void)makeKeyWindow;
+- (void)sendEvent:(NSEvent *)event;
 @end
 
 @implementation KeyWindowProbe
 - (void)pearsSetKeyWindowFlag:(BOOL)key { self.key = key; }
 - (BOOL)isVisible { return self.visible; }
+- (BOOL)isSheet { return self.sheet; }
 - (BOOL)canBecomeKeyWindow { return YES; }
 - (void)makeKeyWindow
 {
     [self.application pearsWindowDidBecomeKey:(NSWindow *)self];
+}
+- (void)sendEvent:(NSEvent *)event
+{
+    self.lastDeliveredEventType = event.type;
+    self.deliveredEventCount++;
 }
 @end
 
@@ -44,10 +56,12 @@
 @property (nonatomic, weak) NSApplication *application;
 @property (nonatomic) BOOL visible;
 @property (nonatomic) BOOL key;
+@property (nonatomic, weak) NSWindow *attachedSheet;
 @property (nonatomic) NSInteger deliveredEventCount;
 @property (nonatomic) BOOL stopWithoutCode;
 @property (nonatomic) BOOL abortInstead;
 - (BOOL)isVisible;
+- (BOOL)isSheet;
 - (BOOL)canBecomeKeyWindow;
 - (void)pearsSetKeyWindowFlag:(BOOL)key;
 - (void)pearsWindowDidBecomeKey:(NSWindow *)window;
@@ -57,6 +71,7 @@
 @end
 @implementation ModalWindowProbe
 - (BOOL)isVisible { return self.visible; }
+- (BOOL)isSheet { return NO; }
 - (BOOL)canBecomeKeyWindow { return YES; }
 - (void)pearsSetKeyWindowFlag:(BOOL)key { self.key = key; }
 - (void)makeKeyAndOrderFront:(id)sender
@@ -175,6 +190,39 @@ int main(void)
         return 16;
     NSInteger abortedResult = [application runModalSession:session];
     [application endModalSession:session];
-    return abortedResult == NSRunAbortedResponse && application.modalWindow == nil
-        ? 0 : 17;
+    if (abortedResult != NSRunAbortedResponse || application.modalWindow != nil)
+        return 17;
+
+    KeyWindowProbe *activeSheet = [[KeyWindowProbe alloc] init];
+    activeSheet.application = application;
+    activeSheet.visible = YES;
+    activeSheet.sheet = YES;
+    [application pearsWindowDidBecomeKey:(NSWindow *)activeSheet];
+    NSEvent *blockedParentEvent =
+        [[NSEvent alloc] initPearsWithType:NSEventTypeMouseDown keyCode:0];
+    [application pearsQueueEvent:blockedParentEvent forWindow:(NSWindow *)first];
+    [application sendEvent:blockedParentEvent];
+    if (first.deliveredEventCount != 0 || activeSheet.deliveredEventCount != 0)
+        return 18;
+    NSEvent *sheetEvent = [[NSEvent alloc] initPearsWithType:NSEventTypeMouseDown keyCode:0];
+    [application pearsQueueEvent:sheetEvent forWindow:(NSWindow *)activeSheet];
+    [application sendEvent:sheetEvent];
+    NSEvent *keyEvent = [[NSEvent alloc] initPearsWithType:NSEventTypeKeyDown keyCode:0];
+    [application pearsQueueEvent:keyEvent forWindow:(NSWindow *)first];
+    [application sendEvent:keyEvent];
+    if (activeSheet.lastDeliveredEventType != NSEventTypeKeyDown)
+        return 19;
+    NSEvent *keyUpEvent = [[NSEvent alloc] initPearsWithType:NSEventTypeKeyUp keyCode:0];
+    [application pearsQueueEvent:keyUpEvent forWindow:(NSWindow *)first];
+    [application sendEvent:keyUpEvent];
+    if (activeSheet.lastDeliveredEventType != NSEventTypeKeyUp)
+        return 20;
+    NSEvent *flagsEvent = [[NSEvent alloc] initPearsWithType:NSEventTypeFlagsChanged keyCode:0];
+    [application pearsQueueEvent:flagsEvent forWindow:(NSWindow *)first];
+    [application sendEvent:flagsEvent];
+    if (activeSheet.lastDeliveredEventType != NSEventTypeFlagsChanged)
+        return 21;
+    [application pearsWindowDidResignKey:(NSWindow *)activeSheet];
+    return activeSheet.deliveredEventCount == 4 &&
+        application.keyWindow == (NSWindow *)first ? 0 : 22;
 }

@@ -16,6 +16,7 @@ struct PearsEventRouter {
     size_t count;
     size_t capacity;
     uint64_t next_token;
+    uint32_t pointer_window;
     size_t dispatch_depth;
     int destruction_pending;
 };
@@ -88,23 +89,31 @@ int pears_event_router_remove(PearsEventRouter *router, uint64_t token)
     for (size_t i = 0; i < router->count; i++) {
         PearsEventRegistration *registration = &router->registrations[i];
         if (registration->active && registration->token == token) {
+            uint32_t removed_window = registration->window;
             registration->active = 0;
             compact(router);
+            if (router->pointer_window == removed_window) {
+                int still_registered = 0;
+                for (size_t j = 0; j < router->count; j++) {
+                    if (router->registrations[j].active &&
+                        router->registrations[j].window == removed_window) {
+                        still_registered = 1;
+                        break;
+                    }
+                }
+                if (!still_registered)
+                    router->pointer_window = 0;
+            }
             return 1;
         }
     }
     return 0;
 }
 
-size_t pears_event_router_route(PearsEventRouter *router,
-                                const PearsRoutedEvent *event)
+static size_t route_window(PearsEventRouter *router, const PearsRoutedEvent *event,
+                           size_t end)
 {
-    if (!router || !event)
-        return 0;
     size_t invoked = 0;
-    router->dispatch_depth++;
-    // The fixed end boundary excludes callbacks added during this dispatch.
-    size_t end = router->count;
     for (size_t i = 0; i < end; i++) {
         if (router->destruction_pending)
             break;
@@ -116,6 +125,30 @@ size_t pears_event_router_route(PearsEventRouter *router,
             invoked++;
         }
     }
+    return invoked;
+}
+
+size_t pears_event_router_route(PearsEventRouter *router,
+                                const PearsRoutedEvent *event)
+{
+    if (!router || !event)
+        return 0;
+    size_t invoked = 0;
+    router->dispatch_depth++;
+    // The fixed end boundary excludes callbacks added during this dispatch.
+    size_t end = router->count;
+    if (event->pointer_event && router->pointer_window != 0 &&
+        router->pointer_window != event->window) {
+        PearsRoutedEvent leave = {
+            .window = router->pointer_window,
+            .type = PEARS_EVENT_POINTER_LEFT_WINDOW
+        };
+        invoked += route_window(router, &leave, end);
+    }
+    if (event->pointer_event)
+        router->pointer_window = event->window;
+    if (!router->destruction_pending)
+        invoked += route_window(router, event, end);
     router->dispatch_depth--;
     if (router->destruction_pending && !router->dispatch_depth) {
         free(router->registrations);

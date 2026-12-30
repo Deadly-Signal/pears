@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Cross-check toolbar ownership, item state, and group selection behavior.
 #import <AppKit/NSToolbar.h>
+#import <AppKit/NSWindow.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSUserDefaults.h>
@@ -139,6 +140,20 @@ int main(void)
     if (layoutToolbar.visibleItems.count != 3 ||
         layoutToolbar.pearsClippedItems.count != 0 || !lowPriority.visible)
         return 13;
+
+    /* Window width changes feed the same layout input used by visibleItems. */
+    NSWindow *layoutWindow = [[NSWindow alloc]
+        initWithContentRect:NSMakeRect(0.0, 0.0, 100.0, 300.0)
+        styleMask:0 backing:0 defer:YES];
+    layoutWindow.toolbar = layoutToolbar;
+    if (layoutWindow.toolbar != layoutToolbar ||
+        layoutToolbar.visibleItems.count != 2 ||
+        layoutToolbar.pearsClippedItems.count != 1)
+        return 14;
+    [layoutWindow setContentSize:NSMakeSize(200.0, 300.0)];
+    if (layoutToolbar.visibleItems.count != 3 ||
+        layoutToolbar.pearsClippedItems.count != 0)
+        return 15;
 
     ToolbarValidationTarget *validationTarget =
         [[ToolbarValidationTarget alloc] init];

@@ -10,11 +10,13 @@ min/max size storage and adds Tahoe visibility priority and hidden state
 without changing instance layout. Item widths use a custom view's frame when
 available, then a stable label/image estimate bounded by min/max size.
 
-The toolbar view has not yet been implemented, so the available-width handoff
-is not connected to a live window layout. Without a supplied width, visible
-items preserve the current complete-list behavior. The toolbar fixture covers
-priority ordering, flexible spaces, visible/clipped sets, and overflow state;
-it has not run in the current incomplete SDK stage.
+`NSWindow.toolbar` supplies the content-view width when attached and again
+after each successful frame resize. `visibleItems` therefore recomputes the
+clipped set from the current window width on demand. This connects the current
+width-aware algorithm to window geometry; it does not yet construct or draw an
+`NSToolbarView` or position individual item views. The toolbar fixture checks
+that a narrow-to-wide resize changes the visible and clipped sets; it has not
+run in the current incomplete SDK stage.
 
 ## Tahoe evidence
 
@@ -31,3 +33,11 @@ confirm that Tahoe's visible-item result is sourced through its toolbar view
 and that visibility priority is held in item auxiliary state. These are
 reference findings; this repository implementation remains unverified against
 a built binary or guest runtime.
+
+The window toolbar accessors are `NSWindow.toolbar` at `0x7ff806df2643` and
+`setToolbar:` at `0x7ff807c94dbe`; `NSToolbarView.setFrameSize:` is
+`0x7ff806ecc9ac`. Rizin inspection of Tahoe `NSToolbarView.layout` at
+`0x7ff806ed399a` shows layout work consuming the toolbar view's bounds and
+toolbar state. The implementation uses the window content width as its current
+available-width input because this repository does not yet construct that
+view.

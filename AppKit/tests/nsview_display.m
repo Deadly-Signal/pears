@@ -6,9 +6,16 @@
 @interface NSEvent (PearsTrackingFixture)
 - (instancetype)initPearsWithType:(NSEventType)type keyCode:(unsigned short)keyCode
                         location:(NSPoint)location button:(NSInteger)button;
++ (NSEvent *)enterExitEventWithType:(NSEventType)type location:(NSPoint)location
+                       modifierFlags:(NSEventModifierFlags)flags timestamp:(double)timestamp
+                        windowNumber:(long long)windowNumber context:(id)context
+                         eventNumber:(long long)eventNumber trackingNumber:(long long)trackingNumber
+                            userData:(void *)userData;
 @end
 @interface NSView (PearsTrackingFixture)
 - (void)pearsUpdateTrackingRectsForEvent:(NSEvent *)event;
+- (void)pearsDispatchTrackingEvent:(NSEvent *)event;
+- (void)pearsExitTrackingRects;
 @end
 
 @interface DisplayProbeView : NSView {
@@ -154,6 +161,28 @@ int main(void)
     [trackingView removeTrackingRect:trackingTag];
     [trackingView pearsUpdateTrackingRectsForEvent:inside];
     if (trackingView.enteredCount != 1)
+        return 1;
+
+    TrackingProbeView *serverTrackingView = [[TrackingProbeView alloc]
+        initWithFrame:NSMakeRect(0, 0, 100, 100)];
+    NSTrackingRectTag serverTag = [serverTrackingView addTrackingRect:
+        NSMakeRect(5, 5, 30, 30) owner:serverTrackingView userData:&userData assumeInside:NO];
+    NSEvent *serverEnter = [NSEvent enterExitEventWithType:NSEventTypeMouseEntered
+        location:NSMakePoint(10, 10) modifierFlags:0 timestamp:1.0 windowNumber:0
+        context:nil eventNumber:serverTag trackingNumber:serverTag userData:&userData];
+    [serverTrackingView pearsDispatchTrackingEvent:serverEnter];
+    NSEvent *serverExit = [NSEvent enterExitEventWithType:NSEventTypeMouseExited
+        location:NSMakePoint(40, 40) modifierFlags:0 timestamp:2.0 windowNumber:0
+        context:nil eventNumber:serverTag trackingNumber:serverTag userData:&userData];
+    [serverTrackingView pearsDispatchTrackingEvent:serverExit];
+    if (serverTag <= 0 || serverTrackingView.enteredCount != 1 ||
+        serverTrackingView.exitedCount != 1 ||
+        serverTrackingView.lastTrackingEvent.trackingNumber != serverTag ||
+        serverTrackingView.lastTrackingEvent.userData != &userData)
+        return 1;
+    [serverTrackingView pearsDispatchTrackingEvent:serverEnter];
+    [serverTrackingView pearsExitTrackingRects];
+    if (serverTrackingView.enteredCount != 2 || serverTrackingView.exitedCount != 2)
         return 1;
     return 0;
 }

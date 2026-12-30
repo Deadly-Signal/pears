@@ -10,6 +10,10 @@
 #import <Foundation/NSArray.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSNumber.h>
+#import <CoreText/CTFont.h>
+#import <CoreText/CTLine.h>
+#import <CoreText/CTTypesetter.h>
+#import <CoreText/CTStringAttributes.h>
 #include <stdarg.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
@@ -59,6 +63,63 @@ static double PearsAlertButtonWidth(NSString *title)
 {
     double estimated = 28.0 + (double)title.length * 7.2;
     return fmax(72.0, fmin(220.0, estimated));
+}
+
+typedef struct {
+    double naturalWidth;
+    double height;
+} PearsAlertTextMetrics;
+
+static PearsAlertTextMetrics PearsAlertMeasureText(NSString *text,
+                                                    double availableWidth,
+                                                    double fontSize)
+{
+    PearsAlertTextMetrics metrics = {0.0, 0.0};
+    if (text.length == 0 || !isfinite(availableWidth) || availableWidth <= 0.0)
+        return metrics;
+
+    CTFontRef font = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem,
+                                                    fontSize, NULL);
+    if (font == NULL)
+        return metrics;
+    NSDictionary *attributes = @{
+        (__bridge id)kCTFontAttributeName: (__bridge id)font
+    };
+    NSAttributedString *attributed = [[NSAttributedString alloc]
+        initWithString:text attributes:attributes];
+    CTTypesetterRef typesetter = CTTypesetterCreateWithAttributedString(
+        (__bridge CFAttributedStringRef)attributed);
+    CFRelease(font);
+    if (typesetter == NULL)
+        return metrics;
+
+    CFIndex textLength = (CFIndex)attributed.length;
+    CFIndex textIndex = 0;
+    while (textIndex < textLength) {
+        CFIndex lineLength = CTTypesetterSuggestLineBreak(typesetter, textIndex,
+                                                           availableWidth);
+        if (lineLength <= 0)
+            lineLength = 1;
+        CTLineRef line = CTTypesetterCreateLine(typesetter,
+            CFRangeMake(textIndex, lineLength));
+        if (line == NULL)
+            break;
+        CFRange range = CTLineGetStringRange(line);
+        double ascent = 0.0, descent = 0.0, leading = 0.0;
+        double width = CTLineGetTypographicBounds(line, &ascent, &descent,
+                                                   &leading);
+        if (isfinite(width) && width > metrics.naturalWidth)
+            metrics.naturalWidth = width;
+        double lineHeight = ascent + descent + leading;
+        if (isfinite(lineHeight) && lineHeight > 0.0)
+            metrics.height += lineHeight;
+        CFRelease(line);
+        if (range.length <= 0)
+            break;
+        textIndex = range.location + range.length;
+    }
+    CFRelease(typesetter);
+    return metrics;
 }
 
 @implementation NSAlert
@@ -192,6 +253,15 @@ static double PearsAlertButtonWidth(NSString *title)
 - (void)setShowsHelp:(signed char)value
 {
     _showsHelp = value != 0;
+    if (_showsHelp && _helpButton == nil) {
+        _helpButton = [[NSButton alloc] initWithFrame:NSZeroRect];
+        _helpButton.title = @"";
+        _helpButton.bezelStyle = NSHelpButtonBezelStyle;
+        _helpButton.target = self;
+        _helpButton.action = @selector(alertButtonSelected:);
+    } else if (!_showsHelp) {
+        _helpButton = nil;
+    }
     _layoutDone = 0;
 }
 - (NSString *)helpAnchor { return _helpAnchor; }
@@ -209,8 +279,12 @@ static double PearsAlertButtonWidth(NSString *title)
 {
     _showsSuppressionButton = value != 0;
     if (_showsSuppressionButton && _suppressionButton == nil) {
-        _suppressionButton = [[NSButton alloc] initWithFrame:NSMakeRect(0, 0, 0, 0)];
-        _suppressionButton.title = @"";
+        _suppressionButton = [[NSButton alloc] initWithFrame:NSZeroRect];
+        _suppressionButton.title = @"Do not show this message again";
+        _suppressionButton.bezelStyle = NSBezelStyleSmallSquare;
+        _suppressionButton.state = 0;
+        _suppressionButton.target = self;
+        _suppressionButton.action = @selector(alertButtonSelected:);
     } else if (!_showsSuppressionButton) {
         _suppressionButton = nil;
     }
@@ -260,17 +334,23 @@ static double PearsAlertButtonWidth(NSString *title)
 
     NSString *message = self.messageText ?: @"";
     NSString *informative = self.informativeText ?: @"";
-    double longestText = fmax((double)message.length, (double)informative.length);
-    double contentWidth = fmax(260.0, fmin(520.0, 8.0 * longestText));
+    PearsAlertTextMetrics naturalMessage = PearsAlertMeasureText(message,
+                                                                  1000000.0, 13.0);
+    PearsAlertTextMetrics naturalInformative = PearsAlertMeasureText(informative,
+                                                                      1000000.0, 12.0);
+    double naturalTextWidth = fmax(naturalMessage.naturalWidth,
+                                   naturalInformative.naturalWidth);
+    double textWidth = fmax(212.0, fmin(472.0, naturalTextWidth));
+    PearsAlertTextMetrics messageMetrics = PearsAlertMeasureText(message,
+                                                                  textWidth, 13.0);
+    PearsAlertTextMetrics informativeMetrics = PearsAlertMeasureText(informative,
+                                                                      textWidth, 12.0);
+    double contentWidth = textWidth + 48.0;
     double textInset = 24.0;
     double iconColumnWidth = _imageView == nil ? 0.0 : 64.0;
     double iconColumnGap = _imageView == nil ? 0.0 : 16.0;
-    double textWidth = contentWidth - textInset * 2.0;
-    double messageLines = fmax(1.0, ceil((double)message.length * 7.0 / textWidth));
-    double informativeLines = informative.length == 0 ? 0.0 :
-        fmax(1.0, ceil((double)informative.length * 7.0 / textWidth));
-    double messageHeight = messageLines * 20.0;
-    double informativeHeight = informativeLines * 18.0;
+    double messageHeight = messageMetrics.height;
+    double informativeHeight = informativeMetrics.height;
     double textBlockHeight = messageHeight + informativeHeight +
         (_messageField != nil && _informationField != nil ? _messagePadding : 0.0);
     double iconHeight = _imageView == nil ? 0.0 :
@@ -278,7 +358,7 @@ static double PearsAlertButtonWidth(NSString *title)
     double contentRowHeight = fmax(textBlockHeight, iconHeight);
     double accessoryHeight = _accessoryView == nil ? 0.0 :
         fmax(0.0, _accessoryView.frame.size.height) + 12.0;
-    double suppressionRowHeight = _showsSuppressionButton ? 40.0 : 0.0;
+    double suppressionRowHeight = _showsSuppressionButton ? 38.0 : 0.0;
     double buttonWidths[3] = {0.0, 0.0, 0.0};
     NSUInteger buttonCount = MIN((NSUInteger)3, _buttons.count);
     double buttonRowWidth = 0.0;
@@ -350,9 +430,13 @@ static double PearsAlertButtonWidth(NSString *title)
     }
     if (_showsSuppressionButton && _suppressionButton != nil) {
         _suppressionButton.frame = NSMakeRect(textInset,
-                                               bottomInset + buttonHeight + 10.0,
-                                               panelWidth * 0.55, buttonHeight);
+            bottomInset + buttonHeight + (suppressionRowHeight - 22.0) * 0.5,
+            fmax(0.0, panelWidth - 2.0 * textInset), 22.0);
         [content addSubview:_suppressionButton];
+    }
+    if (_showsHelp && _helpButton != nil) {
+        _helpButton.frame = NSMakeRect(textInset, bottomInset, 24.0, 24.0);
+        [content addSubview:_helpButton];
     }
     double buttonX = panelWidth - _buttonPadding;
     for (NSUInteger index = buttonCount; index > 0; index--) {
@@ -369,6 +453,20 @@ static double PearsAlertButtonWidth(NSString *title)
 
 - (void)alertButtonSelected:(NSButton *)button
 {
+    if (button == _helpButton && _showsHelp) {
+        id delegate = self.delegate;
+        SEL callback = @selector(alertShowHelp:);
+        if ([delegate respondsToSelector:callback]) {
+            signed char (*invoke)(id, SEL, id) =
+                (signed char (*)(id, SEL, id))objc_msgSend;
+            (void)invoke(delegate, callback, self);
+        }
+        return;
+    }
+    if (button == _suppressionButton && _showsSuppressionButton) {
+        button.state = button.state == 0 ? 1 : 0;
+        return;
+    }
     if (button == nil || button.tag < 0 || button.tag >= 3 ||
         (NSUInteger)button.tag >= _buttons.count)
         return;

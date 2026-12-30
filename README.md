@@ -30,7 +30,7 @@ services for pearOS, targeting x86-64. Goal of reaching 100% completion of the A
 | Tahoe AppKit collection literals | `██████████` 100% of 336 observed array and dictionary pointer vectors decoded |
 | Tahoe AppKit number literals | `██████████` 100% of 550 observed integer, double and float records decoded |
 | AppKit framework | [Milestone status and implementation plan](AppKit/docs/plan.md) |
-| AppKit source | 23,607 lines across `.c`, `.h`, and `.m` files (tests excluded) |
+| AppKit source | 24,113 lines across `.c`, `.h`, and `.m` files (tests excluded) |
 | Rust objc-list port | `██████████` ~95% (schema 9 JSONL, Objective-C/Swift decoders and byte-preserving metadata verified; Python remains the reference) |
 
 <!-- appkit-progress:start -->
@@ -44,7 +44,7 @@ services for pearOS, targeting x86-64. Goal of reaching 100% completion of the A
 
 <!-- appkit-progress:end -->
 
-Current ABI work has a 301-selector raw method manifest. The last verified
+Current ABI work has a 306-selector raw method manifest. The last verified
 framework binary and its 253-selector comparison predate the current modal,
 event-phase, box-rendering, hierarchy-transfer, and path-control changes; its
 exact path, SHA-256, static comparison, and desktop import report are recorded
@@ -75,9 +75,12 @@ NSBox border and title geometry, cycle-safe NSView reparenting, parent-sheet
 teardown, NSApplication modal loops and sessions, NSAlert icon layout, and a
 visible NSMenu popup with pointer highlighting and activation. It also adds
 NSView tracking-rectangle callbacks, status-bar buttons, NSAlert style icon
-defaults, and width-aware toolbar overflow. The app and menu fixtures cover
-modal response propagation, key restoration, and popup selection, but have not
-run in a valid SDK build. These source changes have
+defaults, and width-aware toolbar overflow. Newer unbuilt changes add measured
+NSBox and NSAlert text, main-bundle NSImage lookup, active-sheet event routing,
+pre-close field-editor resignation, live status-bar geometry, and tracking
+enter/exit transport. The app and menu fixtures cover modal response
+propagation, key restoration, and popup selection, but have not run in a valid
+SDK build. These source changes have
 not yet been included in a new cross-build. Existing cross-build
 results still do not establish live presentation. Selected control, menu,
 image, box, color-space, color-well,

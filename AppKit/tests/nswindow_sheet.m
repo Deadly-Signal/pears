@@ -1,8 +1,17 @@
 // SPDX-License-Identifier: MIT
 // Exercise attached sheet bookkeeping without requiring a WindowServer.
 #import <AppKit/NSWindow.h>
+#import <AppKit/NSEvent.h>
 #import <Foundation/NSArray.h>
 #import <objc/runtime.h>
+
+@interface NSEvent (PearsChromeFixture)
+- (instancetype)initPearsWithType:(NSEventType)type keyCode:(unsigned short)keyCode
+                         location:(NSPoint)location button:(NSInteger)button;
+@end
+@interface NSWindow (PearsChromeLeaveFixture)
+- (void)pearsPointerLeftWindow;
+@end
 
 @interface SheetFixtureWindow : NSWindow
 @property BOOL orderedFront;
@@ -27,8 +36,60 @@
 }
 @end
 
+@interface ChromeFixtureWindow : NSWindow
+@property NSInteger closeCount;
+@property NSInteger miniaturizeCount;
+@property NSInteger zoomCount;
+@property NSInteger displayCount;
+@end
+
+@implementation ChromeFixtureWindow
+- (NSWindowStyleMask)styleMask { return NSWindowStyleMaskTitled; }
+- (NSRect)frame { return NSMakeRect(0.0, 0.0, 200.0, 100.0); }
+- (BOOL)isKeyWindow { return YES; }
+- (void)display { self.displayCount++; }
+- (void)performClose:(id)sender { (void)sender; self.closeCount++; }
+- (void)performMiniaturize:(id)sender { (void)sender; self.miniaturizeCount++; }
+- (void)performZoom:(id)sender { (void)sender; self.zoomCount++; }
+- (void)sendPointerType:(NSEventType)type at:(NSPoint)location
+{
+    NSEvent *event = [[NSEvent alloc] initPearsWithType:type keyCode:0
+        location:location button:0];
+    [self sendEvent:event];
+}
+@end
+
 int main(void)
 {
+    ChromeFixtureWindow *chrome = [[ChromeFixtureWindow alloc] init];
+    [chrome sendPointerType:NSEventTypeMouseMoved at:NSMakePoint(14.0, 85.0)];
+    NSInteger firstHoverDrawCount = chrome.displayCount;
+    [chrome sendPointerType:NSEventTypeMouseMoved at:NSMakePoint(14.0, 85.0)];
+    BOOL stableHoverAvoidsRedraw = chrome.displayCount == firstHoverDrawCount;
+    [chrome sendPointerType:NSEventTypeMouseMoved at:NSMakePoint(31.0, 85.0)];
+    BOOL movingAcrossButtonsRedraws = chrome.displayCount > firstHoverDrawCount;
+    NSInteger beforePointerLeave = chrome.displayCount;
+    [chrome pearsPointerLeftWindow];
+    BOOL leavingWindowClearsHover = chrome.displayCount > beforePointerLeave;
+    NSInteger afterPointerLeave = chrome.displayCount;
+    [chrome pearsPointerLeftWindow];
+    leavingWindowClearsHover = leavingWindowClearsHover &&
+        chrome.displayCount == afterPointerLeave;
+    NSInteger beforePress = chrome.displayCount;
+    [chrome sendPointerType:NSEventTypeLeftMouseDown at:NSMakePoint(14.0, 85.0)];
+    BOOL pressDoesNotActivate = chrome.closeCount == 0 && chrome.displayCount > beforePress;
+    [chrome sendPointerType:NSEventTypeLeftMouseDragged at:NSMakePoint(80.0, 85.0)];
+    [chrome sendPointerType:NSEventTypeLeftMouseUp at:NSMakePoint(80.0, 85.0)];
+    BOOL releaseOutsideDoesNotActivate = chrome.closeCount == 0;
+    [chrome sendPointerType:NSEventTypeLeftMouseDown at:NSMakePoint(14.0, 85.0)];
+    [chrome sendPointerType:NSEventTypeLeftMouseUp at:NSMakePoint(14.0, 85.0)];
+    [chrome sendPointerType:NSEventTypeLeftMouseDown at:NSMakePoint(31.0, 85.0)];
+    [chrome sendPointerType:NSEventTypeLeftMouseUp at:NSMakePoint(31.0, 85.0)];
+    [chrome sendPointerType:NSEventTypeLeftMouseDown at:NSMakePoint(48.0, 85.0)];
+    [chrome sendPointerType:NSEventTypeLeftMouseUp at:NSMakePoint(48.0, 85.0)];
+    BOOL allTitlebarButtonsActivateOnMatchingRelease = chrome.closeCount == 1 &&
+        chrome.miniaturizeCount == 1 && chrome.zoomCount == 1;
+
     SheetFixtureWindow *parent = [[SheetFixtureWindow alloc] init];
     SheetFixtureWindow *sheet = [[SheetFixtureWindow alloc] init];
     __block NSInteger response = -9999;
@@ -55,6 +116,10 @@ int main(void)
     editingWindow.endedEditing = NO;
     [editingWindow endEditingFor:[[NSObject alloc] init]];
     BOOL unrelatedEditorPreserved = !editingWindow.endedEditing;
+    editingWindow.endedEditing = NO;
+    object_setIvar(editingWindow, editorSlot, [[NSObject alloc] init]);
+    [editingWindow close];
+    BOOL closeEndedEditing = editingWindow.endedEditing;
     SheetFixtureWindow *closingParent = [[SheetFixtureWindow alloc] init];
     SheetFixtureWindow *closingSheet = [[SheetFixtureWindow alloc] init];
     __block NSInteger closeResponse = -9999;
@@ -81,7 +146,11 @@ int main(void)
     BOOL sheetCloseFinishedParentState = sheetCloseResponse == -1000 &&
         sheetCloseCompletions == 1 && sheetCloseParent.attachedSheet == nil &&
         sheetClosingItself.sheetParent == nil;
-    return attached && completed && editingEnded && unrelatedEditorPreserved &&
+    return stableHoverAvoidsRedraw && movingAcrossButtonsRedraws &&
+        leavingWindowClearsHover && pressDoesNotActivate && releaseOutsideDoesNotActivate &&
+        allTitlebarButtonsActivateOnMatchingRelease && attached && completed &&
+        editingEnded && unrelatedEditorPreserved &&
+        closeEndedEditing &&
         parentCloseEndedSheet && closedParentRejectedSheet &&
         sheetCloseFinishedParentState ? 0 : 1;
 }
