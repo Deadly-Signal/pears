@@ -2,9 +2,11 @@
 // Focused NSImage representation-provider size synchronization checks.
 #import <AppKit/NSImage.h>
 #import <Foundation/NSArray.h>
+#import <Foundation/NSDictionary.h>
 #import <CoreGraphics/CGBitmapContext.h>
 #import <CoreGraphics/CGColorSpace.h>
 #import <CoreGraphics/CGContext.h>
+#import <CoreGraphics/CGColorSpace.h>
 
 int test_nsimage_representation_size_sync(void)
 {
@@ -44,6 +46,31 @@ int test_nsimage_representation_size_sync(void)
                             image.size.height != 0.0))
             result = 5;
     }
+    if (raster != NULL)
+        CGImageRelease(raster);
+    if (bitmap != NULL)
+        CGContextRelease(bitmap);
+    if (colorSpace != NULL)
+        CGColorSpaceRelease(colorSpace);
+    return result;
+}
+
+int test_nsimage_color_space_hint_falls_back_safely(void)
+{
+    unsigned char pixels[4] = { 0, 0, 0, 255 };
+    CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
+    CGContextRef bitmap = colorSpace == NULL ? NULL :
+        CGBitmapContextCreate(pixels, 2, 3, 8, 8, colorSpace,
+            kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+    CGImageRef raster = bitmap == NULL ? NULL :
+        CGBitmapContextCreateImage(bitmap);
+    NSImage *image = raster == NULL ? nil :
+        [[NSImage alloc] initWithCGImage:raster size:NSMakeSize(2.0, 3.0)];
+    NSDictionary *hints = @{ @"NSImageHintColorSpace": @"invalid" };
+    id selected = image == nil ? nil :
+        [image bestRepresentationForRect:NSMakeRect(0.0, 0.0, 2.0, 3.0)
+            context:nil hints:hints];
+    int result = selected == image.representations.firstObject ? 0 : 1;
     if (raster != NULL)
         CGImageRelease(raster);
     if (bitmap != NULL)

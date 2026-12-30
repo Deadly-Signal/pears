@@ -3,6 +3,7 @@
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSValue.h>
 #import <objc/runtime.h>
+#include <math.h>
 
 static NSString *const PearsLeftMarginKey = @"NSPrintLeftMargin";
 static NSString *const PearsRightMarginKey = @"NSPrintRightMargin";
@@ -26,7 +27,10 @@ static double PearsPrintInfoNumber(NSDictionary *attributes, NSString *key,
                                    double fallback)
 {
     id value = [attributes objectForKey:key];
-    return [value respondsToSelector:@selector(doubleValue)] ? [value doubleValue] : fallback;
+    if (![value respondsToSelector:@selector(doubleValue)])
+        return fallback;
+    double result = [value doubleValue];
+    return isfinite(result) ? result : fallback;
 }
 
 @implementation NSPrintInfo
@@ -107,8 +111,14 @@ static double PearsPrintInfoNumber(NSDictionary *attributes, NSString *key,
     id size = [_attributes objectForKey:PearsPaperSizeKey];
     if (![name isKindOfClass:[NSString class]])
         [_attributes removeObjectForKey:PearsPaperNameKey];
-    if (![size respondsToSelector:@selector(sizeValue)])
+    if (![size respondsToSelector:@selector(sizeValue)]) {
         [_attributes removeObjectForKey:PearsPaperSizeKey];
+    } else {
+        NSSize paperSize = [size sizeValue];
+        if (!(paperSize.width > 0.0) || !(paperSize.height > 0.0) ||
+            !isfinite(paperSize.width) || !isfinite(paperSize.height))
+            [_attributes removeObjectForKey:PearsPaperSizeKey];
+    }
     id orientation = [_attributes objectForKey:PearsOrientationKey];
     if ([orientation respondsToSelector:@selector(integerValue)]) {
         NSInteger value = [orientation integerValue];
@@ -120,7 +130,7 @@ static double PearsPrintInfoNumber(NSDictionary *attributes, NSString *key,
     id scaling = [_attributes objectForKey:PearsScalingKey];
     if ([scaling respondsToSelector:@selector(doubleValue)]) {
         double value = [scaling doubleValue];
-        if (!(value > 0.0) || value != value)
+        if (!(value > 0.0) || !isfinite(value))
             [_attributes setObject:@1.0 forKey:PearsScalingKey];
     } else if (scaling != nil) {
         [_attributes setObject:@1.0 forKey:PearsScalingKey];
@@ -197,7 +207,8 @@ static double PearsPrintInfoNumber(NSDictionary *attributes, NSString *key,
 }
 - (void)setPaperSize:(NSSize)size
 {
-    if (!(size.width > 0.0) || !(size.height > 0.0))
+    if (!(size.width > 0.0) || !(size.height > 0.0) ||
+        !isfinite(size.width) || !isfinite(size.height))
         return;
     [_attributes setObject:[NSValue valueWithSize:size] forKey:PearsPaperSizeKey];
 }
@@ -213,11 +224,11 @@ static double PearsPrintInfoNumber(NSDictionary *attributes, NSString *key,
 - (double)scalingFactor
 {
     double value = PearsPrintInfoNumber(_attributes, PearsScalingKey, 1.0);
-    return value > 0.0 && value == value ? value : 1.0;
+    return value > 0.0 ? value : 1.0;
 }
 - (void)setScalingFactor:(double)value
 {
-    if (value > 0.0 && value == value)
+    if (value > 0.0 && isfinite(value))
         [_attributes setObject:@(value) forKey:PearsScalingKey];
 }
 - (NSString *)jobDisposition
@@ -264,12 +275,20 @@ static double PearsPrintInfoNumber(NSDictionary *attributes, NSString *key,
         bottom = self.rightMargin;
     }
 
+    // Margins can come from untrusted dictionaries, not just validated setters.
+    // Normalize them before arithmetic so NaN/Inf cannot escape in the rect.
+    if (!isfinite(left) || left < 0.0) left = 0.0;
+    if (!isfinite(right) || right < 0.0) right = 0.0;
+    if (!isfinite(top) || top < 0.0) top = 0.0;
+    if (!isfinite(bottom) || bottom < 0.0) bottom = 0.0;
     double width = size.width - left - right;
     double height = size.height - top - bottom;
-    if (width < 0.0)
+    if (!isfinite(width) || width < 0.0)
         width = 0.0;
-    if (height < 0.0)
+    if (!isfinite(height) || height < 0.0)
         height = 0.0;
+    if (!isfinite(scale) || scale <= 0.0)
+        scale = 1.0;
     return NSMakeRect(page.origin.x + left * scale,
                       page.origin.y + bottom * scale,
                       width * scale, height * scale);
@@ -280,6 +299,10 @@ static double PearsPrintInfoNumber(NSDictionary *attributes, NSString *key,
     NSSize size = self.paperSize;
     if (self.orientation == NSLandscapeOrientation)
         size = NSMakeSize(size.height, size.width);
+    if (!isfinite(size.width) || size.width < 0.0)
+        size.width = 0.0;
+    if (!isfinite(size.height) || size.height < 0.0)
+        size.height = 0.0;
     return NSMakeRect(0.0, 0.0, size.width, size.height);
 }
 @end

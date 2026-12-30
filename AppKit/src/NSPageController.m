@@ -6,8 +6,101 @@
 #import <Foundation/NSString.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSNull.h>
+#import <limits.h>
+#import <objc/runtime.h>
 
 static const NSUInteger NSPageControllerMaximumCachedControllersPerIdentifier = 4;
+static const NSUInteger NSPageControllerMaximumCachedSnapshots = 8;
+static const void *NSPageControllerSnapshotAccessOrderKey =
+    &NSPageControllerSnapshotAccessOrderKey;
+static const void *NSPageControllerSnapshotAccessCounterKey =
+    &NSPageControllerSnapshotAccessCounterKey;
+
+static void NSPageControllerEnsureSnapshotSlots(NSMutableArray *snapshots,
+    NSUInteger count)
+{
+    while (snapshots.count < count)
+        [snapshots addObject:[NSNull null]];
+    while (snapshots.count > count)
+        [snapshots removeLastObject];
+}
+
+static NSMutableDictionary *NSPageControllerSnapshotAccessOrder(
+    NSPageController *controller, BOOL create)
+{
+    NSMutableDictionary *order = objc_getAssociatedObject(controller,
+        NSPageControllerSnapshotAccessOrderKey);
+    if (order == nil && create) {
+        order = [[NSMutableDictionary alloc] init];
+        objc_setAssociatedObject(controller, NSPageControllerSnapshotAccessOrderKey,
+            order, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return order;
+}
+
+static void NSPageControllerTouchSnapshot(NSPageController *controller,
+    NSUInteger index)
+{
+    NSNumber *counter = objc_getAssociatedObject(controller,
+        NSPageControllerSnapshotAccessCounterKey);
+    unsigned long long next = counter != nil ? counter.unsignedLongLongValue : 0;
+    if (next != ULLONG_MAX)
+        next++;
+    else {
+        // Rare counter wrap: compact current access stamps before continuing.
+        NSMutableDictionary *order =
+            NSPageControllerSnapshotAccessOrder(controller, YES);
+        NSArray *keys = [order.allKeys sortedArrayUsingComparator:
+            ^NSComparisonResult(id left, id right) {
+                return [order[left] compare:order[right]];
+            }];
+        unsigned long long stamp = 0;
+        for (id key in keys)
+            order[key] = @(++stamp);
+        next = stamp + 1;
+    }
+    objc_setAssociatedObject(controller, NSPageControllerSnapshotAccessCounterKey,
+        @(next), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    NSPageControllerSnapshotAccessOrder(controller, YES)[@(index)] = @(next);
+}
+
+static void NSPageControllerCacheSnapshot(NSPageController *controller,
+    NSMutableArray *snapshots, NSUInteger index, id snapshot)
+{
+    if (snapshot == nil || index == NSUIntegerMax)
+        return;
+    NSPageControllerEnsureSnapshotSlots(snapshots, index + 1);
+    [snapshots replaceObjectAtIndex:index withObject:snapshot];
+    NSPageControllerTouchSnapshot(controller, index);
+    NSUInteger cachedCount = 0;
+    for (id cachedSnapshot in snapshots) {
+        if (cachedSnapshot != [NSNull null])
+            cachedCount++;
+    }
+    NSMutableDictionary *order =
+        NSPageControllerSnapshotAccessOrder(controller, YES);
+    while (cachedCount > NSPageControllerMaximumCachedSnapshots) {
+        NSUInteger evictedIndex = NSNotFound;
+        unsigned long long oldestAccess = ULLONG_MAX;
+        for (NSUInteger candidate = 0; candidate < snapshots.count;
+            candidate++) {
+            if (candidate != index &&
+                snapshots[candidate] != [NSNull null]) {
+                unsigned long long access =
+                    [order[@(candidate)] unsignedLongLongValue];
+                if (access < oldestAccess) {
+                    oldestAccess = access;
+                    evictedIndex = candidate;
+                }
+            }
+        }
+        if (evictedIndex == NSNotFound)
+            break;
+        [snapshots replaceObjectAtIndex:evictedIndex withObject:[NSNull null]];
+        [order removeObjectForKey:@(evictedIndex)];
+        cachedCount--;
+    }
+}
 
 static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
     NSUInteger objectCount)
@@ -68,7 +161,8 @@ static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
         [replacement addObject:object];
     }
     _arrangedObjects = replacement;
-    [_snapshots removeAllObjects];
+    NSPageControllerEnsureSnapshotSlots(_snapshots, replacement.count);
+    [NSPageControllerSnapshotAccessOrder(self, YES) removeAllObjects];
     [_reuseQueue removeAllObjects];
     long long previousIndex = _selectedIndex;
     if (replacement.count == 0) {
@@ -85,6 +179,24 @@ static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
         _selectedIndex = -1;
         self.selectedIndex = index;
     }
+}
+
+- (id)_cachedSnapshotForIndex:(NSUInteger)index
+{
+    if (index >= _snapshots.count)
+        return nil;
+    id snapshot = _snapshots[index];
+    if (snapshot == [NSNull null])
+        return nil;
+    NSPageControllerTouchSnapshot(self, index);
+    return snapshot;
+}
+
+- (void)_cacheSnapshot:(id)snapshot forIndex:(NSUInteger)index
+{
+    if (index >= _arrangedObjects.count)
+        return;
+    NSPageControllerCacheSnapshot(self, _snapshots, index, snapshot);
 }
 
 - (long long)selectedIndex { return _selectedIndex; }
@@ -304,8 +416,12 @@ static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
     NSUInteger retainedCount = (NSUInteger)_selectedIndex + 1;
     while (_arrangedObjects.count > retainedCount)
         [_arrangedObjects removeLastObject];
-    while (_snapshots.count > retainedCount)
-        [_snapshots removeLastObject];
+    NSPageControllerEnsureSnapshotSlots(_snapshots, retainedCount);
+    NSMutableDictionary *order = NSPageControllerSnapshotAccessOrder(self, NO);
+    for (NSNumber *key in [order.allKeys copy]) {
+        if (key.unsignedLongLongValue >= retainedCount)
+            [order removeObjectForKey:key];
+    }
 }
 
 - (void)takeSelectedIndexFrom:(id)sender
@@ -358,5 +474,5 @@ static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
         animation();
 }
 
-// TODO: Implement snapshot caching, transition animation, and gesture tracking.
+// TODO: Implement transition animation and gesture tracking.
 @end

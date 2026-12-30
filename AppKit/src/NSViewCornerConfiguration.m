@@ -153,6 +153,9 @@
                                                  isFlipped:(BOOL)isFlipped
 {
     (void)isFlipped;
+    // Resolve once, then classify the effective radii. Classification is
+    // performed after container-derived values are known, since those values
+    // can make otherwise different corner sources equal.
     double containerTL = radii.topLeft;
     double containerTR = radii.topRight;
     double containerBL = radii.bottomLeft;
@@ -186,9 +189,24 @@
             values[index] = isfinite(containerValues[index])
                 ? fmax(0.0, containerValues[index]) : 0.0;
     }
+    long long uniformity = _cornerUniformity;
+    if (uniformity == 0) {
+        BOOL allEqual = values[0] == values[1] && values[0] == values[2]
+            && values[0] == values[3];
+        BOOL verticalPairs = values[0] == values[2]
+            && values[1] == values[3];
+        BOOL horizontalPairs = values[0] == values[1]
+            && values[2] == values[3];
+        if (allEqual)
+            uniformity = 1;
+        else if (verticalPairs)
+            uniformity = 2;
+        else if (horizontalPairs)
+            uniformity = 3;
+    }
     // Tahoe uniformity values encode which edge pairs share a radius; each
     // constrained pair uses the larger radius so neither corner cuts inward.
-    switch (_cornerUniformity) {
+    switch (uniformity) {
     case 1:
         values[0] = values[1] = values[2] = values[3] =
             fmax(fmax(values[0], values[1]), fmax(values[2], values[3]));

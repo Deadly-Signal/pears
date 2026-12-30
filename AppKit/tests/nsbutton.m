@@ -27,6 +27,16 @@ int main(void)
     [button performClick:nil];
     if (button.state != 1)
         return 30;
+    NSView *group = [[NSView alloc] initWithFrame:NSZeroRect];
+    NSButton *radioPeer = [[NSButton alloc] initWithFrame:NSZeroRect];
+    radioPeer.buttonType = NSButtonTypeRadio;
+    radioPeer.action = button.action;
+    radioPeer.state = 1;
+    [group addSubview:button];
+    [group addSubview:radioPeer];
+    [button performClick:nil];
+    if (button.state != 1 || radioPeer.state != 0)
+        return 33;
     button.buttonType = (NSButtonType)99;
     if (button.buttonType != NSButtonTypeMomentaryPushIn)
         return 27;

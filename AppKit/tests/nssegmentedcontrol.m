@@ -40,6 +40,7 @@ int main(void)
     if (control.selectedTag != 0)
         return 5;
     control.selectedSegment = 0;
+    control.selectedSegment = 0;
     if (![control selectSegmentWithTag:42] || control.selectedSegment != 1)
         return 6;
     [control setEnabled:NO forSegment:1];
@@ -112,6 +113,8 @@ int main(void)
     [mutableLabel appendString:@" changed"];
     [mutableTip appendString:@" changed"];
     [control setWidth:32.0 forSegment:0];
+    [control setWidth:-1.0 forSegment:0];
+    [control setWidth:INFINITY forSegment:0];
     [control setWidth:0.0 forSegment:0];
     [control setWidth:NAN forSegment:0];
     if (![[control labelForSegment:0] isEqualToString:@"Text"] ||

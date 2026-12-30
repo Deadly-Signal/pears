@@ -6,6 +6,7 @@
 
 @class NSArray;
 @class NSDocument;
+@class NSURL;
 
 @interface NSDocumentController : NSObject
 - (instancetype)init;
@@ -14,6 +15,7 @@
 @property (readonly) NSDocument *currentDocument;
 - (void)addDocument:(NSDocument *)document;
 - (void)removeDocument:(NSDocument *)document;
+- (NSDocument *)documentForURL:(NSURL *)url;
 @end
 
 #endif

@@ -23,6 +23,18 @@ int main(void)
         initializedItem.localObject != localPasteboardItem)
         return 12;
 
+    // The pasteboard accessor is independently retained state; it does not
+    // replace the original writer/item payload.
+    NSObject *draggingPasteboard = [[NSObject alloc] init];
+    initializedItem.draggingPasteboard = draggingPasteboard;
+    if (initializedItem.draggingPasteboard != draggingPasteboard ||
+        initializedItem.item != pasteboardItem)
+        return 17;
+    initializedItem.draggingPasteboard = nil;
+    if (initializedItem.draggingPasteboard != nil ||
+        initializedItem.item != pasteboardItem)
+        return 18;
+
     // Item-owned state, including a copied provider block, is released when
     // the drag item is torn down.
     __block BOOL releasedItem = NO;

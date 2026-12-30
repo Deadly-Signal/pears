@@ -231,10 +231,18 @@ static void PearsSyncLevelIndicatorCell(NSLevelIndicator *indicator, id cell)
     NSLevelIndicatorState *state = PearsLevelState(self);
     if (index < 0 || index >= state->numberOfTickMarks) return NAN;
     if (state->numberOfTickMarks == 1) {
-        return (state->minimum + state->maximum) * 0.5;
+        /*
+         * Scale before adding so large finite endpoints cannot overflow
+         * while computing the midpoint.
+         */
+        return state->minimum * 0.5 + state->maximum * 0.5;
     }
     double fraction = (double)index / (double)(state->numberOfTickMarks - 1);
-    return state->minimum + (state->maximum - state->minimum) * fraction;
+    /*
+     * The direct difference can overflow for opposite-sign extremes.
+     * Weighted endpoints keep the interpolation within the input range.
+     */
+    return state->minimum * (1.0 - fraction) + state->maximum * fraction;
 }
 
 - (NSRect)rectOfTickMarkAtIndex:(long long)index

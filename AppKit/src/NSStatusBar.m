@@ -11,6 +11,7 @@
 #import <math.h>
 
 static char PearsStatusBarWindowKey;
+static char PearsSystemStatusBarIdentityKey;
 
 @interface NSStatusItem (PearsStatusBarBinding)
 - (void)pearsBindStatusBar:(NSStatusBar *)statusBar window:(NSWindow *)window
@@ -32,8 +33,11 @@ static char PearsStatusBarWindowKey;
     static NSStatusBar *bar;
     dispatch_once(&onceToken, ^{
         bar = [[NSStatusBar alloc] init];
+        objc_setAssociatedObject(bar, &PearsSystemStatusBarIdentityKey, bar,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     });
-    return bar;
+    return objc_getAssociatedObject(bar, &PearsSystemStatusBarIdentityKey) == bar
+        ? bar : nil;
 }
 
 - (instancetype)init
@@ -191,7 +195,8 @@ static char PearsStatusBarWindowKey;
     if (item == nil || item.statusBar != self)
         return;
     NSMutableArray *items = (NSMutableArray *)_items;
-    for (NSUInteger index = 0; index < items.count; index++) {
+    NSUInteger count = items.count;
+    for (NSUInteger index = 0; index < count; index++) {
         if (items[index] != item)
             continue;
         // Remove ownership first so callbacks caused by view detachment cannot

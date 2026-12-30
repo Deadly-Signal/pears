@@ -2,6 +2,7 @@
 // Verify document-controller registration and singleton behavior.
 #import <AppKit/NSDocumentController.h>
 #import <Foundation/NSArray.h>
+#import <Foundation/NSURL.h>
 
 int main(void)
 {
@@ -18,6 +19,10 @@ int main(void)
         controller.documents[0] != first ||
         controller.currentDocument != (NSDocument *)second)
         return 2;
+    [controller addDocument:(NSDocument *)first];
+    if (controller.documents[0] != second ||
+        controller.currentDocument != (NSDocument *)first)
+        return 6;
 
     NSArray *snapshot = controller.documents;
     [controller removeDocument:(NSDocument *)first];

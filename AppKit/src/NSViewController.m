@@ -291,6 +291,16 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
         ![controller isKindOfClass:[NSViewController class]])
         return;
 
+    // A presentation chain is directional just like containment. Reject a
+    // controller that is already presenting this controller (or an ancestor
+    // presenter), otherwise presenting it would make dismissal traversal
+    // ambiguous and create a cycle in the relationship graph.
+    for (NSViewController *presenter = self; presenter != nil;
+         presenter = presenter.presentingViewController) {
+        if (presenter == controller)
+            return;
+    }
+
     NSViewController *existingPresenter = objc_getAssociatedObject(
         controller, &PearsViewControllerPresentingControllerKey);
     if (existingPresenter != nil && existingPresenter != self)

@@ -305,9 +305,15 @@ static double PearsAlertButtonWidth(NSString *title)
 
 - (void)setIcon:(NSImage *)image
 {
+    BOOL hadCustomIcon =
+        [objc_getAssociatedObject(self, &PearsAlertHasCustomIconKey) boolValue];
+    BOOL hasCustomIcon = image != nil;
+    NSImage *effectiveImage = image ?: PearsAlertStyleImage(_alertStyle);
+    if (hadCustomIcon == hasCustomIcon && _imageView.image == effectiveImage)
+        return;
+
     objc_setAssociatedObject(self, &PearsAlertHasCustomIconKey, @(image != nil),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    NSImage *effectiveImage = image ?: PearsAlertStyleImage(_alertStyle);
     _imageView = PearsAlertAssignIcon(_imageView, effectiveImage);
     _layoutDone = 0;
 }

@@ -2,7 +2,9 @@
 #import <AppKit/NSPrintInfo.h>
 #import <AppKit/NSGraphics.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSValue.h>
 #import <assert.h>
+#include <math.h>
 
 int main(void)
 {
@@ -63,6 +65,20 @@ int main(void)
     assert(restored.scalingFactor == 1.5);
     restored.scalingFactor = -1.0;
     assert(restored.scalingFactor == 1.5);
+    restored.scalingFactor = INFINITY;
+    assert(restored.scalingFactor == 1.5);
+
+    NSPrintInfo *hostile = [[NSPrintInfo alloc] initWithDictionary:
+                            @{ @"NSPaperSize": [NSValue valueWithSize:
+                                  NSMakeSize(INFINITY, 800.0)],
+                               @"NSPrintLeftMargin": @(-12.0),
+                               @"NSPrintRightMargin": @(INFINITY),
+                               @"NSPrintTopMargin": @20.0,
+                               @"NSPrintBottomMargin": @20.0 }];
+    assert(NSEqualSizes(hostile.paperSize, NSMakeSize(612.0, 792.0)));
+    bounds = hostile.imageablePageBounds;
+    assert(bounds.origin.x == 0.0 && bounds.origin.y == 20.0);
+    assert(bounds.size.width == 612.0 && bounds.size.height == 752.0);
 
     info.jobDisposition = @"NSPrintSaveJob";
     assert([info.jobDisposition isEqualToString:@"NSPrintSaveJob"]);

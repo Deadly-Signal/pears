@@ -65,6 +65,9 @@ int main(void)
     view.imageFrameStyle = NSImageFramePhoto;
     if (view.image != probe)
         return 12;
+    NSSize intrinsicSize = view.intrinsicContentSize;
+    if (intrinsicSize.width != 18.0 || intrinsicSize.height != 18.0)
+        return 19;
     struct CGRect drawingRect = [view _drawingRectForImage];
     if (drawingRect.origin.x != 4.0 || drawingRect.origin.y != 4.0 ||
         drawingRect.size.width != 72.0 || drawingRect.size.height != 52.0)
@@ -138,6 +141,9 @@ int main(void)
     view.imageAlignment = NSImageAlignCenter;
     view.imageScaling = NSImageScaleProportionallyDown;
     view.imageFrameStyle = NSImageFrameNone;
+    intrinsicSize = view.intrinsicContentSize;
+    if (intrinsicSize.width != 10.0 || intrinsicSize.height != 10.0)
+        return 20;
     drawingRect = [view _drawingRectForImage];
     if (drawingRect.origin.x != 35.0 || drawingRect.origin.y != 25.0 ||
         drawingRect.size.width != 10.0 || drawingRect.size.height != 10.0)

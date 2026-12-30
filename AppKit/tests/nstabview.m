@@ -91,6 +91,15 @@ int main(void)
     [tabs selectNextTabViewItem:nil];
     if (tabs.selectedTabViewItem != one || oneView.superview != tabs)
         return 3;
+    [tabs _keyboardNavigateToTabAtIndex:0];
+    [tabs _keyboardNavigateToTabByDelta:1];
+    [tabs _keyboardNavigateDoSelectOfFocusItem:nil];
+    if (tabs.selectedTabViewItem != one)
+        return 22;
+    [tabs _keyboardNavigateToTabByDelta:-1];
+    [tabs _keyboardNavigateDoSelectOfFocusItem:nil];
+    if (tabs.selectedTabViewItem != two)
+        return 23;
     NSTabViewItem *reentrantTarget = [[NSTabViewItem alloc] initWithIdentifier:@"reentrant"];
     [tabs addTabViewItem:reentrantTarget];
     delegate.nestedSelection = one;

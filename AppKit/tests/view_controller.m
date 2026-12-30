@@ -129,6 +129,21 @@ int main(void)
     if (presentedChild.presentingViewController != sizeParent ||
         sizeParent.presentedViewControllers.count != 1)
         return 25;
+    // Reject both a direct reciprocal presentation and a longer cycle without
+    // disturbing the valid presentation that was already established.
+    [presentedChild presentViewController:sizeParent animator:nil];
+    if (presentedChild.presentedViewControllers.count != 0 ||
+        sizeParent.presentingViewController != nil ||
+        presentedChild.presentingViewController != sizeParent ||
+        sizeParent.presentedViewControllers.count != 1)
+        return 28;
+    NSViewController *nestedPresenter = [[NSViewController alloc] init];
+    [presentedChild presentViewController:nestedPresenter animator:nil];
+    [nestedPresenter presentViewController:sizeParent animator:nil];
+    if (nestedPresenter.presentedViewControllers.count != 0 ||
+        nestedPresenter.presentingViewController != presentedChild ||
+        presentedChild.presentedViewControllers.count != 1)
+        return 29;
     presentedChild.preferredContentSize = NSMakeSize(400.0, 300.0);
     if (sizeParent.presentedSizeChangeCount != 1 ||
         sizeParent.sizeChangeCount != 2)
@@ -137,6 +152,10 @@ int main(void)
     if (presentedChild.presentingViewController != nil ||
         sizeParent.presentedViewControllers.count != 0)
         return 27;
+    [presentedChild dismissViewController:nestedPresenter];
+    if (nestedPresenter.presentingViewController != nil ||
+        presentedChild.presentedViewControllers.count != 0)
+        return 30;
 
     NSView *loadedView = controller.view;
     if (loadedView == nil || !controller.isViewLoaded ||

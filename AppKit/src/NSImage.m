@@ -394,6 +394,23 @@ static NSSize image_representation_size_hint(NSDictionary *hints)
     return size;
 }
 
+static BOOL image_representation_matches_color_space(
+    PearsCGImageRepresentation *representation, id colorSpaceHint)
+{
+    if (colorSpaceHint == nil)
+        return NO;
+    SEL colorSpaceSelector = @selector(colorSpace);
+    if (![colorSpaceHint respondsToSelector:colorSpaceSelector])
+        return NO;
+    CGColorSpaceRef requested = ((CGColorSpaceRef (*)(id, SEL))objc_msgSend)(
+        colorSpaceHint, colorSpaceSelector);
+    if (requested == NULL || representation == nil ||
+        representation->image == NULL)
+        return NO;
+    CGColorSpaceRef actual = CGImageGetColorSpace(representation->image);
+    return actual != NULL && CFEqual(actual, requested);
+}
+
 static BOOL image_source_crop(NSRect requested, NSSize imageSize,
                               size_t pixelWidth, size_t pixelHeight,
                               NSRect destination, CGRect *pixelCrop,
@@ -709,12 +726,28 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
 
     CGContextRef graphicsContext = context != nil ? context.CGContext : NULL;
     NSSize hintedSize = image_representation_size_hint(hints);
-    // TODO: Prefer reps matching Tahoe's NSImageHintColorSpace hint.
     NSRect selectionRect = rect;
     if (hintedSize.width > 0.0 && hintedSize.height > 0.0)
         selectionRect.size = hintedSize;
-    PearsCGImageRepresentation *selected = image_representation_for_draw(
-        provider, graphicsContext, selectionRect, NSZeroRect, self.size);
+    PearsCGImageRepresentation *selected = nil;
+    id colorSpaceHint = [hints objectForKey:@"NSImageHintColorSpace"];
+    if (colorSpaceHint != nil) {
+        NSMutableArray *matchingRepresentations = [[NSMutableArray alloc] init];
+        for (id candidate in (NSArray *)provider) {
+            if ([candidate isKindOfClass:
+                    [PearsCGImageRepresentation class]] &&
+                image_representation_matches_color_space(candidate,
+                                                          colorSpaceHint))
+                [matchingRepresentations addObject:candidate];
+        }
+        if (matchingRepresentations.count > 0)
+            selected = image_representation_for_draw(
+                matchingRepresentations, graphicsContext, selectionRect,
+                NSZeroRect, self.size);
+    }
+    if (selected == nil)
+        selected = image_representation_for_draw(provider, graphicsContext,
+            selectionRect, NSZeroRect, self.size);
     if (selected != nil)
         return selected;
 

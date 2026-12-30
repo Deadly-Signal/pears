@@ -72,5 +72,8 @@
 - (void)selectLastTabViewItem:(id)sender;
 - (void)selectNextTabViewItem:(id)sender;
 - (void)selectPreviousTabViewItem:(id)sender;
+- (void)_keyboardNavigateToTabAtIndex:(long long)index;
+- (void)_keyboardNavigateToTabByDelta:(long long)delta;
+- (void)_keyboardNavigateDoSelectOfFocusItem:(NSTabViewItem *)item;
 - (void)takeSelectedTabViewItemFromSender:(id)sender;
 @end

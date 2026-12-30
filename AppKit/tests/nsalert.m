@@ -58,6 +58,13 @@ int main(void)
     alert.alertStyle = 2;
     NSImage *alertIcon = [[NSImage alloc] initWithSize:NSMakeSize(48.0, 56.0)];
     alert.icon = alertIcon;
+    NSWindow *iconAssignmentWindow = alert.window;
+    NSRect iconAssignmentFrame = alertIcon.size.width > 0.0 ?
+        alert.window.frame : NSZeroRect;
+    alert.icon = alertIcon;
+    BOOL identicalIconAssignmentPreservesLayout =
+        alert.window == iconAssignmentWindow &&
+        NSEqualRects(alert.window.frame, iconAssignmentFrame);
     alert.showsHelp = YES;
     alert.helpAnchor = @"replace";
     AlertHelpDelegate *helpDelegate = [[AlertHelpDelegate alloc] init];
@@ -261,6 +268,9 @@ int main(void)
     BOOL customIconSurvivedStyleChange = alert.icon == alertIcon;
     alert.alertStyle = NSCriticalAlertStyle;
     customIconSurvivedStyleChange = customIconSurvivedStyleChange && alert.icon == alertIcon;
+    alert.icon = nil;
+    BOOL clearingCustomIconRestoresStyleDefault = alert.icon != alertIcon;
+    alert.icon = alertIcon;
     NSImage *precomposedCriticalIcon = [NSImage imageNamed:@"IconAlertCautionBadge"];
     NSImage *applicationIcon = [NSImage imageNamed:@"NSApplicationIcon"];
     NSImage *cautionIcon = [NSImage imageNamed:@"NSCaution"];
@@ -286,7 +296,9 @@ int main(void)
            limitFirst != nil && limitSecond != nil && limitThird != nil &&
            limitFourth == nil && buttonLimitAlert.buttons.count == 3 &&
            other != nil && tooMany == nil && sheetWasCreated &&
-           alert.icon == alertIcon && iconWasLaidOut && customIconSurvivedStyleChange &&
+            alert.icon == alertIcon && iconWasLaidOut && customIconSurvivedStyleChange &&
+            identicalIconAssignmentPreservesLayout &&
+            clearingCustomIconRestoresStyleDefault &&
            response == NSAlertSecondButtonReturn &&
            [alert runModal] == NSAlertSecondButtonReturn &&
            [alert.messageText isEqualToString:@"Replace file?"] &&

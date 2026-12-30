@@ -76,47 +76,40 @@ void NSDivideRect(NSRect inRect, NSRect *slice, NSRect *remainder,
     NSRect dividedSlice = NSZeroRect;
     NSRect dividedRemainder = inRect;
 
-    // Negative dimensions cannot be divided consistently. Keep the input
-    // intact and return an empty slice rather than creating inverted geometry.
-    if (amount < 0 || inRect.size.width < 0 || inRect.size.height < 0) {
-        if (slice != NULL)
-            *slice = dividedSlice;
-        if (remainder != NULL)
-            *remainder = dividedRemainder;
-        return;
-    }
-
     switch (edge) {
     case NSMinXEdge:
-        amount = amount > inRect.size.width ? inRect.size.width : amount;
-        dividedSlice = NSMakeRect(inRect.origin.x, inRect.origin.y,
-                                  amount, inRect.size.height);
-        dividedRemainder.origin.x += amount;
-        dividedRemainder.size.width -= amount;
-        break;
     case NSMaxXEdge:
-        amount = amount > inRect.size.width ? inRect.size.width : amount;
-        dividedSlice = NSMakeRect(inRect.origin.x + inRect.size.width - amount,
-                                  inRect.origin.y, amount, inRect.size.height);
+        amount = amount < inRect.size.width ? amount : inRect.size.width;
+        dividedSlice.size.width = amount;
         dividedRemainder.size.width -= amount;
-        break;
-    case NSMinYEdge:
-        amount = amount > inRect.size.height ? inRect.size.height : amount;
-        dividedSlice = NSMakeRect(inRect.origin.x, inRect.origin.y,
-                                  inRect.size.width, amount);
-        dividedRemainder.origin.y += amount;
-        dividedRemainder.size.height -= amount;
-        break;
-    case NSMaxYEdge:
-        amount = amount > inRect.size.height ? inRect.size.height : amount;
-        dividedSlice = NSMakeRect(inRect.origin.x,
-                                  inRect.origin.y + inRect.size.height - amount,
-                                  inRect.size.width, amount);
-        dividedRemainder.size.height -= amount;
+        if (edge == NSMinXEdge) {
+            dividedSlice.origin.x = inRect.origin.x;
+            dividedSlice.origin.y = inRect.origin.y;
+            dividedSlice.size.height = inRect.size.height;
+            dividedRemainder.origin.x += amount;
+        } else {
+            dividedSlice.origin.x = inRect.origin.x + inRect.size.width - amount;
+            dividedSlice.origin.y = inRect.origin.y;
+            dividedSlice.size.height = inRect.size.height;
+        }
         break;
     default:
-        // TODO: Confirm Tahoe behavior for invalid NSRectEdge values.
-        dividedRemainder = inRect;
+        // Tahoe's implementation treats every edge other than NSMinXEdge and
+        // NSMaxXEdge as a vertical division; only NSMinYEdge selects the
+        // minimum-y side, with all other values selecting the maximum-y side.
+        amount = amount < inRect.size.height ? amount : inRect.size.height;
+        dividedSlice.size.height = amount;
+        dividedRemainder.size.height -= amount;
+        if (edge == NSMinYEdge) {
+            dividedSlice.origin.x = inRect.origin.x;
+            dividedSlice.origin.y = inRect.origin.y;
+            dividedSlice.size.width = inRect.size.width;
+            dividedRemainder.origin.y += amount;
+        } else {
+            dividedSlice.origin.x = inRect.origin.x;
+            dividedSlice.origin.y = inRect.origin.y + inRect.size.height - amount;
+            dividedSlice.size.width = inRect.size.width;
+        }
         break;
     }
 

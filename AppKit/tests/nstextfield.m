@@ -117,6 +117,7 @@ static NSEvent *TextFieldKeyEvent(unsigned short keyCode, NSEventModifierFlags f
 
 @interface TextFieldLayoutProbe : NSTextField
 @property (nonatomic) NSUInteger intrinsicInvalidationCount;
+@property (nonatomic) NSUInteger displayInvalidationCount;
 @end
 
 @implementation TextFieldLayoutProbe
@@ -124,6 +125,12 @@ static NSEvent *TextFieldKeyEvent(unsigned short keyCode, NSEventModifierFlags f
 {
     self.intrinsicInvalidationCount++;
     [super invalidateIntrinsicContentSize];
+}
+- (void)setNeedsDisplay:(BOOL)needsDisplay
+{
+    if (needsDisplay)
+        self.displayInvalidationCount++;
+    [super setNeedsDisplay:needsDisplay];
 }
 @end
 
@@ -187,6 +194,17 @@ int main(void)
     layoutProbe.lineBreakStrategy = 0;
     if (layoutProbe.intrinsicInvalidationCount != invalidationsAfterStrategyChange + 1)
         return 53;
+    layoutProbe.textAlignment = 1;
+    NSUInteger displayInvalidationsAfterAlignmentChange =
+        layoutProbe.displayInvalidationCount;
+    layoutProbe.textAlignment = 1;
+    if (layoutProbe.textAlignment != 1 ||
+        displayInvalidationsAfterAlignmentChange == 0 ||
+        layoutProbe.displayInvalidationCount != displayInvalidationsAfterAlignmentChange)
+        return 54;
+    layoutProbe.textAlignment = 2;
+    if (layoutProbe.displayInvalidationCount != displayInvalidationsAfterAlignmentChange + 1)
+        return 55;
 
     field.placeholderString = @"name";
     field.placeholderAttributedString = [[NSAttributedString alloc]

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSDraggingItem.h>
 #include <math.h>
+#include <objc/runtime.h>
+
+static char NSDraggingItemPasteboardKey;
 
 @implementation NSDraggingItem
 
@@ -43,6 +46,21 @@
 }
 
 - (id)item { return _item; }
+- (id)draggingPasteboard
+{
+    @synchronized (self) {
+        return objc_getAssociatedObject(self, &NSDraggingItemPasteboardKey);
+    }
+}
+
+- (void)setDraggingPasteboard:(id)pasteboard
+{
+    @synchronized (self) {
+        objc_setAssociatedObject(self, &NSDraggingItemPasteboardKey,
+            pasteboard, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+}
+
 - (id)localObject { return _localObject; }
 - (void)setLocalObject:(id)object { _localObject = object; }
 - (NSRect)draggingFrame
@@ -130,5 +148,6 @@
         _item, NSStringFromRect(_frame)];
 }
 
-// TODO: Connect drag items to pasteboard snapshots, image rendering, and drag sessions.
+// TODO: Connect this pasteboard state to drag-session transport and snapshots.
+// TODO: Render image components through the live dragging-image pipeline.
 @end

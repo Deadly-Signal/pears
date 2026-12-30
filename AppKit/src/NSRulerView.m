@@ -5,6 +5,8 @@
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSDictionary.h>
+#import <Foundation/NSLock.h>
+#import <Foundation/NSObjCRuntime.h>
 #import <Foundation/NSAttributedString.h>
 #import <CoreText/CTFont.h>
 #import <CoreText/CTLine.h>
@@ -12,6 +14,7 @@
 #import <CoreGraphics/CGContext.h>
 #import <objc/runtime.h>
 #include <math.h>
+#include <float.h>
 
 @interface NSScrollView (PearsRulerLayout)
 - (void)tile;
@@ -31,6 +34,7 @@ static char PearsRulerViewAccessoryThicknessKey;
 static char PearsRulerViewOrientationKey;
 static char PearsRulerViewScrollViewKey;
 static NSMutableDictionary *PearsRulerUnitRegistry;
+static NSLock *PearsRulerUnitRegistryLock;
 
 static double PearsRulerUnitToPoints(NSString *unitName)
 {
@@ -49,7 +53,9 @@ static NSDictionary *PearsRulerUnitRegistration(NSString *name)
 {
     if (name == nil)
         return nil;
+    [PearsRulerUnitRegistryLock lock];
     NSDictionary *registration = PearsRulerUnitRegistry[name];
+    [PearsRulerUnitRegistryLock unlock];
     if (registration != nil)
         return registration;
     double factor = PearsRulerUnitToPoints(name);
@@ -67,18 +73,49 @@ static double PearsRulerRegisteredMajorUnitStep(NSDictionary *registration)
 {
     double factor = [registration[@"factor"] doubleValue];
     double desired = 64.0 / factor;
-    NSArray *cycle = registration[@"stepUp"];
+    NSArray *stepUpCycle = registration[@"stepUp"];
+    NSArray *stepDownCycle = registration[@"stepDown"];
     double power = pow(10.0, floor(log10(desired)));
-    double best = [cycle.firstObject doubleValue] * power;
-    double bestDistance = fabs(log(best * factor / 64.0));
-    for (NSNumber *multiplier in cycle) {
-        double candidate = multiplier.doubleValue * power;
-        double distance = fabs(log(candidate * factor / 64.0));
-        if (distance < bestDistance) {
-            best = candidate;
-            bestDistance = distance;
+    double best = desired;
+    double bestDistance = DBL_MAX;
+    for (NSArray *cycle in @[stepUpCycle, stepDownCycle]) {
+        if (cycle.count == 0)
+            continue;
+        double cyclePower = power;
+        double first = [cycle.firstObject doubleValue];
+        if (!isfinite(first) || first <= 0.0)
+            continue;
+        for (NSUInteger adjustment = 0; adjustment < 3; adjustment++) {
+            for (NSNumber *multiplier in cycle) {
+                double candidate = multiplier.doubleValue * cyclePower;
+                if (!isfinite(candidate) || candidate <= 0.0)
+                    continue;
+                double distance = fabs(log(candidate * factor / 64.0));
+                if (distance < bestDistance) {
+                    best = candidate;
+                    bestDistance = distance;
+                }
+            }
+            cyclePower *= 10.0;
+        }
+        cyclePower = power / 10.0;
+        for (NSUInteger adjustment = 0; adjustment < 2 && cyclePower > 0.0;
+             adjustment++) {
+            for (NSNumber *multiplier in cycle) {
+                double candidate = multiplier.doubleValue * cyclePower;
+                if (!isfinite(candidate) || candidate <= 0.0)
+                    continue;
+                double distance = fabs(log(candidate * factor / 64.0));
+                if (distance < bestDistance) {
+                    best = candidate;
+                    bestDistance = distance;
+                }
+            }
+            cyclePower /= 10.0;
         }
     }
+    if (bestDistance == DBL_MAX)
+        return desired;
     return best;
 }
 
@@ -133,6 +170,11 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
             !isfinite([value doubleValue]) || [value doubleValue] <= 0.0)
             return;
     }
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        PearsRulerUnitRegistryLock = [[NSLock alloc] init];
+    });
+    [PearsRulerUnitRegistryLock lock];
     if (PearsRulerUnitRegistry == nil)
         PearsRulerUnitRegistry = [[NSMutableDictionary alloc] init];
     PearsRulerUnitRegistry[[name copy]] = @{
@@ -141,6 +183,7 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
         @"stepUp": [stepUpCycle copy],
         @"stepDown": [stepDownCycle copy]
     };
+    [PearsRulerUnitRegistryLock unlock];
 }
 
 - (instancetype)initWithScrollView:(NSScrollView *)scrollView
@@ -493,6 +536,6 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
     CGContextRestoreGState(context);
 }
 
-// TODO: Register non-default units, derive native hash spacing from the client
-// view, rotate vertical labels, and draw/track NSRulerMarker geometry.
+// TODO: Derive native hash spacing from the client view, rotate vertical labels,
+// and draw/track NSRulerMarker geometry.
 @end

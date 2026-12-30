@@ -246,6 +246,43 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
     }
 }
 
+- (void)_keyboardNavigateToTabAtIndex:(long long)index
+{
+    NSTabViewItem *item = [self tabViewItemAtIndex:index];
+    if (item == nil || !item.isTabEnabled) return;
+    if (_focusedTabViewItem == item) return;
+    _focusedTabViewItem = item;
+    [self setNeedsDisplay:YES];
+}
+
+- (void)_keyboardNavigateToTabByDelta:(long long)delta
+{
+    NSArray *items = self.tabViewItems;
+    NSUInteger count = items.count;
+    if (count == 0 || delta == 0) return;
+    NSUInteger start = [items indexOfObjectIdenticalTo:_focusedTabViewItem];
+    if (start == NSNotFound)
+        start = [items indexOfObjectIdenticalTo:self.selectedTabViewItem];
+    if (start == NSNotFound) start = delta > 0 ? count - 1 : 0;
+    NSUInteger stride = delta > 0 ? 1 : count - 1;
+    for (NSUInteger step = 1; step <= count; step++) {
+        NSUInteger index = (start + (stride * step) % count) % count;
+        NSTabViewItem *item = items[index];
+        if (item.isTabEnabled) {
+            [self _keyboardNavigateToTabAtIndex:(long long)index];
+            return;
+        }
+    }
+}
+
+- (void)_keyboardNavigateDoSelectOfFocusItem:(NSTabViewItem *)item
+{
+    NSTabViewItem *focusItem = item ?: _focusedTabViewItem;
+    if (focusItem != nil && [self indexOfTabViewItem:focusItem] >= 0 &&
+        focusItem.isTabEnabled)
+        [self selectTabViewItem:focusItem];
+}
+
 - (signed char)usesSegmentedControl
 {
     return [objc_getAssociatedObject(self, &PearsTabViewUsesSegmentedControlKey)

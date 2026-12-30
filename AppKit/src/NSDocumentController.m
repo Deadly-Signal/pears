@@ -2,6 +2,8 @@
 #import <AppKit/NSDocumentController.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSMutableArray.h>
+#import <Foundation/NSURL.h>
+#import <AppKit/NSDocument.h>
 #import <objc/runtime.h>
 
 static char PearsDocumentControllerDocumentsKey;
@@ -51,13 +53,34 @@ static NSMutableArray *PearsDocumentsForController(NSDocumentController *control
     return PearsDocumentsForController(self).lastObject;
 }
 
+- (NSDocument *)documentForURL:(NSURL *)url
+{
+    if (url == nil)
+        return nil;
+
+    // Search newest registrations first, matching the controller's current-document
+    // ordering while comparing URLs by value rather than object identity.
+    NSArray *documents = PearsDocumentsForController(self);
+    for (NSDocument *document in [documents reverseObjectEnumerator]) {
+        NSURL *documentURL = document.fileURL;
+        if (documentURL != nil && [documentURL isEqual:url])
+            return document;
+    }
+    return nil;
+}
+
 - (void)addDocument:(NSDocument *)document
 {
     if (document == nil)
         return;
     NSMutableArray *documents = PearsDocumentsForController(self);
-    if (![documents containsObject:document])
+    NSUInteger existingIndex = [documents indexOfObjectIdenticalTo:document];
+    if (existingIndex == NSNotFound)
         [documents addObject:document];
+    else if (existingIndex + 1 != documents.count) {
+        [documents removeObjectAtIndex:existingIndex];
+        [documents addObject:document];
+    }
 }
 
 - (void)removeDocument:(NSDocument *)document

@@ -211,6 +211,7 @@ static double PearsImageViewFrameInset(NSImageFrameStyle frameStyle)
         return;
     objc_setAssociatedObject(self, &PearsImageViewImageKey, image,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self invalidateIntrinsicContentSize];
     [self setNeedsDisplay:YES];
 }
 
@@ -256,7 +257,25 @@ static double PearsImageViewFrameInset(NSImageFrameStyle frameStyle)
     if (self.imageFrameStyle == frameStyle)
         return;
     PearsSetImageViewValue(self, &PearsImageViewFrameStyleKey, frameStyle);
+    [self invalidateIntrinsicContentSize];
     [self setNeedsDisplay:YES];
+}
+
+- (NSSize)intrinsicContentSize
+{
+    NSImage *image = self.image;
+    if (image == nil)
+        return (NSSize){-1.0, -1.0};
+
+    NSSize size = image.size;
+    if (!isfinite(size.width) || !isfinite(size.height) ||
+        size.width <= 0.0 || size.height <= 0.0)
+        return (NSSize){-1.0, -1.0};
+
+    double inset = PearsImageViewFrameInset(self.imageFrameStyle);
+    size.width += inset * 2.0;
+    size.height += inset * 2.0;
+    return size;
 }
 
 - (struct CGRect)_drawingRectForImage

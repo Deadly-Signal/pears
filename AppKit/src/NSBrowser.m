@@ -24,6 +24,7 @@ static NSString * const NSBrowserBackgroundColorKey = @"backgroundColor";
 static NSString * const NSBrowserAllowsTypeSelectKey = @"allowsTypeSelect";
 static NSString * const NSBrowserAutohidesScrollerKey = @"autohidesScroller";
 static NSString * const NSBrowserColumnLoadingKey = @"loading";
+static NSString * const NSBrowserColumnParentKey = @"parent";
 
 @implementation NSBrowser
 
@@ -260,6 +261,8 @@ static NSString * const NSBrowserColumnLoadingKey = @"loading";
 {
     if (column < -1)
         column = -1;
+    if (column >= SHRT_MAX)
+        column = SHRT_MAX - 1;
     ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserLastColumnKey] = @(column);
     NSUInteger required = column < 0 ? 0 : (NSUInteger)column + 1;
     if (required > _columns.count)
@@ -349,17 +352,17 @@ static NSString * const NSBrowserColumnLoadingKey = @"loading";
 
 - (NSString *)pathToColumn:(long long)column
 {
-    if (column < 0 || (NSUInteger)column >= _columns.count)
+    if (column < 0 || (unsigned long long)column >= _columns.count)
         return nil;
 
     NSMutableArray<NSString *> *components = [[NSMutableArray alloc] init];
     NSArray *selection = self.selectionIndexPath;
-    for (long long current = 0; current <= column; current++) {
-        long long row = current < (long long)selection.count
+    for (NSUInteger current = 0; current <= (NSUInteger)column; current++) {
+        long long row = current < selection.count
             ? [selection[(NSUInteger)current] longLongValue] : -1;
-        if (row < 0 || row >= [self numberOfRowsInColumn:current])
+        if (row < 0 || row >= [self numberOfRowsInColumn:(long long)current])
             return nil;
-        id item = [self itemAtRow:row inColumn:current];
+        id item = [self itemAtRow:row inColumn:(long long)current];
         NSString *component = [item isKindOfClass:[NSString class]] ? item : nil;
         if (component == nil)
             return nil;
@@ -369,7 +372,8 @@ static NSString * const NSBrowserColumnLoadingKey = @"loading";
 }
 - (BOOL)setPath:(NSString *)path
 {
-    if (![path isKindOfClass:[NSString class]])
+    if (![path isKindOfClass:[NSString class]] ||
+        self.pathSeparator.length == 0)
         return NO;
     NSArray<NSString *> *components =
         [path componentsSeparatedByString:self.pathSeparator];
@@ -391,6 +395,8 @@ static NSString * const NSBrowserColumnLoadingKey = @"loading";
     for (NSString *component in components) {
         if (component.length == 0)
             continue;
+        if (pathComponents.count >= SHRT_MAX)
+            break;
         long long column = (long long)pathComponents.count;
         [self addColumnForItem:item];
         long long match = -1;
@@ -489,7 +495,7 @@ static NSString * const NSBrowserColumnLoadingKey = @"loading";
     [self addColumn];
     long long column = (long long)_columns.count - 1;
     NSMutableDictionary *state = [_columns lastObject];
-    state[@"parent"] = item ?: [NSNull null];
+    state[NSBrowserColumnParentKey] = item ?: [NSNull null];
     state[@"items"] = @[];
     id<NSBrowserDelegate> delegate = self.delegate;
     if ([delegate respondsToSelector:@selector(browser:numberOfRowsInColumn:)]) {
@@ -542,16 +548,37 @@ static NSString * const NSBrowserColumnLoadingKey = @"loading";
     if ([delegate respondsToSelector:@selector(browser:isLeafItem:)])
         return [delegate browser:self isLeafItem:item];
 
-    // TODO: Query an unloaded item's child count when the delegate omits its
-    // explicit leaf answer; only already-loaded columns can be inspected here.
-    for (NSDictionary *columnState in _columns) {
+    // A loaded parent link is authoritative when available. Otherwise ask the
+    // row-count delegate for the prospective child column without materializing
+    // a column; this avoids mutating visible state during a leaf query.
+    id parent = nil;
+    long long parentColumn = -1;
+    for (NSUInteger column = 0; column < _columns.count; column++) {
+        NSDictionary *columnState = _columns[column];
         NSArray *items = columnState[@"items"];
-        for (id candidate in items) {
-            if (candidate != [NSNull null] && candidate == item)
-                return NO;
+        for (NSUInteger row = 0; row < items.count; row++) {
+            if (items[row] == item) {
+                parent = columnState[NSBrowserColumnParentKey];
+                if (parent == [NSNull null])
+                    parent = nil;
+                parentColumn = (long long)column;
+                break;
+            }
         }
+        if (parentColumn >= 0)
+            break;
     }
-    return YES;
+    if (parentColumn < 0)
+        parentColumn = _columns.count == 0 ? -1 : (long long)_columns.count - 1;
+    if (parentColumn >= LLONG_MAX - 1)
+        return NO;
+    long long childColumn = parentColumn + 1;
+    if (childColumn >= 0 &&
+        [delegate respondsToSelector:@selector(browser:numberOfRowsInColumn:)]) {
+        long long count = [delegate browser:self numberOfRowsInColumn:childColumn];
+        return count <= 0;
+    }
+    return NO;
 }
 
 - (id)preparedCellAtRow:(long long)row inColumn:(long long)column
@@ -683,7 +710,7 @@ static NSString * const NSBrowserColumnLoadingKey = @"loading";
     NSMutableDictionary *columnState = _columns[(NSUInteger)column];
     if ([columnState[NSBrowserColumnLoadingKey] boolValue])
         return;
-    id parent = columnState[@"parent"];
+    id parent = columnState[NSBrowserColumnParentKey];
     if (parent == [NSNull null])
         parent = nil;
 

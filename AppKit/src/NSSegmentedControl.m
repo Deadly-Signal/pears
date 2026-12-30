@@ -142,16 +142,21 @@ static void PearsSegmentSetCopied(NSSegmentedControl *control, long long index,
     if (segment >= 0 && ![self isEnabledForSegment:segment])
         segment = -1;
     long long previous = self.selectedSegment;
-    if (previous == segment)
-        return;
-    objc_setAssociatedObject(self, &PearsSegmentSelectedIndexKey, @(segment),
-                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (previous != segment)
+        objc_setAssociatedObject(self, &PearsSegmentSelectedIndexKey, @(segment),
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    BOOL flagsChanged = NO;
     for (long long index = 0; index < self.segmentCount; ++index) {
         NSMutableDictionary *state =
             [PearsSegments(self, NO) objectAtIndex:(NSUInteger)index];
-        [state setObject:@(index == segment) forKey:@"selected"];
+        BOOL shouldBeSelected = index == segment;
+        if ([state[@"selected"] boolValue] != shouldBeSelected) {
+            state[@"selected"] = @(shouldBeSelected);
+            flagsChanged = YES;
+        }
     }
-    [self setNeedsDisplay:YES];
+    if (previous != segment || flagsChanged)
+        [self setNeedsDisplay:YES];
 }
 
 - (long long)segmentStyle
@@ -330,12 +335,15 @@ static void PearsSegmentSetCopied(NSSegmentedControl *control, long long index,
 }
 - (void)setWidth:(double)width forSegment:(long long)segment
 {
-    if (isfinite(width) && width >= 0.0)
-        PearsSegmentSet(self, segment, @"width", @(width));
+    if (!isfinite(width) || width < 0.0)
+        return;
+    // Zero means natural sizing; do not retain a redundant explicit override.
+    PearsSegmentSet(self, segment, @"width", width == 0.0 ? nil : @(width));
 }
 - (double)widthForSegment:(long long)segment
 {
-    return [PearsSegmentGet(self, segment, @"width") doubleValue];
+    id width = PearsSegmentGet(self, segment, @"width");
+    return width == nil ? 0.0 : [width doubleValue];
 }
 - (void)setToolTip:(NSString *)tip forSegment:(long long)segment
 {

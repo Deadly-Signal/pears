@@ -197,7 +197,14 @@ FIELD_BOOL_PROPERTY(Bordered, "bordered", YES)
     [self setNeedsDisplay:YES];
 }
 - (long long)textAlignment { return [PearsTextFieldProperties(self, NO)[@"textAlignment"] longLongValue]; }
-- (void)setTextAlignment:(long long)value { PearsTextFieldProperties(self, YES)[@"textAlignment"] = @(value); [self setNeedsDisplay:YES]; }
+- (void)setTextAlignment:(long long)value
+{
+    if (self.textAlignment == value)
+        return;
+
+    PearsTextFieldProperties(self, YES)[@"textAlignment"] = @(value);
+    [self setNeedsDisplay:YES];
+}
 - (unsigned long long)lineBreakStrategy
 {
     return [PearsTextFieldProperties(self, NO)[@"lineBreakStrategy"] unsignedLongLongValue];

@@ -71,15 +71,18 @@ static const void *NSMatrixSelectedCellsKey = &NSMatrixSelectedCellsKey;
 - (void)selectCellAtRow:(NSInteger)row column:(NSInteger)column {
     NSCell *cell = [self cellAtRow:row column:column];
     if (!cell) return;
+    for (NSCell *previous in [self selectedCells]) {
+        if (previous != cell) [previous setHighlighted:NO];
+    }
     _selectedCell = cell;
     _selectedRow = row;
     _selectedCol = column;
+    [cell setHighlighted:YES];
     objc_setAssociatedObject(self, NSMatrixSelectedCellsKey, @[cell], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
 }
 
 - (void)setSelectionFrom:(NSInteger)from to:(NSInteger)to anchor:(NSInteger)anchor highlight:(BOOL)highlight {
-    (void)highlight;
-    // TODO: Apply native cell highlight state when NSCell exposes its highlight API.
     NSInteger cellCount = _numRows * _numCols;
     if (from < 0 || to < 0 || anchor < 0 || from >= cellCount || to >= cellCount ||
         anchor >= cellCount || _numCols <= 0) {
@@ -95,10 +98,16 @@ static const void *NSMatrixSelectedCellsKey = &NSMatrixSelectedCellsKey;
     }
     if (selection.count == 0) return;
 
+    NSArray *previousSelection = [self selectedCells];
+    for (NSCell *cell in previousSelection) {
+        if (![selection containsObject:cell]) [cell setHighlighted:NO];
+    }
+    for (NSCell *cell in selection) [cell setHighlighted:highlight];
     _selectedCell = _cells[(NSUInteger)anchor];
     _selectedRow = anchor / _numCols;
     _selectedCol = anchor % _numCols;
     objc_setAssociatedObject(self, NSMatrixSelectedCellsKey, [selection copy], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
 }
 
 - (void)deselectSelectedCell {
@@ -107,10 +116,12 @@ static const void *NSMatrixSelectedCellsKey = &NSMatrixSelectedCellsKey;
 }
 
 - (void)deselectAllCells {
+    for (NSCell *cell in [self selectedCells]) [cell setHighlighted:NO];
     _selectedCell = nil;
     _selectedRow = -1;
     _selectedCol = -1;
     objc_setAssociatedObject(self, NSMatrixSelectedCellsKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
 }
 
 - (BOOL)isSelectionByRect { return _mFlags.selectionByRect != 0; }
@@ -126,12 +137,14 @@ static const void *NSMatrixSelectedCellsKey = &NSMatrixSelectedCellsKey;
         if (!cell) return;
         [replacement addObject:cell];
     }
+    for (NSCell *cell in [self selectedCells]) [cell setHighlighted:NO];
     _cellClass = cellClass;
     _cells = replacement;
     _selectedCell = nil;
     _selectedRow = -1;
     _selectedCol = -1;
     objc_setAssociatedObject(self, NSMatrixSelectedCellsKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
 }
 
 - (NSCell *)prototype { return _protoCell; }

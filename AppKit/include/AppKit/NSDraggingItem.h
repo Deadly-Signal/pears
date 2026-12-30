@@ -21,6 +21,7 @@
 @property (nonatomic, copy) NSArray<NSDraggingImageComponent *> *imageComponents;
 @property (nonatomic, retain) id localObject;
 @property (nonatomic, readonly) id item;
+@property (nonatomic, retain) id draggingPasteboard;
 @property (nonatomic) NSRect draggingFrame;
 @property (nonatomic, copy) NSArray<NSDraggingImageComponent *> *(^imageComponentsProvider)(void);
 - (void)setDraggingFrame:(NSRect)frame contents:(id)contents;

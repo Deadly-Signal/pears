@@ -21,6 +21,42 @@ int main(void)
         resolved.bottomLeft != 18.0 || resolved.bottomRight != 18.0)
         return 1;
 
+    NSViewCornerConfiguration *verticalPairs =
+        [NSViewCornerConfiguration configurationWithTopLeftRadius:
+            [_NSCornerRadius fixedRadius:4.0]
+                                            topRightRadius:
+            [_NSCornerRadius fixedRadius:9.0]
+                                          bottomLeftRadius:
+            [_NSCornerRadius fixedRadius:4.0]
+                                         bottomRightRadius:
+            [_NSCornerRadius fixedRadius:9.0]];
+    resolved = [verticalPairs _resolvedCornerRadiiForSubviewRect:
+        NSMakeRect(0, 0, 100, 60)
+                                              containerRect:NSMakeRect(0, 0, 100, 60)
+                                      containerCornerRadii:container
+                                                 isFlipped:NO];
+    if (resolved.topLeft != 4.0 || resolved.topRight != 9.0 ||
+        resolved.bottomLeft != 4.0 || resolved.bottomRight != 9.0)
+        return 9;
+
+    NSViewCornerConfiguration *horizontalPairs =
+        [NSViewCornerConfiguration configurationWithTopLeftRadius:
+            [_NSCornerRadius fixedRadius:4.0]
+                                            topRightRadius:
+            [_NSCornerRadius fixedRadius:4.0]
+                                          bottomLeftRadius:
+            [_NSCornerRadius fixedRadius:9.0]
+                                         bottomRightRadius:
+            [_NSCornerRadius fixedRadius:9.0]];
+    resolved = [horizontalPairs _resolvedCornerRadiiForSubviewRect:
+        NSMakeRect(0, 0, 100, 60)
+                                              containerRect:NSMakeRect(0, 0, 100, 60)
+                                      containerCornerRadii:container
+                                                 isFlipped:NO];
+    if (resolved.topLeft != 4.0 || resolved.topRight != 4.0 ||
+        resolved.bottomLeft != 9.0 || resolved.bottomRight != 9.0)
+        return 10;
+
     NSViewCornerConfiguration *concentric =
         [NSViewCornerConfiguration configurationWithRadius:
             [_NSCornerRadius containerConcentricRadius]];

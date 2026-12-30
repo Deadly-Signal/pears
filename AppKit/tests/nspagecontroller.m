@@ -5,6 +5,8 @@
 
 @interface NSPageController (PageControllerAnimatorTesting)
 - (void)_navigateToIndex:(long long)index animated:(signed char)animated;
+- (id)_cachedSnapshotForIndex:(NSUInteger)index;
+- (void)_cacheSnapshot:(id)snapshot forIndex:(NSUInteger)index;
 @end
 
 @interface PageControllerDelegate : NSObject <NSPageControllerDelegate> {
@@ -141,10 +143,31 @@ int main(void)
         return 12;
     if (pages.selectedViewController.viewIfLoaded == nil)
         return 23;
-    pages.arrangedObjects = @[@"first", @"second", @"third"];
+    pages.arrangedObjects = @[@"first", @"second", @"third", @"fourth",
+        @"fifth", @"sixth", @"seventh", @"eighth", @"ninth", @"tenth",
+        @"eleventh"];
     if (pages.selectedIndex != 1 ||
         pages.selectedViewController == secondController)
         return 22;
+    NSObject *snapshots[10];
+    for (NSUInteger index = 0; index < 10; index++) {
+        snapshots[index] = [[NSObject alloc] init];
+        [pages _cacheSnapshot:snapshots[index] forIndex:index];
+    }
+    if ([pages _cachedSnapshotForIndex:0] != nil ||
+        [pages _cachedSnapshotForIndex:1] != nil ||
+        [pages _cachedSnapshotForIndex:2] != snapshots[2] ||
+        [pages _cachedSnapshotForIndex:9] != snapshots[9])
+        return 27;
+    [pages _cachedSnapshotForIndex:2];
+    [pages _cacheSnapshot:[[NSObject alloc] init] forIndex:10];
+    if ([pages _cachedSnapshotForIndex:2] != snapshots[2] ||
+        [pages _cachedSnapshotForIndex:3] != nil ||
+        [pages _cachedSnapshotForIndex:10] == nil)
+        return 28;
+    pages.arrangedObjects = @[@"first", @"second", @"third"];
+    if ([pages _cachedSnapshotForIndex:2] != nil)
+        return 29;
     [pages _navigateToIndex:0 animated:0];
     if (pages.selectedIndex != 0 ||
         ![pages.currentIdentifier isEqual:@"first"])

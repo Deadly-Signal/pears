@@ -3,6 +3,7 @@
 #import <AppKit/NSImage.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSWindow.h>
+#import <AppKit/NSView.h>
 #import <AppKit/NSGraphicsContext.h>
 #import <AppKit/NSEvent.h>
 #import <AppKit/NSSound.h>
@@ -339,8 +340,6 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
 
 - (void)performClick:(id)sender
 {
-    // TODO: Radio-button exclusivity requires coordinating peer controls in the
-    // containing view; this slice implements only the selected-state contract.
     switch (self.buttonType) {
         case NSButtonTypePushOnPushOff:
         case NSButtonTypeToggle:
@@ -349,6 +348,16 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
             break;
         case NSButtonTypeRadio:
             self.state = 1;
+            // TODO: Tahoe's alwaysEnablesRadioButtonExclusivity setting and
+            // group boundaries are not represented by this compact view API.
+            for (NSView *sibling in self.superview.subviews) {
+                if (![sibling isKindOfClass:[NSButton class]] || sibling == self)
+                    continue;
+                NSButton *peer = (NSButton *)sibling;
+                if (peer.buttonType == NSButtonTypeRadio &&
+                    peer.action == self.action)
+                    peer.state = 0;
+            }
             break;
         default:
             break;

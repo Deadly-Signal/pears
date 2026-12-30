@@ -128,6 +128,15 @@ int main(void)
     [ruler drawHashMarksAndLabelsInRect:ruler.bounds];
     if (![ruler.measurementUnits isEqual:@"Parsecs"])
         return 21;
+    [NSRulerView registerUnitWithName:@"UnevenCycle" abbreviation:@"u"
+        unitToPointsConversionFactor:1.0
+        stepUpCycle:@[@1.0, @4.0] stepDownCycle:@[@1.0, @2.0, @3.0]];
+    ruler.measurementUnits = @"UnevenCycle";
+    [ruler drawHashMarksAndLabelsInRect:ruler.bounds];
+    [NSRulerView registerUnitWithName:@"UnevenCycle" abbreviation:@"u2"
+        unitToPointsConversionFactor:2.0
+        stepUpCycle:@[@1.0, @4.0] stepDownCycle:@[@1.0, @2.0, @3.0]];
+    [ruler drawHashMarksAndLabelsInRect:ruler.bounds];
     [NSRulerView registerUnitWithName:@"Invalid" abbreviation:@""
         unitToPointsConversionFactor:1000.0
         stepUpCycle:@[@1.0] stepDownCycle:@[@1.0]];

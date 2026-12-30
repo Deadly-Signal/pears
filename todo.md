@@ -1540,3 +1540,24 @@
 - [x] Add NSClipView constrainBoundsRect clamping math
 - [x] Re-check strict compile, host tests, and smoke build for the 20-slice batch
 - [x] Update AppKit source LOC to 48,083
+- [x] Add NSSegmentedControl selection-flag repair and width validation
+- [x] Add NSRulerView serialized unit registry with step-cycle selection
+- [x] Add NSGraphics NSDivideRect Tahoe-matched clamp and edge behavior
+- [x] Add NSImage NSImageHintColorSpace hint-aware rep selection
+- [x] Add NSDocumentController documentForURL: with MRU ordering
+- [x] Add NSPrintInfo paper-size/margin input-safety hardening
+- [x] Add NSLevelIndicator overflow-safe tick-value interpolation
+- [x] Add NSViewController presentation-cycle rejection
+- [x] Add NSMatrix native cell-highlight tracking via NSCell.isHighlighted
+- [x] Add NSBrowser leaf fallback via unloaded child counts and path hardening
+- [x] Add NSButton radio-mode sibling exclusivity
+- [x] Add NSTextField textAlignment change-sensitive setter
+- [x] Add NSDraggingItem draggingPasteboard state
+- [x] Add NSPageController 8-entry LRU snapshot cache
+- [x] Add NSImageView intrinsicContentSize with frame insets
+- [x] Add NSStatusBar singleton identity checks
+- [x] Add NSViewCornerConfiguration paired-uniformity resolution
+- [x] Add NSAlert setIcon: identity fast path
+- [x] Add NSTabView keyboard focus navigation via _focusedTabViewItem
+- [x] Re-check strict compile, host tests, and smoke build for the second 20-slice batch
+- [x] Update AppKit source LOC to 48,507

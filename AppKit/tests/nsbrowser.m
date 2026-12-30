@@ -76,6 +76,20 @@
 }
 @end
 
+@interface BrowserCountOnlyDelegate : NSObject <NSBrowserDelegate>
+@property (nonatomic) long long rowCount;
+@property (nonatomic) long long queriedColumn;
+@end
+
+@implementation BrowserCountOnlyDelegate
+- (long long)browser:(NSBrowser *)browser numberOfRowsInColumn:(long long)column
+{
+    (void)browser;
+    self.queriedColumn = column;
+    return self.rowCount;
+}
+@end
+
 int main(void)
 {
     NSBrowser *browser = [[NSBrowser alloc]
@@ -134,6 +148,18 @@ int main(void)
     delegate.leafAnswer = YES;
     if (![browser isLeafItem:@"item-2"] || delegate.leafQueryCount != 2)
         return 29;
+    BrowserCountOnlyDelegate *countOnly = [[BrowserCountOnlyDelegate alloc] init];
+    countOnly.rowCount = 4;
+    browser.delegate = countOnly;
+    if ([browser isLeafItem:@"item-2"] || countOnly.queriedColumn != 1)
+        return 30;
+    countOnly.rowCount = 0;
+    if (![browser isLeafItem:@"item-2"])
+        return 31;
+    countOnly.rowCount = -1;
+    if (![browser isLeafItem:@"item-2"])
+        return 33;
+    browser.delegate = delegate;
     if ([browser columnWidthForColumn:0] != 145.5 ||
         delegate.widthColumn != 0 || delegate.widthQueryCount != 1)
         return 25;
@@ -174,6 +200,9 @@ int main(void)
     if (![[browser pathToColumn:1] isEqualToString:@"item-2:item-1"] ||
         [browser pathToColumn:2] != nil)
         return 15;
+    if ([browser pathToColumn:LLONG_MAX] != nil ||
+        [browser pathToColumn:-1] != nil)
+        return 32;
     [browser setTitle:@"Root" ofColumn:0];
     if (![[browser titleOfColumn:0] isEqualToString:@"Root"] ||
         [browser titleOfColumn:1] != nil ||

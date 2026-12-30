@@ -173,6 +173,11 @@ int main(void)
     assert(isnan([indicator tickMarkValueAtIndex:5]));
     indicator.numberOfTickMarks = 1;
     assert([indicator tickMarkValueAtIndex:0] == 3.0);
+    indicator.minValue = DBL_MAX * 0.75;
+    indicator.maxValue = DBL_MAX;
+    indicator.numberOfTickMarks = 3;
+    assert([indicator tickMarkValueAtIndex:0] == DBL_MAX * 0.75);
+    assert(isfinite([indicator tickMarkValueAtIndex:1]));
     indicator.numberOfTickMarks = -3;
     assert(indicator.numberOfTickMarks == 0);
     assert(indicator.numberOfMajorTickMarks == 0);
@@ -198,8 +203,12 @@ int main(void)
     indicator.minValue = -DBL_MAX;
     indicator.maxValue = DBL_MAX;
     indicator.numberOfTickMarks = 3;
+    ((void (*)(id, SEL, id))objc_msgSend)(
+        indicator, sel_registerName("setCell:"), nil);
     assert([indicator tickMarkValueAtIndex:0] == -DBL_MAX);
     assert([indicator tickMarkValueAtIndex:1] == 0.0);
     assert([indicator tickMarkValueAtIndex:2] == DBL_MAX);
+    indicator.numberOfTickMarks = 1;
+    assert([indicator tickMarkValueAtIndex:0] == 0.0);
     return 0;
 }
