@@ -6,6 +6,7 @@
 @class NSArray;
 @class NSFont;
 @class NSFontPanel;
+@class NSString;
 
 @interface NSFontManager : NSObject {
 @private
@@ -36,5 +37,8 @@
 - (void)setSelectedFont:(NSFont *)font isMultiple:(BOOL)multiple;
 - (NSFont *)convertFont:(NSFont *)font toSize:(double)size;
 - (NSFont *)convertFont:(NSFont *)font toHaveTrait:(unsigned long long)trait;
+- (unsigned long long)traitsOfFont:(NSFont *)font;
+- (long long)weightOfFont:(NSFont *)font;
+- (NSFont *)fontWithFamily:(NSString *)family traits:(unsigned long long)traits weight:(long long)weight size:(double)size;
 - (BOOL)sendAction;
 @end

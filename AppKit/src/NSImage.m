@@ -126,6 +126,7 @@ static NSImage *PearsImageNamedInLoadedBundles(Class imageClass, NSString *name,
     double resolutionScale;
 }
 - (instancetype)initWithCGImage:(CGImageRef)source;
+- (NSSize)defaultSize;
 @end
 
 @implementation PearsCGImageRepresentation
@@ -145,6 +146,14 @@ static NSImage *PearsImageNamedInLoadedBundles(Class imageClass, NSString *name,
 {
     if (image != NULL)
         CGImageRelease(image);
+}
+
+- (NSSize)defaultSize
+{
+    if (!isfinite(resolutionScale) || resolutionScale <= 0.0)
+        return NSZeroSize;
+    return NSMakeSize((double)pixelWidth / resolutionScale,
+                      (double)pixelHeight / resolutionScale);
 }
 @end
 
@@ -532,13 +541,36 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
     return YES;
 }
 
-- (NSSize)size { return _size; }
+- (NSSize)size
+{
+    // Tahoe derives a missing size from the representation provider. Keep this
+    // lazy so callers that assign a size later are not overridden by metadata.
+    if (!_flags.sizeWasExplicitlySet &&
+        (_size.width <= 0.0 || _size.height <= 0.0)) {
+        id provider = (id)_reps;
+        SEL defaultSizeSelector = @selector(defaultSize);
+        if (provider != nil && [provider respondsToSelector:defaultSizeSelector]) {
+            NSSize derived = ((NSSize (*)(id, SEL))objc_msgSend)(
+                provider, defaultSizeSelector);
+            if (isfinite(derived.width) && isfinite(derived.height) &&
+                derived.width > 0.0 && derived.height > 0.0)
+                _size = derived;
+            else
+                _size = NSZeroSize;
+        }
+    }
+    return _size;
+}
 
 - (void)setSize:(NSSize)size
 {
-    if (!isfinite(size.width) || !isfinite(size.height) ||
-        size.width < 0.0 || size.height < 0.0)
+    if (!isfinite(size.width) || !isfinite(size.height))
         return;
+    if (size.width <= 0.0 || size.height <= 0.0) {
+        _size = NSZeroSize;
+        _flags.sizeWasExplicitlySet = 0;
+        return;
+    }
     _size = size;
     _flags.sizeWasExplicitlySet = 1;
 }

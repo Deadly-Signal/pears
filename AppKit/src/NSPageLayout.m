@@ -56,6 +56,13 @@ static id PearsPageLayoutCopyPrintInfo(id info)
     _presentedPrintInfo = nil;
 }
 
+- (void)_clearPerPanelIvars
+{
+    _windowController = nil;
+    _presentedPrintInfo = nil;
+    objc_setAssociatedObject(self, &PearsPageAccessoryViewKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
 - (long long)runModalWithPrintInfo:(NSPrintInfo *)info
 {
     return [self runModalUsingPrintInfo:info];

@@ -10,6 +10,10 @@
 - (void)pasteboard:(id)pasteboard provideDataForType:(NSString *)type;
 @end
 
+@interface NSObject (NSPasteboardReadingTypes)
++ (NSArray *)readableTypesForPasteboard:(NSPasteboard *)pasteboard;
+@end
+
 static NSMutableDictionary *NSPasteboardRegistry;
 static NSString * const NSPasteboardGeneralName = @"NSGeneralPboard";
 static char NSPasteboardTypeOwnersKey;
@@ -267,10 +271,40 @@ static void NSPasteboardAddOrderedType(NSPasteboard *pasteboard, NSString *type)
 
 - (NSString *)availableTypeFromArray:(NSArray *)types
 {
-    for (NSString *type in types)
-        if ([_cachedTypeNames containsObject:type])
-            return type;
+    if (![types isKindOfClass:[NSArray class]])
+        return nil;
+    @synchronized (self) {
+        for (id type in types)
+            if ([type isKindOfClass:[NSString class]] &&
+                [_cachedTypeNames containsObject:type])
+                return type;
+    }
     return nil;
+}
+
+- (BOOL)canReadObjectForClasses:(NSArray *)classes options:(NSDictionary *)options
+{
+    (void)options;
+    if (![classes isKindOfClass:[NSArray class]])
+        return NO;
+
+    NSArray *availableTypes = self.types;
+    for (id candidate in classes) {
+        if (!object_isClass(candidate) ||
+            ![candidate respondsToSelector:
+                @selector(readableTypesForPasteboard:)])
+            continue;
+
+        NSArray *readableTypes = [candidate readableTypesForPasteboard:self];
+        if (![readableTypes isKindOfClass:[NSArray class]])
+            continue;
+        for (id type in readableTypes) {
+            if ([type isKindOfClass:[NSString class]] &&
+                [availableTypes containsObject:type])
+                return YES;
+        }
+    }
+    return NO;
 }
 
 @end

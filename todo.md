@@ -1351,3 +1351,11 @@
 - [x] Add NSTabViewController style invalidation and desktop notification constants
 - [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the responder batch
 - [x] Update AppKit source LOC to 40,794
+- [x] Add NSPageLayout lifecycle cleanup and NSPasteboard readability checks
+- [x] Add NSColorWell panel sync, NSColorList rename, NSColorSpace extended range
+- [x] Add NSFontManager weight/trait helpers and NSImage lazy size derivation
+- [x] Add NSScreen deviceDescription snapshots and NSPanel key-equivalent rule
+- [x] Add NSViewCornerConfiguration and _NSCornerRadius with glass corner configuration
+- [x] Add NSBackgroundExtensionView intrinsic-size content placement
+- [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the color batch
+- [x] Update AppKit source LOC to 41,255

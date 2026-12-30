@@ -18,6 +18,9 @@
 
 int main(void)
 {
+    if ([NSPanel performKeyEquivalent:nil])
+        return 17;
+
     NSPanel *panel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 240, 120)
                                                 styleMask:0
                                                   backing:2

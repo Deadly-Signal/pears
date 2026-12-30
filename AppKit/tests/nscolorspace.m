@@ -9,6 +9,10 @@ int main(void)
     if (rgb == nil || rgb.colorSpaceModel != NSColorSpaceModelRGB ||
         rgb.numberOfColorComponents != 3 || rgb.CGColorSpace == NULL)
         return 1;
+    NSColorSpace *extendedRGB = [NSColorSpace extendedSRGBColorSpace];
+    if (extendedRGB == nil || !extendedRGB.allowsExtendedRange ||
+        rgb.allowsExtendedRange)
+        return 14;
     NSString *localizedName = rgb.localizedName;
     if (localizedName == nil || localizedName.length == 0 ||
         ![localizedName isEqualToString:rgb.localizedName])

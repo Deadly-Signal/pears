@@ -4,6 +4,16 @@
 #import <Foundation/NSString.h>
 #include <assert.h>
 
+@interface NSBackgroundExtensionTestView : NSView
+@end
+
+@implementation NSBackgroundExtensionTestView
+- (NSSize)intrinsicContentSize
+{
+    return NSMakeSize(40, 20);
+}
+@end
+
 int main(void)
 {
     NSBackgroundExtensionView *background =
@@ -49,6 +59,20 @@ int main(void)
     [background layout];
     assert(replacement.frame.size.width == 220 &&
            replacement.frame.size.height == 90);
+
+    // Automatic placement centers a measurable intrinsic content size.
+    NSBackgroundExtensionTestView *measured =
+        [[NSBackgroundExtensionTestView alloc] initWithFrame:NSZeroRect];
+    background.contentView = measured;
+    [background layout];
+    assert(measured.frame.origin.x == 90 && measured.frame.origin.y == 35);
+    assert(measured.frame.size.width == 40 && measured.frame.size.height == 20);
+
+    // Disabling automatic placement restores full-bounds content geometry.
+    background.automaticallyPlacesContentView = 0;
+    [background layout];
+    assert(measured.frame.origin.x == 0 && measured.frame.origin.y == 0);
+    assert(measured.frame.size.width == 220 && measured.frame.size.height == 90);
 
     return 0;
 }

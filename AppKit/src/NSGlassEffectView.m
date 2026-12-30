@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSGlassEffectView.h>
 #import <AppKit/NSGlassEffectContainerView.h>
+#import <AppKit/NSViewCornerConfiguration.h>
 #import <AppKit/NSGraphicsContext.h>
 #import <Foundation/NSGeometry.h>
 
@@ -33,6 +34,13 @@
 // Public macOS 26 surface ----------------------------------------------------
 
 - (double)cornerRadius { return _actualCornerRadius; }
+- (id)_cornerConfiguration
+{
+    _NSCornerRadius *radius =
+        [_NSCornerRadius fixedRadius:self.cornerRadius];
+    return [NSViewCornerConfiguration configurationWithRadius:radius];
+}
+
 - (void)setCornerRadius:(double)radius
 {
     if (_actualCornerRadius == radius)

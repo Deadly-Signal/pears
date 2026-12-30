@@ -84,6 +84,11 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
     if (NSColorWellColorsMatch(_color, color))
         return;
     _color = [color copy];
+    if (self.isActive) {
+        NSColorPanel *panel = [NSColorPanel sharedColorPanel];
+        if (panel.target == self)
+            panel.color = _color;
+    }
     [self setNeedsDisplay:YES];
 }
 

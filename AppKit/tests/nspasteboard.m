@@ -3,6 +3,18 @@
 #import <AppKit/NSPasteboard.h>
 #import <Foundation/NSNumber.h>
 
+@interface NSPasteboardReadableTestObject : NSObject
++ (NSArray *)readableTypesForPasteboard:(NSPasteboard *)pasteboard;
+@end
+
+@implementation NSPasteboardReadableTestObject
++ (NSArray *)readableTypesForPasteboard:(NSPasteboard *)pasteboard
+{
+    (void)pasteboard;
+    return @[@"public.readable-test"];
+}
+@end
+
 @interface NSPasteboardTestOwner : NSObject
 @property (nonatomic) NSUInteger requests;
 - (void)pasteboard:(NSPasteboard *)pasteboard provideDataForType:(NSString *)type;
@@ -33,6 +45,16 @@ int main(void)
     if ([pasteboard stringForType:@"public.missing"] != nil ||
         [pasteboard stringForType:nil] != nil)
         return 22;
+    if ([pasteboard canReadObjectForClasses:@[NSPasteboardReadableTestObject.class]
+                                    options:nil])
+        return 25;
+    if ([pasteboard canReadObjectForClasses:@[] options:nil] ||
+        [pasteboard canReadObjectForClasses:nil options:nil])
+        return 26;
+    if (![pasteboard setString:@"readable" forType:@"public.readable-test"] ||
+        ![pasteboard canReadObjectForClasses:@[NSPasteboardReadableTestObject.class]
+                                     options:nil])
+        return 27;
     if (![pasteboard setPropertyList:@[@"entry"] forType:@"public.test-list"])
         return 8;
     if (![[pasteboard propertyListForType:@"public.test-list"] isEqual:@[@"entry"]])

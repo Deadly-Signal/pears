@@ -39,6 +39,7 @@
 - (NSString *)stringForType:(NSString *)type;
 - (id)propertyListForType:(NSString *)type;
 - (NSString *)availableTypeFromArray:(NSArray *)types;
+- (BOOL)canReadObjectForClasses:(NSArray *)classes options:(NSDictionary *)options;
 - (void)releaseGlobally;
 
 // TODO: Security scopes, cross-process promises, and system type conversion

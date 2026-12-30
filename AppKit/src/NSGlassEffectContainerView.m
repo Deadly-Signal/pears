@@ -69,7 +69,6 @@
 - (void)_windowChangedKeyState
 {
     [super _windowChangedKeyState];
-    // TODO: Refresh member glass states from the window's key state.
     [self setNeedsDisplay:YES];
 }
 

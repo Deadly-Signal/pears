@@ -27,6 +27,13 @@ int main(void)
     assert(glass.cornerRadius == 12.0);
     glass.cornerRadius = -4.0;
     assert(glass.cornerRadius == 0.0);
+    // Derived corner configuration is non-null and follows radius updates.
+    id zeroRadiusConfiguration = glass._cornerConfiguration;
+    assert(zeroRadiusConfiguration != nil);
+    glass.cornerRadius = 9.0;
+    id roundedConfiguration = glass._cornerConfiguration;
+    assert(roundedConfiguration != nil);
+    assert(roundedConfiguration != zeroRadiusConfiguration);
 
     // Tint and content view lifecycle.
     NSColor *tint = [NSColor redColor];

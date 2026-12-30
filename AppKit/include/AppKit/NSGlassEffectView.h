@@ -45,6 +45,7 @@
 
 // Public macOS 26 surface.
 @property (nonatomic) double cornerRadius;
+@property (nonatomic, readonly) id _cornerConfiguration;
 @property (nonatomic, strong) NSColor *tintColor;
 @property (nonatomic, strong) NSView *contentView;
 @property (nonatomic) BOOL clipsToBounds;

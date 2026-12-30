@@ -44,6 +44,15 @@ int main(void)
         !ColorMatches([list colorWithKey:@"Accent"], 0.0, 0.0, 1.0))
         return 2;
 
+    NSColorList *nameConflict = [[NSColorList alloc]
+        initWithName:@"Pears NSColorList Conflict"];
+    if ([list _rename:@"not the current name" as:@"Renamed"] ||
+        [list _rename:name as:name] != 1 ||
+        [list _rename:name as:nameConflict.name] ||
+        ![list.name isEqualToString:name] ||
+        [NSColorList colorListNamed:name] != nil)
+        return 12;
+
     // Exercise the private Tahoe notificationsDisabled bit without changing
     // NSColorList's public API or instance layout.
     Ivar flagsIvar = class_getInstanceVariable([NSColorList class], "_flags");
@@ -94,6 +103,16 @@ int main(void)
         !ColorMatches([legacy colorWithKey:@"Accent"], 0.25, 0.5, 0.75) ||
         [NSColorList colorListNamed:@"Pears Legacy Fixture"] != nil)
         return 8;
+
+    NSString *registeredName = @"Pears NSColorList Registered Rename";
+    NSColorList *registered = [[NSColorList alloc] initWithName:registeredName];
+    if (![registered writeToURL:nil error:&error] || error != nil ||
+        [NSColorList colorListNamed:registeredName] != registered ||
+        ![registered _rename:registeredName as:@"Pears NSColorList Renamed"] ||
+        [NSColorList colorListNamed:registeredName] != nil ||
+        [NSColorList colorListNamed:@"Pears NSColorList Renamed"] != registered)
+        return 13;
+    [registered removeFile];
 
     [loaded removeFile];
     [[NSFileManager defaultManager] removeItemAtPath:legacyPath error:NULL];

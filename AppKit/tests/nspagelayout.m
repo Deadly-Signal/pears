@@ -64,5 +64,13 @@ int main(void)
     [layout readPrintInfo];
     assert(layout.printInfo != nil);
     assert(layout.printInfo != (id)copyableInfo);
+
+    id panelInfo = layout.printInfo;
+    [layout setAccessoryView:controller];
+    [layout _clearPerPanelIvars];
+    assert(layout.printInfo == nil);
+    assert([layout accessoryView] == nil);
+    assert(layout.accessoryControllers.count == 1);
+    assert(panelInfo != nil);
     return 0;
 }

@@ -49,6 +49,14 @@ static void PearsSetPanelState(id panel, const void *key, BOOL enabled)
     return mask;
 }
 
++ (BOOL)performKeyEquivalent:(NSEvent *)event
+{
+    // Tahoe warns that key-equivalent dispatch to NSPanel is unsupported and
+    // does not consume the event. Keep the argument intentionally unused.
+    (void)event;
+    return NO;
+}
+
 - (void)resignKeyWindow
 {
     // Tahoe finishes an active editing session for panels that are allowed to

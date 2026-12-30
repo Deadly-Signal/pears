@@ -71,8 +71,6 @@
     [contentView removeFromSuperview];
     contentView = view;
     if (view != nil) {
-        view.frame = NSMakeRect(0, 0, self.bounds.size.width,
-                                self.bounds.size.height);
         if (view.superview != self)
             [self addSubview:view];
     }
@@ -105,8 +103,20 @@
     [super layout];
     if (contentView != nil) {
         NSRect bounds = self.bounds;
-        contentView.frame = NSMakeRect(0, 0, bounds.size.width,
-                                       bounds.size.height);
+        NSSize size = bounds.size;
+        if (automaticallyPlacesContentView) {
+            NSSize intrinsicSize = [contentView intrinsicContentSize];
+            if (intrinsicSize.width > 0.0 && intrinsicSize.height > 0.0) {
+                size.width = intrinsicSize.width < bounds.size.width
+                                 ? intrinsicSize.width : bounds.size.width;
+                size.height = intrinsicSize.height < bounds.size.height
+                                  ? intrinsicSize.height : bounds.size.height;
+            }
+        }
+        contentView.frame = NSMakeRect(
+            bounds.origin.x + (bounds.size.width - size.width) / 2.0,
+            bounds.origin.y + (bounds.size.height - size.height) / 2.0,
+            size.width, size.height);
     }
     // TODO: Apply the background extension beyond the frame edges when the
     // clipping surface supports it.

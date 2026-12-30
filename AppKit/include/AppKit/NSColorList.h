@@ -45,6 +45,7 @@ extern NSString * const NSColorListDidChangeNotification;
 - (instancetype)initWithName:(NSString *)name;
 - (instancetype)initWithName:(NSString *)name fromFile:(id)file;
 - (NSString *)name;
+- (signed char)_rename:(NSString *)name as:(NSString *)newName;
 - (NSArray<NSString *> *)allKeys;
 - (signed char)isEditable;
 - (unsigned long long)_count;

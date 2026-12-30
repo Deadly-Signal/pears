@@ -67,6 +67,16 @@ int main(void)
             screen.frame.size.width * screen.backingScaleFactor ||
         [[(NSArray *)deviceResolution objectAtIndex:0] doubleValue] != 72.0)
         return 11;
+    if ([[(NSArray *)deviceSize objectAtIndex:1] doubleValue] !=
+            screen.frame.size.height * screen.backingScaleFactor ||
+        [[(NSArray *)deviceResolution objectAtIndex:1] doubleValue] != 72.0)
+        return 15;
+    NSDictionary *secondDeviceSnapshot = screen.deviceDescription;
+    if (secondDeviceSnapshot == device ||
+        ![secondDeviceSnapshot isEqualToDictionary:device] ||
+        [device objectForKey:@"NSDeviceSize"] != deviceSize ||
+        [device objectForKey:@"NSColorSpace"] != screen.colorSpace)
+        return 16;
     if (screen.visibleFrame.size.width != screen.frame.size.width)
         return 4;
 

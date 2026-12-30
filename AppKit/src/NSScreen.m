@@ -154,21 +154,28 @@ static BOOL PearsReadScreenFrame(NSInteger screenNumber, NSRect *frame)
 
 - (NSDictionary *)deviceDescription
 {
+    /*
+     * Build the dictionary from one geometry sample. NSScreen values can
+     * change when the WindowServer changes display configuration; querying
+     * frame twice could otherwise publish mismatched size and resolution.
+     */
     NSRect screenFrame = self.frame;
     double scale = self.backingScaleFactor;
-    NSArray *resolution = @[
+    NSArray *pixelCounts = @[
         @(screenFrame.size.width * scale),
         @(screenFrame.size.height * scale)
     ];
     NSColorSpace *screenColorSpace = self.colorSpace;
+    NSString *colorSpaceName = screenColorSpace.localizedName ?: @"sRGB";
+    NSNumber *number = @(self.screenNumber);
     return @{
         @"NSDeviceIsScreen": @YES,
         @"NSDeviceBitsPerSample": @8,
-        @"NSDeviceSize": resolution,
+        @"NSDeviceSize": pixelCounts,
         @"NSDeviceResolution": @[@72.0, @72.0],
-        @"NSDeviceScreenNumber": @(self.screenNumber),
+        @"NSDeviceScreenNumber": number,
         @"NSColorSpace": screenColorSpace,
-        @"NSColorSpaceName": screenColorSpace.localizedName ?: @"sRGB"
+        @"NSColorSpaceName": colorSpaceName
     };
 }
 

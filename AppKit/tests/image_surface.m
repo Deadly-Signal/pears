@@ -133,6 +133,17 @@ int main(void)
     if (representedImage == nil || initialRepresentations.count != 1)
         return 12;
     id representation = initialRepresentations[0];
+    // A representation provider can supply a natural size until one is set.
+    NSImage *derivedSizeImage = [[NSImage alloc] initWithSize:NSZeroSize];
+    [derivedSizeImage addRepresentation:representation];
+    if (derivedSizeImage.size.width != 1.0 ||
+        derivedSizeImage.size.height != 1.0)
+        return 19;
+    [derivedSizeImage setSize:NSMakeSize(3.0, 4.0)];
+    [derivedSizeImage setSize:NSZeroSize];
+    if (derivedSizeImage.size.width != 1.0 ||
+        derivedSizeImage.size.height != 1.0)
+        return 20;
     [image addRepresentation:representation];
     [image addRepresentation:representation];
     NSArray *addedRepresentations = image.representations;

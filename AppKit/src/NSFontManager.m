@@ -7,6 +7,12 @@
 #import <Foundation/NSString.h>
 #import <Foundation/NSSet.h>
 #import <Foundation/NSMutableSet.h>
+#import <Foundation/NSDictionary.h>
+#import <Foundation/NSNumber.h>
+#import <Foundation/NSOrderedSet.h>
+#import <Foundation/NSObjCRuntime.h>
+#import <limits.h>
+#import <CoreText/CTFont.h>
 #import <CoreText/CTFontCollection.h>
 #import <CoreText/CTFontDescriptor.h>
 #import <CoreText/CTFontManager.h>
@@ -178,6 +184,93 @@ static NSArray *NSFontManagerCopyFontNames(void)
         }
         return NSFontManagerFamilyNames;
     }
+}
+
+- (long long)weightOfFont:(NSFont *)font
+{
+    if (font == nil || ![font respondsToSelector:@selector(fontDescriptor)]) {
+        return 0;
+    }
+
+    id descriptor = [font fontDescriptor];
+    if (![descriptor respondsToSelector:@selector(fontAttributes)]) {
+        return 0;
+    }
+    NSDictionary *attributes = [descriptor fontAttributes];
+    id traits = [attributes objectForKey:(__bridge NSString *)kCTFontTraitsAttribute];
+    if (![traits respondsToSelector:@selector(objectForKey:)]) {
+        return 0;
+    }
+    id weight = [traits objectForKey:(__bridge NSString *)kCTFontWeightTrait];
+    return [weight respondsToSelector:@selector(longLongValue)] ? [weight longLongValue] : 0;
+}
+
+- (unsigned long long)traitsOfFont:(NSFont *)font
+{
+    if (font == nil) {
+        return 0;
+    }
+    if (![font respondsToSelector:@selector(fontDescriptor)]) {
+        return 0;
+    }
+    id descriptor = [font fontDescriptor];
+    if (![descriptor respondsToSelector:@selector(fontAttributes)]) {
+        return 0;
+    }
+    NSDictionary *attributes = [descriptor fontAttributes];
+    id symbolic = [attributes objectForKey:(__bridge NSString *)kCTFontSymbolicTrait];
+    unsigned long long traits = [symbolic respondsToSelector:@selector(unsignedLongLongValue)]
+        ? [symbolic unsignedLongLongValue] : 0;
+    if ((traits & 2ULL) == 0) {
+        long long weight = [self weightOfFont:font];
+        traits |= ((unsigned long long)(unsigned char)weight) << 16;
+    }
+    return traits;
+}
+
+- (NSFont *)fontWithFamily:(NSString *)family traits:(unsigned long long)traits weight:(long long)weight size:(double)size
+{
+    if (family == nil || !(size > 0.0) || ![family isKindOfClass:[NSString class]]) {
+        return nil;
+    }
+    if (![NSFont instancesRespondToSelector:@selector(fontWithName:size:)]) {
+        return nil;
+    }
+    NSArray *names = [self availableFonts];
+    NSString *bestName = nil;
+    long long bestScore = LLONG_MAX;
+    for (id candidate in names) {
+        if (![candidate isKindOfClass:[NSString class]]) {
+            continue;
+        }
+        CTFontRef ctFont = CTFontCreateWithName((__bridge CFStringRef)candidate, (CGFloat)size, NULL);
+        if (ctFont == NULL) {
+            continue;
+        }
+        CFStringRef candidateFamily = CTFontCopyFamilyName(ctFont);
+        CTFontSymbolicTraits candidateTraits = CTFontGetSymbolicTraits(ctFont);
+        CFRelease(ctFont);
+        BOOL familyMatches = candidateFamily != NULL &&
+            [(NSString *)candidateFamily caseInsensitiveCompare:family] == NSOrderedSame;
+        if (candidateFamily != NULL) {
+            CFRelease(candidateFamily);
+        }
+        if (!familyMatches || ((unsigned long long)candidateTraits & traits) != traits) {
+            continue;
+        }
+        long long candidateWeight = [self weightOfFont:
+            ((id (*)(id, SEL, id, double))objc_msgSend)(NSFont, @selector(fontWithName:size:), candidate, size)];
+        long long distance = candidateWeight - weight;
+        if (distance < 0) {
+            distance = -distance;
+        }
+        if (bestName == nil || distance < bestScore) {
+            bestName = candidate;
+            bestScore = distance;
+        }
+    }
+    return bestName == nil ? nil :
+        ((id (*)(id, SEL, id, double))objc_msgSend)(NSFont, @selector(fontWithName:size:), bestName, size);
 }
 
 - (BOOL)sendAction

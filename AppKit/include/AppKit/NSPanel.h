@@ -9,6 +9,7 @@
 // HUD windows require utility-window style and support only a restricted set
 // of window style bits.
 + (NSWindowStyleMask)_validateStyleMask:(NSWindowStyleMask)mask;
++ (BOOL)performKeyEquivalent:(NSEvent *)event;
 @property (nonatomic, getter=isFloatingPanel) BOOL floatingPanel;
 @property (nonatomic) BOOL becomesKeyOnlyIfNeeded;
 @property (nonatomic) BOOL worksWhenModal;

@@ -224,6 +224,30 @@ static NSColorSpace *NSColorSpaceNamed(Class colorSpaceClass, CFStringRef name)
     return [self colorSpaceName];
 }
 
+- (BOOL)allowsExtendedRange
+{
+    CGColorSpaceRef space = [self CGColorSpace];
+    if (space == NULL)
+        return NO;
+
+    typedef bool (*PearsUsesExtendedRangeFn)(CGColorSpaceRef);
+    PearsUsesExtendedRangeFn usesExtendedRange =
+        (PearsUsesExtendedRangeFn)dlsym(RTLD_DEFAULT,
+                                       "CGColorSpaceUsesExtendedRange");
+    if (usesExtendedRange != NULL)
+        return usesExtendedRange(space);
+
+    /*
+     * Older PureDarwin CoreGraphics builds do not export the Tahoe query.
+     * Their named extended-range spaces have stable CoreGraphics names.
+     */
+    CFStringRef name = CGColorSpaceGetName(space);
+    if (name == NULL)
+        return NO;
+    return CFStringHasPrefix(name, CFSTR("kCGColorSpaceExtended")) ||
+           CFStringHasPrefix(name, CFSTR("kCGColorSpaceLinearExtended"));
+}
+
 - (NSData *)ICCProfileData
 {
     if ([_profile isKindOfClass:[NSData class]])

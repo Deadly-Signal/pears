@@ -1841,3 +1841,35 @@ window notification constants (public declarations still pending).
 Remaining gaps include rendered-pixel parity for the new drawing paths, glass
 material rendering (CoreUI/vibrancy), font-exact menu title measurement, and
 live desktop/first-window acceptance.
+
+### Color and glass behavior batch (2026-12-31)
+
+The latest exact artifact is
+`AppKit/build/abi-pass-color-batch/AppKit.framework/Versions/C/AppKit`,
+SHA-256
+`6c2c745a162ae82c12fb08efcc7a521891f898a3ffa247807de4b3bcc7468914`.
+The PureDarwin 26.5 cross-build completed for the framework and all fixtures
+with the cached UIFoundation version warnings only, all 13 host-window checks
+passed, and `AppKit/build-smoke.sh` passed.
+
+Against this exact target, the raw comparison remains 378/378 encodings and
+31/31 memory layouts (26 exact ivar types) in
+`temp/abi-pass-color-raw/comparison.json`. Desktop import classification in
+`temp/abi-pass-color-desktop.tsv` reports Finder 71 direct and 8 reexported
+names with 0 absent, and Dock 0 overlaps. Static evidence only; no VM was
+booted and fixtures were not guest-run.
+
+This pass added: NSPageLayout per-panel lifecycle cleanup; NSPasteboard
+class-based readability checks and synchronized type state; NSColorWell
+active color-panel synchronization; NSColorList private rename validation;
+NSColorSpace extended-range detection; NSFontManager weight/trait helpers
+with CoreText-backed descriptors; NSImage lazy size derivation;
+NSScreen deviceDescription snapshots; NSPanel performKeyEquivalent;
+NSGlassEffectView `_cornerConfiguration` with the new `NSViewCornerConfiguration`
+and `_NSCornerRadius` classes (Tahoe factories `fixedRadius:` /
+`configurationWithRadius:`); and NSBackgroundExtensionView intrinsic-size
+content placement.
+
+Remaining gaps include rendered-pixel parity for the new drawing paths, glass
+material rendering (CoreUI/vibrancy), font-exact menu title measurement, and
+live desktop/first-window acceptance.

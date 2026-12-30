@@ -302,6 +302,34 @@ static void PearsRegisterColorList(NSColorList *list)
 - (NSArray<NSString *> *)allKeys { return [_keyArray copy] ?: @[]; }
 - (signed char)isEditable { return _flags.editable ? 1 : 0; }
 
+- (signed char)_rename:(NSString *)name as:(NSString *)newName
+{
+    if (![name isKindOfClass:[NSString class]] ||
+        ![newName isKindOfClass:[NSString class]] ||
+        name.length == 0 || newName.length == 0 ||
+        ![_name isEqualToString:name])
+        return 0;
+
+    if (!_flags.editable)
+        [NSException raise:@"NSColorListNotEditableException"
+                    format:@"Cannot modify a non-editable color list."];
+
+    @synchronized([NSColorList class]) {
+        NSColorList *conflict = PearsColorListsByName[newName];
+        if (conflict != nil && conflict != self)
+            return 0;
+
+        if (PearsColorListsByName[_name] == self) {
+            [PearsColorListsByName removeObjectForKey:_name];
+            PearsColorListsByName[newName] = self;
+        }
+        _name = [newName copy];
+    }
+    _flags.dirty = 1;
+    [self pearsDidChange];
+    return 1;
+}
+
 - (unsigned long long)_count
 {
     return (unsigned long long)_keyArray.count;

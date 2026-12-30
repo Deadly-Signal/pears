@@ -34,6 +34,12 @@ int main(void)
     assert([manager convertFont:systemFont toSize:18.0].pointSize == 18.0);
     assert([manager convertFont:nil toSize:18.0] == nil);
     assert([manager convertFont:nil toHaveTrait:1] == nil);
+    assert([manager traitsOfFont:nil] == 0);
+    assert([manager weightOfFont:nil] == 0);
+    assert([manager fontWithFamily:nil traits:0 weight:0 size:12.0] == nil);
+    assert([manager fontWithFamily:@"System" traits:0 weight:0 size:0.0] == nil);
+    assert([manager fontWithFamily:@"System" traits:0 weight:0 size:12.0] == nil ||
+           [manager fontWithFamily:@"System" traits:0 weight:0 size:12.0].pointSize == 12.0);
 
     id font = [[NSObject alloc] init];
     [manager setSelectedFont:font isMultiple:YES];
