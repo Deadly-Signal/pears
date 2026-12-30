@@ -797,6 +797,11 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
     else if (previousMenu == self)
         [_itemArray removeObjectIdenticalTo:item];
 
+    // An existing item can be moved to the old end index. Removing it first
+    // shortens this array by one, so clamp that valid pre-removal index to the
+    // new end rather than asking NSMutableArray to insert out of bounds.
+    if (index > self.numberOfItems)
+        index = self.numberOfItems;
     [_itemArray insertObject:item atIndex:(NSUInteger)index];
     [item setMenu:self];
 }

@@ -55,6 +55,8 @@
 - (NSCell *)preparedCellAtColumn:(NSInteger)column row:(NSInteger)row;
 - (NSView *)viewAtColumn:(NSInteger)column row:(NSInteger)row
           makeIfNecessary:(BOOL)makeIfNecessary;
+- (NSView *)makeViewForTableColumn:(NSTableColumn *)column row:(NSInteger)row;
+- (NSView *)makeViewWithIdentifier:(id)identifier owner:(id)owner;
 - (NSIndexSet *)selectedRowIndexes;
 - (void)selectRowIndexes:(NSIndexSet *)indexes byExtendingSelection:(BOOL)extend;
 - (void)deselectAll:(id)sender;

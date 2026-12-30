@@ -72,11 +72,11 @@ static char PearsPreserveSiblingSizesKey;
 - (double)minimumThickness { return _minimumThickness; }
 - (void)setMinimumThickness:(double)value
 {
-    if (isfinite(value) && value >= 0.0) {
-        _minimumThickness = value;
-        if (_maximumThickness < value)
-            _maximumThickness = value;
-    }
+    if (!isfinite(value) || value < 0.0)
+        return;
+    _minimumThickness = value;
+    if (_maximumThickness < value)
+        _maximumThickness = value;
 }
 - (double)maximumThickness { return _maximumThickness; }
 - (void)setMaximumThickness:(double)value

@@ -9,8 +9,18 @@
 @interface NSGraphicsContext : NSObject
 + (NSGraphicsContext *)currentContext;
 + (void)setCurrentContext:(NSGraphicsContext *)context;
++ (void)saveGraphicsState;
++ (void)restoreGraphicsState;
 
 @property (nonatomic, readonly) CGContextRef CGContext;
+@property (nonatomic) signed char shouldAntialias;
+@property (nonatomic) unsigned long long imageInterpolation;
+@property (nonatomic) CGPoint patternPhase;
+@property (nonatomic) unsigned long long compositingOperation;
+@property (nonatomic) long long colorRenderingIntent;
+
+- (void)saveGraphicsState;
+- (void)restoreGraphicsState;
 
 // Internal construction entry point used by AppKit drawing backends.
 - (instancetype)initWithCGContext:(CGContextRef)context;

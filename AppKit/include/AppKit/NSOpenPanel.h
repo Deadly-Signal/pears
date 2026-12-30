@@ -15,4 +15,10 @@
 
 + (instancetype)openPanel;
 - (NSArray *)filenames;
+- (void)beginForDirectory:(NSString *)directory
+                     file:(NSString *)file
+                    types:(NSArray *)types
+         modelessDelegate:(id)delegate
+          didEndSelector:(SEL)selector
+              contextInfo:(void *)contextInfo;
 @end

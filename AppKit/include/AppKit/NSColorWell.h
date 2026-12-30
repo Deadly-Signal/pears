@@ -51,4 +51,6 @@
 - (void)activate:(BOOL)activate;
 - (void)deactivate;
 - (void)acceptColor:(NSColor *)color atPoint:(NSPoint)point;
+- (unsigned long long)draggingEntered:(id)draggingInfo;
+- (BOOL)performDragOperation:(id)draggingInfo;
 @end

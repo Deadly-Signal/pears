@@ -126,6 +126,18 @@ int main(void)
         !toolbar.allowsDisplayModeCustomization ||
         !toolbar.autosavesConfiguration)
         return 9;
+    if (toolbar.displayMode != 0 || toolbar.sizeMode != 0 || !toolbar.visible)
+        return 29;
+    toolbar.displayMode = 2;
+    toolbar.sizeMode = 2;
+    toolbar.visible = NO;
+    if (toolbar.displayMode != 2 || toolbar.sizeMode != 2 || toolbar.visible)
+        return 30;
+    toolbar.displayMode = 4;
+    toolbar.sizeMode = 3;
+    if (toolbar.displayMode != 2 || toolbar.sizeMode != 2)
+        return 31;
+    toolbar.visible = YES;
     toolbar.allowsUserCustomization = NO;
     [toolbar runCustomizationPalette:nil];
     if (toolbar.customizationPaletteIsRunning)

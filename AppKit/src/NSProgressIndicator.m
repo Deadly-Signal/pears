@@ -241,7 +241,10 @@ static void NSProgressIndicatorUpdateObservedProgress(
 
 - (BOOL)isIndeterminate
 {
-    return self.style == NSProgressIndicatorSpinningStyle;
+    NSNumber *style = objc_getAssociatedObject(self,
+                                               &NSProgressIndicatorStyleKey);
+    return style != nil && style.unsignedLongLongValue ==
+                               NSProgressIndicatorSpinningStyle;
 }
 
 - (void)setIndeterminate:(BOOL)indeterminate
@@ -273,6 +276,11 @@ static void NSProgressIndicatorUpdateObservedProgress(
         _progressIndicatorFlags.isHidden = _progressIndicatorFlags.hideWhenStopped;
         objc_setAssociatedObject(self, &NSProgressIndicatorPhaseKey, @0.0,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    } else if (_progressIndicatorFlags.isSpinning) {
+        _progressIndicatorFlags.isHidden = 0;
+        if (NSProgressIndicatorTimer(self) == nil &&
+            NSProgressIndicatorDispatchTimer(self) == nil)
+            NSProgressIndicatorScheduleAnimation(self);
     }
     [self setNeedsDisplay:YES];
 }

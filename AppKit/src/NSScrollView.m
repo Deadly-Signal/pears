@@ -3,6 +3,7 @@
 #import <AppKit/NSScrollView.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSGraphics.h>
+#import <AppKit/NSScroller.h>
 #import <math.h>
 #import <dispatch/dispatch.h>
 #import <Foundation/NSNotification.h>
@@ -358,6 +359,36 @@ static unsigned long long NSScrollViewAdvanceLiveScrollGeneration(NSScrollView *
     _sFlags.hScrollerRequired = flag != NO;
     [self tile];
 }
+- (NSScroller *)verticalScroller { return _vScroller; }
+- (void)setVerticalScroller:(NSScroller *)scroller
+{
+    if (_vScroller == scroller)
+        return;
+    [_vScroller removeFromSuperview];
+    _vScroller = scroller;
+    if (scroller != nil) {
+        scroller.frame = NSMakeRect(0.0, 0.0, 0.0, 1.0);
+        [scroller setScrollerStyle:self.scrollerStyle];
+        [self addSubview:scroller];
+    }
+    _sFlags.vScrollerRequired = scroller != nil;
+    [self tile];
+}
+- (NSScroller *)horizontalScroller { return _hScroller; }
+- (void)setHorizontalScroller:(NSScroller *)scroller
+{
+    if (_hScroller == scroller)
+        return;
+    [_hScroller removeFromSuperview];
+    _hScroller = scroller;
+    if (scroller != nil) {
+        scroller.frame = NSMakeRect(0.0, 0.0, 1.0, 0.0);
+        [scroller setScrollerStyle:self.scrollerStyle];
+        [self addSubview:scroller];
+    }
+    _sFlags.hScrollerRequired = scroller != nil;
+    [self tile];
+}
 - (BOOL)autohidesScrollers { return _sFlags.autohidesScrollers; }
 - (void)setAutohidesScrollers:(BOOL)flag
 {
@@ -379,11 +410,15 @@ static unsigned long long NSScrollViewAdvanceLiveScrollGeneration(NSScrollView *
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self tile];
     if (style == NSScrollerStyleOverlay) {
+        [_vScroller setScrollerStyle:style];
+        [_hScroller setScrollerStyle:style];
         [NSScrollViewIndicator(self, YES, NO) pearsSetOverlayAlpha:0.0];
         [NSScrollViewIndicator(self, NO, NO) pearsSetOverlayAlpha:0.0];
         [NSScrollViewIndicator(self, YES, NO) setHidden:YES];
         [NSScrollViewIndicator(self, NO, NO) setHidden:YES];
     } else {
+        [_vScroller setScrollerStyle:style];
+        [_hScroller setScrollerStyle:style];
         [NSScrollViewIndicator(self, YES, NO) pearsSetOverlayAlpha:1.0];
         [NSScrollViewIndicator(self, NO, NO) pearsSetOverlayAlpha:1.0];
         [NSScrollViewIndicator(self, YES, NO) setHidden:NO];
@@ -562,6 +597,25 @@ static unsigned long long NSScrollViewAdvanceLiveScrollGeneration(NSScrollView *
     _sFlags.needsTile = 0;
     [_contentView setFrame:NSMakeRect(NSMinX(bounds), NSMinY(bounds),
                                       contentWidth, contentHeight)];
+
+    if (_vScroller != nil && showVertical) {
+        [_vScroller setFrame:NSMakeRect(NSMaxX(bounds) - NSScrollViewIndicatorThickness,
+            NSMinY(bounds) + (!overlays && showHorizontal ?
+                              NSScrollViewIndicatorThickness : 0.0),
+            overlays ? 8.0 : NSScrollViewIndicatorThickness,
+            overlays ? availableHeight : contentHeight)];
+        [_vScroller setHidden:NO];
+    } else {
+        [_vScroller setHidden:YES];
+    }
+    if (_hScroller != nil && showHorizontal) {
+        [_hScroller setFrame:NSMakeRect(NSMinX(bounds), NSMinY(bounds),
+            overlays ? availableWidth : contentWidth,
+            overlays ? 8.0 : NSScrollViewIndicatorThickness)];
+        [_hScroller setHidden:NO];
+    } else {
+        [_hScroller setHidden:YES];
+    }
 
     PearsScrollIndicatorView *vertical = NSScrollViewIndicator(self, YES,
                                                                 showVertical);

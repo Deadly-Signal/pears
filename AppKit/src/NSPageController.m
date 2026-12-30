@@ -87,8 +87,18 @@
         [(id)_delegate pageController:self willTransitionToObject:object];
 
     NSViewController *controller = nil;
+    if (!self.dontCacheViewControllers && identifier != nil) {
+        NSMutableArray *cachedControllers = _reuseQueue[identifier];
+        if (cachedControllers.count > 0) {
+            controller = [cachedControllers lastObject];
+            [cachedControllers removeLastObject];
+            if (cachedControllers.count == 0)
+                [_reuseQueue removeObjectForKey:identifier];
+        }
+    }
     if (identifier != nil && [(id)_delegate respondsToSelector:
-        @selector(pageController:viewControllerForIdentifier:)])
+        @selector(pageController:viewControllerForIdentifier:)] &&
+        controller == nil)
         controller = [_delegate pageController:self
             viewControllerForIdentifier:identifier];
     if (controller == nil)
@@ -98,8 +108,8 @@
         [_delegate pageController:self prepareViewController:controller
             withObject:object];
     _selectedIndex = index;
-    self.currentIdentifier = identifier;
     self.selectedViewController = controller;
+    self.currentIdentifier = identifier;
     if ([(id)_delegate respondsToSelector:
         @selector(pageController:didTransitionToObject:)])
         [_delegate pageController:self didTransitionToObject:object];
@@ -111,6 +121,16 @@
 {
     if (_selectedViewController == controller)
         return;
+    NSViewController *oldController = _selectedViewController;
+    if (oldController != nil && !self.dontCacheViewControllers &&
+        _currentIdentifier != nil && oldController != controller) {
+        NSMutableArray *cachedControllers = _reuseQueue[_currentIdentifier];
+        if (cachedControllers == nil) {
+            cachedControllers = [[NSMutableArray alloc] init];
+            _reuseQueue[_currentIdentifier] = cachedControllers;
+        }
+        [cachedControllers addObject:oldController];
+    }
     NSView *oldView = _selectedViewController.viewIfLoaded;
     if (oldView.superview == _contentView)
         [oldView removeFromSuperview];

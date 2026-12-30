@@ -69,4 +69,8 @@ enum {
 @property (nonatomic) NSImageScaling imageScaling;
 // Frames consume an inset from bounds before image scaling and alignment.
 @property (nonatomic) NSImageFrameStyle imageFrameStyle;
+// Interaction flags are independent of the image's drawing configuration.
+@property (nonatomic, getter=isEditable) signed char editable;
+@property (nonatomic) signed char allowsCutCopyPaste;
+@property (nonatomic) signed char animates;
 @end

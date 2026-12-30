@@ -18,11 +18,19 @@
 @interface SheetFixtureWindow : NSWindow
 @property BOOL orderedFront;
 @property BOOL orderedOut;
+@property BOOL parentDetachedWhenOrderedOut;
+@property (nonatomic, weak) NSWindow *parentToReenter;
 @end
 
 @implementation SheetFixtureWindow
 - (void)makeKeyAndOrderFront:(id)sender { (void)sender; self.orderedFront = YES; }
-- (void)orderOut:(id)sender { (void)sender; self.orderedOut = YES; }
+- (void)orderOut:(id)sender
+{
+    (void)sender;
+    self.parentDetachedWhenOrderedOut = self.sheetParent == nil;
+    self.orderedOut = YES;
+    [self.parentToReenter endSheet:self returnCode:99];
+}
 @end
 
 @interface EditingFixtureWindow : NSWindow
@@ -118,17 +126,22 @@ int main(void)
 
     SheetFixtureWindow *parent = [[SheetFixtureWindow alloc] init];
     SheetFixtureWindow *sheet = [[SheetFixtureWindow alloc] init];
+    sheet.parentToReenter = parent;
     __block NSInteger response = -9999;
     __block unsigned int completions = 0;
+    __block BOOL completionSawDetachedSheet = NO;
     [parent beginSheet:sheet completionHandler:^(NSInteger value) {
         response = value;
         completions++;
+        completionSawDetachedSheet = sheet.sheetParent == nil &&
+            parent.attachedSheet == nil && sheet.orderedOut;
     }];
     BOOL attached = parent.attachedSheet == sheet && sheet.sheetParent == parent &&
                     sheet.isSheet && parent.sheets.count == 1 && sheet.orderedFront;
     [parent endSheet:sheet returnCode:42];
     [parent endSheet:sheet returnCode:43];
     BOOL completed = response == 42 && completions == 1 && sheet.orderedOut &&
+                     sheet.parentDetachedWhenOrderedOut && completionSawDetachedSheet &&
                      parent.attachedSheet == nil && parent.sheets.count == 0 &&
                      sheet.sheetParent == nil && !sheet.isSheet;
 

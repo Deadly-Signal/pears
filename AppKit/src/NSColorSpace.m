@@ -2,6 +2,7 @@
 #import <AppKit/NSColorSpace.h>
 #import "color/icc_profile.h"
 #import <CoreGraphics/CGColor.h>
+#import <CoreGraphics/CGColorSpace.h>
 
 /*
  * CoreGraphics exports these ColorSync-backed operations on Tahoe, but older
@@ -205,6 +206,21 @@ static NSColorSpace *NSColorSpaceNamed(Class colorSpaceClass, CFStringRef name)
 
 - (NSString *)localizedName
 {
+    /*
+     * Tahoe first asks the color space for its ICC profile description. Some
+     * built-in spaces have no profile description, in which case AppKit uses
+     * a localized label selected by its private color-space ID.
+     */
+    CGColorSpaceRef space = [self CGColorSpace];
+    if (space == NULL)
+        return nil;
+    CFStringRef (*copyDescription)(CGColorSpaceRef) =
+        (CFStringRef (*)(CGColorSpaceRef))dlsym(
+            RTLD_DEFAULT, "CGColorSpaceCopyICCProfileDescription");
+    CFStringRef description =
+        copyDescription != NULL ? copyDescription(space) : NULL;
+    if (description != NULL)
+        return CFBridgingRelease(description);
     return [self colorSpaceName];
 }
 
@@ -305,6 +321,7 @@ static NSColorSpace *NSColorSpaceNamed(Class colorSpaceClass, CFStringRef name)
     NSColorSpaceAppend(all, [self genericGrayColorSpace]);
     NSColorSpaceAppend(all, [self deviceGrayColorSpace]);
     NSColorSpaceAppend(all, [self genericGamma22GrayColorSpace]);
+    NSColorSpaceAppend(all, [self extendedGenericGamma22GrayColorSpace]);
     NSColorSpaceAppend(all, [self genericCMYKColorSpace]);
     NSColorSpaceAppend(all, [self deviceCMYKColorSpace]);
     NSColorSpaceAppend(all, [self adobeRGB1998ColorSpace]);

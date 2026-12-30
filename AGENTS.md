@@ -9,6 +9,7 @@
 - Never hardcode user home dirs anywhere in the code.
 - Keep your responses concise by default.
 - Be systematic.
+- Prefer `rg` over `grep`.
 - Ensure you code is best suited for long-term usage.
 - Add `// TODO: ...` type comments when that piece of code is not 100% implemented, so you can grep for them later if needed.
 - Ensure your code is complete.

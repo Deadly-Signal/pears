@@ -56,6 +56,7 @@ typedef NS_ENUM(NSInteger, NSPathStyle) {
 - (void)mouseEntered:(NSEvent *)event;
 - (void)mouseExited:(NSEvent *)event;
 - (void)updateTrackingAreas;
+- (void)setDraggingSourceOperationMask:(unsigned long long)mask forLocal:(BOOL)local;
 - (unsigned long long)draggingSourceOperationMaskForLocal:(BOOL)local;
 - (unsigned long long)draggingEntered:(id)draggingInfo;
 - (unsigned long long)draggingUpdated:(id)draggingInfo;

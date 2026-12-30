@@ -95,6 +95,8 @@
 @property (nonatomic) signed char allowsMultipleSelection;
 @property (nonatomic) signed char allowsEmptySelection;
 @property (nonatomic, copy) NSIndexSet *selectionIndexes;
+// Index paths use the collection view's current section/item counts. Flat
+// selectionIndexes remain a compatibility view over section-ordered items.
 @property (nonatomic, copy) NSSet *selectionIndexPaths;
 - (void)reloadData;
 - (NSInteger)numberOfItemsInSection:(NSInteger)section;

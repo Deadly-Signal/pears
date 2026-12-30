@@ -5,6 +5,7 @@
 #import <Foundation/NSString.h>
 #import <Foundation/NSURL.h>
 #import <Foundation/NSNotification.h>
+#import <objc/runtime.h>
 
 static NSUInteger notificationCount;
 
@@ -39,6 +40,20 @@ int main(void)
         ![list.allKeys[0] isEqualToString:@"Accent"] ||
         !ColorMatches([list colorWithKey:@"Accent"], 0.0, 0.0, 1.0))
         return 2;
+
+    // Exercise the private Tahoe notificationsDisabled bit without changing
+    // NSColorList's public API or instance layout.
+    Ivar flagsIvar = class_getInstanceVariable([NSColorList class], "_flags");
+    if (flagsIvar == NULL)
+        return 10;
+    unsigned char *flags = (unsigned char *)(__bridge void *)list +
+        ivar_getOffset(flagsIvar);
+    flags[0] |= (1U << 5);
+    [list setColor:red forKey:@"Accent"];
+    if (notificationCount != 3 ||
+        !ColorMatches([list colorWithKey:@"Accent"], 1.0, 0.0, 0.0))
+        return 11;
+    flags[0] &= (unsigned char)~(1U << 5);
 
     [list insertColor:red key:@"Background" atIndex:0];
     if (![list.allKeys[0] isEqualToString:@"Background"] ||

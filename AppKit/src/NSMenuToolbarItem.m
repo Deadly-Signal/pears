@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSMenuToolbarItem.h>
 #import <AppKit/NSMenu.h>
+#import <AppKit/NSView.h>
 #import <objc/message.h>
 
 @implementation NSMenuToolbarItem
@@ -11,7 +12,14 @@
     return self;
 }
 - (NSMenu *)menu { return _menu; }
-- (void)setMenu:(NSMenu *)menu { _menu = menu; }
+- (void)setMenu:(NSMenu *)menu
+{
+    if (_menu == menu)
+        return;
+    _menu = menu;
+    if (_control != nil && [_control respondsToSelector:@selector(setMenu:)])
+        [(id)_control setMenu:menu];
+}
 - (signed char)showsIndicator { return _showsIndicator; }
 - (void)setShowsIndicator:(signed char)value { _showsIndicator = value != 0; }
 - (id)target { return _target; }

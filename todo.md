@@ -1268,3 +1268,20 @@
 - [x] Validate NSControl sendAction targets and outcomes
 - [x] Re-check raw encodings, class layouts, desktop imports, host tests, and smoke build
 - [x] Update AppKit source LOC to 32,333
+- [x] Track NSResponder reverse chains through weak responder lists
+- [x] Add NSView key-view traversal and intrinsic-size entry points
+- [x] Add NSCell layout direction and NSTableHeaderCell RTL indicator placement
+- [x] Add NSOpenPanel legacy begin-selector with cycle-free completion bridge
+- [x] Add NSWindowController nib-path/owner behavior
+- [x] Add NSPasteboard owner-backed declarations and releaseGlobally
+- [x] Add NSAnimation manual progress marks and chained animations
+- [x] Add NSScroller line/page actions and accessibility value
+- [x] Add NSStatusItem image, alternate-image, and double-action slices
+- [x] Weight NSSplitView resizing by holding priority
+- [x] Defer NSCollectionView reuse and preserve section-aware selection
+- [x] Add NSColorPanel typed accessory ownership and NSFontPanel panelFont
+- [x] Add NSPageLayout presented print-info state and NSPanel style validation
+- [x] Add NSSavePanel content-type selection and NSBrowser title/path behavior
+- [x] Add NSWorkspace content-type application resolution over LaunchServices
+- [x] Re-check raw encodings, class layouts, exports, imports, host tests, and smoke build
+- [x] Update AppKit source LOC to 34,324

@@ -2,14 +2,18 @@
 #import <AppKit/NSStatusBarButton.h>
 #import <AppKit/NSStatusItem.h>
 #import <AppKit/NSStatusBar.h>
+#import <AppKit/NSMenu.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
+#import <Foundation/NSValue.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 
 static char PearsStatusBarButtonItemKey;
 static char PearsStatusBarButtonBarKey;
 static char PearsStatusBarButtonAppearsDisabledKey;
+static char PearsStatusBarButtonDoubleActionKey;
+static char PearsStatusBarButtonStatusMenuKey;
 
 @interface NSStatusItem (PearsStatusBarButton)
 - (void)performClick:(id)sender;
@@ -39,7 +43,39 @@ static char PearsStatusBarButtonAppearsDisabledKey;
 - (void)pearsActivateStatusItem:(id)sender
 {
     NSStatusItem *item = objc_getAssociatedObject(self, &PearsStatusBarButtonItemKey);
+    NSMenu *menu = self.statusMenu;
+    if (menu != nil) {
+        [item popUpStatusItemMenu:menu];
+        return;
+    }
     [item performClick:sender ?: self];
+}
+
+- (SEL)doubleAction
+{
+    return (SEL)[objc_getAssociatedObject(self, &PearsStatusBarButtonDoubleActionKey)
+        pointerValue];
+}
+
+- (void)setDoubleAction:(SEL)action
+{
+    NSValue *wrapped = action == NULL ? nil : [NSValue valueWithPointer:action];
+    objc_setAssociatedObject(self, &PearsStatusBarButtonDoubleActionKey, wrapped,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (NSMenu *)statusMenu
+{
+    return objc_getAssociatedObject(self, &PearsStatusBarButtonStatusMenuKey);
+}
+
+- (void)setStatusMenu:(NSMenu *)menu
+{
+    objc_setAssociatedObject(self, &PearsStatusBarButtonStatusMenuKey, menu,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    NSStatusItem *item = objc_getAssociatedObject(self, &PearsStatusBarButtonItemKey);
+    if (item.menu != menu)
+        item.menu = menu;
 }
 
 - (signed char)appearsDisabled

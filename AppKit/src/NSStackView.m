@@ -233,8 +233,11 @@ static NSStackViewGravity PearsStackGravityForView(NSStackView *stack,
         return;
 
     NSUInteger originalIndex = [_private indexOfObjectIdenticalTo:view];
-    if (originalIndex != NSNotFound)
+    if (originalIndex != NSNotFound) {
+        // Moving an arranged view must not leave its old gravity assignment
+        // active while computing the destination area's insertion point.
         [self removeArrangedSubview:view];
+    }
 
     NSArray<NSView *> *group = [self viewsInGravity:gravity];
     NSUInteger groupIndex = MIN((NSUInteger)index, group.count);
@@ -305,6 +308,9 @@ static NSStackViewGravity PearsStackGravityForView(NSStackView *stack,
         [PearsStackGravityMap(self, NO) removeObjectForKey:subview];
         [objc_getAssociatedObject(self, &PearsStackDetachedViewsKey)
             removeObject:subview];
+        // AppKit's removeArrangedSubview: intentionally leaves the view in the
+        // hierarchy. It ceases participating in stack-managed hidden-view
+        // observation and layout, but remains an ordinary subview.
         [self pearsLayoutArrangedSubviews];
     }
 }
@@ -315,10 +321,51 @@ static NSStackViewGravity PearsStackGravityForView(NSStackView *stack,
     [view removeFromSuperview];
 }
 
+- (float)huggingPriorityForOrientation:(NSUserInterfaceLayoutOrientation)orientation
+{
+    if (orientation == NSUserInterfaceLayoutOrientationVertical)
+        return _verticalHuggingPriority;
+    if (orientation == NSUserInterfaceLayoutOrientationHorizontal)
+        return _horizontalHuggingPriority;
+    return 0.0f;
+}
+
+- (void)setHuggingPriority:(float)priority
+            forOrientation:(NSUserInterfaceLayoutOrientation)orientation
+{
+    if (orientation == NSUserInterfaceLayoutOrientationVertical) {
+        _verticalHuggingPriority = priority;
+    } else if (orientation == NSUserInterfaceLayoutOrientationHorizontal) {
+        _horizontalHuggingPriority = priority;
+    }
+}
+
+- (float)clippingResistancePriorityForOrientation:
+    (NSUserInterfaceLayoutOrientation)orientation
+{
+    if (orientation == NSUserInterfaceLayoutOrientationVertical)
+        return _verticalClippingResistancePriority;
+    if (orientation == NSUserInterfaceLayoutOrientationHorizontal)
+        return _horizontalClippingResistancePriority;
+    return 0.0f;
+}
+
+- (void)setClippingResistancePriority:(float)priority
+                       forOrientation:(NSUserInterfaceLayoutOrientation)orientation
+{
+    if (orientation == NSUserInterfaceLayoutOrientationVertical) {
+        _verticalClippingResistancePriority = priority;
+    } else if (orientation == NSUserInterfaceLayoutOrientationHorizontal) {
+        _horizontalClippingResistancePriority = priority;
+    }
+}
+
 - (void)willRemoveSubview:(NSView *)subview
 {
     if ([objc_getAssociatedObject(self, &PearsStackChangingAttachmentKey) boolValue])
         return;
+    // A user-driven hierarchy removal also removes arranged membership;
+    // removeArrangedSubview: alone does not remove the hierarchy attachment.
     [self removeArrangedSubview:subview];
 }
 

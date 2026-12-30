@@ -89,7 +89,20 @@ static char PearsTabViewItemToolTipKey;
 
 - (void)_setTabEnabled:(signed char)enabled
 {
-    _tviFlags.isTabDisabled = enabled ? 0 : 1;
+    BOOL wasEnabled = !_tviFlags.isTabDisabled;
+    BOOL isEnabled = enabled != 0;
+    if (wasEnabled == isEnabled)
+        return;
+
+    _tviFlags.isTabDisabled = isEnabled ? 0 : 1;
+    NSTabView *tabView = self.tabView;
+    if (tabView == nil)
+        return;
+
+    // Tahoe asks the owning tab view to re-evaluate its current selection when
+    // a selected item's enabled state changes. The tab view owns fallback policy.
+    if ([tabView selectedTabViewItem] == self)
+        [tabView selectTabViewItem:nil];
 }
 - (BOOL)isTabEnabled { return !_tviFlags.isTabDisabled; }
 - (void)setTabEnabled:(BOOL)enabled { [self _setTabEnabled:enabled]; }

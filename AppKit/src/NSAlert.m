@@ -349,6 +349,11 @@ static PearsAlertTextMetrics PearsAlertMeasureText(NSString *text,
 - (NSView *)accessoryView { return _accessoryView; }
 - (void)setAccessoryView:(NSView *)value
 {
+    // Tahoe leaves the existing constraint layout intact when the accessory
+    // identity is unchanged. Besides avoiding needless layout work, this
+    // preserves any caller-adjusted frame on the currently installed view.
+    if (_accessoryView == value)
+        return;
     _accessoryView = value;
     _layoutDone = 0;
 }

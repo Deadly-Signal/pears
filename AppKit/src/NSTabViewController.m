@@ -119,6 +119,12 @@ static void NSTabSetControllerForItem(NSTabViewItem *item,
 {
     if (_tabViewControllerFlags._changingSelection)
         return;
+    NSArray<NSTabViewItem *> *previousItems = self.tabViewItems;
+    long long previousIndex = self.selectedTabViewItemIndex;
+    NSTabViewItem *previousSelection = nil;
+    if (previousIndex >= 0 &&
+        (unsigned long long)previousIndex < previousItems.count)
+        previousSelection = previousItems[(NSUInteger)previousIndex];
     NSMutableArray *replacement = [[NSMutableArray alloc] init];
     for (id item in items) {
         if (![item isKindOfClass:[NSTabViewItem class]] ||
@@ -127,22 +133,31 @@ static void NSTabSetControllerForItem(NSTabViewItem *item,
         [replacement addObject:item];
     }
     NSView *rootView = self.viewIfLoaded;
-    for (NSTabViewItem *oldItem in [self tabViewItems]) {
+    for (NSTabViewItem *oldItem in previousItems) {
         NSView *itemView = oldItem.view;
         if (itemView.superview == rootView)
             [itemView removeFromSuperview];
     }
     ((NSMutableDictionary *)_tabViewControllerPrivateData)[@"tabViewItems"] =
         replacement;
-    if (_tabView != nil)
+    if (_tabView != nil) {
+        _tabViewControllerFlags._changingSelection = 1;
         _tabView.tabViewItems = replacement;
-    long long selected = self.selectedTabViewItemIndex;
-    if (selected >= (long long)replacement.count)
-        selected = replacement.count == 0 ? -1 : (long long)replacement.count - 1;
-    else if (selected < 0 && replacement.count != 0)
+        _tabViewControllerFlags._changingSelection = 0;
+    }
+    long long selected = -1;
+    if (previousSelection != nil) {
+        NSUInteger preservedIndex =
+            [replacement indexOfObjectIdenticalTo:previousSelection];
+        if (preservedIndex != NSNotFound)
+            selected = (long long)preservedIndex;
+    } else if (replacement.count != 0) {
         selected = 0;
+    }
+    if (selected < 0 && replacement.count != 0)
+        selected = MIN(previousIndex, (long long)replacement.count - 1);
     ((NSMutableDictionary *)_tabViewControllerPrivateData)
-        [@"selectedTabViewItemIndex"] = @(-1);
+        [@"selectedTabViewItemIndex"] = @(previousIndex);
     [self setSelectedTabViewItemIndex:selected];
 }
 

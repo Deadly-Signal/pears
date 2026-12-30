@@ -55,5 +55,11 @@ int main(void)
         backing.size.width != 22.0 || backing.size.height != 26.0)
         return 7;
     NSRect roundTrip = [scaledScreen convertRectFromBacking:backing];
-    return NSEqualRects(roundTrip, logical) ? 0 : 8;
+    if (!NSEqualRects(roundTrip, logical))
+        return 8;
+
+    NSRect fractional = NSMakeRect(1.1, 2.1, 3.2, 4.2);
+    NSRect aligned = [scaledScreen backingAlignedRect:fractional
+        options:(1UL << 4) | (1UL << 5) | (1UL << 6) | (1UL << 7)];
+    return NSEqualRects(aligned, NSMakeRect(1.0, 2.0, 3.5, 4.5)) ? 0 : 10;
 }

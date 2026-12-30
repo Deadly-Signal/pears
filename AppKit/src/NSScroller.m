@@ -95,6 +95,53 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
     }
 }
 
+- (void)_changeDoubleValueWithActionBy:(double)delta
+{
+    if (!isfinite(delta))
+        return;
+    [self _setValue:_curValue + delta sendAction:YES];
+}
+
+- (void)_decrementLine:(id)sender
+{
+    (void)sender;
+    [self _setHitPart:NSScrollerDecrementLine];
+    [self _changeDoubleValueWithActionBy:-0.05];
+}
+
+- (void)_incrementLine:(id)sender
+{
+    (void)sender;
+    [self _setHitPart:NSScrollerIncrementLine];
+    [self _changeDoubleValueWithActionBy:0.05];
+}
+
+- (void)_decrementPage:(id)sender
+{
+    (void)sender;
+    [self _setHitPart:NSScrollerDecrementPage];
+    [self _changeDoubleValueWithActionBy:-fmax(0.0, 1.0 - _knobSize)];
+}
+
+- (void)_incrementPage:(id)sender
+{
+    (void)sender;
+    [self _setHitPart:NSScrollerIncrementPage];
+    [self _changeDoubleValueWithActionBy:fmax(0.0, 1.0 - _knobSize)];
+}
+
+- (id)accessibilityValueAttribute
+{
+    return @(self.doubleValue);
+}
+
+- (void)accessibilitySetValueAttribute:(id)value
+{
+    if (![value isKindOfClass:[NSNumber class]])
+        return;
+    [self _setValue:[value doubleValue] sendAction:YES];
+}
+
 - (double)knobProportion { return _knobSize; }
 - (void)setKnobProportion:(double)proportion
 {
@@ -278,15 +325,26 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
 {
     if (!self.isEnabled || !NSPointInRect(point, self.bounds))
         return NSScrollerNoPart;
-    static const NSScrollerPart parts[] = {
-        NSScrollerKnob, NSScrollerDecrementLine, NSScrollerIncrementLine,
-        NSScrollerDecrementPage, NSScrollerIncrementPage
-    };
-    for (NSUInteger index = 0; index < sizeof(parts) / sizeof(parts[0]); index++) {
+    NSUsableScrollerParts usable = self.usableParts;
+    NSScrollerPart parts[5];
+    NSUInteger count = 0;
+    if (usable == NSAllScrollerParts)
+        parts[count++] = NSScrollerKnob;
+    if (usable != NSNoScrollerParts) {
+        parts[count++] = NSScrollerDecrementLine;
+        parts[count++] = NSScrollerIncrementLine;
+    }
+    if (usable == NSAllScrollerParts) {
+        parts[count++] = NSScrollerDecrementPage;
+        parts[count++] = NSScrollerIncrementPage;
+    }
+    for (NSUInteger index = 0; index < count; index++) {
         NSScrollerPart part = parts[index];
         if (NSPointInRect(point, [self rectForPart:part]))
             return part;
     }
+    // Tahoe reports the knob slot as decrement/increment page regions even
+    // when no knob can be dragged (for example, a fully visible document).
     return NSScrollerNoPart;
 }
 
@@ -334,13 +392,22 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
     // A page advances by the amount of document content represented outside
     // the visible knob.  Using the knob size here made paging slower as the
     // viewport became smaller, the opposite of the expected scrollbar model.
-    double amount = (part == NSScrollerIncrementLine ||
-                     part == NSScrollerDecrementLine) ? 0.05 :
-                     fmax(0.0, 1.0 - _knobSize);
-    BOOL increment = part == NSScrollerIncrementLine ||
-                     part == NSScrollerIncrementPage;
-    [self _setValue:_curValue + (increment ? amount : -amount)
-         sendAction:YES];
+    switch (part) {
+    case NSScrollerIncrementLine:
+        [self _incrementLine:self];
+        break;
+    case NSScrollerDecrementLine:
+        [self _decrementLine:self];
+        break;
+    case NSScrollerIncrementPage:
+        [self _incrementPage:self];
+        break;
+    case NSScrollerDecrementPage:
+        [self _decrementPage:self];
+        break;
+    default:
+        break;
+    }
 }
 
 - (void)mouseDragged:(NSEvent *)event

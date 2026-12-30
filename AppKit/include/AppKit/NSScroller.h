@@ -114,6 +114,13 @@ enum {
 - (NSScrollerPart)hitPart;
 - (NSScrollerPart)testPart:(NSPoint)point;
 - (NSRect)rectForPart:(NSScrollerPart)part;
+- (void)_changeDoubleValueWithActionBy:(double)delta;
+- (void)_decrementLine:(id)sender;
+- (void)_incrementLine:(id)sender;
+- (void)_decrementPage:(id)sender;
+- (void)_incrementPage:(id)sender;
+- (id)accessibilityValueAttribute;
+- (void)accessibilitySetValueAttribute:(id)value;
 - (void)drawKnob;
 - (void)drawParts;
 - (void)drawRect:(NSRect)dirtyRect;

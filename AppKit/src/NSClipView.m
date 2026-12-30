@@ -40,10 +40,15 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
 {
     if (_docView == documentView)
         return;
-    [_docView removeFromSuperview];
+    // Hold the old child until the hierarchy has released its owning reference.
+    __attribute__((objc_precise_lifetime)) NSView *oldDocumentView = _docView;
+    if (oldDocumentView.superview == self)
+        [oldDocumentView removeFromSuperview];
     _docView = documentView;
     if (documentView) {
-        [self addSubview:documentView];
+        // addSubview: safely transfers a view from any previous parent.
+        if (documentView.superview != self)
+            [self addSubview:documentView];
         _docRect = documentView.frame;
         _oldDocFrame = documentView.frame;
         if (_cvFlags.automaticallyCalculateContentSize)
@@ -53,6 +58,7 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
         if (_cvFlags.automaticallyCalculateContentSize)
             _contentSize = NSMakeSize(0, 0);
     }
+    (void)oldDocumentView;
     [self setBoundsOrigin:self.bounds.origin];
     [self setNeedsDisplay:YES];
 }
@@ -175,6 +181,26 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
     if (origin.x == visible.origin.x && origin.y == visible.origin.y)
         return;
     [super setBoundsOrigin:origin];
+}
+
+- (void)setFrame:(NSRect)frame
+{
+    NSSize oldSize = self.frame.size;
+    [super setFrame:frame];
+    if (oldSize.width != frame.size.width || oldSize.height != frame.size.height)
+        [self setBoundsOrigin:self.bounds.origin];
+}
+
+- (void)setBoundsSize:(NSSize)size
+{
+    [super setBoundsSize:size];
+    [self setBoundsOrigin:self.bounds.origin];
+}
+
+- (void)setFrameSize:(NSSize)size
+{
+    [super setFrameSize:size];
+    [self setBoundsOrigin:self.bounds.origin];
 }
 
 - (NSRect)bounds

@@ -86,7 +86,11 @@ static NSLevelIndicatorState *PearsLevelState(NSLevelIndicator *indicator)
     if (index < 0 || index >= state->numberOfTickMarks) return NAN;
     if (state->numberOfTickMarks <= 1) return state->minimum;
     double fraction = (double)index / (double)(state->numberOfTickMarks - 1);
-    return state->minimum + (state->maximum - state->minimum) * fraction;
+    /*
+     * Weighted interpolation avoids overflowing (maximum - minimum) for a
+     * valid finite range spanning most of the double domain.
+     */
+    return state->minimum * (1.0 - fraction) + state->maximum * fraction;
 }
 
 - (void)setMinValue:(double)value

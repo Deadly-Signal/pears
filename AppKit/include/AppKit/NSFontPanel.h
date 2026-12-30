@@ -81,6 +81,8 @@
 + (BOOL)sharedFontPanelExists;
 - (NSFont *)panelConvertFont:(NSFont *)font;
 - (void)setPanelFont:(NSFont *)font isMultiple:(BOOL)isMultiple;
+@property (nonatomic, readonly) NSFont *panelFont;
+@property (nonatomic, readonly, getter=isMultiple) BOOL multiple;
 @property (nonatomic, getter=isEnabled) BOOL enabled;
 @property (nonatomic, retain) NSView *accessoryView;
 @end

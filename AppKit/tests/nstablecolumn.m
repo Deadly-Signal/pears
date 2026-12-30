@@ -1,10 +1,20 @@
 // SPDX-License-Identifier: MIT
 // Cross-link a table-column model; no table layout is claimed.
 #import <AppKit/NSTableColumn.h>
+#import <AppKit/NSCell.h>
+#import <AppKit/NSTextFieldCell.h>
 
 int main(void)
 {
     NSTableColumn *column = [[NSTableColumn alloc] initWithIdentifier:@"name"];
+    if (column.headerCell == nil || column.dataCell == nil ||
+        column.dataCell != [column dataCellForRow:0])
+        return 1;
+    NSCell *replacementCell = [[NSTextFieldCell alloc] initTextCell:@"value"];
+    column.dataCell = replacementCell;
+    if (column.dataCell != replacementCell ||
+        [column dataCellForRow:7] != replacementCell)
+        return 1;
     column.title = @"Name";
     column.headerToolTip = @"File name";
     column.minWidth = 40.0;

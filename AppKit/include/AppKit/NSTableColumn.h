@@ -41,6 +41,7 @@
 @property (nonatomic) double maxWidth;
 @property (nonatomic, copy) NSString *title;
 @property (nonatomic, retain) NSTableHeaderCell *headerCell;
+@property (nonatomic, retain) NSCell *dataCell;
 @property (nonatomic, getter=isEditable) signed char editable;
 @property (nonatomic, copy) NSSortDescriptor *sortDescriptorPrototype;
 @property (nonatomic) unsigned long long resizingMask;

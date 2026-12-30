@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSTableColumn.h>
+#import <AppKit/NSTableView.h>
 #import <Foundation/NSSortDescriptor.h>
+#import <AppKit/NSCell.h>
+#import <AppKit/NSTableHeaderCell.h>
+#import <AppKit/NSTextFieldCell.h>
 #import <objc/runtime.h>
 #include <float.h>
 #include <math.h>
@@ -26,6 +30,11 @@ static char PearsTableColumnTitleKey;
         _cachedPosition.length = _width;
         _cFlags.userResizingAllowed = 1;
         _cFlags.autoResizingAllowed = 1;
+        _headerCell = [[NSTableHeaderCell alloc] init];
+        NSTextFieldCell *dataCell = [[NSTextFieldCell alloc] initTextCell:@""];
+        dataCell.editable = YES;
+        dataCell.selectable = YES;
+        _dataCell = dataCell;
     }
     return self;
 }
@@ -77,6 +86,15 @@ static char PearsTableColumnTitleKey;
 }
 - (NSTableHeaderCell *)headerCell { return _headerCell; }
 - (void)setHeaderCell:(NSTableHeaderCell *)value { _headerCell = value; }
+- (NSCell *)dataCell { return _dataCell; }
+- (void)setDataCell:(NSCell *)value
+{
+    if (_dataCell == value)
+        return;
+    _dataCell = value;
+    if (_tableView != nil)
+        [_tableView reloadData];
+}
 - (signed char)isEditable { return _cFlags.isEditable; }
 - (void)setEditable:(signed char)value { _cFlags.isEditable = value != 0; }
 - (NSSortDescriptor *)sortDescriptorPrototype { return _sortDescriptorPrototype; }

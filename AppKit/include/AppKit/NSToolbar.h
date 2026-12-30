@@ -7,6 +7,9 @@
 
 @class NSArray, NSMutableArray, NSDictionary, NSSet, NSNotification, NSImage, NSColor, NSMenuItem, NSToolbar, NSToolbarItem, NSToolbarItemGroup, NSView, NSWindow, NSToolbarConfigPanel, NSToolbarView, NSToolbarItemViewer, _NSToolbarItemAuxiliary, _NSToolbarAuxiliary;
 
+typedef unsigned long long NSToolbarDisplayMode;
+typedef unsigned long long NSToolbarSizeMode;
+
 extern NSString * const NSToolbarWillAddItemNotification;
 extern NSString * const NSToolbarDidRemoveItemNotification;
 
@@ -88,6 +91,9 @@ extern NSString * const NSToolbarDidRemoveItemNotification;
 @property (nonatomic) signed char allowsDisplayModeCustomization;
 @property (nonatomic, readonly) signed char customizationPaletteIsRunning;
 @property (nonatomic) signed char autosavesConfiguration;
+@property (nonatomic, getter=isVisible) signed char visible;
+@property (nonatomic) NSToolbarDisplayMode displayMode;
+@property (nonatomic) NSToolbarSizeMode sizeMode;
 @property (nonatomic, copy) NSArray *itemIdentifiers;
 @property (nonatomic, copy) NSString *selectedItemIdentifier;
 @property (nonatomic, readonly, copy) NSDictionary *configurationDictionary;
@@ -186,6 +192,7 @@ extern NSString * const NSToolbarDidRemoveItemNotification;
 @property (nonatomic, weak) id target;
 @property (nonatomic) SEL action;
 @property (nonatomic, getter=isEnabled) signed char enabled;
+@property (nonatomic) signed char autovalidates;
 @property (nonatomic, weak, readonly) NSToolbar *toolbar;
 @property (nonatomic) NSSize minSize;
 @property (nonatomic) NSSize maxSize;
@@ -193,6 +200,8 @@ extern NSString * const NSToolbarDidRemoveItemNotification;
 @property (nonatomic, getter=isHidden) signed char hidden;
 @property (nonatomic, readonly, getter=isVisible) signed char visible;
 - (void)_setToolbar:(NSToolbar *)toolbar;
+- (void)validate;
+- (signed char)validateMenuItem:(id)item;
 @end
 
 @interface NSToolbarItemGroup : NSToolbarItem

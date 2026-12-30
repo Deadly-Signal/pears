@@ -99,9 +99,17 @@
 - (void)setEditable:(BOOL)editable;
 - (BOOL)isSelectable;
 - (void)setSelectable:(BOOL)selectable;
+- (long long)state;
+- (void)setState:(long long)state;
+- (BOOL)isHighlighted;
+- (void)setHighlighted:(BOOL)highlighted;
+- (NSControl *)controlView;
+- (void)setControlView:(NSControl *)controlView;
 @property (nonatomic, retain) NSFont *font;
 - (long long)alignment;
 - (void)setAlignment:(long long)alignment;
+- (long long)userInterfaceLayoutDirection;
+- (void)setUserInterfaceLayoutDirection:(long long)direction;
 - (BOOL)isBezeled;
 - (void)setBezeled:(BOOL)bezeled;
 - (BOOL)isBordered;

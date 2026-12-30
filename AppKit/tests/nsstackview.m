@@ -34,6 +34,26 @@ int main(void)
         arranged[1] != second || arranged[2] != third)
         return 1;
 
+    [stack setHuggingPriority:251.0f
+               forOrientation:NSUserInterfaceLayoutOrientationHorizontal];
+    [stack setHuggingPriority:252.0f
+               forOrientation:NSUserInterfaceLayoutOrientationVertical];
+    [stack setClippingResistancePriority:751.0f
+                          forOrientation:NSUserInterfaceLayoutOrientationHorizontal];
+    [stack setClippingResistancePriority:752.0f
+                          forOrientation:NSUserInterfaceLayoutOrientationVertical];
+    if ([stack huggingPriorityForOrientation:
+            NSUserInterfaceLayoutOrientationHorizontal] != 251.0f ||
+        [stack huggingPriorityForOrientation:
+            NSUserInterfaceLayoutOrientationVertical] != 252.0f ||
+        [stack clippingResistancePriorityForOrientation:
+            NSUserInterfaceLayoutOrientationHorizontal] != 751.0f ||
+        [stack clippingResistancePriorityForOrientation:
+            NSUserInterfaceLayoutOrientationVertical] != 752.0f ||
+        [stack huggingPriorityForOrientation:99] != 0.0f ||
+        [stack clippingResistancePriorityForOrientation:99] != 0.0f)
+        return 19;
+
     NSStackView *horizontal = [[NSStackView alloc]
         initWithFrame:NSMakeRect(0.0, 0.0, 100.0, 40.0)];
     NSView *small = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 10, 10)];
@@ -158,5 +178,31 @@ int main(void)
         return 13;
     if ([[gravityStack viewsInGravity:0] count] != 0)
         return 14;
+
+    // Moving an existing arranged view to another gravity must update both
+    // the gravity buckets and the flattened arranged order without duplicating
+    // the hierarchy attachment.
+    [gravityStack insertView:centerInserted atIndex:0
+                   inGravity:NSStackViewGravityTrailing];
+    if (![gravityStack.arrangedSubviews
+            isEqual:@[replacementLeading, center, trailing, centerInserted]] ||
+        ![[gravityStack viewsInGravity:NSStackViewGravityCenter]
+            isEqual:@[center]] ||
+        ![[gravityStack viewsInGravity:NSStackViewGravityTrailing]
+            isEqual:@[centerInserted, trailing]] ||
+        centerInserted.superview != gravityStack ||
+        gravityStack.subviews.count != 4)
+        return 20;
+
+    // Removing arranged membership is distinct from removing the actual view.
+    [gravityStack removeArrangedSubview:center];
+    if (center.superview != gravityStack ||
+        [gravityStack.arrangedSubviews containsObject:center] ||
+        gravityStack.subviews.count != 4)
+        return 21;
+    [center removeFromSuperview];
+    if (center.superview != nil || gravityStack.subviews.count != 3 ||
+        [gravityStack.arrangedSubviews containsObject:center])
+        return 22;
     return 0;
 }

@@ -4,6 +4,7 @@
 #import <Foundation/NSFileManager.h>
 #import <Foundation/NSURL.h>
 #import <Foundation/NSString.h>
+#import <Foundation/NSArray.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 
@@ -169,6 +170,38 @@ static BOOL PearsOpenPanelDelegateAllowsURL(NSOpenPanel *panel, NSURL *url)
             [paths addObject:path];
     }
     return paths;
+}
+
+- (void)beginForDirectory:(NSString *)directory
+                     file:(NSString *)file
+                    types:(NSArray *)types
+         modelessDelegate:(id)delegate
+           didEndSelector:(SEL)selector
+              contextInfo:(void *)contextInfo
+{
+    // Tahoe's implementation configures the inherited save-panel state before
+    // beginning a sheet, then bridges completion to the legacy selector.
+    if ([directory isKindOfClass:[NSString class]])
+        self.directoryURL = [NSURL fileURLWithPath:directory isDirectory:YES];
+    if ([file isKindOfClass:[NSString class]])
+        self.nameFieldStringValue = file;
+    if ([types isKindOfClass:[NSArray class]])
+        self.allowedContentTypes = types;
+
+    if ([delegate respondsToSelector:selector] && selector != NULL) {
+        __weak typeof(self) weakSelf = self;
+        self.completionHandler = ^(NSInteger result) {
+            typeof(self) strongSelf = weakSelf;
+            if (strongSelf == nil)
+                return;
+            void (*invoke)(id, SEL, id, NSInteger, void *) =
+                (void (*)(id, SEL, id, NSInteger, void *))objc_msgSend;
+            invoke(delegate, selector, strongSelf, result, contextInfo);
+        };
+    } else {
+        self.completionHandler = nil;
+    }
+    [self beginSheetModalForWindow:nil completionHandler:self.completionHandler];
 }
 
 @end

@@ -12,7 +12,10 @@ int main(void)
     struct CGRect indicator = [cell sortIndicatorRectForBounds:bounds];
     BOOL ok = [cell _shouldLeaveSpaceForSortIndicator] &&
               [cell _shouldShowHighlightForSort] &&
-              indicator.size.width > 0.0 && indicator.origin.x >= 0.0 &&
+              indicator.size.width == bounds.size.height &&
+              indicator.origin.x == bounds.origin.x + bounds.size.width -
+                                    bounds.size.height &&
+              indicator.origin.y == bounds.origin.y &&
               [cell drawingRectForBounds:bounds].size.width < unreservedWidth;
     [cell _setSortable:0];
     ok = ok && ![cell _shouldLeaveSpaceForSortIndicator] &&

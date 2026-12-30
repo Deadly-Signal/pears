@@ -239,7 +239,29 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
 - (BOOL)allowsOtherFileTypes { return PearsSaveFlag(self, &PearsSaveAllowsOtherFileTypesKey); }
 - (void)setAllowsOtherFileTypes:(BOOL)value { PearsSaveSetFlag(self, &PearsSaveAllowsOtherFileTypesKey, value); }
 - (id)currentContentType { return _currentContentType; }
-- (void)setCurrentContentType:(id)value { _currentContentType = [value copy]; }
+- (void)setCurrentContentType:(id)value
+{
+    if (value != nil && [_allowedContentTypes count] != 0 &&
+        ![_allowedContentTypes containsObject:value])
+        return;
+
+    _currentContentType = [value copy];
+    NSString *extension = PearsSavePreferredExtension(_currentContentType);
+    NSString *name = self.nameFieldStringValue;
+    if (extension.length == 0 || name.length == 0 || self.allowsOtherFileTypes)
+        return;
+
+    NSString *existing = [[NSURL fileURLWithPath:name] pathExtension];
+    if ([existing caseInsensitiveCompare:extension] == NSOrderedSame ||
+        PearsSaveTypeForExtension(_allowedContentTypes, existing) != nil)
+        return;
+
+    NSURL *nameURL = [NSURL fileURLWithPath:name];
+    NSURL *baseURL = existing.length == 0 ? nameURL :
+        [nameURL URLByDeletingPathExtension];
+    self.nameFieldStringValue =
+        [[baseURL URLByAppendingPathExtension:extension] lastPathComponent];
+}
 - (NSView *)accessoryView { return PearsSaveGet(self, &PearsSaveAccessoryViewKey); }
 - (void)setAccessoryView:(NSView *)value { PearsSaveSet(self, &PearsSaveAccessoryViewKey, value, NO); }
 - (id<NSOpenSavePanelDelegate>)delegate { return _openSaveDelegate; }

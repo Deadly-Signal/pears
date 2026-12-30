@@ -45,5 +45,20 @@ int main(void)
     long long beforeClear = pasteboard.changeCount;
     if ([pasteboard clearContents] != beforeClear + 1 || [pasteboard.types count] != 0)
         return 6;
+
+    NSPasteboard *released = [NSPasteboard pasteboardWithName:@"NSPasteboardReleaseTest"];
+    [released releaseGlobally];
+    NSPasteboard *reopened = [NSPasteboard pasteboardWithName:@"NSPasteboardReleaseTest"];
+    if (reopened == nil || reopened == released || [reopened.types count] != 0)
+        return 16;
+
+    id owner = [[NSObject alloc] init];
+    long long beforeOwnerDeclare = reopened.changeCount;
+    if ([reopened declareTypes:@[@"public.owner-a", @"public.owner-b"] owner:owner] !=
+        beforeOwnerDeclare + 1)
+        return 17;
+    long long beforeOwnerAdd = reopened.changeCount;
+    if ([reopened addTypes:@[@"public.owner-c"] owner:owner] != beforeOwnerAdd + 1)
+        return 18;
     return 0;
 }

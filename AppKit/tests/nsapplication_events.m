@@ -28,7 +28,15 @@
 @interface LaunchDelegateProbe : NSObject
 @property (nonatomic, weak) NSApplication *application;
 @property (nonatomic) NSInteger launchCount;
+@property (nonatomic) NSInteger becameActiveCount;
+@property (nonatomic) NSInteger resignedActiveCount;
+@property (nonatomic) NSInteger hiddenCount;
+@property (nonatomic) NSInteger unhiddenCount;
 - (void)applicationDidFinishLaunching:(NSApplication *)application;
+- (void)applicationDidBecomeActive:(NSApplication *)application;
+- (void)applicationDidResignActive:(NSApplication *)application;
+- (void)applicationDidHide:(NSApplication *)application;
+- (void)applicationDidUnhide:(NSApplication *)application;
 @end
 @implementation LaunchDelegateProbe
 - (void)applicationDidFinishLaunching:(NSApplication *)application
@@ -38,6 +46,26 @@
     self.launchCount++;
     // Reentrant completion must not dispatch the callback again.
     [application finishLaunching];
+}
+- (void)applicationDidBecomeActive:(NSApplication *)application
+{
+    if (application == self.application)
+        self.becameActiveCount++;
+}
+- (void)applicationDidResignActive:(NSApplication *)application
+{
+    if (application == self.application)
+        self.resignedActiveCount++;
+}
+- (void)applicationDidHide:(NSApplication *)application
+{
+    if (application == self.application)
+        self.hiddenCount++;
+}
+- (void)applicationDidUnhide:(NSApplication *)application
+{
+    if (application == self.application)
+        self.unhiddenCount++;
 }
 @end
 
@@ -139,6 +167,36 @@ int main(void)
     [application finishLaunching];
     if (launchDelegate.launchCount != 1)
         return 33;
+    if (application.activationPolicy != NSApplicationActivationPolicyRegular ||
+        ![application setActivationPolicy:NSApplicationActivationPolicyAccessory] ||
+        application.activationPolicy != NSApplicationActivationPolicyAccessory ||
+        [application setActivationPolicy:(NSApplicationActivationPolicy)3])
+        return 34;
+    [application activate];
+    [application activate];
+    if (!application.isActive || launchDelegate.becameActiveCount != 1)
+        return 35;
+    [application hide:nil];
+    [application hide:nil];
+    if (!application.isHidden || application.isActive ||
+        launchDelegate.hiddenCount != 1 || launchDelegate.resignedActiveCount != 1)
+        return 36;
+    [application unhide:nil];
+    [application unhide:nil];
+    if (application.isHidden || launchDelegate.unhiddenCount != 1)
+        return 37;
+    [application activate];
+    [application deactivate];
+    if (application.isActive || launchDelegate.becameActiveCount != 2 ||
+        launchDelegate.resignedActiveCount != 2)
+        return 38;
+    if (![application setActivationPolicy:NSApplicationActivationPolicyProhibited] ||
+        application.isActive)
+        return 39;
+    [application activate];
+    if (application.isActive ||
+        ![application setActivationPolicy:NSApplicationActivationPolicyRegular])
+        return 40;
     NSEvent *key = [[NSEvent alloc] initPearsWithType:NSEventTypeKeyDown keyCode:7];
     NSEvent *scroll = [[NSEvent alloc] initPearsWithType:NSEventTypeScrollWheel keyCode:0];
     [application postEvent:key atStart:NO];

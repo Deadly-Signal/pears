@@ -38,5 +38,12 @@ int main(void)
     if (stepper.doubleValue != 9.0) return 9;
     [stepper moveDown:nil];
     if (stepper.doubleValue != 5.0) return 10;
+    NSRect trackingRect = NSMakeRect(0, 0, 18, 24);
+    if ([stepper hitTestForPoint:NSMakePoint(9, 18) inTrackingRect:trackingRect
+                 inReferenceView:nil] != 1) return 11;
+    if ([stepper hitTestForPoint:NSMakePoint(9, 6) inTrackingRect:trackingRect
+                 inReferenceView:nil] != -1) return 12;
+    if ([stepper hitTestForPoint:NSMakePoint(20, 6) inTrackingRect:trackingRect
+                 inReferenceView:nil] != 0) return 13;
     return 0;
 }

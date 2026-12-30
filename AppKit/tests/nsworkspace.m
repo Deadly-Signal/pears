@@ -3,6 +3,14 @@
 #import <AppKit/NSWorkspace.h>
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSError.h>
+#import <Foundation/NSNumber.h>
+
+@interface WorkspaceTestContentType : NSObject
+@property (nonatomic, copy) NSString *identifier;
+@end
+
+@implementation WorkspaceTestContentType
+@end
 
 static NSUInteger notificationCount;
 static NSString *lastNotificationName;
@@ -28,8 +36,22 @@ int main(void)
         return 3;
     if ([first openURL:nil] || first.frontmostApplication != nil ||
         first.menuBarOwningApplication != nil ||
-        [first URLsForApplicationsToOpenURL:nil].count != 0)
+        [first URLsForApplicationsToOpenURL:nil].count != 0 ||
+        [first URLsForApplicationsToOpenContentType:nil].count != 0 ||
+        [first URLsForApplicationsToOpenContentType:@42].count != 0)
         return 4;
+    WorkspaceTestContentType *plainText =
+        [[WorkspaceTestContentType alloc] init];
+    plainText.identifier = @"public.plain-text";
+    NSURL *defaultPlainText =
+        [first URLForApplicationToOpenContentType:plainText];
+    if (defaultPlainText != nil &&
+        ![defaultPlainText isKindOfClass:[NSURL class]])
+        return 9;
+    if ([first URLsForApplicationsToOpenContentType:plainText] == nil ||
+        [first URLsForApplicationsToOpenContentType:@"public.plain-text"] ==
+            nil)
+        return 10;
     __block NSError *openError = nil;
     [first openURL:nil configuration:nil completionHandler:^(
         NSRunningApplication *application, NSError *error) {

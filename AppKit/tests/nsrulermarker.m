@@ -87,7 +87,7 @@ int main(void)
         initWithRulerView:horizontal markerLocation:0.0 image:image
         imageOrigin:origin];
     if (![dragged trackMouse:begin adding:YES] || !dragged.isDragging ||
-        ![dragged trackMouse:drag adding:NO] || dragged.markerLocation != 31.0 ||
+        ![dragged trackMouse:drag adding:NO] || dragged.markerLocation != 18.0 ||
         ![dragged trackMouse:end adding:NO] || dragged.isDragging)
         return 5;
 
@@ -103,7 +103,7 @@ int main(void)
     if (![dragged trackMouse:begin adding:YES])
         return 8;
     dragged.pinned = YES;
-    if (![dragged trackMouse:drag adding:NO] || dragged.markerLocation != 31.0 ||
+    if (![dragged trackMouse:drag adding:NO] || dragged.markerLocation != 18.0 ||
         ![dragged trackMouse:end adding:NO] || dragged.isDragging)
         return 9;
 

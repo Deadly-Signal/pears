@@ -68,6 +68,15 @@ int main(void)
         ![panel.nameFieldStringValue isEqualToString:@"notes.PDF"])
         return 2;
 
+    panel.nameFieldStringValue = @"notes";
+    panel.currentContentType = pdf;
+    if (![panel.nameFieldStringValue isEqualToString:@"notes.pdf"] ||
+        panel.currentContentType != pdf)
+        return 11;
+    panel.currentContentType = text;
+    if (![panel.nameFieldStringValue isEqualToString:@"notes.pdf"])
+        return 12;
+
     panel.finalURL = [NSURL fileURLWithPath:@"/tmp/report"];
     if (![panel.finalURL.lastPathComponent isEqualToString:@"report.pdf"] ||
         ![panel.URL.pathExtension isEqualToString:@"pdf"])

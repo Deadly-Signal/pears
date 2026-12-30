@@ -46,5 +46,28 @@ int main(void)
     if (control.selectedSegment != 0 ||
         ![control isSelectedForSegment:0])
         return 8;
-    return [control isEnabledForSegment:0] ? 0 : 3;
+    if (![control isEnabledForSegment:0])
+        return 3;
+
+    // Resizing removes truncated segment state, clears a truncated selection,
+    // and creates clean defaults when the control grows again.
+    [control setLabel:@"Discarded" forSegment:1];
+    control.selectedSegment = 1;
+    control.segmentCount = 1;
+    if (control.segmentCount != 1 || control.selectedSegment != -1)
+        return 9;
+    control.segmentCount = 2;
+    if (control.segmentCount != 2 ||
+        ![[control labelForSegment:1] isEqualToString:@""])
+        return 10;
+
+    // Invalid segment indices cannot mutate the valid segment collection.
+    [control setLabel:@"Ignored" forSegment:-1];
+    [control setTag:99 forSegment:2];
+    [control setWidth:42.0 forSegment:-1];
+    if (control.segmentCount != 2 ||
+        ![[control labelForSegment:0] isEqualToString:@"List"] ||
+        [control tagForSegment:0] != 0 || [control widthForSegment:0] != 0.0)
+        return 11;
+    return 0;
 }

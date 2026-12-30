@@ -11,6 +11,7 @@
 
 @class NSURL;
 @class NSDictionary;
+@class NSArray;
 @protocol NSImageDelegate;
 @protocol NSImageRepProvider;
 
@@ -64,7 +65,12 @@
 @property (nonatomic) NSSize size;
 @property (nonatomic, copy) NSColor *backgroundColor;
 @property (nonatomic, readonly, getter=isValid) BOOL valid;
+@property (nonatomic, readonly, copy) NSArray *representations;
+@property (nonatomic) unsigned long long cacheMode;
+@property (nonatomic, getter=isTemplate) BOOL template;
 - (BOOL)setName:(NSString *)name;
+- (void)addRepresentation:(id)representation;
+- (void)removeRepresentation:(id)representation;
 - (void)drawInRect:(NSRect)rect
           fromRect:(NSRect)fromRect
          operation:(NSCompositingOperation)operation

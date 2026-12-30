@@ -22,11 +22,13 @@ int main(void)
     [cell setFrameSize:NSMakeSize(180, 36)];
     id replacement = @"updated row";
     cell.objectValue = replacement;
+    [cell setFrameSize:NSMakeSize(220, 40)];
     return cell.frame.origin.x == 4.0 && cell.frame.origin.y == 6.0 &&
-           cell.frame.size.width == 180.0 && cell.frame.size.height == 36.0 &&
+           cell.frame.size.width == 220.0 && cell.frame.size.height == 40.0 &&
            cell.objectValue == replacement &&
            title.objectValue == replacement && cell.backgroundStyle == 2 &&
            cell.rowSizeStyle == 1 && title.frame.origin.x > icon.frame.size.width &&
-           title.frame.size.width > 0 && cell.draggingImageComponents.count == 0
-        ? 0 : 1;
+           title.frame.size.width > 0 && title.frame.size.height == 40.0 &&
+           cell.draggingImageComponents.count == 0
+         ? 0 : 1;
 }

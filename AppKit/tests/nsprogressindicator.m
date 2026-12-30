@@ -53,7 +53,8 @@ int main(void)
         return 18;
 
     indicator.indeterminate = YES;
-    if (!indicator.isIndeterminate)
+    if (!indicator.isIndeterminate || indicator.style !=
+                                          NSProgressIndicatorSpinningStyle)
         return 4;
     [indicator startAnimation:nil];
     if (!indicator.isIndeterminate || indicator.isDisplayedWhenStopped)
@@ -80,6 +81,21 @@ int main(void)
     [indicator stopAnimation:nil];
     if (!indicator.isIndeterminate || indicator.isDisplayedWhenStopped)
         return 28;
+    /* Changing style while running to spinning must restore the live animation
+     * state; switching to a determinate style must stop it. */
+    indicator.style = NSProgressIndicatorSpinningStyle;
+    [indicator startAnimation:nil];
+    indicator.style = NSProgressIndicatorBarStyle;
+    if (indicator.isIndeterminate || indicator.isDisplayedWhenStopped)
+        return 29;
+    [indicator stopAnimation:nil];
+    indicator.displayedWhenStopped = YES;
+    indicator.style = NSProgressIndicatorSpinningStyle;
+    if (!indicator.isIndeterminate || !indicator.isDisplayedWhenStopped)
+        return 30;
+    indicator.style = NSProgressIndicatorBarStyle;
+    if (indicator.isIndeterminate || !indicator.isDisplayedWhenStopped)
+        return 31;
     indicator.displayedWhenStopped = YES;
     indicator.bezeled = YES;
     indicator.controlSize = 2;
@@ -97,7 +113,7 @@ int main(void)
         return 19;
     [indicator stopAnimation:nil];
     indicator.indeterminate = NO;
-    if (indicator.isIndeterminate)
+    if (indicator.isIndeterminate || indicator.style != NSProgressIndicatorBarStyle)
         return 8;
 
     NSProgress *progress = [NSProgress progressWithTotalUnitCount:100];

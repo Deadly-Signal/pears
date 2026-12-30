@@ -56,4 +56,6 @@
 @property (copy) NSArray *markers;
 @property (retain) NSView *accessoryView;
 @property (readonly, getter=isFlipped) signed char flipped;
+- (void)addMarker:(NSRulerMarker *)marker;
+- (void)removeMarker:(NSRulerMarker *)marker;
 @end

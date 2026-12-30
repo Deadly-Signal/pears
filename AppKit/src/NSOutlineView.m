@@ -81,9 +81,32 @@
 }
 - (BOOL)isExpandable:(id)item
 {
-    (void)item;
-    // TODO: Query the outline data source's item-expandability callback.
-    return NO;
+    id source = self.dataSource;
+    SEL selector = @selector(outlineView:isItemExpandable:);
+    if (source != nil && [source respondsToSelector:selector])
+        return ((BOOL (*)(id, SEL, id, id))[source methodForSelector:selector])
+            (source, selector, self, item);
+    return [self numberOfChildrenOfItem:item] > 0;
+}
+- (long long)numberOfChildrenOfItem:(id)item
+{
+    id source = self.dataSource;
+    SEL selector = @selector(outlineView:numberOfChildrenOfItem:);
+    if (source == nil || ![source respondsToSelector:selector])
+        return 0;
+    long long count = ((long long (*)(id, SEL, id, id))[source methodForSelector:selector])
+        (source, selector, self, item);
+    return count < 0 ? 0 : count;
+}
+- (id)child:(long long)index ofItem:(id)item
+{
+    id source = self.dataSource;
+    SEL selector = @selector(outlineView:child:ofItem:);
+    if (index < 0 || index >= [self numberOfChildrenOfItem:item] ||
+        source == nil || ![source respondsToSelector:selector])
+        return nil;
+    return ((id (*)(id, SEL, id, long long, id))[source methodForSelector:selector])
+        (source, selector, self, index, item);
 }
 - (void)expandItem:(id)item { [self expandItem:item expandChildren:NO]; }
 - (void)collapseItem:(id)item { [self collapseItem:item collapseChildren:NO]; }

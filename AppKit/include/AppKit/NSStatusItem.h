@@ -8,6 +8,8 @@
 @class NSStatusBar;
 @class NSStatusBarButton;
 @class NSString;
+@class NSImage;
+@class NSAttributedString;
 @class NSView;
 @class NSSet;
 @class NSAppearance;
@@ -70,6 +72,11 @@
 @property (nonatomic, getter=isEnabled) signed char enabled;
 @property (nonatomic, assign) id target;
 @property (nonatomic) SEL action;
+@property (nonatomic) SEL doubleAction;
+@property (nonatomic, retain) NSImage *image;
+@property (nonatomic, retain) NSImage *alternateImage;
+- (signed char)highlightMode;
+- (void)setHighlightMode:(signed char)highlightMode;
 - (void)popUpStatusItemMenu:(NSMenu *)menu;
 - (void)performClick:(id)sender;
 

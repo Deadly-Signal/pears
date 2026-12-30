@@ -46,6 +46,21 @@ int main(void)
     if (!(validated & (1UL << 4)) || (validated & ((1UL << 6) |
                                                    (1UL << 12))))
         return 5;
+    validated = [NSPanel _validateStyleMask:(1UL << 4) | (1UL << 12) |
+                                           (1UL << 1)];
+    if (validated != ((1UL << 4) | (1UL << 1)))
+        return 9;
+    // HUD key/closable variants do not take the utility/HUD correction path.
+    validated = [NSPanel _validateStyleMask:(1UL << 13) | (1UL << 0) |
+                                           (1UL << 6)];
+    if (validated != ((1UL << 13) | (1UL << 0) | (1UL << 6)))
+        return 10;
+    // A non-key HUD filters all three unsupported bits, not unrelated bits.
+    validated = [NSPanel _validateStyleMask:(1UL << 13) | (1UL << 4) |
+                                           (1UL << 6) | (1UL << 12) |
+                                           (1UL << 2)];
+    if (validated != ((1UL << 13) | (1UL << 4) | (1UL << 2)))
+        return 11;
 
     PanelEditingProbe *editingPanel = [[PanelEditingProbe alloc]
         initWithContentRect:NSMakeRect(0, 0, 120, 80)

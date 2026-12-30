@@ -33,18 +33,20 @@ static void PearsSetPanelState(id panel, const void *key, BOOL enabled)
 
 + (NSWindowStyleMask)_validateStyleMask:(NSWindowStyleMask)mask
 {
-    // Tahoe strips unified title/toolbars from utility panels and forces
-    // utility style for HUDs. HUD panels additionally reject the style bits
-    // observed in the reference implementation's 0x1140 filter.
-    if ((mask & (PearsPanelUtilityWindowMask |
-                 PearsPanelUnifiedTitleAndToolbarMask)) ==
-        (PearsPanelUtilityWindowMask |
-         PearsPanelUnifiedTitleAndToolbarMask))
+    // Tahoe drops unified title/toolbars on every utility window, even when
+    // that is the only style bit being corrected.
+    if (mask & PearsPanelUtilityWindowMask)
         mask &= ~PearsPanelUnifiedTitleAndToolbarMask;
 
-    if (mask & PearsPanelHUDWindowMask) {
+    // The reference requires utility style for HUDs unless the mask already
+    // contains either titled or closable style (bits 0 or 3).
+    if ((mask & PearsPanelHUDWindowMask) &&
+        !(mask & ((1UL << 0) | (1UL << 3)))) {
         mask |= PearsPanelUtilityWindowMask;
-        mask &= ~PearsPanelHUDUnsupportedStyleMask;
+        NSWindowStyleMask unsupported = mask &
+            PearsPanelHUDUnsupportedStyleMask;
+        if (unsupported != 0)
+            mask &= ~PearsPanelHUDUnsupportedStyleMask;
     }
     return mask;
 }

@@ -36,6 +36,7 @@ static char PearsToolbarApplyingConfigurationKey;
 static char PearsToolbarAvailableWidthKey;
 static char PearsToolbarClippedItemsKey;
 static char PearsToolbarItemVisibilityPriorityKey;
+static char PearsToolbarItemAutovalidatesKey;
 static char PearsToolbarItemGeneratedViewKey;
 static char PearsToolbarItemGeneratedMenuRepresentationKey;
 static char PearsToolbarLogicalWindowKey;
@@ -641,6 +642,40 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
 {
     _tbFlags.allowsDisplayModeCustomization = enabled != 0;
 }
+- (signed char)isVisible
+{
+    return _tbFlags.prefersToBeShown;
+}
+- (void)setVisible:(signed char)visible
+{
+    BOOL shouldShow = visible != 0;
+    if (_tbFlags.prefersToBeShown == shouldShow)
+        return;
+    _tbFlags.prefersToBeShown = shouldShow;
+    [self pearsToolbarItemsDidChange];
+}
+- (NSToolbarDisplayMode)displayMode
+{
+    return (NSToolbarDisplayMode)_tbFlags.displayMode;
+}
+- (void)setDisplayMode:(NSToolbarDisplayMode)mode
+{
+    if (mode > 3)
+        return;
+    _tbFlags.displayMode = (unsigned int)mode;
+    [self pearsToolbarItemsDidChange];
+}
+- (NSToolbarSizeMode)sizeMode
+{
+    return (NSToolbarSizeMode)_tbFlags.sizeMode;
+}
+- (void)setSizeMode:(NSToolbarSizeMode)mode
+{
+    if (mode > 2)
+        return;
+    _tbFlags.sizeMode = (unsigned int)(mode == 0 ? 1 : mode);
+    [self pearsToolbarItemsDidChange];
+}
 - (signed char)customizationPaletteIsRunning
 {
     return (signed char)_tbFlags.customizationPanelIsRunning;
@@ -937,6 +972,8 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
     SEL validateToolbarItem = @selector(validateToolbarItem:);
     SEL validateUserInterfaceItem = @selector(validateUserInterfaceItem:);
     for (NSToolbarItem *item in self.visibleItems) {
+        if (!item.autovalidates)
+            continue;
         if (item.target == nil)
             continue;
         id target = item.target;
@@ -1082,6 +1119,41 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
 {
     _tbiFlags.isEnabled = value != 0;
     [self pearsToolbarItemDidChange];
+}
+- (signed char)autovalidates
+{
+    NSNumber *value = objc_getAssociatedObject(self,
+        &PearsToolbarItemAutovalidatesKey);
+    return value == nil ? 1 : (signed char)value.boolValue;
+}
+- (void)setAutovalidates:(signed char)value
+{
+    objc_setAssociatedObject(self, &PearsToolbarItemAutovalidatesKey,
+                             @(value != 0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+- (void)validate
+{
+    NSToolbar *toolbar = self.toolbar;
+    if (!self.autovalidates || toolbar == nil ||
+        ![toolbar.visibleItems containsObject:self])
+        return;
+    id target = self.target;
+    if (target == nil)
+        return;
+    SEL toolbarSelector = @selector(validateToolbarItem:);
+    SEL interfaceSelector = @selector(validateUserInterfaceItem:);
+    if ([target respondsToSelector:toolbarSelector])
+        self.enabled = [(id<PearsToolbarValidation>)target
+            validateToolbarItem:self];
+    else if ([target respondsToSelector:interfaceSelector])
+        self.enabled = [(id<PearsToolbarValidation>)target
+            validateUserInterfaceItem:self];
+}
+- (signed char)validateMenuItem:(id)item
+{
+    (void)item;
+    [self validate];
+    return self.isEnabled;
 }
 - (NSToolbar *)toolbar { return _toolbar; }
 - (void)_setToolbar:(NSToolbar *)toolbar { _toolbar = toolbar; }

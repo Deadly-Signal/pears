@@ -121,14 +121,15 @@ static BOOL PearsCollectionPathForFlatIndex(NSCollectionView *view,
     PearsCollectionViewState *state = PearsCollectionState(view, YES);
     if (flatIndex >= state->totalItems)
         return NO;
+    NSUInteger remaining = flatIndex;
     for (NSUInteger current = 0; current < state->sectionCounts.count; ++current) {
         NSUInteger count = state->sectionCounts[current].unsignedIntegerValue;
-        if (flatIndex < count) {
+        if (remaining < count) {
             *section = current;
-            *item = flatIndex;
+            *item = remaining;
             return YES;
         }
-        flatIndex -= count;
+        remaining -= count;
     }
     return NO;
 }
@@ -297,6 +298,20 @@ static void PearsCollectionNormalizeSelection(NSMutableIndexSet *selection,
 - (void)reloadData
 {
     PearsCollectionViewState *state = PearsCollectionState(self, YES);
+    // Selection is stored as a flattened index set. Preserve its index-path
+    // meaning across count changes by snapshotting paths against old counts.
+    NSMutableArray *selectedPaths = [[NSMutableArray alloc] init];
+    NSUInteger selected = _selectionIndexes.firstIndex;
+    while (selected != NSNotFound) {
+        NSUInteger section = 0;
+        NSUInteger item = 0;
+        if (PearsCollectionPathForFlatIndex(self, selected, &section, &item)) {
+            id path = PearsCollectionCreateIndexPath(section, item);
+            if (path != nil)
+                [selectedPaths addObject:path];
+        }
+        selected = [_selectionIndexes indexGreaterThanIndex:selected];
+    }
     [state->sectionCounts removeAllObjects];
     state->totalItems = 0;
     NSInteger sectionCount = state->dataSource != nil
@@ -318,8 +333,14 @@ static void PearsCollectionNormalizeSelection(NSMutableIndexSet *selection,
         state->totalItems = unsignedCount > NSUIntegerMax - state->totalItems
             ? NSUIntegerMax : state->totalItems + unsignedCount;
     }
+    [_selectionIndexes removeAllIndexes];
+    for (id path in selectedPaths) {
+        NSUInteger flat = 0;
+        if (PearsCollectionFlatIndexForPath(self, path, &flat))
+            [_selectionIndexes addIndex:flat];
+    }
     PearsCollectionNormalizeSelection(
-        _selectionIndexes, PearsCollectionState(self, YES)->totalItems,
+        _selectionIndexes, state->totalItems,
         _cvFlags.selectable, _cvFlags.allowsMultipleSelection,
         _cvFlags.avoidsEmptySelection);
 }
@@ -472,10 +493,16 @@ static void PearsCollectionNormalizeSelection(NSMutableIndexSet *selection,
         return nil;
     NSMutableArray *queue = state->reuseQueues[identifier];
     id result = queue.lastObject;
-    if (result != nil)
+    if (result != nil) {
         [queue removeLastObject];
-    else
+        SEL prepareSelector = sel_registerName("prepareForReuse");
+        if ([result respondsToSelector:prepareSelector]) {
+            void (*send)(id, SEL) = (void (*)(id, SEL))objc_msgSend;
+            send(result, prepareSelector);
+        }
+    } else {
         result = [[itemClass alloc] init];
+    }
     if ([result respondsToSelector:@selector(setRepresentedObject:)]) {
         id representedObject = [self itemAtIndexPath:path];
         void (*send)(id, SEL, id) =
@@ -492,11 +519,6 @@ static void PearsCollectionNormalizeSelection(NSMutableIndexSet *selection,
     PearsCollectionViewState *state = PearsCollectionState(self, YES);
     if (state->registeredItemClasses[identifier] != object_getClass(item))
         return;
-    SEL prepareSelector = sel_registerName("prepareForReuse");
-    if ([item respondsToSelector:prepareSelector]) {
-        void (*send)(id, SEL) = (void (*)(id, SEL))objc_msgSend;
-        send(item, prepareSelector);
-    }
     NSMutableArray *queue = state->reuseQueues[identifier];
     if (queue == nil) {
         queue = [[NSMutableArray alloc] init];
@@ -521,10 +543,16 @@ static void PearsCollectionNormalizeSelection(NSMutableIndexSet *selection,
         return nil;
     NSMutableArray *queue = state->supplementaryReuseQueues[key];
     id result = queue.lastObject;
-    if (result != nil)
+    if (result != nil) {
         [queue removeLastObject];
-    else
+        SEL prepareSelector = sel_registerName("prepareForReuse");
+        if ([result respondsToSelector:prepareSelector]) {
+            void (*send)(id, SEL) = (void (*)(id, SEL))objc_msgSend;
+            send(result, prepareSelector);
+        }
+    } else {
         result = [[viewClass alloc] init];
+    }
     return result;
 }
 
@@ -537,11 +565,6 @@ static void PearsCollectionNormalizeSelection(NSMutableIndexSet *selection,
     PearsCollectionViewState *state = PearsCollectionState(self, YES);
     if (state->registeredSupplementaryClasses[key] != object_getClass(view))
         return;
-    SEL prepareSelector = sel_registerName("prepareForReuse");
-    if ([view respondsToSelector:prepareSelector]) {
-        void (*send)(id, SEL) = (void (*)(id, SEL))objc_msgSend;
-        send(view, prepareSelector);
-    }
     NSMutableArray *queue = state->supplementaryReuseQueues[key];
     if (queue == nil) {
         queue = [[NSMutableArray alloc] init];

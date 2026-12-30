@@ -35,6 +35,18 @@ int main(void)
         return 3;
     if (tabView.selectedTabViewItem != controller.tabViewItems[1])
         return 7;
+    [controller removeTabViewItem:controller.tabViewItems[1]];
+    if (controller.selectedTabViewItemIndex != 0 ||
+        controller.tabViewItems.count != 1 ||
+        firstView.superview != controller.view || secondView.superview != nil ||
+        tabView.selectedTabViewItem != controller.tabViewItems[0])
+        return 9;
+    [controller insertTabViewItem:controller.tabViewItems.firstObject atIndex:0];
+    [controller insertChildViewController:secondChild atIndex:1];
+    if (controller.tabViewItems.count != 2 ||
+        controller.selectedTabViewItemIndex != 0 ||
+        firstView.superview != controller.view || secondView.superview != nil)
+        return 10;
     [tabView selectTabViewItemAtIndex:0];
     if (controller.selectedTabViewItemIndex != 0 ||
         firstView.superview != controller.view || secondView.superview != nil)

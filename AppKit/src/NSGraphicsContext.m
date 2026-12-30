@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSGraphicsContext.h>
+#import <Foundation/NSMutableArray.h>
 #import <Foundation/NSValue.h>
 #import <objc/runtime.h>
 
@@ -9,6 +10,34 @@ static pthread_key_t NSGraphicsContextCurrentKey;
 static pthread_once_t NSGraphicsContextCurrentKeyOnce = PTHREAD_ONCE_INIT;
 static int NSGraphicsContextKeyReady;
 static char NSGraphicsContextCGContextKey;
+static char NSGraphicsContextRenderingStateKey;
+static char NSGraphicsContextSavedStatesKey;
+
+typedef struct {
+    signed char shouldAntialias;
+    unsigned long long imageInterpolation;
+    CGPoint patternPhase;
+    unsigned long long compositingOperation;
+    long long colorRenderingIntent;
+} NSGraphicsContextRenderingState;
+
+static NSGraphicsContextRenderingState NSGraphicsContextGetRenderingState(NSGraphicsContext *context)
+{
+    NSGraphicsContextRenderingState state = {0};
+    state.shouldAntialias = 1;
+    NSValue *boxedState = objc_getAssociatedObject(context, &NSGraphicsContextRenderingStateKey);
+    if (boxedState != nil)
+        [boxedState getValue:&state];
+    return state;
+}
+
+static void NSGraphicsContextSetRenderingState(NSGraphicsContext *context,
+                                               NSGraphicsContextRenderingState state)
+{
+    NSValue *boxedState = [NSValue valueWithBytes:&state objCType:@encode(NSGraphicsContextRenderingState)];
+    objc_setAssociatedObject(context, &NSGraphicsContextRenderingStateKey, boxedState,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
 
 // pthread TLS has no ARC ownership semantics, so retain the Objective-C object
 // when storing it and transfer that ownership back in the thread destructor.
@@ -41,6 +70,93 @@ static void NSGraphicsContextCreateThreadKey(void)
     return [objc_getAssociatedObject(self, &NSGraphicsContextCGContextKey) pointerValue];
 }
 
+- (signed char)shouldAntialias
+{
+    return NSGraphicsContextGetRenderingState(self).shouldAntialias;
+}
+
+- (void)setShouldAntialias:(signed char)antialias
+{
+    NSGraphicsContextRenderingState state = NSGraphicsContextGetRenderingState(self);
+    state.shouldAntialias = antialias;
+    NSGraphicsContextSetRenderingState(self, state);
+}
+
+- (unsigned long long)imageInterpolation
+{
+    return NSGraphicsContextGetRenderingState(self).imageInterpolation;
+}
+
+- (void)setImageInterpolation:(unsigned long long)interpolation
+{
+    NSGraphicsContextRenderingState state = NSGraphicsContextGetRenderingState(self);
+    state.imageInterpolation = interpolation;
+    NSGraphicsContextSetRenderingState(self, state);
+}
+
+- (CGPoint)patternPhase
+{
+    return NSGraphicsContextGetRenderingState(self).patternPhase;
+}
+
+- (void)setPatternPhase:(CGPoint)phase
+{
+    NSGraphicsContextRenderingState state = NSGraphicsContextGetRenderingState(self);
+    state.patternPhase = phase;
+    NSGraphicsContextSetRenderingState(self, state);
+}
+
+- (unsigned long long)compositingOperation
+{
+    return NSGraphicsContextGetRenderingState(self).compositingOperation;
+}
+
+- (void)setCompositingOperation:(unsigned long long)operation
+{
+    NSGraphicsContextRenderingState state = NSGraphicsContextGetRenderingState(self);
+    state.compositingOperation = operation;
+    NSGraphicsContextSetRenderingState(self, state);
+}
+
+- (long long)colorRenderingIntent
+{
+    return NSGraphicsContextGetRenderingState(self).colorRenderingIntent;
+}
+
+- (void)setColorRenderingIntent:(long long)intent
+{
+    NSGraphicsContextRenderingState state = NSGraphicsContextGetRenderingState(self);
+    state.colorRenderingIntent = intent;
+    NSGraphicsContextSetRenderingState(self, state);
+}
+
+- (void)saveGraphicsState
+{
+    // TODO: Mirror these snapshots into CGContextSaveGState when the staged
+    // CoreGraphics headers expose the complete context-state API.
+    NSMutableArray *savedStates = objc_getAssociatedObject(self, &NSGraphicsContextSavedStatesKey);
+    if (savedStates == nil) {
+        savedStates = [[NSMutableArray alloc] init];
+        objc_setAssociatedObject(self, &NSGraphicsContextSavedStatesKey, savedStates,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    NSGraphicsContextRenderingState state = NSGraphicsContextGetRenderingState(self);
+    [savedStates addObject:[NSValue valueWithBytes:&state
+                                          objCType:@encode(NSGraphicsContextRenderingState)]];
+}
+
+- (void)restoreGraphicsState
+{
+    NSMutableArray *savedStates = objc_getAssociatedObject(self, &NSGraphicsContextSavedStatesKey);
+    if (savedStates == nil || [savedStates count] == 0)
+        return;
+    NSValue *boxedState = [savedStates lastObject];
+    NSGraphicsContextRenderingState state = {0};
+    [boxedState getValue:&state];
+    [savedStates removeLastObject];
+    NSGraphicsContextSetRenderingState(self, state);
+}
+
 + (NSGraphicsContext *)currentContext
 {
     (void)pthread_once(&NSGraphicsContextCurrentKeyOnce,
@@ -66,6 +182,16 @@ static void NSGraphicsContextCreateThreadKey(void)
     }
     if (previous != NULL)
         (void)(__bridge_transfer id)previous;
+}
+
++ (void)saveGraphicsState
+{
+    [[self currentContext] saveGraphicsState];
+}
+
++ (void)restoreGraphicsState
+{
+    [[self currentContext] restoreGraphicsState];
 }
 
 @end

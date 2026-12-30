@@ -3,9 +3,23 @@
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSMutableArray.h>
+#import <objc/runtime.h>
 
 static NSMutableDictionary *NSPasteboardRegistry;
 static NSString * const NSPasteboardGeneralName = @"NSGeneralPboard";
+static char NSPasteboardTypeOwnersKey;
+
+static NSMutableDictionary *NSPasteboardTypeOwners(NSPasteboard *pasteboard)
+{
+    NSMutableDictionary *owners = objc_getAssociatedObject(
+        pasteboard, &NSPasteboardTypeOwnersKey);
+    if (owners == nil) {
+        owners = [[NSMutableDictionary alloc] init];
+        objc_setAssociatedObject(pasteboard, &NSPasteboardTypeOwnersKey, owners,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return owners;
+}
 
 static id NSPasteboardRecordedTypeNames(id cachedTypeNames, NSString *type)
 {
@@ -77,10 +91,14 @@ static NSArray *NSPasteboardUniqueTypes(NSArray *types)
 
 - (long long)declareTypes:(NSArray *)types owner:(id)owner
 {
-    (void)owner;
     @synchronized (self) {
         [(NSMutableDictionary *)_pboard removeAllObjects];
         _cachedTypeNames = NSPasteboardUniqueTypes(types);
+        NSMutableDictionary *owners = NSPasteboardTypeOwners(self);
+        [owners removeAllObjects];
+        if (owner != nil)
+            for (NSString *type in _cachedTypeNames)
+                [owners setObject:owner forKey:type];
         _gen++;
         _cachedTypeNameChangeCount = -1;
         return _gen;
@@ -89,7 +107,6 @@ static NSArray *NSPasteboardUniqueTypes(NSArray *types)
 
 - (long long)addTypes:(NSArray *)types owner:(id)owner
 {
-    (void)owner;
     @synchronized (self) {
         NSMutableArray *declared = _cachedTypeNames;
         if (declared == nil)
@@ -98,6 +115,8 @@ static NSArray *NSPasteboardUniqueTypes(NSArray *types)
         for (NSString *type in NSPasteboardUniqueTypes(types)) {
             if (![declared containsObject:type]) {
                 [declared addObject:type];
+                if (owner != nil)
+                    [NSPasteboardTypeOwners(self) setObject:owner forKey:type];
                 changed = YES;
             }
         }
@@ -107,6 +126,14 @@ static NSArray *NSPasteboardUniqueTypes(NSArray *types)
             _cachedTypeNameChangeCount = -1;
         }
         return _gen;
+    }
+}
+
+- (void)releaseGlobally
+{
+    @synchronized ([NSPasteboard class]) {
+        if ([NSPasteboardRegistry objectForKey:_owners] == self)
+            [NSPasteboardRegistry removeObjectForKey:_owners];
     }
 }
 

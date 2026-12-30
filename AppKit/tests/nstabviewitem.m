@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Cross-link NSTabViewItem's model state with the view, image, and color slices.
 #import <AppKit/NSTabViewItem.h>
+#import <AppKit/NSTabView.h>
 
 int main(void)
 {
@@ -24,6 +25,25 @@ int main(void)
         ![item.toolTip isEqual:@"General preferences"])
         return 2;
     [item _setTabEnabled:0];
+    if (item.isTabEnabled)
+        return 3;
+    [item _setTabEnabled:0];
+    if (item.isTabEnabled)
+        return 4;
     [item _setTabEnabled:1];
+    if (!item.isTabEnabled)
+        return 5;
+
+    NSTabView *tabView = [[NSTabView alloc] initWithFrame:NSMakeRect(0, 0, 100, 80)];
+    NSTabViewItem *other = [[NSTabViewItem alloc] initWithIdentifier:@"other"];
+    [tabView addTabViewItem:item];
+    [tabView addTabViewItem:other];
+    [tabView selectTabViewItem:item];
+    [item setTabEnabled:NO];
+    if (item.isTabEnabled || tabView.selectedTabViewItem != nil)
+        return 6;
+    [item setTabEnabled:YES];
+    if (!item.isTabEnabled || tabView.selectedTabViewItem != nil)
+        return 7;
     return 0;
 }

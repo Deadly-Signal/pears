@@ -23,6 +23,8 @@
 }
 @property (nonatomic, copy) NSString *stringValue;
 @property (nonatomic, copy) NSString *placeholderString;
+/// Human-readable toolbar label inherited by the toolbar item.
+@property (nonatomic, copy) NSString *label;
 @property (nonatomic, weak) id delegate;
 @property (nonatomic, readonly) NSView *_view;
 @property (nonatomic, readonly) signed char _usesNativeSearchField;

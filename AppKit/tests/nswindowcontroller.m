@@ -71,6 +71,23 @@
 
 int main(void)
 {
+    NSObject *nibOwner = [[NSObject alloc] init];
+    NSWindowController *namedNibController =
+        [[NSWindowController alloc] initWithWindowNibName:@"MainWindow"
+            owner:nibOwner];
+    if (![namedNibController.windowNibName isEqualToString:@"MainWindow"] ||
+        namedNibController.windowNibPath != nil ||
+        namedNibController.owner != nibOwner)
+        return 15;
+
+    NSWindowController *pathNibController =
+        [[NSWindowController alloc] initWithWindowNibPath:@"Views/MainWindow"
+            owner:nibOwner];
+    if (![pathNibController.windowNibPath isEqualToString:@"Views/MainWindow"] ||
+        ![pathNibController.windowNibName isEqualToString:@"Views/MainWindow"] ||
+        pathNibController.owner != nibOwner)
+        return 16;
+
     CountingWindowController *counting =
         [[CountingWindowController alloc] initWithWindow:nil];
     [counting close];

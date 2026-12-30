@@ -5,6 +5,10 @@
 @interface TabViewFixtureDelegate : NSObject <NSTabViewDelegate>
 @property (nonatomic) long long itemCountChanges;
 @property (nonatomic) BOOL rejectsSelection;
+@property (nonatomic) long long willSelectCalls;
+@property (nonatomic) long long didSelectCalls;
+@property (nonatomic, strong) NSTabViewItem *lastWillSelect;
+@property (nonatomic, strong) NSTabViewItem *lastDidSelect;
 @end
 
 @implementation TabViewFixtureDelegate
@@ -13,6 +17,18 @@
     (void)tabView;
     (void)item;
     return !self.rejectsSelection;
+}
+- (void)tabView:(NSTabView *)tabView willSelectTabViewItem:(NSTabViewItem *)item
+{
+    (void)tabView;
+    self.willSelectCalls++;
+    self.lastWillSelect = item;
+}
+- (void)tabView:(NSTabView *)tabView didSelectTabViewItem:(NSTabViewItem *)item
+{
+    (void)tabView;
+    self.didSelectCalls++;
+    self.lastDidSelect = item;
 }
 - (void)tabViewDidChangeNumberOfTabViewItems:(NSTabView *)tabView
 {
@@ -41,7 +57,9 @@ int main(void)
         return 1;
     [tabs selectTabViewItemAtIndex:0];
     if (tabs.selectedTabViewItem != two || twoView.superview != tabs ||
-        oneView.superview != nil)
+        oneView.superview != nil || delegate.willSelectCalls != 1 ||
+        delegate.didSelectCalls != 1 || delegate.lastWillSelect != two ||
+        delegate.lastDidSelect != two)
         return 2;
     [tabs selectNextTabViewItem:nil];
     if (tabs.selectedTabViewItem != one || oneView.superview != tabs)
@@ -52,13 +70,15 @@ int main(void)
         return 4;
     delegate.rejectsSelection = YES;
     [tabs selectTabViewItem:two];
-    if (tabs.selectedTabViewItem != one)
+    if (tabs.selectedTabViewItem != one || delegate.willSelectCalls != 2 ||
+        delegate.didSelectCalls != 1)
         return 5;
     delegate.rejectsSelection = NO;
     [tabs removeTabViewItem:one];
     if (tabs.numberOfTabViewItems != 1 || tabs.selectedTabViewItem != two ||
         replacementView.superview != nil || one.tabView != nil ||
-        delegate.itemCountChanges != 3)
+        delegate.itemCountChanges != 3 || delegate.didSelectCalls != 2 ||
+        delegate.lastDidSelect != two)
         return 6;
     [tabs selectTabViewItemAtIndex:-1];
     if (tabs.selectedTabViewItem != nil || twoView.superview != nil)

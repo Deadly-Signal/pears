@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSSplitView.h>
 #import <AppKit/NSColor.h>
+#import <Foundation/NSMutableDictionary.h>
+#import <Foundation/NSNumber.h>
 #import <Foundation/NSMutableArray.h>
 #import <objc/runtime.h>
 #include <math.h>
+#include <stdlib.h>
 
 static char NSSplitViewDividerColorKey;
 
@@ -202,14 +205,83 @@ static BOOL NSSplitViewDividerPositionBounds(NSSplitView *splitView,
     NSRect bounds = self.bounds;
     double fullLength = NSSplitViewAxisLength(bounds, vertical);
     double dividerTotal = (double)(count - 1) * self.dividerThickness;
-    double paneLength = fmax(0.0, (fullLength - dividerTotal) / (double)count);
-    double origin = vertical ? bounds.origin.x : bounds.origin.y;
-    for (NSView *subview in _arrangedSubviews) {
-        NSRect frame = NSSplitViewSubviewFrame(subview.frame, vertical,
-            origin, paneLength);
-        [subview setFrame:frame];
-        origin += paneLength + self.dividerThickness;
+    double availableLength = fmax(0.0, fullLength - dividerTotal);
+    double currentTotal = 0.0;
+    double priorityTotal = 0.0;
+    double *lengths = calloc(count, sizeof(*lengths));
+    if (lengths == NULL)
+        return;
+
+    /*
+     * Holding priorities weight each pane's share of a size change. A view
+     * with a larger priority resists resizing more strongly; a zero-sized
+     * or invalid pane still participates so the result remains deterministic.
+     */
+    for (NSUInteger index = 0; index < count; index++) {
+        NSRect frame = [_arrangedSubviews[index] frame];
+        double length = vertical ? frame.size.width : frame.size.height;
+        if (!isfinite(length) || length < 0.0)
+            length = 0.0;
+        lengths[index] = length;
+        currentTotal += length;
+        float priority = [self holdingPriorityForSubviewAtIndex:
+            (long long)index];
+        priorityTotal += 1.0 / (double)priority;
     }
+
+    double delta = availableLength - currentTotal;
+    if (currentTotal <= 0.0) {
+        double equalLength = availableLength / (double)count;
+        for (NSUInteger index = 0; index < count; index++)
+            lengths[index] = equalLength;
+    } else if (delta >= 0.0) {
+        for (NSUInteger index = 0; index < count; index++) {
+            float priority = [self holdingPriorityForSubviewAtIndex:
+                (long long)index];
+            lengths[index] += delta * (1.0 / (double)priority) /
+                priorityTotal;
+        }
+    } else {
+        double reduction = -delta;
+        while (reduction > 1e-9) {
+            double weightTotal = 0.0;
+            for (NSUInteger index = 0; index < count; index++) {
+                if (lengths[index] > 0.0) {
+                    float priority = [self holdingPriorityForSubviewAtIndex:
+                        (long long)index];
+                    weightTotal += lengths[index] / (double)priority;
+                }
+            }
+            if (weightTotal <= 0.0)
+                break;
+
+            double appliedTotal = 0.0;
+            for (NSUInteger index = 0; index < count; index++) {
+                if (lengths[index] <= 0.0)
+                    continue;
+                float priority = [self holdingPriorityForSubviewAtIndex:
+                    (long long)index];
+                double share = reduction *
+                    (lengths[index] / (double)priority) / weightTotal;
+                double applied = fmin(lengths[index], share);
+                lengths[index] -= applied;
+                appliedTotal += applied;
+            }
+            if (appliedTotal <= 1e-9)
+                break;
+            reduction -= appliedTotal;
+        }
+    }
+
+    double origin = vertical ? bounds.origin.x : bounds.origin.y;
+    for (NSUInteger index = 0; index < count; index++) {
+        NSView *subview = _arrangedSubviews[index];
+        NSRect frame = NSSplitViewSubviewFrame(subview.frame, vertical,
+            origin, lengths[index]);
+        [subview setFrame:frame];
+        origin += lengths[index] + self.dividerThickness;
+    }
+    free(lengths);
 }
 
 - (void)resizeSubviewsWithOldSize:(NSSize)oldSize
@@ -250,6 +322,26 @@ static BOOL NSSplitViewDividerPositionBounds(NSSplitView *splitView,
     double maximum = 0.0;
     return NSSplitViewDividerPositionBounds(self, index, &minimum, &maximum) ?
         maximum : -1.0;
+}
+
+- (float)holdingPriorityForSubviewAtIndex:(long long)index
+{
+    if (index < 0 || (unsigned long long)index >= _arrangedSubviews.count)
+        return 250.0f;
+    NSNumber *priority = [_holdingPrioritiesByViewIndex objectForKey:
+        [NSNumber numberWithLongLong:index]];
+    return priority != nil ? priority.floatValue : 250.0f;
+}
+
+- (void)setHoldingPriority:(float)priority forSubviewAtIndex:(long long)index
+{
+    if (index < 0 || (unsigned long long)index >= _arrangedSubviews.count ||
+        !isfinite(priority) || priority <= 0.0f)
+        return;
+    if (_holdingPrioritiesByViewIndex == nil)
+        _holdingPrioritiesByViewIndex = [[NSMutableDictionary alloc] init];
+    [_holdingPrioritiesByViewIndex setObject:[NSNumber numberWithFloat:priority]
+        forKey:[NSNumber numberWithLongLong:index]];
 }
 
 - (void)setPosition:(double)position ofDividerAtIndex:(long long)index

@@ -32,11 +32,26 @@ int main(void)
     slider.value = 3.25;
     slider.vertical = YES;
     slider.sliderType = 2;
+    slider.numberOfTickMarks = 5;
+    slider.tickMarkPosition = 1;
     if (slider.value != 3.25 || slider.minimumValue != -2.0 ||
         slider.maximumValue != 8.0 || slider.incrementValue != 0.5 ||
         slider.altIncrementValue != 2.0 ||
-        !slider.isVertical || slider.sliderType != 2)
+        !slider.isVertical || slider.sliderType != 2 ||
+        slider.numberOfTickMarks != 5 || slider.tickMarkPosition != 1 ||
+        [slider tickMarkValueAtIndex:2] != 3.0 ||
+        [slider normalizedTickMarkValueAtIndex:4] != 1.0 ||
+        [slider closestTickMarkValueToValue:3.9] != 3.0)
         return 2;
+    slider.allowsTickMarkValuesOnly = YES;
+    slider.value = 4.1;
+    if (slider.value != 3.0)
+        return 11;
+    slider.allowsTickMarkValuesOnly = NO;
+    slider.numberOfTickMarks = -3;
+    if (slider.numberOfTickMarks != 0)
+        return 12;
+    slider.numberOfTickMarks = 5;
 
     slider.minValue = -4.0;
     slider.maxValue = 10.0;

@@ -108,6 +108,9 @@
 - (BOOL)setPath:(NSString *)path;
 - (void)addColumn;
 - (void)addColumnForItem:(id)item;
+- (NSString *)titleOfColumn:(long long)column;
+- (void)setTitle:(NSString *)title ofColumn:(long long)column;
+- (double)columnWidthForColumnContentWidth:(double)width;
 - (void)validateVisibleColumns;
 - (id)matrixInColumn:(long long)column;
 - (long long)numberOfRowsInColumn:(long long)column;

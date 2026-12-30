@@ -19,12 +19,45 @@
 }
 @end
 
+@interface TestOpenPanelCompletion : NSObject
+@property NSInteger result;
+@property void *contextInfo;
+@property BOOL called;
+- (void)panelDidEnd:(NSOpenPanel *)panel returnCode:(NSInteger)result
+         contextInfo:(void *)contextInfo;
+@end
+
+@implementation TestOpenPanelCompletion
+- (void)panelDidEnd:(NSOpenPanel *)panel returnCode:(NSInteger)result
+         contextInfo:(void *)contextInfo
+{
+    (void)panel;
+    self.result = result;
+    self.contextInfo = contextInfo;
+    self.called = YES;
+}
+@end
+
 int main(void)
 {
     NSOpenPanel *panel = [NSOpenPanel openPanel];
     if (panel == nil || !panel.canChooseFiles || panel.canChooseDirectories ||
         panel.allowsMultipleSelection || !panel.resolvesAliases)
         return 1;
+
+    TestOpenPanelCompletion *completion = [[TestOpenPanelCompletion alloc] init];
+    int context = 42;
+    [panel beginForDirectory:@"/Users/example/Documents"
+                        file:@"draft.txt"
+                       types:@[@"txt"]
+            modelessDelegate:completion
+              didEndSelector:@selector(panelDidEnd:returnCode:contextInfo:)
+                  contextInfo:&context];
+    if (![panel.directoryURL.path isEqualToString:@"/Users/example/Documents"] ||
+        ![panel.nameFieldStringValue isEqualToString:@"draft.txt"] ||
+        panel.allowedContentTypes.count != 1 || !completion.called ||
+        completion.result != 0 || completion.contextInfo != &context)
+        return 13;
 
     panel.canChooseDirectories = YES;
     panel.allowsMultipleSelection = YES;

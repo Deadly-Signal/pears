@@ -16,6 +16,13 @@ int main(void)
             isEqualToString:@"NSToolbarFlexibleSpaceItem"] ||
         ![NSToolbarSpaceItemIdentifier isEqualToString:@"NSToolbarSpaceItem"])
         return 2;
+    if (![NSScrollViewWillStartLiveScrollNotification
+            isEqualToString:@"NSScrollViewWillStartLiveScrollNotification"] ||
+        ![NSScrollViewDidLiveScrollNotification
+            isEqualToString:@"NSScrollViewDidLiveScrollNotification"] ||
+        ![NSScrollViewDidEndLiveScrollNotification
+            isEqualToString:@"NSScrollViewDidEndLiveScrollNotification"])
+        return 3;
 
     NSRectFillUsingOperation(NSMakeRect(0, 0, 1, 1), NSCompositeCopy);
     NSRectFillUsingOperation(NSMakeRect(0, 0, 1, 1), NSCompositeSourceOver);

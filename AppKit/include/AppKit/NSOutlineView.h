@@ -95,6 +95,8 @@
 - (id)itemAtRow:(long long)row;
 - (BOOL)isItemExpanded:(id)item;
 - (BOOL)isExpandable:(id)item;
+- (long long)numberOfChildrenOfItem:(id)item;
+- (id)child:(long long)index ofItem:(id)item;
 - (void)expandItem:(id)item;
 - (void)collapseItem:(id)item;
 - (void)expandItem:(id)item expandChildren:(BOOL)expandChildren;

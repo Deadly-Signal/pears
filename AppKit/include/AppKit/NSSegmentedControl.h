@@ -11,6 +11,8 @@
 
 // Tahoe 26 x86-64 adds one pointer at 0x258 to NSControl's 0x258-byte base.
 // Segment state is kept in _scAux so the subclass adds no extra ABI storage.
+// Segment indices are zero-based; out-of-range per-segment operations are
+// ignored (getters return their empty/default value).
 @interface NSSegmentedControl : NSControl {
 @package
     id _scAux;

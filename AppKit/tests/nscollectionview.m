@@ -75,20 +75,31 @@ int main(void)
         view.selectionIndexPaths.count != 2 ||
         ![[view itemAtIndexPath:secondPath] isEqual:@"item-1-1"])
         return 2;
+    BOOL foundSecondSectionItem = NO;
+    for (NSIndexPath *path in view.selectionIndexPaths) {
+        if ([path length] == 2 && [path indexAtPosition:0] == 1 &&
+            [path indexAtPosition:1] == 1)
+            foundSecondSectionItem = YES;
+    }
+    if (!foundSecondSectionItem)
+        return 16;
     [view deselectItemAtIndexPath:firstPath];
     if (view.selectionIndexes.count != 1 ||
         ![view.selectionIndexes containsIndex:4]) return 3;
     [view selectItemAtIndexPath:firstPath scrollPosition:0];
     if (view.selectionIndexes.count != 2) return 4;
+    NSUInteger newFirstSectionPathIndexes[2] = {0, 1};
+    NSIndexPath *newFirstSectionPath =
+        [NSIndexPath indexPathWithIndexes:newFirstSectionPathIndexes length:2];
     source.secondSectionItemCount = 1;
     [view reloadData];
     if (view.selectionIndexes.count != 1 ||
-        ![view.selectionIndexes containsIndex:2] ||
-        view.selectionIndexPaths.count != 1)
+        ![view.selectionIndexPaths containsObject:newFirstSectionPath] ||
+        [view.selectionIndexPaths containsObject:secondPath])
         return 5;
     view.allowsMultipleSelection = NO;
     if (view.selectionIndexes.count != 1 ||
-        ![view.selectionIndexes containsIndex:2]) return 6;
+        ![view.selectionIndexes containsIndex:1]) return 6;
     view.allowsEmptySelection = NO;
     view.selectionIndexes = nil;
     if (view.selectionIndexes.count != 1 ||
@@ -118,9 +129,11 @@ int main(void)
         ![[reusable representedObject] isEqual:@"single-section-item"])
         return 11;
     [singleSectionView reuseItem:reusable withIdentifier:@"fixture-item"];
-    if ([reusable reuseCount] != 1 ||
+    if ([reusable reuseCount] != 0 ||
         [singleSectionView makeItemWithIdentifier:@"fixture-item"
-                                      forIndexPath:singlePath] != reusable)
+                                      forIndexPath:singlePath] != reusable ||
+        [reusable reuseCount] != 1 ||
+        ![[reusable representedObject] isEqual:@"single-section-item"])
         return 12;
     NSUInteger invalidIndexes[2] = {1, 8};
     NSIndexPath *invalidPath = [NSIndexPath indexPathWithIndexes:invalidIndexes length:2];
@@ -137,9 +150,10 @@ int main(void)
         return 14;
     [singleSectionView reuseSupplementaryView:header forElementKind:@"header"
         withIdentifier:@"fixture-view"];
-    if ([header reuseCount] != 1 ||
+    if ([header reuseCount] != 0 ||
         [singleSectionView dequeueReusableSupplementaryViewOfKind:@"header"
-            withReuseIdentifier:@"fixture-view" forIndexPath:singlePath] != header)
+            withReuseIdentifier:@"fixture-view" forIndexPath:singlePath] != header ||
+        [header reuseCount] != 1)
         return 15;
     return 0;
 }

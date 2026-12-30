@@ -31,6 +31,8 @@
 - (void)moveUp:(id)sender;
 - (void)moveDown:(id)sender;
 - (void)_doSingleStep:(signed char)step;
+- (long long)hitTestForPoint:(NSPoint)point inTrackingRect:(NSRect)rect
+             inReferenceView:(NSView *)view;
 - (NSString *)accessibilityLabel;
 - (id)accessibilityValue;
 - (signed char)accessibilityPerformIncrement;

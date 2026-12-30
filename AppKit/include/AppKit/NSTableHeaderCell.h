@@ -15,6 +15,7 @@
      highlightForSort:(signed char)highlight;
 - (signed char)_shouldLeaveSpaceForSortIndicator;
 - (signed char)_shouldShowHighlightForSort;
+- (signed char)_useRTL;
 - (struct CGRect)drawingRectForBounds:(struct CGRect)bounds;
 - (struct CGRect)sortIndicatorRectForBounds:(struct CGRect)bounds;
 - (void)drawSortIndicatorWithFrame:(struct CGRect)frame

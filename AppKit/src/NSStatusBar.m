@@ -49,6 +49,12 @@ static char PearsStatusBarWindowKey;
 - (BOOL)isVertical { return NO; }
 - (double)thickness { return 24.0; }
 
+- (NSArray *)_statusItems
+{
+    // Tahoe exposes this internal accessor as the backing item collection.
+    return (NSArray *)_items;
+}
+
 - (NSRect)pearsFrameForScreen:(NSScreen *)screen
 {
     NSRect frame = screen.frame;
@@ -174,7 +180,11 @@ static char PearsStatusBarWindowKey;
     for (NSUInteger index = 0; index < items.count; index++) {
         if (items[index] != item)
             continue;
-        [item.button removeFromSuperview];
+        // Detach and unbind before dropping the bar's strong ownership. A
+        // retained item can then outlive this call without pointing at a
+        // window or bar that no longer owns it.
+        NSStatusBarButton *button = item.button;
+        [button removeFromSuperview];
         [item pearsBindStatusBar:nil window:nil button:nil];
         [items removeObjectAtIndex:index];
         [self pearsLayoutItems];

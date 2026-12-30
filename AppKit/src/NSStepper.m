@@ -124,6 +124,13 @@ static NSStepperState *PearsStepperState(NSStepper *stepper)
 
 - (void)moveUp:(id)sender { (void)sender; [self _doSingleStep:1]; }
 - (void)moveDown:(id)sender { (void)sender; [self _doSingleStep:-1]; }
+- (long long)hitTestForPoint:(NSPoint)point inTrackingRect:(NSRect)rect
+             inReferenceView:(NSView *)view
+{
+    NSPoint localPoint = view == nil ? point : [self convertPoint:point fromView:view];
+    if (!NSPointInRect(localPoint, rect)) return 0;
+    return localPoint.y >= NSMidY(rect) ? 1 : -1;
+}
 - (NSString *)accessibilityLabel { return @"Stepper"; }
 - (id)accessibilityValue { return self.objectValue ?: @([self minValue]); }
 - (signed char)accessibilityPerformIncrement

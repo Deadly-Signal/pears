@@ -17,8 +17,11 @@
 
 static char PearsButtonTitleKey;
 static char PearsButtonAlternateTitleKey;
+static char PearsButtonAttributedTitleKey;
+static char PearsButtonAttributedAlternateTitleKey;
 static char PearsButtonStateKey;
 static char PearsButtonBorderedKey;
+static char PearsButtonTransparentKey;
 static char PearsButtonImageKey;
 static char PearsButtonAlternateImageKey;
 static char PearsButtonImagePositionKey;
@@ -117,7 +120,8 @@ static void PearsButtonStrokeRoundedRect(CGContextRef context, NSRect rect,
 
 static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect bounds)
 {
-    if (!button.isBordered || bounds.size.width <= 0.0 || bounds.size.height <= 0.0)
+    if (!button.isBordered || button.isTransparent ||
+        bounds.size.width <= 0.0 || bounds.size.height <= 0.0)
         return;
 
     [[NSColor controlBackgroundColor] setFill];
@@ -227,6 +231,8 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
 {
     objc_setAssociatedObject(self, &PearsButtonTitleKey, title,
                              OBJC_ASSOCIATION_COPY_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsButtonAttributedTitleKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];
 }
 
@@ -238,6 +244,42 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
 - (void)setAlternateTitle:(NSString *)title
 {
     objc_setAssociatedObject(self, &PearsButtonAlternateTitleKey, title,
+                             OBJC_ASSOCIATION_COPY_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsButtonAttributedAlternateTitleKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
+}
+
+- (NSAttributedString *)attributedTitle
+{
+    NSAttributedString *value =
+        objc_getAssociatedObject(self, &PearsButtonAttributedTitleKey);
+    return value ?: [[NSAttributedString alloc] initWithString:self.title];
+}
+
+- (void)setAttributedTitle:(NSAttributedString *)title
+{
+    NSAttributedString *copy = [title copy];
+    objc_setAssociatedObject(self, &PearsButtonAttributedTitleKey, copy,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsButtonTitleKey, copy.string,
+                             OBJC_ASSOCIATION_COPY_NONATOMIC);
+    [self setNeedsDisplay:YES];
+}
+
+- (NSAttributedString *)attributedAlternateTitle
+{
+    NSAttributedString *value =
+        objc_getAssociatedObject(self, &PearsButtonAttributedAlternateTitleKey);
+    return value ?: [[NSAttributedString alloc] initWithString:self.alternateTitle];
+}
+
+- (void)setAttributedAlternateTitle:(NSAttributedString *)title
+{
+    NSAttributedString *copy = [title copy];
+    objc_setAssociatedObject(self, &PearsButtonAttributedAlternateTitleKey, copy,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsButtonAlternateTitleKey, copy.string,
                              OBJC_ASSOCIATION_COPY_NONATOMIC);
     [self setNeedsDisplay:YES];
 }
@@ -263,6 +305,18 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
 - (void)setBordered:(BOOL)bordered
 {
     objc_setAssociatedObject(self, &PearsButtonBorderedKey, @(bordered),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
+}
+
+- (BOOL)isTransparent
+{
+    return [objc_getAssociatedObject(self, &PearsButtonTransparentKey) boolValue];
+}
+
+- (void)setTransparent:(BOOL)transparent
+{
+    objc_setAssociatedObject(self, &PearsButtonTransparentKey, @(transparent),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];
 }
@@ -393,22 +447,15 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
         }
     }
 
-    NSString *alternateTitle = self.alternateTitle;
-    NSString *title = self.state != 0 && alternateTitle.length > 0 ?
-        alternateTitle : self.title;
+    NSAttributedString *alternateTitle = self.attributedAlternateTitle;
+    NSAttributedString *title = self.state != 0 && alternateTitle.length > 0 ?
+        alternateTitle : self.attributedTitle;
     if (!titleVisible)
-        title = @"";
+        title = [[NSAttributedString alloc] initWithString:@""];
     if (title.length == 0)
         return;
 
-    CTFontRef font = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 13.0, NULL);
-    if (font == NULL)
-        return;
-    NSDictionary *attributes = @{
-        (__bridge id)kCTFontAttributeName: (__bridge id)font
-    };
-    NSAttributedString *attributed = [[NSAttributedString alloc]
-        initWithString:title attributes:attributes];
+    NSMutableAttributedString *attributed = [title mutableCopy];
     CTLineRef line = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)attributed);
     if (line != NULL) {
         double ascent = 0.0;
@@ -437,7 +484,6 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
         CGContextRestoreGState(context);
         CFRelease(line);
     }
-    CFRelease(font);
 }
 
 - (BOOL)acceptsFirstResponder

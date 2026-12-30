@@ -7,6 +7,7 @@
 #import <AppKit/NSScreen.h>
 #import <AppKit/NSMenu.h>
 #import <AppKit/NSMenuItem.h>
+#import <Foundation/NSArray.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 #include <math.h>
@@ -21,6 +22,10 @@
                     button:(NSStatusBarButton *)button;
 @end
 
+@interface NSStatusBar (PearsStatusBarItemCollectionFixture)
+- (NSArray *)_statusItems;
+@end
+
 @implementation StatusItemActionTarget
 - (void)activate:(id)sender
 {
@@ -32,6 +37,9 @@
 @interface StatusItemButtonProbe : NSObject
 @property (nonatomic, weak) id target;
 @property (nonatomic) SEL action;
+@property (nonatomic) SEL doubleAction;
+@property (nonatomic, strong) id image;
+@property (nonatomic, strong) id alternateImage;
 @property (nonatomic, strong) NSMenu *menu;
 - (void)dispatchAction;
 @end
@@ -63,8 +71,11 @@ int main(void)
     item.enabled = NO;
     item.title = nil;
     item.action = NULL;
+    item.doubleAction = @selector(activate:);
+    item.highlightMode = YES;
     if (item.length != 24.0 || item.isVisible || item.isEnabled ||
-        item.title != nil || item.action != NULL)
+        item.title != nil || item.action != NULL ||
+        item.doubleAction != @selector(activate:) || !item.highlightMode)
         return 1;
 
     item.length = -4.0;
@@ -122,11 +133,17 @@ int main(void)
     StatusItemActionTarget *nativeTarget = [[StatusItemActionTarget alloc] init];
     nativeItem.target = nativeTarget;
     nativeItem.action = @selector(activate:);
+    nativeItem.doubleAction = @selector(activate:);
+    if (nativeButton.doubleAction != @selector(activate:))
+        return 27;
     [nativeButton performClick:nil];
     if (nativeTarget.activationCount != 1 || nativeItem.button != nativeButton)
         return 13;
 
     NSStatusItem *layoutItem = [statusBar statusItemWithLength:64.0];
+    if ([statusBar _statusItems].count == 0 ||
+        [statusBar _statusItems].lastObject != layoutItem)
+        return 25;
     Ivar windowSlot = class_getInstanceVariable([NSStatusItem class], "_fWindow");
     NSWindow *statusWindow = windowSlot == NULL ? nil : object_getIvar(layoutItem, windowSlot);
     NSScreen *screen = [NSScreen mainScreen];
@@ -169,6 +186,19 @@ int main(void)
     layoutItem.length = NAN;
     if (layoutItem.length != -1.0)
         return 21;
+    NSStatusBarButton *removedButton = layoutItem.button;
+    __weak NSStatusItem *weakLayoutItem = layoutItem;
     [statusBar removeStatusItem:layoutItem];
+    if ([[statusBar _statusItems] containsObject:layoutItem])
+        return 26;
+    if (layoutItem.statusBar != nil || layoutItem.button != nil ||
+        removedButton.superview != nil)
+        return 22;
+    [statusBar removeStatusItem:layoutItem];
+    if (weakLayoutItem == nil)
+        return 23;
+    layoutItem = nil;
+    if (weakLayoutItem != nil)
+        return 24;
     return 0;
 }

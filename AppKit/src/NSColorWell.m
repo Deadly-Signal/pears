@@ -4,9 +4,30 @@
 #import <AppKit/NSColorPanel.h>
 #import <AppKit/NSImage.h>
 #import <AppKit/NSGraphics.h>
+#import <AppKit/NSPasteboard.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSHashTable.h>
 #import <objc/runtime.h>
+
+@protocol NSColorWellDraggingInfo <NSObject>
+- (NSPasteboard *)draggingPasteboard;
+- (NSPoint)draggingLocation;
+- (unsigned long long)draggingSourceOperationMask;
+@end
+
+@interface NSPasteboard (NSColorWellDropReading)
+- (id)propertyListForType:(NSString *)type;
+@end
+
+enum {
+    NSColorWellDragOperationGeneric = 4
+};
+
+static NSString *NSColorWellPasteboardType(void)
+{
+    // NSColorPboardType is the legacy Tahoe color-drag type.
+    return @"NSColor";
+}
 
 static char NSColorWellActivationColorKey;
 static NSHashTable *NSColorWellSharedInstances;
@@ -199,6 +220,52 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
         (void)[self sendAction:self.action to:self.target];
 }
 
+- (unsigned long long)draggingEntered:(id)draggingInfo
+{
+    if (!self.isEnabled || draggingInfo == nil ||
+        ![draggingInfo respondsToSelector:@selector(draggingPasteboard)])
+        return 0;
+
+    NSPasteboard *pasteboard =
+        [(id<NSColorWellDraggingInfo>)draggingInfo draggingPasteboard];
+    NSString *type = [pasteboard
+        availableTypeFromArray:@[NSColorWellPasteboardType()]];
+    if (type == nil)
+        return 0;
+
+    unsigned long long sourceMask = NSColorWellDragOperationGeneric;
+    if ([draggingInfo respondsToSelector:
+            @selector(draggingSourceOperationMask)])
+        sourceMask =
+            [(id<NSColorWellDraggingInfo>)draggingInfo
+                draggingSourceOperationMask];
+    return sourceMask & NSColorWellDragOperationGeneric;
+}
+
+- (BOOL)performDragOperation:(id)draggingInfo
+{
+    if (!self.isEnabled || draggingInfo == nil ||
+        ![draggingInfo respondsToSelector:@selector(draggingPasteboard)])
+        return NO;
+
+    NSPasteboard *pasteboard =
+        [(id<NSColorWellDraggingInfo>)draggingInfo draggingPasteboard];
+    NSString *type = [pasteboard
+        availableTypeFromArray:@[NSColorWellPasteboardType()]];
+    if (type == nil)
+        return NO;
+
+    id value = [pasteboard propertyListForType:type];
+    if (![value isKindOfClass:[NSColor class]])
+        return NO;
+
+    NSPoint point = NSZeroPoint;
+    if ([draggingInfo respondsToSelector:@selector(draggingLocation)])
+        point = [(id<NSColorWellDraggingInfo>)draggingInfo draggingLocation];
+    [self acceptColor:value atPoint:point];
+    return YES;
+}
+
 - (void)takeColorFrom:(id)sender
 {
     NSColor *color = nil;
@@ -223,9 +290,9 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
     return self;
 }
 
-- (void)_takeColorFromAndSendActionIfContinuous:(id)sender
+- (id)_takeColorFromAndSendActionIfContinuous:(id)sender
 {
-    (void)[self _takeColorFrom:sender andSendAction:(signed char)self.isContinuous];
+    return [self _takeColorFrom:sender andSendAction:(signed char)self.isContinuous];
 }
 
 - (id)_takeColorFromDoAction:(id)sender

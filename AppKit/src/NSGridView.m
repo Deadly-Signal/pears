@@ -344,6 +344,17 @@ static BOOL PearsGridCellBelongsToMerge(NSGridCell *cell, NSGridCell *head)
 {
     if (i < 0 || i >= self.numberOfRows) return;
     NSGridRow *row = _rows[(NSUInteger)i];
+    // A merged region cannot retain a hole when one of its tracks is removed.
+    // Clear the whole region first, then detach just the removed cells.
+    for (id item in row->_cells) {
+        if (![item isKindOfClass:[NSGridCell class]]) continue;
+        NSGridCell *cell = item;
+        NSGridCell *head = cell->_headOfMergedCell;
+        if (head != nil) {
+            NSRect bounds = [head _findMergeBounds];
+            [self _unmergeCellsInRect:bounds];
+        }
+    }
     for (NSGridCell *cell in row->_cells) if ([cell isKindOfClass:[NSGridCell class]] && cell.contentView) {
         [_cellTable removeObjectForKey:cell.contentView];
         [cell.contentView removeFromSuperview];
@@ -352,6 +363,14 @@ static BOOL PearsGridCellBelongsToMerge(NSGridCell *cell, NSGridCell *head)
         if ([cell isKindOfClass:[NSGridCell class]]) [cell _removedFromGridView];
     [_rows removeObjectAtIndex:(NSUInteger)i];
     for (NSGridColumn *col in _columns) if (i < (long long)col->_cells.count) [col->_cells removeObjectAtIndex:(NSUInteger)i];
+    for (long long r = i; r < self.numberOfRows; r++) {
+        NSGridRow *shifted = _rows[(NSUInteger)r];
+        shifted->_yPlacement = r;
+        for (long long c = 0; c < self.numberOfColumns; c++) {
+            NSGridCell *cell = [shifted cellAtIndex:c];
+            if ([cell isKindOfClass:[NSGridCell class]]) cell->_yPlacement = r;
+        }
+    }
     _currentConstraintGeneration++;
     [self _layoutGrid];
 }
@@ -359,6 +378,15 @@ static BOOL PearsGridCellBelongsToMerge(NSGridCell *cell, NSGridCell *head)
 {
     if (i < 0 || i >= self.numberOfColumns) return;
     NSGridColumn *column = _columns[(NSUInteger)i];
+    for (id item in column->_cells) {
+        if (![item isKindOfClass:[NSGridCell class]]) continue;
+        NSGridCell *cell = item;
+        NSGridCell *head = cell->_headOfMergedCell;
+        if (head != nil) {
+            NSRect bounds = [head _findMergeBounds];
+            [self _unmergeCellsInRect:bounds];
+        }
+    }
     for (NSGridCell *cell in column->_cells) if ([cell isKindOfClass:[NSGridCell class]] && cell.contentView) {
         [_cellTable removeObjectForKey:cell.contentView];
         [cell.contentView removeFromSuperview];
@@ -366,7 +394,16 @@ static BOOL PearsGridCellBelongsToMerge(NSGridCell *cell, NSGridCell *head)
     for (id cell in column->_cells)
         if ([cell isKindOfClass:[NSGridCell class]]) [cell _removedFromGridView];
     [_columns removeObjectAtIndex:(NSUInteger)i];
-    for (NSGridRow *row in _rows) if (i < (long long)row->_cells.count) [row->_cells removeObjectAtIndex:(NSUInteger)i];
+    for (long long r = 0; r < self.numberOfRows; r++) {
+        NSGridRow *row = _rows[(NSUInteger)r];
+        if (i < (long long)row->_cells.count) [row->_cells removeObjectAtIndex:(NSUInteger)i];
+        for (long long c = i; c < self.numberOfColumns; c++) {
+            NSGridCell *cell = [row cellAtIndex:c];
+            if ([cell isKindOfClass:[NSGridCell class]]) cell->_xPlacement = c;
+        }
+    }
+    for (long long c = i; c < self.numberOfColumns; c++)
+        ((NSGridColumn *)_columns[(NSUInteger)c])->_xPlacement = c;
     _currentConstraintGeneration++;
     [self _layoutGrid];
 }

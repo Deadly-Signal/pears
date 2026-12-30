@@ -21,6 +21,22 @@ int main(void)
     [grid removeRowAtIndex:1];
     assert(grid.numberOfRows == 2 && [grid cellForView:view] == nil);
 
+    NSGridView *shifting = [NSGridView gridViewWithNumberOfColumns:2 rows:2];
+    NSGridCell *shiftedRowCell = [shifting cellAtColumnIndex:1 rowIndex:1];
+    [shifting insertRowAtIndex:0 withViews:@[]];
+    assert(shiftedRowCell.yPlacement == 2);
+    NSGridRow *lastRow = [shifting rowAtIndex:2];
+    [shifting removeRowAtIndex:0];
+    assert([shifting indexOfRow:lastRow] == 1);
+    assert(shiftedRowCell.yPlacement == 1);
+    NSGridCell *shiftedColumnCell = [shifting cellAtColumnIndex:1 rowIndex:1];
+    [shifting insertColumnAtIndex:0 withViews:@[]];
+    assert(shiftedColumnCell.xPlacement == 2);
+    NSGridColumn *lastColumn = [shifting columnAtIndex:2];
+    [shifting removeColumnAtIndex:0];
+    assert([shifting indexOfColumn:lastColumn] == 1);
+    assert(shiftedColumnCell.xPlacement == 1);
+
     NSView *wide = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 7, 20)];
     NSView *automatic = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 8, 10)];
     NSGridView *sized = [NSGridView gridViewWithViews:@[@[wide, automatic]]];
@@ -95,5 +111,18 @@ int main(void)
     [merged removeRowAtIndex:0];
     assert([below _findMergeBounds].size.width == 1 &&
            [below _findMergeBounds].size.height == 1);
+
+    NSView *survivingMergedView = [[NSView alloc] initWithFrame:NSZeroRect];
+    NSGridView *removeMerged = [NSGridView gridViewWithViews:@[
+        @[survivingMergedView, [[NSView alloc] initWithFrame:NSZeroRect]],
+        @[[[NSView alloc] initWithFrame:NSZeroRect],
+          [[NSView alloc] initWithFrame:NSZeroRect]]
+    ]];
+    [removeMerged mergeCellsInHorizontalRange:NSMakeRange(0, 2)
+                                verticalRange:NSMakeRange(0, 2)];
+    [removeMerged removeColumnAtIndex:1];
+    assert(removeMerged.numberOfColumns == 1);
+    assert(![[removeMerged cellAtColumnIndex:0 rowIndex:0] _isMerged]);
+    assert([removeMerged cellAtColumnIndex:0 rowIndex:1].contentView != nil);
     return 0;
 }

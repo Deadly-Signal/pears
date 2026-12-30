@@ -55,7 +55,88 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
         value = minimum;
     if (isfinite(maximum) && value > maximum)
         value = maximum;
+    if ([PearsSliderStorage(self, NO)[@"allowsTickMarkValuesOnly"] boolValue])
+        value = [self closestTickMarkValueToValue:value];
     PearsSliderStorage(self, YES)[@"value"] = @(value);
+}
+
+- (long long)numberOfTickMarks
+{
+    id count = PearsSliderStorage(self, NO)[@"numberOfTickMarks"];
+    return count == nil ? 0 : [count longLongValue];
+}
+
+- (void)setNumberOfTickMarks:(long long)count
+{
+    if (count < 0)
+        count = 0;
+    PearsSliderStorage(self, YES)[@"numberOfTickMarks"] = @(count);
+    if (self.allowsTickMarkValuesOnly)
+        self.value = self.value;
+}
+
+- (unsigned long long)tickMarkPosition
+{
+    return [PearsSliderStorage(self, NO)[@"tickMarkPosition"] unsignedLongLongValue];
+}
+
+- (void)setTickMarkPosition:(unsigned long long)position
+{
+    PearsSliderStorage(self, YES)[@"tickMarkPosition"] = @(position);
+}
+
+- (BOOL)allowsTickMarkValuesOnly
+{
+    return [PearsSliderStorage(self, NO)[@"allowsTickMarkValuesOnly"] boolValue];
+}
+
+- (void)setAllowsTickMarkValuesOnly:(BOOL)only
+{
+    PearsSliderStorage(self, YES)[@"allowsTickMarkValuesOnly"] = @(only);
+    if (only)
+        self.value = self.value;
+}
+
+- (double)normalizedTickMarkValueAtIndex:(long long)index
+{
+    long long count = self.numberOfTickMarks;
+    if (index < 0 || index >= count)
+        return NAN;
+    if (count <= 1)
+        return 0.0;
+    return (double)index / (double)(count - 1);
+}
+
+- (double)tickMarkValueAtIndex:(long long)index
+{
+    double normalized = [self normalizedTickMarkValueAtIndex:index];
+    if (!isfinite(normalized))
+        return NAN;
+    double minimum = self.minimumValue;
+    double maximum = self.maximumValue;
+    if (!isfinite(minimum) || !isfinite(maximum))
+        return NAN;
+    return minimum + normalized * (maximum - minimum);
+}
+
+- (double)closestTickMarkValueToValue:(double)value
+{
+    long long count = self.numberOfTickMarks;
+    if (count <= 0 || !isfinite(value))
+        return value;
+    double closest = [self tickMarkValueAtIndex:0];
+    if (!isfinite(closest))
+        return value;
+    double distance = fabs(value - closest);
+    for (long long index = 1; index < count; index++) {
+        double candidate = [self tickMarkValueAtIndex:index];
+        double candidateDistance = fabs(value - candidate);
+        if (candidateDistance < distance) {
+            closest = candidate;
+            distance = candidateDistance;
+        }
+    }
+    return closest;
 }
 
 - (double)minimumValue

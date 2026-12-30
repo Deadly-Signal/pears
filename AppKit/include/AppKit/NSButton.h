@@ -4,6 +4,7 @@
 #import <AppKit/NSControl.h>
 
 @class NSImage;
+@class NSAttributedString;
 @class NSSymbolContentTransition;
 @class NSSymbolEffectOptions;
 
@@ -75,8 +76,11 @@ enum {
 - (instancetype)initWithFrame:(NSRect)frame;
 @property (nonatomic, copy) NSString *title;
 @property (nonatomic, copy) NSString *alternateTitle;
+@property (nonatomic, copy) NSAttributedString *attributedTitle;
+@property (nonatomic, copy) NSAttributedString *attributedAlternateTitle;
 @property (nonatomic) NSInteger state;
 @property (nonatomic, getter=isBordered) BOOL bordered;
+@property (nonatomic, getter=isTransparent) BOOL transparent;
 @property (nonatomic) NSBezelStyle bezelStyle;
 @property (nonatomic, strong) NSImage *image;
 @property (nonatomic, strong) NSImage *alternateImage;

@@ -4,7 +4,34 @@
 #import <AppKit/NSColorPanel.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSImage.h>
+#import <AppKit/NSPasteboard.h>
 #import "../src/NSColorWellPrivate.h"
+
+@interface NSColorWellDropPasteboardProbe : NSPasteboard
+@property (nonatomic, copy) NSString *availableType;
+@property (nonatomic, strong) id droppedValue;
+- (NSString *)availableTypeFromArray:(NSArray *)types;
+- (id)propertyListForType:(NSString *)type;
+@end
+
+@implementation NSColorWellDropPasteboardProbe
+- (NSString *)availableTypeFromArray:(NSArray *)types
+{
+    return [types containsObject:self.availableType] ? self.availableType : nil;
+}
+- (id)propertyListForType:(NSString *)type
+{
+    return [type isEqualToString:self.availableType] ? self.droppedValue : nil;
+}
+@end
+
+@interface NSColorWellDropInfoProbe : NSObject
+@property (nonatomic, strong) NSPasteboard *draggingPasteboard;
+@property (nonatomic) NSPoint draggingLocation;
+@property (nonatomic) unsigned long long draggingSourceOperationMask;
+@end
+@implementation NSColorWellDropInfoProbe
+@end
 
 @interface NSColorWellActionProbe : NSObject {
 @public
@@ -85,9 +112,43 @@ int main(void)
     if (well.color.blueComponent != takenColor.blueComponent ||
         probe->actionCount != 3)
         return 22;
-    [well _takeColorFromAndSendActionIfContinuous:takenColor];
-    if (probe->actionCount != 3)
+    if ([well _takeColorFromAndSendActionIfContinuous:takenColor] != well ||
+        probe->actionCount != 3)
         return 23;
+    NSColor *explicitActionColor =
+        [NSColor colorWithCalibratedRed:0.65 green:0.25 blue:0.45 alpha:1.0];
+    if ([well _takeColorFromDoAction:explicitActionColor] != well ||
+        probe->actionCount != 4 ||
+        well.color.redComponent != explicitActionColor.redComponent)
+        return 27;
+    if ([well _takeColorFromDoAction:@"not a color"] != nil ||
+        probe->actionCount != 4)
+        return 28;
+
+    NSColorWellDropPasteboardProbe *dropPasteboard =
+        [[NSColorWellDropPasteboardProbe alloc] init];
+    dropPasteboard.availableType = @"NSColor";
+    NSColor *droppedColor =
+        [NSColor colorWithCalibratedRed:0.9 green:0.25 blue:0.4 alpha:1.0];
+    dropPasteboard.droppedValue = droppedColor;
+    NSColorWellDropInfoProbe *dropInfo =
+        [[NSColorWellDropInfoProbe alloc] init];
+    dropInfo.draggingPasteboard = dropPasteboard;
+    dropInfo.draggingLocation = NSMakePoint(9, 11);
+    dropInfo.draggingSourceOperationMask = 4 | 1;
+    if ([well draggingEntered:dropInfo] != 4 ||
+        ![well performDragOperation:dropInfo] ||
+        well.color.redComponent != droppedColor.redComponent ||
+        probe->actionCount != 4)
+        return 24;
+    dropPasteboard.availableType = @"public.text";
+    if ([well draggingEntered:dropInfo] != 0 ||
+        [well performDragOperation:dropInfo])
+        return 25;
+    dropPasteboard.availableType = @"NSColor";
+    dropPasteboard.droppedValue = @"not a color";
+    if ([well performDragOperation:dropInfo])
+        return 26;
 
     long long originalMask = panel.colorMask;
     (void)[panel setColorMask:(1LL << NSColorPanelModeCMYK) |

@@ -27,9 +27,13 @@ enum { NSPopoverShownFlag = 1u << 4, NSPopoverAnimatesFlag = 1u << 0 };
 - (NSViewController *)contentViewController { return _contentViewController; }
 - (void)setContentViewController:(NSViewController *)controller
 {
+    if (_contentViewController == controller)
+        return;
+
     _contentViewController = controller;
-    if (controller != nil && controller.viewIfLoaded != nil)
+    if (controller != nil && controller.viewIfLoaded != nil) {
         _contentSize = controller.view.frame.size;
+    }
 }
 - (NSPopoverBehavior)behavior { return (NSPopoverBehavior)_behavior; }
 - (void)setBehavior:(NSPopoverBehavior)value { _behavior = (long long)value; }
@@ -40,7 +44,13 @@ enum { NSPopoverShownFlag = 1u << 4, NSPopoverAnimatesFlag = 1u << 0 };
     else _flags &= ~NSPopoverAnimatesFlag;
 }
 - (NSSize)contentSize { return _contentSize; }
-- (void)setContentSize:(NSSize)value { _contentSize = value; }
+- (void)setContentSize:(NSSize)value
+{
+    _contentSize = value;
+    NSView *contentView = _contentViewController.viewIfLoaded;
+    if (contentView != nil)
+        [contentView setFrameSize:value];
+}
 - (NSRect)positioningRect { return _positioningRect; }
 - (void)setPositioningRect:(NSRect)value { _positioningRect = value; }
 - (NSPopoverAnchorEdge)anchorEdge { return _preferredEdge; }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSActionCell.h>
+#import <AppKit/NSControl.h>
 
 @implementation NSActionCell
 - (id)target { return _target; }
@@ -11,6 +12,7 @@
 - (id)controlView { return _actionControlView; }
 - (void)setControlView:(id)view
 {
-    _actionControlView = view;
+    // Tahoe accepts only controls here; a non-control clears the association.
+    _actionControlView = [view isKindOfClass:[NSControl class]] ? view : nil;
 }
 @end

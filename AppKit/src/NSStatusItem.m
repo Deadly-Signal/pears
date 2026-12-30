@@ -16,6 +16,9 @@
 static char PearsStatusItemTitleKey;
 static char PearsStatusItemEnabledKey;
 static char PearsStatusItemActionKey;
+static char PearsStatusItemDoubleActionKey;
+static char PearsStatusItemImageKey;
+static char PearsStatusItemAlternateImageKey;
 static NSMapTable *PearsStatusItemTargets;
 
 @interface NSStatusBar (PearsStatusItemChange)
@@ -80,6 +83,40 @@ static NSMapTable *PearsStatusItemTargetMap(void)
         ((void (*)(id, SEL, id))objc_msgSend)(button, selector, title ?: @"");
     [_fStatusBar pearsStatusItemDidChange:self];
 }
+- (NSImage *)image
+{
+    return objc_getAssociatedObject(self, &PearsStatusItemImageKey);
+}
+- (void)setImage:(NSImage *)image
+{
+    objc_setAssociatedObject(self, &PearsStatusItemImageKey, image,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    id button = _fView;
+    SEL selector = @selector(setImage:);
+    if ([button respondsToSelector:selector])
+        ((void (*)(id, SEL, id))objc_msgSend)(button, selector, image);
+    [_fStatusBar pearsStatusItemDidChange:self];
+}
+- (NSImage *)alternateImage
+{
+    return objc_getAssociatedObject(self, &PearsStatusItemAlternateImageKey);
+}
+- (void)setAlternateImage:(NSImage *)image
+{
+    objc_setAssociatedObject(self, &PearsStatusItemAlternateImageKey, image,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    id button = _fView;
+    SEL selector = @selector(setAlternateImage:);
+    if ([button respondsToSelector:selector])
+        ((void (*)(id, SEL, id))objc_msgSend)(button, selector, image);
+    [_fStatusBar pearsStatusItemDidChange:self];
+}
+- (signed char)highlightMode { return _flags.highlightMode; }
+- (void)setHighlightMode:(signed char)value
+{
+    _flags.highlightMode = value != 0;
+    [_fStatusBar pearsStatusItemDidChange:self];
+}
 - (signed char)isEnabled
 {
     id value = objc_getAssociatedObject(self, &PearsStatusItemEnabledKey);
@@ -128,6 +165,21 @@ static NSMapTable *PearsStatusItemTargetMap(void)
     if ([button isKindOfClass:[NSStatusBarButton class]])
         return;
     SEL selector = @selector(setAction:);
+    if ([button respondsToSelector:selector])
+        ((void (*)(id, SEL, SEL))objc_msgSend)(button, selector, value);
+}
+- (SEL)doubleAction
+{
+    return (SEL)[objc_getAssociatedObject(self, &PearsStatusItemDoubleActionKey)
+        pointerValue];
+}
+- (void)setDoubleAction:(SEL)value
+{
+    NSValue *wrapped = value == NULL ? nil : [NSValue valueWithPointer:value];
+    objc_setAssociatedObject(self, &PearsStatusItemDoubleActionKey, wrapped,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    id button = _fView;
+    SEL selector = @selector(setDoubleAction:);
     if ([button respondsToSelector:selector])
         ((void (*)(id, SEL, SEL))objc_msgSend)(button, selector, value);
 }
@@ -180,6 +232,8 @@ static NSMapTable *PearsStatusItemTargetMap(void)
     if (button != nil) {
         [button pearsBindStatusItem:self];
         button.title = self.title ?: @"";
+        button.image = self.image;
+        button.alternateImage = self.alternateImage;
         button.appearsDisabled = !self.isEnabled;
         button.hidden = !_flags.visible;
     }

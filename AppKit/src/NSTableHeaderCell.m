@@ -64,12 +64,26 @@ static char PearsHeaderHighlightKey;
     return textRect;
 }
 
+- (signed char)_useRTL
+{
+    return [self userInterfaceLayoutDirection] == 1;
+}
+
 - (struct CGRect)sortIndicatorRectForBounds:(struct CGRect)bounds
 {
-    double side = bounds.size.height < 8.0 ? bounds.size.height : 8.0;
-    return (struct CGRect){{bounds.origin.x + bounds.size.width - side,
-                            bounds.origin.y + (bounds.size.height - side) / 2.0},
-                           {side, side}};
+    // Tahoe uses the text field cell's sort-direction flag for RTL placement
+    // and vertically centers a square indicator, rounding its origin up.
+    double side = bounds.size.height;
+    if (side < 0.0)
+        side = 0.0;
+    BOOL rightToLeft = [self _useRTL] != 0;
+    double x = rightToLeft ? bounds.origin.x
+                           : bounds.origin.x + bounds.size.width - side;
+    double y = bounds.origin.y + (bounds.size.height - side) / 2.0;
+    double integralY = (double)(long long)y;
+    if (integralY < y)
+        integralY += 1.0;
+    return (struct CGRect){{x, integralY}, {side, side}};
 }
 
 - (void)drawSortIndicatorWithFrame:(struct CGRect)frame

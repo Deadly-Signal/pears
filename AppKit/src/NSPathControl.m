@@ -584,6 +584,17 @@ static void NSPathUpdateHoveredItem(NSPathControl *control, NSUInteger index)
     }
     NSArray *items = [validatedItems copy];
     NSSetPathValue(self, @"pathItems", items);
+    NSPathControlItem *clicked = NSPathValue(self, @"clickedPathItem");
+    if (clicked != nil && [items indexOfObjectIdenticalTo:clicked] == NSNotFound) {
+        NSSetPathValue(self, @"clickedPathItem", nil);
+        NSSetPathValue(self, @"clickedPathComponentCell", nil);
+    }
+    NSPathControlItem *pressed = NSPathValue(self, @"pressedPathItem");
+    if (pressed != nil && [items indexOfObjectIdenticalTo:pressed] == NSNotFound) {
+        NSSetPathValue(self, @"pressedPathItem", nil);
+        NSSetPathValue(self, @"pressedPathClickCount", nil);
+        NSSetPathValue(self, @"pressedPathInside", nil);
+    }
     NSPathControlItem *selected = NSPathValue(self, @"selectedPathItem");
     if (selected != nil && [items indexOfObjectIdenticalTo:selected] == NSNotFound)
         NSSetPathValue(self, @"selectedPathItem", nil);
@@ -792,6 +803,14 @@ static void NSPathUpdateHoveredItem(NSPathControl *control, NSUInteger index)
 {
     return local ? _draggingSourceOperationMaskForLocal :
                    _draggingSourceOperationMaskForNonLocal;
+}
+
+- (void)setDraggingSourceOperationMask:(unsigned long long)mask forLocal:(BOOL)local
+{
+    if (local)
+        _draggingSourceOperationMaskForLocal = mask;
+    else
+        _draggingSourceOperationMaskForNonLocal = mask;
 }
 
 - (unsigned long long)draggingEntered:(id)draggingInfo

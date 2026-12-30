@@ -161,7 +161,31 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
 
 - (void)setMarkers:(NSArray *)markers
 {
-    _markers = (NSMutableArray *)([markers copy] ?: @[]);
+    _markers = [markers mutableCopy] ?: [[NSMutableArray alloc] init];
+    [self setNeedsDisplay:YES];
+}
+
+- (void)addMarker:(id)marker
+{
+    if (marker == nil)
+        return;
+    if (_markers == nil)
+        _markers = [[NSMutableArray alloc] init];
+    if ([_markers indexOfObjectIdenticalTo:marker] != NSNotFound)
+        return;
+    [_markers addObject:marker];
+    [self setNeedsDisplay:YES];
+}
+
+- (void)removeMarker:(id)marker
+{
+    if (marker == nil || _markers == nil)
+        return;
+    NSUInteger index = [_markers indexOfObjectIdenticalTo:marker];
+    if (index == NSNotFound)
+        return;
+    [_markers removeObjectAtIndex:index];
+    [self setNeedsDisplay:YES];
 }
 
 - (NSView *)accessoryView

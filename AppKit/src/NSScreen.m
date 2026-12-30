@@ -6,6 +6,7 @@
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
+#import <math.h>
 #include "window/ws_window_backend.h"
 #include <ws_client.h>
 #include <objc/runtime.h>
@@ -98,6 +99,38 @@ static BOOL PearsReadScreenFrame(NSInteger screenNumber, NSRect *frame)
     rect.size.width /= scale;
     rect.size.height /= scale;
     return rect;
+}
+
+- (NSRect)backingAlignedRect:(NSRect)rect options:(NSUInteger)options
+{
+    double scale = self.backingScaleFactor;
+    if (!isfinite(scale) || scale <= 0.0)
+        return rect;
+
+    double minX = rect.origin.x * scale;
+    double minY = rect.origin.y * scale;
+    double maxX = (rect.origin.x + rect.size.width) * scale;
+    double maxY = (rect.origin.y + rect.size.height) * scale;
+    /* NSAlignmentOptions uses paired min/max bits for each axis:
+       inward rounds min up/max down; outward rounds min down/max up. */
+    const NSUInteger minXInward = 1UL << 0;
+    const NSUInteger minYInward = 1UL << 1;
+    const NSUInteger maxXInward = 1UL << 2;
+    const NSUInteger maxYInward = 1UL << 3;
+    const NSUInteger minXOutward = 1UL << 4;
+    const NSUInteger minYOutward = 1UL << 5;
+    const NSUInteger maxXOutward = 1UL << 6;
+    const NSUInteger maxYOutward = 1UL << 7;
+    minX = options & minXInward ? ceil(minX) :
+        (options & minXOutward ? floor(minX) : nearbyint(minX));
+    minY = options & minYInward ? ceil(minY) :
+        (options & minYOutward ? floor(minY) : nearbyint(minY));
+    maxX = options & maxXInward ? floor(maxX) :
+        (options & maxXOutward ? ceil(maxX) : nearbyint(maxX));
+    maxY = options & maxYInward ? floor(maxY) :
+        (options & maxYOutward ? ceil(maxY) : nearbyint(maxY));
+    return NSMakeRect(minX / scale, minY / scale,
+                      (maxX - minX) / scale, (maxY - minY) / scale);
 }
 
 - (NSColorSpace *)colorSpace

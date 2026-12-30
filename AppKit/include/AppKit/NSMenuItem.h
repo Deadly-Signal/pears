@@ -4,6 +4,8 @@
 #import <AppKit/NSMenu.h>
 #import <Foundation/NSGeometry.h>
 
+@class NSAttributedString;
+
 // Preserve Tahoe's 160-byte instance size, field order, and weak-reference
 // slots while implementing the basic desktop menu item state.
 @interface NSMenuItem : NSObject {
@@ -64,6 +66,7 @@
                         action:(SEL)action
                  keyEquivalent:(NSString *)keyEquivalent;
 @property (nonatomic, copy) NSString *title;
+@property (nonatomic, copy) NSAttributedString *attributedTitle;
 @property (nonatomic, copy) NSString *keyEquivalent;
 @property (nonatomic) unsigned long long keyEquivalentModifierMask;
 @property (nonatomic) signed char allowsKeyEquivalentWhenHidden;

@@ -2,6 +2,7 @@
 #import <AppKit/NSScrollView.h>
 #import <AppKit/NSClipView.h>
 #import <AppKit/NSColor.h>
+#import <AppKit/NSScroller.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSNotification.h>
 #import <objc/runtime.h>
@@ -56,6 +57,17 @@ int main(void)
         scrollView.contentView.frame.size.width != 227.0 ||
         scrollView.contentView.frame.size.height != 147.0)
         return 2;
+    NSScroller *customVertical = [[NSScroller alloc] initWithFrame:NSZeroRect];
+    scrollView.verticalScroller = customVertical;
+    if (scrollView.verticalScroller != customVertical ||
+        !scrollView.hasVerticalScroller || customVertical.isHorizontal ||
+        customVertical.superview != scrollView || customVertical.isHidden)
+        return 13;
+    scrollView.verticalScroller = nil;
+    if (scrollView.verticalScroller != nil || scrollView.hasVerticalScroller ||
+        customVertical.superview != nil)
+        return 14;
+    scrollView.hasVerticalScroller = YES;
     NSView *smallDocument = [[NSView alloc]
         initWithFrame:NSMakeRect(0, 0, 80, 60)];
     scrollView.documentView = smallDocument;

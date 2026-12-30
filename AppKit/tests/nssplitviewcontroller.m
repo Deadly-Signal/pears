@@ -44,6 +44,29 @@ int main(void)
             ((NSSplitViewItem *)controller.splitViewItems[0]).viewController)
         return 4;
 
+    NSSplitViewItem *emptyItem = [[NSSplitViewItem alloc] init];
+    NSViewController *thirdChild = [[NSViewController alloc] init];
+    NSSplitViewItem *third = [NSSplitViewItem
+        splitViewItemWithViewController:thirdChild];
+    [controller insertSplitViewItem:emptyItem atIndex:0];
+    [controller insertSplitViewItem:third atIndex:1];
+    if (splitView.arrangedSubviews.count != 2 ||
+        splitView.arrangedSubviews[0] != firstChild.view ||
+        splitView.arrangedSubviews[1] != thirdChild.view)
+        return 8;
+    NSSplitViewItem *duplicateControllerItem = [[NSSplitViewItem alloc] init];
+    duplicateControllerItem.viewController = firstChild;
+    [controller addSplitViewItem:duplicateControllerItem];
+    if (controller.splitViewItems.count != 3 ||
+        splitView.arrangedSubviews.count != 2 ||
+        controller.childViewControllers.count != 2)
+        return 9;
+    [controller removeSplitViewItem:emptyItem];
+    [controller removeSplitViewItem:third];
+    if (controller.childViewControllers.count != 1 ||
+        splitView.arrangedSubviews.count != 1)
+        return 10;
+
     NSSplitViewItem *remaining = controller.splitViewItems[0];
     remaining.minimumThickness = 75.0;
     remaining.maximumThickness = 240.0;

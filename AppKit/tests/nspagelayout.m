@@ -3,6 +3,17 @@
 #import <Foundation/NSObject.h>
 #import <assert.h>
 
+@interface PageLayoutCopyableInfo : NSObject <NSCopying>
+@end
+
+@implementation PageLayoutCopyableInfo
+- (id)copyWithZone:(NSZone *)zone
+{
+    (void)zone;
+    return [[PageLayoutCopyableInfo alloc] init];
+}
+@end
+
 int main(void)
 {
     NSPageLayout *layout = [NSPageLayout pageLayout];
@@ -29,5 +40,18 @@ int main(void)
     [layout removeAccessoryController:controller];
     assert(layout.accessoryControllers.count == 0);
     [layout removeAccessoryController:controller];
+
+    PageLayoutCopyableInfo *copyableInfo = [[PageLayoutCopyableInfo alloc] init];
+    [layout runModalUsingPrintInfo:(id)copyableInfo];
+    id presentedInfo = layout.printInfo;
+    assert(presentedInfo != (id)copyableInfo);
+    assert([presentedInfo isKindOfClass:[PageLayoutCopyableInfo class]]);
+    [layout writePrintInfo];
+    assert(layout.printInfo != presentedInfo);
+    assert([(id)layout.printInfo isKindOfClass:[PageLayoutCopyableInfo class]]);
+
+    [layout readPrintInfo];
+    assert(layout.printInfo != nil);
+    assert(layout.printInfo != (id)copyableInfo);
     return 0;
 }

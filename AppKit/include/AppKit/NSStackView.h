@@ -88,4 +88,11 @@ enum {
 - (void)setViews:(NSArray<NSView *> *)views inGravity:(NSStackViewGravity)gravity;
 - (void)removeArrangedSubview:(NSView *)subview;
 - (void)removeView:(NSView *)view;
+- (float)huggingPriorityForOrientation:(NSUserInterfaceLayoutOrientation)orientation;
+- (void)setHuggingPriority:(float)priority
+            forOrientation:(NSUserInterfaceLayoutOrientation)orientation;
+- (float)clippingResistancePriorityForOrientation:
+    (NSUserInterfaceLayoutOrientation)orientation;
+- (void)setClippingResistancePriority:(float)priority
+                       forOrientation:(NSUserInterfaceLayoutOrientation)orientation;
 @end

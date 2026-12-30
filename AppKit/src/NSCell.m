@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSCell.h>
+#import <AppKit/NSControl.h>
 
 @implementation NSCell
 
@@ -31,10 +32,36 @@
 - (void)setEditable:(BOOL)value { _cFlags.editable = value != NO; }
 - (BOOL)isSelectable { return _cFlags.selectable; }
 - (void)setSelectable:(BOOL)value { _cFlags.selectable = value != NO; }
+- (long long)state
+{
+    if (_cFlags.inMixedState) return -1;
+    return _cFlags.state ? 1 : 0;
+}
+- (void)setState:(long long)value
+{
+    _cFlags.inMixedState = value == -1;
+    _cFlags.state = value != 0;
+}
+- (BOOL)isHighlighted { return _cFlags.highlighted; }
+- (void)setHighlighted:(BOOL)value { _cFlags.highlighted = value != NO; }
+- (NSControl *)controlView { return _controlView; }
+- (void)setControlView:(NSControl *)controlView
+{
+    _controlView = [controlView isKindOfClass:[NSControl class]] ? controlView : nil;
+}
 - (NSFont *)font { return _font; }
 - (void)setFont:(NSFont *)font { _font = font; }
 - (long long)alignment { return _cFlags.alignment; }
 - (void)setAlignment:(long long)value { _cFlags.alignment = (unsigned int)value & 7; }
+- (long long)userInterfaceLayoutDirection
+{
+    return _cFlags.layoutDirectionRTL ? 1 : 0;
+}
+- (void)setUserInterfaceLayoutDirection:(long long)direction
+{
+    // Tahoe only treats NSUserInterfaceLayoutDirectionRightToLeft (1) as RTL.
+    _cFlags.layoutDirectionRTL = direction == 1;
+}
 - (BOOL)isBezeled { return _cFlags.bezeled; }
 - (void)setBezeled:(BOOL)value { _cFlags.bezeled = value != NO; }
 - (BOOL)isBordered { return _cFlags.bordered; }

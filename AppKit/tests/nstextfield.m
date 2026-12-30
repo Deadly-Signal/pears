@@ -109,13 +109,20 @@ int main(void)
     field.textAlignment = 2;
     field.lineBreakStrategy = 3;
     field.maximumNumberOfLines = 3;
+    field.bezelStyle = 2;
+    field.controlSize = 1;
     if (![field.placeholderString isEqualToString:@"email"] ||
         ![field.placeholderAttributedString.string isEqualToString:@"email"] ||
         !field.isEditable ||
         field.isSelectable || field.isBordered || field.drawsBackground ||
         field.textAlignment != 2 || field.lineBreakStrategy != 3 ||
-        field.maximumNumberOfLines != 3)
+        field.maximumNumberOfLines != 3 || field.bezelStyle != 2 ||
+        field.controlSize != 1)
         return 2;
+    field.bezelStyle = 11;
+    field.controlSize = 2;
+    if (field.bezelStyle != 11 || field.controlSize != 2)
+        return 31;
     field.maximumNumberOfLines = -1;
     if (field.maximumNumberOfLines != 0)
         return 3;

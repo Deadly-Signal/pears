@@ -9,6 +9,10 @@ int main(void)
     if (rgb == nil || rgb.colorSpaceModel != NSColorSpaceModelRGB ||
         rgb.numberOfColorComponents != 3 || rgb.CGColorSpace == NULL)
         return 1;
+    NSString *localizedName = rgb.localizedName;
+    if (localizedName == nil || localizedName.length == 0 ||
+        ![localizedName isEqualToString:rgb.localizedName])
+        return 9;
     NSColorSpace *copy = [NSColorSpace colorSpaceForCGColorSpace:rgb.CGColorSpace];
     if (![rgb isEqual:copy] || [NSColorSpace availableColorSpacesWithModel:
                                 NSColorSpaceModelRGB].count == 0)
@@ -65,5 +69,24 @@ int main(void)
     NSColorSpace *p3 = [NSColorSpace DCIP3ColorSpace];
     if (adobe == nil || p3 == nil || [adobe isEqual:p3])
         return 6;
+    NSColorSpace *extendedGray =
+        [NSColorSpace extendedGenericGamma22GrayColorSpace];
+    NSArray *graySpaces =
+        [NSColorSpace availableColorSpacesWithModel:NSColorSpaceModelGray];
+    if (extendedGray == nil ||
+        extendedGray.colorSpaceModel != NSColorSpaceModelGray ||
+        ![graySpaces containsObject:extendedGray])
+        return 11;
+    for (NSColorSpace *space in graySpaces)
+        if (space.colorSpaceModel != NSColorSpaceModelGray)
+            return 12;
+    NSArray *allSpaces =
+        [NSColorSpace availableColorSpacesWithModel:NSColorSpaceModelUnknown];
+    if (![allSpaces containsObject:extendedGray] ||
+        [NSColorSpace availableColorSpacesWithModel:NSColorSpaceModelLAB].count != 0)
+        return 13;
+    if (profileSpace.localizedName == nil ||
+        profileSpace.localizedName.length == 0)
+        return 10;
     return 0;
 }

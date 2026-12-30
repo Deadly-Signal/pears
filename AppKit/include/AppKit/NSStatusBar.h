@@ -11,7 +11,8 @@
 @class NSPointerArray;
 
 // Public system status-bar surface. The current renderer is a single-screen,
-// app-owned window whose buttons use the normal NSWindow event path.
+// app-owned window whose buttons use the normal NSWindow event path. A bar
+// strongly owns items returned by statusItemWithLength: until removal.
 @interface NSStatusBar : NSObject {
 @private
     NSPointerArray *_items;

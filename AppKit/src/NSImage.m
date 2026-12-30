@@ -509,8 +509,90 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
 
 - (BOOL)isValid
 {
-    return isfinite(_size.width) && isfinite(_size.height) &&
-           _size.width >= 0.0 && _size.height >= 0.0;
+    if (!isfinite(_size.width) || !isfinite(_size.height) ||
+        _size.width < 0.0 || _size.height < 0.0)
+        return NO;
+    id provider = (id)_reps;
+    if (provider == nil)
+        return YES;
+    if ([provider isKindOfClass:[NSArray class]]) {
+        for (id representation in (NSArray *)provider)
+            if ([representation isKindOfClass:[PearsCGImageRepresentation class]] &&
+                ((PearsCGImageRepresentation *)representation)->image != NULL)
+                return YES;
+        return NO;
+    }
+    return [provider isKindOfClass:[PearsCGImageRepresentation class]] &&
+        ((PearsCGImageRepresentation *)provider)->image != NULL;
+}
+
+- (NSArray *)representations
+{
+    id provider = (id)_reps;
+    if (provider == nil)
+        return @[];
+    if ([provider isKindOfClass:[NSArray class]])
+        return [provider copy];
+    return @[ provider ];
+}
+
+- (void)addRepresentation:(id)representation
+{
+    if (representation == nil)
+        return;
+
+    NSMutableArray *updated = [[NSMutableArray alloc] init];
+    for (id existing in self.representations)
+        [updated addObject:existing];
+    [updated addObject:representation];
+    _reps = (id<NSImageRepProvider>)[updated copy];
+}
+
+- (void)removeRepresentation:(id)representation
+{
+    if (representation == nil)
+        return;
+
+    NSMutableArray *updated = [[NSMutableArray alloc] init];
+    BOOL removed = NO;
+    for (id existing in self.representations) {
+        if (!removed && existing == representation) {
+            removed = YES;
+            continue;
+        }
+        [updated addObject:existing];
+    }
+    if (!removed)
+        return;
+    if (updated.count == 0)
+        _reps = nil;
+    else if (updated.count == 1)
+        _reps = (id<NSImageRepProvider>)updated[0];
+    else
+        _reps = (id<NSImageRepProvider>)[updated copy];
+}
+
+- (unsigned long long)cacheMode
+{
+    return _flags.cacheMode;
+}
+
+- (void)setCacheMode:(unsigned long long)mode
+{
+    // NSImageCacheMode is a two-bit ABI field: default, always, never.
+    if (mode > 2)
+        return;
+    _flags.cacheMode = (unsigned int)mode;
+}
+
+- (BOOL)isTemplate
+{
+    return _flags.isTemplate != 0;
+}
+
+- (void)setTemplate:(BOOL)isTemplate
+{
+    _flags.isTemplate = isTemplate ? 1U : 0U;
 }
 
 - (void)drawInRect:(NSRect)rect

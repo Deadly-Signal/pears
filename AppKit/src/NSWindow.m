@@ -995,7 +995,9 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 {
     if (!sheet || sheet_parent(sheet) != self)
         return;
-    [sheet orderOut:nil];
+    // Detach before calling out to orderOut:. Window subclasses and backend
+    // notifications may re-enter endSheet:, and completion handlers must see
+    // the completed relationship rather than a still-attached sheet.
     [mutable_sheets(self, NO) removeObjectIdenticalTo:sheet];
     objc_setAssociatedObject(sheet, &pearsNSWindowSheetParentKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -1003,6 +1005,7 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
         sheet, &pearsNSWindowSheetCompletionKey);
     objc_setAssociatedObject(sheet, &pearsNSWindowSheetCompletionKey, nil,
                              OBJC_ASSOCIATION_COPY_NONATOMIC);
+    [sheet orderOut:nil];
     if (completion)
         completion(returnCode);
 }

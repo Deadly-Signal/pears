@@ -69,13 +69,14 @@ typedef enum NSColorPanelModeValue {
 + (void)setPickerMode:(NSInteger)mode;
 + (void)setPickerMask:(unsigned long)mask;
 @property (nonatomic, copy) NSColor *color;
+// NSColorPanelModeNone is reported when colorMask has no enabled picker.
 @property (nonatomic) NSInteger mode;
 @property (nonatomic) BOOL showsAlpha;
 @property (nonatomic, getter=isContinuous) BOOL continuous;
 @property (nonatomic, readonly) double alpha;
 @property (nonatomic) id target;
 @property (nonatomic) SEL action;
-@property (nonatomic, retain) id accessoryView;
+@property (nonatomic, retain) NSView *accessoryView;
 @property (nonatomic, readonly) long long colorMask;
 @property (nonatomic) double maximumLinearExposure;
 - (id)setColorMask:(long long)mask;

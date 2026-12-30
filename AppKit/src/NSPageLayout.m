@@ -7,6 +7,17 @@ static char PearsPagePrintInfoKey;
 static char PearsPageAccessoryControllersKey;
 static char PearsPageAccessoryViewKey;
 
+static id PearsPageLayoutCopyPrintInfo(id info)
+{
+    if ([info respondsToSelector:@selector(copy)])
+        return [info copy];
+    return info;
+}
+
+@interface NSPageLayout ()
+- (void)_setOriginalPrintInfo:(NSPrintInfo *)info;
+@end
+
 @implementation NSPageLayout
 
 + (instancetype)pageLayout
@@ -35,13 +46,16 @@ static char PearsPageAccessoryViewKey;
 
 - (long long)runModalUsingPrintInfo:(NSPrintInfo *)info
 {
-    // Keep the caller's starting settings separate from the settings exposed
-    // to the page-setup UI. The UI is not implemented yet, so this invocation
-    // remains cancelled after preparing its state.
-    _originalPrintInfo = info;
-    _presentedPrintInfo = info;
+    [self _setOriginalPrintInfo:info];
+    [self readPrintInfo];
     // TODO: Present the page-layout dialog and return its actual modal response.
     return 0;
+}
+
+- (void)_setOriginalPrintInfo:(NSPrintInfo *)info
+{
+    _originalPrintInfo = info;
+    _presentedPrintInfo = nil;
 }
 
 - (long long)runModalWithPrintInfo:(NSPrintInfo *)info
@@ -100,6 +114,13 @@ static char PearsPageAccessoryViewKey;
     (void)contextInfo;
 }
 
-- (void)readPrintInfo {}
-- (void)writePrintInfo {}
+- (void)readPrintInfo
+{
+    _presentedPrintInfo = PearsPageLayoutCopyPrintInfo(_originalPrintInfo);
+}
+
+- (void)writePrintInfo
+{
+    _originalPrintInfo = PearsPageLayoutCopyPrintInfo(_presentedPrintInfo);
+}
 @end

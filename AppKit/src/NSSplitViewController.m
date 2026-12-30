@@ -8,6 +8,18 @@
 
 @implementation NSSplitViewController
 
+- (long long)_arrangedViewIndexForItemIndex:(NSUInteger)itemIndex
+{
+    long long arrangedIndex = 0;
+    NSUInteger limit = MIN(itemIndex, _splitViewItems.count);
+    for (NSUInteger index = 0; index < limit; index++) {
+        NSSplitViewItem *item = _splitViewItems[index];
+        if (item.viewController != nil)
+            arrangedIndex++;
+    }
+    return arrangedIndex;
+}
+
 - (instancetype)initWithNibName:(NSString *)name bundle:(NSBundle *)bundle
 {
     self = [super initWithNibName:name bundle:bundle];
@@ -68,6 +80,18 @@
         if (![candidate isKindOfClass:[NSSplitViewItem class]] ||
             [replacement containsObject:candidate])
             continue;
+        NSViewController *candidateController =
+            [(NSSplitViewItem *)candidate viewController];
+        BOOL hasControllerAlready = NO;
+        for (NSSplitViewItem *existingItem in replacement) {
+            if (existingItem.viewController == candidateController &&
+                candidateController != nil) {
+                hasControllerAlready = YES;
+                break;
+            }
+        }
+        if (hasControllerAlready)
+            continue;
         [replacement addObject:candidate];
     }
     _splitViewItems = replacement;
@@ -112,29 +136,39 @@
     if (item == nil || ![item isKindOfClass:[NSSplitViewItem class]] ||
         [_splitViewItems containsObject:item])
         return;
+    NSViewController *controller = item.viewController;
+    if (controller != nil &&
+        [self splitViewItemForViewController:controller] != nil)
+        return;
     if (index < 0)
         index = 0;
     if ((unsigned long long)index > _splitViewItems.count)
         index = (long long)_splitViewItems.count;
     [_splitViewItems insertObject:item atIndex:(NSUInteger)index];
-    if (item.viewController != nil)
-        [self addChildViewController:item.viewController];
-    if (_splitView != nil && item.viewController != nil)
-        [_splitView insertArrangedSubview:item.viewController.view atIndex:index];
+    if (controller != nil)
+        [self addChildViewController:controller];
+    if (_splitView != nil && controller != nil)
+        [_splitView insertArrangedSubview:controller.view
+                                  atIndex:[self
+                                      _arrangedViewIndexForItemIndex:
+                                          (NSUInteger)index]];
 }
 
 - (void)removeSplitViewItem:(NSSplitViewItem *)item
 {
     NSUInteger index = [_splitViewItems indexOfObjectIdenticalTo:item];
-    if (index != NSNotFound) {
-        [_splitViewItems removeObjectAtIndex:index];
-        [item.viewController removeFromParentViewController];
-    }
-    if (_splitView != nil && item.viewController != nil) {
-        NSView *view = item.viewController.view;
+    if (index == NSNotFound)
+        return;
+    NSViewController *controller = item.viewController;
+    [_splitViewItems removeObjectAtIndex:index];
+    if (_splitView != nil && controller != nil) {
+        NSView *view = controller.view;
         [_splitView removeArrangedSubview:view];
         [view removeFromSuperview];
     }
+    if (controller != nil &&
+        [self splitViewItemForViewController:controller] == nil)
+        [controller removeFromParentViewController];
 }
 
 - (double)minimumThicknessForInlineSidebars

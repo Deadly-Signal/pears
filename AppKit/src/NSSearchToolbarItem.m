@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSSearchToolbarItem.h>
+#import <AppKit/NSTextField.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 
 static char PearsSearchStringKey;
 static char PearsSearchPlaceholderKey;
+static char PearsSearchLabelKey;
 
 @implementation NSSearchToolbarItem
 @dynamic view;
@@ -38,6 +40,15 @@ static char PearsSearchPlaceholderKey;
     if ([field respondsToSelector:@selector(setPlaceholderString:)])
         [field setPlaceholderString:value];
 }
+// Keep a portable copy for toolbar implementations that do not expose label storage.
+- (NSString *)label { return objc_getAssociatedObject(self, &PearsSearchLabelKey); }
+- (void)setLabel:(NSString *)value
+{
+    NSString *copy = [value copy];
+    objc_setAssociatedObject(self, &PearsSearchLabelKey, copy,
+                             OBJC_ASSOCIATION_COPY_NONATOMIC);
+    [super setLabel:copy];
+}
 - (id)cancelButtonTarget { return _cancelButtonTarget; }
 - (void)setCancelButtonTarget:(id)value { _cancelButtonTarget = value; }
 - (SEL)cancelButtonAction { return _cancelButtonAction; }
@@ -53,8 +64,19 @@ static char PearsSearchPlaceholderKey;
 - (signed char)resignsFirstResponderWithCancel { return _resignsFirstResponderWithCancel; }
 - (void)setResignsFirstResponderWithCancel:(signed char)value { _resignsFirstResponderWithCancel = value != 0; }
 - (signed char)isEditing { return _isEditing; }
-- (void)beginEditing { _isEditing = 1; }
-- (void)endEditing { _isEditing = 0; }
+- (void)beginEditing
+{
+    _isEditing = 1;
+    id field = self.searchField;
+    if ([field respondsToSelector:@selector(selectText:)]) [field selectText:self];
+}
+- (void)endEditing
+{
+    _isEditing = 0;
+    id field = self.searchField;
+    if ([field respondsToSelector:@selector(resignFirstResponder)])
+        [field resignFirstResponder];
+}
 - (void)beginSearchInteraction { [self beginEditing]; }
 - (void)beginSearchSession { [self beginEditing]; }
 - (void)endSearchInteraction { [self endEditing]; }

@@ -196,7 +196,13 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
     SEL action = _action;
     BOOL activeWellTarget = [target isKindOfClass:[NSColorWell class]] &&
         [(NSColorWell *)target isActive];
-    if (target != nil && action != NULL && !activeWellTarget) {
+    /*
+     * Tahoe's setColor: funnels active-well changes through
+     * _forceSendAction:notification:firstResponder:. The continuous bit
+     * controls live notifications; a non-continuous edit is committed when
+     * the well is deactivated (NSColorWell owns that final action).
+     */
+    if (self.continuous && target != nil && action != NULL && !activeWellTarget) {
         void (*sendAction)(id, SEL, id) = (void (*)(id, SEL, id))objc_msgSend;
         sendAction(target, action, self);
     }
@@ -208,10 +214,16 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
 }
 - (void)setMode:(NSInteger)mode
 {
+    /*
+     * The built-in picker implementations occupy the Tahoe mode range 0–7.
+     * A zero mask has no selectable picker; keep the public "none" value
+     * rather than shifting by an invalid index or retaining an unavailable
+     * picker.
+     */
     if (mode < 0 || mode > 7 ||
         (((unsigned long long)1 << (unsigned long long)mode) &
          (unsigned long long)self.colorMask) == 0) {
-        mode = -1;
+        mode = NSColorPanelModeNone;
         for (NSInteger candidate = 0; candidate <= 7; candidate++) {
             if (((unsigned long long)1 << (unsigned long long)candidate) &
                 (unsigned long long)self.colorMask) {
@@ -245,8 +257,17 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
 - (void)setTarget:(id)target { _target = target; }
 - (SEL)action { return _action; }
 - (void)setAction:(SEL)action { _action = action; }
-- (id)accessoryView { return _accessoryView; }
-- (void)setAccessoryView:(id)view { _accessoryView = view; }
+- (NSView *)accessoryView { return _accessoryView; }
+- (void)setAccessoryView:(NSView *)view
+{
+    if (_accessoryView == view)
+        return;
+    if ([(NSView *)_accessoryView superview] == self.contentView)
+        [(NSView *)_accessoryView removeFromSuperview];
+    _accessoryView = view;
+    if (view != nil && view.superview != self.contentView)
+        [self.contentView addSubview:view];
+}
 - (long long)colorMask
 {
     NSNumber *mask = objc_getAssociatedObject(self, &NSColorPanelColorMaskKey);
@@ -258,6 +279,11 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
         mask = 0;
     objc_setAssociatedObject(self, &NSColorPanelColorMaskKey, @(mask),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    /*
+     * Revalidate the selection immediately: Tahoe's picker change path
+     * switches the active picker as part of setMode:, not on the next UI
+     * interaction.
+     */
     [self setMode:self.mode];
     return self;
 }

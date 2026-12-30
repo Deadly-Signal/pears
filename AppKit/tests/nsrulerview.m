@@ -41,6 +41,18 @@ int main(void)
         return 2;
     if (ruler.baselineLocation != 5.0 || ruler.isFlipped)
         return 3;
+    id firstMarker = [[NSObject alloc] init];
+    id secondMarker = [[NSObject alloc] init];
+    ruler.markers = @[firstMarker];
+    [ruler addMarker:secondMarker];
+    [ruler addMarker:firstMarker];
+    if (ruler.markers.count != 2 || ruler.markers[0] != firstMarker ||
+        ruler.markers[1] != secondMarker)
+        return 7;
+    [ruler removeMarker:firstMarker];
+    [ruler removeMarker:firstMarker];
+    if (ruler.markers.count != 1 || ruler.markers[0] != secondMarker)
+        return 8;
     ruler.orientation = 0;
     if (ruler.baselineLocation != 7.0 || !ruler.isFlipped)
         return 4;

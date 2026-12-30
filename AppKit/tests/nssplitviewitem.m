@@ -2,6 +2,7 @@
 // Verifies split-item model state only; controller layout/animation is not claimed.
 #import <AppKit/NSSplitViewItem.h>
 #import <AppKit/NSViewController.h>
+#import <math.h>
 
 int main(void)
 {
@@ -27,6 +28,18 @@ int main(void)
         !item.allowsFullHeightLayout ||
         item.topAlignedAccessoryViewControllers.count != 1)
         return 1;
+    item.maximumThickness = NAN;
+    item.minimumThickness = INFINITY;
+    item.preferredThicknessFraction = NAN;
+    item.holdingPriority = NAN;
+    if (item.maximumThickness != 200.0 || item.minimumThickness != 200.0 ||
+        item.preferredThicknessFraction != 1.0 ||
+        item.holdingPriority != 275.0f)
+        return 3;
+    NSViewController *replacement = [[NSViewController alloc] init];
+    item.viewController = replacement;
+    if (item.viewController == controller)
+        return 4;
     item.prefersPreservingSiblingSizesOnCollapse = YES;
     item.canCollapse = NO;
     item.collapsed = NO;

@@ -38,6 +38,7 @@
 - (instancetype)initWithWindow:(NSWindow *)window;
 - (instancetype)initWithWindowNibName:(NSString *)windowNibName;
 - (instancetype)initWithWindowNibName:(NSString *)windowNibName owner:(id)owner;
+- (instancetype)initWithWindowNibPath:(NSString *)windowNibPath owner:(id)owner;
 - (void)loadWindow;
 - (void)windowWillLoad;
 - (void)windowDidLoad;
@@ -48,6 +49,8 @@
 @property (nonatomic, readonly, getter=isWindowLoaded) BOOL windowLoaded;
 @property (nonatomic, retain) NSViewController *contentViewController;
 @property (nonatomic, readonly, copy) NSString *windowNibName;
+@property (nonatomic, readonly, copy) NSString *windowNibPath;
+@property (nonatomic, readonly, weak) id owner;
 @property (nonatomic, copy) NSString *windowFrameAutosaveName;
 @property (nonatomic) BOOL shouldCascadeWindows;
 @property (nonatomic) BOOL shouldCloseDocument;

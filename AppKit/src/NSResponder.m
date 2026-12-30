@@ -1,7 +1,47 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSResponder.h>
+#import <Foundation/NSPointerArray.h>
 
 @implementation NSResponder
+
+// The reverse list is deliberately weak: responder chains must not extend the
+// lifetime of either endpoint. Keep the Tahoe ivars in the header unchanged.
+- (void)setNextResponder:(NSResponder *)responder
+{
+    if (_nextResponder == responder)
+        return;
+
+    NSResponder *oldResponder = _nextResponder;
+    if (oldResponder != nil) {
+        NSPointerArray *oldBackReferences = oldResponder->_respondersWeAreNextFor;
+        for (NSUInteger index = oldBackReferences.count; index > 0; index--) {
+            if ([oldBackReferences pointerAtIndex:index - 1] == (__bridge void *)self)
+                [oldBackReferences removePointerAtIndex:index - 1];
+        }
+        [oldBackReferences compact];
+        if (oldBackReferences.count == 0)
+            oldResponder->_respondersWeAreNextFor = nil;
+    }
+
+    _nextResponder = responder;
+    if (responder != nil) {
+        if (responder->_respondersWeAreNextFor == nil)
+            responder->_respondersWeAreNextFor =
+                [NSPointerArray weakObjectsPointerArray];
+        [responder->_respondersWeAreNextFor addPointer:(__bridge void *)self];
+    }
+}
+
+- (void)dealloc
+{
+    NSPointerArray *dependents = _respondersWeAreNextFor;
+    for (NSUInteger index = dependents.count; index > 0; index--) {
+        NSResponder *dependent =
+            (__bridge NSResponder *)[dependents pointerAtIndex:index - 1];
+        if (dependent != nil && dependent->_nextResponder == self)
+            dependent->_nextResponder = nil;
+    }
+}
 
 // Private test marker: a missing selector exposes duplicate-class selection.
 - (BOOL)pearsStandaloneResponder { return YES; }

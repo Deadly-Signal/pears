@@ -94,6 +94,8 @@ FOUNDATION_EXPORT NSString * const NSControlTextDidChangeNotification;
 @property (nonatomic, copy) NSColor *textColor;
 @property (nonatomic) long long textAlignment;
 @property (nonatomic) unsigned long long lineBreakStrategy;
+@property (nonatomic) unsigned long long bezelStyle;
+@property (nonatomic) unsigned long long controlSize;
 @property (nonatomic, weak) id<NSTextFieldDelegate> delegate;
 - (void)selectText:(id)sender;
 - (void)textDidEndEditing:(NSNotification *)notification;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Cross-link bounded NSScroller values, track geometry, and action delivery.
 #import <AppKit/NSScroller.h>
+#import <Foundation/NSNumber.h>
 #import <math.h>
 
 @interface NSEvent (PearsScrollerFixture)
@@ -43,6 +44,17 @@ int main(void)
     [scroller setFloatValue:0.5f knobProportion:0.2];
     if (fabs(scroller.knobProportion - 0.2) > 0.0001)
         return 5;
+    [scroller _incrementLine:nil];
+    if (fabs(scroller.doubleValue - 0.55) > 0.0001 ||
+        scroller.hitPart != NSScrollerIncrementLine)
+        return 17;
+    [scroller accessibilitySetValueAttribute:@(-0.25)];
+    if (scroller.doubleValue != 0.0)
+        return 18;
+    [scroller accessibilitySetValueAttribute:@(0.4)];
+    if (fabs([[scroller accessibilityValueAttribute] doubleValue] - 0.4) >
+        0.0001)
+        return 19;
 
     [scroller setDoubleValue:0.5];
     NSRect track = [scroller rectForPart:NSScrollerKnobSlot];
@@ -103,5 +115,16 @@ int main(void)
     if (scroller.usableParts != NSNoScrollerParts ||
         [scroller testPart:NSMakePoint(2.0, 2.0)] != NSScrollerNoPart)
         return 14;
+
+    scroller.enabled = YES;
+    [scroller setKnobProportion:1.0];
+    if (scroller.usableParts != NSOnlyScrollerArrows ||
+        [scroller testPart:NSMakePoint(1.0, 7.0)] != NSScrollerNoPart)
+        return 15;
+    NSRect decrementArrow = [scroller rectForPart:NSScrollerDecrementLine];
+    if ([scroller testPart:NSMakePoint(NSMidX(decrementArrow),
+                                       NSMidY(decrementArrow))] !=
+        NSScrollerDecrementLine)
+        return 16;
     return 0;
 }

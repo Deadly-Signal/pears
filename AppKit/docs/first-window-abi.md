@@ -1565,3 +1565,57 @@ and table/collection views; NSWindow frame-autosave persistence; full
 NSViewController nib/appearance lifecycle; page-controller snapshots and
 gestures; split-view/tab transition animations; and live desktop/first-window
 acceptance.
+
+### Post-dc16bf6 batch (2026-12-30)
+
+The latest exact artifact is
+`AppKit/build/abi-pass-current-batch/AppKit.framework/Versions/C/AppKit`,
+SHA-256
+`5ed2d9dd8705f89db6e44bd9f5b10c242fb1f07adc1e934e5c5134cdbc2e53c9`.
+The PureDarwin 26.5 cross-build completed for the framework and all fixtures
+with the existing cached 26.7 UIFoundation version warnings only.
+`AppKit/build-smoke.sh` passed and all 13 host-window checks passed.
+
+Against this exact target, the raw comparison remains 353/353 encodings in
+`temp/abi-pass-post-dc16bf6-raw/comparison.json`. A fresh 28-class layout dump
+matched all 28 memory layouts; 26 classes also match ivar type encodings, with
+the known opaque `NSScreen` state and reserved `NSScrollView` flag names as
+type-only differences. The declared export comparison in
+`temp/abi-pass-post-dc16bf6-export2/comparison.json` keeps the reference
+namespace as static evidence only. Desktop import classification in
+`temp/abi-pass-post-dc16bf6-desktop.tsv` and its provenance sidecar reports
+Finder 71 direct and 8 reexported names with 0 absent, and Dock 0 overlaps.
+These are static results: no VM was booted and fixtures were not guest-run.
+
+This pass added: NSResponder weak reverse-chain bookkeeping; NSView key-view
+chain traversal, `NSPointerArray` reverse links, and the `intrinsicContentSize`
+/`invalidateIntrinsicContentSize` entry points; NSCell layout-direction state
+plus `userInterfaceLayoutDirection`; NSTableHeaderCell `_useRTL` and
+Tahoe-backed RTL indicator placement; NSOpenPanel legacy
+`beginForDirectory:file:types:modelessDelegate:didEndSelector:contextInfo:`
+with a cycle-free completion bridge; NSColorPanel typed accessory-view
+ownership; NSColorSpace ICC-profile-description lookup with lazy runtime
+symbol resolution; NSWorkspace `URLsForApplicationsToOpenContentType:`
+over LaunchServices with runtime-resolved open-role lookup; NSPrintOperation
+copying print info in factory and setter; NSWindowController nib-path/owner
+behavior; NSSegmentedControl segment resize regression checks; NSScroller
+line/page action helpers and accessibility value; NSStatusItem image,
+alternate-image, double-action, and highlight-mode slices; NSStatusBar
+item collection snapshots; NSAnimation manual progress marks and chained
+animations; NSColorList notification-suppressed mutations; NSPasteboard
+owner-backed declarations and `releaseGlobally`; NSRulerMarker drag-anchor
+offsets; NSSplitView priority-weighted resizing; NSCollectionView deferred
+reuse and section-aware selection; NSStackView gravity moves; NSLevelIndicator
+overflow-safe ticks; NSPathControl stale click/press cleanup; NSToolbarItem
+autovalidation opt-out; NSPanel style validation; NSPageLayout presented
+print-info state; NSFontPanel `panelFont`/multiple selection; NSSavePanel
+content-type selection; and NSBrowser title/path behavior. Integration fixed
+the batch's first compile surface: missing imports, ARC violations, the
+`NSTableHeaderCell` missing `_useRTL` implementation, and nullability/
+forward-declaration issues; `LSGetOpenRoles` and the ICC profile description
+now resolve through lazy runtime symbols so the framework links on PureDarwin.
+
+Remaining gaps include native rendering for colors, panels, alerts, toolbars,
+and table/collection views; live desktop/first-window acceptance; and the
+runtime symbol fallbacks when the target LaunchServices/CoreGraphics lack the
+queried private symbols.

@@ -5,8 +5,29 @@
 #import <Foundation/NSDictionary.h>
 #import <CoreServices/LaunchServices.h>
 #import <CoreFoundation/CoreFoundation.h>
+#import <dlfcn.h>
+
+typedef CFArrayRef (*PearsCopyApplicationURLsForContentTypeFn)(
+    CFStringRef contentType, LSRolesMask roles, CFErrorRef *error);
+typedef LSRolesMask (*PearsGetOpenRolesFn)(void);
 
 static NSWorkspace *NSSharedWorkspace;
+
+@protocol NSWorkspaceContentTypeProviding
+- (NSString *)identifier;
+@end
+
+static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
+{
+    if ([type isKindOfClass:[NSString class]])
+        return (__bridge CFStringRef)type;
+    if ([type respondsToSelector:@selector(identifier)] &&
+        [[(id<NSWorkspaceContentTypeProviding>)type identifier]
+            isKindOfClass:[NSString class]])
+        return (__bridge CFStringRef)
+            [(id<NSWorkspaceContentTypeProviding>)type identifier];
+    return NULL;
+}
 
 @implementation NSWorkspace
 
@@ -112,10 +133,11 @@ static NSWorkspace *NSSharedWorkspace;
 
 - (NSURL *)URLForApplicationToOpenContentType:(id)type
 {
-    if (type == nil)
+    CFStringRef identifier = NSWorkspaceContentTypeIdentifier(type);
+    if (identifier == NULL)
         return nil;
     CFURLRef applicationURL = LSCopyDefaultApplicationURLForContentType(
-        (__bridge CFStringRef)type, kLSRolesAll, NULL);
+        identifier, kLSRolesAll, NULL);
     return CFBridgingRelease(applicationURL);
 }
 
@@ -140,8 +162,17 @@ static NSWorkspace *NSSharedWorkspace;
 
 - (NSArray<NSURL *> *)URLsForApplicationsToOpenContentType:(id)type
 {
-    NSURL *defaultURL = [self URLForApplicationToOpenContentType:type];
-    return defaultURL == nil ? @[] : @[defaultURL];
+    CFStringRef identifier = NSWorkspaceContentTypeIdentifier(type);
+    PearsCopyApplicationURLsForContentTypeFn copyApplications =
+        (PearsCopyApplicationURLsForContentTypeFn)dlsym(
+            RTLD_DEFAULT, "_LSCopyApplicationURLsForContentType");
+    if (identifier == NULL || copyApplications == NULL)
+        return @[];
+    PearsGetOpenRolesFn getOpenRoles =
+        (PearsGetOpenRolesFn)dlsym(RTLD_DEFAULT, "LSGetOpenRoles");
+    LSRolesMask roles = getOpenRoles != NULL ? getOpenRoles() : kLSRolesAll;
+    CFArrayRef applicationURLs = copyApplications(identifier, roles, NULL);
+    return CFBridgingRelease(applicationURLs) ?: @[];
 }
 
 - (NSArray<NSURL *> *)URLsForApplicationsWithBundleIdentifier:(NSString *)identifier

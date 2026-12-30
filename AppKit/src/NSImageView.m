@@ -11,6 +11,7 @@ static char PearsImageViewImageKey;
 static char PearsImageViewAlignmentKey;
 static char PearsImageViewScalingKey;
 static char PearsImageViewFrameStyleKey;
+static char PearsImageViewAnimatesKey;
 
 static unsigned long long PearsImageViewValue(id view, const void *key)
 {
@@ -219,6 +220,39 @@ static NSRect PearsImageViewDestinationRect(NSRect bounds, NSSize imageSize,
         frameStyle = NSImageFrameNone;
     PearsSetImageViewValue(self, &PearsImageViewFrameStyleKey, frameStyle);
     [self setNeedsDisplay:YES];
+}
+
+- (signed char)isEditable
+{
+    return _ivFlags._editable ? 1 : 0;
+}
+
+- (void)setEditable:(signed char)editable
+{
+    // TODO: forward editability to the active NSCell when cell-backed controls
+    // are integrated with NSImageView.
+    _ivFlags._editable = editable != 0;
+}
+
+- (signed char)allowsCutCopyPaste
+{
+    return _ivFlags._allowsCutCopyPaste ? 1 : 0;
+}
+
+- (void)setAllowsCutCopyPaste:(signed char)allowsCutCopyPaste
+{
+    _ivFlags._allowsCutCopyPaste = allowsCutCopyPaste != 0;
+}
+
+- (signed char)animates
+{
+    return PearsImageViewValue(self, &PearsImageViewAnimatesKey) != 0;
+}
+
+- (void)setAnimates:(signed char)animates
+{
+    // TODO: connect this preference to animated-image frame scheduling.
+    PearsSetImageViewValue(self, &PearsImageViewAnimatesKey, animates != 0);
 }
 
 - (void)drawRect:(NSRect)dirtyRect

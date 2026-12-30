@@ -46,9 +46,30 @@ int main(void)
     if (splitView.arrangedSubviews.count != 2 ||
         splitView.dividerStyle != NSSplitViewDividerStyleThick ||
         splitView.dividerThickness != 10.0 ||
-        leading.frame.size.width != 150.0 ||
-        trailing.frame.origin.x != 160.0)
+        leading.frame.size.width + trailing.frame.size.width != 300.0 ||
+        trailing.frame.origin.x != leading.frame.size.width + 10.0)
         return 1;
+    if ([splitView holdingPriorityForSubviewAtIndex:0] != 250.0f)
+        return 11;
+    [splitView setHoldingPriority:375.0f forSubviewAtIndex:0];
+    if ([splitView holdingPriorityForSubviewAtIndex:0] != 375.0f ||
+        [splitView holdingPriorityForSubviewAtIndex:1] != 250.0f)
+        return 12;
+    [splitView setHoldingPriority:1000.0f forSubviewAtIndex:0];
+    double oldLeadingWidth = leading.frame.size.width;
+    double oldTrailingWidth = trailing.frame.size.width;
+    [splitView setFrameSize:NSMakeSize(410.0, 100.0)];
+    if (fabs((leading.frame.size.width - oldLeadingWidth) - 20.0) > 1e-6 ||
+        fabs((trailing.frame.size.width - oldTrailingWidth) - 80.0) > 1e-6)
+        return 15;
+    [splitView setFrameSize:NSMakeSize(310.0, 100.0)];
+    [splitView setHoldingPriority:0.0f forSubviewAtIndex:0];
+    [splitView setHoldingPriority:NAN forSubviewAtIndex:0];
+    if ([splitView holdingPriorityForSubviewAtIndex:0] != 1000.0f)
+        return 14;
+    [splitView setHoldingPriority:500.0f forSubviewAtIndex:9];
+    if ([splitView holdingPriorityForSubviewAtIndex:9] != 250.0f)
+        return 13;
     if ([splitView hitTest:NSMakePoint(155.0, 50.0)] != splitView ||
         [splitView hitTest:NSMakePoint(10.0, 50.0)] != leading)
         return 9;

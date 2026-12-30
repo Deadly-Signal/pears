@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSClipView.h>
 #import <AppKit/NSScrollView.h>
+#import <Foundation/NSArray.h>
 #import <Foundation/NSNotification.h>
 #import <math.h>
 
@@ -33,6 +34,31 @@ int main(void)
     if (origin.x != 227 || origin.y != 104 || clip.bounds.origin.x != origin.x ||
         clip.bounds.origin.y != origin.y)
         return 2;
+
+    // A document already owned by another parent must be transferred, and
+    // replacing it must leave exactly the new document as the clip's child.
+    NSView *container = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 400, 300)];
+    NSView *transferred = [[NSView alloc]
+        initWithFrame:NSMakeRect(10, 20, 240, 160)];
+    [container addSubview:transferred];
+    NSClipView *ownershipClip = [[NSClipView alloc]
+        initWithFrame:NSMakeRect(0, 0, 100, 80)];
+    ownershipClip.documentView = transferred;
+    if (transferred.superview != ownershipClip || container.subviews.count != 0 ||
+        ownershipClip.documentRect.origin.x != 10 ||
+        ownershipClip.documentRect.size.width != 240)
+        return 4;
+    NSView *replacement = [[NSView alloc]
+        initWithFrame:NSMakeRect(0, 0, 160, 120)];
+    ownershipClip.documentView = replacement;
+    if (transferred.superview != nil || replacement.superview != ownershipClip ||
+        ownershipClip.subviews.count != 1)
+        return 5;
+    [ownershipClip scrollToPoint:NSMakePoint(100, 90)];
+    [ownershipClip setFrameSize:NSMakeSize(130, 100)];
+    if (ownershipClip.bounds.origin.x != 30 ||
+        ownershipClip.bounds.origin.y != 20)
+        return 6;
 
     NSScrollView *scrollView = [[NSScrollView alloc]
         initWithFrame:NSMakeRect(0, 0, 100, 80)];

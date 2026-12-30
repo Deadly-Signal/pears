@@ -172,6 +172,28 @@ FIELD_BOOL_PROPERTY(Bordered, "bordered", YES)
 - (void)setTextAlignment:(long long)value { PearsTextFieldProperties(self, YES)[@"textAlignment"] = @(value); [self setNeedsDisplay:YES]; }
 - (unsigned long long)lineBreakStrategy { return [PearsTextFieldProperties(self, NO)[@"lineBreakStrategy"] unsignedLongLongValue]; }
 - (void)setLineBreakStrategy:(unsigned long long)value { PearsTextFieldProperties(self, YES)[@"lineBreakStrategy"] = @(value); [self setNeedsDisplay:YES]; }
+- (unsigned long long)bezelStyle
+{
+    id value = PearsTextFieldProperties(self, NO)[@"bezelStyle"];
+    return value == nil ? 0 : [value unsignedLongLongValue];
+}
+- (void)setBezelStyle:(unsigned long long)value
+{
+    PearsTextFieldProperties(self, YES)[@"bezelStyle"] = @(value);
+    [self setNeedsDisplay:YES];
+    [self invalidateIntrinsicContentSize];
+}
+- (unsigned long long)controlSize
+{
+    id value = PearsTextFieldProperties(self, NO)[@"controlSize"];
+    return value == nil ? 0 : [value unsignedLongLongValue];
+}
+- (void)setControlSize:(unsigned long long)value
+{
+    PearsTextFieldProperties(self, YES)[@"controlSize"] = @(value);
+    [self setNeedsDisplay:YES];
+    [self invalidateIntrinsicContentSize];
+}
 - (long long)maximumNumberOfLines { return _maximumNumberOfLines; }
 - (void)setMaximumNumberOfLines:(long long)value
 {
@@ -248,6 +270,12 @@ FIELD_BOOL_PROPERTY(Bordered, "bordered", YES)
     if (text == nil)
         text = @"";
 
+    // NSCell control sizes are regular (0), small (1), mini (2), and large (3).
+    // Unknown values retain regular metrics rather than narrowing the layout.
+    double fontSize = self.controlSize == 1 ? 11.0 :
+        self.controlSize == 2 ? 9.0 : self.controlSize == 3 ? 15.0 : 13.0;
+    // TODO: Match bezel-specific visual metrics; bezelStyle is preserved and
+    // invalidates layout, but this renderer currently uses a generic inset.
     double inset = (self.isBordered || self.isBezeled) ? 5.0 : 2.0;
     double left = bounds.origin.x + inset;
     double right = NSMaxX(bounds) - inset;
@@ -267,7 +295,7 @@ FIELD_BOOL_PROPERTY(Bordered, "bordered", YES)
     if (attributed.length == 0 ||
         [attributed attribute:(__bridge NSString *)kCTFontAttributeName
                       atIndex:0 effectiveRange:&defaultFontRange] == nil) {
-        CTFontRef font = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 13.0, NULL);
+        CTFontRef font = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, fontSize, NULL);
         if (font == NULL)
             return;
         if (attributed.length != 0)

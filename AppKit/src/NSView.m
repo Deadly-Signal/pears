@@ -7,6 +7,7 @@
 #import <Foundation/NSMapTable.h>
 #import <Foundation/NSDate.h>
 #import <Foundation/NSNumber.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 #include "window/view_coordinates.h"
 #include <math.h>
@@ -661,6 +662,56 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
             [previousViews setObject:self forKey:view];
         }
     }
+}
+
+// Follow the configured key-view chain, skipping views that cannot currently
+// receive focus. A visited set makes malformed/manual cycles terminate safely.
+- (NSView *)pearsValidKeyViewFollowing:(BOOL)backwards
+{
+    NSWindow *window = self.window;
+    if (window == nil)
+        return nil;
+
+    NSView *candidate = backwards ? self.previousKeyView : self.nextKeyView;
+    NSMutableArray<NSView *> *visited = [[NSMutableArray alloc] init];
+    while (candidate != nil && candidate != self &&
+           [visited indexOfObjectIdenticalTo:candidate] == NSNotFound) {
+        [visited addObject:candidate];
+        SEL enabledSelector = @selector(isEnabled);
+        BOOL enabled = YES;
+        if ([candidate respondsToSelector:enabledSelector]) {
+            BOOL (*isEnabled)(id, SEL) = (BOOL (*)(id, SEL))objc_msgSend;
+            enabled = isEnabled(candidate, enabledSelector);
+        }
+        if (candidate.window == window && !candidate.isHiddenOrHasHiddenAncestor &&
+            [candidate acceptsFirstResponder] && enabled)
+            return candidate;
+        candidate = backwards ? candidate.previousKeyView : candidate.nextKeyView;
+    }
+    return nil;
+}
+
+- (NSView *)nextValidKeyView
+{
+    return [self pearsValidKeyViewFollowing:NO];
+}
+
+- (NSView *)previousValidKeyView
+{
+    return [self pearsValidKeyViewFollowing:YES];
+}
+
+// NSView's default has no intrinsic size; subclasses such as controls override
+// intrinsicContentSize and call back into this invalidation hook.
+- (NSSize)intrinsicContentSize
+{
+    return (NSSize){-1.0, -1.0};
+}
+
+- (void)invalidateIntrinsicContentSize
+{
+    // TODO: Notify the constraint-based layout engine once layout caching is
+    // implemented; keep the invalidation entry point harmless for now.
 }
 
 // Keep hierarchy notifications overridable while making the base class safe

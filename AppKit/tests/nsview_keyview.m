@@ -141,6 +141,11 @@ int main(void)
     thirdField.enabled = YES;
     [firstField setNextKeyView:thirdField];
     window.focusedResponder = firstField;
+    secondField.hidden = YES;
+    if (firstField.nextValidKeyView != thirdField ||
+        thirdField.previousValidKeyView != firstField)
+        return 20;
+    secondField.hidden = NO;
     [window sendEvent:tab];
     if (window.firstResponder != thirdField)
         return 10;

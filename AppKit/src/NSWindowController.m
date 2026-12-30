@@ -41,6 +41,14 @@ static char PearsWindowControllerContentViewControllerKey;
     return self;
 }
 
+- (instancetype)initWithWindowNibPath:(NSString *)path owner:(id)owner
+{
+    self = [self initWithWindowNibName:path owner:owner];
+    if (self != nil)
+        _wcFlags.nibNameIsPath = 1;
+    return self;
+}
+
 - (NSWindow *)window
 {
     if (_window == nil)
@@ -51,6 +59,11 @@ static char PearsWindowControllerContentViewControllerKey;
 - (NSWindow *)windowIfLoaded { return _window; }
 - (BOOL)isWindowLoaded { return _window != nil; }
 - (NSString *)windowNibName { return _windowNibName; }
+- (NSString *)windowNibPath
+{
+    return _wcFlags.nibNameIsPath ? _windowNibName : nil;
+}
+- (id)owner { return _owner; }
 
 - (void)setWindow:(NSWindow *)window
 {

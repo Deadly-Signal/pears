@@ -226,6 +226,22 @@ int main(void)
     assert([control.pathItems.lastObject isEqual:custom]);
     NSPathControlItem *selected = [control.pathItems objectAtIndex:0];
     assert([selected.title isEqualToString:@"Custom"] && selected.image == componentImage);
+    NSPathControlItem *preceding = [[NSPathControlItem alloc] init];
+    preceding.URL = [NSURL URLWithString:@"file:///tmp"];
+    preceding.title = @"tmp";
+    control.pathItems = @[preceding, custom];
+    assert([control.URL isEqual:custom.URL]);
+    assert([control.pathItems.lastObject isEqual:custom]);
+    control.pathItems = @[custom, preceding];
+    assert([control.URL isEqual:preceding.URL]);
+    assert([control.pathItems.lastObject isEqual:preceding]);
+    control.pathItems = @[custom];
+    assert([control.URL isEqual:custom.URL]);
+
+    control.pathItems = @[];
+    assert(control.URL == nil);
+    assert(control.pathItems.count == 0);
+    control.pathItems = @[custom];
     uint8_t pixels[240 * 24 * 4] = {0};
     CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
     CGContextRef bitmap = CGBitmapContextCreate(pixels, 240, 24, 8, 240 * 4,
@@ -268,6 +284,11 @@ int main(void)
         initWithLocation:NSMakePoint(12, 12) clickCount:2]];
     assert(probe.singleActions == 1);
     assert(probe.doubleActions == 1);
+    assert(control.clickedPathItem == custom);
+    control.pathItems = @[];
+    assert(control.clickedPathItem == nil);
+    assert([control clickedPathComponentCell] == nil);
+    control.pathItems = @[custom];
 
     NSPathControlItem *rootItem = [[NSPathControlItem alloc] init];
     rootItem.title = @"Root";
@@ -337,6 +358,12 @@ int main(void)
     drag.draggingSourceOperationMask = 17;
     assert([control draggingSourceOperationMaskForLocal:YES] == 3);
     assert([control draggingSourceOperationMaskForLocal:NO] == 1);
+    [control setDraggingSourceOperationMask:5 forLocal:YES];
+    [control setDraggingSourceOperationMask:2 forLocal:NO];
+    assert([control draggingSourceOperationMaskForLocal:YES] == 5);
+    assert([control draggingSourceOperationMaskForLocal:NO] == 2);
+    [control setDraggingSourceOperationMask:3 forLocal:YES];
+    [control setDraggingSourceOperationMask:1 forLocal:NO];
     assert([control draggingEntered:drag] == 1);
     assert([control draggingUpdated:drag] == 1);
     pasteboard.availableType = @"public.file-url";

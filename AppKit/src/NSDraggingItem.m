@@ -54,7 +54,7 @@
 
 - (void)setDraggingFrame:(NSRect)frame contents:(id)contents
 {
-    _frame = frame;
+    [self setDraggingFrame:frame];
     if (contents == nil) {
         _components = nil;
         return;

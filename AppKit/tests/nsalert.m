@@ -89,6 +89,24 @@ int main(void)
         wrappedTextWindow != nil &&
         wrappedTextWindow.frame.size.width >= shortTextWindow.frame.size.width &&
         wrappedTextWindow.frame.size.height > shortTextWindow.frame.size.height;
+    NSAlert *accessoryAlert = [[NSAlert alloc] init];
+    NSView *accessory = [[NSView alloc]
+        initWithFrame:NSMakeRect(0.0, 0.0, 160.0, 36.0)];
+    accessoryAlert.accessoryView = accessory;
+    NSWindow *accessoryWindow = accessoryAlert.window;
+    NSRect installedAccessoryFrame = accessory.frame;
+    accessoryAlert.accessoryView = accessory;
+    BOOL identicalAccessoryDidNotRelayout =
+        accessoryAlert.window == accessoryWindow &&
+        NSEqualRects(accessory.frame, installedAccessoryFrame);
+    NSView *replacementAccessory = [[NSView alloc]
+        initWithFrame:NSMakeRect(0.0, 0.0, 180.0, 52.0)];
+    accessoryAlert.accessoryView = replacementAccessory;
+    BOOL replacementAccessoryWasInstalled =
+        accessoryAlert.window == accessoryWindow &&
+        [accessoryAlert.window.contentView.subviews
+            containsObject:replacementAccessory] &&
+        ![accessoryAlert.window.contentView.subviews containsObject:accessory];
     AlertSheetWindow *parent = [[AlertSheetWindow alloc]
         initWithContentRect:NSZeroRect styleMask:0 backing:2 defer:NO];
     __block long long response = -1;
@@ -182,8 +200,9 @@ int main(void)
            [alert.helpAnchor isEqualToString:@"replace"] &&
            helpCallbackReceivedAlert && suppressionRowWasSized &&
             suppressionStateToggled && criticalDefaultUsesAvailableResources &&
-             textLayoutUsesMeasuredWrapping && reentrantSheetCanFinish &&
-            reusedAlertWasPresented &&
+              textLayoutUsesMeasuredWrapping && reentrantSheetCanFinish &&
+             identicalAccessoryDidNotRelayout && replacementAccessoryWasInstalled &&
+             reusedAlertWasPresented &&
            factory.buttons.count == 1 &&
            [factory.informativeText isEqualToString:@"Count 3"]
         ? 0 : 1;

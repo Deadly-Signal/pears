@@ -11,6 +11,7 @@
 #import <Foundation/NSValue.h>
 #import <Foundation/NSRunLoop.h>
 #import <Foundation/NSDate.h>
+#import <Foundation/NSAttributedString.h>
 
 @interface NSEvent (PearsMenuPointerFixture)
 - (instancetype)initPearsWithType:(NSEventType)type keyCode:(unsigned short)keyCode
@@ -128,6 +129,18 @@ static NSInteger actionCount;
 int main(void)
 {
     NSMenuItem *separator = [NSMenuItem separatorItem];
+    NSMenuItem *attributedItem = [[NSMenuItem alloc] initWithTitle:@"Styled"
+        action:NULL keyEquivalent:@""];
+    NSMutableAttributedString *mutableAttributedTitle =
+        [[NSMutableAttributedString alloc] initWithString:@"Styled title"];
+    attributedItem.attributedTitle = mutableAttributedTitle;
+    [mutableAttributedTitle.mutableString appendString:@" changed"];
+    if (![attributedItem.attributedTitle.string isEqualToString:@"Styled title"])
+        return 69;
+    attributedItem.attributedTitle = nil;
+    if (attributedItem.attributedTitle != nil)
+        return 70;
+
     NSMenu *separatorSource = [[NSMenu alloc] initWithTitle:@"Source"];
     NSMenu *separatorDestination = [[NSMenu alloc] initWithTitle:@"Destination"];
     if (!separator.separatorItem || separator.enabled || separator.action != NULL ||
@@ -149,6 +162,37 @@ int main(void)
     [separatorDestination removeItem:separator];
     if (separatorDestination.numberOfItems != 0 || separator.menu != nil)
         return 24;
+
+    NSMenu *moveMenu = [[NSMenu alloc] initWithTitle:@"Move"];
+    NSMenuItem *moveFirst = [moveMenu addItemWithTitle:@"First"
+        action:NULL keyEquivalent:@""];
+    NSMenuItem *moveSecond = [moveMenu addItemWithTitle:@"Second"
+        action:NULL keyEquivalent:@""];
+    NSMenuItem *moveThird = [moveMenu addItemWithTitle:@"Third"
+        action:NULL keyEquivalent:@""];
+    [moveMenu insertItem:moveFirst atIndex:moveMenu.numberOfItems];
+    if (moveMenu.numberOfItems != 3 ||
+        [moveMenu itemAtIndex:0] != moveSecond ||
+        [moveMenu itemAtIndex:1] != moveThird ||
+        [moveMenu itemAtIndex:2] != moveFirst || moveFirst.menu != moveMenu)
+        return 71;
+    [moveMenu insertItem:moveSecond atIndex:moveMenu.numberOfItems];
+    if ([moveMenu itemAtIndex:0] != moveThird ||
+        [moveMenu itemAtIndex:1] != moveFirst ||
+        [moveMenu itemAtIndex:2] != moveSecond)
+        return 72;
+    [moveMenu insertItem:moveFirst atIndex:-1];
+    [moveMenu insertItem:moveFirst atIndex:moveMenu.numberOfItems + 1];
+    if (moveMenu.numberOfItems != 3 ||
+        [moveMenu itemAtIndex:0] != moveThird ||
+        [moveMenu itemAtIndex:1] != moveFirst ||
+        [moveMenu itemAtIndex:2] != moveSecond || moveFirst.menu != moveMenu)
+        return 73;
+    NSMenu *invalidMoveDestination = [[NSMenu alloc] initWithTitle:@"Invalid"];
+    [invalidMoveDestination insertItem:moveFirst atIndex:1];
+    if (invalidMoveDestination.numberOfItems != 0 ||
+        moveMenu.numberOfItems != 3 || moveFirst.menu != moveMenu)
+        return 74;
 
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@"File"];
     MenuActionTarget *target = [[MenuActionTarget alloc] init];

@@ -299,14 +299,62 @@ static NSString * const NSBrowserAutohidesScrollerKey = @"autohidesScroller";
         return NO;
     NSArray<NSString *> *components =
         [path componentsSeparatedByString:self.pathSeparator];
-    NSMutableArray *nonempty = [[NSMutableArray alloc] init];
-    for (NSString *component in components)
-        if (component.length != 0)
-            [nonempty addObject:component];
+    NSMutableArray *pathComponents = [[NSMutableArray alloc] init];
+    NSMutableArray *selection = [[NSMutableArray alloc] init];
+    [_columns removeAllObjects];
+    [_titles removeAllObjects];
+    id item = nil;
+    for (NSString *component in components) {
+        if (component.length == 0)
+            continue;
+        long long column = (long long)pathComponents.count;
+        [self addColumnForItem:item];
+        long long match = -1;
+        for (long long row = 0; row < [self numberOfRowsInColumn:column]; row++) {
+            id candidate = [self itemAtRow:row inColumn:column];
+            if ([candidate isKindOfClass:[NSString class]] &&
+                [candidate isEqualToString:component]) {
+                match = row;
+                item = candidate;
+                break;
+            }
+        }
+        if (match < 0) {
+            if ([self.delegate respondsToSelector:@selector(browser:numberOfRowsInColumn:)])
+                return NO;
+            item = component;
+            match = 0;
+        }
+        [pathComponents addObject:component];
+        [selection addObject:@(match)];
+    }
     ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserPathKey] =
-        [nonempty componentsJoinedByString:self.pathSeparator];
-    self.lastColumn = (long long)nonempty.count - 1;
+        [pathComponents componentsJoinedByString:self.pathSeparator];
+    self.selectionIndexPath = selection;
+    self.lastColumn = (long long)pathComponents.count - 1;
     return YES;
+}
+
+- (NSString *)titleOfColumn:(long long)column
+{
+    return column < 0 || (NSUInteger)column >= _titles.count
+        ? nil : _titles[(NSUInteger)column];
+}
+
+- (void)setTitle:(NSString *)title ofColumn:(long long)column
+{
+    if (column < 0 || (NSUInteger)column >= _columns.count)
+        return;
+    while (_titles.count <= (NSUInteger)column)
+        [_titles addObject:@""];
+    _titles[(NSUInteger)column] = [title copy] ?: @"";
+}
+
+- (double)columnWidthForColumnContentWidth:(double)width
+{
+    if (!isfinite(width) || width < 0.0)
+        width = 0.0;
+    return MAX((double)_minColumnWidth, width);
 }
 
 - (void)addColumn

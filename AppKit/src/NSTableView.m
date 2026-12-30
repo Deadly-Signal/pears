@@ -5,6 +5,7 @@
 #import <AppKit/NSView.h>
 #import <AppKit/NSEvent.h>
 #import <Foundation/NSMutableArray.h>
+#import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSIndexSet.h>
 #import <Foundation/NSMapTable.h>
 #import <Foundation/NSNumber.h>
@@ -23,6 +24,7 @@ static char PearsTableBackgroundColorKey;
 static char PearsTableLayoutDirectionKey;
 static char PearsTableSelectionAnchorKey;
 static char PearsTableKeyboardActiveRowKey;
+static char PearsTableViewCacheKey;
 static NSMapTable *PearsTableDataSources;
 static NSMapTable *PearsTableDelegates;
 
@@ -197,21 +199,54 @@ static void PearsTableSetColumns(NSTableView *table,
     return cell;
 }
 - (NSView *)viewAtColumn:(NSInteger)column row:(NSInteger)row
-          makeIfNecessary:(BOOL)makeIfNecessary
+           makeIfNecessary:(BOOL)makeIfNecessary
 {
     if (column < 0 || (NSUInteger)column >= self.tableColumns.count ||
         row < 0 || row >= self.numberOfRows)
+        return nil;
+    NSTableColumn *tableColumn = self.tableColumns[(NSUInteger)column];
+    NSMutableDictionary *cache = objc_getAssociatedObject(self,
+        &PearsTableViewCacheKey);
+    NSString *cacheKey = [NSString stringWithFormat:@"%ld:%p", (long)row,
+        tableColumn];
+    NSView *cached = [cache objectForKey:cacheKey];
+    if (cached != nil || !makeIfNecessary)
+        return cached;
+
+    NSView *view = [self makeViewForTableColumn:tableColumn row:row];
+    if (view != nil) {
+        if (cache == nil) {
+            cache = [[NSMutableDictionary alloc] init];
+            objc_setAssociatedObject(self, &PearsTableViewCacheKey, cache,
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        [cache setObject:view forKey:cacheKey];
+    }
+    return view;
+}
+- (NSView *)makeViewForTableColumn:(NSTableColumn *)column row:(NSInteger)row
+{
+    if (column == nil || row < 0 || row >= self.numberOfRows ||
+        ![self.tableColumns containsObject:column])
         return nil;
     id delegate = self.delegate;
     SEL selector = @selector(tableView:viewForTableColumn:row:);
     if (![delegate respondsToSelector:selector])
         return nil;
-    NSTableColumn *tableColumn = self.tableColumns[(NSUInteger)column];
-    NSView *view = [delegate tableView:self viewForTableColumn:tableColumn row:row];
+    NSView *view = [delegate tableView:self viewForTableColumn:column row:row];
     return [view isKindOfClass:[NSView class]] ? view : nil;
+}
+- (NSView *)makeViewWithIdentifier:(id)identifier owner:(id)owner
+{
+    (void)identifier;
+    (void)owner;
+    // TODO: Implement reuse pools and registered nib instantiation.
+    return nil;
 }
 - (void)reloadData
 {
+    objc_setAssociatedObject(self, &PearsTableViewCacheKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     id dataSource = self.dataSource;
     long long count = 0;
     if ([dataSource respondsToSelector:@selector(numberOfRowsInTableView:)])

@@ -55,13 +55,15 @@ static NSPrintOperationState *PearsPrintState(NSPrintOperation *operation,
     NSPrintOperation *operation = [[self alloc] init];
     NSPrintOperationState *state = PearsPrintState(operation, YES);
     state->view = view;
-    state->printInfo = info;
+    state->printInfo = [(id)info copy];
     return operation;
 }
 - (NSView *)view { return PearsPrintState(self, YES)->view; }
 - (NSPrintInfo *)printInfo { return PearsPrintState(self, YES)->printInfo; }
 - (void)setPrintInfo:(NSPrintInfo *)info {
-    PearsPrintState(self, YES)->printInfo = info;
+    // NSPrintOperation exposes printInfo as a copy property. Keep the
+    // associated state independent of later mutations to the caller's object.
+    PearsPrintState(self, YES)->printInfo = [(id)info copy];
 }
 - (NSGraphicsContext *)context { return PearsPrintState(self, YES)->context; }
 - (NSRange)pageRange { return PearsPrintState(self, YES)->pageRange; }

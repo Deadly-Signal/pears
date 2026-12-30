@@ -2,6 +2,7 @@
 #import <AppKit/NSLevelIndicator.h>
 
 #include <assert.h>
+#include <float.h>
 #include <math.h>
 
 int main(void)
@@ -49,5 +50,11 @@ int main(void)
     assert(indicator.tickMarkPosition == NSTickMarkPositionAbove);
     indicator.tickMarkPosition = (NSTickMarkPosition)2;
     assert(indicator.tickMarkPosition == NSTickMarkPositionAbove);
+    indicator.minValue = -DBL_MAX;
+    indicator.maxValue = DBL_MAX;
+    indicator.numberOfTickMarks = 3;
+    assert([indicator tickMarkValueAtIndex:0] == -DBL_MAX);
+    assert([indicator tickMarkValueAtIndex:1] == 0.0);
+    assert([indicator tickMarkValueAtIndex:2] == DBL_MAX);
     return 0;
 }

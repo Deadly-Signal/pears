@@ -3,8 +3,11 @@
 #import <AppKit/NSImage.h>
 #import <AppKit/NSRulerView.h>
 #import <Foundation/NSCoder.h>
+#import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
 #include <math.h>
+
+static char NSRulerMarkerDragOffsetKey;
 
 @implementation NSRulerMarker
 
@@ -77,6 +80,15 @@
     if (adding) {
         if (!_rFlags.movable || _rFlags.pinned)
             return 0;
+        NSPoint point = [ruler convertPoint:event.locationInWindow fromView:nil];
+        double pointerLocation = ruler.orientation == 0 ? point.x : point.y;
+        double offset = pointerLocation - _location;
+        if (isfinite(offset))
+            objc_setAssociatedObject(self, &NSRulerMarkerDragOffsetKey,
+                                     @(offset), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        else
+            objc_setAssociatedObject(self, &NSRulerMarkerDragOffsetKey,
+                                     nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         _rFlags.dragging = 1;
         return 1;
     }
@@ -100,7 +112,8 @@
     if (!isfinite(location))
         return 1;
     if (!_rFlags.pinned)
-        self.markerLocation = location;
+        self.markerLocation = location -
+            [objc_getAssociatedObject(self, &NSRulerMarkerDragOffsetKey) doubleValue];
     [ruler setNeedsDisplay:YES];
     return 1;
 }

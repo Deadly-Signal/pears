@@ -39,7 +39,8 @@
 - (NSString *)stringForType:(NSString *)type;
 - (id)propertyListForType:(NSString *)type;
 - (NSString *)availableTypeFromArray:(NSArray *)types;
+- (void)releaseGlobally;
 
-// TODO: Pasteboard items, owners/promises, security scopes, and type conversion
-// require the system pasteboard service and are not modeled by this local slice.
+// TODO: Owner callbacks/promises, security scopes, and type conversion require
+// the system pasteboard service and are not modeled by this local slice.
 @end

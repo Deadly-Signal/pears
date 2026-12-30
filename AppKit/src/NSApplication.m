@@ -24,6 +24,7 @@ static char PearsApplicationEventWindowsKey;
 static char PearsApplicationEventConditionKey;
 static char PearsApplicationModalStackKey;
 static char PearsApplicationModalSessionsKey;
+static char PearsApplicationActivationPolicyKey;
 
 struct _NSModalSession {
     __unsafe_unretained id x0;
@@ -182,6 +183,87 @@ static BOOL PearsApplicationHasModalWindow(NSApplication *application,
 - (NSWindow *)mainWindow { return _mainWindow; }
 - (id)delegate { return _delegate; }
 - (void)setDelegate:(id)delegate { _delegate = delegate; }
+- (NSApplicationActivationPolicy)activationPolicy
+{
+    NSNumber *policy = objc_getAssociatedObject(self, &PearsApplicationActivationPolicyKey);
+    return policy == nil ? NSApplicationActivationPolicyRegular :
+        (NSApplicationActivationPolicy)policy.integerValue;
+}
+- (BOOL)setActivationPolicy:(NSApplicationActivationPolicy)policy
+{
+    if (policy < NSApplicationActivationPolicyRegular ||
+        policy > NSApplicationActivationPolicyProhibited)
+        return NO;
+    @synchronized (self) {
+        objc_setAssociatedObject(self, &PearsApplicationActivationPolicyKey,
+            [NSNumber numberWithInteger:policy], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    // TODO: Coordinate policy changes with the window server's process type;
+    // this portable layer currently enforces only AppKit-visible state.
+    if (policy == NSApplicationActivationPolicyProhibited)
+        [self deactivate];
+    return YES;
+}
+- (BOOL)isActive { @synchronized (self) { return _appFlags._active; } }
+- (BOOL)isHidden { @synchronized (self) { return _appFlags._hidden; } }
+- (void)activate
+{
+    if (self.activationPolicy == NSApplicationActivationPolicyProhibited)
+        return;
+    id delegate;
+    @synchronized (self) {
+        if (_appFlags._active)
+            return;
+        _appFlags._active = 1;
+        _appFlags._hidden = 0;
+        delegate = _delegate;
+    }
+    SEL callback = @selector(applicationDidBecomeActive:);
+    if ([delegate respondsToSelector:callback])
+        ((void (*)(id, SEL, id))objc_msgSend)(delegate, callback, self);
+}
+- (void)deactivate
+{
+    id delegate;
+    @synchronized (self) {
+        if (!_appFlags._active)
+            return;
+        _appFlags._active = 0;
+        delegate = _delegate;
+    }
+    SEL callback = @selector(applicationDidResignActive:);
+    if ([delegate respondsToSelector:callback])
+        ((void (*)(id, SEL, id))objc_msgSend)(delegate, callback, self);
+}
+- (void)hide:(id)sender
+{
+    (void)sender;
+    [self deactivate];
+    id delegate;
+    @synchronized (self) {
+        if (_appFlags._hidden)
+            return;
+        _appFlags._hidden = 1;
+        delegate = _delegate;
+    }
+    SEL callback = @selector(applicationDidHide:);
+    if ([delegate respondsToSelector:callback])
+        ((void (*)(id, SEL, id))objc_msgSend)(delegate, callback, self);
+}
+- (void)unhide:(id)sender
+{
+    (void)sender;
+    id delegate;
+    @synchronized (self) {
+        if (!_appFlags._hidden)
+            return;
+        _appFlags._hidden = 0;
+        delegate = _delegate;
+    }
+    SEL callback = @selector(applicationDidUnhide:);
+    if ([delegate respondsToSelector:callback])
+        ((void (*)(id, SEL, id))objc_msgSend)(delegate, callback, self);
+}
 - (NSWindow *)modalWindow
 {
     @synchronized (self) {

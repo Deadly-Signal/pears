@@ -21,8 +21,14 @@
 @property (nonatomic) double maxValue;
 @property (nonatomic, getter=isVertical) BOOL vertical;
 @property (nonatomic) unsigned long long sliderType;
+@property (nonatomic) long long numberOfTickMarks;
+@property (nonatomic) unsigned long long tickMarkPosition;
+@property (nonatomic) BOOL allowsTickMarkValuesOnly;
 
 - (BOOL)accessibilityPerformIncrement;
 - (BOOL)accessibilityPerformDecrement;
+- (double)tickMarkValueAtIndex:(long long)index;
+- (double)normalizedTickMarkValueAtIndex:(long long)index;
+- (double)closestTickMarkValueToValue:(double)value;
 
 @end

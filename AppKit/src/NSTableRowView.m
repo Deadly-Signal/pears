@@ -48,7 +48,7 @@
 - (signed char)isGroupRowStyle { return _rowFlags.groupRowStyle != 0; }
 - (void)setGroupRowStyle:(signed char)value
 {
-    unsigned int groupRowStyle = value != 0;
+    unsigned int groupRowStyle = (unsigned char)value & 0x3;
     if (_rowFlags.groupRowStyle == groupRowStyle)
         return;
     _rowFlags.groupRowStyle = groupRowStyle;
@@ -124,6 +124,13 @@
 }
 - (NSColor *)separatorColor { return _separatorColor; }
 - (void)setSeparatorColor:(NSColor *)value { _separatorColor = value; }
+- (long long)interiorBackgroundStyle
+{
+    // AppKit's light/dark content decision follows the row's explicit fill
+    // when present; selection otherwise uses the dark-content convention.
+    return _backgroundColor != nil && !_rowFlags.selected ? 0 :
+           (_rowFlags.selected ? 1 : 0);
+}
 - (NSTintConfiguration *)_contentTintConfiguration
 {
     return _contentTintConfiguration;
@@ -176,6 +183,34 @@
     // Row subviews are positioned by the table's layout engine.
 }
 
+- (void)drawRect:(NSRect)dirtyRect
+{
+    NSRect bounds = self.bounds;
+    NSRect rect = NSIntersectionRect(bounds, dirtyRect);
+    if (NSIsEmptyRect(rect))
+        return;
+
+    NSColor *fillColor = _backgroundColor;
+    if (_rowFlags.selected && _selectionHighlightStyle != 0)
+        fillColor = [NSColor selectedControlColor];
+    else if (_rowFlags.highlighted && fillColor == nil)
+        fillColor = [NSColor selectedControlColor];
+
+    if (fillColor != nil) {
+        [fillColor setFill];
+        NSRectFill(rect);
+    }
+
+    if (_separatorColor != nil && (_rowFlags.gridStyleMask & 0x8) != 0) {
+        [_separatorColor setFill];
+        NSRect separator = NSMakeRect(NSMinX(rect), NSMaxY(bounds) - 1.0,
+                                      NSWidth(rect), 1.0);
+        NSRect clippedSeparator = NSIntersectionRect(separator, rect);
+        if (!NSIsEmptyRect(clippedSeparator))
+            NSRectFill(clippedSeparator);
+    }
+}
+
 - (void)prepareForReuse
 {
     _rowFlags.targetForDropOperation = 0;
@@ -187,7 +222,9 @@
     _rowFlags.emphasizedForDropOperation = 0;
     _dropOperationIndentation = 0.0;
     _selectionAlpha = 1.0;
+    [self setNeedsDisplay:YES];
 }
 
-// TODO: Implement selection/material layers, separators, and drop feedback drawing.
+// TODO: Implement Tahoe selection materials, floating/group-row layers, and
+// indentation-aware drop feedback.
 @end

@@ -71,5 +71,13 @@ int main(void)
         [browser selectedRowInColumn:1] != 1 ||
         [browser matrixInColumn:0] != nil)
         return 7;
-    return browser.selectionIndexPaths.count == 1 ? 0 : 8;
+    [browser setTitle:@"Root" ofColumn:0];
+    if (![[browser titleOfColumn:0] isEqualToString:@"Root"] ||
+        [browser titleOfColumn:1] != nil ||
+        [browser columnWidthForColumnContentWidth:20.0] != 101.0)
+        return 8;
+    if ([browser setPath:@"item-0:item-1"] ||
+        ![browser.path isEqualToString:@"root:child:leaf"])
+        return 9;
+    return browser.selectionIndexPaths.count == 1 ? 0 : 10;
 }

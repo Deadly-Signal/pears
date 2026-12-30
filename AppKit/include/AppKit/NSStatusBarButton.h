@@ -9,4 +9,6 @@
 @interface NSStatusBarButton : NSButton
 - (instancetype)initWithFrame:(NSRect)frame inStatusBar:(NSStatusBar *)statusBar;
 @property (nonatomic) signed char appearsDisabled;
+@property (nonatomic) SEL doubleAction;
+@property (nonatomic, strong) NSMenu *statusMenu;
 @end

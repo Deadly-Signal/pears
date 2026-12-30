@@ -125,6 +125,8 @@ enum {
 - (void)setPosition:(double)position ofDividerAtIndex:(long long)index;
 - (double)minPossiblePositionOfDividerAtIndex:(long long)index;
 - (double)maxPossiblePositionOfDividerAtIndex:(long long)index;
+- (float)holdingPriorityForSubviewAtIndex:(long long)index;
+- (void)setHoldingPriority:(float)priority forSubviewAtIndex:(long long)index;
 - (void)setSubviews:(NSArray<NSView *> *)subviews;
 - (void)layout;
 - (void)drawDividerInRect:(NSRect)rect;

@@ -140,7 +140,8 @@ static void PearsRegisterColorList(NSColorList *list)
 
 - (void)pearsDidChange
 {
-    _flags.dirty = 1;
+    // Tahoe's _changed: returns immediately when notifications are disabled.
+    // Keep that early-return behavior: the caller owns dirty-state updates.
     if (_flags.notificationsDisabled)
         return;
     [[NSNotificationCenter defaultCenter]

@@ -40,5 +40,29 @@ int main(void)
         return 4;
     if (providerCalls != 1 || item.imageComponents.count != 1 || providerCalls != 1)
         return 5;
+
+    // The frame-only setter changes item geometry without rebuilding explicit
+    // image components; component replacement is owned by the contents setter.
+    NSRect replacementFrame = NSMakeRect(4.0, 5.0, 30.0, 12.0);
+    item.draggingFrame = replacementFrame;
+    if (!NSEqualRects(item.draggingFrame, replacementFrame) ||
+        item.imageComponents.count != 1 || item.imageComponents[0] != component)
+        return 6;
+
+    // Supplying contents replaces the component list with the canonical
+    // contents component and synchronizes its frame with the item.
+    id replacementContents = [[NSObject alloc] init];
+    [item setDraggingFrame:frame contents:replacementContents];
+    if (item.imageComponents.count != 1 ||
+        item.imageComponents[0] == component ||
+        item.imageComponents[0].contents != replacementContents ||
+        !NSEqualRects(item.imageComponents[0].frame, frame))
+        return 7;
+
+    // Nil contents clears the generated components but leaves the new frame.
+    [item setDraggingFrame:replacementFrame contents:nil];
+    if (!NSEqualRects(item.draggingFrame, replacementFrame) ||
+        item.imageComponents.count != 0)
+        return 8;
     return 0;
 }

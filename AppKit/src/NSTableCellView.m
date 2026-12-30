@@ -51,7 +51,13 @@ static const double PearsTableCellImageGap = 6.0;
     [self layout];
 }
 - (long long)backgroundStyle { return _backgroundStyle; }
-- (void)setBackgroundStyle:(long long)value { _backgroundStyle = value; }
+- (void)setBackgroundStyle:(long long)value
+{
+    if (_backgroundStyle == value)
+        return;
+    _backgroundStyle = value;
+    [self setNeedsDisplay:YES];
+}
 - (long long)rowSizeStyle { return _rowSizeStyle; }
 - (void)setRowSizeStyle:(long long)value { _rowSizeStyle = value; }
 - (NSTintConfiguration *)tintConfiguration { return _tintConfiguration; }
@@ -95,6 +101,14 @@ static const double PearsTableCellImageGap = 6.0;
     if (_textField != nil)
         [_textField setFrame:[self _textFieldFrame]];
     _cellFlags.doingLayout = 0;
+}
+
+- (void)setFrameSize:(NSSize)newSize
+{
+    NSSize oldSize = self.frame.size;
+    [super setFrameSize:newSize];
+    if (!NSEqualSizes(oldSize, newSize))
+        [self layout];
 }
 
 - (void)_setIsGroupRow:(signed char)isGroupRow

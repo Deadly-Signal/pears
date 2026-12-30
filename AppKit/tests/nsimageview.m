@@ -10,7 +10,8 @@ int main(void)
 
     if (view.image != nil || view.imageAlignment != NSImageAlignCenter ||
         view.imageScaling != NSImageScaleProportionallyDown ||
-        view.imageFrameStyle != NSImageFrameNone)
+        view.imageFrameStyle != NSImageFrameNone || view.isEditable ||
+        view.allowsCutCopyPaste || view.animates)
         return 2;
 
     view.imageAlignment = NSImageAlignTopLeft;
@@ -21,6 +22,18 @@ int main(void)
         view.imageFrameStyle != NSImageFramePhoto)
         return 3;
 
+    view.editable = -1;
+    view.allowsCutCopyPaste = 2;
+    view.animates = -3;
+    if (!view.isEditable || !view.allowsCutCopyPaste || !view.animates)
+        return 4;
+
+    view.editable = 0;
+    view.allowsCutCopyPaste = 0;
+    view.animates = 0;
+    if (view.isEditable || view.allowsCutCopyPaste || view.animates)
+        return 5;
+
     view.imageAlignment = ~0ULL;
     view.imageScaling = ~0ULL;
     view.imageFrameStyle = ~0ULL;
@@ -28,5 +41,5 @@ int main(void)
                    view.imageScaling == NSImageScaleProportionallyDown &&
                    view.imageFrameStyle == NSImageFrameNone
                ? 0
-               : 4;
+               : 6;
 }

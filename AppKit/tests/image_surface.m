@@ -3,6 +3,7 @@
 #import <AppKit/NSImage.h>
 #import <AppKit/NSImageView.h>
 #import <AppKit/NSGraphicsContext.h>
+#import <Foundation/NSArray.h>
 #import <Foundation/NSData.h>
 #import <Foundation/NSString.h>
 #import <CoreGraphics/CGBitmapContext.h>
@@ -106,8 +107,54 @@ int main(void)
 
     NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(32, 24)];
     if (image == nil || !image.isValid || image.size.width != 32 ||
-        image.size.height != 24)
+        image.size.height != 24 || image.representations.count != 0)
         return 2;
+    unsigned char repPixels[4] = { 255, 0, 0, 255 };
+    CGColorSpaceRef repColorSpace = CGColorSpaceCreateDeviceRGB();
+    CGContextRef repBitmap = repColorSpace == NULL ? NULL :
+        CGBitmapContextCreate(repPixels, 1, 1, 8, 4, repColorSpace,
+            kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+    CGImageRef repImage = repBitmap == NULL ? NULL :
+        CGBitmapContextCreateImage(repBitmap);
+    NSImage *representedImage = repImage == NULL ? nil :
+        [[NSImage alloc] initWithCGImage:repImage size:NSMakeSize(1, 1)];
+    NSArray *initialRepresentations = representedImage.representations;
+    if (representedImage == nil || initialRepresentations.count != 1)
+        return 12;
+    id representation = initialRepresentations[0];
+    [image addRepresentation:representation];
+    [image addRepresentation:representation];
+    NSArray *addedRepresentations = image.representations;
+    if (addedRepresentations.count != 2 ||
+        addedRepresentations[0] != representation ||
+        addedRepresentations[1] != representation || !image.isValid)
+        return 13;
+    [image removeRepresentation:representation];
+    if (image.representations.count != 1 ||
+        image.representations[0] != representation)
+        return 14;
+    [image removeRepresentation:representation];
+    if (image.representations.count != 0 || image.isValid)
+        return 15;
+    [image addRepresentation:representation];
+    if (image.representations.count != 1 || !image.isValid)
+        return 16;
+    if (repImage != NULL)
+        CGImageRelease(repImage);
+    if (repBitmap != NULL)
+        CGContextRelease(repBitmap);
+    if (repColorSpace != NULL)
+        CGColorSpaceRelease(repColorSpace);
+    image.template = YES;
+    image.cacheMode = 2;
+    if (!image.isTemplate || image.cacheMode != 2)
+        return 9;
+    image.cacheMode = 3;
+    if (image.cacheMode != 2)
+        return 10;
+    image.template = NO;
+    if (image.isTemplate)
+        return 11;
 
     image.backgroundColor = [NSColor colorWithCalibratedRed:0.2 green:0.4
                                                         blue:0.6 alpha:1.0];

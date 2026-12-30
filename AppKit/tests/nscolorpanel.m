@@ -1,6 +1,17 @@
 // SPDX-License-Identifier: MIT
 // Fixture for bounded NSColorPanel state; picker UI is intentionally excluded.
 #import <AppKit/NSColorPanel.h>
+#import <AppKit/NSView.h>
+
+static int actionCount;
+
+static void PanelAction(id target, SEL action, id sender)
+{
+    (void)target;
+    (void)action;
+    (void)sender;
+    actionCount++;
+}
 
 int main(void)
 {
@@ -16,17 +27,51 @@ int main(void)
     panel.mode = 3;
     panel.showsAlpha = NO;
     panel.continuous = NO;
-    panel.target = panel;
-    panel.action = @selector(setColor:);
+    NSObject *actionTarget = [[NSObject alloc] init];
+    panel.target = actionTarget;
+    panel.action = (SEL)PanelAction;
+    actionCount = 0;
+    panel.color = [NSColor colorWithCalibratedRed:0.25 green:0.45 blue:0.65 alpha:1.0];
     if (panel.color == color || panel.color.redComponent < 0.19 ||
         panel.mode != 3 || panel.showsAlpha || panel.continuous ||
-        panel.target != panel || panel.action != @selector(setColor:) ||
-        panel.alpha < 0.74)
+        panel.target != actionTarget || panel.action != (SEL)PanelAction ||
+        panel.alpha != 1.0 || actionCount != 0)
         return 3;
+
+    panel.continuous = YES;
+    panel.color = [NSColor colorWithCalibratedRed:0.3 green:0.5 blue:0.7 alpha:1.0];
+    if (actionCount != 1)
+        return 8;
+
+    NSView *accessory = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 40, 20)];
+    panel.accessoryView = accessory;
+    if (panel.accessoryView != accessory || accessory.superview != panel.contentView)
+        return 9;
+    panel.accessoryView = nil;
+    if (accessory.superview == panel.contentView)
+        return 10;
 
     [NSColorPanel setPickerMode:7];
     if (panel.mode != 7)
         return 4;
+    (void)[panel setColorMask:(1LL << NSColorPanelModeRGB) |
+                              (1LL << NSColorPanelModeWheel)];
+    if (panel.colorMask != ((1LL << NSColorPanelModeRGB) |
+                            (1LL << NSColorPanelModeWheel)) ||
+        panel.mode != NSColorPanelModeRGB)
+        return 11;
+    panel.mode = NSColorPanelModeWheel;
+    if (panel.mode != NSColorPanelModeWheel)
+        return 12;
+    panel.mode = NSColorPanelModeCrayon;
+    if (panel.mode != NSColorPanelModeRGB)
+        return 13;
+    (void)[panel setColorMask:0];
+    if (panel.mode != NSColorPanelModeNone)
+        return 14;
+    (void)[panel setColorMask:0xff];
+    if (panel.mode != NSColorPanelModeGray)
+        return 15;
     panel.showsAlpha = YES;
     panel.color = [NSColor colorWithCalibratedRed:0.1 green:0.2 blue:0.3 alpha:0.4];
     if (panel.alpha < 0.39 || panel.alpha > 0.41)

@@ -11,6 +11,7 @@ typedef void (^AnimationProgressHandler)(float progress, BOOL didStop,
 
 @interface NSAnimation (AnimationProgressHandlerTesting)
 - (void)_setProgressHandler:(AnimationProgressHandler)handler;
+- (void)_setSendProgressAllTheTime:(signed char)send;
 @end
 
 @interface AnimationProbe : NSObject <NSAnimationDelegate>
@@ -100,6 +101,7 @@ int main(void)
         progressDidFinish = didFinish;
     };
     [animation _setProgressHandler:handler];
+    [animation _setSendProgressAllTheTime:1];
     [animation startAnimation];
     [[NSRunLoop currentRunLoop] runUntilDate:
         [NSDate dateWithTimeIntervalSinceNow:0.12]];
@@ -148,9 +150,16 @@ int main(void)
                                                        animationCurve:NSAnimationLinear];
     manualSource.animationBlockingMode = NSAnimationNonblocking;
     manualTarget.animationBlockingMode = NSAnimationNonblocking;
+    AnimationProbe *manualProbe = [[AnimationProbe alloc] init];
+    manualProbe.allowStart = YES;
+    manualSource.delegate = manualProbe;
+    manualSource.progressMarks = @[@0.25f, @0.5f, @0.75f];
     [manualTarget startWhenAnimation:manualSource reachesProgress:0.5f];
+    [manualSource startAnimation];
     manualSource.currentProgress = 0.6f;
     assert(manualTarget.isAnimating);
+    assert(manualProbe.marks == 2);
     [manualTarget stopAnimation];
+    [manualSource stopAnimation];
     return 0;
 }

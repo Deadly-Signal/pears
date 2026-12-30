@@ -4,11 +4,13 @@
 #import <AppKit/NSEvent.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
+#import <Foundation/NSAttributedString.h>
 #import <objc/runtime.h>
 
 static char PearsMenuItemRepresentedObjectKey;
 static char PearsMenuItemPresentationStateKey;
 static char PearsMenuItemAllowsHiddenKeyEquivalentKey;
+static char PearsMenuItemAttributedTitleKey;
 
 @interface PearsMenuItemPresentationState : NSObject
 @property (nonatomic) NSInteger indentationLevel;
@@ -59,6 +61,17 @@ static PearsMenuItemPresentationState *presentation_state(NSMenuItem *item,
 
 - (NSString *)title { return _title; }
 - (void)setTitle:(NSString *)title { _title = [title copy] ?: @""; }
+- (NSAttributedString *)attributedTitle
+{
+    return objc_getAssociatedObject(self, &PearsMenuItemAttributedTitleKey);
+}
+
+- (void)setAttributedTitle:(NSAttributedString *)title
+{
+    objc_setAssociatedObject(self, &PearsMenuItemAttributedTitleKey, [title copy],
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
 - (NSString *)keyEquivalent { return _keyEquivalent; }
 - (void)setKeyEquivalent:(NSString *)keyEquivalent
 {

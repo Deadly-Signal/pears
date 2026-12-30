@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: MIT
+// Focused fixture for per-context rendering options and saved-state nesting.
+#import <AppKit/NSGraphicsContext.h>
+
+int main(void)
+{
+    NSGraphicsContext *context = [[NSGraphicsContext alloc] initWithCGContext:NULL];
+    CGPoint phase = {2.5, -3.0};
+    context.shouldAntialias = 1;
+    context.imageInterpolation = 3;
+    context.patternPhase = phase;
+    context.compositingOperation = 7;
+    context.colorRenderingIntent = 2;
+
+    if (context.shouldAntialias != 1 || context.imageInterpolation != 3 ||
+        context.patternPhase.x != 2.5 || context.patternPhase.y != -3.0 ||
+        context.compositingOperation != 7 || context.colorRenderingIntent != 2)
+        return 1;
+
+    [NSGraphicsContext setCurrentContext:context];
+    [NSGraphicsContext saveGraphicsState];
+    context.shouldAntialias = 0;
+    context.imageInterpolation = 1;
+    context.patternPhase = CGPointMake(0.0, 0.0);
+    context.compositingOperation = 4;
+    context.colorRenderingIntent = 1;
+    [context saveGraphicsState];
+    context.patternPhase = CGPointMake(8.0, 9.0);
+    [context restoreGraphicsState];
+    if (context.patternPhase.x != 0.0 || context.patternPhase.y != 0.0)
+        return 2;
+    [NSGraphicsContext restoreGraphicsState];
+    if ([NSGraphicsContext currentContext] != context || context.shouldAntialias != 1 ||
+        context.imageInterpolation != 3 || context.patternPhase.x != 2.5 ||
+        context.patternPhase.y != -3.0 || context.compositingOperation != 7 ||
+        context.colorRenderingIntent != 2)
+        return 3;
+
+    [NSGraphicsContext setCurrentContext:nil];
+    if ([NSGraphicsContext currentContext] != nil)
+        return 4;
+    return 0;
+}

@@ -78,6 +78,7 @@
 @property (nonatomic, getter=isEmphasized) signed char emphasized;
 @property (nonatomic, getter=isHighlighted) signed char highlighted;
 @property (nonatomic, getter=isGroupRowStyle) signed char groupRowStyle;
+@property (nonatomic, readonly) long long interiorBackgroundStyle;
 @property (nonatomic, getter=isPreviousRowSelected) signed char previousRowSelected;
 @property (nonatomic, getter=isNextRowSelected) signed char nextRowSelected;
 @property (nonatomic, getter=isFloating) signed char floating;

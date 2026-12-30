@@ -51,6 +51,17 @@ static NSFontPanel *PearsSharedFontPanel;
     // TODO: Reflect font attributes in the panel controls and notify the target.
 }
 
+- (NSFont *)panelFont
+{
+    return (NSFont *)_selection;
+}
+
+- (BOOL)isMultiple
+{
+    NSNumber *multiple = objc_getAssociatedObject(self, &PearsFontPanelMultipleKey);
+    return multiple != nil && multiple.boolValue;
+}
+
 - (NSFont *)panelConvertFont:(NSFont *)font
 {
     if (font == nil)

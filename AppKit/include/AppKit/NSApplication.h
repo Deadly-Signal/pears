@@ -21,6 +21,11 @@ enum {
     NSRunAbortedResponse = -1001,
     NSRunContinuesResponse = -1002
 };
+typedef NS_ENUM(NSInteger, NSApplicationActivationPolicy) {
+    NSApplicationActivationPolicyRegular = 0,
+    NSApplicationActivationPolicyAccessory = 1,
+    NSApplicationActivationPolicyProhibited = 2
+};
 @protocol NSApplicationEventDelegate;
 extern NSApplication *NSApp;
 
@@ -108,6 +113,14 @@ extern NSApplication *NSApp;
 @property (nonatomic, readonly) NSWindow *keyWindow;
 @property (nonatomic, readonly) NSWindow *mainWindow;
 @property (nonatomic, readonly) NSWindow *modalWindow;
+@property (nonatomic, readonly, getter=isActive) BOOL active;
+@property (nonatomic, readonly, getter=isHidden) BOOL hidden;
+- (NSApplicationActivationPolicy)activationPolicy;
+- (BOOL)setActivationPolicy:(NSApplicationActivationPolicy)policy;
+- (void)activate;
+- (void)deactivate;
+- (void)hide:(id)sender;
+- (void)unhide:(id)sender;
 - (void)finishLaunching;
 - (void)run;
 - (NSEvent *)nextEventMatchingMask:(NSEventMask)mask untilDate:(NSDate *)expiration

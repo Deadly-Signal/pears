@@ -6,6 +6,7 @@
     NSUInteger prepared;
     NSUInteger transitioned;
     id lastObject;
+    NSViewController *lastController;
 }
 @end
 
@@ -21,7 +22,8 @@
 {
     (void)controller;
     (void)identifier;
-    return [[NSViewController alloc] init];
+    lastController = [[NSViewController alloc] init];
+    return lastController;
 }
 - (void)pageController:(id)controller prepareViewController:
     (NSViewController *)viewController withObject:(id)object
@@ -63,8 +65,21 @@ int main(void)
     if (pages.selectedIndex != 2)
         return 3;
     [pages navigateBack:nil];
+    NSViewController *secondController = pages.selectedViewController;
     if (pages.selectedIndex != 1)
         return 4;
+    [pages navigateForward:nil];
+    if (pages.selectedIndex != 2)
+        return 11;
+    [pages navigateBack:nil];
+    if (pages.selectedIndex != 1 ||
+        pages.selectedViewController != secondController)
+        return 12;
+    [pages setDontCacheViewControllers:YES];
+    [pages navigateForward:nil];
+    [pages navigateBack:nil];
+    if (pages.selectedViewController == secondController)
+        return 13;
     [pages removeForwardNavigableObjects];
     if (pages.arrangedObjects.count != 2 || pages.selectedIndex != 1)
         return 5;
