@@ -5,6 +5,7 @@
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSURL.h>
+#import <UniformTypeIdentifiers/UTType.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 
@@ -237,6 +238,41 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
     PearsSaveSet(self, &PearsSaveDirectoryURLKey, directoryURL, YES);
 }
 - (NSArray *)allowedContentTypes { return _allowedContentTypes; }
+- (NSArray *)allowedFileTypes
+{
+    NSMutableArray *extensions = [NSMutableArray array];
+    for (id type in _allowedContentTypes) {
+        NSString *extension = PearsSavePreferredExtension(type);
+        if (extension != nil)
+            [extensions addObject:extension];
+    }
+    return extensions;
+}
+- (void)setAllowedFileTypes:(NSArray *)value
+{
+    if (value == nil) {
+        self.allowedContentTypes = @[];
+        return;
+    }
+    if (![value isKindOfClass:[NSArray class]])
+        return;
+
+    NSMutableArray *contentTypes = [NSMutableArray arrayWithCapacity:value.count];
+    for (id item in value) {
+        if (![item isKindOfClass:[NSString class]])
+            continue;
+        NSString *extension = [(NSString *)item stringByTrimmingCharactersInSet:
+            [NSCharacterSet characterSetWithCharactersInString:@"."]];
+        if (extension.length == 0)
+            continue;
+        UTType *type = [UTType typeWithFilenameExtension:extension];
+        if (type != nil)
+            [contentTypes addObject:type];
+        else
+            [contentTypes addObject:@{ @"preferredFilenameExtension": extension }];
+    }
+    self.allowedContentTypes = contentTypes;
+}
 - (void)setAllowedContentTypes:(NSArray *)value
 {
     _allowedContentTypes = [value copy] ?: @[];

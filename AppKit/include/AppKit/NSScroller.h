@@ -96,6 +96,10 @@ enum {
 - (void)setFloatValue:(float)value knobProportion:(double)proportion;
 - (double)knobProportion;
 - (void)setKnobProportion:(double)proportion;
+- (double)_thumbingDoubleValue;
+- (void)_setThumbingDoubleValue:(double)value;
+- (double)_thumbingKnobProportion;
+- (void)_setThumbingKnobProportion:(double)proportion;
 - (NSScrollerStyle)scrollerStyle;
 - (void)setScrollerStyle:(NSScrollerStyle)style;
 - (NSScrollerKnobStyle)knobStyle;

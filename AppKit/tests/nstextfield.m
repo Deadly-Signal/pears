@@ -164,6 +164,21 @@ int main(void)
     field.placeholderString = @"name";
     field.placeholderAttributedString = [[NSAttributedString alloc]
         initWithString:@"email"];
+    NSArray *placeholderVariants = @[@"first", @"second"];
+    NSArray *attributedVariants = @[
+        [[NSAttributedString alloc] initWithString:@"styled first"],
+        [[NSAttributedString alloc] initWithString:@"styled second"]
+    ];
+    field.placeholderStrings = placeholderVariants;
+    field.placeholderAttributedStrings = attributedVariants;
+    if (![field.placeholderStrings isEqualToArray:placeholderVariants] ||
+        ![field.placeholderAttributedStrings isEqualToArray:attributedVariants])
+        return 48;
+    field.placeholderStrings = nil;
+    field.placeholderAttributedStrings = nil;
+    if (field.placeholderStrings != nil ||
+        field.placeholderAttributedStrings != nil)
+        return 49;
     field.editable = YES;
     field.selectable = NO;
     field.bordered = NO;

@@ -1905,3 +1905,39 @@ constants gained public declarations in `NSDesktopConstants.h`.
 Remaining gaps include rendered-pixel parity for the new drawing paths, glass
 material rendering (CoreUI/vibrancy), font-exact menu title measurement, and
 live desktop/first-window acceptance.
+
+### New-class batch (2026-12-31)
+
+The latest exact artifact is
+`AppKit/build/abi-pass-newclass-batch/AppKit.framework/Versions/C/AppKit`,
+SHA-256
+`25fda36444096d98b87505c66efe497ef18c176459de16afddcb1ea827d7040e`.
+The PureDarwin 26.5 cross-build completed for the framework and all fixtures
+with the cached UIFoundation version warnings only, all 13 host-window checks
+passed, and `AppKit/build-smoke.sh` passed.
+
+Against this exact target, the raw comparison remains 378/378 encodings and
+31/31 memory layouts (26 exact ivar types) in
+`temp/abi-pass-newclass-raw/comparison.json`. Desktop import classification
+in `temp/abi-pass-newclass-desktop.tsv` reports Finder 71 direct and 8
+reexported names with 0 absent, and Dock 0 overlaps. Static evidence only; no
+VM was booted and fixtures were not guest-run.
+
+This pass added five classes: NSDrawer (state/edge constants, delegate
+guards, offsets, toggle behavior), NSSound (name lookup, volume/loop state,
+playback transitions with a state-only playback TODO), NSHelpManager
+(singleton, context-help mode, help-book validation), NSForm (entry
+insert/remove/lookup over NSMatrix), and NSMatrix (row/column/selection
+surface with Tahoe ivar layout). The framework now links the staged
+UniformTypeIdentifiers for NSSavePanel's legacy `allowedFileTypes` extension
+resolution, and the build-only shadow SDK carries the MIG-generated mach
+headers plus a compat xpc header. Improvement slices also landed for
+NSStatusItem visibility transitions, NSOpenPanel Tahoe-style result
+forwarding, NSSavePanel legacy file types, NSToolbar identifier validation,
+NSViewController presentation tracking, NSTextField placeholder variant
+arrays, and NSScroller thumbing state.
+
+Remaining gaps include rendered-pixel parity for the new drawing paths, glass
+material rendering (CoreUI/vibrancy), font-exact menu title measurement,
+live desktop/first-window acceptance, and the broader NSMatrix/NSDrawer
+behavior surfaces beyond their initial slices.

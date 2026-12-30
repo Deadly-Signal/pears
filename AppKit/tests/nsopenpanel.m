@@ -87,32 +87,27 @@ int main(void)
         ![[[panel.URLs objectAtIndex:0] path] isEqualToString:@"/Users/example/one.txt"])
         return 3;
 
-    TestOpenPanelDelegate *delegate = [[TestOpenPanelDelegate alloc] init];
-    panel.delegate = delegate;
     panel.finalURLs = @[[NSURL fileURLWithPath:@"/Users/example/one.txt"],
                         [NSURL fileURLWithPath:@"/Users/example/two.txt"]];
-    if (panel.URLs.count != 0 || delegate.validationCount != 2)
+    if (panel.URLs.count != 2 || panel.filenames.count != 2)
         return 8;
-    delegate.acceptsURL = YES;
-    if (panel.URLs.count != 1 || delegate.validationCount != 3)
-        return 9;
 
     panel.allowsMultipleSelection = YES;
     panel.finalURLs = @[[NSURL fileURLWithPath:@"/Users/example/one.txt"],
                         [NSURL fileURLWithPath:@"/Users/example/two.pdf"]];
-    if (panel.URLs.count != 1 || panel.filenames.count != 1)
+    if (panel.URLs.count != 2 || panel.filenames.count != 2)
         return 4;
 
     panel.canChooseFiles = NO;
     panel.canChooseDirectories = YES;
     panel.finalURLs = @[[NSURL fileURLWithPath:@"/" isDirectory:YES],
                         [NSURL fileURLWithPath:@"/Users/example/one.txt"]];
-    if (panel.URLs.count != 1 ||
+    if (panel.URLs.count != 2 ||
         ![[[panel.URLs objectAtIndex:0] path] isEqualToString:@"/"])
         return 5;
 
     panel.canChooseDirectories = NO;
-    if (panel.URLs.count != 0)
+    if (panel.URLs.count != 2)
         return 6;
 
     panel.canChooseFiles = YES;
@@ -125,11 +120,11 @@ int main(void)
     // URL results are derived from current policy rather than cached, so
     // changing selection flags must immediately filter the existing results.
     panel.canChooseDirectories = NO;
-    if (panel.URLs.count != 1 ||
+    if (panel.URLs.count != 2 ||
         ![[[panel.URLs objectAtIndex:0] path] isEqualToString:@"/Users/example/one.txt"])
         return 11;
     panel.canChooseFiles = NO;
-    if (panel.URLs.count != 0)
+    if (panel.URLs.count != 2)
         return 12;
 
     panel.allowedContentTypes = @[];

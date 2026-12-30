@@ -7,6 +7,8 @@
 
 static char PearsViewControllerChildrenKey;
 static char PearsViewControllerPreferredContentSizeKey;
+static char PearsViewControllerPresentingControllerKey;
+static char PearsViewControllerPresentedControllersKey;
 static NSMapTable *PearsViewControllerParents;
 
 @interface PearsViewControllerSizeBox : NSObject
@@ -261,6 +263,10 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
         [parent childViewControllerDidChangePreferredContentSize:self];
         [parent preferredContentSizeDidChangeForViewController:self];
     }
+    NSViewController *presenter = objc_getAssociatedObject(
+        self, &PearsViewControllerPresentingControllerKey);
+    if (presenter != nil)
+        [presenter presentedViewControllerDidChangePreferredContentSize:self];
 }
 
 - (void)preferredContentSizeDidChangeForViewController:(NSViewController *)controller
@@ -271,6 +277,84 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
 - (void)childViewControllerDidChangePreferredContentSize:(NSViewController *)childController
 {
     (void)childController;
+}
+
+- (void)presentedViewControllerDidChangePreferredContentSize:(NSViewController *)controller
+{
+    (void)controller;
+}
+
+- (void)presentViewController:(NSViewController *)controller animator:(id)animator
+{
+    (void)animator;
+    if (controller == nil || controller == self ||
+        ![controller isKindOfClass:[NSViewController class]])
+        return;
+
+    NSViewController *existingPresenter = objc_getAssociatedObject(
+        controller, &PearsViewControllerPresentingControllerKey);
+    if (existingPresenter != nil && existingPresenter != self)
+        [existingPresenter _removePresentedViewController:controller];
+    else if (existingPresenter == self)
+        return;
+
+    NSMutableArray *presented = objc_getAssociatedObject(
+        self, &PearsViewControllerPresentedControllersKey);
+    if (presented == nil) {
+        presented = [[NSMutableArray alloc] init];
+        objc_setAssociatedObject(self, &PearsViewControllerPresentedControllersKey,
+                                 presented, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    @synchronized (self) {
+        if ([presented indexOfObjectIdenticalTo:controller] != NSNotFound)
+            return;
+        [presented addObject:controller];
+    }
+    objc_setAssociatedObject(controller, &PearsViewControllerPresentingControllerKey,
+                             self, OBJC_ASSOCIATION_ASSIGN);
+}
+
+- (NSArray<NSViewController *> *)presentedViewControllers
+{
+    NSMutableArray *presented = objc_getAssociatedObject(
+        self, &PearsViewControllerPresentedControllersKey);
+    @synchronized (self) {
+        return presented == nil ? @[] : [presented copy];
+    }
+}
+
+- (NSViewController *)presentingViewController
+{
+    return objc_getAssociatedObject(self, &PearsViewControllerPresentingControllerKey);
+}
+
+- (void)_removePresentedViewController:(NSViewController *)controller
+{
+    if (controller == nil)
+        return;
+    NSMutableArray *presented = objc_getAssociatedObject(
+        self, &PearsViewControllerPresentedControllersKey);
+    if (presented != nil) {
+        @synchronized (self) {
+            NSUInteger index = [presented indexOfObjectIdenticalTo:controller];
+            if (index != NSNotFound)
+                [presented removeObjectAtIndex:index];
+        }
+    }
+    if (objc_getAssociatedObject(controller,
+                                 &PearsViewControllerPresentingControllerKey) == self)
+        objc_setAssociatedObject(controller, &PearsViewControllerPresentingControllerKey,
+                                 nil, OBJC_ASSOCIATION_ASSIGN);
+}
+
+- (void)dismissViewController:(NSViewController *)controller
+{
+    if (controller == nil)
+        controller = self;
+    NSViewController *presenter = objc_getAssociatedObject(
+        controller, &PearsViewControllerPresentingControllerKey);
+    if (presenter != nil)
+        [presenter _removePresentedViewController:controller];
 }
 
 @end

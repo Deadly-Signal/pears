@@ -191,6 +191,14 @@ int main(void)
         fabs(NSWidth(layoutItem.button.frame) - 64.0) > 0.01)
         return 15;
 
+    layoutItem.visible = NO;
+    if (!layoutItem.button.hidden)
+        return 33;
+    layoutItem.visible = YES;
+    if (layoutItem.button.hidden ||
+        fabs(NSWidth(layoutItem.button.frame) - 64.0) > 0.01)
+        return 34;
+
     layoutItem.length = 32.0;
     if (fabs(NSWidth(layoutItem.button.frame) - 32.0) > 0.01)
         return 16;

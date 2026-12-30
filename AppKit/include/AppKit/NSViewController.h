@@ -53,4 +53,9 @@
 - (void)viewDidLoad;
 - (void)preferredContentSizeDidChangeForViewController:(NSViewController *)controller;
 - (void)childViewControllerDidChangePreferredContentSize:(NSViewController *)childController;
+- (void)presentedViewControllerDidChangePreferredContentSize:(NSViewController *)controller;
+- (void)presentViewController:(NSViewController *)controller animator:(id)animator;
+- (void)dismissViewController:(NSViewController *)controller;
+- (NSArray<NSViewController *> *)presentedViewControllers;
+- (NSViewController *)presentingViewController;
 @end

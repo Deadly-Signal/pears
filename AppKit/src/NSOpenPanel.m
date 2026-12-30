@@ -8,6 +8,8 @@
 #import <objc/message.h>
 #import <objc/runtime.h>
 
+extern id objc_msgSendSuper2(struct objc_super *superInfo, SEL selector);
+
 static char PearsOpenResolvesAliasesKey;
 static char PearsOpenCanChooseDirectoriesKey;
 static char PearsOpenAllowsMultipleSelectionKey;
@@ -24,93 +26,6 @@ static void PearsOpenSetFlag(id object, const void *key, BOOL value)
 {
     objc_setAssociatedObject(object, key, @(value),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-}
-
-static NSString *PearsOpenTypeExtension(id type)
-{
-    NSString *extension = nil;
-    if ([type isKindOfClass:[NSString class]]) {
-        extension = type;
-    } else {
-        SEL selector = @selector(preferredFilenameExtension);
-        if ([type respondsToSelector:selector]) {
-            id (*getExtension)(id, SEL) = (id (*)(id, SEL))objc_msgSend;
-            extension = getExtension(type, selector);
-        }
-    }
-    if ([extension hasPrefix:@"."])
-        extension = [extension substringFromIndex:1];
-    return [extension lowercaseString];
-}
-
-static BOOL PearsOpenPanelAllowsExtension(NSURL *url, NSArray *types)
-{
-    if (types.count == 0)
-        return YES;
-    // TODO: Use UTType conformance once its open target API is available; this
-    // fallback currently compares preferred filename extensions.
-    NSString *extension = [url.pathExtension lowercaseString] ?: @"";
-    if (extension.length == 0)
-        return NO;
-    for (id type in types) {
-        NSString *allowed = PearsOpenTypeExtension(type);
-        if ([allowed isEqualToString:extension])
-            return YES;
-    }
-    return NO;
-}
-
-static BOOL PearsOpenPanelAllowsURL(NSOpenPanel *panel, NSURL *candidate,
-                                    NSURL **normalizedURL)
-{
-    if (![candidate isKindOfClass:[NSURL class]])
-        return NO;
-    NSURL *url = candidate.isFileURL ? [candidate standardizedURL] : candidate;
-    if (panel.resolvesAliases && url.isFileURL) {
-        // NSURL alias resolution is optional on the host Foundation; use the
-        // standard API when supplied by the target runtime.
-        SEL resolveSelector =
-            sel_registerName("URLByResolvingAliasFileAtURL:options:error:");
-        if ([NSURL respondsToSelector:resolveSelector]) {
-            NSURL *(*resolve)(id, SEL, id, NSUInteger, NSError **) =
-                (NSURL *(*)(id, SEL, id, NSUInteger, NSError **))objc_msgSend;
-            NSURL *resolved = resolve(NSURL.class, resolveSelector, url, 0, NULL);
-            if (resolved != nil)
-                url = [resolved standardizedURL];
-        }
-    }
-    BOOL isDirectory = NO;
-    BOOL exists = NO;
-    if (url.isFileURL && url.path != nil) {
-        exists = [[NSFileManager defaultManager] fileExistsAtPath:url.path
-                                                      isDirectory:&isDirectory];
-    }
-    if (exists) {
-        if (isDirectory ? !panel.canChooseDirectories : !panel.canChooseFiles)
-            return NO;
-    } else if (!panel.canChooseFiles) {
-        // Without a resolvable directory entry, an unknown URL cannot satisfy
-        // a directories-only selection policy.
-        return NO;
-    }
-    if (!isDirectory && !PearsOpenPanelAllowsExtension(url,
-                                                       panel.allowedContentTypes))
-        return NO;
-    *normalizedURL = url;
-    return YES;
-}
-
-static BOOL PearsOpenPanelDelegateAllowsURL(NSOpenPanel *panel, NSURL *url)
-{
-    id delegate = panel.openSaveDelegate;
-    SEL selector = sel_registerName("panel:validateURL:error:");
-    if (delegate == nil || ![delegate respondsToSelector:selector])
-        return YES;
-
-    NSError *error = nil;
-    BOOL (*validateURL)(id, SEL, id, id, NSError **) =
-        (BOOL (*)(id, SEL, id, id, NSError **))objc_msgSend;
-    return validateURL(delegate, selector, panel, url, &error);
 }
 
 @implementation NSOpenPanel
@@ -160,32 +75,19 @@ static BOOL PearsOpenPanelDelegateAllowsURL(NSOpenPanel *panel, NSURL *url)
 }
 - (NSArray *)URLs
 {
-    NSArray *candidates = self.finalURLs;
-    if (candidates.count == 0 || (!self.canChooseFiles && !self.canChooseDirectories))
-        return @[];
-
-    NSMutableArray *accepted = [[NSMutableArray alloc] init];
-    for (id candidate in candidates) {
-        NSURL *url = nil;
-        if (!PearsOpenPanelAllowsURL(self, candidate, &url) ||
-            !PearsOpenPanelDelegateAllowsURL(self, url) ||
-            [accepted containsObject:url])
-            continue;
-        [accepted addObject:url];
-        if (!self.allowsMultipleSelection)
-            break;
-    }
-    return [accepted copy];
+    // Tahoe forwards selection results to NSSavePanel. Candidate filtering is
+    // performed by the presentation/delegate path, not by this accessor.
+    struct objc_super superInfo = { self, [NSSavePanel class] };
+    id (*sendSuper)(struct objc_super *, SEL) =
+        (id (*)(struct objc_super *, SEL))objc_msgSendSuper2;
+    return sendSuper(&superInfo, @selector(URLs));
 }
 - (NSArray *)filenames
 {
-    NSMutableArray *paths = [[NSMutableArray alloc] init];
-    for (NSURL *url in self.URLs) {
-        NSString *path = url.path;
-        if (path != nil)
-            [paths addObject:path];
-    }
-    return paths;
+    struct objc_super superInfo = { self, [NSSavePanel class] };
+    id (*sendSuper)(struct objc_super *, SEL) =
+        (id (*)(struct objc_super *, SEL))objc_msgSendSuper2;
+    return sendSuper(&superInfo, @selector(filenames));
 }
 
 - (void)beginForDirectory:(NSString *)directory

@@ -659,9 +659,20 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
 - (NSArray *)itemIdentifiers { return [_currentItemIdentifiers copy]; }
 - (void)setItemIdentifiers:(NSArray *)identifiers
 {
+    // Treat the property-list boundary as untrusted: malformed entries must
+    // not reach delegate policy or the item factory.
+    NSMutableArray *validatedIdentifiers = [[NSMutableArray alloc] init];
+    for (id identifier in [identifiers isKindOfClass:[NSArray class]] ?
+                          identifiers : @[]) {
+        if (![identifier isKindOfClass:[NSString class]] ||
+            [(NSString *)identifier length] == 0 ||
+            [validatedIdentifiers containsObject:identifier])
+            continue;
+        [validatedIdentifiers addObject:[identifier copy]];
+    }
     while (_currentItems.count > 0)
         [self removeItemAtIndex:(long long)_currentItems.count - 1];
-    for (id identifier in [identifiers copy] ?: @[])
+    for (NSString *identifier in validatedIdentifiers)
         [self insertItemWithItemIdentifier:identifier
                                   atIndex:(long long)_currentItems.count];
     PearsToolbarSaveIfNeeded(self);
@@ -1033,7 +1044,10 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
 }
 - (void)insertItemWithItemIdentifier:(NSString *)identifier atIndex:(long long)index
 {
-    if (!identifier || [_currentItemIdentifiers containsObject:identifier]) return;
+    if (![identifier isKindOfClass:[NSString class]] ||
+        identifier.length == 0 ||
+        [_currentItemIdentifiers containsObject:identifier])
+        return;
     if (index < 0) index = 0;
     if ((NSUInteger)index > _currentItems.count) index = (long long)_currentItems.count;
     if (!PearsToolbarDelegateAllows(self, identifier, index))

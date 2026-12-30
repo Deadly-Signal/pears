@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+
+#import <Foundation/NSObject.h>
+
+@class NSBundle;
+@class NSMapTable;
+@class NSString;
+@class NSWindow;
+
+@interface NSHelpManager : NSObject {
+@private
+    NSMapTable *_helpMapTable;
+    NSMapTable *_keyMapTable;
+    NSMapTable *_bundleMapTable;
+    NSWindow *_helpWindow;
+    NSWindow *_shadowWindow;
+    NSWindow *_evtWindow;
+    NSBundle *_helpBundle;
+}
++ (instancetype)sharedHelpManager;
++ (BOOL)isContextHelpModeActive;
++ (void)setContextHelpModeActive:(BOOL)active;
+- (BOOL)registerHelpBook;
+- (void)showHelp:(id)sender;
+- (void)openHelpAnchor:(NSString *)anchor inBook:(NSString *)book;
+@end

@@ -1368,3 +1368,13 @@
 - [x] Add public declarations for the six Tahoe window notification constants
 - [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the window batch
 - [x] Update AppKit source LOC to 41,650
+- [x] Implement NSDrawer with state/edge constants and delegate guards
+- [x] Implement NSSound with playback state transitions
+- [x] Implement NSHelpManager singleton and context-help mode
+- [x] Implement NSForm entry management and NSMatrix grid surface
+- [x] Add NSStatusItem visibility, NSOpenPanel results, NSSavePanel legacy types
+- [x] Add NSToolbar identifier validation and NSViewController presentation tracking
+- [x] Add NSTextField placeholder arrays and NSScroller thumbing state
+- [x] Link the staged UniformTypeIdentifiers framework for NSSavePanel
+- [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the new-class batch
+- [x] Update AppKit source LOC to 42,631

@@ -70,6 +70,16 @@ int main(void)
         ![panel.currentExtension isEqualToString:@"txt"])
         return 1;
 
+    panel.allowedFileTypes = @[@"txt", @".pdf", @""];
+    if (panel.allowedFileTypes.count != 2 ||
+        ![panel.allowedFileTypes[0] isEqualToString:@"txt"] ||
+        ![panel.allowedFileTypes[1] isEqualToString:@"pdf"])
+        return 20;
+    panel.allowedFileTypes = nil;
+    if (panel.allowedFileTypes.count != 0)
+        return 21;
+    panel.allowedContentTypes = @[text, pdf];
+
     panel.nameFieldStringValue = @"draft.pdf";
     panel.allowedContentTypes = @[text, pdf];
     if (panel.currentContentType != pdf ||

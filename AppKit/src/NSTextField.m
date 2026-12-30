@@ -154,6 +154,32 @@ FIELD_BOOL_PROPERTY(Bordered, "bordered", YES)
     }
     [self setNeedsDisplay:YES];
 }
+- (NSArray *)placeholderStrings
+{
+    return PearsTextFieldProperties(self, NO)[@"placeholderStrings"];
+}
+- (void)setPlaceholderStrings:(NSArray *)values
+{
+    NSMutableDictionary *properties = PearsTextFieldProperties(self, YES);
+    if (values == nil)
+        [properties removeObjectForKey:@"placeholderStrings"];
+    else
+        properties[@"placeholderStrings"] = [values copy];
+    [self setNeedsDisplay:YES];
+}
+- (NSArray *)placeholderAttributedStrings
+{
+    return PearsTextFieldProperties(self, NO)[@"placeholderAttributedStrings"];
+}
+- (void)setPlaceholderAttributedStrings:(NSArray *)values
+{
+    NSMutableDictionary *properties = PearsTextFieldProperties(self, YES);
+    if (values == nil)
+        [properties removeObjectForKey:@"placeholderAttributedStrings"];
+    else
+        properties[@"placeholderAttributedStrings"] = [values copy];
+    [self setNeedsDisplay:YES];
+}
 - (NSColor *)backgroundColor { return PearsTextFieldProperties(self, NO)[@"backgroundColor"]; }
 - (void)setBackgroundColor:(NSColor *)value
 {

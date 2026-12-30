@@ -112,11 +112,17 @@ int main(void)
         initPearsWithType:NSEventTypeLeftMouseUp keyCode:0
         location:NSMakePoint(80.0, knobCenter.y) button:0];
     [scroller mouseDown:thumbDown];
+    if (fabs([scroller _thumbingDoubleValue] - scroller.doubleValue) > 0.0001 ||
+        fabs([scroller _thumbingKnobProportion] - scroller.knobProportion) >
+        0.0001)
+        return 23;
     [scroller mouseDragged:thumbDrag];
-    if (scroller.doubleValue <= 0.5 || target.actionCount != 3)
+    if (scroller.doubleValue <= 0.5 || target.actionCount != 3 ||
+        fabs([scroller _thumbingDoubleValue] - scroller.doubleValue) > 0.0001)
         return 12;
     [scroller mouseUp:thumbUp];
-    if (scroller.hitPart != NSScrollerNoPart)
+    if (scroller.hitPart != NSScrollerNoPart ||
+        fabs([scroller _thumbingDoubleValue] - scroller.doubleValue) > 0.0001)
         return 13;
 
     scroller.enabled = NO;

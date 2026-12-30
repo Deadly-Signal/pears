@@ -37,12 +37,20 @@
 @interface SizeObservingViewController : NSViewController {
     NSUInteger _sizeChangeCount;
     NSViewController *_lastChangedController;
+    NSUInteger _presentedSizeChangeCount;
 }
 @property (nonatomic, readonly) NSUInteger sizeChangeCount;
 @property (nonatomic, readonly) NSViewController *lastChangedController;
+@property (nonatomic, readonly) NSUInteger presentedSizeChangeCount;
 @end
 
 @implementation SizeObservingViewController
+- (void)presentedViewControllerDidChangePreferredContentSize:(NSViewController *)controller
+{
+    (void)controller;
+    ++_presentedSizeChangeCount;
+}
+- (NSUInteger)presentedSizeChangeCount { return _presentedSizeChangeCount; }
 - (void)preferredContentSizeDidChangeForViewController:(NSViewController *)controller
 {
     ++_sizeChangeCount;
@@ -116,6 +124,19 @@ int main(void)
     sizeChild.preferredContentSize = NSZeroSize;
     if (sizeParent.sizeChangeCount != 2)
         return 19;
+    NSViewController *presentedChild = [[NSViewController alloc] init];
+    [sizeParent presentViewController:presentedChild animator:nil];
+    if (presentedChild.presentingViewController != sizeParent ||
+        sizeParent.presentedViewControllers.count != 1)
+        return 25;
+    presentedChild.preferredContentSize = NSMakeSize(400.0, 300.0);
+    if (sizeParent.presentedSizeChangeCount != 1 ||
+        sizeParent.sizeChangeCount != 2)
+        return 26;
+    [sizeParent dismissViewController:presentedChild];
+    if (presentedChild.presentingViewController != nil ||
+        sizeParent.presentedViewControllers.count != 0)
+        return 27;
 
     NSView *loadedView = controller.view;
     if (loadedView == nil || !controller.isViewLoaded ||

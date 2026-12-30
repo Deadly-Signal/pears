@@ -74,8 +74,12 @@ static NSMapTable *PearsStatusItemTargetMap(void)
 - (signed char)isVisible { return _flags.visible; }
 - (void)setVisible:(signed char)value
 {
-    _flags.visible = value != 0;
-    [(NSView *)_fView setHidden:!_flags.visible];
+    unsigned int visible = value != 0;
+    if (_flags.visible == visible)
+        return;
+    _flags.visible = visible;
+    if (_fView != nil)
+        [(NSView *)_fView setHidden:!visible];
     [_fStatusBar pearsStatusItemDidChange:self];
 }
 - (NSStatusBar *)statusBar { return _fStatusBar; }

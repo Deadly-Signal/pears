@@ -123,6 +123,15 @@ int main(void)
     [defaults removeObjectForKey:@"NSToolbar.Configuration.main"];
     [defaults removeObjectForKey:@"NSToolbar.Configuration.fixture"];
     NSToolbar *toolbar = [[NSToolbar alloc] initWithIdentifier:@"main"];
+    NSToolbar *identifierToolbar =
+        [[NSToolbar alloc] initWithIdentifier:@"identifiers"];
+    [identifierToolbar setItemIdentifiers:
+        @[ @"first", [[NSObject alloc] init], @"first", @"", @"second" ]];
+    [identifierToolbar insertItemWithItemIdentifier:
+        (id)[[NSObject alloc] init] atIndex:1];
+    if (![identifierToolbar.itemIdentifiers isEqual:@[@"first", @"second"]] ||
+        identifierToolbar.items.count != 2)
+        return 38;
     ToolbarDelegate *delegate = [[ToolbarDelegate alloc] init];
     toolbar.delegate = delegate;
     toolbar.allowsUserCustomization = 1;

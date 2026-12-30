@@ -7,6 +7,8 @@
 #include <math.h>
 
 static char PearsScrollerDragOffsetKey;
+static char PearsScrollerThumbingValueKey;
+static char PearsScrollerThumbingProportionKey;
 
 @interface NSScroller ()
 - (NSRect)_trackRect;
@@ -149,6 +151,35 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
     if (fabs(_knobSize - next) < 0.000001)
         return;
     _knobSize = next;
+    [self setNeedsDisplay:YES];
+}
+
+- (double)_thumbingDoubleValue
+{
+    NSNumber *value = objc_getAssociatedObject(self, &PearsScrollerThumbingValueKey);
+    return value != nil ? value.doubleValue : _curValue;
+}
+
+- (void)_setThumbingDoubleValue:(double)value
+{
+    double next = PearsScrollerClamp(value, 0.0, 1.0, _curValue);
+    objc_setAssociatedObject(self, &PearsScrollerThumbingValueKey, @(next),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
+}
+
+- (double)_thumbingKnobProportion
+{
+    NSNumber *proportion = objc_getAssociatedObject(
+        self, &PearsScrollerThumbingProportionKey);
+    return proportion != nil ? proportion.doubleValue : _knobSize;
+}
+
+- (void)_setThumbingKnobProportion:(double)proportion
+{
+    double next = PearsScrollerClamp(proportion, 0.0, 1.0, _knobSize);
+    objc_setAssociatedObject(self, &PearsScrollerThumbingProportionKey, @(next),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];
 }
 
@@ -394,6 +425,8 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
         objc_setAssociatedObject(self, &PearsScrollerDragOffsetKey, @(offset),
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         sFlags.thumbing = 1;
+        [self _setThumbingDoubleValue:_curValue];
+        [self _setThumbingKnobProportion:_knobSize];
         return;
     }
 
@@ -436,7 +469,8 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
     double pointAlongTrack = self.isHorizontal ? point.x - NSMinX(track) :
                                                  point.y - NSMinY(track);
     double next = PearsScrollerClamp((pointAlongTrack - offset) / travel,
-                                     0.0, 1.0, _curValue);
+                                      0.0, 1.0, _curValue);
+    [self _setThumbingDoubleValue:next];
     [self _setValue:next sendAction:YES];
 }
 
@@ -444,6 +478,10 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
 {
     (void)event;
     sFlags.thumbing = 0;
+    objc_setAssociatedObject(self, &PearsScrollerThumbingValueKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsScrollerThumbingProportionKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self _setHitPart:NSScrollerNoPart];
     objc_setAssociatedObject(self, &PearsScrollerDragOffsetKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);

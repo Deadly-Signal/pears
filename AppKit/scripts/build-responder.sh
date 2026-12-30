@@ -57,7 +57,9 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$cc" "${compile[@]}" -c "$root/src/NSApplication.m" -o "$out/NSApplication.o"
 "$cc" "${compile[@]}" -c "$root/src/NSScreen.m" -o "$out/NSScreen.o"
 "$cc" "${compile[@]}" -c "$root/src/NSPanel.m" -o "$out/NSPanel.o"
-"$cc" "${compile[@]}" -c "$root/src/NSSavePanel.m" -o "$out/NSSavePanel.o"
+# The staged UniformTypeIdentifiers header lacks nullability annotations;
+# suppress its completeness warnings for this source compile.
+"$cc" "${compile[@]}" -Wno-nullability-completeness -c "$root/src/NSSavePanel.m" -o "$out/NSSavePanel.o"
 "$cc" "${compile[@]}" -c "$root/src/NSOpenPanel.m" -o "$out/NSOpenPanel.o"
 "$cc" "${compile[@]}" -c "$root/src/NSClipView.m" -o "$out/NSClipView.o"
 "$cc" "${compile[@]}" -c "$root/src/NSProgressIndicator.m" -o "$out/NSProgressIndicator.o"
@@ -104,6 +106,11 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$cc" "${compile[@]}" -c "$root/src/NSViewCornerConfiguration.m" -o "$out/NSViewCornerConfiguration.o"
 "$cc" "${compile[@]}" -c "$root/src/NSGlassEffectContainerView.m" -o "$out/NSGlassEffectContainerView.o"
 "$cc" "${compile[@]}" -c "$root/src/NSBackgroundExtensionView.m" -o "$out/NSBackgroundExtensionView.o"
+"$cc" "${compile[@]}" -c "$root/src/NSDrawer.m" -o "$out/NSDrawer.o"
+"$cc" "${compile[@]}" -c "$root/src/NSSound.m" -o "$out/NSSound.o"
+"$cc" "${compile[@]}" -c "$root/src/NSHelpManager.m" -o "$out/NSHelpManager.o"
+"$cc" "${compile[@]}" -c "$root/src/NSForm.m" -o "$out/NSForm.o"
+"$cc" "${compile[@]}" -c "$root/src/NSMatrix.m" -o "$out/NSMatrix.o"
 "$cc" "${compile[@]}" -c "$root/src/NSTableCellView.m" -o "$out/NSTableCellView.o"
 "$cc" "${compile[@]}" -c "$root/src/NSPopUpButton.m" -o "$out/NSPopUpButton.o"
 "$cc" "${compile[@]}" -c "$root/src/NSTableRowView.m" -o "$out/NSTableRowView.o"
@@ -186,6 +193,8 @@ framework_objects=(
     "$out/NSGlassEffectView.o" "$out/NSGlassEffectContainerView.o"
     "$out/NSViewCornerConfiguration.o"
     "$out/NSBackgroundExtensionView.o"
+    "$out/NSDrawer.o" "$out/NSSound.o" "$out/NSHelpManager.o"
+    "$out/NSForm.o" "$out/NSMatrix.o"
     "$out/NSPopUpButton.o" "$out/NSCell.o" "$out/NSActionCell.o"
     "$out/NSTextFieldCell.o" "$out/NSTableHeaderCell.o" "$out/NSPasteboard.o"
     "$out/NSSplitViewItem.o" "$out/NSSplitViewController.o" "$out/NSSplitView.o"
@@ -207,7 +216,7 @@ framework_objects=(
     -reexport_framework UIFoundation \
         "${framework_objects[@]}" \
     "$out/window_backend.o" "$out/responder_transition.o" "$out/key_dispatch.o" "$out/event_router.o" "$out/window_transport.o" "$out/ws_window_backend.o" "$out/ws_transport.o" \
-    "$out/event_geometry.o" "$out/window_geometry.o" "$out/bitmap_draw.o" "$out/view_draw.o" "$out/view_coordinates.o" "$out/view_render.o" "$out/skylight_backend.o" "$skylight/SkyLight" "$stage/usr/lib/libCoreGraphics.dylib" "$stage/usr/lib/libCoreText.dylib" "$stage/usr/lib/libCoreFoundation.dylib" -o "$binary"
+    "$out/event_geometry.o" "$out/window_geometry.o" "$out/bitmap_draw.o" "$out/view_draw.o" "$out/view_coordinates.o" "$out/view_render.o" "$out/skylight_backend.o" "$skylight/SkyLight" "$stage/System/Library/Frameworks/UniformTypeIdentifiers.framework/UniformTypeIdentifiers" "$stage/usr/lib/libCoreGraphics.dylib" "$stage/usr/lib/libCoreText.dylib" "$stage/usr/lib/libCoreFoundation.dylib" -o "$binary"
 "$host_cc" -std=c11 -O2 -Wall -Wextra -Werror \
     "$root/tools/macho-loadcmd-fix.c" -o "$out/macho-loadcmd-fix"
 "$out/macho-loadcmd-fix" "$binary" \
@@ -434,7 +443,9 @@ grep -Fq '_NSRectFillUsingOperation' <<< "$symbols"
     grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
 "$cc" "${compile[@]}" -c "$root/tests/nsopenpanel.m" -o "$out/nsopenpanel.o"
 "$ld" "${link[@]}" "$out/nsopenpanel.o" "$binary" -o "$out/pears-nsopenpanel"
-"$cc" "${compile[@]}" -c "$root/tests/nssavepanel.m" -o "$out/nssavepanel.o"
+# The staged UniformTypeIdentifiers header lacks nullability annotations;
+# suppress its completeness warnings for this fixture compile.
+"$cc" "${compile[@]}" -Wno-nullability-completeness -c "$root/tests/nssavepanel.m" -o "$out/nssavepanel.o"
 "$ld" "${link[@]}" "$out/nssavepanel.o" "$binary" -o "$out/pears-nssavepanel"
 "$objdump" --macho --dylibs-used "$out/pears-nsopenpanel" |
     grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
@@ -488,6 +499,16 @@ grep -Fq '_NSRectFillUsingOperation' <<< "$symbols"
 "$ld" "${link[@]}" "$out/nsanimation.o" "$binary" -o "$out/pears-nsanimation"
 "$cc" "${compile[@]}" -c "$root/tests/nsglasseffectview.m" -o "$out/nsglasseffectview.o"
 "$ld" "${link[@]}" "$out/nsglasseffectview.o" "$binary" -o "$out/pears-nsglasseffectview"
+"$cc" "${compile[@]}" -c "$root/tests/nsdrawer.m" -o "$out/nsdrawer.o"
+"$ld" "${link[@]}" "$out/nsdrawer.o" "$binary" -o "$out/pears-nsdrawer"
+"$cc" "${compile[@]}" -c "$root/tests/nssound.m" -o "$out/nssound.o"
+"$ld" "${link[@]}" "$out/nssound.o" "$binary" -o "$out/pears-nssound"
+"$cc" "${compile[@]}" -c "$root/tests/nshelpmanager.m" -o "$out/nshelpmanager.o"
+"$ld" "${link[@]}" "$out/nshelpmanager.o" "$binary" -o "$out/pears-nshelpmanager"
+"$cc" "${compile[@]}" -c "$root/tests/nsform.m" -o "$out/nsform.o"
+"$ld" "${link[@]}" "$out/nsform.o" "$binary" -o "$out/pears-nsform"
+"$cc" "${compile[@]}" -c "$root/tests/nsmatrix.m" -o "$out/nsmatrix.o"
+"$ld" "${link[@]}" "$out/nsmatrix.o" "$binary" -o "$out/pears-nsmatrix"
 "$cc" "${compile[@]}" -c "$root/tests/nsbackgroundextensionview.m" -o "$out/nsbackgroundextensionview.o"
 "$ld" "${link[@]}" "$out/nsbackgroundextensionview.o" "$binary" \
     -o "$out/pears-nsbackgroundextensionview"
