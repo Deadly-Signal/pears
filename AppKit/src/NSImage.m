@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSImage.h>
 #import <AppKit/NSGraphicsContext.h>
+#import <Foundation/NSArray.h>
 #import <Foundation/NSURL.h>
 #import <Foundation/NSBundle.h>
+#import <Foundation/NSMutableArray.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <CoreGraphics/CGImageSource.h>
 #import <CoreGraphics/CGImageProperties.h>
 #import <CoreGraphics/CGContext.h>
 #import <CoreFoundation/CFDictionary.h>
 #import <CoreFoundation/CFNumber.h>
+#import <objc/message.h>
 #import <math.h>
 
 enum {
@@ -48,6 +51,57 @@ static NSImage *PearsImageNamedInBundle(Class imageClass, NSString *name,
         if (path == nil)
             continue;
         NSImage *image = [[imageClass alloc] initWithContentsOfFile:path];
+        if (image != nil)
+            return image;
+    }
+    return nil;
+}
+
+static BOOL PearsImageBundleWasSearched(NSArray *searchedBundles,
+                                        NSBundle *candidate)
+{
+    if (candidate == nil)
+        return YES;
+    for (NSBundle *searched in searchedBundles)
+        if (searched == candidate)
+            return YES;
+    return NO;
+}
+
+static NSImage *PearsImageNamedInLoadedBundles(Class imageClass, NSString *name,
+                                                NSArray *searchedBundles)
+{
+    SEL allBundlesSelector = @selector(allBundles);
+    if (![NSBundle respondsToSelector:allBundlesSelector])
+        return nil;
+    id loadedBundles = ((id (*)(id, SEL))objc_msgSend)([NSBundle class],
+                                                        allBundlesSelector);
+    if (![loadedBundles isKindOfClass:[NSArray class]])
+        return nil;
+
+    for (id candidate in loadedBundles) {
+        if (![candidate isKindOfClass:[NSBundle class]] ||
+            PearsImageBundleWasSearched(searchedBundles, candidate))
+            continue;
+        NSImage *image = PearsImageNamedInBundle(imageClass, name, candidate);
+        [searchedBundles addObject:candidate];
+        if (image != nil)
+            return image;
+    }
+
+    SEL allFrameworksSelector = @selector(allFrameworks);
+    if (![NSBundle respondsToSelector:allFrameworksSelector])
+        return nil;
+    id loadedFrameworks = ((id (*)(id, SEL))objc_msgSend)([NSBundle class],
+                                                          allFrameworksSelector);
+    if (![loadedFrameworks isKindOfClass:[NSArray class]])
+        return nil;
+    for (id candidate in loadedFrameworks) {
+        if (![candidate isKindOfClass:[NSBundle class]] ||
+            PearsImageBundleWasSearched(searchedBundles, candidate))
+            continue;
+        NSImage *image = PearsImageNamedInBundle(imageClass, name, candidate);
+        [searchedBundles addObject:candidate];
         if (image != nil)
             return image;
     }
@@ -203,9 +257,16 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
 
     NSBundle *mainBundle = [NSBundle mainBundle];
     NSBundle *classBundle = [NSBundle bundleForClass:self];
+    NSMutableArray *searchedBundles = [[NSMutableArray alloc] init];
     NSImage *image = PearsImageNamedInBundle(self, name, mainBundle);
-    if (image == nil && classBundle != mainBundle)
+    if (mainBundle != nil)
+        [searchedBundles addObject:mainBundle];
+    if (image == nil && !PearsImageBundleWasSearched(searchedBundles, classBundle)) {
         image = PearsImageNamedInBundle(self, name, classBundle);
+        [searchedBundles addObject:classBundle];
+    }
+    if (image == nil)
+        image = PearsImageNamedInLoadedBundles(self, name, searchedBundles);
     if (image == nil)
         return nil;
 

@@ -18,8 +18,13 @@ static const double NSScrollViewIndicatorThickness = 13.0;
 @interface PearsScrollIndicatorView : NSView {
     __weak NSScrollView *_scrollView;
     BOOL _vertical;
+    BOOL _isDraggingThumb;
+    double _dragOffset;
 }
 - (instancetype)initWithScrollView:(NSScrollView *)scrollView vertical:(BOOL)vertical;
+- (BOOL)pearsBeginTrackingAtPoint:(NSPoint)point;
+- (BOOL)pearsDragToPoint:(NSPoint)point;
+- (void)pearsEndTracking;
 @end
 
 @implementation PearsScrollIndicatorView
@@ -74,6 +79,117 @@ static const double NSScrollViewIndicatorThickness = 13.0;
                    thumbLength, fmax(0.0, NSHeight(bounds) - 6.0));
     [[NSColor blackColor] setFill];
     NSRectFill(thumb);
+}
+- (BOOL)pearsBeginTrackingAtPoint:(NSPoint)point
+{
+    [self pearsEndTracking];
+    NSScrollView *scrollView = _scrollView;
+    NSClipView *clipView = scrollView.contentView;
+    NSView *documentView = clipView.documentView;
+    if (clipView == nil || documentView == nil)
+        return NO;
+
+    NSRect track = self.bounds;
+    NSRect clipBounds = clipView.bounds;
+    NSRect documentBounds = documentView.bounds;
+    NSSize documentSize = clipView.contentSize;
+    double documentExtent = _vertical ? documentSize.height : documentSize.width;
+    double visibleExtent = _vertical ? clipBounds.size.height : clipBounds.size.width;
+    double documentOrigin = _vertical ? documentBounds.origin.y : documentBounds.origin.x;
+    double visibleOrigin = _vertical ? clipBounds.origin.y : clipBounds.origin.x;
+    double trackLength = _vertical ? NSHeight(track) : NSWidth(track);
+    if (!isfinite(documentExtent) || documentExtent <= visibleExtent ||
+        visibleExtent <= 0.0 || trackLength <= 0.0)
+        return NO;
+
+    double thumbLength = fmin(trackLength,
+        fmax(18.0, trackLength * fmin(1.0, visibleExtent / documentExtent)));
+    double scrollableExtent = documentExtent - visibleExtent;
+    double progress = fmin(1.0, fmax(0.0,
+        (visibleOrigin - documentOrigin) / scrollableExtent));
+    double thumbOrigin = (trackLength - thumbLength) * progress;
+    double pointAlongTrack = _vertical ? point.y - NSMinY(track) :
+                                         point.x - NSMinX(track);
+    if (pointAlongTrack >= thumbOrigin &&
+        pointAlongTrack <= thumbOrigin + thumbLength) {
+        _isDraggingThumb = YES;
+        _dragOffset = pointAlongTrack - thumbOrigin;
+        return YES;
+    }
+
+    double pageDirection = pointAlongTrack < thumbOrigin ? -1.0 : 1.0;
+    double page = fmax(1.0, visibleExtent * 0.9) * pageDirection;
+    NSPoint destination = clipBounds.origin;
+    if (_vertical)
+        destination.y += page;
+    else
+        destination.x += page;
+    [scrollView scrollClipView:clipView toPoint:destination];
+    [self setNeedsDisplay:YES];
+    return YES;
+}
+- (BOOL)pearsDragToPoint:(NSPoint)point
+{
+    if (!_isDraggingThumb)
+        return NO;
+    NSScrollView *scrollView = _scrollView;
+    NSClipView *clipView = scrollView.contentView;
+    NSView *documentView = clipView.documentView;
+    if (clipView == nil || documentView == nil)
+        return NO;
+
+    NSRect track = self.bounds;
+    NSRect clipBounds = clipView.bounds;
+    NSRect documentBounds = documentView.bounds;
+    NSSize documentSize = clipView.contentSize;
+    double documentExtent = _vertical ? documentSize.height : documentSize.width;
+    double visibleExtent = _vertical ? clipBounds.size.height : clipBounds.size.width;
+    double documentOrigin = _vertical ? documentBounds.origin.y : documentBounds.origin.x;
+    double trackLength = _vertical ? NSHeight(track) : NSWidth(track);
+    if (!isfinite(documentExtent) || documentExtent <= visibleExtent ||
+        visibleExtent <= 0.0 || trackLength <= 0.0)
+        return NO;
+
+    double thumbLength = fmin(trackLength,
+        fmax(18.0, trackLength * fmin(1.0, visibleExtent / documentExtent)));
+    double movableTrack = fmax(0.0, trackLength - thumbLength);
+    if (movableTrack <= 0.0)
+        return NO;
+    double pointAlongTrack = _vertical ? point.y - NSMinY(track) :
+                                         point.x - NSMinX(track);
+    double thumbOrigin = fmin(movableTrack,
+        fmax(0.0, pointAlongTrack - _dragOffset));
+    double progress = thumbOrigin / movableTrack;
+    double destinationOrigin = documentOrigin +
+        progress * (documentExtent - visibleExtent);
+    NSPoint destination = clipBounds.origin;
+    if (_vertical)
+        destination.y = destinationOrigin;
+    else
+        destination.x = destinationOrigin;
+    [scrollView scrollClipView:clipView toPoint:destination];
+    [self setNeedsDisplay:YES];
+    return YES;
+}
+- (void)pearsEndTracking
+{
+    _isDraggingThumb = NO;
+    _dragOffset = 0.0;
+}
+- (void)mouseDown:(NSEvent *)event
+{
+    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    (void)[self pearsBeginTrackingAtPoint:point];
+}
+- (void)mouseDragged:(NSEvent *)event
+{
+    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    (void)[self pearsDragToPoint:point];
+}
+- (void)mouseUp:(NSEvent *)event
+{
+    (void)event;
+    [self pearsEndTracking];
 }
 @end
 

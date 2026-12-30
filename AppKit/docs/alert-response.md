@@ -55,10 +55,21 @@ Apple documents warning and informational styles as sharing the default app
 icon treatment and critical style as caution-badged ([NSAlert styles](https://developer.apple.com/documentation/appkit/nsalert/style)).
 
 Full Tahoe constraint priorities, document delegate callbacks, HelpManager
-integration, and suppression persistence remain incomplete. The fixture checks
+integration, and suppression persistence remain incomplete. `NSAlert` exposes
+whether to show a suppression button and the button itself, but no stable
+preference key or suppression identifier. The checkbox state therefore stays
+with the alert; applications must persist a choice using their own identity
+and preferences. The fixture checks
 explicit icon placement, sizing, and retention across style changes; default
 resource lookup and guest appearance behavior have not been tested. See
 `nsimage-named-resources.md` for lookup scope and evidence.
+
+Static evidence uses the same 25G229 cache and extracted AppKit image recorded
+above. Tahoe `setShowsSuppressionButton:` is at `0x7ff80762293f`; Rizin shows
+it storing the flag at `self+0xe2` before forwarding to the update path. This
+does not provide a persistence key or an application identity, so automatic
+NSUserDefaults storage would invent a cross-alert key policy absent from the
+public NSAlert surface.
 
 For text layout, `ipsw dyld a2s` confirms the cached Tahoe
 `NSAlert layout` implementation at `0x7ff8070cb58d`; Rizin disassembly of that

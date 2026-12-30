@@ -337,7 +337,8 @@
 - [x] Keep NSScrollView document state out of unrelated ABI ivars
 - [x] Document missing NSClipView and unimplemented scrolling behavior
 - [x] Tile the scroll viewport and draw document-proportional scroller indicators
-- [ ] Add draggable, overlay-style NSScroller behavior and animation
+- [x] Page and drag local scroll indicator thumbs to move the document
+- [ ] Match Tahoe NSScroller overlay controls and animation
 - [x] Integrate three new classes and fixtures into the PureDarwin build
 - [x] Cross-build all three fixtures against the repository AppKit install name
 - [x] Verify 229 implemented method encodings against Tahoe schema 9
@@ -1065,6 +1066,7 @@
 - [x] Feed NSWindow content width into NSToolbar overflow recalculation
 - [x] Lay out toolbar item views and spaces in window chrome
 - [x] Route clipped toolbar items through a live overflow menu button
+- [x] Open an allow-gated toolbar customization panel with add/remove actions
 - [ ] Match Tahoe toolbar overflow menu, customization, and key-view behavior
 - [x] Retain status items in the system status bar and relayout visible buttons
 - [x] Recompute status-bar bounds and clamp item widths on each layout pass
@@ -1078,4 +1080,5 @@
 - [ ] Implement NSAnimation display-link timing, blocking modes, and chained animations
 - [x] Resolve NSImage named raster and PDF resources from the main bundle
 - [x] Cache named NSImages and fall back to the receiving class bundle
-- [ ] Resolve named images from asset catalogs and additional loaded bundles
+- [x] Search loaded bundles and frameworks for named file-backed images
+- [ ] Resolve named images from asset catalogs, symbols, and multi-resolution sets

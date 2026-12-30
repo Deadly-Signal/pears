@@ -10,9 +10,14 @@ configuration validates its plist-compatible values before applying the
 delegate's allowed-item rules.
 
 The delegate's allowed, default, and selectable identifier hooks remain the
-source for item admission and the default-item view. This slice does not draw
-the customization palette or calculate clipped and overflow items. Display
-mode customization is stored but display-mode values are not yet serialized.
+source for item admission and the default-item view. `runCustomizationPalette:`
+now opens a local nonmodal panel listing allowed identifiers; its buttons add
+missing items or remove present items through the public toolbar mutation
+methods. The panel refuses to open when user customization is disabled and
+tracks its lifetime through `customizationPaletteIsRunning`. This is a local
+entry and editing path, not a claim of Tahoe visual or interaction parity.
+Display-mode customization is stored but display-mode values are not yet
+serialized.
 The defaults key prefix is local (`NSToolbar.Configuration.`); Tahoe's
 `NSSynchronizedDefaults` and cross-process observation are not reproduced.
 
@@ -36,9 +41,15 @@ and starts or stops autosave observation (`0x7ff806e9c108`).
 and observation state (`0x7ff806e9c30c`). The configuration methods are
 `configurationDictionary` (`0x7ff806ecee36`),
 `saveConfigurationUsingName:` (`0x7ff806ecec87`), and
-`setConfigurationUsingName:` (`0x7ff806e9cf53`). This is static ABI and
-disassembly evidence, not repository runtime compatibility.
+`setConfigurationUsingName:` (`0x7ff806e9cf53`). The palette getter is at
+`0x7ff806ea0bd5`; it reads the customization-running bit at `0x89` bit 5.
+`runCustomizationPalette:` at `0x7ff80703436a` rejects nil, disabled, and
+already-running requests, begins toolbar-view customization, creates an
+`NSToolbarConfigPanel` with the toolbar, and stores it at offset `0x58`. This
+is static ABI and disassembly evidence, not repository runtime compatibility.
 
 `AppKit/tests/toolbar.m` covers the flags, autosaved ordering/selection, named
-save and restore, delegate filtering, and existing validation behavior. The
+save and restore, delegate filtering, existing validation behavior, and the
+disabled-customization entry guard without opening a window. The panel itself
+requires a WindowServer fixture and is not covered by that guard check. The
 fixture cross-links with the framework; no guest was booted.

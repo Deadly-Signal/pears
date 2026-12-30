@@ -83,6 +83,7 @@
 @property (nonatomic, readonly, copy) NSArray *items;
 @property (nonatomic) signed char allowsUserCustomization;
 @property (nonatomic) signed char allowsDisplayModeCustomization;
+@property (nonatomic, readonly) signed char customizationPaletteIsRunning;
 @property (nonatomic) signed char autosavesConfiguration;
 @property (nonatomic, copy) NSArray *itemIdentifiers;
 @property (nonatomic, copy) NSString *selectedItemIdentifier;
@@ -92,6 +93,7 @@
 - (NSArray *)_defaultItems;
 - (NSArray *)_selectableItems;
 - (void)validateVisibleItems;
+- (void)runCustomizationPalette:(id)sender;
 - (void)insertItemWithItemIdentifier:(NSString *)identifier atIndex:(long long)index;
 - (void)removeItemAtIndex:(long long)index;
 - (void)removeItemWithItemIdentifier:(NSString *)identifier;

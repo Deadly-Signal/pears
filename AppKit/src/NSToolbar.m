@@ -8,6 +8,7 @@
 #import <AppKit/NSGraphics.h>
 #import <AppKit/NSMenu.h>
 #import <AppKit/NSMenuItem.h>
+#import <AppKit/NSPanel.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSMutableArray.h>
@@ -31,6 +32,7 @@ static char PearsToolbarItemVisibilityPriorityKey;
 static char PearsToolbarItemGeneratedViewKey;
 static char PearsToolbarItemGeneratedMenuRepresentationKey;
 static char PearsToolbarLogicalWindowKey;
+static char PearsToolbarCustomizationIdentifierKey;
 
 @interface PearsToolbarLogicalWindow : NSObject
 @property (nonatomic, weak) NSWindow *window;
@@ -66,6 +68,15 @@ static char PearsToolbarLogicalWindowKey;
 - (NSToolbar *)toolbar;
 - (void)setToolbar:(NSToolbar *)toolbar;
 - (void)pearsToolbarDidChange;
+@end
+
+@class PearsToolbarCustomizationPanel;
+@interface NSToolbar (PearsCustomizationLifecycle)
+- (NSArray *)_allowedItemIdentifiers;
+- (NSArray *)items;
+- (void)insertItemWithItemIdentifier:(NSString *)identifier atIndex:(long long)index;
+- (void)removeItemWithItemIdentifier:(NSString *)identifier;
+- (void)pearsCustomizationPanelDidClose:(id)panel;
 @end
 
 static NSString *PearsToolbarConfigurationDefaultsKey(NSString *name)
@@ -403,6 +414,106 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
 }
 @end
 
+@interface PearsToolbarCustomizationPanel : NSPanel
+@property (nonatomic, weak) NSToolbar *toolbar;
+- (instancetype)initWithToolbar:(NSToolbar *)toolbar;
+- (void)rebuildItems;
+- (void)toggleItem:(id)sender;
+- (void)finishCustomization:(id)sender;
+@end
+
+@implementation PearsToolbarCustomizationPanel
+- (instancetype)initWithToolbar:(NSToolbar *)toolbar
+{
+    NSArray *allowed = toolbar._allowedItemIdentifiers ?: @[];
+    double height = fmax(88.0, (double)allowed.count * 36.0 + 52.0);
+    self = [super initWithContentRect:NSMakeRect(0.0, 0.0, 420.0, height)
+                            styleMask:NSWindowStyleMaskTitled
+                              backing:NSBackingStoreBuffered defer:NO];
+    if (self != nil) {
+        _toolbar = toolbar;
+        self.title = @"Customize Toolbar";
+        [self rebuildItems];
+    }
+    return self;
+}
+- (void)rebuildItems
+{
+    NSView *content = self.contentView;
+    if (content == nil)
+        return;
+    for (NSView *view in [content.subviews copy])
+        [view removeFromSuperview];
+
+    NSToolbar *toolbar = _toolbar;
+    if (toolbar == nil)
+        return;
+    NSArray *identifiers = toolbar._allowedItemIdentifiers ?: @[];
+    double y = NSHeight(content.bounds) - 44.0;
+    NSUInteger row = 0;
+    for (id value in identifiers) {
+        if (![value isKindOfClass:[NSString class]])
+            continue;
+        NSString *identifier = value;
+        NSToolbarItem *item = PearsToolbarItemForIdentifier(toolbar, identifier, NO);
+        NSString *label = item.paletteLabel.length > 0 ? item.paletteLabel :
+            (item.label.length > 0 ? item.label :
+             (item.title.length > 0 ? item.title : identifier));
+        BOOL present = [toolbar.itemIdentifiers containsObject:identifier];
+        NSString *buttonTitle = [NSString stringWithFormat:@"%@: %@",
+            present ? @"Remove" : @"Add", label ?: identifier];
+        NSButton *button = [[NSButton alloc]
+            initWithFrame:NSMakeRect(16.0, y - (double)row * 36.0,
+                                    NSWidth(content.bounds) - 32.0, 30.0)];
+        button.title = buttonTitle;
+        button.bezelStyle = NSBezelStyleRounded;
+        button.target = self;
+        button.action = @selector(toggleItem:);
+        objc_setAssociatedObject(button, &PearsToolbarCustomizationIdentifierKey,
+                                 identifier, OBJC_ASSOCIATION_COPY_NONATOMIC);
+        [content addSubview:button];
+        row++;
+    }
+
+    NSButton *done = [[NSButton alloc]
+        initWithFrame:NSMakeRect(NSWidth(content.bounds) - 100.0, 8.0,
+                                 84.0, 30.0)];
+    done.title = @"Done";
+    done.bezelStyle = NSBezelStyleRounded;
+    done.target = self;
+    done.action = @selector(finishCustomization:);
+    [content addSubview:done];
+}
+- (void)toggleItem:(id)sender
+{
+    NSString *identifier = objc_getAssociatedObject(
+        sender, &PearsToolbarCustomizationIdentifierKey);
+    NSToolbar *toolbar = _toolbar;
+    if (identifier.length == 0 || toolbar == nil)
+        return;
+    NSUInteger index = [toolbar.itemIdentifiers indexOfObject:identifier];
+    if (index == NSNotFound)
+        [toolbar insertItemWithItemIdentifier:identifier
+                                      atIndex:(long long)toolbar.items.count];
+    else
+        [toolbar removeItemWithItemIdentifier:identifier];
+    [self rebuildItems];
+}
+- (void)finishCustomization:(id)sender
+{
+    (void)sender;
+    [self close];
+}
+- (void)close
+{
+    NSToolbar *toolbar = _toolbar;
+    if (toolbar != nil)
+        [toolbar pearsCustomizationPanelDidClose:self];
+    _toolbar = nil;
+    [super close];
+}
+@end
+
 @implementation NSToolbar
 - (instancetype)initWithIdentifier:(NSString *)identifier
 {
@@ -449,6 +560,30 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
 - (void)setAllowsDisplayModeCustomization:(signed char)enabled
 {
     _tbFlags.allowsDisplayModeCustomization = enabled != 0;
+}
+- (signed char)customizationPaletteIsRunning
+{
+    return (signed char)_tbFlags.customizationPanelIsRunning;
+}
+- (void)runCustomizationPalette:(id)sender
+{
+    if (!_tbFlags.allowsUserCustomization ||
+        _tbFlags.customizationPanelIsRunning)
+        return;
+    PearsToolbarCustomizationPanel *panel =
+        [[PearsToolbarCustomizationPanel alloc] initWithToolbar:self];
+    if (panel == nil)
+        return;
+    _configPanel = (NSToolbarConfigPanel *)panel;
+    _tbFlags.customizationPanelIsRunning = 1;
+    [panel makeKeyAndOrderFront:sender];
+}
+- (void)pearsCustomizationPanelDidClose:(id)panel
+{
+    if ((id)_configPanel != panel)
+        return;
+    _configPanel = nil;
+    _tbFlags.customizationPanelIsRunning = 0;
 }
 - (signed char)autosavesConfiguration
 {

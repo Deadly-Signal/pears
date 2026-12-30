@@ -3,11 +3,12 @@
 
 `+[NSImage imageNamed:]` checks a thread-safe, positive-only name cache, then
 asks the main bundle for an exact resource name and tries PNG, PDF, TIFF/TIF,
-JPEG, GIF, and ICNS extensions. If that lookup misses, it tries the bundle that
-owns the receiving image class. A found path is loaded through the existing
-bounded file-backed decoder and the requested name is retained. Concurrent
-loads converge on the cached instance; missing names are not cached. Nil,
-empty, and missing names return nil.
+JPEG, GIF, and ICNS extensions. If that lookup misses, it checks the bundle
+that owns the receiving image class, then searches `NSBundle.allBundles` and
+`allFrameworks`, skipping bundles already searched by identity. A found path
+is loaded through the existing bounded file-backed decoder and the requested
+name is retained. Concurrent loads converge on the cached instance; missing
+names are not cached. Nil, empty, and missing names return nil.
 
 Static evidence uses Tahoe 26 build 25G229 x86-64h. `ipsw class-dump` on
 `temp/dyld-local/dyld_shared_cache_x86_64h` (SHA-256
@@ -21,12 +22,18 @@ entry rejects nil and enters a main-bundle lookup path. Rizin also inspected
 `bundleForClass:` in `temp/extracted/Foundation` (SHA-256
 `04175c612ab24acfc0e7c880a25b535a134cdd3d329bdb5759503d37e66de46a`), which
 resolves an owning bundle from the class image when possible. These are Tahoe
-reference findings; the positive cache and main-then-class-bundle order are
-local policy and are not claimed as exact runtime parity. Framework fallback
-is limited to the bundle owning the receiving class; the implementation does
-not enumerate all loaded plugin frameworks or decode asset catalogs,
-symbol-backed images, or multi-resolution representations. The fixture source
-checks nil, empty, and missing names, and conditionally checks that repeated
-`NSApplicationIcon` lookup returns one valid named object when the AppKit
-framework asset is available. The fixture was not compiled or run because the
-available PureDarwin stage is not a complete SDK.
+reference findings; the positive cache and main, class, then loaded-bundle
+search order are local policy and are not claimed as exact runtime parity.
+`ipsw class-dump` identifies `NSBundle.allBundles` at `0x7ff804236ea1` and
+`allFrameworks` at `0x7ff80423699c` in the same Tahoe cache. Rizin on the exact
+`temp/extracted/Foundation` artifact (SHA-256
+`04175c612ab24acfc0e7c880a25b535a134cdd3d329bdb5759503d37e66de46a`) shows
+`allBundles` forwarding to the shared bundle table and `allFrameworks`
+building its result through the same table. This supports those public
+enumeration entry points; local resource precedence remains repository policy.
+The file lookup still does not decode asset catalogs, symbol-backed images,
+or multi-resolution representations. The fixture source checks nil, empty,
+and missing names, and conditionally checks that repeated `NSApplicationIcon`
+lookup returns one valid named object when the AppKit framework asset is
+available. The fixture was not compiled or run because the available
+PureDarwin stage is not a complete SDK.

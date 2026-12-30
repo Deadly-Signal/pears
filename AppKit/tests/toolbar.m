@@ -95,6 +95,11 @@ int main(void)
         !toolbar.allowsDisplayModeCustomization ||
         !toolbar.autosavesConfiguration)
         return 9;
+    toolbar.allowsUserCustomization = NO;
+    [toolbar runCustomizationPalette:nil];
+    if (toolbar.customizationPaletteIsRunning)
+        return 24;
+    toolbar.allowsUserCustomization = YES;
     if (toolbar._allowedItemIdentifiers.count != 2 ||
         toolbar._defaultItems.count != 2 ||
         ![[[toolbar._defaultItems objectAtIndex:0] title] isEqualToString:@"SEARCH"])

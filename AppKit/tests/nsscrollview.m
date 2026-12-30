@@ -4,6 +4,12 @@
 #import <Foundation/NSNotification.h>
 #import <objc/runtime.h>
 
+@interface NSView (PearsScrollIndicatorFixture)
+- (BOOL)pearsBeginTrackingAtPoint:(NSPoint)point;
+- (BOOL)pearsDragToPoint:(NSPoint)point;
+- (void)pearsEndTracking;
+@end
+
 @interface NSEvent (PearsScrollFixture)
 - (instancetype)initPearsWithType:(NSEventType)type keyCode:(unsigned short)keyCode
                          location:(NSPoint)location button:(NSInteger)button
@@ -46,6 +52,23 @@ int main(void)
     scrollView.documentView = document;
     if (scrollView.subviews.count != 3)
         return 4;
+    [scrollView scrollClipView:scrollView.contentView toPoint:NSMakePoint(4, 8)];
+    NSView *verticalIndicator = nil;
+    for (NSView *subview in scrollView.subviews) {
+        if (subview.frame.size.width == 13.0 && subview.frame.size.height > 13.0)
+            verticalIndicator = subview;
+    }
+    if (verticalIndicator == nil ||
+        ![verticalIndicator pearsBeginTrackingAtPoint:NSMakePoint(6, 140)] ||
+        scrollView.contentView.bounds.origin.y <= 100.0)
+        return 5;
+    [verticalIndicator pearsEndTracking];
+    [scrollView scrollClipView:scrollView.contentView toPoint:NSMakePoint(4, 8)];
+    if (![verticalIndicator pearsBeginTrackingAtPoint:NSMakePoint(6, 6)] ||
+        ![verticalIndicator pearsDragToPoint:NSMakePoint(6, 130)] ||
+        scrollView.contentView.bounds.origin.y <= 160.0)
+        return 6;
+    [verticalIndicator pearsEndTracking];
     [scrollView scrollClipView:scrollView.contentView toPoint:NSMakePoint(4, 8)];
     NSEvent *wheel = [[NSEvent alloc]
         initPearsWithType:NSEventTypeScrollWheel keyCode:0
