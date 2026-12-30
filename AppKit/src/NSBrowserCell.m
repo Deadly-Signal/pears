@@ -134,6 +134,17 @@ static char PearsBrowserHighlightedBranchImageKey;
     [self setHighlighted:YES];
 }
 
+- (NSImage *)_currentImageWithView:(id)view
+{
+    (void)view;
+    // Tahoe selects the alternate image for NSCell states 1, 3, and 4. Keep
+    // the normal image as the fallback when no alternate image was supplied.
+    NSInteger state = self.state;
+    BOOL usesAlternateImage = state == 1 || state == 3 || state == 4;
+    NSImage *alternateImage = usesAlternateImage ? [self alternateImage] : nil;
+    return alternateImage != nil ? alternateImage : [self image];
+}
+
 - (signed char)_branchImageEnabled
 {
     return _branchImageEnabled;

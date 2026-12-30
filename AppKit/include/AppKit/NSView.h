@@ -255,6 +255,7 @@ typedef NSInteger NSTrackingRectTag;
 - (NSView *)previousValidKeyView;
 - (NSSize)intrinsicContentSize;
 - (void)invalidateIntrinsicContentSize;
+- (void)_intrinsicContentSizeInvalidatedForChildView:(NSView *)view;
 @property (nonatomic, readonly) NSRect frame;
 @property (nonatomic, readonly) NSRect bounds;
 @property (nonatomic, getter=isHidden) BOOL hidden;

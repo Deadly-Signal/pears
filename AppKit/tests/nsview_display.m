@@ -181,6 +181,13 @@ int main(void)
         return 1;
     [layoutChild setNeedsLayout:YES];
     [layoutChild setNeedsLayout:NO];
+    [layoutAncestor setNeedsLayout:NO];
+    [layoutParent setNeedsLayout:NO];
+    [layoutChild invalidateIntrinsicContentSize];
+    if (!layoutChild.needsLayout || !layoutParent.needsLayout ||
+        layoutAncestor.needsLayout)
+        return 1;
+    [layoutChild setNeedsLayout:NO];
     [layoutChild removeFromSuperview];
     if (!layoutParent.needsLayout || layoutAncestor.needsLayout)
         return 1;

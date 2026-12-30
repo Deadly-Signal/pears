@@ -18,6 +18,8 @@
     long long numberOfTickMarks;
     long long numberOfMajorTickMarks;
     NSLevelIndicatorPlaceholderVisibility placeholderVisibility;
+    NSImage *ratingImage;
+    NSImage *ratingPlaceholderImage;
 }
 @end
 
@@ -86,6 +88,15 @@ static void PearsSyncLevelIndicatorCell(NSLevelIndicator *indicator, id cell)
     PearsSetCellFlag(cell, sel_registerName("setSelectable:"), state->editable);
     PearsSetCellInteger(cell, sel_registerName("setPlaceholderVisibility:"),
                         (long long)state->placeholderVisibility);
+    if ([cell respondsToSelector:sel_registerName("setRatingImage:")]) {
+        ((void (*)(id, SEL, id))objc_msgSend)(
+            cell, sel_registerName("setRatingImage:"), state->ratingImage);
+    }
+    if ([cell respondsToSelector:sel_registerName("setRatingPlaceholderImage:")]) {
+        ((void (*)(id, SEL, id))objc_msgSend)(
+            cell, sel_registerName("setRatingPlaceholderImage:"),
+            state->ratingPlaceholderImage);
+    }
     if ([cell respondsToSelector:sel_registerName("setDoubleValue:")]) {
         ((void (*)(id, SEL, double))objc_msgSend)(
             cell, sel_registerName("setDoubleValue:"), state->current);
@@ -115,6 +126,36 @@ static void PearsSyncLevelIndicatorCell(NSLevelIndicator *indicator, id cell)
 - (NSLevelIndicatorPlaceholderVisibility)placeholderVisibility
 {
     return PearsLevelState(self)->placeholderVisibility;
+}
+
+- (NSImage *)ratingImage
+{
+    return PearsLevelState(self)->ratingImage;
+}
+
+- (void)setRatingImage:(NSImage *)image
+{
+    NSLevelIndicatorState *state = PearsLevelState(self);
+    if (state->ratingImage == image) return;
+    state->ratingImage = image;
+    [self updateCell:((id (*)(id, SEL))objc_msgSend)(
+        self, sel_registerName("cell"))];
+    [self setNeedsDisplay:YES];
+}
+
+- (NSImage *)ratingPlaceholderImage
+{
+    return PearsLevelState(self)->ratingPlaceholderImage;
+}
+
+- (void)setRatingPlaceholderImage:(NSImage *)image
+{
+    NSLevelIndicatorState *state = PearsLevelState(self);
+    if (state->ratingPlaceholderImage == image) return;
+    state->ratingPlaceholderImage = image;
+    [self updateCell:((id (*)(id, SEL))objc_msgSend)(
+        self, sel_registerName("cell"))];
+    [self setNeedsDisplay:YES];
 }
 
 - (void)setPlaceholderVisibility:(NSLevelIndicatorPlaceholderVisibility)visibility

@@ -21,6 +21,7 @@ static char PearsViewHiddenKey;
 static char PearsViewAutoresizingMaskKey;
 static char PearsViewTrackingRectsKey;
 static char PearsViewToolTipKey;
+static char PearsViewIntrinsicSizeInvalidKey;
 static long long PearsNextTrackingRectTag;
 static NSMapTable *PearsViewNextKeyViews;
 static NSMapTable *PearsViewPreviousKeyViews;
@@ -761,8 +762,23 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
 
 - (void)invalidateIntrinsicContentSize
 {
-    // TODO: Notify the constraint-based layout engine once layout caching is
-    // implemented; keep the invalidation entry point harmless for now.
+    // The invalidation bit is associated rather than stored in an ivar so the
+    // Tahoe instance layout remains unchanged.
+    objc_setAssociatedObject(self, &PearsViewIntrinsicSizeInvalidKey, @YES,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsLayout:YES];
+    [self.superview _intrinsicContentSizeInvalidatedForChildView:self];
+    // TODO: Invalidate constraint-engine measurements and notify window layout.
+}
+
+- (void)_intrinsicContentSizeInvalidatedForChildView:(NSView *)view
+{
+    if (view == nil || view.superview != self)
+        return;
+    objc_setAssociatedObject(self, &PearsViewIntrinsicSizeInvalidKey, @YES,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsLayout:YES];
+    [self.superview _intrinsicContentSizeInvalidatedForChildView:self];
 }
 
 // Keep hierarchy notifications overridable while making the base class safe

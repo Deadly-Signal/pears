@@ -5,6 +5,11 @@
 #import <Foundation/NSNumber.h>
 #import <math.h>
 
+@interface NSSplitViewItem (NSSplitViewItemFixturePrivate)
+- (signed char)isInspector;
+- (void)setBehavior:(NSSplitViewItemBehavior)behavior;
+@end
+
 int main(void)
 {
     NSViewController *controller = [[NSViewController alloc] init];
@@ -27,6 +32,7 @@ int main(void)
     [item insertTopAlignedAccessoryViewController:[[NSObject alloc] init] atIndex:-1];
     [item insertBottomAlignedAccessoryViewController:[[NSObject alloc] init] atIndex:2];
     if (item.behavior != NSSplitViewItemBehaviorSidebar ||
+        !item.isSidebar || item.isInspector ||
         item.viewController != controller || item.minimumThickness != 200.0 ||
         item.maximumThickness != 160.0 ||
         item.preferredThicknessFraction != 1.0 ||
@@ -101,5 +107,20 @@ int main(void)
     if (!item.isCollapsed || !item._isEffectivelyCollapsed)
         return 10;
     item.canCollapse = NO;
-    return !item.isCollapsed && item._isEffectivelyCollapsed ? 0 : 11;
+    if (item.isCollapsed || !item._isEffectivelyCollapsed)
+        return 11;
+    [item setBehavior:NSSplitViewItemBehaviorInspector];
+    if (item.behavior != NSSplitViewItemBehaviorInspector ||
+        item.isSidebar || !item.isInspector)
+        return 15;
+    [item setBehavior:99];
+    if (item.behavior != NSSplitViewItemBehaviorInspector)
+        return 16;
+    item.sidebar = YES;
+    if (item.behavior != NSSplitViewItemBehaviorSidebar ||
+        !item.isSidebar || item.isInspector)
+        return 17;
+    item.sidebar = NO;
+    return item.behavior == NSSplitViewItemBehaviorDefault &&
+        !item.isSidebar && !item.isInspector ? 0 : 18;
 }

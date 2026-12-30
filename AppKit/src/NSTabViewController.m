@@ -35,6 +35,14 @@ static void NSTabSetControllerForItem(NSTabViewItem *item,
         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
+static NSString *NSTabTitleForItem(NSTabViewItem *item)
+{
+    NSViewController *controller = NSTabControllerForItem(item);
+    if (controller != nil && controller.title.length != 0)
+        return controller.title;
+    return item.label;
+}
+
 @implementation NSTabViewController
 
 + (unsigned long long)defaultTransitionOptions
@@ -326,7 +334,7 @@ static void NSTabSetControllerForItem(NSTabViewItem *item,
         id tabIdentifier = tabItem.identifier;
         NSString *fallbackLabel = [tabIdentifier isKindOfClass:[NSString class]]
             ? tabIdentifier : NSTabToolbarIdentifierForItem(tabItem);
-        toolbarItem.label = tabItem.label ?: fallbackLabel;
+        toolbarItem.label = NSTabTitleForItem(tabItem) ?: fallbackLabel;
         toolbarItem.image = tabItem.image;
         toolbarItem.toolTip = tabItem.toolTip;
         toolbarItem.paletteLabel = toolbarItem.label;
@@ -430,6 +438,7 @@ static void NSTabSetControllerForItem(NSTabViewItem *item,
         return;
     NSTabViewItem *item = [[NSTabViewItem alloc]
         initWithIdentifier:controller];
+    item.label = controller.title ?: @"";
     item.view = controller.view;
     NSTabSetControllerForItem(item, controller);
     [self addChildViewController:controller];
@@ -461,6 +470,7 @@ static void NSTabSetControllerForItem(NSTabViewItem *item,
             continue;
         NSTabViewItem *item = [[NSTabViewItem alloc]
             initWithIdentifier:controller];
+        item.label = controller.title ?: @"";
         item.view = controller.view;
         NSTabSetControllerForItem(item, controller);
         [self addChildViewController:controller];

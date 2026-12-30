@@ -194,10 +194,14 @@ static char PearsPreserveSiblingSizesKey;
 {
     return _behavior == NSSplitViewItemBehaviorSidebar;
 }
+- (signed char)isInspector
+{
+    return _behavior == NSSplitViewItemBehaviorInspector;
+}
 - (void)setSidebar:(signed char)value
 {
-    _behavior = value ? NSSplitViewItemBehaviorSidebar
-                      : NSSplitViewItemBehaviorDefault;
+    self.behavior = value ? NSSplitViewItemBehaviorSidebar
+                          : NSSplitViewItemBehaviorDefault;
 }
 - (signed char)revealsOnEdgeHoverInFullscreen
 {
@@ -283,7 +287,13 @@ static char PearsPreserveSiblingSizesKey;
         [_bottomAlignedAccessoryViewControllers
             removeObjectAtIndex:(NSUInteger)index];
 }
-- (void)setBehavior:(long long)value { _behavior = value; }
+- (void)setBehavior:(long long)value
+{
+    if (value < NSSplitViewItemBehaviorDefault ||
+        value > NSSplitViewItemBehaviorInspector || _behavior == value)
+        return;
+    _behavior = value;
+}
 
 - (signed char)_isEffectivelyCollapsed
 {

@@ -2,11 +2,15 @@
 #pragma once
 
 #import <Foundation/NSObject.h>
+#import <Foundation/NSNotification.h>
 
 @class NSBundle;
 @class NSMapTable;
 @class NSString;
 @class NSWindow;
+
+FOUNDATION_EXPORT NSNotificationName const NSContextHelpModeDidActivateNotification;
+FOUNDATION_EXPORT NSNotificationName const NSContextHelpModeDidDeactivateNotification;
 
 @interface NSHelpManager : NSObject {
 @private

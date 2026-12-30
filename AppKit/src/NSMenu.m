@@ -690,6 +690,17 @@ static BOOL pears_menu_key_equivalent_input(id input, NSString **characters,
     return [*characters length] != 0;
 }
 
+static BOOL pears_menu_key_equivalent_matches(NSString *itemEquivalent,
+                                               NSString *eventCharacters)
+{
+    if (itemEquivalent == nil || eventCharacters == nil)
+        return NO;
+    // Key equivalents are letters independent of the character casing used by
+    // the event payload; the modifier mask carries the Shift distinction.
+    return [itemEquivalent caseInsensitiveCompare:eventCharacters] ==
+           NSOrderedSame;
+}
+
 static id pears_menu_action_target(SEL action, NSWindow *preferredWindow)
 {
     if (action == NULL || NSApp == nil)
@@ -1077,7 +1088,7 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
         unsigned long long actual = modifiers & 0x00ff0000ULL;
         if (item.enabled && (!item.hidden || item.allowsKeyEquivalentWhenHidden) &&
             (!item.alternate || (required & actual) != 0) &&
-            [item.keyEquivalent isEqualToString:characters] &&
+            pears_menu_key_equivalent_matches(item.keyEquivalent, characters) &&
             (!requiresModifierMatch || required == actual) &&
             item.action != NULL) {
             if (pears_menu_perform_action(

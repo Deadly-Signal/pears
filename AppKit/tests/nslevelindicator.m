@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSLevelIndicator.h>
 #import <AppKit/NSCell.h>
+#import <AppKit/NSImage.h>
 #import <objc/message.h>
 
 #include <assert.h>
@@ -33,6 +34,8 @@
 @property signed char selectable;
 @property long long placeholderVisibility;
 @property double doubleValue;
+@property (retain) NSImage *ratingImage;
+@property (retain) NSImage *ratingPlaceholderImage;
 @end
 
 @implementation NSLevelIndicatorCellForTieredTest
@@ -89,6 +92,24 @@ int main(void)
     assert(tieredCell.selectable);
     assert(tieredCell.placeholderVisibility ==
            NSLevelIndicatorPlaceholderVisibilityAlways);
+    NSImage *ratingImage = [[NSImage alloc] initWithSize:NSMakeSize(8, 8)];
+    NSImage *placeholderImage = [[NSImage alloc] initWithSize:NSMakeSize(9, 9)];
+    indicator.ratingImage = ratingImage;
+    indicator.ratingPlaceholderImage = placeholderImage;
+    assert(indicator.ratingImage == ratingImage);
+    assert(indicator.ratingPlaceholderImage == placeholderImage);
+    assert(tieredCell.ratingImage == ratingImage);
+    assert(tieredCell.ratingPlaceholderImage == placeholderImage);
+    NSLevelIndicatorCellForTieredTest *replacementCell =
+        [[NSLevelIndicatorCellForTieredTest alloc] init];
+    ((void (*)(id, SEL, id))objc_msgSend)(
+        indicator, sel_registerName("setCell:"), replacementCell);
+    assert(replacementCell.ratingImage == ratingImage);
+    assert(replacementCell.ratingPlaceholderImage == placeholderImage);
+    indicator.ratingImage = nil;
+    indicator.ratingPlaceholderImage = nil;
+    assert(replacementCell.ratingImage == nil);
+    assert(replacementCell.ratingPlaceholderImage == nil);
     indicator.warningValue = 5.5;
     assert(tieredCell.warningValue == 5.5);
 

@@ -3,6 +3,8 @@
 
 #import <AppKit/NSControl.h>
 
+@class NSImage;
+
 typedef unsigned long long NSLevelIndicatorStyle;
 typedef unsigned long long NSTickMarkPosition;
 typedef unsigned long long NSLevelIndicatorPlaceholderVisibility;
@@ -39,6 +41,8 @@ enum {
 @property (nonatomic) long long numberOfMajorTickMarks;
 @property (nonatomic) signed char drawsTieredCapacityLevels;
 @property (nonatomic) NSLevelIndicatorPlaceholderVisibility placeholderVisibility;
+@property (nonatomic, retain) NSImage *ratingImage;
+@property (nonatomic, retain) NSImage *ratingPlaceholderImage;
 - (double)tickMarkValueAtIndex:(long long)index;
 - (NSRect)rectOfTickMarkAtIndex:(long long)index;
 - (void)updateCell:(id)cell;

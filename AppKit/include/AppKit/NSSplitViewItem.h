@@ -67,7 +67,7 @@ enum {
 @property (nonatomic, readonly) NSAppearance *effectiveAppearance;
 @property (nonatomic) signed char wantsFloatingAppearance;
 @property (nonatomic, retain) NSView *accessoryView;
-@property (nonatomic, readonly) long long behavior;
+@property (nonatomic, readonly) NSSplitViewItemBehavior behavior;
 @property (nonatomic, retain) NSViewController *viewController;
 @property (nonatomic, getter=isCollapsed) signed char collapsed;
 @property (nonatomic) signed char canCollapse;
@@ -106,8 +106,6 @@ enum {
                                             atIndex:(long long)index;
 - (void)removeTopAlignedAccessoryViewControllerAtIndex:(long long)index;
 - (void)removeBottomAlignedAccessoryViewControllerAtIndex:(long long)index;
-- (void)setBehavior:(long long)behavior;
-
 - (NSNumber *)_overrideHoldingPriority;
 - (void)_setOverrideHoldingPriority:(NSNumber *)priority;
 - (float)_effectiveHoldingPriority;

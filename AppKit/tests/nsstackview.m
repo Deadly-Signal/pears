@@ -270,6 +270,15 @@ int main(void)
     if ([[gravityStack viewsInGravity:0] count] != 0)
         return 14;
 
+    NSRect replacementFrame = replacementLeading.frame;
+    [gravityStack setViews:@[replacementLeading] inGravity:NSStackViewGravityLeading];
+    if (replacementLeading.superview != gravityStack ||
+        gravityStack.subviews.count != 4 ||
+        !NSEqualRects(replacementLeading.frame, replacementFrame) ||
+        ![[gravityStack viewsInGravity:NSStackViewGravityLeading]
+            isEqual:@[replacementLeading]])
+        return 38;
+
     // Moving an existing arranged view to another gravity must update both
     // the gravity buckets and the flattened arranged order without duplicating
     // the hierarchy attachment.

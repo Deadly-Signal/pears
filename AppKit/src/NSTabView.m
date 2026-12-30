@@ -301,8 +301,50 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
 - (void)setAllowsTruncatedLabels:(signed char)value { _allowTruncatedLabels = value != 0; }
 - (signed char)drawsBackground { return _drawsBackground; }
 - (void)setDrawsBackground:(signed char)value { _drawsBackground = value != 0; [self setNeedsDisplay:YES]; }
-- (NSRect)contentRect { return self.bounds; }
-- (NSSize)minimumSize { return NSMakeSize(0, 0); }
+- (NSRect)contentRect
+{
+    NSRect rect = self.bounds;
+    if (self.tabViewType == 5)
+        return NSInsetRect(rect, 1, 1);
+    if (self.tabViewType != 0)
+        return rect;
+
+    double tabHeight = _tabHeight;
+    if (tabHeight <= 0)
+        tabHeight = [self isFlipped] ? 2 : 2;
+
+    // Tahoe's plain tab style reserves the tab strip at the top of the
+    // content area; the bezel contributes one point on each side and bottom.
+    rect.origin.x += 1;
+    rect.size.width = MAX(0, rect.size.width - 2);
+    if (_typeFlags.tabPosition == 1 || _typeFlags.tabPosition == 2) {
+        rect.origin.y += tabHeight + 1;
+        rect.size.height = MAX(0, rect.size.height - tabHeight - 2);
+    } else if (_typeFlags.tabPosition == 3 || _typeFlags.tabPosition == 4) {
+        rect.size.height = MAX(0, rect.size.height - tabHeight - 2);
+        if (![self isFlipped])
+            rect.origin.y += 1;
+    } else {
+        rect.origin.y += 1;
+        rect.size.height = MAX(0, rect.size.height - 2);
+    }
+    return rect;
+}
+
+- (NSSize)minimumSize
+{
+    // TODO: Derive tab-strip width and height from Tahoe label metrics and
+    // the selected control-size theme; this is the border-only lower bound.
+    double tabHeight = 0;
+    if (self.tabViewType == 0) {
+        tabHeight = _tabHeight > 0 ? _tabHeight : 2;
+        tabHeight += (_typeFlags.tabPosition == 1 ||
+                      _typeFlags.tabPosition == 2) ? 2 : 2;
+    } else if (self.tabViewType == 5) {
+        tabHeight = 40;
+    }
+    return NSMakeSize(2 + tabHeight, 2 + tabHeight);
+}
 
 // TODO: Implement Tahoe tab chrome, hit-testing, and segmented-control presentation.
 // TODO: Implement selection transition animation, keyboard focus, and full delegate callbacks.

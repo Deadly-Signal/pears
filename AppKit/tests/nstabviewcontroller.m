@@ -22,6 +22,7 @@ int main(void)
     if (controller.tabViewItems.count != 2 ||
         controller.selectedTabViewItemIndex != 0 ||
         controller.selectedChildViewController != firstChild ||
+        ![controller.tabViewItems[0].label isEqualToString:@"First"] ||
         [controller tabViewItemForViewController:firstChild] !=
             controller.tabViewItems[0])
         return 1;
@@ -69,6 +70,12 @@ int main(void)
         itemForItemIdentifier:allowed[1] willBeInsertedIntoToolbar:YES];
     if (tabToolbarItem == nil || ![tabToolbarItem.label isEqualToString:@"Second"])
         return 13;
+    [secondChild setTitle:@"Renamed"];
+    tabToolbarItem = [controller toolbar:toolbar
+        itemForItemIdentifier:allowed[1] willBeInsertedIntoToolbar:NO];
+    if (tabToolbarItem == nil ||
+        ![tabToolbarItem.label isEqualToString:@"Renamed"])
+        return 24;
     [controller _selectTabFromToolbarItem:tabToolbarItem];
     if (controller.selectedTabViewItemIndex != 1)
         return 14;

@@ -103,6 +103,10 @@ int main(void)
     if (pages.selectedIndex != 1 ||
         pages.selectedViewController != secondController)
         return 12;
+    pages.arrangedObjects = @[@"first", @"second", @"third"];
+    if (pages.selectedIndex != 1 ||
+        pages.selectedViewController == secondController)
+        return 22;
     [pages _navigateToIndex:0 animated:0];
     if (pages.selectedIndex != 0 ||
         ![pages.currentIdentifier isEqual:@"first"])

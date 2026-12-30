@@ -117,7 +117,9 @@ static char PearsWindowControllerContentViewControllerKey;
         _wcFlags.isLoadingNib = 0;
         return;
     }
-    _window = loadedWindow;
+    // Route the loaded window through the public attachment path so state
+    // configured before loading (notably frame autosave) is applied uniformly.
+    [self setWindow:loadedWindow];
     if (_topLevelObjects == nil)
         _topLevelObjects = @[loadedWindow];
     if (self.contentViewController != nil)

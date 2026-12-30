@@ -2265,3 +2265,41 @@ material rendering (CoreUI/vibrancy), live desktop/first-window acceptance,
 dynamic appearance-aware NSColor system colors, NSImageView paste import
 (pending a TIFF decoder), and the broader NSMatrix/NSDrawer/NSMenuView
 behavior surfaces beyond their initial slices.
+
+### Twelve-slice panels batch (2026-12-31)
+
+The latest exact artifact is
+`AppKit/build/abi-pass-panels-batch/AppKit.framework/Versions/C/AppKit`,
+SHA-256
+`79b3104554f6fd6d6cbb310cf57cc198c236bbef5197a7c66f27a21151914300`.
+The PureDarwin 26.5 cross-build completed for the framework and all fixtures
+with the cached UIFoundation version warnings only, all 13 host-window checks
+passed, and `AppKit/build-smoke.sh` passed.
+
+Against this exact target, the raw comparison remains 378/378 encodings and
+31/31 memory layouts (26 exact ivar types) in
+`temp/abi-pass-panels-raw/comparison.json`. Desktop import classification in
+`temp/abi-pass-panels-desktop.tsv` reports Finder 72 direct and 7 reexported
+names with 0 absent, and Dock 0 overlaps. Static evidence only; no VM was
+booted and fixtures were not guest-run.
+
+This pass addressed tracked TODOs across twelve classes: NSWindowController
+pre-load frame autosave application through loadWindow; NSView
+invalidateIntrinsicContentSize ancestor propagation;
+NSSplitViewController pane thickness clamping for divider positions;
+NSSplitViewItem behavior enum state with Inspector/Sidebar predicates;
+NSTabViewController child-title propagation to tab and toolbar labels;
+NSPageController arranged-objects hardening with snapshot clearing and
+delegate flag refresh; NSStackView idempotent setViews:inGravity:
+reconciliation; NSLevelIndicator ratingImage/ratingPlaceholderImage support;
+NSTabView contentRect/minimumSize geometry; NSBrowserCell
+_currentImageWithView: alternate-image selection; NSHelpManager
+context-help mode transition notifications; and NSMenu case-insensitive
+letter matching for key equivalents.
+
+Remaining gaps include rendered-pixel parity for the new drawing paths, glass
+material rendering (CoreUI/vibrancy), live desktop/first-window acceptance,
+dynamic appearance-aware NSColor system colors, NSImageView paste import
+(pending a TIFF decoder), NSMenu keyboard-layout keyCode translation, and the
+broader NSMatrix/NSDrawer/NSMenuView behavior surfaces beyond their initial
+slices.

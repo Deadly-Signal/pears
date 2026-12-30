@@ -5,6 +5,7 @@
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSGeometry.h>
 #include <math.h>
+#include <float.h>
 
 @implementation NSSplitViewController
 
@@ -298,13 +299,15 @@
 - (double)splitView:(NSSplitView *)splitView
     constrainMinCoordinate:(double)proposedMinimum ofSubviewAt:(long long)index
 {
+    // The callback coordinate is the divider's leading edge. Preserve the
+    // pane's existing origin, and clamp invalid item thicknesses safely.
     NSSplitViewItem *item = [self _itemForArrangedViewAtIndex:index];
     if (item == nil)
         return proposedMinimum;
     NSView *view = splitView.arrangedSubviews[(NSUInteger)index];
     NSRect frame = view.frame;
     double origin = splitView.isVertical ? frame.origin.x : frame.origin.y;
-    double minimum = item.minimumThickness;
+    double minimum = fmax(0.0, item.minimumThickness);
     if (item.isSidebar)
         minimum = fmax(minimum, _minimumThicknessForInlineSidebars);
     return fmax(proposedMinimum, origin + minimum);
@@ -319,7 +322,10 @@
     NSView *view = splitView.arrangedSubviews[(NSUInteger)index];
     NSRect frame = view.frame;
     double origin = splitView.isVertical ? frame.origin.x : frame.origin.y;
-    double maximum = fmin(proposedMaximum, origin + item.maximumThickness);
+    double itemMaximum = item.maximumThickness;
+    if (!isfinite(itemMaximum) || itemMaximum < 0.0)
+        itemMaximum = DBL_MAX;
+    double maximum = fmin(proposedMaximum, origin + itemMaximum);
     NSSplitViewItem *trailingItem =
         [self _itemForArrangedViewAtIndex:index + 1];
     if (trailingItem != nil) {
@@ -327,12 +333,14 @@
         double end = splitView.isVertical
             ? bounds.origin.x + bounds.size.width
             : bounds.origin.y + bounds.size.height;
-        double trailingMinimum = trailingItem.minimumThickness;
+        double trailingMinimum = fmax(0.0, trailingItem.minimumThickness);
         if (trailingItem.isSidebar)
             trailingMinimum = fmax(trailingMinimum,
                 _minimumThicknessForInlineSidebars);
-        maximum = fmin(maximum, end - splitView.dividerThickness -
-            trailingMinimum);
+        double availableEnd = end - splitView.dividerThickness -
+            trailingMinimum;
+        if (isfinite(availableEnd))
+            maximum = fmin(maximum, availableEnd);
     }
     return maximum;
 }

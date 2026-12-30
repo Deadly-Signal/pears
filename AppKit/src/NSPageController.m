@@ -5,6 +5,7 @@
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSNull.h>
 
 @protocol PearsUserInterfaceActionItem
 - (SEL)action;
@@ -43,11 +44,14 @@
 - (void)setArrangedObjects:(NSArray *)objects
 {
     NSMutableArray *replacement = [[NSMutableArray alloc] init];
-    for (id object in objects ?: @[])
-        if (object != nil)
-            [replacement addObject:object];
+    for (id object in objects ?: @[]) {
+        if (object == nil || [object isKindOfClass:[NSNull class]])
+            continue;
+        [replacement addObject:object];
+    }
     _arrangedObjects = replacement;
     [_snapshots removeAllObjects];
+    [_reuseQueue removeAllObjects];
     long long previousIndex = _selectedIndex;
     if (replacement.count == 0) {
         _selectedIndex = -1;
@@ -203,6 +207,15 @@
     _pcDelegateFlags.delegateRespondsToDidTransition =
         [(id)delegate respondsToSelector:
             @selector(pageController:didTransitionToObject:)];
+    _pcDelegateFlags.delegateRespondsToFrameForRepresentedObject =
+        [(id)delegate respondsToSelector:
+            @selector(pageController:frameForRepresentedObject:)];
+    _pcDelegateFlags.delegateRespondsToWillLiveTransition =
+        [(id)delegate respondsToSelector:
+            @selector(pageController:willLiveTransitionToObject:direction:)];
+    _pcDelegateFlags.delegateRespondsToDidLiveTransition =
+        [(id)delegate respondsToSelector:
+            @selector(pageController:didLiveTransitionToObject:direction:)];
 }
 - (long long)transitionStyle { return _transitionStyle; }
 - (void)setTransitionStyle:(long long)value { _transitionStyle = value; }

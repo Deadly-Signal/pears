@@ -414,6 +414,20 @@ int main(void)
     if ([menu performKeyEquivalent:keyEvent] || actionCount != 4)
         return 11;
 
+    NSMenu *caseEquivalentMenu = [[NSMenu alloc] initWithTitle:@"Case equivalent"];
+    NSMenuItem *shiftedEquivalent = [caseEquivalentMenu addItemWithTitle:@"Save"
+        action:@selector(openDocument:) keyEquivalent:@"S"];
+    shiftedEquivalent.target = target;
+    shiftedEquivalent.keyEquivalentModifierMask =
+        NSEventModifierFlagCommand | NSEventModifierFlagShift;
+    keyEvent.type = NSEventTypeKeyDown;
+    keyEvent.charactersIgnoringModifiers = @"s";
+    keyEvent.modifierFlags = NSEventModifierFlagCommand |
+                             NSEventModifierFlagShift;
+    if (![caseEquivalentMenu performKeyEquivalent:keyEvent] || actionCount != 5)
+        return 102;
+    actionCount = 4;
+
     keyEvent.type = NSEventTypeKeyDown;
     keyEvent.charactersIgnoringModifiers = @"x";
     delegate->keyTarget = target;

@@ -111,6 +111,41 @@ int main(void)
         splitView.arrangedSubviews.count != 0)
         return 7;
 
+    NSSplitViewController *geometryController =
+        [[NSSplitViewController alloc] init];
+    NSSplitView *geometrySplit = [[NSSplitView alloc]
+        initWithFrame:NSMakeRect(0.0, 0.0, 500.0, 300.0)];
+    geometrySplit.vertical = YES;
+    geometrySplit.dividerStyle = NSSplitViewDividerStyleThin;
+    NSViewController *leadingController = [[NSViewController alloc] init];
+    NSViewController *trailingController = [[NSViewController alloc] init];
+    NSSplitViewItem *leadingItem = [NSSplitViewItem
+        splitViewItemWithViewController:leadingController];
+    NSSplitViewItem *trailingItem = [NSSplitViewItem
+        splitViewItemWithViewController:trailingController];
+    leadingItem.minimumThickness = 60.0;
+    leadingItem.maximumThickness = 180.0;
+    trailingItem.minimumThickness = 90.0;
+    geometryController.splitView = geometrySplit;
+    geometryController.splitViewItems = @[leadingItem, trailingItem];
+    leadingController.view.frame = NSMakeRect(20.0, 0.0, 100.0, 300.0);
+    geometryController.minimumThicknessForInlineSidebars = 80.0;
+    leadingItem.sidebar = YES;
+    double lower = [geometryController splitView:geometrySplit
+        constrainMinCoordinate:0.0 ofSubviewAt:0];
+    double upper = [geometryController splitView:geometrySplit
+        constrainMaxCoordinate:500.0 ofSubviewAt:0];
+    if (lower != 100.0 || upper != 200.0)
+        return 18;
+    geometrySplit.vertical = NO;
+    leadingController.view.frame = NSMakeRect(0.0, 25.0, 500.0, 100.0);
+    lower = [geometryController splitView:geometrySplit
+        constrainMinCoordinate:0.0 ofSubviewAt:0];
+    upper = [geometryController splitView:geometrySplit
+        constrainMaxCoordinate:500.0 ofSubviewAt:0];
+    if (lower != 105.0 || upper != 205.0)
+        return 19;
+
     NSSplitViewController *replacementController =
         [[NSSplitViewController alloc] init];
     NSViewController *replacementChild = [[NSViewController alloc] init];

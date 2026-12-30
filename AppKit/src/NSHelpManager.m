@@ -2,6 +2,7 @@
 #import <AppKit/NSHelpManager.h>
 #import <Foundation/NSBundle.h>
 #import <Foundation/NSDictionary.h>
+#import <Foundation/NSNotification.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSObject.h>
 #import <Foundation/NSMapTable.h>
@@ -12,6 +13,11 @@
 
 static char NSHelpManagerContextHelpModeKey;
 static NSHelpManager *NSHelpManagerSharedInstance;
+
+NSNotificationName const NSContextHelpModeDidActivateNotification =
+    @"NSContextHelpModeDidActivateNotification";
+NSNotificationName const NSContextHelpModeDidDeactivateNotification =
+    @"NSContextHelpModeDidDeactivateNotification";
 
 @implementation NSHelpManager
 
@@ -75,9 +81,22 @@ static NSHelpManager *NSHelpManagerSharedInstance;
 
 + (void)setContextHelpModeActive:(BOOL)active
 {
+    BOOL changed = NO;
     @synchronized(self) {
-        objc_setAssociatedObject(self, &NSHelpManagerContextHelpModeKey,
-                                 @(active), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        BOOL previous = [objc_getAssociatedObject(self, &NSHelpManagerContextHelpModeKey)
+            boolValue];
+        if (previous != active) {
+            objc_setAssociatedObject(self, &NSHelpManagerContextHelpModeKey,
+                                     @(active), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            changed = YES;
+        }
+    }
+    if (changed) {
+        NSNotificationName notificationName = active
+            ? NSContextHelpModeDidActivateNotification
+            : NSContextHelpModeDidDeactivateNotification;
+        [[NSNotificationCenter defaultCenter] postNotificationName:notificationName
+                                                            object:self];
     }
 }
 

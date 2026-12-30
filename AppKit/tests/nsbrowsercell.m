@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSBrowserCell.h>
+#import <AppKit/NSImage.h>
+
+@interface NSBrowserCell (PearsBrowserCellTestSurface)
+- (NSImage *)_currentImageWithView:(id)view;
+@end
 
 int main(void)
 {
@@ -21,5 +26,16 @@ int main(void)
     [cell setImage:nil];
     cell.alternateImage = nil;
     if (cell.image != nil || cell.alternateImage != nil) return 6;
+
+    NSImage *normalImage = [[NSImage alloc] init];
+    NSImage *alternateImage = [[NSImage alloc] init];
+    cell.image = normalImage;
+    cell.alternateImage = alternateImage;
+    [cell setState:0];
+    if ([cell _currentImageWithView:nil] != normalImage) return 7;
+    [cell setState:1];
+    if ([cell _currentImageWithView:nil] != alternateImage) return 8;
+    cell.alternateImage = nil;
+    if ([cell _currentImageWithView:nil] != normalImage) return 9;
     return 0;
 }

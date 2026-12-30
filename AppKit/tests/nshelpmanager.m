@@ -3,6 +3,30 @@
 #import <AppKit/NSHelpManager.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSBundle.h>
+#import <Foundation/NSNotification.h>
+
+@interface NSHelpModeObserver : NSObject {
+@public
+    NSUInteger activationCount;
+    NSUInteger deactivationCount;
+}
+- (void)didActivate:(NSNotification *)notification;
+- (void)didDeactivate:(NSNotification *)notification;
+@end
+
+@implementation NSHelpModeObserver
+- (void)didActivate:(NSNotification *)notification
+{
+    (void)notification;
+    activationCount++;
+}
+
+- (void)didDeactivate:(NSNotification *)notification
+{
+    (void)notification;
+    deactivationCount++;
+}
+@end
 
 int main(void)
 {
@@ -30,5 +54,24 @@ int main(void)
     [manager removeContextHelpForObject:nil];
     if ([manager registerBooksInBundle:nil])
         return 6;
+
+    NSHelpModeObserver *observer = [[NSHelpModeObserver alloc] init];
+    NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+    [center addObserver:observer selector:@selector(didActivate:)
+                   name:NSContextHelpModeDidActivateNotification object:[NSHelpManager class]];
+    [center addObserver:observer selector:@selector(didDeactivate:)
+                   name:NSContextHelpModeDidDeactivateNotification object:[NSHelpManager class]];
+    [NSHelpManager setContextHelpModeActive:NO];
+    if ([NSHelpManager isContextHelpModeActive])
+        return 7;
+    [NSHelpManager setContextHelpModeActive:YES];
+    [NSHelpManager setContextHelpModeActive:YES];
+    if (![NSHelpManager isContextHelpModeActive] || observer->activationCount != 1 ||
+        observer->deactivationCount != 0)
+        return 8;
+    [NSHelpManager setContextHelpModeActive:NO];
+    if ([NSHelpManager isContextHelpModeActive] || observer->deactivationCount != 1)
+        return 9;
+    [center removeObserver:observer];
     return 0;
 }

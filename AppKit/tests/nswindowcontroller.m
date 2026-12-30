@@ -29,6 +29,9 @@
 - (void)windowDidLoad;
 @end
 
+@interface PreconfiguredWindowController : NSWindowController
+@end
+
 @interface AutosaveProbeWindow : NSWindow {
     NSString *_observedAutosaveName;
     unsigned int _autosaveCalls;
@@ -45,6 +48,14 @@
     _autosaveCalls++;
     _observedAutosaveName = [name copy];
     return YES;
+}
+@end
+
+@implementation PreconfiguredWindowController
+- (void)windowWillLoad
+{
+    self.window = [[AutosaveProbeWindow alloc] initWithContentRect:NSZeroRect
+        styleMask:0 backing:0 defer:NO];
 }
 @end
 
@@ -246,6 +257,19 @@ int main(void)
         ![preconfiguredAutosaveWindow.observedAutosaveName
             isEqualToString:@"Preconfigured"])
         return 23;
+
+    PreconfiguredWindowController *autosaveDuringLoad =
+        [[PreconfiguredWindowController alloc] initWithWindow:nil];
+    autosaveDuringLoad.windowFrameAutosaveName = @"DuringLoad";
+    NSWindow *autosaveDuringLoadWindow = autosaveDuringLoad.window;
+    if (![autosaveDuringLoadWindow
+            isKindOfClass:[AutosaveProbeWindow class]] ||
+        ((AutosaveProbeWindow *)autosaveDuringLoadWindow).autosaveCalls != 1 ||
+        ![((AutosaveProbeWindow *)autosaveDuringLoadWindow).observedAutosaveName
+            isEqualToString:@"DuringLoad"] ||
+        autosaveDuringLoad.topLevelObjects.firstObject !=
+            autosaveDuringLoadWindow)
+        return 26;
 
     CloseProbeWindow *closeProbe =
         [[CloseProbeWindow alloc] initWithContentRect:NSZeroRect

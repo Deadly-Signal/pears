@@ -439,12 +439,24 @@ static NSMapTable *PearsStackVisibilityPriorityMap(NSStackView *stack,
         [desired addObject:candidate];
     }
 
-    for (NSView *oldView in [self viewsInGravity:gravity]) {
+    NSArray<NSView *> *existing = [self viewsInGravity:gravity];
+    for (NSView *oldView in existing) {
         if ([desired indexOfObjectIdenticalTo:oldView] == NSNotFound)
             [self removeView:oldView];
     }
-    for (NSUInteger index = 0; index < desired.count; index++)
+
+    // Reconcile by identity and position rather than removing/reinserting every
+    // member. Besides avoiding needless hierarchy churn, this preserves hidden
+    // views that are currently detached and their existing KVO registration.
+    for (NSUInteger index = 0; index < desired.count; index++) {
+        NSArray<NSView *> *current = [self viewsInGravity:gravity];
+        if (index < current.count && current[index] == desired[index])
+            continue;
         [self insertView:desired[index] atIndex:index inGravity:gravity];
+    }
+
+    [self pearsSynchronizeDetachedViews];
+    [self pearsLayoutArrangedSubviews];
 }
 
 - (void)removeArrangedSubview:(NSView *)subview

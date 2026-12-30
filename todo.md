@@ -1455,3 +1455,11 @@
 - [x] Add NSClipView autoscroll and NSImageView copy/cut
 - [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the metrics batch
 - [x] Update AppKit source LOC to 45,955
+- [x] Add NSWindowController pre-load autosave and NSView intrinsic invalidation
+- [x] Add NSSplitViewController pane clamps and NSSplitViewItem behavior state
+- [x] Add NSTabViewController title propagation and NSPageController model hardening
+- [x] Add NSStackView idempotent setViews and NSLevelIndicator rating images
+- [x] Add NSTabView contentRect geometry and NSBrowserCell alternate images
+- [x] Add NSHelpManager mode notifications and NSMenu key-equivalent matching
+- [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the panels batch
+- [x] Update AppKit source LOC to 46,157

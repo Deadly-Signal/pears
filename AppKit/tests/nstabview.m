@@ -66,6 +66,10 @@ int main(void)
         [tabs indexOfTabViewItemWithIdentifier:@"one"] != 1 ||
         delegate.itemCountChanges != 2 || one.tabView != tabs || two.tabView != tabs)
         return 1;
+    NSRect plainContentRect = tabs.contentRect;
+    if (plainContentRect.size.width < 0 || plainContentRect.size.height < 0 ||
+        tabs.minimumSize.width < 0 || tabs.minimumSize.height < 0)
+        return 18;
     [tabs selectTabViewItemAtIndex:0];
     if (tabs.selectedTabViewItem != two || twoView.superview != tabs ||
         oneView.superview != nil || delegate.willSelectCalls != 1 ||
