@@ -1386,3 +1386,13 @@
 - [x] Add NSTabViewItem tooltip copy and NSWorkspace openURL validation
 - [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the misc batch
 - [x] Update AppKit source LOC to 42,891
+- [x] Implement NSBrowserCell and NSMenuView
+- [x] Add NSAlert help-tag safety and NSApplication currentEvent tracking
+- [x] Add NSCell attributed accessors and NSColorPanel color lists
+- [x] Add NSFontManager family members and NSGridView boundary expansion
+- [x] Add NSImage bestRepresentation and NSMenuToolbarItem menu lifetime
+- [x] Add NSPopUpButton pullsDown, NSPrintInfo disposition, NSSegmentedControl label hiding
+- [x] Add NSWindowController autosave names and NSLevelIndicator tiered capacity
+- [x] Add NSSlider range state, NSStepper bounds, NSDrawer size bounds, NSSound volume
+- [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the twenty batch
+- [x] Update AppKit source LOC to 43,582

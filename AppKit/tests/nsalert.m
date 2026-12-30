@@ -177,6 +177,17 @@ int main(void)
     BOOL helpCallbackReceivedAlert = helpButton != nil &&
         helpDelegate.receivedAlert == alert &&
         [helpDelegate.receivedAlert.helpAnchor isEqualToString:@"replace"];
+    BOOL helpButtonUsesDedicatedNonresponseTag =
+        helpButton.tag == NSAlertHelpButtonTag;
+    helpButton.tag = NSAlertFirstButtonReturn;
+    helpDelegate.receivedAlert = nil;
+    [helpButton performClick:nil];
+    BOOL helpButtonTagCannotSelectAlertAction =
+        helpDelegate.receivedAlert == nil;
+    helpButton.tag = NSAlertHelpButtonTag;
+    [helpButton performClick:nil];
+    helpCallbackReceivedAlert = helpCallbackReceivedAlert &&
+        helpDelegate.receivedAlert == alert;
     [alert.suppressionButton performClick:nil];
     BOOL suppressionStateToggled = alert.suppressionButton.state == 1;
     [alert.suppressionButton performClick:nil];
@@ -229,7 +240,8 @@ int main(void)
            alert.showsSuppressionButton &&
            alert.suppressionButton != nil &&
            [alert.helpAnchor isEqualToString:@"replace"] &&
-           helpCallbackReceivedAlert && suppressionRowWasSized &&
+            helpCallbackReceivedAlert && helpButtonUsesDedicatedNonresponseTag &&
+            helpButtonTagCannotSelectAlertAction && suppressionRowWasSized &&
              suppressionStateToggled && criticalDefaultUsesAvailableResources &&
             hiddenSuppressionButtonWasRetained &&
             suppressionStateSurvivedVisibilityChange &&

@@ -3,14 +3,23 @@
 #import <AppKit/NSMenu.h>
 #import <AppKit/NSMenuItem.h>
 #import <AppKit/NSMenuToolbarItem.h>
+#import <Foundation/NSAutoreleasePool.h>
 
 int main(void)
 {
     NSMenuToolbarItem *item =
         [[NSMenuToolbarItem alloc] initWithItemIdentifier:@"menu-item"];
-    NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Actions"];
+    __weak NSMenu *weakMenu = nil;
+    @autoreleasepool {
+        NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Actions"];
+        weakMenu = menu;
+        item.menu = menu;
+    }
+    if (weakMenu == nil || item.menu != weakMenu)
+        return 8;
+    NSMenu *menu = item.menu;
 
-    if (item.menu != nil || !item.showsIndicator)
+    if (item.menu == nil || !item.showsIndicator)
         return 1;
 
     item.menu = menu;
@@ -41,5 +50,9 @@ int main(void)
 
     item.menu = nil;
     representation = item.menuFormRepresentation;
-    return item.menu == nil && representation.menu == nil ? 0 : 7;
+    if (item.menu != nil || representation.menu != nil)
+        return 7;
+    representation = nil;
+    menu = nil;
+    return weakMenu == nil ? 0 : 9;
 }

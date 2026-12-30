@@ -59,17 +59,25 @@ static NSStepperState *PearsStepperState(NSStepper *stepper)
 {
     if (!isfinite(value)) return;
     NSStepperState *state = PearsStepperState(self);
+    double oldMinimum = state->minimum;
+    double oldMaximum = state->maximum;
     state->minimum = value;
     if (state->maximum < value) state->maximum = value;
     [self setDoubleValue:self.doubleValue];
+    if (oldMinimum != state->minimum || oldMaximum != state->maximum)
+        [self setNeedsDisplay:YES];
 }
 
 - (void)setMaxValue:(double)value
 {
     if (!isfinite(value)) return;
     NSStepperState *state = PearsStepperState(self);
+    double oldMinimum = state->minimum;
+    double oldMaximum = state->maximum;
     state->maximum = value < state->minimum ? state->minimum : value;
     [self setDoubleValue:self.doubleValue];
+    if (oldMinimum != state->minimum || oldMaximum != state->maximum)
+        [self setNeedsDisplay:YES];
 }
 
 - (void)setIncrement:(double)value

@@ -127,6 +127,7 @@ extern NSApplication *NSApp;
 + (NSApplication *)sharedApplication;
 @property (nonatomic, readonly) NSWindow *keyWindow;
 @property (nonatomic, readonly) NSWindow *mainWindow;
+@property (nonatomic, readonly) NSEvent *currentEvent;
 @property (nonatomic, readonly) NSWindow *modalWindow;
 @property (nonatomic, readonly, copy) NSArray *orderedWindows;
 @property (nonatomic, readonly, getter=isActive) BOOL active;

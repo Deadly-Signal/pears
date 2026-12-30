@@ -67,6 +67,20 @@ static int test_multi_resolution_file_backing(void)
                 initWithCGContext:bitmap];
             [NSGraphicsContext setCurrentContext:context];
             CGContextScaleCTM(bitmap, 2.0, 2.0);
+            NSArray *imageRepresentations = image.representations;
+            if (imageRepresentations.count != 2 ||
+                [image bestRepresentationForRect:NSMakeRect(0, 0, 1, 1)
+                                          context:context hints:nil] !=
+                    imageRepresentations[1]) {
+                [NSGraphicsContext setCurrentContext:priorContext];
+                CGContextRelease(bitmap);
+                if (colorSpace != NULL)
+                    CGColorSpaceRelease(colorSpace);
+                unlink(basePath);
+                unlink(highPath);
+                rmdir(directory);
+                return 76;
+            }
             [image drawInRect:NSMakeRect(0, 0, 1, 1)
                      fromRect:NSZeroRect
                     operation:NSCompositeCopy
@@ -133,6 +147,14 @@ int main(void)
     if (representedImage == nil || initialRepresentations.count != 1)
         return 12;
     id representation = initialRepresentations[0];
+    if ([representedImage bestRepresentationForRect:NSMakeRect(0, 0, 1, 1)
+                                             context:nil
+                                               hints:nil] != representation)
+        return 21;
+    if ([representedImage bestRepresentationForRect:NSZeroRect
+                                             context:nil
+                                               hints:nil] != nil)
+        return 22;
     // A representation provider can supply a natural size until one is set.
     NSImage *derivedSizeImage = [[NSImage alloc] initWithSize:NSZeroSize];
     [derivedSizeImage addRepresentation:representation];

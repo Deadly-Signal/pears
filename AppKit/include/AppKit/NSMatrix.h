@@ -66,5 +66,7 @@
 @property (readonly) NSInteger selectedRow;
 @property (readonly) NSInteger selectedColumn;
 @property (getter=isSelectionByRect) BOOL selectionByRect;
+@property Class cellClass;
+@property (copy) NSCell *prototype;
 - (void)renewRows:(NSInteger)rows columns:(NSInteger)columns;
 @end

@@ -15,6 +15,7 @@ static char PearsSegmentSpringLoadedKey;
 static char PearsSegmentDistributionKey;
 static char PearsSegmentBorderedKey;
 static char PearsSegmentBezelColorKey;
+static char PearsSegmentHidesUnselectedLabelsKey;
 
 static NSMutableArray *PearsSegments(NSSegmentedControl *control, BOOL create)
 {
@@ -124,6 +125,17 @@ static void PearsSegmentSetCopied(NSSegmentedControl *control, long long index,
 {
     objc_setAssociatedObject(self, &PearsSegmentDistributionKey, @(value),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+- (signed char)hidesUnselectedLabelsWhenNecessary
+{
+    return [objc_getAssociatedObject(self,
+                                     &PearsSegmentHidesUnselectedLabelsKey)
+                boolValue];
+}
+- (void)setHidesUnselectedLabelsWhenNecessary:(signed char)value
+{
+    objc_setAssociatedObject(self, &PearsSegmentHidesUnselectedLabelsKey,
+                             @(value != 0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 - (signed char)isSpringLoaded
 {

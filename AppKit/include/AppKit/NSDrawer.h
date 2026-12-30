@@ -67,6 +67,7 @@ enum {
 @property (nonatomic, readonly) NSDrawerState state;
 @property (nonatomic, readonly) NSDrawerEdge edge;
 @property (nonatomic) NSSize contentSize;
+// Content dimensions are kept within the configured minimum and maximum.
 @property (nonatomic) NSSize minContentSize;
 @property (nonatomic) NSSize maxContentSize;
 @property (nonatomic) double leadingOffset;

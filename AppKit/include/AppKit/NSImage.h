@@ -12,6 +12,7 @@
 @class NSURL;
 @class NSDictionary;
 @class NSArray;
+@class NSGraphicsContext;
 @protocol NSImageDelegate;
 @protocol NSImageRepProvider;
 
@@ -74,6 +75,9 @@
 - (BOOL)setName:(NSString *)name;
 - (void)addRepresentation:(id)representation;
 - (void)removeRepresentation:(id)representation;
+- (id)bestRepresentationForRect:(NSRect)rect
+                        context:(NSGraphicsContext *)context
+                          hints:(NSDictionary *)hints;
 - (void)drawInRect:(NSRect)rect
           fromRect:(NSRect)fromRect
          operation:(NSCompositingOperation)operation

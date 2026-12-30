@@ -40,5 +40,6 @@
 - (unsigned long long)traitsOfFont:(NSFont *)font;
 - (long long)weightOfFont:(NSFont *)font;
 - (NSFont *)fontWithFamily:(NSString *)family traits:(unsigned long long)traits weight:(long long)weight size:(double)size;
+- (NSArray *)availableMembersOfFontFamily:(NSString *)family;
 - (BOOL)sendAction;
 @end

@@ -5,6 +5,7 @@
 #import <Foundation/NSValue.h>
 #import <objc/runtime.h>
 #import <float.h>
+#import <math.h>
 
 static char NSDrawerContentViewKey;
 static char NSDrawerContentSizeKey;
@@ -16,6 +17,32 @@ static NSSize NSDrawerSizeFromValue(NSValue *value, NSSize fallback) {
         return fallback;
     }
     return value.sizeValue;
+}
+
+static double NSDrawerValidatedDimension(double value, double minimum,
+                                         double maximum, double fallback) {
+    if (!isfinite(value) || value < 0.0) {
+        value = fallback;
+    }
+    if (value < minimum) {
+        value = minimum;
+    }
+    if (value > maximum) {
+        value = maximum;
+    }
+    return value;
+}
+
+static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
+    NSSize minimum = drawer.minContentSize;
+    NSSize maximum = drawer.maxContentSize;
+    NSSize current = NSDrawerSizeFromValue(
+        objc_getAssociatedObject(drawer, &NSDrawerContentSizeKey), NSZeroSize);
+    size.width = NSDrawerValidatedDimension(size.width, minimum.width,
+                                            maximum.width, current.width);
+    size.height = NSDrawerValidatedDimension(size.height, minimum.height,
+                                             maximum.height, current.height);
+    return size;
 }
 
 @implementation NSDrawer
@@ -79,7 +106,9 @@ static NSSize NSDrawerSizeFromValue(NSValue *value, NSSize fallback) {
 }
 
 - (void)setContentSize:(NSSize)size {
-    objc_setAssociatedObject(self, &NSDrawerContentSizeKey, [NSValue valueWithSize:size],
+    NSSize constrainedSize = NSDrawerConstrainedSize(self, size);
+    objc_setAssociatedObject(self, &NSDrawerContentSizeKey,
+                             [NSValue valueWithSize:constrainedSize],
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
@@ -89,8 +118,17 @@ static NSSize NSDrawerSizeFromValue(NSValue *value, NSSize fallback) {
 }
 
 - (void)setMinContentSize:(NSSize)size {
+    if (!isfinite(size.width) || size.width < 0.0) size.width = 0.0;
+    if (!isfinite(size.height) || size.height < 0.0) size.height = 0.0;
+    NSSize maximum = self.maxContentSize;
+    if (maximum.width < size.width) maximum.width = size.width;
+    if (maximum.height < size.height) maximum.height = size.height;
+    objc_setAssociatedObject(self, &NSDrawerMaximumSizeKey,
+                             [NSValue valueWithSize:maximum],
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(self, &NSDrawerMinimumSizeKey, [NSValue valueWithSize:size],
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setContentSize:self.contentSize];
 }
 
 - (NSSize)maxContentSize {
@@ -99,8 +137,14 @@ static NSSize NSDrawerSizeFromValue(NSValue *value, NSSize fallback) {
 }
 
 - (void)setMaxContentSize:(NSSize)size {
+    if (!isfinite(size.width) || size.width < 0.0) size.width = DBL_MAX;
+    if (!isfinite(size.height) || size.height < 0.0) size.height = DBL_MAX;
+    NSSize minimum = self.minContentSize;
+    if (size.width < minimum.width) size.width = minimum.width;
+    if (size.height < minimum.height) size.height = minimum.height;
     objc_setAssociatedObject(self, &NSDrawerMaximumSizeKey, [NSValue valueWithSize:size],
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setContentSize:self.contentSize];
 }
 
 - (double)leadingOffset { return _drawerLeadingOffset; }

@@ -59,6 +59,16 @@ int main(void)
     if (stepper.doubleValue != 0.0) return 22;
     stepper.objectValue = @(6.0);
     if (stepper.doubleValue != 6.0) return 23;
+    stepper.minValue = 7.0;
+    if (stepper.minValue != 7.0 || stepper.maxValue != 7.0 ||
+        stepper.doubleValue != 7.0) return 24;
+    stepper.maxValue = 9.0;
+    if (stepper.maxValue != 9.0 || stepper.minValue != 7.0) return 25;
+    stepper.maxValue = 6.0;
+    if (stepper.maxValue != 7.0 || stepper.minValue != 7.0) return 26;
+    stepper.minValue = 3.0;
+    if (stepper.minValue != 3.0 || stepper.maxValue != 7.0 ||
+        stepper.doubleValue != 7.0) return 27;
     stepper.valueWraps = YES;
     stepper.increment = 20.0;
     stepper.doubleValue = 0.0;

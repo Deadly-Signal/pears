@@ -223,6 +223,18 @@ int main(void)
     if (replacement.contentView != content.view)
         return 8;
 
+    NSWindowController *preconfiguredAutosaveController =
+        [[NSWindowController alloc] initWithWindow:nil];
+    preconfiguredAutosaveController.windowFrameAutosaveName = @"Preconfigured";
+    AutosaveProbeWindow *preconfiguredAutosaveWindow =
+        [[AutosaveProbeWindow alloc] initWithContentRect:NSZeroRect
+            styleMask:0 backing:0 defer:NO];
+    preconfiguredAutosaveController.window = preconfiguredAutosaveWindow;
+    if (preconfiguredAutosaveWindow.autosaveCalls != 1 ||
+        ![preconfiguredAutosaveWindow.observedAutosaveName
+            isEqualToString:@"Preconfigured"])
+        return 23;
+
     CloseProbeWindow *closeProbe =
         [[CloseProbeWindow alloc] initWithContentRect:NSZeroRect
             styleMask:0 backing:0 defer:NO];
@@ -247,8 +259,9 @@ int main(void)
         ![autosaveWindow.observedAutosaveName isEqualToString:@"Initial"])
         return 11;
     autosaveController.windowFrameAutosaveName = nil;
-    if (autosaveWindow.autosaveCalls != 2 ||
-        autosaveWindow.observedAutosaveName != nil)
+    if (autosaveWindow.autosaveCalls != 1 ||
+        autosaveWindow.observedAutosaveName == nil ||
+        autosaveController.windowFrameAutosaveName != nil)
         return 12;
 
     NSWindowController *lazyAutosaveController =

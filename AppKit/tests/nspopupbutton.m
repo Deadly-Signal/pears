@@ -134,6 +134,17 @@ int main(void)
     if (navigation.menu.highlightedItem != nil)
         return 16;
     navigation.enabled = YES;
+    navigation.pullsDown = 1;
+    if (!navigation.pullsDown || navigation.indexOfSelectedItem != 4 ||
+        ![navigation.title isEqualToString:@"Last"])
+        return 23;
+    navigation.pullsDown = -1;
+    if (!navigation.pullsDown)
+        return 24;
+    navigation.pullsDown = 0;
+    if (navigation.pullsDown || navigation.indexOfSelectedItem != 4 ||
+        ![navigation.title isEqualToString:@"Last"])
+        return 25;
     NSMenu *unavailable = [[NSMenu alloc] initWithTitle:@"Unavailable"];
     NSMenuItem *onlyDisabled = [unavailable addItemWithTitle:@"Disabled"
                                                        action:NULL

@@ -1972,3 +1972,38 @@ Remaining gaps include rendered-pixel parity for the new drawing paths, glass
 material rendering (CoreUI/vibrancy), font-exact menu title measurement,
 live desktop/first-window acceptance, and the broader NSMatrix/NSDrawer
 behavior surfaces beyond their initial slices.
+
+### Twenty-slice behavior batch (2026-12-31)
+
+The latest exact artifact is
+`AppKit/build/abi-pass-twenty-batch/AppKit.framework/Versions/C/AppKit`,
+SHA-256
+`af4d1802787b95543a0159d1c0ed6926f1767cf706717c142c9473bfad105f81`.
+The PureDarwin 26.5 cross-build completed for the framework and all fixtures
+with the cached UIFoundation version warnings only, all 13 host-window checks
+passed, and `AppKit/build-smoke.sh` passed.
+
+Against this exact target, the raw comparison remains 378/378 encodings and
+31/31 memory layouts (26 exact ivar types) in
+`temp/abi-pass-twenty-raw/comparison.json`. Desktop import classification in
+`temp/abi-pass-twenty-desktop.tsv` reports Finder 71 direct and 8 reexported
+names with 0 absent, and Dock 0 overlaps. Static evidence only; no VM was
+booted and fixtures were not guest-run.
+
+This pass added two classes, NSBrowserCell (branch/leaf/loaded state with
+image management) and NSMenuView (menu-backed item lookup, highlight state,
+item-change invalidation), plus improvement slices: NSAlert help-button tag
+safety; NSApplication currentEvent tracking; NSCell attributed-string and
+formatter accessors; NSColorPanel attachColorList/detachColorList;
+NSFontManager availableMembersOfFontFamily; NSGridView merged-boundary
+expansion; NSImage bestRepresentationForRect; NSMenuToolbarItem menu
+lifetime; NSPopUpButton pullsDown state; NSPrintInfo job disposition;
+NSSegmentedControl label hiding; NSWindowController autosave names;
+NSLevelIndicator tiered capacity; NSSlider range state; NSStepper bounds
+invalidation; NSDrawer content-size bounds; NSSound volume/delegate
+handling; and NSMatrix prototype/cell-class management.
+
+Remaining gaps include rendered-pixel parity for the new drawing paths, glass
+material rendering (CoreUI/vibrancy), font-exact menu title measurement, live
+desktop/first-window acceptance, and the broader NSMatrix/NSDrawer/NSMenuView
+behavior surfaces beyond their initial slices.

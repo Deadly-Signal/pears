@@ -37,6 +37,7 @@ enum {
 @property (nonatomic) NSTickMarkPosition tickMarkPosition;
 @property (nonatomic) long long numberOfTickMarks;
 @property (nonatomic) long long numberOfMajorTickMarks;
+@property (nonatomic) signed char drawsTieredCapacityLevels;
 @property (nonatomic) NSLevelIndicatorPlaceholderVisibility placeholderVisibility;
 - (double)tickMarkValueAtIndex:(long long)index;
 - (NSRect)rectOfTickMarkAtIndex:(long long)index;

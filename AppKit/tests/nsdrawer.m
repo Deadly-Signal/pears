@@ -37,5 +37,17 @@ int main(void) {
     drawer.leadingOffset = 12.0;
     drawer.trailingOffset = 8.0;
     if (drawer.leadingOffset != 12.0 || drawer.trailingOffset != 8.0) return 5;
+    drawer.minContentSize = NSMakeSize(100.0, 80.0);
+    drawer.maxContentSize = NSMakeSize(300.0, 200.0);
+    drawer.contentSize = NSMakeSize(40.0, 240.0);
+    if (drawer.contentSize.width != 100.0 || drawer.contentSize.height != 200.0)
+        return 6;
+    drawer.contentSize = NSMakeSize(-1.0, 120.0);
+    if (drawer.contentSize.width != 100.0 || drawer.contentSize.height != 120.0)
+        return 7;
+    drawer.maxContentSize = NSMakeSize(50.0, 60.0);
+    if (drawer.maxContentSize.width != 100.0 || drawer.maxContentSize.height != 80.0 ||
+        drawer.contentSize.width != 100.0 || drawer.contentSize.height != 80.0)
+        return 8;
     return 0;
 }

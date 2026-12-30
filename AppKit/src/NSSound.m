@@ -100,8 +100,13 @@ static void PearsSoundSetPaused(NSSound *sound, BOOL paused)
 - (float)volume { return _volume; }
 - (void)setVolume:(float)volume
 {
-    if (isfinite(volume))
-        _volume = fminf(1.0f, fmaxf(0.0f, volume));
+    // Tahoe's ordered comparisons map NaN and positive infinity to zero.
+    if (!(volume <= 1.0f))
+        _volume = 0.0f;
+    else if (volume < 0.0f)
+        _volume = 0.0f;
+    else
+        _volume = volume;
 }
 
 - (signed char)loops { return (signed char)(_flags.shouldLoop != 0); }

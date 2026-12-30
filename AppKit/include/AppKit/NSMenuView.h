@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+
+#import <AppKit/NSView.h>
+
+@class NSMenu;
+@class NSMenuItem;
+
+// Legacy menu item container. Additional state lives in associated objects so
+// the Tahoe superclass instance layout remains untouched.
+@interface NSMenuView : NSView
+- (instancetype)initWithFrame:(NSRect)frame menu:(NSMenu *)menu;
+@property (nonatomic, readonly) NSMenu *menu;
+@property (nonatomic, weak) NSMenuItem *highlightedItem;
+- (NSMenuItem *)itemAtIndex:(NSInteger)index;
+- (NSInteger)indexOfItemAtPoint:(NSPoint)point;
+- (void)menuDidChange;
+- (void)itemChanged:(NSMenuItem *)item;
+- (void)itemChanged:(NSMenuItem *)item atIndex:(NSInteger)index;
+@end

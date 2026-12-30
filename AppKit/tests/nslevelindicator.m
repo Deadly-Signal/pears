@@ -20,6 +20,13 @@
 }
 @end
 
+@interface NSLevelIndicatorCellForTieredTest : NSCell
+@property signed char drawsTieredCapacityLevels;
+@end
+
+@implementation NSLevelIndicatorCellForTieredTest
+@end
+
 int main(void)
 {
     NSLevelIndicator *indicator =
@@ -35,6 +42,18 @@ int main(void)
     assert(NSEqualRects([indicator rectOfTickMarkAtIndex:3],
                         NSMakeRect(7, 3, 2, 5)));
     assert(geometryCell.receivedIndex == 3);
+    NSLevelIndicatorCellForTieredTest *tieredCell =
+        [[NSLevelIndicatorCellForTieredTest alloc] init];
+    ((void (*)(id, SEL, id))objc_msgSend)(
+        indicator, sel_registerName("setCell:"), tieredCell);
+    assert(!indicator.drawsTieredCapacityLevels);
+    indicator.drawsTieredCapacityLevels = 1;
+    assert(indicator.drawsTieredCapacityLevels);
+    assert(tieredCell.drawsTieredCapacityLevels);
+    indicator.drawsTieredCapacityLevels = -1;
+    assert(indicator.drawsTieredCapacityLevels);
+    indicator.drawsTieredCapacityLevels = 0;
+    assert(!indicator.drawsTieredCapacityLevels);
     indicator.minValue = -2.0;
     indicator.maxValue = 8.0;
     indicator.warningValue = 5.0;

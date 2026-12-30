@@ -92,6 +92,11 @@ int main(void)
     if (slider.minimumValue != 12.0 || slider.maximumValue != 12.0 ||
         slider.value != 12.0)
         return 8;
+    slider.minimumValue = NAN;
+    slider.maximumValue = NAN;
+    if (slider.minimumValue != 12.0 || slider.maximumValue != 12.0 ||
+        slider.value != 12.0)
+        return 17;
     slider.minimumValue = -2.0;
     slider.maximumValue = 8.0;
     slider.value = 4.0;

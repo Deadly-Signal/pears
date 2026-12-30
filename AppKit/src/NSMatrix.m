@@ -40,13 +40,37 @@
 - (BOOL)isSelectionByRect { return _mFlags.selectionByRect != 0; }
 - (void)setSelectionByRect:(BOOL)value { _mFlags.selectionByRect = value ? 1U : 0U; }
 
+- (Class)cellClass { return _cellClass; }
+
+- (void)setCellClass:(Class)cellClass {
+    if (!cellClass || ![cellClass isSubclassOfClass:[NSCell class]] || cellClass == _cellClass) return;
+    NSMutableArray *replacement = [NSMutableArray arrayWithCapacity:(NSUInteger)_numRows * (NSUInteger)_numCols];
+    for (NSInteger index = 0; index < _numRows * _numCols; index++) {
+        id cell = [[cellClass alloc] init];
+        if (!cell) return;
+        [replacement addObject:cell];
+    }
+    _cellClass = cellClass;
+    _cells = replacement;
+    _selectedCell = nil;
+    _selectedRow = -1;
+    _selectedCol = -1;
+}
+
+- (NSCell *)prototype { return _protoCell; }
+
+- (void)setPrototype:(NSCell *)prototype {
+    if (prototype && ![prototype isKindOfClass:[NSCell class]]) return;
+    _protoCell = [prototype copy];
+}
+
 - (void)renewRows:(NSInteger)rows columns:(NSInteger)columns {
     if (rows < 0 || columns < 0) return;
     NSMutableArray *cells = [NSMutableArray arrayWithCapacity:(NSUInteger)rows * (NSUInteger)columns];
     for (NSInteger row = 0; row < rows; row++) {
         for (NSInteger column = 0; column < columns; column++) {
             id cell = (row < _numRows && column < _numCols)
-                ? [self cellAtRow:row column:column] : [[_cellClass alloc] init];
+             ? [self cellAtRow:row column:column] : (_protoCell ? [_protoCell copy] : [[_cellClass alloc] init]);
             if (!cell) return;
             [cells addObject:cell];
         }

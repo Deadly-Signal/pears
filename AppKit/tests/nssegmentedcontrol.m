@@ -12,6 +12,14 @@ int main(void)
                                                 action:NULL];
     control.segmentStyle = 2;
     control.segmentDistribution = 1;
+    if (control.hidesUnselectedLabelsWhenNecessary)
+        return 14;
+    control.hidesUnselectedLabelsWhenNecessary = YES;
+    if (!control.hidesUnselectedLabelsWhenNecessary)
+        return 15;
+    control.hidesUnselectedLabelsWhenNecessary = NO;
+    if (control.hidesUnselectedLabelsWhenNecessary)
+        return 16;
     control.springLoaded = YES;
     control.selectedSegment = 1;
     if (![control isSelectedForSegment:1] ||

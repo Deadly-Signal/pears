@@ -12,6 +12,10 @@ static NSString *const PearsHorizontalPaginationKey = @"NSPrintHorizontalPaginat
 static NSString *const PearsVerticalPaginationKey = @"NSPrintVerticalPagination";
 static NSString *const PearsHorizontalCenteredKey = @"NSPrintHorizontallyCentered";
 static NSString *const PearsVerticalCenteredKey = @"NSPrintVerticallyCentered";
+static NSString *const PearsJobDispositionKey = @"NSPrintJobDisposition";
+static NSString *const PearsSaveJobDisposition = @"NSPrintSaveJob";
+static NSString *const PearsPreviewJobDisposition = @"NSPrintPreviewJob";
+static NSString *const PearsSpoolJobDisposition = @"NSPrintSpoolJob";
 static char PearsSharedPrintInfoKey;
 
 static double PearsPrintInfoNumber(NSDictionary *attributes, NSString *key,
@@ -159,8 +163,26 @@ static double PearsPrintInfoNumber(NSDictionary *attributes, NSString *key,
 }
 - (double)scalingFactor { return PearsPrintInfoNumber(_attributes, @"NSPrintScalingFactor", 1.0); }
 - (void)setScalingFactor:(double)value { [_attributes setObject:@(value) forKey:@"NSPrintScalingFactor"]; }
-- (NSString *)jobDisposition { return [_attributes objectForKey:@"NSPrintJobDisposition"]; }
-- (void)setJobDisposition:(NSString *)value { [self _setObject:[value copy] forAttributeKey:@"NSPrintJobDisposition"]; }
+- (NSString *)jobDisposition
+{
+    id value = [_attributes objectForKey:PearsJobDispositionKey];
+    return [value isKindOfClass:[NSString class]] ? value : nil;
+}
+- (void)setJobDisposition:(NSString *)value
+{
+    NSString *normalized = nil;
+    if ([value isKindOfClass:[NSString class]]) {
+        if ([value isEqualToString:PearsSaveJobDisposition])
+            normalized = PearsSaveJobDisposition;
+        else if ([value isEqualToString:PearsPreviewJobDisposition])
+            normalized = PearsPreviewJobDisposition;
+        else if ([value isEqualToString:PearsSpoolJobDisposition])
+            normalized = PearsSpoolJobDisposition;
+        else
+            normalized = [value copy];
+    }
+    [self _setObject:normalized forAttributeKey:PearsJobDispositionKey];
+}
 - (NSPrinter *)printer { return [_attributes objectForKey:@"NSPrintPrinter"]; }
 - (void)setPrinter:(NSPrinter *)value { [self _setObject:value forAttributeKey:@"NSPrintPrinter"]; }
 - (BOOL)isSelectionOnly { return PearsPrintInfoNumber(_attributes, @"NSPrintSelectionOnly", 0.0) != 0.0; }

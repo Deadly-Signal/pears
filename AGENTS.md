@@ -32,7 +32,7 @@
 - Always keep your code well commented.
 - AppKit rewrite goes to `AppKit/`.
 - Peek at `~/pearOS-XNU-Edition`.
-- Make every doc `md` concise.
+- Make every doc `md` concise. Prefer updating over appending new content.
 - Always document any important info you find along the way.
 - Always document the approach you are going to take.
 - For ABI and first-window work, separate static export/type evidence from

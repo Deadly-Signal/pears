@@ -30,6 +30,12 @@ int main(void)
     assert([manager.availableFontFamilies isKindOfClass:[NSArray class]]);
     assert(manager.availableFonts == manager.availableFonts);
     assert(manager.availableFontFamilies == manager.availableFontFamilies);
+    assert([[manager availableMembersOfFontFamily:nil] count] == 0);
+    NSArray *systemMembers = [manager availableMembersOfFontFamily:@"System"];
+    assert([systemMembers isKindOfClass:[NSArray class]]);
+    for (id member in systemMembers) {
+        assert([member isKindOfClass:[NSString class]]);
+    }
     NSFont *systemFont = [NSFont systemFontOfSize:12.0];
     assert([manager convertFont:systemFont toSize:18.0].pointSize == 18.0);
     assert([manager convertFont:nil toSize:18.0] == nil);

@@ -432,6 +432,7 @@ static PearsAlertTextMetrics PearsAlertMeasureText(NSString *text,
         _helpButton = [[NSButton alloc] initWithFrame:NSZeroRect];
         _helpButton.title = @"";
         _helpButton.bezelStyle = NSHelpButtonBezelStyle;
+        _helpButton.tag = NSAlertHelpButtonTag;
         _helpButton.target = self;
         _helpButton.action = @selector(alertButtonSelected:);
     }
@@ -565,7 +566,8 @@ static PearsAlertTextMetrics PearsAlertMeasureText(NSString *text,
 
 - (void)alertButtonSelected:(NSButton *)button
 {
-    if (button == _helpButton && _showsHelp) {
+    if (button == _helpButton && button.tag == NSAlertHelpButtonTag &&
+        _showsHelp) {
         id delegate = self.delegate;
         SEL callback = @selector(alertShowHelp:);
         if ([delegate respondsToSelector:callback]) {

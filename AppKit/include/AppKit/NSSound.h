@@ -12,7 +12,7 @@
 
 @interface NSSound : NSObject <NSCopying, NSSecureCoding> {
 @private
-    id<NSSoundDelegate> _delegate;
+    __weak id<NSSoundDelegate> _delegate;
     NSString *_name;
     NSURL *_url;
     NSData *_data;

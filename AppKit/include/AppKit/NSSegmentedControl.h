@@ -33,6 +33,8 @@
 @property (nonatomic, getter=isSpringLoaded) signed char springLoaded;
 @property (nonatomic) unsigned long long trackingMode;
 @property (nonatomic) long long segmentDistribution;
+@property (nonatomic, getter=hidesUnselectedLabelsWhenNecessary)
+    signed char hidesUnselectedLabelsWhenNecessary;
 @property (nonatomic, readonly) double doubleValueForSelectedSegment;
 @property (nonatomic, copy) NSColor *selectedSegmentBezelColor;
 @property (nonatomic, readonly) long long indexOfSelectedItem;

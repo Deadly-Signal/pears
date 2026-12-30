@@ -7,6 +7,7 @@
 
 @interface NSEvent (PearsQueueFixture)
 - (instancetype)initPearsWithType:(NSEventType)type keyCode:(unsigned short)keyCode;
+- (void)pearsSetWindow:(NSWindow *)window;
 @end
 @interface NSApplication (PearsQueueFixture)
 - (void)pearsQueueEvent:(NSEvent *)event forWindow:(NSWindow *)window;
@@ -97,6 +98,7 @@
 @property (nonatomic, weak) NSWindow *attachedSheet;
 @property (nonatomic) NSInteger deliveredEventCount;
 @property (nonatomic) NSEventType lastDeliveredEventType;
+@property (nonatomic) BOOL observedCurrentEvent;
 - (id)windowProbeResult;
 - (BOOL)isVisible;
 - (BOOL)isSheet;
@@ -118,6 +120,7 @@
 }
 - (void)sendEvent:(NSEvent *)event
 {
+    self.observedCurrentEvent = self.application.currentEvent == event;
     self.lastDeliveredEventType = event.type;
     self.deliveredEventCount++;
 }
@@ -131,6 +134,7 @@
 @property (nonatomic) NSInteger deliveredEventCount;
 @property (nonatomic) BOOL stopWithoutCode;
 @property (nonatomic) BOOL abortInstead;
+@property (nonatomic) BOOL observedCurrentEvent;
 - (BOOL)isVisible;
 - (BOOL)isSheet;
 - (BOOL)canBecomeKeyWindow;
@@ -161,7 +165,7 @@
 }
 - (void)sendEvent:(NSEvent *)event
 {
-    (void)event;
+    self.observedCurrentEvent = self.application.currentEvent == event;
     if (self.application.modalWindow != (NSWindow *)self)
         return;
     self.deliveredEventCount++;
@@ -171,6 +175,22 @@
         [self.application stopModal];
     else
         [self.application stopModalWithCode:42];
+}
+@end
+
+@interface NestedEventProbe : NSObject
+@property (nonatomic, weak) NSApplication *application;
+@property (nonatomic, strong) NSEvent *nestedEvent;
+@property (nonatomic) BOOL restoredOuterEvent;
+- (void)sendEvent:(NSEvent *)event;
+@end
+@implementation NestedEventProbe
+- (void)sendEvent:(NSEvent *)event
+{
+    if (self.application.currentEvent != event)
+        return;
+    [self.application sendEvent:self.nestedEvent];
+    self.restoredOuterEvent = self.application.currentEvent == event;
 }
 @end
 
@@ -299,7 +319,9 @@ int main(void)
     NSEvent *modalEvent = [[NSEvent alloc] initPearsWithType:NSEventTypeLeftMouseDown keyCode:0];
     [application pearsQueueEvent:modalEvent forWindow:(NSWindow *)modalWindow];
     NSInteger modalResult = [application runModalForWindow:(NSWindow *)modalWindow];
-    if (modalResult != 42 || application.modalWindow != nil || modalWindow.deliveredEventCount != 1)
+    if (modalResult != 42 || application.modalWindow != nil ||
+        modalWindow.deliveredEventCount != 1 || !modalWindow.observedCurrentEvent ||
+        application.currentEvent != nil)
         return 9;
     if (application.keyWindow != (NSWindow *)first || !first.key || modalWindow.visible == NO)
         return 10;
@@ -412,6 +434,8 @@ int main(void)
     NSEvent *sheetEvent = [[NSEvent alloc] initPearsWithType:NSEventTypeLeftMouseDown keyCode:0];
     [application pearsQueueEvent:sheetEvent forWindow:(NSWindow *)activeSheet];
     [application sendEvent:sheetEvent];
+    if (application.currentEvent != nil)
+        return 51;
     NSEvent *keyEvent = [[NSEvent alloc] initPearsWithType:NSEventTypeKeyDown keyCode:0];
     [application pearsQueueEvent:keyEvent forWindow:(NSWindow *)first];
     [application sendEvent:keyEvent];
@@ -431,6 +455,18 @@ int main(void)
     if (activeSheet.deliveredEventCount != 4 ||
         application.keyWindow != (NSWindow *)first)
         return 22;
+
+    NestedEventProbe *nestedProbe = [[NestedEventProbe alloc] init];
+    nestedProbe.application = application;
+    nestedProbe.nestedEvent =
+        [[NSEvent alloc] initPearsWithType:NSEventTypeLeftMouseUp keyCode:0];
+    NSEvent *outerDispatchEvent =
+        [[NSEvent alloc] initPearsWithType:NSEventTypeLeftMouseDown keyCode:0];
+    [outerDispatchEvent pearsSetWindow:(NSWindow *)nestedProbe];
+    [nestedProbe.nestedEvent pearsSetWindow:(NSWindow *)activeSheet];
+    [application sendEvent:outerDispatchEvent];
+    if (!nestedProbe.restoredOuterEvent || application.currentEvent != nil)
+        return 52;
 
     [application pearsWindowDidResignKey:(NSWindow *)first];
     NSEvent *orphanKeyEvent =

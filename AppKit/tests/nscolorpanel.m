@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Fixture for bounded NSColorPanel state; picker UI is intentionally excluded.
 #import <AppKit/NSColorPanel.h>
+#import <AppKit/NSColorList.h>
 #import <AppKit/NSView.h>
 #import <objc/message.h>
+#import <objc/runtime.h>
 
 static int actionCount;
 
@@ -98,5 +100,22 @@ int main(void)
     if (panel.alpha != 1.0)
         return 6;
     panel.color = [NSColor colorWithCalibratedRed:0.4 green:0.3 blue:0.2 alpha:0.25];
-    return panel.alpha == 1.0 ? 0 : 7;
+    if (panel.alpha != 1.0)
+        return 7;
+
+    NSColorList *list = [[NSColorList alloc] initWithName:@"Panel fixture"];
+    [panel attachColorList:list];
+    [panel attachColorList:list];
+    Ivar listsIvar = class_getInstanceVariable([NSColorPanel class],
+                                                "_customPickerList");
+    id lists = object_getIvar(panel, listsIvar);
+    if (lists == nil || [lists count] != 2 ||
+        [lists objectAtIndex:0] != list || [lists objectAtIndex:1] != list)
+        return 19;
+    [panel detachColorList:list];
+    if ([lists count] != 0)
+        return 20;
+    [panel detachColorList:list];
+    [panel detachColorList:nil];
+    return [lists count] == 0 ? 0 : 21;
 }

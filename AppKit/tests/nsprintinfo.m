@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSPrintInfo.h>
 #import <AppKit/NSGraphics.h>
+#import <Foundation/NSNumber.h>
 #import <assert.h>
 
 int main(void)
@@ -47,5 +48,16 @@ int main(void)
     assert(info.leftMargin == 10.0 && copy.leftMargin == 50.0);
     assert(NSEqualSizes([NSPrintInfo sizeForPaperName:@"Letter"], NSMakeSize(612.0, 792.0)));
     assert([NSPrintInfo sizeForPaperName:@"unknown"].width == 0.0);
+
+    info.jobDisposition = @"NSPrintSaveJob";
+    assert([info.jobDisposition isEqualToString:@"NSPrintSaveJob"]);
+    info.jobDisposition = @"customDisposition";
+    assert([info.jobDisposition isEqualToString:@"customDisposition"]);
+    info.jobDisposition = nil;
+    assert(info.jobDisposition == nil);
+    NSMutableDictionary *attributes = [NSMutableDictionary dictionary];
+    [attributes setObject:@42 forKey:@"NSPrintJobDisposition"];
+    NSPrintInfo *invalidDisposition = [[NSPrintInfo alloc] initWithDictionary:attributes];
+    assert(invalidDisposition.jobDisposition == nil);
     return 0;
 }

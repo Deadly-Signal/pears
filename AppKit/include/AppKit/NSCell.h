@@ -91,6 +91,10 @@
 - (void)setObjectValue:(id)value;
 - (NSString *)stringValue;
 - (void)setStringValue:(NSString *)value;
+- (NSAttributedString *)attributedStringValue;
+- (void)setAttributedStringValue:(NSAttributedString *)value;
+- (NSFormatter *)formatter;
+- (void)setFormatter:(NSFormatter *)formatter;
 - (int)intValue;
 - (void)setIntValue:(int)value;
 - (NSInteger)integerValue;

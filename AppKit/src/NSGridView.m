@@ -28,6 +28,9 @@ static id PearsGridEmptyCellValue(void)
 - (void)_dimensionDidChange;
 - (void)_unmergeCellsInRect:(NSRect)rect;
 - (void)_setCell:(NSGridCell *)cell forContentView:(NSView *)view;
+- (signed char)_expandMergeBounds:(NSRect *)bounds ifNeededForCell:(NSGridCell *)cell;
+- (signed char)_expandMergeBounds:(NSRect *)bounds ifNeededForRow:(NSGridRow *)row;
+- (signed char)_expandMergeBounds:(NSRect *)bounds ifNeededForColumnAtIndex:(long long)index;
 @end
 
 @interface NSGridCell ()
@@ -576,6 +579,52 @@ static BOOL PearsGridCellBelongsToMerge(NSGridCell *cell, NSGridCell *head)
 - (void)deleteColumn:(NSGridColumn *)column { long long i = [_columns indexOfObjectIdenticalTo:column]; if (i != NSNotFound) [self removeColumnAtIndex:i]; }
 - (long long)indexOfRow:(NSGridRow *)row { NSUInteger i = [_rows indexOfObjectIdenticalTo:row]; return i == NSNotFound ? -1 : (long long)i; }
 - (long long)indexOfColumn:(NSGridColumn *)column { NSUInteger i = [_columns indexOfObjectIdenticalTo:column]; return i == NSNotFound ? -1 : (long long)i; }
+- (signed char)_expandMergeBounds:(NSRect *)bounds ifNeededForCell:(NSGridCell *)cell
+{
+    if (bounds == NULL || ![cell isKindOfClass:[NSGridCell class]])
+        return 0;
+    NSRect mergeBounds = [cell _findMergeBounds];
+    if (NSEqualRects(mergeBounds, NSZeroRect) || NSContainsRect(*bounds, mergeBounds))
+        return 0;
+    *bounds = NSUnionRect(*bounds, mergeBounds);
+    return 1;
+}
+- (signed char)_expandMergeBounds:(NSRect *)bounds ifNeededForRow:(NSGridRow *)row
+{
+    if (bounds == NULL)
+        return 0;
+    long long rowIndex = [self indexOfRow:row];
+    if (rowIndex < 0 || NSMaxY(*bounds) <= rowIndex || NSMinY(*bounds) >= rowIndex + 1)
+        return 0;
+    BOOL expanded = NO;
+    long long firstColumn = (long long)floor(NSMinX(*bounds));
+    long long lastColumn = (long long)ceil(NSMaxX(*bounds));
+    if (firstColumn < 0) firstColumn = 0;
+    if (lastColumn > self.numberOfColumns) lastColumn = self.numberOfColumns;
+    for (long long column = firstColumn; column < lastColumn; column++) {
+        NSGridCell *cell = [self cellAtColumnIndex:column rowIndex:rowIndex];
+        if ([self _expandMergeBounds:bounds ifNeededForCell:cell])
+            expanded = YES;
+    }
+    return expanded;
+}
+- (signed char)_expandMergeBounds:(NSRect *)bounds ifNeededForColumnAtIndex:(long long)index
+{
+    if (bounds == NULL || index < 0 || index >= self.numberOfColumns ||
+        NSMaxX(*bounds) <= index || NSMinX(*bounds) >= index + 1)
+        return 0;
+    BOOL expanded = NO;
+    long long firstRow = (long long)floor(NSMinY(*bounds));
+    long long lastRow = (long long)ceil(NSMaxY(*bounds));
+    if (firstRow < 0) firstRow = 0;
+    if (lastRow > self.numberOfRows) lastRow = self.numberOfRows;
+    for (long long row = firstRow; row < lastRow; row++) {
+        NSGridCell *cell = [self cellAtColumnIndex:index rowIndex:row];
+        if ([self _expandMergeBounds:bounds ifNeededForCell:cell])
+            expanded = YES;
+    }
+    return expanded;
+}
 - (void)setFrameSize:(NSSize)size
 {
     [super setFrameSize:size];

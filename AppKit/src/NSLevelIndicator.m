@@ -52,6 +52,14 @@ static NSLevelIndicatorState *PearsLevelState(NSLevelIndicator *indicator)
 - (NSTickMarkPosition)tickMarkPosition { return PearsLevelState(self)->tickMarkPosition; }
 - (long long)numberOfTickMarks { return PearsLevelState(self)->numberOfTickMarks; }
 - (long long)numberOfMajorTickMarks { return PearsLevelState(self)->numberOfMajorTickMarks; }
+- (signed char)drawsTieredCapacityLevels
+{
+    id cell = ((id (*)(id, SEL))objc_msgSend)(self, sel_registerName("cell"));
+    if (cell == nil) return 0;
+    SEL selector = sel_registerName("drawsTieredCapacityLevels");
+    if (![cell respondsToSelector:selector]) return 0;
+    return ((signed char (*)(id, SEL))objc_msgSend)(cell, selector) != 0;
+}
 - (NSLevelIndicatorPlaceholderVisibility)placeholderVisibility
 {
     return PearsLevelState(self)->placeholderVisibility;
@@ -68,6 +76,16 @@ static NSLevelIndicatorState *PearsLevelState(NSLevelIndicator *indicator)
     NSLevelIndicatorState *state = PearsLevelState(self);
     if (state->placeholderVisibility == visibility) return;
     state->placeholderVisibility = visibility;
+    [self setNeedsDisplay:YES];
+}
+
+- (void)setDrawsTieredCapacityLevels:(signed char)levels
+{
+    id cell = ((id (*)(id, SEL))objc_msgSend)(self, sel_registerName("cell"));
+    if (cell == nil) return;
+    SEL selector = sel_registerName("setDrawsTieredCapacityLevels:");
+    if (![cell respondsToSelector:selector]) return;
+    ((void (*)(id, SEL, signed char))objc_msgSend)(cell, selector, levels != 0);
     [self setNeedsDisplay:YES];
 }
 

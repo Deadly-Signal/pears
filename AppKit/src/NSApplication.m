@@ -231,6 +231,7 @@ static NSInteger PearsModalSessionResponse(NSApplication *application,
 }
 - (NSWindow *)keyWindow { return _keyWindow; }
 - (NSWindow *)mainWindow { return _mainWindow; }
+- (NSEvent *)currentEvent { return _currentEvent; }
 - (NSMutableArray *)pearsMutableOrderedWindows
 {
     NSMutableArray *windows = objc_getAssociatedObject(self, &PearsApplicationOrderedWindowsKey);
@@ -614,7 +615,18 @@ static NSInteger PearsModalSessionResponse(NSApplication *application,
     NSWindow *modal = self.modalWindow;
     if (modal != nil && window != modal)
         return;
-    [window sendEvent:event];
+    NSEvent *previousEvent;
+    @synchronized (self) {
+        previousEvent = _currentEvent;
+        _currentEvent = event;
+    }
+    @try {
+        [window sendEvent:event];
+    } @finally {
+        @synchronized (self) {
+            _currentEvent = previousEvent;
+        }
+    }
 }
 - (NSInteger)runModalForWindow:(NSWindow *)window
 {

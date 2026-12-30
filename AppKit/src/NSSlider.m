@@ -45,10 +45,10 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
 
 - (void)setValue:(double)value
 {
+    if (isnan(value))
+        return;
     double minimum = self.minimumValue;
     double maximum = self.maximumValue;
-    if (!isfinite(value))
-        return;
     if (isfinite(minimum) && isfinite(maximum) && minimum > maximum)
         maximum = minimum;
     if (value < minimum)
@@ -57,7 +57,12 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
         value = maximum;
     if ([PearsSliderStorage(self, NO)[@"allowsTickMarkValuesOnly"] boolValue])
         value = [self closestTickMarkValueToValue:value];
-    PearsSliderStorage(self, YES)[@"value"] = @(value);
+    NSMutableDictionary *storage = PearsSliderStorage(self, YES);
+    id previous = storage[@"value"];
+    if (previous != nil && [previous doubleValue] == value)
+        return;
+    storage[@"value"] = @(value);
+    [self setNeedsDisplay:YES];
 }
 
 - (long long)numberOfTickMarks
@@ -208,11 +213,19 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
 
 - (void)setMinimumValue:(double)value
 {
-    if (!isnan(value) && value > self.maximumValue)
+    if (isnan(value))
+        return;
+    double oldMinimum = self.minimumValue;
+    double oldMaximum = self.maximumValue;
+    double oldValue = self.value;
+    if (value > self.maximumValue)
         self.maximumValue = value;
     PearsSliderStorage(self, YES)[@"minimumValue"] = @(value);
     if (self.value < value)
         self.value = value;
+    if (oldMinimum != self.minimumValue || oldMaximum != self.maximumValue ||
+        oldValue != self.value)
+        [self setNeedsDisplay:YES];
 }
 
 - (double)maximumValue
@@ -224,11 +237,19 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
 
 - (void)setMaximumValue:(double)value
 {
-    if (!isnan(value) && value < self.minimumValue)
+    if (isnan(value))
+        return;
+    double oldMinimum = self.minimumValue;
+    double oldMaximum = self.maximumValue;
+    double oldValue = self.value;
+    if (value < self.minimumValue)
         self.minimumValue = value;
     PearsSliderStorage(self, YES)[@"maximumValue"] = @(value);
     if (self.value > value)
         self.value = value;
+    if (oldMinimum != self.minimumValue || oldMaximum != self.maximumValue ||
+        oldValue != self.value)
+        [self setNeedsDisplay:YES];
 }
 
 - (double)minValue

@@ -4,6 +4,8 @@
 #import <AppKit/NSPanel.h>
 #import <AppKit/NSColor.h>
 
+@class NSColorList;
+
 typedef enum NSColorPanelModeValue {
     NSColorPanelModeNone = -1,
     NSColorPanelModeGray = 0,
@@ -80,4 +82,6 @@ typedef enum NSColorPanelModeValue {
 @property (nonatomic, readonly) long long colorMask;
 @property (nonatomic) double maximumLinearExposure;
 - (id)setColorMask:(long long)mask;
+- (void)attachColorList:(NSColorList *)colorList;
+- (void)detachColorList:(NSColorList *)colorList;
 @end

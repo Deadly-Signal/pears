@@ -318,7 +318,8 @@ static PearsCGImageRepresentation *image_representation_for_draw(
     if (representations.count == 0)
         return nil;
 
-    CGAffineTransform transform = CGContextGetCTM(context);
+    CGAffineTransform transform = context != NULL ? CGContextGetCTM(context) :
+        CGAffineTransformIdentity;
     double xBackingScale = hypot(transform.a, transform.b);
     double yBackingScale = hypot(transform.c, transform.d);
     BOOL fullImage = source.origin.x == 0.0 && source.origin.y == 0.0 &&
@@ -645,6 +646,42 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
         _reps = (id<NSImageRepProvider>)updated[0];
     else
         _reps = (id<NSImageRepProvider>)[updated copy];
+}
+
+- (id)bestRepresentationForRect:(NSRect)rect
+                        context:(NSGraphicsContext *)context
+                          hints:(NSDictionary *)hints
+{
+    // TODO: Apply Tahoe's validated representation-size and color-space hints.
+    (void)hints;
+    if (!isfinite(rect.origin.x) || !isfinite(rect.origin.y) ||
+        !isfinite(rect.size.width) || !isfinite(rect.size.height) ||
+        rect.size.width <= 0.0 || rect.size.height <= 0.0)
+        return nil;
+
+    id provider = (id)_reps;
+    if (provider == nil)
+        return nil;
+    if (![provider isKindOfClass:[NSArray class]]) {
+        if ([provider isKindOfClass:[PearsCGImageRepresentation class]])
+            return ((PearsCGImageRepresentation *)provider)->image != NULL ?
+                provider : nil;
+        return provider;
+    }
+
+    CGContextRef graphicsContext = context != nil ? context.CGContext : NULL;
+    PearsCGImageRepresentation *selected = image_representation_for_draw(
+        provider, graphicsContext, rect, NSZeroRect, self.size);
+    if (selected != nil)
+        return selected;
+
+    // NSImageRep providers other than this file's CG-backed reps remain
+    // opaque; return the first object rather than discarding valid client data.
+    for (id representation in (NSArray *)provider)
+        if (![representation isKindOfClass:
+                [PearsCGImageRepresentation class]])
+            return representation;
+    return nil;
 }
 
 - (unsigned long long)cacheMode

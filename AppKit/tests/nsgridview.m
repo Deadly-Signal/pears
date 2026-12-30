@@ -9,6 +9,12 @@
 - (void)set_headOfMergedCell:(NSGridCell *)cell;
 @end
 
+@interface NSGridView (PearsGridMergeBoundsFixture)
+- (signed char)_expandMergeBounds:(NSRect *)bounds ifNeededForCell:(NSGridCell *)cell;
+- (signed char)_expandMergeBounds:(NSRect *)bounds ifNeededForRow:(NSGridRow *)row;
+- (signed char)_expandMergeBounds:(NSRect *)bounds ifNeededForColumnAtIndex:(long long)index;
+@end
+
 int main(void)
 {
     NSGridView *grid = [NSGridView gridViewWithNumberOfColumns:2 rows:2];
@@ -144,6 +150,18 @@ int main(void)
     assert(fabs(mergedByAPI.frame.size.height - 20) < 0.001);
     assert(removedByAPI.superview == nil);
     assert([[apiGrid cellAtColumnIndex:1 rowIndex:1] _isMerged]);
+    NSRect mergeProbe = NSMakeRect(1, 1, 1, 1);
+    assert([apiGrid _expandMergeBounds:&mergeProbe
+                       ifNeededForCell:[apiGrid cellAtColumnIndex:1 rowIndex:1]]);
+    assert(NSEqualRects(mergeProbe, NSMakeRect(0, 0, 2, 2)));
+    mergeProbe = NSMakeRect(1, 0, 1, 1);
+    assert([apiGrid _expandMergeBounds:&mergeProbe ifNeededForRow:[apiGrid rowAtIndex:0]]);
+    assert(NSEqualRects(mergeProbe, NSMakeRect(0, 0, 2, 2)));
+    mergeProbe = NSMakeRect(0, 1, 1, 1);
+    assert([apiGrid _expandMergeBounds:&mergeProbe ifNeededForColumnAtIndex:0]);
+    assert(NSEqualRects(mergeProbe, NSMakeRect(0, 0, 2, 2)));
+    mergeProbe = NSMakeRect(0, 0, 2, 2);
+    assert(![apiGrid _expandMergeBounds:&mergeProbe ifNeededForCell:head]);
     NSRect preservedFrame = mergedByAPI.frame;
     [apiGrid mergeCellsInHorizontalRange:NSMakeRange(2, 1)
                             verticalRange:NSMakeRange(0, 1)];

@@ -2,6 +2,8 @@
 #import <AppKit/NSCell.h>
 #import <AppKit/NSControl.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSAttributedString.h>
+#import <Foundation/NSFormatter.h>
 
 @implementation NSCell
 
@@ -23,21 +25,49 @@
     // stringValue is the textual projection used by text-oriented callers.
     if (_contents != value) {
         _contents = [value copy];
+        _cachedAttributedStringValue = nil;
+        _cachedAttributedStringGeneration = 0;
     }
 }
 - (NSString *)stringValue
 {
     if (_contents == nil) return @"";
     if ([_contents isKindOfClass:[NSString class]]) return _contents;
+    if (_formatter != nil) {
+        NSString *formatted = [_formatter stringForObjectValue:_contents];
+        if ([formatted isKindOfClass:[NSString class]]) return formatted;
+    }
     if ([_contents respondsToSelector:@selector(stringValue)]) {
         id value = [_contents stringValue];
         if ([value isKindOfClass:[NSString class]]) return value;
     }
     return [_contents description] ?: @"";
 }
+- (NSAttributedString *)attributedStringValue
+{
+    if (_cachedAttributedStringValue != nil) return _cachedAttributedStringValue;
+    return [[NSAttributedString alloc] initWithString:self.stringValue ?: @""];
+}
+- (void)setAttributedStringValue:(NSAttributedString *)value
+{
+    if (value != nil && ![value isKindOfClass:[NSAttributedString class]]) return;
+    _cachedAttributedStringValue = [value copy];
+    _cachedAttributedStringGeneration = 0;
+    _contents = [[value string] copy] ?: @"";
+}
+- (NSFormatter *)formatter { return _formatter; }
+- (void)setFormatter:(NSFormatter *)formatter
+{
+    if (formatter != nil && ![formatter isKindOfClass:[NSFormatter class]]) return;
+    _formatter = formatter;
+    _cachedAttributedStringValue = nil;
+    _cachedAttributedStringGeneration = 0;
+}
 - (void)setStringValue:(NSString *)value
 {
     _contents = [value isKindOfClass:[NSString class]] ? [value copy] : @"";
+    _cachedAttributedStringValue = nil;
+    _cachedAttributedStringGeneration = 0;
 }
 - (int)intValue
 {
@@ -49,6 +79,8 @@
 - (void)setIntValue:(int)value
 {
     _contents = @(value);
+    _cachedAttributedStringValue = nil;
+    _cachedAttributedStringGeneration = 0;
 }
 - (NSInteger)integerValue
 {
@@ -60,6 +92,8 @@
 - (void)setIntegerValue:(NSInteger)value
 {
     _contents = @(value);
+    _cachedAttributedStringValue = nil;
+    _cachedAttributedStringGeneration = 0;
 }
 - (float)floatValue
 {
@@ -82,6 +116,8 @@
 - (void)setDoubleValue:(double)value
 {
     _contents = @(value);
+    _cachedAttributedStringValue = nil;
+    _cachedAttributedStringGeneration = 0;
 }
 - (NSString *)title { return [self stringValue]; }
 - (void)setTitle:(NSString *)value { [self setStringValue:value]; }

@@ -20,6 +20,10 @@ enum {
     NSCriticalAlertStyle = 2,
 };
 
+enum {
+    NSAlertHelpButtonTag = -1,
+};
+
 // Keep Tahoe's ivar order: the final slot is at 0x138 and the instance size
 // is 320 bytes on x86-64.
 @interface NSAlert : NSObject {

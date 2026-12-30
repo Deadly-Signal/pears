@@ -2,11 +2,18 @@
 #import <AppKit/NSCell.h>
 #import <AppKit/NSControl.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSAttributedString.h>
 
 int main(void)
 {
     NSCell *cell = [[NSCell alloc] initTextCell:@"Value"];
     NSControl *control = [[NSControl alloc] initWithFrame:NSZeroRect];
+    NSAttributedString *rich = [[NSAttributedString alloc] initWithString:@"Rich"];
+    cell.attributedStringValue = rich;
+    if (![cell.attributedStringValue.string isEqualToString:@"Rich"] ||
+        ![cell.stringValue isEqualToString:@"Rich"]) {
+        return 1;
+    }
 
     if (![cell.stringValue isEqualToString:@"Value"] ||
         ![cell.title isEqualToString:@"Value"] ||
@@ -18,9 +25,14 @@ int main(void)
     if (cell.objectValue != nil && ![cell.stringValue isEqualToString:@"42"]) {
         return 1;
     }
+    if (![cell.attributedStringValue.string isEqualToString:@"42"]) return 1;
     cell.title = @"Updated";
     if (![cell.objectValue isEqual:@"Updated"] ||
         ![cell.stringValue isEqualToString:@"Updated"]) {
+        return 1;
+    }
+    cell.attributedStringValue = nil;
+    if (![cell.attributedStringValue.string isEqualToString:@"Updated"]) {
         return 1;
     }
     cell.objectValue = @42;

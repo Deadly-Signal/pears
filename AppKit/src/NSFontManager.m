@@ -186,6 +186,47 @@ static NSArray *NSFontManagerCopyFontNames(void)
     }
 }
 
+- (NSArray *)availableMembersOfFontFamily:(NSString *)family
+{
+    if (family == nil || ![family isKindOfClass:[NSString class]] || family.length == 0) {
+        return @[];
+    }
+
+    CFStringRef familyName = (__bridge CFStringRef)family;
+    const void *keys[] = { kCTFontFamilyNameAttribute };
+    const void *values[] = { familyName };
+    CFDictionaryRef attributes = CFDictionaryCreate(kCFAllocatorDefault, keys, values, 1,
+        &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    if (attributes == NULL) {
+        return @[];
+    }
+    CTFontDescriptorRef query = CTFontDescriptorCreateWithAttributes(attributes);
+    CFRelease(attributes);
+    if (query == NULL) {
+        return @[];
+    }
+
+    CFArrayRef descriptors = CTFontDescriptorCreateMatchingFontDescriptors(query, NULL);
+    CFRelease(query);
+    if (descriptors == NULL) {
+        return @[];
+    }
+
+    NSMutableSet *members = [NSMutableSet set];
+    CFIndex count = CFArrayGetCount(descriptors);
+    for (CFIndex index = 0; index < count; index++) {
+        CTFontDescriptorRef descriptor = (CTFontDescriptorRef)CFArrayGetValueAtIndex(descriptors, index);
+        CFStringRef postScriptName = (CFStringRef)CTFontDescriptorCopyAttribute(
+            descriptor, kCTFontNameAttribute);
+        if (postScriptName != NULL) {
+            [members addObject:(__bridge NSString *)postScriptName];
+            CFRelease(postScriptName);
+        }
+    }
+    CFRelease(descriptors);
+    return [[members allObjects] sortedArrayUsingSelector:@selector(compare:)];
+}
+
 - (long long)weightOfFont:(NSFont *)font
 {
     if (font == nil || ![font respondsToSelector:@selector(fontDescriptor)]) {

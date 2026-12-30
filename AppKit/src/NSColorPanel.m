@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSColorPanel.h>
+#import <AppKit/NSColorList.h>
 #import <AppKit/NSColorWell.h>
 #import <AppKit/NSGraphics.h>
 #import <AppKit/NSEvent.h>
@@ -158,6 +159,7 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
                                backing:2 defer:NO];
     if (self != nil) {
         [self setColor:[NSColor blackColor]];
+        _customPickerList = [[NSMutableArray alloc] init];
         self.mode = NSColorPanelDefaultMode;
         (void)[self setColorMask:(long long)NSColorPanelDefaultPickerMask];
         _showsAlpha = 1;
@@ -345,6 +347,20 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
     if (!isfinite(value) || value < 0.0)
         value = 0.0;
     _maximumLinearExposure = value;
+}
+
+- (void)attachColorList:(NSColorList *)colorList
+{
+    if (_customPickerList == nil)
+        _customPickerList = [[NSMutableArray alloc] init];
+    [(NSMutableArray *)_customPickerList addObject:colorList];
+}
+
+- (void)detachColorList:(NSColorList *)colorList
+{
+    if (_customPickerList == nil)
+        return;
+    [(NSMutableArray *)_customPickerList removeObject:colorList];
 }
 
 @end

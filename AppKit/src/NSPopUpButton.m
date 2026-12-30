@@ -227,7 +227,16 @@ static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger directio
 }
 - (signed char)pullsDown { return [objc_getAssociatedObject(self, &PullsDownKey) charValue]; }
 - (void)setPullsDown:(signed char)value
-{ objc_setAssociatedObject(self, &PullsDownKey, @(value), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+{
+    BOOL pullsDown = value != 0;
+    if (self.pullsDown == pullsDown)
+        return;
+    objc_setAssociatedObject(self, &PullsDownKey, @(pullsDown),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    // A pull-down menu does not present its first item as the button value.
+    // Retain the menu's current selection so switching styles is reversible.
+    [self setNeedsDisplay:YES];
+}
 - (signed char)autoenablesItems
 { return [objc_getAssociatedObject(self, &AutoenablesKey) charValue]; }
 - (void)setAutoenablesItems:(signed char)value
