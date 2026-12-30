@@ -83,6 +83,15 @@ int main(void)
     if (overlap.x != 210 || overlap.y != 180 || before.x != -80 ||
         before.y != -50 || after.x != 320 || after.y != 230)
         return 9;
+    NSRect constrainedBounds = [constrained constrainBoundsRect:
+        NSMakeRect(500, -200, 120, 90)];
+    if (constrainedBounds.origin.x != 320 ||
+        constrainedBounds.origin.y != -50 ||
+        constrainedBounds.size.width != 120 ||
+        constrainedBounds.size.height != 90 ||
+        [constrained constrainBoundsRect:NSMakeRect(NAN, INFINITY, -1, NAN)]
+            .size.width != 0)
+        return 23;
     [constrained setBoundsOrigin:NSMakePoint(500, 500)];
     if (constrained.bounds.origin.x != 320 ||
         constrained.bounds.origin.y != 230)

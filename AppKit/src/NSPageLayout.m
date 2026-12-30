@@ -148,4 +148,12 @@ static id PearsPageLayoutCopyPrintInfo(id info)
     }
 
 }
+
+- (void)convertOldFactor:(float *)oldFactor newFactor:(float *)newFactor
+{
+    if (oldFactor != NULL)
+        *oldFactor = 1.0f;
+    if (newFactor != NULL)
+        *newFactor = 1.0f;
+}
 @end

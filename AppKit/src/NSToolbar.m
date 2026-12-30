@@ -241,8 +241,20 @@ static BOOL PearsToolbarDelegateAllows(NSToolbar *toolbar, NSString *identifier,
     }
     NSArray *allowed = PearsToolbarDelegateCall(
         toolbar, @selector(toolbarAllowedItemIdentifiers:));
-    return ![allowed isKindOfClass:[NSArray class]] ||
-        [allowed containsObject:identifier];
+    // A delegate that implements the allowed-identifiers contract owns the
+    // insertion surface. Treat a malformed answer as an empty allow-list
+    // instead of silently making every identifier insertable.
+    if (delegate != nil &&
+        [delegate respondsToSelector:
+            @selector(toolbarAllowedItemIdentifiers:)]) {
+        if (![allowed isKindOfClass:[NSArray class]])
+            return NO;
+        for (id allowedIdentifier in allowed)
+            if (![allowedIdentifier isKindOfClass:[NSString class]])
+                return NO;
+        return [allowed containsObject:identifier];
+    }
+    return YES;
 }
 
 static NSToolbarItem *PearsToolbarItemForIdentifier(NSToolbar *toolbar,

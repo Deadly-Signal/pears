@@ -64,8 +64,18 @@ int main(void)
     NSObject *token = [[NSObject alloc] init];
     background.observationToken = token;
     assert(background.observationToken == token);
+    // A delivered observation invalidates the extension view for refresh.
+    [background observeValueForKeyPath:@"frame"
+                              ofObject:background
+                                change:nil
+                               context:NULL];
     background.observationToken = nil;
     assert(background.observationToken == nil);
+    // A stale callback after token removal is harmless.
+    [background observeValueForKeyPath:@"frame"
+                              ofObject:background
+                                change:nil
+                               context:NULL];
 
     // Content view lifecycle and frame pinning.
     NSView *content = [[NSView alloc] initWithFrame:NSZeroRect];

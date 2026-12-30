@@ -132,10 +132,11 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
 }
 - (void)insertTabViewItem:(NSTabViewItem *)item atIndex:(long long)index
 {
-    if (item == nil || [self indexOfTabViewItem:item] >= 0 ||
+    NSUInteger count = self.tabViewItems.count;
+    if (item == nil || index < 0 || (unsigned long long)index > count ||
+        [self indexOfTabViewItem:item] >= 0 ||
         (item.tabView != nil && item.tabView != self)) return;
     NSMutableArray *items = [self.tabViewItems mutableCopy];
-    index = MAX(0, MIN(index, (long long)items.count));
     [items insertObject:item atIndex:(NSUInteger)index];
     [self setTabViewItems:items];
 }

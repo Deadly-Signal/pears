@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSCell.h>
 #import <AppKit/NSControl.h>
+#import <AppKit/NSImage.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSAttributedString.h>
 
@@ -76,6 +77,20 @@ int main(void)
 
     cell.state = -1;
     if (cell.state != -1) return 1;
+    cell.state = -9;
+    if (cell.state != -1) return 1;
+    cell.state = 9;
+    if (cell.state != 1) return 1;
+
+    id represented = @17;
+    cell.representedObject = represented;
+    if (cell.representedObject != represented) return 1;
+    NSImage *image = [[NSImage alloc] init];
+    cell.image = image;
+    if (cell.image != image) return 1;
+    cell.image = nil;
+    cell.representedObject = nil;
+    if (cell.image != nil || cell.representedObject != nil) return 1;
 
     cell.state = 0;
     cell.highlighted = NO;

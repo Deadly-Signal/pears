@@ -126,9 +126,19 @@ int main(void)
     container.contentView = containerContent;
     assert(container.contentView == containerContent);
     assert(containerContent.superview == container);
+    glass._groupIdentifier = @"shared";
+    [containerContent addSubview:glass];
+    [container layout];
+    assert(glass._enclosingGlassEffectContainerView == container);
+    // The group index is attached to its active enclosing container and
+    // identifier replacement removes old membership before registering anew.
+    glass._groupIdentifier = @"replacement";
+    assert([glass._groupIdentifier isEqualToString:@"replacement"]);
     [container layout];
     assert(containerContent.frame.size.width == 200 &&
            containerContent.frame.size.height == 100);
+    [glass removeFromSuperview];
+    assert(glass._enclosingGlassEffectContainerView == nil);
 
     return 0;
 }

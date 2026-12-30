@@ -496,6 +496,26 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
     return point;
 }
 
+- (NSRect)constrainBoundsRect:(NSRect)rect
+{
+    NSRect current = self.bounds;
+    if (!isfinite(rect.origin.x))
+        rect.origin.x = current.origin.x;
+    if (!isfinite(rect.origin.y))
+        rect.origin.y = current.origin.y;
+    if (!isfinite(rect.size.width) || rect.size.width < 0.0)
+        rect.size.width = 0.0;
+    if (!isfinite(rect.size.height) || rect.size.height < 0.0)
+        rect.size.height = 0.0;
+
+    // The bounds constraint adjusts only the proposed origin. Its size is
+    // retained, allowing resize-driven bounds changes to remain independent
+    // from the document's scroll limits.
+    NSPoint origin = [self constrainScrollPoint:rect.origin];
+    rect.origin = origin;
+    return rect;
+}
+
 - (void)_setDocumentViewAlignment:(unsigned long long)alignment
 {
     _cvFlags.documentViewAlignment = (unsigned int)(alignment & 0x0f);

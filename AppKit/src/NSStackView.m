@@ -372,10 +372,17 @@ static BOOL PearsStackIsRightToLeft(NSView *view)
     if (gravity < NSStackViewGravityTop || gravity > NSStackViewGravityBottom)
         return @[];
     NSMutableArray<NSView *> *views = [[NSMutableArray alloc] init];
-    for (id candidate in _private) {
-        if ([candidate isKindOfClass:[NSView class]] &&
-            PearsStackGravityForView(self, candidate) == gravity)
-            [views addObject:candidate];
+    NSArray<NSView *> *detached = self.detachedViews;
+    NSMapTable *gravityMap = PearsStackGravityMap(self, NO);
+    for (id candidate in [_private copy]) {
+        if (![candidate isKindOfClass:[NSView class]])
+            continue;
+        NSView *view = candidate;
+        if ([gravityMap objectForKey:view] == nil ||
+            PearsStackGravityForView(self, view) != gravity ||
+            [detached indexOfObjectIdenticalTo:view] != NSNotFound)
+            continue;
+        [views addObject:view];
     }
     return [views copy];
 }
@@ -783,6 +790,6 @@ static BOOL PearsStackIsRightToLeft(NSView *view)
     [self setNeedsDisplay:YES];
 }
 
-// TODO: Auto Layout constraints, baseline guide metrics, and Tahoe
-// gravity-area priorities remain open.
+// TODO: Auto Layout constraints, baseline guide metrics, Tahoe gravity-area
+// priorities, and native window-server rendering remain open.
 @end

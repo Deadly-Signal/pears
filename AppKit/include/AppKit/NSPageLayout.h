@@ -27,6 +27,7 @@
 - (void)beginSheetWithPrintInfo:(NSPrintInfo *)info modalForWindow:(id)window delegate:(id)delegate didEndSelector:(SEL)selector contextInfo:(void *)contextInfo;
 - (void)readPrintInfo;
 - (void)writePrintInfo;
+- (void)convertOldFactor:(float *)oldFactor newFactor:(float *)newFactor;
 - (void)_clearPerPanelIvars;
 - (void)_setOriginalPrintInfo:(NSPrintInfo *)printInfo;
 @end

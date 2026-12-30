@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSCell.h>
 #import <AppKit/NSControl.h>
+#import <AppKit/NSImage.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSAttributedString.h>
 #import <Foundation/NSFormatter.h>
@@ -150,6 +151,10 @@
 }
 - (void)setState:(long long)value
 {
+    // NSCell's public state domain is off/on/mixed; preserve the last bit
+    // only for the two non-zero states, and don't implicitly opt into mixed.
+    if (value < -1) value = -1;
+    if (value > 1) value = 1;
     _cFlags.inMixedState = value == -1;
     _cFlags.state = value != 0;
 }
@@ -177,6 +182,16 @@
 - (void)setBezeled:(BOOL)value { _cFlags.bezeled = value != NO; }
 - (BOOL)isBordered { return _cFlags.bordered; }
 - (void)setBordered:(BOOL)value { _cFlags.bordered = value != NO; }
+
+- (NSImage *)image { return _image; }
+- (void)setImage:(NSImage *)image
+{
+    if (image != nil && ![image isKindOfClass:[NSImage class]]) return;
+    _image = image;
+}
+
+- (id)representedObject { return _representedObject; }
+- (void)setRepresentedObject:(id)object { _representedObject = object; }
 
 // TODO: Implement coding, tracking, layout, accessibility, focus, and drawing contracts.
 @end

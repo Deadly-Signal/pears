@@ -5,6 +5,7 @@
 #import <Foundation/NSNotification.h>
 
 @class NSBundle;
+@class NSArray;
 @class NSMapTable;
 @class NSString;
 @class NSWindow;
@@ -27,6 +28,7 @@ FOUNDATION_EXPORT NSNotificationName const NSContextHelpModeDidDeactivateNotific
 + (void)setContextHelpModeActive:(BOOL)active;
 - (BOOL)registerHelpBook;
 - (BOOL)registerBooksInBundle:(NSBundle *)bundle;
+- (NSArray *)_registeredHelpBookBundles;
 - (void)setContextHelp:(NSString *)help forObject:(id)object;
 - (NSString *)contextHelpForObject:(id)object;
 - (void)removeContextHelpForObject:(id)object;

@@ -4,6 +4,19 @@
 
 @interface NSView (PearsCornerFixture)
 - (void)_setObservingEffectiveCornerConfiguration:(BOOL)observing;
+- (void)_windowChangedKeyState;
+@end
+
+@interface PearsAppearanceView : NSView
+@property (nonatomic) NSUInteger appearanceChanges;
+@end
+
+@implementation PearsAppearanceView
+- (void)viewDidChangeEffectiveAppearance
+{
+    self.appearanceChanges++;
+    [super viewDidChangeEffectiveAppearance];
+}
 @end
 
 int main(void)
@@ -25,6 +38,22 @@ int main(void)
     [independent setNeedsDisplay:NO];
     [container setFrameOrigin:NSMakePoint(10, 15)];
     if (!dependent.needsDisplay || independent.needsDisplay)
+        return 1;
+
+    PearsAppearanceView *appearanceRoot =
+        [[PearsAppearanceView alloc] initWithFrame:NSMakeRect(0, 0, 80, 60)];
+    PearsAppearanceView *appearanceChild =
+        [[PearsAppearanceView alloc] initWithFrame:NSMakeRect(0, 0, 20, 20)];
+    [appearanceRoot addSubview:appearanceChild];
+    [appearanceRoot setNeedsDisplay:NO];
+    [appearanceChild setNeedsDisplay:NO];
+    [appearanceRoot setNeedsLayout:NO];
+    [appearanceChild setNeedsLayout:NO];
+    [appearanceRoot _windowChangedKeyState];
+    if (appearanceRoot.appearanceChanges != 1 ||
+        appearanceChild.appearanceChanges != 1 ||
+        !appearanceRoot.needsDisplay || !appearanceChild.needsDisplay ||
+        !appearanceRoot.needsLayout || !appearanceChild.needsLayout)
         return 1;
     return 0;
 }

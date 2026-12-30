@@ -5,12 +5,67 @@
 #import <AppKit/NSViewCornerConfiguration.h>
 #import <AppKit/NSGraphicsContext.h>
 #import <Foundation/NSGeometry.h>
+#import <Foundation/NSMutableDictionary.h>
+#import <Foundation/NSHashTable.h>
+#import <objc/runtime.h>
 #import <CoreGraphics/CGPath.h>
 #import <math.h>
+
+static char PearsGlassGroupMembersKey;
+
+static NSHashTable *PearsGlassMembersForGroup(
+    NSGlassEffectContainerView *container, NSString *identifier, BOOL create)
+{
+    if (container == nil || identifier.length == 0)
+        return nil;
+    NSMutableDictionary<NSString *, NSHashTable *> *groups =
+        objc_getAssociatedObject(container, &PearsGlassGroupMembersKey);
+    if (groups == nil && create) {
+        groups = [NSMutableDictionary dictionary];
+        objc_setAssociatedObject(container, &PearsGlassGroupMembersKey, groups,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    NSHashTable *members = groups[identifier];
+    if (members == nil && create) {
+        members = [NSHashTable weakObjectsHashTable];
+        groups[identifier] = members;
+    }
+    return members;
+}
+
+static void PearsGlassUnregisterGroupMember(NSGlassEffectView *view,
+                                             NSGlassEffectContainerView *container,
+                                             NSString *identifier)
+{
+    if (container == nil || identifier.length == 0)
+        return;
+    NSHashTable *members =
+        PearsGlassMembersForGroup(container, identifier, NO);
+    [members removeObject:view];
+    if (members.count != 0)
+        return;
+    NSMutableDictionary *groups =
+        objc_getAssociatedObject(container, &PearsGlassGroupMembersKey);
+    [groups removeObjectForKey:identifier];
+    if (groups.count == 0)
+        objc_setAssociatedObject(container, &PearsGlassGroupMembersKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
+{
+    for (NSView *ancestor = view.superview; ancestor != nil;
+         ancestor = ancestor.superview) {
+        if ([ancestor isKindOfClass:[NSGlassEffectContainerView class]])
+            return (NSGlassEffectContainerView *)ancestor;
+    }
+    return nil;
+}
 
 @interface NSGlassEffectView ()
 - (void)_sizeContentViewToBounds;
 - (double)_resolvedCornerRadius;
+- (void)_updateEnclosingGlassEffectContainer;
 @end
 
 @implementation NSGlassEffectView
@@ -138,10 +193,13 @@
 - (NSString *)_groupIdentifier { return _groupIdentifier.object; }
 - (void)set_groupIdentifier:(NSString *)identifier
 {
-    if (_groupIdentifier.object == identifier)
+    if (_groupIdentifier.object == identifier ||
+        [_groupIdentifier.object isEqual:identifier])
         return;
+    PearsGlassUnregisterGroupMember(self, _enclosingGlassEffectContainerView,
+                                    _groupIdentifier.object);
     _groupIdentifier.object = identifier;
-    // TODO: Register with the enclosing glass container's blend group.
+    [self _updateEnclosingGlassEffectContainer];
     [self setNeedsDisplay:YES];
 }
 
@@ -221,6 +279,7 @@
 {
     // TODO: Propagate the subtree blending style to the effects layer.
     (void)subtree;
+    [self _updateEnclosingGlassEffectContainer];
 }
 
 - (long long)_disableEmbeddingCount { return _disableEmbeddingCount; }
@@ -316,9 +375,18 @@
 - (void)viewDidMoveToWindow
 {
     [super viewDidMoveToWindow];
-    // TODO: Rebind to the window-server glass blend group when that service is
-    // implemented. A window move still changes key-dependent local state.
+    [self _updateEnclosingGlassEffectContainer];
+    // TODO: Rebind the registered blend group to the window-server glass
+    // surface when that service is implemented.
     [self _windowChangedKeyState];
+}
+
+- (void)removeFromSuperview
+{
+    PearsGlassUnregisterGroupMember(self, _enclosingGlassEffectContainerView,
+                                    _groupIdentifier.object);
+    _enclosingGlassEffectContainerView = nil;
+    [super removeFromSuperview];
 }
 
 - (void)viewWillMoveToWindow:(NSWindow *)window
@@ -348,6 +416,23 @@
     // interaction values remain caller-controlled.
     if (_interactionState == 0)
         _interactionState = self.window != nil && self.window.isKeyWindow ? 1 : 0;
+    [self setNeedsDisplay:YES];
+}
+
+- (void)_updateEnclosingGlassEffectContainer
+{
+    NSGlassEffectContainerView *container =
+        PearsGlassEnclosingContainer(self);
+    if (_enclosingGlassEffectContainerView != container) {
+        PearsGlassUnregisterGroupMember(self, _enclosingGlassEffectContainerView,
+                                        _groupIdentifier.object);
+        _enclosingGlassEffectContainerView = container;
+    }
+    NSString *identifier = _groupIdentifier.object;
+    if (container != nil && identifier.length != 0) {
+        [PearsGlassMembersForGroup(container, identifier, YES)
+            addObject:self];
+    }
     [self setNeedsDisplay:YES];
 }
 

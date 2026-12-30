@@ -53,6 +53,25 @@ static void PearsGlassUpdateContentFrame(NSGlassEffectContainerView *container)
         contentView.frame = contentFrame;
 }
 
+static BOOL PearsGlassViewIsDescendantOfView(NSView *view, NSView *ancestor)
+{
+    for (NSView *parent = view.superview; parent != nil; parent = parent.superview) {
+        if (parent == ancestor)
+            return YES;
+    }
+    return NO;
+}
+
+static BOOL PearsGlassIsContainerMember(NSGlassEffectContainerView *container,
+                                        NSView *view)
+{
+    if (view == nil || view == container || view == container.contentView)
+        return NO;
+    return view.superview == container ||
+           (container.contentView != nil &&
+            PearsGlassViewIsDescendantOfView(view, container.contentView));
+}
+
 static NSRect PearsGlassMemberBounds(NSView *container)
 {
     NSRect memberBounds = NSZeroRect;
@@ -105,6 +124,8 @@ static NSRect PearsGlassMemberBounds(NSView *container)
 - (NSView *)contentView { return _contentView; }
 - (void)setContentView:(NSView *)view
 {
+    if (view == self || (view != nil && PearsGlassViewIsDescendantOfView(self, view)))
+        return;
     if (_contentView == view)
         return;
     [_contentView removeFromSuperview];
@@ -118,7 +139,23 @@ static NSRect PearsGlassMemberBounds(NSView *container)
     // constraint activation surface is implemented; frame pinning is kept
     // synchronized in the meantime.
     PearsGlassRefreshMembers(self);
+    [self setNeedsDisplay:YES];
     [self setNeedsLayout:YES];
+}
+
+- (void)addSubview:(NSView *)view
+{
+    if (view == nil || view == self ||
+        PearsGlassViewIsDescendantOfView(self, view))
+        return;
+    [super addSubview:view];
+    if (PearsGlassIsContainerMember(self, view)) {
+        PearsGlassApplyBlendingStyle(view,
+                                     [self _vibrantBlendingStyleForSubtree]);
+        PearsGlassRefreshMembers(view);
+        [self setNeedsLayout:YES];
+        [self setNeedsDisplay:YES];
+    }
 }
 
 - (unsigned long long)_vibrantBlendingStyleForSubtree

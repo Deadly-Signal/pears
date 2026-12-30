@@ -223,8 +223,13 @@ int main(void)
     if (middleView.superview != nil ||
         ![vertical.detachedViews isEqual:@[middleView]])
         return 17;
+    if ([[vertical viewsInGravity:NSStackViewGravityCenter]
+            containsObject:middleView])
+        return 41;
     [vertical removeView:middleView];
-    if (vertical.detachedViews.count != 0 || vertical.arrangedSubviews.count != 2)
+    if (vertical.detachedViews.count != 0 || vertical.arrangedSubviews.count != 2 ||
+        [[vertical viewsInGravity:NSStackViewGravityCenter]
+            containsObject:middleView])
         return 18;
 
     // A detached arranged view keeps its natural dimensions remapped to the
@@ -293,6 +298,9 @@ int main(void)
         return 13;
     if ([[gravityStack viewsInGravity:0] count] != 0)
         return 14;
+    if ([[gravityStack viewsInGravity:NSStackViewGravityLeading]
+            containsObject:leading] || leading.superview != nil)
+        return 42;
 
     NSRect replacementFrame = replacementLeading.frame;
     [gravityStack setViews:@[replacementLeading] inGravity:NSStackViewGravityLeading];

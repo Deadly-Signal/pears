@@ -73,6 +73,16 @@ int main(void)
         cancel.tag == NSAlertFirstButtonReturn &&
         confirm.tag == NSAlertSecondButtonReturn &&
         other.tag == NSAlertThirdButtonReturn;
+    NSAlert *customTagAlert = [[NSAlert alloc] init];
+    NSButton *customTagButton = [customTagAlert addButtonWithTitle:@"Continue"];
+    customTagButton.tag = 42;
+    __block long long customTagResponse = -1;
+    [customTagAlert beginSheetModalForWindow:[[AlertSheetWindow alloc]
+        initWithContentRect:NSZeroRect styleMask:0 backing:2 defer:NO]
+        completionHandler:^(long long value) { customTagResponse = value; }];
+    [customTagButton performClick:nil];
+    BOOL customButtonTagDoesNotChangeResponse =
+        customTagResponse == NSAlertFirstButtonReturn;
     NSAlert *buttonLimitAlert = [[NSAlert alloc] init];
     NSButton *limitFirst = [buttonLimitAlert addButtonWithTitle:@"One"];
     NSButton *limitSecond = [buttonLimitAlert addButtonWithTitle:@"Two"];
@@ -272,6 +282,7 @@ int main(void)
     [confirm performClick:nil];
     return alert.buttons.count == 3 && cancel != nil && confirm != nil &&
            buttonReturnTagsArePublicResponses &&
+           customButtonTagDoesNotChangeResponse &&
            limitFirst != nil && limitSecond != nil && limitThird != nil &&
            limitFourth == nil && buttonLimitAlert.buttons.count == 3 &&
            other != nil && tooMany == nil && sheetWasCreated &&

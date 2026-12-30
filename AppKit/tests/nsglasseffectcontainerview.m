@@ -36,12 +36,26 @@ int main(void)
     assert(NSEqualRects(content.frame, NSMakeRect(0, 0, 200, 110)));
     assert(member.needsLayout);
     assert(container.needsDisplay);
+    assert(member.superview == container);
+
+    NSGlassEffectView *lateMember =
+        [[NSGlassEffectView alloc] initWithFrame:NSMakeRect(60, 10, 20, 20)];
+    container.needsDisplay = NO;
+    [container addSubview:lateMember];
+    assert([lateMember _vibrantBlendingStyleForSubtree] == 3);
+    assert(container.needsLayout);
+    assert(container.needsDisplay);
+    [lateMember removeFromSuperview];
+    assert(lateMember.superview == nil);
+    assert(container.needsLayout);
+    assert(container.needsDisplay);
 
     NSView *replacement = [[NSView alloc] initWithFrame:NSZeroRect];
     container.contentView = replacement;
     assert(container.contentView == replacement);
     assert(replacement.superview == container);
     assert(content.superview == nil);
+    assert(member.superview == container);
 
     container.contentView = nil;
     assert(container.contentView == nil);

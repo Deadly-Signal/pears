@@ -4,6 +4,7 @@
 #import <AppKit/NSCell.h>
 
 @class NSImage;
+@class NSEvent;
 
 @interface NSBrowserCell : NSCell {
 @private
@@ -12,7 +13,6 @@
 
 @property (getter=isLeaf) signed char leaf;
 @property (getter=isLoaded) signed char loaded;
-@property (retain) NSImage *image;
 @property (retain) NSImage *alternateImage;
 
 - (instancetype)initTextCell:(NSString *)string;
@@ -39,4 +39,7 @@
 - (struct CGRect)_titleReservedRectForBounds:(struct CGRect)bounds;
 - (struct CGRect)_imageReservedRectForBounds:(struct CGRect)bounds;
 - (struct CGRect)_browserCell_imageRectForBounds:(struct CGRect)bounds;
+- (NSUInteger)hitTestForEvent:(NSEvent *)event
+                       inRect:(struct CGRect)rect
+                       ofView:(id)view;
 @end

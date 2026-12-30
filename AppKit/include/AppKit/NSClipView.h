@@ -69,6 +69,7 @@
 - (BOOL)autoscroll:(NSEvent *)event;
 - (BOOL)scrollRectToVisible:(NSRect)rect;
 - (NSPoint)constrainScrollPoint:(NSPoint)point;
+- (NSRect)constrainBoundsRect:(NSRect)rect;
 - (void)_pinDocRect;
 - (void)_reflectDocumentViewBoundsChange;
 - (void)_selfBoundsChanged;

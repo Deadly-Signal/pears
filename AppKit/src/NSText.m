@@ -117,8 +117,32 @@ static NSString * const NSTextVerticallyResizableKey = @"verticallyResizable";
 - (BOOL)getter { return [((NSMutableDictionary *)_ivars)[key] boolValue]; } \
 - (void)setter:(BOOL)value { ((NSMutableDictionary *)_ivars)[key] = @(value); }
 
-TEXT_BOOL_ACCESSORS(isEditable, setEditable, NSTextEditableKey)
-TEXT_BOOL_ACCESSORS(isSelectable, setSelectable, NSTextSelectableKey)
+- (BOOL)isEditable
+{
+    return [((NSMutableDictionary *)_ivars)[NSTextEditableKey] boolValue];
+}
+- (void)setEditable:(BOOL)value
+{
+    NSMutableDictionary *state = _ivars;
+    if (self.isEditable == value)
+        return;
+    state[NSTextEditableKey] = @(value);
+    [self setNeedsDisplay:YES];
+}
+- (BOOL)isSelectable
+{
+    return [((NSMutableDictionary *)_ivars)[NSTextSelectableKey] boolValue];
+}
+- (void)setSelectable:(BOOL)value
+{
+    NSMutableDictionary *state = _ivars;
+    if (self.isSelectable == value)
+        return;
+    state[NSTextSelectableKey] = @(value);
+    if (!value)
+        self.selectedRange = NSMakeRange(0, 0);
+    [self setNeedsDisplay:YES];
+}
 - (BOOL)isRichText
 {
     return [((NSMutableDictionary *)_ivars)[NSTextRichTextKey] boolValue];
@@ -327,6 +351,8 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
 - (void)replaceCharactersInRange:(NSRange)range withString:(NSString *)replacement
 {
     if (!self.isEditable || !self.isSelectable)
+        return;
+    if (replacement != nil && ![replacement isKindOfClass:[NSString class]])
         return;
     NSString *text = self.string;
     NSUInteger length = text.length;

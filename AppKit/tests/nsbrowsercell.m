@@ -25,6 +25,9 @@ static NSImage *PearsTestHighlightedBranchImage;
 - (NSImage *)_currentBranchImageWithView:(id)view;
 - (signed char)_branchImageEnabled;
 - (void)_setBranchImageEnabled:(signed char)enabled;
+- (NSUInteger)hitTestForEvent:(NSEvent *)event
+                       inRect:(struct CGRect)rect
+                       ofView:(id)view;
 @end
 
 int main(void)

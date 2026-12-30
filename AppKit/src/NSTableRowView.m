@@ -1,9 +1,62 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSTableRowView.h>
+#import <Foundation/NSNumber.h>
 #include <math.h>
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
+#include <objc/runtime.h>
+
+static const void *NSTableRowViewColumnCapacityKey =
+    &NSTableRowViewColumnCapacityKey;
+
+static size_t NSTableRowViewColumnCapacity(NSTableRowView *row)
+{
+    NSNumber *capacity = objc_getAssociatedObject(
+        row, NSTableRowViewColumnCapacityKey);
+    return capacity != nil ? capacity.unsignedLongLongValue : 0;
+}
+
+static void NSTableRowViewSetColumnCapacity(NSTableRowView *row,
+                                             size_t capacity)
+{
+    objc_setAssociatedObject(row, NSTableRowViewColumnCapacityKey,
+                             @(capacity), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static BOOL NSTableRowViewEnsureColumnCapacity(NSTableRowView *row,
+                                                id __unsafe_unretained **storage,
+                                                size_t required)
+{
+    size_t capacity = NSTableRowViewColumnCapacity(row);
+    if (required <= capacity)
+        return YES;
+    if (required > SIZE_MAX / sizeof(id))
+        return NO;
+
+    size_t newCapacity = capacity < 8 ? 8 : capacity;
+    while (newCapacity < required) {
+        if (newCapacity > SIZE_MAX / 2) {
+            newCapacity = required;
+            break;
+        }
+        newCapacity *= 2;
+    }
+    if (newCapacity > SIZE_MAX / sizeof(id))
+        newCapacity = required;
+    if (newCapacity > SIZE_MAX / sizeof(id))
+        return NO;
+
+    id __unsafe_unretained *views =
+        (id __unsafe_unretained *)realloc(*storage,
+                                          newCapacity * sizeof(id));
+    if (views == NULL)
+        return NO;
+    memset(views + capacity, 0, (newCapacity - capacity) * sizeof(id));
+    *storage = views;
+    NSTableRowViewSetColumnCapacity(row, newCapacity);
+    return YES;
+}
 
 @implementation NSTableRowView
 
@@ -243,34 +296,22 @@
         return;
     if (count == _columnCount)
         return;
-    if (count > 0 && _columnViews == NULL) {
-        // TODO: Use a growable backing store for very wide tables; Tahoe's
-        // column view slots are contiguous and sized to the current count.
-        _columnViews = (id __unsafe_unretained *)calloc((size_t)count,
-                                                        sizeof(id));
-        if (_columnViews == NULL)
+    if ((unsigned long long)count > SIZE_MAX / sizeof(id))
+        return;
+    if (count > _columnCount) {
+        size_t oldCount = (size_t)_columnCount;
+        size_t newCount = (size_t)count;
+        if (!NSTableRowViewEnsureColumnCapacity(self, &_columnViews, newCount))
             return;
-    } else if (count > _columnCount) {
-        id __unsafe_unretained *views =
-            (id __unsafe_unretained *)realloc(_columnViews,
-                                              (size_t)count * sizeof(id));
-        if (views == NULL)
-            return;
-        memset(views + _columnCount, 0,
-               (size_t)(count - _columnCount) * sizeof(id));
-        _columnViews = views;
+        memset(_columnViews + oldCount, 0,
+               (newCount - oldCount) * sizeof(id));
     } else if (count < _columnCount) {
         for (long long index = count; index < _columnCount; index++)
             [_columnViews[index] removeFromSuperview];
         if (count == 0) {
             free(_columnViews);
             _columnViews = NULL;
-        } else {
-            id __unsafe_unretained *views =
-                (id __unsafe_unretained *)realloc(_columnViews,
-                                                  (size_t)count * sizeof(id));
-            if (views != NULL)
-                _columnViews = views;
+            NSTableRowViewSetColumnCapacity(self, 0);
         }
     }
     _columnCount = count;

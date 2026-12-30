@@ -35,6 +35,7 @@
 @property (nonatomic, readonly, copy) NSArray *fileLabelColors;
 @property (nonatomic, readonly) NSRunningApplication *frontmostApplication;
 @property (nonatomic, readonly) NSRunningApplication *menuBarOwningApplication;
+@property (nonatomic, readonly, copy) NSArray<NSRunningApplication *> *runningApplications;
 
 - (BOOL)openURL:(NSURL *)url;
 - (BOOL)openFile:(NSString *)file;

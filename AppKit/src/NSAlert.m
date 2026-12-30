@@ -417,6 +417,8 @@ static double PearsAlertButtonWidth(NSString *title)
     if (_messageField == nil)
         _messageField = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 0, 0)];
     _messageField.stringValue = value.string ?: @"";
+    // Keep the plain-text getter synchronized with the attributed source while
+    // retaining the attributed value for callers that ask for it explicitly.
     _layoutDone = 0;
 }
 - (NSAttributedString *)attributedInformativeText
@@ -430,6 +432,8 @@ static double PearsAlertButtonWidth(NSString *title)
     if (_informationField == nil)
         _informationField = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 0, 0)];
     _informationField.stringValue = value.string ?: @"";
+    // Keep the plain-text getter synchronized with the attributed source while
+    // retaining the attributed value for callers that ask for it explicitly.
     _layoutDone = 0;
 }
 
@@ -621,14 +625,14 @@ static double PearsAlertButtonWidth(NSString *title)
         button.state = button.state == 0 ? 1 : 0;
         return;
     }
-    if (button == nil || button.tag < NSAlertFirstButtonReturn ||
-        button.tag > NSAlertThirdButtonReturn)
+    if (button == nil)
         return;
-    NSUInteger buttonIndex = (NSUInteger)(button.tag -
-        NSAlertFirstButtonReturn);
-    if (buttonIndex >= _buttons.count || _buttons[buttonIndex] != button)
+    NSUInteger buttonIndex = [_buttons indexOfObjectIdenticalTo:button];
+    if (buttonIndex == NSNotFound || buttonIndex >= 3)
         return;
-    long long response = button.tag;
+    // A client can customize a button's tag. Resolve the public return code
+    // from its stable slot instead, so tags cannot redirect or disable actions.
+    long long response = NSAlertFirstButtonReturn + (long long)buttonIndex;
     objc_setAssociatedObject(self, &PearsAlertReturnCodeKey, @(response),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     void (^completion)(long long) = _completionHandler;

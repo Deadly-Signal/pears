@@ -127,4 +127,6 @@
 - (void)setBezeled:(BOOL)bezeled;
 - (BOOL)isBordered;
 - (void)setBordered:(BOOL)bordered;
+@property (nonatomic, retain) NSImage *image;
+@property (nonatomic, retain) id representedObject;
 @end

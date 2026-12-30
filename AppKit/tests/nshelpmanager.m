@@ -6,6 +6,7 @@
 #import <Foundation/NSNotification.h>
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSURL.h>
+#import <Foundation/NSArray.h>
 
 @interface NSHelpManagerTestBundle : NSBundle {
     NSDictionary *_testInfo;
@@ -97,6 +98,9 @@ int main(void)
         URL:bundleURL];
     if (![manager registerBooksInBundle:validBundle])
         return 10;
+    NSArray *registeredBundles = [manager _registeredHelpBookBundles];
+    if ([registeredBundles count] != 1 || [registeredBundles objectAtIndex:0] != validBundle)
+        return 16;
     NSHelpManagerTestBundle *traversalBundle = [[NSHelpManagerTestBundle alloc]
         initWithInfo:@{@"CFBundleHelpBookName": @"ExampleHelp",
                        @"CFBundleHelpBookFolder": @"Resources/../Secrets"}
@@ -108,6 +112,8 @@ int main(void)
         URL:bundleURL];
     if ([manager registerBooksInBundle:invalidNameBundle])
         return 12;
+    if ([[manager _registeredHelpBookBundles] count] != 1)
+        return 17;
 
     NSHelpModeObserver *observer = [[NSHelpModeObserver alloc] init];
     NSNotificationCenter *center = [NSNotificationCenter defaultCenter];

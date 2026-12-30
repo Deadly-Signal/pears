@@ -8,6 +8,7 @@
 #import <Foundation/NSMapTable.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSArray.h>
+#import <Foundation/NSEnumerator.h>
 #import <Foundation/NSURL.h>
 #import <Foundation/NSPathUtilities.h>
 #import <objc/runtime.h>
@@ -227,6 +228,17 @@ NSNotificationName const NSContextHelpModeDidDeactivateNotification =
         [_bundleMapTable setObject:registration forKey:bundle];
     }
     return YES;
+}
+
+- (NSArray *)_registeredHelpBookBundles
+{
+    @synchronized(self) {
+        if (_bundleMapTable == nil) {
+            return @[];
+        }
+        // Return a stable snapshot so callers cannot observe registry mutation.
+        return [[_bundleMapTable keyEnumerator] allObjects];
+    }
 }
 
 - (void)showHelp:(id)sender

@@ -14,5 +14,8 @@ int main(void)
         [bar statusItemWithLength:INFINITY] != nil)
         return 2;
 
+    if (bar.isVertical || bar.thickness <= 0.0 || !isfinite(bar.thickness))
+        return 3;
+
     return 0;
 }

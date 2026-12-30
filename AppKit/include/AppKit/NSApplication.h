@@ -132,6 +132,8 @@ extern NSApplication *NSApp;
 @property (nonatomic, readonly, copy) NSArray *orderedWindows;
 @property (nonatomic, readonly, getter=isActive) BOOL active;
 @property (nonatomic, readonly, getter=isHidden) BOOL hidden;
+- (void)terminate:(id)sender;
+- (void)replyToApplicationShouldTerminate:(BOOL)shouldTerminate;
 - (NSApplicationActivationPolicy)activationPolicy;
 - (BOOL)setActivationPolicy:(NSApplicationActivationPolicy)policy;
 @property (nonatomic) NSApplicationPresentationOptions presentationOptions;

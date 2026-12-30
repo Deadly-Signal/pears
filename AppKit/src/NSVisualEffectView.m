@@ -174,13 +174,14 @@
 }
 
 - (BOOL)appearsDarker { return _appearsDarker; }
+- (BOOL)_needsDarkening { return _appearsDarker; }
 - (void)setAppearsDarker:(BOOL)value
 {
     value = value != NO;
     if (_appearsDarker == value)
         return;
     _appearsDarker = value;
-    // TODO: Apply the darkening choice to the effective material recipe.
+    [self didChangeValueForKey:@"effectiveWithinWindowBackdropGroupName"];
     [self setNeedsDisplay:YES];
 }
 

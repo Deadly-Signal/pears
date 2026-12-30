@@ -1518,3 +1518,25 @@
 - [x] Add NSPageController delegate-driven represented-object frames
 - [x] Re-check strict compile, host tests, and smoke build for the controls batch
 - [x] Update AppKit source LOC to 47,602
+- [x] Add NSGlassEffectView blend-group membership registry via weak tables
+- [x] Add NSView effective-appearance invalidation on key-state changes
+- [x] Add NSVisualEffectView appearsDarker state with effective-group notification
+- [x] Add NSText editable/selectable invalidation and safe replacement validation
+- [x] Add NSTableRowView amortized overflow-checked column storage
+- [x] Add NSStatusBar orientation-aware status-item geometry
+- [x] Add NSAlert button-identity response hardening
+- [x] Add NSTabView insertion index validation
+- [x] Add NSPageLayout Tahoe convertOldFactor:newFactor: behavior
+- [x] Add NSBackgroundExtensionView observation-token lifecycle hardening
+- [x] Add NSCell image/representedObject accessors and setState: clamping
+- [x] Add NSBrowserCell hitTestForEvent: region classification
+- [x] Add NSGlassEffectContainerView hierarchy-cycle rejection and member inheritance
+- [x] Add NSWorkspace runningApplications property with synchronized fallback
+- [x] Add NSHelpManager registered help-book snapshot accessors
+- [x] Add NSPopover transient-behavior registration state
+- [x] Add NSToolbar delegate allow-list insertion validation
+- [x] Add NSApplication terminate: with replyToApplicationShouldTerminate:
+- [x] Add NSStackView viewsInGravity: snapshot hardening
+- [x] Add NSClipView constrainBoundsRect clamping math
+- [x] Re-check strict compile, host tests, and smoke build for the 20-slice batch
+- [x] Update AppKit source LOC to 48,083

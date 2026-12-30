@@ -61,10 +61,14 @@ int main(void)
     two.view = twoView;
     [tabs addTabViewItem:one];
     [tabs insertTabViewItem:two atIndex:0];
+    NSTabViewItem *outOfRange = [[NSTabViewItem alloc] initWithIdentifier:@"out-of-range"];
+    [tabs insertTabViewItem:outOfRange atIndex:-1];
+    [tabs insertTabViewItem:outOfRange atIndex:3];
     if (tabs.numberOfTabViewItems != 2 || tabs.selectedTabViewItem != one ||
         [tabs tabViewItemAtIndex:0] != two ||
         [tabs indexOfTabViewItemWithIdentifier:@"one"] != 1 ||
-        delegate.itemCountChanges != 2 || one.tabView != tabs || two.tabView != tabs)
+        delegate.itemCountChanges != 2 || one.tabView != tabs || two.tabView != tabs ||
+        outOfRange.tabView != nil)
         return 1;
     NSRect plainContentRect = tabs.contentRect;
     if (plainContentRect.size.width < 0 || plainContentRect.size.height < 0 ||

@@ -1042,9 +1042,15 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
 
 - (void)viewDidChangeEffectiveAppearance
 {
+    // Invalidate the cached result before notifying clients: descendants may
+    // immediately ask for effectiveAppearance from their callback.
+    _cachedEffectiveAppearanceIsValid = 0;
+    _hasCachedEffectiveContentStyle = 0;
+    _needsUpdateVibrancy = 1;
     for (NSView *child in [self.subviews copy])
         [child viewDidChangeEffectiveAppearance];
     [self setNeedsDisplay:YES];
+    [self setNeedsLayout:YES];
 }
 
 - (void)viewDidHide
@@ -1093,7 +1099,12 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
 
 - (void)_windowChangedKeyState
 {
-    // TODO: Refresh appearance-dependent state from the window key state.
+    // A key-state transition can change effective appearance and vibrancy
+    // throughout the subtree. Keep traversal robust to callbacks mutating it.
+    _cachedEffectiveAppearanceIsValid = 0;
+    _hasCachedEffectiveContentStyle = 0;
+    _needsUpdateVibrancy = 1;
+    [self viewDidChangeEffectiveAppearance];
 }
 
 - (void)_viewDidChangeEffectiveCornerRadii

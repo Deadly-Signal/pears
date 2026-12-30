@@ -8,6 +8,7 @@
 #import <CoreServices/LaunchServices.h>
 #import <CoreFoundation/CoreFoundation.h>
 #import <objc/message.h>
+#import <objc/runtime.h>
 #import <dlfcn.h>
 #import <string.h>
 
@@ -21,6 +22,7 @@ typedef void (*PearsLSOpenURLWithCompletionHandlerFn)(CFURLRef url,
 typedef NSURL *(*PearsGetURLToFinderReplacementFn)(void);
 
 static NSWorkspace *NSSharedWorkspace;
+static char NSWorkspaceRunningApplicationsKey;
 
 static NSURL *NSWorkspaceValidatedURL(id url)
 {
@@ -109,6 +111,20 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
 - (NSImage *)_defaultDocumentIcon { return nil; }
 - (NSRunningApplication *)frontmostApplication { return nil; }
 - (NSRunningApplication *)menuBarOwningApplication { return nil; }
+
+- (NSArray<NSRunningApplication *> *)runningApplications
+{
+    @synchronized (self) {
+        NSArray<NSRunningApplication *> *applications =
+            objc_getAssociatedObject(self, &NSWorkspaceRunningApplicationsKey);
+        if (applications == nil) {
+            applications = @[];
+            objc_setAssociatedObject(self, &NSWorkspaceRunningApplicationsKey,
+                applications, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        return applications;
+    }
+}
 
 - (BOOL)openURL:(NSURL *)url
 {

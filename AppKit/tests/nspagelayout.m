@@ -50,6 +50,17 @@ int main(void)
     assert(layout.accessoryControllers.count == 0);
     assert([layout runModal] == 0);
 
+    float oldFactor = 0.0f;
+    float newFactor = 0.0f;
+    [layout convertOldFactor:&oldFactor newFactor:&newFactor];
+    assert(oldFactor == 1.0f);
+    assert(newFactor == 1.0f);
+    [layout convertOldFactor:NULL newFactor:&newFactor];
+    assert(newFactor == 1.0f);
+    [layout convertOldFactor:&oldFactor newFactor:NULL];
+    assert(oldFactor == 1.0f);
+    [layout convertOldFactor:NULL newFactor:NULL];
+
     NSObject *printInfo = [[NSObject alloc] init];
     assert([layout runModalUsingPrintInfo:(id)printInfo] == 0);
     assert(layout.printInfo == (id)printInfo);

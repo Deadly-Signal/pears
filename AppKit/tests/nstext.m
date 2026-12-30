@@ -102,7 +102,15 @@ int main(void)
     [text selectAll:nil];
     if (!NSEqualRanges(text.selectedRange, NSMakeRange(2, 1)))
         return 8;
+    text.selectable = NO;
+    if (!NSEqualRanges(text.selectedRange, NSMakeRange(2, 1)))
+        return 26;
     text.selectable = YES;
+    text.editable = NO;
+    text.editable = NO;
+    if (text.isEditable)
+        return 28;
+    text.editable = YES;
     [text replaceCharactersInRange:NSMakeRange(1, 3) withString:@"i"];
     if (![text.string isEqualToString:@"hio"] ||
         ![text.attributedString.string isEqualToString:@"hio"] ||
@@ -155,7 +163,13 @@ int main(void)
 
     NSUInteger notificationsBeforeInvalidRange = delegate.callbackCount;
     [text replaceCharactersInRange:NSMakeRange(4, 3) withString:@"x"];
+    if (![text.string isEqualToString:@"plain"] ||
+        delegate.callbackCount != notificationsBeforeInvalidRange ||
+        delegate.changeNotificationCount != 1)
+        return 14;
+    [text replaceCharactersInRange:NSMakeRange(0, 1)
+                        withString:(NSString *)(id)[[NSObject alloc] init]];
     return [text.string isEqualToString:@"plain"] &&
         delegate.callbackCount == notificationsBeforeInvalidRange &&
-        delegate.changeNotificationCount == 1 ? 0 : 14;
+        delegate.changeNotificationCount == 1 ? 0 : 27;
 }

@@ -104,6 +104,13 @@ static double PearsBackgroundAvailableSize(double value)
     [self updateEffectsView];
 }
 
+- (void)dealloc
+{
+    // Drop the registered token before superclass teardown so an observation
+    // source cannot continue delivering updates to a partially destroyed view.
+    observationToken.object = nil;
+}
+
 - (NSView *)contentView { return contentView; }
 - (void)setContentView:(NSView *)view
 {
@@ -139,8 +146,11 @@ static double PearsBackgroundAvailableSize(double value)
     (void)object;
     (void)change;
     (void)context;
-    // The observation token drives Tahoe's background-extension updates;
-    // without token semantics, observations are no-ops here.
+    // Notifications may race token replacement or teardown. Ignore stale
+    // callbacks instead of scheduling work for an observation no longer owned.
+    if (observationToken.object == nil)
+        return;
+    [self updateEffectsView];
 }
 
 - (void)layout

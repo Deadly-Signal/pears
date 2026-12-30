@@ -12,6 +12,8 @@
 enum {
     NSPopoverAnimatesFlag = 1u << 0,
     NSPopoverPositioningRectIsBoundsFlag = 1u << 1,
+    NSPopoverRegisteredTransientFlag = 1u << 2,
+    NSPopoverRegisteredSemitransientFlag = 1u << 3,
     NSPopoverShownFlag = 1u << 4,
     NSPopoverClosingFlag = 1u << 6,
     NSPopoverDetachedFlag = 1u << 10
@@ -67,6 +69,41 @@ enum {
     if (value > NSPopoverBehaviorSemitransient || _behavior == (long long)value)
         return;
     _behavior = (long long)value;
+    // Keep the registration state separate from behavior: Tahoe's transient
+    // UI protocol reports registration only after an explicit registration.
+    if (self.isShown) {
+        _flags &= ~(NSPopoverRegisteredTransientFlag |
+                    NSPopoverRegisteredSemitransientFlag);
+        if (value == NSPopoverBehaviorTransient)
+            _flags |= NSPopoverRegisteredTransientFlag;
+        else if (value == NSPopoverBehaviorSemitransient)
+            _flags |= NSPopoverRegisteredSemitransientFlag;
+    }
+}
+
+- (long long)_registeredTransientBehavior
+{
+    if ((_flags & NSPopoverRegisteredTransientFlag) != 0)
+        return NSPopoverBehaviorTransient;
+    if ((_flags & NSPopoverRegisteredSemitransientFlag) != 0)
+        return NSPopoverBehaviorSemitransient;
+    return NSPopoverBehaviorApplicationDefined;
+}
+
+- (void)_setRegisteredTransientBehavior:(long long)value
+{
+    _flags &= ~(NSPopoverRegisteredTransientFlag |
+                NSPopoverRegisteredSemitransientFlag);
+    if (value == NSPopoverBehaviorTransient)
+        _flags |= NSPopoverRegisteredTransientFlag;
+    else if (value == NSPopoverBehaviorSemitransient)
+        _flags |= NSPopoverRegisteredSemitransientFlag;
+}
+
+- (long long)_transientBehavior
+{
+    return self.isShown ? [self _registeredTransientBehavior]
+                        : NSPopoverBehaviorApplicationDefined;
 }
 - (NSAppearance *)appearance { return _appearance; }
 - (void)setAppearance:(NSAppearance *)appearance
@@ -191,6 +228,7 @@ enum {
     // Publish the shown state before notifying the delegate. A delegate may
     // synchronously request another presentation from popoverWillShow:.
     _flags |= NSPopoverShownFlag;
+    [self _setRegisteredTransientBehavior:_behavior];
     if ([delegate respondsToSelector:@selector(popoverWillShow:)])
         [delegate popoverWillShow:self];
     // The will-show callback is allowed to close the popover. Do not report a
@@ -217,6 +255,7 @@ enum {
     if ([delegate respondsToSelector:@selector(popoverWillClose:)])
         [delegate popoverWillClose:self];
     _flags &= ~(NSPopoverShownFlag | NSPopoverDetachedFlag);
+    [self _setRegisteredTransientBehavior:NSPopoverBehaviorApplicationDefined];
     _positioningView = nil;
     _positioningWindow = nil;
     _positioningRect = NSZeroRect;

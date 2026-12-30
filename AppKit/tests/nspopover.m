@@ -5,6 +5,11 @@
 #import <AppKit/NSViewController.h>
 #import <AppKit/NSWindow.h>
 
+@interface NSPopover (TransientBehaviorFixture)
+- (long long)_registeredTransientBehavior;
+- (long long)_transientBehavior;
+@end
+
 @interface PopoverDelegateFixture : NSObject <NSPopoverDelegate>
 @property (nonatomic) BOOL permitsClose;
 @property (nonatomic) unsigned int willShowCount;
@@ -156,6 +161,14 @@ int main(void)
         delegate.willCloseCount != 1 || delegate.didCloseCount != 1)
         return 1;
     [popover showRelativeToRect:rect ofView:anchor preferredEdge:2];
+    if ([popover _registeredTransientBehavior] != NSPopoverBehaviorTransient ||
+        [popover _transientBehavior] != NSPopoverBehaviorTransient)
+        return 1;
+    popover.behavior = NSPopoverBehaviorSemitransient;
+    if ([popover _registeredTransientBehavior] != NSPopoverBehaviorSemitransient ||
+        [popover _transientBehavior] != NSPopoverBehaviorSemitransient)
+        return 1;
+    popover.behavior = NSPopoverBehaviorTransient;
     [popover showRelativeToRect:NSMakeRect(5, 6, 7, 8)
                           ofView:anchor
                    preferredEdge:3];
@@ -186,6 +199,10 @@ int main(void)
     [popover close];
     if (popover.isShown || delegate.shouldCloseCount != 3 ||
         delegate.willCloseCount != 2 || delegate.didCloseCount != 2)
+        return 1;
+    if ([popover _registeredTransientBehavior] !=
+            NSPopoverBehaviorApplicationDefined ||
+        [popover _transientBehavior] != NSPopoverBehaviorApplicationDefined)
         return 1;
 
     NSPopover *reentrantPopover = [[NSPopover alloc] init];

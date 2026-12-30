@@ -45,6 +45,9 @@ int main(void)
         [first openFile:(NSString *)(id)@42] ||
         first.frontmostApplication != nil ||
         first.menuBarOwningApplication != nil ||
+        first.runningApplications == nil ||
+        first.runningApplications != [first runningApplications] ||
+        first.runningApplications.count != 0 ||
          [first URLsForApplicationsToOpenURL:nil].count != 0 ||
          [first URLForApplicationToOpenURL:nil] != nil ||
          [first URLForApplicationToOpenURL:

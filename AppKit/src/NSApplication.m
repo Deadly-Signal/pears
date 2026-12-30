@@ -27,6 +27,7 @@ static char PearsApplicationModalSessionsKey;
 static char PearsApplicationActivationPolicyKey;
 static char PearsApplicationPresentationOptionsKey;
 static char PearsApplicationOrderedWindowsKey;
+static char PearsApplicationTerminationPendingKey;
 
 static BOOL PearsPresentationOptionsAreValid(NSApplicationPresentationOptions options)
 {
@@ -509,6 +510,63 @@ static NSInteger PearsModalSessionResponse(NSApplication *application,
 - (BOOL)isRunning
 {
     @synchronized (self) { return _running; }
+}
+- (void)terminate:(id)sender
+{
+    (void)sender;
+    id delegate;
+    @synchronized (self) {
+        if (_appFlags._inTerminate || _appFlags._waitingForTerminationReply)
+            return;
+        _appFlags._inTerminate = YES;
+        objc_setAssociatedObject(self, &PearsApplicationTerminationPendingKey,
+                                 @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        delegate = _delegate;
+    }
+
+    SEL shouldTerminate = @selector(applicationShouldTerminate:);
+    if (![delegate respondsToSelector:shouldTerminate]) {
+        [self replyToApplicationShouldTerminate:YES];
+        return;
+    }
+
+    NSInteger (*invoke)(id, SEL, id) = (NSInteger (*)(id, SEL, id))objc_msgSend;
+    NSInteger response = invoke(delegate, shouldTerminate, self);
+    if (response == 1) {
+        [self replyToApplicationShouldTerminate:YES];
+    } else if (response == 0) {
+        [self replyToApplicationShouldTerminate:NO];
+    } else if (response == 2) {
+        @synchronized (self) {
+            _appFlags._waitingForTerminationReply = YES;
+        }
+    } else {
+        [self replyToApplicationShouldTerminate:NO];
+    }
+    // TODO: Publish termination notifications and close application windows before stopping.
+}
+- (void)replyToApplicationShouldTerminate:(BOOL)shouldTerminate
+{
+    @synchronized (self) {
+        NSNumber *pending = objc_getAssociatedObject(
+            self, &PearsApplicationTerminationPendingKey);
+        if (!_appFlags._inTerminate || pending == nil)
+            return;
+        objc_setAssociatedObject(self, &PearsApplicationTerminationPendingKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        _appFlags._waitingForTerminationReply = NO;
+        _appFlags._inTerminate = NO;
+        if (shouldTerminate)
+            _running = NO;
+    }
+    if (shouldTerminate) {
+        NSCondition *condition = PearsApplicationEventCondition(self, NO);
+        if (condition != nil) {
+            [condition lock];
+            [condition broadcast];
+            [condition unlock];
+        }
+    }
 }
 - (NSEvent *)nextEventMatchingMask:(NSEventMask)mask untilDate:(NSDate *)expiration
                             inMode:(NSString *)mode dequeue:(BOOL)dequeue

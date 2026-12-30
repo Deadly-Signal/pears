@@ -76,6 +76,22 @@ int main(void)
     if (row.numberOfColumns != 1 || replacementColumn.superview != nil)
         return 12;
     [row setNumberOfColumns:0];
+    for (long long column = 0; column < 257; column++) {
+        [row setNumberOfColumns:column + 1];
+        [row setView:(column == 256 ? secondColumn : nil)
+            atColumn:column];
+    }
+    if (row.numberOfColumns != 257 ||
+        [row viewAtColumn:256] != secondColumn ||
+        [row viewAtColumn:257] != nil)
+        return 15;
+    [row setNumberOfColumns:9];
+    if (row.numberOfColumns != 9 || [row viewAtColumn:8] != nil)
+        return 16;
+    [row setNumberOfColumns:257];
+    if (row.numberOfColumns != 257 || [row viewAtColumn:256] != nil)
+        return 17;
+    [row setNumberOfColumns:0];
     [row drawRect:row.bounds];
     row.selectionAlpha = 0.25;
     [row drawSelectionInRect:NSMakeRect(0, 0, 12, 28)];

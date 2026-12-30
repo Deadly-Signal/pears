@@ -4,6 +4,11 @@
 #import <AppKit/NSGraphics.h>
 #import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
+#import <AppKit/NSEvent.h>
+
+@protocol PearsBrowserPointConversion
+- (NSPoint)convertPoint:(NSPoint)point fromView:(id)view;
+@end
 
 static char PearsBrowserAlternateImageKey;
 static char PearsBrowserLeafKey;
@@ -318,5 +323,50 @@ static char PearsBrowserHighlightedBranchImageKey;
     return reserved;
 }
 
-// TODO: Match Tahoe's view-specific golden metrics and hitTestForEvent: behavior.
+- (NSUInteger)hitTestForEvent:(NSEvent *)event
+                       inRect:(struct CGRect)rect
+                       ofView:(id)view
+{
+    if (event == nil) {
+        return 0;
+    }
+
+    NSPoint point = event.locationInWindow;
+    if (view != nil &&
+        [(id)view respondsToSelector:@selector(convertPoint:fromView:)]) {
+        point = [(id<PearsBrowserPointConversion>)view convertPoint:point
+                                                            fromView:nil];
+    }
+    if (!NSMouseInRect(point, rect, NO)) {
+        return 0;
+    }
+
+    // Tahoe combines NSCell's content-hit bit (1) with the matrix tracking
+    // bit (4), when the owning view is an NSMatrix.
+    NSUInteger result = 1;
+    Class matrixClass = NSClassFromString(@"NSMatrix");
+    if (matrixClass != Nil && view != nil && [view isKindOfClass:matrixClass]) {
+        result |= 4;
+    }
+
+    struct CGRect branchRect = [self _branchImageReservedRectForBounds:rect
+                                                                 inView:view];
+    if (NSMouseInRect(point, branchRect, NO)) {
+        return result;
+    }
+
+    struct CGRect imageRect = [self _imageReservedRectForBounds:rect];
+    if (NSMouseInRect(point, imageRect, NO)) {
+        return result;
+    }
+
+    struct CGRect titleRect = [self _titleReservedRectForBounds:rect];
+    if (!NSMouseInRect(point, titleRect, NO)) {
+        return 0;
+    }
+
+    // Text-cell hits use the same content bit; editable/selectable refinements
+    // are supplied by NSCell's normal event path.
+    return result;
+}
 @end

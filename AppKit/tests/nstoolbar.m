@@ -2,15 +2,22 @@
 // Focused NSToolbar insertion ownership and delegate-reentrancy checks.
 #import <AppKit/NSToolbar.h>
 #import <Foundation/NSArray.h>
+#import <Foundation/NSNumber.h>
 
 @interface ToolbarInsertionFixtureDelegate : NSObject <NSToolbarDelegate>
 @property (nonatomic, weak) NSToolbar *toolbar;
 @property (nonatomic, strong) NSToolbarItem *sharedItem;
 @property (nonatomic) BOOL insertingRecursively;
 @property (nonatomic) NSUInteger factoryCalls;
+@property (nonatomic, copy) NSArray *allowedIdentifiers;
 @end
 
 @implementation ToolbarInsertionFixtureDelegate
+- (NSArray *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar
+{
+    (void)toolbar;
+    return self.allowedIdentifiers;
+}
 - (BOOL)toolbar:(NSToolbar *)toolbar itemIdentifier:(NSString *)identifier
     canBeInsertedAtIndex:(NSInteger)index
 {
@@ -44,6 +51,7 @@ int main(void)
     ToolbarInsertionFixtureDelegate *delegate =
         [[ToolbarInsertionFixtureDelegate alloc] init];
     delegate.sharedItem = ownedItem;
+    delegate.allowedIdentifiers = @[@"foreign", @"outer"];
     toolbar.delegate = delegate;
     [toolbar insertItemWithItemIdentifier:@"foreign" atIndex:0];
     if (toolbar.items.count != 0 || ownedItem.toolbar != owner ||
@@ -57,5 +65,15 @@ int main(void)
         return 2;
 
     [toolbar insertItemWithItemIdentifier:@"outer" atIndex:0];
-    return toolbar.items.count == 1 ? 0 : 3;
+    if (toolbar.items.count != 1)
+        return 3;
+
+    [toolbar insertItemWithItemIdentifier:@"not-allowed" atIndex:1];
+    if (toolbar.items.count != 1)
+        return 4;
+    delegate.allowedIdentifiers = @[@"outer", @"outer-2", @42];
+    [toolbar insertItemWithItemIdentifier:@"outer-2" atIndex:1];
+    if (toolbar.items.count != 1)
+        return 5;
+    return 0;
 }

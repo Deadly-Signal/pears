@@ -50,6 +50,15 @@ static char PearsStatusBarWindowKey;
 - (BOOL)isVertical { return NO; }
 - (double)thickness { return 24.0; }
 
+- (NSRect)pearsItemFrameAtOffset:(double)offset
+                           width:(double)width
+                          height:(double)height
+{
+    return self.isVertical
+        ? NSMakeRect(0.0, offset, height, width)
+        : NSMakeRect(offset, 0.0, width, height);
+}
+
 - (NSArray *)_statusItems
 {
     // Return a point-in-time view: callers may retain or enumerate this array
@@ -133,15 +142,18 @@ static char PearsStatusBarWindowKey;
     NSView *root = window.contentView;
     if (root == nil)
         return;
-    double right = NSWidth(root.bounds);
+    double remaining = self.isVertical ? NSHeight(root.bounds) : NSWidth(root.bounds);
+    double crossAxis = self.isVertical ? NSWidth(root.bounds) : NSHeight(root.bounds);
     for (NSStatusItem *item in (NSArray *)_items) {
         NSStatusBarButton *button = item.button;
         if (button == nil || !item.isVisible)
             continue;
-        double width = fmin([self pearsWidthForItem:item], right);
-        right -= width;
-        button.hidden = width <= 0.0;
-        [button setFrame:NSMakeRect(right, 0.0, width, NSHeight(root.bounds))];
+        double itemLength = fmin([self pearsWidthForItem:item], remaining);
+        remaining -= itemLength;
+        button.hidden = itemLength <= 0.0 || crossAxis <= 0.0;
+        [button setFrame:[self pearsItemFrameAtOffset:remaining
+                                                width:itemLength
+                                               height:crossAxis]];
     }
 }
 
