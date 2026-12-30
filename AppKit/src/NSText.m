@@ -218,6 +218,20 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
         [state removeObjectForKey:NSTextFontKey];
     [self setNeedsDisplay:YES];
 }
+- (void)setFont:(NSFont *)font range:(NSRange)range
+{
+    NSUInteger length = self.attributedString.length;
+    if (range.location > length || range.length > length - range.location ||
+        range.length == 0)
+        return;
+    NSMutableAttributedString *updated = [self.attributedString mutableCopy];
+    if (font != nil)
+        [updated addAttribute:@"NSFont" value:font range:range];
+    else
+        [updated removeAttribute:@"NSFont" range:range];
+    ((NSMutableDictionary *)_ivars)[NSTextAttributedStringKey] = updated;
+    [self setNeedsDisplay:YES];
+}
 - (NSColor *)textColor { return ((NSMutableDictionary *)_ivars)[NSTextTextColorKey]; }
 - (void)setTextColor:(NSColor *)color
 {
@@ -228,6 +242,20 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
         ((NSMutableDictionary *)_ivars)[NSTextTextColorKey] = [color copy];
     else
         [(NSMutableDictionary *)_ivars removeObjectForKey:NSTextTextColorKey];
+    [self setNeedsDisplay:YES];
+}
+- (void)setTextColor:(NSColor *)color range:(NSRange)range
+{
+    NSUInteger length = self.attributedString.length;
+    if (range.location > length || range.length > length - range.location ||
+        range.length == 0)
+        return;
+    NSMutableAttributedString *updated = [self.attributedString mutableCopy];
+    if (color != nil)
+        [updated addAttribute:@"NSColor" value:color range:range];
+    else
+        [updated removeAttribute:@"NSColor" range:range];
+    ((NSMutableDictionary *)_ivars)[NSTextAttributedStringKey] = updated;
     [self setNeedsDisplay:YES];
 }
 

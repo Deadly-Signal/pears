@@ -38,6 +38,13 @@ enum {
         return;
     _positioningView = view;
     _positioningWindow = view.window;
+    if (view != nil) {
+        _positioningRect = view.bounds;
+        _flags |= NSPopoverPositioningRectIsBoundsFlag;
+    } else {
+        _positioningRect = NSZeroRect;
+        _flags &= ~NSPopoverPositioningRectIsBoundsFlag;
+    }
 }
 - (NSWindow *)positioningWindow { return _positioningWindow; }
 - (void)setPositioningWindow:(NSWindow *)window { _positioningWindow = window; }
@@ -94,9 +101,21 @@ enum {
     if (contentView != nil)
         [contentView setFrameSize:value];
 }
-- (NSRect)positioningRect { return _positioningRect; }
+- (NSRect)positioningRect
+{
+    // Bounds-relative anchors follow resizing and scrolling without adding
+    // state to the Tahoe-compatible ivar layout.
+    if ((_flags & NSPopoverPositioningRectIsBoundsFlag) != 0 &&
+        _positioningView != nil)
+        return _positioningView.bounds;
+    return _positioningRect;
+}
 - (void)setPositioningRect:(NSRect)value
 {
+    if (!isfinite(value.origin.x) || !isfinite(value.origin.y) ||
+        !isfinite(value.size.width) || !isfinite(value.size.height) ||
+        value.size.width < 0.0 || value.size.height < 0.0)
+        return;
     NSView *view = _positioningView;
     BOOL tracksViewBounds = view != nil && NSEqualRects(value, view.bounds);
     _positioningRect = value;
@@ -143,8 +162,12 @@ enum {
         return;
 
     BOOL wasShown = self.isShown;
+    BOOL tracksViewBounds = NSEqualRects(rect, view.bounds);
     _positioningRect = rect;
-    _flags &= ~NSPopoverPositioningRectIsBoundsFlag;
+    if (tracksViewBounds)
+        _flags |= NSPopoverPositioningRectIsBoundsFlag;
+    else
+        _flags &= ~NSPopoverPositioningRectIsBoundsFlag;
     _positioningView = view;
     _positioningWindow = view.window;
     _preferredEdge = edge;

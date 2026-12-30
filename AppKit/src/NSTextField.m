@@ -198,8 +198,19 @@ FIELD_BOOL_PROPERTY(Bordered, "bordered", YES)
 }
 - (long long)textAlignment { return [PearsTextFieldProperties(self, NO)[@"textAlignment"] longLongValue]; }
 - (void)setTextAlignment:(long long)value { PearsTextFieldProperties(self, YES)[@"textAlignment"] = @(value); [self setNeedsDisplay:YES]; }
-- (unsigned long long)lineBreakStrategy { return [PearsTextFieldProperties(self, NO)[@"lineBreakStrategy"] unsignedLongLongValue]; }
-- (void)setLineBreakStrategy:(unsigned long long)value { PearsTextFieldProperties(self, YES)[@"lineBreakStrategy"] = @(value); [self setNeedsDisplay:YES]; }
+- (unsigned long long)lineBreakStrategy
+{
+    return [PearsTextFieldProperties(self, NO)[@"lineBreakStrategy"] unsignedLongLongValue];
+}
+- (void)setLineBreakStrategy:(unsigned long long)value
+{
+    if (self.lineBreakStrategy == value)
+        return;
+
+    PearsTextFieldProperties(self, YES)[@"lineBreakStrategy"] = @(value);
+    [self setNeedsDisplay:YES];
+    [self invalidateIntrinsicContentSize];
+}
 - (unsigned long long)bezelStyle
 {
     id value = PearsTextFieldProperties(self, NO)[@"bezelStyle"];
@@ -349,11 +360,37 @@ FIELD_BOOL_PROPERTY(Bordered, "bordered", YES)
     // Unknown values retain regular metrics rather than narrowing the layout.
     double fontSize = self.controlSize == 1 ? 11.0 :
         self.controlSize == 2 ? 9.0 : self.controlSize == 3 ? 15.0 : 13.0;
-    // TODO: Match bezel-specific visual metrics; bezelStyle is preserved and
-    // invalidates layout, but this renderer currently uses a generic inset.
-    double inset = (self.isBordered || self.isBezeled) ? 5.0 : 2.0;
-    double left = bounds.origin.x + inset;
-    double right = NSMaxX(bounds) - inset;
+    double horizontalInset = 2.0;
+    double verticalInset = 0.0;
+    if (self.isBordered || self.isBezeled) {
+        // The legacy square and toolbar styles reserve less horizontal room
+        // than rounded, recessed, and textured fields. Unknown styles use the
+        // conservative standard-field inset rather than clipping text.
+        switch (self.bezelStyle) {
+            case 2: // NSRegularSquareBezelStyle
+            case 3: // NSThickSquareBezelStyle
+            case 4: // NSThickerSquareBezelStyle
+            case 6: // NSShadowlessSquareBezelStyle
+            case 10: // NSSmallSquareBezelStyle
+                horizontalInset = 4.0;
+                verticalInset = 2.0;
+                break;
+            case 11: // NSTexturedRoundedBezelStyle / toolbar field
+                horizontalInset = 3.0;
+                verticalInset = 2.0;
+                break;
+            case 15: // NSInlineBezelStyle
+                horizontalInset = 2.0;
+                verticalInset = 1.0;
+                break;
+            default:
+                horizontalInset = 5.0;
+                verticalInset = 3.0;
+                break;
+        }
+    }
+    double left = bounds.origin.x + horizontalInset;
+    double right = NSMaxX(bounds) - horizontalInset;
     double availableWidth = fmax(0.0, right - left);
     long long alignment = self.textAlignment;
     NSRange selected = placeholder ? NSMakeRange(0, 0) :
@@ -397,7 +434,7 @@ FIELD_BOOL_PROPERTY(Bordered, "bordered", YES)
     }
     double lineHeight = 16.0;
     double visibleEstimate = ceil(
-        fmax(0.0, bounds.size.height - inset * 2.0) / lineHeight) + 1.0;
+        fmax(0.0, bounds.size.height - verticalInset * 2.0) / lineHeight) + 1.0;
     NSUInteger textLineLimit = MAX((NSUInteger)1, attributed.length);
     NSUInteger visibleLimit = !isfinite(visibleEstimate) ||
         visibleEstimate >= (double)textLineLimit ? textLineLimit :
@@ -470,7 +507,9 @@ FIELD_BOOL_PROPERTY(Bordered, "bordered", YES)
     CGContextSaveGState(context);
     CGContextClipToRect(context, CGRectMake(left, bounds.origin.y,
                                             availableWidth, bounds.size.height));
-    // TODO: map lineBreakStrategy to the corresponding CoreText typesetter options.
+    // TODO: Map the full AppKit line-break strategy bit set to equivalent
+    // CoreText paragraph behavior; CoreText does not expose a direct strategy
+    // option in the SDK headers used by this build.
     BOOL caretDrawn = NO;
     for (NSUInteger index = 0; index < lineCount; index++) {
         CTLineRef line = lines[index];

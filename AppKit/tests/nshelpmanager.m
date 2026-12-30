@@ -64,14 +64,27 @@ int main(void)
     if (![[manager contextHelpForObject:object]
             isEqualToString:@"A short help description."])
         return 3;
+    [manager setHelpAnchor:@"intro" inBook:@"ExampleHelp" forObject:object];
+    if (![[manager helpAnchorForObject:object] isEqualToString:@"intro"] ||
+        ![[manager helpBookForObject:object] isEqualToString:@"ExampleHelp"])
+        return 13;
+    [manager setHelpAnchor:@"details" inBook:nil forObject:object];
+    if (![[manager helpAnchorForObject:object] isEqualToString:@"details"] ||
+        [manager helpBookForObject:object] != nil)
+        return 14;
+    [manager setHelpAnchor:@"" inBook:@"ExampleHelp" forObject:object];
+    if (![[manager helpAnchorForObject:object] isEqualToString:@"details"])
+        return 15;
     [manager setContextHelp:nil forObject:object];
     if ([manager contextHelpForObject:object] != nil)
         return 4;
 
+    [manager setHelpAnchor:@"stale" inBook:@"ExampleHelp" forObject:object];
     [manager setContextHelp:@"Temporary help." forObject:object];
     [manager removeContextHelpForObject:object];
     if ([manager contextHelpForObject:object] != nil ||
-        [manager contextHelpForObject:nil] != nil)
+        [manager contextHelpForObject:nil] != nil ||
+        [manager helpAnchorForObject:object] != nil)
         return 5;
     [manager setContextHelp:@"Ignored." forObject:nil];
     [manager removeContextHelpForObject:nil];

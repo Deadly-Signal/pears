@@ -182,13 +182,13 @@ static char PearsStatusBarWindowKey;
     for (NSUInteger index = 0; index < items.count; index++) {
         if (items[index] != item)
             continue;
-        // Detach and unbind before dropping the bar's strong ownership. A
-        // retained item can then outlive this call without pointing at a
-        // window or bar that no longer owns it.
+        // Remove ownership first so callbacks caused by view detachment cannot
+        // observe or remove this item a second time. The method argument keeps
+        // the item alive until it is fully unbound.
+        [items removeObjectAtIndex:index];
         NSStatusBarButton *button = item.button;
         [button removeFromSuperview];
         [item pearsBindStatusBar:nil window:nil button:nil];
-        [items removeObjectAtIndex:index];
         [self pearsLayoutItems];
         return;
     }

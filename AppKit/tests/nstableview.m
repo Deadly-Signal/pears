@@ -136,6 +136,8 @@ int main(void)
         [table rowsInRect:NSMakeRect(0.0, 200.0, 240.0, 10.0)].length != 0 ||
         [table rowAtPoint:NSMakePoint(1.0, 24.0)] != 1 ||
         [table rowAtPoint:NSMakePoint(1.0, 22.5)] != -1 ||
+        [table rowAtPoint:NSMakePoint(1.0, 55.0)] != -1 ||
+        [table rowsInRect:NSMakeRect(0.0, 24.0, 20.0, 40.0)].length != 2 ||
         [table columnAtPoint:NSMakePoint(firstColumn.size.width / 2.0, 1.0)] != 0 ||
         [table columnAtPoint:NSMakePoint(firstColumn.size.width + 1.0, 1.0)] != -1 ||
         !NSEqualRects([table rectOfRow:4], NSZeroRect) ||
@@ -147,6 +149,9 @@ int main(void)
         return 9;
     table.gridStyleMask = 0x2f;
     table.intercellSpacing = NSMakeSize(8.5, 4.25);
+    if ([table rectOfRow:1].origin.y != 26.25 ||
+        [table rowAtPoint:NSMakePoint(1.0, 26.25)] != 1)
+        return 18;
     table.usesAlternatingRowBackgroundColors = YES;
     if (table.gridStyleMask != 0x0f ||
         !NSEqualSizes(table.intercellSpacing, NSMakeSize(8.5, 4.25)) ||
@@ -155,6 +160,9 @@ int main(void)
     table.intercellSpacing = NSMakeSize(-1.0, INFINITY);
     if (!NSEqualSizes(table.intercellSpacing, NSZeroSize))
         return 11;
+    if ([table rectOfRow:1].origin.y != 22.0 ||
+        [table rowAtPoint:NSMakePoint(1.0, 22.0)] != 1)
+        return 19;
     table.usesAlternatingRowBackgroundColors = NO;
     if (table.usesAlternatingRowBackgroundColors)
         return 12;

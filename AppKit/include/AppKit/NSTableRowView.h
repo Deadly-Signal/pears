@@ -73,6 +73,8 @@
 - (instancetype)initWithFrame:(NSRect)frame;
 - (void)layout;
 - (void)prepareForReuse;
+- (long long)groupRowStyle2;
+- (void)setGroupRowStyle2:(long long)style;
 - (void)setView:(NSView *)view atColumn:(long long)column;
 - (NSView *)viewAtColumn:(long long)column;
 - (void)insertColumnAtIndex:(long long)column;

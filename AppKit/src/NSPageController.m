@@ -9,6 +9,15 @@
 
 static const NSUInteger NSPageControllerMaximumCachedControllersPerIdentifier = 4;
 
+static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
+    NSUInteger objectCount)
+{
+    // Compare against the final valid slot without incrementing a signed
+    // index; selectedIndex + 1 can overflow for hostile/stale UI state.
+    return selectedIndex >= 0 && objectCount > 0 &&
+        (unsigned long long)selectedIndex < (unsigned long long)objectCount - 1;
+}
+
 @protocol PearsUserInterfaceActionItem
 - (SEL)action;
 @end
@@ -250,8 +259,8 @@ static const NSUInteger NSPageControllerMaximumCachedControllersPerIdentifier = 
 - (void)navigateForward:(id)sender
 {
     (void)sender;
-    if (_selectedIndex >= 0 &&
-        (unsigned long long)(_selectedIndex + 1) < _arrangedObjects.count)
+    if (NSPageControllerHasForwardObject(_selectedIndex,
+        _arrangedObjects.count))
         self.selectedIndex = _selectedIndex + 1;
 }
 
@@ -292,8 +301,8 @@ static const NSUInteger NSPageControllerMaximumCachedControllersPerIdentifier = 
     if (action == @selector(navigateBack:))
         return _selectedIndex > 0;
     if (action == @selector(navigateForward:))
-        return _selectedIndex >= 0 &&
-            (unsigned long long)(_selectedIndex + 1) < _arrangedObjects.count;
+        return NSPageControllerHasForwardObject(_selectedIndex,
+            _arrangedObjects.count);
     return YES;
 }
 

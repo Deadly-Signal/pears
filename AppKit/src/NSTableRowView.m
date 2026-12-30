@@ -38,6 +38,7 @@
     if (_rowFlags.emphasized == emphasized)
         return;
     _rowFlags.emphasized = emphasized;
+    // Refresh the current fallback renderer when emphasis changes.
     [self setNeedsDisplay:YES];
 }
 - (signed char)isHighlighted { return _rowFlags.highlighted; }
@@ -49,13 +50,22 @@
     _rowFlags.highlighted = highlighted;
     [self setNeedsDisplay:YES];
 }
-- (signed char)isGroupRowStyle { return _rowFlags.groupRowStyle != 0; }
+- (signed char)isGroupRowStyle { return _rowFlags.groupRowStyle; }
 - (void)setGroupRowStyle:(signed char)value
 {
     unsigned int groupRowStyle = (unsigned char)value & 0x3;
     if (_rowFlags.groupRowStyle == groupRowStyle)
         return;
     _rowFlags.groupRowStyle = groupRowStyle;
+    [self setNeedsDisplay:YES];
+}
+- (long long)groupRowStyle2 { return _rowFlags.groupRowStyle; }
+- (void)setGroupRowStyle2:(long long)value
+{
+    unsigned int style = (unsigned long long)value & 0x3;
+    if (_rowFlags.groupRowStyle == style)
+        return;
+    _rowFlags.groupRowStyle = style;
     [self setNeedsDisplay:YES];
 }
 - (signed char)isPreviousRowSelected { return _rowFlags.previousRowSelected; }
@@ -77,7 +87,14 @@
     [self setNeedsDisplay:YES];
 }
 - (signed char)isFloating { return _rowFlags.isFloating; }
-- (void)setFloating:(signed char)value { _rowFlags.isFloating = value != 0; }
+- (void)setFloating:(signed char)value
+{
+    unsigned int floating = value != 0;
+    if (_rowFlags.isFloating == floating)
+        return;
+    _rowFlags.isFloating = floating;
+    [self setNeedsDisplay:YES];
+}
 - (signed char)isTargetForDropOperation
 {
     return _rowFlags.targetForDropOperation;

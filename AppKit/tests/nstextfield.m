@@ -115,6 +115,18 @@ static NSEvent *TextFieldKeyEvent(unsigned short keyCode, NSEventModifierFlags f
 }
 @end
 
+@interface TextFieldLayoutProbe : NSTextField
+@property (nonatomic) NSUInteger intrinsicInvalidationCount;
+@end
+
+@implementation TextFieldLayoutProbe
+- (void)invalidateIntrinsicContentSize
+{
+    self.intrinsicInvalidationCount++;
+    [super invalidateIntrinsicContentSize];
+}
+@end
+
 int main(void)
 {
     NSTextFieldCell *cell = [[NSTextFieldCell alloc] initTextCell:@"cell"];
@@ -161,6 +173,20 @@ int main(void)
     if (field == nil || ![field.stringValue isEqualToString:@"hello"] ||
         ![field.objectValue isEqual:@"hello"])
         return 1;
+
+    TextFieldLayoutProbe *layoutProbe = [[TextFieldLayoutProbe alloc]
+        initWithFrame:NSMakeRect(0, 0, 80, 20)];
+    layoutProbe.lineBreakStrategy = 3;
+    NSUInteger invalidationsAfterStrategyChange =
+        layoutProbe.intrinsicInvalidationCount;
+    layoutProbe.lineBreakStrategy = 3;
+    if (layoutProbe.lineBreakStrategy != 3 ||
+        invalidationsAfterStrategyChange != 1 ||
+        layoutProbe.intrinsicInvalidationCount != invalidationsAfterStrategyChange)
+        return 52;
+    layoutProbe.lineBreakStrategy = 0;
+    if (layoutProbe.intrinsicInvalidationCount != invalidationsAfterStrategyChange + 1)
+        return 53;
 
     field.placeholderString = @"name";
     field.placeholderAttributedString = [[NSAttributedString alloc]

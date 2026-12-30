@@ -70,6 +70,13 @@ int main(void)
     if (plainContentRect.size.width < 0 || plainContentRect.size.height < 0 ||
         tabs.minimumSize.width < 0 || tabs.minimumSize.height < 0)
         return 18;
+    NSSize shortLabelMinimum = tabs.minimumSize;
+    one.label = @"A substantially longer tab label";
+    NSSize longLabelMinimum = tabs.minimumSize;
+    if (longLabelMinimum.width <= shortLabelMinimum.width ||
+        longLabelMinimum.height != shortLabelMinimum.height)
+        return 21;
+    one.label = @"one";
     [tabs selectTabViewItemAtIndex:0];
     if (tabs.selectedTabViewItem != two || twoView.superview != tabs ||
         oneView.superview != nil || delegate.willSelectCalls != 1 ||

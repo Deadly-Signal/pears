@@ -296,6 +296,9 @@ static void distribute_axis(double oldOrigin, double oldLength,
     // The window renderer repaints the full content tree, clearing the old
     // frame before drawing the view at its new geometry.
     [self setNeedsDisplay:YES];
+    // Dependent child corner configurations resolve against this container's
+    // geometry, so a frame change invalidates only opted-in branches.
+    [self _viewDidChangeEffectiveCornerRadii];
 }
 - (void)setFrameOrigin:(NSPoint)origin
 {
@@ -1081,7 +1084,11 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
 
 - (void)_setObservingEffectiveCornerConfiguration:(BOOL)observing
 {
+    if (_isObservingEffectiveCornerConfiguration == observing)
+        return;
     _isObservingEffectiveCornerConfiguration = observing;
+    if (observing)
+        [_superview _viewDidChangeEffectiveCornerRadii];
 }
 
 - (void)_windowChangedKeyState

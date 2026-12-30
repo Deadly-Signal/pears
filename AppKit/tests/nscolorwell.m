@@ -6,6 +6,24 @@
 #import <AppKit/NSImage.h>
 #import <AppKit/NSPasteboard.h>
 #import "../src/NSColorWellPrivate.h"
+#import <objc/runtime.h>
+
+@interface NSColorWellVisualProviderProbe : NSObject
+@property (nonatomic, strong) NSColor *color;
+@property (nonatomic, strong) NSImage *image;
+@property (nonatomic) BOOL active;
+@property (nonatomic) BOOL enabled;
+@property (nonatomic) BOOL bordered;
+@property (nonatomic) signed char showsMixedState;
+@property (nonatomic) signed char supportsAlpha;
+@property (nonatomic) long long style;
+@property (nonatomic) BOOL needsDisplay;
+- (void)setNeedsDisplay:(BOOL)needsDisplay;
+@end
+
+@implementation NSColorWellVisualProviderProbe
+- (void)setNeedsDisplay:(BOOL)needsDisplay { _needsDisplay = needsDisplay; }
+@end
 
 @interface NSColorWellDropPasteboardProbe : NSPasteboard
 @property (nonatomic, copy) NSString *availableType;
@@ -57,6 +75,22 @@ int main(void)
     well.color = color;
     if (well.color != color && well.color.redComponent != color.redComponent)
         return 2;
+    NSColorWellVisualProviderProbe *provider =
+        [[NSColorWellVisualProviderProbe alloc] init];
+    Ivar providerIvar = class_getInstanceVariable([NSColorWell class],
+                                                   "_visualProvider");
+    if (providerIvar == NULL)
+        return 34;
+    object_setIvar(well, providerIvar, provider);
+    [well setNeedsDisplay:YES];
+    if (provider.color.redComponent != color.redComponent ||
+        !provider.enabled || !provider.bordered || provider.active ||
+        !provider.needsDisplay)
+        return 35;
+    [well setNeedsDisplay:NO];
+    if (provider.needsDisplay)
+        return 36;
+    object_setIvar(well, providerIvar, nil);
     well.supportsAlpha = YES;
     well.bordered = NO;
     [well activate:YES];

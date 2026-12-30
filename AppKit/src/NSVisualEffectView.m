@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSVisualEffectView.h>
 #import <AppKit/NSWindow.h>
+#import <AppKit/NSGraphics.h>
 
 @interface NSVisualEffectView (PearsMaterialChangePrivate)
 - (void)didChangeValueForKey:(NSString *)key;
@@ -13,6 +14,15 @@
 - (void)_updateMaterialLayer;
 - (void)viewDidChangeEffectiveAppearance;
 - (void)_windowChangedKeyState;
+- (NSImage *)_generateMaskImageWithCurrentFillColor;
+- (NSImage *)_effectiveMaskImage;
+- (NSColor *)_currentFillColor;
+@end
+
+@interface NSImage (PearsDrawingHandlerPrivate)
++ (instancetype)imageWithSize:(NSSize)size
+                      flipped:(BOOL)flipped
+              drawingHandler:(BOOL (^)(NSRect destinationRect))handler;
 @end
 
 @implementation NSVisualEffectView
@@ -74,6 +84,7 @@
     if (_state == value)
         return;
     _state = value;
+    [self _freeCachedMaskImages];
     [self _updateClearState];
     [self _updateColorFillLayer];
     [self _updateMaterialLayer];
@@ -94,8 +105,61 @@
     if (_maskImage == image)
         return;
     _maskImage = image;
-    // TODO: Regenerate the cached fill mask at the material's effective scale.
+    [self _freeCachedMaskImages];
     [self setNeedsDisplay:YES];
+}
+
+- (void)setFrameSize:(NSSize)size
+{
+    NSSize oldSize = self.frame.size;
+    [super setFrameSize:size];
+    if (oldSize.width != size.width || oldSize.height != size.height) {
+        [self _freeCachedMaskImages];
+        [self setNeedsDisplay:YES];
+    }
+}
+
+- (void)_freeCachedMaskImages
+{
+    _cachedFillMaskImage = nil;
+    // TODO: Invalidate any scale-specific CoreUI-backed raster representations
+    // once this implementation can create and retain them.
+}
+
+- (NSImage *)_generateMaskImageWithCurrentFillColor
+{
+    if (_cachedFillMaskImage != nil)
+        return _cachedFillMaskImage;
+
+    NSSize size = self.bounds.size;
+    if (!(size.width > 0.0) || !(size.height > 0.0))
+        return nil;
+
+    NSColor *fillColor = [self _currentFillColor];
+    if (fillColor == nil)
+        return nil;
+
+    _cachedFillMaskImage = [[NSImage alloc] initWithSize:size];
+    _cachedFillMaskImage.backgroundColor = fillColor;
+    return _cachedFillMaskImage;
+}
+
+- (NSColor *)_currentFillColor
+{
+    // TODO: Resolve the material/state/appearance fill through Tahoe's CoreUI
+    // recipe. A clear fallback avoids inventing a visible material tint.
+    return [NSColor clearColor];
+}
+
+- (NSImage *)_effectiveMaskImage
+{
+    if (_maskImage != nil)
+        return _maskImage;
+    if (_materialCornerRadius > 0.0)
+        return [self _generateMaskImageWithCurrentFillColor];
+    // TODO: Return Tahoe's shared stretchable square mask after image assets
+    // are available in this clean-room build.
+    return nil;
 }
 
 - (BOOL)isEmphasized { return _emphasized; }

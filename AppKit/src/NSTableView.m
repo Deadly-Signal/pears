@@ -28,6 +28,7 @@ static char PearsTableViewCacheKey;
 static char PearsTableGridStyleMaskKey;
 static char PearsTableIntercellSpacingKey;
 static char PearsTableAlternatingRowsKey;
+static char PearsTableRowGeometryCacheKey;
 static NSMapTable *PearsTableDataSources;
 static NSMapTable *PearsTableDelegates;
 
@@ -69,6 +70,44 @@ static id PearsTableGetWeak(id object, const void *key)
 }
 
 @implementation NSTableView
+
+// Cache the prefix positions and effective heights together. A delegate may
+// supply nonuniform heights, so the cache is rebuilt after geometry changes
+// and data reloads rather than assuming the default rowHeight applies.
+static NSArray<NSValue *> *PearsTableRowGeometry(NSTableView *table)
+{
+    NSArray<NSValue *> *cached = objc_getAssociatedObject(table,
+        &PearsTableRowGeometryCacheKey);
+    if (cached != nil)
+        return cached;
+
+    NSUInteger rowCount = table.numberOfRows > 0 ?
+        (NSUInteger)table.numberOfRows : 0;
+    NSMutableArray<NSValue *> *frames =
+        [[NSMutableArray alloc] initWithCapacity:rowCount];
+    double y = 0.0;
+    double spacing = table.intercellSpacing.height;
+    for (NSUInteger row = 0; row < rowCount; row++) {
+        double height = [table heightOfRow:(NSInteger)row];
+        if (!isfinite(height) || height < 0.0)
+            height = 0.0;
+        [frames addObject:[NSValue valueWithRect:
+            NSMakeRect(0.0, y, 0.0, height)]];
+        y += height;
+        if (row + 1 < rowCount)
+            y += spacing;
+    }
+    cached = [frames copy];
+    objc_setAssociatedObject(table, &PearsTableRowGeometryCacheKey, cached,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return cached;
+}
+
+static void PearsTableInvalidateRowGeometry(NSTableView *table)
+{
+    objc_setAssociatedObject(table, &PearsTableRowGeometryCacheKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
 
 - (id)dataSource { return PearsTableGetWeak(self, &PearsTableDataSourceMarkerKey); }
 - (void)setDataSource:(id)value
@@ -122,7 +161,7 @@ static void PearsTableSetColumns(NSTableView *table,
         return;
     objc_setAssociatedObject(self, &PearsTableRowHeightKey, @(value),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    // TODO: Recompute realized row frames once NSTableRowData is modeled.
+    PearsTableInvalidateRowGeometry(self);
     objc_setAssociatedObject(self, &PearsTableViewCacheKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];
@@ -144,21 +183,15 @@ static void PearsTableSetColumns(NSTableView *table,
     if (row < 0 || row >= self.numberOfRows)
         return NSZeroRect;
 
-    double y = 0.0;
-    double rowHeight = 0.0;
-    NSSize spacing = self.intercellSpacing;
-    for (NSInteger current = 0; current <= row; current++) {
-        rowHeight = [self heightOfRow:current];
-        if (current != row)
-            y += rowHeight + spacing.height;
-    }
+    NSRect frame = PearsTableRowGeometry(self)[(NSUInteger)row].rectValue;
     double width = 0.0;
+    NSSize spacing = self.intercellSpacing;
     for (NSTableColumn *column in self.tableColumns)
         if (!column.isHidden)
             width += MAX(0.0, column.width);
     if (self.tableColumns.count > 1)
         width += spacing.width * (double)(self.tableColumns.count - 1);
-    return NSMakeRect(0.0, y, width, rowHeight);
+    return NSMakeRect(0.0, frame.origin.y, width, frame.size.height);
 }
 - (NSRect)rectOfColumn:(NSInteger)columnIndex
 {
@@ -199,19 +232,18 @@ static void PearsTableSetColumns(NSTableView *table,
     double rectMaxY = rectMinY + rect.size.height;
     if (!isfinite(rectMaxY))
         return NSMakeRange(NSNotFound, 0);
-    double rowY = 0.0;
     NSUInteger first = NSNotFound;
     NSUInteger last = NSNotFound;
-    NSSize spacing = self.intercellSpacing;
-    for (NSInteger row = 0; row < self.numberOfRows; row++) {
-        double height = [self heightOfRow:row];
-        double rowMaxY = rowY + height;
-        if (height > 0.0 && rowMaxY > rectMinY && rowY < rectMaxY) {
+    NSArray<NSValue *> *frames = PearsTableRowGeometry(self);
+    for (NSUInteger row = 0; row < frames.count; row++) {
+        NSRect frame = frames[row].rectValue;
+        double rowMaxY = NSMaxY(frame);
+        if (frame.size.height > 0.0 && rowMaxY > rectMinY &&
+            frame.origin.y < rectMaxY) {
             if (first == NSNotFound)
-                first = (NSUInteger)row;
-            last = (NSUInteger)row;
+                first = row;
+            last = row;
         }
-        rowY = rowMaxY + spacing.height;
     }
     return first == NSNotFound ? NSMakeRange(NSNotFound, 0) :
         NSMakeRange(first, last - first + 1);
@@ -220,11 +252,19 @@ static void PearsTableSetColumns(NSTableView *table,
 {
     if (!isfinite(point.y))
         return -1;
-    for (NSInteger row = 0; row < self.numberOfRows; row++) {
-        NSRect rowRect = [self rectOfRow:row];
-        if (point.y >= NSMinY(rowRect) && point.y < NSMaxY(rowRect) &&
-            rowRect.size.height > 0.0)
-            return row;
+    NSArray<NSValue *> *frames = PearsTableRowGeometry(self);
+    NSUInteger low = 0;
+    NSUInteger high = frames.count;
+    while (low < high) {
+        NSUInteger middle = low + (high - low) / 2;
+        NSRect frame = frames[middle].rectValue;
+        if (point.y < frame.origin.y) {
+            high = middle;
+        } else if (point.y >= NSMaxY(frame)) {
+            low = middle + 1;
+        } else {
+            return (NSInteger)middle;
+        }
     }
     return -1;
 }
@@ -294,6 +334,7 @@ static void PearsTableSetColumns(NSTableView *table,
     // Tahoe stores only the four low grid-style bits in its flags word.
     objc_setAssociatedObject(self, &PearsTableGridStyleMaskKey,
         @(mask & 0x0fULL), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    PearsTableInvalidateRowGeometry(self);
 }
 - (NSSize)intercellSpacing
 {
@@ -313,6 +354,7 @@ static void PearsTableSetColumns(NSTableView *table,
         return;
     objc_setAssociatedObject(self, &PearsTableIntercellSpacingKey,
         [NSValue valueWithSize:spacing], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    PearsTableInvalidateRowGeometry(self);
     [self setNeedsDisplay:YES];
 }
 - (BOOL)usesAlternatingRowBackgroundColors
@@ -447,6 +489,7 @@ static void PearsTableSetColumns(NSTableView *table,
 {
     objc_setAssociatedObject(self, &PearsTableViewCacheKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    PearsTableInvalidateRowGeometry(self);
     id dataSource = self.dataSource;
     long long count = 0;
     if ([dataSource respondsToSelector:@selector(numberOfRowsInTableView:)])

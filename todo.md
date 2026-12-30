@@ -1489,3 +1489,17 @@
 - [x] Add NSBrowser cell-class validation and reentrant load guard
 - [x] Re-check strict compile, host tests, and smoke build for the selection batch
 - [x] Update AppKit source LOC to 47,057
+- [x] Add NSVisualEffectView mask-cache invalidation on mask/frame/material/state
+- [x] Add NSTableView delegate-resolved row-frame cache with rowAtPoint hit-testing
+- [x] Add NSTableRowView groupRowStyle2 accessors and floating-state redraw hardening
+- [x] Add NSTextField lineBreakStrategy change-sensitive invalidation and bezel insets
+- [x] Add NSTabView label-aware minimum sizing from font and control size
+- [x] Add NSStatusBar reentrant-safe status item removal and length validation
+- [x] Add NSColorWell provider-aware invalidation synchronization
+- [x] Add NSPageController overflow-safe forward-navigation index checks
+- [x] Add NSHelpManager Help Book anchor association registry via _keyMapTable
+- [x] Add NSText range-specific setFont:range: and setTextColor:range: mutation
+- [x] Add NSView corner-observation invalidation on frame changes
+- [x] Add NSPopover positioningRect bounds-relative anchor tracking
+- [x] Re-check strict compile, host tests, and smoke build for the material batch
+- [x] Update AppKit source LOC to 47,396

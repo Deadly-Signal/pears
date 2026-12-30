@@ -15,6 +15,18 @@
 - (unsigned long long)draggingSourceOperationMask;
 @end
 
+@protocol NSColorWellProviderInvalidation <NSObject>
+- (void)setColor:(NSColor *)color;
+- (void)setImage:(NSImage *)image;
+- (void)setActive:(BOOL)active;
+- (void)setEnabled:(BOOL)enabled;
+- (void)setBordered:(BOOL)bordered;
+- (void)setShowsMixedState:(signed char)showsMixedState;
+- (void)setSupportsAlpha:(signed char)supportsAlpha;
+- (void)setStyle:(long long)style;
+- (void)setNeedsDisplay:(BOOL)needsDisplay;
+@end
+
 @interface NSPasteboard (NSColorWellDropReading)
 - (id)propertyListForType:(NSString *)type;
 @end
@@ -99,12 +111,32 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
 
 - (void)setNeedsDisplay:(BOOL)needsDisplay
 {
-    /*
-     * Tahoe delegates active-well invalidation to its visual provider. This
-     * implementation has no provider yet, so forward to NSControl in both
-     * states; this preserves redraw scheduling until provider rendering lands.
-     */
-    // TODO: Route active invalidation through the visual provider once implemented.
+    id<NSColorWellProviderInvalidation> provider =
+        (id<NSColorWellProviderInvalidation>)_visualProvider;
+    if (provider != nil) {
+        if ([provider respondsToSelector:@selector(setColor:)])
+            [provider setColor:_color];
+        if ([provider respondsToSelector:@selector(setImage:)])
+            [provider setImage:_image];
+        if ([provider respondsToSelector:@selector(setActive:)])
+            [provider setActive:self.isActive];
+        if ([provider respondsToSelector:@selector(setEnabled:)])
+            [provider setEnabled:self.isEnabled];
+        if ([provider respondsToSelector:@selector(setBordered:)])
+            [provider setBordered:self.isBordered];
+        if ([provider respondsToSelector:@selector(setShowsMixedState:)])
+            [provider setShowsMixedState:self.showsMixedState];
+        if ([provider respondsToSelector:@selector(setSupportsAlpha:)])
+            [provider setSupportsAlpha:self.supportsAlpha];
+        if ([provider respondsToSelector:@selector(setStyle:)])
+            [provider setStyle:self.colorWellStyle];
+        if (!needsDisplay)
+            return;
+        if ([provider respondsToSelector:@selector(setNeedsDisplay:)]) {
+            [provider setNeedsDisplay:YES];
+            return;
+        }
+    }
     [super setNeedsDisplay:needsDisplay];
 }
 

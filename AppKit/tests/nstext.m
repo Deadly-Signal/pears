@@ -37,6 +37,27 @@ int main(void)
     text.attributedString = styled;
     if (![text.attributedString.string isEqualToString:@"hello"])
         return 5;
+    NSObject *fontMarker = [[NSObject alloc] init];
+    NSObject *colorMarker = [[NSObject alloc] init];
+    NSRange effectiveRange = NSMakeRange(0, 0);
+    [text setFont:(NSFont *)fontMarker range:NSMakeRange(1, 2)];
+    [text setTextColor:(NSColor *)colorMarker range:NSMakeRange(2, 2)];
+    if ([text.attributedString attribute:@"NSFont" atIndex:1
+                          effectiveRange:&effectiveRange] != fontMarker ||
+        [text.attributedString attribute:@"NSColor" atIndex:2
+                          effectiveRange:&effectiveRange] != colorMarker)
+        return 23;
+    [text setFont:nil range:NSMakeRange(1, 2)];
+    [text setTextColor:nil range:NSMakeRange(2, 2)];
+    if ([text.attributedString attribute:@"NSFont" atIndex:1
+                          effectiveRange:&effectiveRange] != nil ||
+        [text.attributedString attribute:@"NSColor" atIndex:2
+                          effectiveRange:&effectiveRange] != nil)
+        return 24;
+    [text setTextColor:(NSColor *)colorMarker range:NSMakeRange(99, 1)];
+    if ([text.attributedString attribute:@"NSColor" atIndex:2
+                          effectiveRange:&effectiveRange] != nil)
+        return 25;
     text.alignment = 0;
     [text alignCenter:nil];
     if (text.alignment != 2)

@@ -73,6 +73,54 @@ NSNotificationName const NSContextHelpModeDidDeactivateNotification =
 
     @synchronized(self) {
         [_helpMapTable removeObjectForKey:object];
+        [_keyMapTable removeObjectForKey:object];
+    }
+}
+
+- (void)setHelpAnchor:(NSString *)anchor inBook:(NSString *)book forObject:(id)object
+{
+    if (object == nil) {
+        return;
+    }
+
+    @synchronized(self) {
+        if (anchor == nil) {
+            [_keyMapTable removeObjectForKey:object];
+            return;
+        }
+        if (![anchor isKindOfClass:[NSString class]] || [anchor length] == 0 ||
+            (book != nil && ![book isKindOfClass:[NSString class]])) {
+            return;
+        }
+        if (_keyMapTable == nil) {
+            _keyMapTable = [NSMapTable strongToStrongObjectsMapTable];
+        }
+        NSDictionary *helpKey = book == nil
+            ? @{@"anchor": [anchor copy]}
+            : @{@"anchor": [anchor copy], @"book": [book copy]};
+        [_keyMapTable setObject:helpKey forKey:object];
+    }
+}
+
+- (NSString *)helpAnchorForObject:(id)object
+{
+    if (object == nil) {
+        return nil;
+    }
+    @synchronized(self) {
+        id anchor = [[_keyMapTable objectForKey:object] objectForKey:@"anchor"];
+        return [anchor isKindOfClass:[NSString class]] ? anchor : nil;
+    }
+}
+
+- (NSString *)helpBookForObject:(id)object
+{
+    if (object == nil) {
+        return nil;
+    }
+    @synchronized(self) {
+        id book = [[_keyMapTable objectForKey:object] objectForKey:@"book"];
+        return [book isKindOfClass:[NSString class]] ? book : nil;
     }
 }
 

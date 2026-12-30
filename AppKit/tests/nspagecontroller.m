@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSPageController.h>
+#import <Foundation/NSNumber.h>
+#import <limits.h>
 
 @interface NSPageController (PageControllerAnimatorTesting)
 - (void)_navigateToIndex:(long long)index animated:(signed char)animated;
@@ -16,6 +18,24 @@
     id lastObject;
     NSViewController *lastController;
 }
+@end
+
+@interface PageControllerActionItem : NSObject {
+    SEL _action;
+}
+- (instancetype)initWithAction:(SEL)action;
+- (SEL)action;
+@end
+
+@implementation PageControllerActionItem
+- (instancetype)initWithAction:(SEL)action
+{
+    self = [super init];
+    if (self)
+        _action = action;
+    return self;
+}
+- (SEL)action { return _action; }
 @end
 
 @implementation PageControllerDelegate
@@ -139,6 +159,15 @@ int main(void)
     pages.selectedIndex = 100;
     if (pages.selectedIndex != -1)
         return 6;
+    // Invalid sender indices must remain rejected, and forward validation
+    // must not rely on overflowing selectedIndex + 1.
+    pages.arrangedObjects = @[@"only"];
+    [pages takeSelectedIndexFrom:@(LLONG_MAX)];
+    if (pages.selectedIndex != 0 ||
+        [pages validateUserInterfaceItem:
+            [[PageControllerActionItem alloc]
+                initWithAction:@selector(navigateForward:)]] != NO)
+        return 24;
     pages.arrangedObjects = @[@"stale", @"current"];
     delegate->replaceModelDuringWillSelect = YES;
     pages.selectedIndex = 0;

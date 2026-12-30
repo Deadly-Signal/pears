@@ -2,6 +2,7 @@
 #import <AppKit/NSTabView.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSNumber.h>
+#import <AppKit/NSFont.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
 
@@ -368,19 +369,39 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
 
 - (NSSize)minimumSize
 {
-    // TODO: Derive tab-strip width and height from Tahoe label metrics and
-    // the selected control-size theme; this is the border-only lower bound.
+    // Tahoe's minimum-size path aggregates per-item minimum label widths,
+    // accounting for overlap between adjacent tabs. The native text-cell
+    // metrics are not available in this layer yet, so use the configured font
+    // size as a conservative label-height metric and each label's character
+    // count as a width lower bound.
     double tabHeight = 0;
+    double tabWidth = 0;
     if (self.tabViewType == 0) {
-        tabHeight = _tabHeight > 0 ? _tabHeight : 2;
-        tabHeight += (_typeFlags.tabPosition == 1 ||
-                      _typeFlags.tabPosition == 2) ? 2 : 2;
+        double fontHeight = _font != nil ? _font.pointSize : 13;
+        double controlScale = _flags.controlSize == 0 ? 1.0 :
+            (_flags.controlSize == 1 ? 0.9 :
+             (_flags.controlSize == 2 ? 0.8 : 0.7));
+        tabHeight = _tabHeight > 0 ? _tabHeight :
+            MAX(18, ceil(fontHeight * controlScale + 8));
+        NSArray *items = self.tabViewItems;
+        for (NSTabViewItem *item in items) {
+            NSUInteger characters = item.label.length;
+            double labelWidth = (double)characters * fontHeight *
+                controlScale * 0.5;
+            tabWidth += MAX(24, labelWidth + 20);
+        }
+        if (items.count > 1)
+            tabWidth -= MIN(tabWidth, (double)(items.count - 1) *
+                (double)MAX(0, _maxOverlap));
+        tabHeight += 2;
     } else if (self.tabViewType == 5) {
         tabHeight = 40;
     }
-    return NSMakeSize(2 + tabHeight, 2 + tabHeight);
+    return NSMakeSize(MAX(2 + tabHeight, 2 + tabWidth),
+                      2 + tabHeight);
 }
 
-// TODO: Implement Tahoe tab chrome, hit-testing, and segmented-control presentation.
+// TODO: Implement Tahoe window-server-backed tab chrome, hit-testing, and
+// segmented-control presentation; current minimum sizing does not lay out tabs.
 // TODO: Implement selection transition animation, keyboard focus, and full delegate callbacks.
 @end

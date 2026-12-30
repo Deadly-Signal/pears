@@ -2,12 +2,18 @@
 #import <AppKit/NSVisualEffectView.h>
 #import <AppKit/NSWindow.h>
 
+@interface NSVisualEffectView (PearsMaskCacheTestPrivate)
+- (void)_freeCachedMaskImages;
+@end
+
 @interface PearsInvalidationVisualEffectView : NSVisualEffectView {
     unsigned int _invalidationCount;
     unsigned int _materialReactionCount;
+    unsigned int _maskCacheInvalidationCount;
 }
 - (unsigned int)invalidationCount;
 - (unsigned int)materialReactionCount;
+- (unsigned int)maskCacheInvalidationCount;
 @end
 
 @implementation PearsInvalidationVisualEffectView
@@ -26,6 +32,12 @@
         invalidatingPreferredAppearance:invalidateAppearance];
 }
 - (unsigned int)materialReactionCount { return _materialReactionCount; }
+- (void)_freeCachedMaskImages
+{
+    _maskCacheInvalidationCount++;
+    [super _freeCachedMaskImages];
+}
+- (unsigned int)maskCacheInvalidationCount { return _maskCacheInvalidationCount; }
 @end
 
 @interface PearsKeyStateWindow : NSWindow
@@ -54,6 +66,18 @@ int main(void)
         return 1;
     if (view.invalidationCount != 0)
         return 2;
+    PearsInvalidationVisualEffectView *cacheView =
+        [[PearsInvalidationVisualEffectView alloc] initWithFrame:NSZeroRect];
+    NSImage *mask = [[NSImage alloc] initWithSize:NSMakeSize(8, 8)];
+    cacheView.maskImage = mask;
+    if (cacheView.maskCacheInvalidationCount != 1)
+        return 16;
+    cacheView.maskImage = mask;
+    if (cacheView.maskCacheInvalidationCount != 1)
+        return 17;
+    [cacheView setFrameSize:NSMakeSize(41, 50)];
+    if (cacheView.maskCacheInvalidationCount != 2)
+        return 18;
 
     PearsKeyStateVisualEffectView *keyStateView =
         [[PearsKeyStateVisualEffectView alloc] initWithFrame:NSZeroRect];

@@ -36,6 +36,12 @@ int main(void)
     row.floating = YES;
     if (!row.emphasizedForDropOperation || !row.isFloating)
         return 6;
+    row.groupRowStyle2 = 3;
+    if (row.isGroupRowStyle != 3 || row.groupRowStyle2 != 3)
+        return 13;
+    row.groupRowStyle2 = 0;
+    if (row.isGroupRowStyle != 0 || row.groupRowStyle2 != 0)
+        return 14;
     NSView *firstColumn = [[NSView alloc]
         initWithFrame:NSMakeRect(0, 0, 40, 28)];
     NSView *secondColumn = [[NSView alloc]
