@@ -17,6 +17,9 @@ supplies hardware key codes, so the fallback covers US ANSI letters and digits.
 Space extends a nonempty prefix for titles with internal spaces; with an empty
 prefix it activates the current selection. Command, Control, Option, and
 Function-modified keys do not enter the prefix.
+Because popup rows are a snapshot, a type-ahead match is checked again against
+the live menu after reading its title. A row removed during that lookup is
+skipped, and a following live match can still be selected.
 
 The menu tracking view dismisses its popup after the pointer leaves its
 window. It waits while a highlighted submenu is tracking outside the parent
@@ -46,10 +49,15 @@ hierarchy-slot write. Schema 9 records `supermenu` as `@16@0:8` and
 surface. Home and End use hardware key codes 115 and 119; no private Tahoe
 Home/End dispatch entry is claimed. The navigation, activation, and type-ahead
 behavior here is local implementation behavior; no Tahoe guest comparison is
-claimed.
+claimed. The checked-in Tahoe `-[NSMenu indexOfItemWithTitle:]` entry is at
+`0x7ff806dbdceb`; the existing key-equivalent implementation is at
+`0x7ff807090003`. Rizin inspection confirms that key-equivalent handling checks
+event type, modifiers, and matching candidates. These reference methods do not
+establish the local 750 ms prefix policy or stale-snapshot behavior.
 
 The menu fixture covers wraparound selection, Home/End boundary selection,
 disabled/separator skipping, submenu entry and Left return, Escape
 cancellation, Return/Space action dispatch, multi-character prefix search,
-idle-time prefix reset, and pointer exit dismissal for both a standalone popup
-and a parent/child popup chain. It has no guest comparison.
+idle-time prefix reset, removal of a row from a title getter during prefix
+search, and pointer exit dismissal for both a standalone popup and a
+parent/child popup chain. It has no guest comparison.

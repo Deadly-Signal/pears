@@ -385,11 +385,16 @@ static BOOL PearsApplicationHasModalWindow(NSApplication *application,
     if (window == nil)
         window = event.window;
     NSWindow *activeSheet = PearsActiveSheetWindow(self);
-    if (event.type == NSEventTypeKeyDown || event.type == NSEventTypeKeyUp ||
-        event.type == NSEventTypeFlagsChanged) {
+    BOOL keyboardEvent = event.type == NSEventTypeKeyDown ||
+        event.type == NSEventTypeKeyUp || event.type == NSEventTypeFlagsChanged;
+    if (keyboardEvent) {
         NSWindow *keyWindow = activeSheet ?: self.keyWindow;
-        if (keyWindow != nil)
-            window = keyWindow;
+        // A queued event can retain the window that produced it. Once the
+        // application has no key window, that stale association must not
+        // revive keyboard input into a window that has already resigned.
+        if (keyWindow == nil)
+            return;
+        window = keyWindow;
     }
     if (activeSheet != nil && window != activeSheet)
         return;

@@ -34,10 +34,13 @@ typedef NS_ENUM(NSUInteger, NSBorderType) {
     NSGrooveBorder = 3
 };
 
+#ifndef PEARS_NS_SCROLLER_STYLE_DEFINED
+#define PEARS_NS_SCROLLER_STYLE_DEFINED 1
 typedef NS_ENUM(long long, NSScrollerStyle) {
     NSScrollerStyleLegacy = 0,
     NSScrollerStyleOverlay = 1
 };
+#endif
 
 FOUNDATION_EXPORT NSString * const NSScrollViewWillStartLiveScrollNotification;
 FOUNDATION_EXPORT NSString * const NSScrollViewDidLiveScrollNotification;

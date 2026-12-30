@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: MIT
-// Exercise stack configuration and arranged-view ordering without layout.
+// Exercise stack configuration, arranged ordering, and frame layout.
 #import <AppKit/NSStackView.h>
+#include <math.h>
+
+static BOOL nearly_equal(double a, double b)
+{
+    return fabs(a - b) < 0.01;
+}
 
 int main(void)
 {
@@ -28,9 +34,112 @@ int main(void)
         arranged[1] != second || arranged[2] != third)
         return 1;
 
+    NSStackView *horizontal = [[NSStackView alloc]
+        initWithFrame:NSMakeRect(0.0, 0.0, 100.0, 40.0)];
+    NSView *small = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 10, 10)];
+    NSView *medium = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 20, 20)];
+    NSView *large = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 30, 30)];
+    horizontal.distribution = NSStackViewDistributionFillEqually;
+    horizontal.alignment = NSLayoutAttributeCenterY;
+    horizontal.edgeInsets = (NSEdgeInsets){ 4, 2, 6, 3 };
+    horizontal.spacing = 5.0;
+    [horizontal addArrangedSubview:small];
+    [horizontal addArrangedSubview:medium];
+    [horizontal addArrangedSubview:large];
+    double equalWidth = (100.0 - 2.0 - 3.0 - 10.0) / 3.0;
+    if (!nearly_equal(small.frame.size.width, equalWidth) ||
+        !nearly_equal(medium.frame.size.width, equalWidth) ||
+        !nearly_equal(large.frame.size.width, equalWidth) ||
+        !nearly_equal(small.frame.origin.x, 2.0) ||
+        !nearly_equal(medium.frame.origin.x, 2.0 + equalWidth + 5.0) ||
+        !nearly_equal(large.frame.origin.x, 2.0 + 2.0 * (equalWidth + 5.0)))
+        return 4;
+
+    horizontal.distribution = NSStackViewDistributionFillProportionally;
+    if (!nearly_equal(small.frame.size.width / medium.frame.size.width, 0.5) ||
+        !nearly_equal(medium.frame.size.width / large.frame.size.width, 2.0 / 3.0))
+        return 5;
+
+    horizontal.distribution = NSStackViewDistributionEqualCentering;
+    double firstCenter = small.frame.origin.x + small.frame.size.width * 0.5;
+    double lastCenter = large.frame.origin.x + large.frame.size.width * 0.5;
+    double centerGap = (lastCenter - firstCenter) * 0.5;
+    if (!nearly_equal(medium.frame.origin.x + medium.frame.size.width * 0.5 - firstCenter,
+                      centerGap))
+        return 6;
+
+    NSStackView *vertical = [[NSStackView alloc]
+        initWithFrame:NSMakeRect(0.0, 0.0, 80.0, 100.0)];
+    NSView *topView = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 10, 10)];
+    NSView *middleView = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 15, 20)];
+    NSView *bottomView = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 20, 30)];
+    vertical.orientation = NSUserInterfaceLayoutOrientationVertical;
+    vertical.alignment = NSLayoutAttributeLeading;
+    vertical.distribution = NSStackViewDistributionEqualSpacing;
+    vertical.edgeInsets = (NSEdgeInsets){ 10, 3, 10, 5 };
+    vertical.spacing = 5.0;
+    [vertical addArrangedSubview:topView];
+    [vertical addArrangedSubview:middleView];
+    [vertical addArrangedSubview:bottomView];
+    if (!nearly_equal(topView.frame.origin.y, 80.0) ||
+        !nearly_equal(middleView.frame.origin.y, 50.0) ||
+        !nearly_equal(bottomView.frame.origin.y, 10.0) ||
+        !nearly_equal(topView.frame.origin.x, 3.0))
+        return 7;
+
+    NSRect hiddenFrame = middleView.frame;
+    vertical.detachesHiddenViews = YES;
+    middleView.hidden = YES;
+    if (!nearly_equal(topView.frame.origin.y, 80.0) ||
+        !nearly_equal(bottomView.frame.origin.y, 10.0) ||
+        !NSEqualRects(middleView.frame, hiddenFrame) ||
+        middleView.superview != vertical)
+        return 8;
+
+    [horizontal setFrameSize:NSMakeSize(130.0, 40.0)];
+    equalWidth = (130.0 - 2.0 - 3.0 - 10.0) / 3.0;
+    horizontal.distribution = NSStackViewDistributionFillEqually;
+    if (!nearly_equal(small.frame.size.width, equalWidth))
+        return 9;
+
     [stack removeArrangedSubview:second];
     if (stack.arrangedSubviews.count != 2 || second.superview != stack)
-        return 2;
+        return 10;
     [stack removeView:second];
-    return second.superview == nil && stack.subviews.count == 2 ? 0 : 3;
+    if (second.superview != nil || stack.subviews.count != 2)
+        return 11;
+
+    NSStackView *gravityStack = [[NSStackView alloc]
+        initWithFrame:NSMakeRect(0.0, 0.0, 120.0, 30.0)];
+    NSView *leading = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 10, 10)];
+    NSView *center = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 10, 10)];
+    NSView *centerInserted = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 10, 10)];
+    NSView *trailing = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 10, 10)];
+    [gravityStack addView:leading inGravity:NSStackViewGravityLeading];
+    [gravityStack addArrangedSubview:center];
+    [gravityStack addView:trailing inGravity:NSStackViewGravityTrailing];
+    [gravityStack insertView:centerInserted atIndex:0
+                   inGravity:NSStackViewGravityCenter];
+    if (![[gravityStack viewsInGravity:NSStackViewGravityLeading]
+            isEqual:@[leading]] ||
+        ![[gravityStack viewsInGravity:NSStackViewGravityCenter]
+            isEqual:@[centerInserted, center]] ||
+        ![[gravityStack viewsInGravity:NSStackViewGravityTrailing]
+            isEqual:@[trailing]] ||
+        ![gravityStack.arrangedSubviews
+            isEqual:@[leading, centerInserted, center, trailing]])
+        return 12;
+
+    NSView *replacementLeading = [[NSView alloc]
+        initWithFrame:NSMakeRect(0, 0, 12, 10)];
+    [gravityStack setViews:@[replacementLeading] inGravity:NSStackViewGravityLeading];
+    if (leading.superview != nil || replacementLeading.superview != gravityStack ||
+        ![[gravityStack viewsInGravity:NSStackViewGravityLeading]
+            isEqual:@[replacementLeading]] ||
+        ![gravityStack.arrangedSubviews
+            isEqual:@[replacementLeading, centerInserted, center, trailing]])
+        return 13;
+    if ([[gravityStack viewsInGravity:0] count] != 0)
+        return 14;
+    return 0;
 }

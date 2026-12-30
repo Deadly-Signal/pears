@@ -41,8 +41,16 @@
 
 int main(void)
 {
+    NSAnimation *blocking = [[NSAnimation alloc] initWithDuration:0.03
+                                                   animationCurve:NSAnimationLinear];
+    assert(blocking.animationBlockingMode == NSAnimationBlocking);
+    [blocking startAnimation];
+    assert(!blocking.isAnimating && blocking.currentProgress == 1.0f);
+
     NSAnimation *animation = [[NSAnimation alloc] initWithDuration:2.5
                                                     animationCurve:NSAnimationLinear];
+    animation.animationBlockingMode = NSAnimationNonblocking;
+    assert(animation.animationBlockingMode == NSAnimationNonblocking);
     assert(animation.duration == 2.5);
     assert(animation.frameRate == 60.0f);
     assert(animation.currentProgress == 0.0f);
@@ -83,8 +91,10 @@ int main(void)
 
     NSAnimation *source = [[NSAnimation alloc] initWithDuration:0.12
                                                   animationCurve:NSAnimationLinear];
+    source.animationBlockingMode = NSAnimationNonblocking;
     NSAnimation *chainedStart = [[NSAnimation alloc] initWithDuration:1.0
                                                        animationCurve:NSAnimationLinear];
+    chainedStart.animationBlockingMode = NSAnimationNonblocking;
     [chainedStart startWhenAnimation:source reachesProgress:0.35f];
     assert(!chainedStart.isAnimating);
     [source startAnimation];
@@ -95,6 +105,7 @@ int main(void)
 
     NSAnimation *chainedStop = [[NSAnimation alloc] initWithDuration:1.0
                                                       animationCurve:NSAnimationLinear];
+    chainedStop.animationBlockingMode = NSAnimationNonblocking;
     AnimationProbe *stopProbe = [[AnimationProbe alloc] init];
     stopProbe.allowStart = YES;
     chainedStop.delegate = stopProbe;
@@ -109,6 +120,8 @@ int main(void)
                                                        animationCurve:NSAnimationLinear];
     NSAnimation *manualTarget = [[NSAnimation alloc] initWithDuration:1.0
                                                        animationCurve:NSAnimationLinear];
+    manualSource.animationBlockingMode = NSAnimationNonblocking;
+    manualTarget.animationBlockingMode = NSAnimationNonblocking;
     [manualTarget startWhenAnimation:manualSource reachesProgress:0.5f];
     manualSource.currentProgress = 0.6f;
     assert(manualTarget.isAnimating);

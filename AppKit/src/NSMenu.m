@@ -259,6 +259,13 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
     [_trackedMenu highlightItem:item];
     [self setNeedsDisplay:YES];
 }
+- (BOOL)isLiveSelectableItem:(NSMenuItem *)item
+{
+    if (item == nil || !item.enabled || item.hidden || item.separatorItem)
+        return NO;
+    NSInteger index = [_trackedMenu indexOfItem:item];
+    return index >= 0 && [_trackedMenu itemAtIndex:index] == item;
+}
 - (void)moveKeyboardSelectionBy:(NSInteger)direction
 {
     NSUInteger count = _rowItems.count;
@@ -348,10 +355,15 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
             title.length < prefix.length ||
             ![[title lowercaseString] hasPrefix:[prefix lowercaseString]])
             continue;
+        // `_rowItems` is a tracking snapshot. Title accessors can run client
+        // code and mutate the live menu, so only accept rows still owned here.
+        if (![self isLiveSelectableItem:candidate])
+            continue;
         state.typeAheadPrefix = prefix;
         pears_menu_schedule_type_ahead_reset(_trackedMenu);
         [self setKeyboardHighlight:candidate];
-        return YES;
+        if (_trackedMenu.highlightedItem == candidate)
+            return YES;
     }
 
     // A stale multi-character prefix should not swallow a useful new first
@@ -364,10 +376,13 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
                 title.length == 0 ||
                 ![[title lowercaseString] hasPrefix:typedCharacter])
                 continue;
+            if (![self isLiveSelectableItem:candidate])
+                continue;
             state.typeAheadPrefix = typedCharacter;
             pears_menu_schedule_type_ahead_reset(_trackedMenu);
             [self setKeyboardHighlight:candidate];
-            return YES;
+            if (_trackedMenu.highlightedItem == candidate)
+                return YES;
         }
     }
     pears_menu_reset_type_ahead(_trackedMenu);

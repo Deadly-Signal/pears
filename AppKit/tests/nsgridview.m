@@ -3,6 +3,12 @@
 #import <assert.h>
 #import <math.h>
 
+@interface NSGridCell (PearsGridMergeFixture)
+- (NSRect)_findMergeBounds;
+- (NSGridCell *)_findMergeTail;
+- (void)set_headOfMergedCell:(NSGridCell *)cell;
+@end
+
 int main(void)
 {
     NSGridView *grid = [NSGridView gridViewWithNumberOfColumns:2 rows:2];
@@ -36,5 +42,35 @@ int main(void)
     assert(fabs(automaticFrame.size.width - 8) < 0.001);
     assert(fabs(automaticFrame.size.height - 10) < 0.001);
     assert(fabs(automaticFrame.origin.x - wideFrame.origin.x - wideFrame.size.width - 9) < 0.001);
+
+    NSView *mergedView = [[NSView alloc] initWithFrame:NSZeroRect];
+    NSView *discardedA = [[NSView alloc] initWithFrame:NSZeroRect];
+    NSView *discardedB = [[NSView alloc] initWithFrame:NSZeroRect];
+    NSView *discardedC = [[NSView alloc] initWithFrame:NSZeroRect];
+    NSGridView *merged = [NSGridView gridViewWithViews:@[
+        @[mergedView, discardedA], @[discardedB, discardedC]
+    ]];
+    [merged setFrameSize:NSMakeSize(40, 40)];
+    for (long long index = 0; index < 2; index++) {
+        [merged columnAtIndex:index].width = 10;
+        [merged rowAtIndex:index].height = 10;
+    }
+    NSGridCell *head = [merged cellAtColumnIndex:0 rowIndex:0];
+    NSGridCell *right = [merged cellAtColumnIndex:1 rowIndex:0];
+    NSGridCell *below = [merged cellAtColumnIndex:0 rowIndex:1];
+    NSGridCell *tail = [merged cellAtColumnIndex:1 rowIndex:1];
+    [head set_headOfMergedCell:head];
+    [right set_headOfMergedCell:head];
+    [below set_headOfMergedCell:head];
+    [tail set_headOfMergedCell:head];
+    assert(fabs(mergedView.frame.size.width - 20) < 0.001);
+    assert(fabs(mergedView.frame.size.height - 20) < 0.001);
+    assert([head _findMergeTail] == tail);
+    assert(NSEqualRects([head _findMergeBounds], NSMakeRect(0, 0, 2, 2)));
+    assert(discardedA.superview == nil && discardedB.superview == nil &&
+           discardedC.superview == nil);
+    [merged removeRowAtIndex:0];
+    assert([below _findMergeBounds].size.width == 1 &&
+           [below _findMergeBounds].size.height == 1);
     return 0;
 }

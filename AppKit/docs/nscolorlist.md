@@ -6,11 +6,19 @@ property-list persistence, and secure coding. A successful file load or write
 registers the list by name; a later successful registration with the same name
 replaces the earlier registry entry. Failed loads do not register an object.
 
-The local `.clr` payload is an XML property list containing a format version,
-name, editability flag, and ordered color records. This is a Pears format; it
-does not claim compatibility with Tahoe's device-specific or archived color
-list files. Invalid property lists are rejected. Color components must be
-finite numbers.
+The writer emits a secure keyed archive of the `NSColorList`; loading accepts
+that archive, the earlier Pears XML property-list payload, and Tahoe's legacy
+Release Two ASCII rows for calibrated RGBA colors: a count header followed by
+`0 red green blue alpha key` records. Invalid counts, duplicate or empty keys,
+unsupported constructor tags, malformed rows, and non-finite components are
+rejected. Device-specific lists, named-color catalogs, and non-RGBA legacy
+constructors remain TODOs.
+
+Loading a file does not add it to `availableColorLists`. `writeToURL:nil` and
+`writeToFile:nil` save as `<name>.clr` under the current user's Library/Colors
+directory and register the list. An existing directory URL gets the same
+name-based filename. Explicit file URLs remain private to the caller. Removing
+a registered list's file removes that object from the local registry.
 
 ## Tahoe ABI evidence
 
@@ -30,6 +38,21 @@ selectors and addresses:
 - `-[NSColorList insertColor:key:atIndex:]` at `0x7ff8076ef5a4`
 - `-[NSColorList removeColorWithKey:]` at `0x7ff8076ef6fe`
 
+Rizin inspected `-[NSColorList initWithName:fromFile:]` at `0x7ff8076edc47`;
+it is a dispatch stub, so it is not used as body-level behavior evidence.
+`-[NSColorList _parseReleaseTwoList:]` at `0x7ff8076ee32f` scans each color row
+with the format `%d %f %f %f %f%n` at `0x7ff8076ee415`. This supports the
+constructor tag plus four component values; accepting only tag `0` follows the
+documented calibrated RGBA form. Apple's archived [Color Programming
+Topics](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/DrawColor/Concepts/AboutColorLists.html)
+states that color lists load several formats and save through the archiver API.
+Apple's [`init(name:fromFile:)`](https://developer.apple.com/documentation/appkit/nscolorlist/init%28name%3Afromfile%3A%29)
+reference says a file-loaded list is not added to
+`availableColorLists` until it is saved in the user's color-list directory.
+The implementation preserves that registry distinction and supports the
+documented nil-path user-directory save.
+
 The local implementation uses the Tahoe instance layout and keeps its lookup
 arrays in those declared fields. Device-specific lists, frozen-list semantics,
-notifications, and Tahoe's native file formats remain TODOs.
+notifications, named-color catalogs, and non-RGBA legacy constructors remain
+TODOs.

@@ -3,6 +3,7 @@
 #include <limits.h>
 #include <math.h>
 #include <stdlib.h>
+#include <string.h>
 
 typedef struct WindowEntry {
     ws_win window;
@@ -11,6 +12,7 @@ typedef struct WindowEntry {
 
 static ws_conn *connection;
 static WindowEntry *windows;
+static WindowEntry *find_window(uint32_t id);
 
 ws_conn *pears_ws_shared_connection(void)
 {
@@ -22,6 +24,75 @@ int pears_ws_set_cursor_shape(int shape)
 {
     ws_conn *conn = pears_ws_shared_connection();
     return conn ? ws_cursor_set_shape(conn, shape) : -1;
+}
+static void write_u32(uint8_t *bytes, size_t offset, uint32_t value)
+{
+    memcpy(bytes + offset, &value, sizeof(value));
+}
+
+int pears_ws_tracking_set(uint32_t window, uint64_t identifier,
+                          PearsWindowRect rect)
+{
+    ws_conn *conn = pears_ws_shared_connection();
+    if (!conn || !window || !identifier || identifier > UINT32_MAX ||
+        !find_window(window) || !isfinite(rect.x) || !isfinite(rect.y) ||
+        !isfinite(rect.width) || !isfinite(rect.height) ||
+        rect.x < INT_MIN || rect.x > INT_MAX || rect.y < INT_MIN ||
+        rect.y > INT_MAX || rect.width <= 0 || rect.width > INT_MAX ||
+        rect.height <= 0 || rect.height > INT_MAX || trunc(rect.x) != rect.x ||
+        trunc(rect.y) != rect.y || trunc(rect.width) != rect.width ||
+        trunc(rect.height) != rect.height ||
+        rect.x + rect.width > INT_MAX || rect.y + rect.height > INT_MAX)
+        return -1;
+
+    uint8_t region[9 * sizeof(uint32_t)];
+    write_u32(region, 0, UINT32_C(0x80000000));
+    write_u32(region, 4, 2);
+    write_u32(region, 8, (uint32_t)(int32_t)rect.y);
+    write_u32(region, 12, 4);
+    write_u32(region, 16, (uint32_t)(int32_t)rect.x);
+    write_u32(region, 20, (uint32_t)(int32_t)(rect.x + rect.width));
+    write_u32(region, 24, (uint32_t)(int32_t)(rect.y + rect.height));
+    write_u32(region, 28, 2);
+    write_u32(region, 32, UINT32_C(0x7fffffff));
+    const size_t regionLength = sizeof(region);
+
+    size_t requestLength = 0x50 + regionLength;
+    uint8_t *request = calloc(1, requestLength);
+    if (!request)
+        return -1;
+    ws_raw_header(request, (uint32_t)requestLength, 30157);
+    // AddTrackingArea is an inline complex-region request. Its descriptors and
+    // NDR layout match the WindowServer client's exercised legacy API.
+    request[3] |= 0x80;
+    write_u32(request, 0x18, 1);
+    request[0x25] = 1;
+    request[0x27] = 1;
+    write_u32(request, 0x28, (uint32_t)regionLength);
+    static const uint8_t ndr[8] = {0, 0, 0, 0, 1, 0, 0, 0};
+    memcpy(request + 0x2c, ndr, sizeof(ndr));
+    write_u32(request, 0x34, window);
+    write_u32(request, 0x38, (uint32_t)regionLength);
+    write_u32(request, 0x3c, (uint32_t)identifier);
+    memcpy(request + 0x50, region, regionLength);
+    int result = ws_raw_simple(conn, request, requestLength);
+    free(request);
+    return result;
+}
+
+int pears_ws_tracking_remove(uint32_t window, uint64_t identifier)
+{
+    ws_conn *conn = pears_ws_shared_connection();
+    if (!conn || !window || !identifier || identifier > UINT32_MAX ||
+        !find_window(window))
+        return -1;
+    uint8_t request[0x2c] = {0};
+    ws_raw_header(request, sizeof(request), 30160);
+    static const uint8_t ndr[8] = {0, 0, 0, 0, 1, 0, 0, 0};
+    memcpy(request + 0x18, ndr, sizeof(ndr));
+    write_u32(request, 0x20, window);
+    write_u32(request, 0x24, (uint32_t)identifier);
+    return ws_raw_simple(conn, request, sizeof(request));
 }
 static int connection_id(void)
 {

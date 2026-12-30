@@ -10,9 +10,17 @@ changing a track policy recomputes child frames and advances the constraint
 generation.
 
 Automatic sizing currently uses child frame dimensions because this tree does
-not expose `NSView` intrinsic content size. Merged cells, custom placement
-constraints, and alignment modes remain outside this slice; they need separate
-constraint and measurement work.
+not expose `NSView` intrinsic content size. Custom row/column alignment and
+the Auto Layout constraint solver remain open.
+
+Rectangular merged regions now use Tahoe's measured `_headOfMergedCell` slot.
+The head points to itself, covered cells point to that head, and only the head
+view is laid out across the union of the marked tracks. Removing a row or
+column clears merge links before its cells leave the grid. The internal head
+link is non-owning so the self-referential head representation does not retain
+the cell forever. `customPlacementConstraints` keeps a copied array and
+invalidates the owning grid, but constraints are not solved: this tree does
+not yet have the Auto Layout constraint engine.
 
 ## Tahoe static evidence
 
@@ -33,3 +41,14 @@ the double at `+0x38` before notifying the owner, and
 `-[NSGridView declaredLayoutConstraints]` increments the generation at `+0x258`
 and visits rows. These observations establish field layout and invalidation
 behavior; they do not establish the runtime sizing policy implemented here.
+
+`ipsw class-dump` reports `NSGridCell._headOfMergedCell` at `+0x20` and
+`customPlacementConstraints` at `+0x28` in the same cache. Rizin inspected
+`-[NSGridCell _isMerged]` at `0x7ff8077d9b2d`, `_isMergeHead` at
+`0x7ff8077d9b3d`, `_findMergeBounds` at `0x7ff8077d9b4c`, and
+`set_headOfMergedCell:` at `0x7ff8077d9ea9`. The first two methods test the
+head slot for non-null and self equality; bounds traversal checks adjacent
+cells against the same head. `-[NSGridCell setCustomPlacementConstraints:]`
+at `0x7ff8077d929a` stores the constraint array and invalidates the grid.
+These are static layout/control-flow observations; they do not verify the
+repository's visual result in Tahoe.

@@ -52,5 +52,17 @@ int main(void)
         ![element.accessibilityRoleDescription isEqualToString:@"Image"] ||
         ![element.accessibilityValue isEqual:@"Selected item"])
         return 6;
+    if (element.accessibilityPerformCancel ||
+        element.accessibilityPerformConfirm ||
+        element.accessibilityPerformDecrement ||
+        element.accessibilityPerformDelete ||
+        element.accessibilityPerformIncrement ||
+        element.accessibilityPerformPick ||
+        element.accessibilityPerformPress ||
+        element.accessibilityPerformRaise ||
+        element.accessibilityPerformShowAlternateUI ||
+        element.accessibilityPerformShowDefaultUI ||
+        element.accessibilityPerformShowMenu)
+        return 7;
     return 0;
 }

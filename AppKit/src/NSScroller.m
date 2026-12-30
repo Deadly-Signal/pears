@@ -1,0 +1,374 @@
+// SPDX-License-Identifier: MIT
+#import <AppKit/NSScroller.h>
+#import <AppKit/NSColor.h>
+#import <AppKit/NSGraphics.h>
+#import <Foundation/NSNumber.h>
+#import <objc/runtime.h>
+#include <math.h>
+
+static char PearsScrollerDragOffsetKey;
+
+@interface NSScroller ()
+- (NSRect)_trackRect;
+- (NSRect)_knobRect;
+- (void)_setValue:(double)value sendAction:(BOOL)sendAction;
+@end
+
+static double PearsScrollerClamp(double value, double minimum, double maximum,
+                                 double fallback)
+{
+    if (!isfinite(value))
+        value = fallback;
+    return fmin(maximum, fmax(minimum, value));
+}
+
+@implementation NSScroller
+
++ (double)scrollerWidth
+{
+    return [self scrollerWidthForControlSize:0
+                               scrollerStyle:[self preferredScrollerStyle]];
+}
+
++ (double)scrollerWidthForControlSize:(unsigned long long)size
+{
+    return [self scrollerWidthForControlSize:size
+                               scrollerStyle:[self preferredScrollerStyle]];
+}
+
++ (double)scrollerWidthForControlSize:(unsigned long long)size
+                         scrollerStyle:(NSScrollerStyle)style
+{
+    static const double legacyWidths[] = { 15.0, 11.0, 8.0, 15.0 };
+    static const double overlayWidths[] = { 11.0, 9.0, 7.0, 11.0 };
+    if (size >= sizeof(legacyWidths) / sizeof(legacyWidths[0]))
+        size = 0;
+    return style == NSScrollerStyleOverlay ? overlayWidths[size] :
+                                             legacyWidths[size];
+}
+
++ (NSScrollerStyle)preferredScrollerStyle
+{
+    return NSScrollerStyleOverlay;
+}
+
+- (instancetype)initWithFrame:(NSRect)frame
+{
+    self = [super initWithFrame:frame];
+    if (self != nil) {
+        sFlags.isHoriz = NSWidth(frame) > NSHeight(frame);
+        sFlags.arrowsLoc = NSScrollerArrowsDefaultSetting;
+        sFlags.partsUsable = NSAllScrollerParts;
+        _curValue = 0.0;
+        _percent = 0.0;
+        _knobSize = 0.1;
+        _sFlags2.controlSize = 0;
+        _sFlags2.hitPart = NSScrollerNoPart;
+        _sFlags2.style = NSScrollerStyleOverlay;
+        _sFlags2.knobStyle = NSScrollerKnobStyleDefault;
+        self.enabled = YES;
+    }
+    return self;
+}
+
+- (double)doubleValue { return _curValue; }
+- (float)floatValue { return (float)_curValue; }
+- (void)setDoubleValue:(double)value { [self _setValue:value sendAction:NO]; }
+- (void)setFloatValue:(float)value { [self _setValue:(double)value sendAction:NO]; }
+
+- (void)setFloatValue:(float)value knobProportion:(double)proportion
+{
+    [self _setValue:(double)value sendAction:NO];
+    [self setKnobProportion:proportion];
+}
+
+- (void)_setValue:(double)value sendAction:(BOOL)sendAction
+{
+    double next = PearsScrollerClamp(value, 0.0, 1.0, 0.0);
+    BOOL changed = fabs(_curValue - next) > 0.000001;
+    _curValue = next;
+    _percent = next;
+    if (changed) {
+        [self setNeedsDisplay:YES];
+        if (sendAction && self.action != NULL)
+            (void)[self sendAction:self.action to:self.target];
+    }
+}
+
+- (double)knobProportion { return _knobSize; }
+- (void)setKnobProportion:(double)proportion
+{
+    double next = PearsScrollerClamp(proportion, 0.0, 1.0, 0.1);
+    if (fabs(_knobSize - next) < 0.000001)
+        return;
+    _knobSize = next;
+    [self setNeedsDisplay:YES];
+}
+
+- (NSScrollerStyle)scrollerStyle
+{
+    return _sFlags2.style ? NSScrollerStyleOverlay : NSScrollerStyleLegacy;
+}
+
+- (void)setScrollerStyle:(NSScrollerStyle)style
+{
+    if (style != NSScrollerStyleLegacy && style != NSScrollerStyleOverlay)
+        return;
+    _sFlags2.style = style == NSScrollerStyleOverlay;
+    [self setNeedsDisplay:YES];
+}
+
+- (NSScrollerKnobStyle)knobStyle
+{
+    return (NSScrollerKnobStyle)_sFlags2.knobStyle;
+}
+
+- (void)setKnobStyle:(NSScrollerKnobStyle)style
+{
+    if (style < NSScrollerKnobStyleDefault || style > NSScrollerKnobStyleLight)
+        style = NSScrollerKnobStyleDefault;
+    _sFlags2.knobStyle = (unsigned int)style;
+    [self setNeedsDisplay:YES];
+}
+
+- (unsigned long long)controlSize { return _sFlags2.controlSize; }
+- (void)setControlSize:(unsigned long long)size
+{
+    if (size > 3)
+        size = 0;
+    if (_sFlags2.controlSize == size)
+        return;
+    _sFlags2.controlSize = (unsigned int)size;
+    [self setNeedsDisplay:YES];
+}
+
+- (NSScrollerArrowPosition)arrowsPosition
+{
+    return (NSScrollerArrowPosition)sFlags.arrowsLoc;
+}
+
+- (void)setArrowsPosition:(NSScrollerArrowPosition)position
+{
+    if (position > NSScrollerArrowsNone)
+        position = NSScrollerArrowsDefaultSetting;
+    sFlags.arrowsLoc = (unsigned int)position;
+    [self setNeedsDisplay:YES];
+}
+
+- (BOOL)isHorizontal { return sFlags.isHoriz != 0; }
+- (long long)_orientation { return sFlags.isHoriz ? 1 : 0; }
+- (NSScrollerPart)_hitPart { return (NSScrollerPart)_sFlags2.hitPart; }
+- (void)_setHitPart:(NSScrollerPart)part
+{
+    _sFlags2.hitPart = (unsigned int)(part & 0x0f);
+}
+- (signed char)_prefersFlushBottomAppearance
+{
+    return __prefersFlushBottomAppearance;
+}
+- (void)set_prefersFlushBottomAppearance:(signed char)appearance
+{
+    __prefersFlushBottomAppearance = appearance != 0;
+    [self setNeedsDisplay:YES];
+}
+
+- (NSUsableScrollerParts)usableParts
+{
+    if (!self.isEnabled)
+        return NSNoScrollerParts;
+    return _knobSize >= 0.999 ? NSOnlyScrollerArrows : NSAllScrollerParts;
+}
+
+- (NSScrollerPart)hitPart
+{
+    return [self _hitPart];
+}
+
+- (NSRect)_trackRect
+{
+    NSRect track = self.bounds;
+    if (self.arrowsPosition == NSScrollerArrowsNone)
+        return track;
+    double length = self.isHorizontal ? NSWidth(track) : NSHeight(track);
+    double cross = self.isHorizontal ? NSHeight(track) : NSWidth(track);
+    double arrowLength = fmin(cross, length * 0.2);
+    if (self.arrowsPosition == NSScrollerArrowsMaxEnd) {
+        if (self.isHorizontal)
+            track.size.width = fmax(0.0, track.size.width - arrowLength * 2.0);
+        else
+            track.size.height = fmax(0.0, track.size.height - arrowLength * 2.0);
+    } else {
+        if (self.isHorizontal) {
+            track.origin.x += arrowLength * 2.0;
+            track.size.width = fmax(0.0, track.size.width - arrowLength * 2.0);
+        } else {
+            track.origin.y += arrowLength * 2.0;
+            track.size.height = fmax(0.0, track.size.height - arrowLength * 2.0);
+        }
+    }
+    return track;
+}
+
+- (NSRect)_knobRect
+{
+    NSRect track = [self _trackRect];
+    double length = self.isHorizontal ? NSWidth(track) : NSHeight(track);
+    double knobLength = fmin(length, fmax(fmin(18.0, length),
+                                         length * _knobSize));
+    double origin = (length - knobLength) * _percent;
+    if (self.isHorizontal) {
+        track.origin.x += origin;
+        track.size.width = knobLength;
+    } else {
+        track.origin.y += origin;
+        track.size.height = knobLength;
+    }
+    return track;
+}
+
+- (NSRect)rectForPart:(NSScrollerPart)part
+{
+    NSRect bounds = self.bounds;
+    NSRect track = [self _trackRect];
+    NSRect knob = [self _knobRect];
+    if (part == NSScrollerKnob)
+        return knob;
+    if (part == NSScrollerKnobSlot)
+        return track;
+    if (self.arrowsPosition != NSScrollerArrowsNone &&
+        (part == NSScrollerIncrementLine || part == NSScrollerDecrementLine)) {
+        double length = self.isHorizontal ? NSWidth(bounds) : NSHeight(bounds);
+        double cross = self.isHorizontal ? NSHeight(bounds) : NSWidth(bounds);
+        double arrowLength = fmin(cross, length * 0.2);
+        BOOL atLowEnd = (part == NSScrollerDecrementLine) ==
+                        (self.arrowsPosition == NSScrollerArrowsMaxEnd);
+        NSRect arrow = bounds;
+        if (self.isHorizontal) {
+            arrow.size.width = arrowLength;
+            arrow.origin.x = atLowEnd ? NSMinX(bounds) :
+                                        NSMaxX(bounds) - arrowLength;
+        } else {
+            arrow.size.height = arrowLength;
+            arrow.origin.y = atLowEnd ? NSMinY(bounds) :
+                                        NSMaxY(bounds) - arrowLength;
+        }
+        return arrow;
+    }
+    if (part == NSScrollerDecrementPage || part == NSScrollerIncrementPage) {
+        NSRect page = track;
+        if (self.isHorizontal) {
+            if (part == NSScrollerDecrementPage) {
+                page.size.width = fmax(0.0, NSMinX(knob) - NSMinX(track));
+            } else {
+                page.origin.x = NSMaxX(knob);
+                page.size.width = fmax(0.0, NSMaxX(track) - NSMaxX(knob));
+            }
+        } else if (part == NSScrollerDecrementPage) {
+            page.size.height = fmax(0.0, NSMinY(knob) - NSMinY(track));
+        } else {
+            page.origin.y = NSMaxY(knob);
+            page.size.height = fmax(0.0, NSMaxY(track) - NSMaxY(knob));
+        }
+        return page;
+    }
+    return NSZeroRect;
+}
+
+- (NSScrollerPart)testPart:(NSPoint)point
+{
+    if (!self.isEnabled || !NSPointInRect(point, self.bounds))
+        return NSScrollerNoPart;
+    static const NSScrollerPart parts[] = {
+        NSScrollerKnob, NSScrollerDecrementLine, NSScrollerIncrementLine,
+        NSScrollerDecrementPage, NSScrollerIncrementPage
+    };
+    for (NSUInteger index = 0; index < sizeof(parts) / sizeof(parts[0]); index++) {
+        NSScrollerPart part = parts[index];
+        if (NSPointInRect(point, [self rectForPart:part]))
+            return part;
+    }
+    return NSScrollerNoPart;
+}
+
+- (void)drawKnob
+{
+    NSRect knob = [self _knobRect];
+    double white = self.knobStyle == NSScrollerKnobStyleLight ? 0.85 : 0.42;
+    [[NSColor colorWithCalibratedWhite:white alpha:0.85] setFill];
+    NSRectFill(knob);
+}
+
+- (void)drawParts
+{
+    NSRect track = [self _trackRect];
+    if (self.scrollerStyle == NSScrollerStyleLegacy) {
+        [[NSColor colorWithCalibratedWhite:0.82 alpha:1.0] setFill];
+        NSRectFill(track);
+    }
+    [self drawKnob];
+}
+
+- (void)drawRect:(NSRect)dirtyRect
+{
+    (void)dirtyRect;
+    [self drawParts];
+}
+
+- (void)mouseDown:(NSEvent *)event
+{
+    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    NSScrollerPart part = [self testPart:point];
+    [self _setHitPart:part];
+    if (part == NSScrollerNoPart)
+        return;
+    if (part == NSScrollerKnob) {
+        NSRect knob = [self _knobRect];
+        double offset = self.isHorizontal ? point.x - NSMinX(knob) :
+                                            point.y - NSMinY(knob);
+        objc_setAssociatedObject(self, &PearsScrollerDragOffsetKey, @(offset),
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        sFlags.thumbing = 1;
+        return;
+    }
+
+    double amount = (part == NSScrollerIncrementLine ||
+                     part == NSScrollerDecrementLine) ? 0.05 :
+                     fmax(0.1, _knobSize * 0.9);
+    BOOL increment = part == NSScrollerIncrementLine ||
+                     part == NSScrollerIncrementPage;
+    [self _setValue:_curValue + (increment ? amount : -amount)
+         sendAction:YES];
+}
+
+- (void)mouseDragged:(NSEvent *)event
+{
+    if (!sFlags.thumbing)
+        return;
+    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    NSRect track = [self _trackRect];
+    NSRect knob = [self _knobRect];
+    double trackLength = self.isHorizontal ? NSWidth(track) : NSHeight(track);
+    double knobLength = self.isHorizontal ? NSWidth(knob) : NSHeight(knob);
+    double travel = fmax(0.0, trackLength - knobLength);
+    if (travel <= 0.0)
+        return;
+    NSNumber *offsetValue = objc_getAssociatedObject(self,
+                                                       &PearsScrollerDragOffsetKey);
+    double offset = offsetValue.doubleValue;
+    double pointAlongTrack = self.isHorizontal ? point.x - NSMinX(track) :
+                                                 point.y - NSMinY(track);
+    double next = PearsScrollerClamp((pointAlongTrack - offset) / travel,
+                                     0.0, 1.0, _curValue);
+    [self _setValue:next sendAction:YES];
+}
+
+- (void)mouseUp:(NSEvent *)event
+{
+    (void)event;
+    sFlags.thumbing = 0;
+    [self _setHitPart:NSScrollerNoPart];
+    objc_setAssociatedObject(self, &PearsScrollerDragOffsetKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+@end

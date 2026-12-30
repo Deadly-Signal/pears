@@ -30,7 +30,7 @@ services for pearOS, targeting x86-64. Goal of reaching 100% completion of the A
 | Tahoe AppKit collection literals | `██████████` 100% of 336 observed array and dictionary pointer vectors decoded |
 | Tahoe AppKit number literals | `██████████` 100% of 550 observed integer, double and float records decoded |
 | AppKit framework | [Milestone status and implementation plan](AppKit/docs/plan.md) |
-| AppKit source | 28,085 lines across `.c`, `.h`, and `.m` files (tests and build output excluded) |
+| AppKit source | 29,944 lines across `.c`, `.h`, and `.m` files (tests and build output excluded) |
 | Rust objc-list port | `██████████` ~95% (schema 9 JSONL, Objective-C/Swift decoders and byte-preserving metadata verified; Python remains the reference) |
 
 <!-- appkit-progress:start -->
@@ -44,8 +44,8 @@ services for pearOS, targeting x86-64. Goal of reaching 100% completion of the A
 
 <!-- appkit-progress:end -->
 
-The current raw selector manifest covers 342 methods. The latest repository
-framework cross-build matches all 342 Tahoe method encodings and preserves the
+The current raw selector manifest covers 353 methods. The latest repository
+framework cross-build matches all 353 Tahoe method encodings and preserves the
 measured memory layout of all 28 inventoried classes; 26 classes also match
 their ivar type encodings exactly. The remaining type differences are the
 opaque `NSScreen` state and reserved `NSScrollView` flag names. Against the

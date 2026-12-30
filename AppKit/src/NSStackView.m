@@ -1,10 +1,47 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSStackView.h>
 #import <Foundation/NSMutableArray.h>
+#import <Foundation/NSMapTable.h>
+#import <Foundation/NSKeyValueObserving.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSString.h>
 #import <objc/runtime.h>
+#include <math.h>
+#include <stdlib.h>
 
 static char PearsStackDistributionKey;
+static char PearsStackGravityMapKey;
+static char PearsStackHiddenObservationContext;
+
+static double PearsStackFiniteNonnegative(double value)
+{
+    return isfinite(value) && value > 0.0 ? value : 0.0;
+}
+
+static NSMapTable *PearsStackGravityMap(NSStackView *stack, BOOL create)
+{
+    NSMapTable *map = objc_getAssociatedObject(stack, &PearsStackGravityMapKey);
+    if (map == nil && create) {
+        map = [NSMapTable strongToStrongObjectsMapTable];
+        objc_setAssociatedObject(stack, &PearsStackGravityMapKey, map,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return map;
+}
+
+static NSStackViewGravity PearsStackGravityForView(NSStackView *stack,
+                                                    NSView *view)
+{
+    NSNumber *value = [PearsStackGravityMap(stack, NO) objectForKey:view];
+    NSStackViewGravity gravity = value == nil ? NSStackViewGravityCenter :
+                                                  value.longLongValue;
+    return gravity >= NSStackViewGravityTop && gravity <= NSStackViewGravityBottom ?
+        gravity : NSStackViewGravityCenter;
+}
+
+@interface NSStackView ()
+- (void)pearsLayoutArrangedSubviews;
+@end
 
 @implementation NSStackView
 
@@ -36,13 +73,23 @@ static char PearsStackDistributionKey;
 - (void)setOrientation:(NSUserInterfaceLayoutOrientation)value
 {
     if (value == NSUserInterfaceLayoutOrientationHorizontal ||
-        value == NSUserInterfaceLayoutOrientationVertical)
+        value == NSUserInterfaceLayoutOrientationVertical) {
         _orientation = value;
+        [self pearsLayoutArrangedSubviews];
+    }
 }
 - (NSLayoutAttribute)alignment { return _alignment; }
-- (void)setAlignment:(NSLayoutAttribute)value { _alignment = value; }
+- (void)setAlignment:(NSLayoutAttribute)value
+{
+    _alignment = value;
+    [self pearsLayoutArrangedSubviews];
+}
 - (NSEdgeInsets)edgeInsets { return _edgeInsets; }
-- (void)setEdgeInsets:(NSEdgeInsets)value { _edgeInsets = value; }
+- (void)setEdgeInsets:(NSEdgeInsets)value
+{
+    _edgeInsets = value;
+    [self pearsLayoutArrangedSubviews];
+}
 - (NSStackViewDistribution)distribution
 {
     NSNumber *value = objc_getAssociatedObject(self, &PearsStackDistributionKey);
@@ -51,12 +98,18 @@ static char PearsStackDistributionKey;
 - (void)setDistribution:(NSStackViewDistribution)value
 {
     if (value >= NSStackViewDistributionGravityAreas &&
-        value <= NSStackViewDistributionEqualCentering)
+        value <= NSStackViewDistributionEqualCentering) {
         objc_setAssociatedObject(self, &PearsStackDistributionKey, @(value),
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [self pearsLayoutArrangedSubviews];
+    }
 }
 - (double)spacing { return _spacing; }
-- (void)setSpacing:(double)value { _spacing = value; }
+- (void)setSpacing:(double)value
+{
+    _spacing = isfinite(value) ? value : 0.0;
+    [self pearsLayoutArrangedSubviews];
+}
 - (signed char)isBaselineRelativeArrangement
 {
     return _flags._baselineRelativeArrangement;
@@ -69,6 +122,7 @@ static char PearsStackDistributionKey;
 - (void)setDetachesHiddenViews:(signed char)value
 {
     _flags._detachesHiddenViews = value != 0;
+    [self pearsLayoutArrangedSubviews];
 }
 
 - (NSArray<NSView *> *)arrangedSubviews
@@ -78,38 +132,146 @@ static char PearsStackDistributionKey;
 
 - (NSArray<NSView *> *)detachedViews
 {
-    // TODO: Hidden-view detachment requires visibility observation and constraint
-    // rebuilding; state is exposed, but no views are detached in this slice.
+    // Hidden arranged views stay attached in this frame-based layout slice.
+    // TODO: Recreate Tahoe's constraint-backed physical detachment lifecycle.
     return @[];
 }
 
 - (void)addArrangedSubview:(NSView *)subview
 {
-    [self insertArrangedSubview:subview atIndex:(long long)[_private count]];
+    if (subview == nil || [_private indexOfObjectIdenticalTo:subview] != NSNotFound)
+        return;
+    [self addView:subview inGravity:NSStackViewGravityCenter];
 }
 
 - (void)insertArrangedSubview:(NSView *)subview atIndex:(long long)index
 {
-    if (subview == nil || subview == self ||
-        [_private indexOfObjectIdenticalTo:subview] != NSNotFound)
+    if (subview == nil || subview == self)
         return;
     NSUInteger count = [_private count];
-    if (index < 0)
-        index = 0;
-    if ((unsigned long long)index > count)
-        index = (long long)count;
-    if (subview.superview != self)
-        [self addSubview:subview];
-    [_private insertObject:subview atIndex:(NSUInteger)index];
-    // TODO: Generate and activate distribution/alignment/spacing constraints.
-    // This state slice intentionally does not position or render arranged views.
+    NSUInteger requested = index < 0 ? 0 : MIN((NSUInteger)index, count);
+    NSUInteger leadingCount = 0, centerCount = 0;
+    for (id candidate in _private) {
+        if (![candidate isKindOfClass:[NSView class]])
+            continue;
+        NSStackViewGravity gravity = PearsStackGravityForView(self, candidate);
+        if (gravity == NSStackViewGravityLeading)
+            leadingCount++;
+        else if (gravity == NSStackViewGravityCenter)
+            centerCount++;
+    }
+    NSStackViewGravity gravity = NSStackViewGravityTrailing;
+    NSUInteger gravityIndex = 0;
+    if (requested < leadingCount) {
+        gravity = NSStackViewGravityLeading;
+        gravityIndex = requested;
+    } else if (requested <= leadingCount + centerCount) {
+        gravity = NSStackViewGravityCenter;
+        gravityIndex = requested - leadingCount;
+    } else {
+        gravityIndex = requested - leadingCount - centerCount;
+    }
+    [self insertView:subview atIndex:gravityIndex inGravity:gravity];
+}
+
+- (NSArray<NSView *> *)viewsInGravity:(NSStackViewGravity)gravity
+{
+    if (gravity < NSStackViewGravityTop || gravity > NSStackViewGravityBottom)
+        return @[];
+    NSMutableArray<NSView *> *views = [[NSMutableArray alloc] init];
+    for (id candidate in _private) {
+        if ([candidate isKindOfClass:[NSView class]] &&
+            PearsStackGravityForView(self, candidate) == gravity)
+            [views addObject:candidate];
+    }
+    return [views copy];
+}
+
+- (void)addView:(NSView *)view inGravity:(NSStackViewGravity)gravity
+{
+    [self insertView:view atIndex:[self viewsInGravity:gravity].count
+           inGravity:gravity];
+}
+
+- (void)insertView:(NSView *)view atIndex:(unsigned long long)index
+         inGravity:(NSStackViewGravity)gravity
+{
+    if (view == nil || view == self ||
+        gravity < NSStackViewGravityTop || gravity > NSStackViewGravityBottom)
+        return;
+
+    NSUInteger originalIndex = [_private indexOfObjectIdenticalTo:view];
+    if (originalIndex != NSNotFound)
+        [self removeArrangedSubview:view];
+
+    NSArray<NSView *> *group = [self viewsInGravity:gravity];
+    NSUInteger groupIndex = MIN((NSUInteger)index, group.count);
+    NSUInteger insertionIndex = 0;
+    NSUInteger seenInGroup = 0;
+    BOOL inserted = NO;
+    for (id candidate in _private) {
+        if (![candidate isKindOfClass:[NSView class]]) {
+            insertionIndex++;
+            continue;
+        }
+        NSStackViewGravity candidateGravity =
+            PearsStackGravityForView(self, candidate);
+        if (candidateGravity < gravity) {
+            insertionIndex++;
+            continue;
+        }
+        if (candidateGravity > gravity)
+            break;
+        if (seenInGroup == groupIndex) {
+            inserted = YES;
+            break;
+        }
+        seenInGroup++;
+        insertionIndex++;
+    }
+    if (!inserted && seenInGroup < groupIndex)
+        insertionIndex = (NSUInteger)[_private count];
+
+    if (view.superview != self)
+        [self addSubview:view];
+    [_private insertObject:view atIndex:MIN(insertionIndex, [_private count])];
+    [PearsStackGravityMap(self, YES) setObject:@(gravity) forKey:view];
+    [view addObserver:self forKeyPath:@"hidden" options:0
+              context:&PearsStackHiddenObservationContext];
+    [self pearsLayoutArrangedSubviews];
+}
+
+- (void)setViews:(NSArray<NSView *> *)views inGravity:(NSStackViewGravity)gravity
+{
+    if (gravity < NSStackViewGravityTop || gravity > NSStackViewGravityBottom)
+        return;
+
+    NSMutableArray<NSView *> *desired = [[NSMutableArray alloc] init];
+    for (id candidate in views) {
+        if (![candidate isKindOfClass:[NSView class]] || candidate == self ||
+            [desired indexOfObjectIdenticalTo:candidate] != NSNotFound)
+            continue;
+        [desired addObject:candidate];
+    }
+
+    for (NSView *oldView in [self viewsInGravity:gravity]) {
+        if ([desired indexOfObjectIdenticalTo:oldView] == NSNotFound)
+            [self removeView:oldView];
+    }
+    for (NSUInteger index = 0; index < desired.count; index++)
+        [self insertView:desired[index] atIndex:index inGravity:gravity];
 }
 
 - (void)removeArrangedSubview:(NSView *)subview
 {
     NSUInteger index = [_private indexOfObjectIdenticalTo:subview];
-    if (index != NSNotFound)
+    if (index != NSNotFound) {
+        [subview removeObserver:self forKeyPath:@"hidden"
+                        context:&PearsStackHiddenObservationContext];
         [_private removeObjectAtIndex:index];
+        [PearsStackGravityMap(self, NO) removeObjectForKey:subview];
+        [self pearsLayoutArrangedSubviews];
+    }
 }
 
 - (void)removeView:(NSView *)view
@@ -123,6 +285,223 @@ static char PearsStackDistributionKey;
     [self removeArrangedSubview:subview];
 }
 
-// TODO: NSLayoutConstraint-backed layout, hidden-view detachment, baseline
-// alignment and rendering are not implemented by this configuration-only slice.
+- (void)dealloc
+{
+    for (id candidate in [_private copy]) {
+        if ([candidate isKindOfClass:[NSView class]])
+            [(NSView *)candidate removeObserver:self forKeyPath:@"hidden"
+                                        context:&PearsStackHiddenObservationContext];
+    }
+}
+
+- (void)observeValueForKeyPath:(NSString *)keyPath
+                      ofObject:(id)object
+                        change:(NSDictionary *)change
+                       context:(void *)context
+{
+    (void)change;
+    if (context == &PearsStackHiddenObservationContext &&
+        [keyPath isEqualToString:@"hidden"] &&
+        [_private indexOfObjectIdenticalTo:object] != NSNotFound) {
+        [self pearsLayoutArrangedSubviews];
+        return;
+    }
+    [super observeValueForKeyPath:keyPath ofObject:object change:change
+                          context:context];
+}
+
+- (void)setFrameSize:(NSSize)size
+{
+    [super setFrameSize:size];
+    [self pearsLayoutArrangedSubviews];
+}
+
+- (void)pearsLayoutArrangedSubviews
+{
+    NSArray<NSView *> *allViews = [_private copy];
+    if (allViews.count == 0)
+        return;
+
+    NSMutableArray<NSView *> *activeViews = [[NSMutableArray alloc] init];
+    for (id candidate in allViews) {
+        if (![candidate isKindOfClass:[NSView class]])
+            continue;
+        NSView *view = candidate;
+        if (view.superview == self && !(self.detachesHiddenViews && view.isHidden))
+            [activeViews addObject:view];
+    }
+    NSUInteger count = activeViews.count;
+    if (count == 0)
+        return;
+
+    NSRect bounds = self.bounds;
+    NSEdgeInsets insets = self.edgeInsets;
+    double left = PearsStackFiniteNonnegative(insets.left);
+    double right = PearsStackFiniteNonnegative(insets.right);
+    double top = PearsStackFiniteNonnegative(insets.top);
+    double bottom = PearsStackFiniteNonnegative(insets.bottom);
+    double spacing = isfinite(self.spacing) ? self.spacing : 0.0;
+    double availableLength = self.orientation == NSUserInterfaceLayoutOrientationHorizontal ?
+        fmax(0.0, bounds.size.width - left - right) :
+        fmax(0.0, bounds.size.height - top - bottom);
+    double crossLength = self.orientation == NSUserInterfaceLayoutOrientationHorizontal ?
+        fmax(0.0, bounds.size.height - top - bottom) :
+        fmax(0.0, bounds.size.width - left - right);
+    double crossOrigin = self.orientation == NSUserInterfaceLayoutOrientationHorizontal ?
+        bounds.origin.y + (self.isFlipped ? top : bottom) : bounds.origin.x + left;
+
+    double *lengths = calloc(count, sizeof(*lengths));
+    double *crossLengths = calloc(count, sizeof(*crossLengths));
+    if (lengths == NULL || crossLengths == NULL) {
+        free(lengths);
+        free(crossLengths);
+        return;
+    }
+
+    double naturalTotal = 0.0;
+    for (NSUInteger index = 0; index < count; index++) {
+        NSView *view = activeViews[index];
+        NSSize size = view.frame.size;
+        double mainSize = self.orientation == NSUserInterfaceLayoutOrientationHorizontal ?
+            size.width : size.height;
+        double crossSize = self.orientation == NSUserInterfaceLayoutOrientationHorizontal ?
+            size.height : size.width;
+        lengths[index] = PearsStackFiniteNonnegative(mainSize);
+        crossLengths[index] = fmin(PearsStackFiniteNonnegative(crossSize), crossLength);
+        naturalTotal += lengths[index];
+    }
+
+    NSStackViewDistribution distribution = self.distribution;
+    double actualSpacing = spacing;
+    double gaps = (double)(count > 0 ? count - 1 : 0);
+    if (distribution == NSStackViewDistributionFillEqually) {
+        double equalLength = fmax(0.0, availableLength - spacing * gaps) / (double)count;
+        for (NSUInteger index = 0; index < count; index++)
+            lengths[index] = equalLength;
+    } else if (distribution == NSStackViewDistributionFillProportionally) {
+        double contentLength = fmax(0.0, availableLength - spacing * gaps);
+        if (naturalTotal > 0.0) {
+            double scale = contentLength / naturalTotal;
+            for (NSUInteger index = 0; index < count; index++)
+                lengths[index] *= scale;
+        } else {
+            double equalLength = contentLength / (double)count;
+            for (NSUInteger index = 0; index < count; index++)
+                lengths[index] = equalLength;
+        }
+    } else if (distribution == NSStackViewDistributionFill) {
+        double contentLength = fmax(0.0, availableLength - spacing * gaps);
+        double extra = (contentLength - naturalTotal) / (double)count;
+        for (NSUInteger index = 0; index < count; index++)
+            lengths[index] = fmax(0.0, lengths[index] + extra);
+    } else if (distribution == NSStackViewDistributionEqualSpacing && count > 1) {
+        actualSpacing = fmax(spacing, (availableLength - naturalTotal) / gaps);
+    }
+
+    double laidOutTotal = 0.0;
+    for (NSUInteger index = 0; index < count; index++)
+        laidOutTotal += lengths[index];
+    double usedLength = laidOutTotal + actualSpacing * gaps;
+    double extraLength = fmax(0.0, availableLength - usedLength);
+    BOOL equalCentering = distribution == NSStackViewDistributionEqualCentering && count > 1;
+    double centerStep = equalCentering ?
+        fmax(0.0, (availableLength - (lengths[0] + lengths[count - 1]) * 0.5) / gaps) : 0.0;
+
+    double cursor;
+    if (self.orientation == NSUserInterfaceLayoutOrientationHorizontal) {
+        cursor = bounds.origin.x + left;
+        if (distribution == NSStackViewDistributionGravityAreas ||
+            distribution == NSStackViewDistributionEqualSpacing)
+            cursor += extraLength * 0.5;
+    } else if (self.isFlipped) {
+        cursor = bounds.origin.y + top;
+        if (distribution == NSStackViewDistributionGravityAreas ||
+            distribution == NSStackViewDistributionEqualSpacing)
+            cursor += extraLength * 0.5;
+    } else {
+        cursor = NSMaxY(bounds) - top;
+        if (distribution == NSStackViewDistributionGravityAreas ||
+            distribution == NSStackViewDistributionEqualSpacing)
+            cursor -= extraLength * 0.5;
+    }
+
+    for (NSUInteger index = 0; index < count; index++) {
+        NSView *view = activeViews[index];
+        double mainSize = lengths[index];
+        double crossSize = crossLengths[index];
+        NSRect frame = view.frame;
+        if (self.orientation == NSUserInterfaceLayoutOrientationHorizontal) {
+            double crossOriginForView = crossOrigin;
+            switch (self.alignment) {
+            case NSLayoutAttributeTop:
+                crossOriginForView = self.isFlipped ? crossOrigin :
+                    crossOrigin + crossLength - crossSize;
+                break;
+            case NSLayoutAttributeBottom:
+                crossOriginForView = self.isFlipped ?
+                    crossOrigin + crossLength - crossSize : crossOrigin;
+                break;
+            case NSLayoutAttributeCenterY:
+            case NSLayoutAttributeFirstBaseline:
+            case NSLayoutAttributeLastBaseline:
+            default:
+                crossOriginForView += (crossLength - crossSize) * 0.5;
+                break;
+            }
+            if (equalCentering) {
+                double firstCenter = bounds.origin.x + left + lengths[0] * 0.5;
+                frame.origin.x = firstCenter + centerStep * (double)index - mainSize * 0.5;
+            } else {
+                frame.origin.x = cursor;
+            }
+            frame.origin.y = crossOriginForView;
+            frame.size.width = mainSize;
+            frame.size.height = crossSize;
+            [view setFrame:frame];
+            if (!equalCentering)
+                cursor += mainSize + actualSpacing;
+            continue;
+        }
+
+        double crossOriginForView = crossOrigin;
+        switch (self.alignment) {
+        case NSLayoutAttributeLeading:
+            crossOriginForView = crossOrigin;
+            break;
+        case NSLayoutAttributeTrailing:
+            crossOriginForView = crossOrigin + crossLength - crossSize;
+            break;
+        case NSLayoutAttributeCenterX:
+        default:
+            crossOriginForView += (crossLength - crossSize) * 0.5;
+            break;
+        }
+        double mainOrigin;
+        if (equalCentering) {
+            double firstCenter = self.isFlipped ?
+                bounds.origin.y + top + lengths[0] * 0.5 : NSMaxY(bounds) - top - lengths[0] * 0.5;
+            double center = firstCenter + (self.isFlipped ? 1.0 : -1.0) *
+                centerStep * (double)index;
+            mainOrigin = center - mainSize * 0.5;
+        } else if (self.isFlipped) {
+            mainOrigin = cursor;
+        } else {
+            mainOrigin = cursor - mainSize;
+        }
+        frame.origin.x = crossOriginForView;
+        frame.origin.y = mainOrigin;
+        frame.size.width = crossSize;
+        frame.size.height = mainSize;
+        [view setFrame:frame];
+        if (!equalCentering)
+            cursor += (self.isFlipped ? 1.0 : -1.0) * (mainSize + actualSpacing);
+    }
+
+    free(lengths);
+    free(crossLengths);
+    [self setNeedsDisplay:YES];
+}
+
+// TODO: Auto Layout constraints, baseline guide metrics, direction-aware
+// leading/trailing alignment, and Tahoe gravity-area priorities remain open.
 @end

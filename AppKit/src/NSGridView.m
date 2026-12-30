@@ -24,6 +24,24 @@ static id PearsGridEmptyCellValue(void)
 - (void)_dimensionDidChange;
 @end
 
+@interface NSGridCell ()
+- (NSRect)_findMergeBounds;
+- (NSGridCell *)_findMergeTail;
+- (NSGridCell *)_headOfMergedCell;
+- (void)set_headOfMergedCell:(NSGridCell *)cell;
+- (void)_removedFromGridView;
+@end
+
+static NSGridCell *PearsGridMergeHead(NSGridCell *cell)
+{
+    return cell->_headOfMergedCell;
+}
+
+static BOOL PearsGridCellBelongsToMerge(NSGridCell *cell, NSGridCell *head)
+{
+    return cell == head || PearsGridMergeHead(cell) == head;
+}
+
 @implementation NSGridCell
 - (NSView *)contentView { return _contentView; }
 - (NSGridRow *)row { return _row; }
@@ -35,7 +53,127 @@ static id PearsGridEmptyCellValue(void)
 - (long long)rowAlignment { return _rowAlignment; }
 - (void)setRowAlignment:(long long)value { _rowAlignment = value; [_row.gridView _dimensionDidChange]; }
 - (NSArray *)customPlacementConstraints { return _customPlacementConstraints; }
-- (void)setCustomPlacementConstraints:(NSArray *)constraints { _customPlacementConstraints = [constraints copy]; }
+- (void)setCustomPlacementConstraints:(NSArray *)constraints
+{
+    NSArray *copy = [constraints copy];
+    if (_customPlacementConstraints == copy ||
+        [_customPlacementConstraints isEqualToArray:copy ?: @[]])
+        return;
+    _customPlacementConstraints = copy;
+    [_row.gridView _dimensionDidChange];
+}
+- (signed char)_isMerged { return _headOfMergedCell != nil; }
+- (signed char)_isMergeHead { return _headOfMergedCell == self; }
+- (NSGridCell *)_headOfMergedCell { return _headOfMergedCell; }
+- (long long)_effectiveXPlacement
+{
+    NSGridCell *head = _headOfMergedCell;
+    return head != nil && head != self ? head.xPlacement : _xPlacement;
+}
+- (long long)_effectiveYPlacement
+{
+    NSGridCell *head = _headOfMergedCell;
+    return head != nil && head != self ? head.yPlacement : _yPlacement;
+}
+- (long long)_effectiveAlignment
+{
+    NSGridCell *head = _headOfMergedCell;
+    return head != nil && head != self ? head.rowAlignment : _rowAlignment;
+}
+- (void)set_headOfMergedCell:(NSGridCell *)cell
+{
+    if (cell == _headOfMergedCell)
+        return;
+    NSGridView *grid = _row.gridView;
+    if (cell == nil && _headOfMergedCell == self) {
+        [self _removedFromGridView];
+        [grid _dimensionDidChange];
+        return;
+    }
+    if (cell != nil && cell != self &&
+        (grid == nil || cell.row.gridView != grid ||
+         (cell->_headOfMergedCell != nil && cell->_headOfMergedCell != cell)))
+        return;
+    if (_headOfMergedCell == self)
+        [self _removedFromGridView];
+    if (cell != nil && cell != self && cell->_headOfMergedCell == nil)
+        cell->_headOfMergedCell = cell;
+    _headOfMergedCell = cell;
+    if (cell != nil && cell != self && _contentView != nil) {
+        [_contentView removeFromSuperview];
+        _contentView = nil;
+    }
+    [grid _dimensionDidChange];
+}
+- (NSRect)_findMergeBounds
+{
+    NSGridCell *head = _headOfMergedCell ?: self;
+    if (head != self)
+        return [head _findMergeBounds];
+
+    NSGridView *grid = _row.gridView;
+    long long firstRow = [grid indexOfRow:_row];
+    long long firstColumn = [grid indexOfColumn:_column];
+    if (grid == nil || firstRow < 0 || firstColumn < 0)
+        return NSZeroRect;
+
+    long long lastColumn = firstColumn;
+    while (lastColumn + 1 < grid.numberOfColumns) {
+        NSGridCell *next = [grid cellAtColumnIndex:lastColumn + 1
+                                             rowIndex:firstRow];
+        if (![next isKindOfClass:[NSGridCell class]] ||
+            !PearsGridCellBelongsToMerge(next, self))
+            break;
+        lastColumn++;
+    }
+
+    long long lastRow = firstRow;
+    while (lastRow + 1 < grid.numberOfRows) {
+        BOOL completeRow = YES;
+        for (long long column = firstColumn; column <= lastColumn; column++) {
+            NSGridCell *candidate = [grid cellAtColumnIndex:column
+                                                   rowIndex:lastRow + 1];
+            if (![candidate isKindOfClass:[NSGridCell class]] ||
+                !PearsGridCellBelongsToMerge(candidate, self)) {
+                completeRow = NO;
+                break;
+            }
+        }
+        if (!completeRow)
+            break;
+        lastRow++;
+    }
+    return NSMakeRect((double)firstColumn, (double)firstRow,
+                      (double)(lastColumn - firstColumn + 1),
+                      (double)(lastRow - firstRow + 1));
+}
+- (NSGridCell *)_findMergeTail
+{
+    NSRect bounds = [self _findMergeBounds];
+    long long column = (long long)NSMaxX(bounds) - 1;
+    long long row = (long long)NSMaxY(bounds) - 1;
+    NSGridCell *tail = [_row.gridView cellAtColumnIndex:column rowIndex:row];
+    return [tail isKindOfClass:[NSGridCell class]] ? tail : self;
+}
+- (void)_removedFromGridView
+{
+    NSGridCell *head = _headOfMergedCell;
+    NSGridView *grid = _row.gridView;
+    if (head == self && grid != nil) {
+        for (long long rowIndex = 0; rowIndex < grid.numberOfRows; rowIndex++) {
+            NSGridRow *row = [grid rowAtIndex:rowIndex];
+            for (long long columnIndex = 0; columnIndex < row.numberOfCells;
+                 columnIndex++) {
+                id candidate = [row cellAtIndex:columnIndex];
+                if ([candidate isKindOfClass:[NSGridCell class]] &&
+                    candidate != self &&
+                    ((NSGridCell *)candidate)->_headOfMergedCell == self)
+                    ((NSGridCell *)candidate)->_headOfMergedCell = nil;
+            }
+        }
+    }
+    _headOfMergedCell = nil;
+}
 @end
 
 @implementation NSGridRow
@@ -209,6 +347,8 @@ static id PearsGridEmptyCellValue(void)
         [_cellTable removeObjectForKey:cell.contentView];
         [cell.contentView removeFromSuperview];
     }
+    for (id cell in row->_cells)
+        if ([cell isKindOfClass:[NSGridCell class]]) [cell _removedFromGridView];
     [_rows removeObjectAtIndex:(NSUInteger)i];
     for (NSGridColumn *col in _columns) if (i < (long long)col->_cells.count) [col->_cells removeObjectAtIndex:(NSUInteger)i];
     _currentConstraintGeneration++;
@@ -222,6 +362,8 @@ static id PearsGridEmptyCellValue(void)
         [_cellTable removeObjectForKey:cell.contentView];
         [cell.contentView removeFromSuperview];
     }
+    for (id cell in column->_cells)
+        if ([cell isKindOfClass:[NSGridCell class]]) [cell _removedFromGridView];
     [_columns removeObjectAtIndex:(NSUInteger)i];
     for (NSGridRow *row in _rows) if (i < (long long)row->_cells.count) [row->_cells removeObjectAtIndex:(NSUInteger)i];
     _currentConstraintGeneration++;
@@ -269,7 +411,16 @@ static id PearsGridEmptyCellValue(void)
         self.bounds.size.width <= 0 || self.bounds.size.height <= 0) return;
     double *widths = calloc(columnCount, sizeof(double));
     double *heights = calloc(rowCount, sizeof(double));
-    if (!widths || !heights) { free(widths); free(heights); return; }
+    double *columnContentX = calloc(columnCount, sizeof(double));
+    double *columnContentWidth = calloc(columnCount, sizeof(double));
+    double *rowContentY = calloc(rowCount, sizeof(double));
+    double *rowContentHeight = calloc(rowCount, sizeof(double));
+    if (!widths || !heights || !columnContentX || !columnContentWidth ||
+        !rowContentY || !rowContentHeight) {
+        free(widths); free(heights); free(columnContentX);
+        free(columnContentWidth); free(rowContentY); free(rowContentHeight);
+        return;
+    }
     double totalWidth = 0, totalHeight = 0;
     NSUInteger visibleColumns = 0, visibleRows = 0;
     for (NSUInteger c = 0; c < columnCount; c++) {
@@ -294,22 +445,67 @@ static id PearsGridEmptyCellValue(void)
     double top = NSMinY(self.bounds) + (self.bounds.size.height + totalHeight) * 0.5;
     for (NSUInteger c = 0; c < columnCount; c++) {
         NSGridColumn *column = _columns[c];
-        if (column.isHidden) continue;
-        double contentX = x + column.leadingPadding;
-        double rowTop = top;
-        for (NSUInteger r = 0; r < rowCount; r++) {
-            NSGridRow *row = _rows[r];
-            if (row.isHidden) continue;
-            NSGridCell *cell = [row cellAtIndex:(long long)c];
-            double contentHeight = fmax(0, heights[r] - row.topPadding - row.bottomPadding);
-            double contentWidth = fmax(0, widths[c] - column.leadingPadding - column.trailingPadding);
-            double y = rowTop - row.topPadding - contentHeight;
-            if ([cell isKindOfClass:[NSGridCell class]] && cell.contentView)
-                [cell.contentView setFrame:NSMakeRect(contentX, y, contentWidth, contentHeight)];
-            rowTop -= heights[r] + _rowSpacing;
+        if (column.isHidden) {
+            columnContentX[c] = x;
+            continue;
         }
+        columnContentX[c] = x + column.leadingPadding;
+        columnContentWidth[c] = fmax(0.0, widths[c] -
+            column.leadingPadding - column.trailingPadding);
         x += widths[c] + _colSpacing;
     }
+    double rowTop = top;
+    for (NSUInteger r = 0; r < rowCount; r++) {
+        NSGridRow *row = _rows[r];
+        if (row.isHidden) {
+            rowContentY[r] = rowTop;
+            continue;
+        }
+        rowContentHeight[r] = fmax(0.0, heights[r] -
+            row.topPadding - row.bottomPadding);
+        rowContentY[r] = rowTop - row.topPadding - rowContentHeight[r];
+        rowTop -= heights[r] + _rowSpacing;
+    }
+
+    for (NSUInteger r = 0; r < rowCount; r++) {
+        NSGridRow *row = _rows[r];
+        for (NSUInteger c = 0; c < columnCount; c++) {
+            NSGridCell *cell = [row cellAtIndex:(long long)c];
+            if (![cell isKindOfClass:[NSGridCell class]] ||
+                cell.contentView == nil || row.isHidden ||
+                ((NSGridColumn *)_columns[c]).isHidden)
+                continue;
+
+            NSGridCell *head = cell->_headOfMergedCell;
+            if (head != nil && head != cell)
+                continue;
+            NSRect span = [cell _findMergeBounds];
+            long long firstColumn = (long long)span.origin.x;
+            long long firstRow = (long long)span.origin.y;
+            long long lastColumn = (long long)NSMaxX(span) - 1;
+            long long lastRow = (long long)NSMaxY(span) - 1;
+            if (firstColumn < 0 || firstRow < 0 ||
+                lastColumn >= (long long)columnCount ||
+                lastRow >= (long long)rowCount)
+                continue;
+
+            NSGridColumn *lastGridColumn = _columns[(NSUInteger)lastColumn];
+            double right = columnContentX[(NSUInteger)lastColumn] +
+                columnContentWidth[(NSUInteger)lastColumn];
+            double bottom = rowContentY[(NSUInteger)lastRow];
+            double upper = rowContentY[(NSUInteger)firstRow] +
+                rowContentHeight[(NSUInteger)firstRow];
+            double left = columnContentX[(NSUInteger)firstColumn];
+            if (!lastGridColumn.isHidden && isfinite(left) && isfinite(right) &&
+                isfinite(bottom) && isfinite(upper))
+                [cell.contentView setFrame:NSMakeRect(left, bottom,
+                    fmax(0.0, right - left), fmax(0.0, upper - bottom))];
+        }
+    }
+    free(columnContentX);
+    free(columnContentWidth);
+    free(rowContentY);
+    free(rowContentHeight);
     free(widths);
     free(heights);
     [self setNeedsDisplay:YES];

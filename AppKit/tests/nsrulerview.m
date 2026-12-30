@@ -3,6 +3,17 @@
 #import <AppKit/NSRulerView.h>
 #import <AppKit/NSScrollView.h>
 
+@interface NSRulerView (PearsRulerDrawingFixture)
+- (void)drawHashMarksAndLabelsInRect:(NSRect)rect;
+@end
+
+@interface FlippedRulerScrollView : NSScrollView
+@end
+
+@implementation FlippedRulerScrollView
+- (BOOL)isFlipped { return YES; }
+@end
+
 int main(void)
 {
     NSScrollView *scrollView = [[NSScrollView alloc] init];
@@ -22,11 +33,30 @@ int main(void)
     ruler.reservedThicknessForMarkers = 12.0;
     ruler.reservedThicknessForAccessoryView = 8.0;
     ruler.originOffset = 3.5;
+    ruler.frame = NSMakeRect(5.0, 7.0, 100.0, 30.0);
     if (ruler.clientView != client || ruler.accessoryView != accessory ||
         ![ruler.measurementUnits isEqual:@"Centimeters"] ||
         ruler.markers.count != 0 || ruler.originOffset != 3.5 ||
-        ruler.requiredThickness != 38.0)
+        ruler.requiredThickness != 16.0)
         return 2;
+    if (ruler.baselineLocation != 5.0 || ruler.isFlipped)
+        return 3;
     ruler.orientation = 0;
-    return ruler.orientation == 0 ? 0 : 3;
+    if (ruler.baselineLocation != 7.0 || !ruler.isFlipped)
+        return 4;
+
+    FlippedRulerScrollView *flippedScrollView =
+        [[FlippedRulerScrollView alloc] init];
+    NSRulerView *verticalRuler = [[NSRulerView alloc]
+        initWithScrollView:flippedScrollView orientation:1];
+    if (!verticalRuler.isFlipped)
+        return 5;
+
+    // Drawing without a current graphics context must be safe, and an unknown
+    // unit name must not make the ruler attempt invalid spacing calculations.
+    ruler.measurementUnits = @"Furlongs";
+    [ruler drawHashMarksAndLabelsInRect:ruler.bounds];
+    ruler.measurementUnits = @"Inches";
+    [ruler drawHashMarksAndLabelsInRect:ruler.bounds];
+    return 0;
 }

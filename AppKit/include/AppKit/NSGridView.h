@@ -54,7 +54,7 @@
     __weak NSGridRow *_row;
     __weak NSGridColumn *_column;
     NSView *_contentView;
-    NSGridCell *_headOfMergedCell;
+    __unsafe_unretained NSGridCell *_headOfMergedCell;
     NSArray *_customPlacementConstraints;
     long long _xPlacement;
     long long _yPlacement;

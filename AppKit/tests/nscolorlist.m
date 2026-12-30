@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSColorList.h>
 #import <Foundation/NSArray.h>
+#import <Foundation/NSFileManager.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSURL.h>
 
@@ -43,9 +44,25 @@ int main(void)
     if (loaded == nil || loaded.allKeys.count != 1 ||
         ![loaded.allKeys[0] isEqualToString:@"Background"] ||
         !ColorMatches([loaded colorWithKey:@"Background"], 1.0, 0.0, 0.0) ||
-        [NSColorList colorListNamed:name] != loaded)
+        [NSColorList colorListNamed:name] != nil)
         return 6;
 
+    NSString *legacyPath = @"/tmp/pears-nscolorlist-legacy-fixture.clr";
+    NSString *legacyFile = @"2\n0 0.25 0.5 0.75 1 Accent\n"
+        @"0 0 0 1 0.5 \"Deep Blue\"\n";
+    if (![legacyFile writeToFile:legacyPath atomically:YES
+                        encoding:NSUTF8StringEncoding error:&error])
+        return 7;
+    NSColorList *legacy = [[NSColorList alloc]
+        initWithName:@"Pears Legacy Fixture" fromFile:legacyPath];
+    if (legacy == nil || legacy.allKeys.count != 2 ||
+        ![legacy.allKeys[0] isEqualToString:@"Accent"] ||
+        ![legacy.allKeys[1] isEqualToString:@"Deep Blue"] ||
+        !ColorMatches([legacy colorWithKey:@"Accent"], 0.25, 0.5, 0.75) ||
+        [NSColorList colorListNamed:@"Pears Legacy Fixture"] != nil)
+        return 8;
+
     [loaded removeFile];
+    [[NSFileManager defaultManager] removeItemAtPath:legacyPath error:NULL];
     return 0;
 }

@@ -1291,38 +1291,37 @@ reference-side declaration and does not compare the unbuilt repository source.
 The current source tree was cross-built with the local PureDarwin SDK overlay
 into `AppKit/build/abi-pass-keyview/AppKit.framework/Versions/C/AppKit`.
 That exact x86-64 Mach-O target artifact has SHA-256
-`aba580b1802639bded52d676fe74be0c4f75419c14ce38c0f1669facb1f5866a`.
+`6fce0f6b199fabfc2d6096fe8ffe4b46d653f829a45e26c18e1a71ddf36d1a2b`.
 The build links cached Tahoe UIFoundation
 `temp/extracted/UIFoundation` (SHA-256
 `fd038942b4278c90f034f5344e5629d1c1dbe8870b2f979b98dd2e95a2f44ae0`) and
 emits the Tahoe 26.7 versus 26.5 minimum-version warning. Duplicate
-UIFoundation loads were removed and the reexport check passed. All registered
-framework and fixture targets cross-linked; fixtures were not executed.
+UIFoundation loads were removed and the reexport check passed. The full
+framework and all registered fixture targets cross-linked; fixtures were not
+executed.
 
 The reference is macOS 26.7 build 25G229 x86-64h cache
 `temp/dyld-local/dyld_shared_cache_x86_64h` (SHA-256
 `9683fb41ee1890a0b57abe1d3c15ed1fd54a983e13f7d48f5031457e6906b8b3`), with
 extracted AppKit `temp/extracted/AppKit` (SHA-256
 `398ca14c0d75f8f67709cc60a6d0a8d5ffe606e7d43bce6d453e334bbda3646`). The
-fresh raw comparison at `temp/abi-pass-current-final/raw/comparison.json`
-matches all 342 selected method encodings. All 28 class memory layouts match;
-26 also match ivar type encodings. `NSScreen` retains an opaque state type and
-`NSScrollView` has reserved flag-name differences. This is static metadata
-evidence, not runtime compatibility.
+fresh raw comparison at
+`temp/abi-pass-continued-final-2/raw/comparison.json` matches all 353 selected
+method encodings. All 28 pinned class memory layouts match; 26 also match ivar
+type encodings. `NSScreen` retains an opaque state type and `NSScrollView` has
+reserved flag-name differences. This inventory is a selected first-window
+scope; new NSAnimation, NSScroller, NSRulerMarker, NSColorList, NSGridView, and
+NSStackView slices have separate class-local evidence and are not included in
+these 28 layout rows. This is static metadata evidence, not runtime
+compatibility.
 
 The desktop import classification for this same target is
-`temp/abi-pass-current-final/desktop.tsv`; its provenance sidecar binds the
+`temp/abi-pass-continued-final-2/desktop.tsv`; its provenance sidecar binds the
 target SHA above and the staged AppKit SHA. Finder has 79 AppKit-name overlaps:
 71 direct exports, eight through the inspected UIFoundation reexport, and no
 absent names. Dock has no matching names. These export-name results do not
-prove dyld binding or desktop behavior.
-
-The broad declared-export closure comparison is at
-`temp/abi-pass-current-final/export/comparison.json`: 50,578 observed reference
-names, 1,417 target names, 1,188 common names, and 49,390 reference-only names.
-This unions direct and transitive framework reexports, so it is not first-window
-parity. No guest was booted; framework loading and first-window presentation
-remain unverified.
+prove dyld binding or desktop behavior. No guest was booted; framework loading
+and first-window presentation remain unverified.
 
 ### NSBox title rendering
 

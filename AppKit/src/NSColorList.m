@@ -10,6 +10,10 @@
 #import <Foundation/NSFileManager.h>
 #import <Foundation/NSPropertyListSerialization.h>
 #import <Foundation/NSSet.h>
+#import <Foundation/NSScanner.h>
+#import <Foundation/NSCharacterSet.h>
+#import <Foundation/NSKeyedArchiver.h>
+#import <Foundation/NSKeyedUnarchiver.h>
 #import <objc/runtime.h>
 #include <math.h>
 
@@ -44,14 +48,72 @@ static NSArray *PearsColorListEncodedColors(NSColorList *list)
     return records;
 }
 
-static NSDictionary *PearsColorListPropertyList(NSColorList *list)
+// Tahoe's legacy Release Two parser reads a count line followed by rows with
+// a color constructor tag, four float components, and the key name. This
+// reader accepts the calibrated RGBA constructor (tag 0) and rejects formats
+// whose component semantics are not represented by NSColor in this slice.
+static BOOL PearsColorListParseReleaseTwo(NSString *contents,
+                                          NSArray **outKeys,
+                                          NSArray **outColors)
 {
-    return @{
-        @"format": @1,
-        @"name": list.name ?: @"Untitled",
-        @"editable": @([list isEditable]),
-        @"colors": PearsColorListEncodedColors(list)
-    };
+    if (contents.length == 0)
+        return NO;
+    NSArray<NSString *> *lines = [contents componentsSeparatedByString:@"\n"];
+    NSUInteger headerIndex = NSNotFound;
+    NSInteger declaredCount = 0;
+    NSCharacterSet *whitespace = [NSCharacterSet whitespaceAndNewlineCharacterSet];
+    for (NSUInteger index = 0; index < lines.count; index++) {
+        NSString *line = [lines[index] stringByTrimmingCharactersInSet:whitespace];
+        if (line.length == 0)
+            continue;
+        NSScanner *scanner = [NSScanner scannerWithString:line];
+        if (![scanner scanInteger:&declaredCount] || !scanner.isAtEnd ||
+            declaredCount <= 0 || (NSUInteger)declaredCount > lines.count)
+            return NO;
+        headerIndex = index;
+        break;
+    }
+    if (headerIndex == NSNotFound)
+        return NO;
+
+    NSMutableArray *keys = [[NSMutableArray alloc] initWithCapacity:
+        (NSUInteger)declaredCount];
+    NSMutableArray *colors = [[NSMutableArray alloc] initWithCapacity:
+        (NSUInteger)declaredCount];
+    for (NSUInteger index = headerIndex + 1; index < lines.count; index++) {
+        NSString *line = [lines[index] stringByTrimmingCharactersInSet:whitespace];
+        if (line.length == 0)
+            continue;
+        NSScanner *scanner = [NSScanner scannerWithString:line];
+        NSInteger constructor = -1;
+        double red = 0.0, green = 0.0, blue = 0.0, alpha = 0.0;
+        if (![scanner scanInteger:&constructor] ||
+            ![scanner scanDouble:&red] || ![scanner scanDouble:&green] ||
+            ![scanner scanDouble:&blue] || ![scanner scanDouble:&alpha] ||
+            constructor != 0 || !isfinite(red) || !isfinite(green) ||
+            !isfinite(blue) || !isfinite(alpha))
+            return NO;
+
+        NSUInteger keyStart = scanner.scanLocation;
+        NSString *key = [[line substringFromIndex:keyStart]
+            stringByTrimmingCharactersInSet:whitespace];
+        if (key.length >= 2 && [key hasPrefix:@"\""] && [key hasSuffix:@"\""])
+            key = [key substringWithRange:NSMakeRange(1, key.length - 2)];
+        if (key.length == 0 || [keys containsObject:key])
+            return NO;
+        [keys addObject:[key copy]];
+        [colors addObject:[NSColor colorWithCalibratedRed:red green:green
+            blue:blue alpha:alpha]];
+        if (keys.count > (NSUInteger)declaredCount)
+            return NO;
+    }
+    if (keys.count != (NSUInteger)declaredCount)
+        return NO;
+    if (outKeys != NULL)
+        *outKeys = keys;
+    if (outColors != NULL)
+        *outColors = colors;
+    return YES;
 }
 
 @interface NSColorList ()
@@ -185,10 +247,40 @@ static void PearsRegisterColorList(NSColorList *list)
         return nil;
     id propertyList = [NSPropertyListSerialization propertyListWithData:data
         options:NSPropertyListImmutable format:&format error:&error];
-    if (![self pearsInstallPropertyList:propertyList])
-        return nil;
+    if (![self pearsInstallPropertyList:propertyList]) {
+        NSError *archiveError = nil;
+        NSColorList *archiveList =
+            [NSKeyedUnarchiver unarchivedObjectOfClass:[NSColorList class]
+                fromData:data error:&archiveError];
+        if ([archiveList isKindOfClass:[NSColorList class]]) {
+            NSMutableArray *decodedKeys = [[NSMutableArray alloc] init];
+            NSMutableArray *decodedColors = [[NSMutableArray alloc] init];
+            for (NSString *key in archiveList.allKeys) {
+                NSColor *color = [archiveList colorWithKey:key];
+                if (color == nil)
+                    continue;
+                [decodedKeys addObject:[key copy]];
+                [decodedColors addObject:color];
+            }
+            _keyArray = decodedKeys;
+            _colorArray = decodedColors;
+            _flags.colorsLoaded = 1;
+            _flags.editable = archiveList.isEditable;
+            _flags.dirty = 0;
+        } else {
+            NSString *contents = [[NSString alloc] initWithData:data
+                encoding:NSUTF8StringEncoding];
+            NSArray *keys = nil;
+            NSArray *colors = nil;
+            if (!PearsColorListParseReleaseTwo(contents, &keys, &colors))
+                return nil;
+            _keyArray = [keys mutableCopy];
+            _colorArray = [colors mutableCopy];
+            _flags.colorsLoaded = 1;
+            _flags.dirty = 0;
+        }
+    }
     _fileName = [url.path copy];
-    PearsRegisterColorList(self);
     return self;
 }
 
@@ -256,14 +348,45 @@ static void PearsRegisterColorList(NSColorList *list)
 {
     if (error != NULL)
         *error = nil;
+    BOOL writesToUserColorDirectory = url == nil;
+    NSFileManager *fileManager = [NSFileManager defaultManager];
+    if (writesToUserColorDirectory) {
+        NSArray<NSURL *> *libraryURLs =
+            [fileManager URLsForDirectory:NSLibraryDirectory
+                inDomains:NSUserDomainMask];
+        NSURL *libraryURL = libraryURLs.firstObject;
+        if (libraryURL == nil) {
+            PearsColorListSetError(error, 1,
+                @"Could not resolve the user Library directory.");
+            return 0;
+        }
+        NSURL *colorsURL = [libraryURL URLByAppendingPathComponent:@"Colors"
+            isDirectory:YES];
+        NSError *directoryError = nil;
+        if (![fileManager createDirectoryAtURL:colorsURL
+            withIntermediateDirectories:YES attributes:@{} error:&directoryError]) {
+            if (error != NULL)
+                *error = directoryError;
+            return 0;
+        }
+        NSString *fileName = [_name stringByAppendingString:@".clr"];
+        url = [colorsURL URLByAppendingPathComponent:fileName isDirectory:NO];
+    }
+    if (url != nil) {
+        BOOL isDirectory = NO;
+        if ([fileManager fileExistsAtPath:url.path isDirectory:&isDirectory] &&
+            isDirectory) {
+            NSString *fileName = [_name stringByAppendingString:@".clr"];
+            url = [url URLByAppendingPathComponent:fileName isDirectory:NO];
+        }
+    }
     if (url == nil || !url.isFileURL) {
         PearsColorListSetError(error, 1, @"NSColorList requires a file URL.");
         return 0;
     }
     NSError *serializationError = nil;
-    NSData *data = [NSPropertyListSerialization dataWithPropertyList:
-        PearsColorListPropertyList(self) format:NSPropertyListXMLFormat_v1_0
-        options:0 error:&serializationError];
+    NSData *data = [NSKeyedArchiver archivedDataWithRootObject:self
+        requiringSecureCoding:YES error:&serializationError];
     if (data == nil) {
         if (error != NULL)
             *error = serializationError;
@@ -277,12 +400,15 @@ static void PearsRegisterColorList(NSColorList *list)
     }
     _fileName = [url.path copy];
     _flags.dirty = 0;
-    PearsRegisterColorList(self);
+    if (writesToUserColorDirectory)
+        PearsRegisterColorList(self);
     return 1;
 }
 
 - (signed char)writeToFile:(NSString *)file
 {
+    if (file == nil)
+        return [self writeToURL:nil error:NULL];
     if (file.length == 0)
         return 0;
     return [self writeToURL:[NSURL fileURLWithPath:file] error:NULL];
@@ -293,8 +419,15 @@ static void PearsRegisterColorList(NSColorList *list)
     if (_fileName.length == 0)
         return;
     NSError *error = nil;
-    if ([[NSFileManager defaultManager] removeItemAtPath:_fileName error:&error])
+    if ([[NSFileManager defaultManager] removeItemAtPath:_fileName error:&error]) {
         _fileName = nil;
+        @synchronized([NSColorList class]) {
+            if (PearsColorListsByName[_name] == self) {
+                [PearsColorListsByName removeObjectForKey:_name];
+                [PearsRegisteredColorLists removeObjectIdenticalTo:self];
+            }
+        }
+    }
 }
 
 - (void)encodeWithCoder:(NSCoder *)coder

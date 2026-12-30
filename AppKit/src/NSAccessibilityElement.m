@@ -21,6 +21,14 @@ static char PearsAccessibilityRoleDescriptionKey;
 static char PearsAccessibilityValueKey;
 static NSMapTable *PearsAccessibilityParents;
 
+// The Tahoe wrappers send through a private accessibility action runtime and
+// then return false. This framework does not yet have that runtime bridge, so
+// keep the public fallback truthful until an action transport is available.
+static signed char PearsAccessibilityActionFallback(void)
+{
+    return 0;
+}
+
 static id PearsAccessibilityParent(id element)
 {
     @synchronized ([NSAccessibilityElement class]) {
@@ -219,6 +227,61 @@ static void PearsSetAccessibilityParent(id element, id parent)
 {
     objc_setAssociatedObject(self, &PearsAccessibilityValueKey, value,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (signed char)accessibilityPerformCancel
+{
+    return PearsAccessibilityActionFallback();
+}
+
+- (signed char)accessibilityPerformConfirm
+{
+    return PearsAccessibilityActionFallback();
+}
+
+- (signed char)accessibilityPerformDecrement
+{
+    return PearsAccessibilityActionFallback();
+}
+
+- (signed char)accessibilityPerformDelete
+{
+    return PearsAccessibilityActionFallback();
+}
+
+- (signed char)accessibilityPerformIncrement
+{
+    return PearsAccessibilityActionFallback();
+}
+
+- (signed char)accessibilityPerformPick
+{
+    return PearsAccessibilityActionFallback();
+}
+
+- (signed char)accessibilityPerformPress
+{
+    return PearsAccessibilityActionFallback();
+}
+
+- (signed char)accessibilityPerformRaise
+{
+    return PearsAccessibilityActionFallback();
+}
+
+- (signed char)accessibilityPerformShowAlternateUI
+{
+    return PearsAccessibilityActionFallback();
+}
+
+- (signed char)accessibilityPerformShowDefaultUI
+{
+    return PearsAccessibilityActionFallback();
+}
+
+- (signed char)accessibilityPerformShowMenu
+{
+    return PearsAccessibilityActionFallback();
 }
 
 @end

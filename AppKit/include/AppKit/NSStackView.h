@@ -36,6 +36,15 @@ enum {
     NSStackViewDistributionEqualCentering = 5
 };
 
+typedef long long NSStackViewGravity;
+enum {
+    NSStackViewGravityTop = 1,
+    NSStackViewGravityLeading = 1,
+    NSStackViewGravityCenter = 2,
+    NSStackViewGravityBottom = 3,
+    NSStackViewGravityTrailing = 3
+};
+
 // Tahoe 26 x86-64 ivar order; NSView's reserved tail places these at 0x218.
 @interface NSStackView : NSView {
 @private
@@ -72,6 +81,11 @@ enum {
 + (instancetype)stackViewWithViews:(NSArray<NSView *> *)views;
 - (void)addArrangedSubview:(NSView *)subview;
 - (void)insertArrangedSubview:(NSView *)subview atIndex:(long long)index;
+- (void)addView:(NSView *)view inGravity:(NSStackViewGravity)gravity;
+- (void)insertView:(NSView *)view atIndex:(unsigned long long)index
+         inGravity:(NSStackViewGravity)gravity;
+- (NSArray<NSView *> *)viewsInGravity:(NSStackViewGravity)gravity;
+- (void)setViews:(NSArray<NSView *> *)views inGravity:(NSStackViewGravity)gravity;
 - (void)removeArrangedSubview:(NSView *)subview;
 - (void)removeView:(NSView *)view;
 @end

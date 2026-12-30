@@ -4,6 +4,7 @@
 #import <AppKit/NSGraphics.h>
 #import <AppKit/NSGraphicsContext.h>
 #import <AppKit/NSEvent.h>
+#import <AppKit/NSWindow.h>
 #import <AppKit/NSMenu.h>
 #import <AppKit/NSImage.h>
 #import <AppKit/NSPasteboard.h>
@@ -16,6 +17,7 @@
 #import <CoreText/CTStringAttributes.h>
 #import <CoreGraphics/CGContext.h>
 #import <objc/runtime.h>
+#include "window/ws_window_backend.h"
 #import <math.h>
 
 typedef NSInteger PearsTrackingRectTag;
@@ -25,6 +27,17 @@ typedef NSInteger PearsTrackingRectTag;
                                userData:(void *)userData assumeInside:(BOOL)assumeInside;
 - (void)removeTrackingRect:(PearsTrackingRectTag)tag;
 - (void)viewDidMoveToWindow;
+- (NSRect)convertRect:(NSRect)rect toView:(NSView *)view;
+@end
+
+@interface NSWindow (PearsPathTrackingIdentifier)
+- (uint32_t)pearsWindowServerIdentifier;
+@end
+
+@interface PearsNSPathTrackingWindowRef : NSObject
+@property (nonatomic, weak) NSWindow *window;
+@end
+@implementation PearsNSPathTrackingWindowRef
 @end
 
 @protocol PearsPathDraggingInfo <NSObject>
@@ -408,12 +421,25 @@ static void NSPathUpdateHoveredItem(NSPathControl *control, NSUInteger index)
 - (void)_removeTrackingRects
 {
     NSNumber *trackingTag = NSPathValue(self, @"pathTrackingRectTag");
+    PearsNSPathTrackingWindowRef *windowReference =
+        NSPathValue(self, @"pathTrackingWindowReference");
+    NSWindow *registeredWindow = windowReference.window;
+    if (trackingTag.integerValue > 0 && registeredWindow != nil &&
+        [registeredWindow respondsToSelector:
+            @selector(pearsWindowServerIdentifier)]) {
+        uint32_t windowIdentifier =
+            [registeredWindow pearsWindowServerIdentifier];
+        if (windowIdentifier != 0)
+            (void)pears_ws_tracking_remove(windowIdentifier,
+                (uint64_t)trackingTag.unsignedLongLongValue);
+    }
     if (trackingTag != nil &&
         [self respondsToSelector:@selector(removeTrackingRect:)])
         [self removeTrackingRect:(PearsTrackingRectTag)trackingTag.integerValue];
     NSSetPathValue(self, @"pathTrackingRectTag", nil);
     NSSetPathValue(self, @"pathTrackingRectBounds", nil);
     NSSetPathValue(self, @"pathTrackingWindowPointer", nil);
+    NSSetPathValue(self, @"pathTrackingWindowReference", nil);
     NSSetPathValue(self, @"hoveredPathItemIndex", nil);
 }
 
@@ -433,14 +459,33 @@ static void NSPathUpdateHoveredItem(NSPathControl *control, NSUInteger index)
     if (window != nil)
         NSSetPathValue(self, @"pathTrackingWindowPointer",
                        [NSValue valueWithPointer:(__bridge const void *)window]);
-    // TODO: NSView/WindowServer must supply these legacy tracking selectors for
-    // automatic enter/exit delivery; keep this lifecycle safe until then.
+    if (window != nil) {
+        PearsNSPathTrackingWindowRef *windowReference =
+            [[PearsNSPathTrackingWindowRef alloc] init];
+        windowReference.window = window;
+        NSSetPathValue(self, @"pathTrackingWindowReference", windowReference);
+    }
     if (window == nil ||
         ![self respondsToSelector:@selector(addTrackingRect:owner:userData:assumeInside:)])
         return;
     PearsTrackingRectTag tag = [self addTrackingRect:bounds owner:self
         userData:NULL assumeInside:NO];
     NSSetPathValue(self, @"pathTrackingRectTag", @(tag));
+    if (tag > 0 && [window respondsToSelector:
+            @selector(pearsWindowServerIdentifier)]) {
+        uint32_t windowIdentifier = [window pearsWindowServerIdentifier];
+        NSRect windowRect = [self convertRect:bounds toView:nil];
+        PearsWindowRect trackingRect = {
+            .x = windowRect.origin.x,
+            .y = window.frame.size.height - NSMaxY(windowRect),
+            .width = windowRect.size.width,
+            .height = windowRect.size.height
+        };
+        // The local NSView tracker remains the fallback for fractional
+        // coordinates or when the server connection cannot accept this region.
+        (void)pears_ws_tracking_set(windowIdentifier, (uint64_t)tag,
+                                    trackingRect);
+    }
     [self setNeedsDisplay:YES];
 }
 

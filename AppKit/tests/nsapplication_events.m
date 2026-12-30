@@ -278,6 +278,14 @@ int main(void)
     if (activeSheet.lastDeliveredEventType != NSEventTypeFlagsChanged)
         return 21;
     [application pearsWindowDidResignKey:(NSWindow *)activeSheet];
-    return activeSheet.deliveredEventCount == 4 &&
-        application.keyWindow == (NSWindow *)first ? 0 : 22;
+    if (activeSheet.deliveredEventCount != 4 ||
+        application.keyWindow != (NSWindow *)first)
+        return 22;
+
+    [application pearsWindowDidResignKey:(NSWindow *)first];
+    NSEvent *orphanKeyEvent =
+        [[NSEvent alloc] initPearsWithType:NSEventTypeKeyDown keyCode:12];
+    [application pearsQueueEvent:orphanKeyEvent forWindow:(NSWindow *)first];
+    [application sendEvent:orphanKeyEvent];
+    return first.deliveredEventCount == 0 && application.keyWindow == nil ? 0 : 23;
 }

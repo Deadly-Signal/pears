@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Check weak out-of-line NSView key-view link ownership and replacement.
+// Check NSView key-view ownership, traversal, root replacement, and transfers.
 #import <AppKit/NSView.h>
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSEvent.h>
@@ -31,6 +31,30 @@
 {
     self.focusedResponder = responder;
     return YES;
+}
+@end
+
+@interface WindowTransitionView : NSView
+@property (nonatomic) NSUInteger willLeaveWindowCount;
+@property (nonatomic) NSUInteger willEnterWindowCount;
+@property (nonatomic) NSUInteger didLeaveWindowCount;
+@property (nonatomic) NSUInteger didEnterWindowCount;
+@end
+
+@implementation WindowTransitionView
+- (void)viewWillMoveToWindow:(NSWindow *)window
+{
+    if (window == nil)
+        self.willLeaveWindowCount++;
+    else
+        self.willEnterWindowCount++;
+}
+- (void)viewDidMoveToWindow
+{
+    if (self.window == nil)
+        self.didLeaveWindowCount++;
+    else
+        self.didEnterWindowCount++;
 }
 @end
 
@@ -106,5 +130,69 @@ int main(void)
     [window sendEvent:tab];
     if (window.firstResponder != thirdField)
         return 10;
+
+    KeyLoopWindow *sourceWindow = [[KeyLoopWindow alloc] init];
+    KeyLoopWindow *destinationWindow = [[KeyLoopWindow alloc] init];
+    NSView *sourceRoot = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 100, 60)];
+    NSView *destinationRoot = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 100, 60)];
+    WindowTransitionView *movingRoot =
+        [[WindowTransitionView alloc] initWithFrame:NSMakeRect(0, 0, 50, 30)];
+    WindowTransitionView *movingChild =
+        [[WindowTransitionView alloc] initWithFrame:NSMakeRect(0, 0, 20, 15)];
+    [movingRoot addSubview:movingChild];
+    sourceWindow.contentView = sourceRoot;
+    destinationWindow.contentView = destinationRoot;
+    [sourceRoot addSubview:movingRoot];
+    movingRoot.willLeaveWindowCount = 0;
+    movingRoot.willEnterWindowCount = 0;
+    movingRoot.didLeaveWindowCount = 0;
+    movingRoot.didEnterWindowCount = 0;
+    movingChild.willLeaveWindowCount = 0;
+    movingChild.willEnterWindowCount = 0;
+    movingChild.didLeaveWindowCount = 0;
+    movingChild.didEnterWindowCount = 0;
+
+    [destinationRoot addSubview:movingRoot];
+    if (movingRoot.superview != destinationRoot || movingChild.superview != movingRoot ||
+        movingRoot.window != destinationWindow || movingChild.window != destinationWindow)
+        return 11;
+    if (movingRoot.willLeaveWindowCount != 1 || movingRoot.willEnterWindowCount != 1 ||
+        movingRoot.didLeaveWindowCount != 1 || movingRoot.didEnterWindowCount != 1 ||
+        movingChild.willLeaveWindowCount != 1 || movingChild.willEnterWindowCount != 1 ||
+        movingChild.didLeaveWindowCount != 1 || movingChild.didEnterWindowCount != 1)
+        return 12;
+
+    NSView *replacementRoot = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 80, 50)];
+    sourceWindow.contentView = replacementRoot;
+    if (sourceWindow.contentView != replacementRoot || replacementRoot.window != sourceWindow ||
+        sourceRoot.window != nil)
+        return 13;
+
+    NSView *transferRoot = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 70, 45)];
+    sourceWindow.contentView = transferRoot;
+    destinationWindow.contentView = transferRoot;
+    if (sourceWindow.contentView != nil || destinationWindow.contentView != transferRoot ||
+        transferRoot.window != destinationWindow)
+        return 14;
+
+    destinationWindow.contentView = destinationRoot;
+    WindowTransitionView *rootToSubview =
+        [[WindowTransitionView alloc] initWithFrame:NSMakeRect(0, 0, 55, 35)];
+    WindowTransitionView *rootChild =
+        [[WindowTransitionView alloc] initWithFrame:NSMakeRect(0, 0, 18, 12)];
+    [rootToSubview addSubview:rootChild];
+    sourceWindow.contentView = rootToSubview;
+    [destinationRoot addSubview:rootToSubview];
+    if (sourceWindow.contentView != nil || destinationWindow.contentView != destinationRoot ||
+        rootToSubview.superview != destinationRoot ||
+        rootToSubview.window != destinationWindow || rootChild.window != destinationWindow)
+        return 15;
+    if (rootToSubview.willLeaveWindowCount != 1 ||
+        rootToSubview.willEnterWindowCount != 1 ||
+        rootToSubview.didLeaveWindowCount != 1 ||
+        rootToSubview.didEnterWindowCount != 1 ||
+        rootChild.willLeaveWindowCount != 1 || rootChild.willEnterWindowCount != 1 ||
+        rootChild.didLeaveWindowCount != 1 || rootChild.didEnterWindowCount != 1)
+        return 16;
     return 0;
 }

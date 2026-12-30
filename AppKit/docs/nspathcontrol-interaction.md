@@ -47,9 +47,25 @@ clears a selection whose object is no longer present. The selected item and
 clicked component cell are stored in the existing auxiliary object, so neither
 `NSPathControl` nor `NSPathControlItem` gains an ivar.
 
-The NSView tracking manager in this repository does not yet provide the legacy
-tracking-rectangle selectors. NSPathControl checks for those selectors and
-keeps its lifecycle state correct when the manager is available; automatic
-WindowServer enter/exit delivery remains open. The drag fixture checks type
-acceptance, operation masks, component movement, and invalid pasteboard types.
-These are repository code/fixture claims, not Tahoe runtime equivalence.
+The local NSView tracking manager remains responsible for owner callbacks and
+provides a fallback for fractional geometry or an unavailable server request.
+For integral window-local geometry, NSPathControl now registers the same tag
+with the shared WindowServer connection. The private backend sends AddTrackingArea
+(30157) and RemoveTrackingArea (30160), so server enter/exit events reach the
+existing NSView tag dispatcher. It converts the view's rectangle into window
+coordinates and flips the vertical origin to the server's top-left convention.
+The window identifier bridge and tracking tags are stored out of line, so this
+adds no Tahoe-visible ivars.
+
+Wire-shape evidence is from the pearOS WindowServer client/server workspace,
+not Apple's implementation: `third_party/pearOS-SkyLight/server/sls_window.c`
+handles 30157 with the window id, repeated region length, 64-bit tag, and inline
+region at offsets `0x34`, `0x38`, `0x3c`, and `0x50`; it handles 30160 with the
+window id and 64-bit tag at `0x20` and `0x24`. The matching
+`third_party/pearOS-WindowServer/test/test_props.c` cases exercise both request
+shapes, and `third_party/pearOS-WindowServer/include/ws.h` documents tracking
+event IDs.
+Tahoe API evidence remains the exact cache and extracted AppKit hashes above;
+`ipsw class-dump` identifies `-[NSPathControl updateTrackingAreas]` at
+`0x7ff807d3b07b`, and Rizin inspected that exact extracted-image address. The
+cross-build fixture has not been run against a live WindowServer or guest.

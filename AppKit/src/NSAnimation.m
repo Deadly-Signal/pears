@@ -5,6 +5,8 @@
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSMapTable.h>
 #import <Foundation/NSRunLoop.h>
+#import <Foundation/NSDate.h>
+#import <Foundation/NSString.h>
 #import <Foundation/NSTimer.h>
 #import <CoreFoundation/CoreFoundation.h>
 #import <objc/runtime.h>
@@ -12,7 +14,10 @@
 
 static char NSAnimationTimerKey;
 static char NSAnimationTargetTriggersKey;
+static char NSAnimationScheduledBlockingKey;
 static NSMapTable *NSAnimationDelegates;
+static NSString * const NSAnimationBlockingRunLoopMode =
+    @"NSAnimationBlockingRunLoopMode";
 
 @interface PearsAnimationTargetTrigger : NSObject
 @property (nonatomic, weak) NSAnimation *animation;
@@ -41,6 +46,19 @@ static void NSAnimationSetTimer(NSAnimation *animation, NSTimer *timer)
 {
     objc_setAssociatedObject(animation, &NSAnimationTimerKey, timer,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static void NSAnimationSetScheduledBlockingMode(NSAnimation *animation,
+                                                 BOOL blocking)
+{
+    objc_setAssociatedObject(animation, &NSAnimationScheduledBlockingKey,
+                             @(blocking), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static BOOL NSAnimationUsesBlockingRunLoopMode(NSAnimation *animation)
+{
+    return [objc_getAssociatedObject(animation,
+        &NSAnimationScheduledBlockingKey) boolValue];
 }
 
 static NSMutableArray<PearsAnimationTargetTrigger *> *
@@ -99,6 +117,16 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
 {
     if (isfinite(value) && value > 0.0)
         _duration = value;
+}
+
+- (NSAnimationBlockingMode)animationBlockingMode
+{
+    return (NSAnimationBlockingMode)((_aFlags.animationBlockingMode) & 0x3U);
+}
+
+- (void)setAnimationBlockingMode:(NSAnimationBlockingMode)value
+{
+    _aFlags.animationBlockingMode = ((unsigned int)value) & 0x3U;
 }
 
 - (float)frameRate { return _framesPerSecond; }
@@ -289,7 +317,17 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
     }];
     NSAnimationSetTimer(self, timer);
     _scheduledRunLoop = runLoop;
-    [runLoop addTimer:timer forMode:NSRunLoopCommonModes];
+    if (NSAnimationUsesBlockingRunLoopMode(self)) {
+        [runLoop addTimer:timer forMode:NSAnimationBlockingRunLoopMode];
+        return;
+    }
+    NSArray *modes = self.runLoopModesForAnimating;
+    if (modes.count == 0)
+        modes = @[NSRunLoopCommonModes];
+    for (id mode in modes) {
+        if ([mode isKindOfClass:[NSString class]] && [mode length] > 0)
+            [runLoop addTimer:timer forMode:mode];
+    }
 }
 
 - (void)startAnimation
@@ -299,6 +337,8 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
         ![delegate animationShouldStart:self])
         return;
 
+    NSRunLoop *runLoop = [NSRunLoop currentRunLoop];
+    BOOL blocksUserInput = self.animationBlockingMode == NSAnimationBlocking;
     @synchronized (self) {
         if (_aFlags.animating)
             return;
@@ -306,7 +346,17 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
         _startTime = CFAbsoluteTimeGetCurrent();
         _nextProgressMark = 0;
         _aFlags.animating = 1;
-        [self _scheduleTimerOnRunLoop:[NSRunLoop currentRunLoop]];
+        NSAnimationSetScheduledBlockingMode(self, blocksUserInput);
+        [self _scheduleTimerOnRunLoop:runLoop];
+    }
+
+    if (blocksUserInput) {
+        while (self.isAnimating) {
+            NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:
+                NSAnimationTimerInterval(self)];
+            (void)[runLoop runMode:NSAnimationBlockingRunLoopMode
+                         beforeDate:deadline];
+        }
     }
 }
 

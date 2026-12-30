@@ -10,6 +10,12 @@ typedef NS_ENUM(NSUInteger, NSAnimationCurve) {
     NSAnimationLinear = 3
 };
 
+typedef NS_ENUM(NSUInteger, NSAnimationBlockingMode) {
+    NSAnimationBlocking = 0,
+    NSAnimationNonblocking = 1,
+    NSAnimationNonblockingThreaded = 2
+};
+
 @class NSArray;
 @class NSAnimation;
 
@@ -56,6 +62,7 @@ typedef NS_ENUM(NSUInteger, NSAnimationCurve) {
 - (void)startAnimation;
 - (void)stopAnimation;
 @property (nonatomic) double duration;
+@property (nonatomic) NSAnimationBlockingMode animationBlockingMode;
 @property (nonatomic) float frameRate;
 @property (nonatomic) NSAnimationCurve animationCurve;
 @property (nonatomic) float currentProgress;

@@ -108,6 +108,23 @@ static NSInteger actionCount;
 @implementation MenuKeyEvent
 @end
 
+@interface MenuMutatingTitleItem : NSMenuItem
+@property (nonatomic, weak) NSMenu *ownerMenu;
+@property (nonatomic) BOOL removesOnNextTitleRead;
+@end
+
+@implementation MenuMutatingTitleItem
+- (NSString *)title
+{
+    NSString *title = [super title];
+    if (self.removesOnNextTitleRead) {
+        self.removesOnNextTitleRead = NO;
+        [self.ownerMenu removeItem:self];
+    }
+    return title;
+}
+@end
+
 int main(void)
 {
     NSMenuItem *separator = [NSMenuItem separatorItem];
@@ -488,6 +505,26 @@ int main(void)
     if (typeAheadMenu.highlightedItem != pineItem)
         return 54;
     [typeAheadMenu cancelTracking];
+
+    NSMenu *mutatingTypeAheadMenu = [[NSMenu alloc] initWithTitle:@"Live rows"];
+    MenuMutatingTitleItem *removedDuringSearch =
+        [[MenuMutatingTitleItem alloc] initWithTitle:@"Cherry"
+            action:NULL keyEquivalent:@""];
+    removedDuringSearch.ownerMenu = mutatingTypeAheadMenu;
+    [mutatingTypeAheadMenu addItem:removedDuringSearch];
+    NSMenuItem *liveMatch = [mutatingTypeAheadMenu addItemWithTitle:@"Citrus"
+        action:NULL keyEquivalent:@""];
+    if (![mutatingTypeAheadMenu popUpMenuPositioningItem:nil
+        atLocation:NSMakePoint(20, 30) inView:nil])
+        return 63;
+    NSWindow *mutatingMenuWindow = menuApplication.keyWindow;
+    removedDuringSearch.removesOnNextTitleRead = YES;
+    sendMenuKey(mutatingMenuWindow, 8); // c; removes the first snapshot row
+    if (mutatingTypeAheadMenu.numberOfItems != 1 ||
+        [mutatingTypeAheadMenu itemAtIndex:0] != liveMatch ||
+        mutatingTypeAheadMenu.highlightedItem != liveMatch)
+        return 64;
+    [mutatingTypeAheadMenu cancelTracking];
 
     NSMenu *exitMenu = [[NSMenu alloc] initWithTitle:@"Pointer exit"];
     [exitMenu addItemWithTitle:@"Dismiss" action:NULL keyEquivalent:@""];

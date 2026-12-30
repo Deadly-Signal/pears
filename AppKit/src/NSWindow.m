@@ -29,6 +29,9 @@
 @interface NSView (PearsTrackingRectDispatch)
 - (void)pearsUpdateTrackingRectsForEvent:(NSEvent *)event;
 @end
+@interface NSView (PearsWindowContentLifecycle)
+- (void)pearsNotifyWindowTransition:(NSWindow *)window willMove:(BOOL)willMove;
+@end
 #include "window/bitmap_draw.h"
 #include "window/view_render.h"
 #include "window/window_chrome.h"
@@ -418,6 +421,11 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
     PearsNSWindowState *state = window_state(self);
     return state->toolbarContentHost != nil ? state->documentContentView : _contentView;
 }
+
+// Internal bridge for WindowServer features that need the live server-owned
+// identifier without exposing backend state in the public NSWindow header.
+- (uint32_t)pearsWindowServerIdentifier { return _window.window; }
+
 - (void)pearsToolbarDidChange
 {
     PearsNSWindowState *state = window_state(self);
@@ -618,6 +626,12 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
         state->documentContentView : _contentView;
     if (previous == view)
         return;
+    // Keep the old root alive while its clients receive both halves of the
+    // window transition. The new root receives the corresponding callbacks
+    // around its ownership change below.
+    __attribute__((objc_precise_lifetime)) NSView *keepPreviousAlive = previous;
+    if (previous != nil && state->toolbarContentHost == nil)
+        [previous pearsNotifyWindowTransition:nil willMove:YES];
     // Do not leave focus or an in-progress mouse gesture aimed at a view
     // that is about to stop belonging to this window.
     NSResponder *firstResponder = _firstResponder;
@@ -646,12 +660,29 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
     if (view.superview)
         [view removeFromSuperview];
     if (_toolbar != nil) {
+        // The toolbar host's add/removeSubview operations perform the view
+        // subtree callbacks as they attach the new document root.
+        if (previous != nil && previous.superview != nil)
+            [previous removeFromSuperview];
+        else if (previous != nil) {
+            [previous pearsNotifyWindowTransition:nil willMove:YES];
+            [previous pearsNotifyWindowTransition:nil willMove:NO];
+        }
         state->documentContentView = view;
         [self pearsToolbarDidChange];
     } else {
+        if (previous != nil)
+            previous.nextResponder = nil;
+        if (view != nil)
+            [view pearsNotifyWindowTransition:self willMove:YES];
         _contentView = view;
         view.nextResponder = view ? self : nil;
+        if (previous != nil)
+            [previous pearsNotifyWindowTransition:nil willMove:NO];
+        if (view != nil)
+            [view pearsNotifyWindowTransition:self willMove:NO];
     }
+    (void)keepPreviousAlive;
 }
 - (BOOL)isVisible { return _window.visible != 0; }
 - (BOOL)isKeyWindow { return _wFlags.isKeyWindow != 0; }

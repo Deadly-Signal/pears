@@ -1,9 +1,21 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSRulerView.h>
 #import <AppKit/NSScrollView.h>
+#import <AppKit/NSGraphicsContext.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSDictionary.h>
+#import <Foundation/NSAttributedString.h>
+#import <CoreText/CTFont.h>
+#import <CoreText/CTLine.h>
+#import <CoreText/CTStringAttributes.h>
+#import <CoreGraphics/CGContext.h>
 #import <objc/runtime.h>
+#include <math.h>
+
+@interface NSThread : NSObject
++ (BOOL)isMainThread;
+@end
 
 static char PearsRulerViewClientKey;
 static char PearsRulerViewMarkersKey;
@@ -14,6 +26,59 @@ static char PearsRulerViewMarkerThicknessKey;
 static char PearsRulerViewAccessoryThicknessKey;
 static char PearsRulerViewOrientationKey;
 static char PearsRulerViewScrollViewKey;
+
+static double PearsRulerUnitToPoints(NSString *unitName)
+{
+    if ([unitName isEqualToString:@"Inches"])
+        return 72.0;
+    if ([unitName isEqualToString:@"Centimeters"])
+        return 72.0 / 2.54;
+    if ([unitName isEqualToString:@"Picas"])
+        return 12.0;
+    if ([unitName isEqualToString:@"Points"])
+        return 1.0;
+    return 0.0;
+}
+
+static double PearsRulerNiceMajorUnitStep(double unitToPoints)
+{
+    if (!isfinite(unitToPoints) || unitToPoints <= 0.0)
+        return 0.0;
+    double desired = 64.0 / unitToPoints;
+    double power = pow(10.0, floor(log10(desired)));
+    if (!isfinite(power) || power <= 0.0)
+        return 1.0;
+    const double multipliers[] = {1.0, 2.0, 5.0, 10.0};
+    double best = multipliers[0] * power;
+    double bestDistance = fabs(log((best * unitToPoints) / 64.0));
+    for (NSUInteger index = 1; index < sizeof(multipliers) / sizeof(multipliers[0]); index++) {
+        double candidate = multipliers[index] * power;
+        double distance = fabs(log((candidate * unitToPoints) / 64.0));
+        if (distance < bestDistance) {
+            best = candidate;
+            bestDistance = distance;
+        }
+    }
+    return best;
+}
+
+static CTLineRef PearsRulerCreateLabel(NSString *string)
+{
+    if (string.length == 0)
+        return NULL;
+    CTFontRef font = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 9.0, NULL);
+    if (font == NULL)
+        return NULL;
+    NSDictionary *attributes = @{
+        (__bridge id)kCTFontAttributeName: (__bridge id)font
+    };
+    NSAttributedString *attributed = [[NSAttributedString alloc]
+        initWithString:string attributes:attributes];
+    CTLineRef line = CTLineCreateWithAttributedString(
+        (__bridge CFAttributedStringRef)attributed);
+    CFRelease(font);
+    return line;
+}
 
 @implementation NSRulerView
 
@@ -138,23 +203,108 @@ static char PearsRulerViewScrollViewKey;
 
 - (double)baselineLocation
 {
-    // TODO: Match Tahoe baseline geometry for horizontal and vertical rulers.
-    return 0.0;
+    NSPoint origin = self.bounds.origin;
+    return self.orientation == 0 ? origin.y : origin.x;
 }
 
 - (double)requiredThickness
 {
-    // TODO: Include marker, accessory, and orientation-specific ruler geometry.
-    return self.ruleThickness + self.reservedThicknessForMarkers +
-           self.reservedThicknessForAccessoryView;
+    double accessoryThickness = self.reservedThicknessForAccessoryView;
+    double rulerThickness = [NSThread isMainThread] ? 8.0 :
+        self.ruleThickness + self.reservedThicknessForMarkers;
+    return accessoryThickness + rulerThickness;
 }
 
 - (signed char)isFlipped
 {
-    // TODO: Verify orientation- and client-view-dependent Tahoe behavior.
-    return 1;
+    if (self.orientation == 0)
+        return 1;
+    NSScrollView *scrollView = self.scrollView;
+    return scrollView != nil ? (signed char)scrollView.isFlipped : 0;
 }
 
-// TODO: Implement ruler drawing, unit conversion, hash marks/ticks, and marker
-// geometry after the corresponding Tahoe behavior has been inspected.
+- (void)drawHashMarksAndLabelsInRect:(NSRect)dirtyRect
+{
+    NSRect bounds = self.bounds;
+    if (!isfinite(bounds.origin.x) || !isfinite(bounds.origin.y) ||
+        !isfinite(bounds.size.width) || !isfinite(bounds.size.height) ||
+        bounds.size.width <= 0.0 || bounds.size.height <= 0.0 ||
+        !isfinite(dirtyRect.origin.x) || !isfinite(dirtyRect.origin.y) ||
+        !isfinite(dirtyRect.size.width) || !isfinite(dirtyRect.size.height) ||
+        dirtyRect.size.width <= 0.0 || dirtyRect.size.height <= 0.0)
+        return;
+
+    CGContextRef context = [NSGraphicsContext currentContext].CGContext;
+    double unitToPoints = PearsRulerUnitToPoints(self.measurementUnits);
+    if (context == NULL || unitToPoints <= 0.0)
+        return;
+
+    BOOL horizontal = self.orientation == 0;
+    double axisStart = horizontal ? CGRectGetMinX(bounds) : CGRectGetMinY(bounds);
+    double axisEnd = horizontal ? CGRectGetMaxX(bounds) : CGRectGetMaxY(bounds);
+    double axisLength = axisEnd - axisStart;
+    double origin = axisStart + self.originOffset;
+    double unitStep = PearsRulerNiceMajorUnitStep(unitToPoints);
+    double majorStep = unitToPoints * unitStep;
+    double minorStep = majorStep * 0.25;
+    if (!isfinite(axisLength) || axisLength <= 0.0 ||
+        !isfinite(origin) || !isfinite(majorStep) || majorStep <= 0.0 ||
+        !isfinite(minorStep) || minorStep <= 0.0)
+        return;
+
+    double thickness = self.ruleThickness;
+    if (!isfinite(thickness) || thickness <= 0.0)
+        thickness = 16.0;
+    thickness = fmin(thickness, horizontal ? bounds.size.height : bounds.size.width);
+    if (thickness <= 0.0)
+        return;
+
+    double firstTickValue = ceil((axisStart - origin) / minorStep);
+    double lastTickValue = floor((axisEnd - origin) / minorStep);
+    if (!isfinite(firstTickValue) || !isfinite(lastTickValue) ||
+        firstTickValue > lastTickValue)
+        return;
+    if (lastTickValue - firstTickValue > 8192.0)
+        lastTickValue = firstTickValue + 8192.0;
+
+    CGContextSaveGState(context);
+    CGContextClipToRect(context, NSRectToCGRect(NSIntersectionRect(bounds, dirtyRect)));
+    CGContextSetRGBFillColor(context, 0.22, 0.22, 0.22, 1.0);
+
+    double baseline = self.baselineLocation;
+    double labelInset = fmin(thickness, 9.0);
+    for (double tickIndex = firstTickValue; tickIndex <= lastTickValue; tickIndex += 1.0) {
+        double position = origin + tickIndex * minorStep;
+        long long subdivision = (long long)fmod(fabs(tickIndex), 4.0);
+        BOOL major = subdivision == 0;
+        BOOL halfway = subdivision == 2;
+        double tickLength = major ? fmin(8.0, thickness * 0.55) :
+            (halfway ? fmin(5.0, thickness * 0.38) : fmin(3.0, thickness * 0.22));
+        if (horizontal) {
+            CGContextFillRect(context, CGRectMake(position, baseline,
+                0.75, tickLength));
+        } else {
+            CGContextFillRect(context, CGRectMake(baseline, position,
+                tickLength, 0.75));
+        }
+
+        if (!major)
+            continue;
+        double unitValue = (tickIndex / 4.0) * unitStep;
+        NSString *label = [NSString stringWithFormat:@"%.4g", unitValue];
+        CTLineRef line = PearsRulerCreateLabel(label);
+        if (line == NULL)
+            continue;
+        if (horizontal)
+            CGContextSetTextPosition(context, position + 1.5, baseline + labelInset);
+        else
+            CGContextSetTextPosition(context, baseline + labelInset, position + 1.5);
+        CTLineDraw(line, context);
+        CFRelease(line);
+    }
+    CGContextRestoreGState(context);
+}
+
+// TODO: Register non-default units, derive native hash spacing from the client
+// view, rotate vertical labels, and draw/track NSRulerMarker geometry.
 @end

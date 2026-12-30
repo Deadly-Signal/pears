@@ -125,11 +125,25 @@ __attribute__((objc_root_class))
 
 @interface FirstWindowView : NSView {
     BOOL _receivedKey;
+    unsigned _willMoveToWindowCount;
+    unsigned _didMoveToWindowCount;
 }
 - (BOOL)receivedKey;
+- (unsigned)willMoveToWindowCount;
+- (unsigned)didMoveToWindowCount;
+- (void)viewWillMoveToWindow:(id)window;
+- (void)viewDidMoveToWindow;
 @end
 @implementation FirstWindowView
 - (BOOL)receivedKey { return _receivedKey; }
+- (unsigned)willMoveToWindowCount { return _willMoveToWindowCount; }
+- (unsigned)didMoveToWindowCount { return _didMoveToWindowCount; }
+- (void)viewWillMoveToWindow:(id)window
+{
+    (void)window;
+    _willMoveToWindowCount++;
+}
+- (void)viewDidMoveToWindow { _didMoveToWindowCount++; }
 - (BOOL)acceptsFirstResponder { return YES; }
 - (void)drawRect:(CGRect)dirtyRect
 {
@@ -288,7 +302,8 @@ int main(void)
     [window setContentView:view];
     NSView *nestedView = [[NSView alloc] initWithFrame:MakeRect(12, 14, 40, 30)];
     [view addSubview:nestedView];
-    if (view.window != window || nestedView.window != window) {
+    if (view.window != window || nestedView.window != window ||
+        [view willMoveToWindowCount] != 1 || [view didMoveToWindowCount] != 1) {
         fprintf(stderr, "PearsFirstWindow: FAIL view window propagation\n");
         return 1;
     }
@@ -301,17 +316,20 @@ int main(void)
     }
     [transferWindow setContentView:view];
     if (window.contentView != nil || view.window != transferWindow ||
-        nestedView.window != transferWindow) {
+        nestedView.window != transferWindow || [view willMoveToWindowCount] != 3 ||
+        [view didMoveToWindowCount] != 3) {
         fprintf(stderr, "PearsFirstWindow: FAIL view transfer between windows\n");
         return 1;
     }
     [window setContentView:view];
     if (transferWindow.contentView != nil || view.window != window ||
-        nestedView.window != window) {
+        nestedView.window != window || [view willMoveToWindowCount] != 5 ||
+        [view didMoveToWindowCount] != 5) {
         fprintf(stderr, "PearsFirstWindow: FAIL view transfer back to window\n");
         return 1;
     }
-    NSView *replacementView = [[NSView alloc] initWithFrame:MakeRect(0, 0, 120, 80)];
+    FirstWindowView *replacementView = [[FirstWindowView alloc]
+        initWithFrame:MakeRect(0, 0, 120, 80)];
     NSView *replacementChild = [[NSView alloc] initWithFrame:MakeRect(8, 9, 20, 18)];
     [replacementView addSubview:replacementChild];
     if (![window makeFirstResponder:view]) {
@@ -321,13 +339,19 @@ int main(void)
     [window setContentView:replacementView];
     if (view.window != nil || nestedView.window != nil ||
         replacementView.window != window || replacementChild.window != window ||
-        [window firstResponder] != window) {
+        [window firstResponder] != window || [view willMoveToWindowCount] != 6 ||
+        [view didMoveToWindowCount] != 6 ||
+        [replacementView willMoveToWindowCount] != 1 ||
+        [replacementView didMoveToWindowCount] != 1) {
         fprintf(stderr, "PearsFirstWindow: FAIL content-view replacement ownership\n");
         return 1;
     }
     [window setContentView:view];
     if (replacementView.window != nil || replacementChild.window != nil ||
-        view.window != window || nestedView.window != window) {
+        view.window != window || nestedView.window != window ||
+        [replacementView willMoveToWindowCount] != 2 ||
+        [replacementView didMoveToWindowCount] != 2 ||
+        [view willMoveToWindowCount] != 7 || [view didMoveToWindowCount] != 7) {
         fprintf(stderr, "PearsFirstWindow: FAIL content-view replacement restore\n");
         return 1;
     }

@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: MIT
+#import <AppKit/NSRulerMarker.h>
+#import <AppKit/NSImage.h>
+#import <AppKit/NSRulerView.h>
+#import <Foundation/NSCoder.h>
+#import <objc/runtime.h>
+#include <math.h>
+
+@implementation NSRulerMarker
+
+- (instancetype)initWithRulerView:(NSRulerView *)ruler
+                    markerLocation:(double)location
+                             image:(NSImage *)image
+                       imageOrigin:(NSPoint)origin
+{
+    self = [super init];
+    if (self == nil)
+        return nil;
+    _ruler = ruler;
+    _location = isfinite(location) ? location : 0.0;
+    _image = image;
+    _imageOrigin = origin;
+    _rFlags.movable = 1;
+    return self;
+}
+
+- (NSRulerView *)ruler { return _ruler; }
+- (double)markerLocation { return _location; }
+- (void)setMarkerLocation:(double)location
+{
+    _location = isfinite(location) ? location : 0.0;
+}
+- (NSImage *)image { return _image; }
+- (void)setImage:(NSImage *)image { _image = image; }
+- (NSPoint)imageOrigin { return _imageOrigin; }
+- (void)setImageOrigin:(NSPoint)origin { _imageOrigin = origin; }
+- (signed char)isMovable { return _rFlags.movable != 0; }
+- (void)setMovable:(signed char)value { _rFlags.movable = value != 0; }
+- (signed char)isRemovable { return _rFlags.removable != 0; }
+- (void)setRemovable:(signed char)value { _rFlags.removable = value != 0; }
+- (signed char)isDragging { return _rFlags.dragging != 0; }
+- (id)representedObject { return _representedObject; }
+- (void)setRepresentedObject:(id<NSCopying>)object
+{
+    _representedObject = object;
+}
+
+- (NSRect)imageRectInRuler
+{
+    if (_ruler == nil || _image == nil)
+        return NSZeroRect;
+    NSSize size = _image.size;
+    if (!isfinite(size.width) || !isfinite(size.height) ||
+        size.width <= 0.0 || size.height <= 0.0)
+        return NSZeroRect;
+    double y = _ruler.isFlipped ? 0.0 : size.height - _imageOrigin.y;
+    return NSMakeRect(0.0, y, size.width, size.height);
+}
+
+- (double)thicknessRequiredInRuler
+{
+    if (_ruler == nil || _image == nil)
+        return _imageOrigin.x;
+    if (_ruler.isFlipped)
+        return _imageOrigin.x;
+    return _image.size.height - _imageOrigin.y;
+}
+
+- (signed char)trackMouse:(NSEvent *)event adding:(signed char)adding
+{
+    (void)event;
+    (void)adding;
+    // TODO: NSRulerView does not yet route complete marker drag and remove
+    // gestures through the server-backed event loop.
+    return 0;
+}
+
+- (id)copyWithZone:(NSZone *)zone
+{
+    NSRulerMarker *copy = [[[self class] allocWithZone:zone]
+        initWithRulerView:_ruler markerLocation:_location image:_image
+        imageOrigin:_imageOrigin];
+    copy->_rFlags.movable = _rFlags.movable;
+    copy->_rFlags.removable = _rFlags.removable;
+    copy->_rFlags.pinned = _rFlags.pinned;
+    copy->_representedObject = _representedObject;
+    return copy;
+}
+
+- (void)encodeWithCoder:(NSCoder *)coder
+{
+    [coder encodeObject:_image forKey:@"image"];
+    [coder encodeDouble:_imageOrigin.x forKey:@"imageOrigin.x"];
+    [coder encodeDouble:_imageOrigin.y forKey:@"imageOrigin.y"];
+    [coder encodeObject:_representedObject forKey:@"representedObject"];
+    [coder encodeDouble:_location forKey:@"markerLocation"];
+    [coder encodeBool:_rFlags.movable forKey:@"movable"];
+    [coder encodeBool:_rFlags.removable forKey:@"removable"];
+    [coder encodeBool:_rFlags.pinned forKey:@"pinned"];
+}
+
+- (instancetype)initWithCoder:(NSCoder *)coder
+{
+    NSRulerMarker *marker = [self initWithRulerView:nil
+        markerLocation:[coder decodeDoubleForKey:@"markerLocation"]
+        image:[coder decodeObjectForKey:@"image"]
+        imageOrigin:NSMakePoint([coder decodeDoubleForKey:@"imageOrigin.x"],
+                                [coder decodeDoubleForKey:@"imageOrigin.y"])];
+    if (marker != nil) {
+        marker->_rFlags.movable = [coder decodeBoolForKey:@"movable"];
+        marker->_rFlags.removable = [coder decodeBoolForKey:@"removable"];
+        marker->_rFlags.pinned = [coder decodeBoolForKey:@"pinned"];
+        marker->_representedObject = [coder decodeObjectForKey:@"representedObject"];
+    }
+    return marker;
+}
+
+@end

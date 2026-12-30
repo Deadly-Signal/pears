@@ -239,6 +239,10 @@
 - [x] Add NSApplication finishLaunching and isRunning ABI methods
 - [ ] Cross-build and verify Foundation timer delivery in a guest fixture
 - [x] Cross-build the updated view ownership fixture with the PureDarwin SDK
+- [x] Send NSView window-transition callbacks through moved subtrees
+- [x] Release former NSWindow content ownership when moving its root to a subview
+- [x] Add cross-window callback, content-root replacement, and transfer fixture cases
+- [x] Send NSView lifecycle callbacks when NSWindow replaces its content root
 - [x] Cross-build the NSWindow frame movement fixture with the PureDarwin SDK
 - [ ] Host-test content-view replacement and cross-window reparenting
 - [x] Clear detached content-view responder and mouse-capture ownership
@@ -307,6 +311,7 @@
 - [x] Add Home and End to visible NSMenu keyboard selection
 - [x] Open submenus with Right and restore parent selection with Left
 - [x] Add timed, prefix-based type-ahead selection to visible menus
+- [x] Revalidate type-ahead rows after title lookup against the live menu
 - [ ] Run the NSMenu keyboard-navigation fixture with a complete SDK
 - [x] Add Tahoe NSMenuItem separator factory and readonly query
 - [x] Transfer menu items safely between owners without duplicates
@@ -320,7 +325,7 @@
 - [x] Implement NSColorWell color, style, image, activation, and draw slice
 - [x] Preserve NSColorWell 688-byte ivar layout
 - [x] Implement ordered NSColorList lookup, mutation, coding, and local persistence
-- [ ] Match Tahoe NSColorList device-specific lists, notifications, and native files
+- [ ] Match NSColorList device-specific lists, catalogs, notifications, and remaining file formats
 - [x] Add inherited NSControl objectValue getter/setter storage
 - [x] Implement NSBezierPath CGPath-backed move, line, curve, close, and append
 - [x] Implement NSBezierPath bounds, current point, element count, fill, and stroke
@@ -352,6 +357,10 @@
 - [x] Add local overlay indicators with scroll-triggered visibility timeout
 - [x] Fade local overlay scroller thumbs after the idle visibility timeout
 - [ ] Match Tahoe NSScroller overlay controls and track fade animation
+- [x] Add a measured NSScroller core value, knob, and hit-part surface
+- [x] Cross-compile and link the standalone NSScroller value and tracking fixture
+- [x] Integrate NSScroller into the full framework and fixture build
+- [ ] Match native NSScroller overlay animation, accessibility parts, and appearance
 - [x] Integrate three new classes and fixtures into the PureDarwin build
 - [x] Cross-build all three fixtures against the repository AppKit install name
 - [x] Verify 229 implemented method encodings against Tahoe schema 9
@@ -778,9 +787,23 @@
 - [x] Implement NSGridView row/column placement and cell lookup slice
 - [x] Apply automatic and fixed NSGridView track dimensions, padding, and spacing
 - [x] Record Tahoe grid track ABI and layout invalidation evidence
-- [ ] Implement NSGridView merged-cell and custom placement constraint behavior
+- [x] Lay out rectangular NSGridView merged-cell regions and clear stale head links
+- [x] Retain NSGridCell custom placement constraints and invalidate the grid
+- [ ] Solve NSGridCell custom placement constraints with the Auto Layout engine
 - [x] Implement NSStackView arranged-subview and configuration state
+- [x] Lay out NSStackView arranged frames with orientation, insets, and distribution
+- [x] Add ordered NSStackView gravity-area insertion and view queries
+- [x] Replace NSStackView views per gravity area without changing ivar layout
+- [ ] Match NSStackView Auto Layout gravity priorities and center-area placement
+- [x] Preserve hidden arranged views while omitting them from selected layouts
+- [ ] Add Auto Layout constraint generation and Tahoe hidden-view detachment
 - [x] Implement NSRulerView marker, unit, and client-view state
+- [x] Add the measured NSRulerMarker model, copy, coding, and image geometry
+- [x] Integrate NSRulerMarker into framework and fixture linking
+- [ ] Route NSRulerMarker drag, add, and removal gestures through NSRulerView
+- [x] Match NSRulerView baseline, thread-sensitive thickness, and flipped metrics
+- [x] Draw clipped NSRulerView ticks and labels for common measurement units
+- [ ] Match native ruler spacing, client scaling, rotated labels, and marker geometry
 - [x] Implement NSAnimation bounded progress and curve mapping
 - [x] Implement NSColorPanel shared color and picker-mode state
 - [x] Implement NSFontPanel shared panel and font-selection entry points
@@ -928,6 +951,7 @@
 - [x] Implement Tahoe-shaped event posting and masked dequeue
 - [x] Pump the shared server event source through NSApplication's queue
 - [x] Add an NSApplication event queue fixture and build target
+- [x] Drop queued key events after the last key window resigns
 - [x] Document unsupported mask and run-loop mode behavior
 - [x] Associate queued NSEvent instances with their originating window
 - [x] Draw NSTextField values and placeholders with clipped CoreText lines
@@ -1026,6 +1050,8 @@
 - [x] Match NSPanel's conditional resign call and all 253 selected encodings
 - [x] Record current framework SHA-256 and comparison artifact paths
 - [x] Match NSView and NSEvent class layouts exactly
+- [x] Deliver NSWindow content-root window lifecycle callbacks during replacement
+- [ ] Match view-controller appearance and window-attachment notification timing
 - [x] Match all Tahoe NSImage ivar names, offsets, sizes, and type encodings
 - [x] Match all five NSImageView ivars and the 632-byte instance extent
 - [x] Implement all four NSImageView scaling policies
@@ -1060,6 +1086,8 @@
 - [ ] Match appearance-specific Tahoe titlebar colors and toolbar placement
 - [x] Add NSAccessibilityElement children and navigation-order attributes
 - [x] Add NSAccessibilityElement help, role-description, and value attributes
+- [x] Add eleven Tahoe accessibilityPerform* selectors with verified false fallback
+- [ ] Connect accessibility action selectors to a live accessibility runtime bridge
 - [x] Add element state, parent-space frame, and activation-point attributes
 - [x] Preserve the zero-ivar accessibility element layout with associated values
 - [x] Guard NSWindowController lazy loading against recursive entry and retry failed allocation
@@ -1097,8 +1125,8 @@
 - [x] Cover enter, exit, metadata, and removal in the NSView fixture
 - [x] Deliver tracking exits when pointer input moves to another local window
 - [x] Translate WindowServer tracking enter/exit events with 64-bit tags
-- [ ] Register AppKit tracking rectangles with the WindowServer client API
-- [ ] Connect NSPathControl tracking rectangles to server-side tracking-area registration
+- [ ] Register generic NSView tracking rectangles with the WindowServer client API
+- [x] Connect NSPathControl tracking rectangles to server-side tracking-area registration
 - [x] Add weak NSStatusItem targets and logical popup/action dispatch
 - [x] Forward NSStatusItem target, action, and menu to an existing button view
 - [x] Create status-bar buttons and route WindowServer events to them
@@ -1118,12 +1146,19 @@
 - [x] Normalize and deliver NSAnimation progress marks
 - [x] Start and stop dependent NSAnimation instances at source progress thresholds
 - [x] Match Tahoe private AppKit ivar type encodings without changing verified layout
-- [x] Refresh the exact-target 342-selector and 28-class ABI comparison
+- [x] Refresh the exact-target 353-selector and 28-class ABI comparison
 - [x] Refresh desktop import classification against the exact target binary
 - [x] Cross-build the NSGridView dimension and NSColorList persistence slices
+- [x] Cross-build NSScroller and NSRulerMarker framework fixtures
+- [x] Cross-build NSView content-root and NSApplication event-routing fixtures
+- [x] Add NSAccessibilityElement action selectors with Tahoe false fallbacks
+- [x] Add NSRulerView baseline, thickness, hash-mark, and label behavior
+- [x] Add NSStackView frame layout and gravity-area APIs
+- [x] Add NSMenu live-row validation during type-ahead lookup
 - [x] Link image-surface fixture against the staged CoreGraphics dylib
 - [x] Cross-compile NSAnimation scheduler and callback fixture with warnings as errors
-- [ ] Implement NSAnimation display-link timing, blocking modes, and chained animations
+- [x] Implement NSAnimation blocking mode and mode-specific run-loop scheduling
+- [ ] Implement NSAnimation display-link timing and separate-thread mode
 - [x] Resolve NSImage named raster and PDF resources from the main bundle
 - [x] Cache named NSImages and fall back to the receiving class bundle
 - [x] Search loaded bundles and frameworks for named file-backed images

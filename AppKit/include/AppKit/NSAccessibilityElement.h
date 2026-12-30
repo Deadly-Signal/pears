@@ -26,4 +26,16 @@
 @property (nonatomic, copy) NSString *accessibilityHelp;
 @property (nonatomic, copy) NSString *accessibilityRoleDescription;
 @property (nonatomic, strong) id accessibilityValue;
+
+- (signed char)accessibilityPerformCancel;
+- (signed char)accessibilityPerformConfirm;
+- (signed char)accessibilityPerformDecrement;
+- (signed char)accessibilityPerformDelete;
+- (signed char)accessibilityPerformIncrement;
+- (signed char)accessibilityPerformPick;
+- (signed char)accessibilityPerformPress;
+- (signed char)accessibilityPerformRaise;
+- (signed char)accessibilityPerformShowAlternateUI;
+- (signed char)accessibilityPerformShowDefaultUI;
+- (signed char)accessibilityPerformShowMenu;
 @end

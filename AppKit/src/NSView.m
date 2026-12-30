@@ -173,6 +173,7 @@ static void distribute_axis(double oldOrigin, double oldLength,
 
 @interface NSView (PearsHierarchyMutationPrivate)
 - (void)pearsDetachFromSuperviewNotifyingWindow:(BOOL)notifyWindow;
+- (void)pearsNotifyWindowTransition:(NSWindow *)window willMove:(BOOL)willMove;
 @end
 
 @implementation NSView
@@ -708,10 +709,18 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     __attribute__((objc_precise_lifetime)) NSView *keepAlive = view;
     NSWindow *oldWindow = view.window;
     NSWindow *newWindow = self.window;
-    [view pearsDetachFromSuperviewNotifyingWindow:oldWindow != newWindow];
+    BOOL movingWindowContentRoot = oldWindow != nil && oldWindow != newWindow &&
+        oldWindow.contentView == view;
+    if (movingWindowContentRoot) {
+        [view pearsNotifyWindowTransition:nil willMove:YES];
+        [oldWindow setContentView:nil];
+        [view pearsNotifyWindowTransition:nil willMove:NO];
+    } else {
+        [view pearsDetachFromSuperviewNotifyingWindow:oldWindow != newWindow];
+    }
     [view viewWillMoveToSuperview:self];
     if (oldWindow != newWindow)
-        [view viewWillMoveToWindow:newWindow];
+        [view pearsNotifyWindowTransition:newWindow willMove:YES];
     if (_subviews == nil)
         _subviews = [NSMutableArray new];
     [(NSMutableArray<NSView *> *)_subviews addObject:view];
@@ -720,7 +729,7 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     [self didAddSubview:view];
     [view viewDidMoveToSuperview];
     if (oldWindow != newWindow)
-        [view viewDidMoveToWindow];
+        [view pearsNotifyWindowTransition:newWindow willMove:NO];
     // Both parents can expose different pixels after transfer; the child can
     // also have pending drawing that was skipped while detached or hidden.
     [self setNeedsDisplay:YES];
@@ -744,7 +753,7 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     NSWindow *oldWindow = self.window;
     [self viewWillMoveToSuperview:nil];
     if (notifyWindow && oldWindow != nil)
-        [self viewWillMoveToWindow:nil];
+        [self pearsNotifyWindowTransition:nil willMove:YES];
     [parent willRemoveSubview:self];
     if (self.nextResponder == parent)
         self.nextResponder = nil;
@@ -752,8 +761,21 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     [(NSMutableArray<NSView *> *)parent->_subviews removeObjectIdenticalTo:self];
     [self viewDidMoveToSuperview];
     if (notifyWindow && oldWindow != nil)
-        [self viewDidMoveToWindow];
+        [self pearsNotifyWindowTransition:nil willMove:NO];
     [parent setNeedsDisplay:YES];
+}
+
+- (void)pearsNotifyWindowTransition:(NSWindow *)window willMove:(BOOL)willMove
+{
+    // Snapshot direct children before calling this view's client hook so a
+    // hook cannot invalidate the iteration or skip an existing child.
+    NSArray<NSView *> *children = self.subviews;
+    if (willMove)
+        [self viewWillMoveToWindow:window];
+    else
+        [self viewDidMoveToWindow];
+    for (NSView *child in children)
+        [child pearsNotifyWindowTransition:window willMove:willMove];
 }
 
 @end
