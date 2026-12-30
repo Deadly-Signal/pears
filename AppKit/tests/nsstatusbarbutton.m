@@ -5,6 +5,8 @@
 #import <AppKit/NSStatusBar.h>
 #import <AppKit/NSMenu.h>
 #import <AppKit/NSMenuItem.h>
+#import <AppKit/NSImage.h>
+#import <Foundation/NSAttributedString.h>
 
 @interface StatusButtonTarget : NSObject
 @property (nonatomic) NSUInteger count;
@@ -28,6 +30,35 @@ int main(void)
         initWithFrame:NSMakeRect(0.0, 0.0, 24.0, 24.0) inStatusBar:bar];
     [item pearsBindStatusBar:bar window:nil button:button];
 
+    button.title = @"Network";
+    if (![button.title isEqualToString:@"Network"] ||
+        ![item.title isEqualToString:@"Network"])
+        return 9;
+    item.title = @"Connected";
+    if (![button.title isEqualToString:@"Connected"])
+        return 10;
+    NSAttributedString *attributedTitle =
+        [[NSAttributedString alloc] initWithString:@"Secure"];
+    button.attributedTitle = attributedTitle;
+    if (![button.attributedTitle.string isEqualToString:@"Secure"] ||
+        ![item.title isEqualToString:@"Secure"])
+        return 11;
+    button.attributedTitle = nil;
+    if (![item.title isEqualToString:@""])
+        return 12;
+
+    NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(16.0, 16.0)];
+    button.image = image;
+    if (button.image != image || item.image != image)
+        return 6;
+    NSImage *alternateImage = [[NSImage alloc] initWithSize:NSMakeSize(12.0, 12.0)];
+    button.alternateImage = alternateImage;
+    if (button.alternateImage != alternateImage || item.alternateImage != alternateImage)
+        return 7;
+    button.alternateImage = nil;
+    if (button.alternateImage != nil || item.alternateImage != nil)
+        return 8;
+
     SEL doubleAction = @selector(activate:);
     button.doubleAction = doubleAction;
     if (button.doubleAction != doubleAction)
@@ -44,9 +75,19 @@ int main(void)
     button.statusMenu = menu;
     if (button.statusMenu != menu || item.menu != menu)
         return 3;
+    button.statusMenu = menu;
+    if (item.menu != menu)
+        return 13;
     button.statusMenu = nil;
     if (button.statusMenu != nil || item.menu != nil)
         return 4;
+
+    button.appearsDisabled = 1;
+    if (!button.appearsDisabled || button.enabled)
+        return 14;
+    button.appearsDisabled = 0;
+    if (button.appearsDisabled || !button.enabled)
+        return 15;
 
     StatusButtonTarget *target = [[StatusButtonTarget alloc] init];
     item.target = target;

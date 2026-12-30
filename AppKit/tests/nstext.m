@@ -3,6 +3,25 @@
 #import <AppKit/NSText.h>
 #import <Foundation/NSAttributedString.h>
 
+@interface NSTextFixtureDelegate : NSObject <NSTextDelegate>
+@property (nonatomic) BOOL allowsChange;
+@property (nonatomic) NSUInteger callbackCount;
+@property (nonatomic) NSRange lastRange;
+@property (nonatomic, copy) NSString *lastReplacement;
+@end
+
+@implementation NSTextFixtureDelegate
+- (BOOL)textView:(NSText *)textView shouldChangeTextInRange:(NSRange)range
+replacementString:(NSString *)replacement
+{
+    (void)textView;
+    self.callbackCount++;
+    self.lastRange = range;
+    self.lastReplacement = replacement;
+    return self.allowsChange;
+}
+@end
+
 int main(void)
 {
     NSText *text = [[NSText alloc] initWithFrame:NSMakeRect(0.0, 0.0, 200.0, 40.0)];
@@ -22,6 +41,15 @@ int main(void)
         !NSEqualRanges(text.selectedRange, NSMakeRange(1, 3)) ||
         !text.isEditable || !text.isSelectable || !text.isRichText)
         return 1;
+    [text selectAll:nil];
+    if (!NSEqualRanges(text.selectedRange, NSMakeRange(0, 5)))
+        return 7;
+    text.selectable = NO;
+    text.selectedRange = NSMakeRange(2, 1);
+    [text selectAll:nil];
+    if (!NSEqualRanges(text.selectedRange, NSMakeRange(2, 1)))
+        return 8;
+    text.selectable = YES;
     [text replaceCharactersInRange:NSMakeRange(1, 3) withString:@"i"];
     if (![text.string isEqualToString:@"hio"] ||
         ![text.attributedString.string isEqualToString:@"hio"] ||
@@ -32,6 +60,24 @@ int main(void)
         return 3;
     text.selectedRange = NSMakeRange(1, 2);
     [text delete:nil];
-    return [text.string isEqualToString:@"h"] &&
-        NSEqualRanges(text.selectedRange, NSMakeRange(1, 0)) ? 0 : 4;
+    if (![text.string isEqualToString:@"h"] ||
+        !NSEqualRanges(text.selectedRange, NSMakeRange(1, 0)))
+        return 4;
+
+    NSTextFixtureDelegate *delegate = [[NSTextFixtureDelegate alloc] init];
+    text.delegate = delegate;
+    delegate.allowsChange = NO;
+    [text insertText:@"blocked"];
+    if (![text.string isEqualToString:@"h"] || delegate.callbackCount != 1 ||
+        !NSEqualRanges(delegate.lastRange, NSMakeRange(1, 0)) ||
+        ![delegate.lastReplacement isEqualToString:@"blocked"])
+        return 9;
+    delegate.allowsChange = YES;
+    [text insertText:@"i"];
+    if (![text.string isEqualToString:@"hi"] ||
+        !NSEqualRanges(text.selectedRange, NSMakeRange(2, 0)))
+        return 10;
+    text.editable = NO;
+    [text insertText:@"ignored"];
+    return [text.string isEqualToString:@"hi"] ? 0 : 11;
 }

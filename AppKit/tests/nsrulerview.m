@@ -37,7 +37,7 @@ int main(void)
     if (ruler.clientView != client || ruler.accessoryView != accessory ||
         ![ruler.measurementUnits isEqual:@"Centimeters"] ||
         ruler.markers.count != 0 || ruler.originOffset != 3.5 ||
-        ruler.requiredThickness != 16.0)
+        ruler.requiredThickness != 16.0 || accessory.superview != ruler)
         return 2;
     if (ruler.baselineLocation != 5.0 || ruler.isFlipped)
         return 3;
@@ -56,6 +56,15 @@ int main(void)
     ruler.orientation = 0;
     if (ruler.baselineLocation != 7.0 || !ruler.isFlipped)
         return 4;
+    NSView *replacementAccessory = [[NSView alloc]
+        initWithFrame:NSMakeRect(0, 0, 4, 4)];
+    ruler.accessoryView = replacementAccessory;
+    if (accessory.superview != nil || replacementAccessory.superview != ruler ||
+        ruler.accessoryView != replacementAccessory)
+        return 9;
+    ruler.accessoryView = nil;
+    if (replacementAccessory.superview != nil || ruler.accessoryView != nil)
+        return 10;
 
     FlippedRulerScrollView *flippedScrollView =
         [[FlippedRulerScrollView alloc] init];

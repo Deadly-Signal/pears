@@ -10,6 +10,7 @@
 #import <Foundation/NSFileManager.h>
 #import <Foundation/NSPropertyListSerialization.h>
 #import <Foundation/NSSet.h>
+#import <Foundation/NSException.h>
 #import <Foundation/NSScanner.h>
 #import <Foundation/NSCharacterSet.h>
 #import <Foundation/NSKeyedArchiver.h>
@@ -301,6 +302,28 @@ static void PearsRegisterColorList(NSColorList *list)
 - (NSArray<NSString *> *)allKeys { return [_keyArray copy] ?: @[]; }
 - (signed char)isEditable { return _flags.editable ? 1 : 0; }
 
+- (unsigned long long)_count
+{
+    return (unsigned long long)_keyArray.count;
+}
+
+- (NSString *)_nameAtIndex:(unsigned long long)index
+{
+    if (index >= (unsigned long long)_keyArray.count)
+        return nil;
+    id key = _keyArray[(NSUInteger)index];
+    return [key isKindOfClass:[NSString class]] ? key : nil;
+}
+
+- (NSColor *)_colorAtIndex:(unsigned long long)index
+{
+    if (index >= (unsigned long long)_keyArray.count ||
+        index >= (unsigned long long)_colorArray.count)
+        return nil;
+    id color = _colorArray[(NSUInteger)index];
+    return [color isKindOfClass:[NSColor class]] ? color : nil;
+}
+
 - (NSColor *)colorWithKey:(NSString *)key
 {
     if (key == nil)
@@ -328,14 +351,17 @@ static void PearsRegisterColorList(NSColorList *list)
 - (void)insertColor:(NSColor *)color key:(NSString *)key
              atIndex:(unsigned long long)index
 {
-    if (color == nil || key.length == 0 || !_flags.editable)
+    if (!_flags.editable)
+        [NSException raise:@"NSColorListNotEditableException"
+                    format:@"Cannot modify a non-editable color list."];
+    if (color == nil || key.length == 0)
         return;
 
     NSUInteger oldIndex = [_keyArray indexOfObject:key];
     if (oldIndex != NSNotFound) {
         [_keyArray removeObjectAtIndex:oldIndex];
         [_colorArray removeObjectAtIndex:oldIndex];
-        if (oldIndex < index)
+        if ((unsigned long long)oldIndex < index)
             index--;
     }
     NSUInteger insertionIndex = (NSUInteger)MIN(index, _keyArray.count);

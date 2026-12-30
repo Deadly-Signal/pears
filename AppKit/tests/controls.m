@@ -35,6 +35,13 @@ int main(void)
     if (control.target != target || control.tag != 73 ||
         ![control.stringValue isEqualToString:@"desktop"])
         return 2;
+    control.integerValue = 42;
+    if (control.integerValue != 42 || control.intValue != 42 ||
+        control.doubleValue != 42.0 || control.floatValue != 42.0f)
+        return 21;
+    control.doubleValue = 17.5;
+    if (control.doubleValue != 17.5)
+        return 22;
 
     NSButton *button = [[NSButton alloc] initWithFrame:NSMakeRect(0, 0, 80, 24)];
     button.target = target;

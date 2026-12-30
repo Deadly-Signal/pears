@@ -57,12 +57,33 @@ int main(void)
         scrollView.contentView.frame.size.width != 227.0 ||
         scrollView.contentView.frame.size.height != 147.0)
         return 2;
+    NSEdgeInsets insets = {5.0, 7.0, 11.0, 13.0};
+    scrollView.contentInsets = insets;
+    if (scrollView.contentInsets.top != 5.0 ||
+        scrollView.contentInsets.left != 7.0 ||
+        scrollView.contentInsets.bottom != 11.0 ||
+        scrollView.contentInsets.right != 13.0 ||
+        scrollView.contentView.frame.origin.x != 7.0 ||
+        scrollView.contentView.frame.origin.y != 11.0 ||
+        scrollView.contentView.frame.size.width != 207.0 ||
+        scrollView.contentView.frame.size.height != 131.0)
+        return 16;
+    scrollView.contentInsets = (NSEdgeInsets){-1.0, 0.0, 0.0, 0.0};
+    if (scrollView.contentInsets.top != 5.0)
+        return 17;
+    scrollView.contentInsets = (NSEdgeInsets){0.0, 0.0, 0.0, 0.0};
     NSScroller *customVertical = [[NSScroller alloc] initWithFrame:NSZeroRect];
     scrollView.verticalScroller = customVertical;
     if (scrollView.verticalScroller != customVertical ||
         !scrollView.hasVerticalScroller || customVertical.isHorizontal ||
         customVertical.superview != scrollView || customVertical.isHidden)
         return 13;
+    [scrollView scrollClipView:scrollView.contentView toPoint:NSMakePoint(4, 8)];
+    if (customVertical.knobProportion <= 0.0 ||
+        customVertical.knobProportion >= 1.0 ||
+        customVertical.doubleValue <= 0.0 ||
+        customVertical.doubleValue > 1.0)
+        return 15;
     scrollView.verticalScroller = nil;
     if (scrollView.verticalScroller != nil || scrollView.hasVerticalScroller ||
         customVertical.superview != nil)

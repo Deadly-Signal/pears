@@ -8,29 +8,9 @@
 #import <objc/runtime.h>
 
 static char PearsMenuItemRepresentedObjectKey;
-static char PearsMenuItemPresentationStateKey;
 static char PearsMenuItemAllowsHiddenKeyEquivalentKey;
 static char PearsMenuItemAttributedTitleKey;
-
-@interface PearsMenuItemPresentationState : NSObject
-@property (nonatomic) NSInteger indentationLevel;
-@property (nonatomic) NSInteger state;
-@end
-@implementation PearsMenuItemPresentationState
-@end
-
-static PearsMenuItemPresentationState *presentation_state(NSMenuItem *item,
-                                                           BOOL create)
-{
-    PearsMenuItemPresentationState *state = objc_getAssociatedObject(
-        item, &PearsMenuItemPresentationStateKey);
-    if (state == nil && create) {
-        state = [[PearsMenuItemPresentationState alloc] init];
-        objc_setAssociatedObject(item, &PearsMenuItemPresentationStateKey, state,
-                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    }
-    return state;
-}
+static char PearsMenuItemViewKey;
 
 @implementation NSMenuItem
 
@@ -123,6 +103,20 @@ static PearsMenuItemPresentationState *presentation_state(NSMenuItem *item,
         _submenu.supermenu = _menu;
 }
 - (BOOL)hasSubmenu { return _submenu != nil; }
+- (NSView *)view
+{
+    return objc_getAssociatedObject(self, &PearsMenuItemViewKey);
+}
+
+- (void)setView:(NSView *)view
+{
+    NSView *oldView = objc_getAssociatedObject(self, &PearsMenuItemViewKey);
+    if (oldView == view)
+        return;
+    objc_setAssociatedObject(self, &PearsMenuItemViewKey, view,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
 - (id)target { return _target; }
 - (void)setTarget:(id)target { _target = target; }
 
@@ -153,16 +147,19 @@ static PearsMenuItemPresentationState *presentation_state(NSMenuItem *item,
 - (void)setAlternate:(BOOL)alternate { _miFlags.alternate = alternate; }
 - (NSInteger)indentationLevel
 {
-    return presentation_state(self, YES).indentationLevel;
+    return (NSInteger)_miFlags.indent;
 }
 - (void)setIndentationLevel:(NSInteger)level
 {
-    presentation_state(self, YES).indentationLevel = level < 0 ? 0 : level;
+    /* Tahoe's __miFlags.indent is an unsigned four-bit field. */
+    _miFlags.indent = (unsigned int)(level < 0 ? 0 : level > 15 ? 15 : level);
 }
-- (NSInteger)state { return presentation_state(self, YES).state; }
+- (NSInteger)state { return (NSInteger)_miFlags.state; }
 - (void)setState:(NSInteger)state
 {
-    presentation_state(self, YES).state = state < -1 ? -1 : state > 1 ? 1 : state;
+    /* The two-bit signed state encoding is off=0, on=1, mixed=3 (-1). */
+    NSInteger normalized = state < -1 ? -1 : state > 1 ? 1 : state;
+    _miFlags.state = (unsigned int)(normalized < 0 ? 3 : normalized);
 }
 - (BOOL)isHiddenInRepresentation { return _miFlags.isHiddenInRepresentation; }
 - (void)setHiddenInRepresentation:(BOOL)hidden

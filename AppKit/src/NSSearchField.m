@@ -91,10 +91,19 @@ static NSMutableDictionary *PearsSearchFieldState(NSSearchField *field, BOOL cre
 - (void)_updateSearchingState
 {
     BOOL searching = self.stringValue.length != 0;
-    if ((_sfFlags._isSearching != 0) != searching) {
-        _sfFlags._isSearching = searching;
-        [self setNeedsDisplay:YES];
-    }
+    BOOL wasSearching = _sfFlags._isSearching != 0;
+    if (wasSearching == searching) return;
+
+    id<NSSearchFieldDelegate> delegate = self.delegate;
+    SEL visibilitySelector =
+        @selector(searchField:shouldChangeCancelButtonVisibility:);
+    BOOL shouldChange = YES;
+    if ([delegate respondsToSelector:visibilitySelector])
+        shouldChange = [delegate searchField:self
+            shouldChangeCancelButtonVisibility:(signed char)searching] != 0;
+
+    if (shouldChange) _sfFlags._isSearching = searching;
+    [self setNeedsDisplay:YES];
 }
 
 - (void)setStringValue:(NSString *)value

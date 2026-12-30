@@ -81,11 +81,21 @@ static char PearsTableColumnTitleKey;
 }
 - (void)setTitle:(NSString *)value
 {
-    objc_setAssociatedObject(self, &PearsTableColumnTitleKey, value,
+    NSString *copiedTitle = [value copy] ?: @"";
+    objc_setAssociatedObject(self, &PearsTableColumnTitleKey, copiedTitle,
                              OBJC_ASSOCIATION_COPY_NONATOMIC);
+    // Tahoe forwards the title to the current header cell after storing it.
+    [_headerCell setStringValue:copiedTitle];
 }
 - (NSTableHeaderCell *)headerCell { return _headerCell; }
-- (void)setHeaderCell:(NSTableHeaderCell *)value { _headerCell = value; }
+- (void)setHeaderCell:(NSTableHeaderCell *)value
+{
+    if (_headerCell == value)
+        return;
+    _headerCell = value;
+    if (value != nil)
+        [value setStringValue:self.title];
+}
 - (NSCell *)dataCell { return _dataCell; }
 - (void)setDataCell:(NSCell *)value
 {
@@ -141,7 +151,10 @@ static char PearsTableColumnTitleKey;
         self.hidden = [coder decodeBoolForKey:@"NSTableColumnHidden"];
         self.resizingMask =
             (unsigned long long)[coder decodeIntegerForKey:@"NSTableColumnResizingMask"];
-        _headerCell = [coder decodeObjectForKey:@"NSTableColumnHeaderCell"];
+        NSTableHeaderCell *headerCell =
+            [coder decodeObjectForKey:@"NSTableColumnHeaderCell"];
+        if (headerCell != nil)
+            self.headerCell = headerCell;
         _dataCell = [coder decodeObjectForKey:@"NSTableColumnDataCell"];
     }
     return self;

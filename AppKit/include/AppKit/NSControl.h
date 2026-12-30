@@ -49,6 +49,14 @@
 @property (nonatomic, getter=isEnabled) BOOL enabled;
 @property (nonatomic, copy) id objectValue;
 @property (nonatomic, copy) NSString *stringValue;
+- (double)doubleValue;
+- (void)setDoubleValue:(double)value;
+- (float)floatValue;
+- (void)setFloatValue:(float)value;
+- (NSInteger)integerValue;
+- (void)setIntegerValue:(NSInteger)value;
+- (int)intValue;
+- (void)setIntValue:(int)value;
 - (void)performClick:(id)sender;
 - (void)mouseDown:(id)event;
 - (BOOL)sendAction:(SEL)action to:(id)target;

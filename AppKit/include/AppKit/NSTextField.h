@@ -42,6 +42,7 @@
 
 FOUNDATION_EXPORT NSString * const NSControlTextDidEndEditingNotification;
 FOUNDATION_EXPORT NSString * const NSControlTextDidChangeNotification;
+FOUNDATION_EXPORT NSString * const NSControlTextDidBeginEditingNotification;
 
 // Tahoe 26.7 x86-64 layout: 31 declared ivars, instance size 800 bytes.
 // User-visible control state is inherited from NSControl or stored out of line.
@@ -98,5 +99,7 @@ FOUNDATION_EXPORT NSString * const NSControlTextDidChangeNotification;
 @property (nonatomic) unsigned long long controlSize;
 @property (nonatomic, weak) id<NSTextFieldDelegate> delegate;
 - (void)selectText:(id)sender;
+- (void)textDidChange:(NSNotification *)notification;
+- (void)textDidBeginEditing:(NSNotification *)notification;
 - (void)textDidEndEditing:(NSNotification *)notification;
 @end

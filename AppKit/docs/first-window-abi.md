@@ -1619,3 +1619,56 @@ Remaining gaps include native rendering for colors, panels, alerts, toolbars,
 and table/collection views; live desktop/first-window acceptance; and the
 runtime symbol fallbacks when the target LaunchServices/CoreGraphics lack the
 queried private symbols.
+
+### Post-ef92ed3 batch (2026-12-30)
+
+The latest exact artifact is
+`AppKit/build/abi-pass-current-batch2/AppKit.framework/Versions/C/AppKit`,
+SHA-256
+`16d1fceed86bd3e10d96ab9b23506174c542e546e84fea0fa8fb592bb5365d26`.
+The PureDarwin 26.5 cross-build completed for the framework and all fixtures
+with the existing cached 26.7 UIFoundation version warnings only.
+`AppKit/build-smoke.sh` passed and all 13 host-window checks passed.
+
+Against this exact target, the raw comparison remains 353/353 encodings in
+`temp/abi-pass-post-ef92ed3-raw/comparison.json`. A fresh 28-class layout dump
+matched all 28 memory layouts; 26 classes also match ivar type encodings, with
+the known opaque `NSScreen` state and reserved `NSScrollView` flag names as
+type-only differences. Desktop import classification in
+`temp/abi-pass-post-ef92ed3-desktop.tsv` and its provenance sidecar reports
+Finder 71 direct and 8 reexported names with 0 absent, and Dock 0 overlaps.
+These are static results: no VM was booted and fixtures were not guest-run.
+
+This pass added: NSImage named-image registration and representation lifecycle;
+NSAlert suppression-button retention and button return codes; NSColorWell
+drop-target validation; NSSearchField cancel-button visibility delegation;
+NSButton mixed state, periodic timing, and key-equivalent dispatch;
+NSPopover delegate lifecycle and behavior constants; NSPasteboard owner
+provider callbacks and typed getters; NSPrintOperation run-lifecycle guards;
+NSStatusBarButton image/title/menu/tooltip propagation and modal flag;
+NSMenu popup highlight/cancellation, minimum width, delegate reconciliation,
+and recursive autoenable refresh; NSWindow frame-autosave persistence, sheet
+cycle prevention, first-responder eligibility, initial-first-responder focus,
+recalculateKeyViewLoop, contentViewController forwarding, and key/main
+transition guards; NSViewController preferred content size; NSSplitView
+divider geometry/effective rects and priority-weighted resizing; NSTabView
+reentrant-safe selection and control state; NSTableView row heights, selection
+policy, and grid/intercell spacing; NSPageController delegate selection
+callbacks; NSDraggingItem component providers; NSProgressIndicator animation
+state; NSColorList indexed access and editing exceptions; NSGridView hidden
+frames, cell ownership, and bounds rejection; NSScrollView
+reflectScrolledClipView and content insets; NSView autoresizing, display
+invalidation, and key-view traversal; NSPanel style validation, resignation
+behavior, floating state, and works-when-modal; NSOutlineView expansion
+traversal, row lookup, levels, and reload preservation; NSAccessibility
+focused/child management and role descriptions; NSColorSpace equality/hash;
+NSTextFieldCell placeholder/typesetting state; NSStepper stepping bounds;
+NSGraphicsContext flipped state; and NSComboBox plus new NSFontManager and
+NSPrintInfo slices. Integration fixed the batch's compile surface, including
+NSPanel associated-state helpers, NSStatusBarButton's public menu surface, and
+NSApplication presentation-option constants.
+
+Remaining gaps include native rendering for colors, panels, alerts, toolbars,
+and table/collection views; live desktop/first-window acceptance; and runtime
+parity for the new compatibility extensions whose behavior is modeled from the
+API surface rather than recovered inline.

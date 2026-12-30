@@ -1,0 +1,201 @@
+// SPDX-License-Identifier: MIT
+#import <AppKit/NSFontManager.h>
+#import <AppKit/NSFontPanel.h>
+#import <AppKit/NSFont.h>
+#import <Foundation/NSArray.h>
+#import <Foundation/NSObject.h>
+#import <Foundation/NSString.h>
+#import <Foundation/NSSet.h>
+#import <Foundation/NSMutableSet.h>
+#import <CoreText/CTFontCollection.h>
+#import <CoreText/CTFontDescriptor.h>
+#import <CoreText/CTFontManager.h>
+#import <CoreFoundation/CFArray.h>
+#import <objc/runtime.h>
+
+static NSFontManager *NSFontManagerSharedInstance;
+static Class NSFontManagerFactoryClass;
+static NSArray *NSFontManagerFontNames;
+static NSArray *NSFontManagerFamilyNames;
+static NSObject *NSFontManagerFontNamesLock = nil;
+
+static NSArray *NSFontManagerCopyFamilyNames(void)
+{
+    CTFontCollectionRef collection = CTFontCollectionCreateFromAvailableFonts(NULL);
+    if (collection == NULL) {
+        return @[];
+    }
+
+    CFArrayRef descriptors = CTFontCollectionCreateMatchingFontDescriptors(collection);
+    CFRelease(collection);
+    if (descriptors == NULL) {
+        return @[];
+    }
+
+    NSMutableSet *families = [NSMutableSet set];
+    CFIndex count = CFArrayGetCount(descriptors);
+    for (CFIndex index = 0; index < count; index++) {
+        CTFontDescriptorRef descriptor = (CTFontDescriptorRef)CFArrayGetValueAtIndex(descriptors, index);
+        CFStringRef family = (CFStringRef)CTFontDescriptorCopyAttribute(descriptor, kCTFontFamilyNameAttribute);
+        if (family != NULL) {
+            [families addObject:(__bridge NSString *)family];
+            CFRelease(family);
+        }
+    }
+    CFRelease(descriptors);
+    return [[families allObjects] sortedArrayUsingSelector:@selector(compare:)];
+}
+
+static NSArray *NSFontManagerCopyFontNames(void)
+{
+    CFArrayRef names = CTFontManagerCopyAvailablePostScriptNames();
+    if (names == NULL) {
+        return @[];
+    }
+    NSArray *result = [(__bridge NSArray *)names copy];
+    CFRelease(names);
+    return result;
+}
+
+@implementation NSFontManager
+
++ (void)initialize
+{
+    if (self == [NSFontManager class]) {
+        NSFontManagerFontNamesLock = [[NSObject alloc] init];
+    }
+}
+
++ (instancetype)sharedFontManager
+{
+    @synchronized(self) {
+        if (NSFontManagerSharedInstance == nil) {
+            Class factory = NSFontManagerFactoryClass ?: self;
+            NSFontManagerSharedInstance = [[factory alloc] init];
+        }
+        return NSFontManagerSharedInstance;
+    }
+}
+
++ (void)setFontManagerFactory:(Class)factory
+{
+    @synchronized(self) {
+        NSFontManagerFactoryClass = factory;
+        NSFontManagerSharedInstance = nil;
+    }
+}
+
+- (instancetype)init
+{
+    self = [super init];
+    if (self) {
+        _fmFlags.disabled = 0;
+    }
+    return self;
+}
+
+- (BOOL)isMultiple { return _fmFlags.multipleFont != 0; }
+- (NSFont *)selectedFont { return _selFont; }
+- (BOOL)isEnabled { return _fmFlags.disabled == 0; }
+
+- (void)setEnabled:(BOOL)enabled
+{
+    _fmFlags.disabled = !enabled;
+    if ([_panel respondsToSelector:@selector(setEnabled:)]) {
+        [_panel setEnabled:enabled];
+    }
+}
+
+- (SEL)action { return _action; }
+- (void)setAction:(SEL)action { _action = action; }
+- (id)delegate { return _delegate; }
+- (void)setDelegate:(id)delegate { _delegate = delegate; }
+- (id)target { return _target; }
+- (void)setTarget:(id)target { _target = target; }
+
+- (void)setSelectedFont:(NSFont *)font isMultiple:(BOOL)multiple
+{
+    _selFont = font;
+    _fmFlags.multipleFont = multiple;
+}
+
+- (NSFont *)convertFont:(NSFont *)font toSize:(double)size
+{
+    if (font == nil || !(size > 0.0)) {
+        return nil;
+    }
+    if (![font respondsToSelector:@selector(fontName)]) {
+        return nil;
+    }
+    id name = [font fontName];
+    if (name == nil || ![NSFont instancesRespondToSelector:@selector(fontWithName:size:)]) {
+        return nil;
+    }
+    return ((id (*)(id, SEL, id, double))objc_msgSend)(NSFont, @selector(fontWithName:size:), name, size);
+}
+
+- (NSFont *)convertFont:(NSFont *)font toHaveTrait:(unsigned long long)trait
+{
+    if (font == nil) {
+        return nil;
+    }
+    if (![font respondsToSelector:@selector(fontDescriptor)]) {
+        return font;
+    }
+    id descriptor = [font fontDescriptor];
+    if (![descriptor respondsToSelector:@selector(symbolicTraits)] ||
+        ![descriptor respondsToSelector:@selector(fontDescriptorWithSymbolicTraits:)]) {
+        return font;
+    }
+    unsigned long long currentTraits = (unsigned long long)[descriptor symbolicTraits];
+    if ((currentTraits & trait) == trait) {
+        return font;
+    }
+    id converted = [descriptor fontDescriptorWithSymbolicTraits:currentTraits | trait];
+    if (converted == nil) {
+        return font;
+    }
+    if (![NSFont instancesRespondToSelector:@selector(fontWithDescriptor:size:)]) {
+        return font;
+    }
+    return ((id (*)(id, SEL, id, double))objc_msgSend)(NSFont, @selector(fontWithDescriptor:size:), converted, [font pointSize]) ?: font;
+}
+
+- (NSArray *)availableFonts
+{
+    @synchronized(NSFontManagerFontNamesLock) {
+        if (NSFontManagerFontNames == nil) {
+            NSFontManagerFontNames = NSFontManagerCopyFontNames();
+        }
+        return NSFontManagerFontNames;
+    }
+}
+- (NSArray *)availableFontFamilies
+{
+    @synchronized(NSFontManagerFontNamesLock) {
+        if (NSFontManagerFamilyNames == nil) {
+            NSFontManagerFamilyNames = NSFontManagerCopyFamilyNames();
+        }
+        return NSFontManagerFamilyNames;
+    }
+}
+
+- (BOOL)sendAction
+{
+    if (![self isEnabled] || _action == NULL) {
+        return NO;
+    }
+    id target = _target;
+    if (target == nil) {
+        target = [NSFontManagerSharedInstance.delegate respondsToSelector:_action]
+            ? NSFontManagerSharedInstance.delegate : nil;
+    }
+    if (target == nil || ![target respondsToSelector:_action]) {
+        return NO;
+    }
+    IMP implementation = [target methodForSelector:_action];
+    ((void (*)(id, SEL, id))implementation)(target, _action, self);
+    return YES;
+}
+
+@end

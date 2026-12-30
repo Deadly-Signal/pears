@@ -141,6 +141,10 @@ int main(void)
         well.color.redComponent != droppedColor.redComponent ||
         probe->actionCount != 4)
         return 24;
+    dropInfo.draggingSourceOperationMask = 1;
+    if ([well draggingEntered:dropInfo] != 0)
+        return 29;
+    dropInfo.draggingSourceOperationMask = 4 | 1;
     dropPasteboard.availableType = @"public.text";
     if ([well draggingEntered:dropInfo] != 0 ||
         [well performDragOperation:dropInfo])
@@ -149,6 +153,12 @@ int main(void)
     dropPasteboard.droppedValue = @"not a color";
     if ([well performDragOperation:dropInfo])
         return 26;
+    dropPasteboard.droppedValue = droppedColor;
+    well.enabled = NO;
+    if ([well draggingEntered:dropInfo] != 0 ||
+        [well performDragOperation:dropInfo])
+        return 30;
+    well.enabled = YES;
 
     long long originalMask = panel.colorMask;
     (void)[panel setColorMask:(1LL << NSColorPanelModeCMYK) |

@@ -13,6 +13,11 @@ int main(void)
 {
     NSGridView *grid = [NSGridView gridViewWithNumberOfColumns:2 rows:2];
     assert(grid.numberOfRows == 2 && grid.numberOfColumns == 2);
+    assert([grid cellAtColumnIndex:0 rowIndex:0] != nil);
+    assert([grid cellAtColumnIndex:-1 rowIndex:0] == nil);
+    assert([grid cellAtColumnIndex:0 rowIndex:-1] == nil);
+    assert([grid cellAtColumnIndex:2 rowIndex:0] == nil);
+    assert([grid cellAtColumnIndex:0 rowIndex:2] == nil);
     NSView *view = [[NSView alloc] initWithFrame:NSZeroRect];
     NSGridRow *row = [grid insertRowAtIndex:1 withViews:@[view]];
     assert(row != nil && grid.numberOfRows == 3);
@@ -20,6 +25,14 @@ int main(void)
     assert([grid cellForView:view] == [grid cellAtColumnIndex:0 rowIndex:1]);
     [grid removeRowAtIndex:1];
     assert(grid.numberOfRows == 2 && [grid cellForView:view] == nil);
+
+    NSView *ownedView = [[NSView alloc] initWithFrame:NSZeroRect];
+    NSGridView *ownership = [NSGridView gridViewWithViews:@[@[ownedView, ownedView]]];
+    assert([ownership cellForView:ownedView] ==
+           [ownership cellAtColumnIndex:0 rowIndex:0]);
+    [ownedView removeFromSuperview];
+    assert([ownership cellForView:ownedView] == nil);
+    assert([ownership cellAtColumnIndex:0 rowIndex:0].contentView == nil);
 
     NSGridView *shifting = [NSGridView gridViewWithNumberOfColumns:2 rows:2];
     NSGridCell *shiftedRowCell = [shifting cellAtColumnIndex:1 rowIndex:1];
@@ -58,6 +71,14 @@ int main(void)
     assert(fabs(automaticFrame.size.width - 8) < 0.001);
     assert(fabs(automaticFrame.size.height - 10) < 0.001);
     assert(fabs(automaticFrame.origin.x - wideFrame.origin.x - wideFrame.size.width - 9) < 0.001);
+    [sized columnAtIndex:0].hidden = YES;
+    assert(NSEqualRects(wide.frame, NSZeroRect));
+    [sized columnAtIndex:0].hidden = NO;
+    assert(fabs(wide.frame.size.width - 30) < 0.001);
+    [sized rowAtIndex:0].hidden = YES;
+    assert(NSEqualRects(wide.frame, NSZeroRect));
+    [sized rowAtIndex:0].hidden = NO;
+    assert(fabs(wide.frame.size.height - 20) < 0.001);
 
     NSView *mergedView = [[NSView alloc] initWithFrame:NSZeroRect];
     NSView *discardedA = [[NSView alloc] initWithFrame:NSZeroRect];

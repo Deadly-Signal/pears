@@ -3,11 +3,17 @@
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSMutableArray.h>
+#import <Foundation/NSString.h>
 #import <objc/runtime.h>
+
+@interface NSObject (NSPasteboardDataProvider)
+- (void)pasteboard:(id)pasteboard provideDataForType:(NSString *)type;
+@end
 
 static NSMutableDictionary *NSPasteboardRegistry;
 static NSString * const NSPasteboardGeneralName = @"NSGeneralPboard";
 static char NSPasteboardTypeOwnersKey;
+static char NSPasteboardTypeOrderKey;
 
 static NSMutableDictionary *NSPasteboardTypeOwners(NSPasteboard *pasteboard)
 {
@@ -38,6 +44,25 @@ static NSArray *NSPasteboardUniqueTypes(NSArray *types)
         if ([type isKindOfClass:[NSString class]] && ![unique containsObject:type])
             [unique addObject:type];
     return unique;
+}
+
+static NSMutableArray *NSPasteboardTypeOrder(NSPasteboard *pasteboard)
+{
+    NSMutableArray *order = objc_getAssociatedObject(pasteboard,
+                                                     &NSPasteboardTypeOrderKey);
+    if (order == nil) {
+        order = [[NSMutableArray alloc] init];
+        objc_setAssociatedObject(pasteboard, &NSPasteboardTypeOrderKey, order,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return order;
+}
+
+static void NSPasteboardAddOrderedType(NSPasteboard *pasteboard, NSString *type)
+{
+    NSMutableArray *order = NSPasteboardTypeOrder(pasteboard);
+    if (![order containsObject:type])
+        [order addObject:type];
 }
 
 @implementation NSPasteboard
@@ -77,13 +102,17 @@ static NSArray *NSPasteboardUniqueTypes(NSArray *types)
 
 - (NSArray *)types
 {
-    return [_cachedTypeNames copy] ?: @[];
+    @synchronized (self) {
+        return [_cachedTypeNames copy] ?: @[];
+    }
 }
 
 - (long long)clearContents
 {
     [(NSMutableDictionary *)_pboard removeAllObjects];
     _cachedTypeNames = nil;
+    [NSPasteboardTypeOrder(self) removeAllObjects];
+    [NSPasteboardTypeOwners(self) removeAllObjects];
     _gen++;
     _cachedTypeNameChangeCount = -1;
     return _gen;
@@ -94,6 +123,9 @@ static NSArray *NSPasteboardUniqueTypes(NSArray *types)
     @synchronized (self) {
         [(NSMutableDictionary *)_pboard removeAllObjects];
         _cachedTypeNames = NSPasteboardUniqueTypes(types);
+        NSMutableArray *order = NSPasteboardTypeOrder(self);
+        [order removeAllObjects];
+        [order addObjectsFromArray:_cachedTypeNames];
         NSMutableDictionary *owners = NSPasteboardTypeOwners(self);
         [owners removeAllObjects];
         if (owner != nil)
@@ -115,6 +147,7 @@ static NSArray *NSPasteboardUniqueTypes(NSArray *types)
         for (NSString *type in NSPasteboardUniqueTypes(types)) {
             if (![declared containsObject:type]) {
                 [declared addObject:type];
+                NSPasteboardAddOrderedType(self, type);
                 if (owner != nil)
                     [NSPasteboardTypeOwners(self) setObject:owner forKey:type];
                 changed = YES;
@@ -141,10 +174,13 @@ static NSArray *NSPasteboardUniqueTypes(NSArray *types)
 {
     if (data == nil || type == nil)
         return NO;
-    [(NSMutableDictionary *)_pboard setObject:data forKey:type];
-    _cachedTypeNames = NSPasteboardRecordedTypeNames(_cachedTypeNames, type);
-    _gen++;
-    _cachedTypeNameChangeCount = -1;
+    @synchronized (self) {
+        [(NSMutableDictionary *)_pboard setObject:[data copy] forKey:type];
+        _cachedTypeNames = NSPasteboardRecordedTypeNames(_cachedTypeNames, type);
+        NSPasteboardAddOrderedType(self, type);
+        _gen++;
+        _cachedTypeNameChangeCount = -1;
+    }
     return YES;
 }
 
@@ -152,10 +188,13 @@ static NSArray *NSPasteboardUniqueTypes(NSArray *types)
 {
     if (string == nil || type == nil)
         return NO;
-    [(NSMutableDictionary *)_pboard setObject:string forKey:type];
-    _cachedTypeNames = NSPasteboardRecordedTypeNames(_cachedTypeNames, type);
-    _gen++;
-    _cachedTypeNameChangeCount = -1;
+    @synchronized (self) {
+        [(NSMutableDictionary *)_pboard setObject:[string copy] forKey:type];
+        _cachedTypeNames = NSPasteboardRecordedTypeNames(_cachedTypeNames, type);
+        NSPasteboardAddOrderedType(self, type);
+        _gen++;
+        _cachedTypeNameChangeCount = -1;
+    }
     return YES;
 }
 
@@ -166,6 +205,7 @@ static NSArray *NSPasteboardUniqueTypes(NSArray *types)
     @synchronized (self) {
         [(NSMutableDictionary *)_pboard setObject:propertyList forKey:type];
         _cachedTypeNames = NSPasteboardRecordedTypeNames(_cachedTypeNames, type);
+        NSPasteboardAddOrderedType(self, type);
         _gen++;
         _cachedTypeNameChangeCount = -1;
     }
@@ -174,19 +214,54 @@ static NSArray *NSPasteboardUniqueTypes(NSArray *types)
 
 - (id)dataForType:(NSString *)type
 {
-    id value = [(NSDictionary *)_pboard objectForKey:type];
+    if (type == nil)
+        return nil;
+    id value = nil;
+    id owner = nil;
+    @synchronized (self) {
+        value = [(NSDictionary *)_pboard objectForKey:type];
+        if (value == nil && [_cachedTypeNames containsObject:type])
+            owner = [NSPasteboardTypeOwners(self) objectForKey:type];
+    }
+    if (value == nil && owner != nil) {
+        if ([owner respondsToSelector:@selector(pasteboard:provideDataForType:)])
+            [owner pasteboard:self provideDataForType:type];
+        @synchronized (self) {
+            value = [(NSDictionary *)_pboard objectForKey:type];
+        }
+    }
     return [value isKindOfClass:[NSData class]] ? value : nil;
 }
 
 - (NSString *)stringForType:(NSString *)type
 {
-    id value = [(NSDictionary *)_pboard objectForKey:type];
+    if (type == nil)
+        return nil;
+    id value = nil;
+    @synchronized (self) {
+        value = [(NSDictionary *)_pboard objectForKey:type];
+    }
     return [value isKindOfClass:[NSString class]] ? value : nil;
 }
 
 - (id)propertyListForType:(NSString *)type
 {
-    id value = [(NSDictionary *)_pboard objectForKey:type];
+    if (type == nil)
+        return nil;
+    id value = nil;
+    id owner = nil;
+    @synchronized (self) {
+        value = [(NSDictionary *)_pboard objectForKey:type];
+        if (value == nil && [_cachedTypeNames containsObject:type])
+            owner = [NSPasteboardTypeOwners(self) objectForKey:type];
+    }
+    if (value == nil && owner != nil) {
+        if ([owner respondsToSelector:@selector(pasteboard:provideDataForType:)])
+            [owner pasteboard:self provideDataForType:type];
+        @synchronized (self) {
+            value = [(NSDictionary *)_pboard objectForKey:type];
+        }
+    }
     return value;
 }
 

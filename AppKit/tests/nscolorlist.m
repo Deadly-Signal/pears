@@ -34,7 +34,10 @@ int main(void)
     [list insertColor:red key:@"Accent" atIndex:0];
     [list insertColor:blue key:@"Background" atIndex:1];
     [list setColor:blue forKey:@"Accent"];
-    if (notificationCount != 3)
+    if (notificationCount != 3 || [list _count] != 2 ||
+        ![[list _nameAtIndex:0] isEqualToString:@"Accent"] ||
+        !ColorMatches([list _colorAtIndex:1], 0.0, 0.0, 1.0) ||
+        [list _nameAtIndex:2] != nil || [list _colorAtIndex:2] != nil)
         return 9;
     if (list.allKeys.count != 2 ||
         ![list.allKeys[0] isEqualToString:@"Accent"] ||
@@ -58,6 +61,8 @@ int main(void)
     [list insertColor:red key:@"Background" atIndex:0];
     if (![list.allKeys[0] isEqualToString:@"Background"] ||
         !ColorMatches([list colorWithKey:@"Background"], 1.0, 0.0, 0.0) ||
+        ![[list _nameAtIndex:1] isEqualToString:@"Accent"] ||
+        !ColorMatches([list _colorAtIndex:0], 1.0, 0.0, 0.0) ||
         notificationCount != 4)
         return 3;
     [list removeColorWithKey:@"Accent"];

@@ -7,6 +7,7 @@
 @property double minimum;
 @property double maximum;
 @property unsigned int calls;
+@property NSRect effectiveRect;
 @end
 
 @implementation DividerConstraintProbe
@@ -16,6 +17,14 @@
     (void)splitView;
     self.calls++;
     return index == 0 ? fmax(proposed, self.minimum) : proposed;
+}
+- (NSRect)splitView:(NSSplitView *)splitView effectiveRect:(NSRect)rect
+    forDrawnRect:(NSRect)drawnRect ofDividerAtIndex:(long long)index
+{
+    (void)splitView;
+    (void)drawnRect;
+    self.calls++;
+    return index == 0 ? self.effectiveRect : rect;
 }
 - (double)splitView:(NSSplitView *)splitView
     constrainMaxCoordinate:(double)proposed ofSubviewAt:(long long)index
@@ -73,6 +82,12 @@ int main(void)
     if ([splitView hitTest:NSMakePoint(155.0, 50.0)] != splitView ||
         [splitView hitTest:NSMakePoint(10.0, 50.0)] != leading)
         return 9;
+    NSRect verticalDivider = [splitView dividerRectAtIndex:0];
+    if (verticalDivider.origin.x != 150.0 ||
+        verticalDivider.size.width != 10.0 ||
+        verticalDivider.size.height != 100.0 ||
+        !NSEqualRects([splitView dividerRectAtIndex:5], NSZeroRect))
+        return 16;
     if ([splitView hitTest:NSMakePoint(155.0, 100.0)] != nil)
         return 10;
 
@@ -87,10 +102,14 @@ int main(void)
         [[DividerConstraintProbe alloc] init];
     constraintDelegate.minimum = 80.0;
     constraintDelegate.maximum = 220.0;
+    constraintDelegate.effectiveRect = NSMakeRect(230.0, 20.0, 30.0, 60.0);
     splitView.delegate = constraintDelegate;
     if ([splitView minPossiblePositionOfDividerAtIndex:0] != 80.0 ||
         [splitView maxPossiblePositionOfDividerAtIndex:0] != 220.0)
         return 5;
+    if ([splitView hitTest:NSMakePoint(240.0, 40.0)] != splitView ||
+        [splitView hitTest:NSMakePoint(229.0, 40.0)] == splitView)
+        return 17;
     [splitView setPosition:65.0 ofDividerAtIndex:0];
     if ([splitView positionOfDividerAtIndex:0] != 80.0)
         return 6;
@@ -109,6 +128,11 @@ int main(void)
         leading.frame.size.height != 49.5 ||
         trailing.frame.origin.y != 50.5)
         return 3;
+    NSRect horizontalDivider = [splitView dividerRectAtIndex:0];
+    if (horizontalDivider.origin.y != 49.5 ||
+        horizontalDivider.size.height != 1.0 ||
+        horizontalDivider.size.width != 310.0)
+        return 18;
 
     [splitView removeArrangedSubview:leading];
     return splitView.arrangedSubviews.count == 1 &&

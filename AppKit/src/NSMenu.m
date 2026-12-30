@@ -31,6 +31,8 @@
 @property (nonatomic, copy) NSString *typeAheadPrefix;
 @property (nonatomic, strong) NSTimer *typeAheadTimer;
 @property (nonatomic) NSUInteger keyEquivalentSearchDepth;
+@property (nonatomic) NSUInteger updateRecursionDepth;
+@property (nonatomic) double minimumWidth;
 @end
 
 @implementation PearsNSMenuState
@@ -106,6 +108,8 @@ static void pears_menu_schedule_type_ahead_reset(NSMenu *menu)
     [[NSRunLoop currentRunLoop] addTimer:timer forMode:NSRunLoopCommonModes];
 }
 
+static void pears_menu_close_tracking(NSMenu *menu);
+
 static unichar pears_menu_type_ahead_character(NSEvent *event)
 {
     NSEventModifierFlags forbidden = NSEventModifierFlagCommand |
@@ -146,6 +150,15 @@ static void pears_menu_close_tracking(NSMenu *menu)
     PearsNSMenuState *state = pears_menu_state(menu, NO);
     if (state == nil)
         return;
+    // Mark this node closed before walking the child edge. Besides making
+    // repeated cancellation idempotent, this breaks malformed submenu cycles.
+    state.tracking = NO;
+    // A child popup is a separate window; close it before releasing this
+    // menu's tracking state so the menu chain cannot leave an orphan window.
+    NSMenuItem *highlightedItem = state.highlightedItem;
+    NSMenu *submenu = highlightedItem.submenu;
+    if (submenu != nil && pears_menu_state(submenu, NO).tracking)
+        pears_menu_close_tracking(submenu);
     [state.submenuTimer invalidate];
     state.submenuTimer = nil;
     [state.pointerExitTimer invalidate];
@@ -154,7 +167,6 @@ static void pears_menu_close_tracking(NSMenu *menu)
     pears_menu_reset_type_ahead(menu);
     NSWindow *window = state.trackingWindow;
     NSWindow *previousKeyWindow = state.previousKeyWindow;
-    state.tracking = NO;
     state.highlightedItem = nil;
     state.trackingWindow = nil;
     state.previousKeyWindow = nil;
@@ -708,6 +720,14 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
 {
     pears_menu_state(self, YES).autoenablesItems = autoenablesItems != 0;
 }
+- (double)minimumWidth
+{
+    return pears_menu_state(self, NO).minimumWidth;
+}
+- (void)setMinimumWidth:(double)minimumWidth
+{
+    pears_menu_state(self, YES).minimumWidth = minimumWidth;
+}
 
 - (NSInteger)indexOfItem:(NSMenuItem *)item
 {
@@ -860,10 +880,28 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
 
 - (void)highlightItem:(NSMenuItem *)item
 {
-    if (item != nil && ([self indexOfItem:item] < 0 || item.hidden ||
-                        item.separatorItem))
+    if (item != nil && ([self indexOfItem:item] < 0 || !item.enabled ||
+                        item.hidden || item.separatorItem))
         return;
-    pears_menu_state(self, YES).highlightedItem = item;
+    PearsNSMenuState *state = pears_menu_state(self, YES);
+    NSMenuItem *previousItem = state.highlightedItem;
+    if (previousItem == item)
+        return;
+
+    // Highlight transitions invalidate delayed submenu opens. If a submenu
+    // was already opened from the old row, dismiss it before selecting a new
+    // row (or clearing the selection).
+    [state.submenuTimer invalidate];
+    state.submenuTimer = nil;
+    state.pendingSubmenuItem = nil;
+    NSMenu *previousSubmenu = previousItem.submenu;
+    if (previousSubmenu != nil && pears_menu_state(previousSubmenu, NO).tracking)
+        pears_menu_close_tracking(previousSubmenu);
+    state.highlightedItem = item;
+    id trackingView = state.trackingView;
+    if ([trackingView respondsToSelector:@selector(setNeedsDisplay:)])
+        ((void (*)(id, SEL, BOOL))objc_msgSend)(trackingView,
+            @selector(setNeedsDisplay:), YES);
 }
 
 - (BOOL)popUpMenuPositioningItem:(NSMenuItem *)item
@@ -885,6 +923,7 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
         if (!candidate.hidden && !candidate.separatorItem)
             width = MAX(width, MIN(420.0, (CGFloat)candidate.title.length * 7.5 + 42.0));
     }
+    width = MAX(width, (CGFloat)self.minimumWidth);
     PearsNSMenuTrackingView *trackingView =
         [[PearsNSMenuTrackingView alloc] initWithMenu:self width:width];
     if (trackingView == nil || trackingView.rowItems.count == 0)
@@ -1020,6 +1059,24 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
     if ([delegate respondsToSelector:needsUpdateSelector])
         ((void (*)(id, SEL, id))objc_msgSend)(delegate, needsUpdateSelector, self);
 
+    // `numberOfItemsInMenu:` is a delegate-owned count contract: reconcile
+    // the local item list to that count before updating its live entries.
+    SEL countSelector = @selector(numberOfItemsInMenu:);
+    if ([delegate respondsToSelector:countSelector]) {
+        NSInteger requestedCount = ((NSInteger (*)(id, SEL, id))objc_msgSend)(
+            delegate, countSelector, self);
+        if (requestedCount < 0)
+            requestedCount = 0;
+        NSUInteger targetCount = (NSUInteger)requestedCount;
+        while ([_itemArray count] > targetCount)
+            [self removeItemAtIndex:(NSInteger)[_itemArray count] - 1];
+        while ([_itemArray count] < targetCount) {
+            NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@""
+                action:NULL keyEquivalent:@""];
+            [self addItem:item];
+        }
+    }
+
     NSArray *items = [_itemArray copy];
     SEL updateItemSelector =
         @selector(menu:updateItem:atIndex:shouldCancel:);
@@ -1028,16 +1085,18 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
          snapshotIndex++) {
         NSMenuItem *item = [items objectAtIndex:snapshotIndex];
         NSInteger index = [self indexOfItem:item];
-        if (index < 0 || item.hidden)
+        if (index < 0)
             continue;
+        signed char shouldCancel = 0;
         if ([delegate respondsToSelector:updateItemSelector]) {
-            signed char shouldCancel = ((signed char (*)(id, SEL, id, id,
-                                                          NSInteger,
-                                                          signed char))
+            shouldCancel = ((signed char (*)(id, SEL, id, id,
+                                              NSInteger, signed char))
                 objc_msgSend)(delegate, updateItemSelector, self, item, index, 0);
             if (shouldCancel)
                 break;
         }
+        if (item.hidden)
+            continue;
         if (self.autoenablesItems && item.action != NULL) {
             PearsNSMenuState *state = pears_menu_state(self, NO);
             id target = item.target ?: pears_menu_action_target(
@@ -1050,6 +1109,26 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
                 [item setEnabled:[target respondsToSelector:item.action]];
             }
         }
+    }
+
+    // Menu enablement is a tree operation: submenu items participate in the
+    // same refresh as their parent. Keep the guard per-menu so malformed
+    // submenu cycles cannot recurse indefinitely, without changing Tahoe's
+    // fixed NSMenu ivar layout.
+    PearsNSMenuState *state = pears_menu_state(self, YES);
+    if (state.updateRecursionDepth >= 64)
+        return;
+    state.updateRecursionDepth++;
+    @try {
+        for (NSMenuItem *item in items) {
+            if ([self indexOfItem:item] < 0)
+                continue;
+            NSMenu *submenu = item.submenu;
+            if (submenu != nil && submenu != self)
+                [submenu update];
+        }
+    } @finally {
+        state.updateRecursionDepth--;
     }
 }
 

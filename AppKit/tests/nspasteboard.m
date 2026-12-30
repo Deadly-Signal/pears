@@ -3,6 +3,19 @@
 #import <AppKit/NSPasteboard.h>
 #import <Foundation/NSNumber.h>
 
+@interface NSPasteboardTestOwner : NSObject
+@property (nonatomic) NSUInteger requests;
+- (void)pasteboard:(NSPasteboard *)pasteboard provideDataForType:(NSString *)type;
+@end
+
+@implementation NSPasteboardTestOwner
+- (void)pasteboard:(NSPasteboard *)pasteboard provideDataForType:(NSString *)type
+{
+    self.requests++;
+    [pasteboard setData:[@"provided" dataUsingEncoding:4] forType:type];
+}
+@end
+
 int main(void)
 {
     NSPasteboard *pasteboard = [NSPasteboard pasteboardWithName:@"NSPasteboardTest"];
@@ -17,10 +30,16 @@ int main(void)
         return 3;
     if (![[pasteboard stringForType:@"public.utf8-plain-text"] isEqualToString:@"local value"])
         return 4;
+    if ([pasteboard stringForType:@"public.missing"] != nil ||
+        [pasteboard stringForType:nil] != nil)
+        return 22;
     if (![pasteboard setPropertyList:@[@"entry"] forType:@"public.test-list"])
         return 8;
     if (![[pasteboard propertyListForType:@"public.test-list"] isEqual:@[@"entry"]])
         return 9;
+    if ([pasteboard propertyListForType:@"public.utf8-plain-text"] != nil ||
+        [pasteboard propertyListForType:nil] != nil)
+        return 23;
     if (![[pasteboard availableTypeFromArray:@[@"public.missing", @"public.test-list"]]
         isEqualToString:@"public.test-list"])
         return 10;
@@ -60,5 +79,18 @@ int main(void)
     long long beforeOwnerAdd = reopened.changeCount;
     if ([reopened addTypes:@[@"public.owner-c"] owner:owner] != beforeOwnerAdd + 1)
         return 18;
+    NSPasteboardTestOwner *provider = [[NSPasteboardTestOwner alloc] init];
+    if ([reopened declareTypes:@[@"public.promised"] owner:provider] !=
+        beforeOwnerAdd + 2)
+        return 19;
+    if (![[[NSString alloc] initWithData:[reopened dataForType:@"public.promised"]
+                                  encoding:4] isEqualToString:@"provided"] ||
+        provider.requests != 1)
+        return 20;
+    if ([reopened dataForType:@"public.promised"] == nil || provider.requests != 1)
+        return 21;
+    if ([reopened propertyListForType:@"public.promised"] == nil ||
+        provider.requests != 1)
+        return 24;
     return 0;
 }

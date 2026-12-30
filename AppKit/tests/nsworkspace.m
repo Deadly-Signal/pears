@@ -34,7 +34,9 @@ int main(void)
         first.accessibilityDisplayShouldReduceMotion ||
         first.accessibilityDisplayShouldInvertColors)
         return 3;
-    if ([first openURL:nil] || first.frontmostApplication != nil ||
+    if ([first openURL:nil] ||
+        [first openURL:(NSURL *)(id)@42] ||
+        first.frontmostApplication != nil ||
         first.menuBarOwningApplication != nil ||
         [first URLsForApplicationsToOpenURL:nil].count != 0 ||
         [first URLsForApplicationsToOpenContentType:nil].count != 0 ||

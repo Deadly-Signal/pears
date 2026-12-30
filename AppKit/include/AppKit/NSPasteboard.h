@@ -41,6 +41,6 @@
 - (NSString *)availableTypeFromArray:(NSArray *)types;
 - (void)releaseGlobally;
 
-// TODO: Owner callbacks/promises, security scopes, and type conversion require
-// the system pasteboard service and are not modeled by this local slice.
+// TODO: Security scopes, cross-process promises, and system type conversion
+// require the pasteboard service and are not modeled by this local slice.
 @end

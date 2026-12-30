@@ -40,6 +40,11 @@ typedef NS_ENUM(NSInteger, NSProgressIndicatorStyle) {
 - (void)animate:(id)sender;
 - (void)incrementBy:(double)delta;
 
+/* Internal state queries exposed by Tahoe; animation means active indeterminate
+ * animation, while effective hidden state also accounts for stopped policy. */
+- (BOOL)_isAnimating;
+- (BOOL)_isEffectivelyHidden;
+
 @property (nonatomic) double minValue;
 @property (nonatomic) double maxValue;
 @property (nonatomic) double doubleValue;

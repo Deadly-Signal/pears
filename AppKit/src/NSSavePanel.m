@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSSavePanel.h>
 #import <AppKit/NSOpenPanel.h>
+#import <AppKit/NSView.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSURL.h>
@@ -219,7 +220,22 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
 - (NSString *)identifier { return PearsSaveGet(self, &PearsSaveIdentifierKey); }
 - (void)setIdentifier:(NSString *)value { PearsSaveSet(self, &PearsSaveIdentifierKey, value, YES); }
 - (NSURL *)directoryURL { return PearsSaveGet(self, &PearsSaveDirectoryURLKey); }
-- (void)setDirectoryURL:(NSURL *)value { PearsSaveSet(self, &PearsSaveDirectoryURLKey, value, YES); }
+- (void)setDirectoryURL:(NSURL *)value
+{
+    if (value != nil && ![value isKindOfClass:[NSURL class]])
+        return;
+
+    NSURL *directoryURL = value;
+    if (value.isFileURL && value.path.length != 0) {
+        // Directory URLs are panel locations, not candidate filenames. Rebuild
+        // file URLs with directory semantics so relative children resolve
+        // correctly, and remove redundant "."/".." path components.
+        NSURL *standardizedURL = [value standardizedURL];
+        directoryURL = [NSURL fileURLWithPath:standardizedURL.path
+                                  isDirectory:YES];
+    }
+    PearsSaveSet(self, &PearsSaveDirectoryURLKey, directoryURL, YES);
+}
 - (NSArray *)allowedContentTypes { return _allowedContentTypes; }
 - (void)setAllowedContentTypes:(NSArray *)value
 {
@@ -263,7 +279,20 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
         [[baseURL URLByAppendingPathExtension:extension] lastPathComponent];
 }
 - (NSView *)accessoryView { return PearsSaveGet(self, &PearsSaveAccessoryViewKey); }
-- (void)setAccessoryView:(NSView *)value { PearsSaveSet(self, &PearsSaveAccessoryViewKey, value, NO); }
+- (void)setAccessoryView:(NSView *)value
+{
+    if (value != nil && ![value isKindOfClass:[NSView class]])
+        return;
+
+    NSView *oldView = self.accessoryView;
+    if (oldView == value)
+        return;
+
+    // Tahoe stores a retain-owned accessory view and replaces the adapter's
+    // content when changed. Keep ownership independent of any transient panel
+    // presentation state; a nil assignment explicitly releases the old view.
+    PearsSaveSet(self, &PearsSaveAccessoryViewKey, value, NO);
+}
 - (id<NSOpenSavePanelDelegate>)delegate { return _openSaveDelegate; }
 - (void)setDelegate:(id<NSOpenSavePanelDelegate>)value { _openSaveDelegate = value; }
 - (BOOL)isExpanded { return PearsSaveFlag(self, &PearsSaveExpandedKey); }

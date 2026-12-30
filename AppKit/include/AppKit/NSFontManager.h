@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+
+#import <Foundation/NSObject.h>
+
+@class NSArray;
+@class NSFont;
+@class NSFontPanel;
+
+@interface NSFontManager : NSObject {
+@private
+    NSFontPanel *_panel;
+    SEL _action;
+    id _actionOrigin;
+    id _target;
+    NSFont *_selFont;
+    struct {
+        unsigned int multipleFont : 1;
+        unsigned int disabled : 1;
+        unsigned int senderTagMode : 2;
+        unsigned int _RESERVED : 12;
+    } _fmFlags;
+    id _delegate;
+    id _collections;
+}
++ (instancetype)sharedFontManager;
++ (void)setFontManagerFactory:(Class)factory;
+@property (readonly, getter=isMultiple) BOOL multiple;
+@property (readonly) NSFont *selectedFont;
+@property (readonly, copy) NSArray *availableFonts;
+@property (readonly, copy) NSArray *availableFontFamilies;
+@property (getter=isEnabled) BOOL enabled;
+@property SEL action;
+@property id delegate;
+@property (weak) id target;
+- (void)setSelectedFont:(NSFont *)font isMultiple:(BOOL)multiple;
+- (NSFont *)convertFont:(NSFont *)font toSize:(double)size;
+- (NSFont *)convertFont:(NSFont *)font toHaveTrait:(unsigned long long)trait;
+- (BOOL)sendAction;
+@end

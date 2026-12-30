@@ -53,6 +53,11 @@ int main(void)
     if (popup.numberOfItems != 0 || popup.selectedItem != nil ||
         ![popup.title isEqualToString:@""])
         return 4;
+    popup.menu = nil;
+    if (popup.selectedItem != nil || popup.indexOfSelectedItem != -1 ||
+        [popup indexOfItem:only] != -1 || [popup itemAtIndex:0] != nil ||
+        popup.lastItem != nil)
+        return 19;
 
     NSPopUpButton *mutations = [[NSPopUpButton alloc] initWithFrame:NSZeroRect];
     [mutations.menu addItem:[NSMenuItem separatorItem]];
@@ -68,6 +73,13 @@ int main(void)
     [mutations selectItemAtIndex:mutations.numberOfItems];
     if (mutations.indexOfSelectedItem != 2)
         return 6;
+    [mutations selectItemAtIndex:1];
+    if (mutations.indexOfSelectedItem != 1 ||
+        mutations.selectedItem != disabled ||
+        ![mutations.title isEqualToString:@"Disabled"] ||
+        disabled.state != 1)
+        return 18;
+    [mutations selectItemAtIndex:2];
     [mutations removeItemWithTitle:@"Missing"];
     if (mutations.numberOfItems != 4)
         return 7;

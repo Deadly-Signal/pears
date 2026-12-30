@@ -57,5 +57,6 @@ enum {
 @property (nonatomic, copy) NSColor *fillColor;
 @property (nonatomic) double borderWidth;
 @property (nonatomic) double cornerRadius;
+- (void)layout;
 @property (nonatomic, getter=isTransparent) BOOL transparent;
 @end

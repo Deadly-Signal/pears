@@ -3,6 +3,7 @@
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSWindow.h>
 #import <Foundation/NSDate.h>
+#include <stdint.h>
 
 @interface NSEvent (PearsQueueFixture)
 - (instancetype)initPearsWithType:(NSEventType)type keyCode:(unsigned short)keyCode;
@@ -30,11 +31,15 @@
 @property (nonatomic) NSInteger launchCount;
 @property (nonatomic) NSInteger becameActiveCount;
 @property (nonatomic) NSInteger resignedActiveCount;
+@property (nonatomic) NSInteger willBecomeActiveCount;
+@property (nonatomic) NSInteger willResignActiveCount;
 @property (nonatomic) NSInteger hiddenCount;
 @property (nonatomic) NSInteger unhiddenCount;
 - (void)applicationDidFinishLaunching:(NSApplication *)application;
 - (void)applicationDidBecomeActive:(NSApplication *)application;
 - (void)applicationDidResignActive:(NSApplication *)application;
+- (void)applicationWillBecomeActive:(NSApplication *)application;
+- (void)applicationWillResignActive:(NSApplication *)application;
 - (void)applicationDidHide:(NSApplication *)application;
 - (void)applicationDidUnhide:(NSApplication *)application;
 @end
@@ -56,6 +61,16 @@
 {
     if (application == self.application)
         self.resignedActiveCount++;
+}
+- (void)applicationWillBecomeActive:(NSApplication *)application
+{
+    if (application == self.application)
+        self.willBecomeActiveCount++;
+}
+- (void)applicationWillResignActive:(NSApplication *)application
+{
+    if (application == self.application)
+        self.willResignActiveCount++;
 }
 - (void)applicationDidHide:(NSApplication *)application
 {
@@ -174,12 +189,14 @@ int main(void)
         return 34;
     [application activate];
     [application activate];
-    if (!application.isActive || launchDelegate.becameActiveCount != 1)
+    if (!application.isActive || launchDelegate.becameActiveCount != 1 ||
+        launchDelegate.willBecomeActiveCount != 1)
         return 35;
     [application hide:nil];
     [application hide:nil];
     if (!application.isHidden || application.isActive ||
-        launchDelegate.hiddenCount != 1 || launchDelegate.resignedActiveCount != 1)
+        launchDelegate.hiddenCount != 1 || launchDelegate.resignedActiveCount != 1 ||
+        launchDelegate.willResignActiveCount != 1)
         return 36;
     [application unhide:nil];
     [application unhide:nil];
@@ -188,7 +205,9 @@ int main(void)
     [application activate];
     [application deactivate];
     if (application.isActive || launchDelegate.becameActiveCount != 2 ||
-        launchDelegate.resignedActiveCount != 2)
+        launchDelegate.resignedActiveCount != 2 ||
+        launchDelegate.willBecomeActiveCount != 2 ||
+        launchDelegate.willResignActiveCount != 2)
         return 38;
     if (![application setActivationPolicy:NSApplicationActivationPolicyProhibited] ||
         application.isActive)
@@ -197,6 +216,29 @@ int main(void)
     if (application.isActive ||
         ![application setActivationPolicy:NSApplicationActivationPolicyRegular])
         return 40;
+    if (application.presentationOptions != NSApplicationPresentationDefault)
+        return 44;
+    application.presentationOptions = NSApplicationPresentationHideDock |
+        NSApplicationPresentationHideMenuBar |
+        NSApplicationPresentationDisableForceQuit;
+    if (application.presentationOptions != (NSApplicationPresentationHideDock |
+        NSApplicationPresentationHideMenuBar |
+        NSApplicationPresentationDisableForceQuit))
+        return 45;
+    application.presentationOptions = NSApplicationPresentationAutoHideDock |
+        NSApplicationPresentationAutoHideMenuBar;
+    if (application.presentationOptions != (NSApplicationPresentationAutoHideDock |
+        NSApplicationPresentationAutoHideMenuBar))
+        return 46;
+    application.presentationOptions = NSApplicationPresentationAutoHideDock |
+        NSApplicationPresentationHideDock;
+    if (application.presentationOptions != (NSApplicationPresentationAutoHideDock |
+        NSApplicationPresentationAutoHideMenuBar))
+        return 47;
+    application.presentationOptions = NSApplicationPresentationDisableProcessSwitching;
+    if (application.presentationOptions != (NSApplicationPresentationAutoHideDock |
+        NSApplicationPresentationAutoHideMenuBar))
+        return 48;
     NSEvent *key = [[NSEvent alloc] initPearsWithType:NSEventTypeKeyDown keyCode:7];
     NSEvent *scroll = [[NSEvent alloc] initPearsWithType:NSEventTypeScrollWheel keyCode:0];
     [application postEvent:key atStart:NO];
@@ -261,6 +303,14 @@ int main(void)
     [application endModalSession:session];
     if (application.modalWindow != nil || application.keyWindow != (NSWindow *)first)
         return 13;
+    if ([application runModalSession:session] != NSRunAbortedResponse)
+        return 41;
+    [application endModalSession:session];
+    if (application.modalWindow != nil)
+        return 42;
+    if ([application runModalSession:(NSModalSession)(uintptr_t)1] !=
+        NSRunAbortedResponse)
+        return 43;
 
     modalWindow.stopWithoutCode = YES;
     session = [application beginModalSessionForWindow:(NSWindow *)modalWindow];

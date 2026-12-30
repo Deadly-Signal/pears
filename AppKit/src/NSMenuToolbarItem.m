@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSMenuToolbarItem.h>
 #import <AppKit/NSMenu.h>
+#import <AppKit/NSMenuItem.h>
 #import <AppKit/NSView.h>
 #import <objc/message.h>
 
@@ -21,16 +22,41 @@
         [(id)_control setMenu:menu];
 }
 - (signed char)showsIndicator { return _showsIndicator; }
-- (void)setShowsIndicator:(signed char)value { _showsIndicator = value != 0; }
+- (void)setShowsIndicator:(signed char)value
+{
+    _showsIndicator = value != 0;
+    if ([_control respondsToSelector:@selector(setShowsIndicator:)])
+        [(id)_control setShowsIndicator:_showsIndicator];
+}
 - (id)target { return _target; }
 - (void)setTarget:(id)value { _target = value; }
 - (SEL)action { return _action; }
 - (void)setAction:(SEL)value { _action = value; }
 - (NSImage *)image { return _menuItemImage; }
-- (void)setImage:(NSImage *)image { _menuItemImage = image; }
+- (void)setImage:(NSImage *)image
+{
+    _menuItemImage = image;
+    if ([_control respondsToSelector:@selector(setImage:)])
+        [(id)_control setImage:image];
+}
 - (NSString *)title { return _menuItemTitle; }
-- (void)setTitle:(NSString *)title { _menuItemTitle = [title copy]; }
-- (id)menuFormRepresentation { return _menu; }
+- (void)setTitle:(NSString *)title
+{
+    _menuItemTitle = [title copy];
+    if ([_control respondsToSelector:@selector(setTitle:)])
+        [(id)_control setTitle:_menuItemTitle ?: @""];
+}
+- (id)menuFormRepresentation
+{
+    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:(_menuItemTitle ?: @"")
+                                                  action:_action
+                                           keyEquivalent:@""];
+    item.target = _target;
+    item.menu = _menu;
+    if ([item respondsToSelector:@selector(setImage:)])
+        [(id)item setImage:_menuItemImage];
+    return item;
+}
 - (id)_imageToDisplay { return _menuItemImage; }
 - (signed char)_isCustomItemType { return 1; }
 - (signed char)_validatesWithoutPrimaryAction { return 1; }
@@ -40,7 +66,28 @@
     (void)mode;
     (void)sizeMode;
 }
-- (void)_configureControlRepresentation { }
+- (void)_configureControlRepresentation
+{
+    if (_control == nil) {
+        Class controlClass = NSClassFromString(_action ? @"NSButton" : @"NSPopUpButton");
+        if (controlClass == Nil)
+            return;
+        _control = [[controlClass alloc] init];
+    }
+
+    if ([_control respondsToSelector:@selector(setTitle:)])
+        [(id)_control setTitle:_menuItemTitle ?: @""];
+    if ([_control respondsToSelector:@selector(setMenu:)])
+        [(id)_control setMenu:_menu];
+    if ([_control respondsToSelector:@selector(setShowsIndicator:)])
+        [(id)_control setShowsIndicator:_showsIndicator];
+    if ([_control respondsToSelector:@selector(setTarget:)])
+        [(id)_control setTarget:self];
+    if ([_control respondsToSelector:@selector(setAction:)])
+        [(id)_control setAction:@selector(_performAction:)];
+    if ([_control respondsToSelector:@selector(setImage:)])
+        [(id)_control setImage:_menuItemImage];
+}
 - (void)_setControlSizeAndFontForDisplayMode:(unsigned long long)mode sizeMode:(unsigned long long)sizeMode
 {
     (void)mode;

@@ -7,6 +7,8 @@
 @interface SearchActionProbe : NSObject
 @property (nonatomic) NSUInteger calls;
 @property (nonatomic, copy) NSString *query;
+@property (nonatomic) NSUInteger visibilityCalls;
+@property (nonatomic) signed char permitsVisibilityChange;
 - (void)search:(id)sender;
 @end
 
@@ -16,6 +18,13 @@
     self.calls++;
     self.query = [sender stringValue];
 }
+- (signed char)searchField:(id)searchField shouldChangeCancelButtonVisibility:(signed char)visibility
+{
+    (void)searchField;
+    (void)visibility;
+    self.visibilityCalls++;
+    return self.permitsVisibilityChange;
+}
 @end
 
 int main(void)
@@ -24,6 +33,8 @@ int main(void)
     SearchActionProbe *probe = [[SearchActionProbe alloc] init];
     field.target = probe;
     field.action = @selector(search:);
+    field.delegate = (id<NSSearchFieldDelegate>)probe;
+    probe.permitsVisibilityChange = 1;
     field.maximumRecents = 2;
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Search options"];
     field.searchMenuTemplate = menu;
@@ -33,6 +44,7 @@ int main(void)
         !NSEqualRects(field.cancelButtonBounds, NSZeroRect)) return 1;
 
     field.stringValue = @"  pears  ";
+    if (probe.visibilityCalls != 1) return 8;
     [field performSearch:nil];
     if (probe.calls != 1 || ![probe.query isEqualToString:@"  pears  "] ||
         ![field.recentSearches isEqual:@[@"pears"]]) return 2;
@@ -40,7 +52,8 @@ int main(void)
     field.stringValue = @"  pears  ";
     if (probe.calls != 1) return 6;
     field.stringValue = @"plums";
-    if (probe.calls != 2 || ![probe.query isEqualToString:@"plums"]) return 7;
+    if (probe.calls != 2 || probe.visibilityCalls != 2 ||
+        ![probe.query isEqualToString:@"plums"]) return 7;
     field.sendsSearchStringImmediately = NO;
     field.stringValue = @"apples";
     [field performSearch:nil];
@@ -51,5 +64,14 @@ int main(void)
     [field cancelOperation:nil];
     if (field.stringValue.length != 0 || probe.calls != 5) return 4;
     [field cancelOperation:nil];
-    return probe.calls == 5 ? 0 : 5;
+    if (probe.calls != 5) return 5;
+
+    field.stringValue = @"veto";
+    probe.permitsVisibilityChange = 0;
+    field.stringValue = @"";
+    field.stringValue = @"";
+    if (probe.visibilityCalls != 8) return 9;
+    probe.permitsVisibilityChange = 1;
+    field.stringValue = @"";
+    return probe.visibilityCalls == 9 ? 0 : 10;
 }

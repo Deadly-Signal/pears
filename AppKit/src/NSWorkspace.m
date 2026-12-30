@@ -85,9 +85,19 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
 
 - (BOOL)openURL:(NSURL *)url
 {
-    if (url == nil)
+    if (![url isKindOfClass:[NSURL class]])
         return NO;
-    return LSOpenCFURLRef((__bridge CFURLRef)url, NULL) == noErr;
+    CFURLRef target = (__bridge CFURLRef)url;
+    CFArrayRef targets = CFArrayCreate(kCFAllocatorDefault,
+        (const void **)&target, 1, &kCFTypeArrayCallBacks);
+    if (targets == NULL)
+        return NO;
+    LSLaunchURLSpec spec = {0};
+    spec.itemURLs = targets;
+    spec.launchFlags = kLSLaunchDefaults;
+    OSStatus status = LSOpenFromURLSpec(&spec, NULL);
+    CFRelease(targets);
+    return status == noErr;
 }
 
 - (void)openURL:(NSURL *)url configuration:(id)configuration
@@ -95,7 +105,7 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
 {
     (void)configuration;
     OSStatus status = noErr;
-    if (url == nil) {
+    if (![url isKindOfClass:[NSURL class]]) {
         status = paramErr;
     } else {
         CFURLRef target = (__bridge CFURLRef)url;
@@ -124,7 +134,7 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
 
 - (NSURL *)URLForApplicationToOpenURL:(NSURL *)url
 {
-    if (url == nil)
+    if (![url isKindOfClass:[NSURL class]])
         return nil;
     CFURLRef applicationURL = LSCopyDefaultApplicationURLForURL(
         (__bridge CFURLRef)url, kLSRolesAll, NULL);
@@ -153,7 +163,7 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
 
 - (NSArray<NSURL *> *)URLsForApplicationsToOpenURL:(NSURL *)url
 {
-    if (url == nil)
+    if (![url isKindOfClass:[NSURL class]])
         return @[];
     CFArrayRef applicationURLs = LSCopyApplicationURLsForURL(
         (__bridge CFURLRef)url, kLSRolesAll);

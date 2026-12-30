@@ -56,6 +56,7 @@ __attribute__((objc_root_class))
 - (id)initWithFrame:(CGRect)frame;
 - (CGRect)bounds;
 - (id)window;
+- (BOOL)acceptsFirstResponder;
 - (void)addSubview:(id)view;
 - (void)display;
 @end
@@ -95,6 +96,13 @@ __attribute__((objc_root_class))
 - (void)setDelegate:(id)delegate;
 - (void)performClose:(id)sender;
 - (void)close;
+- (BOOL)setFrameAutosaveName:(id)name;
+- (id)frameAutosaveName;
+- (void)saveFrameUsingName:(id)name;
+- (BOOL)setFrameUsingName:(id)name;
+- (id)stringWithSavedFrame;
+- (void)setFrameFromString:(id)string;
+- (void)setFrame:(CGRect)frame display:(BOOL)display;
 @end
 @interface NSTimer : NSObject
 + (id)scheduledTimerWithTimeInterval:(double)interval target:(id)target
@@ -164,6 +172,13 @@ __attribute__((objc_root_class))
         (unsigned)[event keyCode]);
     [self display];
 }
+@end
+
+@interface RejectingFirstResponder : NSObject
+- (BOOL)acceptsFirstResponder;
+@end
+@implementation RejectingFirstResponder
+- (BOOL)acceptsFirstResponder { return NO; }
 @end
 
 @interface FirstWindowController : NSObject {
@@ -281,6 +296,26 @@ int main(void)
         fprintf(stderr, "PearsFirstWindow: FAIL frame origin update\n");
         return 1;
     }
+    id autosaveName = [NSString stringWithUTF8String:"PearsFirstWindowFixture"];
+    if (![window setFrameAutosaveName:autosaveName] ||
+        ![[window frameAutosaveName] isEqualToString:autosaveName]) {
+        fprintf(stderr, "PearsFirstWindow: FAIL frame autosave registration\n");
+        return 1;
+    }
+    [window setFrameOrigin:NSMakePoint(170, 150)];
+    CGRect savedFrame = window.frame;
+    [window setFrameOrigin:NSMakePoint(190, 170)];
+    if (![window setFrameUsingName:autosaveName] ||
+        window.frame.origin.x != savedFrame.origin.x ||
+        window.frame.origin.y != savedFrame.origin.y) {
+        fprintf(stderr, "PearsFirstWindow: FAIL frame autosave restore\n");
+        return 1;
+    }
+    [window saveFrameUsingName:autosaveName];
+    if (![window setFrameAutosaveName:nil] || [window frameAutosaveName] != nil) {
+        fprintf(stderr, "PearsFirstWindow: FAIL frame autosave disable\n");
+        return 1;
+    }
     NSPoint screenPoint = [window convertPointToScreen:NSMakePoint(3, 4)];
     NSPoint windowPoint = [window convertPointFromScreen:screenPoint];
     NSRect screenRect = [window convertRectToScreen:NSMakeRect(5, 6, 7, 8)];
@@ -305,6 +340,18 @@ int main(void)
     if (view.window != window || nestedView.window != window ||
         [view willMoveToWindowCount] != 1 || [view didMoveToWindowCount] != 1) {
         fprintf(stderr, "PearsFirstWindow: FAIL view window propagation\n");
+        return 1;
+    }
+    RejectingFirstResponder *rejectingResponder =
+        [[RejectingFirstResponder alloc] init];
+    NSView *detachedResponder = [[NSView alloc]
+        initWithFrame:MakeRect(0, 0, 20, 20)];
+    if (![window makeFirstResponder:view] ||
+        [window makeFirstResponder:rejectingResponder] ||
+        [window firstResponder] != view ||
+        [window makeFirstResponder:detachedResponder] ||
+        [window firstResponder] != view) {
+        fprintf(stderr, "PearsFirstWindow: FAIL responder eligibility validation\n");
         return 1;
     }
     NSWindow *transferWindow = [[NSWindow alloc]

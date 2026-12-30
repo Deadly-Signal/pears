@@ -37,7 +37,18 @@ int main(void)
     [layout addAccessoryController:controller];
     [layout addAccessoryController:controller];
     assert(layout.accessoryControllers.count == 1);
+    NSArray *controllerSnapshot = layout.accessoryControllers;
+    NSObject *secondController = [[NSObject alloc] init];
+    [layout addAccessoryController:secondController];
+    assert(controllerSnapshot.count == 1);
+    assert(layout.accessoryControllers.count == 2);
+    assert(layout.accessoryControllers[0] == controller);
+    assert(layout.accessoryControllers[1] == secondController);
     [layout removeAccessoryController:controller];
+    assert(controllerSnapshot.count == 1);
+    assert(layout.accessoryControllers.count == 1);
+    assert(layout.accessoryControllers[0] == secondController);
+    [layout removeAccessoryController:secondController];
     assert(layout.accessoryControllers.count == 0);
     [layout removeAccessoryController:controller];
 

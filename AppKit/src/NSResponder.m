@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSResponder.h>
 #import <Foundation/NSPointerArray.h>
+#import <Foundation/NSMutableSet.h>
 
 @implementation NSResponder
 
@@ -49,6 +50,29 @@
 - (BOOL)acceptsFirstResponder { return NO; }
 - (BOOL)becomeFirstResponder { return YES; }
 - (BOOL)resignFirstResponder { return YES; }
+
+// Search this responder and then its dynamic nextResponder chain. The visited
+// set makes malformed cycles finite while preserving first-match dispatch.
+- (BOOL)tryToPerform:(SEL)action with:(id)sender
+{
+    if (action == NULL)
+        return NO;
+
+    NSMutableSet *visited = [NSMutableSet set];
+    NSResponder *responder = self;
+    while (responder != nil && ![visited containsObject:responder]) {
+        [visited addObject:responder];
+        if ([responder respondsToSelector:action]) {
+            IMP implementation = [responder methodForSelector:action];
+            if (implementation != NULL) {
+                ((void (*)(id, SEL, id))implementation)(responder, action, sender);
+                return YES;
+            }
+        }
+        responder = responder.nextResponder;
+    }
+    return NO;
+}
 
 // Read through the accessor so subclasses can provide a dynamic successor.
 #define FORWARD_EVENT(method) \

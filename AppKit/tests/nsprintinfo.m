@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: MIT
+#import <AppKit/NSPrintInfo.h>
+#import <assert.h>
+
+int main(void)
+{
+    NSPrintInfo *info = [[NSPrintInfo alloc] init];
+    assert(info.horizontalPagination == NSFitPagination);
+    assert(info.verticalPagination == NSAutoPagination);
+    info.horizontalPagination = NSClipPagination;
+    info.verticalPagination = NSFitPagination;
+    assert(info.horizontalPagination == NSClipPagination);
+    assert(info.verticalPagination == NSFitPagination);
+    info.horizontalPagination = 99;
+    assert(info.horizontalPagination == NSFitPagination);
+
+    info.paperSize = NSMakeSize(600.0, 800.0);
+    info.leftMargin = 10.0;
+    info.rightMargin = 20.0;
+    info.topMargin = 30.0;
+    info.bottomMargin = 40.0;
+    NSRect bounds = info.imageablePageBounds;
+    assert(bounds.origin.x == 10.0 && bounds.origin.y == 40.0);
+    assert(bounds.size.width == 570.0 && bounds.size.height == 730.0);
+
+    NSPrintInfo *copy = [info copy];
+    copy.leftMargin = 50.0;
+    assert(info.leftMargin == 10.0 && copy.leftMargin == 50.0);
+    assert(NSEqualSizes([NSPrintInfo sizeForPaperName:@"Letter"], NSMakeSize(612.0, 792.0)));
+    assert([NSPrintInfo sizeForPaperName:@"unknown"].width == 0.0);
+    return 0;
+}

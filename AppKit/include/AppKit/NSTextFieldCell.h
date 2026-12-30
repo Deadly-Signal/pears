@@ -5,6 +5,7 @@
 #import <AppKit/NSColor.h>
 
 @class NSFont, NSTintConfiguration;
+@class NSAttributedString, NSArray, NSString;
 
 @interface NSTextFieldCell : NSActionCell {
 @protected
@@ -51,4 +52,12 @@
 - (unsigned long long)bezelStyle;
 - (void)setBezelStyle:(unsigned long long)style;
 - (struct CGRect)drawingRectForBounds:(struct CGRect)bounds;
+- (NSString *)placeholderString;
+- (void)setPlaceholderString:(NSString *)string;
+- (NSAttributedString *)placeholderAttributedString;
+- (void)setPlaceholderAttributedString:(NSAttributedString *)string;
+- (NSArray *)allowedInputSourceLocales;
+- (void)setAllowedInputSourceLocales:(NSArray *)locales;
+- (BOOL)_wantsContentAwareTypesettingLanguage;
+- (void)_setWantsContentAwareTypesettingLanguage:(BOOL)language;
 @end

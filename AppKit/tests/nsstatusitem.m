@@ -22,6 +22,11 @@
                     button:(NSStatusBarButton *)button;
 @end
 
+@interface NSStatusBarButton (PearsStatusItemToolTipFixture)
+@property (nonatomic, copy) NSString *toolTip;
+@property (nonatomic, strong) NSMenu *menu;
+@end
+
 @interface NSStatusBar (PearsStatusBarItemCollectionFixture)
 - (NSArray *)_statusItems;
 @end
@@ -41,6 +46,7 @@
 @property (nonatomic, strong) id image;
 @property (nonatomic, strong) id alternateImage;
 @property (nonatomic, strong) NSMenu *menu;
+@property (nonatomic, copy) NSString *toolTip;
 - (void)dispatchAction;
 @end
 
@@ -70,18 +76,26 @@ int main(void)
     item.visible = NO;
     item.enabled = NO;
     item.title = nil;
+    item.toolTip = @"Current status";
     item.action = NULL;
     item.doubleAction = @selector(activate:);
     item.highlightMode = YES;
     if (item.length != 24.0 || item.isVisible || item.isEnabled ||
-        item.title != nil || item.action != NULL ||
+        item.title != nil || ![item.toolTip isEqualToString:@"Current status"] ||
+        item.action != NULL ||
         item.doubleAction != @selector(activate:) || !item.highlightMode)
         return 1;
 
     item.length = -4.0;
     item.visible = YES;
     item.enabled = YES;
-    if (item.length != 24.0 || !item.isVisible || !item.isEnabled)
+    NSMutableString *mutableToolTip = [NSMutableString stringWithString:@"Copied tip"];
+    item.toolTip = mutableToolTip;
+    [mutableToolTip appendString:@" changed"];
+    if (![item.toolTip isEqualToString:@"Copied tip"] ||
+        ![button.toolTip isEqualToString:@"Copied tip"])
+        return 30;
+    if (item.length != -4.0 || !item.isVisible || !item.isEnabled)
         return 2;
 
     StatusItemActionTarget *target = [[StatusItemActionTarget alloc] init];
@@ -127,9 +141,16 @@ int main(void)
         return 7;
 
     NSStatusItem *nativeItem = [[NSStatusItem alloc] init];
+    NSMenu *nativeMenu = [[NSMenu alloc] initWithTitle:@"Bound status item"];
+    [nativeItem setMenu:nativeMenu];
     NSStatusBarButton *nativeButton = [[NSStatusBarButton alloc]
         initWithFrame:NSMakeRect(0.0, 0.0, 24.0, 24.0) inStatusBar:statusBar];
     [nativeItem pearsBindStatusBar:statusBar window:nil button:nativeButton];
+    if (nativeItem.button != nativeButton || nativeButton.menu != nativeMenu)
+        return 32;
+    nativeItem.toolTip = @"Bound item";
+    if (![nativeButton.toolTip isEqualToString:@"Bound item"])
+        return 31;
     StatusItemActionTarget *nativeTarget = [[StatusItemActionTarget alloc] init];
     nativeItem.target = nativeTarget;
     nativeItem.action = @selector(activate:);
@@ -144,6 +165,19 @@ int main(void)
     if ([statusBar _statusItems].count == 0 ||
         [statusBar _statusItems].lastObject != layoutItem)
         return 25;
+    NSArray *itemsBeforeForeignRemoval = [statusBar _statusItems];
+    NSStatusItem *foreignItem = [[NSStatusItem alloc] init];
+    NSStatusItem *foreignBarItem = [statusBar statusItemWithLength:28.0];
+    NSArray *itemsBeforeSnapshotMutation = [statusBar _statusItems];
+    [statusBar removeStatusItem:foreignItem];
+    if ([statusBar _statusItems].count != itemsBeforeSnapshotMutation.count ||
+        foreignItem.statusBar != nil)
+        return 28;
+    [statusBar removeStatusItem:foreignBarItem];
+    if (itemsBeforeSnapshotMutation.count != itemsBeforeForeignRemoval.count + 1 ||
+        itemsBeforeSnapshotMutation.lastObject != foreignBarItem ||
+        [statusBar _statusItems].count != itemsBeforeForeignRemoval.count + 1)
+        return 29;
     Ivar windowSlot = class_getInstanceVariable([NSStatusItem class], "_fWindow");
     NSWindow *statusWindow = windowSlot == NULL ? nil : object_getIvar(layoutItem, windowSlot);
     NSScreen *screen = [NSScreen mainScreen];

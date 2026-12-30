@@ -29,6 +29,7 @@
 + (void)unhide;
 + (void)setHiddenUntilMouseMoves:(signed char)moves;
 + (signed char)_isHidden;
++ (void)_markMouseMoved;
 + (void)pop;
 @property (class, nonatomic, readonly) NSCursor *currentCursor;
 

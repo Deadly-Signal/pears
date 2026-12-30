@@ -19,6 +19,7 @@ static char PearsStatusItemActionKey;
 static char PearsStatusItemDoubleActionKey;
 static char PearsStatusItemImageKey;
 static char PearsStatusItemAlternateImageKey;
+static char PearsStatusItemToolTipKey;
 static NSMapTable *PearsStatusItemTargets;
 
 @interface NSStatusBar (PearsStatusItemChange)
@@ -27,6 +28,8 @@ static NSMapTable *PearsStatusItemTargets;
 
 @interface NSStatusBarButton (PearsStatusItemBinding)
 - (void)pearsBindStatusItem:(NSStatusItem *)item;
+- (void)setMenu:(NSMenu *)menu;
+- (void)setToolTip:(NSString *)toolTip;
 @end
 
 static NSMapTable *PearsStatusItemTargetMap(void)
@@ -43,10 +46,18 @@ static NSMapTable *PearsStatusItemTargetMap(void)
 - (double)length { return _fLength; }
 - (void)setLength:(double)value
 {
-    if (isfinite(value) && value >= -2.0) {
-        _fLength = value;
+    // Tahoe accepts any finite requested length. Negative lengths select a
+    // content-sized mode; the status bar/button decide its rendered width.
+    if (!isfinite(value))
+        return;
+    if (_fLength == value)
+        return;
+    double previousLength = _fLength;
+    _fLength = value;
+    if (previousLength > 0.0 && value <= 0.0)
         [_fStatusBar pearsStatusItemDidChange:self];
-    }
+    else if (value > 0.0 || previousLength <= 0.0)
+        [_fStatusBar pearsStatusItemDidChange:self];
 }
 
 - (NSMenu *)menu { return _statusItemMenu; }
@@ -82,6 +93,23 @@ static NSMapTable *PearsStatusItemTargetMap(void)
     if ([button respondsToSelector:selector])
         ((void (*)(id, SEL, id))objc_msgSend)(button, selector, title ?: @"");
     [_fStatusBar pearsStatusItemDidChange:self];
+}
+- (NSString *)toolTip
+{
+    return objc_getAssociatedObject(self, &PearsStatusItemToolTipKey);
+}
+- (void)setToolTip:(NSString *)toolTip
+{
+    NSString *copiedToolTip = [toolTip copy];
+    if (self.toolTip == copiedToolTip ||
+        [self.toolTip isEqualToString:copiedToolTip])
+        return;
+    objc_setAssociatedObject(self, &PearsStatusItemToolTipKey, copiedToolTip,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    id button = _fView;
+    SEL selector = @selector(setToolTip:);
+    if ([button respondsToSelector:selector])
+        ((void (*)(id, SEL, id))objc_msgSend)(button, selector, copiedToolTip);
 }
 - (NSImage *)image
 {
@@ -231,7 +259,11 @@ static NSMapTable *PearsStatusItemTargetMap(void)
     _flags.visible = button != nil;
     if (button != nil) {
         [button pearsBindStatusItem:self];
+        // The menu is owned by the status item and can be assigned before a
+        // concrete bar button exists. Mirror it on every newly bound button.
+        [button setMenu:self.menu];
         button.title = self.title ?: @"";
+        button.toolTip = self.toolTip;
         button.image = self.image;
         button.alternateImage = self.alternateImage;
         button.appearsDisabled = !self.isEnabled;

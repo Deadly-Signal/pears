@@ -308,6 +308,31 @@ static BOOL NSSplitViewDividerPositionBounds(NSSplitView *splitView,
                      : first.origin.y + first.size.height);
 }
 
+- (NSRect)dividerRectAtIndex:(long long)index
+{
+    NSRect rect = NSZeroRect;
+    if (index < 0 || (unsigned long long)index + 1 >= _arrangedSubviews.count)
+        return rect;
+
+    BOOL vertical = self.isVertical;
+    double position = [self positionOfDividerAtIndex:index];
+    NSRect bounds = self.bounds;
+    if (!isfinite(position))
+        return rect;
+    if (vertical) {
+        rect.origin.x = position;
+        rect.origin.y = bounds.origin.y;
+        rect.size.width = self.dividerThickness;
+        rect.size.height = fmax(0.0, bounds.size.height);
+    } else {
+        rect.origin.x = bounds.origin.x;
+        rect.origin.y = position;
+        rect.size.width = fmax(0.0, bounds.size.width);
+        rect.size.height = self.dividerThickness;
+    }
+    return rect;
+}
+
 - (double)minPossiblePositionOfDividerAtIndex:(long long)index
 {
     double minimum = 0.0;
@@ -414,22 +439,26 @@ static BOOL NSSplitViewDividerPositionBounds(NSSplitView *splitView,
     if (hit == nil || hit == self || self.ignoresMouseEvents)
         return hit;
 
-    BOOL vertical = self.isVertical;
-    double coordinate = vertical ? point.x : point.y;
-    double perpendicular = vertical ? point.y : point.x;
-    NSRect bounds = self.bounds;
-    double perpendicularStart = vertical ? bounds.origin.y : bounds.origin.x;
-    double perpendicularEnd = perpendicularStart +
-        (vertical ? bounds.size.height : bounds.size.width);
-    if (perpendicular < perpendicularStart || perpendicular >= perpendicularEnd)
-        return hit;
-
     NSUInteger count = _arrangedSubviews.count;
-    double thickness = self.dividerThickness;
     for (NSUInteger index = 0; index + 1 < count; index++) {
-        double dividerStart = [self positionOfDividerAtIndex:(long long)index];
-        if (coordinate >= dividerStart &&
-            coordinate < dividerStart + thickness)
+        NSRect drawnRect = [self dividerRectAtIndex:(long long)index];
+        NSRect effectiveRect = drawnRect;
+        id<NSSplitViewDelegate> delegate = self.delegate;
+        SEL effectiveRectSelector =
+            @selector(splitView:effectiveRect:forDrawnRect:ofDividerAtIndex:);
+        if ([delegate respondsToSelector:effectiveRectSelector]) {
+            NSRect proposed = [delegate splitView:self
+                effectiveRect:effectiveRect forDrawnRect:drawnRect
+                ofDividerAtIndex:(long long)index];
+            if (isfinite(proposed.origin.x) && isfinite(proposed.origin.y) &&
+                isfinite(proposed.size.width) && isfinite(proposed.size.height) &&
+                proposed.size.width > 0.0 && proposed.size.height > 0.0)
+                effectiveRect = proposed;
+        }
+        if (point.x >= effectiveRect.origin.x &&
+            point.y >= effectiveRect.origin.y &&
+            point.x < effectiveRect.origin.x + effectiveRect.size.width &&
+            point.y < effectiveRect.origin.y + effectiveRect.size.height)
             return self;
     }
     return hit;

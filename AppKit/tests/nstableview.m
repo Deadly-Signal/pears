@@ -4,6 +4,7 @@
 #import <AppKit/NSTableColumn.h>
 #import <AppKit/NSCell.h>
 #import <AppKit/NSView.h>
+#include <math.h>
 
 @interface PearsTableFixture : NSObject <NSTableViewDataSource, NSTableViewDelegate> {
     NSInteger _selectionChanges;
@@ -79,6 +80,11 @@
     _viewRequests++;
     return _fixtureView;
 }
+- (double)tableView:(id)tableView heightOfRow:(NSInteger)row
+{
+    (void)tableView;
+    return row == 1 ? 31.5 : 22.0;
+}
 - (NSInteger)viewRequests { return _viewRequests; }
 @end
 
@@ -102,6 +108,27 @@ int main(void)
         [table preparedCellAtColumn:-1 row:0] != nil ||
         [table preparedCellAtColumn:1 row:0] != nil)
         return 1;
+    table.rowHeight = 19.0;
+    if ([table heightOfRow:1] != 31.5 || [table heightOfRow:0] != 22.0 ||
+        [table heightOfRow:4] != 0.0)
+        return 6;
+    if (table.gridStyleMask != 0 ||
+        !NSEqualSizes(table.intercellSpacing, NSMakeSize(3.0, 2.0)) ||
+        table.usesAlternatingRowBackgroundColors)
+        return 9;
+    table.gridStyleMask = 0x2f;
+    table.intercellSpacing = NSMakeSize(8.5, 4.25);
+    table.usesAlternatingRowBackgroundColors = YES;
+    if (table.gridStyleMask != 0x0f ||
+        !NSEqualSizes(table.intercellSpacing, NSMakeSize(8.5, 4.25)) ||
+        !table.usesAlternatingRowBackgroundColors)
+        return 10;
+    table.intercellSpacing = NSMakeSize(-1.0, INFINITY);
+    if (!NSEqualSizes(table.intercellSpacing, NSZeroSize))
+        return 11;
+    table.usesAlternatingRowBackgroundColors = NO;
+    if (table.usesAlternatingRowBackgroundColors)
+        return 12;
     if ([table viewAtColumn:0 row:1 makeIfNecessary:NO] != nil ||
         [table viewAtColumn:0 row:1 makeIfNecessary:YES] != view ||
         [table viewAtColumn:0 row:1 makeIfNecessary:YES] != view ||
@@ -125,5 +152,16 @@ int main(void)
         byExtendingSelection:NO];
     if (fixture.selectionChanges != 1)
         return 3;
+    table.allowsMultipleSelection = NO;
+    [table selectRow:1 byExtendingSelection:YES];
+    if (table.selectedRowIndexes.count != 1 ||
+        ![table.selectedRowIndexes containsIndex:1] ||
+        fixture.selectionChanges != 3)
+        return 7;
+    table.allowsEmptySelection = NO;
+    [table deselectRow:1];
+    if (![table.selectedRowIndexes containsIndex:1] ||
+        fixture.selectionChanges != 3)
+        return 8;
     return 0;
 }

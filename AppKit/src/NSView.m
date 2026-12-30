@@ -181,6 +181,8 @@ static void distribute_axis(double oldOrigin, double oldLength,
 
 - (void)pearsResizeSubviewsFromBounds:(NSRect)oldBounds toBounds:(NSRect)newBounds
 {
+    if (!_vFlags.autoresizeSubviews)
+        return;
     NSArray<NSView *> *children = self.subviews;
     for (NSView *child in children) {
         NSUInteger mask = child.autoresizingMask;
@@ -228,6 +230,8 @@ static void distribute_axis(double oldOrigin, double oldLength,
     if (self != nil) {
         _frame = frame;
         _bounds = NSMakeRect(0, 0, frame.size.width, frame.size.height);
+        // AppKit containers resize their children by default.
+        _vFlags.autoresizeSubviews = 1;
     }
     return self;
 }
@@ -596,6 +600,14 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     return [objc_getAssociatedObject(self, &PearsViewAutoresizingMaskKey)
         unsignedIntegerValue];
 }
+- (BOOL)autoresizesSubviews
+{
+    return _vFlags.autoresizeSubviews != 0;
+}
+- (void)setAutoresizesSubviews:(BOOL)autoresizesSubviews
+{
+    _vFlags.autoresizeSubviews = autoresizesSubviews != NO;
+}
 - (void)setAutoresizingMask:(NSUInteger)mask
 {
     objc_setAssociatedObject(self, &PearsViewAutoresizingMaskKey, @(mask),
@@ -729,14 +741,55 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     (void)dirtyRect;
 }
 
-// The current renderer redraws synchronously; false is intentionally a no-op.
+// Keep invalidation pending until an explicit display pass. NSWindow's
+// renderer currently redraws the full content tree, so a window-backed view
+// can flush through its root while detached views draw only themselves.
 - (void)setNeedsDisplay:(BOOL)needsDisplay
 {
-    if (needsDisplay)
-        [self display];
+    if (needsDisplay) {
+        _vFlags.needsDisplay = 1;
+        return;
+    }
+    _vFlags.needsDisplay = 0;
 }
 
-// A window redraws the entire content tree; detached views have no context.
+- (BOOL)needsDisplay
+{
+    return _vFlags.needsDisplay != 0;
+}
+
+- (void)setNeedsDisplayInRect:(NSRect)rect
+{
+    if (!isfinite(rect.origin.x) || !isfinite(rect.origin.y) ||
+        !isfinite(rect.size.width) || !isfinite(rect.size.height) ||
+        rect.size.width < 0.0 || rect.size.height < 0.0)
+        rect = _bounds;
+    if (rect.size.width == 0.0 || rect.size.height == 0.0)
+        return;
+    NSRect clipped = NSIntersectionRect(rect, _bounds);
+    if (NSIsEmptyRect(clipped))
+        return;
+    [self setNeedsDisplay:YES];
+}
+
+- (BOOL)needsLayout
+{
+    return _layoutIsClean == 0;
+}
+
+- (void)setNeedsLayout:(BOOL)needsLayout
+{
+    _layoutIsClean = needsLayout == NO;
+}
+
+- (void)displayIfNeeded
+{
+    if (!self.needsDisplay || self.isHiddenOrHasHiddenAncestor)
+        return;
+    [self display];
+}
+
+// A window redraws the entire content tree; detached views draw their bounds.
 - (void)display
 {
     if (self.isHiddenOrHasHiddenAncestor)
@@ -745,10 +798,12 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     while (root.superview)
         root = root.superview;
     NSResponder *responder = root.nextResponder;
-    if ([responder isKindOfClass:[NSWindow class]])
+    if ([responder isKindOfClass:[NSWindow class]]) {
         [(NSWindow *)responder display];
-    else
+    } else {
         [self drawRect:_bounds];
+    }
+    _vFlags.needsDisplay = 0;
 }
 
 - (void)addSubview:(NSView *)view

@@ -16,6 +16,7 @@ int main(void)
     row.indentationForDropOperation = 18.0;
     row.selectionAlpha = 1.5;
     row.targetForDropOperation = YES;
+    row.draggingDestinationFeedbackStyle = 1;
     row.nextRowSelected = YES;
     row.highlighted = YES;
     row.backgroundColor = [NSColor redColor];
@@ -26,12 +27,22 @@ int main(void)
         row.indentationForDropOperation != 18.0 ||
         !row.isTargetForDropOperation || !row.isNextRowSelected ||
         !row.isHighlighted || row.backgroundColor == nil ||
-        row.interiorBackgroundStyle != 1)
+        row.interiorBackgroundStyle != 1 ||
+        row.draggingDestinationFeedbackStyle != 1)
         return 1;
     [row drawRect:row.bounds];
+    row.selected = NO;
+    if (row.selectionAlpha != 0.0 || row.interiorBackgroundStyle != 1)
+        return 2;
+    row.targetForDropOperation = NO;
+    if (row.interiorBackgroundStyle != 0)
+        return 3;
+    row.selected = YES;
+    if (row.selectionAlpha != 1.0)
+        return 4;
     [row prepareForReuse];
     return !row.isSelected && !row.isTargetForDropOperation &&
            !row.isPreviousRowSelected && !row.isNextRowSelected &&
            !row.isEmphasized && !row.isHighlighted &&
-           row.selectionAlpha == 1.0 ? 0 : 2;
+            row.selectionAlpha == 1.0 ? 0 : 5;
 }

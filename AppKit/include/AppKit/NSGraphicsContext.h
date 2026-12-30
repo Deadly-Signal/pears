@@ -13,6 +13,7 @@
 + (void)restoreGraphicsState;
 
 @property (nonatomic, readonly) CGContextRef CGContext;
+@property (nonatomic, getter=isFlipped) signed char flipped;
 @property (nonatomic) signed char shouldAntialias;
 @property (nonatomic) unsigned long long imageInterpolation;
 @property (nonatomic) CGPoint patternPhase;

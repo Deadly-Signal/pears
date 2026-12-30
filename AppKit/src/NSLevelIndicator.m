@@ -16,6 +16,7 @@
     NSTickMarkPosition tickMarkPosition;
     long long numberOfTickMarks;
     long long numberOfMajorTickMarks;
+    NSLevelIndicatorPlaceholderVisibility placeholderVisibility;
 }
 @end
 
@@ -50,6 +51,24 @@ static NSLevelIndicatorState *PearsLevelState(NSLevelIndicator *indicator)
 - (NSTickMarkPosition)tickMarkPosition { return PearsLevelState(self)->tickMarkPosition; }
 - (long long)numberOfTickMarks { return PearsLevelState(self)->numberOfTickMarks; }
 - (long long)numberOfMajorTickMarks { return PearsLevelState(self)->numberOfMajorTickMarks; }
+- (NSLevelIndicatorPlaceholderVisibility)placeholderVisibility
+{
+    return PearsLevelState(self)->placeholderVisibility;
+}
+
+- (void)setPlaceholderVisibility:(NSLevelIndicatorPlaceholderVisibility)visibility
+{
+    /*
+     * Tahoe stores placeholder visibility in a two-bit cell flag. Keep the
+     * public state within that representable range rather than allowing
+     * unknown values to leak into rendering or cell synchronization.
+     */
+    if (visibility > NSLevelIndicatorPlaceholderVisibilityNever) return;
+    NSLevelIndicatorState *state = PearsLevelState(self);
+    if (state->placeholderVisibility == visibility) return;
+    state->placeholderVisibility = visibility;
+    [self setNeedsDisplay:YES];
+}
 
 - (void)setTickMarkPosition:(NSTickMarkPosition)position
 {
@@ -95,24 +114,22 @@ static NSLevelIndicatorState *PearsLevelState(NSLevelIndicator *indicator)
 
 - (void)setMinValue:(double)value
 {
-    if (!isfinite(value)) return;
     NSLevelIndicatorState *state = PearsLevelState(self);
+    if (state->minimum == value) return;
     state->minimum = value;
-    if (state->maximum < value) state->maximum = value;
-    [self setDoubleValue:state->current];
+    [self setNeedsDisplay:YES];
 }
 
 - (void)setMaxValue:(double)value
 {
-    if (!isfinite(value)) return;
     NSLevelIndicatorState *state = PearsLevelState(self);
-    state->maximum = fmax(state->minimum, value);
-    [self setDoubleValue:state->current];
+    if (state->maximum == value) return;
+    state->maximum = value;
+    [self setNeedsDisplay:YES];
 }
 
 - (void)setWarningValue:(double)value
 {
-    if (!isfinite(value)) return;
     NSLevelIndicatorState *state = PearsLevelState(self);
     if (state->warning == value) return;
     state->warning = value;
@@ -121,7 +138,6 @@ static NSLevelIndicatorState *PearsLevelState(NSLevelIndicator *indicator)
 
 - (void)setCriticalValue:(double)value
 {
-    if (!isfinite(value)) return;
     NSLevelIndicatorState *state = PearsLevelState(self);
     if (state->critical == value) return;
     state->critical = value;
@@ -130,11 +146,9 @@ static NSLevelIndicatorState *PearsLevelState(NSLevelIndicator *indicator)
 
 - (void)setDoubleValue:(double)value
 {
-    if (!isfinite(value)) return;
     NSLevelIndicatorState *state = PearsLevelState(self);
-    double bounded = fmin(state->maximum, fmax(state->minimum, value));
-    if (state->current != bounded) {
-        state->current = bounded;
+    if (state->current != value) {
+        state->current = value;
         [self setNeedsDisplay:YES];
     }
 }

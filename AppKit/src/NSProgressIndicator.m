@@ -290,10 +290,20 @@ static void NSProgressIndicatorUpdateObservedProgress(
     return !_progressIndicatorFlags.hideWhenStopped;
 }
 
+- (BOOL)_isAnimating
+{
+    return _progressIndicatorFlags.isSpinning && self.isIndeterminate;
+}
+
+- (BOOL)_isEffectivelyHidden
+{
+    return _progressIndicatorFlags.isHidden;
+}
+
 - (void)setDisplayedWhenStopped:(BOOL)displayed
 {
     _progressIndicatorFlags.hideWhenStopped = !displayed;
-    if (!_progressIndicatorFlags.isSpinning)
+    if (![self _isAnimating])
         _progressIndicatorFlags.isHidden = !displayed;
     [self setNeedsDisplay:YES];
 }
@@ -390,6 +400,8 @@ static void NSProgressIndicatorUpdateObservedProgress(
 
 - (void)setControlSize:(unsigned long long)size
 {
+    if (self.controlSize == size)
+        return;
     objc_setAssociatedObject(self, &NSProgressIndicatorControlSizeKey,
                              @(size), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];

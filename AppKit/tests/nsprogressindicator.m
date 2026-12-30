@@ -57,17 +57,20 @@ int main(void)
                                           NSProgressIndicatorSpinningStyle)
         return 4;
     [indicator startAnimation:nil];
-    if (!indicator.isIndeterminate || indicator.isDisplayedWhenStopped)
+    if (!indicator.isIndeterminate || indicator.isDisplayedWhenStopped ||
+        ![indicator _isAnimating] || [indicator _isEffectivelyHidden])
         return 5;
     [indicator startAnimation:nil];
     if (!indicator.isIndeterminate)
         return 27;
     /* Hiding-on-stop changes apply immediately, even while animation runs. */
     indicator.displayedWhenStopped = YES;
-    if (!indicator.isDisplayedWhenStopped)
+    if (!indicator.isDisplayedWhenStopped || ![indicator _isAnimating] ||
+        [indicator _isEffectivelyHidden])
         return 22;
     indicator.displayedWhenStopped = NO;
-    if (indicator.isDisplayedWhenStopped)
+    if (indicator.isDisplayedWhenStopped || ![indicator _isAnimating] ||
+        [indicator _isEffectivelyHidden])
         return 23;
     indicator.usesThreadedAnimation = YES;
     if (!indicator.usesThreadedAnimation || !indicator.isIndeterminate)
@@ -76,7 +79,8 @@ int main(void)
     if (indicator.usesThreadedAnimation || !indicator.isIndeterminate)
         return 21;
     [indicator stopAnimation:nil];
-    if (!indicator.isIndeterminate || indicator.isDisplayedWhenStopped)
+    if (!indicator.isIndeterminate || indicator.isDisplayedWhenStopped ||
+        [indicator _isAnimating] || ![indicator _isEffectivelyHidden])
         return 6;
     [indicator stopAnimation:nil];
     if (!indicator.isIndeterminate || indicator.isDisplayedWhenStopped)

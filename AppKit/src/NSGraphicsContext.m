@@ -19,6 +19,7 @@ typedef struct {
     CGPoint patternPhase;
     unsigned long long compositingOperation;
     long long colorRenderingIntent;
+    signed char flipped;
 } NSGraphicsContextRenderingState;
 
 static NSGraphicsContextRenderingState NSGraphicsContextGetRenderingState(NSGraphicsContext *context)
@@ -121,6 +122,18 @@ static void NSGraphicsContextCreateThreadKey(void)
 - (long long)colorRenderingIntent
 {
     return NSGraphicsContextGetRenderingState(self).colorRenderingIntent;
+}
+
+- (signed char)isFlipped
+{
+    return NSGraphicsContextGetRenderingState(self).flipped;
+}
+
+- (void)setFlipped:(signed char)flipped
+{
+    NSGraphicsContextRenderingState state = NSGraphicsContextGetRenderingState(self);
+    state.flipped = flipped != 0;
+    NSGraphicsContextSetRenderingState(self, state);
 }
 
 - (void)setColorRenderingIntent:(long long)intent

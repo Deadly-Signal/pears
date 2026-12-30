@@ -301,9 +301,19 @@ static NSString * const NSBrowserAutohidesScrollerKey = @"autohidesScroller";
         [path componentsSeparatedByString:self.pathSeparator];
     NSMutableArray *pathComponents = [[NSMutableArray alloc] init];
     NSMutableArray *selection = [[NSMutableArray alloc] init];
+
+    // Resolve into temporary browser state, but keep the prior visible model
+    // available for rollback if a delegate-backed component cannot be found.
+    NSArray *oldColumns = [_columns copy];
+    NSArray *oldTitles = [_titles copy];
+    NSMutableDictionary *state = (NSMutableDictionary *)_brAuxiliaryStorage;
+    NSDictionary *oldState = [state copy];
+    short oldVisibleColumns = _numberOfVisibleColumns;
+    short oldFirstVisibleColumn = _firstVisibleColumn;
     [_columns removeAllObjects];
     [_titles removeAllObjects];
     id item = nil;
+    id<NSBrowserDelegate> delegate = self.delegate;
     for (NSString *component in components) {
         if (component.length == 0)
             continue;
@@ -320,8 +330,17 @@ static NSString * const NSBrowserAutohidesScrollerKey = @"autohidesScroller";
             }
         }
         if (match < 0) {
-            if ([self.delegate respondsToSelector:@selector(browser:numberOfRowsInColumn:)])
+            if ([delegate respondsToSelector:@selector(browser:numberOfRowsInColumn:)]) {
+                [_columns removeAllObjects];
+                [_columns addObjectsFromArray:oldColumns];
+                [_titles removeAllObjects];
+                [_titles addObjectsFromArray:oldTitles];
+                [state removeAllObjects];
+                [state addEntriesFromDictionary:oldState];
+                _numberOfVisibleColumns = oldVisibleColumns;
+                _firstVisibleColumn = oldFirstVisibleColumn;
                 return NO;
+            }
             item = component;
             match = 0;
         }
@@ -331,6 +350,9 @@ static NSString * const NSBrowserAutohidesScrollerKey = @"autohidesScroller";
     ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserPathKey] =
         [pathComponents componentsJoinedByString:self.pathSeparator];
     self.selectionIndexPath = selection;
+    [(NSMutableDictionary *)_brAuxiliaryStorage
+        removeObjectForKey:NSBrowserSelectedCellKey];
+    ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserSelectedCellsKey] = @[];
     self.lastColumn = (long long)pathComponents.count - 1;
     return YES;
 }
@@ -461,6 +483,30 @@ static NSString * const NSBrowserAutohidesScrollerKey = @"autohidesScroller";
         ? _columns.count - (NSUInteger)_numberOfVisibleColumns : 0;
     if ((NSUInteger)_firstVisibleColumn > maxFirst)
         _firstVisibleColumn = (short)MIN(maxFirst, (NSUInteger)SHRT_MAX);
+    id<NSBrowserDelegate> delegate = self.delegate;
+    if (![delegate respondsToSelector:@selector(browser:isColumnValid:)])
+        return;
+
+    long long column = _firstVisibleColumn;
+    long long endColumn = (long long)_firstVisibleColumn +
+        (long long)_numberOfVisibleColumns;
+    while (column < endColumn) {
+        if (![delegate browser:self isColumnValid:column]) {
+            if ((NSUInteger)column < _columns.count)
+                [_columns removeObjectAtIndex:(NSUInteger)column];
+            if ((NSUInteger)column < _titles.count)
+                [_titles removeObjectAtIndex:(NSUInteger)column];
+            endColumn--;
+            if ((NSUInteger)_firstVisibleColumn >= _columns.count &&
+                _firstVisibleColumn > 0)
+                _firstVisibleColumn--;
+            continue;
+        }
+        column++;
+    }
+    _numberOfVisibleColumns = (short)MIN((NSUInteger)_numberOfVisibleColumns,
+        _columns.count > (NSUInteger)_firstVisibleColumn
+            ? _columns.count - (NSUInteger)_firstVisibleColumn : 0);
 }
 - (id)matrixInColumn:(long long)column
 {

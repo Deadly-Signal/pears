@@ -200,6 +200,8 @@ TEXT_BOOL_ACCESSORS(isVerticallyResizable, setVerticallyResizable,
 
 - (void)replaceCharactersInRange:(NSRange)range withString:(NSString *)replacement
 {
+    if (!self.isEditable || !self.isSelectable)
+        return;
     NSString *text = self.string;
     NSUInteger length = text.length;
     if (range.location > length)
@@ -207,15 +209,43 @@ TEXT_BOOL_ACCESSORS(isVerticallyResizable, setVerticallyResizable,
     if (range.length > length - range.location)
         range.length = length - range.location;
     NSString *inserted = replacement ?: @"";
+    id<NSTextDelegate> delegate = self.delegate;
+    if ([delegate respondsToSelector:
+            @selector(textView:shouldChangeTextInRange:replacementString:)] &&
+        ![delegate textView:self shouldChangeTextInRange:range
+          replacementString:inserted])
+        return;
     NSMutableAttributedString *updated = [self.attributedString mutableCopy];
     [updated replaceCharactersInRange:range withString:inserted];
     [self setAttributedString:updated];
     self.selectedRange = NSMakeRange(range.location + inserted.length, 0);
 }
 
+- (void)insertText:(id)value
+{
+    if (![value isKindOfClass:[NSString class]])
+        return;
+    NSRange range = self.selectedRange;
+    [self replaceCharactersInRange:range withString:value];
+}
+
+- (void)deleteSelection:(id)sender
+{
+    (void)sender;
+    NSRange range = self.selectedRange;
+    if (range.length != 0)
+        [self replaceCharactersInRange:range withString:@""];
+}
+
 - (void)alignLeft:(id)sender { (void)sender; self.alignment = 0; }
 - (void)alignCenter:(id)sender { (void)sender; self.alignment = 2; }
 - (void)alignRight:(id)sender { (void)sender; self.alignment = 1; }
+- (void)selectAll:(id)sender
+{
+    (void)sender;
+    if (self.isSelectable)
+        self.selectedRange = NSMakeRange(0, self.string.length);
+}
 
 - (NSString *)RTFFromRange:(NSRange)range
 {
@@ -233,9 +263,7 @@ TEXT_BOOL_ACCESSORS(isVerticallyResizable, setVerticallyResizable,
 - (void)ignoreSpelling:(id)sender { (void)sender; }
 - (void)delete:(id)sender
 {
-    (void)sender;
-    if (self.isEditable && self.selectedRange.length != 0)
-        [self replaceCharactersInRange:self.selectedRange withString:@""];
+    [self deleteSelection:sender];
 }
 - (void)showGuessPanel:(id)sender { (void)sender; }
 

@@ -76,6 +76,8 @@
         return;
     _flags.settingSplitViewItems = 1;
     NSMutableArray *replacement = [[NSMutableArray alloc] init];
+    // Build the complete replacement before touching children or arranged
+    // views. Invalid entries and duplicate controllers are ignored.
     for (id candidate in items) {
         if (![candidate isKindOfClass:[NSSplitViewItem class]] ||
             [replacement containsObject:candidate])
@@ -138,8 +140,17 @@
         return;
     NSViewController *controller = item.viewController;
     if (controller != nil &&
-        [self splitViewItemForViewController:controller] != nil)
+        (controller == self ||
+         ([controller isViewLoaded] &&
+          controller.view == self.viewIfLoaded)))
         return;
+    // A split-view item has one owning controller. Moving an item between
+    // controllers is explicit: detach it from its old owner first.
+    for (NSViewController *ancestor = self; ancestor != nil;
+         ancestor = ancestor.parentViewController) {
+        if (ancestor == controller)
+            return;
+    }
     if (index < 0)
         index = 0;
     if ((unsigned long long)index > _splitViewItems.count)
@@ -238,7 +249,7 @@
 
 - (NSSplitViewItem *)_itemForArrangedViewAtIndex:(long long)index
 {
-    if (index < 0 || (unsigned long long)index >= _splitViewItems.count)
+    if (index < 0)
         return nil;
     NSSplitView *splitView = self.splitView;
     if ((unsigned long long)index >= splitView.arrangedSubviews.count)

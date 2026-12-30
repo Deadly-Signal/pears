@@ -100,10 +100,15 @@ static NSStepperState *PearsStepperState(NSStepper *stepper)
 
 - (void)_doSingleStep:(signed char)step
 {
-    if (step == 0) return;
+    if (step == 0 || !self.isEnabled) return;
     NSStepperState *state = PearsStepperState(self);
     double current = self.doubleValue;
-    double value = current + (step > 0 ? state->increment : -state->increment);
+    double delta = step > 0 ? state->increment : -state->increment;
+    double value = current + delta;
+    if (!isfinite(value)) {
+        /* Avoid overflowing the numeric domain on an otherwise valid step. */
+        value = delta > 0.0 ? state->maximum : state->minimum;
+    }
     if (state->wraps) {
         double range = state->maximum - state->minimum;
         /*
@@ -111,15 +116,21 @@ static NSStepperState *PearsStepperState(NSStepper *stepper)
          * Keep an oversized increment bounded as well; wrapping by the
          * remainder preserves the configured step instead of discarding it.
          */
-        if (range > 0.0 && value > state->maximum)
-            value = state->minimum + fmod(value - state->minimum, range);
-        else if (range > 0.0 && value < state->minimum) {
-            double remainder = fmod(state->minimum - value, range);
-            value = remainder == 0.0 ? state->maximum :
-                state->maximum - remainder;
+        if (range > 0.0 && isfinite(range)) {
+            if (value > state->maximum) {
+                double remainder = fmod(value - state->minimum, range);
+                value = remainder == 0.0 ? state->minimum :
+                    state->minimum + remainder;
+            } else if (value < state->minimum) {
+                double remainder = fmod(state->minimum - value, range);
+                value = remainder == 0.0 ? state->maximum :
+                    state->maximum - remainder;
+            }
         }
     }
+    if (value == current) return;
     [self setDoubleValue:value];
+    [self sendAction:self.action to:self.target];
 }
 
 - (void)moveUp:(id)sender { (void)sender; [self _doSingleStep:1]; }

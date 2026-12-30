@@ -26,12 +26,22 @@ int main(void)
     NSRect centeredTitle = box.titleRect;
     titleCell.alignment = 1;
     NSRect rightTitle = box.titleRect;
+    box.title = @"Replacement";
+    BOOL titleCellTracksReplacement =
+        [titleCell.title isEqualToString:@"Replacement"] &&
+        titleCell.alignment == 0 && titleCell.font == (id)titleFont;
+    box.title = @"Finder";
+    titleCell.alignment = 2;
     box.borderWidth = 1.5;
     box.cornerRadius = 4.0;
     box.transparent = YES;
     box.contentViewMargins = NSMakeSize(7.0, 9.0);
     NSView *content = [[NSView alloc] initWithFrame:NSZeroRect];
     box.contentView = content;
+    NSRect contentFrame = content.frame;
+    box.contentViewMargins = NSMakeSize(11.0, 5.0);
+    NSRect updatedContentFrame = content.frame;
+    box.contentViewMargins = NSMakeSize(7.0, 9.0);
     NSRect border = box.borderRect;
     NSRect title = box.titleRect;
     box.titlePosition = 0;
@@ -40,19 +50,38 @@ int main(void)
     box.title = @"A longer Finder section heading";
     NSRect longerTitle = box.titleRect;
     box.title = @"Finder";
+    [box setFrameSize:NSMakeSize(160.0, 60.0)];
+    NSRect resizedContentFrame = content.frame;
+    [box setBounds:NSMakeRect(3.0, 4.0, 100.0, 50.0)];
+    NSRect changedBoundsContentFrame = content.frame;
     return box.boxType == 1 && box.borderType == 2 &&
            box.titlePosition == 3 && [box.title isEqualToString:@"Finder"] &&
            box.borderWidth == 1.5 && box.cornerRadius == 4.0 &&
            box.isTransparent && border.origin.x == 1.5 &&
             box.contentView == content && content.superview == box &&
             box.contentViewMargins.width == 7.0 &&
-            box.contentViewMargins.height == 9.0 &&
+             box.contentViewMargins.height == 9.0 &&
+             contentFrame.origin.x == 7.0 && contentFrame.origin.y == 9.0 &&
+             contentFrame.size.width == 106.0 && contentFrame.size.height == 22.0 &&
+             updatedContentFrame.origin.x == 11.0 &&
+             updatedContentFrame.origin.y == 5.0 &&
+              updatedContentFrame.size.width == 98.0 &&
+              updatedContentFrame.size.height == 30.0 &&
+              resizedContentFrame.origin.x == 7.0 &&
+              resizedContentFrame.origin.y == 9.0 &&
+              resizedContentFrame.size.width == 146.0 &&
+              resizedContentFrame.size.height == 42.0 &&
+              changedBoundsContentFrame.origin.x == 10.0 &&
+              changedBoundsContentFrame.origin.y == 13.0 &&
+              changedBoundsContentFrame.size.width == 86.0 &&
+              changedBoundsContentFrame.size.height == 32.0 &&
             border.origin.y == 1.5 && border.size.width == 117.0 &&
             border.size.height == 37.0 && title.size.width > 0.0 &&
             noTitle.size.width == 0.0 && noTitle.size.height == 0.0 &&
-           title.size.height > 0.0 && longerTitle.size.width > title.size.width &&
-           titleCell == box.titleCell && titleCell.font == (id)titleFont &&
-           [titleCell.title isEqualToString:@"Finder"] &&
-           leftTitle.origin.x < centeredTitle.origin.x &&
+            title.size.height > 0.0 && longerTitle.size.width > title.size.width &&
+            titleCell == box.titleCell && titleCell.font == (id)titleFont &&
+            [titleCell.title isEqualToString:@"Finder"] &&
+            titleCellTracksReplacement &&
+            leftTitle.origin.x < centeredTitle.origin.x &&
            centeredTitle.origin.x < rightTitle.origin.x ? 0 : 1;
 }

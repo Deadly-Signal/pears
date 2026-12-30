@@ -34,8 +34,8 @@ static const double PearsTableCellImageGap = 6.0;
     _textField = field;
     if (field != nil) {
         [self addSubview:field];
-        if (_objectValue != nil)
-            [field setObjectValue:_objectValue];
+        // Keep the displayed value authoritative even when the cell value is nil.
+        [field setObjectValue:_objectValue];
     }
     [self layout];
 }

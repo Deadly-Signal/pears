@@ -59,42 +59,67 @@ int main(void)
 {
     DisplayProbeView *view = [[DisplayProbeView alloc]
         initWithFrame:NSMakeRect(7, 11, 320, 180)];
+    if (view.needsDisplay || view.needsLayout)
+        return 1;
+    [view setNeedsDisplay:NO];
+    [view setNeedsLayout:YES];
+    if (view.needsDisplay || !view.needsLayout)
+        return 1;
+    [view setNeedsLayout:NO];
+    [view setNeedsDisplay:YES];
+    if (!view.needsDisplay || view.drawCount != 0)
+        return 1;
+    [view displayIfNeeded];
+    if (view.needsDisplay || view.drawCount != 1)
+        return 1;
+    [view setNeedsDisplayInRect:NSMakeRect(300, 170, 20, 20)];
+    if (!view.needsDisplay)
+        return 1;
+    [view setNeedsDisplay:NO];
+    [view setNeedsDisplayInRect:NSMakeRect(400, 200, 10, 10)];
+    [view setNeedsDisplayInRect:NSMakeRect(NAN, 0, 10, 10)];
+    if (!view.needsDisplay)
+        return 1;
+    [view setNeedsDisplay:NO];
+    [view setNeedsDisplayInRect:NSMakeRect(0, 0, 0, 10)];
+    if (view.needsDisplay)
+        return 1;
     [view display];
     NSRect dirty = view.lastDirtyRect;
-    if (view.drawCount != 1 || dirty.origin.x != 0 || dirty.origin.y != 0 ||
+    if (view.drawCount != 2 || dirty.origin.x != 0 || dirty.origin.y != 0 ||
         dirty.size.width != 320 || dirty.size.height != 180)
         return 1;
     [view setFrameOrigin:NSMakePoint(20, 30)];
-    if (view.drawCount != 2)
+    if (view.drawCount != 3)
         return 1;
     NSRect moved = view.lastDirtyRect;
     if (moved.origin.x != 0 || moved.origin.y != 0 ||
         moved.size.width != 320 || moved.size.height != 180)
         return 1;
     [view setFrameOrigin:NSMakePoint(20, 30)];
-    if (view.drawCount != 2)
+    if (view.drawCount != 3)
         return 1;
 
     [view setBounds:NSMakeRect(1, 2, 300, 170)];
     if (view.bounds.origin.x != 1 || view.bounds.origin.y != 2 ||
         view.bounds.size.width != 300 || view.bounds.size.height != 170 ||
-        view.frame.origin.x != 20 || view.drawCount != 3)
+        view.frame.origin.x != 20 || view.drawCount != 4)
         return 1;
     [view setBoundsOrigin:NSMakePoint(4, 6)];
     [view setBoundsSize:NSMakeSize(280, 160)];
     if (view.bounds.origin.x != 4 || view.bounds.origin.y != 6 ||
         view.bounds.size.width != 280 || view.bounds.size.height != 160 ||
-        view.drawCount != 5)
+        view.drawCount != 6)
         return 1;
 
     view.autoresizingMask = 0x25;
     if (view.autoresizingMask != 0x25)
         return 1;
     view.hidden = YES;
-    if (!view.isHidden || !view.isHiddenOrHasHiddenAncestor || view.drawCount != 5)
+    if (!view.isHidden || !view.isHiddenOrHasHiddenAncestor || view.drawCount != 6)
         return 1;
     view.hidden = NO;
-    if (view.isHidden || view.isHiddenOrHasHiddenAncestor || view.drawCount != 6)
+    if (view.isHidden || view.isHiddenOrHasHiddenAncestor || view.drawCount != 7)
         return 1;
 
     DisplayProbeView *parent = [[DisplayProbeView alloc]

@@ -24,6 +24,12 @@ int main(void)
     // Surface/link check only; this fixture does not claim rendering compatibility.
     if (![slider respondsToSelector:@selector(drawRect:)])
         return 5;
+    if (slider.knobThickness != 12.0)
+        return 13;
+    [slider setFrameSize:NSMakeSize(10.0, 8.0)];
+    if (slider.knobThickness != 5.2)
+        return 14;
+    [slider setFrameSize:NSMakeSize(120.0, 24.0)];
 
     slider.minimumValue = -2.0;
     slider.maximumValue = 8.0;

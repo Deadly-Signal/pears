@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Exercise NSSavePanel content-type and final filename extension policy.
 #import <AppKit/NSSavePanel.h>
+#import <AppKit/NSView.h>
 #import <Foundation/NSURL.h>
 
 @interface TestSaveContentType : NSObject
@@ -34,6 +35,36 @@ int main(void)
     pdf.preferredFilenameExtension = @"pdf";
 
     NSSavePanel *panel = [NSSavePanel savePanel];
+    panel.directoryURL = [NSURL fileURLWithPath:@"folder/../Documents"
+                                    isDirectory:NO];
+    if (![panel.directoryURL.path hasSuffix:@"/Documents"] ||
+        ![panel.directoryURL.absoluteString hasSuffix:@"/Documents/"])
+        return 13;
+    panel.directoryURL = [NSURL URLWithString:@"https://example.invalid/files"];
+    if (![panel.directoryURL.absoluteString
+            isEqualToString:@"https://example.invalid/files"])
+        return 14;
+    panel.directoryURL = nil;
+    if (panel.directoryURL != nil)
+        return 15;
+
+    NSView *accessory = [[NSView alloc] init];
+    panel.accessoryView = accessory;
+    if (panel.accessoryView != accessory)
+        return 16;
+    panel.accessoryView = nil;
+    if (panel.accessoryView != nil)
+        return 17;
+
+    panel.canCreateDirectories = YES;
+    panel.canSelectHiddenExtension = YES;
+    if (!panel.canCreateDirectories || !panel.canSelectHiddenExtension)
+        return 18;
+    panel.canCreateDirectories = NO;
+    panel.canSelectHiddenExtension = NO;
+    if (panel.canCreateDirectories || panel.canSelectHiddenExtension)
+        return 19;
+
     panel.allowedContentTypes = @[text, pdf];
     if (panel.currentContentType != text ||
         ![panel.currentExtension isEqualToString:@"txt"])

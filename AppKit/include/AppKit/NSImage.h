@@ -61,6 +61,9 @@
 - (instancetype)initWithContentsOfURL:(NSURL *)url;
 - (instancetype)initWithCGImage:(CGImageRef)image size:(NSSize)size;
 + (instancetype)imageNamed:(NSString *)name;
++ (void)registerImage:(NSImage *)image forName:(NSString *)name;
++ (void)unregisterImageForName:(NSString *)name;
++ (instancetype)_accessibilityImageName:(NSString *)name;
 @property (nonatomic, readonly, copy) NSString *name;
 @property (nonatomic) NSSize size;
 @property (nonatomic, copy) NSColor *backgroundColor;

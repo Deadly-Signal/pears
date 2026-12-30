@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Focused NSButton title storage and presentation-state fixture.
 #import <AppKit/NSButton.h>
+#import <AppKit/NSEvent.h>
 #import <Foundation/NSAttributedString.h>
 
 int main(void)
@@ -37,5 +38,38 @@ int main(void)
     button.transparent = NO;
     if (button.isTransparent)
         return 8;
+    if (button.state != 0 || button.allowsMixedState)
+        return 9;
+    button.state = -1;
+    if (button.state != 0)
+        return 10;
+    button.allowsMixedState = YES;
+    [button setNextState];
+    if (button.state != 1)
+        return 11;
+    [button setNextState];
+    if (button.state != -1)
+        return 12;
+    [button setNextState];
+    if (button.state != 0)
+        return 13;
+    button.allowsMixedState = NO;
+    float delay = 0.0f;
+    float interval = 0.0f;
+    [button setPeriodicDelay:0.25f interval:0.05f];
+    [button getPeriodicDelay:&delay interval:&interval];
+    if (delay != 0.25f || interval != 0.05f)
+        return 14;
+    button.periodicDelay = 0.4;
+    if (button.periodicDelay != 0.4 || button.periodicInterval != 0.05)
+        return 15;
+    button.keyEquivalent = @"x";
+    button.keyEquivalentModifierMask = NSEventModifierFlagCommand;
+    if (![button.keyEquivalent isEqualToString:@"x"] ||
+        button.keyEquivalentModifierMask != NSEventModifierFlagCommand)
+        return 16;
+    button.keyEquivalent = nil;
+    if (button.keyEquivalent.length != 0)
+        return 17;
     return 0;
 }

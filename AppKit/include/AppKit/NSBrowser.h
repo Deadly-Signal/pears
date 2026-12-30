@@ -15,6 +15,7 @@
 - (id)browser:(NSBrowser *)browser child:(long long)index ofItem:(id)item;
 - (BOOL)browser:(NSBrowser *)browser isLeafItem:(id)item;
 - (BOOL)browser:(NSBrowser *)browser shouldSelectRow:(long long)row inColumn:(long long)column;
+- (BOOL)browser:(NSBrowser *)browser isColumnValid:(long long)column;
 @end
 
 @interface NSBrowser : NSControl {

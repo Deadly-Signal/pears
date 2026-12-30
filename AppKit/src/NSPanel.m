@@ -1,15 +1,12 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSPanel.h>
 #import <Foundation/NSNumber.h>
-#import <objc/message.h>
 #import <objc/runtime.h>
 
-// Keep the selected panel state out of the instance layout, matching Tahoe's
-// zero-ivar NSPanel class while its superclass owns the actual window state.
-static char PearsFloatingPanelKey;
+// NSPanel's behavior must preserve Tahoe's zero-ivar layout.
 static char PearsBecomesKeyOnlyIfNeededKey;
+static char PearsFloatingPanelKey;
 static char PearsWorksWhenModalKey;
-
 enum {
     PearsPanelUtilityWindowMask = 1UL << 4,
     PearsPanelHUDWindowMask = 1UL << 13,
@@ -26,7 +23,8 @@ static BOOL PearsPanelState(id panel, const void *key)
 
 static void PearsSetPanelState(id panel, const void *key, BOOL enabled)
 {
-    objc_setAssociatedObject(panel, key, @(enabled), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(panel, key, @(enabled),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 @implementation NSPanel
@@ -55,16 +53,8 @@ static void PearsSetPanelState(id panel, const void *key, BOOL enabled)
 {
     // Tahoe finishes an active editing session for panels that are allowed to
     // become key only when needed, before NSWindow processes the resignation.
-    // The compact local NSWindow does not yet implement this inherited hook;
-    // keep subclass-provided implementations functional without sending an
-    // unrecognized selector to the base class.
-    if (self.becomesKeyOnlyIfNeeded) {
-        SEL endEditingSelector = sel_registerName("endEditingFor:");
-        if ([self respondsToSelector:endEditingSelector]) {
-            ((void (*)(id, SEL, id))objc_msgSend)(self, endEditingSelector,
-                                                  self);
-        }
-    }
+    if (self.becomesKeyOnlyIfNeeded)
+        [self endEditingFor:self];
     [super resignKeyWindow];
 }
 
@@ -75,7 +65,18 @@ static void PearsSetPanelState(id panel, const void *key, BOOL enabled)
 
 - (void)setFloatingPanel:(BOOL)floatingPanel
 {
+    // Mirror the superclass flag in associated storage: NSWindow's private
+    // flag layout is intentionally not part of this clean-room ABI.
     PearsSetPanelState(self, &PearsFloatingPanelKey, floatingPanel);
+
+    // Tahoe first propagates the requested state through the modal-policy
+    // setter, then writes the effective value after applying style policy.
+    [self setWorksWhenModal:floatingPanel];
+    BOOL effectiveFloatingPanel =
+        floatingPanel && (self.styleMask & PearsPanelUtilityWindowMask) != 0;
+    [self setWorksWhenModal:effectiveFloatingPanel];
+    PearsSetPanelState(self, &PearsFloatingPanelKey,
+                       effectiveFloatingPanel);
 }
 
 - (BOOL)becomesKeyOnlyIfNeeded

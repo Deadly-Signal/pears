@@ -6,7 +6,15 @@
 #import <objc/runtime.h>
 
 static char PearsViewControllerChildrenKey;
+static char PearsViewControllerPreferredContentSizeKey;
 static NSMapTable *PearsViewControllerParents;
+
+@interface PearsViewControllerSizeBox : NSObject
+@property (nonatomic) NSSize size;
+@end
+
+@implementation PearsViewControllerSizeBox
+@end
 
 static NSMapTable *PearsControllerParentMap(void)
 {
@@ -185,5 +193,43 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
 
 - (NSView *)viewIfLoaded { return view; }
 - (BOOL)isViewLoaded { return view != nil; }
+
+- (NSSize)preferredContentSize
+{
+    PearsViewControllerSizeBox *storedSize = objc_getAssociatedObject(
+        self, &PearsViewControllerPreferredContentSizeKey);
+    if (storedSize != nil)
+        return storedSize.size;
+    return NSZeroSize;
+}
+
+- (void)setPreferredContentSize:(NSSize)size
+{
+    NSSize oldSize = self.preferredContentSize;
+    if (NSEqualSizes(oldSize, size))
+        return;
+
+    PearsViewControllerSizeBox *storedSize =
+        [[PearsViewControllerSizeBox alloc] init];
+    storedSize.size = size;
+    objc_setAssociatedObject(self, &PearsViewControllerPreferredContentSizeKey,
+                             storedSize, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+
+    NSViewController *parent = self.parentViewController;
+    if (parent != nil) {
+        [parent childViewControllerDidChangePreferredContentSize:self];
+        [parent preferredContentSizeDidChangeForViewController:self];
+    }
+}
+
+- (void)preferredContentSizeDidChangeForViewController:(NSViewController *)controller
+{
+    (void)controller;
+}
+
+- (void)childViewControllerDidChangePreferredContentSize:(NSViewController *)childController
+{
+    (void)childController;
+}
 
 @end

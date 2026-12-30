@@ -8,9 +8,24 @@
 @class NSWindow;
 @class NSViewController;
 @class NSAppearance;
+@class NSPopover;
+
+@protocol NSPopoverDelegate <NSObject>
+@optional
+- (void)popoverWillShow:(NSPopover *)popover;
+- (void)popoverDidShow:(NSPopover *)popover;
+- (BOOL)popoverShouldClose:(NSPopover *)popover;
+- (void)popoverWillClose:(NSPopover *)popover;
+- (void)popoverDidClose:(NSPopover *)popover;
+@end
 
 typedef unsigned long NSPopoverBehavior;
 typedef unsigned long NSPopoverAnchorEdge;
+enum {
+    NSPopoverBehaviorApplicationDefined = 0,
+    NSPopoverBehaviorTransient = 1,
+    NSPopoverBehaviorSemitransient = 2
+};
 
 // Tahoe 26 x86-64 layout: ivars retain the observed offsets through 0xb1.
 @interface NSPopover : NSResponder {
@@ -33,16 +48,18 @@ typedef unsigned long NSPopoverAnchorEdge;
     signed char _hasFullSizeContent;             // 0xb0
 }
 - (instancetype)init;
-@property (nonatomic, weak) id delegate;
+@property (nonatomic, weak) id<NSPopoverDelegate> delegate;
 @property (nonatomic, retain) NSView *positioningView;
 @property (nonatomic, retain) NSWindow *positioningWindow;
 @property (nonatomic, retain) NSViewController *contentViewController;
 @property (nonatomic) NSPopoverBehavior behavior;
+@property (nonatomic, retain) NSAppearance *appearance;
 @property (nonatomic) BOOL animates;
 @property (nonatomic) NSSize contentSize;
 @property (nonatomic) NSRect positioningRect;
 @property (nonatomic) NSPopoverAnchorEdge anchorEdge;
 @property (nonatomic, readonly, getter=isShown) BOOL shown;
+@property (nonatomic, readonly, getter=isDetached) BOOL detached;
 - (void)showRelativeToRect:(NSRect)rect
                     ofView:(NSView *)view
              preferredEdge:(NSPopoverAnchorEdge)edge;

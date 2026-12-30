@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSEvent.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSString.h>
 #import <objc/runtime.h>
 
 static char NSEventPreciseScrollingKey;
 static char NSEventScrollPhaseKey;
 static char NSEventMomentumPhaseKey;
+static char NSEventCharactersKey;
+static char NSEventUnmodifiedCharactersKey;
 
 @implementation NSEvent {
 }
@@ -46,6 +49,26 @@ static char NSEventMomentumPhaseKey;
 - (NSEventType)type { return (NSEventType)_type; }
 - (long long)clickCount { return (long long)_data.mouse.clickCount; }
 - (unsigned short)keyCode { return _data.key.keyCode; }
+- (NSString *)characters
+{
+    return _data.key.keys != nil ? _data.key.keys :
+        objc_getAssociatedObject(self, &NSEventCharactersKey);
+}
+- (NSString *)charactersIgnoringModifiers
+{
+    return _data.key.unmodKeys != nil ? _data.key.unmodKeys :
+        objc_getAssociatedObject(self, &NSEventUnmodifiedCharactersKey);
+}
+- (signed char)isARepeat { return _data.key.isARepeat; }
+- (void)pearsSetCharacters:(NSString *)characters
+    charactersIgnoringModifiers:(NSString *)unmodified isARepeat:(BOOL)isARepeat
+{
+    objc_setAssociatedObject(self, &NSEventCharactersKey, [characters copy],
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &NSEventUnmodifiedCharactersKey, [unmodified copy],
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    _data.key.isARepeat = isARepeat ? 1 : 0;
+}
 - (NSPoint)locationInWindow { return _location; }
 - (NSInteger)buttonNumber { return _data.mouse.buttonNumber; }
 - (NSWindow *)window

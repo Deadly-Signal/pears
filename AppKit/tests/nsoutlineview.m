@@ -28,6 +28,11 @@
     (void)view;
     return [item isEqual:@"root"];
 }
+- (id)outlineView:(NSOutlineView *)view parentForItem:(id)item
+{
+    (void)view;
+    return [item isEqual:@"leaf"] ? @"root" : nil;
+}
 @end
 
 int main(void)
@@ -47,17 +52,24 @@ int main(void)
     outline.autoresizesOutlineColumn = YES;
     outline.autosaveExpandedItems = YES;
     outline.stronglyReferencesItems = YES;
-    [outline expandItem:@"group"];
+    [outline expandItem:@"root" expandChildren:YES];
     if (outline.outlineTableColumn != column || outline.indentationPerLevel != 22.0 ||
         !outline.indentationMarkerFollowsCell || !outline.autoresizesOutlineColumn ||
         !outline.autosaveExpandedItems || !outline.stronglyReferencesItems ||
-        ![outline isItemExpanded:@"group"] || [outline rowForItem:@"group"] != -1 ||
+        ![outline isItemExpanded:@"root"] || ![outline isItemExpanded:@"leaf"] ||
+        [outline rowForItem:@"root"] != 0 || [outline rowForItem:@"leaf"] != 1 ||
+        ![[outline itemAtRow:1] isEqual:@"leaf"] ||
+        [outline levelForRow:1] != 1 ||
         [outline numberOfChildrenOfItem:nil] != 2 ||
         ![[outline child:0 ofItem:nil] isEqual:@"root"] ||
         [outline numberOfChildrenOfItem:@"root"] != 1 ||
         ![outline isExpandable:@"root"] || [outline isExpandable:@"leaf"] ||
         [outline child:2 ofItem:nil] != nil)
         return 2;
-    [outline collapseItem:@"group"];
-    return [outline isItemExpanded:@"group"] ? 3 : 0;
+    [outline reloadData];
+    if (![outline isItemExpanded:@"root"] || ![outline isItemExpanded:@"leaf"] ||
+        [outline rowForItem:@"leaf"] != 1)
+        return 3;
+    [outline collapseItem:@"root" collapseChildren:YES];
+    return [outline isItemExpanded:@"root"] || [outline isItemExpanded:@"leaf"] ? 4 : 0;
 }

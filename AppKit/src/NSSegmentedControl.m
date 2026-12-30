@@ -50,6 +50,13 @@ static void PearsSegmentSet(NSSegmentedControl *control, long long index,
         segment[key] = value;
 }
 
+// Copy textual values so mutable input strings cannot alter segment state.
+static void PearsSegmentSetCopied(NSSegmentedControl *control, long long index,
+                                  NSString *key, NSString *value)
+{
+    PearsSegmentSet(control, index, key, value == nil ? nil : [value copy]);
+}
+
 @implementation NSSegmentedControl
 
 // TODO: Render segment cells and connect pointer/keyboard tracking to selection.
@@ -153,7 +160,7 @@ static void PearsSegmentSet(NSSegmentedControl *control, long long index,
 }
 - (void)setLabel:(NSString *)label forSegment:(long long)segment
 {
-    PearsSegmentSet(self, segment, @"label", [label copy]);
+    PearsSegmentSetCopied(self, segment, @"label", label);
 }
 - (NSImage *)imageForSegment:(long long)segment
 {
@@ -219,7 +226,7 @@ static void PearsSegmentSet(NSSegmentedControl *control, long long index,
 }
 - (void)setToolTip:(NSString *)tip forSegment:(long long)segment
 {
-    PearsSegmentSet(self, segment, @"toolTip", [tip copy]);
+    PearsSegmentSetCopied(self, segment, @"toolTip", tip);
 }
 - (NSString *)toolTipForSegment:(long long)segment
 {

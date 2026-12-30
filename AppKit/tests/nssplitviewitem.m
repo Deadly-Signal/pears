@@ -19,23 +19,57 @@ int main(void)
     id accessory = [[NSObject alloc] init];
     [item addTopAlignedAccessoryViewController:accessory];
     [item addTopAlignedAccessoryViewController:accessory];
+    id secondAccessory = [[NSObject alloc] init];
+    [item insertTopAlignedAccessoryViewController:secondAccessory atIndex:0];
+    [item insertBottomAlignedAccessoryViewController:accessory atIndex:0];
+    [item insertTopAlignedAccessoryViewController:[[NSObject alloc] init] atIndex:-1];
+    [item insertBottomAlignedAccessoryViewController:[[NSObject alloc] init] atIndex:2];
     if (item.behavior != NSSplitViewItemBehaviorSidebar ||
         item.viewController != controller || item.minimumThickness != 200.0 ||
-        item.maximumThickness != 200.0 ||
+        item.maximumThickness != 160.0 ||
         item.preferredThicknessFraction != 1.0 ||
         item.holdingPriority != 275.0f || !item.isCollapsed ||
         !item.isSpringLoaded || !item.canCollapseFromWindowResize ||
         !item.allowsFullHeightLayout ||
-        item.topAlignedAccessoryViewControllers.count != 1)
+        item.topAlignedAccessoryViewControllers.count != 2 ||
+        item.topAlignedAccessoryViewControllers[0] != secondAccessory ||
+        item.bottomAlignedAccessoryViewControllers.count != 1)
         return 1;
+    [item removeTopAlignedAccessoryViewControllerAtIndex:0];
+    [item removeTopAlignedAccessoryViewControllerAtIndex:20];
+    [item removeBottomAlignedAccessoryViewControllerAtIndex:-1];
+    if (item.topAlignedAccessoryViewControllers.count != 1 ||
+        item.topAlignedAccessoryViewControllers[0] != accessory ||
+        item.bottomAlignedAccessoryViewControllers.count != 1)
+        return 5;
     item.maximumThickness = NAN;
     item.minimumThickness = INFINITY;
     item.preferredThicknessFraction = NAN;
     item.holdingPriority = NAN;
-    if (item.maximumThickness != 200.0 || item.minimumThickness != 200.0 ||
+    if (!isnan(item.maximumThickness) || !isinf(item.minimumThickness) ||
         item.preferredThicknessFraction != 1.0 ||
         item.holdingPriority != 275.0f)
         return 3;
+    item.minimumThickness = 12.0;
+    item.maximumThickness = 84.0;
+    item.automaticMaximumThickness = -INFINITY;
+    if (item.minimumThickness != 12.0 || item.maximumThickness != 84.0 ||
+        !isinf(item.automaticMaximumThickness) ||
+        item.automaticMaximumThickness > 0.0)
+        return 6;
+    NSArray *replacementAccessories = @[accessory, secondAccessory];
+    item.topAlignedAccessoryViewControllers = replacementAccessories;
+    item.bottomAlignedAccessoryViewControllers = replacementAccessories;
+    [item addTopAlignedAccessoryViewController:[[NSObject alloc] init]];
+    [item addBottomAlignedAccessoryViewController:[[NSObject alloc] init]];
+    if (item.topAlignedAccessoryViewControllers.count != 3 ||
+        item.bottomAlignedAccessoryViewControllers.count != 3)
+        return 7;
+    item.topAlignedAccessoryViewControllers = nil;
+    item.bottomAlignedAccessoryViewControllers = nil;
+    if (item.topAlignedAccessoryViewControllers.count != 0 ||
+        item.bottomAlignedAccessoryViewControllers.count != 0)
+        return 8;
     NSViewController *replacement = [[NSViewController alloc] init];
     item.viewController = replacement;
     if (item.viewController == controller)

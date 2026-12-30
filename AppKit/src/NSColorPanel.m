@@ -176,17 +176,29 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
 {
     if (color == nil)
         return;
+    /*
+     * NSColor's scalar component accessors feed picker controls and the
+     * panel's alpha/exposure UI. Reject malformed values before they enter
+     * that state; Tahoe's color-setting path only proceeds for a valid color.
+     */
+    double red = color.redComponent;
+    double green = color.greenComponent;
+    double blue = color.blueComponent;
+    double alpha = color.alphaComponent;
+    if (!isfinite(red) || !isfinite(green) || !isfinite(blue) ||
+        !isfinite(alpha))
+        return;
     if (!self.showsAlpha && color.alphaComponent != 1.0)
-        color = [NSColor colorWithCalibratedRed:color.redComponent
-                                         green:color.greenComponent
-                                          blue:color.blueComponent
-                                         alpha:1.0];
+        color = [NSColor colorWithCalibratedRed:red
+                                         green:green
+                                          blue:blue
+                                          alpha:1.0];
     NSColor *previous = self.color;
     if (previous != nil &&
-        previous.redComponent == color.redComponent &&
-        previous.greenComponent == color.greenComponent &&
-        previous.blueComponent == color.blueComponent &&
-        previous.alphaComponent == color.alphaComponent)
+        previous.redComponent == red &&
+        previous.greenComponent == green &&
+        previous.blueComponent == blue &&
+        previous.alphaComponent == alpha)
         return;
 
     objc_setAssociatedObject(self, &NSColorPanelColorKey, [color copy],

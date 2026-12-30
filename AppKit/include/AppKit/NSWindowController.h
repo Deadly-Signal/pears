@@ -44,6 +44,8 @@
 - (void)windowDidLoad;
 - (void)showWindow:(id)sender;
 - (void)close;
+- (void)setDocumentEdited:(BOOL)edited;
+- (void)synchronizeWindowTitleWithDocumentName;
 @property (nonatomic, retain) NSWindow *window;
 @property (nonatomic, readonly) NSWindow *windowIfLoaded;
 @property (nonatomic, readonly, getter=isWindowLoaded) BOOL windowLoaded;

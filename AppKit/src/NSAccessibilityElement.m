@@ -11,6 +11,7 @@ static char PearsAccessibilityRoleKey;
 static char PearsAccessibilityFrameKey;
 static char PearsAccessibilityFrameInParentSpaceKey;
 static char PearsAccessibilityElementKey;
+static char PearsAccessibilityFocusedKey;
 static char PearsAccessibilityActivationPointKey;
 static char PearsAccessibilityLabelKey;
 static char PearsAccessibilityTitleKey;
@@ -121,6 +122,18 @@ static void PearsSetAccessibilityParent(id element, id parent)
                              @(element != 0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
+- (signed char)isAccessibilityFocused
+{
+    NSNumber *value = objc_getAssociatedObject(self, &PearsAccessibilityFocusedKey);
+    return value == nil ? 0 : (signed char)value.boolValue;
+}
+
+- (void)setAccessibilityFocused:(signed char)focused
+{
+    objc_setAssociatedObject(self, &PearsAccessibilityFocusedKey,
+                             @(focused != 0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
 - (NSPoint)accessibilityActivationPoint
 {
     NSValue *value = objc_getAssociatedObject(
@@ -183,6 +196,10 @@ static void PearsSetAccessibilityParent(id element, id parent)
 {
     objc_setAssociatedObject(self, &PearsAccessibilityChildrenKey, children,
                              OBJC_ASSOCIATION_COPY_NONATOMIC);
+    for (id child in children) {
+        if ([child isKindOfClass:[NSAccessibilityElement class]])
+            PearsSetAccessibilityParent(child, self);
+    }
 }
 
 - (NSArray *)accessibilityChildrenInNavigationOrder
@@ -194,6 +211,18 @@ static void PearsSetAccessibilityParent(id element, id parent)
 {
     objc_setAssociatedObject(self, &PearsAccessibilityNavigationChildrenKey, children,
                              OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
+
+- (void)accessibilityAddChildElement:(id)element
+{
+    if (![element isKindOfClass:[NSAccessibilityElement class]])
+        return;
+
+    NSArray *children = self.accessibilityChildren;
+    if (children == nil)
+        children = @[];
+    if (![children containsObject:element])
+        self.accessibilityChildren = [children arrayByAddingObject:element];
 }
 
 - (NSString *)accessibilityHelp

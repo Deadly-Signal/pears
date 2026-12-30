@@ -196,7 +196,29 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
 
 - (void)setAccessoryView:(NSView *)view
 {
+    if (_accessoryView == view)
+        return;
+    if (_accessoryView.superview == self)
+        [_accessoryView removeFromSuperview];
     _accessoryView = view;
+    if (view != nil) {
+        NSRect bounds = self.bounds;
+        double thickness = self.reservedThicknessForAccessoryView;
+        if (!isfinite(thickness) || thickness < 0.0)
+            thickness = 0.0;
+        if (self.orientation == 0) {
+            thickness = fmin(thickness, bounds.size.height);
+            [view setFrame:NSMakeRect(bounds.origin.x, bounds.origin.y,
+                                      bounds.size.width, thickness)];
+        } else {
+            thickness = fmin(thickness, bounds.size.width);
+            [view setFrame:NSMakeRect(bounds.origin.x, bounds.origin.y,
+                                      thickness, bounds.size.height)];
+        }
+        if (view.superview != self)
+            [self addSubview:view];
+    }
+    [self setNeedsDisplay:YES];
 }
 
 - (double)originOffset

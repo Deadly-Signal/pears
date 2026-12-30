@@ -13,6 +13,9 @@ int main(void) {
     assert(operation.pageRange.location == 1);
     [operation cancelOperation];
     assert(operation.runOperation == NO);
+    // A pre-run cancellation is consumed by that attempt, not permanently
+    // latched across future attempts.
+    assert(operation.runOperation == NO);
     // A fresh operation is also not a concrete print implementation, and
     // must restore the thread-local current operation after returning.
     NSPrintOperation *freshOperation = [NSPrintOperation printOperationWithView:view];

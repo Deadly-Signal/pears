@@ -55,6 +55,44 @@ static double NSColorClamp(double component)
                                    blue:component alpha:alpha];
 }
 
++ (instancetype)colorWithCalibratedHue:(double)hue saturation:(double)saturation
+                            brightness:(double)brightness alpha:(double)alpha
+{
+    double normalizedHue = isnan(hue) ? 0.0 : fmod(hue, 1.0);
+    if (normalizedHue < 0.0)
+        normalizedHue += 1.0;
+    double normalizedSaturation = NSColorClamp(saturation);
+    double normalizedBrightness = NSColorClamp(brightness);
+    double chroma = normalizedBrightness * normalizedSaturation;
+    double hueSector = normalizedHue * 6.0;
+    double intermediate = chroma * (1.0 - fabs(fmod(hueSector, 2.0) - 1.0));
+    double red = 0.0, green = 0.0, blue = 0.0;
+
+    if (hueSector < 1.0) {
+        red = chroma;
+        green = intermediate;
+    } else if (hueSector < 2.0) {
+        red = intermediate;
+        green = chroma;
+    } else if (hueSector < 3.0) {
+        green = chroma;
+        blue = intermediate;
+    } else if (hueSector < 4.0) {
+        green = intermediate;
+        blue = chroma;
+    } else if (hueSector < 5.0) {
+        red = intermediate;
+        blue = chroma;
+    } else {
+        red = chroma;
+        blue = intermediate;
+    }
+
+    double offset = normalizedBrightness - chroma;
+    return [self colorWithCalibratedRed:red + offset green:green + offset
+                                   blue:blue + offset alpha:alpha];
+}
+
 + (instancetype)blackColor { return [self colorWithCalibratedWhite:0 alpha:1]; }
 + (instancetype)whiteColor { return [self colorWithCalibratedWhite:1 alpha:1]; }
 + (instancetype)grayColor { return [self colorWithCalibratedWhite:0.5 alpha:1]; }

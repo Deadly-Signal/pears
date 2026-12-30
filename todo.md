@@ -1285,3 +1285,18 @@
 - [x] Add NSWorkspace content-type application resolution over LaunchServices
 - [x] Re-check raw encodings, class layouts, exports, imports, host tests, and smoke build
 - [x] Update AppKit source LOC to 34,324
+- [x] Add NSImage named-image registry and representation lifecycle
+- [x] Add NSAlert suppression retention and button return codes
+- [x] Add NSButton mixed state, periodic timing, and key equivalents
+- [x] Add NSPopover delegate lifecycle and behavior constants
+- [x] Add NSPasteboard owner providers and typed getters
+- [x] Add NSWindow autosave, sheet-cycle, responder, and key-view slices
+- [x] Add NSMenu popup highlight, width, and delegate reconciliation
+- [x] Add NSSplitView divider geometry and weighted resizing
+- [x] Add NSTableView heights, selection policy, and grid spacing
+- [x] Add NSPanel style, resignation, floating, and modal-flag slices
+- [x] Add NSOutlineView expansion, lookup, and reload preservation
+- [x] Add NSAccessibility role descriptions and child management
+- [x] Add NSComboBox, NSFontManager, and NSPrintInfo behavior slices
+- [x] Re-check raw encodings, layouts, imports, host tests, and smoke build
+- [x] Update AppKit source LOC to 38,351

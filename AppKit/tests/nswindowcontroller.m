@@ -3,6 +3,11 @@
 #import <AppKit/NSWindowController.h>
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSViewController.h>
+#import <Foundation/NSArray.h>
+
+@interface NSWindowController (TopLevelObjectsTesting)
+@property (nonatomic, retain) NSArray *topLevelObjects;
+@end
 
 @interface NSWindow (NSWindowControllerAutosaveTesting)
 - (BOOL)setFrameAutosaveName:(NSString *)name;
@@ -43,6 +48,44 @@
 
 @interface CloseProbeWindow : NSWindow
 @property unsigned int closeCalls;
+@end
+
+@interface DocumentEditedProbe : NSObject {
+    BOOL _documentEdited;
+    unsigned int _setCalls;
+}
+@property (readonly) BOOL documentEdited;
+@property (readonly) unsigned int setCalls;
+- (void)setDocumentEdited:(BOOL)edited;
+@end
+
+@implementation DocumentEditedProbe
+- (BOOL)documentEdited { return _documentEdited; }
+- (unsigned int)setCalls { return _setCalls; }
+- (void)setDocumentEdited:(BOOL)edited
+{
+    _documentEdited = edited;
+    _setCalls++;
+}
+@end
+
+@interface TitleDocumentProbe : NSObject
+- (NSString *)displayName;
+@end
+
+@implementation TitleDocumentProbe
+- (NSString *)displayName { return @"Report"; }
+@end
+
+@interface TitleWindowControllerProbe : NSWindowController
+- (NSString *)windowTitleForDocumentDisplayName:(NSString *)name;
+@end
+
+@implementation TitleWindowControllerProbe
+- (NSString *)windowTitleForDocumentDisplayName:(NSString *)name
+{
+    return [name stringByAppendingString:@" — Edited"];
+}
 @end
 
 @implementation CloseProbeWindow
@@ -110,6 +153,16 @@ int main(void)
         controller.windowIfLoaded != nil)
         return 4;
 
+    NSObject *topLevelObject = [[NSObject alloc] init];
+    __weak NSObject *weakTopLevelObject = topLevelObject;
+    controller.topLevelObjects = @[topLevelObject];
+    topLevelObject = nil;
+    (void)controller.window;
+    if (weakTopLevelObject == nil ||
+        controller.topLevelObjects.count != 1 ||
+        controller.topLevelObjects.firstObject != weakTopLevelObject)
+        return 20;
+
     NSViewController *content = [[NSViewController alloc] init];
     controller.contentViewController = content;
     NSWindow *window = controller.window;
@@ -170,7 +223,24 @@ int main(void)
     if (lazyAutosaveWindow.autosaveCalls != 0)
         return 13;
     lazyAutosaveController.windowFrameAutosaveName = @"AfterLoad";
-    return lazyAutosaveWindow.autosaveCalls == 1 &&
-        [lazyAutosaveWindow.observedAutosaveName isEqualToString:@"AfterLoad"]
-        ? 0 : 14;
+    if (lazyAutosaveWindow.autosaveCalls != 1 ||
+        ![lazyAutosaveWindow.observedAutosaveName isEqualToString:@"AfterLoad"])
+        return 14;
+
+    DocumentEditedProbe *document = [[DocumentEditedProbe alloc] init];
+    NSWindowController *documentController =
+        [[NSWindowController alloc] initWithWindow:replacement];
+    documentController.document = (NSDocument *)document;
+    [documentController setDocumentEdited:YES];
+    if (!document.documentEdited || document.setCalls != 1)
+        return 17;
+    [documentController setDocumentEdited:YES];
+    if (document.setCalls != 1)
+        return 18;
+
+    TitleWindowControllerProbe *titleController =
+        [[TitleWindowControllerProbe alloc] initWithWindow:replacement];
+    titleController.document = (NSDocument *)[[TitleDocumentProbe alloc] init];
+    [titleController synchronizeWindowTitleWithDocumentName];
+    return [replacement.title isEqualToString:@"Report — Edited"] ? 0 : 19;
 }

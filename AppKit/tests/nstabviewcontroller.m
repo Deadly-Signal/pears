@@ -2,9 +2,16 @@
 // Validate tab item selection and controller view switching without tab chrome.
 #import <AppKit/NSTabViewController.h>
 #import <AppKit/NSTabView.h>
+#import <AppKit/NSToolbar.h>
+
+@interface NSTabViewController (ToolbarFixture)
+- (void)_selectTabFromToolbarItem:(NSToolbarItem *)item;
+@end
 
 int main(void)
 {
+    if ([NSTabViewController defaultTransitionOptions] != 0)
+        return 15;
     NSTabViewController *controller = [[NSTabViewController alloc] init];
     NSViewController *firstChild = [[NSViewController alloc] init];
     NSViewController *secondChild = [[NSViewController alloc] init];
@@ -14,6 +21,7 @@ int main(void)
     [controller insertChildViewController:secondChild atIndex:1];
     if (controller.tabViewItems.count != 2 ||
         controller.selectedTabViewItemIndex != 0 ||
+        controller.selectedChildViewController != firstChild ||
         [controller tabViewItemForViewController:firstChild] !=
             controller.tabViewItems[0])
         return 1;
@@ -30,8 +38,45 @@ int main(void)
         controller.childViewControllers.count != 2 ||
         firstChild.parentViewController != controller)
         return 6;
+    NSTabView *unownedTabView = [[NSTabView alloc] initWithFrame:NSZeroRect];
+    NSTabViewItem *unownedItem = [[NSTabViewItem alloc]
+        initWithIdentifier:@"unowned"];
+    if (![controller tabView:unownedTabView
+        shouldSelectTabViewItem:unownedItem])
+        return 16;
+    [controller tabView:unownedTabView didSelectTabViewItem:unownedItem];
+    [controller tabViewDidChangeNumberOfTabViewItems:unownedTabView];
+    if (controller.selectedTabViewItemIndex != 0 ||
+        controller.tabViewItems.count != 2)
+        return 17;
+    controller.tabViewItems = @[];
+    [controller tabViewDidChangeNumberOfTabViewItems:unownedTabView];
+    if (controller.tabViewItems.count != 0)
+        return 19;
+    [controller insertChildViewController:firstChild atIndex:0];
+    [controller insertChildViewController:secondChild atIndex:1];
+    if (controller.selectedTabViewItemIndex != 0 ||
+        controller.tabViewItems.count != 2)
+        return 20;
+    NSToolbar *toolbar = [[NSToolbar alloc] initWithIdentifier:@"tabs"];
+    NSArray *allowed = [controller toolbarAllowedItemIdentifiers:toolbar];
+    NSArray *defaults = [controller toolbarDefaultItemIdentifiers:toolbar];
+    NSArray *selectable = [controller toolbarSelectableItemIdentifiers:toolbar];
+    if (allowed.count != 2 || defaults.count != 2 || selectable.count != 2 ||
+        ![allowed[0] isEqualToString:defaults[0]])
+        return 12;
+    NSToolbarItem *tabToolbarItem = [controller toolbar:toolbar
+        itemForItemIdentifier:allowed[1] willBeInsertedIntoToolbar:YES];
+    if (tabToolbarItem == nil || ![tabToolbarItem.label isEqualToString:@"Second"])
+        return 13;
+    [controller _selectTabFromToolbarItem:tabToolbarItem];
+    if (controller.selectedTabViewItemIndex != 1)
+        return 14;
     controller.selectedTabViewItemIndex = 1;
-    if (firstView.superview != nil || secondView.superview != controller.view)
+    controller.canPropagateSelectedChildViewControllerTitle = YES;
+    if (firstView.superview != nil || secondView.superview != controller.view ||
+        controller.selectedChildViewController != secondChild ||
+        ![controller.title isEqualToString:@"Second"])
         return 3;
     if (tabView.selectedTabViewItem != controller.tabViewItems[1])
         return 7;
@@ -51,6 +96,11 @@ int main(void)
     if (controller.selectedTabViewItemIndex != 0 ||
         firstView.superview != controller.view || secondView.superview != nil)
         return 8;
+    [controller tabView:tabView didSelectTabViewItem:controller.tabViewItems[1]];
+    [controller tabViewDidChangeNumberOfTabViewItems:tabView];
+    if (controller.selectedTabViewItemIndex != 0 ||
+        controller.tabViewItems.count != 2)
+        return 18;
 
     controller.tabStyle = 3;
     controller.transitionOptions = 5;
@@ -61,6 +111,10 @@ int main(void)
         !controller.canPropagateSelectedChildViewControllerTitle ||
         secondView.superview != controller.view)
         return 4;
+    controller.canPropagateSelectedChildViewControllerTitle = NO;
+    [controller setTitle:@"Container"];
+    if (![controller.title isEqualToString:@"Container"])
+        return 11;
 
     [controller removeChildViewControllerAtIndex:0];
     return controller.tabViewItems.count == 1 &&

@@ -12,6 +12,7 @@
 @protocol NSMenuDelegate <NSObject>
 @optional
 - (void)menuNeedsUpdate:(NSMenu *)menu;
+- (NSInteger)numberOfItemsInMenu:(NSMenu *)menu;
 - (signed char)menu:(NSMenu *)menu updateItem:(NSMenuItem *)item
            atIndex:(NSInteger)index shouldCancel:(signed char)shouldCancel;
 - (signed char)menuHasKeyEquivalent:(NSString *)keyEquivalent
@@ -64,6 +65,9 @@
 @property (nonatomic, weak) id<NSMenuDelegate> delegate;
 @property (nonatomic) signed char autoenablesItems;
 @property (nonatomic, readonly, weak) NSMenuItem *highlightedItem;
+@property (nonatomic) double minimumWidth;
+// Highlights a live, enabled item, or clears the selection with nil. Changing
+// the selection cancels pending and currently open submenu tracking.
 - (void)highlightItem:(NSMenuItem *)item;
 - (NSMenuItem *)itemAtIndex:(NSInteger)index;
 - (NSInteger)indexOfItem:(NSMenuItem *)item;
@@ -91,6 +95,7 @@
 - (BOOL)popUpMenuPositioningItem:(NSMenuItem *)item
                       atLocation:(NSPoint)location
                           inView:(id)view;
+// Closes this popup and any submenu popup opened from its highlighted item.
 - (void)cancelTracking;
 - (BOOL)performKeyEquivalent:(id)event;
 - (void)update;

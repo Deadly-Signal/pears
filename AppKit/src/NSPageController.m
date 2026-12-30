@@ -83,6 +83,9 @@
         identifier = [object description];
 
     if ([(id)_delegate respondsToSelector:
+        @selector(pageController:willSelectObject:)])
+        [_delegate pageController:self willSelectObject:object];
+    if ([(id)_delegate respondsToSelector:
         @selector(pageController:willTransitionToObject:)])
         [(id)_delegate pageController:self willTransitionToObject:object];
 
@@ -110,6 +113,9 @@
     _selectedIndex = index;
     self.selectedViewController = controller;
     self.currentIdentifier = identifier;
+    if ([(id)_delegate respondsToSelector:
+        @selector(pageController:didSelectObject:)])
+        [_delegate pageController:self didSelectObject:object];
     if ([(id)_delegate respondsToSelector:
         @selector(pageController:didTransitionToObject:)])
         [_delegate pageController:self didTransitionToObject:object];

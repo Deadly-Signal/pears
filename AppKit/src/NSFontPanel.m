@@ -7,6 +7,9 @@
 
 static char PearsFontPanelMultipleKey;
 static char PearsFontPanelEnabledKey;
+static char PearsFontPanelTargetKey;
+static char PearsFontPanelActionKey;
+static char PearsFontPanelWorksWhenModalKey;
 static NSFontPanel *PearsSharedFontPanel;
 
 @implementation NSFontPanel
@@ -37,6 +40,52 @@ static NSFontPanel *PearsSharedFontPanel;
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
+- (BOOL)worksWhenModal
+{
+    NSNumber *value = objc_getAssociatedObject(self, &PearsFontPanelWorksWhenModalKey);
+    return value != nil && value.boolValue;
+}
+
+- (void)setWorksWhenModal:(BOOL)value
+{
+    objc_setAssociatedObject(self, &PearsFontPanelWorksWhenModalKey, @(value),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (id)target
+{
+    return objc_getAssociatedObject(self, &PearsFontPanelTargetKey);
+}
+
+- (void)setTarget:(id)target
+{
+    objc_setAssociatedObject(self, &PearsFontPanelTargetKey, target,
+                             OBJC_ASSOCIATION_ASSIGN);
+}
+
+- (SEL)action
+{
+    NSString *name = objc_getAssociatedObject(self, &PearsFontPanelActionKey);
+    return name == nil ? NULL : sel_registerName(name.UTF8String);
+}
+
+- (void)setAction:(SEL)action
+{
+    NSString *name = action == NULL ? nil : @(sel_getName(action));
+    objc_setAssociatedObject(self, &PearsFontPanelActionKey, name,
+                             OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
+
+- (BOOL)sendAction
+{
+    id target = self.target;
+    SEL action = self.action;
+    if (target == nil || action == NULL || ![target respondsToSelector:action])
+        return NO;
+    ((void (*)(id, SEL, id))objc_msgSend)(target, action, self);
+    return YES;
+}
+
 - (NSView *)accessoryView { return _accessoryView; }
 - (void)setAccessoryView:(NSView *)view
 {
@@ -45,10 +94,41 @@ static NSFontPanel *PearsSharedFontPanel;
 
 - (void)setPanelFont:(NSFont *)font isMultiple:(BOOL)isMultiple
 {
+    /*
+     * Tahoe treats a font selection as changed when its family, face, or size
+     * changes, not merely when the object identity changes. For nil or objects
+     * without the NSFont query surface, preserve the safe identity behavior.
+     */
+    BOOL changed = _selection != font || self.isMultiple != isMultiple;
+    if (_selection != nil && font != nil &&
+        [_selection respondsToSelector:sel_registerName("familyName")] &&
+        [(id)font respondsToSelector:sel_registerName("familyName")] &&
+        [_selection respondsToSelector:sel_registerName("fontName")] &&
+        [(id)font respondsToSelector:sel_registerName("fontName")] &&
+        [_selection respondsToSelector:sel_registerName("pointSize")] &&
+        [(id)font respondsToSelector:sel_registerName("pointSize")]) {
+        id oldFamily = ((id (*)(id, SEL))objc_msgSend)(
+            _selection, sel_registerName("familyName"));
+        id newFamily = ((id (*)(id, SEL))objc_msgSend)(
+            font, sel_registerName("familyName"));
+        id oldName = ((id (*)(id, SEL))objc_msgSend)(
+            _selection, sel_registerName("fontName"));
+        id newName = ((id (*)(id, SEL))objc_msgSend)(
+            font, sel_registerName("fontName"));
+        CGFloat oldSize = ((CGFloat (*)(id, SEL))objc_msgSend)(
+            _selection, sel_registerName("pointSize"));
+        CGFloat newSize = ((CGFloat (*)(id, SEL))objc_msgSend)(
+            font, sel_registerName("pointSize"));
+        changed = self.isMultiple != isMultiple ||
+                  !((oldFamily == newFamily || [oldFamily isEqual:newFamily]) &&
+                    (oldName == newName || [oldName isEqual:newName]) &&
+                    oldSize == newSize);
+    }
     _selection = font;
     objc_setAssociatedObject(self, &PearsFontPanelMultipleKey, @(isMultiple),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    // TODO: Reflect font attributes in the panel controls and notify the target.
+    if (changed)
+        [self sendAction];
 }
 
 - (NSFont *)panelFont

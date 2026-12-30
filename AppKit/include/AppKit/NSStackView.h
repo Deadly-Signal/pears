@@ -86,6 +86,11 @@ enum {
          inGravity:(NSStackViewGravity)gravity;
 - (NSArray<NSView *> *)viewsInGravity:(NSStackViewGravity)gravity;
 - (void)setViews:(NSArray<NSView *> *)views inGravity:(NSStackViewGravity)gravity;
+- (void)setCustomSpacing:(double)spacing afterView:(NSView *)view;
+- (double)customSpacingAfterView:(NSView *)view;
+- (double)effectiveSpacingAfterView:(NSView *)view;
+- (float)visibilityPriorityForView:(NSView *)view;
+- (void)setVisibilityPriority:(float)priority forView:(NSView *)view;
 - (void)removeArrangedSubview:(NSView *)subview;
 - (void)removeView:(NSView *)view;
 - (float)huggingPriorityForOrientation:(NSUserInterfaceLayoutOrientation)orientation;

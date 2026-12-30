@@ -65,5 +65,8 @@ int main(void)
     view.groupName = @"test-group";
     if (view.invalidationCount != 10)
         return 8;
+    view.material = (NSVisualEffectMaterial)999;
+    if (view.material != (NSVisualEffectMaterial)999 || view.invalidationCount != 11)
+        return 10;
     return view.allowsVibrancy && view.interiorBackgroundStyle == 0 ? 0 : 9;
 }

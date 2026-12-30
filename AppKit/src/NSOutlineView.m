@@ -3,6 +3,7 @@
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSMutableSet.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSArray.h>
 #import <objc/runtime.h>
 
 @implementation NSOutlineView
@@ -60,19 +61,97 @@
 - (long long)numberOfRows { return _numberOfRows; }
 - (void)reloadData
 {
+    NSArray *previouslyExpanded = [_expandSet allObjects];
     [super reloadData];
     _numberOfRows = super.numberOfRows;
+
+    /*
+     * A reload invalidates row entries, not the user's expansion preference.
+     * Reconcile that preference against the new data-source tree so removed
+     * items do not remain retained as stale expanded state.
+     */
+    NSMutableSet *existingItems = [[NSMutableSet alloc] init];
+    NSMutableArray *pending = [[NSMutableArray alloc] init];
+    long long rootCount = [self numberOfChildrenOfItem:nil];
+    for (long long index = 0; index < rootCount; ++index) {
+        id child = [self child:index ofItem:nil];
+        if (child != nil)
+            [pending addObject:child];
+    }
+    while (pending.count != 0) {
+        id item = pending.lastObject;
+        [pending removeLastObject];
+        if ([existingItems containsObject:item])
+            continue;
+        [existingItems addObject:item];
+        long long childCount = [self numberOfChildrenOfItem:item];
+        for (long long index = 0; index < childCount; ++index) {
+            id child = [self child:index ofItem:item];
+            if (child != nil && ![existingItems containsObject:child])
+                [pending addObject:child];
+        }
+    }
+    [_expandSet removeAllObjects];
+    for (id item in previouslyExpanded) {
+        if ([existingItems containsObject:item] && [self isExpandable:item])
+            [_expandSet addObject:item];
+    }
 }
 - (long long)rowForItem:(id)item
 {
-    (void)item;
-    // TODO: Resolve row entries from a live outline data source.
+    if (item == nil)
+        return -1;
+    long long row = 0;
+    NSMutableArray *pending = [[NSMutableArray alloc] init];
+    long long roots = [self numberOfChildrenOfItem:nil];
+    for (long long index = roots; index > 0; --index) {
+        id child = [self child:index - 1 ofItem:nil];
+        if (child != nil)
+            [pending addObject:child];
+    }
+    while (pending.count != 0) {
+        id candidate = pending.firstObject;
+        [pending removeObjectAtIndex:0];
+        if ([candidate isEqual:item])
+            return row;
+        ++row;
+        if ([self isItemExpanded:candidate]) {
+            long long count = [self numberOfChildrenOfItem:candidate];
+            for (long long index = count; index > 0; --index) {
+                id child = [self child:index - 1 ofItem:candidate];
+                if (child != nil)
+                    [pending insertObject:child atIndex:0];
+            }
+        }
+    }
     return -1;
 }
 - (id)itemAtRow:(long long)row
 {
-    (void)row;
-    // TODO: Resolve the item from Tahoe-compatible row-entry storage.
+    if (row < 0)
+        return nil;
+    long long current = 0;
+    NSMutableArray *pending = [[NSMutableArray alloc] init];
+    long long roots = [self numberOfChildrenOfItem:nil];
+    for (long long index = roots; index > 0; --index) {
+        id child = [self child:index - 1 ofItem:nil];
+        if (child != nil)
+            [pending addObject:child];
+    }
+    while (pending.count != 0) {
+        id candidate = pending.firstObject;
+        [pending removeObjectAtIndex:0];
+        if (current++ == row)
+            return candidate;
+        if ([self isItemExpanded:candidate]) {
+            long long count = [self numberOfChildrenOfItem:candidate];
+            for (long long index = count; index > 0; --index) {
+                id child = [self child:index - 1 ofItem:candidate];
+                if (child != nil)
+                    [pending insertObject:child atIndex:0];
+            }
+        }
+    }
     return nil;
 }
 - (BOOL)isItemExpanded:(id)item
@@ -112,19 +191,61 @@
 - (void)collapseItem:(id)item { [self collapseItem:item collapseChildren:NO]; }
 - (void)expandItem:(id)item expandChildren:(BOOL)expandChildren
 {
-    (void)expandChildren;
     if (item == nil)
+        return;
+    SEL shouldExpand = @selector(outlineView:shouldExpandItem:);
+    id delegate = self.delegate;
+    if (delegate != nil && [delegate respondsToSelector:shouldExpand] &&
+        !((BOOL (*)(id, SEL, id, id))[delegate methodForSelector:shouldExpand])
+            (delegate, shouldExpand, self, item))
         return;
     if (_expandSet == nil)
         _expandSet = [[NSMutableSet alloc] init];
     [_expandSet addObject:item];
+    if (expandChildren) {
+        long long count = [self numberOfChildrenOfItem:item];
+        for (long long index = 0; index < count; ++index)
+            [self expandItem:[self child:index ofItem:item] expandChildren:YES];
+    }
 }
 - (void)collapseItem:(id)item collapseChildren:(BOOL)collapseChildren
 {
-    (void)collapseChildren;
     if (item == nil)
         return;
+    SEL shouldCollapse = @selector(outlineView:shouldCollapseItem:);
+    id delegate = self.delegate;
+    if (delegate != nil && [delegate respondsToSelector:shouldCollapse] &&
+        !((BOOL (*)(id, SEL, id, id))[delegate methodForSelector:shouldCollapse])
+            (delegate, shouldCollapse, self, item))
+        return;
+    if (collapseChildren) {
+        long long count = [self numberOfChildrenOfItem:item];
+        for (long long index = 0; index < count; ++index)
+            [self collapseItem:[self child:index ofItem:item] collapseChildren:YES];
+    }
     [_expandSet removeObject:item];
+}
+- (long long)levelForItem:(id)item
+{
+    if (item == nil)
+        return -1;
+    id source = self.dataSource;
+    SEL parentSelector = @selector(outlineView:parentForItem:);
+    if (source == nil || ![source respondsToSelector:parentSelector])
+        return -1;
+    long long level = 0;
+    id parent = item;
+    while (parent != nil && level < 4096) {
+        parent = ((id (*)(id, SEL, id, id))[source methodForSelector:parentSelector])
+            (source, parentSelector, self, parent);
+        if (parent != nil)
+            ++level;
+    }
+    return parent == nil ? level : -1;
+}
+- (long long)levelForRow:(long long)row
+{
+    return [self levelForItem:[self itemAtRow:row]];
 }
 
 @end

@@ -4,7 +4,16 @@
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSViewController.h>
 
-enum { NSPopoverShownFlag = 1u << 4, NSPopoverAnimatesFlag = 1u << 0 };
+@interface NSView (NSPopoverAppearanceForwarding)
+- (void)setAppearance:(NSAppearance *)appearance;
+@end
+
+enum {
+    NSPopoverAnimatesFlag = 1u << 0,
+    NSPopoverShownFlag = 1u << 4,
+    NSPopoverClosingFlag = 1u << 6,
+    NSPopoverDetachedFlag = 1u << 10
+};
 
 @implementation NSPopover
 
@@ -33,10 +42,27 @@ enum { NSPopoverShownFlag = 1u << 4, NSPopoverAnimatesFlag = 1u << 0 };
     _contentViewController = controller;
     if (controller != nil && controller.viewIfLoaded != nil) {
         _contentSize = controller.view.frame.size;
+        if (_appearance != nil)
+            [controller.view setAppearance:_appearance];
     }
 }
 - (NSPopoverBehavior)behavior { return (NSPopoverBehavior)_behavior; }
-- (void)setBehavior:(NSPopoverBehavior)value { _behavior = (long long)value; }
+- (void)setBehavior:(NSPopoverBehavior)value
+{
+    if (value > NSPopoverBehaviorSemitransient || _behavior == (long long)value)
+        return;
+    _behavior = (long long)value;
+}
+- (NSAppearance *)appearance { return _appearance; }
+- (void)setAppearance:(NSAppearance *)appearance
+{
+    if (_appearance == appearance)
+        return;
+    _appearance = appearance;
+    NSView *contentView = _contentViewController.viewIfLoaded;
+    if (contentView != nil)
+        [contentView setAppearance:appearance];
+}
 - (BOOL)animates { return (_flags & NSPopoverAnimatesFlag) != 0; }
 - (void)setAnimates:(BOOL)value
 {
@@ -56,24 +82,51 @@ enum { NSPopoverShownFlag = 1u << 4, NSPopoverAnimatesFlag = 1u << 0 };
 - (NSPopoverAnchorEdge)anchorEdge { return _preferredEdge; }
 - (void)setAnchorEdge:(NSPopoverAnchorEdge)value { _preferredEdge = value; }
 - (BOOL)isShown { return (_flags & NSPopoverShownFlag) != 0; }
+- (BOOL)isDetached { return (_flags & NSPopoverDetachedFlag) != 0; }
 
 - (void)showRelativeToRect:(NSRect)rect
                     ofView:(NSView *)view
              preferredEdge:(NSPopoverAnchorEdge)edge
 {
+    if (view == nil || self.isShown || (_flags & NSPopoverClosingFlag) != 0)
+        return;
+
     _positioningRect = rect;
     _positioningView = view;
     _positioningWindow = view.window;
     _preferredEdge = edge;
+    // Keep appearance consistent before the delegate observes presentation.
+    NSView *contentView = _contentViewController.viewIfLoaded;
+    if (_appearance != nil && contentView != nil)
+        [contentView setAppearance:_appearance];
     if (_contentSize.width <= 0.0 || _contentSize.height <= 0.0)
         _contentSize = NSMakeSize(300.0, 200.0);
+    id<NSPopoverDelegate> delegate = _delegate;
+    if ([delegate respondsToSelector:@selector(popoverWillShow:)])
+        [delegate popoverWillShow:self];
     _flags |= NSPopoverShownFlag;
+    if ([delegate respondsToSelector:@selector(popoverDidShow:)])
+        [delegate popoverDidShow:self];
     // TODO: Create/position the transient popover window and animate presentation.
 }
 
 - (void)close
 {
-    _flags &= ~NSPopoverShownFlag;
-    // TODO: Dismiss a presented window and run delegate/close callbacks.
+    if (!self.isShown || (_flags & NSPopoverClosingFlag) != 0)
+        return;
+
+    id<NSPopoverDelegate> delegate = _delegate;
+    if ([delegate respondsToSelector:@selector(popoverShouldClose:)] &&
+        ![delegate popoverShouldClose:self])
+        return;
+
+    _flags |= NSPopoverClosingFlag;
+    if ([delegate respondsToSelector:@selector(popoverWillClose:)])
+        [delegate popoverWillClose:self];
+    _flags &= ~(NSPopoverShownFlag | NSPopoverDetachedFlag);
+    if ([delegate respondsToSelector:@selector(popoverDidClose:)])
+        [delegate popoverDidClose:self];
+    _flags &= ~NSPopoverClosingFlag;
+    // TODO: Dismiss the transient popover window when presentation is implemented.
 }
 @end

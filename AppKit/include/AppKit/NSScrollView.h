@@ -170,8 +170,11 @@ FOUNDATION_EXPORT NSString * const NSScrollViewDidEndLiveScrollNotification;
 - (BOOL)drawsBackground;
 - (void)setDrawsBackground:(BOOL)drawsBackground;
 - (NSRect)documentVisibleRect;
+- (NSEdgeInsets)contentInsets;
+- (void)setContentInsets:(NSEdgeInsets)insets;
 - (void)tile;
 - (void)flashScrollers;
 - (void)scrollClipView:(NSClipView *)clipView toPoint:(NSPoint)point;
+- (void)reflectScrolledClipView:(NSClipView *)clipView;
 - (void)scrollWheel:(NSEvent *)event;
 @end

@@ -59,6 +59,11 @@ static char PearsWindowControllerContentViewControllerKey;
 - (NSWindow *)windowIfLoaded { return _window; }
 - (BOOL)isWindowLoaded { return _window != nil; }
 - (NSString *)windowNibName { return _windowNibName; }
+- (NSArray *)topLevelObjects { return _topLevelObjects; }
+- (void)setTopLevelObjects:(NSArray *)objects
+{
+    _topLevelObjects = objects;
+}
 - (NSString *)windowNibPath
 {
     return _wcFlags.nibNameIsPath ? _windowNibName : nil;
@@ -107,6 +112,8 @@ static char PearsWindowControllerContentViewControllerKey;
         return;
     }
     _window = loadedWindow;
+    if (_topLevelObjects == nil)
+        _topLevelObjects = @[loadedWindow];
     if (self.contentViewController != nil)
         _window.contentView = self.contentViewController.view;
     _wcFlags.nibIsLoaded = 1;
@@ -157,5 +164,48 @@ static char PearsWindowControllerContentViewControllerKey;
 - (void)setShouldCloseDocument:(BOOL)value { _wcFlags.shouldCloseDocument = value; }
 - (NSDocument *)document { return _document; }
 - (void)setDocument:(NSDocument *)document { _document = document; }
+
+- (void)setDocumentEdited:(BOOL)edited
+{
+    NSWindow *window = _window;
+    if (window == nil || _document == nil)
+        return;
+
+    SEL editedSelector = sel_registerName("isDocumentEdited");
+    SEL setEditedSelector = sel_registerName("setDocumentEdited:");
+    id document = _document;
+    if ([document respondsToSelector:editedSelector]) {
+        BOOL currentValue =
+            ((BOOL (*)(id, SEL))objc_msgSend)(document, editedSelector);
+        if (currentValue == edited)
+            return;
+    }
+    if ([document respondsToSelector:setEditedSelector])
+        ((void (*)(id, SEL, BOOL))objc_msgSend)(document, setEditedSelector,
+                                                 edited);
+}
+
+- (void)synchronizeWindowTitleWithDocumentName
+{
+    id document = _document;
+    NSWindow *window = _window;
+    if (document == nil || window == nil)
+        return;
+
+    SEL displayNameSelector = sel_registerName("displayName");
+    SEL titleForNameSelector =
+        sel_registerName("windowTitleForDocumentDisplayName:");
+    SEL setTitleSelector = sel_registerName("setTitle:");
+    if (![document respondsToSelector:displayNameSelector] ||
+        ![self respondsToSelector:titleForNameSelector])
+        return;
+
+    id displayName =
+        ((id (*)(id, SEL))objc_msgSend)(document, displayNameSelector);
+    id title = ((id (*)(id, SEL, id))objc_msgSend)(self, titleForNameSelector,
+                                                    displayName);
+    if ([window respondsToSelector:setTitleSelector])
+        ((void (*)(id, SEL, id))objc_msgSend)(window, setTitleSelector, title);
+}
 
 @end

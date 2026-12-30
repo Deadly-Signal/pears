@@ -27,10 +27,22 @@ int main(void)
         component.animationKeyFrameBlock != nil)
         return 3;
 
+    NSString *description = component.description;
+    if ([description rangeOfString:@"preview"].location == NSNotFound ||
+        [description rangeOfString:NSStringFromRect(frame)].location ==
+            NSNotFound)
+        return 4;
+
+    component.contents = nil;
+    component.frame = NSZeroRect;
+    if (component.contents != nil || component.image != nil ||
+        !NSEqualRects(component.frame, NSZeroRect))
+        return 5;
+
     NSDraggingImageComponent *factoryComponent =
         [NSDraggingImageComponent draggingImageComponentWithKey:@"factory"];
     if (factoryComponent == nil ||
         ![factoryComponent.key isEqualToString:@"factory"])
-        return 4;
+        return 6;
     return 0;
 }

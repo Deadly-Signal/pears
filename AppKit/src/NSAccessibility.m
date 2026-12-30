@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSAccessibility.h>
+#import <Foundation/NSDictionary.h>
+#import <dispatch/dispatch.h>
 
 // Keep the role values equal to their public AppKit identifier strings.
 NSAccessibilityRole const NSAccessibilityGroupRole =
@@ -10,3 +12,133 @@ NSAccessibilityRole const NSAccessibilityButtonRole =
     @"NSAccessibilityButtonRole";
 NSAccessibilityRole const NSAccessibilityToolbarRole =
     @"NSAccessibilityToolbarRole";
+
+NSAccessibilityRole const NSAccessibilityApplicationRole =
+    @"NSAccessibilityApplicationRole";
+NSAccessibilityRole const NSAccessibilityWindowRole =
+    @"NSAccessibilityWindowRole";
+NSAccessibilityRole const NSAccessibilitySheetRole =
+    @"NSAccessibilitySheetRole";
+NSAccessibilityRole const NSAccessibilityDialogRole =
+    @"NSAccessibilityDialogRole";
+NSAccessibilityRole const NSAccessibilityTextFieldRole =
+    @"NSAccessibilityTextFieldRole";
+NSAccessibilityRole const NSAccessibilityTextAreaRole =
+    @"NSAccessibilityTextAreaRole";
+NSAccessibilityRole const NSAccessibilityStaticTextRole =
+    @"NSAccessibilityStaticTextRole";
+NSAccessibilityRole const NSAccessibilityCheckBoxRole =
+    @"NSAccessibilityCheckBoxRole";
+NSAccessibilityRole const NSAccessibilityRadioButtonRole =
+    @"NSAccessibilityRadioButtonRole";
+NSAccessibilityRole const NSAccessibilityPopUpButtonRole =
+    @"NSAccessibilityPopUpButtonRole";
+NSAccessibilityRole const NSAccessibilityMenuButtonRole =
+    @"NSAccessibilityMenuButtonRole";
+NSAccessibilityRole const NSAccessibilityMenuRole =
+    @"NSAccessibilityMenuRole";
+NSAccessibilityRole const NSAccessibilityMenuItemRole =
+    @"NSAccessibilityMenuItemRole";
+NSAccessibilityRole const NSAccessibilityTableRole =
+    @"NSAccessibilityTableRole";
+NSAccessibilityRole const NSAccessibilityRowRole =
+    @"NSAccessibilityRowRole";
+NSAccessibilityRole const NSAccessibilityColumnRole =
+    @"NSAccessibilityColumnRole";
+NSAccessibilityRole const NSAccessibilityCellRole =
+    @"NSAccessibilityCellRole";
+NSAccessibilityRole const NSAccessibilityListRole =
+    @"NSAccessibilityListRole";
+NSAccessibilityRole const NSAccessibilityOutlineRole =
+    @"NSAccessibilityOutlineRole";
+NSAccessibilityRole const NSAccessibilitySliderRole =
+    @"NSAccessibilitySliderRole";
+NSAccessibilityRole const NSAccessibilityValueIndicatorRole =
+    @"NSAccessibilityValueIndicatorRole";
+NSAccessibilityRole const NSAccessibilityProgressIndicatorRole =
+    @"NSAccessibilityProgressIndicatorRole";
+NSAccessibilityRole const NSAccessibilityScrollAreaRole =
+    @"NSAccessibilityScrollAreaRole";
+NSAccessibilityRole const NSAccessibilityScrollBarRole =
+    @"NSAccessibilityScrollBarRole";
+NSAccessibilityRole const NSAccessibilityTabGroupRole =
+    @"NSAccessibilityTabGroupRole";
+NSAccessibilityRole const NSAccessibilityTabRole =
+    @"NSAccessibilityTabRole";
+NSAccessibilityRole const NSAccessibilityLinkRole =
+    @"NSAccessibilityLinkRole";
+NSAccessibilityRole const NSAccessibilityDisclosureTriangleRole =
+    @"NSAccessibilityDisclosureTriangleRole";
+NSAccessibilityRole const NSAccessibilityStepperRole =
+    @"NSAccessibilityStepperRole";
+
+NSString *NSAccessibilityRoleDescription(NSAccessibilityRole role,
+                                        NSString *subrole)
+{
+    static NSDictionary<NSString *, NSString *> *roleDescriptions;
+    static NSDictionary<NSString *, NSString *> *subroleDescriptions;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        roleDescriptions = @{
+            @"NSAccessibilityApplicationRole": @"application",
+            @"NSAccessibilityWindowRole": @"window",
+            @"NSAccessibilitySheetRole": @"sheet",
+            @"NSAccessibilityDialogRole": @"dialog",
+            @"NSAccessibilityGroupRole": @"group",
+            @"NSAccessibilityImageRole": @"image",
+            @"NSAccessibilityButtonRole": @"button",
+            @"NSAccessibilityToolbarRole": @"toolbar",
+            @"NSAccessibilityTextFieldRole": @"text field",
+            @"NSAccessibilityTextAreaRole": @"text entry area",
+            @"NSAccessibilityStaticTextRole": @"text",
+            @"NSAccessibilityCheckBoxRole": @"checkbox",
+            @"NSAccessibilityRadioButtonRole": @"radio button",
+            @"NSAccessibilityPopUpButtonRole": @"pop-up button",
+            @"NSAccessibilityMenuButtonRole": @"menu button",
+            @"NSAccessibilityMenuRole": @"menu",
+            @"NSAccessibilityMenuItemRole": @"menu item",
+            @"NSAccessibilityTableRole": @"table",
+            @"NSAccessibilityRowRole": @"row",
+            @"NSAccessibilityColumnRole": @"column",
+            @"NSAccessibilityCellRole": @"cell",
+            @"NSAccessibilityListRole": @"list",
+            @"NSAccessibilityOutlineRole": @"outline",
+            @"NSAccessibilitySliderRole": @"slider",
+            @"NSAccessibilityValueIndicatorRole": @"value indicator",
+            @"NSAccessibilityProgressIndicatorRole": @"progress indicator",
+            @"NSAccessibilityScrollAreaRole": @"scroll area",
+            @"NSAccessibilityScrollBarRole": @"scroll bar",
+            @"NSAccessibilityTabGroupRole": @"tab group",
+            @"NSAccessibilityTabRole": @"tab",
+            @"NSAccessibilityLinkRole": @"link",
+            @"NSAccessibilityDisclosureTriangleRole": @"disclosure triangle",
+            @"NSAccessibilityStepperRole": @"stepper",
+        };
+        subroleDescriptions = @{
+            @"NSAccessibilityCloseButtonSubrole": @"close button",
+            @"NSAccessibilityMinimizeButtonSubrole": @"minimize button",
+            @"NSAccessibilityZoomButtonSubrole": @"zoom button",
+            @"NSAccessibilityToolbarButtonSubrole": @"toolbar button",
+            @"NSAccessibilityFullScreenButtonSubrole": @"full screen button",
+            @"NSAccessibilitySecureTextFieldSubrole": @"secure text field",
+            @"NSAccessibilityStandardWindowButtonSubrole": @"window button",
+            @"NSAccessibilityHelpTagSubrole": @"help tag",
+            @"NSAccessibilityRowHeaderSubrole": @"row header",
+            @"NSAccessibilitySortButtonSubrole": @"sort button",
+        };
+    });
+
+    if (subrole.length != 0) {
+        NSString *description = subroleDescriptions[subrole];
+        if (description != nil) {
+            return description;
+        }
+    }
+    if (role.length != 0) {
+        NSString *description = roleDescriptions[role];
+        if (description != nil) {
+            return description;
+        }
+    }
+    return role ?: @"";
+}

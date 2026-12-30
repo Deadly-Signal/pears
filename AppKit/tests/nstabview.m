@@ -9,6 +9,7 @@
 @property (nonatomic) long long didSelectCalls;
 @property (nonatomic, strong) NSTabViewItem *lastWillSelect;
 @property (nonatomic, strong) NSTabViewItem *lastDidSelect;
+@property (nonatomic, strong) NSTabViewItem *nestedSelection;
 @end
 
 @implementation TabViewFixtureDelegate
@@ -23,6 +24,11 @@
     (void)tabView;
     self.willSelectCalls++;
     self.lastWillSelect = item;
+    if (self.nestedSelection != nil) {
+        NSTabViewItem *nested = self.nestedSelection;
+        self.nestedSelection = nil;
+        [tabView selectTabViewItem:nested];
+    }
 }
 - (void)tabView:(NSTabView *)tabView didSelectTabViewItem:(NSTabViewItem *)item
 {
@@ -44,6 +50,9 @@ int main(void)
     tabs.delegate = delegate;
     NSTabViewItem *one = [[NSTabViewItem alloc] initWithIdentifier:@"one"];
     NSTabViewItem *two = [[NSTabViewItem alloc] initWithIdentifier:@"two"];
+    [one _setTabState:0x123456789abcdef0ULL];
+    if (one.tabState != 0x123456789abcdef0ULL)
+        return 11;
     NSView *oneView = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 100, 100)];
     NSView *twoView = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 100, 100)];
     one.view = oneView;
@@ -64,6 +73,17 @@ int main(void)
     [tabs selectNextTabViewItem:nil];
     if (tabs.selectedTabViewItem != one || oneView.superview != tabs)
         return 3;
+    NSTabViewItem *reentrantTarget = [[NSTabViewItem alloc] initWithIdentifier:@"reentrant"];
+    [tabs addTabViewItem:reentrantTarget];
+    delegate.nestedSelection = one;
+    [tabs selectTabViewItem:two];
+    if (tabs.selectedTabViewItem != one)
+        return 9;
+    [tabs removeTabViewItem:reentrantTarget];
+    tabs.controlSize = 2;
+    tabs.controlTint = 4;
+    if (tabs.controlSize != 2 || tabs.controlTint != 4)
+        return 10;
     NSView *replacementView = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 40, 40)];
     one.view = replacementView;
     if (oneView.superview != nil || replacementView.superview != tabs)

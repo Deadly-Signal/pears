@@ -10,6 +10,10 @@
                                    blue:(double)blue
                                   alpha:(double)alpha;
 + (instancetype)colorWithCalibratedWhite:(double)white alpha:(double)alpha;
++ (instancetype)colorWithCalibratedHue:(double)hue
+                            saturation:(double)saturation
+                            brightness:(double)brightness
+                                 alpha:(double)alpha;
 + (instancetype)blackColor;
 + (instancetype)whiteColor;
 + (instancetype)grayColor;

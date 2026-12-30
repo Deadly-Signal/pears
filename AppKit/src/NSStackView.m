@@ -14,6 +14,8 @@ static char PearsStackGravityMapKey;
 static char PearsStackHiddenObservationContext;
 static char PearsStackDetachedViewsKey;
 static char PearsStackChangingAttachmentKey;
+static char PearsStackCustomSpacingMapKey;
+static char PearsStackVisibilityPriorityMapKey;
 
 static double PearsStackFiniteNonnegative(double value)
 {
@@ -39,6 +41,30 @@ static NSStackViewGravity PearsStackGravityForView(NSStackView *stack,
                                                   value.longLongValue;
     return gravity >= NSStackViewGravityTop && gravity <= NSStackViewGravityBottom ?
         gravity : NSStackViewGravityCenter;
+}
+
+static NSMapTable *PearsStackCustomSpacingMap(NSStackView *stack, BOOL create)
+{
+    NSMapTable *map = objc_getAssociatedObject(stack, &PearsStackCustomSpacingMapKey);
+    if (map == nil && create) {
+        map = [NSMapTable strongToStrongObjectsMapTable];
+        objc_setAssociatedObject(stack, &PearsStackCustomSpacingMapKey, map,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return map;
+}
+
+static NSMapTable *PearsStackVisibilityPriorityMap(NSStackView *stack,
+                                                    BOOL create)
+{
+    NSMapTable *map = objc_getAssociatedObject(stack,
+                                                &PearsStackVisibilityPriorityMapKey);
+    if (map == nil && create) {
+        map = [NSMapTable strongToStrongObjectsMapTable];
+        objc_setAssociatedObject(stack, &PearsStackVisibilityPriorityMapKey, map,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return map;
 }
 
 @interface NSStackView ()
@@ -111,6 +137,46 @@ static NSStackViewGravity PearsStackGravityForView(NSStackView *stack,
 - (void)setSpacing:(double)value
 {
     _spacing = isfinite(value) ? value : 0.0;
+    [self pearsLayoutArrangedSubviews];
+}
+- (void)setCustomSpacing:(double)value afterView:(NSView *)view
+{
+    if (view == nil || [_private indexOfObjectIdenticalTo:view] == NSNotFound)
+        return;
+    NSMapTable *map = PearsStackCustomSpacingMap(self, YES);
+    // A negative (or non-finite) value clears the override and restores the
+    // stack-wide spacing. Store only explicit finite, nonnegative distances.
+    if (isfinite(value) && value >= 0.0)
+        [map setObject:@(value) forKey:view];
+    else
+        [map removeObjectForKey:view];
+    [self pearsLayoutArrangedSubviews];
+}
+- (double)customSpacingAfterView:(NSView *)view
+{
+    NSNumber *value = [PearsStackCustomSpacingMap(self, NO) objectForKey:view];
+    return value == nil ? -1.0 : value.doubleValue;
+}
+- (double)effectiveSpacingAfterView:(NSView *)view
+{
+    double custom = [self customSpacingAfterView:view];
+    return custom < 0.0 ? self.spacing : custom;
+}
+- (float)visibilityPriorityForView:(NSView *)view
+{
+    if (view == nil || [_private indexOfObjectIdenticalTo:view] == NSNotFound)
+        return 0.0f;
+    NSNumber *priority = [PearsStackVisibilityPriorityMap(self, NO)
+        objectForKey:view];
+    return priority == nil ? 500.0f : priority.floatValue;
+}
+- (void)setVisibilityPriority:(float)priority forView:(NSView *)view
+{
+    if (view == nil || [_private indexOfObjectIdenticalTo:view] == NSNotFound ||
+        !isfinite(priority))
+        return;
+    [PearsStackVisibilityPriorityMap(self, YES) setObject:@(priority)
+                                                     forKey:view];
     [self pearsLayoutArrangedSubviews];
 }
 - (signed char)isBaselineRelativeArrangement
@@ -306,6 +372,8 @@ static NSStackViewGravity PearsStackGravityForView(NSStackView *stack,
                         context:&PearsStackHiddenObservationContext];
         [_private removeObjectAtIndex:index];
         [PearsStackGravityMap(self, NO) removeObjectForKey:subview];
+        [PearsStackCustomSpacingMap(self, NO) removeObjectForKey:subview];
+        [PearsStackVisibilityPriorityMap(self, NO) removeObjectForKey:subview];
         [objc_getAssociatedObject(self, &PearsStackDetachedViewsKey)
             removeObject:subview];
         // AppKit's removeArrangedSubview: intentionally leaves the view in the
@@ -425,7 +493,6 @@ static NSStackViewGravity PearsStackGravityForView(NSStackView *stack,
     double right = PearsStackFiniteNonnegative(insets.right);
     double top = PearsStackFiniteNonnegative(insets.top);
     double bottom = PearsStackFiniteNonnegative(insets.bottom);
-    double spacing = isfinite(self.spacing) ? self.spacing : 0.0;
     double availableLength = self.orientation == NSUserInterfaceLayoutOrientationHorizontal ?
         fmax(0.0, bounds.size.width - left - right) :
         fmax(0.0, bounds.size.height - top - bottom);
@@ -437,13 +504,16 @@ static NSStackViewGravity PearsStackGravityForView(NSStackView *stack,
 
     double *lengths = calloc(count, sizeof(*lengths));
     double *crossLengths = calloc(count, sizeof(*crossLengths));
-    if (lengths == NULL || crossLengths == NULL) {
+    double *gapsByView = calloc(count, sizeof(*gapsByView));
+    if (lengths == NULL || crossLengths == NULL || gapsByView == NULL) {
         free(lengths);
         free(crossLengths);
+        free(gapsByView);
         return;
     }
 
     double naturalTotal = 0.0;
+    double naturalGaps = 0.0;
     for (NSUInteger index = 0; index < count; index++) {
         NSView *view = activeViews[index];
         NSSize size = view.frame.size;
@@ -454,17 +524,19 @@ static NSStackViewGravity PearsStackGravityForView(NSStackView *stack,
         lengths[index] = PearsStackFiniteNonnegative(mainSize);
         crossLengths[index] = fmin(PearsStackFiniteNonnegative(crossSize), crossLength);
         naturalTotal += lengths[index];
+        gapsByView[index] = index + 1 < count ?
+            PearsStackFiniteNonnegative([self effectiveSpacingAfterView:view]) : 0.0;
+        naturalGaps += gapsByView[index];
     }
 
     NSStackViewDistribution distribution = self.distribution;
-    double actualSpacing = spacing;
     double gaps = (double)(count > 0 ? count - 1 : 0);
     if (distribution == NSStackViewDistributionFillEqually) {
-        double equalLength = fmax(0.0, availableLength - spacing * gaps) / (double)count;
+        double equalLength = fmax(0.0, availableLength - naturalGaps) / (double)count;
         for (NSUInteger index = 0; index < count; index++)
             lengths[index] = equalLength;
     } else if (distribution == NSStackViewDistributionFillProportionally) {
-        double contentLength = fmax(0.0, availableLength - spacing * gaps);
+        double contentLength = fmax(0.0, availableLength - naturalGaps);
         if (naturalTotal > 0.0) {
             double scale = contentLength / naturalTotal;
             for (NSUInteger index = 0; index < count; index++)
@@ -475,18 +547,20 @@ static NSStackViewGravity PearsStackGravityForView(NSStackView *stack,
                 lengths[index] = equalLength;
         }
     } else if (distribution == NSStackViewDistributionFill) {
-        double contentLength = fmax(0.0, availableLength - spacing * gaps);
+        double contentLength = fmax(0.0, availableLength - naturalGaps);
         double extra = (contentLength - naturalTotal) / (double)count;
         for (NSUInteger index = 0; index < count; index++)
             lengths[index] = fmax(0.0, lengths[index] + extra);
     } else if (distribution == NSStackViewDistributionEqualSpacing && count > 1) {
-        actualSpacing = fmax(spacing, (availableLength - naturalTotal) / gaps);
+        double equalGap = fmax(0.0, (availableLength - naturalTotal) / gaps);
+        for (NSUInteger index = 0; index + 1 < count; index++)
+            gapsByView[index] = fmax(gapsByView[index], equalGap);
     }
 
     double laidOutTotal = 0.0;
     for (NSUInteger index = 0; index < count; index++)
-        laidOutTotal += lengths[index];
-    double usedLength = laidOutTotal + actualSpacing * gaps;
+        laidOutTotal += lengths[index] + gapsByView[index];
+    double usedLength = laidOutTotal;
     double extraLength = fmax(0.0, availableLength - usedLength);
     BOOL equalCentering = distribution == NSStackViewDistributionEqualCentering && count > 1;
     double centerStep = equalCentering ?
@@ -544,7 +618,7 @@ static NSStackViewGravity PearsStackGravityForView(NSStackView *stack,
             frame.size.height = crossSize;
             [view setFrame:frame];
             if (!equalCentering)
-                cursor += mainSize + actualSpacing;
+                cursor += mainSize + gapsByView[index];
             continue;
         }
 
@@ -579,11 +653,13 @@ static NSStackViewGravity PearsStackGravityForView(NSStackView *stack,
         frame.size.height = mainSize;
         [view setFrame:frame];
         if (!equalCentering)
-            cursor += (self.isFlipped ? 1.0 : -1.0) * (mainSize + actualSpacing);
+            cursor += (self.isFlipped ? 1.0 : -1.0) *
+                (mainSize + gapsByView[index]);
     }
 
     free(lengths);
     free(crossLengths);
+    free(gapsByView);
     [self setNeedsDisplay:YES];
 }
 

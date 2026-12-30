@@ -5,12 +5,11 @@
 #import <AppKit/NSView.h>
 #import <Foundation/NSBundle.h>
 #import <Foundation/NSString.h>
+#import <Foundation/NSGeometry.h>
 
 @class NSArray;
 @class NSPointerArray;
 
-// First useful view-controller slice. Nib loading and containment are not yet
-// part of this implementation.
 @interface NSViewController : NSResponder {
 @private
     NSString *_nibName;
@@ -39,6 +38,7 @@
 @property (nonatomic, retain) NSView *view;
 @property (nonatomic, readonly) NSView *viewIfLoaded;
 @property (nonatomic, readonly, getter=isViewLoaded) BOOL viewLoaded;
+@property (nonatomic) NSSize preferredContentSize;
 @property (nonatomic, readonly) NSViewController *parentViewController;
 @property (nonatomic, readonly, copy) NSArray<NSViewController *> *childViewControllers;
 - (void)addChildViewController:(NSViewController *)childController;
@@ -49,4 +49,6 @@
 - (void)loadView;
 - (void)loadViewIfNeeded;
 - (void)viewDidLoad;
+- (void)preferredContentSizeDidChangeForViewController:(NSViewController *)controller;
+- (void)childViewControllerDidChangePreferredContentSize:(NSViewController *)childController;
 @end

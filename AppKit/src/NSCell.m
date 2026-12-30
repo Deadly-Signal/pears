@@ -8,7 +8,7 @@
 {
     self = [super init];
     if (self != nil) {
-        _contents = [string copy];
+        _contents = [string isKindOfClass:[NSString class]] ? [string copy] : @"";
         _cFlags.disabled = 0;
         _cFlags.selectable = 1;
     }
@@ -16,14 +16,28 @@
 }
 
 - (id)objectValue { return _contents; }
-- (void)setObjectValue:(id)value { _contents = [value copy]; }
+- (void)setObjectValue:(id)value
+{
+    // NSCell accepts arbitrary objects; keep the object identity/type intact.
+    // stringValue is the textual projection used by text-oriented callers.
+    if (_contents != value) {
+        _contents = [value copy];
+    }
+}
 - (NSString *)stringValue
 {
     if (_contents == nil) return @"";
     if ([_contents isKindOfClass:[NSString class]]) return _contents;
+    if ([_contents respondsToSelector:@selector(stringValue)]) {
+        id value = [_contents stringValue];
+        if ([value isKindOfClass:[NSString class]]) return value;
+    }
     return [_contents description] ?: @"";
 }
-- (void)setStringValue:(NSString *)value { _contents = [value copy] ?: @""; }
+- (void)setStringValue:(NSString *)value
+{
+    _contents = [value isKindOfClass:[NSString class]] ? [value copy] : @"";
+}
 - (NSString *)title { return [self stringValue]; }
 - (void)setTitle:(NSString *)value { [self setStringValue:value]; }
 - (BOOL)isEnabled { return !_cFlags.disabled; }

@@ -520,15 +520,87 @@ static unsigned long long NSScrollViewAdvanceLiveScrollGeneration(NSScrollView *
     return _contentView.documentVisibleRect;
 }
 
+- (NSEdgeInsets)contentInsets
+{
+    @synchronized (self) {
+        return _contentInsets;
+    }
+}
+
+- (void)setContentInsets:(NSEdgeInsets)insets
+{
+    if (!isfinite(insets.top) || !isfinite(insets.left) ||
+        !isfinite(insets.bottom) || !isfinite(insets.right) ||
+        insets.top < 0.0 || insets.left < 0.0 ||
+        insets.bottom < 0.0 || insets.right < 0.0)
+        return;
+    @synchronized (self) {
+        if (_contentInsets.top == insets.top &&
+            _contentInsets.left == insets.left &&
+            _contentInsets.bottom == insets.bottom &&
+            _contentInsets.right == insets.right)
+            return;
+        _contentInsets = insets;
+    }
+    [self tile];
+}
+
 - (void)scrollClipView:(NSClipView *)clipView toPoint:(NSPoint)point
 {
     if (clipView != _contentView)
         return;
     [clipView scrollToPoint:point];
+    [self reflectScrolledClipView:clipView];
     [NSScrollViewIndicator(self, YES, NO) setNeedsDisplay:YES];
     [NSScrollViewIndicator(self, NO, NO) setNeedsDisplay:YES];
     if (self.scrollerStyle == NSScrollerStyleOverlay)
         [self flashScrollers];
+}
+
+- (void)reflectScrolledClipView:(NSClipView *)clipView
+{
+    if (clipView == nil || clipView != _contentView)
+        return;
+
+    NSView *documentView = clipView.documentView;
+    if (documentView == nil) {
+        [_vScroller setFloatValue:0.0f knobProportion:1.0];
+        [_hScroller setFloatValue:0.0f knobProportion:1.0];
+        [NSScrollViewIndicator(self, YES, NO) setNeedsDisplay:YES];
+        [NSScrollViewIndicator(self, NO, NO) setNeedsDisplay:YES];
+        return;
+    }
+
+    NSRect visibleRect = [clipView documentVisibleRect];
+    NSRect documentBounds = documentView.bounds;
+    double visibleWidth = fmax(0.0, NSWidth(visibleRect));
+    double visibleHeight = fmax(0.0, NSHeight(visibleRect));
+    double documentWidth = fmax(0.0, NSWidth(documentBounds));
+    double documentHeight = fmax(0.0, NSHeight(documentBounds));
+
+    // Scroller values are normalized to the document extent; positions outside
+    // the document are clamped because clip views may temporarily rubber-band.
+    double horizontalRange = fmax(0.0, documentWidth - visibleWidth);
+    double verticalRange = fmax(0.0, documentHeight - visibleHeight);
+    double horizontalValue = horizontalRange == 0.0 ? 0.0 :
+        (visibleRect.origin.x - documentBounds.origin.x) / horizontalRange;
+    double verticalValue = verticalRange == 0.0 ? 0.0 :
+        (visibleRect.origin.y - documentBounds.origin.y) / verticalRange;
+    horizontalValue = fmin(1.0, fmax(0.0, horizontalValue));
+    verticalValue = fmin(1.0, fmax(0.0, verticalValue));
+    double horizontalProportion = documentWidth <= 0.0 ? 1.0 :
+        fmin(1.0, visibleWidth / documentWidth);
+    double verticalProportion = documentHeight <= 0.0 ? 1.0 :
+        fmin(1.0, visibleHeight / documentHeight);
+
+    if (_vScroller != nil)
+        [_vScroller setFloatValue:(float)verticalValue
+                   knobProportion:verticalProportion];
+    if (_hScroller != nil)
+        [_hScroller setFloatValue:(float)horizontalValue
+                   knobProportion:horizontalProportion];
+    [NSScrollViewIndicator(self, YES, NO) setNeedsDisplay:YES];
+    [NSScrollViewIndicator(self, NO, NO) setNeedsDisplay:YES];
 }
 
 - (void)flashScrollers
@@ -565,8 +637,12 @@ static unsigned long long NSScrollViewAdvanceLiveScrollGeneration(NSScrollView *
     }
 
     NSSize documentSize = _contentView.contentSize;
-    double availableWidth = fmax(0.0, NSWidth(bounds));
-    double availableHeight = fmax(0.0, NSHeight(bounds));
+    double availableWidth = fmax(0.0, NSWidth(bounds) -
+        _contentInsets.left - _contentInsets.right);
+    double availableHeight = fmax(0.0, NSHeight(bounds) -
+        _contentInsets.top - _contentInsets.bottom);
+    double contentOriginX = NSMinX(bounds) + _contentInsets.left;
+    double contentOriginY = NSMinY(bounds) + _contentInsets.bottom;
     BOOL overlays = self.scrollerStyle == NSScrollerStyleOverlay;
     BOOL showVertical = _sFlags.vScrollerRequired != 0;
     BOOL showHorizontal = _sFlags.hScrollerRequired != 0;
@@ -595,12 +671,12 @@ static unsigned long long NSScrollViewAdvanceLiveScrollGeneration(NSScrollView *
     _sFlags.hScrollerStatus = showHorizontal;
     _sFlags.vScrollerStatus = showVertical;
     _sFlags.needsTile = 0;
-    [_contentView setFrame:NSMakeRect(NSMinX(bounds), NSMinY(bounds),
+    [_contentView setFrame:NSMakeRect(contentOriginX, contentOriginY,
                                       contentWidth, contentHeight)];
 
     if (_vScroller != nil && showVertical) {
-        [_vScroller setFrame:NSMakeRect(NSMaxX(bounds) - NSScrollViewIndicatorThickness,
-            NSMinY(bounds) + (!overlays && showHorizontal ?
+        [_vScroller setFrame:NSMakeRect(contentOriginX + availableWidth - NSScrollViewIndicatorThickness,
+            contentOriginY + (!overlays && showHorizontal ?
                               NSScrollViewIndicatorThickness : 0.0),
             overlays ? 8.0 : NSScrollViewIndicatorThickness,
             overlays ? availableHeight : contentHeight)];
@@ -609,7 +685,7 @@ static unsigned long long NSScrollViewAdvanceLiveScrollGeneration(NSScrollView *
         [_vScroller setHidden:YES];
     }
     if (_hScroller != nil && showHorizontal) {
-        [_hScroller setFrame:NSMakeRect(NSMinX(bounds), NSMinY(bounds),
+        [_hScroller setFrame:NSMakeRect(contentOriginX, contentOriginY,
             overlays ? availableWidth : contentWidth,
             overlays ? 8.0 : NSScrollViewIndicatorThickness)];
         [_hScroller setHidden:NO];
@@ -622,8 +698,8 @@ static unsigned long long NSScrollViewAdvanceLiveScrollGeneration(NSScrollView *
     if (showVertical) {
         double indicatorWidth = overlays ? 8.0 : NSScrollViewIndicatorThickness;
         double indicatorHeight = overlays ? availableHeight : contentHeight;
-        [vertical setFrame:NSMakeRect(NSMaxX(bounds) - indicatorWidth,
-            NSMinY(bounds) + (!overlays && showHorizontal ? NSScrollViewIndicatorThickness : 0.0),
+        [vertical setFrame:NSMakeRect(contentOriginX + availableWidth - indicatorWidth,
+            contentOriginY + (!overlays && showHorizontal ? NSScrollViewIndicatorThickness : 0.0),
             indicatorWidth, indicatorHeight)];
         if (vertical.superview != self)
             [self addSubview:vertical];
@@ -638,7 +714,7 @@ static unsigned long long NSScrollViewAdvanceLiveScrollGeneration(NSScrollView *
                                                                   showHorizontal);
     if (showHorizontal) {
         double indicatorHeight = overlays ? 8.0 : NSScrollViewIndicatorThickness;
-        [horizontal setFrame:NSMakeRect(NSMinX(bounds), NSMinY(bounds),
+        [horizontal setFrame:NSMakeRect(contentOriginX, contentOriginY,
             overlays ? availableWidth : contentWidth, indicatorHeight)];
         if (horizontal.superview != self)
             [self addSubview:horizontal];

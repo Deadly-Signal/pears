@@ -22,6 +22,7 @@ int main(void)
         view.imageFrameStyle != NSImageFramePhoto)
         return 3;
 
+    // Nonzero signed-char inputs are normalized to a stable boolean value.
     view.editable = -1;
     view.allowsCutCopyPaste = 2;
     view.animates = -3;

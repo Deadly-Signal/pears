@@ -85,15 +85,65 @@ typedef struct {
     NSPoint points[3];
 } NSBezierPathElementLookup;
 
-static void NSBezierPathLookupElement(void *info, const CGPathElement *element)
+// Tahoe's local cache is an array of one 64-bit element value followed by
+// three points (0x38 bytes per entry). The public ivar remains opaque here.
+typedef struct {
+    uint64_t type;
+    NSPoint points[3];
+} NSBezierPathCachedElement;
+
+typedef struct {
+    NSBezierPathCachedElement *elements;
+    size_t count;
+    size_t capacity;
+    BOOL failed;
+} NSBezierPathElementCacheBuilder;
+
+static void NSBezierPathCacheElement(void *info, const CGPathElement *element)
 {
-    NSBezierPathElementLookup *lookup = info;
-    if (lookup->current++ != lookup->target)
+    NSBezierPathElementCacheBuilder *builder = info;
+    if (builder->failed)
         return;
-    lookup->type = (NSBezierPathElement)element->type;
+    if (builder->count == builder->capacity) {
+        size_t capacity = builder->capacity == 0 ? 8 : builder->capacity * 2;
+        if (capacity < builder->capacity ||
+            capacity > SIZE_MAX / sizeof(*builder->elements)) {
+            builder->failed = YES;
+            return;
+        }
+        NSBezierPathCachedElement *elements =
+            realloc(builder->elements, capacity * sizeof(*elements));
+        if (elements == NULL) {
+            builder->failed = YES;
+            return;
+        }
+        builder->elements = elements;
+        builder->capacity = capacity;
+    }
+
+    NSBezierPathCachedElement *cached = &builder->elements[builder->count++];
+    cached->type = (uint64_t)element->type;
+    cached->points[0] = NSZeroPoint;
+    cached->points[1] = NSZeroPoint;
+    cached->points[2] = NSZeroPoint;
     size_t pointCount = NSBezierPathPointCount(element->type);
     for (size_t point = 0; point < pointCount; ++point)
-        lookup->points[point] = element->points[point];
+        cached->points[point] = element->points[point];
+}
+
+static NSBezierPathCachedElement *NSBezierPathBuildElementCache(
+    CGPathRef path, size_t *count)
+{
+    NSBezierPathElementCacheBuilder builder = {0};
+    if (path != NULL)
+        CGPathApply(path, &builder, NSBezierPathCacheElement);
+    if (builder.failed) {
+        free(builder.elements);
+        *count = 0;
+        return NULL;
+    }
+    *count = builder.count;
+    return builder.elements;
 }
 
 @implementation NSBezierPath
@@ -344,26 +394,39 @@ static void NSBezierPathLookupElement(void *info, const CGPathElement *element)
 }
 
 - (NSBezierPathElement)elementAtIndex:(long long)index
-                      associatedPoints:(NSPoint *)points
+                       associatedPoints:(NSPoint *)points
 {
     if (_cgPath == NULL || index < 0)
         return NSClosePathBezierPathElement;
 
-    long long count = [self elementCount];
-    if (index >= count)
+    size_t count = 0;
+    if (_localPathCache == NULL) {
+        NSBezierPathCachedElement *elements =
+            NSBezierPathBuildElementCache((CGPathRef)_cgPath, &count);
+        _localPathCache = (void *)elements;
+    } else {
+        // The cache is rebuilt after every mutating operation. Its element
+        // count is obtained from the path to avoid changing Tahoe's ivar ABI.
+        long long elementCount = [self elementCount];
+        if (elementCount < 0)
+            return NSClosePathBezierPathElement;
+        count = (size_t)elementCount;
+    }
+    if ((unsigned long long)index >= (unsigned long long)count ||
+        _localPathCache == NULL)
         return NSClosePathBezierPathElement;
 
-    NSBezierPathElementLookup lookup = { .target = index };
-    // TODO: Replace the traversal with the Tahoe-style local element cache
-    // when the cache representation is implemented.
-    CGPathApply((CGPathRef)_cgPath, &lookup, NSBezierPathLookupElement);
+    const NSBezierPathCachedElement *elements =
+        (const NSBezierPathCachedElement *)_localPathCache;
+    const NSBezierPathCachedElement *element = &elements[index];
     if (points != NULL) {
-        size_t pointCount = lookup.type <= NSClosePathBezierPathElement
-            ? NSBezierPathPointCount((CGPathElementType)lookup.type) : 0;
+        NSBezierPathElement type = (NSBezierPathElement)element->type;
+        size_t pointCount = type <= NSClosePathBezierPathElement
+            ? NSBezierPathPointCount((CGPathElementType)type) : 0;
         for (size_t point = 0; point < pointCount; ++point)
-            points[point] = lookup.points[point];
+            points[point] = element->points[point];
     }
-    return lookup.type;
+    return (NSBezierPathElement)element->type;
 }
 
 - (NSWindingRule)windingRule

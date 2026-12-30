@@ -6,6 +6,10 @@
 #import <math.h>
 #import <stdlib.h>
 
+@interface NSView (PearsGridSubviewRemoval)
+- (void)willRemoveSubview:(NSView *)subview;
+@end
+
 @interface PearsGridEmptyCell : NSObject
 @end
 @implementation PearsGridEmptyCell
@@ -23,6 +27,7 @@ static id PearsGridEmptyCellValue(void)
 - (void)_layoutGrid;
 - (void)_dimensionDidChange;
 - (void)_unmergeCellsInRect:(NSRect)rect;
+- (void)_setCell:(NSGridCell *)cell forContentView:(NSView *)view;
 @end
 
 @interface NSGridCell ()
@@ -249,6 +254,9 @@ static BOOL PearsGridCellBelongsToMerge(NSGridCell *cell, NSGridCell *head)
 - (void)_placeView:(NSView *)view row:(long long)r column:(long long)c
 {
     if (r < 0 || c < 0 || r >= self.numberOfRows || c >= self.numberOfColumns || !view) return;
+    NSGridCell *existing = [self cellForView:view];
+    if (existing != nil)
+        return;
     NSGridCell *cell = [[NSGridCell alloc] init];
     cell->_contentView = view; cell->_xPlacement = c; cell->_yPlacement = r;
     NSGridRow *row = _rows[(NSUInteger)r]; NSGridColumn *col = _columns[(NSUInteger)c];
@@ -260,7 +268,7 @@ static BOOL PearsGridCellBelongsToMerge(NSGridCell *cell, NSGridCell *head)
         [col->_cells addObject:PearsGridEmptyCellValue()];
     row->_cells[(NSUInteger)c] = cell; col->_cells[(NSUInteger)r] = cell;
     [self addSubview:view];
-    [_cellTable setObject:cell forKey:view];
+    [self _setCell:cell forContentView:view];
     [self _layoutGrid];
 }
 - (long long)numberOfRows { return (long long)_rows.count; }
@@ -279,13 +287,37 @@ static BOOL PearsGridCellBelongsToMerge(NSGridCell *cell, NSGridCell *head)
 - (NSGridColumn *)columnAtIndex:(long long)i { return i >= 0 && i < self.numberOfColumns ? _columns[(NSUInteger)i] : nil; }
 - (NSGridCell *)cellAtColumnIndex:(long long)c rowIndex:(long long)r
 {
-    return [[self rowAtIndex:r] cellAtIndex:c];
+    // Validate both dimensions before asking the row for a cell. Besides
+    // avoiding an invalid row message, this keeps the public lookup's
+    // out-of-range behavior independent of a row's backing-array shape.
+    if (c < 0 || r < 0 || c >= self.numberOfColumns ||
+        r >= self.numberOfRows)
+        return nil;
+    NSGridRow *row = _rows[(NSUInteger)r];
+    return [row cellAtIndex:c];
 }
 - (NSGridCell *)cellForView:(NSView *)view
 {
-    for (NSGridRow *row in _rows) for (NSGridCell *cell in row->_cells)
-        if ([cell isKindOfClass:[NSGridCell class]] && cell.contentView == view) return cell;
-    return nil;
+    return view == nil ? nil : [_cellTable objectForKey:view];
+}
+- (void)_setCell:(NSGridCell *)cell forContentView:(NSView *)view
+{
+    if (view == nil)
+        return;
+    if (cell == nil)
+        [_cellTable removeObjectForKey:view];
+    else
+        [_cellTable setObject:cell forKey:view];
+}
+- (void)willRemoveSubview:(NSView *)subview
+{
+    NSGridCell *cell = [self cellForView:subview];
+    if (cell != nil && cell.contentView == subview) {
+        [self _setCell:nil forContentView:subview];
+        cell->_contentView = nil;
+        [self _dimensionDidChange];
+    }
+    [super willRemoveSubview:subview];
 }
 - (NSGridRow *)insertRowAtIndex:(long long)i withViews:(NSArray *)views
 {
@@ -299,7 +331,11 @@ static BOOL PearsGridCellBelongsToMerge(NSGridCell *cell, NSGridCell *head)
         if (c < (long long)views.count &&
             views[(NSUInteger)c] != PearsGridEmptyCellValue()) {
             cell->_contentView = views[(NSUInteger)c]; [self addSubview:cell->_contentView];
-            [_cellTable setObject:cell forKey:cell->_contentView];
+            if ([self cellForView:cell->_contentView] == nil)
+                [self _setCell:cell forContentView:cell->_contentView];
+            else {
+                cell->_contentView = nil;
+            }
         }
         [row->_cells addObject:cell];
         NSGridColumn *column = _columns[(NSUInteger)c];
@@ -325,7 +361,11 @@ static BOOL PearsGridCellBelongsToMerge(NSGridCell *cell, NSGridCell *head)
         if (r < (long long)views.count &&
             views[(NSUInteger)r] != PearsGridEmptyCellValue()) {
             cell->_contentView = views[(NSUInteger)r]; [self addSubview:cell->_contentView];
-            [_cellTable setObject:cell forKey:cell->_contentView];
+            if ([self cellForView:cell->_contentView] == nil)
+                [self _setCell:cell forContentView:cell->_contentView];
+            else {
+                cell->_contentView = nil;
+            }
         }
         NSGridRow *row = _rows[(NSUInteger)r];
         [column->_cells addObject:cell];
@@ -574,11 +614,18 @@ static BOOL PearsGridCellBelongsToMerge(NSGridCell *cell, NSGridCell *head)
     for (NSUInteger r = 0; r < rowCount; r++) {
         NSGridRow *row = _rows[r];
         for (NSUInteger c = 0; c < columnCount; c++) {
-            NSGridCell *cell = [row cellAtIndex:(long long)c];
-            if (![cell isKindOfClass:[NSGridCell class]] ||
-                cell.contentView == nil || row.isHidden ||
-                ((NSGridColumn *)_columns[c]).isHidden)
-                continue;
+             NSGridCell *cell = [row cellAtIndex:(long long)c];
+             if (![cell isKindOfClass:[NSGridCell class]] ||
+                 cell.contentView == nil)
+                 continue;
+
+             // Hidden tracks collapse to zero size. Explicitly clear the
+             // content frame as well: skipping layout alone leaves the view
+             // at its last visible position and size.
+             if (row.isHidden || ((NSGridColumn *)_columns[c]).isHidden) {
+                 [cell.contentView setFrame:NSZeroRect];
+                 continue;
+             }
 
             NSGridCell *head = cell->_headOfMergedCell;
             if (head != nil && head != cell)

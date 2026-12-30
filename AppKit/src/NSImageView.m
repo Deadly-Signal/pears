@@ -120,6 +120,10 @@ static NSRect PearsImageViewDestinationRect(NSRect bounds, NSSize imageSize,
             scale = fmin(scale, 1.0);
         destination.size = NSMakeSize(imageSize.width * scale,
                                       imageSize.height * scale);
+    } else if (scaling == NSImageScaleAxesIndependently) {
+        // The independent-axes mode fills the available content rectangle,
+        // stretching each dimension separately rather than preserving aspect.
+        destination.size = bounds.size;
     }
 
     if (alignment > NSImageAlignRight)
@@ -251,7 +255,9 @@ static NSRect PearsImageViewDestinationRect(NSRect bounds, NSSize imageSize,
 
 - (void)setAnimates:(signed char)animates
 {
-    // TODO: connect this preference to animated-image frame scheduling.
+    // NSImageView's public value is boolean even though its ABI uses char.
+    // Keep it separate from image geometry; animation scheduling is driven by
+    // the image/cell integration, which this view-only implementation lacks.
     PearsSetImageViewValue(self, &PearsImageViewAnimatesKey, animates != 0);
 }
 

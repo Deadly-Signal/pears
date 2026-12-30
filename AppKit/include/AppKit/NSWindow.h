@@ -21,6 +21,7 @@
 @class NSKVOForwarder;
 @class _NSWMWindowTilingStateController;
 @class NSHostedViewScene;
+@class NSViewController;
 typedef unsigned long NSWindowStyleMask;
 typedef unsigned long NSBackingStoreType;
 enum {
@@ -129,11 +130,13 @@ enum {
                             backing:(NSBackingStoreType)backing
                               defer:(BOOL)defer;
 @property (nonatomic, strong) NSView *contentView;
+@property (nonatomic, strong) NSViewController *contentViewController;
 @property (nonatomic, strong) NSToolbar *toolbar;
 @property (nonatomic, weak) id delegate;
 @property (nonatomic, copy) NSString *title;
 @property NSWindowTitleVisibility titleVisibility;
 @property BOOL titlebarAppearsTransparent;
+@property (readonly, copy) NSString *frameAutosaveName;
 @property (nonatomic, readonly) NSWindowStyleMask styleMask;
 @property (nonatomic, readonly, getter=isVisible) BOOL visible;
 @property (nonatomic, readonly, getter=isKeyWindow) BOOL keyWindow;
@@ -144,6 +147,12 @@ enum {
 @property (nonatomic, readonly) NSScreen *screen;
 @property (nonatomic, readonly) NSScreen *deepestScreen;
 - (void)setFrameOrigin:(NSPoint)origin;
+- (BOOL)setFrameAutosaveName:(NSString *)name;
+- (void)saveFrameUsingName:(NSString *)name;
+- (BOOL)setFrameUsingName:(NSString *)name;
+- (BOOL)frameFromName:(NSString *)name;
+- (NSString *)stringWithSavedFrame;
+- (void)setFrameFromString:(NSString *)string;
 - (void)setFrame:(NSRect)frame display:(BOOL)display;
 - (void)setContentSize:(NSSize)size;
 - (NSPoint)convertPointToScreen:(NSPoint)point;
@@ -152,6 +161,7 @@ enum {
 - (NSRect)convertRectFromScreen:(NSRect)rect;
 - (BOOL)makeFirstResponder:(NSResponder *)responder;
 - (void)selectKeyViewFollowingView:(NSView *)view;
+- (void)recalculateKeyViewLoop;
 - (void)selectNextKeyView:(id)sender;
 - (void)selectPreviousKeyView:(id)sender;
 - (void)sendEvent:(NSEvent *)event;
@@ -159,6 +169,8 @@ enum {
 - (void)makeKeyAndOrderFront:(id)sender;
 - (BOOL)canBecomeKeyWindow;
 - (BOOL)canBecomeMainWindow;
+- (NSWindow *)parentWindow;
+- (BOOL)childWindowCanBecomeKey:(NSWindow *)child;
 - (void)makeKeyWindow;
 - (void)resignKeyWindow;
 - (void)makeMainWindow;
@@ -181,5 +193,6 @@ enum {
 @property (nonatomic, readonly) NSWindow *sheetParent;
 @property (nonatomic, readonly, getter=isSheet) BOOL sheet;
 @property (nonatomic, readonly) NSArray *sheets;
+@property (nonatomic, weak) NSView *initialFirstResponder;
 - (void)close;
 @end

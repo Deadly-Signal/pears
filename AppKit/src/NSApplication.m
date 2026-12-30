@@ -25,6 +25,43 @@ static char PearsApplicationEventConditionKey;
 static char PearsApplicationModalStackKey;
 static char PearsApplicationModalSessionsKey;
 static char PearsApplicationActivationPolicyKey;
+static char PearsApplicationPresentationOptionsKey;
+
+static BOOL PearsPresentationOptionsAreValid(NSApplicationPresentationOptions options)
+{
+    const NSApplicationPresentationOptions known =
+        NSApplicationPresentationAutoHideDock | NSApplicationPresentationHideDock |
+        NSApplicationPresentationAutoHideMenuBar | NSApplicationPresentationHideMenuBar |
+        NSApplicationPresentationDisableAppleMenu |
+        NSApplicationPresentationDisableProcessSwitching |
+        NSApplicationPresentationDisableForceQuit |
+        NSApplicationPresentationDisableSessionTermination |
+        NSApplicationPresentationDisableHideApplication |
+        NSApplicationPresentationDisableMenuBarTransparency;
+    if ((options & ~known) != 0)
+        return NO;
+    if ((options & NSApplicationPresentationAutoHideDock) != 0 &&
+        (options & NSApplicationPresentationHideDock) != 0)
+        return NO;
+    if ((options & NSApplicationPresentationAutoHideMenuBar) != 0 &&
+        (options & NSApplicationPresentationHideMenuBar) != 0)
+        return NO;
+    if ((options & NSApplicationPresentationHideMenuBar) != 0 &&
+        (options & NSApplicationPresentationHideDock) == 0)
+        return NO;
+    if ((options & NSApplicationPresentationAutoHideMenuBar) != 0 &&
+        (options & (NSApplicationPresentationHideDock |
+                    NSApplicationPresentationAutoHideDock)) == 0)
+        return NO;
+    const NSApplicationPresentationOptions dockRequired =
+        NSApplicationPresentationDisableProcessSwitching |
+        NSApplicationPresentationDisableForceQuit |
+        NSApplicationPresentationDisableSessionTermination |
+        NSApplicationPresentationDisableMenuBarTransparency;
+    return (options & dockRequired) == 0 ||
+        (options & (NSApplicationPresentationHideDock |
+                    NSApplicationPresentationAutoHideDock)) != 0;
+}
 
 struct _NSModalSession {
     __unsafe_unretained id x0;
@@ -165,6 +202,18 @@ static BOOL PearsApplicationHasModalWindow(NSApplication *application,
     return NO;
 }
 
+static NSInteger PearsModalSessionResponse(NSApplication *application,
+                                            PearsApplicationModalState *state,
+                                            BOOL *finished)
+{
+    NSInteger response;
+    @synchronized (application) {
+        *finished = state.finished;
+        response = state.returnCode;
+    }
+    return response;
+}
+
 @interface NSWindow (PearsApplicationWindowState)
 - (void)pearsSetKeyWindowFlag:(BOOL)key;
 - (void)pearsSetMainWindowFlag:(BOOL)main;
@@ -204,6 +253,24 @@ static BOOL PearsApplicationHasModalWindow(NSApplication *application,
         [self deactivate];
     return YES;
 }
+- (NSApplicationPresentationOptions)presentationOptions
+{
+    NSNumber *options = objc_getAssociatedObject(self,
+        &PearsApplicationPresentationOptionsKey);
+    return options == nil ? NSApplicationPresentationDefault :
+        (NSApplicationPresentationOptions)options.unsignedLongLongValue;
+}
+- (void)setPresentationOptions:(NSApplicationPresentationOptions)options
+{
+    if (!PearsPresentationOptionsAreValid(options))
+        return;
+    @synchronized (self) {
+        objc_setAssociatedObject(self, &PearsApplicationPresentationOptionsKey,
+            [NSNumber numberWithUnsignedLongLong:options],
+            OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    // TODO: Apply the validated state to a platform window-server presentation API.
+}
 - (BOOL)isActive { @synchronized (self) { return _appFlags._active; } }
 - (BOOL)isHidden { @synchronized (self) { return _appFlags._hidden; } }
 - (void)activate
@@ -218,6 +285,9 @@ static BOOL PearsApplicationHasModalWindow(NSApplication *application,
         _appFlags._hidden = 0;
         delegate = _delegate;
     }
+    SEL willCallback = @selector(applicationWillBecomeActive:);
+    if ([delegate respondsToSelector:willCallback])
+        ((void (*)(id, SEL, id))objc_msgSend)(delegate, willCallback, self);
     SEL callback = @selector(applicationDidBecomeActive:);
     if ([delegate respondsToSelector:callback])
         ((void (*)(id, SEL, id))objc_msgSend)(delegate, callback, self);
@@ -231,6 +301,9 @@ static BOOL PearsApplicationHasModalWindow(NSApplication *application,
         _appFlags._active = 0;
         delegate = _delegate;
     }
+    SEL willCallback = @selector(applicationWillResignActive:);
+    if ([delegate respondsToSelector:willCallback])
+        ((void (*)(id, SEL, id))objc_msgSend)(delegate, willCallback, self);
     SEL callback = @selector(applicationDidResignActive:);
     if ([delegate respondsToSelector:callback])
         ((void (*)(id, SEL, id))objc_msgSend)(delegate, callback, self);
@@ -586,21 +659,24 @@ static BOOL PearsApplicationHasModalWindow(NSApplication *application,
         return NSRunAbortedResponse;
     if (state.sessionGeneration != (unsigned long long)session->x5)
         return NSRunAbortedResponse;
+    BOOL finished;
+    NSInteger response = PearsModalSessionResponse(self, state, &finished);
     @synchronized (self) {
         // A nested modal owns event pumping until it ends. An outer session
         // remains live but must not consume events aimed at the inner window.
         if (PearsApplicationModalStack(self, NO).lastObject != state)
             return NSRunContinuesResponse;
     }
-    if (state.finished)
-        return state.returnCode;
+    if (finished)
+        return response;
 
     NSEvent *event = [self nextEventMatchingMask:NSEventMaskAny
         untilDate:[NSDate dateWithTimeIntervalSinceNow:0.01]
         inMode:NSDefaultRunLoopMode dequeue:YES];
     if (event != nil)
         [self sendEvent:event];
-    return state.finished ? state.returnCode : NSRunContinuesResponse;
+    response = PearsModalSessionResponse(self, state, &finished);
+    return finished ? response : NSRunContinuesResponse;
 }
 - (void)endModalSession:(NSModalSession)session
 {

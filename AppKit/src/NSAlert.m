@@ -307,6 +307,16 @@ static PearsAlertTextMetrics PearsAlertMeasureText(NSString *text,
 
 - (NSButton *)addButtonWithTitle:(NSString *)title
 {
+    // Tahoe reuses the preallocated first/second/third button slots and
+    // returns nil only after all three have been occupied.
+    NSButton *existing = _buttons.count == 0 ? _first :
+        (_buttons.count == 1 ? _second :
+         (_buttons.count == 2 ? _third : nil));
+    if (existing != nil) {
+        existing.title = title ?: @"";
+        _layoutDone = 0;
+        return existing;
+    }
     if (_buttons.count >= 3)
         return nil;
     NSButton *button = [[NSButton alloc] initWithFrame:NSMakeRect(0, 0, 0, 0)];
@@ -315,7 +325,7 @@ static PearsAlertTextMetrics PearsAlertMeasureText(NSString *text,
     button.title = title ?: @"";
     button.target = self;
     button.action = @selector(alertButtonSelected:);
-    button.tag = (long long)_buttons.count;
+    button.tag = (long long)(NSAlertFirstButtonReturn + _buttons.count);
     [_buttons addObject:button];
     if (_first == nil)
         _first = button;
@@ -360,7 +370,10 @@ static PearsAlertTextMetrics PearsAlertMeasureText(NSString *text,
 - (signed char)showsSuppressionButton { return _showsSuppressionButton; }
 - (void)setShowsSuppressionButton:(signed char)value
 {
-    _showsSuppressionButton = value != 0;
+    // Tahoe stores the signed-char property value verbatim. Keep the button
+    // instance when hidden: callers may hold it, and its checked state belongs
+    // to the alert rather than to a particular presentation of the row.
+    _showsSuppressionButton = value;
     if (_showsSuppressionButton && _suppressionButton == nil) {
         _suppressionButton = [[NSButton alloc] initWithFrame:NSZeroRect];
         _suppressionButton.title = @"Do not show this message again";
@@ -368,8 +381,6 @@ static PearsAlertTextMetrics PearsAlertMeasureText(NSString *text,
         _suppressionButton.state = 0;
         _suppressionButton.target = self;
         _suppressionButton.action = @selector(alertButtonSelected:);
-    } else if (!_showsSuppressionButton) {
-        _suppressionButton = nil;
     }
     _layoutDone = 0;
 }
@@ -557,10 +568,14 @@ static PearsAlertTextMetrics PearsAlertMeasureText(NSString *text,
         button.state = button.state == 0 ? 1 : 0;
         return;
     }
-    if (button == nil || button.tag < 0 || button.tag >= 3 ||
-        (NSUInteger)button.tag >= _buttons.count)
+    if (button == nil || button.tag < NSAlertFirstButtonReturn ||
+        button.tag > NSAlertThirdButtonReturn)
         return;
-    long long response = NSAlertFirstButtonReturn + button.tag;
+    NSUInteger buttonIndex = (NSUInteger)(button.tag -
+        NSAlertFirstButtonReturn);
+    if (buttonIndex >= _buttons.count || _buttons[buttonIndex] != button)
+        return;
+    long long response = button.tag;
     objc_setAssociatedObject(self, &PearsAlertReturnCodeKey, @(response),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     void (^completion)(long long) = _completionHandler;

@@ -16,14 +16,21 @@ static NSMutableDictionary<NSNumber *, NSScreen *> *NSScreenObjectsByNumber;
 
 static BOOL PearsReadScreenFrame(NSInteger screenNumber, NSRect *frame)
 {
-    if (screenNumber != 0 || frame == NULL)
+    if (frame == NULL)
         return NO;
+    *frame = NSZeroRect;
+    if (screenNumber != 0)
+        return NO;
+
     ws_conn *connection = pears_ws_shared_connection();
     int width = 0;
     int height = 0;
-    if (connection == NULL || ws_conn_screen(connection, &width, &height) != 0 ||
+    if (connection == NULL ||
+        ws_conn_screen(connection, &width, &height) != 0 ||
         width <= 0 || height <= 0)
         return NO;
+
+    /* Keep one coherent server snapshot and never expose partial dimensions. */
     *frame = NSMakeRect(0.0, 0.0, (double)width, (double)height);
     return YES;
 }
@@ -65,8 +72,14 @@ static BOOL PearsReadScreenFrame(NSInteger screenNumber, NSRect *frame)
 
 - (NSRect)visibleFrame
 {
-    // The first desktop surface has no menu-bar or dock reservation yet.
-    return self.frame;
+    /*
+     * The current WindowServer protocol publishes display dimensions but no
+     * menu-bar, dock, or safe-area insets.  Until those reservations are
+     * available, the visible desktop is exactly the display's full frame.
+     */
+    NSRect frame = NSZeroRect;
+    (void)PearsReadScreenFrame(self.screenNumber, &frame);
+    return frame;
 }
 
 - (int)depth
@@ -142,16 +155,20 @@ static BOOL PearsReadScreenFrame(NSInteger screenNumber, NSRect *frame)
 - (NSDictionary *)deviceDescription
 {
     NSRect screenFrame = self.frame;
+    double scale = self.backingScaleFactor;
     NSArray *resolution = @[
-        @(screenFrame.size.width * self.backingScaleFactor),
-        @(screenFrame.size.height * self.backingScaleFactor)
+        @(screenFrame.size.width * scale),
+        @(screenFrame.size.height * scale)
     ];
+    NSColorSpace *screenColorSpace = self.colorSpace;
     return @{
         @"NSDeviceIsScreen": @YES,
         @"NSDeviceBitsPerSample": @8,
         @"NSDeviceSize": resolution,
         @"NSDeviceResolution": @[@72.0, @72.0],
-        @"NSColorSpace": self.colorSpace
+        @"NSDeviceScreenNumber": @(self.screenNumber),
+        @"NSColorSpace": screenColorSpace,
+        @"NSColorSpaceName": screenColorSpace.localizedName ?: @"sRGB"
     };
 }
 
@@ -159,6 +176,20 @@ static BOOL PearsReadScreenFrame(NSInteger screenNumber, NSRect *frame)
 {
     return [(NSNumber *)objc_getAssociatedObject(self, &NSScreenNumberKey)
         integerValue];
+}
+
+- (NSUInteger)hash
+{
+    return [@((long long)self.screenNumber) hash];
+}
+
+- (BOOL)isEqual:(id)object
+{
+    if (self == object)
+        return YES;
+    if (![object isKindOfClass:[NSScreen class]])
+        return NO;
+    return self.screenNumber == [(NSScreen *)object screenNumber];
 }
 
 @end

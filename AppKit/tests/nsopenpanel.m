@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Covers open-panel option and result state; panel presentation is not tested.
 #import <AppKit/NSOpenPanel.h>
+#import <AppKit/NSView.h>
 #import <Foundation/NSURL.h>
 
 @interface TestOpenPanelDelegate : NSObject <NSOpenSavePanelDelegate>
@@ -64,13 +65,19 @@ int main(void)
     panel.canChooseFiles = NO;
     panel.canResolveUbiquitousConflicts = YES;
     panel.canDownloadUbiquitousContents = YES;
+    NSView *accessory = [[NSView alloc] init];
+    panel.accessoryView = accessory;
     panel.accessoryViewDisclosed = YES;
     panel.finalURLs = @[[NSURL fileURLWithPath:@"/Users/example/../example/one.txt"],
                         [NSURL fileURLWithPath:@"/Users/example/two.txt"]];
     if (!panel.canChooseDirectories || !panel.allowsMultipleSelection ||
         panel.canChooseFiles || !panel.canResolveUbiquitousConflicts ||
-        !panel.canDownloadUbiquitousContents || !panel.isAccessoryViewDisclosed)
+        !panel.canDownloadUbiquitousContents || !panel.isAccessoryViewDisclosed ||
+        panel.accessoryView != accessory)
         return 2;
+    panel.accessoryViewDisclosed = NO;
+    if (panel.isAccessoryViewDisclosed || panel.accessoryView != accessory)
+        return 14;
 
     panel.canChooseFiles = YES;
     panel.canChooseDirectories = NO;

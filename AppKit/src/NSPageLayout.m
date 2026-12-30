@@ -4,7 +4,6 @@
 #import <objc/runtime.h>
 
 static char PearsPagePrintInfoKey;
-static char PearsPageAccessoryControllersKey;
 static char PearsPageAccessoryViewKey;
 
 static id PearsPageLayoutCopyPrintInfo(id info)
@@ -32,8 +31,7 @@ static id PearsPageLayoutCopyPrintInfo(id info)
 
 - (NSArray *)accessoryControllers
 {
-    (void)PearsPageAccessoryControllersKey;
-    return _accessoryControllers ?: @[];
+    return [_accessoryControllers copy] ?: @[];
 }
 
 - (NSPrintInfo *)printInfo
@@ -75,20 +73,19 @@ static id PearsPageLayoutCopyPrintInfo(id info)
 
 - (void)addAccessoryController:(id)controller
 {
-    if (controller == nil || [self.accessoryControllers containsObject:controller])
+    if (controller == nil)
         return;
-    NSMutableArray *controllers = [self.accessoryControllers mutableCopy];
-    [controllers addObject:controller];
-    _accessoryControllers = [controllers copy];
+    if (_accessoryControllers == nil)
+        _accessoryControllers = [[NSMutableArray alloc] init];
+    if (![_accessoryControllers containsObject:controller])
+        [_accessoryControllers addObject:controller];
 }
 
 - (void)removeAccessoryController:(id)controller
 {
-    if (controller == nil || ![self.accessoryControllers containsObject:controller])
+    if (controller == nil || _accessoryControllers == nil)
         return;
-    NSMutableArray *controllers = [self.accessoryControllers mutableCopy];
-    [controllers removeObject:controller];
-    _accessoryControllers = [controllers copy];
+    [_accessoryControllers removeObject:controller];
 }
 
 - (void)beginSheetUsingPrintInfo:(NSPrintInfo *)info on:(id)on completionHandler:(id)handler

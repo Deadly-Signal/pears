@@ -41,9 +41,33 @@ int main(void)
     if (providerCalls != 1 || item.imageComponents.count != 1 || providerCalls != 1)
         return 5;
 
+    // Replacing resolved components must take precedence over a retained
+    // provider; assigning nil returns the item to lazy-provider behavior.
+    NSDraggingImageComponent *replacementComponent =
+        [NSDraggingImageComponent draggingImageComponentWithKey:@"replacement"];
+    item.imageComponents = @[replacementComponent];
+    if (item.imageComponents.count != 1 ||
+        item.imageComponents[0] != replacementComponent || providerCalls != 1)
+        return 9;
+    item.imageComponents = nil;
+    if (item.imageComponents.count != 1 ||
+        item.imageComponents[0] != component || providerCalls != 2)
+        return 10;
+
+    // A provider returning nil is resolved to an empty array and invoked once.
+    item.imageComponentsProvider = ^NSArray<NSDraggingImageComponent *> *{
+        providerCalls++;
+        return nil;
+    };
+    item.imageComponents = nil;
+    if (item.imageComponents.count != 0 || providerCalls != 3 ||
+        item.imageComponents.count != 0 || providerCalls != 3)
+        return 11;
+
     // The frame-only setter changes item geometry without rebuilding explicit
     // image components; component replacement is owned by the contents setter.
     NSRect replacementFrame = NSMakeRect(4.0, 5.0, 30.0, 12.0);
+    item.imageComponents = @[component];
     item.draggingFrame = replacementFrame;
     if (!NSEqualRects(item.draggingFrame, replacementFrame) ||
         item.imageComponents.count != 1 || item.imageComponents[0] != component)

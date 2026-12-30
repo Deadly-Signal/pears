@@ -27,9 +27,23 @@ int main(void)
     if (screen.backingScaleFactor != 1.0 || screen.depth != 32 ||
         screen.screenNumber != 0)
         return 2;
+    NSScreen *sameNumberScreen = [[NSScreen alloc] init];
+    if (![screen isEqual:sameNumberScreen] ||
+        screen.hash != sameNumberScreen.hash ||
+        [screen isEqual:[NSObject new]])
+        return 12;
     if (screen.frame.origin.x != 0.0 || screen.frame.origin.y != 0.0 ||
         screen.frame.size.width <= 0.0 || screen.frame.size.height <= 0.0)
         return 6;
+    NSRect frameSnapshot = screen.frame;
+    NSRect visibleSnapshot = screen.visibleFrame;
+    if (!NSEqualRects(frameSnapshot, visibleSnapshot) ||
+        !NSEqualRects(screen.frame, frameSnapshot))
+        return 13;
+    NSScreen *unregisteredScreen = [[NSScreen alloc] init];
+    if (!NSEqualRects(unregisteredScreen.frame, NSZeroRect) ||
+        !NSEqualRects(unregisteredScreen.visibleFrame, NSZeroRect))
+        return 14;
     if (screen.colorSpace == nil ||
         screen.colorSpace.colorSpaceModel != NSColorSpaceModelRGB)
         return 3;
@@ -39,12 +53,20 @@ int main(void)
     id deviceSize = [device objectForKey:@"NSDeviceSize"];
     id deviceResolution = [device objectForKey:@"NSDeviceResolution"];
     id deviceColorSpace = [device objectForKey:@"NSColorSpace"];
+    id deviceColorSpaceName = [device objectForKey:@"NSColorSpaceName"];
+    id deviceScreenNumber = [device objectForKey:@"NSDeviceScreenNumber"];
     if (device == nil || ![isScreen boolValue] ||
         [bitsPerSample integerValue] != 8 ||
         [(NSArray *)deviceSize count] != 2 ||
         [(NSArray *)deviceResolution count] != 2 ||
-        deviceColorSpace != screen.colorSpace)
+        deviceColorSpace != screen.colorSpace ||
+        ![deviceColorSpaceName isEqual:screen.colorSpace.localizedName] ||
+        [deviceScreenNumber integerValue] != screen.screenNumber)
         return 9;
+    if ([[(NSArray *)deviceSize objectAtIndex:0] doubleValue] !=
+            screen.frame.size.width * screen.backingScaleFactor ||
+        [[(NSArray *)deviceResolution objectAtIndex:0] doubleValue] != 72.0)
+        return 11;
     if (screen.visibleFrame.size.width != screen.frame.size.width)
         return 4;
 

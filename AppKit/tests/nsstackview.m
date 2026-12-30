@@ -53,6 +53,17 @@ int main(void)
         [stack huggingPriorityForOrientation:99] != 0.0f ||
         [stack clippingResistancePriorityForOrientation:99] != 0.0f)
         return 19;
+    if ([stack visibilityPriorityForView:first] != 500.0f)
+        return 25;
+    [stack setVisibilityPriority:750.0f forView:first];
+    if ([stack visibilityPriorityForView:first] != 750.0f)
+        return 26;
+    NSView *notArranged = [[NSView alloc] initWithFrame:NSZeroRect];
+    if ([stack visibilityPriorityForView:notArranged] != 0.0f)
+        return 27;
+    [stack setVisibilityPriority:900.0f forView:notArranged];
+    if ([stack visibilityPriorityForView:notArranged] != 0.0f)
+        return 28;
 
     NSStackView *horizontal = [[NSStackView alloc]
         initWithFrame:NSMakeRect(0.0, 0.0, 100.0, 40.0)];
@@ -74,6 +85,17 @@ int main(void)
         !nearly_equal(medium.frame.origin.x, 2.0 + equalWidth + 5.0) ||
         !nearly_equal(large.frame.origin.x, 2.0 + 2.0 * (equalWidth + 5.0)))
         return 4;
+
+    [horizontal setCustomSpacing:11.0 afterView:small];
+    if ([horizontal customSpacingAfterView:small] != 11.0 ||
+        [horizontal effectiveSpacingAfterView:small] != 11.0 ||
+        !nearly_equal(medium.frame.origin.x, small.frame.origin.x +
+                      small.frame.size.width + 11.0))
+        return 23;
+    [horizontal setCustomSpacing:-1.0 afterView:small];
+    if ([horizontal customSpacingAfterView:small] != -1.0 ||
+        [horizontal effectiveSpacingAfterView:small] != horizontal.spacing)
+        return 24;
 
     horizontal.distribution = NSStackViewDistributionFillProportionally;
     if (!nearly_equal(small.frame.size.width / medium.frame.size.width, 0.5) ||
@@ -142,6 +164,9 @@ int main(void)
     [stack removeArrangedSubview:second];
     if (stack.arrangedSubviews.count != 2 || second.superview != stack)
         return 10;
+    [stack setVisibilityPriority:800.0f forView:second];
+    if ([stack visibilityPriorityForView:second] != 0.0f)
+        return 29;
     [stack removeView:second];
     if (second.superview != nil || stack.subviews.count != 2)
         return 11;

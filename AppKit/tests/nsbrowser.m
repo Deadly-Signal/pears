@@ -3,6 +3,7 @@
 #import <AppKit/NSBrowser.h>
 
 @interface BrowserDelegate : NSObject <NSBrowserDelegate>
+@property (nonatomic) BOOL invalidColumnOne;
 @end
 
 @implementation BrowserDelegate
@@ -21,6 +22,11 @@
 {
     (void)browser;
     return column != 0 || row != 1;
+}
+- (BOOL)browser:(NSBrowser *)browser isColumnValid:(long long)column
+{
+    (void)browser;
+    return !(self.invalidColumnOne && column == 1);
 }
 @end
 
@@ -76,8 +82,16 @@ int main(void)
         [browser titleOfColumn:1] != nil ||
         [browser columnWidthForColumnContentWidth:20.0] != 101.0)
         return 8;
-    if ([browser setPath:@"item-0:item-1"] ||
-        ![browser.path isEqualToString:@"root:child:leaf"])
+    if ([browser setPath:@"missing:item-1"] ||
+        ![browser.path isEqualToString:@"root:child:leaf"] ||
+        [browser numberOfRowsInColumn:0] != 3 ||
+        [browser selectedRowInColumn:1] != 1)
         return 9;
-    return browser.selectionIndexPaths.count == 1 ? 0 : 10;
+    delegate.invalidColumnOne = YES;
+    [browser validateVisibleColumns];
+    if (browser.numberOfVisibleColumns != 0 ||
+        browser.lastColumn != 1 ||
+        [browser titleOfColumn:1] != nil)
+        return 10;
+    return browser.selectionIndexPaths.count == 1 ? 0 : 11;
 }

@@ -99,7 +99,12 @@ enum {
 - (double)preferredSizeRatio;
 - (void)addTopAlignedAccessoryViewController:(id)controller;
 - (void)addBottomAlignedAccessoryViewController:(id)controller;
+- (void)insertTopAlignedAccessoryViewController:(id)controller
+                                         atIndex:(long long)index;
+- (void)insertBottomAlignedAccessoryViewController:(id)controller
+                                            atIndex:(long long)index;
 - (void)removeTopAlignedAccessoryViewControllerAtIndex:(long long)index;
 - (void)removeBottomAlignedAccessoryViewControllerAtIndex:(long long)index;
 - (void)setBehavior:(long long)behavior;
+
 @end

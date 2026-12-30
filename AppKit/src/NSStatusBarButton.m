@@ -3,8 +3,10 @@
 #import <AppKit/NSStatusItem.h>
 #import <AppKit/NSStatusBar.h>
 #import <AppKit/NSMenu.h>
+#import <AppKit/NSImage.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
+#import <Foundation/NSAttributedString.h>
 #import <Foundation/NSValue.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
@@ -14,6 +16,7 @@ static char PearsStatusBarButtonBarKey;
 static char PearsStatusBarButtonAppearsDisabledKey;
 static char PearsStatusBarButtonDoubleActionKey;
 static char PearsStatusBarButtonStatusMenuKey;
+static char PearsStatusBarButtonAlternateImageKey;
 
 @interface NSStatusItem (PearsStatusBarButton)
 - (void)performClick:(id)sender;
@@ -38,6 +41,59 @@ static char PearsStatusBarButtonStatusMenuKey;
 {
     objc_setAssociatedObject(self, &PearsStatusBarButtonItemKey, item,
                              OBJC_ASSOCIATION_ASSIGN);
+    if (item != nil && item.alternateImage != nil)
+        self.alternateImage = item.alternateImage;
+    if (item != nil && self.statusMenu != item.menu)
+        self.statusMenu = item.menu;
+}
+
+// Keep the public status-item title and the button's actual cell content in
+// sync regardless of which side is mutated. NSStatusItem also forwards title
+// changes to its button; the equality check makes that two-way path terminate.
+- (void)setTitle:(NSString *)title
+{
+    NSString *normalizedTitle = title ?: @"";
+    [super setTitle:normalizedTitle];
+
+    NSStatusItem *item = objc_getAssociatedObject(self, &PearsStatusBarButtonItemKey);
+    if (item != nil && ![item.title isEqualToString:normalizedTitle])
+        item.title = normalizedTitle;
+}
+
+- (void)setAttributedTitle:(NSAttributedString *)title
+{
+    [super setAttributedTitle:title];
+
+    NSStatusItem *item = objc_getAssociatedObject(self, &PearsStatusBarButtonItemKey);
+    NSString *plainTitle = title.string ?: @"";
+    if (item != nil && ![item.title isEqualToString:plainTitle])
+        item.title = plainTitle;
+}
+
+// Tahoe's NSStatusBarButton setter updates NSButton's image first. Its
+// status-item synchronization is conditional on the active cell not being the
+// specialized status-bar cell; this implementation mirrors that behavior.
+- (void)setImage:(NSImage *)image
+{
+    [super setImage:image];
+    NSStatusItem *item = objc_getAssociatedObject(self, &PearsStatusBarButtonItemKey);
+    if (item != nil)
+        item.image = image;
+}
+
+- (NSImage *)alternateImage
+{
+    return objc_getAssociatedObject(self, &PearsStatusBarButtonAlternateImageKey);
+}
+
+- (void)setAlternateImage:(NSImage *)image
+{
+    objc_setAssociatedObject(self, &PearsStatusBarButtonAlternateImageKey, image,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
+    NSStatusItem *item = objc_getAssociatedObject(self, &PearsStatusBarButtonItemKey);
+    if (item != nil)
+        item.alternateImage = image;
 }
 
 - (void)pearsActivateStatusItem:(id)sender
@@ -69,13 +125,19 @@ static char PearsStatusBarButtonStatusMenuKey;
     return objc_getAssociatedObject(self, &PearsStatusBarButtonStatusMenuKey);
 }
 
+// The public `menu` surface mirrors the status-menu association so bound
+// status-item menus can be assigned through either spelling.
+- (NSMenu *)menu { return self.statusMenu; }
+- (void)setMenu:(NSMenu *)menu { self.statusMenu = menu; }
+
 - (void)setStatusMenu:(NSMenu *)menu
 {
     objc_setAssociatedObject(self, &PearsStatusBarButtonStatusMenuKey, menu,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     NSStatusItem *item = objc_getAssociatedObject(self, &PearsStatusBarButtonItemKey);
-    if (item.menu != menu)
+    if (item != nil && item.menu != menu)
         item.menu = menu;
+    [self setNeedsDisplay:YES];
 }
 
 - (signed char)appearsDisabled
@@ -85,9 +147,11 @@ static char PearsStatusBarButtonStatusMenuKey;
 
 - (void)setAppearsDisabled:(signed char)value
 {
+    BOOL disabled = value != 0;
     objc_setAssociatedObject(self, &PearsStatusBarButtonAppearsDisabledKey, @(value != 0),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    self.enabled = !value;
+    self.enabled = !disabled;
+    [self setNeedsDisplay:YES];
 }
 
 // NSStatusItem owns its target/action state. Keep the button's action routed

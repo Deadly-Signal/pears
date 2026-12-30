@@ -397,6 +397,20 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
     if (NSEqualSizes(_offsets, margins))
         return;
     _offsets = margins;
+    // Keep the legacy content view aligned to the box's inset content area.
+    // NSBox's modern provider owns its subview layout; this implementation
+    // uses the legacy frame contract for the directly assigned content view.
+    NSView *contentView = _contentView;
+    if (contentView != nil) {
+        NSRect bounds = self.bounds;
+        double horizontalInset = MAX(0.0, margins.width);
+        double verticalInset = MAX(0.0, margins.height);
+        double width = MAX(0.0, bounds.size.width - horizontalInset * 2.0);
+        double height = MAX(0.0, bounds.size.height - verticalInset * 2.0);
+        [contentView setFrame:NSMakeRect(bounds.origin.x + horizontalInset,
+                                         bounds.origin.y + verticalInset,
+                                         width, height)];
+    }
     [self setNeedsDisplay:YES];
 }
 - (NSView *)contentView { return _contentView; }
@@ -405,9 +419,56 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
     if (_contentView == view) return;
     [_contentView removeFromSuperview];
     _contentView = view;
-    if (view != nil) [self addSubview:view];
+    if (view != nil) {
+        [self addSubview:view];
+        NSSize margins = self.contentViewMargins;
+        NSRect bounds = self.bounds;
+        double horizontalInset = MAX(0.0, margins.width);
+        double verticalInset = MAX(0.0, margins.height);
+        [view setFrame:NSMakeRect(bounds.origin.x + horizontalInset,
+                                  bounds.origin.y + verticalInset,
+                                  MAX(0.0, bounds.size.width - horizontalInset * 2.0),
+                                  MAX(0.0, bounds.size.height - verticalInset * 2.0))];
+    }
     [self setNeedsDisplay:YES];
 }
+
+// Legacy NSBox content is inset from bounds by contentViewMargins. Keep this
+// in one helper so explicit layout and geometry changes share the same clamp.
+- (void)_layoutContentViewIfLegacy
+{
+    NSView *contentView = _contentView;
+    if (contentView == nil)
+        return;
+    NSSize margins = _offsets;
+    NSRect bounds = self.bounds;
+    double horizontalInset = MAX(0.0, margins.width);
+    double verticalInset = MAX(0.0, margins.height);
+    NSRect frame = NSMakeRect(bounds.origin.x + horizontalInset,
+                              bounds.origin.y + verticalInset,
+                              MAX(0.0, bounds.size.width - horizontalInset * 2.0),
+                              MAX(0.0, bounds.size.height - verticalInset * 2.0));
+    if (!NSEqualRects(contentView.frame, frame))
+        [contentView setFrame:frame];
+}
+
+- (void)layout
+{
+    [self _layoutContentViewIfLegacy];
+}
+
+- (void)setFrameSize:(NSSize)size
+{
+    [super setFrameSize:size];
+    [self _layoutContentViewIfLegacy];
+}
+
+- (void)setBounds:(NSRect)bounds
+{
+    [super setBounds:bounds];
+    [self _layoutContentViewIfLegacy];
+}
+
 - (NSString *)title { return objc_getAssociatedObject(self, &PearsBoxTitleKey); }
 - (NSCell *)titleCell
 {
@@ -422,11 +483,17 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
 }
 - (void)setTitle:(NSString *)title
 {
-    objc_setAssociatedObject(self, &PearsBoxTitleKey, [title copy],
+    NSString *normalizedTitle = [title copy] ?: @"";
+    objc_setAssociatedObject(self, &PearsBoxTitleKey, normalizedTitle,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     NSCell *cell = objc_getAssociatedObject(self, &PearsBoxTitleCellKey);
-    if (cell != nil)
-        cell.title = title ?: @"";
+    if (cell != nil) {
+        cell.title = normalizedTitle;
+        // NSCell's title setter does not consistently preserve NSBox's title
+        // presentation defaults, so keep the lazily-created title cell aligned.
+        cell.alignment = 0;
+        cell.font = objc_getAssociatedObject(self, &PearsBoxTitleFontKey);
+    }
     [self setNeedsDisplay:YES];
 }
 - (id)titleFont

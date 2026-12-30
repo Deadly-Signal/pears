@@ -20,7 +20,7 @@
     if (_material == value)
         return;
     _material = value;
-    // TODO: Rebuild the active/inactive CoreUI material layers.
+    // TODO: Discard cached material layers and invalidate preferred appearance.
     [self setNeedsDisplay:YES];
 }
 
@@ -30,6 +30,7 @@
     if (_blendingMode == value)
         return;
     _blendingMode = value;
+    // TODO: Invalidate material-layer and backdrop-group derivations.
     [self setNeedsDisplay:YES];
 }
 

@@ -43,6 +43,8 @@
 @property (nonatomic, weak) NSView *initialFirstResponder;
 @property (nonatomic, copy) NSString *toolTip;
 @property (nonatomic, getter=isTabEnabled) BOOL tabEnabled;
+- (unsigned long long)tabState;
+- (void)_setTabState:(unsigned long long)state;
 - (void)_setTabEnabled:(signed char)enabled;
 // Internal ownership hooks use Tahoe's existing _tabView ivar.
 - (NSTabView *)tabView;

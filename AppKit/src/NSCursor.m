@@ -88,6 +88,13 @@ static int NSCursorWindowServerShapeForType(unsigned int cursorType)
     }
 }
 
++ (void)_markMouseMoved
+{
+    @synchronized([NSCursor class]) {
+        NSCursorHiddenUntilMouseMoves = 0;
+    }
+}
+
 - (instancetype)init
 {
     self = [super init];
@@ -127,8 +134,7 @@ static int NSCursorWindowServerShapeForType(unsigned int cursorType)
 - (NSCursor *)forceSet
 {
     @synchronized([NSCursor class]) {
-        (void)pears_ws_set_cursor_shape(NSCursorWindowServerShapeForType(
-            NSCursorCurrent ? NSCursorCurrent->_flags.cursorType : 0));
+        (void)pears_ws_set_cursor_shape(NSCursorWindowServerShapeForType(_flags.cursorType));
     }
     return self;
 }

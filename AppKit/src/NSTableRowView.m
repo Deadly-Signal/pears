@@ -23,8 +23,9 @@
     if (_rowFlags.selected == selected)
         return;
     _rowFlags.selected = selected;
-    // Tahoe updates its selection material and row background after selection
-    // changes; invalidate this view so the local drawing pipeline can respond.
+    // Tahoe couples selection state to the row's selection alpha and redraws
+    // its selection/background views when this bit changes.
+    _selectionAlpha = selected ? 1.0 : 0.0;
     [self setNeedsDisplay:YES];
 }
 - (signed char)isEmphasized { return _rowFlags.emphasized; }
@@ -72,7 +73,12 @@
 }
 - (void)setTargetForDropOperation:(signed char)value
 {
-    _rowFlags.targetForDropOperation = value != 0;
+    unsigned int target = value != 0;
+    if (_rowFlags.targetForDropOperation == target)
+        return;
+    _rowFlags.targetForDropOperation = target;
+    _selectionAlpha = target ? 1.0 : (_rowFlags.selected ? 1.0 : 0.0);
+    [self setNeedsDisplay:YES];
 }
 - (signed char)emphasizedForDropOperation
 {
@@ -87,7 +93,13 @@
 - (long long)selectionHighlightStyle { return _selectionHighlightStyle; }
 - (void)setSelectionHighlightStyle:(long long)value
 {
+    // Tahoe treats styles 2 and 3 as the same system selection material.
+    if ((value & ~1LL) == 2)
+        value = 2;
+    if (_selectionHighlightStyle == value)
+        return;
     _selectionHighlightStyle = value;
+    [self setNeedsDisplay:YES];
 }
 - (long long)draggingDestinationFeedbackStyle
 {
@@ -95,19 +107,30 @@
 }
 - (void)setDraggingDestinationFeedbackStyle:(long long)value
 {
+    if (_draggingDestinationFeedbackStyle == value)
+        return;
     _draggingDestinationFeedbackStyle = value;
+    [self setNeedsDisplay:YES];
 }
 - (double)indentationForDropOperation { return _dropOperationIndentation; }
 - (void)setIndentationForDropOperation:(double)value
 {
-    if (isfinite(value) && value >= 0.0)
+    if (isfinite(value) && value >= 0.0 &&
+        _dropOperationIndentation != value) {
         _dropOperationIndentation = value;
+        [self setNeedsDisplay:YES];
+    }
 }
 - (double)selectionAlpha { return _selectionAlpha; }
 - (void)setSelectionAlpha:(double)value
 {
-    if (isfinite(value))
-        _selectionAlpha = fmin(1.0, fmax(0.0, value));
+    if (isfinite(value)) {
+        double alpha = fmin(1.0, fmax(0.0, value));
+        if (_selectionAlpha != alpha) {
+            _selectionAlpha = alpha;
+            [self setNeedsDisplay:YES];
+        }
+    }
 }
 - (unsigned long long)gridStyleMask { return _rowFlags.gridStyleMask; }
 - (void)setGridStyleMask:(unsigned long long)value
@@ -126,10 +149,9 @@
 - (void)setSeparatorColor:(NSColor *)value { _separatorColor = value; }
 - (long long)interiorBackgroundStyle
 {
-    // AppKit's light/dark content decision follows the row's explicit fill
-    // when present; selection otherwise uses the dark-content convention.
-    return _backgroundColor != nil && !_rowFlags.selected ? 0 :
-           (_rowFlags.selected ? 1 : 0);
+    return (_rowFlags.selected && _selectionHighlightStyle != 0) ||
+           (_rowFlags.targetForDropOperation &&
+            _draggingDestinationFeedbackStyle != 0) ? 1 : 0;
 }
 - (NSTintConfiguration *)_contentTintConfiguration
 {
@@ -191,14 +213,31 @@
         return;
 
     NSColor *fillColor = _backgroundColor;
-    if (_rowFlags.selected && _selectionHighlightStyle != 0)
-        fillColor = [NSColor selectedControlColor];
-    else if (_rowFlags.highlighted && fillColor == nil)
-        fillColor = [NSColor selectedControlColor];
+    BOOL drawsSelection = _rowFlags.selected &&
+                          _selectionHighlightStyle != 0 &&
+                          _selectionAlpha > 0.0;
+    BOOL drawsDropFeedback = _rowFlags.targetForDropOperation &&
+                             _draggingDestinationFeedbackStyle != 0;
+    if (drawsSelection || drawsDropFeedback ||
+        (_rowFlags.highlighted && fillColor == nil)) {
+        NSColor *selectionColor = [NSColor selectedControlColor];
+        double alpha = drawsSelection ? _selectionAlpha : 1.0;
+        fillColor = alpha < 1.0
+            ? [selectionColor colorWithAlphaComponent:alpha]
+            : selectionColor;
+    }
 
     if (fillColor != nil) {
         [fillColor setFill];
-        NSRectFill(rect);
+        NSRect fillRect = rect;
+        if (drawsDropFeedback && !drawsSelection &&
+            _dropOperationIndentation > 0.0) {
+            double inset = fmin(_dropOperationIndentation, NSWidth(fillRect));
+            fillRect.origin.x += inset;
+            fillRect.size.width -= inset;
+        }
+        if (!NSIsEmptyRect(fillRect))
+            NSRectFill(fillRect);
     }
 
     if (_separatorColor != nil && (_rowFlags.gridStyleMask & 0x8) != 0) {
@@ -220,6 +259,7 @@
     _rowFlags.emphasized = 0;
     _rowFlags.highlighted = 0;
     _rowFlags.emphasizedForDropOperation = 0;
+    _draggingDestinationFeedbackStyle = 0;
     _dropOperationIndentation = 0.0;
     _selectionAlpha = 1.0;
     [self setNeedsDisplay:YES];

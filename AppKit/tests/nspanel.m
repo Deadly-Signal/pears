@@ -31,6 +31,19 @@ int main(void)
     if (!panel.isFloatingPanel || !panel.becomesKeyOnlyIfNeeded ||
         !panel.worksWhenModal)
         return 2;
+    NSPanel *utilityPanel = [[NSPanel alloc]
+        initWithContentRect:NSMakeRect(0, 0, 100, 60)
+                  styleMask:(1UL << 4)
+                    backing:2
+                      defer:NO];
+    if (utilityPanel == nil)
+        return 14;
+    utilityPanel.floatingPanel = YES;
+    if (!utilityPanel.isFloatingPanel || !utilityPanel.worksWhenModal)
+        return 15;
+    utilityPanel.floatingPanel = NO;
+    if (utilityPanel.isFloatingPanel || utilityPanel.worksWhenModal)
+        return 16;
 
     panel.floatingPanel = NO;
     panel.becomesKeyOnlyIfNeeded = NO;
@@ -38,6 +51,14 @@ int main(void)
     if (panel.isFloatingPanel || panel.becomesKeyOnlyIfNeeded ||
         panel.worksWhenModal)
         return 3;
+    panel.floatingPanel = YES;
+    panel.worksWhenModal = YES;
+    if (!panel.isFloatingPanel || !panel.worksWhenModal)
+        return 12;
+    panel.floatingPanel = NO;
+    panel.worksWhenModal = NO;
+    if (panel.isFloatingPanel || panel.worksWhenModal)
+        return 13;
     NSWindowStyleMask validated =
         [NSPanel _validateStyleMask:(1UL << 4) | (1UL << 12)];
     if (validated != (1UL << 4))

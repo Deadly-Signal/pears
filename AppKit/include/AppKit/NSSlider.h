@@ -17,6 +17,7 @@
 @property (nonatomic) double maximumValue;
 @property (nonatomic) double incrementValue;
 @property (nonatomic) double altIncrementValue;
+@property (nonatomic, readonly) double knobThickness;
 @property (nonatomic) double minValue;
 @property (nonatomic) double maxValue;
 @property (nonatomic, getter=isVertical) BOOL vertical;

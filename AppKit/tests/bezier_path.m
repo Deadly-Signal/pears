@@ -37,10 +37,28 @@ int main(void)
         points[0].x != 9 || points[0].y != 5 ||
         points[1].x != 9 || points[1].y != 7 ||
         points[2].x != 8 || points[2].y != 9 ||
+        [path elementAtIndex:2 associatedPoints:points] !=
+            NSCurveToBezierPathElement ||
+        points[0].x != 9 || points[1].y != 7 || points[2].x != 8 ||
         [path elementAtIndex:3] != NSClosePathBezierPathElement ||
         [path elementAtIndex:-1] != NSClosePathBezierPathElement ||
         [path elementAtIndex:path.elementCount] != NSClosePathBezierPathElement)
         return 7;
+
+    NSBezierPath *cachePath = [NSBezierPath bezierPath];
+    [cachePath moveToPoint:NSMakePoint(1, 2)];
+    [cachePath lineToPoint:NSMakePoint(3, 4)];
+    if ([cachePath elementAtIndex:1 associatedPoints:points] !=
+            NSLineToBezierPathElement ||
+        points[0].x != 3 || points[0].y != 4)
+        return 10;
+    [cachePath removeAllPoints];
+    [cachePath moveToPoint:NSMakePoint(6, 7)];
+    if (cachePath.elementCount != 1 ||
+        [cachePath elementAtIndex:0 associatedPoints:points] !=
+            NSMoveToBezierPathElement ||
+        points[0].x != 6 || points[0].y != 7)
+        return 11;
 
     if (path.windingRule != NSNonZeroWindingRule)
         return 8;

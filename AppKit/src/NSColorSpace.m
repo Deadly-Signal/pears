@@ -269,7 +269,13 @@ static NSColorSpace *NSColorSpaceNamed(Class colorSpaceClass, CFStringRef name)
     NSData *profile = [self ICCProfileData];
     if (profile != nil)
         return profile.hash;
-    return (NSUInteger)(uintptr_t)[self CGColorSpace];
+    /*
+     * Color spaces without a stable name or ICC payload are compared by their
+     * CoreGraphics identity below. Keep their hash deliberately coarse:
+     * identity-derived hashes would violate the contract if CoreGraphics
+     * considers two separately-created spaces equivalent.
+     */
+    return 0;
 }
 
 - (BOOL)isEqual:(id)object
@@ -288,7 +294,10 @@ static NSColorSpace *NSColorSpaceNamed(Class colorSpaceClass, CFStringRef name)
     if (leftProfile != nil || rightProfile != nil)
         return leftProfile != nil && rightProfile != nil &&
                [leftProfile isEqualToData:rightProfile];
-    return [self CGColorSpace] == [object CGColorSpace];
+    CGColorSpaceRef leftSpace = [self CGColorSpace];
+    CGColorSpaceRef rightSpace = [object CGColorSpace];
+    return leftSpace != NULL && rightSpace != NULL &&
+           CFEqual(leftSpace, rightSpace);
 }
 
 + (instancetype)colorSpaceForCGColorSpace:(CGColorSpaceRef)space

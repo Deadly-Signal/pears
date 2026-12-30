@@ -21,6 +21,14 @@ int main(void)
         element.accessibilityFrame.size.height != frame.size.height ||
         !element.isAccessibilityElement)
         return 2;
+    if (element.isAccessibilityFocused)
+        return 8;
+    element.accessibilityFocused = YES;
+    if (!element.isAccessibilityFocused)
+        return 9;
+    element.accessibilityFocused = NO;
+    if (element.isAccessibilityFocused)
+        return 10;
     NSPoint defaultActivationPoint = element.accessibilityActivationPoint;
     if (defaultActivationPoint.x != 27.5 || defaultActivationPoint.y != 32.5)
         return 3;
@@ -52,6 +60,14 @@ int main(void)
         ![element.accessibilityRoleDescription isEqualToString:@"Image"] ||
         ![element.accessibilityValue isEqual:@"Selected item"])
         return 6;
+    NSAccessibilityElement *child = [[NSAccessibilityElement alloc] init];
+    [element accessibilityAddChildElement:child];
+    [element accessibilityAddChildElement:child];
+    [element accessibilityAddChildElement:(id)@"not an element"];
+    if (element.accessibilityChildren.count != 2 ||
+        element.accessibilityChildren.lastObject != child ||
+        child.accessibilityParent != element)
+        return 11;
     if (element.accessibilityPerformCancel ||
         element.accessibilityPerformConfirm ||
         element.accessibilityPerformDecrement ||

@@ -11,10 +11,12 @@ int main(void)
     context.patternPhase = phase;
     context.compositingOperation = 7;
     context.colorRenderingIntent = 2;
+    context.flipped = 1;
 
     if (context.shouldAntialias != 1 || context.imageInterpolation != 3 ||
         context.patternPhase.x != 2.5 || context.patternPhase.y != -3.0 ||
-        context.compositingOperation != 7 || context.colorRenderingIntent != 2)
+        context.compositingOperation != 7 || context.colorRenderingIntent != 2 ||
+        !context.isFlipped)
         return 1;
 
     [NSGraphicsContext setCurrentContext:context];
@@ -24,13 +26,15 @@ int main(void)
     context.patternPhase = CGPointMake(0.0, 0.0);
     context.compositingOperation = 4;
     context.colorRenderingIntent = 1;
+    context.flipped = 0;
     [context saveGraphicsState];
     context.patternPhase = CGPointMake(8.0, 9.0);
     [context restoreGraphicsState];
     if (context.patternPhase.x != 0.0 || context.patternPhase.y != 0.0)
         return 2;
     [NSGraphicsContext restoreGraphicsState];
-    if ([NSGraphicsContext currentContext] != context || context.shouldAntialias != 1 ||
+    if ([NSGraphicsContext currentContext] != context || !context.isFlipped ||
+        context.shouldAntialias != 1 ||
         context.imageInterpolation != 3 || context.patternPhase.x != 2.5 ||
         context.patternPhase.y != -3.0 || context.compositingOperation != 7 ||
         context.colorRenderingIntent != 2)

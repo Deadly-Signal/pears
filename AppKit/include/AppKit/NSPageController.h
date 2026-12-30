@@ -27,6 +27,8 @@
     withObject:(id)object;
 - (void)pageController:(id)pageController
     didTransitionToObject:(id)object;
+- (void)pageController:(id)pageController willSelectObject:(id)object;
+- (void)pageController:(id)pageController didSelectObject:(id)object;
 - (void)pageController:(id)pageController
     willLiveTransitionToObject:(id)object
     direction:(long long)direction;

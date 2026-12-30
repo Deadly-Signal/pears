@@ -34,6 +34,24 @@ int main(void)
 {
     if (!has_tahoe_view_layout())
         return 7;
+    NSView *disabledParent = [[NSView alloc]
+        initWithFrame:NSMakeRect(0, 0, 100, 100)];
+    NSView *disabledChild = [[NSView alloc]
+        initWithFrame:NSMakeRect(10, 20, 30, 40)];
+    disabledChild.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    [disabledParent addSubview:disabledChild];
+    if (!disabledParent.autoresizesSubviews)
+        return 8;
+    disabledParent.autoresizesSubviews = NO;
+    [disabledParent setBoundsSize:NSMakeSize(200, 200)];
+    if (disabledParent.autoresizesSubviews ||
+        !NSEqualRects(disabledChild.frame, NSMakeRect(10, 20, 30, 40)))
+        return 8;
+    disabledParent.autoresizesSubviews = YES;
+    [disabledParent setBoundsSize:NSMakeSize(300, 300)];
+    if (!NSEqualRects(disabledChild.frame, NSMakeRect(10, 20, 130, 140)))
+        return 8;
+
     NSView *scrollParent = [[NSView alloc]
         initWithFrame:NSMakeRect(0, 0, 100, 100)];
     NSView *scrollChild = [[NSView alloc]

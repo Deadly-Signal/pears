@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSView.h>
+#import <AppKit/NSViewController.h>
 #import <AppKit/NSEvent.h>
 #import <AppKit/NSGraphicsContext.h>
 #import <AppKit/NSScreen.h>
@@ -12,6 +13,8 @@
 #import <Foundation/NSArray.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSUserDefaults.h>
+#import <Foundation/NSValue.h>
 #import <CoreGraphics/CGBitmapContext.h>
 #import <CoreGraphics/CGColorSpace.h>
 #import <objc/runtime.h>
@@ -19,6 +22,7 @@
 #include <limits.h>
 #include <float.h>
 #include <math.h>
+#include <stdio.h>
 #include "window/window_backend.h"
 #include "window/ws_window_backend.h"
 #include "window/ws_transport.h"
@@ -83,6 +87,8 @@ typedef struct {
     BOOL miniaturized;
     BOOL zoomed;
     BOOL autorecalculatesKeyViewLoop;
+    BOOL changingKeyWindow;
+    BOOL changingMainWindow;
     NSArray<NSView *> *automaticKeyViewLoop;
     NSRect frameBeforeMiniaturize;
     NSRect frameBeforeZoom;
@@ -93,6 +99,7 @@ typedef struct {
     NSView *documentContentView;
     NSView *toolbarContentHost;
     __weak NSView *mouseDownViews[32];
+    NSViewController *contentViewController;
 }
 @end
 
@@ -104,6 +111,12 @@ static char pearsNSWindowSheetsKey;
 static char pearsNSWindowSheetParentKey;
 static char pearsNSWindowSheetCompletionKey;
 static char pearsNSWindowClosingKey;
+static NSString *frame_defaults_key(NSString *name)
+{
+    if (name.length == 0)
+        return nil;
+    return [@"NSWindow Frame " stringByAppendingString:name];
+}
 
 @interface PearsWindowSheetParent : NSObject
 @property (nonatomic, weak) NSWindow *window;
@@ -116,6 +129,17 @@ static NSWindow *sheet_parent(NSWindow *sheet)
     PearsWindowSheetParent *parent = objc_getAssociatedObject(sheet,
                                                                &pearsNSWindowSheetParentKey);
     return parent.window;
+}
+
+static BOOL sheet_relationship_would_cycle(NSWindow *parent, NSWindow *sheet)
+{
+    // A sheet may itself own sheets, but adding one of its ancestors below it
+    // would make parent traversal and close-time unwinding non-terminating.
+    for (NSWindow *ancestor = parent; ancestor != nil; ancestor = sheet_parent(ancestor)) {
+        if (ancestor == sheet)
+            return YES;
+    }
+    return NO;
 }
 
 static NSMutableArray *mutable_sheets(NSWindow *window, BOOL create)
@@ -422,6 +446,23 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
     return state->toolbarContentHost != nil ? state->documentContentView : _contentView;
 }
 
+- (NSViewController *)contentViewController
+{
+    return window_state(self)->contentViewController;
+}
+
+- (void)setContentViewController:(NSViewController *)controller
+{
+    PearsNSWindowState *state = window_state(self);
+    if (state->contentViewController == controller)
+        return;
+    NSViewController *replacement =
+        [controller isKindOfClass:[NSViewController class]] ? controller : nil;
+    NSView *replacementView = replacement.view;
+    state->contentViewController = replacement;
+    [self setContentView:replacementView];
+}
+
 // Internal bridge for WindowServer features that need the live server-owned
 // identifier without exposing backend state in the public NSWindow header.
 - (uint32_t)pearsWindowServerIdentifier { return _window.window; }
@@ -520,6 +561,8 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
         return;
     }
     _frame = frame;
+    if (_frameSaveName.length != 0)
+        [self saveFrameUsingName:_frameSaveName];
     if (_contentView)
         [_contentView setFrame:(NSRect){NSZeroPoint, frame.size}];
     if (_toolbar != nil)
@@ -542,6 +585,69 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
                           serverRect.x, serverRect.y) != 0)
         return;
     _frame.origin = origin;
+    if (_frameSaveName.length != 0)
+        [self saveFrameUsingName:_frameSaveName];
+}
+- (NSString *)frameAutosaveName { return _frameSaveName; }
+- (BOOL)setFrameAutosaveName:(NSString *)name
+{
+    NSString *replacement = [name isKindOfClass:[NSString class]] ? [name copy] : nil;
+    if ([_frameSaveName isEqualToString:replacement])
+        return YES;
+    _frameSaveName = replacement;
+    if (replacement.length == 0)
+        return YES;
+    BOOL restored = [self setFrameUsingName:replacement];
+    if (!restored)
+        [self saveFrameUsingName:replacement];
+    return YES;
+}
+- (void)saveFrameUsingName:(NSString *)name
+{
+    NSString *key = frame_defaults_key(name);
+    if (key == nil)
+        return;
+    [NSUserDefaults.standardUserDefaults setObject:self.stringWithSavedFrame forKey:key];
+}
+- (NSString *)stringWithSavedFrame
+{
+    return [NSString stringWithFormat:@"{{%.17g, %.17g}, {%.17g, %.17g}}",
+        _frame.origin.x, _frame.origin.y, _frame.size.width, _frame.size.height];
+}
+- (BOOL)setFrameUsingName:(NSString *)name
+{
+    NSString *key = frame_defaults_key(name);
+    NSString *savedFrame = key == nil ? nil :
+        [NSUserDefaults.standardUserDefaults stringForKey:key];
+    if (savedFrame == nil)
+        return NO;
+    [self setFrameFromString:savedFrame];
+    return YES;
+}
+- (BOOL)frameFromName:(NSString *)name
+{
+    NSString *key = frame_defaults_key(name);
+    NSString *savedFrame = key == nil ? nil :
+        [NSUserDefaults.standardUserDefaults stringForKey:key];
+    if (savedFrame == nil)
+        return NO;
+    NSRect before = _frame;
+    [self setFrameFromString:savedFrame];
+    return before.origin.x != _frame.origin.x || before.origin.y != _frame.origin.y ||
+        before.size.width != _frame.size.width || before.size.height != _frame.size.height;
+}
+- (void)setFrameFromString:(NSString *)string
+{
+    if (string == nil)
+        return;
+    double x, y, width, height;
+    char trailing;
+    if (sscanf(string.UTF8String, " {{%lf, %lf}, {%lf, %lf}} %c",
+               &x, &y, &width, &height, &trailing) != 4 ||
+        !isfinite(x) || !isfinite(y) || !isfinite(width) || !isfinite(height) ||
+        width <= 0.0 || height <= 0.0)
+        return;
+    [self setFrame:NSMakeRect(x, y, width, height) display:NO];
 }
 - (NSPoint)convertPointToScreen:(NSPoint)point
 {
@@ -622,6 +728,9 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 - (void)setContentView:(NSView *)view
 {
     PearsNSWindowState *state = window_state(self);
+    // Invalidate the derived traversal order when its root changes. Explicit
+    // key-view links remain untouched and continue to take precedence.
+    state->automaticKeyViewLoop = nil;
     NSView *previous = state->toolbarContentHost != nil ?
         state->documentContentView : _contentView;
     if (previous == view)
@@ -687,47 +796,109 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 - (BOOL)isVisible { return _window.visible != 0; }
 - (BOOL)isKeyWindow { return _wFlags.isKeyWindow != 0; }
 - (BOOL)isMainWindow { return _wFlags.isMainWindow != 0; }
-- (BOOL)canBecomeKeyWindow { return _window.window != 0; }
+- (BOOL)canBecomeKeyWindow
+{
+    return [self pearsCanBecomeKeyWindowWithLiveWindow:_window.window != 0];
+}
+
+- (BOOL)pearsCanBecomeKeyWindowWithLiveWindow:(BOOL)liveWindow
+{
+    if (!liveWindow)
+        return NO;
+    // Tahoe asks each containing window whether the child may become key.
+    // Query the relationship dynamically because NSWindow's child-window API
+    // is implemented by other AppKit layers not present in this subset.
+    SEL parentWindowSelector = sel_registerName("parentWindow");
+    SEL childAdmissionSelector = sel_registerName("childWindowCanBecomeKey:");
+    NSWindow *child = self;
+    NSWindow *parent = [child respondsToSelector:parentWindowSelector] ?
+        ((id (*)(id, SEL))objc_msgSend)(child, parentWindowSelector) : nil;
+    NSUInteger traversed = 0;
+    while (parent != nil) {
+        if (parent == child || ++traversed > 1024)
+            return NO;
+        if (![parent respondsToSelector:childAdmissionSelector] ||
+            !((BOOL (*)(id, SEL, id))objc_msgSend)(parent,
+                                                   childAdmissionSelector, child))
+            return NO;
+        child = parent;
+        parent = [child respondsToSelector:parentWindowSelector] ?
+            ((id (*)(id, SEL))objc_msgSend)(child, parentWindowSelector) : nil;
+    }
+    return YES;
+}
 - (BOOL)canBecomeMainWindow { return _window.window != 0; }
+- (NSWindow *)parentWindow { return nil; }
+- (BOOL)childWindowCanBecomeKey:(NSWindow *)child
+{
+    (void)child;
+    return YES;
+}
 - (void)pearsSetKeyWindowFlag:(BOOL)key { _wFlags.isKeyWindow = key ? 1 : 0; }
 - (void)pearsSetMainWindowFlag:(BOOL)main { _wFlags.isMainWindow = main ? 1 : 0; }
 - (void)makeKeyWindow
 {
-    if (!self.isVisible || ![self canBecomeKeyWindow] ||
+    PearsNSWindowState *state = window_state(self);
+    if (state->changingKeyWindow || self.isKeyWindow || !self.isVisible ||
+        ![self canBecomeKeyWindow] ||
         pears_transport_set_key(pears_ws_transport_ops(), &_transport,
                                 _window.connection, _window.window) != 0)
         return;
-    if (NSApp != nil)
-        [NSApp pearsWindowDidBecomeKey:self];
-    else
-        _wFlags.isKeyWindow = 1;
+    state->changingKeyWindow = YES;
+    @try {
+        if (NSApp != nil)
+            [NSApp pearsWindowDidBecomeKey:self];
+        else
+            _wFlags.isKeyWindow = 1;
+    } @finally {
+        state->changingKeyWindow = NO;
+    }
 }
 - (void)resignKeyWindow
 {
-    if (!self.isKeyWindow)
+    PearsNSWindowState *state = window_state(self);
+    if (state->changingKeyWindow || !self.isKeyWindow)
         return;
-    if (NSApp != nil)
-        [NSApp pearsWindowDidResignKey:self];
-    else
-        _wFlags.isKeyWindow = 0;
+    state->changingKeyWindow = YES;
+    @try {
+        if (NSApp != nil)
+            [NSApp pearsWindowDidResignKey:self];
+        else
+            _wFlags.isKeyWindow = 0;
+    } @finally {
+        state->changingKeyWindow = NO;
+    }
 }
 - (void)makeMainWindow
 {
-    if (![self canBecomeMainWindow])
+    PearsNSWindowState *state = window_state(self);
+    if (state->changingMainWindow || self.isMainWindow ||
+        ![self canBecomeMainWindow])
         return;
-    if (NSApp != nil)
-        [NSApp pearsWindowDidBecomeMain:self];
-    else
-        _wFlags.isMainWindow = 1;
+    state->changingMainWindow = YES;
+    @try {
+        if (NSApp != nil)
+            [NSApp pearsWindowDidBecomeMain:self];
+        else
+            _wFlags.isMainWindow = 1;
+    } @finally {
+        state->changingMainWindow = NO;
+    }
 }
 - (void)resignMainWindow
 {
-    if (!self.isMainWindow)
+    PearsNSWindowState *state = window_state(self);
+    if (state->changingMainWindow || !self.isMainWindow)
         return;
-    if (NSApp != nil)
-        [NSApp pearsWindowDidResignMain:self];
-    else
-        _wFlags.isMainWindow = 0;
+    state->changingMainWindow = YES;
+    @try {
+        if (NSApp != nil)
+            [NSApp pearsWindowDidResignMain:self];
+        else
+            _wFlags.isMainWindow = 0;
+    } @finally {
+        state->changingMainWindow = NO;
+    }
 }
 - (NSPoint)pearsLocationFromServer:(NSPoint)point
 {
@@ -840,6 +1011,17 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
                                (__bridge void *)event, &mouseCallbacks);
 }
 - (NSResponder *)firstResponder { return _firstResponder ?: self; }
+- (NSView *)initialFirstResponder
+{
+    return _initialFirstResponderX;
+}
+- (void)setInitialFirstResponder:(NSView *)view
+{
+    // Keep the configured view weak, matching the window's ABI slot and avoid
+    // retaining a view tree solely because it was selected for initial focus.
+    _initialFirstResponderX = view;
+    _wFlags.initialFirstResponderTempSet = view != nil;
+}
 - (BOOL)makeFirstResponder:(NSResponder *)responder
 {
     // Callbacks may reenter; reject nested transitions until state is stable.
@@ -847,6 +1029,19 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
         return NO;
     NSResponder *current = self.firstResponder;
     NSResponder *requested = responder;
+    // AppKit only installs responders that belong to this window and affirm
+    // they can take focus. A nil request explicitly returns focus to the
+    // window; the window itself is also a valid responder.
+    if (requested != nil && requested != self) {
+        if ([requested isKindOfClass:[NSView class]]) {
+            if (((NSView *)requested).window != self)
+                return NO;
+        }
+        if (![requested acceptsFirstResponder])
+            return NO;
+    }
+    if (requested == current)
+        return YES;
     void *selected = NULL;
     const PearsResponderCallbacks callbacks = {resign_responder, become_responder};
     _changingFirstResponder = YES;
@@ -880,6 +1075,12 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
     NSMutableArray<NSView *> *visitedViews = [[NSMutableArray alloc] init];
     append_key_loop_views(self.contentView, self, orderedViews, visitedViews);
     state->automaticKeyViewLoop = orderedViews;
+}
+- (void)recalculateKeyViewLoop
+{
+    // Keep Tahoe's explicit rebuild entry point backed by associated state,
+    // preserving NSWindow's ABI-visible instance layout.
+    [self _recalculateKeyViewLoopIfNeeded];
 }
 - (NSView *)pearsAutomaticKeyViewFollowingView:(NSView *)view backwards:(BOOL)backwards
 {
@@ -953,6 +1154,18 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
     _wFlags.visible = _window.visible ? 1 : 0;
     [self makeKeyWindow];
     [self makeMainWindow];
+    // Focus is only initialized for a newly active window. Reordering an
+    // already-key window must not steal focus from a responder selected by
+    // application code or an activation callback.
+    if (self.isKeyWindow && _firstResponder == nil) {
+        NSView *initial = self.initialFirstResponder;
+        BOOL installedInitialResponder = initial.window == self &&
+            !initial.isHiddenOrHasHiddenAncestor && [initial acceptsFirstResponder] &&
+            view_is_enabled_for_key_loop(initial) && [self makeFirstResponder:initial];
+        if (!installedInitialResponder && _firstResponder == nil &&
+            self.contentView != nil)
+            [self selectKeyViewFollowingView:self.contentView];
+    }
     [self display];
 }
 - (void)orderOut:(id)sender
@@ -973,7 +1186,8 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 - (BOOL)isSheet { return self.sheetParent != nil; }
 - (void)beginSheet:(NSWindow *)sheet completionHandler:(void (^)(NSInteger))handler
 {
-    if (!sheet || sheet == self || sheet.sheetParent || window_is_closing(self))
+    if (!sheet || sheet == self || sheet.sheetParent || window_is_closing(self) ||
+        window_is_closing(sheet) || sheet_relationship_would_cycle(self, sheet))
         return;
     NSMutableArray *children = mutable_sheets(self, YES);
     if ([children containsObject:sheet])

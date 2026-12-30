@@ -14,6 +14,9 @@
 
 + (instancetype)draggingImageComponentWithKey:(NSString *)key;
 - (instancetype)initWithKey:(NSString *)key;
+// Internal CoreDrag adapter entry points present in Tahoe's class metadata.
++ (instancetype)_imageComponentWithCoreDragComponent:(id)component;
+- (instancetype)_initWithCoreDragComponent:(id)component;
 @property (nonatomic, copy) NSString *key;
 @property (nonatomic, retain) id contents;
 @property (nonatomic) NSRect frame;

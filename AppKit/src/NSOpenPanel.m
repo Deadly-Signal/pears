@@ -14,7 +14,6 @@ static char PearsOpenAllowsMultipleSelectionKey;
 static char PearsOpenCanChooseFilesKey;
 static char PearsOpenCanResolveConflictsKey;
 static char PearsOpenCanDownloadContentsKey;
-static char PearsOpenAccessoryDisclosedKey;
 
 static BOOL PearsOpenFlag(id object, const void *key)
 {
@@ -140,8 +139,25 @@ static BOOL PearsOpenPanelDelegateAllowsURL(NSOpenPanel *panel, NSURL *url)
 - (void)setCanResolveUbiquitousConflicts:(BOOL)value { PearsOpenSetFlag(self, &PearsOpenCanResolveConflictsKey, value); }
 - (BOOL)canDownloadUbiquitousContents { return PearsOpenFlag(self, &PearsOpenCanDownloadContentsKey); }
 - (void)setCanDownloadUbiquitousContents:(BOOL)value { PearsOpenSetFlag(self, &PearsOpenCanDownloadContentsKey, value); }
-- (BOOL)isAccessoryViewDisclosed { return PearsOpenFlag(self, &PearsOpenAccessoryDisclosedKey); }
-- (void)setAccessoryViewDisclosed:(BOOL)value { PearsOpenSetFlag(self, &PearsOpenAccessoryDisclosedKey, value); }
+- (BOOL)isAccessoryViewDisclosed
+{
+    SEL selector = @selector(isAccessoryViewDisclosed);
+    if (![super respondsToSelector:selector])
+        return NO;
+    BOOL (*getDisclosed)(id, SEL) = (BOOL (*)(id, SEL))objc_msgSend;
+    return getDisclosed(self, selector);
+}
+- (void)setAccessoryViewDisclosed:(BOOL)value
+{
+    // Tahoe delegates disclosure state to NSSavePanel's accessory-view
+    // machinery; keeping a second associated value would diverge from UI state.
+    SEL selector = @selector(setAccessoryViewDisclosed:);
+    if (![super respondsToSelector:selector])
+        return;
+    void (*setDisclosed)(id, SEL, BOOL) =
+        (void (*)(id, SEL, BOOL))objc_msgSend;
+    setDisclosed(self, selector, value);
+}
 - (NSArray *)URLs
 {
     NSArray *candidates = self.finalURLs;

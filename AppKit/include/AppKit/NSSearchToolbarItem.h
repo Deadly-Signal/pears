@@ -46,4 +46,7 @@
 - (void)endSearchInteraction;
 - (void)endSearchSession;
 - (signed char)isEditing;
+/// Internal bridge callbacks used to synchronize editing state with the field editor.
+- (void)_bridgedSearchFieldDidBeginEditing;
+- (void)_bridgedSearchFieldDidEndEditing;
 @end

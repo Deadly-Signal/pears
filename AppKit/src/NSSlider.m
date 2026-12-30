@@ -211,6 +211,18 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
     PearsSliderStorage(self, YES)[@"altIncrementValue"] = @(value);
 }
 
+- (double)knobThickness
+{
+    // Tahoe delegates this query to the backing slider cell; the minimal
+    // control implementation has no slider-cell class, so expose the same
+    // thickness used by this slider's current knob geometry.
+    NSRect bounds = self.bounds;
+    if (!isfinite(bounds.size.width) || !isfinite(bounds.size.height) ||
+        bounds.size.width <= 0.0 || bounds.size.height <= 0.0)
+        return 0.0;
+    return fmin(12.0, fmin(bounds.size.width, bounds.size.height) * 0.65);
+}
+
 - (BOOL)accessibilityPerformIncrement
 {
     double increment = self.incrementValue;

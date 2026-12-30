@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Basic NSTextField construction, inherited value storage, and presentation state.
 #import <AppKit/NSTextField.h>
+#import <AppKit/NSTextFieldCell.h>
 #import <AppKit/NSEvent.h>
 #import <Foundation/NSAttributedString.h>
 #import <Foundation/NSDictionary.h>
@@ -52,7 +53,9 @@ static NSEvent *TextFieldKeyEvent(unsigned short keyCode, NSEventModifierFlags f
 @end
 
 @interface TextFieldEditingProbe : NSObject <NSTextFieldDelegate>
+@property (nonatomic) NSUInteger delegateBeginCount;
 @property (nonatomic) NSUInteger delegateEndCount;
+@property (nonatomic) NSUInteger changeCount;
 @property (nonatomic) NSUInteger notificationCount;
 @property (nonatomic) NSUInteger commandCount;
 @property (nonatomic) BOOL allowsEndEditing;
@@ -61,11 +64,17 @@ static NSEvent *TextFieldKeyEvent(unsigned short keyCode, NSEventModifierFlags f
 @property (nonatomic, strong) NSNotification *lastNotification;
 - (BOOL)control:(id)control textShouldEndEditing:(id)editor;
 - (void)controlTextDidEndEditing:(NSNotification *)notification;
+- (void)controlTextDidBeginEditing:(NSNotification *)notification;
 - (void)recordEndNotification:(NSNotification *)notification;
 - (BOOL)control:(id)control textView:(id)view doCommandBySelector:(SEL)selector;
 @end
 
 @implementation TextFieldEditingProbe
+- (void)controlTextDidBeginEditing:(NSNotification *)notification
+{
+    self.delegateBeginCount++;
+    self.lastNotification = notification;
+}
 - (BOOL)control:(id)control textShouldEndEditing:(id)editor
 {
     (void)control;
@@ -75,6 +84,11 @@ static NSEvent *TextFieldKeyEvent(unsigned short keyCode, NSEventModifierFlags f
 - (void)controlTextDidEndEditing:(NSNotification *)notification
 {
     self.delegateEndCount++;
+    self.lastNotification = notification;
+}
+- (void)controlTextDidChange:(NSNotification *)notification
+{
+    self.changeCount++;
     self.lastNotification = notification;
 }
 - (void)recordEndNotification:(NSNotification *)notification
@@ -94,6 +108,36 @@ static NSEvent *TextFieldKeyEvent(unsigned short keyCode, NSEventModifierFlags f
 
 int main(void)
 {
+    NSTextFieldCell *cell = [[NSTextFieldCell alloc] initTextCell:@"cell"];
+    cell.placeholderString = @"plain";
+    if (![cell.placeholderString isEqualToString:@"plain"] ||
+        cell.placeholderAttributedString != nil)
+        return 32;
+    cell.placeholderAttributedString = [[NSAttributedString alloc]
+        initWithString:@"styled"];
+    if (![cell.placeholderString isEqualToString:@"styled"] ||
+        ![cell.placeholderAttributedString.string isEqualToString:@"styled"])
+        return 33;
+    cell.placeholderString = @"replacement";
+    if (![cell.placeholderString isEqualToString:@"replacement"] ||
+        cell.placeholderAttributedString != nil)
+        return 34;
+    NSArray *locales = @[@"en_US", @"fr_FR"];
+    cell.allowedInputSourceLocales = locales;
+    if (![cell.allowedInputSourceLocales isEqualToArray:locales])
+        return 35;
+    cell.allowedInputSourceLocales = nil;
+    if (cell.allowedInputSourceLocales != nil)
+        return 36;
+    if ([cell _wantsContentAwareTypesettingLanguage])
+        return 37;
+    [cell _setWantsContentAwareTypesettingLanguage:YES];
+    if (![cell _wantsContentAwareTypesettingLanguage])
+        return 38;
+    [cell _setWantsContentAwareTypesettingLanguage:NO];
+    if ([cell _wantsContentAwareTypesettingLanguage])
+        return 39;
+
     NSTextField *field = [NSTextField textFieldWithString:@"hello"];
     if (field == nil || ![field.stringValue isEqualToString:@"hello"] ||
         ![field.objectValue isEqual:@"hello"])
@@ -255,11 +299,28 @@ int main(void)
     if (![field resignFirstResponder])
         return 21;
     NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+    NSDictionary *userInfo = @{@"reason": @"fixture"};
+    [center addObserver:probe
+               selector:@selector(recordEndNotification:)
+                   name:NSControlTextDidBeginEditingNotification
+                 object:field];
+    NSNotification *beginNotification = [NSNotification
+        notificationWithName:@"NSTextFieldFixtureDidBeginEditing"
+                      object:field
+                    userInfo:userInfo];
+    [field textDidBeginEditing:beginNotification];
+    [center removeObserver:probe
+                      name:NSControlTextDidBeginEditingNotification
+                    object:field];
+    if (probe.delegateBeginCount != 1 || probe.notificationCount != 1 ||
+        probe.lastNotification.object != field ||
+        ![probe.lastNotification.userInfo isEqual:userInfo])
+        return 41;
+    probe.notificationCount = 0;
     [center addObserver:probe
                selector:@selector(recordEndNotification:)
                    name:NSControlTextDidEndEditingNotification
                  object:field];
-    NSDictionary *userInfo = @{@"reason": @"fixture"};
     NSNotification *editingNotification = [NSNotification
         notificationWithName:@"NSTextFieldFixtureDidEndEditing"
                       object:field
@@ -272,6 +333,25 @@ int main(void)
         probe.lastNotification.object != field ||
         ![probe.lastNotification.userInfo isEqual:userInfo])
         return 22;
+
+    probe.changeCount = 0;
+    probe.notificationCount = 0;
+    [center addObserver:probe
+               selector:@selector(recordEndNotification:)
+                   name:NSControlTextDidChangeNotification
+                 object:field];
+    NSNotification *changeNotification = [NSNotification
+        notificationWithName:@"NSTextFieldFixtureDidChange"
+                      object:field
+                    userInfo:userInfo];
+    [field textDidChange:changeNotification];
+    [center removeObserver:probe
+                      name:NSControlTextDidChangeNotification
+                    object:field];
+    if (probe.changeCount != 1 || probe.notificationCount != 1 ||
+        probe.lastNotification.object != field ||
+        ![probe.lastNotification.userInfo isEqual:userInfo])
+        return 40;
 
     field.enabled = YES;
     field.editable = YES;

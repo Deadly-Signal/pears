@@ -100,18 +100,23 @@ static NSPrintOperationState *PearsPrintState(NSPrintOperation *operation,
     if (state->running)
         return NO;
 
-    state->running = YES;
+    // A cancellation requested before entry consumes this attempt. Clear it
+    // here so a later, explicit retry has an independent lifecycle.
     if (state->cancelled) {
-        state->running = NO;
+        state->cancelled = NO;
         return NO;
     }
+
+    state->running = YES;
+    state->cancelled = NO;
     NSPrintOperation *previousOperation = NSCurrentPrintOperation;
     NSCurrentPrintOperation = self;
     @try {
-        // Tahoe's base implementation requires concrete subclasses to provide
-        // the actual print pipeline; do not claim a job was delivered here.
-        // TODO: Add pagination, rendering, panel interaction, and delivery.
-        if (state->view == nil)
+        // Tahoe's base implementation requests a concrete implementation and
+        // returns NO; the framework's print subclasses own rendering/delivery.
+        // Keep this lifecycle boundary deterministic without pretending the
+        // base class has completed a print job.
+        if (state->view == nil || state->cancelled)
             return NO;
         return NO;
     } @finally {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Cross-link segment state; drawing and pointer tracking remain unverified.
 #import <AppKit/NSSegmentedControl.h>
+#include <math.h>
 
 int main(void)
 {
@@ -69,5 +70,21 @@ int main(void)
         ![[control labelForSegment:0] isEqualToString:@"List"] ||
         [control tagForSegment:0] != 0 || [control widthForSegment:0] != 0.0)
         return 11;
+
+    // Textual segment properties are snapshots, and zero restores automatic
+    // width. Invalid floating-point widths must not replace the last value.
+    NSMutableString *mutableLabel = [NSMutableString stringWithString:@"Text"];
+    NSMutableString *mutableTip = [NSMutableString stringWithString:@"Hint"];
+    [control setLabel:mutableLabel forSegment:0];
+    [control setToolTip:mutableTip forSegment:0];
+    [mutableLabel appendString:@" changed"];
+    [mutableTip appendString:@" changed"];
+    [control setWidth:32.0 forSegment:0];
+    [control setWidth:0.0 forSegment:0];
+    [control setWidth:NAN forSegment:0];
+    if (![[control labelForSegment:0] isEqualToString:@"Text"] ||
+        ![[control toolTipForSegment:0] isEqualToString:@"Hint"] ||
+        [control widthForSegment:0] != 0.0)
+        return 12;
     return 0;
 }

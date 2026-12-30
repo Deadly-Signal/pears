@@ -14,7 +14,9 @@ int main(void)
         ![localizedName isEqualToString:rgb.localizedName])
         return 9;
     NSColorSpace *copy = [NSColorSpace colorSpaceForCGColorSpace:rgb.CGColorSpace];
-    if (![rgb isEqual:copy] || [NSColorSpace availableColorSpacesWithModel:
+    if (![rgb isEqual:copy] || rgb.hash != copy.hash ||
+        [rgb isEqual:[NSColorSpace genericRGBColorSpace]] ||
+        [NSColorSpace availableColorSpacesWithModel:
                                 NSColorSpaceModelRGB].count == 0)
         return 2;
     if ([rgb _newCGColorByConvertingCGColor:NULL] != NULL)

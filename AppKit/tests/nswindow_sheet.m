@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Exercise attached sheet bookkeeping without requiring a WindowServer.
 #import <AppKit/NSWindow.h>
+#import <AppKit/NSViewController.h>
 #import <AppKit/NSEvent.h>
 #import <AppKit/NSTextField.h>
 #import <Foundation/NSArray.h>
@@ -11,19 +12,29 @@
 - (instancetype)initPearsWithType:(NSEventType)type keyCode:(unsigned short)keyCode
                          location:(NSPoint)location button:(NSInteger)button;
 @end
+@interface NSWindow (PearsKeyAdmissionFixture)
+- (BOOL)pearsCanBecomeKeyWindowWithLiveWindow:(BOOL)liveWindow;
+@end
 @interface NSWindow (PearsChromeLeaveFixture)
 - (void)pearsPointerLeftWindow;
+@end
+@interface NSWindow (PearsTransitionFixture)
+- (void)pearsSetKeyWindowFlag:(BOOL)key;
+- (void)pearsSetMainWindowFlag:(BOOL)main;
 @end
 
 @interface SheetFixtureWindow : NSWindow
 @property BOOL orderedFront;
 @property BOOL orderedOut;
 @property BOOL parentDetachedWhenOrderedOut;
+@property BOOL keyWindowForFixture;
 @property (nonatomic, weak) NSWindow *parentToReenter;
 @end
 
 @implementation SheetFixtureWindow
 - (void)makeKeyAndOrderFront:(id)sender { (void)sender; self.orderedFront = YES; }
+- (BOOL)isKeyWindow { return self.keyWindowForFixture; }
+- (BOOL)canBecomeKeyWindow { return self.keyWindowForFixture; }
 - (void)orderOut:(id)sender
 {
     (void)sender;
@@ -43,6 +54,73 @@
     if (responder == nil)
         self.endedEditing = YES;
     return YES;
+}
+@end
+
+@interface ResponderProbeView : NSView
+@property BOOL acceptsFocus;
+@property BOOL becomesFirstResponder;
+@end
+
+@implementation ResponderProbeView
+- (BOOL)acceptsFirstResponder { return self.acceptsFocus; }
+- (BOOL)becomeFirstResponder
+{
+    self.becomesFirstResponder = YES;
+    return YES;
+}
+@end
+
+@interface FocusFixtureWindow : SheetFixtureWindow
+@property BOOL rejectFocus;
+@end
+
+@implementation FocusFixtureWindow
+- (BOOL)makeFirstResponder:(NSResponder *)responder
+{
+    if (responder != nil && self.rejectFocus)
+        return NO;
+    return [super makeFirstResponder:responder];
+}
+@end
+
+@interface KeyAdmissionFixtureWindow : SheetFixtureWindow
+@property (nonatomic, weak) NSWindow *fixtureParent;
+@property BOOL admitsChild;
+@property NSUInteger admissionChecks;
+@end
+
+@interface TransitionFixtureWindow : SheetFixtureWindow
+@property BOOL visibleForTransition;
+@property BOOL admitsKeyTransition;
+@property BOOL admitsMainTransition;
+@property NSUInteger keyAdmissionCount;
+@property NSUInteger mainAdmissionCount;
+@end
+
+@implementation TransitionFixtureWindow
+- (BOOL)isVisible { return self.visibleForTransition; }
+- (BOOL)isKeyWindow { return self.keyWindowForFixture; }
+- (BOOL)isMainWindow { return self.keyWindowForFixture; }
+- (BOOL)canBecomeKeyWindow
+{
+    self.keyAdmissionCount++;
+    return self.admitsKeyTransition;
+}
+- (BOOL)canBecomeMainWindow
+{
+    self.mainAdmissionCount++;
+    return self.admitsMainTransition;
+}
+@end
+
+@implementation KeyAdmissionFixtureWindow
+- (NSWindow *)parentWindow { return self.fixtureParent; }
+- (BOOL)childWindowCanBecomeKey:(NSWindow *)child
+{
+    (void)child;
+    self.admissionChecks++;
+    return self.admitsChild;
 }
 @end
 
@@ -216,11 +294,152 @@ int main(void)
     BOOL descendantSheetsCompleteFirst = childCompletionOrder == 1 &&
         sheetCompletionOrder == 2 && chainParent.attachedSheet == nil &&
         chainSheet.attachedSheet == nil && chainChild.sheetParent == nil;
+    [chainParent beginSheet:chainSheet completionHandler:nil];
+    [chainSheet beginSheet:chainChild completionHandler:nil];
+    [chainChild beginSheet:chainParent completionHandler:nil];
+    BOOL ancestorAttachmentRejected = chainParent.sheetParent == nil &&
+        chainParent.attachedSheet == chainSheet &&
+        chainSheet.sheetParent == chainParent &&
+        chainSheet.attachedSheet == chainChild &&
+        chainChild.sheetParent == chainSheet;
+    SheetFixtureWindow *otherParent = [[SheetFixtureWindow alloc] init];
+    [otherParent beginSheet:chainChild completionHandler:nil];
+    BOOL existingParentPreserved = otherParent.attachedSheet == nil &&
+        chainChild.sheetParent == chainSheet;
+    SheetFixtureWindow *focusWindow = [[SheetFixtureWindow alloc] init];
+    NSView *initialFocus = [[NSView alloc] initWithFrame:NSZeroRect];
+    focusWindow.contentView = initialFocus;
+    focusWindow.initialFirstResponder = initialFocus;
+    BOOL initialResponderRoundTrips = focusWindow.initialFirstResponder == initialFocus;
+    NSViewController *firstController = [[NSViewController alloc] init];
+    NSView *controllerView = [[NSView alloc] initWithFrame:NSMakeRect(1, 2, 30, 40)];
+    firstController.view = controllerView;
+    focusWindow.contentViewController = firstController;
+    BOOL controllerInstallsItsView = focusWindow.contentViewController == firstController &&
+        focusWindow.contentView == controllerView && controllerView.window == focusWindow;
+    NSViewController *replacementController = [[NSViewController alloc] init];
+    NSView *replacementView = [[NSView alloc] initWithFrame:NSMakeRect(3, 4, 50, 60)];
+    replacementController.view = replacementView;
+    focusWindow.contentViewController = replacementController;
+    BOOL controllerReplacementDetachesOldView =
+        focusWindow.contentViewController == replacementController &&
+        focusWindow.contentView == replacementView &&
+        replacementView.window == focusWindow && controllerView.window == nil;
+    focusWindow.contentViewController = nil;
+    BOOL clearingControllerClearsContent = focusWindow.contentViewController == nil &&
+        focusWindow.contentView == nil && replacementView.window == nil;
+    ResponderProbeView *firstFocusable =
+        [[ResponderProbeView alloc] initWithFrame:NSZeroRect];
+    ResponderProbeView *secondFocusable =
+        [[ResponderProbeView alloc] initWithFrame:NSZeroRect];
+    firstFocusable.acceptsFocus = YES;
+    secondFocusable.acceptsFocus = YES;
+    NSView *focusRoot = [[NSView alloc] initWithFrame:NSZeroRect];
+    [focusRoot addSubview:firstFocusable];
+    [focusRoot addSubview:secondFocusable];
+    focusWindow.contentView = focusRoot;
+    [focusWindow recalculateKeyViewLoop];
+    [focusWindow selectKeyViewFollowingView:focusRoot];
+    BOOL explicitKeyLoopRebuildSelectsFirstView =
+        focusWindow.firstResponder == firstFocusable;
+    [focusWindow selectNextKeyView:nil];
+    BOOL automaticKeyLoopAdvances = focusWindow.firstResponder == secondFocusable;
+    focusWindow.autorecalculatesKeyViewLoop = NO;
+    [focusWindow recalculateKeyViewLoop];
+    [focusWindow makeFirstResponder:secondFocusable];
+    [focusWindow selectNextKeyView:nil];
+    BOOL disabledAutomaticLoopLeavesResponder =
+        focusWindow.firstResponder == secondFocusable;
+    FocusFixtureWindow *activeFocusWindow = [[FocusFixtureWindow alloc] init];
+    activeFocusWindow.keyWindowForFixture = YES;
+    ResponderProbeView *configuredFocus = [[ResponderProbeView alloc] initWithFrame:NSZeroRect];
+    configuredFocus.acceptsFocus = YES;
+    activeFocusWindow.contentView = configuredFocus;
+    activeFocusWindow.initialFirstResponder = configuredFocus;
+    [activeFocusWindow makeKeyAndOrderFront:nil];
+    BOOL firstOrderDeliversConfiguredFocus = configuredFocus.becomesFirstResponder &&
+        activeFocusWindow.firstResponder == configuredFocus;
+    [activeFocusWindow makeFirstResponder:activeFocusWindow];
+    [activeFocusWindow makeKeyAndOrderFront:nil];
+    BOOL repeatedOrderPreservesWindowResponder =
+        activeFocusWindow.firstResponder == activeFocusWindow;
+    FocusFixtureWindow *rejectedFocusWindow = [[FocusFixtureWindow alloc] init];
+    rejectedFocusWindow.keyWindowForFixture = YES;
+    rejectedFocusWindow.rejectFocus = YES;
+    ResponderProbeView *rejectedConfiguredFocus =
+        [[ResponderProbeView alloc] initWithFrame:NSZeroRect];
+    rejectedConfiguredFocus.acceptsFocus = YES;
+    rejectedFocusWindow.contentView = rejectedConfiguredFocus;
+    rejectedFocusWindow.initialFirstResponder = rejectedConfiguredFocus;
+    [rejectedFocusWindow makeKeyAndOrderFront:nil];
+    BOOL failedConfiguredFocusFallsBackToWindow =
+        rejectedFocusWindow.firstResponder == rejectedFocusWindow;
+    KeyAdmissionFixtureWindow *keyParent = [[KeyAdmissionFixtureWindow alloc] init];
+    KeyAdmissionFixtureWindow *keyChild = [[KeyAdmissionFixtureWindow alloc] init];
+    keyChild.fixtureParent = keyParent;
+    keyParent.admitsChild = YES;
+    BOOL admittedChildCanBecomeKey =
+        [keyChild pearsCanBecomeKeyWindowWithLiveWindow:YES] &&
+        keyParent.admissionChecks == 1;
+    keyParent.admitsChild = NO;
+    keyParent.admissionChecks = 0;
+    BOOL rejectedChildCannotBecomeKey =
+        ![keyChild pearsCanBecomeKeyWindowWithLiveWindow:YES] &&
+        keyParent.admissionChecks == 1;
+    KeyAdmissionFixtureWindow *keyRoot = [[KeyAdmissionFixtureWindow alloc] init];
+    keyParent.fixtureParent = keyRoot;
+    keyParent.admitsChild = YES;
+    keyRoot.admitsChild = YES;
+    keyParent.admissionChecks = 0;
+    keyRoot.admissionChecks = 0;
+    BOOL everyAncestorAdmitsKeyTransition =
+        [keyChild pearsCanBecomeKeyWindowWithLiveWindow:YES] &&
+        keyParent.admissionChecks == 1 && keyRoot.admissionChecks == 1;
+    keyRoot.admitsChild = NO;
+    keyParent.admissionChecks = 0;
+    keyRoot.admissionChecks = 0;
+    BOOL rejectingGrandparentBlocksTransition =
+        ![keyChild pearsCanBecomeKeyWindowWithLiveWindow:YES] &&
+        keyParent.admissionChecks == 1 && keyRoot.admissionChecks == 1;
+    TransitionFixtureWindow *transitionWindow =
+        [[TransitionFixtureWindow alloc] init];
+    transitionWindow.visibleForTransition = YES;
+    transitionWindow.admitsKeyTransition = NO;
+    [transitionWindow makeKeyWindow];
+    BOOL deniedKeyTransitionPreservesState =
+        !transitionWindow.keyWindowForFixture &&
+        transitionWindow.keyAdmissionCount == 1;
+    transitionWindow.admitsKeyTransition = YES;
+    [transitionWindow makeKeyWindow];
+    NSUInteger keyAdmissionAfterSuccess = transitionWindow.keyAdmissionCount;
+    [transitionWindow makeKeyWindow];
+    BOOL keyTransitionIsIdempotent =
+        transitionWindow.keyWindowForFixture &&
+        transitionWindow.keyAdmissionCount == keyAdmissionAfterSuccess;
+    [transitionWindow resignKeyWindow];
+    BOOL keyResignationClearsState = !transitionWindow.keyWindowForFixture;
+    transitionWindow.keyWindowForFixture = YES;
+    transitionWindow.admitsMainTransition = NO;
+    [transitionWindow makeMainWindow];
+    BOOL deniedMainTransitionPreservesState =
+        transitionWindow.keyWindowForFixture &&
+        transitionWindow.mainAdmissionCount == 1;
     return stableHoverAvoidsRedraw && movingAcrossButtonsRedraws &&
         leavingWindowClearsHover && pressDoesNotActivate && releaseOutsideDoesNotActivate &&
         allTitlebarButtonsActivateOnMatchingRelease && attached && completed &&
         editingEnded && unrelatedEditorPreserved && fieldCommitDelivered &&
         closeEndedEditing &&
         parentCloseEndedSheet && closedParentRejectedSheet &&
-        sheetCloseFinishedParentState && descendantSheetsCompleteFirst ? 0 : 1;
+        sheetCloseFinishedParentState && descendantSheetsCompleteFirst &&
+        ancestorAttachmentRejected && existingParentPreserved &&
+        initialResponderRoundTrips && firstOrderDeliversConfiguredFocus &&
+        repeatedOrderPreservesWindowResponder &&
+        failedConfiguredFocusFallsBackToWindow &&
+        explicitKeyLoopRebuildSelectsFirstView && automaticKeyLoopAdvances &&
+        disabledAutomaticLoopLeavesResponder && controllerInstallsItsView &&
+        admittedChildCanBecomeKey && rejectedChildCannotBecomeKey &&
+        everyAncestorAdmitsKeyTransition && rejectingGrandparentBlocksTransition &&
+        controllerReplacementDetachesOldView && clearingControllerClearsContent &&
+        deniedKeyTransitionPreservesState && keyTransitionIsIdempotent &&
+        keyResignationClearsState && deniedMainTransitionPreservesState ? 0 : 1;
 }

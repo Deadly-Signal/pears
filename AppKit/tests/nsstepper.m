@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSStepper.h>
 #import <Foundation/NSNumber.h>
+#import <math.h>
 
 int main(void)
 {
@@ -44,6 +45,28 @@ int main(void)
     if ([stepper hitTestForPoint:NSMakePoint(9, 6) inTrackingRect:trackingRect
                  inReferenceView:nil] != -1) return 12;
     if ([stepper hitTestForPoint:NSMakePoint(20, 6) inTrackingRect:trackingRect
-                 inReferenceView:nil] != 0) return 13;
+                  inReferenceView:nil] != 0) return 13;
+    stepper.valueWraps = NO;
+    stepper.doubleValue = 10.0;
+    [stepper moveUp:nil];
+    if (stepper.doubleValue != 10.0) return 14;
+    stepper.doubleValue = 0.0;
+    [stepper moveDown:nil];
+    if (stepper.doubleValue != 0.0) return 15;
+    stepper.valueWraps = YES;
+    stepper.increment = 20.0;
+    stepper.doubleValue = 0.0;
+    [stepper moveDown:nil];
+    if (stepper.doubleValue != 10.0) return 16;
+    stepper.doubleValue = 10.0;
+    [stepper moveUp:nil];
+    if (stepper.doubleValue != 0.0) return 17;
+    stepper.increment = NAN;
+    if (stepper.increment != 20.0) return 18;
+    stepper.doubleValue = INFINITY;
+    if (stepper.doubleValue != 0.0) return 19;
+    stepper.enabled = NO;
+    [stepper moveUp:nil];
+    if (stepper.doubleValue != 0.0) return 20;
     return 0;
 }

@@ -61,6 +61,17 @@ int main(void)
         splitView.arrangedSubviews.count != 2 ||
         controller.childViewControllers.count != 2)
         return 9;
+    NSSplitViewController *otherController =
+        [[NSSplitViewController alloc] init];
+    [otherController addSplitViewItem:duplicateControllerItem];
+    if (otherController.splitViewItems.count != 1 ||
+        otherController.childViewControllers.count != 1)
+        return 11;
+    NSSplitViewItem *selfItem = [[NSSplitViewItem alloc] init];
+    selfItem.viewController = controller;
+    [controller addSplitViewItem:selfItem];
+    if ([controller.splitViewItems containsObject:selfItem])
+        return 12;
     [controller removeSplitViewItem:emptyItem];
     [controller removeSplitViewItem:third];
     if (controller.childViewControllers.count != 1 ||

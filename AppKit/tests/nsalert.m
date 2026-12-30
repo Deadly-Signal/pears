@@ -69,6 +69,15 @@ int main(void)
     NSButton *confirm = [alert addButtonWithTitle:@"Replace"];
     NSButton *other = [alert addButtonWithTitle:@"Keep Both"];
     NSButton *tooMany = [alert addButtonWithTitle:@"Extra"];
+    BOOL buttonReturnTagsArePublicResponses =
+        cancel.tag == NSAlertFirstButtonReturn &&
+        confirm.tag == NSAlertSecondButtonReturn &&
+        other.tag == NSAlertThirdButtonReturn;
+    NSAlert *buttonLimitAlert = [[NSAlert alloc] init];
+    NSButton *limitFirst = [buttonLimitAlert addButtonWithTitle:@"One"];
+    NSButton *limitSecond = [buttonLimitAlert addButtonWithTitle:@"Two"];
+    NSButton *limitThird = [buttonLimitAlert addButtonWithTitle:@"Three"];
+    NSButton *limitFourth = [buttonLimitAlert addButtonWithTitle:@"Four"];
     alert.showsSuppressionButton = YES;
     NSAlert *factory = [NSAlert alertWithMessageText:@"Ready"
                                        defaultButton:@"OK"
@@ -163,6 +172,15 @@ int main(void)
     [alert.suppressionButton performClick:nil];
     suppressionStateToggled = suppressionStateToggled &&
         alert.suppressionButton.state == 0;
+    NSButton *retainedSuppressionButton = alert.suppressionButton;
+    retainedSuppressionButton.state = 1;
+    alert.showsSuppressionButton = NO;
+    BOOL hiddenSuppressionButtonWasRetained =
+        alert.suppressionButton == retainedSuppressionButton;
+    alert.showsSuppressionButton = YES;
+    BOOL suppressionStateSurvivedVisibilityChange =
+        alert.suppressionButton == retainedSuppressionButton &&
+        alert.suppressionButton.state == 1;
     alert.alertStyle = NSInformationalAlertStyle;
     BOOL customIconSurvivedStyleChange = alert.icon == alertIcon;
     alert.alertStyle = NSCriticalAlertStyle;
@@ -187,6 +205,9 @@ int main(void)
     }
     [confirm performClick:nil];
     return alert.buttons.count == 3 && cancel != nil && confirm != nil &&
+           buttonReturnTagsArePublicResponses &&
+           limitFirst != nil && limitSecond != nil && limitThird != nil &&
+           limitFourth == nil && buttonLimitAlert.buttons.count == 3 &&
            other != nil && tooMany == nil && sheetWasCreated &&
            alert.icon == alertIcon && iconWasLaidOut && customIconSurvivedStyleChange &&
            response == NSAlertSecondButtonReturn &&
@@ -199,8 +220,10 @@ int main(void)
            alert.suppressionButton != nil &&
            [alert.helpAnchor isEqualToString:@"replace"] &&
            helpCallbackReceivedAlert && suppressionRowWasSized &&
-            suppressionStateToggled && criticalDefaultUsesAvailableResources &&
-              textLayoutUsesMeasuredWrapping && reentrantSheetCanFinish &&
+             suppressionStateToggled && criticalDefaultUsesAvailableResources &&
+            hiddenSuppressionButtonWasRetained &&
+            suppressionStateSurvivedVisibilityChange &&
+               textLayoutUsesMeasuredWrapping && reentrantSheetCanFinish &&
              identicalAccessoryDidNotRelayout && replacementAccessoryWasInstalled &&
              reusedAlertWasPresented &&
            factory.buttons.count == 1 &&

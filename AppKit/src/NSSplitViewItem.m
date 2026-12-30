@@ -72,23 +72,17 @@ static char PearsPreserveSiblingSizesKey;
 - (double)minimumThickness { return _minimumThickness; }
 - (void)setMinimumThickness:(double)value
 {
-    if (!isfinite(value) || value < 0.0)
-        return;
     _minimumThickness = value;
-    if (_maximumThickness < value)
-        _maximumThickness = value;
 }
 - (double)maximumThickness { return _maximumThickness; }
 - (void)setMaximumThickness:(double)value
 {
-    if (isfinite(value) && value >= _minimumThickness)
-        _maximumThickness = value;
+    _maximumThickness = value;
 }
 - (double)automaticMaximumThickness { return _automaticMaximumThickness; }
 - (void)setAutomaticMaximumThickness:(double)value
 {
-    if (isfinite(value) && value >= 0.0)
-        _automaticMaximumThickness = value;
+    _automaticMaximumThickness = value;
 }
 - (double)preferredThicknessFraction { return _preferredThicknessFraction; }
 - (void)setPreferredThicknessFraction:(double)value
@@ -149,7 +143,8 @@ static char PearsPreserveSiblingSizesKey;
 }
 - (void)setTopAlignedAccessoryViewControllers:(NSArray *)controllers
 {
-    _topAlignedAccessoryViewControllers = [controllers mutableCopy];
+    _topAlignedAccessoryViewControllers = controllers != nil
+        ? [controllers mutableCopy] : nil;
 }
 - (NSArray *)bottomAlignedAccessoryViewControllers
 {
@@ -157,7 +152,8 @@ static char PearsPreserveSiblingSizesKey;
 }
 - (void)setBottomAlignedAccessoryViewControllers:(NSArray *)controllers
 {
-    _bottomAlignedAccessoryViewControllers = [controllers mutableCopy];
+    _bottomAlignedAccessoryViewControllers = controllers != nil
+        ? [controllers mutableCopy] : nil;
 }
 - (NSDictionary *)animations { return _animationsDictionary ?: @{}; }
 - (void)setAnimations:(NSDictionary *)value
@@ -209,23 +205,43 @@ static char PearsPreserveSiblingSizesKey;
 }
 - (void)addTopAlignedAccessoryViewController:(id)controller
 {
+    [self insertTopAlignedAccessoryViewController:controller
+                                           atIndex:(long long)self.topAlignedAccessoryViewControllers.count];
+}
+- (void)addBottomAlignedAccessoryViewController:(id)controller
+{
+    [self insertBottomAlignedAccessoryViewController:controller
+                                              atIndex:(long long)self.bottomAlignedAccessoryViewControllers.count];
+}
+- (void)insertTopAlignedAccessoryViewController:(id)controller
+                                          atIndex:(long long)index
+{
+    if (controller == nil)
+        return;
     NSMutableArray *items = _topAlignedAccessoryViewControllers;
     if (items == nil) {
         items = [[NSMutableArray alloc] init];
         _topAlignedAccessoryViewControllers = items;
     }
-    if (controller != nil && ![items containsObject:controller])
-        [items addObject:controller];
+    if (index < 0 || (unsigned long long)index > items.count ||
+        [items containsObject:controller])
+        return;
+    [items insertObject:controller atIndex:(NSUInteger)index];
 }
-- (void)addBottomAlignedAccessoryViewController:(id)controller
+- (void)insertBottomAlignedAccessoryViewController:(id)controller
+                                            atIndex:(long long)index
 {
+    if (controller == nil)
+        return;
     NSMutableArray *items = _bottomAlignedAccessoryViewControllers;
     if (items == nil) {
         items = [[NSMutableArray alloc] init];
         _bottomAlignedAccessoryViewControllers = items;
     }
-    if (controller != nil && ![items containsObject:controller])
-        [items addObject:controller];
+    if (index < 0 || (unsigned long long)index > items.count ||
+        [items containsObject:controller])
+        return;
+    [items insertObject:controller atIndex:(NSUInteger)index];
 }
 - (void)removeTopAlignedAccessoryViewControllerAtIndex:(long long)index
 {

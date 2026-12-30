@@ -4,7 +4,23 @@
 
 int main(void)
 {
-    return [NSAccessibilityGroupRole isEqualToString:@"NSAccessibilityGroupRole"] &&
-           [NSAccessibilityImageRole isEqualToString:@"NSAccessibilityImageRole"]
-        ? 0 : 1;
+    BOOL constantsMatch =
+        [NSAccessibilityGroupRole isEqualToString:@"NSAccessibilityGroupRole"] &&
+        [NSAccessibilityImageRole isEqualToString:@"NSAccessibilityImageRole"] &&
+        [NSAccessibilityButtonRole isEqualToString:@"NSAccessibilityButtonRole"] &&
+        [NSAccessibilityTextFieldRole
+            isEqualToString:@"NSAccessibilityTextFieldRole"] &&
+        [NSAccessibilityTableRole isEqualToString:@"NSAccessibilityTableRole"];
+    BOOL descriptionsMatch =
+        [NSAccessibilityRoleDescription(NSAccessibilityButtonRole, nil)
+            isEqualToString:@"button"] &&
+        [NSAccessibilityRoleDescription(NSAccessibilityTextFieldRole, nil)
+            isEqualToString:@"text field"] &&
+        [NSAccessibilityRoleDescription(NSAccessibilityWindowRole,
+            @"NSAccessibilityCloseButtonSubrole")
+            isEqualToString:@"close button"] &&
+        [NSAccessibilityRoleDescription(@"NSAccessibilityVendorWidgetRole", nil)
+            isEqualToString:@"NSAccessibilityVendorWidgetRole"] &&
+        [NSAccessibilityRoleDescription(nil, nil) isEqualToString:@""];
+    return constantsMatch && descriptionsMatch ? 0 : 1;
 }

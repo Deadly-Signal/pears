@@ -166,7 +166,8 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
 - (NSAnimationCurve)animationCurve { return (NSAnimationCurve)_aFlags.animationCurve; }
 - (void)setAnimationCurve:(NSAnimationCurve)value
 {
-    if (value <= NSAnimationLinear)
+    /* Tahoe stores curve values 0...4 in the 8-bit animationCurve field. */
+    if ((NSUInteger)value <= 4U)
         _aFlags.animationCurve = (unsigned int)value;
 }
 
@@ -254,6 +255,9 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
         case NSAnimationEaseOut:
             return 1.0f - (1.0f - progress) * (1.0f - progress);
         case NSAnimationLinear:
+            return progress;
+        case 4:
+            /* Tahoe exposes this stored curve value without a public name. */
             return progress;
     }
     return progress;

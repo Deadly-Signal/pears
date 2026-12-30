@@ -20,4 +20,5 @@
 - (void)setTag:(long long)tag;
 - (id)controlView;
 - (void)setControlView:(id)view;
+- (BOOL)sendAction;
 @end

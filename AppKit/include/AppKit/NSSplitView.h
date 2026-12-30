@@ -17,6 +17,8 @@
     constrainMaxCoordinate:(double)proposedMaximum ofSubviewAt:(long long)index;
 - (double)splitView:(NSSplitView *)splitView
     constrainSplitPosition:(double)proposedPosition ofSubviewAt:(long long)index;
+- (NSRect)splitView:(NSSplitView *)splitView effectiveRect:(NSRect)rect
+    forDrawnRect:(NSRect)drawnRect ofDividerAtIndex:(long long)index;
 @end
 
 typedef long long NSSplitViewDividerStyle;
@@ -122,6 +124,7 @@ enum {
 - (void)adjustSubviews;
 - (void)resizeSubviewsWithOldSize:(NSSize)oldSize;
 - (double)positionOfDividerAtIndex:(long long)index;
+- (NSRect)dividerRectAtIndex:(long long)index;
 - (void)setPosition:(double)position ofDividerAtIndex:(long long)index;
 - (double)minPossiblePositionOfDividerAtIndex:(long long)index;
 - (double)maxPossiblePositionOfDividerAtIndex:(long long)index;

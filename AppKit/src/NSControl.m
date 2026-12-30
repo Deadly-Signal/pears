@@ -112,17 +112,79 @@ static NSMutableDictionary *PearsControlStorage(NSControl *control, BOOL create)
 
 - (NSString *)stringValue
 {
+    if (_cell != nil && [_cell respondsToSelector:@selector(stringValue)])
+        return [_cell stringValue] ?: @"";
     NSString *value = PearsControlStorage(self, NO)[@"stringValue"];
     return value ?: @"";
 }
 
 - (void)setStringValue:(NSString *)value
 {
+    if (_cell != nil && [_cell respondsToSelector:@selector(setStringValue:)]) {
+        [_cell setStringValue:value ?: @""];
+        return;
+    }
     NSMutableDictionary *storage = PearsControlStorage(self, YES);
     if (value == nil)
         [storage removeObjectForKey:@"stringValue"];
     else
         storage[@"stringValue"] = [value copy];
+}
+
+- (double)doubleValue
+{
+    return _cell != nil && [_cell respondsToSelector:@selector(doubleValue)]
+        ? [_cell doubleValue] : [self.stringValue doubleValue];
+}
+
+- (void)setDoubleValue:(double)value
+{
+    if (_cell != nil && [_cell respondsToSelector:@selector(setDoubleValue:)])
+        [_cell setDoubleValue:value];
+    else
+        self.stringValue = [@(value) stringValue];
+}
+
+- (float)floatValue
+{
+    return _cell != nil && [_cell respondsToSelector:@selector(floatValue)]
+        ? [_cell floatValue] : self.doubleValue;
+}
+
+- (void)setFloatValue:(float)value
+{
+    if (_cell != nil && [_cell respondsToSelector:@selector(setFloatValue:)])
+        [_cell setFloatValue:value];
+    else
+        [self setDoubleValue:value];
+}
+
+- (NSInteger)integerValue
+{
+    return _cell != nil && [_cell respondsToSelector:@selector(integerValue)]
+        ? [_cell integerValue] : self.stringValue.integerValue;
+}
+
+- (void)setIntegerValue:(NSInteger)value
+{
+    if (_cell != nil && [_cell respondsToSelector:@selector(setIntegerValue:)])
+        [_cell setIntegerValue:value];
+    else
+        self.stringValue = [@(value) stringValue];
+}
+
+- (int)intValue
+{
+    return _cell != nil && [_cell respondsToSelector:@selector(intValue)]
+        ? [_cell intValue] : (int)self.integerValue;
+}
+
+- (void)setIntValue:(int)value
+{
+    if (_cell != nil && [_cell respondsToSelector:@selector(setIntValue:)])
+        [_cell setIntValue:value];
+    else
+        [self setIntegerValue:value];
 }
 
 - (void)performClick:(id)sender

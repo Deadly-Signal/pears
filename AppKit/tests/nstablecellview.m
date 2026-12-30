@@ -10,7 +10,14 @@ int main(void)
         [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 30, 10)];
     NSImageView *icon =
         [[NSImageView alloc] initWithFrame:NSMakeRect(0, 0, 24, 24)];
+    NSTextField *staleTitle =
+        [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 20, 10)];
+    staleTitle.objectValue = @"stale";
+    NSTextField *replacementTitle =
+        [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 20, 10)];
     id row = [[NSObject alloc] init];
+    cell.objectValue = row;
+    cell.textField = staleTitle;
     cell.textField = title;
     cell.imageView = icon;
     cell.objectValue = row;
@@ -22,13 +29,22 @@ int main(void)
     [cell setFrameSize:NSMakeSize(180, 36)];
     id replacement = @"updated row";
     cell.objectValue = replacement;
+    cell.objectValue = nil;
+    BOOL clearsDisplayedValue = title.objectValue == nil;
+    cell.objectValue = replacement;
+    cell.textField = replacementTitle;
     [cell setFrameSize:NSMakeSize(220, 40)];
     return cell.frame.origin.x == 4.0 && cell.frame.origin.y == 6.0 &&
            cell.frame.size.width == 220.0 && cell.frame.size.height == 40.0 &&
            cell.objectValue == replacement &&
-           title.objectValue == replacement && cell.backgroundStyle == 2 &&
-           cell.rowSizeStyle == 1 && title.frame.origin.x > icon.frame.size.width &&
-           title.frame.size.width > 0 && title.frame.size.height == 40.0 &&
+           title.objectValue == replacement &&
+           replacementTitle.objectValue == replacement &&
+           clearsDisplayedValue && staleTitle.superview == nil &&
+           title.superview == nil && cell.backgroundStyle == 2 &&
+           cell.rowSizeStyle == 1 &&
+           replacementTitle.frame.origin.x > icon.frame.size.width &&
+           replacementTitle.frame.size.width > 0 &&
+           replacementTitle.frame.size.height == 40.0 &&
            cell.draggingImageComponents.count == 0
          ? 0 : 1;
 }

@@ -9,7 +9,12 @@
 
 @class NSFont;
 @class NSAttributedString;
-@protocol NSTextDelegate;
+@class NSText;
+@protocol NSTextDelegate <NSObject>
+@optional
+- (BOOL)textView:(NSText *)textView shouldChangeTextInRange:(NSRange)affectedCharRange
+  replacementString:(NSString *)replacementString;
+@end
 
 @interface NSText : NSView {
 @private
@@ -40,9 +45,12 @@
 
 - (instancetype)initWithFrame:(NSRect)frame;
 - (void)replaceCharactersInRange:(NSRange)range withString:(NSString *)string;
+- (void)insertText:(id)string;
+- (void)deleteSelection:(id)sender;
 - (void)alignLeft:(id)sender;
 - (void)alignCenter:(id)sender;
 - (void)alignRight:(id)sender;
+- (void)selectAll:(id)sender;
 - (NSString *)string;
 - (void)setString:(NSString *)string;
 - (void)changeSpelling:(id)sender;

@@ -39,6 +39,14 @@ int main(void)
         return 3;
 
     panel.continuous = YES;
+    NSColor *lastValidColor = panel.color;
+    NSColor *invalidColor = [NSColor colorWithCalibratedRed:NAN
+                                                       green:0.5
+                                                        blue:0.5
+                                                       alpha:1.0];
+    panel.color = invalidColor;
+    if (panel.color != lastValidColor || actionCount != 0)
+        return 16;
     panel.color = [NSColor colorWithCalibratedRed:0.3 green:0.5 blue:0.7 alpha:1.0];
     if (actionCount != 1)
         return 8;

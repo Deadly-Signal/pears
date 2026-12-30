@@ -134,6 +134,13 @@ static BOOL PearsCollectionPathForFlatIndex(NSCollectionView *view,
     return NO;
 }
 
+// Keep count snapshots representable by Foundation collections and by the
+// NSInteger-returning public count API.
+static NSUInteger PearsCollectionBoundedCount(NSInteger count)
+{
+    return count <= 0 ? 0 : (NSUInteger)count;
+}
+
 static void PearsCollectionNormalizeSelection(NSMutableIndexSet *selection,
                                              NSUInteger totalItems,
                                              BOOL selectable,
@@ -159,6 +166,65 @@ static void PearsCollectionNormalizeSelection(NSMutableIndexSet *selection,
     [selection addIndexes:valid];
     if (avoidsEmptySelection && selection.count == 0 && totalItems > 0)
         [selection addIndex:0];
+}
+
+static void PearsCollectionNotifySelectionChange(NSCollectionView *view,
+                                                 NSIndexSet *oldIndexes,
+                                                 NSIndexSet *newIndexes)
+{
+    if ([oldIndexes isEqual:newIndexes])
+        return;
+
+    id delegate = [view delegate];
+    NSMutableArray *deselectedPaths = [[NSMutableArray alloc] init];
+    NSMutableArray *selectedPaths = [[NSMutableArray alloc] init];
+
+    // Build each callback payload before notifying. In particular, selection
+    // replacement should produce one delegate call per changed set, not one
+    // call per item in that set.
+    NSUInteger index = [oldIndexes firstIndex];
+    while (index != NSNotFound) {
+        if (![newIndexes containsIndex:index]) {
+            NSUInteger section = 0;
+            NSUInteger item = 0;
+            if (PearsCollectionPathForFlatIndex(view, index, &section, &item)) {
+                id path = PearsCollectionCreateIndexPath(section, item);
+                if (path != nil)
+                    [deselectedPaths addObject:path];
+            }
+        }
+        index = [oldIndexes indexGreaterThanIndex:index];
+    }
+
+    index = [newIndexes firstIndex];
+    while (index != NSNotFound) {
+        if (![oldIndexes containsIndex:index]) {
+            NSUInteger section = 0;
+            NSUInteger item = 0;
+            if (PearsCollectionPathForFlatIndex(view, index, &section, &item)) {
+                id path = PearsCollectionCreateIndexPath(section, item);
+                if (path != nil)
+                    [selectedPaths addObject:path];
+            }
+        }
+        index = [newIndexes indexGreaterThanIndex:index];
+    }
+
+    SEL selector = sel_registerName(
+        "collectionView:didDeselectItemsAtIndexPaths:");
+    if (deselectedPaths.count != 0 && [delegate respondsToSelector:selector]) {
+        NSSet *paths = [[NSSet alloc] initWithArray:deselectedPaths];
+        void (*send)(id, SEL, id, id) =
+            (void (*)(id, SEL, id, id))objc_msgSend;
+        send(delegate, selector, view, paths);
+    }
+    selector = sel_registerName("collectionView:didSelectItemsAtIndexPaths:");
+    if (selectedPaths.count != 0 && [delegate respondsToSelector:selector]) {
+        NSSet *paths = [[NSSet alloc] initWithArray:selectedPaths];
+        void (*send)(id, SEL, id, id) =
+            (void (*)(id, SEL, id, id))objc_msgSend;
+        send(delegate, selector, view, paths);
+    }
 }
 
 @implementation NSCollectionView
@@ -247,6 +313,7 @@ static void PearsCollectionNormalizeSelection(NSMutableIndexSet *selection,
 - (NSIndexSet *)selectionIndexes { return [_selectionIndexes copy]; }
 - (void)setSelectionIndexes:(NSIndexSet *)indexes
 {
+    NSIndexSet *oldIndexes = [_selectionIndexes copy];
     [_selectionIndexes removeAllIndexes];
     PearsCollectionViewState *state = PearsCollectionState(self, YES);
     NSUInteger index = indexes != nil ? indexes.firstIndex : NSNotFound;
@@ -259,6 +326,7 @@ static void PearsCollectionNormalizeSelection(NSMutableIndexSet *selection,
     PearsCollectionNormalizeSelection(
         _selectionIndexes, state->totalItems, _cvFlags.selectable,
         _cvFlags.allowsMultipleSelection, _cvFlags.avoidsEmptySelection);
+    PearsCollectionNotifySelectionChange(self, oldIndexes, _selectionIndexes);
 }
 
 - (NSSet *)selectionIndexPaths
@@ -280,6 +348,7 @@ static void PearsCollectionNormalizeSelection(NSMutableIndexSet *selection,
 
 - (void)setSelectionIndexPaths:(NSSet *)paths
 {
+    NSIndexSet *oldIndexes = [_selectionIndexes copy];
     [_selectionIndexes removeAllIndexes];
     if (_cvFlags.selectable) {
         for (id path in paths) {
@@ -293,11 +362,18 @@ static void PearsCollectionNormalizeSelection(NSMutableIndexSet *selection,
         _selectionIndexes, PearsCollectionState(self, YES)->totalItems,
         _cvFlags.selectable, _cvFlags.allowsMultipleSelection,
         _cvFlags.avoidsEmptySelection);
+    PearsCollectionNotifySelectionChange(self, oldIndexes, _selectionIndexes);
 }
 
 - (void)reloadData
 {
     PearsCollectionViewState *state = PearsCollectionState(self, YES);
+    // Tahoe schedules its item cache to flush after a reload. This
+    // implementation has no visible-item cache yet, but queued reusable
+    // instances are also snapshots of the prior data source invocation and
+    // must not survive an explicit reload.
+    [state->reuseQueues removeAllObjects];
+    [state->supplementaryReuseQueues removeAllObjects];
     // Selection is stored as a flattened index set. Preserve its index-path
     // meaning across count changes by snapshotting paths against old counts.
     NSMutableArray *selectedPaths = [[NSMutableArray alloc] init];
@@ -322,14 +398,15 @@ static void PearsCollectionNormalizeSelection(NSMutableIndexSet *selection,
     if (sectionCount < 0)
         sectionCount = 0;
 
+    // Publish section counts as a single rebuilt snapshot. A malformed data
+    // source can return negative counts; treat these like empty sections and
+    // saturate the aggregate instead of allowing wraparound.
     for (NSInteger section = 0; section < sectionCount; ++section) {
         NSInteger count = state->dataSource != nil
             ? [state->dataSource collectionView:self numberOfItemsInSection:section]
             : (NSInteger)_content.count;
-        if (count < 0)
-            count = 0;
-        [state->sectionCounts addObject:@(count)];
-        NSUInteger unsignedCount = (NSUInteger)count;
+        NSUInteger unsignedCount = PearsCollectionBoundedCount(count);
+        [state->sectionCounts addObject:@(unsignedCount)];
         state->totalItems = unsignedCount > NSUIntegerMax - state->totalItems
             ? NSUIntegerMax : state->totalItems + unsignedCount;
     }
@@ -366,6 +443,7 @@ static void PearsCollectionNormalizeSelection(NSMutableIndexSet *selection,
     (void)position;
     if (!_cvFlags.selectable)
         return;
+    NSIndexSet *oldIndexes = [_selectionIndexes copy];
     BOOL selectedItem = NO;
     for (id<PearsCollectionIndexPath> path in paths) {
         if (!_cvFlags.allowsMultipleSelection && selectedItem)
@@ -378,10 +456,12 @@ static void PearsCollectionNormalizeSelection(NSMutableIndexSet *selection,
         [_selectionIndexes addIndex:flat];
         selectedItem = YES;
     }
+    PearsCollectionNotifySelectionChange(self, oldIndexes, _selectionIndexes);
 }
 
 - (void)deselectItemAtIndexPath:(id)indexPath
 {
+    NSIndexSet *oldIndexes = [_selectionIndexes copy];
     NSUInteger flat = 0;
     if (PearsCollectionFlatIndexForPath(self, indexPath, &flat))
         [_selectionIndexes removeIndex:flat];
@@ -389,10 +469,12 @@ static void PearsCollectionNormalizeSelection(NSMutableIndexSet *selection,
         _selectionIndexes, PearsCollectionState(self, YES)->totalItems,
         _cvFlags.selectable, _cvFlags.allowsMultipleSelection,
         _cvFlags.avoidsEmptySelection);
+    PearsCollectionNotifySelectionChange(self, oldIndexes, _selectionIndexes);
 }
 
 - (void)deselectItemsAtIndexPaths:(id)indexPaths
 {
+    NSIndexSet *oldIndexes = [_selectionIndexes copy];
     for (id path in indexPaths) {
         NSUInteger flat = 0;
         if (PearsCollectionFlatIndexForPath(self, path, &flat))
@@ -402,13 +484,17 @@ static void PearsCollectionNormalizeSelection(NSMutableIndexSet *selection,
         _selectionIndexes, PearsCollectionState(self, YES)->totalItems,
         _cvFlags.selectable, _cvFlags.allowsMultipleSelection,
         _cvFlags.avoidsEmptySelection);
+    PearsCollectionNotifySelectionChange(self, oldIndexes, _selectionIndexes);
 }
 
 - (void)deselectAll:(id)sender
 {
     (void)sender;
-    if (_cvFlags.avoidsEmptySelection == 0)
+    NSIndexSet *oldIndexes = [_selectionIndexes copy];
+    if (_cvFlags.avoidsEmptySelection == 0) {
         [_selectionIndexes removeAllIndexes];
+        PearsCollectionNotifySelectionChange(self, oldIndexes, _selectionIndexes);
+    }
 }
 
 - (id)itemAtIndexPath:(id)path
@@ -423,9 +509,12 @@ static void PearsCollectionNormalizeSelection(NSMutableIndexSet *selection,
         return nil;
     if (state->dataSource != nil &&
         [state->dataSource respondsToSelector:
-            @selector(collectionView:itemForRepresentedObjectAtIndexPath:)])
+            @selector(collectionView:itemForRepresentedObjectAtIndexPath:)]) {
+        // Validate against the last reload snapshot before calling user code:
+        // data sources must never receive an out-of-range path through this API.
         return [state->dataSource collectionView:self
             itemForRepresentedObjectAtIndexPath:path];
+    }
     if (section != 0 || _content == nil || item >= _content.count)
         return nil;
     return _content[item];

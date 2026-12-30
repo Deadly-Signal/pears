@@ -86,6 +86,7 @@ enum {
 @property (nonatomic, readonly) NSWindow *window;
 @property (nonatomic, copy) NSAttributedString *attributedMessageText;
 @property (nonatomic, copy) NSAttributedString *attributedInformativeText;
+/// Adds up to three buttons. Button tags use NSAlertFirst/Second/ThirdButtonReturn.
 - (NSButton *)addButtonWithTitle:(NSString *)title;
 - (long long)runModal;
 - (void)beginSheetModalForWindow:(NSWindow *)window

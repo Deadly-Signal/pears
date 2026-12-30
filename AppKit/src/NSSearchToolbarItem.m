@@ -64,15 +64,23 @@ static char PearsSearchLabelKey;
 - (signed char)resignsFirstResponderWithCancel { return _resignsFirstResponderWithCancel; }
 - (void)setResignsFirstResponderWithCancel:(signed char)value { _resignsFirstResponderWithCancel = value != 0; }
 - (signed char)isEditing { return _isEditing; }
-- (void)beginEditing
+- (void)_bridgedSearchFieldDidBeginEditing
 {
     _isEditing = 1;
+}
+- (void)_bridgedSearchFieldDidEndEditing
+{
+    _isEditing = 0;
+}
+- (void)beginEditing
+{
+    [self _bridgedSearchFieldDidBeginEditing];
     id field = self.searchField;
     if ([field respondsToSelector:@selector(selectText:)]) [field selectText:self];
 }
 - (void)endEditing
 {
-    _isEditing = 0;
+    [self _bridgedSearchFieldDidEndEditing];
     id field = self.searchField;
     if ([field respondsToSelector:@selector(resignFirstResponder)])
         [field resignFirstResponder];

@@ -37,12 +37,22 @@ static char NSRulerMarkerDragOffsetKey;
 - (void)setImage:(NSImage *)image { _image = image; }
 - (NSPoint)imageOrigin { return _imageOrigin; }
 - (void)setImageOrigin:(NSPoint)origin { _imageOrigin = origin; }
-- (signed char)isMovable { return _rFlags.movable != 0; }
-- (void)setMovable:(signed char)value { _rFlags.movable = value != 0; }
-- (signed char)isRemovable { return _rFlags.removable != 0; }
-- (signed char)isPinned { return _rFlags.pinned != 0; }
-- (void)setPinned:(signed char)value { _rFlags.pinned = value != 0; }
-- (void)setRemovable:(signed char)value { _rFlags.removable = value != 0; }
+- (signed char)isMovable { return (signed char)(_rFlags.movable != 0); }
+- (void)setMovable:(signed char)value
+{
+    // These properties are boolean flags in Tahoe's packed _rFlags word.
+    _rFlags.movable = value != 0;
+}
+- (signed char)isRemovable { return (signed char)(_rFlags.removable != 0); }
+- (void)setRemovable:(signed char)value
+{
+    _rFlags.removable = value != 0;
+}
+- (signed char)isPinned { return (signed char)(_rFlags.pinned != 0); }
+- (void)setPinned:(signed char)value
+{
+    _rFlags.pinned = value != 0;
+}
 - (signed char)isDragging { return _rFlags.dragging != 0; }
 - (id)representedObject { return _representedObject; }
 - (void)setRepresentedObject:(id<NSCopying>)object
@@ -58,8 +68,13 @@ static char NSRulerMarkerDragOffsetKey;
     if (!isfinite(size.width) || !isfinite(size.height) ||
         size.width <= 0.0 || size.height <= 0.0)
         return NSZeroRect;
-    double y = _ruler.isFlipped ? 0.0 : size.height - _imageOrigin.y;
-    return NSMakeRect(0.0, y, size.width, size.height);
+    /*
+     * Tahoe starts the rectangle at imageOrigin. A non-flipped ruler moves it
+     * upward by the image height; a flipped ruler keeps the supplied origin.
+     */
+    double y = _ruler.isFlipped ? _imageOrigin.y :
+        _imageOrigin.y - size.height;
+    return NSMakeRect(_imageOrigin.x, y, size.width, size.height);
 }
 
 - (double)thicknessRequiredInRuler
@@ -68,7 +83,8 @@ static char NSRulerMarkerDragOffsetKey;
         return _imageOrigin.x;
     if (_ruler.isFlipped)
         return _imageOrigin.x;
-    return _image.size.height - _imageOrigin.y;
+    NSSize size = _image.size;
+    return size.height - _imageOrigin.y;
 }
 
 - (signed char)trackMouse:(NSEvent *)event adding:(signed char)adding

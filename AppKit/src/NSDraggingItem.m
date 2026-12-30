@@ -34,7 +34,6 @@
         _components = [provider() copy];
         if (_components == nil)
             _components = @[];
-        return _components;
     }
     return _components ?: @[];
 }

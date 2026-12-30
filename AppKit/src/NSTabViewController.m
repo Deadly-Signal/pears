@@ -3,13 +3,25 @@
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSString.h>
 #import <AppKit/NSTabView.h>
+#import <AppKit/NSToolbar.h>
 #import <objc/runtime.h>
 
 static char NSTabViewControllerForItemKey;
+static char NSTabViewControllerToolbarItemsKey;
 static NSString * const NSTabStyleKey = @"tabStyle";
 static NSString * const NSTabTransitionOptionsKey = @"transitionOptions";
 static NSString * const NSTabPropagatesTitleKey = @"propagatesTitle";
+static NSString * const NSTabToolbarItemPrefix = @"NSTabViewControllerTab.";
+
+static NSString *NSTabToolbarIdentifierForItem(NSTabViewItem *item)
+{
+    id identifier = item.identifier;
+    if ([identifier isKindOfClass:[NSString class]])
+        return [NSTabToolbarItemPrefix stringByAppendingString:identifier];
+    return [NSString stringWithFormat:@"%@%p", NSTabToolbarItemPrefix, item];
+}
 
 static NSViewController *NSTabControllerForItem(NSTabViewItem *item)
 {
@@ -25,12 +37,19 @@ static void NSTabSetControllerForItem(NSTabViewItem *item,
 
 @implementation NSTabViewController
 
++ (unsigned long long)defaultTransitionOptions
+{
+    return 0;
+}
+
 - (instancetype)initWithNibName:(NSString *)name bundle:(NSBundle *)bundle
 {
     self = [super initWithNibName:name bundle:bundle];
     if (self != nil) {
         _tabViewControllerPrivateData = [[NSMutableDictionary alloc] init];
         _tabViewControllerFlags._changingSelection = 0;
+        ((NSMutableDictionary *)_tabViewControllerPrivateData)[NSTabTransitionOptionsKey] = @0;
+        ((NSMutableDictionary *)_tabViewControllerPrivateData)[NSTabPropagatesTitleKey] = @NO;
         self.selectedTabViewItemIndex = -1;
     }
     return self;
@@ -102,6 +121,30 @@ static void NSTabSetControllerForItem(NSTabViewItem *item,
 {
     return [((NSMutableDictionary *)_tabViewControllerPrivateData)[NSTabPropagatesTitleKey]
         boolValue];
+}
+
+- (NSString *)title
+{
+    if (self.canPropagateSelectedChildViewControllerTitle) {
+        NSViewController *selected = [self selectedChildViewController];
+        if (selected != nil)
+            return selected.title;
+    }
+    return [super title];
+}
+
+- (NSViewController *)selectedChildViewController
+{
+    long long index = self.selectedTabViewItemIndex;
+    NSArray<NSTabViewItem *> *items = self.tabViewItems;
+    if (index < 0 || (unsigned long long)index >= items.count)
+        return nil;
+    NSTabViewItem *item = items[(NSUInteger)index];
+    NSViewController *controller = NSTabControllerForItem(item);
+    if (controller != nil)
+        return controller;
+    id identifier = item.identifier;
+    return [identifier isKindOfClass:[NSViewController class]] ? identifier : nil;
 }
 - (void)setCanPropagateSelectedChildViewControllerTitle:(signed char)value
 {
@@ -195,6 +238,8 @@ static void NSTabSetControllerForItem(NSTabViewItem *item,
 
 - (BOOL)tabView:(NSTabView *)tabView shouldSelectTabViewItem:(NSTabViewItem *)item
 {
+    // Tahoe's controller always accepts selection and does not proxy delegate
+    // callbacks: the controller itself is the NSTabView delegate.
     (void)tabView;
     (void)item;
     return YES;
@@ -208,19 +253,83 @@ static void NSTabSetControllerForItem(NSTabViewItem *item,
 
 - (void)tabView:(NSTabView *)tabView didSelectTabViewItem:(NSTabViewItem *)item
 {
-    if (tabView != _tabView || _tabViewControllerFlags._changingSelection)
-        return;
-    NSUInteger index = [self.tabViewItems indexOfObjectIdenticalTo:item];
-    if (item == nil)
-        self.selectedTabViewItemIndex = -1;
-    else if (index != NSNotFound)
-        self.selectedTabViewItemIndex = (long long)index;
+    // Selection state is managed by the controller's setter, not this
+    // notification callback.
+    (void)tabView;
+    (void)item;
 }
 
 - (void)tabViewDidChangeNumberOfTabViewItems:(NSTabView *)tabView
 {
-    if (tabView == _tabView && !_tabViewControllerFlags._changingSelection)
-        self.tabViewItems = tabView.tabViewItems;
+    // Tahoe leaves the notification callback empty; item mutations are
+    // performed through the controller's tabViewItems API.
+    (void)tabView;
+}
+
+- (NSArray *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar
+{
+    (void)toolbar;
+    NSMutableArray *identifiers = [[NSMutableArray alloc] init];
+    for (NSTabViewItem *item in self.tabViewItems)
+        [identifiers addObject:NSTabToolbarIdentifierForItem(item)];
+    return identifiers;
+}
+
+- (NSArray *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar
+{
+    return [self toolbarAllowedItemIdentifiers:toolbar];
+}
+
+- (NSArray *)toolbarSelectableItemIdentifiers:(NSToolbar *)toolbar
+{
+    return [self toolbarAllowedItemIdentifiers:toolbar];
+}
+
+- (NSToolbarItem *)toolbar:(NSToolbar *)toolbar
+    itemForItemIdentifier:(NSString *)identifier
+    willBeInsertedIntoToolbar:(BOOL)willBeInserted
+{
+    (void)toolbar;
+    (void)willBeInserted;
+    for (NSTabViewItem *tabItem in self.tabViewItems) {
+        if (![NSTabToolbarIdentifierForItem(tabItem) isEqualToString:identifier])
+            continue;
+        NSMutableDictionary *items = objc_getAssociatedObject(self,
+            &NSTabViewControllerToolbarItemsKey);
+        if (items == nil) {
+            items = [[NSMutableDictionary alloc] init];
+            objc_setAssociatedObject(self, &NSTabViewControllerToolbarItemsKey,
+                items, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        NSToolbarItem *toolbarItem = items[identifier];
+        if (toolbarItem == nil) {
+            toolbarItem = [[NSToolbarItem alloc] initWithItemIdentifier:identifier];
+            items[identifier] = toolbarItem;
+        }
+        id tabIdentifier = tabItem.identifier;
+        NSString *fallbackLabel = [tabIdentifier isKindOfClass:[NSString class]]
+            ? tabIdentifier : NSTabToolbarIdentifierForItem(tabItem);
+        toolbarItem.label = tabItem.label ?: fallbackLabel;
+        toolbarItem.image = tabItem.image;
+        toolbarItem.toolTip = tabItem.toolTip;
+        toolbarItem.paletteLabel = toolbarItem.label;
+        toolbarItem.target = self;
+        toolbarItem.action = @selector(_selectTabFromToolbarItem:);
+        return toolbarItem;
+    }
+    return nil;
+}
+
+- (void)_selectTabFromToolbarItem:(NSToolbarItem *)toolbarItem
+{
+    NSString *identifier = toolbarItem.itemIdentifier;
+    for (NSUInteger index = 0; index < self.tabViewItems.count; index++) {
+        if ([NSTabToolbarIdentifierForItem(self.tabViewItems[index])
+            isEqualToString:identifier]) {
+            self.selectedTabViewItemIndex = (long long)index;
+            return;
+        }
+    }
 }
 
 - (void)addTabViewItem:(NSTabViewItem *)item

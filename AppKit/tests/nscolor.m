@@ -17,6 +17,16 @@ int main(void)
         [NSColor controlBackgroundColor].alphaComponent != 1.0 ||
         [NSColor windowBackgroundColor].blueComponent < 0.9)
         return 3;
+    NSColor *yellow = [NSColor colorWithCalibratedHue:1.0 / 6.0 saturation:1.0
+        brightness:1.0 alpha:1.0];
+    NSColor *wrappedHue = [NSColor colorWithCalibratedHue:-5.0 / 6.0 saturation:1.0
+        brightness:1.0 alpha:1.0];
+    NSColor *clampedHSB = [NSColor colorWithCalibratedHue:1.0 / 3.0 saturation:2.0
+        brightness:0.5 alpha:2.0];
+    if (yellow.redComponent != 1.0 || yellow.greenComponent != 1.0 ||
+        yellow.blueComponent != 0.0 || ![yellow isEqual:wrappedHue] ||
+        clampedHSB.greenComponent != 0.5 || clampedHSB.alphaComponent != 1.0)
+        return 7;
     double hue, saturation, brightness, alpha;
     [color getHue:&hue saturation:&saturation brightness:&brightness alpha:&alpha];
     if (hue < 0.58 || hue > 0.60 || saturation < 0.65 || brightness != 0.6 || alpha != 0.8)

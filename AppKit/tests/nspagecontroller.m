@@ -5,12 +5,26 @@
 @public
     NSUInteger prepared;
     NSUInteger transitioned;
+    NSUInteger willSelect;
+    NSUInteger didSelect;
     id lastObject;
     NSViewController *lastController;
 }
 @end
 
 @implementation PageControllerDelegate
+- (void)pageController:(id)controller willSelectObject:(id)object
+{
+    (void)controller;
+    (void)object;
+    willSelect++;
+}
+- (void)pageController:(id)controller didSelectObject:(id)object
+{
+    (void)controller;
+    (void)object;
+    didSelect++;
+}
 - (NSString *)pageController:(id)controller
     identifierForRepresentedObject:(id)object
 {
@@ -53,12 +67,14 @@ int main(void)
         return 1;
     if (![pages.currentIdentifier isEqual:@"first"] ||
         delegate->prepared != 1 || delegate->transitioned != 1 ||
+        delegate->willSelect != 1 || delegate->didSelect != 1 ||
         delegate->lastObject != objects[0])
         return 7;
     [pages navigateForward:nil];
     if (pages.selectedIndex != 1 || pages.selectedViewController == nil ||
         ![pages.currentIdentifier isEqual:@"second"] ||
-        delegate->prepared != 2 || delegate->transitioned != 2)
+        delegate->prepared != 2 || delegate->transitioned != 2 ||
+        delegate->willSelect != 2 || delegate->didSelect != 2)
         return 2;
     [pages navigateForward:nil];
     [pages navigateForward:nil];

@@ -3,6 +3,7 @@
 ### os.dmg: osfile/os.dmg
 
 # General Rules
+- Default chat language: English (US)
 - Read `README.md` and others docs.
 - There are no time constraints.
 - You MUST NEVER use scripted Python/sed commands to edit source files. Use your edit tool properly.
@@ -14,6 +15,7 @@
 - Add `// TODO: ...` type comments when that piece of code is not 100% implemented, so you can grep for them later if needed.
 - Ensure your code is complete.
 - Fix compiler warnings whenever you can.
+- Grep `[ ]` in `todo.md` to ensure nothing is stale/outdated.
 - All risky implementations are accepted.
 - Never hardcode `/tmp/opencode`.
 - Subagent should **not** spawn another subagent.
@@ -26,7 +28,7 @@
 - Keep your code documented.
 - Measure your code performance and optimize it if it is unexpectedly too slow.
 - Always clean-up all old stale temp files/folders from `temp/`.
-- Always update total AppKit source lines of code in README (including .c, .h and .m files, excluding all tests files). Use a python script for counting LoC.
+- Always update total AppKit source lines of code in README (including .c, .h and .m files, excluding all tests files). Use the dedicated python script for counting LoC.
 - Always keep your code well commented.
 - AppKit rewrite goes to `AppKit/`.
 - Peek at `~/pearOS-XNU-Edition`.

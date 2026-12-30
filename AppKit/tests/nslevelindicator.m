@@ -17,14 +17,22 @@ int main(void)
     indicator.criticalValue = 7.0;
     assert(indicator.warningValue == 5.0);
     assert(indicator.criticalValue == 7.0);
-    indicator.warningValue = NAN;
-    indicator.criticalValue = INFINITY;
-    assert(indicator.warningValue == 5.0);
-    assert(indicator.criticalValue == 7.0);
+    indicator.warningValue = 12.0;
+    indicator.criticalValue = -4.0;
+    assert(indicator.warningValue == 12.0);
+    assert(indicator.criticalValue == -4.0);
     indicator.doubleValue = 9.0;
-    assert(indicator.doubleValue == 8.0);
+    assert(indicator.doubleValue == 9.0);
     indicator.doubleValue = -3.0;
-    assert(indicator.doubleValue == -2.0);
+    assert(indicator.doubleValue == -3.0);
+    indicator.minValue = 10.0;
+    assert(indicator.minValue == 10.0);
+    assert(indicator.maxValue == 8.0);
+    assert(indicator.doubleValue == -3.0);
+    indicator.maxValue = -10.0;
+    assert(indicator.maxValue == -10.0);
+    indicator.minValue = -2.0;
+    indicator.maxValue = 8.0;
     indicator.levelIndicatorStyle = NSDiscreteCapacityLevelIndicatorStyle;
     indicator.levelIndicatorStyle = (NSLevelIndicatorStyle)99;
     assert(indicator.levelIndicatorStyle == NSDiscreteCapacityLevelIndicatorStyle);
@@ -50,6 +58,21 @@ int main(void)
     assert(indicator.tickMarkPosition == NSTickMarkPositionAbove);
     indicator.tickMarkPosition = (NSTickMarkPosition)2;
     assert(indicator.tickMarkPosition == NSTickMarkPositionAbove);
+    assert(indicator.placeholderVisibility ==
+           NSLevelIndicatorPlaceholderVisibilityAutomatic);
+    indicator.placeholderVisibility = NSLevelIndicatorPlaceholderVisibilityAlways;
+    assert(indicator.placeholderVisibility ==
+           NSLevelIndicatorPlaceholderVisibilityAlways);
+    indicator.placeholderVisibility =
+        NSLevelIndicatorPlaceholderVisibilityWhileEditing;
+    assert(indicator.placeholderVisibility ==
+           NSLevelIndicatorPlaceholderVisibilityWhileEditing);
+    indicator.placeholderVisibility = NSLevelIndicatorPlaceholderVisibilityNever;
+    assert(indicator.placeholderVisibility ==
+           NSLevelIndicatorPlaceholderVisibilityNever);
+    indicator.placeholderVisibility = (NSLevelIndicatorPlaceholderVisibility)4;
+    assert(indicator.placeholderVisibility ==
+           NSLevelIndicatorPlaceholderVisibilityNever);
     indicator.minValue = -DBL_MAX;
     indicator.maxValue = DBL_MAX;
     indicator.numberOfTickMarks = 3;

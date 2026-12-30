@@ -26,6 +26,8 @@ NSString * const NSControlTextDidEndEditingNotification =
     @"NSControlTextDidEndEditingNotification";
 NSString * const NSControlTextDidChangeNotification =
     @"NSControlTextDidChangeNotification";
+NSString * const NSControlTextDidBeginEditingNotification =
+    @"NSControlTextDidBeginEditingNotification";
 
 static NSMapTable *PearsTextFieldDelegateMap(void)
 {
@@ -222,6 +224,31 @@ FIELD_BOOL_PROPERTY(Bordered, "bordered", YES)
 - (void)selectText:(id)sender
 {
     PearsTextFieldInputSelectText(self, sender);
+}
+
+- (void)textDidChange:(NSNotification *)notification
+{
+    id<NSTextFieldDelegate> delegate = self.delegate;
+    if ([delegate respondsToSelector:@selector(controlTextDidChange:)])
+        [delegate controlTextDidChange:notification];
+
+    [[NSNotificationCenter defaultCenter]
+        postNotificationName:NSControlTextDidChangeNotification
+                      object:self
+                    userInfo:notification.userInfo];
+    [self setNeedsDisplay:YES];
+}
+
+- (void)textDidBeginEditing:(NSNotification *)notification
+{
+    id<NSTextFieldDelegate> delegate = self.delegate;
+    if ([delegate respondsToSelector:@selector(controlTextDidBeginEditing:)])
+        [delegate controlTextDidBeginEditing:notification];
+
+    [[NSNotificationCenter defaultCenter]
+        postNotificationName:NSControlTextDidBeginEditingNotification
+                      object:self
+                    userInfo:notification.userInfo];
 }
 
 - (void)textDidEndEditing:(NSNotification *)notification

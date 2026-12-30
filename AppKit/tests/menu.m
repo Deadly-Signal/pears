@@ -69,6 +69,9 @@ static NSInteger actionCount;
 @public
     NSInteger needsUpdateCount;
     NSInteger updateItemCount;
+    NSInteger requestedItemCount;
+    NSInteger countQueryCount;
+    NSInteger cancelAtIndex;
     MenuActionTarget *keyTarget;
 }
 @end
@@ -79,13 +82,18 @@ static NSInteger actionCount;
     needsUpdateCount++;
 }
 - (signed char)menu:(NSMenu *)menu updateItem:(NSMenuItem *)item
-            atIndex:(NSInteger)index shouldCancel:(signed char)shouldCancel
+             atIndex:(NSInteger)index shouldCancel:(signed char)shouldCancel
 {
     (void)menu;
     (void)item;
-    (void)index;
     updateItemCount++;
-    return shouldCancel;
+    return shouldCancel || (cancelAtIndex >= 0 && index == cancelAtIndex);
+}
+- (NSInteger)numberOfItemsInMenu:(NSMenu *)menu
+{
+    (void)menu;
+    countQueryCount++;
+    return requestedItemCount;
 }
 - (signed char)menuHasKeyEquivalent:(NSString *)keyEquivalent
                            forEvent:(id)event
@@ -131,6 +139,13 @@ int main(void)
     NSMenuItem *separator = [NSMenuItem separatorItem];
     NSMenuItem *attributedItem = [[NSMenuItem alloc] initWithTitle:@"Styled"
         action:NULL keyEquivalent:@""];
+    NSView *customItemView = [[NSView alloc] initWithFrame:NSZeroRect];
+    attributedItem.view = customItemView;
+    if (attributedItem.view != customItemView)
+        return 77;
+    attributedItem.view = nil;
+    if (attributedItem.view != nil)
+        return 78;
     NSMutableAttributedString *mutableAttributedTitle =
         [[NSMutableAttributedString alloc] initWithString:@"Styled title"];
     attributedItem.attributedTitle = mutableAttributedTitle;
@@ -197,6 +212,7 @@ int main(void)
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@"File"];
     MenuActionTarget *target = [[MenuActionTarget alloc] init];
     MenuDelegateFixture *delegate = [[MenuDelegateFixture alloc] init];
+    delegate->cancelAtIndex = -1;
     menu.delegate = delegate;
     NSMenuItem *open = [menu addItemWithTitle:@"Open"
                                         action:@selector(openDocument:)
@@ -229,8 +245,44 @@ int main(void)
         open.action != @selector(openDocument:) || !open.enabled)
         return 1;
     if (delegate->needsUpdateCount != 1 || delegate->updateItemCount != 2 ||
-        menu.delegate != delegate || !menu.autoenablesItems)
+        delegate->countQueryCount != 1 || menu.delegate != delegate ||
+        !menu.autoenablesItems)
         return 12;
+    delegate->requestedItemCount = 1;
+    [menu update];
+    if (menu.numberOfItems != 1 || [menu itemAtIndex:0] != close ||
+        open.menu != nil || delegate->countQueryCount != 2)
+        return 79;
+    delegate->requestedItemCount = 0;
+    [menu update];
+    if (menu.numberOfItems != 0 || close.menu != nil)
+        return 80;
+    delegate->requestedItemCount = 2;
+    [menu update];
+    NSMenuItem *delegatePlaceholder = [menu itemAtIndex:0];
+    if (menu.numberOfItems != 2 || delegatePlaceholder == nil ||
+        delegatePlaceholder.menu != menu || delegatePlaceholder.title.length != 0)
+        return 81;
+    [menu removeAllItems];
+    delegate->requestedItemCount = 0;
+    NSMenuItem *cancelFirst = [menu addItemWithTitle:@"Cancel"
+        action:NULL keyEquivalent:@""];
+    [menu addItemWithTitle:@"Not visited" action:NULL keyEquivalent:@""];
+    delegate->cancelAtIndex = 0;
+    NSInteger updatesBeforeCancel = delegate->updateItemCount;
+    [menu update];
+    if (delegate->updateItemCount != updatesBeforeCancel + 1 ||
+        menu.numberOfItems != 2 || [menu itemAtIndex:0] != cancelFirst)
+        return 82;
+    delegate->cancelAtIndex = -1;
+    [menu removeAllItems];
+    [menu addItemWithTitle:@"Close" action:NULL keyEquivalent:@""];
+    open = [menu addItemWithTitle:@"Open" action:@selector(openDocument:)
+                    keyEquivalent:@"o"];
+    open.target = target;
+    menu.minimumWidth = 260.0;
+    if (menu.minimumWidth != 260.0)
+        return 75;
 
     open.hidden = YES;
     if ([menu indexOfItemWithTitle:@"Open"] != -1 ||
@@ -256,10 +308,19 @@ int main(void)
     if (!open.alternate || open.indentationLevel != 3 || open.state != -1 ||
         !open.hiddenInRepresentation)
         return 18;
+    open.indentationLevel = 99;
+    if (open.indentationLevel != 15)
+        return 79;
+    open.indentationLevel = -4;
+    if (open.indentationLevel != 0)
+        return 80;
     open.alternate = NO;
     open.state = 1;
     if (open.state != 1)
         return 19;
+    open.state = 0;
+    if (open.state != 0)
+        return 81;
 
     [menu performActionForItemAtIndex:1];
     if (actionCount != 2 || ![menu performKeyEquivalent:@"o"] ||
@@ -310,6 +371,37 @@ int main(void)
     if (!open.enabled)
         return 15;
 
+    NSMenu *enableTree = [[NSMenu alloc] initWithTitle:@"Enable tree"];
+    NSMenu *enableChild = [[NSMenu alloc] initWithTitle:@"Enable child"];
+    NSMenu *enableGrandchild = [[NSMenu alloc] initWithTitle:@"Enable grandchild"];
+    NSMenuItem *enableRoot = [enableTree addItemWithTitle:@"Child"
+        action:NULL keyEquivalent:@""];
+    NSMenuItem *enableLeaf = [enableChild addItemWithTitle:@"Leaf"
+        action:@selector(openDocument:) keyEquivalent:@""];
+    NSMenuItem *enableGrandchildItem = [enableChild addItemWithTitle:@"More"
+        action:NULL keyEquivalent:@""];
+    NSMenuItem *enableGrandchildLeaf = [enableGrandchild addItemWithTitle:@"Deep"
+        action:@selector(openDocument:) keyEquivalent:@""];
+    enableLeaf.target = target;
+    enableLeaf.tag = 99;
+    enableGrandchildLeaf.target = target;
+    enableGrandchildLeaf.tag = 99;
+    enableRoot.submenu = enableChild;
+    enableGrandchildItem.submenu = enableGrandchild;
+    enableLeaf.enabled = YES;
+    enableGrandchildLeaf.enabled = YES;
+    [enableTree update];
+    if (enableLeaf.enabled || enableGrandchildLeaf.enabled ||
+        enableChild.supermenu != enableTree ||
+        enableGrandchild.supermenu != enableChild)
+        return 83;
+    enableTree.autoenablesItems = 0;
+    enableLeaf.enabled = YES;
+    enableGrandchildLeaf.enabled = YES;
+    [enableTree update];
+    if (!enableLeaf.enabled || !enableGrandchildLeaf.enabled)
+        return 84;
+
     open.enabled = NO;
     open.title = @"Open…";
     open.keyEquivalent = @"O";
@@ -334,6 +426,8 @@ int main(void)
     if (menuWindow == nil || !menuWindow.isVisible || menuWindow == previousKeyWindow)
         return 32;
     NSView *menuTrackingView = menuWindow.contentView;
+    if (NSWidth(menuTrackingView.bounds) < 260.0)
+        return 76;
     NSUInteger openRowIndex =
         [[menuTrackingView rowItems] indexOfObjectIdenticalTo:open];
     if (openRowIndex == NSNotFound)
@@ -395,6 +489,14 @@ int main(void)
     [menuWindow sendEvent:hover];
     if (menu.highlightedItem != open || menuApplication.keyWindow != menuWindow)
         return 35;
+    [recent addItemWithTitle:@"Recent document" action:NULL keyEquivalent:@""];
+    [[NSRunLoop currentRunLoop] runUntilDate:
+        [NSDate dateWithTimeIntervalSinceNow:0.35]];
+    if (recent.highlightedItem != nil || menuApplication.keyWindow == menuWindow)
+        return 85;
+    [menu highlightItem:nil];
+    if (recent.highlightedItem != nil || menuApplication.keyWindow != menuWindow)
+        return 86;
     [menu cancelTracking];
     [[NSRunLoop currentRunLoop] runUntilDate:
         [NSDate dateWithTimeIntervalSinceNow:0.35]];

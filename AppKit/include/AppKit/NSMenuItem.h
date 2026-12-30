@@ -5,6 +5,7 @@
 #import <Foundation/NSGeometry.h>
 
 @class NSAttributedString;
+@class NSView;
 
 // Preserve Tahoe's 160-byte instance size, field order, and weak-reference
 // slots while implementing the basic desktop menu item state.
@@ -82,6 +83,7 @@
 @property (nonatomic, readonly) NSMenu *menu;
 @property (nonatomic, weak) id target;
 @property (nonatomic, strong) NSMenu *submenu;
+@property (nonatomic, strong) NSView *view;
 @property (nonatomic, readonly) BOOL hasSubmenu;
 - (void)setAction:(SEL)action;
 - (id)representedObject;

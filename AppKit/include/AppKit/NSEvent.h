@@ -126,6 +126,9 @@ enum {
 @property (nonatomic, readonly) long long clickCount;
 @property (nonatomic, readonly, weak) NSWindow *window;
 @property (nonatomic, readonly) unsigned short keyCode;
+@property (nonatomic, readonly, copy) NSString *characters;
+@property (nonatomic, readonly, copy) NSString *charactersIgnoringModifiers;
+@property (nonatomic, readonly, getter=isARepeat) signed char ARepeat;
 @property (nonatomic, readonly) NSPoint locationInWindow;
 @property (nonatomic, readonly) NSInteger buttonNumber;
 @property (nonatomic, readonly) NSEventModifierFlags modifierFlags;

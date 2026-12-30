@@ -5,6 +5,7 @@
 #import <Foundation/NSArray.h>
 #import <Foundation/NSGeometry.h>
 #import <Foundation/NSIndexSet.h>
+#import <Foundation/NSGeometry.h>
 
 @class NSColor;
 @class NSTableColumn;
@@ -24,6 +25,7 @@
                   row:(NSInteger)row;
 - (NSView *)tableView:(id)tableView viewForTableColumn:(NSTableColumn *)column
                   row:(NSInteger)row;
+- (double)tableView:(id)tableView heightOfRow:(NSInteger)row;
 - (BOOL)tableView:(id)tableView shouldSelectRow:(NSInteger)row;
 - (NSIndexSet *)tableView:(id)tableView
     selectionIndexesForProposedSelection:(NSIndexSet *)proposedSelection;
@@ -47,10 +49,14 @@
 @property (nonatomic) BOOL allowsMultipleSelection;
 @property (nonatomic) BOOL allowsEmptySelection;
 @property (nonatomic, retain) NSColor *backgroundColor;
+@property (nonatomic) unsigned long long gridStyleMask;
+@property (nonatomic) NSSize intercellSpacing;
+@property (nonatomic) BOOL usesAlternatingRowBackgroundColors;
 
 - (void)addTableColumn:(NSTableColumn *)column;
 - (void)removeTableColumn:(NSTableColumn *)column;
 - (void)reloadData;
+- (double)heightOfRow:(NSInteger)row;
 - (id)objectValueForTableColumn:(NSTableColumn *)column row:(NSInteger)row;
 - (NSCell *)preparedCellAtColumn:(NSInteger)column row:(NSInteger)row;
 - (NSView *)viewAtColumn:(NSInteger)column row:(NSInteger)row
@@ -58,6 +64,8 @@
 - (NSView *)makeViewForTableColumn:(NSTableColumn *)column row:(NSInteger)row;
 - (NSView *)makeViewWithIdentifier:(id)identifier owner:(id)owner;
 - (NSIndexSet *)selectedRowIndexes;
+- (void)selectRow:(NSInteger)row byExtendingSelection:(BOOL)extend;
+- (void)deselectRow:(NSInteger)row;
 - (void)selectRowIndexes:(NSIndexSet *)indexes byExtendingSelection:(BOOL)extend;
 - (void)deselectAll:(id)sender;
 @end

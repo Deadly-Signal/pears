@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Cross-link a table-column model; no table layout is claimed.
 #import <AppKit/NSTableColumn.h>
+#import <AppKit/NSTableHeaderCell.h>
 #import <AppKit/NSCell.h>
 #import <AppKit/NSTextFieldCell.h>
 
@@ -16,6 +17,16 @@ int main(void)
         [column dataCellForRow:7] != replacementCell)
         return 1;
     column.title = @"Name";
+    if (![column.headerCell.stringValue isEqualToString:@"Name"])
+        return 1;
+    NSTableHeaderCell *replacementHeader =
+        [[NSTableHeaderCell alloc] initTextCell:@"Old title"];
+    column.headerCell = replacementHeader;
+    if (![replacementHeader.stringValue isEqualToString:@"Name"])
+        return 1;
+    column.title = @"Updated name";
+    if (![replacementHeader.stringValue isEqualToString:@"Updated name"])
+        return 1;
     column.headerToolTip = @"File name";
     column.minWidth = 40.0;
     column.maxWidth = 180.0;
@@ -24,7 +35,7 @@ int main(void)
     column.hidden = YES;
     column.resizingMask = 1;
     if (![column.identifier isEqual:@"name"] ||
-        ![column.title isEqualToString:@"Name"] ||
+        ![column.title isEqualToString:@"Updated name"] ||
         column.width != 180.0 || column.minWidth != 40.0 ||
         column.maxWidth != 180.0 || !column.editable || !column.hidden ||
         column.resizingMask != 1 ||

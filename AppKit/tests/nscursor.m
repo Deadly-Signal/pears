@@ -24,6 +24,10 @@ int main(void)
     [NSCursor setHiddenUntilMouseMoves:1];
     if (![NSCursor _isHidden])
         return 15;
+    [NSCursor _markMouseMoved];
+    if ([NSCursor _isHidden])
+        return 17;
+    [NSCursor setHiddenUntilMouseMoves:1];
     [NSCursor setHiddenUntilMouseMoves:0];
     if ([NSCursor _isHidden])
         return 16;
@@ -37,7 +41,7 @@ int main(void)
     if (NSCursor.currentCursor != cursor)
         return 3;
     [NSCursor pop];
-    if (NSCursor.currentCursor != cursor)
+    if (NSCursor.currentCursor != [NSCursor arrowCursor])
         return 4;
 
     NSCursor *base = [NSCursor arrowCursor];

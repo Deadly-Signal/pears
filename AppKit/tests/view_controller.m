@@ -34,6 +34,24 @@
 @property (nonatomic, readonly) BOOL lastDidMoveWasRemoval;
 @end
 
+@interface SizeObservingViewController : NSViewController {
+    NSUInteger _sizeChangeCount;
+    NSViewController *_lastChangedController;
+}
+@property (nonatomic, readonly) NSUInteger sizeChangeCount;
+@property (nonatomic, readonly) NSViewController *lastChangedController;
+@end
+
+@implementation SizeObservingViewController
+- (void)preferredContentSizeDidChangeForViewController:(NSViewController *)controller
+{
+    ++_sizeChangeCount;
+    _lastChangedController = controller;
+}
+- (NSUInteger)sizeChangeCount { return _sizeChangeCount; }
+- (NSViewController *)lastChangedController { return _lastChangedController; }
+@end
+
 @implementation LifecycleViewController
 - (void)willMoveToParentViewController:(NSViewController *)parent
 {
@@ -82,6 +100,22 @@ int main(void)
     if (controller.representedObject != representedObject ||
         ![controller.title isEqualToString:@"Desktop"])
         return 6;
+
+    SizeObservingViewController *sizeParent =
+        [[SizeObservingViewController alloc] init];
+    NSViewController *sizeChild = [[NSViewController alloc] init];
+    [sizeParent addChildViewController:sizeChild];
+    sizeChild.preferredContentSize = NSMakeSize(320.0, 240.0);
+    if (!NSEqualSizes(sizeChild.preferredContentSize, NSMakeSize(320.0, 240.0)) ||
+        sizeParent.sizeChangeCount != 1 ||
+        sizeParent.lastChangedController != sizeChild)
+        return 17;
+    sizeChild.preferredContentSize = NSMakeSize(320.0, 240.0);
+    if (sizeParent.sizeChangeCount != 1)
+        return 18;
+    sizeChild.preferredContentSize = NSZeroSize;
+    if (sizeParent.sizeChangeCount != 2)
+        return 19;
 
     NSView *loadedView = controller.view;
     if (loadedView == nil || !controller.isViewLoaded ||

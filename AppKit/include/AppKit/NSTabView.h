@@ -47,6 +47,9 @@
 @property (nonatomic, copy) NSArray<NSTabViewItem *> *tabViewItems;
 @property (nonatomic, readonly) long long numberOfTabViewItems;
 @property (nonatomic, weak) id<NSTabViewDelegate> delegate;
+@property (nonatomic, strong) NSFont *font;
+@property (nonatomic) unsigned long long controlSize;
+@property (nonatomic) unsigned long long controlTint;
 @property (nonatomic) unsigned long long tabViewType;
 @property (nonatomic) unsigned long long tabPosition;
 @property (nonatomic) unsigned long long tabViewBorderType;

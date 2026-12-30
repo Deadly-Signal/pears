@@ -18,6 +18,14 @@
 - (NSInteger)numberOfSectionsInCollectionView:(id)collectionView;
 @end
 
+@protocol NSCollectionViewDelegate <NSObject>
+@optional
+- (void)collectionView:(id)collectionView
+    didSelectItemsAtIndexPaths:(NSSet *)indexPaths;
+- (void)collectionView:(id)collectionView
+  didDeselectItemsAtIndexPaths:(NSSet *)indexPaths;
+@end
+
 @interface NSCollectionView : NSView {
 @private
     // The local NSView extent is four bytes shorter than Tahoe's superclass
@@ -87,7 +95,7 @@
     signed char _inResizeFitContentAndClipView;
 }
 @property (nonatomic, weak) id<NSCollectionViewDataSource> dataSource;
-@property (nonatomic, weak) id delegate;
+@property (nonatomic, weak) id<NSCollectionViewDelegate> delegate;
 @property (nonatomic, copy) NSArray *content;
 @property (nonatomic, retain) NSCollectionViewLayout *collectionViewLayout;
 @property (nonatomic, readonly) NSInteger numberOfSections;

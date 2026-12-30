@@ -25,6 +25,9 @@ static char PearsTableLayoutDirectionKey;
 static char PearsTableSelectionAnchorKey;
 static char PearsTableKeyboardActiveRowKey;
 static char PearsTableViewCacheKey;
+static char PearsTableGridStyleMaskKey;
+static char PearsTableIntercellSpacingKey;
+static char PearsTableAlternatingRowsKey;
 static NSMapTable *PearsTableDataSources;
 static NSMapTable *PearsTableDelegates;
 
@@ -114,6 +117,18 @@ static void PearsTableSetColumns(NSTableView *table,
     objc_setAssociatedObject(self, &PearsTableRowHeightKey, @(value),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
+- (double)heightOfRow:(NSInteger)row
+{
+    if (row < 0 || row >= self.numberOfRows)
+        return 0.0;
+    id delegate = self.delegate;
+    SEL selector = @selector(tableView:heightOfRow:);
+    if ([delegate respondsToSelector:selector]) {
+        double height = [delegate tableView:self heightOfRow:row];
+        return isfinite(height) && height >= 0.0 ? height : 0.0;
+    }
+    return self.rowHeight;
+}
 - (BOOL)allowsMultipleSelection
 {
     return [objc_getAssociatedObject(self, &PearsTableMultipleSelectionKey) boolValue];
@@ -156,6 +171,50 @@ static void PearsTableSetColumns(NSTableView *table,
 {
     objc_setAssociatedObject(self, &PearsTableBackgroundColorKey, color,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+- (unsigned long long)gridStyleMask
+{
+    return [objc_getAssociatedObject(self, &PearsTableGridStyleMaskKey)
+        unsignedLongLongValue] & 0x0fULL;
+}
+- (void)setGridStyleMask:(unsigned long long)mask
+{
+    // Tahoe stores only the four low grid-style bits in its flags word.
+    objc_setAssociatedObject(self, &PearsTableGridStyleMaskKey,
+        @(mask & 0x0fULL), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+- (NSSize)intercellSpacing
+{
+    NSValue *value = objc_getAssociatedObject(self,
+        &PearsTableIntercellSpacingKey);
+    return value == nil ? NSMakeSize(3.0, 2.0) : value.sizeValue;
+}
+- (void)setIntercellSpacing:(NSSize)spacing
+{
+    // Keep each axis independently valid; malformed inputs must not poison
+    // the value returned to geometry calculations.
+    if (!isfinite(spacing.width) || spacing.width < 0.0)
+        spacing.width = 0.0;
+    if (!isfinite(spacing.height) || spacing.height < 0.0)
+        spacing.height = 0.0;
+    if (NSEqualSizes(self.intercellSpacing, spacing))
+        return;
+    objc_setAssociatedObject(self, &PearsTableIntercellSpacingKey,
+        [NSValue valueWithSize:spacing], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
+}
+- (BOOL)usesAlternatingRowBackgroundColors
+{
+    return [objc_getAssociatedObject(self, &PearsTableAlternatingRowsKey)
+        boolValue];
+}
+- (void)setUsesAlternatingRowBackgroundColors:(BOOL)value
+{
+    if (self.usesAlternatingRowBackgroundColors == value)
+        return;
+    objc_setAssociatedObject(self, &PearsTableAlternatingRowsKey, @(value),
+        OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
 }
 - (void)addTableColumn:(NSTableColumn *)column
 {
@@ -274,7 +333,9 @@ static void PearsTableSetColumns(NSTableView *table,
 }
 - (void)selectRowIndexes:(NSIndexSet *)indexes byExtendingSelection:(BOOL)extend
 {
-    NSMutableIndexSet *selection = extend ? [self.selectedRowIndexes mutableCopy] :
+    BOOL shouldExtend = extend && self.allowsMultipleSelection;
+    NSMutableIndexSet *selection = shouldExtend ?
+        [self.selectedRowIndexes mutableCopy] :
         [[NSMutableIndexSet alloc] init];
     id delegate = self.delegate;
     SEL shouldSelect = @selector(tableView:shouldSelectRow:);
@@ -283,29 +344,37 @@ static void PearsTableSetColumns(NSTableView *table,
         if ((long long)row < self.numberOfRows &&
             (![delegate respondsToSelector:shouldSelect] ||
              [delegate tableView:self shouldSelectRow:(NSInteger)row]) &&
-            (self.allowsMultipleSelection || selection.count == 0))
+            (self.allowsMultipleSelection || !shouldExtend ||
+             selection.count == 0))
             [selection addIndex:row];
     }];
-    if (selection.count == 0 && !self.allowsEmptySelection &&
-        self.numberOfRows > 0)
-        [selection addIndex:0];
     SEL adjustSelection =
         @selector(tableView:selectionIndexesForProposedSelection:);
     if ([delegate respondsToSelector:adjustSelection]) {
         NSIndexSet *adjusted = [delegate
             tableView:self selectionIndexesForProposedSelection:selection];
         NSMutableIndexSet *bounded = [[NSMutableIndexSet alloc] init];
-        [adjusted enumerateIndexesUsingBlock:^(NSUInteger row, BOOL *stop) {
-            (void)stop;
-            if ((long long)row < self.numberOfRows)
-                [bounded addIndex:row];
-        }];
+        if ([adjusted isKindOfClass:[NSIndexSet class]]) {
+            [adjusted enumerateIndexesUsingBlock:^(NSUInteger row, BOOL *stop) {
+                (void)stop;
+                if ((long long)row < self.numberOfRows)
+                    [bounded addIndex:row];
+            }];
+        }
         selection = bounded;
     }
     NSIndexSet *previous = self.selectedRowIndexes;
+    if (!self.allowsMultipleSelection && selection.count > 1) {
+        NSUInteger retained = selection.firstIndex;
+        [selection removeAllIndexes];
+        [selection addIndex:retained];
+    }
+    if (selection.count == 0 && !self.allowsEmptySelection &&
+        previous.count != 0)
+        selection = [previous mutableCopy];
     objc_setAssociatedObject(self, &PearsTableSelectionKey, [selection copy],
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    if (!extend) {
+    if (!shouldExtend) {
         NSUInteger firstIndex = selection.firstIndex;
         objc_setAssociatedObject(self, &PearsTableSelectionAnchorKey,
             firstIndex == NSNotFound ? nil : @(firstIndex),
@@ -317,6 +386,23 @@ static void PearsTableSetColumns(NSTableView *table,
     if (![previous isEqualToIndexSet:selection] &&
         [delegate respondsToSelector:@selector(tableViewSelectionDidChange:)])
         [delegate tableViewSelectionDidChange:self];
+}
+- (void)selectRow:(NSInteger)row byExtendingSelection:(BOOL)extend
+{
+    if (row < 0 || row >= self.numberOfRows)
+        return;
+    [self selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row]
+        byExtendingSelection:extend];
+}
+- (void)deselectRow:(NSInteger)row
+{
+    if (row < 0 || row >= self.numberOfRows ||
+        ![self.selectedRowIndexes containsIndex:(NSUInteger)row] ||
+        (!self.allowsEmptySelection && self.selectedRowIndexes.count == 1))
+        return;
+    NSMutableIndexSet *selection = [self.selectedRowIndexes mutableCopy];
+    [selection removeIndex:(NSUInteger)row];
+    [self selectRowIndexes:selection byExtendingSelection:NO];
 }
 - (void)keyDown:(NSEvent *)event
 {

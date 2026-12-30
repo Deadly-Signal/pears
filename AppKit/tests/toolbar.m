@@ -49,6 +49,7 @@
 @property (nonatomic) NSUInteger willAddCount;
 @property (nonatomic) NSUInteger didRemoveCount;
 @property (nonatomic) BOOL notificationsDescribeExpectedItem;
+@property (nonatomic, copy) NSArray *selectableIdentifiers;
 @end
 
 @implementation ToolbarDelegate
@@ -85,6 +86,11 @@
 {
     (void)toolbar;
     return ![identifier isEqualToString:@"back"] || index == 0;
+}
+- (NSArray *)toolbarSelectableItemIdentifiers:(NSToolbar *)toolbar
+{
+    (void)toolbar;
+    return self.selectableIdentifiers;
 }
 - (NSToolbarItem *)toolbar:(NSToolbar *)toolbar
     itemForItemIdentifier:(NSString *)identifier
@@ -153,14 +159,17 @@ int main(void)
     [toolbar insertItemWithItemIdentifier:@"not-allowed" atIndex:2];
     if (toolbar.items.count != 2)
         return 6;
-    if (toolbar._selectableItems.count != 2 ||
-        toolbar._selectableItems[0] != toolbar.items[0] ||
-        toolbar._selectableItems[1] != toolbar.items[1])
+    delegate.selectableIdentifiers = @[@"search"];
+    if (toolbar._selectableItems.count != 1 ||
+        toolbar._selectableItems[0] != toolbar.items[1])
         return 28;
     if (delegate.willAddCount != 2 || delegate.didRemoveCount != 0 ||
         !delegate.notificationsDescribeExpectedItem)
         return 27;
     toolbar.selectedItemIdentifier = @"search";
+    toolbar.selectedItemIdentifier = @"back";
+    if (![toolbar.selectedItemIdentifier isEqualToString:@"search"])
+        return 32;
     NSDictionary *saved = [defaults dictionaryForKey:
         @"NSToolbar.Configuration.main"];
     if (![saved[@"itemIdentifiers"] isEqual:@[@"back", @"search"]] ||
@@ -169,6 +178,7 @@ int main(void)
 
     NSToolbar *restored = [[NSToolbar alloc] initWithIdentifier:@"restore"];
     restored.delegate = delegate;
+    delegate.selectableIdentifiers = @[@"search"];
     [toolbar saveConfigurationUsingName:@"fixture"];
     if (![restored setConfigurationUsingName:@"fixture"] ||
         ![restored.itemIdentifiers isEqual:@[@"back", @"search"]] ||
@@ -176,6 +186,20 @@ int main(void)
         ![restored.configurationDictionary[@"itemIdentifiers"]
             isEqual:@[@"back", @"search"]])
         return 11;
+    NSToolbar *restrictedRestore = [[NSToolbar alloc]
+        initWithIdentifier:@"restricted-restore"];
+    ToolbarDelegate *restrictingDelegate = [[ToolbarDelegate alloc] init];
+    restrictingDelegate.selectableIdentifiers = @[@"search"];
+    restrictedRestore.delegate = restrictingDelegate;
+    [defaults setObject:@{ @"itemIdentifiers": @[@"search", @"back"],
+                           @"selectedItemIdentifier": @"search" }
+                 forKey:@"NSToolbar.Configuration.rejected"];
+    [restrictedRestore insertItemWithItemIdentifier:@"search" atIndex:0];
+    if ([restrictedRestore setConfigurationUsingName:@"rejected"] ||
+        ![restrictedRestore.itemIdentifiers isEqual:@[@"search"]] ||
+        ![restrictedRestore.selectedItemIdentifier isEqual:@"search"])
+        return 33;
+    [defaults removeObjectForKey:@"NSToolbar.Configuration.rejected"];
     [defaults removeObjectForKey:@"NSToolbar.Configuration.fixture"];
     [toolbar runCustomizationPalette:nil];
     NSWindow *customizationWindow = [NSApplication sharedApplication].keyWindow;

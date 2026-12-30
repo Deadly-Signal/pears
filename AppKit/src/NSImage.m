@@ -20,6 +20,7 @@ enum {
 };
 
 static NSMutableDictionary *PearsNamedImageCache;
+static NSMutableDictionary *PearsRegisteredImages;
 
 static NSMutableDictionary *PearsImageNamedCache(void)
 {
@@ -27,6 +28,15 @@ static NSMutableDictionary *PearsImageNamedCache(void)
         if (PearsNamedImageCache == nil)
             PearsNamedImageCache = [[NSMutableDictionary alloc] init];
         return PearsNamedImageCache;
+    }
+}
+
+static NSMutableDictionary *PearsRegisteredImageTable(void)
+{
+    @synchronized ([NSImage class]) {
+        if (PearsRegisteredImages == nil)
+            PearsRegisteredImages = [[NSMutableDictionary alloc] init];
+        return PearsRegisteredImages;
     }
 }
 
@@ -397,6 +407,11 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
         NSImage *cached = [cache objectForKey:name];
         if (cached != nil)
             return cached;
+        NSImage *registered = [PearsRegisteredImageTable() objectForKey:name];
+        if (registered != nil) {
+            [cache setObject:registered forKey:name];
+            return registered;
+        }
     }
 
     NSBundle *mainBundle = [NSBundle mainBundle];
@@ -424,6 +439,34 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
         }
     }
     return image;
+}
+
++ (void)registerImage:(NSImage *)image forName:(NSString *)name
+{
+    if (image == nil || name == nil || name.length == 0)
+        return;
+    NSMutableDictionary *registered = PearsRegisteredImageTable();
+    NSMutableDictionary *cache = PearsImageNamedCache();
+    @synchronized ([NSImage class]) {
+        [registered setObject:image forKey:name];
+        [cache setObject:image forKey:name];
+    }
+    [image setName:name];
+}
+
++ (void)unregisterImageForName:(NSString *)name
+{
+    if (name == nil || name.length == 0)
+        return;
+    @synchronized ([NSImage class]) {
+        [PearsRegisteredImageTable() removeObjectForKey:name];
+        [PearsImageNamedCache() removeObjectForKey:name];
+    }
+}
+
++ (instancetype)_accessibilityImageName:(NSString *)name
+{
+    return [self imageNamed:name];
 }
 
 - (instancetype)initWithSize:(NSSize)size

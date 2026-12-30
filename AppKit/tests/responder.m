@@ -1,8 +1,16 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSResponder.h>
 #import <AppKit/NSView.h>
+#import <AppKit/NSEvent.h>
 #import <Foundation/NSArray.h>
+#import <Foundation/NSString.h>
 #include <stdio.h>
+
+@interface NSEvent (PearsResponderEventFixture)
+- (instancetype)initPearsWithType:(NSEventType)type keyCode:(unsigned short)keyCode;
+- (void)pearsSetCharacters:(NSString *)characters
+    charactersIgnoringModifiers:(NSString *)unmodified isARepeat:(BOOL)isARepeat;
+@end
 
 @interface NSResponder (PearsTestMarker)
 - (BOOL)pearsStandaloneResponder;
@@ -11,11 +19,13 @@
 @interface RecordingResponder : NSResponder
 @property (nonatomic, strong) NSEvent *receivedEvent;
 @property (nonatomic) SEL unhandledSelector;
+@property (nonatomic, strong) id receivedSender;
 @end
 
 @implementation RecordingResponder
 - (void)keyDown:(NSEvent *)event { self.receivedEvent = event; }
 - (void)noResponderFor:(SEL)selector { self.unhandledSelector = selector; }
+- (void)recordAction:(id)sender { self.receivedSender = sender; }
 @end
 
 int main(void)
@@ -23,7 +33,13 @@ int main(void)
     @autoreleasepool {
         NSResponder *first = [NSResponder new];
         NSResponder *middle = [NSResponder new];
-        NSEvent *event = (NSEvent *)[NSObject new];
+        NSEvent *event = [[NSEvent alloc] initPearsWithType:NSEventTypeKeyDown keyCode:12];
+        [event pearsSetCharacters:@"A" charactersIgnoringModifiers:@"a" isARepeat:YES];
+        if (event.type != NSEventTypeKeyDown || event.keyCode != 12 ||
+            ![event.characters isEqualToString:@"A"] ||
+            ![event.charactersIgnoringModifiers isEqualToString:@"a"] ||
+            !event.isARepeat)
+            return 11;
         if (![first respondsToSelector:@selector(pearsStandaloneResponder)] ||
             ![first pearsStandaloneResponder]) {
             puts("PearsResponder: FAIL wrong NSResponder implementation");
@@ -35,7 +51,11 @@ int main(void)
             middle.nextResponder = last;
             [first keyDown:event];
             [first keyUp:event];
-            if (last.receivedEvent != event || last.unhandledSelector != @selector(keyUp:))
+            NSObject *sender = [NSObject new];
+            if (last.receivedEvent != event || last.unhandledSelector != @selector(keyUp:) ||
+                ![first tryToPerform:@selector(recordAction:) with:sender] ||
+                last.receivedSender != sender ||
+                [first tryToPerform:@selector(responderFixtureMissingAction) with:nil])
                 return 1;
         }
         if (middle.nextResponder != nil || first.nextResponder != middle ||

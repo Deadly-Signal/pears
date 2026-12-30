@@ -79,10 +79,19 @@ enum {
 @property (nonatomic, copy) NSAttributedString *attributedTitle;
 @property (nonatomic, copy) NSAttributedString *attributedAlternateTitle;
 @property (nonatomic) NSInteger state;
+@property (nonatomic) BOOL allowsMixedState;
 @property (nonatomic, getter=isBordered) BOOL bordered;
 @property (nonatomic, getter=isTransparent) BOOL transparent;
 @property (nonatomic) NSBezelStyle bezelStyle;
 @property (nonatomic, strong) NSImage *image;
 @property (nonatomic, strong) NSImage *alternateImage;
 @property (nonatomic) NSCellImagePosition imagePosition;
+@property (nonatomic, copy) NSString *keyEquivalent;
+@property (nonatomic) NSUInteger keyEquivalentModifierMask;
+@property (nonatomic) double periodicDelay;
+@property (nonatomic) double periodicInterval;
+- (void)getPeriodicDelay:(float *)delay interval:(float *)interval;
+- (void)setPeriodicDelay:(float)delay interval:(float)interval;
+- (void)setNextState;
+- (BOOL)performKeyEquivalent:(id)event;
 @end

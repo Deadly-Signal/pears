@@ -121,6 +121,30 @@ static void PearsToolbarSaveIfNeeded(NSToolbar *toolbar)
         [toolbar saveConfigurationUsingName:toolbar.identifier];
 }
 
+static BOOL PearsToolbarCanSelectIdentifier(NSToolbar *toolbar,
+                                             NSString *identifier)
+{
+    if (identifier == nil)
+        return YES;
+    NSArray *selectableItems = toolbar._selectableItems;
+    for (NSToolbarItem *item in selectableItems)
+        if ([item.itemIdentifier isEqualToString:identifier])
+            return YES;
+    return NO;
+}
+
+static BOOL PearsToolbarContainsVisibleSelectableIdentifier(
+    NSToolbar *toolbar, NSString *identifier)
+{
+    if (identifier == nil)
+        return YES;
+    for (NSToolbarItem *item in toolbar._selectableItems)
+        if ([item.itemIdentifier isEqualToString:identifier] &&
+            item.isVisible && !item.isHidden)
+            return YES;
+    return NO;
+}
+
 static BOOL PearsToolbarIdentifierIsFlexibleSpace(NSString *identifier)
 {
     return [identifier isEqualToString:NSToolbarFlexibleSpaceItemIdentifier];
@@ -623,7 +647,18 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
 - (NSString *)selectedItemIdentifier { return _selectedItemIdentifier; }
 - (void)setSelectedItemIdentifier:(NSString *)identifier
 {
-    _selectedItemIdentifier = [identifier copy];
+    // Tahoe ignores non-nil identifiers that the delegate cannot select.
+    if (!PearsToolbarCanSelectIdentifier(self, identifier))
+        return;
+    // Once allowed, selection still has to correspond to the displayed
+    // selectable set; hidden and overflow-clipped items aren't selected.
+    NSString *selection =
+        PearsToolbarContainsVisibleSelectableIdentifier(self, identifier) ?
+            identifier : nil;
+    if ((_selectedItemIdentifier == selection) ||
+        [_selectedItemIdentifier isEqualToString:selection])
+        return;
+    _selectedItemIdentifier = [selection copy];
     PearsToolbarSaveIfNeeded(self);
 }
 - (signed char)allowsUserCustomization
@@ -727,7 +762,7 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
 {
     NSMutableDictionary *configuration = [NSMutableDictionary dictionary];
     configuration[@"itemIdentifiers"] = self.itemIdentifiers;
-    if (_selectedItemIdentifier != nil)
+    if (PearsToolbarCanSelectIdentifier(self, _selectedItemIdentifier))
         configuration[@"selectedItemIdentifier"] = _selectedItemIdentifier;
     return [configuration copy];
 }
@@ -751,17 +786,30 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
         if (![identifier isKindOfClass:[NSString class]])
             return 0;
 
+    NSArray *previousIdentifiers = self.itemIdentifiers;
+    NSString *previousSelection = [_selectedItemIdentifier copy];
     objc_setAssociatedObject(self, &PearsToolbarApplyingConfigurationKey, @YES,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    self.itemIdentifiers = identifiers;
-    id selectedIdentifier = configuration[@"selectedItemIdentifier"];
-    self.selectedItemIdentifier =
-        [selectedIdentifier isKindOfClass:[NSString class]] &&
-        [_currentItemIdentifiers containsObject:selectedIdentifier] ?
-            selectedIdentifier : nil;
-    objc_setAssociatedObject(self, &PearsToolbarApplyingConfigurationKey, nil,
-                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    return 1;
+    @try {
+        self.itemIdentifiers = identifiers;
+        // Delegate insertion policy can reject an otherwise well-formed
+        // persisted identifier. Do not claim a complete restore in that case.
+        if (![self.itemIdentifiers isEqualToArray:identifiers]) {
+            self.itemIdentifiers = previousIdentifiers;
+            _selectedItemIdentifier = previousSelection;
+            return 0;
+        }
+        id selectedIdentifier = configuration[@"selectedItemIdentifier"];
+        NSString *selection =
+            [selectedIdentifier isKindOfClass:[NSString class]] &&
+            PearsToolbarCanSelectIdentifier(self, selectedIdentifier) ?
+                selectedIdentifier : nil;
+        _selectedItemIdentifier = [selection copy];
+        return 1;
+    } @finally {
+        objc_setAssociatedObject(self, &PearsToolbarApplyingConfigurationKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
 }
 - (NSArray *)visibleItems
 {
@@ -780,26 +828,28 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
             double usedWidth = 0.0;
             for (NSToolbarItem *item in visible)
                 usedWidth += PearsToolbarItemWidth(item);
-        double targetWidth = clipped.count == 0 ? availableWidth :
-            fmax(0.0, availableWidth - 30.0);
-        if (usedWidth <= targetWidth)
+            double targetWidth = clipped.count == 0 ? availableWidth :
+                fmax(0.0, availableWidth - 30.0);
+            if (usedWidth <= targetWidth)
                 break;
 
             NSUInteger candidateIndex = NSNotFound;
             long long lowestPriority = LLONG_MAX;
             for (NSUInteger index = 0; index < visible.count; index++) {
                 NSToolbarItem *item = [visible objectAtIndex:index];
-                if (PearsToolbarIdentifierIsFlexibleSpace(item.itemIdentifier))
+                if (PearsToolbarIdentifierIsFlexibleSpace(item.itemIdentifier) ||
+                    PearsToolbarIdentifierIsFixedSpace(item.itemIdentifier) ||
+                    PearsToolbarIdentifierIsSeparator(item.itemIdentifier))
                     continue;
                 long long priority = item.visibilityPriority;
                 if (candidateIndex == NSNotFound || priority < lowestPriority ||
-                    priority == lowestPriority) {
+                    (priority == lowestPriority && index > candidateIndex)) {
                     candidateIndex = index;
                     lowestPriority = priority;
                 }
             }
             if (candidateIndex == NSNotFound)
-                break;
+                candidateIndex = visible.count - 1;
             [clipped addObject:[visible objectAtIndex:candidateIndex]];
             [visible removeObjectAtIndex:candidateIndex];
         }
@@ -998,6 +1048,9 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
                                NSToolbarDidRemoveItemNotification, item);
     if ([_selectedItemIdentifier isEqualToString:item.itemIdentifier])
         _selectedItemIdentifier = nil;
+    else if (!PearsToolbarContainsVisibleSelectableIdentifier(
+                 self, _selectedItemIdentifier))
+        _selectedItemIdentifier = nil;
     [self pearsToolbarItemsDidChange];
     PearsToolbarSaveIfNeeded(self);
 }
@@ -1193,6 +1246,11 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
 - (void)setHidden:(signed char)hidden
 {
     _tbiFlags.hidden = hidden != 0;
+    NSToolbar *toolbar = self.toolbar;
+    if (toolbar != nil &&
+        [toolbar.selectedItemIdentifier isEqualToString:self.itemIdentifier] &&
+        !self.isVisible)
+        toolbar.selectedItemIdentifier = nil;
     [self pearsToolbarItemDidChange];
 }
 - (signed char)isVisible

@@ -5,6 +5,7 @@
 
 typedef unsigned long long NSLevelIndicatorStyle;
 typedef unsigned long long NSTickMarkPosition;
+typedef unsigned long long NSLevelIndicatorPlaceholderVisibility;
 enum {
     NSRelevancyLevelIndicatorStyle = 0,
     NSContinuousCapacityLevelIndicatorStyle = 1,
@@ -18,6 +19,13 @@ enum {
     NSTickMarkPositionAbove = 1
 };
 
+enum {
+    NSLevelIndicatorPlaceholderVisibilityAutomatic = 0,
+    NSLevelIndicatorPlaceholderVisibilityAlways = 1,
+    NSLevelIndicatorPlaceholderVisibilityWhileEditing = 2,
+    NSLevelIndicatorPlaceholderVisibilityNever = 3
+};
+
 @interface NSLevelIndicator : NSControl
 @property (nonatomic) double minValue;
 @property (nonatomic) double maxValue;
@@ -29,6 +37,7 @@ enum {
 @property (nonatomic) NSTickMarkPosition tickMarkPosition;
 @property (nonatomic) long long numberOfTickMarks;
 @property (nonatomic) long long numberOfMajorTickMarks;
+@property (nonatomic) NSLevelIndicatorPlaceholderVisibility placeholderVisibility;
 - (double)tickMarkValueAtIndex:(long long)index;
 - (void)setDoubleValue:(double)value;
 @end

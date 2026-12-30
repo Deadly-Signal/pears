@@ -105,6 +105,17 @@ int main(void)
         [[NSImage alloc] initWithCGImage:NULL size:NSZeroSize] != nil)
         return 1;
 
+    NSImage *registeredImage = [[NSImage alloc] initWithSize:NSMakeSize(7, 9)];
+    [NSImage registerImage:registeredImage forName:@"pears-registered-image"];
+    if ([NSImage imageNamed:@"pears-registered-image"] != registeredImage ||
+        [NSImage _accessibilityImageName:@"pears-registered-image"] !=
+            registeredImage ||
+        ![registeredImage.name isEqualToString:@"pears-registered-image"])
+        return 17;
+    [NSImage unregisterImageForName:@"pears-registered-image"];
+    if ([NSImage imageNamed:@"pears-registered-image"] != nil)
+        return 18;
+
     NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(32, 24)];
     if (image == nil || !image.isValid || image.size.width != 32 ||
         image.size.height != 24 || image.representations.count != 0)

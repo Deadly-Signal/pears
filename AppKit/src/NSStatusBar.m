@@ -51,8 +51,9 @@ static char PearsStatusBarWindowKey;
 
 - (NSArray *)_statusItems
 {
-    // Tahoe exposes this internal accessor as the backing item collection.
-    return (NSArray *)_items;
+    // Return a point-in-time view: callers may retain or enumerate this array
+    // while subsequent status-item operations update the bar's live collection.
+    return [(NSArray *)_items copy];
 }
 
 - (NSRect)pearsFrameForScreen:(NSScreen *)screen
@@ -174,7 +175,7 @@ static char PearsStatusBarWindowKey;
 
 - (void)removeStatusItem:(NSStatusItem *)item
 {
-    if (item == nil)
+    if (item == nil || item.statusBar != self)
         return;
     NSMutableArray *items = (NSMutableArray *)_items;
     for (NSUInteger index = 0; index < items.count; index++) {

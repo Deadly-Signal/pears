@@ -29,6 +29,11 @@ static char PearsButtonBezelStyleKey;
 static char PearsButtonTrackingKey;
 static char PearsButtonPressedInsideKey;
 static char PearsButtonKeyboardTrackingKey;
+static char PearsButtonAllowsMixedStateKey;
+static char PearsButtonPeriodicDelayKey;
+static char PearsButtonPeriodicIntervalKey;
+static char PearsButtonKeyEquivalentKey;
+static char PearsButtonKeyEquivalentModifierMaskKey;
 
 static BOOL PearsButtonPointerIsInside(NSButton *button, NSEvent *event)
 {
@@ -291,9 +296,79 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
 
 - (void)setState:(NSInteger)state
 {
+    if (state < -1)
+        state = -1;
+    if (state > 1)
+        state = 1;
+    if (state == -1 &&
+        ![objc_getAssociatedObject(self, &PearsButtonAllowsMixedStateKey) boolValue])
+        state = 0;
     objc_setAssociatedObject(self, &PearsButtonStateKey, @(state),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];
+}
+
+- (BOOL)allowsMixedState
+{
+    return [objc_getAssociatedObject(self, &PearsButtonAllowsMixedStateKey) boolValue];
+}
+
+- (void)setAllowsMixedState:(BOOL)allowsMixedState
+{
+    objc_setAssociatedObject(self, &PearsButtonAllowsMixedStateKey, @(allowsMixedState),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (!allowsMixedState && self.state == -1)
+        self.state = 0;
+}
+
+- (void)setNextState
+{
+    if (self.allowsMixedState)
+        self.state = self.state == 0 ? 1 : self.state == 1 ? -1 : 0;
+    else
+        self.state = self.state == 0 ? 1 : 0;
+}
+
+- (double)periodicDelay
+{
+    NSNumber *value = objc_getAssociatedObject(self, &PearsButtonPeriodicDelayKey);
+    return value == nil ? 0.5 : value.doubleValue;
+}
+
+- (void)setPeriodicDelay:(double)delay
+{
+    [self setPeriodicDelay:(float)delay interval:(float)self.periodicInterval];
+}
+
+- (double)periodicInterval
+{
+    NSNumber *value = objc_getAssociatedObject(self, &PearsButtonPeriodicIntervalKey);
+    return value == nil ? 0.075 : value.doubleValue;
+}
+
+- (void)setPeriodicInterval:(double)interval
+{
+    [self setPeriodicDelay:(float)self.periodicDelay interval:(float)interval];
+}
+
+- (void)getPeriodicDelay:(float *)delay interval:(float *)interval
+{
+    if (delay != NULL)
+        *delay = (float)self.periodicDelay;
+    if (interval != NULL)
+        *interval = (float)self.periodicInterval;
+}
+
+- (void)setPeriodicDelay:(float)delay interval:(float)interval
+{
+    if (!isfinite(delay) || delay < 0.0f)
+        delay = 0.0f;
+    if (!isfinite(interval) || interval < 0.0f)
+        interval = 0.0f;
+    objc_setAssociatedObject(self, &PearsButtonPeriodicDelayKey, @(delay),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsButtonPeriodicIntervalKey, @(interval),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 - (BOOL)isBordered
@@ -373,6 +448,47 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
     objc_setAssociatedObject(self, &PearsButtonImagePositionKey, @(position),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];
+}
+
+- (NSString *)keyEquivalent
+{
+    return objc_getAssociatedObject(self, &PearsButtonKeyEquivalentKey) ?: @"";
+}
+
+- (void)setKeyEquivalent:(NSString *)equivalent
+{
+    NSString *normalized = equivalent ?: @"";
+    objc_setAssociatedObject(self, &PearsButtonKeyEquivalentKey, normalized,
+                             OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
+
+- (NSUInteger)keyEquivalentModifierMask
+{
+    NSNumber *mask = objc_getAssociatedObject(self, &PearsButtonKeyEquivalentModifierMaskKey);
+    return mask == nil ? 0 : mask.unsignedIntegerValue;
+}
+
+- (void)setKeyEquivalentModifierMask:(NSUInteger)mask
+{
+    objc_setAssociatedObject(self, &PearsButtonKeyEquivalentModifierMaskKey, @(mask),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (BOOL)performKeyEquivalent:(NSEvent *)event
+{
+    NSString *equivalent = self.keyEquivalent;
+    if (equivalent.length == 0 || !self.isEnabled || self.isHiddenOrHasHiddenAncestor ||
+        event == nil || event.type != NSEventTypeKeyDown)
+        return NO;
+
+    NSString *characters = event.charactersIgnoringModifiers;
+    if (characters.length == 0 ||
+        [characters caseInsensitiveCompare:equivalent] != NSOrderedSame ||
+        event.modifierFlags != self.keyEquivalentModifierMask)
+        return NO;
+
+    [self performClick:event];
+    return YES;
 }
 
 - (void)drawRect:(NSRect)dirtyRect

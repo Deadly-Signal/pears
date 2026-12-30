@@ -13,6 +13,7 @@
 
 @interface PearsCollectionFixtureSource : NSObject <NSCollectionViewDataSource>
 @property (nonatomic) NSInteger secondSectionItemCount;
+@property (nonatomic) NSUInteger itemRequestCount;
 @end
 @implementation PearsCollectionFixtureSource
 - (NSInteger)numberOfSectionsInCollectionView:(id)view { (void)view; return 2; }
@@ -21,6 +22,7 @@
 - (id)collectionView:(id)view itemForRepresentedObjectAtIndexPath:(id)path
 {
     (void)view;
+    ++self.itemRequestCount;
     NSIndexPath *indexPath = path;
     NSUInteger indexes[2] = {
         [indexPath indexAtPosition:0], [indexPath indexAtPosition:1]
@@ -37,6 +39,29 @@
 { (void)view; (void)section; return 2; }
 - (id)collectionView:(id)view itemForRepresentedObjectAtIndexPath:(id)path
 { (void)view; (void)path; return @"single-section-item"; }
+@end
+
+@interface PearsCollectionSelectionDelegate : NSObject <NSCollectionViewDelegate>
+@property (nonatomic) NSUInteger selectedCount;
+@property (nonatomic) NSUInteger deselectedCount;
+@property (nonatomic) NSUInteger selectedCalls;
+@property (nonatomic) NSUInteger deselectedCalls;
+- (void)resetCounts;
+- (void)collectionView:(id)view didSelectItemsAtIndexPaths:(NSSet *)paths;
+- (void)collectionView:(id)view didDeselectItemsAtIndexPaths:(NSSet *)paths;
+@end
+@implementation PearsCollectionSelectionDelegate
+- (void)resetCounts
+{
+    self.selectedCount = 0;
+    self.deselectedCount = 0;
+    self.selectedCalls = 0;
+    self.deselectedCalls = 0;
+}
+- (void)collectionView:(id)view didSelectItemsAtIndexPaths:(NSSet *)paths
+{ (void)view; ++self.selectedCalls; self.selectedCount += paths.count; }
+- (void)collectionView:(id)view didDeselectItemsAtIndexPaths:(NSSet *)paths
+{ (void)view; ++self.deselectedCalls; self.deselectedCount += paths.count; }
 @end
 
 @interface PearsReusableCollectionItem : NSObject {
@@ -61,6 +86,9 @@ int main(void)
     PearsCollectionFixtureSource *source = [[PearsCollectionFixtureSource alloc] init];
     source.secondSectionItemCount = 2;
     view.dataSource = source;
+    PearsCollectionSelectionDelegate *selectionDelegate =
+        [[PearsCollectionSelectionDelegate alloc] init];
+    view.delegate = selectionDelegate;
     view.allowsMultipleSelection = YES;
     if (view.numberOfSections != 2 || [view numberOfItemsInSection:1] != 2 ||
         [view numberOfItemsInSection:-1] != 0) return 1;
@@ -75,6 +103,25 @@ int main(void)
         view.selectionIndexPaths.count != 2 ||
         ![[view itemAtIndexPath:secondPath] isEqual:@"item-1-1"])
         return 2;
+    NSUInteger requestsBeforeInvalidPath = source.itemRequestCount;
+    NSUInteger outsideSectionIndexes[2] = {2, 0};
+    NSUInteger outsideItemIndexes[2] = {1, 2};
+    NSIndexPath *outsideSection =
+        [NSIndexPath indexPathWithIndexes:outsideSectionIndexes length:2];
+    NSIndexPath *outsideItem =
+        [NSIndexPath indexPathWithIndexes:outsideItemIndexes length:2];
+    NSUInteger malformedIndexes[3] = {0, 0, 0};
+    NSIndexPath *malformedPath =
+        [NSIndexPath indexPathWithIndexes:malformedIndexes length:3];
+    if ([view itemAtIndexPath:outsideSection] != nil ||
+        [view itemAtIndexPath:outsideItem] != nil ||
+        [view itemAtIndexPath:malformedPath] != nil ||
+        source.itemRequestCount != requestsBeforeInvalidPath)
+        return 22;
+    if (selectionDelegate.selectedCount != 2)
+        return 17;
+    if (selectionDelegate.selectedCalls != 1)
+        return 19;
     BOOL foundSecondSectionItem = NO;
     for (NSIndexPath *path in view.selectionIndexPaths) {
         if ([path length] == 2 && [path indexAtPosition:0] == 1 &&
@@ -86,8 +133,19 @@ int main(void)
     [view deselectItemAtIndexPath:firstPath];
     if (view.selectionIndexes.count != 1 ||
         ![view.selectionIndexes containsIndex:4]) return 3;
+    if (selectionDelegate.deselectedCount != 1)
+        return 18;
     [view selectItemAtIndexPath:firstPath scrollPosition:0];
     if (view.selectionIndexes.count != 2) return 4;
+    if (selectionDelegate.selectedCalls != 2)
+        return 20;
+    [selectionDelegate resetCounts];
+    [view setSelectionIndexPaths:[[NSSet alloc] initWithObjects:
+        firstPath, secondPath, nil]];
+    if (selectionDelegate.selectedCalls != 1 ||
+        selectionDelegate.deselectedCalls != 0 ||
+        selectionDelegate.selectedCount != 1)
+        return 21;
     NSUInteger newFirstSectionPathIndexes[2] = {0, 1};
     NSIndexPath *newFirstSectionPath =
         [NSIndexPath indexPathWithIndexes:newFirstSectionPathIndexes length:2];
@@ -129,11 +187,21 @@ int main(void)
         ![[reusable representedObject] isEqual:@"single-section-item"])
         return 11;
     [singleSectionView reuseItem:reusable withIdentifier:@"fixture-item"];
-    if ([reusable reuseCount] != 0 ||
-        [singleSectionView makeItemWithIdentifier:@"fixture-item"
-                                      forIndexPath:singlePath] != reusable ||
-        [reusable reuseCount] != 1 ||
-        ![[reusable representedObject] isEqual:@"single-section-item"])
+    if ([reusable reuseCount] != 0)
+        return 12;
+    [singleSectionView reloadData];
+    id afterReload = [singleSectionView makeItemWithIdentifier:@"fixture-item"
+                                                    forIndexPath:singlePath];
+    if (afterReload == nil || afterReload == reusable ||
+        [reusable reuseCount] != 0 ||
+        [afterReload reuseCount] != 0 ||
+        ![[afterReload representedObject] isEqual:@"single-section-item"])
+        return 23;
+    [singleSectionView reuseItem:afterReload withIdentifier:@"fixture-item"];
+    if ([singleSectionView makeItemWithIdentifier:@"fixture-item"
+                                       forIndexPath:singlePath] != afterReload ||
+        [afterReload reuseCount] != 1 ||
+        ![[afterReload representedObject] isEqual:@"single-section-item"])
         return 12;
     NSUInteger invalidIndexes[2] = {1, 8};
     NSIndexPath *invalidPath = [NSIndexPath indexPathWithIndexes:invalidIndexes length:2];

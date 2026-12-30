@@ -239,6 +239,8 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
         sourceMask =
             [(id<NSColorWellDraggingInfo>)draggingInfo
                 draggingSourceOperationMask];
+    // Tahoe accepts color drops only when the source offers the generic
+    // operation; don't advertise an operation the source explicitly refused.
     return sourceMask & NSColorWellDragOperationGeneric;
 }
 
@@ -255,6 +257,9 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
     if (type == nil)
         return NO;
 
+    // NSColorPboardType is represented by an NSColor object in the
+    // property-list API. Do not pass arbitrary property-list values to
+    // setColor:, whose component accessors assume a real color instance.
     id value = [pasteboard propertyListForType:type];
     if (![value isKindOfClass:[NSColor class]])
         return NO;

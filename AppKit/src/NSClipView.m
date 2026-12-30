@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSClipView.h>
 #import <AppKit/NSScrollView.h>
+#import <Foundation/NSNotification.h>
 #import <Foundation/NSValue.h>
 #import <math.h>
+
+static NSString * const NSClipViewFrameChangeNotification =
+    @"NSViewFrameDidChangeNotification";
+static NSString * const NSClipViewBoundsChangeNotification =
+    @"NSViewBoundsDidChangeNotification";
 
 static double NSClipViewFiniteNonnegative(double value)
 {
@@ -53,7 +59,13 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
         _oldDocFrame = documentView.frame;
         if (_cvFlags.automaticallyCalculateContentSize)
             _contentSize = documentView.bounds.size;
+        // NSClipView owns its document as a child and follows its frame
+        // geometry. NSView posts these notifications on mutations; observing
+        // only the current document avoids retaining stale children.
+        [self _unregisterForDocumentGeometryChanges:oldDocumentView];
+        [self _registerForDocumentGeometryChanges:documentView];
     } else {
+        [self _unregisterForDocumentGeometryChanges:oldDocumentView];
         _docRect = NSMakeRect(0, 0, 0, 0);
         if (_cvFlags.automaticallyCalculateContentSize)
             _contentSize = NSMakeSize(0, 0);
@@ -63,9 +75,69 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
     [self setNeedsDisplay:YES];
 }
 
+- (void)_registerForDocumentGeometryChanges:(NSView *)documentView
+{
+    if (!documentView)
+        return;
+    NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+    [center addObserver:self selector:@selector(_documentFrameDidChange:)
+                   name:NSClipViewFrameChangeNotification object:documentView];
+    [center addObserver:self selector:@selector(_documentBoundsDidChange:)
+                   name:NSClipViewBoundsChangeNotification object:documentView];
+}
+
+- (void)_unregisterForDocumentGeometryChanges:(NSView *)documentView
+{
+    if (!documentView)
+        return;
+    NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+    [center removeObserver:self name:NSClipViewFrameChangeNotification
+                    object:documentView];
+    [center removeObserver:self name:NSClipViewBoundsChangeNotification
+                    object:documentView];
+}
+
+- (void)_documentFrameDidChange:(NSNotification *)notification
+{
+    if (notification.object != _docView)
+        return;
+    [self _reflectDocumentViewFrameChange];
+}
+
+- (void)_documentBoundsDidChange:(NSNotification *)notification
+{
+    if (notification.object != _docView)
+        return;
+    if (_cvFlags.automaticallyCalculateContentSize)
+        _contentSize = _docView.bounds.size;
+    [self setBoundsOrigin:self.bounds.origin];
+    [self setNeedsDisplay:YES];
+}
+
+- (void)_reflectDocumentViewFrameChange
+{
+    if (!_docView)
+        return;
+    NSRect currentFrame = _docView.frame;
+    _docRect = currentFrame;
+    _oldDocFrame = currentFrame;
+    if (_cvFlags.automaticallyCalculateContentSize)
+        _contentSize = _docView.bounds.size;
+    [self setBoundsOrigin:self.bounds.origin];
+    [self setNeedsDisplay:YES];
+}
+
+- (void)dealloc
+{
+    [self _unregisterForDocumentGeometryChanges:_docView];
+}
+
 - (NSRect)documentRect
 {
-    return _docView ? _docView.frame : _docRect;
+    // Tahoe uses the cached document rectangle when present; without a
+    // document view it reports a zero-origin rectangle sized by contentSize.
+    return _docView ? _docRect : NSMakeRect(0, 0, _contentSize.width,
+                                            _contentSize.height);
 }
 
 - (NSRect)documentVisibleRect
@@ -87,10 +159,18 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
 - (NSEdgeInsets)contentInsets { return _contentInsets; }
 - (void)setContentInsets:(NSEdgeInsets)insets
 {
-    _contentInsets.top = NSClipViewFiniteNonnegative(insets.top);
-    _contentInsets.left = NSClipViewFiniteNonnegative(insets.left);
-    _contentInsets.bottom = NSClipViewFiniteNonnegative(insets.bottom);
-    _contentInsets.right = NSClipViewFiniteNonnegative(insets.right);
+    NSEdgeInsets validated = {
+        NSClipViewFiniteNonnegative(insets.top),
+        NSClipViewFiniteNonnegative(insets.left),
+        NSClipViewFiniteNonnegative(insets.bottom),
+        NSClipViewFiniteNonnegative(insets.right)
+    };
+    if (_contentInsets.top == validated.top &&
+        _contentInsets.left == validated.left &&
+        _contentInsets.bottom == validated.bottom &&
+        _contentInsets.right == validated.right)
+        return;
+    _contentInsets = validated;
     [self setBoundsOrigin:self.bounds.origin];
     [self setNeedsDisplay:YES];
 }
@@ -152,35 +232,19 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
 
 - (void)setBoundsOrigin:(NSPoint)origin
 {
-    NSRect visible = [self bounds];
-    NSRect documentBounds = _docView ? _docView.bounds :
-        NSMakeRect(0.0, 0.0, _contentSize.width, _contentSize.height);
-    if (_docView && !_cvFlags.automaticallyCalculateContentSize)
-        documentBounds.size = _contentSize;
+    NSRect bounds = self.bounds;
     if (!isfinite(origin.x))
-        origin.x = visible.origin.x;
+        origin.x = bounds.origin.x;
     if (!isfinite(origin.y))
-        origin.y = visible.origin.y;
-    // Bounds origin is the clip's un-inset origin. Keep the usable viewport
-    // (after contentInsets) inside the document while allowing its trailing
-    // edge to reach the document edge.
-    double leftInset = NSClipViewFiniteNonnegative(_contentInsets.left);
-    double rightInset = NSClipViewFiniteNonnegative(_contentInsets.right);
-    double bottomInset = NSClipViewFiniteNonnegative(_contentInsets.bottom);
-    double topInset = NSClipViewFiniteNonnegative(_contentInsets.top);
-    double minX = documentBounds.origin.x - leftInset;
-    double minY = documentBounds.origin.y - bottomInset;
-    double maxX = fmax(minX, NSMaxX(documentBounds) -
-                              visible.size.width + rightInset);
-    double maxY = fmax(minY, NSMaxY(documentBounds) -
-                              visible.size.height + topInset);
-    if (!_cvFlags.dontConstrainScroll) {
-        origin.x = fmin(maxX, fmax(minX, origin.x));
-        origin.y = fmin(maxY, fmax(minY, origin.y));
-    }
-    if (origin.x == visible.origin.x && origin.y == visible.origin.y)
+        origin.y = bounds.origin.y;
+    bounds.origin = origin;
+    if (bounds.origin.x == self.bounds.origin.x &&
+        bounds.origin.y == self.bounds.origin.y)
         return;
-    [super setBoundsOrigin:origin];
+    // The superclass performs bounds constraints, notifications, and display
+    // invalidation. Route the proposed point through this class's public
+    // constraint policy first so direct bounds changes match scroll requests.
+    [super setBoundsOrigin:[self constrainScrollPoint:origin]];
 }
 
 - (void)setFrame:(NSRect)frame
@@ -210,8 +274,53 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
 
 - (void)scrollToPoint:(NSPoint)point
 {
-    [self setBoundsOrigin:point];
+    [self setBoundsOrigin:[self constrainScrollPoint:point]];
     _cvFlags.reflectScroll = 1;
+}
+
+- (NSPoint)constrainScrollPoint:(NSPoint)point
+{
+    NSRect bounds = self.bounds;
+    NSRect document = [self documentRect];
+    NSSize viewport = bounds.size;
+
+    if (!isfinite(point.x))
+        point.x = bounds.origin.x;
+    if (!isfinite(point.y))
+        point.y = bounds.origin.y;
+    if (!isfinite(viewport.width) || viewport.width < 0.0)
+        viewport.width = 0.0;
+    if (!isfinite(viewport.height) || viewport.height < 0.0)
+        viewport.height = 0.0;
+    if (!isfinite(document.origin.x))
+        document.origin.x = 0.0;
+    if (!isfinite(document.origin.y))
+        document.origin.y = 0.0;
+    if (!isfinite(document.size.width) || document.size.width < 0.0)
+        document.size.width = 0.0;
+    if (!isfinite(document.size.height) || document.size.height < 0.0)
+        document.size.height = 0.0;
+
+    // Tahoe's alignment nibble enables per-axis boundary correction. A
+    // viewport that overlaps the document may overhang; one wholly outside
+    // it is moved back to the nearest edge. The default alignment (zero)
+    // intentionally leaves scrolling unconstrained.
+    if ((_cvFlags.documentViewAlignment & 0x0f) != 0) {
+        if (point.x + viewport.width < document.origin.x)
+            point.x = document.origin.x - viewport.width;
+        else if (point.x > NSMaxX(document))
+            point.x = NSMaxX(document);
+        if (point.y + viewport.height < document.origin.y)
+            point.y = document.origin.y - viewport.height;
+        else if (point.y > NSMaxY(document))
+            point.y = NSMaxY(document);
+    }
+    return point;
+}
+
+- (void)_setDocumentViewAlignment:(unsigned long long)alignment
+{
+    _cvFlags.documentViewAlignment = (unsigned int)(alignment & 0x0f);
 }
 
 - (void)scrollWheel:(NSEvent *)event

@@ -28,5 +28,9 @@ int main(void)
     if (!item.isEditing) return 2;
     [item endSearchInteraction];
     if (item.isEditing) return 3;
+    [item _bridgedSearchFieldDidBeginEditing];
+    if (!item.isEditing) return 4;
+    [item _bridgedSearchFieldDidEndEditing];
+    if (item.isEditing) return 5;
     return 0;
 }

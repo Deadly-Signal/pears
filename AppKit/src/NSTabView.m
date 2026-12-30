@@ -1,11 +1,27 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSTabView.h>
 #import <Foundation/NSMutableArray.h>
+#import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
 
 static char PearsTabViewItemsKey;
 static char PearsTabViewDelegateKey;
 static char PearsTabViewSelectedKey;
+static char PearsTabViewSelectionGenerationKey;
+
+static unsigned long long PearsTabViewSelectionGeneration(NSTabView *tabView)
+{
+    NSNumber *generation = objc_getAssociatedObject(tabView,
+        &PearsTabViewSelectionGenerationKey);
+    return generation.unsignedLongLongValue;
+}
+
+static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
+{
+    objc_setAssociatedObject(tabView, &PearsTabViewSelectionGenerationKey,
+        @(PearsTabViewSelectionGeneration(tabView) + 1),
+        OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
 
 @implementation NSTabView
 
@@ -137,6 +153,8 @@ static char PearsTabViewSelectedKey;
     if (item != nil && !item.isTabEnabled) return;
     NSTabViewItem *old = _selectedTabViewItem;
     if (old == item) return;
+    PearsTabViewAdvanceSelectionGeneration(self);
+    unsigned long long generation = PearsTabViewSelectionGeneration(self);
     id<NSTabViewDelegate> delegate = self.delegate;
     if (item != nil && [delegate respondsToSelector:
         @selector(tabView:shouldSelectTabViewItem:)] &&
@@ -144,6 +162,12 @@ static char PearsTabViewSelectedKey;
     if ([delegate respondsToSelector:@selector(tabView:willSelectTabViewItem:)])
         [delegate tabView:self willSelectTabViewItem:item];
 
+    // Delegate code may synchronously select another item or mutate the item
+    // list. Do not let this transition overwrite newer state.
+    if (PearsTabViewSelectionGeneration(self) != generation ||
+        (item != nil && [self indexOfTabViewItem:item] < 0) ||
+        (item != nil && !item.isTabEnabled))
+        return;
     if (old.view.superview == self) [old.view removeFromSuperview];
     _selectedTabViewItem = item;
     objc_setAssociatedObject(self, &PearsTabViewSelectedKey, item,
@@ -153,6 +177,33 @@ static char PearsTabViewSelectedKey;
     delegate = self.delegate;
     if ([delegate respondsToSelector:@selector(tabView:didSelectTabViewItem:)])
         [delegate tabView:self didSelectTabViewItem:item];
+}
+
+- (NSFont *)font { return _font; }
+- (void)setFont:(NSFont *)font
+{
+    if (_font == font) return;
+    _font = font;
+    [self setNeedsDisplay:YES];
+}
+
+- (unsigned long long)controlSize { return _flags.controlSize; }
+- (void)setControlSize:(unsigned long long)size
+{
+    unsigned int normalized = (unsigned int)MIN(size, 3);
+    if (_flags.controlSize == normalized) return;
+    _flags.controlSize = normalized;
+    _flags.needsLayout = 1;
+    [self setNeedsDisplay:YES];
+}
+
+- (unsigned long long)controlTint { return _flags.controlTint; }
+- (void)setControlTint:(unsigned long long)tint
+{
+    unsigned int normalized = (unsigned int)MIN(tint, 7);
+    if (_flags.controlTint == normalized) return;
+    _flags.controlTint = normalized;
+    [self setNeedsDisplay:YES];
 }
 - (void)selectTabViewItemAtIndex:(long long)index
 {

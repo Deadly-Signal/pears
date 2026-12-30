@@ -81,9 +81,17 @@ static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger directio
 - (NSMenuItem *)selectedItem
 {
     NSMenuItem *item = objc_getAssociatedObject(self, &SelectedItemKey);
-    return [self.menu indexOfItem:item] < 0 ? nil : item;
+    NSMenu *menu = self.menu;
+    // Sending indexOfItem: to nil yields integer zero, which would make a
+    // detached selection look like the first item. Membership is meaningful
+    // only when both the menu and the remembered item still exist.
+    return menu != nil && item != nil && [menu indexOfItem:item] >= 0 ? item : nil;
 }
-- (NSInteger)indexOfSelectedItem { return [self.menu indexOfItem:self.selectedItem]; }
+- (NSInteger)indexOfSelectedItem
+{
+    NSMenuItem *item = self.selectedItem;
+    return item == nil ? -1 : [self.menu indexOfItem:item];
+}
 - (NSInteger)selectedTag { return self.selectedItem ? self.selectedItem.tag : -1; }
 - (NSArray *)itemTitles
 {
@@ -168,7 +176,11 @@ static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger directio
     if (index >= 0)
         [self removeItemAtIndex:index];
 }
-- (NSInteger)indexOfItem:(NSMenuItem *)item { return [self.menu indexOfItem:item]; }
+- (NSInteger)indexOfItem:(NSMenuItem *)item
+{
+    NSMenu *menu = self.menu;
+    return menu == nil || item == nil ? -1 : [menu indexOfItem:item];
+}
 - (NSInteger)indexOfItemWithRepresentedObject:(id)object
 { return [self.menu indexOfItemWithRepresentedObject:object]; }
 - (NSInteger)indexOfItemWithTag:(NSInteger)tag { return [self.menu indexOfItemWithTag:tag]; }
@@ -179,9 +191,12 @@ static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger directio
 - (NSMenuItem *)itemWithTitle:(NSString *)title { return [self.menu itemWithTitle:title]; }
 - (void)selectItem:(NSMenuItem *)item
 {
-    if ([self.menu indexOfItem:item] < 0) return;
+    // Public selection is membership-based. Enabled/hidden/separator checks
+    // apply to keyboard navigation and menu presentation, not programmatic
+    // selection (the cell forwards this item to its index-based selector).
+    if (item == nil || [self.menu indexOfItem:item] < 0) return;
     NSInteger index = [self.menu indexOfItem:item];
-    if (!NSPopUpButtonCanSelectItem(self, index)) return;
+    if (index < 0) return;
     NSMenuItem *previous = self.selectedItem;
     if (self.altersStateOfSelectedItem && previous != item)
         previous.state = 0;

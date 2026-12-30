@@ -26,6 +26,20 @@ typedef NS_ENUM(NSInteger, NSApplicationActivationPolicy) {
     NSApplicationActivationPolicyAccessory = 1,
     NSApplicationActivationPolicyProhibited = 2
 };
+typedef unsigned long long NSApplicationPresentationOptions;
+enum {
+    NSApplicationPresentationDefault = 0,
+    NSApplicationPresentationAutoHideDock = 1ULL << 0,
+    NSApplicationPresentationHideDock = 1ULL << 1,
+    NSApplicationPresentationAutoHideMenuBar = 1ULL << 2,
+    NSApplicationPresentationHideMenuBar = 1ULL << 3,
+    NSApplicationPresentationDisableAppleMenu = 1ULL << 4,
+    NSApplicationPresentationDisableProcessSwitching = 1ULL << 5,
+    NSApplicationPresentationDisableForceQuit = 1ULL << 6,
+    NSApplicationPresentationDisableSessionTermination = 1ULL << 7,
+    NSApplicationPresentationDisableHideApplication = 1ULL << 8,
+    NSApplicationPresentationDisableMenuBarTransparency = 1ULL << 9
+};
 @protocol NSApplicationEventDelegate;
 extern NSApplication *NSApp;
 
@@ -117,6 +131,7 @@ extern NSApplication *NSApp;
 @property (nonatomic, readonly, getter=isHidden) BOOL hidden;
 - (NSApplicationActivationPolicy)activationPolicy;
 - (BOOL)setActivationPolicy:(NSApplicationActivationPolicy)policy;
+@property (nonatomic) NSApplicationPresentationOptions presentationOptions;
 - (void)activate;
 - (void)deactivate;
 - (void)hide:(id)sender;

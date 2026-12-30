@@ -12,6 +12,9 @@
                           precise:(BOOL)precise modifierFlags:(NSEventModifierFlags)flags;
 - (void)pearsSetPhase:(NSEventPhase)phase momentumPhase:(NSEventPhase)momentumPhase;
 @end
+@interface NSClipView (PearsClipAlignmentFixture)
+- (void)_setDocumentViewAlignment:(unsigned long long)alignment;
+@end
 
 int main(void)
 {
@@ -26,14 +29,41 @@ int main(void)
         visible.origin.y != 130 || visible.size.width != 88 ||
         visible.size.height != 70)
         return 1;
+    clip.contentInsets = (NSEdgeInsets){ NAN, -2, INFINITY, 7 };
+    if (clip.contentInsets.top != 0 || clip.contentInsets.left != 0 ||
+        clip.contentInsets.bottom != 0 || clip.contentInsets.right != 7)
+        return 10;
 
     clip.contentSize = NSMakeSize(320, 180);
     [clip scrollToPoint:NSMakePoint(500, 500)];
     NSPoint origin = clip.bounds.origin;
+    if (origin.x != 500 || origin.y != 500)
+        return 7;
     [clip scrollToPoint:NSMakePoint(NAN, INFINITY)];
-    if (origin.x != 227 || origin.y != 104 || clip.bounds.origin.x != origin.x ||
+    if (clip.bounds.origin.x != origin.x ||
         clip.bounds.origin.y != origin.y)
         return 2;
+    NSClipView *empty = [[NSClipView alloc]
+        initWithFrame:NSMakeRect(0, 0, 40, 30)];
+    empty.contentSize = NSMakeSize(90, 70);
+    if (empty.documentRect.size.width != 90 ||
+        empty.documentRect.size.height != 70)
+        return 8;
+    NSClipView *constrained = [[NSClipView alloc]
+        initWithFrame:NSMakeRect(0, 0, 100, 80)];
+    constrained.documentView = [[NSView alloc]
+        initWithFrame:NSMakeRect(20, 30, 300, 200)];
+    [constrained _setDocumentViewAlignment:1];
+    NSPoint overlap = [constrained constrainScrollPoint:NSMakePoint(210, 180)];
+    NSPoint before = [constrained constrainScrollPoint:NSMakePoint(-200, -200)];
+    NSPoint after = [constrained constrainScrollPoint:NSMakePoint(500, 500)];
+    if (overlap.x != 210 || overlap.y != 180 || before.x != -80 ||
+        before.y != -50 || after.x != 320 || after.y != 230)
+        return 9;
+    [constrained setBoundsOrigin:NSMakePoint(500, 500)];
+    if (constrained.bounds.origin.x != 320 ||
+        constrained.bounds.origin.y != 230)
+        return 11;
 
     // A document already owned by another parent must be transferred, and
     // replacing it must leave exactly the new document as the clip's child.
@@ -54,6 +84,16 @@ int main(void)
     if (transferred.superview != nil || replacement.superview != ownershipClip ||
         ownershipClip.subviews.count != 1)
         return 5;
+    [replacement setFrame:NSMakeRect(0, 0, 190, 140)];
+    if (ownershipClip.documentRect.size.width != 190 ||
+        ownershipClip.contentSize.width != 190)
+        return 12;
+    ownershipClip.automaticallyCalculatesContentSize = NO;
+    ownershipClip.contentSize = NSMakeSize(150, 110);
+    [replacement setFrame:NSMakeRect(0, 0, 210, 160)];
+    if (ownershipClip.documentRect.size.width != 210 ||
+        ownershipClip.contentSize.width != 150)
+        return 13;
     [ownershipClip scrollToPoint:NSMakePoint(100, 90)];
     [ownershipClip setFrameSize:NSMakeSize(130, 100)];
     if (ownershipClip.bounds.origin.x != 30 ||
