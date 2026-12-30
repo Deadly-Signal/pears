@@ -3,9 +3,15 @@
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSNumber.h>
 #import <AppKit/NSFont.h>
+#import <AppKit/NSColor.h>
 #import <AppKit/NSEvent.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
+
+@interface NSString (PearsNSTabViewDrawing)
+- (NSSize)sizeWithAttributes:(NSDictionary *)attributes;
+- (void)drawAtPoint:(NSPoint)point withAttributes:(NSDictionary *)attributes;
+@end
 
 static char PearsTabViewItemsKey;
 static char PearsTabViewSelectedKey;
@@ -228,7 +234,10 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
     _selectedTabViewItem = item;
     objc_setAssociatedObject(self, &PearsTabViewSelectedKey, item,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    if (item.view != nil) [self addSubview:item.view];
+    if (item.view != nil) {
+        item.view.frame = self.contentRect;
+        [self addSubview:item.view];
+    }
     _focusedTabViewItem = item;
     [self setNeedsDisplay:YES];
     delegate = _delegate;
@@ -362,6 +371,69 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
         cursor += MAX(0, extent - (CGFloat)MAX(0, _maxOverlap));
     }
     _flags.needsLayout = 0;
+    NSView *selectedView = self.selectedTabViewItem.view;
+    if (selectedView != nil && selectedView.superview == self)
+        selectedView.frame = self.contentRect;
+}
+
+- (void)drawRect:(NSRect)dirtyRect
+{
+    NSRect bounds = self.bounds;
+    if (_drawsBackground) {
+        [[NSColor controlBackgroundColor] setFill];
+        NSRectFill(NSIntersectionRect(bounds, dirtyRect));
+    }
+    NSArray<NSTabViewItem *> *items = self.tabViewItems;
+    if (self.tabViewType != 0 || self.usesSegmentedControl)
+        return;
+
+    // Tab rectangles are laid out in view coordinates. Draw the selected item
+    // last so its edge visually joins the content pane.
+    [self layout];
+    for (NSUInteger pass = 0; pass < 2; pass++) {
+        for (NSTabViewItem *item in items) {
+            BOOL selected = item == self.selectedTabViewItem;
+            if (selected != (pass == 1))
+                continue;
+            NSRect rect = PearsTabRectForItem(self, item);
+            if (NSIsEmptyRect(NSIntersectionRect(rect, dirtyRect)))
+                continue;
+            NSColor *fill = item.color ?: (selected
+                ? [NSColor windowBackgroundColor] : [NSColor controlBackgroundColor]);
+            [fill setFill];
+            NSRectFill(rect);
+            [[NSColor grayColor] setStroke];
+            NSFrameRect(rect);
+
+            NSImage *image = item.image;
+            CGFloat imageWidth = image != nil ? MIN(16.0, image.size.width) : 0.0;
+            CGFloat textLeft = NSMinX(rect) + 8.0;
+            if (image != nil && imageWidth > 0.0) {
+                NSRect imageRect = NSMakeRect(textLeft,
+                    NSMinY(rect) + (rect.size.height - MIN(16.0, image.size.height)) / 2.0,
+                    imageWidth, MIN(16.0, image.size.height));
+                [image drawInRect:imageRect fromRect:NSZeroRect
+                       operation:NSCompositeSourceOver
+                        fraction:item.isTabEnabled ? 1.0 : 0.45];
+                textLeft = NSMaxX(imageRect) + 4.0;
+            }
+            NSColor *textColor = item.isTabEnabled ? [NSColor controlTextColor]
+                                                   : [NSColor disabledControlTextColor];
+            [textColor set];
+            NSSize labelSize = [item.label sizeWithAttributes:nil];
+            CGFloat available = MAX(0.0, NSMaxX(rect) - textLeft - 6.0);
+            NSPoint labelOrigin = NSMakePoint(textLeft,
+                NSMinY(rect) + (rect.size.height - labelSize.height) / 2.0);
+            if (self.allowsTruncatedLabels && labelSize.width > available)
+                labelOrigin.x = MAX(textLeft, NSMaxX(rect) - labelSize.width - 6.0);
+            [item.label drawAtPoint:labelOrigin withAttributes:nil];
+
+            if (item == _focusedTabViewItem) {
+                [[NSColor selectedControlColor] setStroke];
+                NSFrameRect(NSInsetRect(rect, 3.0, 3.0));
+            }
+        }
+    }
 }
 
 - (NSView *)hitTest:(NSPoint)point
@@ -446,6 +518,8 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
         [oldView removeFromSuperview];
     if (newView != nil && newView.superview != self)
         [self addSubview:newView];
+    if (newView != nil)
+        newView.frame = self.contentRect;
     [self setNeedsDisplay:YES];
 }
 - (unsigned long long)tabViewType { return _typeFlags.tabViewBorderType; }

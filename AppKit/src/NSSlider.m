@@ -3,12 +3,17 @@
 #import <AppKit/NSColor.h>
 #import <AppKit/NSGraphicsContext.h>
 #import <AppKit/NSEvent.h>
+#import <AppKit/NSApplication.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
 #include <math.h>
 
 static char PearsSliderStorageKey;
+
+@interface NSDate : NSObject
++ (NSDate *)distantFuture;
+@end
 
 static NSRect PearsSliderTrackRect(NSSlider *slider, double knob, double *travel)
 {
@@ -47,6 +52,16 @@ static double PearsSliderFractionAtPoint(NSSlider *slider, NSPoint point)
     if (fraction > 1.0)
         return 1.0;
     return fraction;
+}
+
+static double PearsSliderValueAtPoint(NSSlider *slider, NSPoint point)
+{
+    double minimum = slider.minimumValue;
+    double maximum = slider.maximumValue;
+    if (!isfinite(minimum) || !isfinite(maximum) || maximum <= minimum)
+        return minimum;
+    double fraction = PearsSliderFractionAtPoint(slider, point);
+    return minimum * (1.0 - fraction) + maximum * fraction;
 }
 
 static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
@@ -111,20 +126,39 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
         return;
     NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
     double initial = self.value;
-    double fraction = PearsSliderFractionAtPoint(self, point);
-    double next = self.minimumValue + fraction * (self.maximumValue - self.minimumValue);
-    if (event.modifierFlags & NSEventModifierFlagOption) {
+    double knob = self.knobThickness;
+    double travel = 0.0;
+    (void)PearsSliderTrackRect(self, knob, &travel);
+    double coordinate = self.isVertical ? point.y - self.bounds.origin.y :
+                                          point.x - self.bounds.origin.x;
+    double knobStart = PearsSliderFractionAtPoint(self, point) * travel;
+    BOOL onKnob = coordinate >= knobStart && coordinate <= knobStart + knob;
+    double next = onKnob ? initial : PearsSliderValueAtPoint(self, point);
+    if (!onKnob && (event.modifierFlags & NSEventModifierFlagOption)) {
         double step = self.altIncrementValue;
         if (step > 0.0 && isfinite(step))
             next = initial + copysign(step, next - initial);
     }
     self.value = next;
     BOOL changed = self.value != initial;
-    if (changed && self.action != NULL)
-        [self sendAction:self.action to:self.target];
-
-    // TODO: Track drag/up events through the window event loop; NSView currently
-    // exposes no event capture API, so this provides click-to-position only.
+    if (changed && self.action != NULL) [self sendAction:self.action to:self.target];
+    while (YES) {
+        NSEvent *nextEvent = [NSApp nextEventMatchingMask:
+            ((1ULL << NSEventTypeLeftMouseDragged) | (1ULL << NSEventTypeLeftMouseUp))
+            untilDate:[NSDate distantFuture] inMode:@"NSDefaultRunLoopMode" dequeue:YES];
+        if (nextEvent == nil || nextEvent.type == NSEventTypeLeftMouseUp) break;
+        NSPoint drag = [self convertPoint:nextEvent.locationInWindow fromView:nil];
+        double value = PearsSliderValueAtPoint(self, drag);
+        if (event.modifierFlags & NSEventModifierFlagOption) {
+            double step = self.altIncrementValue;
+            if (step > 0.0 && isfinite(step))
+                value = initial + copysign(step, value - initial);
+        }
+        double oldValue = self.value;
+        self.value = value;
+        if (self.value != oldValue && self.action != NULL)
+            [self sendAction:self.action to:self.target];
+    }
 }
 
 - (long long)numberOfTickMarks
@@ -140,6 +174,7 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
     PearsSliderStorage(self, YES)[@"numberOfTickMarks"] = @(count);
     if (self.allowsTickMarkValuesOnly)
         self.value = self.value;
+    [self setNeedsDisplay:YES];
 }
 
 - (unsigned long long)tickMarkPosition
@@ -150,6 +185,7 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
 - (void)setTickMarkPosition:(unsigned long long)position
 {
     PearsSliderStorage(self, YES)[@"tickMarkPosition"] = @(position);
+    [self setNeedsDisplay:YES];
 }
 
 - (BOOL)allowsTickMarkValuesOnly
@@ -427,6 +463,7 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
 - (void)setSliderType:(unsigned long long)value
 {
     PearsSliderStorage(self, YES)[@"sliderType"] = @(value);
+    [self setNeedsDisplay:YES];
 }
 
 - (void)drawRect:(NSRect)dirtyRect

@@ -29,6 +29,7 @@
                                     action:(SEL)action;
 @property (nonatomic) long long segmentCount;
 @property (nonatomic) long long selectedSegment;
+- (NSRect)rectForSegment:(long long)segment;
 - (void)insertSegmentWithLabel:(NSString *)label atIndex:(long long)segment
                        animated:(signed char)animated;
 - (void)removeSegmentAtIndex:(long long)segment animated:(signed char)animated;

@@ -2,6 +2,8 @@
 #import <AppKit/NSGraphics.h>
 #import <AppKit/NSGraphicsContext.h>
 #import <CoreGraphics/CGContext.h>
+#import <CoreGraphics/CGImage.h>
+#import <math.h>
 
 static CGFloat NSRectMinX(NSRect rect)
 {
@@ -162,9 +164,32 @@ void NSRectFill(NSRect rect)
 
 void NSFrameRect(NSRect rect)
 {
-    CGContextRef context = NSGraphicsContext.currentContext.CGContext;
-    if (context != NULL)
-        CGContextStrokeRect(context, rect);
+    NSGraphicsContext *graphicsContext = NSGraphicsContext.currentContext;
+    CGContextRef context = graphicsContext.CGContext;
+    if (context == NULL) return;
+    CGContextSaveGState(context);
+    CGContextSetPatternPhase(context, CGSizeMake(graphicsContext.patternPhase.x,
+                                                  graphicsContext.patternPhase.y));
+    CGContextSetBlendMode(context, NSBlendModeForCompositingOperation(
+        graphicsContext.compositingOperation));
+    CGContextStrokeRect(context, rect);
+    CGContextRestoreGState(context);
+}
+
+void NSDrawImage(NSRect rect, CGImageRef image, NSCompositingOperation operation,
+                 double fraction)
+{
+    NSGraphicsContext *graphicsContext = NSGraphicsContext.currentContext;
+    CGContextRef context = graphicsContext.CGContext;
+    if (context == NULL || image == NULL || !isfinite(fraction) || fraction <= 0.0)
+        return;
+    CGContextSaveGState(context);
+    CGContextSetBlendMode(context, NSBlendModeForCompositingOperation(operation));
+    CGContextSetAlpha(context, fraction > 1.0 ? 1.0 : fraction);
+    CGContextSetShouldAntialias(context, graphicsContext.shouldAntialias != 0);
+    CGContextSetInterpolationQuality(context, (CGInterpolationQuality)graphicsContext.imageInterpolation);
+    CGContextDrawImage(context, rect, image);
+    CGContextRestoreGState(context);
 }
 
 void NSRectClip(NSRect rect)

@@ -541,30 +541,63 @@ static NSBezierPathCachedElement *NSBezierPathBuildElementCache(
         free(elements);
         return result;
     }
-    // Reverse the element sequence and exchange cubic controls. This retains
-    // exact segment geometry for a single subpath; multiple subpaths are
-    // emitted in reverse order as independent open paths.
-    NSPoint endpoint = elements[count - 1].points[0];
-    if (elements[count - 1].type == kCGPathElementCloseSubpath)
-        endpoint = elements[count - 2].points[0];
-    [result moveToPoint:endpoint];
-    NSPoint prior = endpoint;
-    for (size_t offset = count; offset > 0; --offset) {
-        NSBezierPathCachedElement element = elements[offset - 1];
-        if (element.type == kCGPathElementAddLineToPoint) {
-            NSPoint start = offset >= 2 ? elements[offset - 2].points[0] : NSZeroPoint;
-            [result lineToPoint:start];
-            prior = start;
-        } else if (element.type == kCGPathElementAddCurveToPoint) {
-            NSPoint start = offset >= 2 ? elements[offset - 2].points[0] : NSZeroPoint;
-            [result curveToPoint:start controlPoint1:element.points[1]
-                   controlPoint2:element.points[0]];
-            prior = start;
-        } else if (element.type == kCGPathElementCloseSubpath) {
-            [result closePath];
+    size_t subpathEnd = count;
+    while (subpathEnd > 0) {
+        size_t subpathStartIndex = subpathEnd - 1;
+        while (subpathStartIndex > 0 &&
+               elements[subpathStartIndex].type != kCGPathElementMoveToPoint)
+            --subpathStartIndex;
+        if (elements[subpathStartIndex].type != kCGPathElementMoveToPoint)
+            break;
+
+        NSPoint start = elements[subpathStartIndex].points[0];
+        size_t firstSegment = subpathStartIndex + 1;
+        BOOL closed = subpathEnd > firstSegment &&
+            elements[subpathEnd - 1].type == kCGPathElementCloseSubpath;
+        size_t segmentEnd = closed ? subpathEnd - 1 : subpathEnd;
+        NSPoint endpoint = start;
+        if (segmentEnd > firstSegment) {
+            NSBezierPathCachedElement last = elements[segmentEnd - 1];
+            switch ((CGPathElementType)last.type) {
+            case kCGPathElementAddLineToPoint:
+                endpoint = last.points[0];
+                break;
+            case kCGPathElementAddCurveToPoint:
+                endpoint = last.points[2];
+                break;
+            default:
+                break;
+            }
         }
+
+        [result moveToPoint:closed ? start : endpoint];
+        if (closed) {
+            // The implicit closing edge is the first reversed segment.
+            if (!CGPointEqualToPoint(endpoint, start))
+                [result lineToPoint:endpoint];
+        }
+        for (size_t offset = segmentEnd; offset > firstSegment; --offset) {
+            NSBezierPathCachedElement element = elements[offset - 1];
+            NSPoint segmentStart = start;
+            if (offset - 1 > firstSegment) {
+                NSBezierPathCachedElement prior = elements[offset - 2];
+                if (prior.type == kCGPathElementAddLineToPoint)
+                    segmentStart = prior.points[0];
+                else if (prior.type == kCGPathElementAddCurveToPoint)
+                    segmentStart = prior.points[2];
+            }
+            if (element.type == kCGPathElementAddLineToPoint) {
+                [result lineToPoint:segmentStart];
+            } else if (element.type == kCGPathElementAddCurveToPoint) {
+                [result curveToPoint:segmentStart
+                       controlPoint1:element.points[1]
+                       controlPoint2:element.points[0]];
+            }
+        }
+        if (closed)
+            [result closePath];
+        subpathEnd = subpathStartIndex;
     }
-    (void)prior;
     free(elements);
     result.lineWidth = _lineWidth;
     result.miterLimit = _miterLimit;

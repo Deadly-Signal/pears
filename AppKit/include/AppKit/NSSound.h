@@ -51,6 +51,7 @@
 - (signed char)pause;
 - (signed char)resume;
 - (signed char)stop;
+- (void)soundEngineDidFinishPlaying:(id)engine;
 - (void)setCurrentTime:(double)time;
 - (void)encodeWithCoder:(NSCoder *)coder;
 - (instancetype)initWithCoder:(NSCoder *)coder;

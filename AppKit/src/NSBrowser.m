@@ -6,6 +6,7 @@
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSNull.h>
 #import <AppKit/NSMatrix.h>
+#import <AppKit/NSEvent.h>
 #include <limits.h>
 #include <math.h>
 
@@ -475,6 +476,7 @@ static NSString * const NSBrowserColumnParentKey = @"parent";
     while (_titles.count <= (NSUInteger)column)
         [_titles addObject:@""];
     _titles[(NSUInteger)column] = [title copy] ?: @"";
+    [self setNeedsDisplay:YES];
 }
 
 - (double)columnWidthForColumnContentWidth:(double)width
@@ -883,6 +885,7 @@ updateCount:
     long long first = (long long)_firstVisibleColumn - columns;
     _firstVisibleColumn = (short)MAX(0, first);
     [self validateVisibleColumns];
+    [self setNeedsDisplay:YES];
 }
 
 - (void)scrollColumnsRightBy:(long long)columns
@@ -897,6 +900,7 @@ updateCount:
         (long long)_firstVisibleColumn + columns;
     _firstVisibleColumn = (short)MIN(first, maxFirst);
     [self validateVisibleColumns];
+    [self setNeedsDisplay:YES];
 }
 - (id)matrixInColumn:(long long)column
 {
@@ -922,6 +926,8 @@ updateCount:
             [cell setObjectValue:item];
         if ([cell respondsToSelector:@selector(setLeaf:)])
             [cell setLeaf:[self isLeafItem:item]];
+        if ([cell respondsToSelector:@selector(setLoaded:)])
+            [cell setLoaded:[self selectedRowInColumn:column] == row];
     }
     long long selected = [self selectedRowInColumn:column];
     if (selected >= 0)
@@ -930,5 +936,93 @@ updateCount:
     return created;
 }
 
-// TODO: Wire mouse/key tracking to column matrices and dispatch action/doubleAction.
+- (void)doClick:(id)sender
+{
+    (void)sender;
+    if (self.action != NULL)
+        [self sendAction:self.action to:self.target];
+}
+
+- (void)doDoubleClick:(id)sender
+{
+    (void)sender;
+    SEL action = self.doubleAction;
+    if (action == NULL)
+        action = self.action;
+    if (action != NULL)
+        [self sendAction:action to:self.target];
+}
+
+- (void)mouseDown:(id)event
+{
+    if (event == nil || !self.isEnabled)
+        return;
+    NSPoint point = [(NSEvent *)event locationInWindow];
+    if ([self respondsToSelector:@selector(convertPoint:fromView:)])
+        point = [self convertPoint:point fromView:nil];
+    double x = point.x;
+    long long column = _firstVisibleColumn;
+    while (column <= self.lastVisibleColumn) {
+        double width = [self columnWidthForColumn:column];
+        if (x >= 0.0 && x < width)
+            break;
+        x -= width;
+        column++;
+    }
+    if (column > self.lastVisibleColumn || self.rowHeight <= 0.0)
+        return;
+    double y = point.y - (self.isTitled ? self.titleHeight : 0.0);
+    long long row = (long long)floor(y / self.rowHeight);
+    if (row < 0 || row >= [self numberOfRowsInColumn:column])
+        return;
+
+    ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserClickedColumnKey] = @(column);
+    ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserClickedRowKey] = @(row);
+    [self selectRow:row inColumn:column];
+    if ([(NSEvent *)event clickCount] > 1)
+        [self doDoubleClick:self];
+    else
+        [self doClick:self];
+}
+
+- (void)keyDown:(id)event
+{
+    NSString *characters = [(NSEvent *)event charactersIgnoringModifiers];
+    unichar key = characters.length == 0 ? 0 : [characters characterAtIndex:0];
+    long long column = self.selectedColumn;
+    long long row = column < 0 ? -1 : [self selectedRowInColumn:column];
+    if (key == 0xF702) {
+        if (column > 0) {
+            column--;
+            row = [self selectedRowInColumn:column];
+            if (row >= 0)
+                [self selectRow:row inColumn:column];
+        }
+        return;
+    }
+    if (key == 0xF703) {
+        if (column >= 0 && row >= 0 && ![self isLeafItem:
+                [self itemAtRow:row inColumn:column]]) {
+            if ((NSUInteger)(column + 1) >= _columns.count)
+                [self addColumnForItem:[self itemAtRow:row inColumn:column]];
+            [self scrollColumnsRightBy:MAX(0, column + 1 - self.lastVisibleColumn)];
+            if ([self numberOfRowsInColumn:column + 1] > 0)
+                [self selectRow:0 inColumn:column + 1];
+        }
+        return;
+    }
+    if (key == 0xF700 || key == 0xF701) {
+        if (column < 0 || [self numberOfRowsInColumn:column] == 0)
+            return;
+        long long next = row + (key == 0xF700 ? -1 : 1);
+        if (next < 0) next = 0;
+        if (next >= [self numberOfRowsInColumn:column])
+            next = [self numberOfRowsInColumn:column] - 1;
+        [self selectRow:next inColumn:column];
+        if (self.sendsActionOnArrowKeys)
+            [self doClick:self];
+        return;
+    }
+    [super keyDown:event];
+}
 @end

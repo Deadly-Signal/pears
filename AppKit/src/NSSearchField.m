@@ -120,39 +120,40 @@ static NSArray *PearsSearchFieldNormalizedRecents(NSArray *searches,
 - (NSRect)searchTextBounds
 {
     NSRect bounds = self.bounds;
-    CGFloat buttonWidth = fmin(20.0, fmax(0.0, bounds.size.width * 0.2));
-    CGFloat inset = fmin(5.0, bounds.size.height * 0.2);
+    CGFloat buttonWidth = fmin(22.0, fmax(0.0, bounds.size.height));
+    CGFloat inset = fmin(6.0, fmax(0.0, bounds.size.height * 0.25));
     BOOL rtl = self.userInterfaceLayoutDirection == 1;
-    bounds.origin.x += rtl ? buttonWidth : inset;
-    bounds.size.width -= buttonWidth + inset * 2.0;
+    CGFloat leadingButtonWidth = buttonWidth;
+    CGFloat trailingButtonWidth = _sfFlags._isSearching ? buttonWidth : 0.0;
+    bounds.origin.x += (rtl ? trailingButtonWidth : leadingButtonWidth) + inset;
+    bounds.size.width -= leadingButtonWidth + trailingButtonWidth + inset * 2.0;
     bounds.origin.y += inset;
     bounds.size.height -= inset * 2.0;
     if (bounds.size.width < 0.0) bounds.size.width = 0.0;
     if (bounds.size.height < 0.0) bounds.size.height = 0.0;
-    if (_sfFlags._isSearching && !rtl)
-        bounds.size.width = fmax(0.0, bounds.size.width -
-            fmin(20.0, self.bounds.size.width * 0.2));
-    else if (_sfFlags._isSearching && rtl)
-        bounds.origin.x += fmin(20.0, self.bounds.size.width * 0.2);
     return bounds;
 }
 - (NSRect)searchButtonBounds
 {
     NSRect bounds = self.bounds;
-    CGFloat width = fmin(20.0, fmax(0.0, bounds.size.width * 0.2));
+    CGFloat width = fmin(22.0, fmax(0.0, bounds.size.height));
     BOOL rtl = self.userInterfaceLayoutDirection == 1;
     if (rtl) bounds.origin.x += bounds.size.width - width;
     bounds.size.width = width;
+    bounds.size.height = fmin(width, bounds.size.height);
+    bounds.origin.y += (self.bounds.size.height - bounds.size.height) * 0.5;
     return bounds;
 }
 - (NSRect)cancelButtonBounds
 {
     if (!_sfFlags._isSearching) return NSZeroRect;
     NSRect bounds = self.bounds;
-    CGFloat width = fmin(20.0, fmax(0.0, bounds.size.width * 0.2));
+    CGFloat width = fmin(22.0, fmax(0.0, bounds.size.height));
     BOOL rtl = self.userInterfaceLayoutDirection == 1;
     if (!rtl) bounds.origin.x += bounds.size.width - width;
     bounds.size.width = width;
+    bounds.size.height = fmin(width, bounds.size.height);
+    bounds.origin.y += (self.bounds.size.height - bounds.size.height) * 0.5;
     return bounds;
 }
 
@@ -204,6 +205,10 @@ static NSArray *PearsSearchFieldNormalizedRecents(NSArray *searches,
 - (void)updateCell:(id)cell
 {
     if (cell == nil) return;
+    if ([cell respondsToSelector:@selector(setControlView:)])
+        [cell setControlView:self];
+    if ([cell respondsToSelector:@selector(setStringValue:)])
+        [cell setStringValue:self.stringValue ?: @""];
     SEL recentSetter = @selector(setRecentSearches:);
     SEL maximumSetter = @selector(setMaximumRecents:);
     SEL menuSetter = @selector(setSearchMenuTemplate:);
@@ -213,6 +218,12 @@ static NSArray *PearsSearchFieldNormalizedRecents(NSArray *searches,
     if ([cell respondsToSelector:menuSetter]) [cell setSearchMenuTemplate:self.searchMenuTemplate];
     if ([cell respondsToSelector:immediateSetter])
         [cell setSendsSearchStringImmediately:self.sendsSearchStringImmediately];
+    SEL wholeSetter = @selector(setSendsWholeSearchString:);
+    if ([cell respondsToSelector:wholeSetter])
+        [cell setSendsWholeSearchString:self.sendsWholeSearchString];
+    SEL autosaveSetter = @selector(setRecentsAutosaveName:);
+    if ([cell respondsToSelector:autosaveSetter])
+        [cell setRecentsAutosaveName:self.recentsAutosaveName];
 }
 
 - (signed char)sendAction:(SEL)action to:(id)target

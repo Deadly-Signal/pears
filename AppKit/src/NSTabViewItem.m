@@ -71,8 +71,11 @@ static char PearsTabViewItemToolTipExplicitKey;
 - (NSColor *)color { return __color; }
 - (void)setColor:(NSColor *)color
 {
+    if ((__color == color) || [__color isEqual:color])
+        return;
     __color = [color copy];
     _tviFlags.hasCustomColor = color != nil;
+    [_tabView setNeedsDisplay:YES];
 }
 - (NSView *)initialFirstResponder { return __initialFirstResponder; }
 - (void)setInitialFirstResponder:(NSView *)responder

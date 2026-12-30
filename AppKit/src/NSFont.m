@@ -4,6 +4,7 @@
 #import <CoreText/CTFont.h>
 #import <CoreText/CTFontDescriptor.h>
 #import <CoreText/CTFontTraits.h>
+#import <CoreText/CTFont.h>
 #import <CoreFoundation/CFString.h>
 #import <objc/runtime.h>
 #import <math.h>
@@ -83,6 +84,11 @@ static CTFontRef NSFontCreateSystem(CGFloat size, BOOL bold, BOOL monospaced, CG
     return [[self alloc] initWithName:fontName size:fontSize];
 }
 
++ (instancetype)fontWithDescriptor:(NSFontDescriptor *)descriptor size:(CGFloat)fontSize
+{
+    return [[self alloc] initWithDescriptor:descriptor size:fontSize];
+}
+
 + (instancetype)systemFontOfSize:(CGFloat)fontSize
 {
     @synchronized(NSFontFactoryLock) {
@@ -159,6 +165,39 @@ static CTFontRef NSFontCreateSystem(CGFloat size, BOOL bold, BOOL monospaced, CG
 {
     CTFontRef font = (__bridge CTFontRef)objc_getAssociatedObject(self, NSFontCoreTextFontKey);
     return font == NULL ? 0.0 : CTFontGetSize(font);
+}
+
+- (instancetype)initWithDescriptor:(NSFontDescriptor *)descriptor size:(CGFloat)fontSize
+{
+    self = [super init];
+    if (self == nil || descriptor == nil) return nil;
+    CTFontRef font = CTFontCreateWithFontDescriptor((__bridge CTFontDescriptorRef)descriptor,
+                                                     NSFontSanitizedSize(fontSize), NULL);
+    if (font == NULL) return nil;
+    objc_setAssociatedObject(self, NSFontCoreTextFontKey, (__bridge id)font,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    CFRelease(font);
+    return self;
+}
+
+static CTFontRef NSFontGetCoreTextFont(NSFont *font)
+{
+    return (__bridge CTFontRef)objc_getAssociatedObject(font, NSFontCoreTextFontKey);
+}
+
+- (NSString *)familyName
+{
+    CFStringRef value = CTFontCopyFamilyName(NSFontGetCoreTextFont(self));
+    return CFBridgingRelease(value);
+}
+- (CGFloat)ascender { return CTFontGetAscent(NSFontGetCoreTextFont(self)); }
+- (CGFloat)descender { return CTFontGetDescent(NSFontGetCoreTextFont(self)); }
+- (CGFloat)leading { return CTFontGetLeading(NSFontGetCoreTextFont(self)); }
+- (CGFloat)capHeight { return CTFontGetCapHeight(NSFontGetCoreTextFont(self)); }
+- (CGFloat)xHeight { return CTFontGetXHeight(NSFontGetCoreTextFont(self)); }
+- (CGFloat)maximumAdvancement
+{
+    return CTFontGetBoundingBox(NSFontGetCoreTextFont(self)).size.width;
 }
 
 - (NSString *)fontName

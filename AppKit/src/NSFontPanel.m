@@ -66,6 +66,9 @@ static BOOL PearsFontPanelFontsHaveSameSelection(id oldFont, id newFont)
     return enabled == nil ? YES : enabled.boolValue;
 }
 
+- (void)setDelegate:(id)delegate { _targetObject = delegate; }
+- (id)delegate { return _targetObject; }
+
 - (void)orderFront:(id)sender
 {
     objc_setAssociatedObject(self, &PearsFontPanelVisibleKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -177,6 +180,18 @@ static BOOL PearsFontPanelFontsHaveSameSelection(id oldFont, id newFont)
 - (NSFont *)panelFont
 {
     return (NSFont *)_selection;
+}
+
+- (void)setPreviewFont:(NSFont *)font
+{
+    objc_setAssociatedObject(self, "PearsFontPanelPreviewFont", font,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (NSFont *)previewFont
+{
+    NSFont *font = objc_getAssociatedObject(self, "PearsFontPanelPreviewFont");
+    return font ?: self.panelFont;
 }
 
 - (BOOL)isMultiple

@@ -2,6 +2,7 @@
 #pragma once
 
 #import <Foundation/NSGeometry.h>
+#import <CoreGraphics/CGImage.h>
 
 typedef NSUInteger NSCompositingOperation;
 enum {
@@ -23,8 +24,11 @@ enum {
 FOUNDATION_EXPORT void NSRectFillUsingOperation(NSRect rect,
                                                 NSCompositingOperation operation);
 FOUNDATION_EXPORT void NSRectFill(NSRect rect);
+FOUNDATION_EXPORT void NSFrameRect(NSRect rect);
 FOUNDATION_EXPORT void NSRectClip(NSRect rect);
 FOUNDATION_EXPORT void NSRectClipList(const NSRect *rects, NSInteger count);
+FOUNDATION_EXPORT void NSDrawImage(NSRect rect, CGImageRef image,
+                                   NSCompositingOperation operation, double fraction);
 
 FOUNDATION_EXPORT NSRect NSIntersectionRect(NSRect aRect, NSRect bRect);
 FOUNDATION_EXPORT NSRect NSUnionRect(NSRect aRect, NSRect bRect);

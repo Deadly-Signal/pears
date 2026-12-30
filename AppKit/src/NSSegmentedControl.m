@@ -22,6 +22,7 @@ static char PearsSegmentHidesUnselectedLabelsKey;
 static char PearsSegmentHighlightedIndexKey;
 static char PearsSegmentKeyboardKey;
 static char PearsSegmentMouseTrackingKey;
+static char PearsSegmentTrackingInitialKey;
 
 static long long PearsSegmentAtPoint(NSSegmentedControl *control, NSPoint point)
 {
@@ -32,9 +33,17 @@ static long long PearsSegmentAtPoint(NSSegmentedControl *control, NSPoint point)
     long long count = control.segmentCount;
     if (count <= 0 || bounds.size.width <= 0.0)
         return -1;
-    double segmentWidth = bounds.size.width / (double)count;
-    long long index = (long long)((point.x - NSMinX(bounds)) / segmentWidth);
-    return index >= 0 && index < count ? index : -1;
+    double x = point.x - NSMinX(bounds);
+    double total = 0.0;
+    for (long long index = 0; index < count; ++index) {
+        double width = [control widthForSegment:index];
+        if (width <= 0.0 || !isfinite(width))
+            width = bounds.size.width / (double)count;
+        if (x >= total && x < total + width)
+            return index;
+        total += width;
+    }
+    return -1;
 }
 
 static NSPoint PearsSegmentPointInView(NSSegmentedControl *control,
@@ -159,6 +168,8 @@ static void PearsSegmentSetCopied(NSSegmentedControl *control, long long index,
         return;
     objc_setAssociatedObject(self, &PearsSegmentMouseTrackingKey, @YES,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsSegmentTrackingInitialKey, @(index),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(self, &PearsSegmentHighlightedIndexKey, @(index),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];
@@ -182,18 +193,28 @@ static void PearsSegmentSetCopied(NSSegmentedControl *control, long long index,
 {
     if (![objc_getAssociatedObject(self, &PearsSegmentMouseTrackingKey) boolValue])
         return;
-    id tracked = objc_getAssociatedObject(self, &PearsSegmentHighlightedIndexKey);
-    long long initial = [tracked longLongValue];
+    long long initial = [objc_getAssociatedObject(
+        self, &PearsSegmentTrackingInitialKey) longLongValue];
     long long index = event == nil ? -1
         : PearsSegmentAtPoint(self, PearsSegmentPointInView(self, event));
     objc_setAssociatedObject(self, &PearsSegmentHighlightedIndexKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(self, &PearsSegmentMouseTrackingKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsSegmentTrackingInitialKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];
-    if (self.isEnabled && index == initial && [self isEnabledForSegment:index]) {
-        self.selectedSegment = index;
-        [self sendAction:self.action to:self.target];
+    if (self.isEnabled && index >= 0 && [self isEnabledForSegment:index]) {
+        if (self.trackingMode == 0) {
+            self.selectedSegment = index == initial ? index : self.selectedSegment;
+            if (index == initial) [self sendAction:self.action to:self.target];
+        } else if (self.trackingMode == 1) {
+            self.selectedSegment = index;
+            [self sendAction:self.action to:self.target];
+        } else {
+            self.selectedSegment = index;
+            [self sendAction:self.action to:self.target];
+        }
     }
 }
 
@@ -332,6 +353,23 @@ static void PearsSegmentSetCopied(NSSegmentedControl *control, long long index,
     }
     if (previous != segment || flagsChanged)
         [self setNeedsDisplay:YES];
+}
+
+- (NSRect)rectForSegment:(long long)segment
+{
+    NSRect bounds = self.bounds;
+    if (segment < 0 || segment >= self.segmentCount || bounds.size.width <= 0.0)
+        return NSZeroRect;
+    CGFloat equalWidth = bounds.size.width / (CGFloat)self.segmentCount;
+    CGFloat x = NSMinX(bounds);
+    for (long long index = 0; index < segment; ++index) {
+        CGFloat width = [self widthForSegment:index];
+        x += width > 0.0 ? width : equalWidth;
+    }
+    CGFloat width = [self widthForSegment:segment];
+    if (width <= 0.0) width = equalWidth;
+    return NSMakeRect(x, NSMinY(bounds), fmin(width, NSMaxX(bounds) - x),
+                      bounds.size.height);
 }
 
 - (long long)segmentStyle

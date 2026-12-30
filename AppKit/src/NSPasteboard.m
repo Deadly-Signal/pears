@@ -107,6 +107,8 @@ static void NSPasteboardAddOrderedType(NSPasteboard *pasteboard, NSString *type)
         }
         @synchronized (self) {
             value = [(NSDictionary *)_pboard objectForKey:type];
+            if (value != nil)
+                [NSPasteboardTypeOwners(self) removeObjectForKey:type];
         }
     }
     return value;
@@ -154,13 +156,17 @@ static void NSPasteboardAddOrderedType(NSPasteboard *pasteboard, NSString *type)
 
 - (long long)clearContents
 {
-    [(NSMutableDictionary *)_pboard removeAllObjects];
-    _cachedTypeNames = nil;
-    [NSPasteboardTypeOrder(self) removeAllObjects];
-    [NSPasteboardTypeOwners(self) removeAllObjects];
-    _gen++;
-    _cachedTypeNameChangeCount = -1;
-    return _gen;
+    @synchronized (self) {
+        [(NSMutableDictionary *)_pboard removeAllObjects];
+        _cachedTypeNames = nil;
+        [NSPasteboardTypeOrder(self) removeAllObjects];
+        [NSPasteboardTypeOwners(self) removeAllObjects];
+        [objc_getAssociatedObject(self, &NSPasteboardProviderRequestKey)
+            removeAllObjects];
+        _gen++;
+        _cachedTypeNameChangeCount = -1;
+        return _gen;
+    }
 }
 
 - (long long)declareTypes:(NSArray *)types owner:(id)owner
@@ -222,10 +228,13 @@ static void NSPasteboardAddOrderedType(NSPasteboard *pasteboard, NSString *type)
     if (data == nil || type == nil)
         return NO;
     @synchronized (self) {
+        BOOL isNewType = ![_cachedTypeNames containsObject:type];
         [(NSMutableDictionary *)_pboard setObject:[data copy] forKey:type];
         _cachedTypeNames = NSPasteboardRecordedTypeNames(_cachedTypeNames, type);
         NSPasteboardAddOrderedType(self, type);
-        _gen++;
+        [NSPasteboardTypeOwners(self) removeObjectForKey:type];
+        if (isNewType)
+            _gen++;
         _cachedTypeNameChangeCount = -1;
     }
     return YES;
@@ -241,10 +250,13 @@ static void NSPasteboardAddOrderedType(NSPasteboard *pasteboard, NSString *type)
             return [self setPropertyList:[url absoluteString] forType:type];
     }
     @synchronized (self) {
+        BOOL isNewType = ![_cachedTypeNames containsObject:type];
         [(NSMutableDictionary *)_pboard setObject:[string copy] forKey:type];
         _cachedTypeNames = NSPasteboardRecordedTypeNames(_cachedTypeNames, type);
         NSPasteboardAddOrderedType(self, type);
-        _gen++;
+        [NSPasteboardTypeOwners(self) removeObjectForKey:type];
+        if (isNewType)
+            _gen++;
         _cachedTypeNameChangeCount = -1;
     }
     return YES;
@@ -257,10 +269,13 @@ static void NSPasteboardAddOrderedType(NSPasteboard *pasteboard, NSString *type)
                                 isValidForFormat:NSPropertyListBinaryFormat_v1_0])
         return NO;
     @synchronized (self) {
+        BOOL isNewType = ![_cachedTypeNames containsObject:type];
         [(NSMutableDictionary *)_pboard setObject:propertyList forKey:type];
         _cachedTypeNames = NSPasteboardRecordedTypeNames(_cachedTypeNames, type);
         NSPasteboardAddOrderedType(self, type);
-        _gen++;
+        [NSPasteboardTypeOwners(self) removeObjectForKey:type];
+        if (isNewType)
+            _gen++;
         _cachedTypeNameChangeCount = -1;
     }
     return YES;
@@ -298,6 +313,11 @@ static void NSPasteboardAddOrderedType(NSPasteboard *pasteboard, NSString *type)
         return [[NSString alloc] initWithData:value encoding:4];
     if ([value isKindOfClass:[NSURL class]])
         return [value absoluteString];
+    if ([type isEqualToString:@"public.file-url"] &&
+        [value isKindOfClass:[NSDictionary class]]) {
+        id urlString = [value objectForKey:@"url"];
+        return [urlString isKindOfClass:[NSString class]] ? urlString : nil;
+    }
     return nil;
 }
 

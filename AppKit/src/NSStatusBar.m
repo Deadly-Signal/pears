@@ -205,6 +205,16 @@ static char PearsSystemStatusBarIdentityKey;
     [self pearsLayoutItems];
 }
 
+- (void)pearsAttachStatusItemView:(NSView *)view
+{
+    if (view == nil)
+        return;
+    NSView *root = [self pearsStatusWindowCreatingIfNeeded].contentView;
+    if (root != nil && view.superview != root)
+        [root addSubview:view];
+    [self pearsLayoutItems];
+}
+
 - (void)_statusItemIsDeallocing:(NSStatusItem *)item
 {
     if (item == nil)

@@ -138,4 +138,8 @@
 - (double)widthOfColumn:(long long)column;
 - (void)scrollColumnsLeftBy:(long long)columns;
 - (void)scrollColumnsRightBy:(long long)columns;
+- (void)mouseDown:(id)event;
+- (void)keyDown:(id)event;
+- (void)doClick:(id)sender;
+- (void)doDoubleClick:(id)sender;
 @end

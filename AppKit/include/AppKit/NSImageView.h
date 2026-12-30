@@ -71,6 +71,7 @@ enum {
 // Frames consume an inset from bounds before image scaling and alignment.
 @property (nonatomic) NSImageFrameStyle imageFrameStyle;
 @property (nonatomic, copy) NSColor *templateTintColor;
+@property (nonatomic, copy) NSColor *contentTintColor;
 - (NSSize)intrinsicContentSize;
 - (struct CGRect)_drawingRectForImage;
 // Interaction flags are independent of the image's drawing configuration.
@@ -83,4 +84,5 @@ enum {
 - (void)paste:(id)sender;
 // Called when the system's icon appearance configuration changes.
 - (void)_iconAppearanceConfigurationDidChange:(id)change;
+- (NSString *)accessibilityLabel;
 @end

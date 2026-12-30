@@ -35,6 +35,7 @@
 @property id delegate;
 @property (weak) id target;
 - (void)setSelectedFont:(NSFont *)font isMultiple:(BOOL)multiple;
+- (NSFont *)convertFont:(NSFont *)font;
 - (NSFont *)convertFont:(NSFont *)font toSize:(double)size;
 - (NSFont *)convertFont:(NSFont *)font toHaveTrait:(unsigned long long)trait;
 - (NSFont *)convertFont:(NSFont *)font toNotHaveTrait:(unsigned long long)trait;

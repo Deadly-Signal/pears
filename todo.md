@@ -1644,3 +1644,15 @@
 - [x] Advance stack/grid layout, ruler gestures, alert/print, toolbar, animation, app/workspace, menu/popup, split-view behavior
 - [x] Integrate 18 new batch fixtures and refresh ABI/desktop audits
 - [x] Update AppKit source LOC to 56,837
+- [x] Advance collection virtualization and page-controller snapshots
+- [x] Advance view-controller appearance/presentation and responder undo/touch hooks
+- [x] Advance event factories and graphics state/drawing helpers
+- [x] Advance image catalog lookup, tinting, and image-view layout
+- [x] Advance font construction, manager conversion, and panel preview
+- [x] Advance search/segmented geometry and tracking behavior
+- [x] Advance slider, stepper, and level-indicator tracking/drawing
+- [x] Advance status-bar custom views and action routing
+- [x] Advance pasteboard promises and drag-component state
+- [x] Advance browser navigation, tab chrome, drawer/popover, sound/help, alert, and Bezier reversal
+- [x] Integrate 15 new batch fixtures and refresh ABI/desktop audits
+- [x] Update AppKit source LOC to 57,949

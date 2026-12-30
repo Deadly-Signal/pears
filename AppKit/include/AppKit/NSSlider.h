@@ -28,7 +28,7 @@
 
 - (BOOL)accessibilityPerformIncrement;
 - (BOOL)accessibilityPerformDecrement;
-// TODO: Implement live pointer tracking and window-server-backed slider rendering.
+// TODO: Replace fallback geometry with Tahoe visual-provider rendering.
 - (double)tickMarkValueAtIndex:(long long)index;
 - (double)normalizedTickMarkValueAtIndex:(long long)index;
 - (double)closestTickMarkValueToValue:(double)value;

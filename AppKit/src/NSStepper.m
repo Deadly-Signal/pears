@@ -99,6 +99,8 @@ static NSRect PearsStepperUpperPartRect(NSRect rect)
         [cell setMinValue:state->minimum];
     if ([cell respondsToSelector:@selector(setMaxValue:)])
         [cell setMaxValue:state->maximum];
+    if ([cell respondsToSelector:@selector(setDoubleValue:)])
+        [cell setDoubleValue:self.doubleValue];
     if (oldMinimum != state->minimum || oldMaximum != state->maximum)
         [self setNeedsDisplay:YES];
 }
@@ -114,6 +116,8 @@ static NSRect PearsStepperUpperPartRect(NSRect rect)
     id cell = self.cell;
     if ([cell respondsToSelector:@selector(setMaxValue:)])
         [cell setMaxValue:state->maximum];
+    if ([cell respondsToSelector:@selector(setDoubleValue:)])
+        [cell setDoubleValue:self.doubleValue];
     if (oldMinimum != state->minimum || oldMaximum != state->maximum)
         [self setNeedsDisplay:YES];
 }
@@ -200,6 +204,9 @@ static NSRect PearsStepperUpperPartRect(NSRect rect)
         }
     }
     [super setObjectValue:value];
+    id cell = self.cell;
+    if ([cell respondsToSelector:@selector(setObjectValue:)])
+        [cell setObjectValue:value];
     [self setNeedsDisplay:YES];
 }
 
@@ -251,7 +258,10 @@ static NSRect PearsStepperUpperPartRect(NSRect rect)
 
 - (void)drawRect:(NSRect)dirtyRect
 {
-    (void)dirtyRect;
+    if (!isfinite(dirtyRect.origin.x) || !isfinite(dirtyRect.origin.y) ||
+        !isfinite(dirtyRect.size.width) || !isfinite(dirtyRect.size.height) ||
+        dirtyRect.size.width <= 0.0 || dirtyRect.size.height <= 0.0)
+        return;
     id cell = self.cell;
     if ([cell respondsToSelector:@selector(drawWithFrame:inView:)]) {
         [cell drawWithFrame:self.bounds inView:self];
@@ -313,7 +323,9 @@ static NSRect PearsStepperUpperPartRect(NSRect rect)
         rect.size.width <= 0.0 || rect.size.height <= 0.0 ||
         !NSPointInRect(localPoint, rect))
         return 0;
-    return NSPointInRect(localPoint, PearsStepperUpperPartRect(rect)) ? 1 : -1;
+    NSRect upper = PearsStepperUpperPartRect(rect);
+    if (NSPointInRect(localPoint, upper)) return 1;
+    return localPoint.y < upper.origin.y ? -1 : 0;
 }
 - (NSString *)accessibilityLabel { return @"Stepper"; }
 - (id)accessibilityValue { return self.objectValue ?: @([self minValue]); }

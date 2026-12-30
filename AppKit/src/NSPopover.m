@@ -2,8 +2,10 @@
 #import <AppKit/NSPopover.h>
 #import <AppKit/NSView.h>
 #import <AppKit/NSWindow.h>
+#import <AppKit/NSScreen.h>
 #import <AppKit/NSViewController.h>
 #include <math.h>
+#include <float.h>
 #include <objc/message.h>
 
 @interface NSWindow (NSPopoverLifecycle)
@@ -42,22 +44,50 @@ enum {
         size = NSMakeSize(300.0, 200.0);
 
     // Anchor edges follow the standard AppKit values: minY, minX, maxY, maxX.
-    switch (_preferredEdge) {
-        case 1: // left
-            return NSMakeRect(anchor.origin.x - size.width,
-                              anchor.origin.y + (anchor.size.height - size.height) / 2.0,
-                              size.width, size.height);
-        case 2: // bottom
-            return NSMakeRect(anchor.origin.x + (anchor.size.width - size.width) / 2.0,
-                              anchor.origin.y - size.height, size.width, size.height);
-        case 3: // right
-            return NSMakeRect(anchor.origin.x + anchor.size.width,
-                              anchor.origin.y + (anchor.size.height - size.height) / 2.0,
-                              size.width, size.height);
-        default: // top
-            return NSMakeRect(anchor.origin.x + (anchor.size.width - size.width) / 2.0,
-                              anchor.origin.y + anchor.size.height, size.width, size.height);
+    NSRect candidates[4];
+    candidates[0] = NSMakeRect(anchor.origin.x - size.width,
+                               anchor.origin.y + (anchor.size.height - size.height) / 2.0,
+                               size.width, size.height);
+    candidates[1] = NSMakeRect(anchor.origin.x + (anchor.size.width - size.width) / 2.0,
+                               anchor.origin.y - size.height, size.width, size.height);
+    candidates[2] = NSMakeRect(anchor.origin.x + anchor.size.width,
+                               anchor.origin.y + (anchor.size.height - size.height) / 2.0,
+                               size.width, size.height);
+    candidates[3] = NSMakeRect(anchor.origin.x + (anchor.size.width - size.width) / 2.0,
+                               anchor.origin.y + anchor.size.height, size.width, size.height);
+    NSUInteger preferred = _preferredEdge >= 1 && _preferredEdge <= 4
+        ? (NSUInteger)_preferredEdge - 1 : 3;
+    NSRect parent = _positioningWindow.screen.frame;
+    if (parent.size.width <= 0.0 || parent.size.height <= 0.0)
+        parent = NSMakeRect(-DBL_MAX / 4.0, -DBL_MAX / 4.0,
+                            DBL_MAX / 2.0, DBL_MAX / 2.0);
+    double bestArea = -1.0;
+    NSRect best = candidates[preferred];
+    for (NSUInteger index = 0; index < 4; index++) {
+        NSRect candidate = candidates[index];
+        double candidateMaxX = candidate.origin.x + candidate.size.width;
+        double candidateMaxY = candidate.origin.y + candidate.size.height;
+        double parentMaxX = parent.origin.x + parent.size.width;
+        double parentMaxY = parent.origin.y + parent.size.height;
+        double width = fmax(0.0, fmin(candidateMaxX, parentMaxX) -
+                                  fmax(candidate.origin.x, parent.origin.x));
+        double height = fmax(0.0, fmin(candidateMaxY, parentMaxY) -
+                                   fmax(candidate.origin.y, parent.origin.y));
+        double area = width * height;
+        if (area > bestArea) {
+            bestArea = area;
+            best = candidate;
+        }
     }
+    if (best.origin.x < parent.origin.x)
+        best.origin.x = parent.origin.x;
+    if (best.origin.x + best.size.width > parent.origin.x + parent.size.width)
+        best.origin.x = parent.origin.x + parent.size.width - best.size.width;
+    if (best.origin.y < parent.origin.y)
+        best.origin.y = parent.origin.y;
+    if (best.origin.y + best.size.height > parent.origin.y + parent.size.height)
+        best.origin.y = parent.origin.y + parent.size.height - best.size.height;
+    return best;
 }
 
 - (void)_presentOrRepositionWindow
@@ -135,6 +165,10 @@ enum {
     if (_contentViewController == controller)
         return;
 
+    NSView *oldContentView = _contentViewController.viewIfLoaded;
+    NSWindow *popoverWindow = [self _popoverWindow];
+    if (oldContentView != nil && popoverWindow.contentView == oldContentView)
+        popoverWindow.contentView = nil;
     _contentViewController = controller;
     // A controller may already own a view before it is assigned. Adopt that
     // view's usable size, but do not let an unloaded/zero-sized view erase the
@@ -152,6 +186,8 @@ enum {
         [contentView setAppearance:_appearance];
         [contentView setNeedsDisplay:YES];
     }
+    if (self.isShown)
+        [self _presentOrRepositionWindow];
 }
 - (NSPopoverBehavior)behavior { return (NSPopoverBehavior)_behavior; }
 - (void)setBehavior:(NSPopoverBehavior)value
@@ -355,7 +391,7 @@ enum {
     _flags &= ~NSPopoverPositioningRectIsBoundsFlag;
     if ([delegate respondsToSelector:@selector(popoverDidShow:)])
         [delegate popoverDidShow:self];
-    // TODO: Create/position the transient popover window and animate presentation.
+    // TODO: Register transient dismissal with the application event router.
 }
 
 - (void)close
@@ -374,6 +410,10 @@ enum {
         [popoverWindow orderOut:nil];
     if ([delegate respondsToSelector:@selector(popoverWillClose:)])
         [delegate popoverWillClose:self];
+    // Close callbacks can reenter showRelativeToRect:. Do not tear down the
+    // newer lifecycle created by the callback.
+    if ((_flags & NSPopoverClosingFlag) == 0)
+        return;
     _flags &= ~(NSPopoverShownFlag | NSPopoverDetachedFlag);
     [self _setRegisteredTransientBehavior:NSPopoverBehaviorApplicationDefined];
     _positioningView = nil;
@@ -382,5 +422,5 @@ enum {
     if ([delegate respondsToSelector:@selector(popoverDidClose:)])
         [delegate popoverDidClose:self];
     _flags &= ~NSPopoverClosingFlag;
-    }
+}
 @end

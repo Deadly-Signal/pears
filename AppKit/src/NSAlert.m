@@ -278,6 +278,9 @@ static double PearsAlertButtonWidth(NSString *title)
     if (_messageField == nil)
         _messageField = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 0, 0)];
     _messageField.stringValue = text ?: @"";
+    if ([_messageField respondsToSelector:@selector(setAccessibilityLabel:)])
+        ((void (*)(id, SEL, id))objc_msgSend)(_messageField,
+            @selector(setAccessibilityLabel:), @"Alert");
     objc_setAssociatedObject(self, &PearsAlertAttributedMessageKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     _layoutDone = 0;
@@ -293,6 +296,9 @@ static double PearsAlertButtonWidth(NSString *title)
     if (_informationField == nil)
         _informationField = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 0, 0)];
     _informationField.stringValue = text ?: @"";
+    if ([_informationField respondsToSelector:@selector(setAccessibilityLabel:)])
+        ((void (*)(id, SEL, id))objc_msgSend)(_informationField,
+            @selector(setAccessibilityLabel:), @"Alert details");
     objc_setAssociatedObject(self, &PearsAlertAttributedInformativeKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     _layoutDone = 0;
@@ -338,6 +344,9 @@ static double PearsAlertButtonWidth(NSString *title)
     if (button == nil)
         return nil;
     button.title = title ?: @"";
+    if ([button respondsToSelector:@selector(setAccessibilityLabel:)])
+        ((void (*)(id, SEL, id))objc_msgSend)(button,
+            @selector(setAccessibilityLabel:), button.title);
     button.target = self;
     button.action = @selector(alertButtonSelected:);
     button.tag = (long long)(NSAlertFirstButtonReturn + _buttons.count);
@@ -397,6 +406,10 @@ static double PearsAlertButtonWidth(NSString *title)
     if (_showsSuppressionButton && _suppressionButton == nil) {
         _suppressionButton = [[NSButton alloc] initWithFrame:NSZeroRect];
         _suppressionButton.title = @"Do not show this message again";
+        if ([_suppressionButton respondsToSelector:
+                @selector(setAccessibilityLabel:)])
+            ((void (*)(id, SEL, id))objc_msgSend)(_suppressionButton,
+                @selector(setAccessibilityLabel:), _suppressionButton.title);
         _suppressionButton.bezelStyle = NSBezelStyleSmallSquare;
         _suppressionButton.state = 0;
         _suppressionButton.target = self;
@@ -458,6 +471,9 @@ static double PearsAlertButtonWidth(NSString *title)
         _helpButton.title = @"";
         _helpButton.bezelStyle = NSHelpButtonBezelStyle;
         _helpButton.tag = NSAlertHelpButtonTag;
+        if ([_helpButton respondsToSelector:@selector(setAccessibilityLabel:)])
+            ((void (*)(id, SEL, id))objc_msgSend)(_helpButton,
+                @selector(setAccessibilityLabel:), @"Help");
         _helpButton.target = self;
         _helpButton.action = @selector(alertButtonSelected:);
     }
@@ -582,6 +598,12 @@ static double PearsAlertButtonWidth(NSString *title)
         double iconWidth = fmin(64.0, fmax(0.0, _imageView.image.size.width));
         _imageView.frame = NSMakeRect(textInset, rowTop - iconHeight,
                                       iconWidth, iconHeight);
+        if ([_imageView respondsToSelector:@selector(setAccessibilityLabel:)]) {
+            NSString *label = message.length > 0 ? message :
+                (informative.length > 0 ? informative : @"Alert icon");
+            ((void (*)(id, SEL, id))objc_msgSend)(_imageView,
+                @selector(setAccessibilityLabel:), label);
+        }
         [content addSubview:_imageView];
     }
     if (_accessoryView != nil) {

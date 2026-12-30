@@ -9,6 +9,7 @@ static char NSEventScrollPhaseKey;
 static char NSEventMomentumPhaseKey;
 static char NSEventCharactersKey;
 static char NSEventUnmodifiedCharactersKey;
+static char NSEventWindowNumberKey;
 
 @implementation NSEvent {
 }
@@ -93,7 +94,8 @@ static char NSEventUnmodifiedCharactersKey;
 }
 - (long long)windowNumber
 {
-    return _windowNumber;
+    return _windowNumber != 0 ? _windowNumber :
+        [objc_getAssociatedObject(self, &NSEventWindowNumberKey) longLongValue];
 }
 - (long long)eventNumber
 {
@@ -130,6 +132,9 @@ static char NSEventUnmodifiedCharactersKey;
 {
     return _data.scrollWheel.deltaY;
 }
+- (double)deltaX { return _data.scrollWheel.deltaX; }
+- (double)deltaY { return _data.scrollWheel.deltaY; }
+- (double)deltaZ { return _data.scrollWheel.deltaZ; }
 - (signed char)hasPreciseScrollingDeltas
 {
     return [objc_getAssociatedObject(self, &NSEventPreciseScrollingKey) boolValue];
@@ -167,6 +172,68 @@ static char NSEventUnmodifiedCharactersKey;
     event->_data.tracking.userData = userData;
     return event;
 }
+- (void)pearsSetTransport:(NSPoint)location flags:(NSEventModifierFlags)flags
+                 timestamp:(double)timestamp windowNumber:(long long)windowNumber
+                   context:(NSGraphicsContext *)context
+{
+    _location = location;
+    _modifierFlags = (unsigned int)flags;
+    _timestamp = timestamp;
+    _windowNumber = windowNumber;
+    _context = context;
+    objc_setAssociatedObject(self, &NSEventWindowNumberKey, @(windowNumber),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
++ (NSEvent *)keyEventWithType:(NSEventType)type location:(NSPoint)location
+                modifierFlags:(NSEventModifierFlags)flags timestamp:(double)timestamp
+                 windowNumber:(long long)windowNumber context:(NSGraphicsContext *)context
+                   characters:(NSString *)characters
+    charactersIgnoringModifiers:(NSString *)unmodified isARepeat:(signed char)isARepeat
+                      keyCode:(unsigned short)keyCode
+{
+    if (type != NSEventTypeKeyDown && type != NSEventTypeKeyUp)
+        return nil;
+    NSEvent *event = [[self alloc] initPearsWithType:type keyCode:keyCode];
+    [event pearsSetTransport:location flags:flags timestamp:timestamp
+                 windowNumber:windowNumber context:context];
+    [event pearsSetCharacters:characters charactersIgnoringModifiers:unmodified
+                    isARepeat:isARepeat != 0];
+    return event;
+}
++ (NSEvent *)mouseEventWithType:(NSEventType)type location:(NSPoint)location
+                  modifierFlags:(NSEventModifierFlags)flags timestamp:(double)timestamp
+                   windowNumber:(long long)windowNumber context:(NSGraphicsContext *)context
+                    eventNumber:(long long)eventNumber clickCount:(long long)clickCount
+                       pressure:(float)pressure
+{
+    if (type < NSEventTypeLeftMouseDown || type > NSEventTypeRightMouseDragged)
+        return nil;
+    NSEvent *event = [[self alloc] initPearsWithType:type keyCode:0 location:location button:0];
+    [event pearsSetTransport:location flags:flags timestamp:timestamp
+                 windowNumber:windowNumber context:context];
+    event->_data.mouse.eventNumber = (int)eventNumber;
+    event->_data.mouse.clickCount = (int)clickCount;
+    event->_data.mouse.pressure = pressure;
+    return event;
+}
++ (NSEvent *)otherEventWithType:(NSEventType)type location:(NSPoint)location
+                   modifierFlags:(NSEventModifierFlags)flags timestamp:(double)timestamp
+                    windowNumber:(long long)windowNumber context:(NSGraphicsContext *)context
+                         subtype:(short)subtype data1:(long long)data1 data2:(long long)data2
+{
+    NSEvent *event = [[self alloc] init];
+    if (event == nil) return nil;
+    event->_type = type;
+    [event pearsSetTransport:location flags:flags timestamp:timestamp
+                 windowNumber:windowNumber context:context];
+    event->_data.misc.subtype = subtype;
+    event->_data.misc.data1 = data1;
+    event->_data.misc.data2 = data2;
+    return event;
+}
+- (short)subtype { return _data.misc.subtype; }
+- (long long)data1 { return _data.misc.data1; }
+- (long long)data2 { return _data.misc.data2; }
 - (void)pearsSetPhase:(NSEventPhase)phase momentumPhase:(NSEventPhase)momentumPhase
 {
     objc_setAssociatedObject(self, &NSEventScrollPhaseKey, @(phase),

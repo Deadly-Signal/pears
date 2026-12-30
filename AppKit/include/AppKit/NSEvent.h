@@ -29,6 +29,11 @@ typedef NS_ENUM(NSUInteger, NSEventType) {
     NSEventTypeOtherMouseUp = 26,
     NSEventTypeOtherMouseDragged = 27,
     NSEventTypeScrollWheel = 22,
+    NSEventTypeMagnify = 30,
+    NSEventTypeRotate = 18,
+    NSEventTypeSwipe = 31,
+    NSEventTypeBeginGesture = 19,
+    NSEventTypeEndGesture = 20,
 };
 
 typedef NSUInteger NSEventModifierFlags;
@@ -139,6 +144,9 @@ enum {
 @property (nonatomic, readonly) NSEventModifierFlags modifierFlags;
 @property (nonatomic, readonly) double scrollingDeltaX;
 @property (nonatomic, readonly) double scrollingDeltaY;
+@property (nonatomic, readonly) double deltaX;
+@property (nonatomic, readonly) double deltaY;
+@property (nonatomic, readonly) double deltaZ;
 @property (nonatomic, readonly) signed char hasPreciseScrollingDeltas;
 @property (nonatomic, readonly) NSEventPhase phase;
 @property (nonatomic, readonly) NSEventPhase momentumPhase;
@@ -149,5 +157,20 @@ enum {
                       modifierFlags:(NSEventModifierFlags)flags timestamp:(double)timestamp
                        windowNumber:(long long)windowNumber context:(NSGraphicsContext *)context
                         eventNumber:(long long)eventNumber trackingNumber:(long long)trackingNumber
-                           userData:(void *)userData;
+                            userData:(void *)userData;
++ (NSEvent *)keyEventWithType:(NSEventType)type location:(NSPoint)location
+                modifierFlags:(NSEventModifierFlags)flags timestamp:(double)timestamp
+                 windowNumber:(long long)windowNumber context:(NSGraphicsContext *)context
+                   characters:(NSString *)characters
+    charactersIgnoringModifiers:(NSString *)unmodified isARepeat:(signed char)isARepeat
+                      keyCode:(unsigned short)keyCode;
++ (NSEvent *)mouseEventWithType:(NSEventType)type location:(NSPoint)location
+                  modifierFlags:(NSEventModifierFlags)flags timestamp:(double)timestamp
+                   windowNumber:(long long)windowNumber context:(NSGraphicsContext *)context
+                    eventNumber:(long long)eventNumber clickCount:(long long)clickCount
+                       pressure:(float)pressure;
++ (NSEvent *)otherEventWithType:(NSEventType)type location:(NSPoint)location
+                   modifierFlags:(NSEventModifierFlags)flags timestamp:(double)timestamp
+                    windowNumber:(long long)windowNumber context:(NSGraphicsContext *)context
+                         subtype:(short)subtype data1:(long long)data1 data2:(long long)data2;
 @end

@@ -126,6 +126,25 @@
     return nil;
 }
 
+- (NSUndoManager *)undoManager
+{
+    NSResponder *next = self.nextResponder;
+    return next == nil ? nil : next.undoManager;
+}
+
+#define FORWARD_TOUCH(method) \
+    - (void)method:(NSEvent *)event \
+    { \
+        NSResponder *next = self.nextResponder; \
+        if (next != nil) [next method:event]; \
+        else [self noResponderFor:_cmd]; \
+    }
+FORWARD_TOUCH(touchesBeganWithEvent)
+FORWARD_TOUCH(touchesMovedWithEvent)
+FORWARD_TOUCH(touchesEndedWithEvent)
+FORWARD_TOUCH(touchesCancelledWithEvent)
+#undef FORWARD_TOUCH
+
 // Read through the accessor so subclasses can provide a dynamic successor.
 #define FORWARD_EVENT(method) \
     - (void)method:(NSEvent *)event \

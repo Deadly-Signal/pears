@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSImageView.h>
-#import <AppKit/NSGraphics.h>
 #import <AppKit/NSImage.h>
+#import <AppKit/NSGraphics.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSMenuItem.h>
 #import <AppKit/NSCell.h>
@@ -19,6 +19,7 @@ static char PearsImageViewScalingKey;
 static char PearsImageViewFrameStyleKey;
 static char PearsImageViewAnimatesKey;
 static char PearsImageViewTemplateTintKey;
+static char PearsImageViewContentTintKey;
 
 @interface NSColor (PearsImageViewAppearanceColor)
 + (instancetype)separatorColor;
@@ -244,6 +245,7 @@ static double PearsImageViewFrameInset(NSImageFrameStyle frameStyle)
     objc_setAssociatedObject(self, &PearsImageViewImageKey, image,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self invalidateIntrinsicContentSize];
+    [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }
 
@@ -262,6 +264,29 @@ static double PearsImageViewFrameInset(NSImageFrameStyle frameStyle)
     [self setNeedsDisplay:YES];
 }
 
+- (NSColor *)contentTintColor
+{
+    return objc_getAssociatedObject(self, &PearsImageViewContentTintKey);
+}
+
+- (void)setContentTintColor:(NSColor *)color
+{
+    NSColor *current = self.contentTintColor;
+    if (current == color || [current isEqual:color])
+        return;
+    objc_setAssociatedObject(self, &PearsImageViewContentTintKey, [color copy],
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
+}
+
+- (NSString *)accessibilityLabel
+{
+    NSImage *image = self.image;
+    if (image.accessibilityDescription.length > 0)
+        return image.accessibilityDescription;
+    return image.name.length > 0 ? image.name : nil;
+}
+
 - (unsigned long long)imageAlignment
 {
     return PearsImageViewValue(self, &PearsImageViewAlignmentKey);
@@ -275,6 +300,7 @@ static double PearsImageViewFrameInset(NSImageFrameStyle frameStyle)
         return;
     PearsSetImageViewValue(self, &PearsImageViewAlignmentKey, alignment);
     PearsImageViewForwardCellValue(self, @selector(setImageAlignment:), alignment);
+    [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }
 
@@ -291,6 +317,7 @@ static double PearsImageViewFrameInset(NSImageFrameStyle frameStyle)
         return;
     PearsSetImageViewValue(self, &PearsImageViewScalingKey, scaling);
     PearsImageViewForwardCellValue(self, @selector(setImageScaling:), scaling);
+    [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }
 
@@ -308,6 +335,7 @@ static double PearsImageViewFrameInset(NSImageFrameStyle frameStyle)
     PearsSetImageViewValue(self, &PearsImageViewFrameStyleKey, frameStyle);
     PearsImageViewForwardCellValue(self, @selector(setImageFrameStyle:), frameStyle);
     [self invalidateIntrinsicContentSize];
+    [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }
 
@@ -475,8 +503,14 @@ static double PearsImageViewFrameInset(NSImageFrameStyle frameStyle)
     // or another part of the view. Partial overlap remains context-clipped.
     if (!PearsImageViewRectsIntersect(destination, dirtyRect))
         return;
+    NSColor *priorTint = image.tintColor;
+    NSColor *viewTint = self.templateTintColor ?: self.contentTintColor;
+    if (image.isTemplate && viewTint != nil)
+        image.tintColor = viewTint;
     [image drawInRect:destination fromRect:NSZeroRect
             operation:NSCompositeSourceOver fraction:1.0];
+    if (image.isTemplate && viewTint != nil)
+        image.tintColor = priorTint;
 }
 
 @end

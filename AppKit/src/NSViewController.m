@@ -9,12 +9,15 @@
 @interface NSViewController (PearsAppearanceCallbacks)
 - (void)viewWillAppear;
 - (void)viewWillDisappear;
+- (void)viewDidAppear;
+- (void)viewDidDisappear;
 @end
 
 static char PearsViewControllerChildrenKey;
 static char PearsViewControllerPreferredContentSizeKey;
 static char PearsViewControllerPresentingControllerKey;
 static char PearsViewControllerPresentedControllersKey;
+static char PearsViewControllerPresentationAnimatorKey;
 static char PearsViewControllerDidLoadViewKey;
 static NSMapTable *PearsViewControllerParents;
 
@@ -232,6 +235,9 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
 
 - (void)beginAppearanceTransition:(BOOL)isAppearing
 {
+    BOOL previous = _viewIsAppearing;
+    if (previous == (isAppearing != NO))
+        return;
     _viewIsAppearing = isAppearing != NO;
     SEL callback = isAppearing ? @selector(viewWillAppear) : @selector(viewWillDisappear);
     if ([self respondsToSelector:callback]) {
@@ -239,6 +245,21 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
         invoke(self, callback);
     }
 }
+
+- (void)endAppearanceTransition
+{
+    SEL callback = _viewIsAppearing ? @selector(viewDidAppear) :
+                                      @selector(viewDidDisappear);
+    if ([self respondsToSelector:callback]) {
+        void (*invoke)(id, SEL) = (void (*)(id, SEL))objc_msgSend;
+        invoke(self, callback);
+    }
+}
+
+- (void)viewWillAppear {}
+- (void)viewDidAppear {}
+- (void)viewWillDisappear {}
+- (void)viewDidDisappear {}
 
 - (void)loadViewIfNeeded
 {
@@ -307,7 +328,6 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
 
 - (void)presentViewController:(NSViewController *)controller animator:(id)animator
 {
-    (void)animator;
     if (controller == nil || controller == self ||
         ![controller isKindOfClass:[NSViewController class]])
         return;
@@ -343,6 +363,13 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
     }
     objc_setAssociatedObject(controller, &PearsViewControllerPresentingControllerKey,
                              self, OBJC_ASSOCIATION_ASSIGN);
+    objc_setAssociatedObject(controller, &PearsViewControllerPresentationAnimatorKey,
+                             animator, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if ([animator respondsToSelector:@selector(animatePresentationOfViewController:fromViewController:)]) {
+        void (*invoke)(id, SEL, id, id) = (void (*)(id, SEL, id, id))objc_msgSend;
+        invoke(animator, @selector(animatePresentationOfViewController:fromViewController:),
+               controller, self);
+    }
 }
 
 - (NSArray<NSViewController *> *)presentedViewControllers
@@ -384,8 +411,23 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
         controller = self;
     NSViewController *presenter = objc_getAssociatedObject(
         controller, &PearsViewControllerPresentingControllerKey);
-    if (presenter != nil)
+    if (presenter != nil) {
+        id animator = objc_getAssociatedObject(controller,
+                                               &PearsViewControllerPresentationAnimatorKey);
+        if ([animator respondsToSelector:@selector(animateDismissalOfViewController:fromViewController:)]) {
+            void (*invoke)(id, SEL, id, id) = (void (*)(id, SEL, id, id))objc_msgSend;
+            invoke(animator, @selector(animateDismissalOfViewController:fromViewController:),
+                   controller, presenter);
+        }
         [presenter _removePresentedViewController:controller];
+        objc_setAssociatedObject(controller, &PearsViewControllerPresentationAnimatorKey,
+                                 nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+}
+
+- (void)dismissController:(NSViewController *)controller
+{
+    [self dismissViewController:controller];
 }
 
 @end

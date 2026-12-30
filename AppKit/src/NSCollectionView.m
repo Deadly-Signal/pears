@@ -10,6 +10,7 @@
 
 @interface NSObject (PearsCollectionLayoutGeometry)
 - (NSRect)frame;
+- (NSRect)bounds;
 - (id)layoutAttributesForItemAtIndexPath:(id)indexPath;
 - (id)view;
 @end
@@ -30,6 +31,8 @@
     NSMutableDictionary *supplementaryReuseQueues;
     NSUInteger totalItems;
     NSMutableDictionary *displayedByPath;
+    BOOL layoutInvalid;
+    BOOL layingOut;
 }
 @end
 @implementation PearsCollectionViewState
@@ -234,6 +237,37 @@ static void PearsCollectionNotifySelectionChange(NSCollectionView *view,
             (void (*)(id, SEL, id, id))objc_msgSend;
         send(delegate, selector, view, paths);
     }
+    PearsCollectionViewState *state = PearsCollectionState(view, NO);
+    if (state != nil) {
+        NSMutableArray *changedPaths = [deselectedPaths mutableCopy];
+        [changedPaths addObjectsFromArray:selectedPaths];
+        for (id path in changedPaths) {
+            id item = state->displayedByPath[path];
+            id itemView = [item respondsToSelector:@selector(view)] ? [item view] : item;
+            SEL highlight = sel_registerName("setHighlightState:");
+            NSInteger selected = 0;
+            NSUInteger section = 0, itemIndex = 0, flat = 0;
+            if (PearsCollectionReadIndexPath(path, &section, &itemIndex) &&
+                PearsCollectionFlatIndexForPath(view, path, &flat))
+                selected = [newIndexes containsIndex:flat] ? 1 : 0;
+            if ([itemView respondsToSelector:highlight]) {
+                void (*sendHighlight)(id, SEL, NSInteger) =
+                    (void (*)(id, SEL, NSInteger))objc_msgSend;
+                sendHighlight(itemView, highlight, selected);
+            }
+            if ([item respondsToSelector:highlight]) {
+                void (*sendHighlight)(id, SEL, NSInteger) =
+                    (void (*)(id, SEL, NSInteger))objc_msgSend;
+                sendHighlight(item, highlight, selected);
+            }
+        }
+    }
+    SEL action = sel_registerName("collectionView:didChangeSelection:");
+    if (selectedPaths.count != 0 && [view respondsToSelector:action]) {
+        void (*sendAction)(id, SEL, id, id) =
+            (void (*)(id, SEL, id, id))objc_msgSend;
+        sendAction(view, action, view, [[NSSet alloc] initWithArray:selectedPaths]);
+    }
 }
 
 @implementation NSCollectionView
@@ -278,6 +312,7 @@ static void PearsCollectionNotifySelectionChange(NSCollectionView *view,
 - (void)setCollectionViewLayout:(NSCollectionViewLayout *)value
 {
     PearsCollectionState(self, YES)->layout = value;
+    PearsCollectionState(self, YES)->layoutInvalid = YES;
     SEL invalidateSelector = sel_registerName("invalidateLayout");
     if ([(id)value respondsToSelector:invalidateSelector]) {
         void (*send)(id, SEL) = (void (*)(id, SEL))objc_msgSend;
@@ -428,6 +463,7 @@ static void PearsCollectionNotifySelectionChange(NSCollectionView *view,
         [item removeFromSuperview];
     }
     [state->displayedByPath removeAllObjects];
+    state->layoutInvalid = YES;
     [_displayedItems removeAllObjects];
     // Selection is stored as a flattened index set. Preserve its index-path
     // meaning across count changes by snapshotting paths against old counts.
@@ -754,18 +790,25 @@ static void PearsCollectionNotifySelectionChange(NSCollectionView *view,
 - (void)layout
 {
     NSCollectionViewLayout *layout = [self collectionViewLayout];
-    if (layout == nil)
+    PearsCollectionViewState *state = PearsCollectionState(self, YES);
+    if (layout == nil || state->layingOut)
         return;
+    state->layingOut = YES;
 
-    SEL prepareSelector = sel_registerName("prepareLayout");
-    if ([(id)layout respondsToSelector:prepareSelector]) {
-        void (*send)(id, SEL) = (void (*)(id, SEL))objc_msgSend;
-        send(layout, prepareSelector);
+    if (state->layoutInvalid) {
+        SEL invalidateSelector = sel_registerName("invalidateLayout");
+        if ([(id)layout respondsToSelector:invalidateSelector]) {
+            void (*invalidate)(id, SEL) = (void (*)(id, SEL))objc_msgSend;
+            invalidate(layout, invalidateSelector);
+        }
+        SEL prepareSelector = sel_registerName("prepareLayout");
+        if ([(id)layout respondsToSelector:prepareSelector]) {
+            void (*prepare)(id, SEL) = (void (*)(id, SEL))objc_msgSend;
+            prepare(layout, prepareSelector);
+        }
+        state->layoutInvalid = NO;
     }
 
-    // Create and position layout-backed items. This implementation deliberately
-    // does not virtualize against a clip view; all layout attributes are walked.
-    PearsCollectionViewState *state = PearsCollectionState(self, YES);
     if (_displayedItems == nil)
         _displayedItems = [[NSMutableArray alloc] init];
     NSUInteger flatCount = state->totalItems;
@@ -776,6 +819,16 @@ static void PearsCollectionNotifySelectionChange(NSCollectionView *view,
         if (old != [NSNull null] && [old respondsToSelector:@selector(removeFromSuperview)])
             [old removeFromSuperview];
         [_displayedItems removeLastObject];
+    }
+    NSRect visible = [self bounds];
+    id clip = [self superview];
+    Class clipClass = objc_getClass("NSClipView");
+    if (clipClass != Nil && [clip isKindOfClass:clipClass]) {
+        if ([clip respondsToSelector:@selector(documentVisibleRect)])
+            visible = ((NSRect (*)(id, SEL))objc_msgSend)(clip,
+                sel_registerName("documentVisibleRect"));
+        else
+            visible = [clip bounds];
     }
     for (NSUInteger section = 0; section < state->sectionCounts.count; ++section) {
         NSUInteger count = state->sectionCounts[section].unsignedIntegerValue;
@@ -794,6 +847,25 @@ static void PearsCollectionNotifySelectionChange(NSCollectionView *view,
             if (flat >= _displayedItems.count)
                 continue;
             id view = _displayedItems[flat];
+            BOOL intersects = NSIntersectsRect(frame, visible);
+            if (!intersects) {
+                if (view != [NSNull null]) {
+                    id itemView = [view respondsToSelector:@selector(view)] ? [view view] : view;
+                    [itemView removeFromSuperview];
+                    [_displayedItems replaceObjectAtIndex:flat withObject:[NSNull null]];
+                    [state->displayedByPath removeObjectForKey:path];
+                    NSString *reuseIdentifier = nil;
+                    for (id key in state->registeredItemClasses) {
+                        if (state->registeredItemClasses[key] == object_getClass(view)) {
+                            reuseIdentifier = key;
+                            break;
+                        }
+                    }
+                    if (reuseIdentifier != nil)
+                        [self reuseItem:view withIdentifier:reuseIdentifier];
+                }
+                continue;
+            }
             if (view == [NSNull null]) {
                 id path = PearsCollectionCreateIndexPath(section, item);
                 SEL provider = sel_registerName("collectionView:itemForRepresentedObjectAtIndexPath:");
@@ -828,7 +900,42 @@ static void PearsCollectionNotifySelectionChange(NSCollectionView *view,
             void (*setFrame)(id, SEL, NSRect) =
                 (void (*)(id, SEL, NSRect))objc_msgSend;
             setFrame(view, sel_registerName("setFrame:"), frame);
+            NSUInteger flatSelection = flat;
+            id target = _displayedItems[flat];
+            BOOL selected = [_selectionIndexes containsIndex:flatSelection];
+            for (id candidate in @[target, view]) {
+                SEL highlight = sel_registerName("setHighlightState:");
+                if ([candidate respondsToSelector:highlight]) {
+                    void (*send)(id, SEL, NSInteger) =
+                        (void (*)(id, SEL, NSInteger))objc_msgSend;
+                    send(candidate, highlight, selected ? 1 : 0);
+                }
+            }
         }
+    }
+    state->layingOut = NO;
+}
+
+- (void)setFrameSize:(NSSize)newSize
+{
+    NSSize oldSize = self.frame.size;
+    [super setFrameSize:newSize];
+    if (oldSize.width != newSize.width || oldSize.height != newSize.height) {
+        PearsCollectionState(self, YES)->layoutInvalid = YES;
+        SEL needsLayout = sel_registerName("setNeedsLayout:");
+        if ([self respondsToSelector:needsLayout]) {
+            void (*send)(id, SEL, BOOL) = (void (*)(id, SEL, BOOL))objc_msgSend;
+            send(self, needsLayout, YES);
+        }
+    }
+}
+
+- (void)scrollWheel:(id)event
+{
+    id next = [self nextResponder];
+    if ([next respondsToSelector:@selector(scrollWheel:)]) {
+        void (*send)(id, SEL, id) = (void (*)(id, SEL, id))objc_msgSend;
+        send(next, @selector(scrollWheel:), event);
     }
 }
 

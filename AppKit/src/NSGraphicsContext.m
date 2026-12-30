@@ -4,6 +4,8 @@
 #import <Foundation/NSValue.h>
 #import <Foundation/NSThread.h>
 #import <Foundation/NSNull.h>
+#import <Foundation/NSDictionary.h>
+#import <Foundation/NSMutableDictionary.h>
 #import <objc/runtime.h>
 
 #include <pthread.h>
@@ -84,6 +86,16 @@ static void NSGraphicsContextCreateThreadKey(void)
 - (CGContextRef)CGContext
 {
     return [objc_getAssociatedObject(self, &NSGraphicsContextCGContextKey) pointerValue];
+}
+
+- (NSDictionary *)attributes
+{
+    NSMutableDictionary *attributes = [NSMutableDictionary dictionary];
+    CGContextRef context = self.CGContext;
+    if (context != NULL)
+        [attributes setObject:[NSValue valueWithPointer:(void *)context] forKey:@"CGContext"];
+    [attributes setObject:@(self.isFlipped) forKey:@"NSGraphicsContextRepresentationFormat"];
+    return [attributes copy];
 }
 
 - (signed char)shouldAntialias

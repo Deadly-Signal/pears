@@ -82,11 +82,14 @@
 - (NSFont *)panelConvertFont:(NSFont *)font;
 - (void)setPanelFont:(NSFont *)font isMultiple:(BOOL)isMultiple;
 @property (nonatomic, readonly) NSFont *panelFont;
+@property (nonatomic, readonly) NSFont *previewFont;
 @property (nonatomic, readonly, getter=isMultiple) BOOL multiple;
 /// Returns the associated font manager's conversion, or the input font if no manager is available.
 @property (nonatomic, getter=isEnabled) BOOL enabled;
 @property (nonatomic) BOOL worksWhenModal;
 @property (nonatomic, retain) NSView *accessoryView;
+- (void)setPanelFont:(NSFont *)font isMultiple:(BOOL)isMultiple;
+- (void)setPreviewFont:(NSFont *)font;
 - (void)setTarget:(id)target;
 - (id)target;
 - (void)setAction:(SEL)action;

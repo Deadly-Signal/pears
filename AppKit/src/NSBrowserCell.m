@@ -140,6 +140,29 @@ static char PearsBrowserHighlightedBranchImageKey;
     [self setHighlighted:YES];
 }
 
+- (void)drawInteriorWithFrame:(NSRect)frame inView:(id)view
+{
+    [super drawInteriorWithFrame:frame inView:view];
+    NSImage *branchImage = [self _currentBranchImageWithView:view];
+    if (self.isLeaf || branchImage == nil)
+        return;
+
+    NSRect branchRect = [self _branchImageRectForBounds:frame inView:view];
+    if (branchRect.size.width <= 0.0 || branchRect.size.height <= 0.0)
+        return;
+    // An unloaded branch remains visibly expandable; a loaded branch uses the
+    // same theme asset but honors the cell's current highlight/state image.
+    [branchImage drawInRect:branchRect
+                   fromRect:(NSRect){ { 0.0, 0.0 }, branchImage.size }
+                  operation:NSCompositeSourceOver
+                   fraction:self.isLoaded ? 1.0 : 0.85];
+}
+
+- (NSRect)titleRectForBounds:(NSRect)bounds
+{
+    return [self _titleReservedRectForBounds:bounds];
+}
+
 - (NSImage *)_currentImageWithView:(id)view
 {
     (void)view;

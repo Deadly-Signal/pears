@@ -3,11 +3,11 @@
 
 #import <AppKit/NSColor.h>
 #import <AppKit/NSEdgeInsets.h>
+#import <CoreGraphics/CGImage.h>
 #import <AppKit/NSGraphics.h>
 #import <Foundation/NSGeometry.h>
 #import <Foundation/NSObject.h>
 #import <Foundation/NSString.h>
-#import <CoreGraphics/CGImage.h>
 
 @class NSURL;
 @class NSDictionary;
@@ -72,6 +72,8 @@
 @property (nonatomic, readonly, copy) NSString *name;
 @property (nonatomic) NSSize size;
 @property (nonatomic, copy) NSColor *backgroundColor;
+@property (nonatomic, copy) NSColor *tintColor;
+@property (nonatomic, copy) NSString *accessibilityDescription;
 @property (nonatomic, readonly, getter=isValid) BOOL valid;
 @property (nonatomic, readonly, copy) NSArray *representations;
 @property (nonatomic) unsigned long long cacheMode;

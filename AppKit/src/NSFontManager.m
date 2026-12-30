@@ -128,9 +128,8 @@ static NSArray *NSFontManagerCopyFontNames(void)
 
 - (NSFont *)convertFont:(NSFont *)font toSize:(double)size
 {
-    if (font == nil || !(size > 0.0)) {
-        return nil;
-    }
+    if (font == nil) return nil;
+    if (!(size > 0.0)) size = 12.0;
     if (![font respondsToSelector:@selector(fontName)]) {
         return nil;
     }
@@ -161,9 +160,7 @@ static NSArray *NSFontManagerCopyFontNames(void)
     }
     id converted = ((id (*)(id, SEL, unsigned long long))objc_msgSend)(
         descriptor, @selector(fontDescriptorWithSymbolicTraits:), currentTraits | trait);
-    if (converted == nil) {
-        return font;
-    }
+    if (converted == nil) return font;
     if (![NSFont instancesRespondToSelector:@selector(fontWithDescriptor:size:)]) {
         return font;
     }
@@ -182,6 +179,11 @@ static NSArray *NSFontManagerCopyFontNames(void)
         descriptor, @selector(fontDescriptorWithSymbolicTraits:), current & ~trait);
     return converted ? ((id (*)(id, SEL, id, double))objc_msgSend)(
         NSFont.class, @selector(fontWithDescriptor:size:), converted, [font pointSize]) ?: font : font;
+}
+
+- (NSFont *)convertFont:(NSFont *)font
+{
+    return font;
 }
 
 - (NSFont *)convertFont:(NSFont *)font toFamily:(NSString *)family
@@ -374,8 +376,9 @@ static NSArray *NSFontManagerCopyFontNames(void)
         if (!familyMatches || ((unsigned long long)candidateTraits & traits) != traits) {
             continue;
         }
-        long long candidateWeight = [self weightOfFont:
-            ((id (*)(id, SEL, id, double))objc_msgSend)(NSFont.class, @selector(fontWithName:size:), candidate, size)];
+        NSFont *candidateFont = ((id (*)(id, SEL, id, double))objc_msgSend)(
+            NSFont.class, @selector(fontWithName:size:), candidate, size);
+        long long candidateWeight = [self weightOfFont:candidateFont];
         long long distance = candidateWeight - weight;
         if (distance < 0) {
             distance = -distance;

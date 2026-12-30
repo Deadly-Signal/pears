@@ -48,6 +48,22 @@ static BOOL NSHelpManagerIsSafeHelpBookComponent(NSString *component)
         ![component isEqualToString:@".."];
 }
 
+static NSURL *NSHelpManagerHelpBookURL(NSDictionary *registration)
+{
+    NSString *bundlePath = [registration objectForKey:@"BundlePath"];
+    NSString *folder = [registration objectForKey:@"CFBundleHelpBookFolder"];
+    if (![bundlePath isKindOfClass:[NSString class]] ||
+        ![folder isKindOfClass:[NSString class]])
+        return nil;
+    NSString *path = [bundlePath stringByAppendingPathComponent:folder];
+    path = [path stringByAppendingPathComponent:
+        [registration objectForKey:@"CFBundleHelpBookName"]];
+    NSString *standardized = [path stringByStandardizingPath];
+    if (![standardized hasPrefix:[bundlePath stringByAppendingString:@"/"]])
+        return nil;
+    return [NSURL fileURLWithPath:standardized];
+}
+
 NSNotificationName const NSContextHelpModeDidActivateNotification =
     @"NSContextHelpModeDidActivateNotification";
 NSNotificationName const NSContextHelpModeDidDeactivateNotification =
@@ -329,7 +345,7 @@ NSNotificationName const NSContextHelpModeDidDeactivateNotification =
         NSString *encoded = [help stringByAddingPercentEncodingWithAllowedCharacters:
             [NSCharacterSet URLQueryAllowedCharacterSet]];
         NSURL *url = encoded == nil ? nil : [NSURL URLWithString:
-            [@"https://help.invalid/?q=" stringByAppendingString:encoded]];
+            [@"x-apple-help://search?query=" stringByAppendingString:encoded]];
         if ([workspace respondsToSelector:openSelector] && url != nil) {
             ((BOOL (*)(id, SEL, id))objc_msgSend)(workspace, openSelector, url);
         }
@@ -337,6 +353,8 @@ NSNotificationName const NSContextHelpModeDidDeactivateNotification =
     }
     NSString *anchor = [self helpAnchorForObject:sender];
     if (anchor != nil) [self openHelpAnchor:anchor inBook:[self helpBookForObject:sender]];
+    else if ([[self class] isContextHelpModeActive])
+        [[self class] setContextHelpModeActive:NO];
 }
 
 - (void)openHelpAnchor:(NSString *)anchor inBook:(NSString *)book
@@ -352,7 +370,43 @@ NSNotificationName const NSContextHelpModeDidDeactivateNotification =
         openAnchor(anchor, book);
         return;
     }
-    // TODO: AppleHelp is unavailable; the local Help viewer service is not implemented.
+    NSBundle *bundle = nil;
+    @synchronized(self) {
+        if (_bundleMapTable != nil) {
+            for (NSBundle *candidate in [[_bundleMapTable keyEnumerator] allObjects]) {
+                NSDictionary *registration = [_bundleMapTable objectForKey:candidate];
+                if ((book == nil && candidate == [NSBundle mainBundle]) ||
+                    [[registration objectForKey:@"CFBundleHelpBookName"]
+                        isEqualToString:book]) {
+                    bundle = candidate;
+                    _helpBundle = candidate;
+                    break;
+                }
+            }
+        }
+    }
+    if (bundle == nil)
+        return;
+    NSDictionary *registration = nil;
+    @synchronized(self) {
+        registration = [_bundleMapTable objectForKey:bundle];
+    }
+    NSURL *helpURL = NSHelpManagerHelpBookURL(registration);
+    if (helpURL == nil)
+        return;
+    NSString *fragment = [anchor stringByAddingPercentEncodingWithAllowedCharacters:
+        [NSCharacterSet URLFragmentAllowedCharacterSet]];
+    NSString *base = [helpURL absoluteString];
+    NSString *resolvedString = [base stringByAppendingString:
+        [@"#" stringByAppendingString:fragment ?: @""]];
+    NSURL *resolvedURL = [NSURL URLWithString:resolvedString];
+    Class workspaceClass = objc_getClass("NSWorkspace");
+    SEL sharedSelector = NSSelectorFromString(@"sharedWorkspace");
+    id workspace = [workspaceClass respondsToSelector:sharedSelector]
+        ? ((id (*)(id, SEL))objc_msgSend)(workspaceClass, sharedSelector) : nil;
+    SEL openSelector = NSSelectorFromString(@"openURL:");
+    if (resolvedURL != nil && [workspace respondsToSelector:openSelector])
+        ((BOOL (*)(id, SEL, id))objc_msgSend)(workspace, openSelector, resolvedURL);
 }
 
 @end

@@ -6,6 +6,7 @@
 @class NSEvent;
 @class NSKeyValueDependencyInfo;
 @class NSPointerArray;
+@class NSUndoManager;
 
 @interface NSResponder : NSObject {
 @private
@@ -23,6 +24,9 @@
 - (BOOL)resignFirstResponder;
 - (BOOL)tryToPerform:(SEL)action with:(id)sender;
 - (id)supplementalTargetForAction:(SEL)action sender:(id)sender;
+- (id)targetForAction:(SEL)action to:(id)target from:(id)sender;
+- (BOOL)performKeyEquivalent:(NSEvent *)event;
+- (NSUndoManager *)undoManager;
 - (void)keyDown:(NSEvent *)event;
 - (void)keyUp:(NSEvent *)event;
 - (void)flagsChanged:(NSEvent *)event;
@@ -37,5 +41,9 @@
 - (void)otherMouseUp:(NSEvent *)event;
 - (void)otherMouseDragged:(NSEvent *)event;
 - (void)scrollWheel:(NSEvent *)event;
+- (void)touchesBeganWithEvent:(NSEvent *)event;
+- (void)touchesMovedWithEvent:(NSEvent *)event;
+- (void)touchesEndedWithEvent:(NSEvent *)event;
+- (void)touchesCancelledWithEvent:(NSEvent *)event;
 - (void)noResponderFor:(SEL)selector;
 @end

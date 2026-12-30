@@ -112,6 +112,7 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
 - (void)setParentWindow:(NSWindow *)window {
     if (_drawerState == NSDrawerClosedState) {
         _drawerParentWindow = window;
+        _drawerNextParentWindow = window;
     } else {
         _drawerNextParentWindow = window;
     }
@@ -127,6 +128,10 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
     NSView *oldView = self.contentView;
     if (oldView == view) {
         return;
+    }
+    if (oldView.window == _drawerWindow) {
+        [_drawerWindow orderOut:nil];
+        _drawerWindow.contentView = nil;
     }
     [oldView removeFromSuperview];
     objc_setAssociatedObject(self, &NSDrawerContentViewKey, view,
@@ -214,6 +219,9 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
     if (!NSDrawerIsValidEdge(edge)) {
         return;
     }
+    if (self.parentWindow == nil || self.contentView == nil) {
+        return;
+    }
     if (_drawerState == NSDrawerOpenState || _drawerState == NSDrawerOpeningState) {
         return;
     }
@@ -222,8 +230,8 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
         ![delegate drawerShouldOpen:self]) {
         return;
     }
-    _drawerNextEdge = edge;
     _drawerEdge = edge;
+    _drawerNextEdge = edge;
     _drawerNextParentWindow = self.parentWindow;
     _drawerNextState = NSDrawerOpeningState;
     _drawerState = NSDrawerOpeningState;
@@ -239,6 +247,42 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
     _drawerNextState = NSDrawerOpenState;
     _drawerPercent = 1.0F;
     NSDrawerApplyContentGeometry(self);
+    NSRect parentFrame = self.parentWindow.frame;
+    NSRect drawerFrame = NSMakeRect(parentFrame.origin.x, parentFrame.origin.y,
+                                    self.contentSize.width, self.contentSize.height);
+    switch (edge) {
+        case NSDrawerMinX:
+            drawerFrame.origin.x = parentFrame.origin.x - drawerFrame.size.width;
+            drawerFrame.origin.y = parentFrame.origin.y +
+                (parentFrame.size.height - drawerFrame.size.height) / 2.0;
+            break;
+        case NSDrawerMaxX:
+            drawerFrame.origin.x = parentFrame.origin.x + parentFrame.size.width;
+            drawerFrame.origin.y = parentFrame.origin.y +
+                (parentFrame.size.height - drawerFrame.size.height) / 2.0;
+            break;
+        case NSDrawerMinY:
+            drawerFrame.origin.x = parentFrame.origin.x +
+                (parentFrame.size.width - drawerFrame.size.width) / 2.0;
+            drawerFrame.origin.y = parentFrame.origin.y - drawerFrame.size.height;
+            break;
+        case NSDrawerMaxY:
+            drawerFrame.origin.x = parentFrame.origin.x +
+                (parentFrame.size.width - drawerFrame.size.width) / 2.0;
+            drawerFrame.origin.y = parentFrame.origin.y + parentFrame.size.height;
+            break;
+    }
+    if (_drawerWindow == nil) {
+        _drawerWindow = [[NSWindow alloc] initWithContentRect:drawerFrame
+                                                   styleMask:0
+                                                     backing:NSBackingStoreBuffered
+                                                       defer:NO];
+    }
+    if (_drawerWindow != nil) {
+        _drawerWindow.contentView = self.contentView;
+        [_drawerWindow setFrame:drawerFrame display:YES];
+        [_drawerWindow makeKeyAndOrderFront:nil];
+    }
     if (delegate != nil && [delegate respondsToSelector:@selector(drawerDidOpen:)]) {
         [delegate drawerDidOpen:self];
     }
@@ -268,6 +312,9 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
     _drawerState = NSDrawerClosedState;
     _drawerNextState = NSDrawerClosedState;
     _drawerPercent = 0.0F;
+    [_drawerWindow orderOut:nil];
+    if (_drawerWindow.contentView == self.contentView)
+        _drawerWindow.contentView = nil;
     _drawerParentWindow = _drawerNextParentWindow;
     if (delegate != nil && [delegate respondsToSelector:@selector(drawerDidClose:)]) {
         [delegate drawerDidClose:self];
@@ -283,6 +330,6 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
     }
 }
 
-// TODO: Private NSDrawerWindow/NSDrawerFrame chrome is unavailable; this implementation
-// maintains drawer state and content geometry without presenting native drawer chrome.
+// TODO: Private NSDrawerWindow/NSDrawerFrame chrome, interactive resizing, and
+// timed slide animation are unavailable; presentation uses a plain NSWindow.
 @end

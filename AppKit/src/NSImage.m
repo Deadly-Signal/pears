@@ -51,6 +51,16 @@ static NSImage *PearsImageNamedInBundle(Class imageClass, NSString *name,
     static NSString * const extensions[] = {
         @"png", @"pdf", @"tiff", @"tif", @"jpg", @"jpeg", @"gif", @"icns"
     };
+    // NSBundle's resource lookup also consults asset catalogs on platforms
+    // that provide a catalog-backed image resolver. Keep file lookup as the
+    // portable fallback when the catalog lookup is unavailable.
+    SEL catalogSelector = NSSelectorFromString(@"_catalogImageWithName:bundle:");
+    if ([imageClass respondsToSelector:catalogSelector]) {
+        NSImage *catalogImage = ((id (*)(id, SEL, id, id))objc_msgSend)(
+            imageClass, catalogSelector, name, bundle);
+        if (catalogImage != nil)
+            return catalogImage;
+    }
     NSString *path = [bundle pathForResource:name ofType:@""];
     if (path != nil) {
         NSImage *image = [[imageClass alloc] initWithContentsOfFile:path];
@@ -697,6 +707,25 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
 - (void)setBackgroundColor:(NSColor *)color
 {
     _backgroundColor = [color copy];
+    _flags.dirtied = 1;
+}
+
+- (NSColor *)tintColor { return _tintColor; }
+
+- (void)setTintColor:(NSColor *)color
+{
+    _tintColor = [color copy];
+    _flags.dirtied = 1;
+}
+
+- (NSString *)accessibilityDescription
+{
+    return _accessibilityDescriptionBacking;
+}
+
+- (void)setAccessibilityDescription:(NSString *)description
+{
+    _accessibilityDescriptionBacking = [description copy];
 }
 
 - (BOOL)isValid
@@ -848,6 +877,7 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
 - (void)setTemplate:(BOOL)isTemplate
 {
     _flags.isTemplate = isTemplate ? 1U : 0U;
+    _flags.dirtied = 1;
 }
 
 - (long long)resizingMode
@@ -901,6 +931,27 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
             CGImageRef crop = CGImageCreateWithImageInRect(
                 representation->image, pixelCrop);
             if (crop != NULL) {
+                // Template images use the active tint as a source-in mask.
+                // This keeps alpha edges and the caller's compositing mode.
+                if (_flags.isTemplate && _tintColor != nil) {
+                    CGContextSaveGState(context);
+                    CGContextClipToMask(context,
+                        CGRectMake(croppedDestination.origin.x,
+                                   croppedDestination.origin.y,
+                                   croppedDestination.size.width,
+                                   croppedDestination.size.height), crop);
+                    CGContextSetBlendMode(context, kCGBlendModeNormal);
+                    [_tintColor setFill];
+                    CGContextFillRect(context,
+                        CGRectMake(croppedDestination.origin.x,
+                                   croppedDestination.origin.y,
+                                   croppedDestination.size.width,
+                                   croppedDestination.size.height));
+                    CGContextRestoreGState(context);
+                    CGImageRelease(crop);
+                    CGContextRestoreGState(context);
+                    return;
+                }
                 CGContextDrawImage(context,
                     CGRectMake(croppedDestination.origin.x,
                                croppedDestination.origin.y,

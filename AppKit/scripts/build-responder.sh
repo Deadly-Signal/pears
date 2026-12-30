@@ -608,6 +608,21 @@ for fixture in \
     "$objdump" --macho --dylibs-used "$out/pears-$fixture" |
         grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
 done
+# Third batch fixtures: collection/paging, responders, events/graphics, images,
+# fonts, controls, status bar, drag/pasteboard, browser, tabs, drawer/popover,
+# sound/help, alert, and Bezier paths.
+for fixture in \
+    nsalert_batch2 nsbezierpath_batch nsbrowser_batch \
+    nscollectionview_batch nsdrag_pasteboard_batch nsdrawer_popover_batch \
+    nsevent_graphics_batch nsfont_batch nsimage_batch \
+    nssearch_segmented_batch nsslider_stepper_batch nssound_help_batch \
+    nsstatus_batch nstab_batch nsviewcontroller_batch; do
+    "$cc" "${compile[@]}" -c "$root/tests/$fixture.m" -o "$out/$fixture.o"
+    "$ld" "${link[@]}" "$out/$fixture.o" "$binary" \
+        "$stage/usr/lib/libCoreGraphics.dylib" -o "$out/pears-$fixture"
+    "$objdump" --macho --dylibs-used "$out/pears-$fixture" |
+        grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
+done
 printf 'Standalone responder fixture: %s/pears-responder\n' "$out"
 printf 'UIFoundation reexport fixture: %s/pears-uifoundation-font-lookup\n' "$out"
 printf 'Accessibility role ABI fixture: %s/pears-accessibility-roles\n' "$out"

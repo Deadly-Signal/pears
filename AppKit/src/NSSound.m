@@ -3,15 +3,34 @@
 #import <Foundation/NSFileManager.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSCoder.h>
+#import <Foundation/NSArray.h>
+#import <Foundation/NSBundle.h>
+#import <Foundation/NSPathUtilities.h>
 #import <objc/runtime.h>
 #include <math.h>
 #include <string.h>
+#include <dlfcn.h>
 
 static char PearsSoundClockKey;
 static char PearsSoundPausedKey;
 static char PearsSoundDurationKey;
 static char PearsSoundRegistryKey;
 static char PearsSoundStateKey;
+typedef signed char (*PearsSoundPlayFunction)(id, SEL);
+
+static PearsSoundPlayFunction PearsSoundBackendPlay(void)
+{
+    static PearsSoundPlayFunction function;
+    static BOOL lookedUp;
+    @synchronized([NSSound class]) {
+        if (!lookedUp) {
+            lookedUp = YES;
+            function = (PearsSoundPlayFunction)dlsym(RTLD_DEFAULT,
+                                                       "PearsSoundBackendPlay");
+        }
+    }
+    return function;
+}
 
 static NSMutableDictionary *PearsSoundRegistry(void)
 {
@@ -45,6 +64,13 @@ static BOOL PearsSoundValidData(NSData *data)
     if (data.length >= 2 && bytes[0] == 0xff && (bytes[1] & 0xe0) == 0xe0)
         return YES;
     return NO;
+}
+
+static NSData *PearsSoundDataAtURL(NSURL *url)
+{
+    if (url == nil || !url.isFileURL)
+        return nil;
+    return [NSData dataWithContentsOfURL:url];
 }
 
 static double PearsSoundClock(NSSound *sound)
@@ -82,10 +108,42 @@ static void PearsSoundSetPaused(NSSound *sound, BOOL paused)
         NSSound *registered = PearsSoundRegistry()[name];
         if (registered != nil)
             return registered;
-        NSSound *sound = [[self alloc] init];
+        NSSound *sound = nil;
+        NSArray *directories = @[
+            [@"/System/Library/Sounds" stringByStandardizingPath],
+            [[NSBundle mainBundle].resourcePath
+                stringByAppendingPathComponent:@"Sounds"]
+        ];
+        NSString *leaf = name.lastPathComponent;
+        if ([leaf isEqualToString:@"."] || [leaf isEqualToString:@".."] ||
+            [name rangeOfString:@"/"].location != NSNotFound ||
+            [name rangeOfString:@"\\"].location != NSNotFound)
+            return nil;
+        NSArray *extensions = [name.pathExtension length] == 0
+            ? @[@"aiff", @"aif", @"wav", @"caf", @"mp3", @"m4a"]
+            : @[@""];
+        for (NSString *directory in directories) {
+            if (directory.length == 0)
+                continue;
+            for (NSString *extension in extensions) {
+                NSString *fileName = extension.length == 0
+                    ? name : [name stringByAppendingPathExtension:extension];
+                NSURL *url = [NSURL fileURLWithPath:
+                    [directory stringByAppendingPathComponent:fileName]];
+                NSData *data = PearsSoundDataAtURL(url);
+                if (PearsSoundValidData(data)) {
+                    sound = [[self alloc] initWithData:data];
+                    sound->_url = url;
+                    break;
+                }
+            }
+            if (sound != nil)
+                break;
+        }
+        if (sound == nil)
+            sound = [[self alloc] init];
         sound->_name = [name copy];
         sound->_flags.skipRegisterSoundName = 1;
-        // TODO: Resolve names from the system sound catalog.
         PearsSoundRegistry()[name] = sound;
         objc_setAssociatedObject(sound, &PearsSoundRegistryKey, @YES,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -114,16 +172,15 @@ static void PearsSoundSetPaused(NSSound *sound, BOOL paused)
 
 - (instancetype)initWithContentsOfURL:(NSURL *)url byReference:(BOOL)byReference
 {
-    (void)byReference;
-    if (url == nil || !url.isFileURL)
-        return nil;
-    NSData *data = [NSData dataWithContentsOfURL:url];
+    NSData *data = PearsSoundDataAtURL(url);
     if (!PearsSoundValidData(data))
         return nil;
-    self = [self initWithData:data];
+    self = byReference ? [self init] : [self initWithData:data];
     if (self != nil) {
         _url = [url copy];
         _name = [url.lastPathComponent copy];
+        if (byReference)
+            _data = nil;
     }
     return self;
 }
@@ -190,6 +247,9 @@ static void PearsSoundSetPaused(NSSound *sound, BOOL paused)
         return 0;
     if (_data == nil && _url == nil && _name == nil)
         return 0;
+    PearsSoundPlayFunction backendPlay = PearsSoundBackendPlay();
+    if (backendPlay != NULL && backendPlay(self, @selector(play)) == 0)
+        return 0;
     _flags.isPlaying = 1;
     PearsSoundSetPaused(self, NO);
     objc_setAssociatedObject(self, &PearsSoundStateKey, @"playing",
@@ -231,6 +291,25 @@ static void PearsSoundSetPaused(NSSound *sound, BOOL paused)
     if (delegate != nil && [delegate respondsToSelector:selector])
         [delegate sound:self didFinishPlaying:NO];
     return 1;
+}
+
+- (void)soundEngineDidFinishPlaying:(id)engine
+{
+    (void)engine;
+    if (!_flags.isPlaying)
+        return;
+    if (_flags.shouldLoop) {
+        PearsSoundSetClock(self, 0.0);
+        return;
+    }
+    _flags.isPlaying = 0;
+    PearsSoundSetPaused(self, NO);
+    objc_setAssociatedObject(self, &PearsSoundStateKey, @"finished",
+                             OBJC_ASSOCIATION_COPY_NONATOMIC);
+    id<NSSoundDelegate> delegate = _delegate;
+    SEL selector = @selector(sound:didFinishPlaying:);
+    if (delegate != nil && [delegate respondsToSelector:selector])
+        [delegate sound:self didFinishPlaying:YES];
 }
 
 - (void)encodeWithCoder:(NSCoder *)coder

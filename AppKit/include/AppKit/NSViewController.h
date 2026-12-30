@@ -52,11 +52,18 @@
 - (void)loadViewIfNeeded;
 - (void)viewDidLoad;
 - (void)beginAppearanceTransition:(BOOL)isAppearing;
+- (void)endAppearanceTransition;
+- (void)viewWillAppear;
+- (void)viewDidAppear;
+- (void)viewWillDisappear;
+- (void)viewDidDisappear;
 - (void)preferredContentSizeDidChangeForViewController:(NSViewController *)controller;
 - (void)childViewControllerDidChangePreferredContentSize:(NSViewController *)childController;
 - (void)presentedViewControllerDidChangePreferredContentSize:(NSViewController *)controller;
 - (void)presentViewController:(NSViewController *)controller animator:(id)animator;
 - (void)dismissViewController:(NSViewController *)controller;
+- (void)dismissController:(NSViewController *)controller;
+- (void)_removePresentedViewController:(NSViewController *)controller;
 - (NSArray<NSViewController *> *)presentedViewControllers;
 - (NSViewController *)presentingViewController;
 @end

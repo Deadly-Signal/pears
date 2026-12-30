@@ -26,6 +26,7 @@ static NSMapTable *PearsStatusItemTargets;
 
 @interface NSStatusBar (PearsStatusItemChange)
 - (void)pearsStatusItemDidChange:(NSStatusItem *)item;
+- (void)pearsAttachStatusItemView:(NSView *)view;
 @end
 
 @interface NSStatusBarButton (PearsStatusItemBinding)
@@ -100,6 +101,8 @@ static NSMapTable *PearsStatusItemTargetMap(void)
         [oldView removeFromSuperview];
     _fView = view;
     _flags.customView = view != nil;
+    if (view != nil && _fStatusBar != nil)
+        [_fStatusBar pearsAttachStatusItemView:view];
     [_fStatusBar pearsStatusItemDidChange:self];
     if (view != nil)
         view.hidden = !_flags.visible;
