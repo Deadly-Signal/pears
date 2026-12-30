@@ -28,6 +28,15 @@ int main(void)
         return 1;
     }
     if (![cell.attributedStringValue.string isEqualToString:@"42"]) return 1;
+    NSMutableString *mutableValue = [NSMutableString stringWithString:@"before"];
+    cell.objectValue = mutableValue;
+    (void)cell.attributedStringValue;
+    [mutableValue setString:@"after"];
+    cell.objectValue = mutableValue;
+    if (![cell.stringValue isEqualToString:@"after"] ||
+        ![cell.attributedStringValue.string isEqualToString:@"after"]) {
+        return 1;
+    }
     cell.title = @"Updated";
     if (![cell.objectValue isEqual:@"Updated"] ||
         ![cell.stringValue isEqualToString:@"Updated"]) {

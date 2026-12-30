@@ -168,7 +168,36 @@ static char PearsBrowserHighlightedBranchImageKey;
                               : [[self class] branchImage];
 }
 
-// TODO: Implement Tahoe's browser-specific drawing, hit-testing, and geometry
-// after the NSBrowser view surface is available.
+- (struct CGRect)imageRectForBounds:(struct CGRect)bounds
+{
+    NSImage *image = [self _currentImageWithView:nil];
+    if (image == nil || bounds.size.width <= 0.0 || bounds.size.height <= 0.0) {
+        return (struct CGRect){ { bounds.origin.x, bounds.origin.y }, { 0.0, 0.0 } };
+    }
+
+    struct CGSize imageSize = image.size;
+    if (imageSize.width <= 0.0 || imageSize.height <= 0.0) {
+        return (struct CGRect){ { bounds.origin.x, bounds.origin.y }, { 0.0, 0.0 } };
+    }
+
+    // Tahoe's imageRectForBounds: delegates to the shared cell image-rect
+    // helper with proportional-down scaling and centered placement.
+    double scaleX = bounds.size.width / imageSize.width;
+    double scaleY = bounds.size.height / imageSize.height;
+    double scale = scaleX < scaleY ? scaleX : scaleY;
+    if (scale > 1.0) {
+        scale = 1.0;
+    }
+
+    double width = imageSize.width * scale;
+    double height = imageSize.height * scale;
+    return (struct CGRect){
+        { bounds.origin.x + (bounds.size.width - width) / 2.0,
+          bounds.origin.y + (bounds.size.height - height) / 2.0 },
+        { width, height }
+    };
+}
+
+// TODO: Implement the remaining Tahoe browser drawing and hit-testing paths.
 
 @end

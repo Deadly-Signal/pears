@@ -2339,3 +2339,34 @@ dynamic appearance-aware NSColor system colors, NSImageView paste import
 (pending a TIFF decoder), NSMenu keyboard-layout keyCode translation, and the
 broader NSMatrix/NSDrawer/NSMenuView behavior surfaces beyond their initial
 slices.
+
+### Twelve-slice snapshot batch (2026-12-31)
+
+The latest exact artifact is
+`AppKit/build/abi-pass-snapshot-batch/AppKit.framework/Versions/C/AppKit`,
+SHA-256
+`2d6419099e96e11d48ced3cf4174225d62548c577434f9c8fbcadf47d2ccfc1f`.
+The PureDarwin 26.5 cross-build completed for the framework and all fixtures
+with the cached UIFoundation version warnings only, all 13 host-window checks
+passed, and `AppKit/build-smoke.sh` passed.
+
+Against this exact target, the raw comparison reports 378/378 encodings and
+31/31 memory layouts (26 exact ivar types) in
+`temp/abi-pass-snapshot-raw/comparison.json`. Desktop import classification in
+`temp/abi-pass-snapshot-desktop.tsv` reports Finder 72 direct and 7 reexported
+names with 0 absent, and Dock 0 overlaps. Static evidence only; no VM was
+booted and fixtures were not guest-run.
+
+This pass completed the trailing-gaps sweep across twelve classes: NSBrowser
+preparedCellAtRow:inColumn: with browser:willDisplayCell:atRow:column:
+invocation; NSPopover positioningRectIsBounds flag synchronization;
+NSHelpManager traversal-safe Help Book path validation; NSCell
+same-object set reassignment with cache invalidation; NSPageController
+bounded per-identifier controller reuse caches; NSTabView
+usesSegmentedControl and takeSelectedTabViewItemFromSender:; NSMenu
+CoreText glyph-advance title measurement replacing the character-count
+estimate; NSGlassEffectView corner-radius clamping with half-edge uniform
+limits; NSStackView RTL-aware leading/trailing alignment; NSView
+wantsLayer/layer accessors on Tahoe's atomic flags; NSBrowserCell
+imageRectForBounds: proportional downscaling and centering; and NSWorkspace
+selectFile:inFileViewerRootedAtPath: with Finder-replacement delegation.

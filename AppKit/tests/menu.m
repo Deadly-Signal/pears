@@ -247,6 +247,22 @@ int main(void)
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@"File"];
     if (menu.size.width < 144.0 || menu.size.height != 16.0)
         return 87;
+    NSMenu *measuredMenu = [[NSMenu alloc] initWithTitle:@"Measured width"];
+    [measuredMenu addItemWithTitle:@"iiiiiiiiiiiiiiiiiiii"
+        action:NULL keyEquivalent:@""];
+    CGFloat narrowGlyphWidth = measuredMenu.size.width;
+    [measuredMenu removeAllItems];
+    [measuredMenu addItemWithTitle:@"WWWWWWWWWWWWWWWWWWWW"
+        action:NULL keyEquivalent:@""];
+    CGFloat wideGlyphWidth = measuredMenu.size.width;
+    if (wideGlyphWidth <= narrowGlyphWidth || wideGlyphWidth > 420.0)
+        return 103;
+    [measuredMenu removeAllItems];
+    [measuredMenu addItemWithTitle:
+        @"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"
+        action:NULL keyEquivalent:@""];
+    if (measuredMenu.size.width != 420.0)
+        return 104;
     MenuActionTarget *target = [[MenuActionTarget alloc] init];
     MenuDelegateFixture *delegate = [[MenuDelegateFixture alloc] init];
     delegate->cancelAtIndex = -1;

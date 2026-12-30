@@ -87,8 +87,14 @@ enum {
 - (NSRect)positioningRect { return _positioningRect; }
 - (void)setPositioningRect:(NSRect)value
 {
+    NSView *view = _positioningView;
+    BOOL tracksViewBounds = view != nil && NSEqualRects(value, view.bounds);
     _positioningRect = value;
-    _flags &= ~NSPopoverPositioningRectIsBoundsFlag;
+    if (tracksViewBounds)
+        _flags |= NSPopoverPositioningRectIsBoundsFlag;
+    else
+        _flags &= ~NSPopoverPositioningRectIsBoundsFlag;
+    // TODO: Reposition an already-visible popover after its anchor rectangle changes.
 }
 - (NSPopoverAnchorEdge)anchorEdge { return _preferredEdge; }
 - (void)setAnchorEdge:(NSPopoverAnchorEdge)value { _preferredEdge = value; }

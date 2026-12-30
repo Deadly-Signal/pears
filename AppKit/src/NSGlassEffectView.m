@@ -6,9 +6,11 @@
 #import <AppKit/NSGraphicsContext.h>
 #import <Foundation/NSGeometry.h>
 #import <CoreGraphics/CGPath.h>
+#import <math.h>
 
 @interface NSGlassEffectView ()
 - (void)_sizeContentViewToBounds;
+- (double)_resolvedCornerRadius;
 @end
 
 @implementation NSGlassEffectView
@@ -43,29 +45,31 @@
 - (id)_cornerConfiguration
 {
     _NSCornerRadius *radius =
-        [_NSCornerRadius fixedRadius:self.cornerRadius];
+        [_NSCornerRadius fixedRadius:[self _resolvedCornerRadius]];
     return [NSViewCornerConfiguration configurationWithRadius:radius];
 }
 
 - (void)setCornerRadius:(double)radius
 {
-    if (!(radius > 0.0))
+    if (!isfinite(radius) || radius < 0.0)
         radius = 0.0;
     if (_actualCornerRadius == radius)
         return;
     _actualCornerRadius = radius;
     // TODO: Propagate the resolved corner radius to the effects layer and
-    // intersect with any enclosing container's concentric radii.
+    // intersect with container-specific concentric radii.
     [self setNeedsDisplay:YES];
 }
 
 - (NSColor *)tintColor { return _tintColor; }
 - (void)setTintColor:(NSColor *)color
 {
-    if (_tintColor == color)
+    // NSColor instances can be equivalent without being pointer-identical.
+    if (_tintColor == color || [_tintColor isEqual:color])
         return;
     _tintColor = color;
-    // TODO: Rebuild the material's tint layer from the color's CGColor.
+    // TODO: Rebuild the material tint layer from a resolved CGColor. This
+    // implementation has no CoreUI material surface to receive that value.
     [self setNeedsDisplay:YES];
 }
 
@@ -74,12 +78,14 @@
 {
     if (_contentView == view)
         return;
+    // NSView's addSubview contract reparents explicitly assigned content.
     [_contentView removeFromSuperview];
     _contentView = view;
     if (view != nil) {
         // The content view always fills the glass surface.
-        view.frame = NSMakeRect(0, 0, self.bounds.size.width,
-                                self.bounds.size.height);
+        NSRect bounds = self.bounds;
+        view.frame = NSMakeRect(bounds.origin.x, bounds.origin.y,
+                                bounds.size.width, bounds.size.height);
         if (view.superview != self)
             [self addSubview:view];
         // TODO: Install the Tahoe content-view constraints instead of frame
@@ -260,22 +266,32 @@
     }
 }
 
+- (double)_resolvedCornerRadius
+{
+    NSRect bounds = self.bounds;
+    double maximum = fmin(fabs(bounds.size.width), fabs(bounds.size.height)) / 2.0;
+    return fmin(_actualCornerRadius, maximum);
+}
+
 - (void)setFrameSize:(NSSize)size
 {
     [super setFrameSize:size];
     [self _sizeContentViewToBounds];
+    [self setNeedsDisplay:YES];
 }
 
 - (void)setBounds:(NSRect)bounds
 {
     [super setBounds:bounds];
     [self _sizeContentViewToBounds];
+    [self setNeedsDisplay:YES];
 }
 
 - (void)setBoundsSize:(NSSize)size
 {
     [super setBoundsSize:size];
     [self _sizeContentViewToBounds];
+    [self setNeedsDisplay:YES];
 }
 
 - (void)renewGState
@@ -332,8 +348,8 @@
 - (void)_viewDidChangeEffectiveCornerRadii
 {
     [super _viewDidChangeEffectiveCornerRadii];
-    // TODO: Intersect effective per-corner radii once NSView exposes them to
-    // the local renderer.
+    // TODO: Intersect each resolved corner with the container's effective
+    // per-corner radii once NSView exposes those values to this renderer.
     [self setNeedsDisplay:YES];
 }
 

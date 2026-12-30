@@ -30,4 +30,5 @@
 - (signed char)isLeaf;
 - (void)setLeaf:(signed char)leaf;
 - (void)setLoaded:(signed char)loaded;
+- (struct CGRect)imageRectForBounds:(struct CGRect)bounds;
 @end

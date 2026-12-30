@@ -1471,3 +1471,11 @@
 - [x] Add NSBrowserCell branch images and NSGlassEffectView content sync
 - [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the glass batch
 - [x] Update AppKit source LOC to 46,406
+- [x] Add NSBrowser preparedCell and NSPopover positioning flags
+- [x] Add NSHelpManager path validation and NSCell object-value reassignment
+- [x] Add NSPageController controller cache and NSTabView segmented control
+- [x] Add NSMenu CoreText title measurement and NSGlassEffectView radius clamps
+- [x] Add NSStackView RTL alignment and NSView wantsLayer accessors
+- [x] Add NSBrowserCell imageRect geometry and NSWorkspace selectFile
+- [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the snapshot batch
+- [x] Update AppKit source LOC to 46,708

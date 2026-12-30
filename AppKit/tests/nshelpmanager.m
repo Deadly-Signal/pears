@@ -4,6 +4,29 @@
 #import <Foundation/NSString.h>
 #import <Foundation/NSBundle.h>
 #import <Foundation/NSNotification.h>
+#import <Foundation/NSDictionary.h>
+#import <Foundation/NSURL.h>
+
+@interface NSHelpManagerTestBundle : NSBundle {
+    NSDictionary *_testInfo;
+    NSURL *_testURL;
+}
+- (instancetype)initWithInfo:(NSDictionary *)info URL:(NSURL *)url;
+@end
+
+@implementation NSHelpManagerTestBundle
+- (instancetype)initWithInfo:(NSDictionary *)info URL:(NSURL *)url
+{
+    self = [super init];
+    if (self != nil) {
+        _testInfo = [info copy];
+        _testURL = [url copy];
+    }
+    return self;
+}
+- (NSDictionary *)infoDictionary { return _testInfo; }
+- (NSURL *)bundleURL { return _testURL; }
+@end
 
 @interface NSHelpModeObserver : NSObject {
 @public
@@ -54,6 +77,24 @@ int main(void)
     [manager removeContextHelpForObject:nil];
     if ([manager registerBooksInBundle:nil])
         return 6;
+    NSURL *bundleURL = [NSURL fileURLWithPath:@"/Applications/Example.app"];
+    NSHelpManagerTestBundle *validBundle = [[NSHelpManagerTestBundle alloc]
+        initWithInfo:@{@"CFBundleHelpBookName": @"ExampleHelp",
+                       @"CFBundleHelpBookFolder": @"Resources/Help"}
+        URL:bundleURL];
+    if (![manager registerBooksInBundle:validBundle])
+        return 10;
+    NSHelpManagerTestBundle *traversalBundle = [[NSHelpManagerTestBundle alloc]
+        initWithInfo:@{@"CFBundleHelpBookName": @"ExampleHelp",
+                       @"CFBundleHelpBookFolder": @"Resources/../Secrets"}
+        URL:bundleURL];
+    if ([manager registerBooksInBundle:traversalBundle])
+        return 11;
+    NSHelpManagerTestBundle *invalidNameBundle = [[NSHelpManagerTestBundle alloc]
+        initWithInfo:@{@"CFBundleHelpBookName": @"../Outside"}
+        URL:bundleURL];
+    if ([manager registerBooksInBundle:invalidNameBundle])
+        return 12;
 
     NSHelpModeObserver *observer = [[NSHelpModeObserver alloc] init];
     NSNotificationCenter *center = [NSNotificationCenter defaultCenter];

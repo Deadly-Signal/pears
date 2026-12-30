@@ -7,7 +7,9 @@
 #import <Foundation/NSURL.h>
 #import <CoreServices/LaunchServices.h>
 #import <CoreFoundation/CoreFoundation.h>
+#import <objc/message.h>
 #import <dlfcn.h>
+#import <string.h>
 
 typedef CFArrayRef (*PearsCopyApplicationURLsForContentTypeFn)(
     CFStringRef contentType, LSRolesMask roles, CFErrorRef *error);
@@ -16,6 +18,7 @@ typedef void (^PearsLSOpenURLCompletionBlock)(CFTypeRef application,
     CFErrorRef error);
 typedef void (*PearsLSOpenURLWithCompletionHandlerFn)(CFURLRef url,
     CFDictionaryRef options, PearsLSOpenURLCompletionBlock handler);
+typedef NSURL *(*PearsGetURLToFinderReplacementFn)(void);
 
 static NSWorkspace *NSSharedWorkspace;
 
@@ -299,6 +302,64 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
 {
     (void)urls;
     // TODO: Delegate selection to Finder once workspace service transport exists.
+}
+
+- (BOOL)selectFile:(NSString *)file inFileViewerRootedAtPath:(NSString *)path
+{
+    if (file != nil && (![file isKindOfClass:[NSString class]] ||
+        file.length == 0 || ![file hasPrefix:@"/"]))
+        return NO;
+    if (path != nil && (![path isKindOfClass:[NSString class]] ||
+        ![path hasPrefix:@"/"]))
+        return NO;
+
+    NSURL *fileURL = nil;
+    if (file != nil) {
+        const char *fileSystemPath = file.fileSystemRepresentation;
+        if (fileSystemPath == NULL)
+            return NO;
+        CFURLRef createdURL = CFURLCreateFromFileSystemRepresentation(
+            kCFAllocatorDefault, (const UInt8 *)fileSystemPath,
+            (CFIndex)strlen(fileSystemPath), true);
+        if (createdURL == NULL)
+            return NO;
+        fileURL = CFBridgingRelease(createdURL);
+    }
+
+    NSURL *rootURL = nil;
+    if (path != nil) {
+        const char *fileSystemPath = path.fileSystemRepresentation;
+        if (fileSystemPath == NULL)
+            return NO;
+        CFURLRef createdURL = CFURLCreateFromFileSystemRepresentation(
+            kCFAllocatorDefault, (const UInt8 *)fileSystemPath,
+            (CFIndex)strlen(fileSystemPath), true);
+        if (createdURL == NULL)
+            return NO;
+        rootURL = CFBridgingRelease(createdURL);
+    }
+
+    PearsGetURLToFinderReplacementFn getFinderReplacement =
+        (PearsGetURLToFinderReplacementFn)dlsym(RTLD_DEFAULT,
+            "_getURLToFinderReplacement");
+    NSURL *finderURL = getFinderReplacement != NULL ?
+        getFinderReplacement() : nil;
+    SEL openSelector = sel_registerName(
+        "_openURLs:withApplicationAtURL:options:configuration:errorHandler:");
+    if (finderURL == nil || ![self respondsToSelector:openSelector])
+        return NO;
+
+    NSArray<NSURL *> *selection = fileURL != nil ? @[fileURL] : @[];
+    // Tahoe's selection path requests Finder activation; the root URL is
+    // validated and retained for parity, while the private open helper accepts
+    // the selection URL array rather than a separate root argument.
+    // TODO: Convey rootURL using the workspace-service launch options once
+    // that configuration contract is implemented.
+    (void)rootURL;
+    typedef id (*PearsOpenURLsFn)(id, SEL, NSArray<NSURL *> *, NSURL *,
+        unsigned long long, id, id);
+    PearsOpenURLsFn invoke = (PearsOpenURLsFn)objc_msgSend;
+    return invoke(self, openSelector, selection, finderURL, 0, nil, nil) != nil;
 }
 
 - (void)noteFileSystemChanged

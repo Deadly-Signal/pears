@@ -105,7 +105,15 @@ int main(void)
     popover.positioningView = secondAnchor;
     if (popover.positioningView != secondAnchor) return 1;
     popover.positioningView = anchor;
+    popover.positioningRect = anchor.bounds;
     [popover showRelativeToRect:rect ofView:anchor preferredEdge:2];
+    popover.positioningRect = anchor.bounds;
+    if (popover.positioningRect.origin.x != anchor.bounds.origin.x ||
+        popover.positioningRect.origin.y != anchor.bounds.origin.y ||
+        popover.positioningRect.size.width != anchor.bounds.size.width ||
+        popover.positioningRect.size.height != anchor.bounds.size.height)
+        return 1;
+    popover.positioningRect = rect;
     NSRect actual = popover.positioningRect;
     NSSize size = popover.contentSize;
     BOOL ok = popover.positioningView == anchor &&

@@ -17,6 +17,10 @@ static char PearsStackChangingAttachmentKey;
 static char PearsStackCustomSpacingMapKey;
 static char PearsStackVisibilityPriorityMapKey;
 
+@interface NSView (PearsStackLayoutDirection)
+- (long long)userInterfaceLayoutDirection;
+@end
+
 static double PearsStackFiniteNonnegative(double value)
 {
     return isfinite(value) && value > 0.0 ? value : 0.0;
@@ -65,6 +69,14 @@ static NSMapTable *PearsStackVisibilityPriorityMap(NSStackView *stack,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     return map;
+}
+
+static BOOL PearsStackIsRightToLeft(NSView *view)
+{
+    SEL selector = @selector(userInterfaceLayoutDirection);
+    if (![view respondsToSelector:selector])
+        return NO;
+    return [view userInterfaceLayoutDirection] == 1;
 }
 
 @interface NSStackView ()
@@ -596,6 +608,8 @@ static NSMapTable *PearsStackVisibilityPriorityMap(NSStackView *stack,
         fmax(0.0, bounds.size.width - left - right);
     double crossOrigin = self.orientation == NSUserInterfaceLayoutOrientationHorizontal ?
         bounds.origin.y + (self.isFlipped ? top : bottom) : bounds.origin.x + left;
+    BOOL rightToLeft = self.orientation == NSUserInterfaceLayoutOrientationVertical &&
+        PearsStackIsRightToLeft(self);
 
     double *lengths = calloc(count, sizeof(*lengths));
     double *crossLengths = calloc(count, sizeof(*crossLengths));
@@ -696,6 +710,14 @@ static NSMapTable *PearsStackVisibilityPriorityMap(NSStackView *stack,
                 crossOriginForView = self.isFlipped ?
                     crossOrigin + crossLength - crossSize : crossOrigin;
                 break;
+            case NSLayoutAttributeLeading:
+                crossOriginForView = rightToLeft ?
+                    crossOrigin + crossLength - crossSize : crossOrigin;
+                break;
+            case NSLayoutAttributeTrailing:
+                crossOriginForView = rightToLeft ? crossOrigin :
+                    crossOrigin + crossLength - crossSize;
+                break;
             case NSLayoutAttributeCenterY:
             case NSLayoutAttributeFirstBaseline:
             case NSLayoutAttributeLastBaseline:
@@ -721,10 +743,12 @@ static NSMapTable *PearsStackVisibilityPriorityMap(NSStackView *stack,
         double crossOriginForView = crossOrigin;
         switch (self.alignment) {
         case NSLayoutAttributeLeading:
-            crossOriginForView = crossOrigin;
+            crossOriginForView = rightToLeft ?
+                crossOrigin + crossLength - crossSize : crossOrigin;
             break;
         case NSLayoutAttributeTrailing:
-            crossOriginForView = crossOrigin + crossLength - crossSize;
+            crossOriginForView = rightToLeft ? crossOrigin :
+                crossOrigin + crossLength - crossSize;
             break;
         case NSLayoutAttributeCenterX:
         default:
@@ -759,6 +783,6 @@ static NSMapTable *PearsStackVisibilityPriorityMap(NSStackView *stack,
     [self setNeedsDisplay:YES];
 }
 
-// TODO: Auto Layout constraints, baseline guide metrics, direction-aware
-// leading/trailing alignment, and Tahoe gravity-area priorities remain open.
+// TODO: Auto Layout constraints, baseline guide metrics, and Tahoe
+// gravity-area priorities remain open.
 @end

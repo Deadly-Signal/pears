@@ -92,6 +92,14 @@ int main(void)
     if (tabs.controlSize != 2 || tabs.controlTint != 4)
         return 10;
     [tabs setNeedsDisplay:NO];
+    tabs.needsLayout = NO;
+    tabs.usesSegmentedControl = 1;
+    if (!tabs.usesSegmentedControl || !tabs.needsDisplay || !tabs.needsLayout)
+        return 19;
+    tabs.usesSegmentedControl = 0;
+    if (tabs.usesSegmentedControl)
+        return 20;
+    [tabs setNeedsDisplay:NO];
     tabs.tabPosition = 0x25;
     if (tabs.tabPosition != 5 || !tabs.needsDisplay || !tabs.needsLayout)
         return 12;

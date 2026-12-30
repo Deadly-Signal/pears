@@ -81,6 +81,32 @@ int main(void)
     if (view.needsDisplay || !view.needsLayout)
         return 1;
     [view setNeedsLayout:NO];
+    if (view.wantsLayer || view.layer != nil)
+        return 1;
+    [view setWantsLayer:YES];
+    if (!view.wantsLayer || !view.needsDisplay)
+        return 1;
+    [view setNeedsDisplay:NO];
+    [view setWantsLayer:YES];
+    if (view.needsDisplay)
+        return 1;
+    [view setWantsLayer:NO];
+    if (view.wantsLayer || !view.needsDisplay)
+        return 1;
+    [view setNeedsDisplay:NO];
+    CALayer *backingLayer = (CALayer *)[[DisplayProbeView alloc]
+        initWithFrame:NSMakeRect(0, 0, 1, 1)];
+    [view setLayer:backingLayer];
+    if (view.layer != backingLayer || !view.needsDisplay)
+        return 1;
+    [view setNeedsDisplay:NO];
+    [view setLayer:backingLayer];
+    if (view.needsDisplay)
+        return 1;
+    [view setLayer:nil];
+    if (view.layer != nil || !view.needsDisplay)
+        return 1;
+    [view setNeedsDisplay:NO];
     [view setNeedsDisplay:YES];
     if (!view.needsDisplay || view.drawCount != 0)
         return 1;

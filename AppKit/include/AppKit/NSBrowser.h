@@ -119,6 +119,7 @@
 - (id)matrixInColumn:(long long)column;
 - (long long)numberOfRowsInColumn:(long long)column;
 - (id)itemAtRow:(long long)row inColumn:(long long)column;
+- (id)preparedCellAtRow:(long long)row inColumn:(long long)column;
 - (void)selectRow:(long long)row inColumn:(long long)column;
 - (long long)selectedRowInColumn:(long long)column;
 - (id)selectedCellInColumn:(long long)column;

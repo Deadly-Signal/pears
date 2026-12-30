@@ -50,6 +50,7 @@
 - (NSArray<NSURL *> *)URLsForApplicationsToOpenContentType:(id)type;
 - (NSArray<NSURL *> *)URLsForApplicationsWithBundleIdentifier:(NSString *)identifier;
 - (void)activateFileViewerSelectingURLs:(NSArray<NSURL *> *)urls;
+- (BOOL)selectFile:(NSString *)file inFileViewerRootedAtPath:(NSString *)path;
 - (void)noteFileSystemChanged;
 - (void)noteFileSystemChanged:(NSString *)path;
 - (void)noteUserDefaultsChanged;

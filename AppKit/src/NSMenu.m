@@ -13,8 +13,14 @@
 #import <Foundation/NSValue.h>
 #import <Foundation/NSRunLoop.h>
 #import <Foundation/NSTimer.h>
+#import <Foundation/NSDictionary.h>
+#import <Foundation/NSAttributedString.h>
+#import <CoreText/CTFont.h>
+#import <CoreText/CTLine.h>
+#import <CoreText/CTStringAttributes.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
+#import <math.h>
 
 @interface PearsNSMenuState : NSObject
 @property (nonatomic, weak) id<NSMenuDelegate> delegate;
@@ -657,6 +663,30 @@ static PearsNSMenuState *pears_menu_state(NSMenu *menu, BOOL create)
     return state;
 }
 
+static CGFloat pears_menu_title_width(NSString *title)
+{
+    if (title.length == 0)
+        return 0.0;
+
+    CTFontRef font = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem,
+                                                    13.0, NULL);
+    if (font == NULL)
+        return 0.0;
+    NSDictionary *attributes = @{
+        (__bridge id)kCTFontAttributeName: (__bridge id)font
+    };
+    NSAttributedString *attributed = [[NSAttributedString alloc]
+        initWithString:title attributes:attributes];
+    CTLineRef line = CTLineCreateWithAttributedString(
+        (__bridge CFAttributedStringRef)attributed);
+    CFRelease(font);
+    if (line == NULL)
+        return 0.0;
+    double width = CTLineGetTypographicBounds(line, NULL, NULL, NULL);
+    CFRelease(line);
+    return isfinite(width) && width > 0.0 ? (CGFloat)width : 0.0;
+}
+
 static BOOL pears_menu_key_equivalent_input(id input, NSString **characters,
                                             unsigned long long *modifierFlags,
                                             BOOL *requiresModifierMatch)
@@ -800,9 +830,9 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
             continue;
         height += PearsMenuRowHeight(item);
         if (!item.separatorItem) {
-            // TODO: Replace this estimate with font/cell metrics when those
-            // rendering services are available; preserve current row gutters.
-            CGFloat titleWidth = (CGFloat)item.title.length * 7.5 + 42.0;
+            // Measure actual system-font advances; retain the current columns
+            // and horizontal padding until menu-cell metrics are implemented.
+            CGFloat titleWidth = pears_menu_title_width(item.title) + 42.0;
             width = MAX(width, MIN(420.0, titleWidth));
         }
     }

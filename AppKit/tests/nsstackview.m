@@ -8,6 +8,13 @@ static BOOL nearly_equal(double a, double b)
     return fabs(a - b) < 0.01;
 }
 
+@interface RTLStackView : NSStackView
+@end
+
+@implementation RTLStackView
+- (long long)userInterfaceLayoutDirection { return 1; }
+@end
+
 int main(void)
 {
     NSStackView *stack = [[NSStackView alloc]
@@ -148,6 +155,23 @@ int main(void)
         !nearly_equal(bottomView.frame.origin.y, 10.0) ||
         !nearly_equal(topView.frame.origin.x, 3.0))
         return 7;
+
+    RTLStackView *rtlVertical = [[RTLStackView alloc]
+        initWithFrame:NSMakeRect(0.0, 0.0, 80.0, 40.0)];
+    NSView *rtlLeading = [[NSView alloc]
+        initWithFrame:NSMakeRect(0.0, 0.0, 10.0, 10.0)];
+    NSView *rtlTrailing = [[NSView alloc]
+        initWithFrame:NSMakeRect(0.0, 0.0, 10.0, 10.0)];
+    rtlVertical.orientation = NSUserInterfaceLayoutOrientationVertical;
+    rtlVertical.alignment = NSLayoutAttributeLeading;
+    [rtlVertical addArrangedSubview:rtlLeading];
+    if (!nearly_equal(rtlLeading.frame.origin.x, 70.0))
+        return 39;
+    rtlVertical.alignment = NSLayoutAttributeTrailing;
+    [rtlVertical addArrangedSubview:rtlTrailing];
+    if (!nearly_equal(rtlLeading.frame.origin.x, 0.0) ||
+        !nearly_equal(rtlTrailing.frame.origin.x, 0.0))
+        return 40;
 
     // EqualSpacing keeps explicit gaps as minima and distributes remaining
     // space equally instead of centering the whole content block.

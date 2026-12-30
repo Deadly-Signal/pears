@@ -3,10 +3,12 @@
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 
 static char PearsTabViewItemsKey;
 static char PearsTabViewSelectedKey;
 static char PearsTabViewSelectionGenerationKey;
+static char PearsTabViewUsesSegmentedControlKey;
 
 static unsigned long long PearsTabViewSelectionGeneration(NSTabView *tabView)
 {
@@ -239,6 +241,39 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
         if (item.isTabEnabled) {
             [self selectTabViewItem:item]; return;
         }
+    }
+}
+
+- (signed char)usesSegmentedControl
+{
+    return [objc_getAssociatedObject(self, &PearsTabViewUsesSegmentedControlKey)
+        boolValue];
+}
+
+- (void)setUsesSegmentedControl:(signed char)value
+{
+    BOOL enabled = value != 0;
+    if (self.usesSegmentedControl == enabled) return;
+    objc_setAssociatedObject(self, &PearsTabViewUsesSegmentedControlKey,
+        @(enabled), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    _flags.needsLayout = 1;
+    [self setNeedsDisplay:YES];
+}
+
+- (void)takeSelectedTabViewItemFromSender:(id)sender
+{
+    if ([sender respondsToSelector:@selector(selectedSegment)]) {
+        NSInteger (*sendSelectedSegment)(id, SEL) =
+            (NSInteger (*)(id, SEL))objc_msgSend;
+        NSInteger segment = sendSelectedSegment(sender,
+            @selector(selectedSegment));
+        [self selectTabViewItemAtIndex:(long long)segment];
+        return;
+    }
+    if ([sender respondsToSelector:@selector(tag)]) {
+        NSInteger (*sendTag)(id, SEL) = (NSInteger (*)(id, SEL))objc_msgSend;
+        NSInteger index = sendTag(sender, @selector(tag));
+        [self selectTabViewItemAtIndex:(long long)index];
     }
 }
 

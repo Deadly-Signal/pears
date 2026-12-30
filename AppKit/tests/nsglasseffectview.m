@@ -34,10 +34,19 @@ int main(void)
     id roundedConfiguration = glass._cornerConfiguration;
     assert(roundedConfiguration != nil);
     assert(roundedConfiguration != zeroRadiusConfiguration);
+    // A fixed radius resolves no larger than half the shorter glass edge.
+    glass.frame = NSMakeRect(0, 0, 10, 6);
+    glass.cornerRadius = 20.0;
+    id boundedConfiguration = glass._cornerConfiguration;
+    assert(boundedConfiguration != roundedConfiguration);
 
     // Tint and content view lifecycle.
     NSColor *tint = [NSColor redColor];
     glass.tintColor = tint;
+    assert(glass.tintColor == tint);
+    // Equal colors are a no-op even when represented by another object.
+    NSColor *equalTint = [NSColor redColor];
+    glass.tintColor = equalTint;
     assert(glass.tintColor == tint);
     glass.tintColor = nil;
     assert(glass.tintColor == nil);

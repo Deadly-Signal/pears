@@ -8,6 +8,9 @@
 @property (nonatomic) long long rowCount;
 @property (nonatomic) long long notifiedRow;
 @property (nonatomic) long long notifiedColumn;
+@property (nonatomic) long long displayedRow;
+@property (nonatomic) long long displayedColumn;
+@property (nonatomic) long long displayCount;
 @end
 
 @implementation BrowserDelegate
@@ -37,6 +40,14 @@
     (void)browser;
     self.notifiedRow = row;
     self.notifiedColumn = column;
+}
+- (void)browser:(NSBrowser *)browser willDisplayCell:(id)cell atRow:(long long)row column:(long long)column
+{
+    (void)browser;
+    (void)cell;
+    self.displayedRow = row;
+    self.displayedColumn = column;
+    self.displayCount++;
 }
 @end
 
@@ -82,6 +93,14 @@ int main(void)
     if ([browser numberOfRowsInColumn:0] != 3 ||
         ![[browser itemAtRow:2 inColumn:0] isEqualToString:@"item-2"])
         return 4;
+    delegate.displayedRow = -1;
+    delegate.displayedColumn = -1;
+    if (![[browser preparedCellAtRow:2 inColumn:0] isEqualToString:@"item-2"] ||
+        delegate.displayedRow != 2 || delegate.displayedColumn != 0 ||
+        delegate.displayCount != 1 ||
+        [browser preparedCellAtRow:3 inColumn:0] != nil ||
+        delegate.displayCount != 1)
+        return 24;
     [browser addColumnForItem:@"item-2"];
     [browser selectRow:1 inColumn:0];
     if ([browser selectedRowInColumn:0] != -1)

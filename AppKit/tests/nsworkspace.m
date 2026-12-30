@@ -98,6 +98,13 @@ int main(void)
     if ([first iconForFile:@"relative/file"] != nil ||
         [first iconForFile:@""] != nil)
         return 8;
+    if ([first selectFile:@"relative/file" inFileViewerRootedAtPath:@"/"] ||
+        [first selectFile:@"/fixture/item"
+            inFileViewerRootedAtPath:@"relative/root"] ||
+        [first selectFile:(NSString *)(id)@42
+            inFileViewerRootedAtPath:@"/"] ||
+        [first selectFile:nil inFileViewerRootedAtPath:(NSString *)(id)@42])
+        return 13;
 
     id observer = [first.notificationCenter addObserverForName:nil
         object:first queue:nil usingBlock:^(NSNotification *notification) {

@@ -57,6 +57,7 @@
 @property (nonatomic) signed char drawsBackground;
 @property (nonatomic, readonly) NSRect contentRect;
 @property (nonatomic, readonly) NSSize minimumSize;
+@property (nonatomic) signed char usesSegmentedControl;
 
 - (NSTabViewItem *)tabViewItemAtIndex:(long long)index;
 - (long long)indexOfTabViewItem:(NSTabViewItem *)item;
@@ -71,4 +72,5 @@
 - (void)selectLastTabViewItem:(id)sender;
 - (void)selectNextTabViewItem:(id)sender;
 - (void)selectPreviousTabViewItem:(id)sender;
+- (void)takeSelectedTabViewItemFromSender:(id)sender;
 @end

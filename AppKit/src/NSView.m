@@ -847,6 +847,49 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     }
 }
 
+- (BOOL)wantsLayer
+{
+    return _atomicFlags._wantsLayer != 0;
+}
+
+- (void)setWantsLayer:(BOOL)wantsLayer
+{
+    BOOL requested = wantsLayer != NO;
+    os_unfair_lock_lock(&_atomicFlagsLock);
+    BOOL current = _atomicFlags._wantsLayer != 0;
+
+    // Tahoe permits enabling layer backing before a backing layer exists, but
+    // does not turn it off when the value is already unchanged.
+    if (requested == current && (!requested || _layer != nil)) {
+        os_unfair_lock_unlock(&_atomicFlagsLock);
+        return;
+    }
+
+    _atomicFlags._wantsLayer = requested;
+    os_unfair_lock_unlock(&_atomicFlagsLock);
+    [self setNeedsDisplay:YES];
+
+    // TODO: Create/tear down AppKit-managed backing layers and synchronize
+    // layer hosting with the window server when Core Animation is available.
+}
+
+- (CALayer *)layer
+{
+    return _layer;
+}
+
+- (void)setLayer:(CALayer *)layer
+{
+    if (_layer == layer)
+        return;
+
+    _layer = layer;
+    [self setNeedsDisplay:YES];
+
+    // TODO: Configure delegate, geometry, and window-server hosting for an
+    // externally supplied backing layer.
+}
+
 - (void)pearsInvalidateLayoutForHierarchyChange
 {
     // Adding or removing a child changes the parent's layout inputs and every

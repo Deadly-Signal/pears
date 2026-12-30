@@ -7,12 +7,26 @@
 #import <Foundation/NSObject.h>
 #import <Foundation/NSMapTable.h>
 #import <Foundation/NSString.h>
+#import <Foundation/NSArray.h>
 #import <Foundation/NSURL.h>
 #import <Foundation/NSPathUtilities.h>
 #import <objc/runtime.h>
 
 static char NSHelpManagerContextHelpModeKey;
 static NSHelpManager *NSHelpManagerSharedInstance;
+
+static BOOL NSHelpManagerIsSafeHelpBookComponent(NSString *component)
+{
+    if (![component isKindOfClass:[NSString class]] || [component length] == 0 ||
+        [component isAbsolutePath] ||
+        [component rangeOfString:@"/"].location != NSNotFound ||
+        [component rangeOfString:@"\\"].location != NSNotFound ||
+        [component rangeOfString:@":"].location != NSNotFound) {
+        return NO;
+    }
+    return ![component isEqualToString:@"."] &&
+        ![component isEqualToString:@".."];
+}
 
 NSNotificationName const NSContextHelpModeDidActivateNotification =
     @"NSContextHelpModeDidActivateNotification";
@@ -121,11 +135,25 @@ NSNotificationName const NSContextHelpModeDidDeactivateNotification =
     }
     id bookName = [info objectForKey:@"CFBundleHelpBookName"];
     id bookFolder = [info objectForKey:@"CFBundleHelpBookFolder"];
-    if (![bookName isKindOfClass:[NSString class]] || [bookName length] == 0) {
+    if (!NSHelpManagerIsSafeHelpBookComponent(bookName)) {
         return NO;
     }
-    if (bookFolder != nil && ![bookFolder isKindOfClass:[NSString class]]) {
-        return NO;
+    if (bookFolder != nil) {
+        if (![bookFolder isKindOfClass:[NSString class]]) {
+            return NO;
+        }
+        if ([bookFolder length] != 0) {
+            if ([bookFolder isAbsolutePath] ||
+                [bookFolder rangeOfString:@"\\"].location != NSNotFound ||
+                [bookFolder rangeOfString:@":"].location != NSNotFound) {
+                return NO;
+            }
+            for (NSString *component in [bookFolder componentsSeparatedByString:@"/"]) {
+                if (!NSHelpManagerIsSafeHelpBookComponent(component)) {
+                    return NO;
+                }
+            }
+        }
     }
     NSURL *bundleURL = [bundle bundleURL];
     if (![bundleURL isKindOfClass:[NSURL class]] ||
@@ -134,11 +162,6 @@ NSNotificationName const NSContextHelpModeDidDeactivateNotification =
         return NO;
     }
     NSString *folder = bookFolder == nil ? @"" : bookFolder;
-    if ([folder length] != 0 &&
-        ([folder isAbsolutePath] || [folder rangeOfString:@".."].location != NSNotFound ||
-         [folder rangeOfString:@":"].location != NSNotFound)) {
-        return NO;
-    }
     NSString *standardizedPath = [[bundleURL path] stringByStandardizingPath];
     if ([standardizedPath length] == 0 || ![standardizedPath isAbsolutePath]) {
         return NO;

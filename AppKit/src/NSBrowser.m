@@ -487,6 +487,19 @@ static NSString * const NSBrowserAutohidesScrollerKey = @"autohidesScroller";
     return item == [NSNull null] ? nil : item;
 }
 
+- (id)preparedCellAtRow:(long long)row inColumn:(long long)column
+{
+    // Validate before consulting the delegate so malformed coordinates never
+    // escape through the display callback.
+    id cell = [self itemAtRow:row inColumn:column];
+    if (cell == nil)
+        return nil;
+    id<NSBrowserDelegate> delegate = self.delegate;
+    if ([delegate respondsToSelector:@selector(browser:willDisplayCell:atRow:column:)])
+        [delegate browser:self willDisplayCell:cell atRow:row column:column];
+    return cell;
+}
+
 - (long long)selectedRowInColumn:(long long)column
 {
     NSArray *path = self.selectionIndexPath;

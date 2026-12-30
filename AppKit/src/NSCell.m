@@ -23,13 +23,13 @@
 {
     // NSCell accepts arbitrary objects; keep the object identity/type intact.
     // stringValue is the textual projection used by text-oriented callers.
-    if (_contents != value) {
-        _contents = [value copy];
-        _cFlags.invalidObjectValue = 0;
-        _cFlags.hasInvalidObject = 0;
-        _cachedAttributedStringValue = nil;
-        _cachedAttributedStringGeneration = 0;
-    }
+    // Do not use pointer identity as a no-op test: callers may mutate a
+    // mutable value in place and then set it again to commit the new value.
+    _contents = [value copy];
+    _cFlags.invalidObjectValue = 0;
+    _cFlags.hasInvalidObject = 0;
+    _cachedAttributedStringValue = nil;
+    _cachedAttributedStringGeneration = 0;
 }
 - (NSString *)stringValue
 {

@@ -7,6 +7,8 @@
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSNull.h>
 
+static const NSUInteger NSPageControllerMaximumCachedControllersPerIdentifier = 4;
+
 @protocol PearsUserInterfaceActionItem
 - (SEL)action;
 @end
@@ -160,7 +162,18 @@
             cachedControllers = [[NSMutableArray alloc] init];
             _reuseQueue[_currentIdentifier] = cachedControllers;
         }
-        [cachedControllers addObject:oldController];
+        // Retain a small MRU stack per identifier. A page controller may
+        // revisit many distinct identifiers over its lifetime, so bound both
+        // the depth of each stack and the lifetime of its oldest controllers.
+        if (oldController.viewIfLoaded != nil) {
+            [cachedControllers addObject:oldController];
+            while (cachedControllers.count >
+                NSPageControllerMaximumCachedControllersPerIdentifier) {
+                [cachedControllers removeObjectAtIndex:0];
+            }
+        }
+        if (cachedControllers.count == 0)
+            [_reuseQueue removeObjectForKey:_currentIdentifier];
     }
     NSView *oldView = _selectedViewController.viewIfLoaded;
     if (oldView.superview == _contentView)
