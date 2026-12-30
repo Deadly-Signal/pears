@@ -20,6 +20,8 @@ typedef NS_ENUM(NSUInteger, NSEventType) {
     NSEventTypeLeftMouseDown = 1,
     NSEventTypeLeftMouseUp = 2,
     NSEventTypeLeftMouseDragged = 6,
+    NSEventTypeMouseEntered = 8,
+    NSEventTypeMouseExited = 9,
     NSEventTypeRightMouseDown = 3,
     NSEventTypeRightMouseUp = 4,
     NSEventTypeRightMouseDragged = 7,
@@ -132,4 +134,12 @@ enum {
 @property (nonatomic, readonly) signed char hasPreciseScrollingDeltas;
 @property (nonatomic, readonly) NSEventPhase phase;
 @property (nonatomic, readonly) NSEventPhase momentumPhase;
+@property (nonatomic, readonly) long long trackingNumber;
+@property (nonatomic, readonly) void *userData;
+@property (nonatomic, readonly) double timestamp;
++ (NSEvent *)enterExitEventWithType:(NSEventType)type location:(NSPoint)location
+                      modifierFlags:(NSEventModifierFlags)flags timestamp:(double)timestamp
+                       windowNumber:(long long)windowNumber context:(NSGraphicsContext *)context
+                        eventNumber:(long long)eventNumber trackingNumber:(long long)trackingNumber
+                           userData:(void *)userData;
 @end

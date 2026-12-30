@@ -3,6 +3,7 @@
 
 #import <Foundation/NSObject.h>
 #import <Foundation/NSString.h>
+#import <Foundation/NSGeometry.h>
 
 @class NSArray, NSMutableArray, NSDictionary, NSSet, NSNotification, NSImage, NSColor, NSMenuItem, NSToolbar, NSToolbarItem, NSToolbarItemGroup, NSView, NSWindow, NSToolbarConfigPanel, NSToolbarView, NSToolbarItemViewer, _NSToolbarItemAuxiliary;
 
@@ -180,6 +181,11 @@
 @property (nonatomic) SEL action;
 @property (nonatomic, getter=isEnabled) signed char enabled;
 @property (nonatomic, weak, readonly) NSToolbar *toolbar;
+@property (nonatomic) NSSize minSize;
+@property (nonatomic) NSSize maxSize;
+@property (nonatomic) long long visibilityPriority;
+@property (nonatomic, getter=isHidden) signed char hidden;
+@property (nonatomic, readonly, getter=isVisible) signed char visible;
 - (void)_setToolbar:(NSToolbar *)toolbar;
 @end
 

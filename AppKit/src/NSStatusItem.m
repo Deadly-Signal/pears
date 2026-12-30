@@ -3,6 +3,8 @@
 #import <AppKit/NSMenu.h>
 #import <AppKit/NSMenuItem.h>
 #import <AppKit/NSView.h>
+#import <AppKit/NSWindow.h>
+#import <AppKit/NSStatusBarButton.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSMapTable.h>
 #import <Foundation/NSValue.h>
@@ -14,6 +16,14 @@ static char PearsStatusItemTitleKey;
 static char PearsStatusItemEnabledKey;
 static char PearsStatusItemActionKey;
 static NSMapTable *PearsStatusItemTargets;
+
+@interface NSStatusBar (PearsStatusItemChange)
+- (void)pearsStatusItemDidChange:(NSStatusItem *)item;
+@end
+
+@interface NSStatusBarButton (PearsStatusItemBinding)
+- (void)pearsBindStatusItem:(NSStatusItem *)item;
+@end
 
 static NSMapTable *PearsStatusItemTargetMap(void)
 {
@@ -29,8 +39,10 @@ static NSMapTable *PearsStatusItemTargetMap(void)
 - (double)length { return _fLength; }
 - (void)setLength:(double)value
 {
-    if (isfinite(value) && value >= -1.0)
+    if (isfinite(value) && value >= -2.0) {
         _fLength = value;
+        [_fStatusBar pearsStatusItemDidChange:self];
+    }
 }
 
 - (NSMenu *)menu { return _statusItemMenu; }
@@ -45,7 +57,12 @@ static NSMapTable *PearsStatusItemTargetMap(void)
         ((void (*)(id, SEL, id))objc_msgSend)(button, selector, menu);
 }
 - (signed char)isVisible { return _flags.visible; }
-- (void)setVisible:(signed char)value { _flags.visible = value != 0; }
+- (void)setVisible:(signed char)value
+{
+    _flags.visible = value != 0;
+    [(NSView *)_fView setHidden:!_flags.visible];
+    [_fStatusBar pearsStatusItemDidChange:self];
+}
 - (NSStatusBar *)statusBar { return _fStatusBar; }
 - (NSStatusBarButton *)button { return (NSStatusBarButton *)_fView; }
 - (NSString *)title
@@ -56,6 +73,11 @@ static NSMapTable *PearsStatusItemTargetMap(void)
 {
     objc_setAssociatedObject(self, &PearsStatusItemTitleKey, [title copy],
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    id button = _fView;
+    SEL selector = @selector(setTitle:);
+    if ([button respondsToSelector:selector])
+        ((void (*)(id, SEL, id))objc_msgSend)(button, selector, title ?: @"");
+    [_fStatusBar pearsStatusItemDidChange:self];
 }
 - (signed char)isEnabled
 {
@@ -66,6 +88,8 @@ static NSMapTable *PearsStatusItemTargetMap(void)
 {
     objc_setAssociatedObject(self, &PearsStatusItemEnabledKey, @(value != 0),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if ([_fView isKindOfClass:[NSStatusBarButton class]])
+        ((NSStatusBarButton *)_fView).appearsDisabled = value == 0;
 }
 - (id)target
 {
@@ -83,6 +107,8 @@ static NSMapTable *PearsStatusItemTargetMap(void)
             [targets setObject:value forKey:self];
     }
     id button = _fView;
+    if ([button isKindOfClass:[NSStatusBarButton class]])
+        return;
     SEL selector = @selector(setTarget:);
     if ([button respondsToSelector:selector])
         ((void (*)(id, SEL, id))objc_msgSend)(button, selector, value);
@@ -98,6 +124,8 @@ static NSMapTable *PearsStatusItemTargetMap(void)
     objc_setAssociatedObject(self, &PearsStatusItemActionKey, wrapped,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     id button = _fView;
+    if ([button isKindOfClass:[NSStatusBarButton class]])
+        return;
     SEL selector = @selector(setAction:);
     if ([button respondsToSelector:selector])
         ((void (*)(id, SEL, SEL))objc_msgSend)(button, selector, value);
@@ -139,6 +167,21 @@ static NSMapTable *PearsStatusItemTargetMap(void)
     if (target != nil && action != NULL && [target respondsToSelector:action])
         ((void (*)(id, SEL, id))objc_msgSend)(target, action,
                                                sender ?: (id)self);
+}
+
+- (void)pearsBindStatusBar:(NSStatusBar *)statusBar window:(NSWindow *)window
+                    button:(NSStatusBarButton *)button
+{
+    _fStatusBar = statusBar;
+    _fWindow = (NSStatusBarWindow *)window;
+    _fView = button;
+    _flags.visible = button != nil;
+    if (button != nil) {
+        [button pearsBindStatusItem:self];
+        button.title = self.title ?: @"";
+        button.appearsDisabled = !self.isEnabled;
+        button.hidden = !_flags.visible;
+    }
 }
 
 @end

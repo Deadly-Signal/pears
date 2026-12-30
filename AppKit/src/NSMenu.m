@@ -4,8 +4,15 @@
 #import <AppKit/NSEvent.h>
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSWindow.h>
+#import <AppKit/NSView.h>
+#import <AppKit/NSTextField.h>
+#import <AppKit/NSColor.h>
+#import <AppKit/NSScreen.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSMutableArray.h>
+#import <Foundation/NSValue.h>
+#import <Foundation/NSRunLoop.h>
+#import <Foundation/NSTimer.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 
@@ -15,12 +22,237 @@
 @property (nonatomic, weak) NSMenuItem *highlightedItem;
 @property (nonatomic) BOOL tracking;
 @property (nonatomic) NSPoint trackingLocation;
+@property (nonatomic, strong) NSWindow *trackingWindow;
+@property (nonatomic, weak) NSWindow *previousKeyWindow;
+@property (nonatomic, weak) id trackingView;
+@property (nonatomic, strong) NSTimer *submenuTimer;
+@property (nonatomic, weak) NSMenuItem *pendingSubmenuItem;
 @end
 
 @implementation PearsNSMenuState
 @end
 
 static char PearsNSMenuStateAssociationKey;
+static PearsNSMenuState *pears_menu_state(NSMenu *menu, BOOL create);
+
+static void pears_menu_close_tracking(NSMenu *menu)
+{
+    PearsNSMenuState *state = pears_menu_state(menu, NO);
+    if (state == nil)
+        return;
+    [state.submenuTimer invalidate];
+    state.submenuTimer = nil;
+    state.pendingSubmenuItem = nil;
+    NSWindow *window = state.trackingWindow;
+    NSWindow *previousKeyWindow = state.previousKeyWindow;
+    state.tracking = NO;
+    state.highlightedItem = nil;
+    state.trackingWindow = nil;
+    state.previousKeyWindow = nil;
+    state.trackingView = nil;
+    if (window != nil) {
+        [window orderOut:nil];
+        [window close];
+    }
+    if (previousKeyWindow != nil && previousKeyWindow.isVisible &&
+        [previousKeyWindow canBecomeKeyWindow])
+        [previousKeyWindow makeKeyWindow];
+}
+
+@interface PearsNSMenuTrackingView : NSView
+{
+    NSTrackingRectTag _trackingRectTag;
+}
+@property (nonatomic, weak) NSMenu *menu;
+@property (nonatomic, copy) NSArray *rowItems;
+@property (nonatomic, copy) NSArray *rowFrames;
+- (instancetype)initWithMenu:(NSMenu *)menu width:(CGFloat)width;
+- (NSMenuItem *)itemAtPoint:(NSPoint)point;
+@end
+
+static void pears_menu_schedule_submenu(NSMenu *menu, NSMenuItem *item);
+static void pears_menu_open_submenu(NSMenu *menu, NSMenuItem *item);
+
+static CGFloat PearsMenuRowHeight(NSMenuItem *item)
+{
+    return item.separatorItem ? 9.0 : 25.0;
+}
+
+@implementation PearsNSMenuTrackingView
+- (instancetype)initWithMenu:(NSMenu *)menu width:(CGFloat)width
+{
+    CGFloat height = 8.0;
+    NSMutableArray *items = [[NSMutableArray alloc] init];
+    NSMutableArray *frames = [[NSMutableArray alloc] init];
+    for (NSMenuItem *item in menu.itemArray) {
+        if (item.hidden)
+            continue;
+        CGFloat rowHeight = PearsMenuRowHeight(item);
+        height += rowHeight;
+        [items addObject:item];
+        [frames addObject:[NSValue valueWithRect:
+            NSMakeRect(0.0, height - rowHeight, width, rowHeight)]];
+    }
+    height += 8.0;
+    self = [super initWithFrame:NSMakeRect(0.0, 0.0, width, height)];
+    if (self == nil)
+        return nil;
+    _menu = menu;
+    _rowItems = [items copy];
+    _rowFrames = [frames copy];
+    _trackingRectTag = [self addTrackingRect:self.bounds owner:self
+                                    userData:NULL assumeInside:NO];
+    for (NSUInteger index = 0; index < _rowItems.count; index++) {
+        NSMenuItem *item = _rowItems[index];
+        if (item.separatorItem)
+            continue;
+        NSRect row = [_rowFrames[index] rectValue];
+        NSTextField *label = [[NSTextField alloc] initWithFrame:
+            NSMakeRect(24.0, row.origin.y + 2.0, MAX(0.0, width - 32.0),
+                       MAX(0.0, row.size.height - 4.0))];
+        label.stringValue = item.title ?: @"";
+        label.editable = NO;
+        label.selectable = NO;
+        label.bezeled = NO;
+        label.bordered = NO;
+        label.drawsBackground = NO;
+        label.textColor = item.enabled ? [NSColor controlTextColor] :
+                                         [NSColor disabledControlTextColor];
+        [self addSubview:label];
+    }
+    return self;
+}
+- (void)dealloc
+{
+    if (_trackingRectTag > 0)
+        [self removeTrackingRect:_trackingRectTag];
+}
+- (BOOL)isFlipped { return YES; }
+- (BOOL)acceptsFirstResponder { return YES; }
+- (NSView *)hitTest:(NSPoint)point
+{
+    return NSPointInRect(point, self.bounds) ? self : nil;
+}
+- (NSMenuItem *)itemAtPoint:(NSPoint)point
+{
+    for (NSUInteger index = 0; index < _rowItems.count; index++) {
+        if (NSPointInRect(point, [_rowFrames[index] rectValue]))
+            return _rowItems[index];
+    }
+    return nil;
+}
+- (void)updateHighlightAtEvent:(NSEvent *)event
+{
+    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    NSMenuItem *item = [self itemAtPoint:point];
+    if (item != nil && (!item.enabled || item.separatorItem))
+        item = nil;
+    if (_menu.highlightedItem != item) {
+        [_menu highlightItem:item];
+        if (item.hasSubmenu)
+            pears_menu_schedule_submenu(_menu, item);
+        else {
+            PearsNSMenuState *state = pears_menu_state(_menu, NO);
+            [state.submenuTimer invalidate];
+            state.submenuTimer = nil;
+            state.pendingSubmenuItem = nil;
+        }
+        [self setNeedsDisplay:YES];
+    }
+}
+- (void)drawRect:(NSRect)dirtyRect
+{
+    (void)dirtyRect;
+    [[NSColor windowBackgroundColor] set];
+    NSRectFill(self.bounds);
+    NSMenuItem *highlighted = _menu.highlightedItem;
+    if (highlighted != nil) {
+        NSUInteger index = [_rowItems indexOfObjectIdenticalTo:highlighted];
+        if (index != NSNotFound) {
+            [[NSColor selectedControlColor] set];
+            NSRectFill([_rowFrames[index] rectValue]);
+        }
+    }
+    [[NSColor grayColor] set];
+    NSFrameRect(self.bounds);
+}
+- (void)mouseMoved:(NSEvent *)event { [self updateHighlightAtEvent:event]; }
+- (void)mouseEntered:(NSEvent *)event { [self updateHighlightAtEvent:event]; }
+- (void)mouseExited:(NSEvent *)event
+{
+    (void)event;
+    PearsNSMenuState *state = pears_menu_state(_menu, NO);
+    [state.submenuTimer invalidate];
+    state.submenuTimer = nil;
+    state.pendingSubmenuItem = nil;
+    if (_menu.highlightedItem != nil) {
+        [_menu highlightItem:nil];
+        [self setNeedsDisplay:YES];
+    }
+}
+- (void)mouseDown:(NSEvent *)event { [self updateHighlightAtEvent:event]; }
+- (void)mouseDragged:(NSEvent *)event { [self updateHighlightAtEvent:event]; }
+- (void)mouseUp:(NSEvent *)event
+{
+    [self updateHighlightAtEvent:event];
+    NSMenuItem *item = _menu.highlightedItem;
+    if (item == nil)
+        [_menu cancelTracking];
+    else if (item.hasSubmenu) {
+        // Submenus open from a stable hover timer, not from button release.
+        // Keep the parent popup alive so the pointer can move into the child.
+    } else {
+        [_menu performActionForItemAtIndex:[_menu indexOfItem:item]];
+    }
+}
+@end
+
+static void pears_menu_open_submenu(NSMenu *menu, NSMenuItem *item)
+{
+    PearsNSMenuState *state = pears_menu_state(menu, NO);
+    id viewObject = state.trackingView;
+    if (!state.tracking || state.highlightedItem != item || !item.enabled ||
+        item.hidden || !item.hasSubmenu ||
+        ![viewObject isKindOfClass:[PearsNSMenuTrackingView class]])
+        return;
+    PearsNSMenuTrackingView *view = viewObject;
+    NSUInteger index = [view.rowItems indexOfObjectIdenticalTo:item];
+    NSWindow *window = state.trackingWindow;
+    if (index == NSNotFound || window == nil || !window.isVisible)
+        return;
+    NSRect row = [view.rowFrames[index] rectValue];
+    NSPoint anchor = NSMakePoint(view.bounds.size.width,
+                                 row.origin.y + row.size.height * 0.5);
+    NSPoint screenPoint = [window convertPointToScreen:
+        [view convertPoint:anchor toView:nil]];
+    [item.submenu popUpMenuPositioningItem:nil atLocation:screenPoint inView:nil];
+}
+
+static void pears_menu_schedule_submenu(NSMenu *menu, NSMenuItem *item)
+{
+    PearsNSMenuState *state = pears_menu_state(menu, YES);
+    [state.submenuTimer invalidate];
+    state.submenuTimer = nil;
+    state.pendingSubmenuItem = item;
+    __weak NSMenu *weakMenu = menu;
+    __weak NSMenuItem *weakItem = item;
+    NSTimer *timer = [NSTimer timerWithTimeInterval:0.30 repeats:NO
+        block:^(NSTimer *firedTimer) {
+            NSMenu *strongMenu = weakMenu;
+            NSMenuItem *strongItem = weakItem;
+            if (strongMenu == nil || strongItem == nil)
+                return;
+            PearsNSMenuState *current = pears_menu_state(strongMenu, NO);
+            if (current == nil || current.submenuTimer != firedTimer ||
+                current.pendingSubmenuItem != strongItem)
+                return;
+            current.submenuTimer = nil;
+            current.pendingSubmenuItem = nil;
+            pears_menu_open_submenu(strongMenu, strongItem);
+        }];
+    state.submenuTimer = timer;
+    [[NSRunLoop currentRunLoop] addTimer:timer forMode:NSRunLoopCommonModes];
+}
 
 static PearsNSMenuState *pears_menu_state(NSMenu *menu, BOOL create)
 {
@@ -68,12 +300,13 @@ static BOOL pears_menu_key_equivalent_input(id input, NSString **characters,
     return [*characters length] != 0;
 }
 
-static id pears_menu_action_target(SEL action)
+static id pears_menu_action_target(SEL action, NSWindow *preferredWindow)
 {
     if (action == NULL || NSApp == nil)
         return nil;
 
-    NSResponder *responder = NSApp.keyWindow.firstResponder;
+    NSWindow *window = preferredWindow ?: NSApp.keyWindow;
+    NSResponder *responder = window.firstResponder;
     id __strong visited[128] = { nil };
     NSUInteger count = 0;
     while (responder != nil && count < sizeof(visited) / sizeof(visited[0])) {
@@ -100,13 +333,13 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
     if (item == nil || !item.enabled || (item.hidden && !allowHidden) ||
         item.separatorItem || item.action == NULL)
         return NO;
-    id target = item.target ?: pears_menu_action_target(item.action);
+    PearsNSMenuState *state = pears_menu_state(menu, NO);
+    id target = item.target ?: pears_menu_action_target(
+        item.action, state.previousKeyWindow);
     if (target == nil || ![target respondsToSelector:item.action])
         return NO;
 
-    PearsNSMenuState *state = pears_menu_state(menu, YES);
-    state.tracking = NO;
-    state.highlightedItem = nil;
+    [menu cancelTracking];
     ((void (*)(id, SEL, id))objc_msgSend)(target, item.action, item);
     return YES;
 }
@@ -311,17 +544,65 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
                         item.hidden || item.separatorItem))
         return NO;
     PearsNSMenuState *state = pears_menu_state(self, YES);
+    pears_menu_close_tracking(self);
+    if (self.numberOfItems == 0)
+        return NO;
+
+    CGFloat width = 144.0;
+    for (NSMenuItem *candidate in _itemArray) {
+        if (!candidate.hidden && !candidate.separatorItem)
+            width = MAX(width, MIN(420.0, (CGFloat)candidate.title.length * 7.5 + 42.0));
+    }
+    PearsNSMenuTrackingView *trackingView =
+        [[PearsNSMenuTrackingView alloc] initWithMenu:self width:width];
+    if (trackingView == nil || trackingView.rowItems.count == 0)
+        return NO;
+    NSRect menuRect = trackingView.frame;
+    NSPoint screenLocation = location;
+    NSWindow *anchorWindow = [view isKindOfClass:[NSView class]]
+        ? [(NSView *)view window] : nil;
+    if (anchorWindow != nil) {
+        NSPoint windowPoint = [(NSView *)view convertPoint:location toView:nil];
+        screenLocation = [anchorWindow convertPointToScreen:windowPoint];
+    }
+    NSPoint origin = NSMakePoint(screenLocation.x, screenLocation.y - menuRect.size.height);
+    NSScreen *screen = anchorWindow.screen ?: [NSScreen mainScreen];
+    if (screen != nil) {
+        NSRect visibleFrame = screen.visibleFrame;
+        if (origin.x + menuRect.size.width > NSMaxX(visibleFrame))
+            origin.x = NSMaxX(visibleFrame) - menuRect.size.width;
+        if (origin.x < visibleFrame.origin.x)
+            origin.x = visibleFrame.origin.x;
+        if (origin.y < visibleFrame.origin.y)
+            origin.y = screenLocation.y;
+        if (origin.y + menuRect.size.height > NSMaxY(visibleFrame))
+            origin.y = NSMaxY(visibleFrame) - menuRect.size.height;
+    }
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:
+        NSMakeRect(origin.x, origin.y, menuRect.size.width, menuRect.size.height)
+        styleMask:0 backing:2 defer:NO];
+    if (window == nil)
+        return NO;
+    window.contentView = trackingView;
+    (void)[window makeFirstResponder:trackingView];
+    state.trackingWindow = window;
+    state.trackingView = trackingView;
+    state.previousKeyWindow = NSApp.keyWindow;
     state.trackingLocation = location;
     state.highlightedItem = item;
     state.tracking = YES;
+    [window makeKeyAndOrderFront:nil];
+    if (!window.isVisible) {
+        pears_menu_close_tracking(self);
+        return NO;
+    }
+    [trackingView setNeedsDisplay:YES];
     return YES;
 }
 
 - (void)cancelTracking
 {
-    PearsNSMenuState *state = pears_menu_state(self, NO);
-    state.tracking = NO;
-    state.highlightedItem = nil;
+    pears_menu_close_tracking(self);
 }
 
 - (BOOL)performKeyEquivalent:(id)event
@@ -390,7 +671,9 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
                 break;
         }
         if (self.autoenablesItems && item.action != NULL) {
-            id target = item.target ?: pears_menu_action_target(item.action);
+            PearsNSMenuState *state = pears_menu_state(self, NO);
+            id target = item.target ?: pears_menu_action_target(
+                item.action, state.previousKeyWindow);
             if ([target respondsToSelector:validateItemSelector]) {
                 BOOL enabled = ((BOOL (*)(id, SEL, id))objc_msgSend)(
                     target, validateItemSelector, item);

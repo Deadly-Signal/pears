@@ -7,6 +7,7 @@
 #define PEARS_NSView_BACKGROUND_COLOR_SHADOWED 1
 #import <AppKit/NSView.h>
 #import <AppKit/NSEdgeInsets.h>
+#import <AppKit/NSEvent.h>
 #undef PEARS_NSView_BACKGROUND_COLOR_SHADOWED
 
 @class NSColor;
@@ -65,6 +66,7 @@
 @property (nonatomic) signed char copiesOnScroll;
 @property (nonatomic, retain) NSCursor *documentCursor;
 - (void)scrollToPoint:(NSPoint)point;
+- (void)scrollWheel:(NSEvent *)event;
 - (void)setBoundsOrigin:(NSPoint)origin;
 - (NSRect)bounds;
 @end

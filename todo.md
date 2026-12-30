@@ -286,7 +286,11 @@
 - [x] Add NSMenu highlightItem: logical selection changes
 - [x] Cover menu popup state and cancellation in the focused fixture
 - [x] Resolve nil NSMenu targets through the key-window responder chain
-- [ ] Add visible menu window and pointer input tracking
+- [x] Show NSMenu in a borderless window with visible item rows
+- [x] Track menu pointer movement, drag highlighting, and click selection
+- [x] Restore the prior key window when menu tracking ends
+- [ ] Dismiss a visible menu when the pointer leaves its window
+- [x] Add delayed pointer-driven submenu opening with timer cancellation
 - [x] Add Tahoe NSMenuItem separator factory and readonly query
 - [x] Transfer menu items safely between owners without duplicates
 - [x] Keep stale-menu removal from clearing a different owner's item
@@ -715,6 +719,7 @@
 - [x] Render determinate progress and indeterminate spinner states
 - [x] Honor progress indicator bezel, spinning tint, and control-size state
 - [x] Synchronize NSProgressIndicator with observed NSProgress changes
+- [x] Bound NSProgressIndicator timer cadence and full-range value normalization
 - [x] Add NSPathControl property and path-item state model
 - [x] Add NSTabView item ownership and selection model
 - [x] Add NSCursor hotspot, flags, and push/pop state
@@ -811,7 +816,7 @@
 - [x] Resize the NSScrollView content clip with its bounds
 - [x] Clamp clip scrolling to document geometry and report visible intersection
 - [x] Route scroll-wheel deltas into NSClipView bounds
-- [ ] Add NSClipView gesture and momentum forwarding
+- [x] Forward NSClipView wheel phases to its owning scroll view
 - [x] Add shared-connection WindowServer resize and buffer replacement
 - [ ] Guest-run these fixtures after first-window desktop readiness
 - [x] Add `NSWindow orderOut:` visibility transition
@@ -860,10 +865,16 @@
 - [x] Add NSAlert icon property and proportional image-column layout
 - [x] Assert NSAlert icon retention and frame sizing in the fixture
 - [x] Route NSAlert sheet responses through a completion handler when supported
-- [ ] Match default NSAlert icon and warning/informational visual states
+- [x] Preserve custom NSAlert icons across style changes and restore defaults on nil
+- [ ] Implement NSImage named resource lookup for NSAlert style defaults
+- [ ] Compose the critical caution badge over the application icon
 - [x] Add NSWindow sheet attachment, completion, and relationship selectors
 - [x] Record Tahoe NSWindow sheet ABI and disassembly evidence
 - [x] Add a WindowServer-free sheet lifecycle fixture
+- [x] End attached sheets with a cancellation response when their parent closes
+- [x] Reject new sheet attachment once parent window close begins
+- [x] Complete parent sheet bookkeeping when the sheet itself closes
+- [ ] Verify parent-sheet close ordering in a valid SDK build
 - [ ] Complete Tahoe alert styles, image/help rows, and modal run-loop behavior
 - [x] Cross-build scroll event and responder sources with warnings as errors
 - [x] Host-check scroll transport and event dispatch mapping
@@ -923,7 +934,9 @@
 - [x] Validate toolbar item enabled state without hiding disabled items
 - [x] Cover toolbar delegate fallback, custom factories, and validation
 - [x] Save and restore NSToolbar item order and selection by autosave name
-- [ ] Calculate visible and clipped toolbar items for overflow layout
+- [x] Calculate visible and clipped toolbar items by available width and priority
+- [x] Preserve flexible spaces and original order in toolbar overflow results
+- [ ] Connect the available-width handoff to a live NSToolbarView layout
 - [x] Audit Finder and Dock imports against the same exact artifact
 - [x] Cross-link the complete framework and first-window fixture set
 - [ ] Run the full first-window acceptance suite in a guest
@@ -948,6 +961,9 @@
 - [x] Add modal stop, stop-with-code, and abort return paths
 - [x] Restore the visible key window after an application modal loop
 - [x] Add modal response and key-restoration coverage to the event fixture
+- [x] Add nonblocking NSApplication modal-session begin, pump, and end paths
+- [x] Return Tahoe continue, stop, and abort responses from modal sessions
+- [ ] Run the modal-session fixture in a valid SDK build
 - [ ] Run the modal response and key-restoration fixture in a valid SDK build
 - [ ] Match NSApplication modal rejection and nested-window behavior against Tahoe runtime
 - [x] Match NSClipView callback and helper ivar encodings
@@ -1007,10 +1023,18 @@
 - [x] Add NSPathControl tracking-rectangle invalidation on frame and window changes
 - [x] Validate path-control drag types and highlight the dragged path component
 - [x] Expose local and nonlocal path-control drag operation masks
-- [ ] Connect NSPathControl tracking rectangles to the repository NSView/WindowServer manager
+- [x] Add ABI-sized NSView tracking-rectangle registration and removal
+- [x] Synthesize Tahoe enter/exit NSEvents with tracking number and user data
+- [x] Dispatch tracking-rectangle transitions from NSWindow pointer events
+- [x] Cover enter, exit, metadata, and removal in the NSView fixture
+- [ ] Deliver tracking exits when the pointer leaves a window without a later in-window event
+- [ ] Connect NSPathControl tracking rectangles to server-side tracking-area registration
 - [x] Add weak NSStatusItem targets and logical popup/action dispatch
 - [x] Forward NSStatusItem target, action, and menu to an existing button view
-- [ ] Create status-bar buttons and route WindowServer events to them
+- [x] Create status-bar buttons and route WindowServer events to them
+- [x] Retain status items in the system status bar and relayout visible buttons
+- [x] Route status-button actions through NSStatusItem menu and target handling
+- [ ] Run the native status-button routing fixture in a valid SDK build
 - [x] Schedule NSAnimation ticks in common run-loop modes
 - [x] Add NSAnimation start approval, stop, and natural completion callbacks
 - [x] Preserve NSAnimation delegate and timer state without changing its ivar layout

@@ -38,6 +38,29 @@ static double NSProgressIndicatorPhase(NSProgressIndicator *indicator)
     return phase == nil ? 0.0 : phase.doubleValue;
 }
 
+/* Keep timer creation bounded even when callers request sub-nanosecond ticks.
+ * The public delay remains the caller's value; this floor only protects the
+ * run loop from being flooded by an unusable animation cadence. */
+static double NSProgressIndicatorTimerInterval(NSProgressIndicator *indicator)
+{
+    const double minimumInterval = 1.0 / 240.0;
+    return fmax(indicator.animationDelay, minimumInterval);
+}
+
+static void NSProgressIndicatorScheduleTimer(NSProgressIndicator *indicator)
+{
+    __weak NSProgressIndicator *weakIndicator = indicator;
+    NSTimer *timer = [NSTimer timerWithTimeInterval:
+                          NSProgressIndicatorTimerInterval(indicator)
+                                             repeats:YES
+                                               block:^(NSTimer *firedTimer) {
+        (void)firedTimer;
+        [weakIndicator animate:nil];
+    }];
+    NSProgressIndicatorSetTimer(indicator, timer);
+    [[NSRunLoop currentRunLoop] addTimer:timer forMode:NSRunLoopCommonModes];
+}
+
 static void NSProgressIndicatorUpdateObservedProgress(
     NSProgressIndicator *indicator)
 {
@@ -196,18 +219,8 @@ static void NSProgressIndicatorUpdateObservedProgress(
         return;
     _progressIndicatorFlags.isSpinning = 1;
     _progressIndicatorFlags.isHidden = 0;
-    if (NSProgressIndicatorTimer(self) == nil) {
-        __weak NSProgressIndicator *weakIndicator = self;
-        double interval = _animationDelay > 0.0 ? _animationDelay : 1.0 / 60.0;
-        NSTimer *timer = [NSTimer timerWithTimeInterval:interval
-                                                repeats:YES
-                                                  block:^(NSTimer *firedTimer) {
-            (void)firedTimer;
-            [weakIndicator animate:nil];
-        }];
-        NSProgressIndicatorSetTimer(self, timer);
-        [[NSRunLoop currentRunLoop] addTimer:timer forMode:NSRunLoopCommonModes];
-    }
+    if (NSProgressIndicatorTimer(self) == nil)
+        NSProgressIndicatorScheduleTimer(self);
     [self setNeedsDisplay:YES];
 }
 
@@ -245,8 +258,7 @@ static void NSProgressIndicatorUpdateObservedProgress(
     if (timer && timer.isValid) {
         [timer invalidate];
         NSProgressIndicatorSetTimer(self, nil);
-        _progressIndicatorFlags.isSpinning = 0;
-        [self startAnimation:nil];
+        NSProgressIndicatorScheduleTimer(self);
     }
 }
 
@@ -421,8 +433,11 @@ static void NSProgressIndicatorUpdateObservedProgress(
 
     [[NSColor controlBackgroundColor] setFill];
     NSRectFill(track);
-    double span = _maximum - _minimum;
-    double fraction = span > 0.0 ? (_value - _minimum) / span : 0.0;
+    /* Use extended precision so a valid finite range such as
+     * [-DBL_MAX, DBL_MAX] does not overflow while computing its fraction. */
+    long double span = (long double)_maximum - (long double)_minimum;
+    long double offset = (long double)_value - (long double)_minimum;
+    double fraction = span > 0.0L ? (double)(offset / span) : 0.0;
     fraction = fmin(1.0, fmax(0.0, fraction));
     if (fraction <= 0.0)
         return;

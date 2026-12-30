@@ -11,17 +11,19 @@
 - (void)pearsQueueEvent:(NSEvent *)event forWindow:(NSWindow *)window;
 - (void)pearsWindowDidBecomeKey:(NSWindow *)window;
 - (void)pearsWindowDidResignKey:(NSWindow *)window;
-- (void)pearsQueueEvent:(NSEvent *)event forWindow:(NSWindow *)window;
 - (NSInteger)runModalForWindow:(NSWindow *)window;
+- (NSModalSession)beginModalSessionForWindow:(NSWindow *)window;
+- (NSInteger)runModalSession:(NSModalSession)session;
+- (void)endModalSession:(NSModalSession)session;
 - (void)stopModalWithCode:(NSInteger)code;
+- (void)stopModal;
+- (void)abortModal;
 @end
 
 @interface KeyWindowProbe : NSObject
 @property (nonatomic, weak) NSApplication *application;
 @property (nonatomic) BOOL key;
 @property (nonatomic) BOOL visible;
-@property (nonatomic) BOOL key;
-- (void)pearsSetKeyWindowFlag:(BOOL)key;
 - (BOOL)isVisible;
 - (BOOL)canBecomeKeyWindow;
 - (void)pearsSetKeyWindowFlag:(BOOL)key;
@@ -32,7 +34,6 @@
 - (void)pearsSetKeyWindowFlag:(BOOL)key { self.key = key; }
 - (BOOL)isVisible { return self.visible; }
 - (BOOL)canBecomeKeyWindow { return YES; }
-- (void)pearsSetKeyWindowFlag:(BOOL)key { self.key = key; }
 - (void)makeKeyWindow
 {
     [self.application pearsWindowDidBecomeKey:(NSWindow *)self];
@@ -42,10 +43,13 @@
 @interface ModalWindowProbe : NSObject
 @property (nonatomic, weak) NSApplication *application;
 @property (nonatomic) BOOL visible;
+@property (nonatomic) BOOL key;
 @property (nonatomic) NSInteger deliveredEventCount;
 @property (nonatomic) BOOL stopWithoutCode;
+@property (nonatomic) BOOL abortInstead;
 - (BOOL)isVisible;
 - (BOOL)canBecomeKeyWindow;
+- (void)pearsSetKeyWindowFlag:(BOOL)key;
 - (void)pearsWindowDidBecomeKey:(NSWindow *)window;
 - (void)makeKeyAndOrderFront:(id)sender;
 - (void)makeKeyWindow;
@@ -54,6 +58,7 @@
 @implementation ModalWindowProbe
 - (BOOL)isVisible { return self.visible; }
 - (BOOL)canBecomeKeyWindow { return YES; }
+- (void)pearsSetKeyWindowFlag:(BOOL)key { self.key = key; }
 - (void)makeKeyAndOrderFront:(id)sender
 {
     (void)sender;
@@ -70,7 +75,9 @@
     if (self.application.modalWindow != (NSWindow *)self)
         return;
     self.deliveredEventCount++;
-    if (self.stopWithoutCode)
+    if (self.abortInstead)
+        [self.application abortModal];
+    else if (self.stopWithoutCode)
         [self.application stopModal];
     else
         [self.application stopModalWithCode:42];
@@ -136,6 +143,38 @@ int main(void)
         return 10;
     modalWindow.stopWithoutCode = YES;
     [application pearsQueueEvent:modalEvent forWindow:(NSWindow *)modalWindow];
-    return [application runModalForWindow:(NSWindow *)modalWindow] == -1000 &&
-        application.modalWindow == nil && modalWindow.deliveredEventCount == 2 ? 0 : 11;
+    if ([application runModalForWindow:(NSWindow *)modalWindow] != NSRunStoppedResponse ||
+        application.modalWindow != nil || modalWindow.deliveredEventCount != 2)
+        return 11;
+
+    modalWindow.stopWithoutCode = NO;
+    [application pearsQueueEvent:modalEvent forWindow:(NSWindow *)modalWindow];
+    NSModalSession session = [application beginModalSessionForWindow:(NSWindow *)modalWindow];
+    if (session == NULL || application.modalWindow != (NSWindow *)modalWindow ||
+        [application runModalSession:session] != 42)
+        return 12;
+    [application endModalSession:session];
+    if (application.modalWindow != nil || application.keyWindow != (NSWindow *)first)
+        return 13;
+
+    modalWindow.stopWithoutCode = YES;
+    session = [application beginModalSessionForWindow:(NSWindow *)modalWindow];
+    if (session == NULL || [application runModalSession:session] != NSRunContinuesResponse)
+        return 14;
+    [application stopModal];
+    NSInteger stoppedResult = [application runModalSession:session];
+    [application endModalSession:session];
+    if (stoppedResult != NSRunStoppedResponse || application.modalWindow != nil)
+        return 15;
+
+    modalWindow.stopWithoutCode = NO;
+    modalWindow.abortInstead = YES;
+    [application pearsQueueEvent:modalEvent forWindow:(NSWindow *)modalWindow];
+    session = [application beginModalSessionForWindow:(NSWindow *)modalWindow];
+    if (session == NULL)
+        return 16;
+    NSInteger abortedResult = [application runModalSession:session];
+    [application endModalSession:session];
+    return abortedResult == NSRunAbortedResponse && application.modalWindow == nil
+        ? 0 : 17;
 }

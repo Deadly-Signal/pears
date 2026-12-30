@@ -75,10 +75,14 @@ int main(void)
                 imageView.frame.size.height == 56.0;
         }
     }
+    alert.alertStyle = NSInformationalAlertStyle;
+    BOOL customIconSurvivedStyleChange = alert.icon == alertIcon;
+    alert.alertStyle = NSCriticalAlertStyle;
+    customIconSurvivedStyleChange = customIconSurvivedStyleChange && alert.icon == alertIcon;
     [confirm performClick:nil];
     return alert.buttons.count == 3 && cancel != nil && confirm != nil &&
            other != nil && tooMany == nil && sheetWasCreated &&
-           alert.icon == alertIcon && iconWasLaidOut &&
+           alert.icon == alertIcon && iconWasLaidOut && customIconSurvivedStyleChange &&
            response == NSAlertSecondButtonReturn &&
            [alert runModal] == NSAlertSecondButtonReturn &&
            [alert.messageText isEqualToString:@"Replace file?"] &&

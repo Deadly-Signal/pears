@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Exercises the in-process status-item model only (no menu or window server).
 #import <AppKit/NSStatusItem.h>
+#import <AppKit/NSStatusBar.h>
+#import <AppKit/NSStatusBarButton.h>
+#import <AppKit/NSWindow.h>
 #import <AppKit/NSMenu.h>
 #import <AppKit/NSMenuItem.h>
 #import <objc/message.h>
@@ -9,6 +12,11 @@
 @interface StatusItemActionTarget : NSObject
 @property (nonatomic) NSUInteger activationCount;
 - (void)activate:(id)sender;
+@end
+
+@interface NSStatusItem (PearsStatusItemSurfaceFixture)
+- (void)pearsBindStatusBar:(NSStatusBar *)statusBar window:(NSWindow *)window
+                    button:(NSStatusBarButton *)button;
 @end
 
 @implementation StatusItemActionTarget
@@ -38,6 +46,10 @@
 
 int main(void)
 {
+    NSStatusBar *statusBar = [NSStatusBar systemStatusBar];
+    if (statusBar == nil || statusBar.isVertical || statusBar.thickness <= 0.0)
+        return 12;
+
     NSStatusItem *item = [[NSStatusItem alloc] init];
     StatusItemButtonProbe *button = [[StatusItemButtonProbe alloc] init];
     Ivar buttonSlot = class_getInstanceVariable([NSStatusItem class], "_fView");
@@ -98,5 +110,16 @@ int main(void)
     item.target = target;
     __weak StatusItemActionTarget *weakTarget = target;
     target = nil;
-    return item.target == nil && weakTarget == nil ? 0 : 7;
+    if (item.target != nil || weakTarget != nil)
+        return 7;
+
+    NSStatusItem *nativeItem = [[NSStatusItem alloc] init];
+    NSStatusBarButton *nativeButton = [[NSStatusBarButton alloc]
+        initWithFrame:NSMakeRect(0.0, 0.0, 24.0, 24.0) inStatusBar:statusBar];
+    [nativeItem pearsBindStatusBar:statusBar window:nil button:nativeButton];
+    StatusItemActionTarget *nativeTarget = [[StatusItemActionTarget alloc] init];
+    nativeItem.target = nativeTarget;
+    nativeItem.action = @selector(activate:);
+    [nativeButton performClick:nil];
+    return nativeTarget.activationCount == 1 && nativeItem.button == nativeButton ? 0 : 13;
 }

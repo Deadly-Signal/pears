@@ -36,6 +36,8 @@ typedef NS_OPTIONS(NSUInteger, NSViewAutoresizingMask) {
     NSViewMaxYMargin = 1UL << 5
 };
 
+typedef NSInteger NSTrackingRectTag;
+
 // Tahoe 26 x86-64 ivars are declared in order through offset 0x210 so runtime
 // metadata and every subclass start position match the reference layout.
 @interface NSView : NSResponder {
@@ -239,6 +241,9 @@ typedef NS_OPTIONS(NSUInteger, NSViewAutoresizingMask) {
 - (BOOL)isFlipped;
 - (NSPoint)convertPoint:(NSPoint)point toView:(NSView *)view;
 - (NSPoint)convertPoint:(NSPoint)point fromView:(NSView *)view;
+- (NSTrackingRectTag)addTrackingRect:(NSRect)rect owner:(id)owner
+                            userData:(void *)userData assumeInside:(BOOL)assumeInside;
+- (void)removeTrackingRect:(NSTrackingRectTag)tag;
 - (NSRect)convertRect:(NSRect)rect toView:(NSView *)view;
 - (NSRect)convertRect:(NSRect)rect fromView:(NSView *)view;
 - (NSView *)hitTest:(NSPoint)point;

@@ -21,8 +21,15 @@ spinning bit for active animation. The hidden and hide-when-stopped bits control
 lifecycle visibility. A repeating run-loop timer advances the spinner phase;
 stop, determinate style changes, and destruction invalidate it. Drawing uses
 the existing AppKit graphics context for a clamped horizontal bar and a
-twelve-spoke indeterminate spinner. Incrementing compares against the remaining
-range before addition, so finite extreme deltas saturate without overflowing.
+twelve-spoke indeterminate spinner. Timer ticks use a 1/240-second scheduling
+floor while `animationDelay` retains the requested value; this prevents tiny
+delays from flooding the current run loop. Changing the delay replaces the live
+timer without resetting phase or visibility. The floor is a repository safety
+policy, not a claim of Tahoe cadence equivalence: the Tahoe setter disassembly
+only stores the requested delay in its ivar. Determinate normalization uses
+extended precision so finite endpoints spanning the full double range do not
+overflow before clamping. Incrementing compares against the remaining range
+before addition, so finite extreme deltas saturate without overflowing.
 `observedProgress` observes `fractionCompleted` and `indeterminate` using a
 private context. Replacing or clearing the progress removes both observation
 registrations, and deallocation unregisters before releasing the progress. Each
@@ -48,10 +55,17 @@ Evidence inputs and captured outputs:
 | `temp/tahoe-nsprogressindicator-ipsw.txt` | `03e7ffb6c792fce21c92061d1cf76c56ae047aaf8efd3006b4fb6322a1e27487` |
 | `temp/rizin-nsprogress-set-observed.txt` | `8e907e9bb8cd627434b05af17c1a7765bdd32a5c126af181c0b0d3d289843dab` |
 | `temp/rizin-nsprogress-update-observed.txt` | `adc872c4b157bdab5630caa9cd17ef35002e3273f08368b7286fb315a4f2297d` |
+| `temp/tahoe-nsprogressindicator-current.txt` | `03e7ffb6c792fce21c92061d1cf76c56ae047aaf8efd3006b4fb6322a1e27487` |
+| `temp/rizin-nsprogress-draw.txt` | `6627c6e6d717d9dca176ecfadc80aa6586ccd86971d77f894fa4130920bc12ad` |
+| `temp/rizin-nsprogress-animate.txt` | `26b306b1e623d08fb006447034f77e4466afef189bae834b56b60e8afb40163c` |
+| `temp/rizin-nsprogress-delay.txt` | `3ceef77c0b6ed3cd8b6fd2744e214db63c11d2a2cbf220e418b542075bfc8839` |
+| `temp/rizin-nsprogress-start-current.txt` | `7a5b4ce78073ebadfb684850637d191d2f674b66947cd5e4932d6d1405d61e1a` |
+| `temp/rizin-nsprogress-setmax-current.txt` | `782fbe4ee41b34400b57970d59acdf4788cbb04da241b4061ed2146f0976c5f2` |
 
 `AppKit/tests/nsprogressindicator.m` covers clamping, ordinary and extreme
-incrementing, style survival across start/stop, displayed-when-stopped, bezel,
-control size, a zero-delay scheduling edge case, observed-progress initial and
+incrementing, full-range finite endpoints, style survival across start/stop,
+displayed-when-stopped, bezel, control size, zero and subnormal-delay scheduling
+edges, observed-progress initial and
 live updates, replacement isolation, determinate/indeterminate transitions,
 and clearing observation. This fixture does not claim pixel-level reference
 equivalence.

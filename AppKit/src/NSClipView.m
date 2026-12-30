@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSClipView.h>
+#import <AppKit/NSScrollView.h>
 #import <Foundation/NSValue.h>
-#import <objc/runtime.h>
 #import <math.h>
 
 static double NSClipViewFiniteNonnegative(double value)
 {
     return isfinite(value) && value > 0.0 ? value : 0.0;
 }
-static char NSClipViewBoundsOriginKey;
-
 static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
 {
     double left = NSClipViewFiniteNonnegative(insets.left);
@@ -162,25 +160,38 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
     }
     if (origin.x == visible.origin.x && origin.y == visible.origin.y)
         return;
-    objc_setAssociatedObject(self, &NSClipViewBoundsOriginKey,
-                             [NSValue valueWithPoint:origin],
-                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    [self setNeedsDisplay:YES];
+    [super setBoundsOrigin:origin];
 }
 
 - (NSRect)bounds
 {
-    NSRect bounds = [super bounds];
-    NSValue *origin = objc_getAssociatedObject(self, &NSClipViewBoundsOriginKey);
-    if (origin != nil)
-        bounds.origin = origin.pointValue;
-    return bounds;
+    return [super bounds];
 }
 
 - (void)scrollToPoint:(NSPoint)point
 {
     [self setBoundsOrigin:point];
     _cvFlags.reflectScroll = 1;
+}
+
+- (void)scrollWheel:(NSEvent *)event
+{
+    if (event == nil || event.type != NSEventTypeScrollWheel) {
+        [super scrollWheel:event];
+        return;
+    }
+
+    // Scroll phase and momentum state belong to NSScrollView. Keep the event
+    // intact so the live-scroll notification bracket sees the same phase
+    // sequence that arrived at the clip view.
+    for (NSView *ancestor = self.superview; ancestor != nil;
+         ancestor = ancestor.superview) {
+        if ([ancestor isKindOfClass:[NSScrollView class]]) {
+            [(NSScrollView *)ancestor scrollWheel:event];
+            return;
+        }
+    }
+    [super scrollWheel:event];
 }
 
 // TODO: implement Tahoe's document alignment, animation, overhang, autoscroll,

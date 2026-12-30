@@ -5,6 +5,13 @@
 #import <AppKit/NSEvent.h>
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSWindow.h>
+#import <Foundation/NSRunLoop.h>
+#import <Foundation/NSDate.h>
+
+@interface NSEvent (PearsMenuPointerFixture)
+- (instancetype)initPearsWithType:(NSEventType)type keyCode:(unsigned short)keyCode
+                         location:(NSPoint)location button:(NSInteger)button;
+@end
 
 static NSInteger actionCount;
 @interface MenuActionTarget : NSObject
@@ -226,9 +233,45 @@ int main(void)
         return 7;
 
     open.enabled = YES;
+    NSApplication *savedApplication = NSApp;
+    NSApplication *menuApplication = [NSApplication sharedApplication];
+    NSWindow *previousKeyWindow = menuApplication.keyWindow;
     if (![menu popUpMenuPositioningItem:open atLocation:NSMakePoint(12, 24)
                                  inView:nil] || menu.highlightedItem != open)
         return 25;
+    NSWindow *menuWindow = menuApplication.keyWindow;
+    if (menuWindow == nil || !menuWindow.isVisible || menuWindow == previousKeyWindow)
+        return 32;
+    open.submenu = nil;
+    NSPoint openItemLocation = NSMakePoint(40.0,
+        NSHeight(menuWindow.contentView.bounds) - 45.0);
+    NSEvent *mouseDown = [[NSEvent alloc] initPearsWithType:NSEventTypeLeftMouseDown
+        keyCode:0 location:openItemLocation button:0];
+    NSEvent *mouseUp = [[NSEvent alloc] initPearsWithType:NSEventTypeLeftMouseUp
+        keyCode:0 location:openItemLocation button:0];
+    [menuWindow sendEvent:mouseDown];
+    [menuWindow sendEvent:mouseUp];
+    if (actionCount != 6 || menu.highlightedItem != nil ||
+        (previousKeyWindow != nil && menuApplication.keyWindow != previousKeyWindow))
+        return 33;
+    open.submenu = recent;
+    if (![menu popUpMenuPositioningItem:nil atLocation:NSMakePoint(12, 24)
+                                 inView:nil])
+        return 34;
+    menuWindow = menuApplication.keyWindow;
+    openItemLocation = NSMakePoint(40.0,
+        NSHeight(menuWindow.contentView.bounds) - 45.0);
+    NSEvent *hover = [[NSEvent alloc] initPearsWithType:NSEventTypeMouseMoved
+        keyCode:0 location:openItemLocation button:0];
+    [menuWindow sendEvent:hover];
+    if (menu.highlightedItem != open || menuApplication.keyWindow != menuWindow)
+        return 35;
+    [menu cancelTracking];
+    [[NSRunLoop currentRunLoop] runUntilDate:
+        [NSDate dateWithTimeIntervalSinceNow:0.35]];
+    if (menu.highlightedItem != nil || menuApplication.keyWindow != previousKeyWindow)
+        return 36;
+    NSApp = savedApplication;
     [menu highlightItem:open];
     if (menu.highlightedItem != open)
         return 29;
@@ -255,7 +298,7 @@ int main(void)
     id explicitTarget = open.target;
     open.target = nil;
     [menu performActionForItemAtIndex:1];
-    BOOL resolvedThroughResponderChain = actionCount == 6;
+    BOOL resolvedThroughResponderChain = actionCount == 7;
     open.target = explicitTarget;
     NSApp = previousApplication;
     if (!resolvedThroughResponderChain)

@@ -4,10 +4,13 @@
 #import <Foundation/NSDate.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSMapTable.h>
+#import <Foundation/NSMutableDictionary.h>
+#import <Foundation/NSValue.h>
 #import <Foundation/NSLock.h>
 #import <Foundation/NSRunLoop.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
+#include <stdlib.h>
 #include "window/window_events.h"
 
 NSApplication *NSApp;
@@ -20,10 +23,37 @@ static char PearsApplicationEventQueueKey;
 static char PearsApplicationEventWindowsKey;
 static char PearsApplicationEventConditionKey;
 static char PearsApplicationModalStackKey;
+static char PearsApplicationModalSessionsKey;
+
+struct _NSModalSession {
+    __unsafe_unretained id x0;
+    __unsafe_unretained id x1;
+    struct _NSModalSession *x2;
+    int x3;
+    signed char x4;
+    long long x5;
+    unsigned long long x6;
+    signed char x7;
+    signed char x8;
+    signed char x9;
+    short x10;
+    long long x11;
+    __unsafe_unretained id x12;
+    __unsafe_unretained id x13;
+    SEL x14;
+    void *x15;
+    long long x16;
+    __unsafe_unretained id x17;
+    __unsafe_unretained void (^x18)(void);
+    __unsafe_unretained id x19;
+    signed char x20;
+};
 
 @interface PearsApplicationModalState : NSObject
 @property (nonatomic, strong) NSWindow *window;
+@property (nonatomic, strong) NSWindow *previousKeyWindow;
 @property (nonatomic) NSInteger returnCode;
+@property (nonatomic) unsigned long long sessionGeneration;
 @property (nonatomic) BOOL finished;
 @end
 @implementation PearsApplicationModalState
@@ -93,6 +123,28 @@ static NSMutableArray *PearsApplicationModalStack(NSApplication *application, BO
     return stack;
 }
 
+static NSMutableDictionary *PearsApplicationModalSessions(NSApplication *application, BOOL create)
+{
+    NSMutableDictionary *sessions = objc_getAssociatedObject(application,
+        &PearsApplicationModalSessionsKey);
+    if (sessions == nil && create) {
+        @synchronized (application) {
+            sessions = objc_getAssociatedObject(application, &PearsApplicationModalSessionsKey);
+            if (sessions == nil) {
+                sessions = [[NSMutableDictionary alloc] init];
+                objc_setAssociatedObject(application, &PearsApplicationModalSessionsKey,
+                                         sessions, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            }
+        }
+    }
+    return sessions;
+}
+
+static NSValue *PearsModalSessionKey(NSModalSession session)
+{
+    return session == NULL ? nil : [NSValue valueWithPointer:session];
+}
+
 @interface NSWindow (PearsApplicationWindowState)
 - (void)pearsSetKeyWindowFlag:(BOOL)key;
 - (void)pearsSetMainWindowFlag:(BOOL)main;
@@ -112,7 +164,9 @@ static NSMutableArray *PearsApplicationModalStack(NSApplication *application, BO
 - (NSWindow *)modalWindow
 {
     @synchronized (self) {
-        return [PearsApplicationModalStack(self, NO).lastObject window];
+        PearsApplicationModalState *state =
+            [PearsApplicationModalStack(self, NO) lastObject];
+        return state.window;
     }
 }
 
@@ -305,50 +359,19 @@ static NSMutableArray *PearsApplicationModalStack(NSApplication *application, BO
 {
     if (window == nil)
         return 0;
-    PearsApplicationModalState *state = [[PearsApplicationModalState alloc] init];
-    state.window = window;
-    state.returnCode = 0;
-    NSMutableArray *stack = PearsApplicationModalStack(self, YES);
-    @synchronized (self) { [stack addObject:state]; }
-
-    NSWindow *previousKeyWindow = self.keyWindow;
-    if (!window.isVisible)
-        [window makeKeyAndOrderFront:nil];
-    else
-        [window makeKeyWindow];
-
-    NSRunLoop *runLoop = [NSRunLoop currentRunLoop];
-    while (YES) {
-        @synchronized (self) {
-            if (state.finished)
-                break;
-        }
-        @autoreleasepool {
-            NSEvent *event = [self nextEventMatchingMask:NSEventMaskAny
-                untilDate:[NSDate dateWithTimeIntervalSinceNow:0.01]
-                inMode:NSDefaultRunLoopMode dequeue:YES];
-            if (event != nil)
-                [self sendEvent:event];
-            else
-                (void)[runLoop runMode:NSDefaultRunLoopMode
-                             beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
-        }
-    }
-
-    @synchronized (self) {
-        if (stack.lastObject == state)
-            [stack removeLastObject];
-        else
-            [stack removeObjectIdenticalTo:state];
-    }
-    if (previousKeyWindow != nil && previousKeyWindow != window && previousKeyWindow.isVisible &&
-        [previousKeyWindow canBecomeKeyWindow])
-        [previousKeyWindow makeKeyWindow];
-    return state.returnCode;
+    NSModalSession session = [self beginModalSessionForWindow:window];
+    if (session == NULL)
+        return NSRunAbortedResponse;
+    NSInteger response;
+    do {
+        @autoreleasepool { response = [self runModalSession:session]; }
+    } while (response == NSRunContinuesResponse);
+    [self endModalSession:session];
+    return response;
 }
 - (void)stopModal
 {
-    [self stopModalWithCode:-1000];
+    [self stopModalWithCode:NSRunStoppedResponse];
 }
 - (void)stopModalWithCode:(NSInteger)returnCode
 {
@@ -368,7 +391,78 @@ static NSMutableArray *PearsApplicationModalStack(NSApplication *application, BO
 }
 - (void)abortModal
 {
-    [self stopModalWithCode:-1001];
+    [self stopModalWithCode:NSRunAbortedResponse];
+}
+- (NSModalSession)beginModalSessionForWindow:(NSWindow *)window
+{
+    if (window == nil)
+        return NULL;
+    NSModalSession session = calloc(1, sizeof(*session));
+    if (session == NULL)
+        return NULL;
+    static unsigned long long nextGeneration = 1;
+    @synchronized ([NSApplication class]) {
+        session->x5 = (long long)nextGeneration++;
+    }
+
+    PearsApplicationModalState *state = [[PearsApplicationModalState alloc] init];
+    state.window = window;
+    state.previousKeyWindow = self.keyWindow;
+    state.sessionGeneration = (unsigned long long)session->x5;
+    state.returnCode = NSRunContinuesResponse;
+    NSMutableArray *stack = PearsApplicationModalStack(self, YES);
+    NSMutableDictionary *sessions = PearsApplicationModalSessions(self, YES);
+    @synchronized (self) {
+        [stack addObject:state];
+        sessions[PearsModalSessionKey(session)] = state;
+    }
+    if (!window.isVisible)
+        [window makeKeyAndOrderFront:nil];
+    else
+        [window makeKeyWindow];
+    return session;
+}
+- (NSInteger)runModalSession:(NSModalSession)session
+{
+    if (session == NULL)
+        return NSRunAbortedResponse;
+    PearsApplicationModalState *state;
+    NSMutableDictionary *sessions = PearsApplicationModalSessions(self, NO);
+    @synchronized (self) {
+        state = sessions[PearsModalSessionKey(session)];
+    }
+    if (state == nil)
+        return NSRunAbortedResponse;
+    if (state.sessionGeneration != (unsigned long long)session->x5)
+        return NSRunAbortedResponse;
+    if (state.finished)
+        return state.returnCode;
+
+    NSEvent *event = [self nextEventMatchingMask:NSEventMaskAny
+        untilDate:[NSDate dateWithTimeIntervalSinceNow:0.01]
+        inMode:NSDefaultRunLoopMode dequeue:YES];
+    if (event != nil)
+        [self sendEvent:event];
+    return state.finished ? state.returnCode : NSRunContinuesResponse;
+}
+- (void)endModalSession:(NSModalSession)session
+{
+    if (session == NULL)
+        return;
+    NSValue *key = PearsModalSessionKey(session);
+    PearsApplicationModalState *state;
+    NSMutableArray *stack = PearsApplicationModalStack(self, NO);
+    NSMutableDictionary *sessions = PearsApplicationModalSessions(self, NO);
+    @synchronized (self) {
+        state = sessions[key];
+        [sessions removeObjectForKey:key];
+        if (state != nil)
+            [stack removeObjectIdenticalTo:state];
+    }
+    free(session);
+    NSWindow *previous = state.previousKeyWindow;
+    if (previous != nil && previous.isVisible && [previous canBecomeKeyWindow])
+        [previous makeKeyWindow];
 }
 - (void)stop:(id)sender
 {

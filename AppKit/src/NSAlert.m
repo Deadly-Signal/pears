@@ -19,6 +19,41 @@ static char PearsAlertAttributedMessageKey;
 static char PearsAlertAttributedInformativeKey;
 static char PearsAlertReturnCodeKey;
 static char PearsAlertModalRunningKey;
+static char PearsAlertHasCustomIconKey;
+
+@interface NSImage (PearsAlertNamedImage)
++ (NSImage *)imageNamed:(NSString *)name;
+@end
+
+static NSImage *PearsAlertStyleImage(unsigned long long style)
+{
+    Class imageClass = NSClassFromString(@"NSImage");
+    SEL imageNamedSelector = @selector(imageNamed:);
+    if (imageClass == Nil || ![imageClass respondsToSelector:imageNamedSelector])
+        return nil;
+    NSImage *(*lookup)(id, SEL, NSString *) = (NSImage *(*)(id, SEL, NSString *))objc_msgSend;
+    if (style == NSCriticalAlertStyle) {
+        NSImage *badged = lookup(imageClass, imageNamedSelector, @"IconAlertCautionBadge");
+        if (badged != nil)
+            return badged;
+        return lookup(imageClass, imageNamedSelector, @"NSCaution");
+    }
+    NSString *name = @"NSApplicationIcon";
+    return lookup(imageClass, imageNamedSelector, name);
+}
+
+static void PearsAlertAssignIcon(NSImageView **imageViewStorage, NSImage *image)
+{
+    if (image == nil) {
+        *imageViewStorage = nil;
+        return;
+    }
+    if (*imageViewStorage == nil)
+        *imageViewStorage = [[NSImageView alloc] initWithFrame:NSZeroRect];
+    (*imageViewStorage).image = image;
+    (*imageViewStorage).imageScaling = NSImageScaleProportionallyDown;
+    (*imageViewStorage).imageAlignment = NSImageAlignTopLeft;
+}
 
 static double PearsAlertButtonWidth(NSString *title)
 {
@@ -71,6 +106,7 @@ static double PearsAlertButtonWidth(NSString *title)
     if (self != nil) {
         _buttons = [[NSMutableArray alloc] init];
         _textFields = [[NSMutableArray alloc] init];
+        PearsAlertAssignIcon(&_imageView, PearsAlertStyleImage(NSWarningAlertStyle));
     }
     return self;
 }
@@ -112,15 +148,10 @@ static double PearsAlertButtonWidth(NSString *title)
 
 - (void)setIcon:(NSImage *)image
 {
-    if (image == nil) {
-        _imageView = nil;
-    } else {
-        if (_imageView == nil)
-            _imageView = [[NSImageView alloc] initWithFrame:NSZeroRect];
-        _imageView.image = image;
-        _imageView.imageScaling = NSImageScaleProportionallyDown;
-        _imageView.imageAlignment = NSImageAlignTopLeft;
-    }
+    objc_setAssociatedObject(self, &PearsAlertHasCustomIconKey, @(image != nil),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    NSImage *effectiveImage = image ?: PearsAlertStyleImage(_alertStyle);
+    PearsAlertAssignIcon(&_imageView, effectiveImage);
     _layoutDone = 0;
 }
 
@@ -152,6 +183,9 @@ static double PearsAlertButtonWidth(NSString *title)
 - (void)setAlertStyle:(unsigned long long)value
 {
     _alertStyle = value;
+    if (![objc_getAssociatedObject(self, &PearsAlertHasCustomIconKey) boolValue]) {
+        PearsAlertAssignIcon(&_imageView, PearsAlertStyleImage(value));
+    }
     _layoutDone = 0;
 }
 - (signed char)showsHelp { return _showsHelp; }

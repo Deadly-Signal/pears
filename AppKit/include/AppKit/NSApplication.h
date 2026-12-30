@@ -15,6 +15,12 @@
 @class NSPointerArray;
 @class NSWindow;
 @class NSMutableArray;
+typedef struct _NSModalSession *NSModalSession;
+enum {
+    NSRunStoppedResponse = -1000,
+    NSRunAbortedResponse = -1001,
+    NSRunContinuesResponse = -1002
+};
 @protocol NSApplicationEventDelegate;
 extern NSApplication *NSApp;
 
@@ -109,6 +115,9 @@ extern NSApplication *NSApp;
 - (void)postEvent:(NSEvent *)event atStart:(BOOL)atStart;
 - (void)sendEvent:(NSEvent *)event;
 - (NSInteger)runModalForWindow:(NSWindow *)window;
+- (NSModalSession)beginModalSessionForWindow:(NSWindow *)window;
+- (NSInteger)runModalSession:(NSModalSession)session;
+- (void)endModalSession:(NSModalSession)session;
 - (void)stopModal;
 - (void)stopModalWithCode:(NSInteger)returnCode;
 - (void)abortModal;

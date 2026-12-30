@@ -5,6 +5,12 @@
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSUserDefaults.h>
 
+@interface NSToolbar (LayoutFixture)
+- (void)pearsSetAvailableWidth:(double)width;
+- (NSArray *)pearsClippedItems;
+- (BOOL)pearsHasOverflowItems;
+@end
+
 @interface ToolbarDelegate : NSObject <NSToolbarDelegate>
 @end
 
@@ -106,6 +112,33 @@ int main(void)
         ![item.label isEqualToString:@"Go back"] ||
         ![item.toolTip isEqualToString:@"Previous location"])
         return 1;
+
+    NSToolbar *layoutToolbar = [[NSToolbar alloc] initWithIdentifier:@"layout"];
+    [layoutToolbar insertItemWithItemIdentifier:@"low-priority" atIndex:0];
+    [layoutToolbar insertItemWithItemIdentifier:@"NSToolbarFlexibleSpaceItem" atIndex:1];
+    [layoutToolbar insertItemWithItemIdentifier:@"high-priority" atIndex:2];
+    NSArray *layoutItems = layoutToolbar.items;
+    NSToolbarItem *lowPriority = layoutItems[0];
+    NSToolbarItem *flexible = layoutItems[1];
+    NSToolbarItem *highPriority = layoutItems[2];
+    lowPriority.label = @"Navigate back";
+    lowPriority.visibilityPriority = -100;
+    lowPriority.minSize = NSMakeSize(80.0, 20.0);
+    highPriority.label = @"Search";
+    highPriority.visibilityPriority = 100;
+    highPriority.minSize = NSMakeSize(60.0, 20.0);
+    [layoutToolbar pearsSetAvailableWidth:100.0];
+    NSArray *narrowVisibleItems = layoutToolbar.visibleItems;
+    NSArray *narrowClippedItems = layoutToolbar.pearsClippedItems;
+    if (narrowVisibleItems.count != 2 || narrowVisibleItems[0] != flexible ||
+        narrowVisibleItems[1] != highPriority || narrowClippedItems.count != 1 ||
+        narrowClippedItems[0] != lowPriority || lowPriority.visible ||
+        !highPriority.visible || !layoutToolbar.pearsHasOverflowItems)
+        return 12;
+    [layoutToolbar pearsSetAvailableWidth:200.0];
+    if (layoutToolbar.visibleItems.count != 3 ||
+        layoutToolbar.pearsClippedItems.count != 0 || !lowPriority.visible)
+        return 13;
 
     ToolbarValidationTarget *validationTarget =
         [[ToolbarValidationTarget alloc] init];

@@ -27,6 +27,15 @@ int main(void)
     if (indicator.doubleValue != 10.0)
         return 10;
 
+    /* Finite endpoints must remain usable even when their subtraction would
+     * overflow a double during rendering's normalized fraction calculation. */
+    indicator.minValue = -DBL_MAX;
+    indicator.maxValue = DBL_MAX;
+    indicator.doubleValue = 0.0;
+    if (indicator.minValue != -DBL_MAX || indicator.maxValue != DBL_MAX ||
+        indicator.doubleValue != 0.0)
+        return 18;
+
     indicator.indeterminate = YES;
     if (!indicator.isIndeterminate)
         return 4;
@@ -46,6 +55,11 @@ int main(void)
 
     indicator.animationDelay = 0.0;
     [indicator startAnimation:nil];
+    [indicator stopAnimation:nil];
+    indicator.animationDelay = DBL_MIN;
+    [indicator startAnimation:nil];
+    if (indicator.animationDelay != DBL_MIN)
+        return 19;
     [indicator stopAnimation:nil];
     indicator.indeterminate = NO;
     if (indicator.isIndeterminate)

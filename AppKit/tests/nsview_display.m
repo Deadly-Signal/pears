@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Host/target fixture for the synchronous NSView drawing entry point.
 #import <AppKit/NSView.h>
+#import <AppKit/NSEvent.h>
+
+@interface NSEvent (PearsTrackingFixture)
+- (instancetype)initPearsWithType:(NSEventType)type keyCode:(unsigned short)keyCode
+                        location:(NSPoint)location button:(NSInteger)button;
+@end
+@interface NSView (PearsTrackingFixture)
+- (void)pearsUpdateTrackingRectsForEvent:(NSEvent *)event;
+@end
 
 @interface DisplayProbeView : NSView {
     NSRect _lastDirtyRect;
@@ -8,6 +17,24 @@
 }
 @property (nonatomic, readonly) unsigned drawCount;
 @property (nonatomic, readonly) NSRect lastDirtyRect;
+@end
+
+@interface TrackingProbeView : NSView
+@property (nonatomic) unsigned enteredCount;
+@property (nonatomic) unsigned exitedCount;
+@property (nonatomic, strong) NSEvent *lastTrackingEvent;
+@end
+@implementation TrackingProbeView
+- (void)mouseEntered:(NSEvent *)event
+{
+    self.enteredCount++;
+    self.lastTrackingEvent = event;
+}
+- (void)mouseExited:(NSEvent *)event
+{
+    self.exitedCount++;
+    self.lastTrackingEvent = event;
+}
 @end
 
 @implementation DisplayProbeView
@@ -103,6 +130,30 @@ int main(void)
     [front removeFromSuperview];
     [front removeFromSuperview];
     if (front.superview != nil || otherParent.subviews.count != 0)
+        return 1;
+
+    TrackingProbeView *trackingView = [[TrackingProbeView alloc]
+        initWithFrame:NSMakeRect(0, 0, 100, 100)];
+    int userData = 17;
+    NSTrackingRectTag trackingTag = [trackingView addTrackingRect:NSMakeRect(10, 10, 20, 20)
+        owner:trackingView userData:&userData assumeInside:NO];
+    NSEvent *inside = [[NSEvent alloc] initPearsWithType:NSEventTypeMouseMoved
+        keyCode:0 location:NSMakePoint(15, 15) button:0];
+    [trackingView pearsUpdateTrackingRectsForEvent:inside];
+    if (trackingTag <= 0 || trackingView.enteredCount != 1 ||
+        trackingView.lastTrackingEvent.type != NSEventTypeMouseEntered ||
+        trackingView.lastTrackingEvent.trackingNumber != trackingTag ||
+        trackingView.lastTrackingEvent.userData != &userData)
+        return 1;
+    NSEvent *outside = [[NSEvent alloc] initPearsWithType:NSEventTypeMouseMoved
+        keyCode:0 location:NSMakePoint(80, 80) button:0];
+    [trackingView pearsUpdateTrackingRectsForEvent:outside];
+    if (trackingView.exitedCount != 1 ||
+        trackingView.lastTrackingEvent.type != NSEventTypeMouseExited)
+        return 1;
+    [trackingView removeTrackingRect:trackingTag];
+    [trackingView pearsUpdateTrackingRectsForEvent:inside];
+    if (trackingView.enteredCount != 1)
         return 1;
     return 0;
 }

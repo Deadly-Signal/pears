@@ -1182,7 +1182,48 @@ the matching extracted Tahoe `temp/extracted/AppKit` (SHA-256
 inspected at `0x7ff80704b57a`, `0x7ff8071449c6`, `0x7ff8070ada8c`, and
 `0x7ff80763d71b`. `stopModal` forwards Tahoe's `-1000` stopped response;
 `abortModal` sets its distinct aborted response.
+Nonblocking modal sessions now have begin, one-step pump, and end paths. The
+session token uses Tahoe's observed 21-field opaque structure layout; Rizin
+inspection covered `beginModalSessionForWindow:` at `0x7ff80704bfe4`,
+`runModalSession:` at `0x7ff80763d933`, and `endModalSession:` at
+`0x7ff80709c80b`. The event fixture includes continue, stop, and abort cases.
 The repository now has a nested modal state stack, response/abort completion,
 event routing to the active modal window, and key-window restoration. This is
 repository implementation evidence only; modal ordering and rejection have
 not been compared under a guest runtime.
+
+### Parent-sheet teardown
+
+`NSWindow.close` now ends attached sheets with the stopped response before
+tearing down the parent. Closing a sheet clears its parent's attachment and
+calls its completion once. A closing parent rejects new sheet attachments.
+Tahoe reference evidence is from the same cache and extracted AppKit
+hashes above: `ipsw class-dump` confirms the sheet API, and Rizin inspected
+`beginSheet:completionHandler:` at `0x7ff807094ad6` and
+`endSheet:returnCode:` at `0x7ff80709c6f8`. The WindowServer-free fixture has
+parent-close and reattachment-rejection cases; it awaits a complete SDK build.
+`NSWindow.close` itself is present at `0x7ff8070afc4f` in the same extracted
+artifact; Tahoe forwards it into its close implementation.
+
+### Tracking-rectangle event path
+
+NSView now stores ABI-sized tracking rectangle tags with owner, bounds, and
+inside state. NSWindow updates the view tree before mouse dispatch, and NSEvent
+can carry Tahoe tracking numbers and user data for enter/exit callbacks. Static
+evidence is from the same hashed cache and extracted Tahoe AppKit artifact
+above. Rizin inspected NSView add/remove at `0x7ff8077b1f13` and
+`0x7ff8077b1fcd`, and NSEvent's enter/exit factory at `0x7ff806f62247`.
+Transitions are based on the next in-window pointer event; a pointer leaving a
+window with no later event still needs a server-side exit notification. The
+fixture is source evidence until a complete SDK build runs it.
+
+The selector manifest now includes the new sheet, modal-session, box drawing,
+path-control drag, and tracking APIs. Their signatures were checked against
+the cached schema at
+`temp/abi-pass-post-df2c5fe-final-raw/tahoe/appkit-schema9.jsonl`, which is
+bound to the same Tahoe cache and extracted AppKit hashes above. This checks
+the reference-side encodings only; the new repository binary has not yet been
+built for an exact raw comparison.
+All explicit `types` values in the current selector manifest were checked
+against the cached schema9 inventory at that path; this validates each
+reference-side declaration and does not compare the unbuilt repository source.

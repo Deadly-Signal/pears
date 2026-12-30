@@ -21,6 +21,10 @@
 #include "window/responder_transition.h"
 #include "window/key_dispatch.h"
 #include "window/window_events.h"
+
+@interface NSView (PearsTrackingRectDispatch)
+- (void)pearsUpdateTrackingRectsForEvent:(NSEvent *)event;
+@end
 #include "window/bitmap_draw.h"
 #include "window/view_render.h"
 #include "window/window_chrome.h"
@@ -75,6 +79,7 @@ static char pearsNSWindowStateKey;
 static char pearsNSWindowSheetsKey;
 static char pearsNSWindowSheetParentKey;
 static char pearsNSWindowSheetCompletionKey;
+static char pearsNSWindowClosingKey;
 
 @interface PearsWindowSheetParent : NSObject
 @property (nonatomic, weak) NSWindow *window;
@@ -98,6 +103,17 @@ static NSMutableArray *mutable_sheets(NSWindow *window, BOOL create)
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     return sheets;
+}
+
+static BOOL window_is_closing(NSWindow *window)
+{
+    return [objc_getAssociatedObject(window, &pearsNSWindowClosingKey) boolValue];
+}
+
+static void set_window_closing(NSWindow *window, BOOL closing)
+{
+    objc_setAssociatedObject(window, &pearsNSWindowClosingKey,
+                             closing ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 static PearsNSWindowState *window_state(NSWindow *window)
@@ -583,6 +599,8 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
         event.type == NSEventTypeRightMouseUp || event.type == NSEventTypeOtherMouseUp;
     BOOL mouseDrag = event.type == NSEventTypeLeftMouseDragged ||
         event.type == NSEventTypeRightMouseDragged || event.type == NSEventTypeOtherMouseDragged;
+    if (mouseDown || mouseUp || mouseDrag || event.type == NSEventTypeMouseMoved)
+        [_contentView pearsUpdateTrackingRectsForEvent:event];
     if (mouseDown || event.type == NSEventTypeMouseMoved ||
         event.type == NSEventTypeScrollWheel) {
         NSView *hit = [_contentView hitTest:event.locationInWindow];
@@ -646,7 +664,7 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 - (BOOL)isSheet { return self.sheetParent != nil; }
 - (void)beginSheet:(NSWindow *)sheet completionHandler:(void (^)(NSInteger))handler
 {
-    if (!sheet || sheet == self || sheet.sheetParent)
+    if (!sheet || sheet == self || sheet.sheetParent || window_is_closing(self))
         return;
     NSMutableArray *children = mutable_sheets(self, YES);
     if ([children containsObject:sheet])
@@ -809,17 +827,31 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
         _closePending = YES;
         return;
     }
+    if (window_is_closing(self))
+        return;
+    set_window_closing(self, YES);
+    NSWindow *parent = sheet_parent(self);
+    if (parent != nil)
+        [parent endSheet:self returnCode:-1000];
+    while (self.attachedSheet != nil)
+        [self endSheet:self.attachedSheet returnCode:-1000];
     BOOL hadWindow = _window.window != 0;
     if (hadWindow && _window.visible &&
-        pears_window_order((PearsWindow *)&_window, 0) != 0)
+        pears_window_order((PearsWindow *)&_window, 0) != 0) {
+        set_window_closing(self, NO);
         return;
+    }
     _wFlags.visible = _window.visible ? 1 : 0;
     [self resignKeyWindow];
     [self resignMainWindow];
-    if (_surface.ops && pears_surface_destroy((PearsSurface *)&_surface) != 0)
+    if (_surface.ops && pears_surface_destroy((PearsSurface *)&_surface) != 0) {
+        set_window_closing(self, NO);
         return;
-    if (hadWindow && pears_window_destroy((PearsWindow *)&_window) != 0)
+    }
+    if (hadWindow && pears_window_destroy((PearsWindow *)&_window) != 0) {
+        set_window_closing(self, NO);
         return;
+    }
     _wFlags.visible = 0;
     if (hadWindow) {
         pears_window_unregister_events(_eventToken);

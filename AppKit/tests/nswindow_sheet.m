@@ -55,5 +55,33 @@ int main(void)
     editingWindow.endedEditing = NO;
     [editingWindow endEditingFor:[[NSObject alloc] init]];
     BOOL unrelatedEditorPreserved = !editingWindow.endedEditing;
-    return attached && completed && editingEnded && unrelatedEditorPreserved ? 0 : 1;
+    SheetFixtureWindow *closingParent = [[SheetFixtureWindow alloc] init];
+    SheetFixtureWindow *closingSheet = [[SheetFixtureWindow alloc] init];
+    __block NSInteger closeResponse = -9999;
+    [closingParent beginSheet:closingSheet completionHandler:^(NSInteger value) {
+        closeResponse = value;
+    }];
+    [closingParent close];
+    BOOL parentCloseEndedSheet = closeResponse == -1000 &&
+        closingParent.attachedSheet == nil && closingSheet.sheetParent == nil &&
+        closingSheet.orderedOut;
+    SheetFixtureWindow *rejectedSheet = [[SheetFixtureWindow alloc] init];
+    [closingParent beginSheet:rejectedSheet completionHandler:nil];
+    BOOL closedParentRejectedSheet = closingParent.attachedSheet == nil &&
+        rejectedSheet.sheetParent == nil;
+    SheetFixtureWindow *sheetCloseParent = [[SheetFixtureWindow alloc] init];
+    SheetFixtureWindow *sheetClosingItself = [[SheetFixtureWindow alloc] init];
+    __block NSInteger sheetCloseResponse = -9999;
+    __block unsigned int sheetCloseCompletions = 0;
+    [sheetCloseParent beginSheet:sheetClosingItself completionHandler:^(NSInteger value) {
+        sheetCloseResponse = value;
+        sheetCloseCompletions++;
+    }];
+    [sheetClosingItself close];
+    BOOL sheetCloseFinishedParentState = sheetCloseResponse == -1000 &&
+        sheetCloseCompletions == 1 && sheetCloseParent.attachedSheet == nil &&
+        sheetClosingItself.sheetParent == nil;
+    return attached && completed && editingEnded && unrelatedEditorPreserved &&
+        parentCloseEndedSheet && closedParentRejectedSheet &&
+        sheetCloseFinishedParentState ? 0 : 1;
 }

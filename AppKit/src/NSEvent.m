@@ -80,6 +80,31 @@ static char NSEventMomentumPhaseKey;
 {
     return [objc_getAssociatedObject(self, &NSEventMomentumPhaseKey) unsignedLongLongValue];
 }
+- (long long)trackingNumber { return _data.tracking.trackingNumber; }
+- (void *)userData { return _data.tracking.userData; }
+- (double)timestamp { return _timestamp; }
++ (NSEvent *)enterExitEventWithType:(NSEventType)type location:(NSPoint)location
+                      modifierFlags:(NSEventModifierFlags)flags timestamp:(double)timestamp
+                       windowNumber:(long long)windowNumber context:(NSGraphicsContext *)context
+                        eventNumber:(long long)eventNumber trackingNumber:(long long)trackingNumber
+                           userData:(void *)userData
+{
+    if (type != NSEventTypeMouseEntered && type != NSEventTypeMouseExited)
+        return nil;
+    NSEvent *event = [[self alloc] init];
+    if (event == nil)
+        return nil;
+    event->_type = type;
+    event->_location = location;
+    event->_modifierFlags = (unsigned int)flags;
+    event->_timestamp = timestamp;
+    event->_windowNumber = windowNumber;
+    event->_context = context;
+    event->_data.tracking.eventNumber = (int)eventNumber;
+    event->_data.tracking.trackingNumber = trackingNumber;
+    event->_data.tracking.userData = userData;
+    return event;
+}
 - (void)pearsSetPhase:(NSEventPhase)phase momentumPhase:(NSEventPhase)momentumPhase
 {
     objc_setAssociatedObject(self, &NSEventScrollPhaseKey, @(phase),
