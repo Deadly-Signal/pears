@@ -93,37 +93,52 @@ static unsigned long long NSScrollViewAdvanceLiveScrollGeneration(NSScrollView *
         return;
 
     BOOL continuous = event.hasPreciseScrollingDeltas != 0;
+    NSEventPhase phase = event.phase;
+    NSEventPhase momentumPhase = event.momentumPhase;
+    BOOL hasExplicitPhase = phase != NSEventPhaseNone || momentumPhase != NSEventPhaseNone;
+    BOOL phaseEndsGesture = (phase & (NSEventPhaseEnded | NSEventPhaseCancelled)) != 0 &&
+                            momentumPhase == NSEventPhaseNone;
+    BOOL momentumEndsGesture =
+        (momentumPhase & (NSEventPhaseEnded | NSEventPhaseCancelled)) != 0;
+    BOOL phaseIsActive = ((phase | momentumPhase) &
+                          (NSEventPhaseBegan | NSEventPhaseChanged)) != 0;
+    BOOL startsGesture = phaseIsActive || (continuous && !hasExplicitPhase);
     BOOL notifyStart = NO;
-    if (continuous) {
+    if (continuous || hasExplicitPhase) {
         @synchronized (self) {
-            notifyStart = !_inScrollGesture;
-            _inScrollGesture = 1;
+            notifyStart = !_inScrollGesture && startsGesture;
+            if (startsGesture)
+                _inScrollGesture = 1;
             _hasScrollOccurred = 1;
         }
-        unsigned long long generation = NSScrollViewAdvanceLiveScrollGeneration(self);
-        __weak NSScrollView *weakScrollView = self;
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
-                                     NSScrollViewLiveScrollIdleNanoseconds),
-                       dispatch_get_main_queue(), ^{
-            NSScrollView *scrollView = weakScrollView;
-            if (scrollView == nil)
-                return;
-            BOOL didEnd = NO;
-            @synchronized (scrollView) {
-                NSNumber *stored = objc_getAssociatedObject(
-                    scrollView, &NSScrollViewLiveScrollGenerationKey);
-                if (scrollView->_inScrollGesture &&
-                    stored.unsignedLongLongValue == generation) {
-                    scrollView->_inScrollGesture = 0;
-                    didEnd = YES;
+        if (phaseEndsGesture || momentumEndsGesture) {
+            NSScrollViewAdvanceLiveScrollGeneration(self);
+        } else if (startsGesture) {
+            unsigned long long generation = NSScrollViewAdvanceLiveScrollGeneration(self);
+            __weak NSScrollView *weakScrollView = self;
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+                                         NSScrollViewLiveScrollIdleNanoseconds),
+                           dispatch_get_main_queue(), ^{
+                NSScrollView *scrollView = weakScrollView;
+                if (scrollView == nil)
+                    return;
+                BOOL didEnd = NO;
+                @synchronized (scrollView) {
+                    NSNumber *stored = objc_getAssociatedObject(
+                        scrollView, &NSScrollViewLiveScrollGenerationKey);
+                    if (scrollView->_inScrollGesture &&
+                        stored.unsignedLongLongValue == generation) {
+                        scrollView->_inScrollGesture = 0;
+                        didEnd = YES;
+                    }
                 }
-            }
-            if (didEnd) {
-                [[NSNotificationCenter defaultCenter]
-                    postNotificationName:NSScrollViewDidEndLiveScrollNotification
-                                  object:scrollView];
-            }
-        });
+                if (didEnd) {
+                    [[NSNotificationCenter defaultCenter]
+                        postNotificationName:NSScrollViewDidEndLiveScrollNotification
+                                      object:scrollView];
+                }
+            });
+        }
         if (notifyStart) {
             [[NSNotificationCenter defaultCenter]
                 postNotificationName:NSScrollViewWillStartLiveScrollNotification object:self];
@@ -133,6 +148,19 @@ static unsigned long long NSScrollViewAdvanceLiveScrollGeneration(NSScrollView *
                  toPoint:NSMakePoint(origin.x + deltaX, origin.y + deltaY)];
     [[NSNotificationCenter defaultCenter]
         postNotificationName:NSScrollViewDidLiveScrollNotification object:self];
+    if (phaseEndsGesture || momentumEndsGesture) {
+        BOOL didEnd = NO;
+        @synchronized (self) {
+            if (_inScrollGesture) {
+                _inScrollGesture = 0;
+                didEnd = YES;
+            }
+        }
+        if (didEnd) {
+            [[NSNotificationCenter defaultCenter]
+                postNotificationName:NSScrollViewDidEndLiveScrollNotification object:self];
+        }
+    }
 }
 
 - (void)setFrameSize:(NSSize)size

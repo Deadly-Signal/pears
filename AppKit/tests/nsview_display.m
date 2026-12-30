@@ -62,12 +62,47 @@ int main(void)
     if (view.isHidden || view.isHiddenOrHasHiddenAncestor || view.drawCount != 6)
         return 1;
 
-    NSView *parent = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 100, 100)];
+    DisplayProbeView *parent = [[DisplayProbeView alloc]
+        initWithFrame:NSMakeRect(0, 0, 100, 100)];
     NSView *child = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 20, 20)];
     [parent addSubview:child];
     parent.hidden = YES;
     if (!child.isHiddenOrHasHiddenAncestor || [parent hitTest:NSMakePoint(2, 2)] != nil)
         return 1;
     parent.hidden = NO;
-    return child.isHiddenOrHasHiddenAncestor ? 1 : 0;
+    if (child.isHiddenOrHasHiddenAncestor)
+        return 1;
+
+    DisplayProbeView *otherParent = [[DisplayProbeView alloc]
+        initWithFrame:NSMakeRect(0, 0, 100, 100)];
+    NSView *front = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 10, 10)];
+    NSView *back = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 10, 10)];
+    [parent addSubview:front];
+    [parent addSubview:back];
+    NSArray<NSView *> *ordered = parent.subviews;
+    if (ordered.count != 3 || ordered[0] != child || ordered[1] != front ||
+        ordered[2] != back)
+        return 1;
+
+    // Reparenting preserves one-parent ownership and appends at the top of
+    // the destination z-order. Rejected cycles leave both trees untouched.
+    unsigned oldParentDraws = parent.drawCount;
+    unsigned destinationDraws = otherParent.drawCount;
+    [otherParent addSubview:front];
+    if (front.superview != otherParent || parent.subviews.count != 2 ||
+        otherParent.subviews.count != 1 || otherParent.subviews[0] != front ||
+        parent.drawCount != oldParentDraws + 1 ||
+        otherParent.drawCount != destinationDraws + 1)
+        return 1;
+    [child addSubview:parent];
+    [parent addSubview:parent];
+    if (parent.superview != nil || child.superview != parent ||
+        parent.subviews.count != 2)
+        return 1;
+
+    [front removeFromSuperview];
+    [front removeFromSuperview];
+    if (front.superview != nil || otherParent.subviews.count != 0)
+        return 1;
+    return 0;
 }

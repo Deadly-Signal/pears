@@ -58,6 +58,19 @@ static void distribute_axis(double oldOrigin, double oldLength,
 - (BOOL)pearsConvertPointFromWindow:(NSPoint)point result:(NSPoint *)result;
 @end
 
+@interface NSView (PearsHierarchyCallbacksPrivate)
+- (void)viewWillMoveToSuperview:(NSView *)superview;
+- (void)viewDidMoveToSuperview;
+- (void)viewWillMoveToWindow:(NSWindow *)window;
+- (void)viewDidMoveToWindow;
+- (void)willRemoveSubview:(NSView *)subview;
+- (void)didAddSubview:(NSView *)subview;
+@end
+
+@interface NSView (PearsHierarchyMutationPrivate)
+- (void)pearsDetachFromSuperviewNotifyingWindow:(BOOL)notifyWindow;
+@end
+
 @implementation NSView
 
 - (void)pearsResizeSubviewsFromBounds:(NSRect)oldBounds toBounds:(NSRect)newBounds
@@ -356,6 +369,15 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     return _subviews == nil ? @[] : [_subviews copy];
 }
 
+// Keep hierarchy notifications overridable while making the base class safe
+// for clients that do not implement optional NSView lifecycle hooks.
+- (void)viewWillMoveToSuperview:(NSView *)superview { (void)superview; }
+- (void)viewDidMoveToSuperview {}
+- (void)viewWillMoveToWindow:(NSWindow *)window { (void)window; }
+- (void)viewDidMoveToWindow {}
+- (void)willRemoveSubview:(NSView *)subview { (void)subview; }
+- (void)didAddSubview:(NSView *)subview { (void)subview; }
+
 // The base view has no appearance; subclasses can render the supplied region.
 - (void)drawRect:(NSRect)dirtyRect
 {
@@ -388,21 +410,45 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
 {
     if (view == nil || view.superview == self)
         return;
-    // Prevent cycles, including adding self. Failure behavior is provisional.
+    // A view cannot become its own ancestor. Check before detaching it so a
+    // rejected insertion leaves the original hierarchy untouched.
     for (NSView *ancestor = self; ancestor != nil; ancestor = ancestor.superview) {
         if (ancestor == view)
             return;
     }
-    [view removeFromSuperview];
+
+    // Retain the moving subtree across removal from its previous parent's
+    // owning array. This also makes cross-window moves safe when that removal
+    // drops the last external reference.
+    __attribute__((objc_precise_lifetime)) NSView *keepAlive = view;
+    NSWindow *oldWindow = view.window;
+    NSWindow *newWindow = self.window;
+    [view pearsDetachFromSuperviewNotifyingWindow:oldWindow != newWindow];
+    [view viewWillMoveToSuperview:self];
+    if (oldWindow != newWindow)
+        [view viewWillMoveToWindow:newWindow];
     if (_subviews == nil)
         _subviews = [NSMutableArray new];
     [(NSMutableArray<NSView *> *)_subviews addObject:view];
     view->_superview = self;
     view.nextResponder = self;
+    [self didAddSubview:view];
+    [view viewDidMoveToSuperview];
+    if (oldWindow != newWindow)
+        [view viewDidMoveToWindow];
+    // Both parents can expose different pixels after transfer; the child can
+    // also have pending drawing that was skipped while detached or hidden.
     [self setNeedsDisplay:YES];
+    [view setNeedsDisplay:YES];
+    (void)keepAlive;
 }
 
 - (void)removeFromSuperview
+{
+    [self pearsDetachFromSuperviewNotifyingWindow:YES];
+}
+
+- (void)pearsDetachFromSuperviewNotifyingWindow:(BOOL)notifyWindow
 {
     NSView *parent = _superview;
     if (parent == nil)
@@ -410,10 +456,18 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     // Keep the child alive while its parent drops the owning reference.
     __attribute__((objc_precise_lifetime)) NSView *keepAlive = self;
     (void)keepAlive;
+    NSWindow *oldWindow = self.window;
+    [self viewWillMoveToSuperview:nil];
+    if (notifyWindow && oldWindow != nil)
+        [self viewWillMoveToWindow:nil];
+    [parent willRemoveSubview:self];
     if (self.nextResponder == parent)
         self.nextResponder = nil;
     _superview = nil;
     [(NSMutableArray<NSView *> *)parent->_subviews removeObjectIdenticalTo:self];
+    [self viewDidMoveToSuperview];
+    if (notifyWindow && oldWindow != nil)
+        [self viewDidMoveToWindow];
     [parent setNeedsDisplay:YES];
 }
 

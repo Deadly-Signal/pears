@@ -19,6 +19,15 @@ NSApplication *NSApp;
 static char PearsApplicationEventQueueKey;
 static char PearsApplicationEventWindowsKey;
 static char PearsApplicationEventConditionKey;
+static char PearsApplicationModalStackKey;
+
+@interface PearsApplicationModalState : NSObject
+@property (nonatomic, strong) NSWindow *window;
+@property (nonatomic) NSInteger returnCode;
+@property (nonatomic) BOOL finished;
+@end
+@implementation PearsApplicationModalState
+@end
 
 static NSMutableArray *PearsApplicationEventQueue(NSApplication *application, BOOL create)
 {
@@ -68,6 +77,22 @@ static BOOL PearsEventMatchesMask(NSEvent *event, NSEventMask mask)
     return type < 64 && (mask & (1ULL << type)) != 0;
 }
 
+static NSMutableArray *PearsApplicationModalStack(NSApplication *application, BOOL create)
+{
+    NSMutableArray *stack = objc_getAssociatedObject(application, &PearsApplicationModalStackKey);
+    if (stack == nil && create) {
+        @synchronized (application) {
+            stack = objc_getAssociatedObject(application, &PearsApplicationModalStackKey);
+            if (stack == nil) {
+                stack = [[NSMutableArray alloc] init];
+                objc_setAssociatedObject(application, &PearsApplicationModalStackKey, stack,
+                                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            }
+        }
+    }
+    return stack;
+}
+
 @interface NSWindow (PearsApplicationWindowState)
 - (void)pearsSetKeyWindowFlag:(BOOL)key;
 - (void)pearsSetMainWindowFlag:(BOOL)main;
@@ -84,6 +109,12 @@ static BOOL PearsEventMatchesMask(NSEvent *event, NSEventMask mask)
 }
 - (NSWindow *)keyWindow { return _keyWindow; }
 - (NSWindow *)mainWindow { return _mainWindow; }
+- (NSWindow *)modalWindow
+{
+    @synchronized (self) {
+        return [PearsApplicationModalStack(self, NO).lastObject window];
+    }
+}
 
 - (void)pearsWindowDidBecomeKey:(NSWindow *)window
 {
@@ -265,11 +296,84 @@ static BOOL PearsEventMatchesMask(NSEvent *event, NSEventMask mask)
         if (keyWindow != nil)
             window = keyWindow;
     }
+    NSWindow *modal = self.modalWindow;
+    if (modal != nil && window != modal)
+        return;
     [window sendEvent:event];
+}
+- (NSInteger)runModalForWindow:(NSWindow *)window
+{
+    if (window == nil)
+        return 0;
+    PearsApplicationModalState *state = [[PearsApplicationModalState alloc] init];
+    state.window = window;
+    state.returnCode = 0;
+    NSMutableArray *stack = PearsApplicationModalStack(self, YES);
+    @synchronized (self) { [stack addObject:state]; }
+
+    NSWindow *previousKeyWindow = self.keyWindow;
+    if (!window.isVisible)
+        [window makeKeyAndOrderFront:nil];
+    else
+        [window makeKeyWindow];
+
+    NSRunLoop *runLoop = [NSRunLoop currentRunLoop];
+    while (YES) {
+        @synchronized (self) {
+            if (state.finished)
+                break;
+        }
+        @autoreleasepool {
+            NSEvent *event = [self nextEventMatchingMask:NSEventMaskAny
+                untilDate:[NSDate dateWithTimeIntervalSinceNow:0.01]
+                inMode:NSDefaultRunLoopMode dequeue:YES];
+            if (event != nil)
+                [self sendEvent:event];
+            else
+                (void)[runLoop runMode:NSDefaultRunLoopMode
+                             beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
+        }
+    }
+
+    @synchronized (self) {
+        if (stack.lastObject == state)
+            [stack removeLastObject];
+        else
+            [stack removeObjectIdenticalTo:state];
+    }
+    if (previousKeyWindow != nil && previousKeyWindow != window && previousKeyWindow.isVisible &&
+        [previousKeyWindow canBecomeKeyWindow])
+        [previousKeyWindow makeKeyWindow];
+    return state.returnCode;
+}
+- (void)stopModal
+{
+    [self stopModalWithCode:-1000];
+}
+- (void)stopModalWithCode:(NSInteger)returnCode
+{
+    @synchronized (self) {
+        PearsApplicationModalState *state = PearsApplicationModalStack(self, NO).lastObject;
+        if (state == nil || state.finished)
+            return;
+        state.returnCode = returnCode;
+        state.finished = YES;
+    }
+    NSCondition *condition = PearsApplicationEventCondition(self, NO);
+    if (condition != nil) {
+        [condition lock];
+        [condition broadcast];
+        [condition unlock];
+    }
+}
+- (void)abortModal
+{
+    [self stopModalWithCode:-1001];
 }
 - (void)stop:(id)sender
 {
     (void)sender;
+    [self stopModalWithCode:-1000];
     @synchronized (self) { _running = NO; }
     NSCondition *condition = PearsApplicationEventCondition(self, NO);
     if (condition != nil) {

@@ -4,6 +4,8 @@
 #import <objc/runtime.h>
 
 static char NSEventPreciseScrollingKey;
+static char NSEventScrollPhaseKey;
+static char NSEventMomentumPhaseKey;
 
 @implementation NSEvent {
 }
@@ -69,5 +71,20 @@ static char NSEventPreciseScrollingKey;
 - (signed char)hasPreciseScrollingDeltas
 {
     return [objc_getAssociatedObject(self, &NSEventPreciseScrollingKey) boolValue];
+}
+- (NSEventPhase)phase
+{
+    return [objc_getAssociatedObject(self, &NSEventScrollPhaseKey) unsignedLongLongValue];
+}
+- (NSEventPhase)momentumPhase
+{
+    return [objc_getAssociatedObject(self, &NSEventMomentumPhaseKey) unsignedLongLongValue];
+}
+- (void)pearsSetPhase:(NSEventPhase)phase momentumPhase:(NSEventPhase)momentumPhase
+{
+    objc_setAssociatedObject(self, &NSEventScrollPhaseKey, @(phase),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &NSEventMomentumPhaseKey, @(momentumPhase),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 @end

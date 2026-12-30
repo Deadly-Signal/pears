@@ -5,6 +5,7 @@
 #import <AppKit/NSGraphicsContext.h>
 #import <AppKit/NSEvent.h>
 #import <AppKit/NSMenu.h>
+#import <AppKit/NSPasteboard.h>
 #import <Foundation/NSAttributedString.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSValue.h>
@@ -13,7 +14,56 @@
 #import <CoreText/CTLine.h>
 #import <CoreText/CTStringAttributes.h>
 #import <CoreGraphics/CGContext.h>
+#import <objc/runtime.h>
 #import <math.h>
+
+typedef NSInteger PearsTrackingRectTag;
+
+@interface NSView (PearsPathControlTracking)
+- (PearsTrackingRectTag)addTrackingRect:(NSRect)rect owner:(id)owner
+                               userData:(void *)userData assumeInside:(BOOL)assumeInside;
+- (void)removeTrackingRect:(PearsTrackingRectTag)tag;
+- (void)viewDidMoveToWindow;
+@end
+
+@protocol PearsPathDraggingInfo <NSObject>
+- (NSPasteboard *)draggingPasteboard;
+- (NSPoint)draggingLocation;
+- (unsigned long long)draggingSourceOperationMask;
+@end
+
+enum {
+    PearsDragOperationNone = 0,
+    PearsDragOperationCopy = 1,
+    PearsDragOperationLink = 2,
+    PearsDragOperationGeneric = 4,
+    PearsDragOperationMove = 16
+};
+
+static NSArray<NSString *> *NSPathAcceptedPasteboardTypes(NSPathControl *control)
+{
+    NSArray *configured = control.allowedTypes;
+    if (configured.count > 0)
+        return configured;
+    return @[@"public.file-url", @"NSFilenamesPboardType"];
+}
+
+static NSUInteger NSPathItemIndexAtPoint(NSPathControl *control, NSPoint point,
+                                         CTFontRef font);
+
+static NSUInteger NSPathDraggedItemIndex(NSPathControl *control, id info)
+{
+    if (info == nil || ![info respondsToSelector:@selector(draggingLocation)])
+        return NSNotFound;
+    NSPoint point = [control convertPoint:[(id<PearsPathDraggingInfo>)info draggingLocation]
+                                fromView:nil];
+    CTFontRef font = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 13.0, NULL);
+    if (font == NULL)
+        return NSNotFound;
+    NSUInteger index = NSPathItemIndexAtPoint(control, point, font);
+    CFRelease(font);
+    return index;
+}
 
 @interface NSPathControlItem ()
 @end
@@ -189,6 +239,8 @@ static void NSPathUpdateHoveredItem(NSPathControl *control, NSUInteger index)
     self = [super initWithFrame:frame];
     if (self != nil) {
         _pathAux = [[NSPathControlAuxiliary alloc] init];
+        _draggingSourceOperationMaskForLocal = PearsDragOperationCopy | PearsDragOperationLink;
+        _draggingSourceOperationMaskForNonLocal = PearsDragOperationCopy;
         NSSetPathValue(self, @"editable", @NO);
         NSSetPathValue(self, @"pathStyle", @0);
         NSSetPathValue(self, @"pathItems", @[]);
@@ -199,6 +251,66 @@ static void NSPathUpdateHoveredItem(NSPathControl *control, NSUInteger index)
 
 - (void)dealloc
 {
+    [self _removeTrackingRects];
+}
+
+- (void)_removeTrackingRects
+{
+    NSNumber *trackingTag = NSPathValue(self, @"pathTrackingRectTag");
+    if (trackingTag != nil &&
+        [self respondsToSelector:@selector(removeTrackingRect:)])
+        [self removeTrackingRect:(PearsTrackingRectTag)trackingTag.integerValue];
+    NSSetPathValue(self, @"pathTrackingRectTag", nil);
+    NSSetPathValue(self, @"pathTrackingRectBounds", nil);
+    NSSetPathValue(self, @"pathTrackingWindowPointer", nil);
+    NSSetPathValue(self, @"hoveredPathItemIndex", nil);
+}
+
+- (void)updateTrackingAreas
+{
+    NSRect bounds = self.bounds;
+    NSWindow *window = self.window;
+    NSValue *previousBounds = NSPathValue(self, @"pathTrackingRectBounds");
+    NSValue *previousWindowPointer = NSPathValue(self, @"pathTrackingWindowPointer");
+    if (previousBounds != nil && NSEqualRects(previousBounds.rectValue, bounds) &&
+        NSPathValue(self, @"pathTrackingRectTag") != nil &&
+        previousWindowPointer.pointerValue == (__bridge const void *)window)
+        return;
+
+    [self _removeTrackingRects];
+    NSSetPathValue(self, @"pathTrackingRectBounds", [NSValue valueWithRect:bounds]);
+    if (window != nil)
+        NSSetPathValue(self, @"pathTrackingWindowPointer",
+                       [NSValue valueWithPointer:(__bridge const void *)window]);
+    // TODO: NSView/WindowServer must supply these legacy tracking selectors for
+    // automatic enter/exit delivery; keep this lifecycle safe until then.
+    if (window == nil ||
+        ![self respondsToSelector:@selector(addTrackingRect:owner:userData:assumeInside:)])
+        return;
+    PearsTrackingRectTag tag = [self addTrackingRect:bounds owner:self
+        userData:NULL assumeInside:NO];
+    NSSetPathValue(self, @"pathTrackingRectTag", @(tag));
+    [self setNeedsDisplay:YES];
+}
+
+- (void)viewDidMoveToWindow
+{
+    [super viewDidMoveToWindow];
+    [self updateTrackingAreas];
+}
+
+- (void)setFrame:(NSRect)frame
+{
+    [super setFrame:frame];
+    if (_pathAux != nil)
+        [self updateTrackingAreas];
+}
+
+- (void)setBounds:(NSRect)bounds
+{
+    [super setBounds:bounds];
+    if (_pathAux != nil)
+        [self updateTrackingAreas];
 }
 
 - (BOOL)isEditable { return [NSPathValue(self, @"editable") boolValue]; }
@@ -454,6 +566,64 @@ static void NSPathUpdateHoveredItem(NSPathControl *control, NSUInteger index)
 - (void)mouseExited:(NSEvent *)event
 {
     (void)event;
+    NSPathUpdateHoveredItem(self, NSNotFound);
+}
+
+- (unsigned long long)draggingSourceOperationMaskForLocal:(BOOL)local
+{
+    return local ? _draggingSourceOperationMaskForLocal :
+                   _draggingSourceOperationMaskForNonLocal;
+}
+
+- (unsigned long long)draggingEntered:(id)draggingInfo
+{
+    if (draggingInfo == nil ||
+        ![draggingInfo respondsToSelector:@selector(draggingPasteboard)])
+        return PearsDragOperationNone;
+    NSPasteboard *pasteboard = [(id<PearsPathDraggingInfo>)draggingInfo draggingPasteboard];
+    NSArray *acceptedTypes = NSPathAcceptedPasteboardTypes(self);
+    if (pasteboard == nil || [pasteboard availableTypeFromArray:acceptedTypes] == nil)
+        return PearsDragOperationNone;
+
+    unsigned long long sourceMask = PearsDragOperationCopy;
+    if ([draggingInfo respondsToSelector:@selector(draggingSourceOperationMask)])
+        sourceMask = [(id<PearsPathDraggingInfo>)draggingInfo draggingSourceOperationMask];
+    unsigned long long operation = sourceMask & PearsDragOperationCopy;
+    NSUInteger index = NSPathDraggedItemIndex(self, draggingInfo);
+    NSSetPathValue(self, @"draggedPathItemIndex",
+                   index == NSNotFound ? nil : @(index));
+    NSPathUpdateHoveredItem(self, index);
+    [self setNeedsDisplay:YES];
+    return operation;
+}
+
+- (unsigned long long)draggingUpdated:(id)draggingInfo
+{
+    if (draggingInfo == nil ||
+        ![draggingInfo respondsToSelector:@selector(draggingPasteboard)]) {
+        [self draggingExited:draggingInfo];
+        return PearsDragOperationNone;
+    }
+    NSPasteboard *pasteboard = [(id<PearsPathDraggingInfo>)draggingInfo draggingPasteboard];
+    if (pasteboard == nil ||
+        [pasteboard availableTypeFromArray:NSPathAcceptedPasteboardTypes(self)] == nil) {
+        [self draggingExited:draggingInfo];
+        return PearsDragOperationNone;
+    }
+    unsigned long long sourceMask = PearsDragOperationCopy;
+    if ([draggingInfo respondsToSelector:@selector(draggingSourceOperationMask)])
+        sourceMask = [(id<PearsPathDraggingInfo>)draggingInfo draggingSourceOperationMask];
+    NSUInteger index = NSPathDraggedItemIndex(self, draggingInfo);
+    NSSetPathValue(self, @"draggedPathItemIndex",
+                   index == NSNotFound ? nil : @(index));
+    NSPathUpdateHoveredItem(self, index);
+    return sourceMask & PearsDragOperationCopy;
+}
+
+- (void)draggingExited:(id)draggingInfo
+{
+    (void)draggingInfo;
+    NSSetPathValue(self, @"draggedPathItemIndex", nil);
     NSPathUpdateHoveredItem(self, NSNotFound);
 }
 

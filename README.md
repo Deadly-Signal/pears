@@ -30,7 +30,7 @@ services for pearOS, targeting x86-64. Goal of reaching 100% completion of the A
 | Tahoe AppKit collection literals | `██████████` 100% of 336 observed array and dictionary pointer vectors decoded |
 | Tahoe AppKit number literals | `██████████` 100% of 550 observed integer, double and float records decoded |
 | AppKit framework | [Milestone status and implementation plan](AppKit/docs/plan.md) |
-| AppKit source | 21,885 lines across `.c`, `.h`, and `.m` files (tests excluded) |
+| AppKit source | 22,477 lines across `.c`, `.h`, and `.m` files (tests excluded) |
 | Rust objc-list port | `██████████` ~95% (schema 9 JSONL, Objective-C/Swift decoders and byte-preserving metadata verified; Python remains the reference) |
 
 <!-- appkit-progress:start -->
@@ -44,20 +44,19 @@ services for pearOS, targeting x86-64. Goal of reaching 100% completion of the A
 
 <!-- appkit-progress:end -->
 
-Current ABI work expands the raw method slice to 253 selectors and makes
-desktop import classification reproducible. Repository-owned views now
-resolve their window through the root view. Table-column and tab-item model
-slices have been added against Tahoe layouts. The ABI gate and Finder import
-audit still have open gaps; no guest boot is scheduled before code and desktop
-readiness for the full acceptance run. A fresh repository-built binary matches
-all 253 selected raw encodings. Its exact path, SHA-256,
-static comparison, and refreshed Finder import report are recorded in
-`AppKit/docs/first-window-abi.md`. The latest exact-binary Finder import audit
-reports 71 direct, 8 through the inspected UIFoundation reexport, and 0
-missing. NSButton and NSTextField draw text; NSPathControl draws, hit-tests,
-and dispatches path actions; NSMenu guards item actions and tracks logical
-popup state; NSColorPanel provides a selectable grid and synchronizes active
-wells; NSViewController models containment; and NSToolbar asks its delegate for
+Current ABI work has a 274-selector raw method manifest. The last verified
+framework binary and its 253-selector comparison predate the current modal,
+event-phase, box-rendering, hierarchy-transfer, and path-control changes; its
+exact path, SHA-256, static comparison, and desktop import report are recorded
+in `AppKit/docs/first-window-abi.md`. Those pending source changes have Tahoe
+static evidence but need a fresh framework build, raw-method comparison, and
+desktop import refresh before they can count as runtime compatibility. The
+last exact-binary Finder audit reports 71 direct, 8 through the inspected
+UIFoundation reexport, and 0 missing. NSButton and NSTextField draw text;
+NSPathControl draws, hit-tests, dispatches path actions, and validates drag
+destinations; NSMenu guards item actions and tracks logical popup state;
+NSColorPanel provides a selectable grid and synchronizes active wells;
+NSViewController models containment; and NSToolbar asks its delegate for
 items and validates targets. NSWindow models sheets, titlebar button actions,
 miniaturize/zoom toggles, and field-editor resignation; NSPanel applies its
 key-only resign condition; NSOpenPanel and NSSavePanel enforce selection,
@@ -68,8 +67,12 @@ NSCursor keeps a nested push/pop stack. NSMenu resolves nil targets through the
 responder chain; NSToolbar stores named customization state. NSImage
 decodes bounded raster images,
 NSScrollView routes wheel deltas through its clip view, and NSApplication
-queues and dispatches events. NSView frame, bounds, visibility, and hierarchy
-changes request redraws. These cross-build
+queues and dispatches events. Current changes add scroll gesture phases,
+NSBox border and title geometry, cycle-safe NSView reparenting, an
+NSApplication modal event loop, and NSAlert icon layout. The app event fixture
+now covers modal response propagation and key restoration, but has not run in
+a valid SDK build. These source changes have not yet been included in a new
+cross-build. Existing cross-build
 results still do not establish live presentation. Selected control, menu,
 image, box, color-space, color-well,
 Bezier-path, slider, text-field, scroll-view, toolbar, split-view,

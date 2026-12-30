@@ -9,6 +9,7 @@
                          location:(NSPoint)location button:(NSInteger)button
                            deltaX:(double)deltaX deltaY:(double)deltaY
                           precise:(BOOL)precise modifierFlags:(NSEventModifierFlags)flags;
+- (void)pearsSetPhase:(NSEventPhase)phase momentumPhase:(NSEventPhase)momentumPhase;
 @end
 
 int main(void)
@@ -36,8 +37,10 @@ int main(void)
         initPearsWithType:NSEventTypeScrollWheel keyCode:0
         location:NSMakePoint(10, 12) button:0 deltaX:6 deltaY:-3 precise:YES
         modifierFlags:NSEventModifierFlagShift];
+    [wheel pearsSetPhase:NSEventPhaseBegan momentumPhase:NSEventPhaseNone];
     __block NSUInteger liveScrollStarts = 0;
     __block NSUInteger liveScrollUpdates = 0;
+    __block NSUInteger liveScrollEnds = 0;
     id startObserver = [[NSNotificationCenter defaultCenter]
         addObserverForName:NSScrollViewWillStartLiveScrollNotification
                     object:scrollView queue:nil usingBlock:^(NSNotification *notification) {
@@ -50,8 +53,23 @@ int main(void)
             (void)notification;
             liveScrollUpdates++;
         }];
+    id endObserver = [[NSNotificationCenter defaultCenter]
+        addObserverForName:NSScrollViewDidEndLiveScrollNotification
+                    object:scrollView queue:nil usingBlock:^(NSNotification *notification) {
+            (void)notification;
+            liveScrollEnds++;
+        }];
     [scrollView scrollWheel:wheel];
-    [scrollView scrollWheel:wheel];
+    NSEvent *momentumWheel = [[NSEvent alloc]
+        initPearsWithType:NSEventTypeScrollWheel keyCode:0
+        location:NSMakePoint(10, 12) button:0 deltaX:0.25 deltaY:-0.5 precise:YES
+        modifierFlags:0];
+    [momentumWheel pearsSetPhase:NSEventPhaseEnded momentumPhase:NSEventPhaseBegan];
+    [scrollView scrollWheel:momentumWheel];
+    [momentumWheel pearsSetPhase:NSEventPhaseNone momentumPhase:NSEventPhaseChanged];
+    [scrollView scrollWheel:momentumWheel];
+    [momentumWheel pearsSetPhase:NSEventPhaseNone momentumPhase:NSEventPhaseEnded];
+    [scrollView scrollWheel:momentumWheel];
     NSEvent *discreteWheel = [[NSEvent alloc]
         initPearsWithType:NSEventTypeScrollWheel keyCode:0
         location:NSMakePoint(10, 12) button:0 deltaX:0 deltaY:1 precise:NO
@@ -59,15 +77,18 @@ int main(void)
     [scrollView scrollWheel:discreteWheel];
     [[NSNotificationCenter defaultCenter] removeObserver:startObserver];
     [[NSNotificationCenter defaultCenter] removeObserver:updateObserver];
-    return liveScrollStarts == 1 && liveScrollUpdates == 3 &&
+    [[NSNotificationCenter defaultCenter] removeObserver:endObserver];
+    return liveScrollStarts == 1 && liveScrollUpdates == 5 && liveScrollEnds == 1 &&
            scrollView.documentView == document &&
            scrollView.contentView != nil &&
            scrollView.contentView.superview == scrollView &&
-           scrollView.contentView.bounds.origin.x == 16 &&
-           scrollView.contentView.bounds.origin.y == 3 &&
+           scrollView.contentView.bounds.origin.x == 10.75 &&
+           scrollView.contentView.bounds.origin.y == 4.5 &&
            wheel.modifierFlags == NSEventModifierFlagShift &&
            wheel.scrollingDeltaX == 6 && wheel.scrollingDeltaY == -3 &&
            wheel.hasPreciseScrollingDeltas &&
+           wheel.phase == NSEventPhaseBegan &&
+           momentumWheel.momentumPhase == NSEventPhaseEnded &&
            scrollView.hasVerticalScroller && scrollView.hasHorizontalScroller &&
            scrollView.autohidesScrollers && scrollView.borderType == NSBezelBorder &&
            scrollView.documentVisibleRect.size.width == 240 &&

@@ -1169,3 +1169,20 @@ the target SHA above. Finder has 79 names overlapping staged AppKit exports:
 71 direct, 8 through the inspected UIFoundation reexport, and 0 absent from the
 repository framework closure. Dock has no direct-name overlap. These
 export-name results do not prove runtime symbol binding or desktop behavior.
+
+### Modal application loop slice (2026-12-30)
+
+Static modal API evidence came from
+`temp/dyld-local/dyld_shared_cache_x86_64h` (SHA-256
+`9683fb41ee1890a0b57abe1d3c15ed1fd54a983e13f7d48f5031457e6906b8b3`) and
+the matching extracted Tahoe `temp/extracted/AppKit` (SHA-256
+`398ca14c0d75f8f67709cc60a66d0a8d5ffe606e7d43bce6d453e334bbda3646`).
+`ipsw class-dump` identifies `modalWindow`, `runModalForWindow:`,
+`stopModal`, `stopModalWithCode:`, and `abortModal`; Rizin disassembly was
+inspected at `0x7ff80704b57a`, `0x7ff8071449c6`, `0x7ff8070ada8c`, and
+`0x7ff80763d71b`. `stopModal` forwards Tahoe's `-1000` stopped response;
+`abortModal` sets its distinct aborted response.
+The repository now has a nested modal state stack, response/abort completion,
+event routing to the active modal window, and key-window restoration. This is
+repository implementation evidence only; modal ordering and rejection have
+not been compared under a guest runtime.

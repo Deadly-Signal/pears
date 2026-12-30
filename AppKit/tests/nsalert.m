@@ -3,6 +3,9 @@
 #import <AppKit/NSAlert.h>
 #import <AppKit/NSButton.h>
 #import <AppKit/NSWindow.h>
+#import <AppKit/NSImageView.h>
+#import <AppKit/NSImage.h>
+#import <AppKit/NSView.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSAttributedString.h>
 
@@ -40,6 +43,8 @@ int main(void)
     alert.messageText = @"Replace file?";
     alert.informativeText = @"This cannot be undone.";
     alert.alertStyle = 2;
+    NSImage *alertIcon = [[NSImage alloc] initWithSize:NSMakeSize(48.0, 56.0)];
+    alert.icon = alertIcon;
     alert.showsHelp = YES;
     alert.helpAnchor = @"replace";
     NSAttributedString *styled =
@@ -61,9 +66,19 @@ int main(void)
     [alert beginSheetModalForWindow:parent
                   completionHandler:^(long long value) { response = value; }];
     BOOL sheetWasCreated = parent.testSheet == alert.window;
+    BOOL iconWasLaidOut = NO;
+    for (NSView *view in alert.window.contentView.subviews) {
+        if ([view isKindOfClass:[NSImageView class]]) {
+            NSImageView *imageView = (NSImageView *)view;
+            iconWasLaidOut = imageView.image == alertIcon &&
+                imageView.frame.size.width == 48.0 &&
+                imageView.frame.size.height == 56.0;
+        }
+    }
     [confirm performClick:nil];
     return alert.buttons.count == 3 && cancel != nil && confirm != nil &&
            other != nil && tooMany == nil && sheetWasCreated &&
+           alert.icon == alertIcon && iconWasLaidOut &&
            response == NSAlertSecondButtonReturn &&
            [alert runModal] == NSAlertSecondButtonReturn &&
            [alert.messageText isEqualToString:@"Replace file?"] &&

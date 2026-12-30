@@ -101,12 +101,17 @@ extern NSApplication *NSApp;
 + (NSApplication *)sharedApplication;
 @property (nonatomic, readonly) NSWindow *keyWindow;
 @property (nonatomic, readonly) NSWindow *mainWindow;
+@property (nonatomic, readonly) NSWindow *modalWindow;
 - (void)finishLaunching;
 - (void)run;
 - (NSEvent *)nextEventMatchingMask:(NSEventMask)mask untilDate:(NSDate *)expiration
                             inMode:(NSString *)mode dequeue:(BOOL)dequeue;
 - (void)postEvent:(NSEvent *)event atStart:(BOOL)atStart;
 - (void)sendEvent:(NSEvent *)event;
+- (NSInteger)runModalForWindow:(NSWindow *)window;
+- (void)stopModal;
+- (void)stopModalWithCode:(NSInteger)returnCode;
+- (void)abortModal;
 - (BOOL)isRunning;
 - (void)stop:(id)sender;
 @end

@@ -52,6 +52,11 @@ typedef NS_ENUM(NSInteger, NSPathStyle) {
 - (void)setPathComponentCells:(NSArray *)cells;
 - (void)mouseEntered:(NSEvent *)event;
 - (void)mouseExited:(NSEvent *)event;
+- (void)updateTrackingAreas;
+- (unsigned long long)draggingSourceOperationMaskForLocal:(BOOL)local;
+- (unsigned long long)draggingEntered:(id)draggingInfo;
+- (unsigned long long)draggingUpdated:(id)draggingInfo;
+- (void)draggingExited:(id)draggingInfo;
 - (void)pathCell:(id)cell willPopUpMenu:(NSMenu *)menu;
 @end
 

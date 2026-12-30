@@ -31,6 +31,16 @@ typedef NS_ENUM(NSUInteger, NSEventType) {
 
 typedef NSUInteger NSEventModifierFlags;
 typedef unsigned long long NSEventMask;
+typedef unsigned long long NSEventPhase;
+enum {
+    NSEventPhaseNone = 0,
+    NSEventPhaseBegan = 1ULL << 0,
+    NSEventPhaseStationary = 1ULL << 1,
+    NSEventPhaseChanged = 1ULL << 2,
+    NSEventPhaseEnded = 1ULL << 3,
+    NSEventPhaseCancelled = 1ULL << 4,
+    NSEventPhaseMayBegin = 1ULL << 5,
+};
 enum { NSEventMaskAny = (unsigned long long)-1 };
 enum {
     NSEventModifierFlagCapsLock = 1UL << 16,
@@ -120,4 +130,6 @@ enum {
 @property (nonatomic, readonly) double scrollingDeltaX;
 @property (nonatomic, readonly) double scrollingDeltaY;
 @property (nonatomic, readonly) signed char hasPreciseScrollingDeltas;
+@property (nonatomic, readonly) NSEventPhase phase;
+@property (nonatomic, readonly) NSEventPhase momentumPhase;
 @end

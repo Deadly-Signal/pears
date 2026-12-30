@@ -4,6 +4,7 @@
 #import <AppKit/NSTextField.h>
 #import <AppKit/NSPanel.h>
 #import <AppKit/NSView.h>
+#import <AppKit/NSImageView.h>
 #import <AppKit/NSApplication.h>
 #import <Foundation/NSAttributedString.h>
 #import <Foundation/NSArray.h>
@@ -101,6 +102,25 @@ static double PearsAlertButtonWidth(NSString *title)
     _informationField.stringValue = text ?: @"";
     objc_setAssociatedObject(self, &PearsAlertAttributedInformativeKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    _layoutDone = 0;
+}
+
+- (NSImage *)icon
+{
+    return _imageView.image;
+}
+
+- (void)setIcon:(NSImage *)image
+{
+    if (image == nil) {
+        _imageView = nil;
+    } else {
+        if (_imageView == nil)
+            _imageView = [[NSImageView alloc] initWithFrame:NSZeroRect];
+        _imageView.image = image;
+        _imageView.imageScaling = NSImageScaleProportionallyDown;
+        _imageView.imageAlignment = NSImageAlignTopLeft;
+    }
     _layoutDone = 0;
 }
 
@@ -209,12 +229,19 @@ static double PearsAlertButtonWidth(NSString *title)
     double longestText = fmax((double)message.length, (double)informative.length);
     double contentWidth = fmax(260.0, fmin(520.0, 8.0 * longestText));
     double textInset = 24.0;
+    double iconColumnWidth = _imageView == nil ? 0.0 : 64.0;
+    double iconColumnGap = _imageView == nil ? 0.0 : 16.0;
     double textWidth = contentWidth - textInset * 2.0;
     double messageLines = fmax(1.0, ceil((double)message.length * 7.0 / textWidth));
     double informativeLines = informative.length == 0 ? 0.0 :
         fmax(1.0, ceil((double)informative.length * 7.0 / textWidth));
     double messageHeight = messageLines * 20.0;
     double informativeHeight = informativeLines * 18.0;
+    double textBlockHeight = messageHeight + informativeHeight +
+        (_messageField != nil && _informationField != nil ? _messagePadding : 0.0);
+    double iconHeight = _imageView == nil ? 0.0 :
+        fmin(64.0, fmax(0.0, _imageView.image.size.height));
+    double contentRowHeight = fmax(textBlockHeight, iconHeight);
     double accessoryHeight = _accessoryView == nil ? 0.0 :
         fmax(0.0, _accessoryView.frame.size.height) + 12.0;
     double suppressionRowHeight = _showsSuppressionButton ? 40.0 : 0.0;
@@ -230,11 +257,12 @@ static double PearsAlertButtonWidth(NSString *title)
         buttonRowWidth += (double)(buttonCount - 1) * 10.0;
     double minimumWidth = _showsSuppressionButton ? 292.0 : 0.0;
     double panelWidth = fmax(minimumWidth,
-        fmax(contentWidth + textInset * 2.0, buttonRowWidth + 48.0));
+        fmax(contentWidth + textInset * 2.0 + iconColumnWidth + iconColumnGap,
+             buttonRowWidth + 48.0));
     double topInset = 22.0;
     double bottomInset = 20.0;
     double buttonHeight = 28.0;
-    double panelHeight = topInset + messageHeight + informativeHeight +
+    double panelHeight = topInset + contentRowHeight +
                          accessoryHeight + suppressionRowHeight + buttonHeight +
                          bottomInset + 16.0;
     _defaultPanelSize = (typeof(_defaultPanelSize)){panelWidth, panelHeight};
@@ -258,18 +286,27 @@ static double PearsAlertButtonWidth(NSString *title)
     double currentY = panelHeight - topInset;
     if (_messageField != nil) {
         currentY -= messageHeight;
-        _messageField.frame = NSMakeRect(textInset, currentY, textWidth, messageHeight);
+        _messageField.frame = NSMakeRect(textInset + iconColumnWidth + iconColumnGap,
+                                         currentY, textWidth, messageHeight);
         _messageField.maximumNumberOfLines = 0;
         [content addSubview:_messageField];
         currentY -= _messagePadding;
     }
     if (_informationField != nil) {
         currentY -= informativeHeight;
-        _informationField.frame = NSMakeRect(textInset, currentY, textWidth,
+        _informationField.frame = NSMakeRect(textInset + iconColumnWidth + iconColumnGap,
+                                             currentY, textWidth,
                                              informativeHeight);
         _informationField.maximumNumberOfLines = 0;
         [content addSubview:_informationField];
         currentY -= _messagePadding;
+    }
+    if (_imageView != nil) {
+        double rowTop = panelHeight - topInset;
+        double iconWidth = fmin(64.0, fmax(0.0, _imageView.image.size.width));
+        _imageView.frame = NSMakeRect(textInset, rowTop - iconHeight,
+                                      iconWidth, iconHeight);
+        [content addSubview:_imageView];
     }
     if (_accessoryView != nil) {
         NSRect accessoryFrame = _accessoryView.frame;

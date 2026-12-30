@@ -68,6 +68,7 @@ enum {
 - (instancetype)init;
 @property (nonatomic, copy) NSString *messageText;
 @property (nonatomic, copy) NSString *informativeText;
+@property (nonatomic, retain) NSImage *icon;
 @property (nonatomic, readonly, copy) NSArray *buttons;
 @property (nonatomic) unsigned long long alertStyle;
 @property (nonatomic) signed char showsHelp;

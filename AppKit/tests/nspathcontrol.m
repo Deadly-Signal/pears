@@ -2,6 +2,7 @@
 #import <AppKit/NSPathControl.h>
 #import <AppKit/NSEvent.h>
 #import <AppKit/NSMenu.h>
+#import <AppKit/NSPasteboard.h>
 #import <Foundation/NSURL.h>
 #include <assert.h>
 
@@ -70,9 +71,67 @@
 }
 @end
 
+@interface PathControlPasteboardProbe : NSPasteboard
+@property (nonatomic, copy) NSString *availableType;
+- (NSString *)availableTypeFromArray:(NSArray *)types;
+@end
+@implementation PathControlPasteboardProbe
+- (NSString *)availableTypeFromArray:(NSArray *)types
+{
+    return [types containsObject:self.availableType] ? self.availableType : nil;
+}
+@end
+
+@interface PathControlDraggingInfoProbe : NSObject
+@property (nonatomic, strong) NSPasteboard *draggingPasteboard;
+@property (nonatomic) NSPoint draggingLocation;
+@property (nonatomic) unsigned long long draggingSourceOperationMask;
+@end
+@implementation PathControlDraggingInfoProbe
+@end
+
+@interface PathControlTrackingProbe : NSPathControl
+@property (nonatomic) BOOL trackingWindowAvailable;
+@property (nonatomic) NSUInteger trackingAddCount;
+@property (nonatomic) NSUInteger trackingRemoveCount;
+@property (nonatomic) NSRect lastTrackingRect;
+@end
+
+@interface NSPathControl (PathControlTrackingFixture)
+- (void)setFrame:(NSRect)frame;
+- (NSWindow *)window;
+- (NSInteger)addTrackingRect:(NSRect)rect owner:(id)owner
+                    userData:(void *)userData assumeInside:(BOOL)assumeInside;
+- (void)removeTrackingRect:(NSInteger)tag;
+@end
+
+@implementation PathControlTrackingProbe
+- (NSWindow *)window
+{
+    return self.trackingWindowAvailable ? (NSWindow *)self : nil;
+}
+- (NSInteger)addTrackingRect:(NSRect)rect owner:(id)owner
+                    userData:(void *)userData assumeInside:(BOOL)assumeInside
+{
+    (void)owner;
+    (void)userData;
+    (void)assumeInside;
+    self.trackingAddCount++;
+    self.lastTrackingRect = rect;
+    return (NSInteger)self.trackingAddCount;
+}
+- (void)removeTrackingRect:(NSInteger)tag
+{
+    if (tag != 0)
+        self.trackingRemoveCount++;
+}
+@end
+
 int main(void)
 {
-    NSPathControl *control = [[NSPathControl alloc] initWithFrame:NSMakeRect(0, 0, 240, 24)];
+    PathControlTrackingProbe *trackingControl = [[PathControlTrackingProbe alloc]
+        initWithFrame:NSMakeRect(0, 0, 240, 24)];
+    NSPathControl *control = trackingControl;
     NSURL *url = [NSURL URLWithString:@"file:///Users/test/Documents"];
     NSArray *types = @[@"public.folder"];
 
@@ -152,6 +211,31 @@ int main(void)
     [control mouseUp:[[PathControlTestEvent alloc]
         initWithLocation:NSMakePoint(12, 12) clickCount:1]];
     assert(delegate.popupNotifications == 1 && delegate.notifiedMenu == menu);
+
+    trackingControl.trackingWindowAvailable = YES;
+    [trackingControl updateTrackingAreas];
+    assert(trackingControl.trackingAddCount == 1);
+    assert(trackingControl.lastTrackingRect.size.width == 240);
+    [trackingControl setFrame:NSMakeRect(0, 0, 320, 24)];
+    assert(trackingControl.trackingRemoveCount == 1);
+    assert(trackingControl.trackingAddCount == 2);
+
+    PathControlPasteboardProbe *pasteboard = [[PathControlPasteboardProbe alloc] init];
+    pasteboard.availableType = @"public.folder";
+    PathControlDraggingInfoProbe *drag = [[PathControlDraggingInfoProbe alloc] init];
+    drag.draggingPasteboard = pasteboard;
+    drag.draggingLocation = NSMakePoint(12, 12);
+    drag.draggingSourceOperationMask = 17;
+    assert([control draggingSourceOperationMaskForLocal:YES] == 3);
+    assert([control draggingSourceOperationMaskForLocal:NO] == 1);
+    assert([control draggingEntered:drag] == 1);
+    assert([control draggingUpdated:drag] == 1);
+    drag.draggingLocation = NSMakePoint(230, 12);
+    assert([control draggingUpdated:drag] == 1);
+    pasteboard.availableType = @"public.unknown";
+    assert([control draggingUpdated:drag] == 0);
+    assert([control draggingEntered:nil] == 0);
+    [control draggingExited:drag];
 
     control.enabled = NO;
     [control mouseDown:[[PathControlTestEvent alloc]

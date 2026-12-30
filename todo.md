@@ -272,6 +272,8 @@
 - [x] Recheck all 101 first-window selector encodings on the new binary
 - [x] Update ABI evidence, desktop status, and AppKit source LOC
 - [ ] Run menu and NSBox behavior fixtures in a pearOS guest
+- [x] Add NSBox border and title geometry with ABI-preserving storage
+- [ ] Add shaped NSBox title text drawing when string layout APIs are ready
 - [x] Reduce Finder's remaining import gap from 35 to 32 symbols
 - [ ] Run controls, menu, and image fixtures in pearOS
 - [x] Implement menu modifier matching and delegate-driven validation
@@ -848,10 +850,17 @@
 - [x] Emit live-scroll notifications around precise scrolling and updates
 - [x] End continuous scrolling after a generation-checked idle interval
 - [x] Keep discrete legacy wheel updates outside gesture start/end bracketing
+- [x] Expose Tahoe NSEvent gesture and momentum phase properties without ivars
+- [x] End NSScrollView live-scroll notifications from explicit gesture phases
+- [x] Keep momentum scrolling inside the originating live-scroll bracket
+- [x] Preserve fractional scroll deltas across phase-aware updates
 - [ ] Add explicit gesture and momentum phases to the WindowServer event ABI
 - [x] Map NSAlert's first three button actions to Tahoe response codes
 - [x] Lay out NSAlert message, informative text, accessory, and response buttons
+- [x] Add NSAlert icon property and proportional image-column layout
+- [x] Assert NSAlert icon retention and frame sizing in the fixture
 - [x] Route NSAlert sheet responses through a completion handler when supported
+- [ ] Match default NSAlert icon and warning/informational visual states
 - [x] Add NSWindow sheet attachment, completion, and relationship selectors
 - [x] Record Tahoe NSWindow sheet ABI and disassembly evidence
 - [x] Add a WindowServer-free sheet lifecycle fixture
@@ -884,6 +893,12 @@
 - [x] Store NSView autoresizing mask in associated state
 - [x] Distribute parent bounds-size changes across NSView flexible segments
 - [x] Add a focused NSView autoresizing-mask fixture
+- [x] Reject NSView hierarchy cycles before detaching a candidate child
+- [x] Preserve stable subview z-order during hierarchy reparenting
+- [x] Invalidate old and destination NSView trees after child transfer
+- [x] Verify NSView hierarchy removal is idempotent
+- [x] Record Tahoe addSubview and removeFromSuperview disassembly evidence
+- [x] Cross-link hierarchy ownership coverage to first-window transfer fixture
 - [x] Restore and statically verify the full Tahoe NSView ivar layout
 - [x] Cross-build the expanded NSView geometry and visibility fixture
 - [x] Track NSButton pointer press, drag-out, re-entry, and release
@@ -929,6 +944,12 @@
 - [x] Preserve NSColor's Tahoe zero-ivar layout with associated component state
 - [x] Preserve NSGraphicsContext's Tahoe zero-ivar layout with associated context state
 - [x] Restore NSApplication's Tahoe instance size and 43 ivar entries
+- [x] Add NSApplication nested modal-window stack and modal event filtering
+- [x] Add modal stop, stop-with-code, and abort return paths
+- [x] Restore the visible key window after an application modal loop
+- [x] Add modal response and key-restoration coverage to the event fixture
+- [ ] Run the modal response and key-restoration fixture in a valid SDK build
+- [ ] Match NSApplication modal rejection and nested-window behavior against Tahoe runtime
 - [x] Match NSClipView callback and helper ivar encodings
 - [x] Preserve the full 64-bit NSScrollView flag storage extent
 - [x] Refresh raw-method and desktop import reports against the same binary
@@ -983,7 +1004,10 @@
 - [x] Route NSPathControl component clicks and Tahoe doubleAction
 - [x] Expose NSEvent clickCount from the Tahoe mouse-event field without ivars
 - [x] Add NSPathControl hover, safe mouse-up activation, and menu callback routing
-- [ ] Add NSPathControl tracking-area lifecycle, drag/drop, and event-driven menu selection
+- [x] Add NSPathControl tracking-rectangle invalidation on frame and window changes
+- [x] Validate path-control drag types and highlight the dragged path component
+- [x] Expose local and nonlocal path-control drag operation masks
+- [ ] Connect NSPathControl tracking rectangles to the repository NSView/WindowServer manager
 - [x] Add weak NSStatusItem targets and logical popup/action dispatch
 - [x] Forward NSStatusItem target, action, and menu to an existing button view
 - [ ] Create status-bar buttons and route WindowServer events to them

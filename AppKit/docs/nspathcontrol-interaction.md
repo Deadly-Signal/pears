@@ -1,0 +1,27 @@
+# NSPathControl interaction slice
+
+`NSPathControl` now keeps a tracking rectangle synchronized with its bounds,
+removes it before replacement or teardown, and refreshes it when the view moves
+to a window. Mouse enter/exit continues to update the hovered component. Drag
+destination callbacks validate the pasteboard against `allowedTypes` (or file
+URL defaults), restrict accepted operations to copy, and update the highlighted
+component as the drag moves. Local drags advertise copy and link; nonlocal
+drags advertise copy.
+
+Static reference evidence is from
+`temp/dyld-local/dyld_shared_cache_x86_64h` (SHA-256
+`9683fb41ee1890a0b57abe1d3c15ed1fd54a983e13f7d48f5031457e6906b8b3`) and the
+matching extracted Tahoe binary `temp/extracted/AppKit` (SHA-256
+`398ca14c0d75f8f67709cc60a66d0a8d5ffe606e7d43bce6d453e334bbda3646`).
+`ipsw class-dump` confirms `draggingEntered:`, `draggingUpdated:`,
+`draggingExited:`, `draggingSourceOperationMaskForLocal:`, and
+`updateTrackingAreas`. Rizin inspection of the exact extracted binary covered
+`draggingEntered:` at `0x7ff807d3f2e8`, `draggingUpdated:` at
+`0x7ff807d3f37d`, and `mouseEntered:` at `0x7ff807d3ba1d`.
+
+The NSView tracking manager in this repository does not yet provide the legacy
+tracking-rectangle selectors. NSPathControl checks for those selectors and
+keeps its lifecycle state correct when the manager is available; automatic
+WindowServer enter/exit delivery remains open. The drag fixture checks type
+acceptance, operation masks, component movement, and invalid pasteboard types.
+These are repository code/fixture claims, not Tahoe runtime equivalence.
