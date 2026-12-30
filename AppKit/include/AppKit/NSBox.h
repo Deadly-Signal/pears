@@ -6,12 +6,34 @@
 #import <AppKit/NSColor.h>
 
 @class NSCell, NSFont;
+@protocol NSBoxVisualProvider;
 
 typedef unsigned long long NSBoxType;
 typedef unsigned long long NSBorderType;
 typedef unsigned long long NSTitlePosition;
 
-@interface NSBox : NSView
+@interface NSBox : NSView {
+@private
+    NSSize _offsets;
+    id _aux;
+    signed char _masksContentView;
+    id<NSBoxVisualProvider> _visualProvider;
+    NSView *_contentView;
+    NSRect _borderRect;
+    id _titleCell;
+    NSRect _titleRect;
+    struct __bFlags {
+        unsigned long long borderType:2;
+        unsigned long long titlePosition:3;
+        unsigned long long backgroundTransparent:1;
+        unsigned long long orientation:2;
+        unsigned long long needsTile:1;
+        unsigned long long transparent:1;
+        unsigned long long boxType:3;
+        unsigned long long useSuperAddSubview:1;
+        unsigned long long _RESERVED:18;
+    } _bFlags;
+}
 - (instancetype)initWithFrame:(NSRect)frame;
 @property (nonatomic) NSBoxType boxType;
 @property (nonatomic) NSBorderType borderType;

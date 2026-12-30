@@ -211,6 +211,9 @@ framework_objects=(
 "$cc" "${compile[@]}" -c "$root/tests/nsview_autoresizing.m" -o "$out/nsview_autoresizing.o"
 "$ld" "${link[@]}" "$out/nsview_autoresizing.o" "$binary" \
     -o "$out/pears-view-autoresizing"
+"$cc" "${compile[@]}" -c "$root/tests/nsview_keyview.m" -o "$out/nsview_keyview.o"
+"$ld" "${link[@]}" "$out/nsview_keyview.o" "$binary" \
+    -o "$out/pears-view-keyview"
 "$cc" "${compile[@]}" -c "$root/tests/nscolor.m" -o "$out/nscolor.o"
 "$ld" "${link[@]}" "$out/nscolor.o" "$binary" \
     -o "$out/pears-nscolor"
@@ -412,7 +415,8 @@ grep -Fq '_NSRectFillUsingOperation' <<< "$symbols"
 "$cc" "${compile[@]}" -c "$root/tests/nsprogressindicator.m" -o "$out/nsprogressindicator.o"
 "$ld" "${link[@]}" "$out/nsprogressindicator.o" "$binary" -o "$out/pears-nsprogressindicator"
 "$cc" "${compile[@]}" -c "$root/tests/nspathcontrol.m" -o "$out/nspathcontrol.o"
-"$ld" "${link[@]}" "$out/nspathcontrol.o" "$binary" -o "$out/pears-nspathcontrol"
+"$ld" "${link[@]}" "$out/nspathcontrol.o" "$binary" \
+    "$stage/usr/lib/libCoreGraphics.dylib" -o "$out/pears-nspathcontrol"
 "$cc" "${compile[@]}" -c "$root/tests/nstabview.m" -o "$out/nstabview.o"
 "$ld" "${link[@]}" "$out/nstabview.o" "$binary" -o "$out/pears-nstabview"
 "$cc" "${compile[@]}" -c "$root/tests/nscursor.m" -o "$out/nscursor.o"

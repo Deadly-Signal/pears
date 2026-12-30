@@ -12,6 +12,10 @@
 - (void)pearsQueueEvent:(NSEvent *)event forWindow:(NSWindow *)window;
 @end
 
+@interface NSEvent (PearsWindowTrackingEvent)
+- (void)pearsSetWindow:(NSWindow *)window;
+@end
+
 @interface NSEvent (PearsCreation)
 - (instancetype)initPearsWithType:(NSEventType)type keyCode:(unsigned short)keyCode;
 - (instancetype)initPearsWithType:(NSEventType)type keyCode:(unsigned short)keyCode

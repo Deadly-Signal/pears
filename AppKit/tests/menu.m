@@ -6,6 +6,9 @@
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSView.h>
+#import <AppKit/NSScreen.h>
+#import <Foundation/NSArray.h>
+#import <Foundation/NSValue.h>
 #import <Foundation/NSRunLoop.h>
 #import <Foundation/NSDate.h>
 
@@ -16,6 +19,8 @@
 
 @interface NSView (PearsMenuPointerExitFixture)
 - (void)mouseExited:(NSEvent *)event;
+- (NSArray *)rowItems;
+- (NSArray *)rowFrames;
 @end
 
 static void sendMenuKey(NSWindow *window, unsigned short keyCode)
@@ -248,12 +253,31 @@ int main(void)
     NSApplication *savedApplication = NSApp;
     NSApplication *menuApplication = [NSApplication sharedApplication];
     NSWindow *previousKeyWindow = menuApplication.keyWindow;
-    if (![menu popUpMenuPositioningItem:open atLocation:NSMakePoint(12, 24)
+    NSRect visibleFrame = [NSScreen mainScreen].visibleFrame;
+    NSPoint requestedMenuAnchor = NSMakePoint(NSMidX(visibleFrame),
+                                               NSMidY(visibleFrame));
+    if (![menu popUpMenuPositioningItem:open atLocation:requestedMenuAnchor
                                  inView:nil] || menu.highlightedItem != open)
         return 25;
     NSWindow *menuWindow = menuApplication.keyWindow;
     if (menuWindow == nil || !menuWindow.isVisible || menuWindow == previousKeyWindow)
         return 32;
+    NSView *menuTrackingView = menuWindow.contentView;
+    NSUInteger openRowIndex =
+        [[menuTrackingView rowItems] indexOfObjectIdenticalTo:open];
+    if (openRowIndex == NSNotFound)
+        return 63;
+    NSRect openRow = [[[menuTrackingView rowFrames] objectAtIndex:openRowIndex]
+        rectValue];
+    NSPoint rowCenterInWindow = [menuTrackingView convertPoint:
+        NSMakePoint(NSMidX(openRow), NSMidY(openRow)) toView:nil];
+    NSPoint rowCenterOnScreen =
+        [menuWindow convertPointToScreen:rowCenterInWindow];
+    if (rowCenterOnScreen.y < visibleFrame.origin.y ||
+        rowCenterOnScreen.y > visibleFrame.origin.y + visibleFrame.size.height ||
+        rowCenterOnScreen.y < requestedMenuAnchor.y - 1.0 ||
+        rowCenterOnScreen.y > requestedMenuAnchor.y + 1.0)
+        return 64;
     open.submenu = nil;
     NSPoint openItemLocation = NSMakePoint(40.0,
         NSHeight(menuWindow.contentView.bounds) - 45.0);

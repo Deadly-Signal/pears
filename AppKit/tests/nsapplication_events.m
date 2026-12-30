@@ -18,6 +18,7 @@
 - (void)stopModalWithCode:(NSInteger)code;
 - (void)stopModal;
 - (void)abortModal;
+- (void)pearsWindowDidClose:(NSWindow *)window;
 @end
 
 @interface KeyWindowProbe : NSObject
@@ -74,6 +75,10 @@
 - (BOOL)isSheet { return NO; }
 - (BOOL)canBecomeKeyWindow { return YES; }
 - (void)pearsSetKeyWindowFlag:(BOOL)key { self.key = key; }
+- (void)pearsWindowDidBecomeKey:(NSWindow *)window
+{
+    [self.application pearsWindowDidBecomeKey:window];
+}
 - (void)makeKeyAndOrderFront:(id)sender
 {
     (void)sender;
@@ -149,7 +154,7 @@ int main(void)
 
     ModalWindowProbe *modalWindow = [[ModalWindowProbe alloc] init];
     modalWindow.application = application;
-    NSEvent *modalEvent = [[NSEvent alloc] initPearsWithType:NSEventTypeMouseDown keyCode:0];
+    NSEvent *modalEvent = [[NSEvent alloc] initPearsWithType:NSEventTypeLeftMouseDown keyCode:0];
     [application pearsQueueEvent:modalEvent forWindow:(NSWindow *)modalWindow];
     NSInteger modalResult = [application runModalForWindow:(NSWindow *)modalWindow];
     if (modalResult != 42 || application.modalWindow != nil || modalWindow.deliveredEventCount != 1)
@@ -193,6 +198,20 @@ int main(void)
     if (abortedResult != NSRunAbortedResponse || application.modalWindow != nil)
         return 17;
 
+    ModalWindowProbe *closedModal = [[ModalWindowProbe alloc] init];
+    closedModal.application = application;
+    NSModalSession closedSession =
+        [application beginModalSessionForWindow:(NSWindow *)closedModal];
+    if (closedSession == NULL ||
+        [application runModalSession:closedSession] != NSRunContinuesResponse)
+        return 30;
+    [application pearsWindowDidClose:(NSWindow *)closedModal];
+    if ([application runModalSession:closedSession] != NSRunAbortedResponse)
+        return 31;
+    [application endModalSession:closedSession];
+    if (application.modalWindow != nil || application.keyWindow != (NSWindow *)first)
+        return 32;
+
     ModalWindowProbe *outerModal = [[ModalWindowProbe alloc] init];
     ModalWindowProbe *innerModal = [[ModalWindowProbe alloc] init];
     outerModal.application = application;
@@ -207,7 +226,7 @@ int main(void)
         [application beginModalSessionForWindow:(NSWindow *)innerModal] != NULL)
         return 23;
     NSEvent *outerQueuedEvent =
-        [[NSEvent alloc] initPearsWithType:NSEventTypeMouseDown keyCode:0];
+        [[NSEvent alloc] initPearsWithType:NSEventTypeLeftMouseDown keyCode:0];
     [application pearsQueueEvent:outerQueuedEvent forWindow:(NSWindow *)outerModal];
     if ([application runModalSession:outerSession] != NSRunContinuesResponse ||
         [application nextEventMatchingMask:NSEventMaskAny untilDate:nil
@@ -235,12 +254,12 @@ int main(void)
     activeSheet.sheet = YES;
     [application pearsWindowDidBecomeKey:(NSWindow *)activeSheet];
     NSEvent *blockedParentEvent =
-        [[NSEvent alloc] initPearsWithType:NSEventTypeMouseDown keyCode:0];
+        [[NSEvent alloc] initPearsWithType:NSEventTypeLeftMouseDown keyCode:0];
     [application pearsQueueEvent:blockedParentEvent forWindow:(NSWindow *)first];
     [application sendEvent:blockedParentEvent];
     if (first.deliveredEventCount != 0 || activeSheet.deliveredEventCount != 0)
         return 18;
-    NSEvent *sheetEvent = [[NSEvent alloc] initPearsWithType:NSEventTypeMouseDown keyCode:0];
+    NSEvent *sheetEvent = [[NSEvent alloc] initPearsWithType:NSEventTypeLeftMouseDown keyCode:0];
     [application pearsQueueEvent:sheetEvent forWindow:(NSWindow *)activeSheet];
     [application sendEvent:sheetEvent];
     NSEvent *keyEvent = [[NSEvent alloc] initPearsWithType:NSEventTypeKeyDown keyCode:0];

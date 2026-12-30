@@ -7,8 +7,10 @@
 #import <AppKit/NSImageView.h>
 #import <AppKit/NSGraphicsContext.h>
 #import <AppKit/NSApplication.h>
+#import <AppKit/NSImage.h>
 #import <Foundation/NSAttributedString.h>
 #import <Foundation/NSArray.h>
+#import <Foundation/NSDictionary.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSNumber.h>
 #import <CoreText/CTFont.h>
@@ -16,6 +18,8 @@
 #import <CoreText/CTTypesetter.h>
 #import <CoreText/CTStringAttributes.h>
 #import <CoreGraphics/CGContext.h>
+#import <CoreGraphics/CGBitmapContext.h>
+#import <CoreGraphics/CGColorSpace.h>
 #include <stdint.h>
 #include <stdarg.h>
 #include <stdlib.h>
@@ -30,6 +34,9 @@ static char PearsAlertModalRunningKey;
 static char PearsAlertHasCustomIconKey;
 
 enum { PearsAlertDefaultIconPixels = 64 };
+
+static NSImage *PearsAlertComposeCriticalIcon(NSImage *applicationIcon,
+                                               NSImage *cautionIcon);
 
 @interface NSImage (PearsAlertNamedImage)
 + (NSImage *)imageNamed:(NSString *)name;
@@ -57,17 +64,17 @@ static NSImage *PearsAlertStyleImage(unsigned long long style)
     return lookup(imageClass, imageNamedSelector, name);
 }
 
-static void PearsAlertAssignIcon(NSImageView **imageViewStorage, NSImage *image)
+static NSImageView *PearsAlertAssignIcon(NSImageView *imageView, NSImage *image)
 {
     if (image == nil) {
-        *imageViewStorage = nil;
-        return;
+        return nil;
     }
-    if (*imageViewStorage == nil)
-        *imageViewStorage = [[NSImageView alloc] initWithFrame:NSZeroRect];
-    (*imageViewStorage).image = image;
-    (*imageViewStorage).imageScaling = NSImageScaleProportionallyDown;
-    (*imageViewStorage).imageAlignment = NSImageAlignTopLeft;
+    if (imageView == nil)
+        imageView = [[NSImageView alloc] initWithFrame:NSZeroRect];
+    imageView.image = image;
+    imageView.imageScaling = NSImageScaleProportionallyDown;
+    imageView.imageAlignment = NSImageAlignTopLeft;
+    return imageView;
 }
 
 static NSImage *PearsAlertComposeCriticalIcon(NSImage *applicationIcon,
@@ -246,7 +253,8 @@ static PearsAlertTextMetrics PearsAlertMeasureText(NSString *text,
     if (self != nil) {
         _buttons = [[NSMutableArray alloc] init];
         _textFields = [[NSMutableArray alloc] init];
-        PearsAlertAssignIcon(&_imageView, PearsAlertStyleImage(NSWarningAlertStyle));
+        _imageView = PearsAlertAssignIcon(_imageView,
+            PearsAlertStyleImage(NSWarningAlertStyle));
     }
     return self;
 }
@@ -291,7 +299,7 @@ static PearsAlertTextMetrics PearsAlertMeasureText(NSString *text,
     objc_setAssociatedObject(self, &PearsAlertHasCustomIconKey, @(image != nil),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     NSImage *effectiveImage = image ?: PearsAlertStyleImage(_alertStyle);
-    PearsAlertAssignIcon(&_imageView, effectiveImage);
+    _imageView = PearsAlertAssignIcon(_imageView, effectiveImage);
     _layoutDone = 0;
 }
 
@@ -324,7 +332,7 @@ static PearsAlertTextMetrics PearsAlertMeasureText(NSString *text,
 {
     _alertStyle = value;
     if (![objc_getAssociatedObject(self, &PearsAlertHasCustomIconKey) boolValue]) {
-        PearsAlertAssignIcon(&_imageView, PearsAlertStyleImage(value));
+        _imageView = PearsAlertAssignIcon(_imageView, PearsAlertStyleImage(value));
     }
     _layoutDone = 0;
 }
@@ -332,15 +340,6 @@ static PearsAlertTextMetrics PearsAlertMeasureText(NSString *text,
 - (void)setShowsHelp:(signed char)value
 {
     _showsHelp = value != 0;
-    if (_showsHelp && _helpButton == nil) {
-        _helpButton = [[NSButton alloc] initWithFrame:NSZeroRect];
-        _helpButton.title = @"";
-        _helpButton.bezelStyle = NSHelpButtonBezelStyle;
-        _helpButton.target = self;
-        _helpButton.action = @selector(alertButtonSelected:);
-    } else if (!_showsHelp) {
-        _helpButton = nil;
-    }
     _layoutDone = 0;
 }
 - (NSString *)helpAnchor { return _helpAnchor; }
@@ -413,6 +412,13 @@ static PearsAlertTextMetrics PearsAlertMeasureText(NSString *text,
 
     NSString *message = self.messageText ?: @"";
     NSString *informative = self.informativeText ?: @"";
+    if (_showsHelp && _helpButton == nil) {
+        _helpButton = [[NSButton alloc] initWithFrame:NSZeroRect];
+        _helpButton.title = @"";
+        _helpButton.bezelStyle = NSHelpButtonBezelStyle;
+        _helpButton.target = self;
+        _helpButton.action = @selector(alertButtonSelected:);
+    }
     PearsAlertTextMetrics naturalMessage = PearsAlertMeasureText(message,
                                                                   1000000.0, 13.0);
     PearsAlertTextMetrics naturalInformative = PearsAlertMeasureText(informative,

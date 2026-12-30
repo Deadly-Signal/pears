@@ -2,6 +2,7 @@
 #import <AppKit/NSStatusBarButton.h>
 #import <AppKit/NSStatusItem.h>
 #import <AppKit/NSStatusBar.h>
+#import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
 #import <objc/message.h>
 #import <objc/runtime.h>

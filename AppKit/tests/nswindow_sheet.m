@@ -185,11 +185,29 @@ int main(void)
     BOOL sheetCloseFinishedParentState = sheetCloseResponse == -1000 &&
         sheetCloseCompletions == 1 && sheetCloseParent.attachedSheet == nil &&
         sheetClosingItself.sheetParent == nil;
+    SheetFixtureWindow *chainParent = [[SheetFixtureWindow alloc] init];
+    SheetFixtureWindow *chainSheet = [[SheetFixtureWindow alloc] init];
+    SheetFixtureWindow *chainChild = [[SheetFixtureWindow alloc] init];
+    __block NSUInteger callbackOrder = 0;
+    __block NSUInteger childCompletionOrder = 0;
+    __block NSUInteger sheetCompletionOrder = 0;
+    [chainParent beginSheet:chainSheet completionHandler:^(NSInteger value) {
+        if (value == -1000)
+            sheetCompletionOrder = ++callbackOrder;
+    }];
+    [chainSheet beginSheet:chainChild completionHandler:^(NSInteger value) {
+        if (value == -1000)
+            childCompletionOrder = ++callbackOrder;
+    }];
+    [chainSheet close];
+    BOOL descendantSheetsCompleteFirst = childCompletionOrder == 1 &&
+        sheetCompletionOrder == 2 && chainParent.attachedSheet == nil &&
+        chainSheet.attachedSheet == nil && chainChild.sheetParent == nil;
     return stableHoverAvoidsRedraw && movingAcrossButtonsRedraws &&
         leavingWindowClearsHover && pressDoesNotActivate && releaseOutsideDoesNotActivate &&
         allTitlebarButtonsActivateOnMatchingRelease && attached && completed &&
         editingEnded && unrelatedEditorPreserved && fieldCommitDelivered &&
         closeEndedEditing &&
         parentCloseEndedSheet && closedParentRejectedSheet &&
-        sheetCloseFinishedParentState ? 0 : 1;
+        sheetCloseFinishedParentState && descendantSheetsCompleteFirst ? 0 : 1;
 }

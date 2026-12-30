@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSAnimation.h>
+#import <Foundation/NSArray.h>
+#import <Foundation/NSNumber.h>
 #import <Foundation/NSRunLoop.h>
 #import <Foundation/NSDate.h>
 #include <assert.h>
@@ -78,5 +80,38 @@ int main(void)
     probe.allowStart = NO;
     [animation startAnimation];
     assert(!animation.isAnimating && probe.starts == 3);
+
+    NSAnimation *source = [[NSAnimation alloc] initWithDuration:0.12
+                                                  animationCurve:NSAnimationLinear];
+    NSAnimation *chainedStart = [[NSAnimation alloc] initWithDuration:1.0
+                                                       animationCurve:NSAnimationLinear];
+    [chainedStart startWhenAnimation:source reachesProgress:0.35f];
+    assert(!chainedStart.isAnimating);
+    [source startAnimation];
+    [[NSRunLoop currentRunLoop] runUntilDate:
+        [NSDate dateWithTimeIntervalSinceNow:0.08]];
+    assert(chainedStart.isAnimating);
+    [chainedStart stopAnimation];
+
+    NSAnimation *chainedStop = [[NSAnimation alloc] initWithDuration:1.0
+                                                      animationCurve:NSAnimationLinear];
+    AnimationProbe *stopProbe = [[AnimationProbe alloc] init];
+    stopProbe.allowStart = YES;
+    chainedStop.delegate = stopProbe;
+    [chainedStop startAnimation];
+    [chainedStop stopWhenAnimation:source reachesProgress:0.8f];
+    [[NSRunLoop currentRunLoop] runUntilDate:
+        [NSDate dateWithTimeIntervalSinceNow:0.1]];
+    assert(!source.isAnimating && !chainedStop.isAnimating);
+    assert(stopProbe.stops == 1);
+
+    NSAnimation *manualSource = [[NSAnimation alloc] initWithDuration:1.0
+                                                       animationCurve:NSAnimationLinear];
+    NSAnimation *manualTarget = [[NSAnimation alloc] initWithDuration:1.0
+                                                       animationCurve:NSAnimationLinear];
+    [manualTarget startWhenAnimation:manualSource reachesProgress:0.5f];
+    manualSource.currentProgress = 0.6f;
+    assert(manualTarget.isAnimating);
+    [manualTarget stopAnimation];
     return 0;
 }

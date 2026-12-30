@@ -34,6 +34,11 @@ typedef NS_ENUM(NSUInteger, NSBorderType) {
     NSGrooveBorder = 3
 };
 
+typedef NS_ENUM(long long, NSScrollerStyle) {
+    NSScrollerStyleLegacy = 0,
+    NSScrollerStyleOverlay = 1
+};
+
 FOUNDATION_EXPORT NSString * const NSScrollViewWillStartLiveScrollNotification;
 FOUNDATION_EXPORT NSString * const NSScrollViewDidLiveScrollNotification;
 FOUNDATION_EXPORT NSString * const NSScrollViewDidEndLiveScrollNotification;
@@ -44,24 +49,24 @@ FOUNDATION_EXPORT NSString * const NSScrollViewDidEndLiveScrollNotification;
 @private
     NSClipView *_contentView;
     NSClipView *_headerClipView;
-    struct {
-        unsigned long long reserved0:5;
+    struct __sFlags {
+        unsigned long long x0:5;
         unsigned long long findBarPosition:2;
         unsigned long long predominantAxisScrolling:1;
         unsigned long long hContentElasticity:2;
         unsigned long long vContentElasticity:2;
-        unsigned long long reserved1:1;
+        unsigned long long x5:1;
         unsigned long long findBarVisible:1;
         unsigned long long autoforwardsScrollWheelEvents:1;
         unsigned long long autohidesScrollers:1;
-        unsigned long long reserved2:2;
+        unsigned long long x9:2;
         unsigned long long skipRemoveSuperviewCheck:1;
-        unsigned long long reserved3:1;
+        unsigned long long x11:1;
         unsigned long long needsTile:1;
         unsigned long long hasVerticalRuler:1;
         unsigned long long hasHorizontalRuler:1;
         unsigned long long showRulers:1;
-        unsigned long long reserved4:1;
+        unsigned long long x16:1;
         unsigned long long borderType:2;
         unsigned long long noDynamicScrolling:1;
         unsigned long long hScrollerStatus:1;
@@ -75,7 +80,7 @@ FOUNDATION_EXPORT NSString * const NSScrollViewDidEndLiveScrollNotification;
     NSRulerView *_horizontalRuler, *_verticalRuler;
     double _hPageAmt, _vPageAmt, _hLineAmt, _vLineAmt;
     double _hThumbDestination, _vThumbDestination;
-    struct { double top, left, bottom, right; } _contentInsets, _scrollerInsets;
+    NSEdgeInsets _contentInsets, _scrollerInsets;
     _NSScrollViewLayoutHelper *_baseContentAreaLayout;
     NSView *_findBarView;
     NSScrollingBehavior *_scrollingBehavior;
@@ -149,10 +154,13 @@ FOUNDATION_EXPORT NSString * const NSScrollViewDidEndLiveScrollNotification;
 - (void)setHasHorizontalScroller:(BOOL)flag;
 - (BOOL)autohidesScrollers;
 - (void)setAutohidesScrollers:(BOOL)flag;
+- (NSScrollerStyle)scrollerStyle;
+- (void)setScrollerStyle:(NSScrollerStyle)style;
 - (NSBorderType)borderType;
 - (void)setBorderType:(NSBorderType)borderType;
 - (NSRect)documentVisibleRect;
 - (void)tile;
+- (void)flashScrollers;
 - (void)scrollClipView:(NSClipView *)clipView toPoint:(NSPoint)point;
 - (void)scrollWheel:(NSEvent *)event;
 @end

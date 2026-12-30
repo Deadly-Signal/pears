@@ -23,6 +23,11 @@
 @class NSHostedViewScene;
 typedef unsigned long NSWindowStyleMask;
 typedef unsigned long NSBackingStoreType;
+enum {
+    NSBackingStoreRetained = 0,
+    NSBackingStoreNonretained = 1,
+    NSBackingStoreBuffered = 2
+};
 enum { NSWindowStyleMaskTitled = 1UL << 0 };
 typedef long long NSWindowTitleVisibility;
 enum {
@@ -145,6 +150,9 @@ enum {
 - (NSRect)convertRectToScreen:(NSRect)rect;
 - (NSRect)convertRectFromScreen:(NSRect)rect;
 - (BOOL)makeFirstResponder:(NSResponder *)responder;
+- (void)selectKeyViewFollowingView:(NSView *)view;
+- (void)selectNextKeyView:(id)sender;
+- (void)selectPreviousKeyView:(id)sender;
 - (void)sendEvent:(NSEvent *)event;
 - (void)display;
 - (void)makeKeyAndOrderFront:(id)sender;

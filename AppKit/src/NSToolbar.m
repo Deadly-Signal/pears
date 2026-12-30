@@ -383,7 +383,6 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
             _overflowButton = [[NSButton alloc] initWithFrame:NSZeroRect];
             _overflowButton.bezelStyle = NSBezelStyleToolbar;
             _overflowButton.title = @"…";
-            _overflowButton.toolTip = @"Show clipped toolbar items";
             _overflowButton.target = self;
             _overflowButton.action = @selector(showOverflowMenu:);
         }
@@ -415,7 +414,7 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
 @end
 
 @interface PearsToolbarCustomizationPanel : NSPanel
-@property (nonatomic, weak) NSToolbar *toolbar;
+@property (nonatomic, weak) NSToolbar *targetToolbar;
 - (instancetype)initWithToolbar:(NSToolbar *)toolbar;
 - (void)rebuildItems;
 - (void)toggleItem:(id)sender;
@@ -431,7 +430,7 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
                             styleMask:NSWindowStyleMaskTitled
                               backing:NSBackingStoreBuffered defer:NO];
     if (self != nil) {
-        _toolbar = toolbar;
+        _targetToolbar = toolbar;
         self.title = @"Customize Toolbar";
         [self rebuildItems];
     }
@@ -445,7 +444,7 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
     for (NSView *view in [content.subviews copy])
         [view removeFromSuperview];
 
-    NSToolbar *toolbar = _toolbar;
+    NSToolbar *toolbar = self.targetToolbar;
     if (toolbar == nil)
         return;
     NSArray *identifiers = toolbar._allowedItemIdentifiers ?: @[];
@@ -488,7 +487,7 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
 {
     NSString *identifier = objc_getAssociatedObject(
         sender, &PearsToolbarCustomizationIdentifierKey);
-    NSToolbar *toolbar = _toolbar;
+    NSToolbar *toolbar = self.targetToolbar;
     if (identifier.length == 0 || toolbar == nil)
         return;
     NSUInteger index = [toolbar.itemIdentifiers indexOfObject:identifier];
@@ -506,10 +505,10 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
 }
 - (void)close
 {
-    NSToolbar *toolbar = _toolbar;
+    NSToolbar *toolbar = self.targetToolbar;
     if (toolbar != nil)
         [toolbar pearsCustomizationPanelDidClose:self];
-    _toolbar = nil;
+    self.targetToolbar = nil;
     [super close];
 }
 @end
@@ -763,16 +762,18 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
             PearsToolbarIdentifierIsFixedSpace(identifier))
             continue;
         if (PearsToolbarIdentifierIsSeparator(identifier)) {
+            NSMenuItem *lastItem = menu.itemArray.lastObject;
             if (menu.numberOfItems > 0 &&
-                !menu.itemArray.lastObject.separatorItem)
+                !lastItem.separatorItem)
                 [menu addItem:[NSMenuItem separatorItem]];
             continue;
         }
         NSMenuItem *representation =
             [toolbarItem _menuFormRepresentationForOverflowMenu];
         if (representation.isSeparatorItem) {
+            NSMenuItem *lastItem = menu.itemArray.lastObject;
             if (menu.numberOfItems > 0 &&
-                !menu.itemArray.lastObject.separatorItem)
+                !lastItem.separatorItem)
                 [menu addItem:[NSMenuItem separatorItem]];
             continue;
         }
@@ -783,7 +784,8 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
         [entry setEnabled:toolbarItem.isEnabled && representation.isEnabled];
         [menu addItem:entry];
     }
-    if (menu.numberOfItems > 0 && menu.itemArray.lastObject.separatorItem)
+    NSMenuItem *lastItem = menu.itemArray.lastObject;
+    if (menu.numberOfItems > 0 && lastItem.separatorItem)
         [menu removeItemAtIndex:menu.numberOfItems - 1];
     return menu;
 }

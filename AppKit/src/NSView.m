@@ -4,6 +4,8 @@
 #import <AppKit/NSEvent.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSMutableArray.h>
+#import <Foundation/NSMapTable.h>
+#import <Foundation/NSDate.h>
 #import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
 #include "window/view_coordinates.h"
@@ -13,6 +15,22 @@ static char PearsViewHiddenKey;
 static char PearsViewAutoresizingMaskKey;
 static char PearsViewTrackingRectsKey;
 static long long PearsNextTrackingRectTag;
+static NSMapTable *PearsViewNextKeyViews;
+static NSMapTable *PearsViewPreviousKeyViews;
+
+static NSMapTable *PearsViewKeyViewMap(BOOL previous, BOOL create)
+{
+    @synchronized ([NSView class]) {
+        if (previous) {
+            if (PearsViewPreviousKeyViews == nil && create)
+                PearsViewPreviousKeyViews = [NSMapTable weakToWeakObjectsMapTable];
+            return PearsViewPreviousKeyViews;
+        }
+        if (PearsViewNextKeyViews == nil && create)
+            PearsViewNextKeyViews = [NSMapTable weakToWeakObjectsMapTable];
+        return PearsViewNextKeyViews;
+    }
+}
 
 @interface PearsViewTrackingRect : NSObject
 @property (nonatomic) NSTrackingRectTag tag;
@@ -572,6 +590,52 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
 - (NSArray<NSView *> *)subviews
 {
     return _subviews == nil ? @[] : [_subviews copy];
+}
+
+- (NSView *)nextKeyView
+{
+    NSMapTable *nextViews = PearsViewKeyViewMap(NO, NO);
+    if (nextViews == nil)
+        return nil;
+    @synchronized ([NSView class]) {
+        return [nextViews objectForKey:self];
+    }
+}
+
+- (NSView *)previousKeyView
+{
+    NSMapTable *previousViews = PearsViewKeyViewMap(YES, NO);
+    if (previousViews == nil)
+        return nil;
+    @synchronized ([NSView class]) {
+        return [previousViews objectForKey:self];
+    }
+}
+
+- (void)setNextKeyView:(NSView *)view
+{
+    if (view == self || (view != nil &&
+        ![view isKindOfClass:[NSView class]]))
+        return;
+
+    NSMapTable *nextViews = PearsViewKeyViewMap(NO, YES);
+    NSMapTable *previousViews = PearsViewKeyViewMap(YES, YES);
+    @synchronized ([NSView class]) {
+        NSView *oldNext = [nextViews objectForKey:self];
+        if (oldNext != nil && [previousViews objectForKey:oldNext] == self)
+            [previousViews removeObjectForKey:oldNext];
+
+        NSView *oldPrevious = view == nil ? nil :
+            [previousViews objectForKey:view];
+        if (oldPrevious != nil && [nextViews objectForKey:oldPrevious] == view)
+            [nextViews removeObjectForKey:oldPrevious];
+
+        [nextViews removeObjectForKey:self];
+        if (view != nil) {
+            [nextViews setObject:view forKey:self];
+            [previousViews setObject:self forKey:view];
+        }
+    }
 }
 
 // Keep hierarchy notifications overridable while making the base class safe

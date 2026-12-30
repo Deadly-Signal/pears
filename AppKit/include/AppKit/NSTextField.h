@@ -2,6 +2,7 @@
 #pragma once
 
 #import <AppKit/NSControl.h>
+#import <AppKit/NSEdgeInsets.h>
 
 @class NSNumber;
 @class NSColor;
@@ -12,6 +13,8 @@
 @class NSTextEncapsulation;
 @class NSTextPhraseAnimationController;
 @class NSToolbarItem;
+
+@protocol _NSTextFieldHostingToolbarItem;
 
 @protocol NSControlTextEditingDelegate <NSObject>
 @optional
@@ -48,11 +51,11 @@ FOUNDATION_EXPORT NSString * const NSControlTextDidChangeNotification;
     long long _maximumNumberOfLines;
     NSNumber *_layoutEngineWidth;
     NSNumber *_cachedLayoutEngineWidth;
-    struct { double width; double height; } _cachedIntrinsicContentSize;
+    NSSize _cachedIntrinsicContentSize;
     unsigned long long _textAlignmentPolicy;
     long long _updateConstraintsPassCounter;
     unsigned long long _lineBreakStrategy;
-    struct { double top; double left; double bottom; double right; } _cachedLanguageAwareOutsets;
+    NSEdgeInsets _cachedLanguageAwareOutsets;
     NSTextEncapsulation *_textEncapsulation;
     signed char _shouldUpdateCachedLanguageAwareOutsets;
     signed char _shouldCheckCurrentContentsForBoundsOutsets;
@@ -69,7 +72,7 @@ FOUNDATION_EXPORT NSString * const NSControlTextDidChangeNotification;
     signed char __searchSuggestionsFirstResponderOverrideEnabled;
     signed char __searchSuggestionsFirstResponderOverrideValue;
     NSString *_contentType;
-    NSToolbarItem *_hostingToolbarItem;
+    NSToolbarItem <_NSTextFieldHostingToolbarItem> *_hostingToolbarItem;
     long long __focusRingAnimationType;
     unsigned long long __allowsMultiPassIntrinsicContentSize;
     NSArray *_placeholderStrings;

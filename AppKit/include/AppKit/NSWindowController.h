@@ -9,6 +9,7 @@
 @class NSDocument;
 @class NSArray;
 @class NSView;
+@class NSWindowControllerMoreIVars;
 
 // Tahoe's public ivar prefix is retained where its field types are known.
 @interface NSWindowController : NSResponder {
@@ -18,7 +19,7 @@
     NSDocument *_document;
     NSArray *_topLevelObjects;
     __weak id _owner;
-    struct {
+    struct __wcFlags {
         unsigned int shouldCloseDocument : 1;
         unsigned int shouldCascade : 1;
         unsigned int isLoadingNib : 1;
@@ -28,10 +29,10 @@
         unsigned int didInitWithCoder : 1;
         unsigned int nibIsMakingConnections : 1;
         unsigned int sentWindowWillLoad : 1;
-        unsigned int reserved : 23;
+        unsigned int RESERVED : 23;
     } _wcFlags;
     NSString *_frameAutosaveName;
-    void *_moreVars;
+    NSWindowControllerMoreIVars *_moreVars;
     NSArray *_previewRepresentableActivityItems;
 }
 - (instancetype)initWithWindow:(NSWindow *)window;

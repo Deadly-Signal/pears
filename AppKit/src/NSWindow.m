@@ -11,6 +11,7 @@
 #import <Foundation/NSNotification.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSMutableArray.h>
+#import <Foundation/NSNumber.h>
 #import <CoreGraphics/CGBitmapContext.h>
 #import <CoreGraphics/CGColorSpace.h>
 #import <objc/runtime.h>
@@ -768,6 +769,54 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
     _changingFirstResponder = NO;
     return success ? YES : NO;
 }
+- (void)selectKeyViewFollowingView:(NSView *)view
+{
+    if (view == nil)
+        return;
+    NSMutableArray<NSView *> *visited = [[NSMutableArray alloc] init];
+    NSView *candidate = view.nextKeyView;
+    while (candidate != nil &&
+           [visited indexOfObjectIdenticalTo:candidate] == NSNotFound) {
+        [visited addObject:candidate];
+        if (candidate.window == self &&
+            !candidate.isHiddenOrHasHiddenAncestor &&
+            [candidate acceptsFirstResponder]) {
+            (void)[self makeFirstResponder:candidate];
+            return;
+        }
+        candidate = candidate.nextKeyView;
+    }
+}
+- (void)selectNextKeyView:(id)sender
+{
+    (void)sender;
+    NSResponder *responder = self.firstResponder;
+    NSView *currentView = [responder isKindOfClass:[NSView class]] ?
+        (NSView *)responder : self.contentView;
+    [self selectKeyViewFollowingView:currentView];
+}
+- (void)selectPreviousKeyView:(id)sender
+{
+    (void)sender;
+    NSResponder *responder = self.firstResponder;
+    NSView *currentView = [responder isKindOfClass:[NSView class]] ?
+        (NSView *)responder : self.contentView;
+    if (currentView == nil)
+        return;
+    NSMutableArray<NSView *> *visited = [[NSMutableArray alloc] init];
+    NSView *candidate = currentView.previousKeyView;
+    while (candidate != nil &&
+           [visited indexOfObjectIdenticalTo:candidate] == NSNotFound) {
+        [visited addObject:candidate];
+        if (candidate.window == self &&
+            !candidate.isHiddenOrHasHiddenAncestor &&
+            [candidate acceptsFirstResponder]) {
+            (void)[self makeFirstResponder:candidate];
+            return;
+        }
+        candidate = candidate.previousKeyView;
+    }
+}
 - (void)makeKeyAndOrderFront:(id)sender
 {
     (void)sender;
@@ -996,11 +1045,14 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
     // Marking the close first keeps an editor callback from recursively closing
     // this window a second time.
     [self endEditingFor:self];
+    // Finish descendant sheets first. Their completion handlers may inspect
+    // or mutate this window, so leave the enclosing sheet relationship intact
+    // until the full child chain has completed.
+    while (self.attachedSheet != nil)
+        [self endSheet:self.attachedSheet returnCode:-1000];
     NSWindow *parent = sheet_parent(self);
     if (parent != nil)
         [parent endSheet:self returnCode:-1000];
-    while (self.attachedSheet != nil)
-        [self endSheet:self.attachedSheet returnCode:-1000];
     BOOL hadWindow = _window.window != 0;
     if (hadWindow && _window.visible &&
         pears_window_order((PearsWindow *)&_window, 0) != 0) {

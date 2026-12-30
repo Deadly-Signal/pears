@@ -66,39 +66,48 @@ static NSUInteger NSPathDraggedItemIndex(NSPathControl *control, id info)
     return index;
 }
 
-@interface NSPathControlItem ()
+static char PearsPathControlItemStateKey;
+
+@interface PearsPathControlItemState : NSObject
+@property (nonatomic, copy) NSURL *URL;
+@property (nonatomic, copy) NSString *title;
+@property (nonatomic, copy) NSAttributedString *attributedTitle;
+@property (nonatomic, strong) NSImage *image;
 @end
 
-@implementation NSPathControlItem
+@implementation PearsPathControlItemState
+@end
 
-- (NSURL *)URL { return _URL; }
-- (void)setURL:(NSURL *)value
+static PearsPathControlItemState *PearsPathItemState(NSPathControlItem *item,
+                                                      BOOL create)
 {
-    if (_URL != value) {
-        _URL = [value copy];
+    @synchronized (item) {
+        PearsPathControlItemState *state = objc_getAssociatedObject(
+            item, &PearsPathControlItemStateKey);
+        if (state == nil && create) {
+            state = [[PearsPathControlItemState alloc] init];
+            objc_setAssociatedObject(item, &PearsPathControlItemStateKey, state,
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        return state;
     }
 }
-- (NSString *)title { return _title; }
-- (void)setTitle:(NSString *)value
+
+@implementation NSPathControlItem
+- (NSURL *)URL { return PearsPathItemState(self, NO).URL; }
+- (void)setURL:(NSURL *)value { PearsPathItemState(self, YES).URL = value; }
+- (NSString *)title { return PearsPathItemState(self, NO).title; }
+- (void)setTitle:(NSString *)value { PearsPathItemState(self, YES).title = value; }
+- (NSAttributedString *)attributedTitle
 {
-    if (_title != value) {
-        _title = [value copy];
-    }
+    return PearsPathItemState(self, NO).attributedTitle;
 }
-- (NSAttributedString *)attributedTitle { return _attributedTitle; }
 - (void)setAttributedTitle:(NSAttributedString *)value
 {
-    if (_attributedTitle != value) {
-        _attributedTitle = [value copy];
-    }
+    PearsPathItemState(self, YES).attributedTitle = value;
 }
-- (NSImage *)image { return _image; }
-- (void)setImage:(NSImage *)value
-{
-    if (_image != value) {
-        _image = value;
-    }
-}
+- (NSImage *)image { return PearsPathItemState(self, NO).image; }
+- (void)setImage:(NSImage *)value { PearsPathItemState(self, YES).image = value; }
 @end
 
 @interface NSPathControlAuxiliary : NSObject {

@@ -11,7 +11,17 @@
 #include <math.h>
 
 static char NSAnimationTimerKey;
+static char NSAnimationTargetTriggersKey;
 static NSMapTable *NSAnimationDelegates;
+
+@interface PearsAnimationTargetTrigger : NSObject
+@property (nonatomic, weak) NSAnimation *animation;
+@property (nonatomic) float progress;
+@property (nonatomic) BOOL startsAnimation;
+@end
+
+@implementation PearsAnimationTargetTrigger
+@end
 
 static NSMapTable *NSAnimationDelegateMap(void)
 {
@@ -33,6 +43,19 @@ static void NSAnimationSetTimer(NSAnimation *animation, NSTimer *timer)
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
+static NSMutableArray<PearsAnimationTargetTrigger *> *
+NSAnimationTargetTriggers(NSAnimation *animation, BOOL create)
+{
+    NSMutableArray *triggers = objc_getAssociatedObject(
+        animation, &NSAnimationTargetTriggersKey);
+    if (triggers == nil && create) {
+        triggers = [NSMutableArray array];
+        objc_setAssociatedObject(animation, &NSAnimationTargetTriggersKey,
+                                 triggers, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return triggers;
+}
+
 static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
 {
     double frameRate = animation.frameRate;
@@ -42,6 +65,9 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
 @interface NSAnimation ()
 - (void)_animationTimerFired:(NSTimer *)timer;
 - (void)_scheduleTimerOnRunLoop:(NSRunLoop *)runLoop;
+- (void)_addTargetAnimation:(NSAnimation *)animation
+                      start:(BOOL)start
+                 atProgress:(float)progress;
 @end
 
 @implementation NSAnimation
@@ -101,8 +127,21 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
         return;
 
     BOOL finished = NO;
+    NSMutableArray<PearsAnimationTargetTrigger *> *reachedTriggers =
+        [NSMutableArray array];
     @synchronized (self) {
+        float previous = _currentProgress;
         _currentProgress = fminf(1.0f, fmaxf(0.0f, value));
+        NSMutableArray<PearsAnimationTargetTrigger *> *triggers =
+            NSAnimationTargetTriggers(self, NO);
+        for (PearsAnimationTargetTrigger *trigger in [triggers copy]) {
+            if (trigger.progress <= _currentProgress &&
+                (trigger.progress > previous ||
+                 (previous == 0.0f && trigger.progress == 0.0f))) {
+                [reachedTriggers addObject:trigger];
+                [triggers removeObjectIdenticalTo:trigger];
+            }
+        }
         if (_currentProgress >= 1.0f && _aFlags.animating) {
             _aFlags.animating = 0;
             [NSAnimationTimer(self) invalidate];
@@ -110,6 +149,15 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
             _scheduledRunLoop = nil;
             finished = YES;
         }
+    }
+    for (PearsAnimationTargetTrigger *trigger in reachedTriggers) {
+        NSAnimation *animation = trigger.animation;
+        if (animation == nil)
+            continue;
+        if (trigger.startsAnimation)
+            [animation startAnimation];
+        else
+            [animation stopAnimation];
     }
     if (finished) {
         id<NSAnimationDelegate> delegate = self.delegate;
@@ -279,10 +327,51 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
         [delegate animationDidStop:self];
 }
 
+- (void)_addTargetAnimation:(NSAnimation *)animation
+                      start:(BOOL)start
+                 atProgress:(float)progress
+{
+    if (animation == nil || !isfinite(progress) || progress < 0.0f ||
+        progress > 1.0f)
+        return;
+
+    PearsAnimationTargetTrigger *trigger =
+        [[PearsAnimationTargetTrigger alloc] init];
+    trigger.animation = animation;
+    trigger.progress = progress;
+    trigger.startsAnimation = start;
+
+    BOOL alreadyReached = NO;
+    @synchronized (self) {
+        alreadyReached = self.currentProgress >= progress &&
+            (self.isAnimating || self.currentProgress >= 1.0f || progress > 0.0f);
+        if (!alreadyReached)
+            [NSAnimationTargetTriggers(self, YES) addObject:trigger];
+    }
+    if (alreadyReached) {
+        if (start)
+            [animation startAnimation];
+        else
+            [animation stopAnimation];
+    }
+}
+
+- (void)startWhenAnimation:(NSAnimation *)animation reachesProgress:(float)progress
+{
+    [animation _addTargetAnimation:self start:YES atProgress:progress];
+}
+
+- (void)stopWhenAnimation:(NSAnimation *)animation reachesProgress:(float)progress
+{
+    [animation _addTargetAnimation:self start:NO atProgress:progress];
+}
+
 - (void)_animationTimerFired:(NSTimer *)timer
 {
     id<NSAnimationDelegate> delegate = self.delegate;
     NSMutableArray<NSNumber *> *reachedMarks = [NSMutableArray array];
+    NSMutableArray<PearsAnimationTargetTrigger *> *reachedTriggers =
+        [NSMutableArray array];
     BOOL finished = NO;
     @synchronized (self) {
         if (!_aFlags.animating || timer != NSAnimationTimer(self))
@@ -302,6 +391,16 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
                 [reachedMarks addObject:number];
             _nextProgressMark++;
         }
+        NSMutableArray<PearsAnimationTargetTrigger *> *triggers =
+            NSAnimationTargetTriggers(self, NO);
+        for (PearsAnimationTargetTrigger *trigger in [triggers copy]) {
+            if (trigger.progress <= _currentProgress &&
+                (trigger.progress > previous ||
+                 (previous == 0.0f && trigger.progress == 0.0f))) {
+                [reachedTriggers addObject:trigger];
+                [triggers removeObjectIdenticalTo:trigger];
+            }
+        }
         if (_currentProgress >= 1.0f) {
             _aFlags.animating = 0;
             [timer invalidate];
@@ -314,6 +413,15 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
     if ([delegate respondsToSelector:@selector(animation:didReachProgressMark:)]) {
         for (NSNumber *mark in reachedMarks)
             [delegate animation:self didReachProgressMark:mark.floatValue];
+    }
+    for (PearsAnimationTargetTrigger *trigger in reachedTriggers) {
+        NSAnimation *animation = trigger.animation;
+        if (animation == nil)
+            continue;
+        if (trigger.startsAnimation)
+            [animation startAnimation];
+        else
+            [animation stopAnimation];
     }
     if (finished && [delegate respondsToSelector:@selector(animationDidEnd:)])
         [delegate animationDidEnd:self];

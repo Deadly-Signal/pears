@@ -4,12 +4,11 @@
 
 Reference: local macOS 26.7 build 25G229, x86-64h dyld split cache,
 AppKit `Versions/C`. This is a **static metadata inventory**, not evidence
-that pearOS implements or can load this ABI. The first slice includes
-`NSApplication`, `NSResponder`, `NSWindow`, `NSView`, `NSButton`, `NSImage`,
-`NSTextField`, `NSControl`, `NSEvent`, `NSGraphicsContext`, `NSColor`, `NSMenu`,
-`NSMenuItem`, `NSScrollView`, `NSClipView`, `NSAccessibilityElement`, `NSScreen`, `NSPanel`,
-and `NSViewController`. Keep generated reference artifacts in `temp/` rather
-than committing Apple images, dumps, or generated metadata.
+that pearOS implements or can load this ABI. The expanded 28-class slice
+covers the first-window responder, view, event, image, control, and menu
+surface plus alerts, boxes, path controls, status-bar items, toolbars, and
+window controllers. Keep generated reference artifacts in `temp/` rather than
+committing Apple images, dumps, or generated metadata.
 
 ## Reproduce
 
@@ -208,8 +207,8 @@ tracking remains open.
 editing path with selection, deletion, callbacks, and Return commit; active
 keyboard layouts and marked-text/IME input remain open. `NSScrollView` now
 owns a document `NSClipView`, handles wheel deltas and live-scroll events, and
-lays out local autohiding indicators; Tahoe overlay and draggable scroller
-behavior remain open. `NSBox` measures and draws a clipped title with its
+lays out local autohiding indicators with paging and thumb dragging; Tahoe
+overlay controls and animation remain open. `NSBox` measures and draws a clipped title with its
 title-cell font and alignment. `NSImage` decodes common file-backed formats
 and draws representations. These fixtures are source evidence until the
 incomplete SDK build and desktop/runtime acceptance can run.
@@ -224,10 +223,13 @@ It was cross-built with the PureDarwin 26.5 SDK; cached Tahoe UIFoundation
 served only as a link-time reexport input. Tahoe schema 9 and
 `ipsw class-dump` report `NSToolbar` at 144 bytes with 17 ivars,
 `NSToolbarItem` at 224 bytes with 25 ivars, and `NSToolbarItemGroup` at
-292 bytes with nine additional ivars. The implementation covers identifier
-arrays, insertion/removal, item ownership and state, and group subitems and
-selection. Customization, delegate-driven creation/validation, and toolbar
-rendering are not implemented.
+292 bytes with nine additional ivars. That historical target binary covered
+identifier arrays, insertion/removal, item ownership and state, and group
+subitems and selection. It did not include later source changes for
+customization, delegate-driven creation, or toolbar rendering. Current source
+has partial delegate-driven item creation and a local allow-gated customization
+panel; those changes need a fresh exact-binary comparison before they count as
+runtime ABI compatibility.
 
 The control slice dispatches `mouseDown:` to enabled control actions.
 `NSControl` draws a basic background and optional border. `NSSlider` draws a
@@ -1280,6 +1282,40 @@ built for an exact raw comparison.
 All explicit `types` values in the current selector manifest were checked
 against the cached schema9 inventory at that path; this validates each
 reference-side declaration and does not compare the unbuilt repository source.
+
+### Current exact-binary refresh (2026-12-30)
+
+The current source tree was cross-built with the local PureDarwin SDK overlay
+into `AppKit/build/abi-pass-keyview/AppKit.framework/Versions/C/AppKit`.
+That exact target artifact has SHA-256
+`7eab486a52ccf8953b5a7cda41cbc8733530310b13b15a6267f78fa652e2b215`.
+The build links the cached Tahoe UIFoundation input
+`temp/extracted/UIFoundation` (SHA-256
+`fd038942b4278c90f034f5344e5629d1c1dbe8870b2f979b98dd2e95a2f44ae0`) and
+emits the Tahoe 26.7 versus 26.5 minimum-version warning. The link script
+normalizes the duplicate UIFoundation load command and its reexport check
+passes.
+
+The reference is the macOS 26.7 build 25G229 x86-64h cache
+`temp/dyld-local/dyld_shared_cache_x86_64h` (SHA-256
+`9683fb41ee1890a0b57abe1d3c15ed1fd54a983e13f7d48f5031457e6906b8b3`), with
+the exact extracted AppKit image `temp/extracted/AppKit` (SHA-256
+`398ca14c0d75f8f67709cc60a6d0a8d5ffe606e7d43bce6d453e334bbda3646`). The
+fresh raw comparison is
+`temp/abi-pass-keyview-final2/raw/comparison.json`: 340/340 method encodings
+match, all 28 class memory layouts match, and 26 classes also match all ivar
+type encodings. `NSScreen` keeps an opaque reference state encoding; the
+`NSScrollView` flag layout has the same size and offset while its local
+reserved-field names differ. The comparison is static metadata evidence.
+
+The desktop classification for this same target is
+`temp/abi-pass-keyview-final2/desktop.tsv`; its sidecar
+`temp/abi-pass-keyview-final2/desktop.tsv.provenance.tsv` records the exact
+target and staged reference hashes. Finder has 79 AppKit-name overlaps: 71
+direct target exports, eight through the inspected UIFoundation reexport, and
+zero absent names. Dock has zero matching names. Export-name overlap is not
+dyld binding evidence. No fixture was guest-run, and this pass does not
+establish framework loading or first-window presentation.
 
 ### NSBox title rendering
 

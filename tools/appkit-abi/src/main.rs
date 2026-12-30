@@ -11,10 +11,13 @@ use std::{
     process::ExitCode,
 };
 
-const CLASSES: [&str; 19] = [
+const CLASSES: [&str; 28] = [
     "NSApplication",
+    "NSAlert",
+    "NSBox",
     "NSResponder",
     "NSWindow",
+    "NSWindowController",
     "NSView",
     "NSButton",
     "NSImage",
@@ -31,6 +34,12 @@ const CLASSES: [&str; 19] = [
     "NSScreen",
     "NSPanel",
     "NSViewController",
+    "NSPathControl",
+    "NSPathControlItem",
+    "NSStatusBar",
+    "NSStatusBarButton",
+    "NSToolbar",
+    "NSToolbarItem",
 ];
 
 fn field<'a>(value: &'a Value, key: &str) -> Result<&'a Value, String> {
@@ -120,7 +129,7 @@ fn extract(reader: impl BufRead) -> Result<Value, String> {
     }
     Ok(json!({
         "schema": 1,
-        "scope": "first-window class metadata; includes category contributions",
+        "scope": "first-window and desktop class metadata; includes category contributions",
         "classes": found,
     }))
 }

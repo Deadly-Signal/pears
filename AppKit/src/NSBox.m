@@ -2,6 +2,8 @@
 #import <AppKit/NSBox.h>
 #import <AppKit/NSCell.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSDictionary.h>
+#import <Foundation/NSAttributedString.h>
 #import <Foundation/NSString.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSBezierPath.h>

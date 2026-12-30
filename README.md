@@ -30,7 +30,7 @@ services for pearOS, targeting x86-64. Goal of reaching 100% completion of the A
 | Tahoe AppKit collection literals | `██████████` 100% of 336 observed array and dictionary pointer vectors decoded |
 | Tahoe AppKit number literals | `██████████` 100% of 550 observed integer, double and float records decoded |
 | AppKit framework | [Milestone status and implementation plan](AppKit/docs/plan.md) |
-| AppKit source | 32,345 lines across `.c`, `.h`, and `.m` files (tests excluded) |
+| AppKit source | 26,178 lines across `.c`, `.h`, and `.m` files (tests and build output excluded) |
 | Rust objc-list port | `██████████` ~95% (schema 9 JSONL, Objective-C/Swift decoders and byte-preserving metadata verified; Python remains the reference) |
 
 <!-- appkit-progress:start -->
@@ -44,63 +44,22 @@ services for pearOS, targeting x86-64. Goal of reaching 100% completion of the A
 
 <!-- appkit-progress:end -->
 
-Current ABI work has a 331-selector raw method manifest. The last verified
-framework binary and its 253-selector comparison predate the current modal,
-event-phase, box-rendering, hierarchy-transfer, and path-control changes; its
-exact path, SHA-256, static comparison, and desktop import report are recorded
-in `AppKit/docs/first-window-abi.md`. Those pending source changes have Tahoe
-static evidence but need a fresh framework build, raw-method comparison, and
-desktop import refresh before they can count as runtime compatibility. The
-available PureDarwin stage is not a complete SDK; the combined build stops in
-external header resolution before compiling AppKit sources. The
-last exact-binary Finder audit reports 71 direct, 8 through the inspected
-UIFoundation reexport, and 0 missing. NSButton and NSTextField draw text;
-NSPathControl draws, hit-tests, dispatches path actions, and validates drag
-destinations; NSMenu guards item actions and tracks logical popup state;
-NSColorPanel provides a selectable grid and synchronizes active wells;
-NSViewController models containment; and NSToolbar asks its delegate for
-items and validates targets. NSWindow models sheets, titlebar button actions,
-miniaturize/zoom toggles, and field-editor resignation; NSPanel applies its
-key-only resign condition; NSOpenPanel and NSSavePanel enforce selection,
-extension, and save-name sanitization policies; NSAlert routes its first three
-responses; NSSearchField tracks recent queries; NSProgressIndicator observes
-NSProgress; NSAnimation schedules run-loop ticks and delegate callbacks; and
-NSCursor keeps a nested push/pop stack. NSMenu resolves nil targets through the
-responder chain; NSToolbar stores named customization state. NSImage
-decodes bounded raster images,
-NSScrollView routes wheel deltas through its clip view, and NSApplication
-queues and dispatches events. NSClipView now forwards wheel phases to its
-scroll view. Current changes add scroll gesture phases,
-NSBox border and title geometry, cycle-safe NSView reparenting, parent-sheet
-teardown, NSApplication modal loops and sessions, NSAlert icon layout, and a
-visible NSMenu popup with pointer highlighting and activation. It also adds
-NSView tracking-rectangle callbacks, status-bar buttons, NSAlert style icon
-defaults, and width-aware toolbar overflow. Newer unbuilt changes add measured
-NSBox and NSAlert text, main-bundle NSImage lookup, active-sheet event routing,
-pre-close field-editor resignation, live status-bar geometry, and tracking
-enter/exit transport. The app and menu fixtures cover modal response
-propagation, key restoration, and popup selection, but have not run in a valid
-SDK build. These source changes have
-not yet been included in a new cross-build. Existing cross-build
-results still do not establish live presentation. Selected control, menu,
-image, box, color-space, color-well,
-Bezier-path, slider, text-field, scroll-view, toolbar, split-view,
-tab-controller, drag-item, `NSText`, workspace, browser, open-panel, outline-view,
-clip-view, progress, path, tab, cursor, window-controller, popover, stepper,
-level-indicator, status-item, grid-view, stack-view, ruler-view, animation,
-color-panel, font-panel, page-layout, print-operation, collection-view, and
-page-controller fixtures cross-link.
-These are static results only; no fixture has been guest-run, and visible
-controls, menus, scrolling, and general image rendering remain incomplete.
-See `AppKit/docs/first-window-abi.md`.
+The current raw selector manifest covers 340 methods. The latest repository
+framework cross-build matches all 340 Tahoe method encodings and preserves the
+measured memory layout of all 28 inventoried classes; 26 classes also match
+their ivar type encodings exactly. The remaining type differences are the
+opaque `NSScreen` state and reserved `NSScrollView` flag names. Against the
+same built binary, Finder has 71 direct AppKit exports, eight through the
+inspected UIFoundation reexport, and zero missing names; Dock has no AppKit
+name overlap. Exact paths, SHA-256 values, static reports, and evidence limits
+are recorded in `AppKit/docs/first-window-abi.md`.
 
-For the latest ten additional classes, measured Tahoe ivar names/offsets match
-in 10/10 (`██████████`); 218/235 local selected method entries match schema-9
-raw encodings (`█████████░`, 92.8%). These are declaration/layout checks, not
-overall class completeness or runtime behavior. The first-window slice remains
-253/253 in the refreshed selected slice. The latest Finder import name audit
-is 71 direct, 8 reexported, 0 missing; the desktop and first-window acceptance
-gates are still open.
+Selected fixtures for controls, menus, images, boxes, color spaces, scrolling,
+toolbars, split and tab views, text, workspace, browsers, panels, progress,
+path controls, animation, and other AppKit classes cross-link. They have not
+been guest-run. The framework build and import checks establish static ABI and
+export evidence only; framework loading, live first-window presentation, and
+desktop interaction remain open acceptance gates.
 
 The partial window has provisional mapped-bitmap and unflipped subview drawing;
 host tests use fakes and live presentation remains unverified. See

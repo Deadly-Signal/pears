@@ -33,7 +33,7 @@ enum {
     _NSAlertPanel *_panel;
     NSTextField *_messageField;
     NSImageView *_imageView;
-    struct { double width, height; } _minButtonSize;
+    NSSize _minButtonSize;
     double _buttonSpacing;
     double _buttonPadding;
     double _messagePadding;
@@ -44,7 +44,7 @@ enum {
     SEL _didEndSelector;
     SEL _didDismissSelector;
     NSImage *_unbadgedImage;
-    struct { double width, height; } _defaultPanelSize;
+    NSSize _defaultPanelSize;
     NSButton *_helpButton;
     __weak id _delegate;
     unsigned long long _alertStyle;
@@ -61,7 +61,7 @@ enum {
     unsigned long long _contentAlignment;
     unsigned long long _layoutStyle;
     unsigned long long _imageStyle;
-    id _completionHandler;
+    void (^_completionHandler)(long long returnCode);
     id _gameControllerAssertion;
 }
 

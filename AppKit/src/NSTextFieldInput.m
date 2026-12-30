@@ -7,7 +7,7 @@
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSValue.h>
 #import <Foundation/NSNotification.h>
-#import <Foundation/NSNotificationCenter.h>
+#import <Foundation/NSNotification.h>
 #import <Foundation/NSAttributedString.h>
 #import <CoreText/CTFont.h>
 #import <CoreText/CTLine.h>

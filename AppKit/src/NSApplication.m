@@ -238,6 +238,27 @@ static BOOL PearsApplicationHasModalWindow(NSApplication *application,
     [self pearsWindowDidResignMain:window];
     if (_previousKeyWindowX == window)
         _previousKeyWindowX = nil;
+
+    BOOL cancelledModal = NO;
+    @synchronized (self) {
+        for (PearsApplicationModalState *state in
+             PearsApplicationModalStack(self, NO)) {
+            if (state.window != window || state.finished)
+                continue;
+            state.returnCode = NSRunAbortedResponse;
+            state.finished = YES;
+            cancelledModal = YES;
+            break;
+        }
+    }
+    if (cancelledModal) {
+        NSCondition *condition = PearsApplicationEventCondition(self, NO);
+        if (condition != nil) {
+            [condition lock];
+            [condition broadcast];
+            [condition unlock];
+        }
+    }
 }
 - (void)run
 {

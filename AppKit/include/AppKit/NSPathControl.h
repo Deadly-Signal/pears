@@ -14,6 +14,8 @@
 @class NSURL;
 @class NSPathControlItem;
 @class NSPathControl;
+@class NSPathComponentCell;
+@class NSPathControlAuxiliary;
 
 @protocol NSPathControlDelegate <NSObject>
 @optional
@@ -33,7 +35,7 @@ typedef NS_ENUM(NSInteger, NSPathStyle) {
     unsigned long long _draggingSourceOperationMaskForLocal;
     unsigned long long _draggingSourceOperationMaskForNonLocal;
     __weak id _delegate;
-    id _pathAux;
+    NSPathControlAuxiliary *_pathAux;
 }
 
 @property (nonatomic, getter=isEditable) BOOL editable;
@@ -64,10 +66,7 @@ typedef NS_ENUM(NSInteger, NSPathStyle) {
 @interface NSPathControlItem : NSObject
 {
 @private
-    NSURL *_URL;
-    NSString *_title;
-    NSAttributedString *_attributedTitle;
-    id _image;
+    NSPathComponentCell *_cell;
 }
 @property (nonatomic, copy) NSURL *URL;
 @property (nonatomic, copy) NSString *title;

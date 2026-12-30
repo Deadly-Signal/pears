@@ -93,3 +93,12 @@ Rizin target `temp/extracted/AppKit` SHA-256 is
 `398ca14c0d75f8f67709cc60a6d0a8d5ffe606e7d43bce6d453e334bbda3646`. The
 fixture checks callback delivery, anchor visibility, suppression geometry, and
 state toggling; it has not been built with the incomplete SDK.
+
+`setShowsHelp:` at Tahoe `0x7ff807153d6b` only stores the boolean at `self+0xe1`.
+The local setter now does the same state update and invalidates layout; the
+layout pass lazily creates the help button when the flag is enabled. This
+keeps property changes free of view allocation and follows the observed setter
+boundary. Rizin used `temp/extracted/AppKit` with SHA-256
+`398ca14c0d75f8f67709cc60a6d0a8d5ffe606e7d43bce6d453e334bbda3646`; Tahoe
+class metadata came from `temp/dyld-local/dyld_shared_cache_x86_64h` with SHA-256
+`9683fb41ee1890a0b57abe1d3c15ed1fd54a983e13f7d48f5031457e6906b8b3`.

@@ -276,8 +276,10 @@
 - [x] Update ABI evidence, desktop status, and AppKit source LOC
 - [ ] Run menu and NSBox behavior fixtures in a pearOS guest
 - [x] Add NSBox border and title geometry with ABI-preserving storage
+- [x] Match NSBox Tahoe ivar offsets and instance size
 - [x] Measure and render NSBox titles with clipped CoreText lines
 - [x] Expose NSBox titleCell with named-font and left/center/right alignment support
+- [x] Match NSBox visual-provider ivar protocol encoding
 - [ ] Match NSBox visual-provider styling and provider-derived title metrics
 - [x] Reduce Finder's remaining import gap from 35 to 32 symbols
 - [ ] Run controls, menu, and image fixtures in pearOS
@@ -338,7 +340,8 @@
 - [x] Document missing NSClipView and unimplemented scrolling behavior
 - [x] Tile the scroll viewport and draw document-proportional scroller indicators
 - [x] Page and drag local scroll indicator thumbs to move the document
-- [ ] Match Tahoe NSScroller overlay controls and animation
+- [x] Add local overlay indicators with scroll-triggered visibility timeout
+- [ ] Match Tahoe NSScroller overlay controls and fade animation
 - [x] Integrate three new classes and fixtures into the PureDarwin build
 - [x] Cross-build all three fixtures against the repository AppKit install name
 - [x] Verify 229 implemented method encodings against Tahoe schema 9
@@ -886,11 +889,14 @@
 - [x] End attached sheets with a cancellation response when their parent closes
 - [x] Reject new sheet attachment once parent window close begins
 - [x] Complete parent sheet bookkeeping when the sheet itself closes
+- [x] Complete descendant sheet callbacks before the enclosing sheet callback
 - [x] Route active sheet key input and block parent-window pointer events
 - [ ] Verify parent-sheet close ordering in a valid SDK build
 - [x] Measure NSAlert text width and wrapped height with CoreText
 - [x] Lay out NSAlert help and suppression controls in the action area
 - [x] Forward the NSAlert help button to its optional delegate callback
+- [x] Defer NSAlert help-button creation until layout needs it
+- [x] Match NSAlert size and completion-block ivar encodings
 - [ ] Run the NSAlert help and suppression fixture in a complete SDK build
 - [ ] Run NSAlert measured-text fixture in a complete SDK build
 - [ ] Complete Tahoe alert styles, image/help rows, and modal run-loop behavior
@@ -946,7 +952,8 @@
 - [x] Keep selected menu-item state synchronized with NSPopUpButton selection
 - [x] Route focused Up/Down and performClick through the logical popup menu
 - [x] Cover popup tracking and disabled interaction in a focused fixture
-- [ ] Render and pointer-track native popup menus before action dispatch
+- [x] Place a selected popup row at the requested screen location
+- [ ] Match native popup menu pointer tracking and visual treatment
 - [x] Match all 236 selected raw encodings against the final built artifact
 - [x] Add Tahoe NSToolbarDelegate allowed/default/selectable identifier hooks
 - [x] Build delegate-created toolbar items and reject disallowed insertions
@@ -979,6 +986,7 @@
 - [x] Add NSApplication nested modal-window stack and modal event filtering
 - [x] Add modal stop, stop-with-code, and abort return paths
 - [x] Restore the visible key window after an application modal loop
+- [x] Abort a modal session when its window closes and restore its prior key window
 - [x] Add modal response and key-restoration coverage to the event fixture
 - [x] Add nonblocking NSApplication modal-session begin, pump, and end paths
 - [x] Return Tahoe continue, stop, and abort responses from modal sessions
@@ -1039,6 +1047,8 @@
 - [ ] Load NSWindowController nibs and reproduce document close and segue lifecycles
 - [x] Synchronize NSPathControl URL and pathItems assignments
 - [x] Preserve NSPathControl ivar layout while adding URL model behavior
+- [x] Match NSPathControl auxiliary ivar's Tahoe class encoding
+- [x] Match NSPathControlItem's Tahoe single-cell ivar layout
 - [x] Compile the focused NSPathControl URL round-trip fixture
 - [x] Implement NSPathControl drawing and double-action delivery
 - [x] Expose Tahoe NSViewController parent and child relationship selectors
@@ -1053,6 +1063,9 @@
 - [x] Validate path-control drag types and highlight the dragged path component
 - [x] Expose local and nonlocal path-control drag operation masks
 - [x] Add ABI-sized NSView tracking-rectangle registration and removal
+- [x] Store NSView next and previous key-view links without changing ivar layout
+- [x] Advance window focus through visible explicit NSView key-view links
+- [ ] Build automatic cyclic key-view loops and route Tab and Shift-Tab events
 - [x] Synthesize Tahoe enter/exit NSEvents with tracking number and user data
 - [x] Dispatch tracking-rectangle transitions from NSWindow pointer events
 - [x] Cover enter, exit, metadata, and removal in the NSView fixture
@@ -1076,6 +1089,10 @@
 - [x] Add NSAnimation start approval, stop, and natural completion callbacks
 - [x] Preserve NSAnimation delegate and timer state without changing its ivar layout
 - [x] Normalize and deliver NSAnimation progress marks
+- [x] Start and stop dependent NSAnimation instances at source progress thresholds
+- [x] Match Tahoe private AppKit ivar type encodings without changing verified layout
+- [x] Refresh the exact-target 340-selector and 28-class ABI comparison
+- [x] Refresh desktop import classification against the exact target binary
 - [x] Cross-compile NSAnimation scheduler and callback fixture with warnings as errors
 - [ ] Implement NSAnimation display-link timing, blocking modes, and chained animations
 - [x] Resolve NSImage named raster and PDF resources from the main bundle

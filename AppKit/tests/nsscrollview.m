@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSScrollView.h>
 #import <AppKit/NSClipView.h>
+#import <Foundation/NSArray.h>
 #import <Foundation/NSNotification.h>
 #import <objc/runtime.h>
 
@@ -70,6 +71,23 @@ int main(void)
         return 6;
     [verticalIndicator pearsEndTracking];
     [scrollView scrollClipView:scrollView.contentView toPoint:NSMakePoint(4, 8)];
+    scrollView.scrollerStyle = NSScrollerStyleOverlay;
+    if (scrollView.contentView.frame.size.width != 240.0 ||
+        scrollView.contentView.frame.size.height != 160.0 ||
+        verticalIndicator.frame.size.width != 8.0 ||
+        !verticalIndicator.isHidden || scrollView.scrollerStyle != NSScrollerStyleOverlay)
+        return 7;
+    [scrollView flashScrollers];
+    if (verticalIndicator.isHidden)
+        return 8;
+    [scrollView scrollClipView:scrollView.contentView toPoint:NSMakePoint(4, 8)];
+    if (verticalIndicator.isHidden)
+        return 9;
+    scrollView.scrollerStyle = NSScrollerStyleLegacy;
+    if (scrollView.contentView.frame.size.width != 227.0 ||
+        scrollView.contentView.frame.size.height != 147.0 ||
+        verticalIndicator.isHidden)
+        return 10;
     NSEvent *wheel = [[NSEvent alloc]
         initPearsWithType:NSEventTypeScrollWheel keyCode:0
         location:NSMakePoint(10, 12) button:0 deltaX:6 deltaY:-3 precise:YES

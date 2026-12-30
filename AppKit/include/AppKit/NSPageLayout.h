@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-#import <Foundation/Foundation.h>
+#import <Foundation/NSArray.h>
 
 @class NSPrintInfo;
 @class NSMutableArray;

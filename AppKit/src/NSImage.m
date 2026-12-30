@@ -39,7 +39,7 @@ static NSImage *PearsImageNamedInBundle(Class imageClass, NSString *name,
     static NSString * const extensions[] = {
         @"png", @"pdf", @"tiff", @"tif", @"jpg", @"jpeg", @"gif", @"icns"
     };
-    NSString *path = [bundle pathForResource:name ofType:nil];
+    NSString *path = [bundle pathForResource:name ofType:@""];
     if (path != nil) {
         NSImage *image = [[imageClass alloc] initWithContentsOfFile:path];
         if (image != nil)
@@ -69,7 +69,7 @@ static BOOL PearsImageBundleWasSearched(NSArray *searchedBundles,
 }
 
 static NSImage *PearsImageNamedInLoadedBundles(Class imageClass, NSString *name,
-                                                NSArray *searchedBundles)
+                                                NSMutableArray *searchedBundles)
 {
     SEL allBundlesSelector = @selector(allBundles);
     if (![NSBundle respondsToSelector:allBundlesSelector])

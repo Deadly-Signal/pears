@@ -171,7 +171,7 @@ static void pears_menu_close_tracking(NSMenu *menu)
 {
     NSTrackingRectTag _trackingRectTag;
 }
-@property (nonatomic, weak) NSMenu *menu;
+@property (nonatomic, weak) NSMenu *trackedMenu;
 @property (nonatomic, copy) NSArray *rowItems;
 @property (nonatomic, copy) NSArray *rowFrames;
 - (instancetype)initWithMenu:(NSMenu *)menu width:(CGFloat)width;
@@ -206,7 +206,7 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
     self = [super initWithFrame:NSMakeRect(0.0, 0.0, width, height)];
     if (self == nil)
         return nil;
-    _menu = menu;
+    _trackedMenu = menu;
     _rowItems = [items copy];
     _rowFrames = [frames copy];
     _trackingRectTag = [self addTrackingRect:self.bounds owner:self
@@ -252,11 +252,11 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
 }
 - (void)setKeyboardHighlight:(NSMenuItem *)item
 {
-    PearsNSMenuState *state = pears_menu_state(_menu, NO);
+    PearsNSMenuState *state = pears_menu_state(_trackedMenu, NO);
     [state.submenuTimer invalidate];
     state.submenuTimer = nil;
     state.pendingSubmenuItem = nil;
-    [_menu highlightItem:item];
+    [_trackedMenu highlightItem:item];
     [self setNeedsDisplay:YES];
 }
 - (void)moveKeyboardSelectionBy:(NSInteger)direction
@@ -264,8 +264,8 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
     NSUInteger count = _rowItems.count;
     if (count == 0 || (direction != -1 && direction != 1))
         return;
-    NSInteger current = _menu.highlightedItem == nil ? -1 :
-        (NSInteger)[_rowItems indexOfObjectIdenticalTo:_menu.highlightedItem];
+    NSInteger current = _trackedMenu.highlightedItem == nil ? -1 :
+        (NSInteger)[_rowItems indexOfObjectIdenticalTo:_trackedMenu.highlightedItem];
     for (NSUInteger step = 0; step < count; step++) {
         NSInteger next = current + direction;
         if (next < 0)
@@ -282,24 +282,24 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
 }
 - (void)activateKeyboardSelection
 {
-    NSMenuItem *item = _menu.highlightedItem;
+    NSMenuItem *item = _trackedMenu.highlightedItem;
     if (item == nil || !item.enabled || item.hidden || item.separatorItem)
         return;
     if (item.hasSubmenu) {
-        pears_menu_open_submenu(_menu, item);
+        pears_menu_open_submenu(_trackedMenu, item);
         return;
     }
-    NSInteger index = [_menu indexOfItem:item];
+    NSInteger index = [_trackedMenu indexOfItem:item];
     if (index >= 0)
-        [_menu performActionForItemAtIndex:index];
+        [_trackedMenu performActionForItemAtIndex:index];
 }
 - (void)returnToParentMenu
 {
-    pears_menu_reset_type_ahead(_menu);
-    NSMenu *parent = _menu.supermenu;
-    NSInteger index = parent == nil ? -1 : [parent indexOfItemWithSubmenu:_menu];
+    pears_menu_reset_type_ahead(_trackedMenu);
+    NSMenu *parent = _trackedMenu.supermenu;
+    NSInteger index = parent == nil ? -1 : [parent indexOfItemWithSubmenu:_trackedMenu];
     if (parent == nil || index < 0) {
-        [_menu cancelTracking];
+        [_trackedMenu cancelTracking];
         return;
     }
     NSMenuItem *parentItem = [parent itemAtIndex:index];
@@ -307,7 +307,7 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
     id parentView = pears_menu_state(parent, NO).trackingView;
     if ([parentView respondsToSelector:@selector(setNeedsDisplay:)])
         [parentView setNeedsDisplay:YES];
-    [_menu cancelTracking];
+    [_trackedMenu cancelTracking];
 }
 - (BOOL)selectByTypeAhead:(NSEvent *)event
 {
@@ -316,14 +316,14 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
         return NO;
 
     NSString *typedCharacter = [[NSString alloc] initWithCharacters:&character length:1];
-    PearsNSMenuState *state = pears_menu_state(_menu, YES);
+    PearsNSMenuState *state = pears_menu_state(_trackedMenu, YES);
     NSString *oldPrefix = state.typeAheadPrefix ?: @"";
     BOOL repeatedCharacter = oldPrefix.length == 1 &&
         [[oldPrefix lowercaseString] isEqualToString:typedCharacter];
     NSString *prefix = repeatedCharacter ? typedCharacter :
         [oldPrefix stringByAppendingString:typedCharacter];
-    NSInteger current = _menu.highlightedItem == nil ? -1 :
-        (NSInteger)[_rowItems indexOfObjectIdenticalTo:_menu.highlightedItem];
+    NSInteger current = _trackedMenu.highlightedItem == nil ? -1 :
+        (NSInteger)[_rowItems indexOfObjectIdenticalTo:_trackedMenu.highlightedItem];
     NSUInteger firstIndex = repeatedCharacter && current >= 0 ?
         ((NSUInteger)current + 1) % _rowItems.count : 0;
 
@@ -336,7 +336,7 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
             ![[title lowercaseString] hasPrefix:[prefix lowercaseString]])
             continue;
         state.typeAheadPrefix = prefix;
-        pears_menu_schedule_type_ahead_reset(_menu);
+        pears_menu_schedule_type_ahead_reset(_trackedMenu);
         [self setKeyboardHighlight:candidate];
         return YES;
     }
@@ -352,12 +352,12 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
                 ![[title lowercaseString] hasPrefix:typedCharacter])
                 continue;
             state.typeAheadPrefix = typedCharacter;
-            pears_menu_schedule_type_ahead_reset(_menu);
+            pears_menu_schedule_type_ahead_reset(_trackedMenu);
             [self setKeyboardHighlight:candidate];
             return YES;
         }
     }
-    pears_menu_reset_type_ahead(_menu);
+    pears_menu_reset_type_ahead(_trackedMenu);
     return YES;
 }
 - (void)keyDown:(NSEvent *)event
@@ -368,42 +368,42 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
     }
     switch (event.keyCode) {
     case 126: // Up
-        pears_menu_reset_type_ahead(_menu);
+        pears_menu_reset_type_ahead(_trackedMenu);
         [self moveKeyboardSelectionBy:-1];
         return;
     case 125: // Down
-        pears_menu_reset_type_ahead(_menu);
+        pears_menu_reset_type_ahead(_trackedMenu);
         [self moveKeyboardSelectionBy:1];
         return;
     case 124: // Right
-        pears_menu_reset_type_ahead(_menu);
-        if (_menu.highlightedItem.hasSubmenu)
-            pears_menu_open_submenu(_menu, _menu.highlightedItem);
+        pears_menu_reset_type_ahead(_trackedMenu);
+        if (_trackedMenu.highlightedItem.hasSubmenu)
+            pears_menu_open_submenu(_trackedMenu, _trackedMenu.highlightedItem);
         return;
     case 123: // Left
         [self returnToParentMenu];
         return;
     case 36: // Return
     case 76: // Keypad Enter
-        pears_menu_reset_type_ahead(_menu);
+        pears_menu_reset_type_ahead(_trackedMenu);
         [self activateKeyboardSelection];
         return;
     case 49: // Space
-        if ((pears_menu_state(_menu, NO).typeAheadPrefix ?: @"").length > 0) {
+        if ((pears_menu_state(_trackedMenu, NO).typeAheadPrefix ?: @"").length > 0) {
             if ([self selectByTypeAhead:event])
                 return;
         } else {
-            pears_menu_reset_type_ahead(_menu);
+            pears_menu_reset_type_ahead(_trackedMenu);
             [self activateKeyboardSelection];
             return;
         }
         return;
     case 53: // Escape
-        [_menu cancelTracking];
+        [_trackedMenu cancelTracking];
         return;
     default:
-        if ([_menu performKeyEquivalent:event]) {
-            pears_menu_reset_type_ahead(_menu);
+        if ([_trackedMenu performKeyEquivalent:event]) {
+            pears_menu_reset_type_ahead(_trackedMenu);
             return;
         }
         if ([self selectByTypeAhead:event])
@@ -418,12 +418,12 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
     NSMenuItem *item = [self itemAtPoint:point];
     if (item != nil && (!item.enabled || item.separatorItem))
         item = nil;
-    if (_menu.highlightedItem != item) {
-        [_menu highlightItem:item];
+    if (_trackedMenu.highlightedItem != item) {
+        [_trackedMenu highlightItem:item];
         if (item.hasSubmenu)
-            pears_menu_schedule_submenu(_menu, item);
+            pears_menu_schedule_submenu(_trackedMenu, item);
         else {
-            PearsNSMenuState *state = pears_menu_state(_menu, NO);
+            PearsNSMenuState *state = pears_menu_state(_trackedMenu, NO);
             [state.submenuTimer invalidate];
             state.submenuTimer = nil;
             state.pendingSubmenuItem = nil;
@@ -436,7 +436,7 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
     (void)dirtyRect;
     [[NSColor windowBackgroundColor] set];
     NSRectFill(self.bounds);
-    NSMenuItem *highlighted = _menu.highlightedItem;
+    NSMenuItem *highlighted = _trackedMenu.highlightedItem;
     if (highlighted != nil) {
         NSUInteger index = [_rowItems indexOfObjectIdenticalTo:highlighted];
         if (index != NSNotFound) {
@@ -450,7 +450,7 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
 - (void)mouseMoved:(NSEvent *)event { [self updateHighlightAtEvent:event]; }
 - (void)mouseEntered:(NSEvent *)event
 {
-    PearsNSMenuState *state = pears_menu_state(_menu, NO);
+    PearsNSMenuState *state = pears_menu_state(_trackedMenu, NO);
     [state.pointerExitTimer invalidate];
     state.pointerExitTimer = nil;
     [self updateHighlightAtEvent:event];
@@ -458,29 +458,29 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
 - (void)mouseExited:(NSEvent *)event
 {
     (void)event;
-    PearsNSMenuState *state = pears_menu_state(_menu, NO);
+    PearsNSMenuState *state = pears_menu_state(_trackedMenu, NO);
     [state.submenuTimer invalidate];
     state.submenuTimer = nil;
     state.pendingSubmenuItem = nil;
-    if (!pears_menu_has_tracking_submenu(_menu) && _menu.highlightedItem != nil) {
-        [_menu highlightItem:nil];
+    if (!pears_menu_has_tracking_submenu(_trackedMenu) && _trackedMenu.highlightedItem != nil) {
+        [_trackedMenu highlightItem:nil];
         [self setNeedsDisplay:YES];
     }
-    pears_menu_schedule_pointer_exit(_menu);
+    pears_menu_schedule_pointer_exit(_trackedMenu);
 }
 - (void)mouseDown:(NSEvent *)event { [self updateHighlightAtEvent:event]; }
 - (void)mouseDragged:(NSEvent *)event { [self updateHighlightAtEvent:event]; }
 - (void)mouseUp:(NSEvent *)event
 {
     [self updateHighlightAtEvent:event];
-    NSMenuItem *item = _menu.highlightedItem;
+    NSMenuItem *item = _trackedMenu.highlightedItem;
     if (item == nil)
-        [_menu cancelTracking];
+        [_trackedMenu cancelTracking];
     else if (item.hasSubmenu) {
         // Submenus open from a stable hover timer, not from button release.
         // Keep the parent popup alive so the pointer can move into the child.
     } else {
-        [_menu performActionForItemAtIndex:[_menu indexOfItem:item]];
+        [_trackedMenu performActionForItemAtIndex:[_trackedMenu indexOfItem:item]];
     }
 }
 @end
@@ -853,7 +853,19 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
         NSPoint windowPoint = [(NSView *)view convertPoint:location toView:nil];
         screenLocation = [anchorWindow convertPointToScreen:windowPoint];
     }
-    NSPoint origin = NSMakePoint(screenLocation.x, screenLocation.y - menuRect.size.height);
+    NSPoint origin = NSMakePoint(screenLocation.x,
+                                 screenLocation.y - menuRect.size.height);
+    if (item != nil) {
+        NSUInteger selectedIndex =
+            [trackingView.rowItems indexOfObjectIdenticalTo:item];
+        if (selectedIndex != NSNotFound) {
+            NSRect selectedRow =
+                [trackingView.rowFrames[selectedIndex] rectValue];
+            CGFloat selectedRowCenterY = NSMidY(selectedRow);
+            origin.y = screenLocation.y - menuRect.size.height +
+                       selectedRowCenterY;
+        }
+    }
     NSScreen *screen = anchorWindow.screen ?: [NSScreen mainScreen];
     if (screen != nil) {
         NSRect visibleFrame = screen.visibleFrame;

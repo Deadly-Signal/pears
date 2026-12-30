@@ -5,7 +5,7 @@
 #import <Foundation/NSString.h>
 #import <Foundation/NSGeometry.h>
 
-@class NSArray, NSMutableArray, NSDictionary, NSSet, NSNotification, NSImage, NSColor, NSMenuItem, NSToolbar, NSToolbarItem, NSToolbarItemGroup, NSView, NSWindow, NSToolbarConfigPanel, NSToolbarView, NSToolbarItemViewer, _NSToolbarItemAuxiliary;
+@class NSArray, NSMutableArray, NSDictionary, NSSet, NSNotification, NSImage, NSColor, NSMenuItem, NSToolbar, NSToolbarItem, NSToolbarItemGroup, NSView, NSWindow, NSToolbarConfigPanel, NSToolbarView, NSToolbarItemViewer, _NSToolbarItemAuxiliary, _NSToolbarAuxiliary;
 
 @protocol NSToolbarDelegate <NSObject>
 @optional
@@ -40,8 +40,8 @@
     long long _syncPostEnabledCount;
     NSString *_autosaveKeyPathUnderObservation;
     long long _transitionsDisabledCount;
-    id _toolbarAux;
-    struct {
+    _NSToolbarAuxiliary *_toolbarAux;
+    struct __tbFlags {
         unsigned int allowsUserCustomization:1;
         unsigned int allowsDisplayModeCustomization:1;
         unsigned int autosavesUsingIdentifier:1;
@@ -117,14 +117,14 @@
     long long _forcesHiddenItemsVisibleCount;
     NSToolbarItemViewer *_itemViewer;
     NSView *_view;
-    struct { double width, height; } _minSize;
-    struct { double width, height; } _maxSize;
+    NSSize _minSize;
+    NSSize _maxSize;
     _NSToolbarItemAuxiliary *_itemAux;
     NSColor *_backgroundTintColor;
     long long _style;
     unsigned long long _itemPosition;
     id _sharedBadge;
-    struct {
+    struct __tbiFlags {
         unsigned int viewRespondsToIsEnabled:1;
         unsigned int viewRespondsToSetEnabled:1;
         unsigned int viewRespondsToTag:1;

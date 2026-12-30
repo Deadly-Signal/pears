@@ -6,6 +6,9 @@ lays out visible rows in a flipped content view. Mouse movement and dragging
 update the highlighted enabled item; releasing on an item invokes its action.
 Separators and disabled items cannot activate. Cancellation and activation
 close the popup and restore the key window that was active before it opened.
+When a positioning item is supplied, its row center is placed at the converted
+screen location; without an item, the menu opens upward from that location.
+Screen-edge clamping can shift either placement to keep the popup visible.
 Hovering an enabled item with a submenu for 300 ms opens a second popup at the
 row edge. Changing rows, leaving the tracking view, cancelling the parent menu,
 or activating an action invalidates the pending timer. The timer uses common
@@ -26,6 +29,8 @@ matching extracted `temp/extracted/AppKit` (SHA-256
 `ipsw class-dump` confirms `popUpMenuPositioningItem:atLocation:inView:`,
 `cancelTracking`, `highlightItem:`, and the submenu APIs. Rizin inspected
 `popUpMenuPositioningItem:atLocation:inView:` at `0x7ff8070f450c` and
-`cancelTracking` at `0x7ff806fef48b`. The timer interval and cancellation rules
-above describe this repository implementation; Tahoe static evidence only
-establishes the relevant API surface. No guest presentation result is claimed.
+`cancelTracking` at `0x7ff806fef48b`; both are short forwarding stubs into
+another implementation and do not expose the row-placement algorithm. The
+selected-row anchoring described above is repository behavior, not a claim
+that static inspection proved Tahoe's exact placement. No guest presentation
+result is claimed.

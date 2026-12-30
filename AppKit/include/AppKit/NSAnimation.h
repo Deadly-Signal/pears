@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
-#import <Foundation/Foundation.h>
+#import <Foundation/NSObject.h>
 
 typedef NS_ENUM(NSUInteger, NSAnimationCurve) {
     NSAnimationEaseInOut = 0,
@@ -66,4 +66,6 @@ typedef NS_ENUM(NSUInteger, NSAnimationCurve) {
 @property (nonatomic, readonly, copy) NSArray *runLoopModesForAnimating;
 - (void)addProgressMark:(float)progress;
 - (void)removeProgressMark:(float)progress;
+- (void)startWhenAnimation:(NSAnimation *)animation reachesProgress:(float)progress;
+- (void)stopWhenAnimation:(NSAnimation *)animation reachesProgress:(float)progress;
 @end

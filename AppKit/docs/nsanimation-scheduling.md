@@ -10,7 +10,13 @@ Tahoe instance layout stays unchanged.
 
 This implementation uses an `NSTimer` in common run-loop modes. Tahoe can use a
 display link, a fallback timer, blocking modes, chained animations, and more
-specific run-loop mode behavior. Those paths are not implemented here.
+specific run-loop mode behavior. The implementation now supports one-shot
+start and stop links: a target animation can start or stop when another
+animation crosses a progress threshold. Trigger records are held out of line
+on the source animation and hold weak references to dependent animations, so
+chaining does not change the Tahoe ivar layout or create retain cycles.
+Thresholds are finite values in `[0, 1]`; a threshold already passed applies
+immediately. Display-link timing and blocking modes remain unimplemented.
 
 ## Tahoe evidence
 
@@ -32,9 +38,21 @@ ipsw class-dump temp/dyld-local/dyld_shared_cache_x86_64h AppKit --proto NSAnima
 rizin -q -e bin.strings=false -e scr.color=0 -c 's 0x7ff806ffd328; af; pdf' temp/extracted/AppKit 2>/dev/null
 rizin -q -e bin.strings=false -e scr.color=0 -c 's 0x7ff80762c0a0; af; pdf' temp/extracted/AppKit 2>/dev/null
 rizin -q -e bin.strings=false -e scr.color=0 -c 's 0x7ff806ffc8bb; af; pdf' temp/extracted/AppKit 2>/dev/null
+rizin -q -e bin.strings=false -e scr.color=0 -c 's 0x7ff80762c617; af; pdf' temp/extracted/AppKit 2>/dev/null
+rizin -q -e bin.strings=false -e scr.color=0 -c 's 0x7ff80762c67e; af; pdf' temp/extracted/AppKit 2>/dev/null
+rizin -q -e bin.strings=false -e scr.color=0 -c 's 0x7ff80762d51c; af; pdf' temp/extracted/AppKit 2>/dev/null
 ```
 
 The disassembly shows start approval and animation-state setup, the fallback
-timer construction, and progress clamping with progress-mark handling. This is
-static reference evidence; the repository implementation has not been
-runtime-compared with Tahoe.
+timer construction, and progress clamping with progress-mark handling. Tahoe's
+`startWhenAnimation:reachesProgress:` at `0x7ff80762c617` and
+`stopWhenAnimation:reachesProgress:` at `0x7ff80762c67e` validate progress in
+the `[0, 1]` range, store the dependent animation and threshold at offsets
+`0x38`/`0x40` or `0x48`/`0x50`, then register the source with the other
+animation. `_addTargetAnimation:start:atProgress:` at `0x7ff80762d51c` creates
+a target record and stores it in the source's progress-mark collection. These
+addresses come from the exact extracted image above; they document Tahoe's
+static wiring and do not establish repository runtime compatibility.
+The fixture now covers threshold-driven start and stop as well as a direct
+`currentProgress` jump across a trigger. It has not been compiled or run in
+this pass because the PureDarwin SDK variables are unavailable.

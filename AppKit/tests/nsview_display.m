@@ -2,6 +2,7 @@
 // Host/target fixture for the synchronous NSView drawing entry point.
 #import <AppKit/NSView.h>
 #import <AppKit/NSEvent.h>
+#import <Foundation/NSArray.h>
 
 @interface NSEvent (PearsTrackingFixture)
 - (instancetype)initPearsWithType:(NSEventType)type keyCode:(unsigned short)keyCode
