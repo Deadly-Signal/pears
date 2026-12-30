@@ -59,6 +59,9 @@ int main(void)
         ![outline isItemExpanded:@"root"] || ![outline isItemExpanded:@"leaf"] ||
         [outline rowForItem:@"root"] != 0 || [outline rowForItem:@"leaf"] != 1 ||
         ![[outline itemAtRow:1] isEqual:@"leaf"] ||
+        ![[outline parentForItem:@"leaf"] isEqual:@"root"] ||
+        [outline parentForItem:@"root"] != nil ||
+        [outline parentForItem:nil] != nil ||
         [outline levelForRow:1] != 1 ||
         [outline numberOfChildrenOfItem:nil] != 2 ||
         ![[outline child:0 ofItem:nil] isEqual:@"root"] ||

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSPrintInfo.h>
+#import <AppKit/NSGraphics.h>
 #import <assert.h>
 
 int main(void)
@@ -22,6 +23,24 @@ int main(void)
     NSRect bounds = info.imageablePageBounds;
     assert(bounds.origin.x == 10.0 && bounds.origin.y == 40.0);
     assert(bounds.size.width == 570.0 && bounds.size.height == 730.0);
+    assert(NSEqualRects([info rectForPage], NSMakeRect(0.0, 0.0, 600.0, 800.0)));
+
+    info.orientation = NSLandscapeOrientation;
+    assert(NSEqualRects([info rectForPage], NSMakeRect(0.0, 0.0, 800.0, 600.0)));
+    bounds = info.imageablePageBounds;
+    assert(bounds.origin.x == 40.0 && bounds.origin.y == 20.0);
+    assert(bounds.size.width == 730.0 && bounds.size.height == 570.0);
+
+    info.orientation = NSPortraitOrientation;
+    info.scalingFactor = 2.0;
+    bounds = info.imageablePageBounds;
+    assert(bounds.origin.x == 20.0 && bounds.origin.y == 80.0);
+    assert(bounds.size.width == 1140.0 && bounds.size.height == 1460.0);
+
+    info.scalingFactor = 1.0;
+    info.leftMargin = 400.0;
+    bounds = info.imageablePageBounds;
+    assert(bounds.size.width == 0.0 && bounds.size.height == 730.0);
 
     NSPrintInfo *copy = [info copy];
     copy.leftMargin = 50.0;

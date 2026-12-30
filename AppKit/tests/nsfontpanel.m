@@ -48,6 +48,8 @@ int main(void)
     [panel setPanelFont:nil isMultiple:YES];
     assert(panel.panelFont == nil);
     assert(panel.isMultiple);
+    [panel setPanelFont:nil isMultiple:YES];
+    assert(panel.isMultiple);
     assert([panel panelConvertFont:nil] == nil);
 
     NSFontPanelTestFont *font = [[NSFontPanelTestFont alloc] init];
@@ -72,9 +74,15 @@ int main(void)
     equivalentFont.pointSize = 13.0;
     [panel setPanelFont:(NSFont *)equivalentFont isMultiple:YES];
     assert(target.actionCount == 3);
+    equivalentFont.pointSize = font.pointSize;
+    [panel setPanelFont:(NSFont *)equivalentFont isMultiple:NO];
+    assert(target.actionCount == 4);
+    assert(!panel.isMultiple);
+    [panel setPanelFont:(NSFont *)font isMultiple:NO];
+    assert(target.actionCount == 4);
     panel.target = nil;
     [panel setPanelFont:nil isMultiple:NO];
     assert(panel.panelFont == nil);
-    assert(target.actionCount == 2);
+    assert(target.actionCount == 4);
     return 0;
 }

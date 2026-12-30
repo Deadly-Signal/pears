@@ -265,9 +265,23 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
 - (unsigned long long)tabViewType { return _typeFlags.tabViewBorderType; }
 - (void)setTabViewType:(unsigned long long)value { self.tabViewBorderType = value; }
 - (unsigned long long)tabPosition { return _typeFlags.tabPosition; }
-- (void)setTabPosition:(unsigned long long)value { _typeFlags.tabPosition = value & 0x1f; [self setNeedsDisplay:YES]; }
+- (void)setTabPosition:(unsigned long long)value
+{
+    unsigned int normalized = (unsigned int)(value & 0x1f);
+    if (_typeFlags.tabPosition == normalized) return;
+    _typeFlags.tabPosition = normalized;
+    _flags.needsLayout = 1;
+    [self setNeedsDisplay:YES];
+}
 - (unsigned long long)tabViewBorderType { return _typeFlags.tabViewBorderType; }
-- (void)setTabViewBorderType:(unsigned long long)value { _typeFlags.tabViewBorderType = value & 0x7; [self setNeedsDisplay:YES]; }
+- (void)setTabViewBorderType:(unsigned long long)value
+{
+    unsigned int normalized = (unsigned int)(value & 0x7);
+    if (_typeFlags.tabViewBorderType == normalized) return;
+    _typeFlags.tabViewBorderType = normalized;
+    _flags.needsLayout = 1;
+    [self setNeedsDisplay:YES];
+}
 - (signed char)allowsTruncatedLabels { return _allowTruncatedLabels; }
 - (void)setAllowsTruncatedLabels:(signed char)value { _allowTruncatedLabels = value != 0; }
 - (signed char)drawsBackground { return _drawsBackground; }

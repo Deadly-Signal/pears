@@ -25,6 +25,7 @@
 @property (nonatomic, copy) NSString *jobTitle;
 @property (nonatomic) BOOL showsPrintPanel;
 @property (nonatomic) BOOL showsProgressPanel;
+@property (nonatomic) BOOL showPanels;
 @property (nonatomic, retain) NSPrintPanel *printPanel;
 @property (nonatomic, retain) NSPDFPanel *PDFPanel;
 @property (nonatomic) BOOL canSpawnSeparateThread;

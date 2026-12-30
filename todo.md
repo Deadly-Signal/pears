@@ -1327,3 +1327,11 @@
 - [x] Extend the ABI comparison set to 31 classes and 378 selector pairs
 - [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the glass batch
 - [x] Update AppKit source LOC to 40,027
+- [x] Add NSOutlineView parentForItem and NSTabView tab-position state
+- [x] Add NSSplitView collapse state and NSPrintOperation showPanels
+- [x] Add NSViewController ordered children and NSTableColumn cell lifecycle
+- [x] Add NSFontPanel selection comparison and NSPrintInfo page geometry
+- [x] Add NSWorkspace notification sync and NSColorPanel deferred actions
+- [x] Add NSGraphics rect helpers and NSWindowController document coordination
+- [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the controller batch
+- [x] Update AppKit source LOC to 40,319

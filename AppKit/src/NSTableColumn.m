@@ -93,8 +93,10 @@ static char PearsTableColumnTitleKey;
     if (_headerCell == value)
         return;
     _headerCell = value;
-    if (value != nil)
-        [value setStringValue:self.title];
+    [value setStringValue:self.title];
+    NSTableView *tableView = _tableView;
+    if (tableView != nil)
+        [tableView reloadData];
 }
 - (NSCell *)dataCell { return _dataCell; }
 - (void)setDataCell:(NSCell *)value
@@ -102,8 +104,9 @@ static char PearsTableColumnTitleKey;
     if (_dataCell == value)
         return;
     _dataCell = value;
-    if (_tableView != nil)
-        [_tableView reloadData];
+    NSTableView *tableView = _tableView;
+    if (tableView != nil)
+        [tableView reloadData];
 }
 - (signed char)isEditable { return _cFlags.isEditable; }
 - (void)setEditable:(signed char)value { _cFlags.isEditable = value != 0; }

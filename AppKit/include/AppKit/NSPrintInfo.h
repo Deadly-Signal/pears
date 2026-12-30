@@ -47,4 +47,5 @@ typedef NS_ENUM(NSUInteger, NSPrintingPaginationMode) {
 @property (readonly, copy) NSString *localizedPaperName;
 @property (readonly) NSMutableDictionary *printSettings;
 @property (getter=isSelectionOnly) BOOL selectionOnly;
+- (NSRect)rectForPage;
 @end

@@ -24,8 +24,15 @@ int main(void)
     column.headerCell = replacementHeader;
     if (![replacementHeader.stringValue isEqualToString:@"Name"])
         return 1;
+    column.headerCell = nil;
+    if (column.headerCell != nil)
+        return 1;
+    NSTableHeaderCell *restoredHeader = [[NSTableHeaderCell alloc] init];
+    column.headerCell = restoredHeader;
+    if (![restoredHeader.stringValue isEqualToString:@"Name"])
+        return 1;
     column.title = @"Updated name";
-    if (![replacementHeader.stringValue isEqualToString:@"Updated name"])
+    if (![restoredHeader.stringValue isEqualToString:@"Updated name"])
         return 1;
     column.headerToolTip = @"File name";
     column.minWidth = 40.0;

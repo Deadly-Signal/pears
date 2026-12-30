@@ -26,7 +26,8 @@ int main(void)
     NSWorkspace *first = [NSWorkspace sharedWorkspace];
     NSWorkspace *second = [NSWorkspace sharedWorkspace];
     if (first != second || first.notificationCenter == nil ||
-        first.notificationCenter != second.notificationCenter)
+        first.notificationCenter != second.notificationCenter ||
+        first.notificationCenter != [first notificationCenter])
         return 1;
     if (first.fileLabels.count != 8 || first.fileLabelColors.count != 8)
         return 2;

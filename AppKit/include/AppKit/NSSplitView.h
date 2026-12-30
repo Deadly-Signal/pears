@@ -131,6 +131,7 @@ enum {
 - (float)holdingPriorityForSubviewAtIndex:(long long)index;
 - (void)setHoldingPriority:(float)priority forSubviewAtIndex:(long long)index;
 - (void)setSubviews:(NSArray<NSView *> *)subviews;
+- (signed char)isSubviewCollapsed:(NSView *)subview;
 - (void)layout;
 - (void)drawDividerInRect:(NSRect)rect;
 - (NSView *)hitTest:(NSPoint)point;

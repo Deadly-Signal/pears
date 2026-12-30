@@ -93,6 +93,7 @@
 
 - (long long)rowForItem:(id)item;
 - (id)itemAtRow:(long long)row;
+- (id)parentForItem:(id)item;
 - (BOOL)isItemExpanded:(id)item;
 - (BOOL)isExpandable:(id)item;
 - (long long)numberOfChildrenOfItem:(id)item;

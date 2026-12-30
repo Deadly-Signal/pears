@@ -70,9 +70,25 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
 
 - (void)addChildViewController:(NSViewController *)child
 {
+    NSMutableArray *children = PearsControllerMutableChildren(self, YES);
+    NSUInteger index;
+    @synchronized (self) {
+        index = children.count;
+    }
+    [self insertChildViewController:child atIndex:(NSInteger)index];
+}
+
+- (void)insertChildViewController:(NSViewController *)child atIndex:(NSInteger)index
+{
     if (child == nil || child == self ||
         ![child isKindOfClass:[NSViewController class]])
         return;
+
+    NSMutableArray *children = PearsControllerMutableChildren(self, YES);
+    @synchronized (self) {
+        if (index < 0 || (NSUInteger)index > children.count)
+            return;
+    }
 
     // Attaching an ancestor would make responder/controller traversal cyclic.
     for (NSViewController *ancestor = self; ancestor != nil;
@@ -82,22 +98,47 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
     }
 
     NSViewController *oldParent = child.parentViewController;
-    if (oldParent == self)
+    if (oldParent == self) {
+        NSUInteger oldIndex;
+        @synchronized (self) {
+            oldIndex = [children indexOfObjectIdenticalTo:child];
+        }
+        if (oldIndex != NSNotFound)
+            [self moveChildViewControllerAtIndex:(NSInteger)oldIndex toIndex:index];
         return;
+    }
     if (oldParent != nil)
         [child removeFromParentViewController];
 
     [child willMoveToParentViewController:self];
-    NSMutableArray *children = PearsControllerMutableChildren(self, YES);
     @synchronized (self) {
-        if ([children indexOfObjectIdenticalTo:child] == NSNotFound)
-            [children addObject:child];
+        NSUInteger insertionIndex = (NSUInteger)index;
+        if (insertionIndex > children.count)
+            insertionIndex = children.count;
+        [children insertObject:child atIndex:insertionIndex];
     }
     NSMapTable *parents = PearsControllerParentMap();
     @synchronized (parents) {
         [parents setObject:self forKey:child];
     }
     [child didMoveToParentViewController:self];
+}
+
+- (void)moveChildViewControllerAtIndex:(NSInteger)index toIndex:(NSInteger)newIndex
+{
+    NSMutableArray *children = PearsControllerMutableChildren(self, NO);
+    @synchronized (self) {
+        NSUInteger count = children.count;
+        if (index < 0 || newIndex < 0 || (NSUInteger)index >= count ||
+            (NSUInteger)newIndex >= count || index == newIndex)
+            return;
+        id child = children[(NSUInteger)index];
+        NSUInteger destinationIndex = (NSUInteger)newIndex;
+        if (index < newIndex)
+            --destinationIndex;
+        [children removeObjectAtIndex:(NSUInteger)index];
+        [children insertObject:child atIndex:destinationIndex];
+    }
 }
 
 - (void)removeChildViewControllerAtIndex:(NSInteger)index

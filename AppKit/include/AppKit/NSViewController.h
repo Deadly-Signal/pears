@@ -42,6 +42,8 @@
 @property (nonatomic, readonly) NSViewController *parentViewController;
 @property (nonatomic, readonly, copy) NSArray<NSViewController *> *childViewControllers;
 - (void)addChildViewController:(NSViewController *)childController;
+- (void)insertChildViewController:(NSViewController *)childController atIndex:(NSInteger)index;
+- (void)moveChildViewControllerAtIndex:(NSInteger)index toIndex:(NSInteger)newIndex;
 - (void)removeChildViewControllerAtIndex:(NSInteger)index;
 - (void)removeFromParentViewController;
 - (void)willMoveToParentViewController:(NSViewController *)parent;

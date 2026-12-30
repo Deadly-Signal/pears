@@ -12,6 +12,36 @@ static char PearsFontPanelActionKey;
 static char PearsFontPanelWorksWhenModalKey;
 static NSFontPanel *PearsSharedFontPanel;
 
+static BOOL PearsFontPanelFontsHaveSameSelection(id oldFont, id newFont)
+{
+    SEL familySelector = sel_registerName("familyName");
+    SEL nameSelector = sel_registerName("fontName");
+    SEL sizeSelector = sel_registerName("pointSize");
+    if (oldFont == nil || newFont == nil)
+        return oldFont == newFont;
+    if (
+        ![oldFont respondsToSelector:familySelector] ||
+        ![newFont respondsToSelector:familySelector] ||
+        ![oldFont respondsToSelector:nameSelector] ||
+        ![newFont respondsToSelector:nameSelector] ||
+        ![oldFont respondsToSelector:sizeSelector] ||
+        ![newFont respondsToSelector:sizeSelector])
+        return oldFont == newFont;
+
+    id oldFamily = ((id (*)(id, SEL))objc_msgSend)(oldFont, familySelector);
+    id newFamily = ((id (*)(id, SEL))objc_msgSend)(newFont, familySelector);
+    id oldName = ((id (*)(id, SEL))objc_msgSend)(oldFont, nameSelector);
+    id newName = ((id (*)(id, SEL))objc_msgSend)(newFont, nameSelector);
+    CGFloat oldSize = ((CGFloat (*)(id, SEL))objc_msgSend)(oldFont, sizeSelector);
+    CGFloat newSize = ((CGFloat (*)(id, SEL))objc_msgSend)(newFont, sizeSelector);
+
+    BOOL sameFamily = oldFamily == newFamily ||
+                      (oldFamily != nil && [oldFamily isEqual:newFamily]);
+    BOOL sameName = oldName == newName ||
+                    (oldName != nil && [oldName isEqual:newName]);
+    return sameFamily && sameName && oldSize == newSize;
+}
+
 @implementation NSFontPanel
 
 + (instancetype)sharedFontPanel
@@ -94,36 +124,15 @@ static NSFontPanel *PearsSharedFontPanel;
 
 - (void)setPanelFont:(NSFont *)font isMultiple:(BOOL)isMultiple
 {
+    BOOL changed = self.isMultiple != isMultiple ||
+                   !PearsFontPanelFontsHaveSameSelection(_selection, font);
+
     /*
-     * Tahoe treats a font selection as changed when its family, face, or size
-     * changes, not merely when the object identity changes. For nil or objects
-     * without the NSFont query surface, preserve the safe identity behavior.
+     * Commit both pieces of selection state before notifying the target. A
+     * target may synchronously inspect or change the panel from its action.
+     * TODO: Reproduce Tahoe's font-manager and text-change notification path
+     * when this framework has those collaborating objects wired up.
      */
-    BOOL changed = _selection != font || self.isMultiple != isMultiple;
-    if (_selection != nil && font != nil &&
-        [_selection respondsToSelector:sel_registerName("familyName")] &&
-        [(id)font respondsToSelector:sel_registerName("familyName")] &&
-        [_selection respondsToSelector:sel_registerName("fontName")] &&
-        [(id)font respondsToSelector:sel_registerName("fontName")] &&
-        [_selection respondsToSelector:sel_registerName("pointSize")] &&
-        [(id)font respondsToSelector:sel_registerName("pointSize")]) {
-        id oldFamily = ((id (*)(id, SEL))objc_msgSend)(
-            _selection, sel_registerName("familyName"));
-        id newFamily = ((id (*)(id, SEL))objc_msgSend)(
-            font, sel_registerName("familyName"));
-        id oldName = ((id (*)(id, SEL))objc_msgSend)(
-            _selection, sel_registerName("fontName"));
-        id newName = ((id (*)(id, SEL))objc_msgSend)(
-            font, sel_registerName("fontName"));
-        CGFloat oldSize = ((CGFloat (*)(id, SEL))objc_msgSend)(
-            _selection, sel_registerName("pointSize"));
-        CGFloat newSize = ((CGFloat (*)(id, SEL))objc_msgSend)(
-            font, sel_registerName("pointSize"));
-        changed = self.isMultiple != isMultiple ||
-                  !((oldFamily == newFamily || [oldFamily isEqual:newFamily]) &&
-                    (oldName == newName || [oldName isEqual:newName]) &&
-                    oldSize == newSize);
-    }
     _selection = font;
     objc_setAssociatedObject(self, &PearsFontPanelMultipleKey, @(isMultiple),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);

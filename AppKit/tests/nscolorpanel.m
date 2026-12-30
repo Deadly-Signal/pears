@@ -2,6 +2,7 @@
 // Fixture for bounded NSColorPanel state; picker UI is intentionally excluded.
 #import <AppKit/NSColorPanel.h>
 #import <AppKit/NSView.h>
+#import <objc/message.h>
 
 static int actionCount;
 
@@ -38,6 +39,15 @@ int main(void)
         panel.alpha != 1.0 || actionCount != 0)
         return 3;
 
+    SEL commitColorAction = sel_registerName("_sendActionAndNotification");
+    void (*sendCommit)(id, SEL) = (void (*)(id, SEL))objc_msgSend;
+    sendCommit(panel, commitColorAction);
+    if (actionCount != 1)
+        return 17;
+    sendCommit(panel, commitColorAction);
+    if (actionCount != 1)
+        return 18;
+
     panel.continuous = YES;
     NSColor *lastValidColor = panel.color;
     NSColor *invalidColor = [NSColor colorWithCalibratedRed:NAN
@@ -45,10 +55,10 @@ int main(void)
                                                         blue:0.5
                                                        alpha:1.0];
     panel.color = invalidColor;
-    if (panel.color != lastValidColor || actionCount != 0)
+    if (panel.color != lastValidColor || actionCount != 1)
         return 16;
     panel.color = [NSColor colorWithCalibratedRed:0.3 green:0.5 blue:0.7 alpha:1.0];
-    if (actionCount != 1)
+    if (actionCount != 2)
         return 8;
 
     NSView *accessory = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 40, 20)];

@@ -84,6 +84,20 @@ int main(void)
     tabs.controlTint = 4;
     if (tabs.controlSize != 2 || tabs.controlTint != 4)
         return 10;
+    [tabs setNeedsDisplay:NO];
+    tabs.tabPosition = 0x25;
+    if (tabs.tabPosition != 5 || !tabs.needsDisplay || !tabs.needsLayout)
+        return 12;
+    tabs.tabPosition = 5;
+    if (!tabs.needsDisplay || !tabs.needsLayout)
+        return 13;
+    [tabs setNeedsDisplay:NO];
+    tabs.tabViewBorderType = 0x0b;
+    if (tabs.tabViewBorderType != 3 || !tabs.needsDisplay || !tabs.needsLayout)
+        return 14;
+    tabs.tabViewType = 6;
+    if (tabs.tabViewType != 6 || tabs.tabViewBorderType != 6)
+        return 15;
     NSView *replacementView = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 40, 40)];
     one.view = replacementView;
     if (oneView.superview != nil || replacementView.superview != tabs)

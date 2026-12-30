@@ -138,10 +138,32 @@ int main(void)
         [parent.childViewControllers objectAtIndex:0] != child ||
         child.willMoveCount != 1 || child.didMoveCount != 1)
         return 10;
+    NSViewController *earlierChild = [[NSViewController alloc] init];
+    [parent insertChildViewController:earlierChild atIndex:0];
+    if (parent.childViewControllers.count != 2 ||
+        [parent.childViewControllers objectAtIndex:0] != earlierChild ||
+        [parent.childViewControllers objectAtIndex:1] != child ||
+        earlierChild.parentViewController != parent)
+        return 20;
+    [parent moveChildViewControllerAtIndex:0 toIndex:1];
+    if ([parent.childViewControllers objectAtIndex:0] != earlierChild ||
+        [parent.childViewControllers objectAtIndex:1] != child)
+        return 21;
+    [parent moveChildViewControllerAtIndex:1 toIndex:0];
+    if ([parent.childViewControllers objectAtIndex:0] != child)
+        return 24;
+    [parent moveChildViewControllerAtIndex:-1 toIndex:0];
+    [parent moveChildViewControllerAtIndex:0 toIndex:2];
+    if ([parent.childViewControllers objectAtIndex:0] != child)
+        return 22;
     [parent addChildViewController:child];
     [parent addChildViewController:parent];
-    if (parent.childViewControllers.count != 1 || child.willMoveCount != 1)
+    if (parent.childViewControllers.count != 2 || child.willMoveCount != 1)
         return 11;
+    [parent removeChildViewControllerAtIndex:0];
+    if (child.parentViewController != nil ||
+        [parent.childViewControllers objectAtIndex:0] != earlierChild)
+        return 23;
 
     LifecycleViewController *grandchild = [[LifecycleViewController alloc] init];
     [child addChildViewController:grandchild];
@@ -168,5 +190,5 @@ int main(void)
         !child.lastWillMoveWasRemoval || !child.lastDidMoveWasRemoval)
         return 15;
     [parent removeChildViewControllerAtIndex:-1];
-    return parent.childViewControllers.count == 0 ? 0 : 16;
+    return parent.childViewControllers.count == 1 ? 0 : 16;
 }

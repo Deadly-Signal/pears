@@ -58,6 +58,15 @@ int main(void)
         leading.frame.size.width + trailing.frame.size.width != 300.0 ||
         trailing.frame.origin.x != leading.frame.size.width + 10.0)
         return 1;
+    if ([splitView isSubviewCollapsed:leading] ||
+        [splitView isSubviewCollapsed:[[NSView alloc] initWithFrame:NSZeroRect]])
+        return 19;
+    leading.hidden = YES;
+    if (![splitView isSubviewCollapsed:leading])
+        return 20;
+    leading.hidden = NO;
+    if ([splitView isSubviewCollapsed:leading])
+        return 21;
     if ([splitView holdingPriorityForSubviewAtIndex:0] != 250.0f)
         return 11;
     [splitView setHoldingPriority:375.0f forSubviewAtIndex:0];

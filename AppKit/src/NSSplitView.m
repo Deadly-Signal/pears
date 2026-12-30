@@ -196,6 +196,19 @@ static BOOL NSSplitViewDividerPositionBounds(NSSplitView *splitView,
     [self adjustSubviews];
 }
 
+- (signed char)isSubviewCollapsed:(NSView *)subview
+{
+    /*
+     * Tahoe's implementation delegates this query to the pane itself. Hidden
+     * panes are considered collapsed; panes not owned by this split view do
+     * not participate in its collapsed state.
+     */
+    if (subview == nil || subview.superview != self ||
+        ![_arrangedSubviews containsObject:subview])
+        return NO;
+    return subview.isHidden;
+}
+
 - (void)adjustSubviews
 {
     NSUInteger count = _arrangedSubviews.count;

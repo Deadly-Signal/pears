@@ -154,6 +154,33 @@
     }
     return nil;
 }
+- (id)parentForItem:(id)item
+{
+    if (item == nil)
+        return nil;
+
+    id source = self.dataSource;
+    SEL selector = @selector(outlineView:parentForItem:);
+    if (source == nil || ![source respondsToSelector:selector])
+        return nil;
+
+    id parent = ((id (*)(id, SEL, id, id))[source methodForSelector:selector])
+        (source, selector, self, item);
+    if (parent == nil || [parent isEqual:item])
+        return nil;
+
+    /*
+     * The datasource may return an arbitrary object. Confirm that the reported
+     * parent actually contains this item before exposing it as the hierarchy.
+     */
+    long long childCount = [self numberOfChildrenOfItem:parent];
+    for (long long index = 0; index < childCount; ++index) {
+        id child = [self child:index ofItem:parent];
+        if ([child isEqual:item])
+            return parent;
+    }
+    return nil;
+}
 - (BOOL)isItemExpanded:(id)item
 {
     return item != nil && [_expandSet containsObject:item];
@@ -229,15 +256,10 @@
 {
     if (item == nil)
         return -1;
-    id source = self.dataSource;
-    SEL parentSelector = @selector(outlineView:parentForItem:);
-    if (source == nil || ![source respondsToSelector:parentSelector])
-        return -1;
     long long level = 0;
     id parent = item;
     while (parent != nil && level < 4096) {
-        parent = ((id (*)(id, SEL, id, id))[source methodForSelector:parentSelector])
-            (source, parentSelector, self, parent);
+        parent = [self parentForItem:parent];
         if (parent != nil)
             ++level;
     }

@@ -11,6 +11,20 @@ int main(void) {
     assert(operation.printInfo == info);
     assert(operation.currentPage == 1);
     assert(operation.pageRange.location == 1);
+    assert(operation.showsPrintPanel == YES);
+    assert(operation.showsProgressPanel == YES);
+    assert(operation.showPanels == YES);
+    operation.showPanels = NO;
+    assert(operation.showsPrintPanel == NO);
+    assert(operation.showsProgressPanel == NO);
+    assert(operation.showPanels == NO);
+    operation.showsPrintPanel = YES;
+    assert(operation.showPanels == YES);
+    operation.showPanels = YES;
+    operation.showsProgressPanel = NO;
+    assert(operation.showsPrintPanel == YES);
+    assert(operation.showsProgressPanel == NO);
+    assert(operation.showPanels == YES);
     [operation cancelOperation];
     assert(operation.runOperation == NO);
     // A pre-run cancellation is consumed by that attempt, not permanently

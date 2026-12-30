@@ -1745,3 +1745,36 @@ Finder 71 direct and 8 reexported names with 0 absent, and Dock 0 overlaps.
 Static evidence only; no VM was booted and fixtures were not guest-run. The
 glass material rendering itself (CoreUI/vibrancy plumbing) remains a
 documented TODO behind the setter invalidation surface.
+
+### Controller and panel behavior batch (2026-12-31)
+
+The latest exact artifact is
+`AppKit/build/abi-pass-control-batch/AppKit.framework/Versions/C/AppKit`,
+SHA-256
+`9f145050aa9aca0a97c08afb5602df4e9dfa00b165198e521baceb93556bdc87`.
+The PureDarwin 26.5 cross-build completed for the framework and all fixtures
+with the cached UIFoundation version warnings only, all 13 host-window checks
+passed, and `AppKit/build-smoke.sh` passed.
+
+Against this exact target, the raw comparison remains 378/378 encodings and
+31/31 memory layouts (26 exact ivar types) in
+`temp/abi-pass-control-raw/comparison.json`. Desktop import classification in
+`temp/abi-pass-control-desktop.tsv` reports Finder 71 direct and 8 reexported
+names with 0 absent, and Dock 0 overlaps. Static evidence only; no VM was
+booted and fixtures were not guest-run.
+
+This pass added: NSOutlineView parentForItem validation with levelForItem
+delegation; NSTabView tab-position/border bit normalization and invalidation;
+NSSplitView isSubviewCollapsed; NSPrintOperation showPanels combined flags;
+NSViewController ordered child insertion and forward-move index adjustment;
+NSTableColumn header/data-cell lifecycle with owning-table reload;
+NSFontPanel reference-aligned selection comparison; NSPrintInfo
+orientation-aware rectForPage and imageablePageBounds; NSWorkspace
+synchronized notificationCenter and URL-open failure handling; NSColorPanel
+deferred non-continuous target/action delivery; NSGraphics rectangle
+intersection/union/inset/offset helpers; and NSWindowController document
+attachment coordination.
+
+Remaining gaps include rendered-pixel parity for the new drawing paths, glass
+material rendering (CoreUI/vibrancy), font-exact menu title measurement, and
+live desktop/first-window acceptance.

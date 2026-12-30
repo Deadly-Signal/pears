@@ -16,6 +16,7 @@ static unsigned long long NSColorPanelDefaultPickerMask = 0xff;
 static char NSColorPanelColorKey;
 static char NSColorPanelModeKey;
 static char NSColorPanelColorMaskKey;
+static char NSColorPanelDeferredColorActionKey;
 
 static NSColor *NSColorPanelPickerColor(double hue, double saturation,
                                         double brightness, double alpha)
@@ -204,19 +205,58 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
     objc_setAssociatedObject(self, &NSColorPanelColorKey, [color copy],
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [NSColorWell colorPanelColorChanged:self];
+    /*
+     * Keep the deferred action as out-of-line state. Tahoe routes active
+     * color-well edits through _forceSendAction:; those are committed by the
+     * well itself rather than by each panel color update.
+     */
     id target = _target;
-    SEL action = _action;
     BOOL activeWellTarget = [target isKindOfClass:[NSColorWell class]] &&
         [(NSColorWell *)target isActive];
-    /*
-     * Tahoe's setColor: funnels active-well changes through
-     * _forceSendAction:notification:firstResponder:. The continuous bit
-     * controls live notifications; a non-continuous edit is committed when
-     * the well is deactivated (NSColorWell owns that final action).
-     */
-    if (self.continuous && target != nil && action != NULL && !activeWellTarget) {
-        void (*sendAction)(id, SEL, id) = (void (*)(id, SEL, id))objc_msgSend;
-        sendAction(target, action, self);
+    if (activeWellTarget)
+        return;
+
+    if (self.continuous) {
+        objc_setAssociatedObject(self, &NSColorPanelDeferredColorActionKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [self _forceSendAction:YES notification:NO firstResponder:YES];
+    } else {
+        objc_setAssociatedObject(self, &NSColorPanelDeferredColorActionKey, @YES,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+}
+
+- (void)_forceSendAction:(BOOL)sendAction
+            notification:(BOOL)sendNotification
+          firstResponder:(BOOL)sendFirstResponder
+{
+    id target = _target;
+    SEL action = _action;
+    if (sendAction && target != nil && action != NULL) {
+        void (*invoke)(id, SEL, id) = (void (*)(id, SEL, id))objc_msgSend;
+        invoke(target, action, self);
+    }
+    if (sendNotification) {
+        /*
+         * TODO: Post NSColorPanelColorDidChangeNotification when the local
+         * notification-name and NSNotificationCenter surface is available.
+         */
+    }
+    if (sendFirstResponder) {
+        objc_setAssociatedObject(self, &NSColorPanelDeferredColorActionKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [self _sendActionAndNotification];
+    }
+}
+
+- (void)_sendActionAndNotification
+{
+    NSNumber *deferred =
+        objc_getAssociatedObject(self, &NSColorPanelDeferredColorActionKey);
+    if (deferred.boolValue) {
+        objc_setAssociatedObject(self, &NSColorPanelDeferredColorActionKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [self _forceSendAction:YES notification:NO firstResponder:NO];
     }
 }
 - (NSInteger)mode

@@ -11,6 +11,8 @@
 
 @interface NSWindow (NSWindowControllerAutosaveTesting)
 - (BOOL)setFrameAutosaveName:(NSString *)name;
+- (void)setDocumentEdited:(BOOL)edited;
+- (BOOL)isDocumentEdited;
 @end
 
 @interface CountingWindowController : NSWindowController {
@@ -66,6 +68,42 @@
 {
     _documentEdited = edited;
     _setCalls++;
+}
+@end
+
+@interface DocumentAttachmentProbe : NSObject {
+    NSWindow *_attachedWindow;
+    NSWindowController *_attachedController;
+    BOOL _documentEdited;
+    unsigned int _windowAssignments;
+    unsigned int _controllerAssignments;
+}
+@property (readonly) NSWindow *attachedWindow;
+@property (readonly) NSWindowController *attachedController;
+@property (readonly) unsigned int windowAssignments;
+@property (readonly) unsigned int controllerAssignments;
+@property (nonatomic) BOOL documentEdited;
+- (BOOL)isDocumentEdited;
+- (void)setWindow:(NSWindow *)window;
+- (void)addWindowController:(NSWindowController *)controller;
+@end
+
+@implementation DocumentAttachmentProbe
+- (NSWindow *)attachedWindow { return _attachedWindow; }
+- (NSWindowController *)attachedController { return _attachedController; }
+- (unsigned int)windowAssignments { return _windowAssignments; }
+- (unsigned int)controllerAssignments { return _controllerAssignments; }
+- (BOOL)isDocumentEdited { return _documentEdited; }
+- (void)setDocumentEdited:(BOOL)edited { _documentEdited = edited; }
+- (void)setWindow:(NSWindow *)window
+{
+    _attachedWindow = window;
+    _windowAssignments++;
+}
+- (void)addWindowController:(NSWindowController *)controller
+{
+    _attachedController = controller;
+    _controllerAssignments++;
 }
 @end
 
@@ -237,6 +275,23 @@ int main(void)
     [documentController setDocumentEdited:YES];
     if (document.setCalls != 1)
         return 18;
+
+    DocumentAttachmentProbe *attachment =
+        [[DocumentAttachmentProbe alloc] init];
+    attachment.documentEdited = YES;
+    NSWindowController *attachmentController =
+        [[NSWindowController alloc] initWithWindow:replacement];
+    attachmentController.document = (NSDocument *)attachment;
+    if (attachment.attachedWindow != replacement ||
+        attachment.attachedController != attachmentController ||
+        attachment.windowAssignments != 1 ||
+        attachment.controllerAssignments != 1 ||
+        !replacement.isDocumentEdited)
+        return 21;
+    attachmentController.document = (NSDocument *)attachment;
+    if (attachment.windowAssignments != 1 ||
+        attachment.controllerAssignments != 1)
+        return 22;
 
     TitleWindowControllerProbe *titleController =
         [[TitleWindowControllerProbe alloc] initWithWindow:replacement];

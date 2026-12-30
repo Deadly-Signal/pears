@@ -22,3 +22,8 @@ enum {
 
 FOUNDATION_EXPORT void NSRectFillUsingOperation(NSRect rect,
                                                 NSCompositingOperation operation);
+
+FOUNDATION_EXPORT NSRect NSIntersectionRect(NSRect aRect, NSRect bRect);
+FOUNDATION_EXPORT NSRect NSUnionRect(NSRect aRect, NSRect bRect);
+FOUNDATION_EXPORT NSRect NSInsetRect(NSRect aRect, CGFloat dX, CGFloat dY);
+FOUNDATION_EXPORT NSRect NSOffsetRect(NSRect aRect, CGFloat dX, CGFloat dY);

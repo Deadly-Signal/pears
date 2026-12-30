@@ -163,7 +163,44 @@ static char PearsWindowControllerContentViewControllerKey;
 - (BOOL)shouldCloseDocument { return _wcFlags.shouldCloseDocument; }
 - (void)setShouldCloseDocument:(BOOL)value { _wcFlags.shouldCloseDocument = value; }
 - (NSDocument *)document { return _document; }
-- (void)setDocument:(NSDocument *)document { _document = document; }
+- (void)setDocument:(NSDocument *)document
+{
+    if (_document == document)
+        return;
+
+    _document = document;
+    NSWindow *window = _window;
+    if (document == nil) {
+        // Tahoe clears the window's edited state when it detaches a document.
+        SEL setEditedSelector = sel_registerName("setDocumentEdited:");
+        if ([window respondsToSelector:setEditedSelector])
+            ((void (*)(id, SEL, BOOL))objc_msgSend)(window, setEditedSelector,
+                                                     NO);
+        return;
+    }
+
+    SEL setWindowSelector = sel_registerName("setWindow:");
+    id documentObject = document;
+    if ([documentObject respondsToSelector:setWindowSelector])
+        ((void (*)(id, SEL, id))objc_msgSend)(document, setWindowSelector,
+                                               window);
+
+    SEL isEditedSelector = sel_registerName("isDocumentEdited");
+    SEL setWindowEditedSelector = sel_registerName("setDocumentEdited:");
+    if ([documentObject respondsToSelector:isEditedSelector] &&
+        [window respondsToSelector:setWindowEditedSelector]) {
+        BOOL edited =
+            ((BOOL (*)(id, SEL))objc_msgSend)(document, isEditedSelector);
+        ((void (*)(id, SEL, BOOL))objc_msgSend)(window, setWindowEditedSelector,
+                                                 edited);
+    }
+
+    SEL addControllerSelector =
+        sel_registerName("addWindowController:");
+    if ([documentObject respondsToSelector:addControllerSelector])
+        ((void (*)(id, SEL, id))objc_msgSend)(document, addControllerSelector,
+                                               self);
+}
 
 - (void)setDocumentEdited:(BOOL)edited
 {

@@ -76,6 +76,15 @@ static NSPrintOperationState *PearsPrintState(NSPrintOperation *operation,
 - (void)setShowsPrintPanel:(BOOL)value { PearsPrintState(self, YES)->showsPrintPanel = value; }
 - (BOOL)showsProgressPanel { return PearsPrintState(self, YES)->showsProgressPanel; }
 - (void)setShowsProgressPanel:(BOOL)value { PearsPrintState(self, YES)->showsProgressPanel = value; }
+- (BOOL)showPanels {
+    NSPrintOperationState *state = PearsPrintState(self, YES);
+    return state->showsPrintPanel || state->showsProgressPanel;
+}
+- (void)setShowPanels:(BOOL)value {
+    NSPrintOperationState *state = PearsPrintState(self, YES);
+    state->showsPrintPanel = value;
+    state->showsProgressPanel = value;
+}
 - (NSPrintPanel *)printPanel { return PearsPrintState(self, YES)->printPanel; }
 - (void)setPrintPanel:(NSPrintPanel *)panel {
     PearsPrintState(self, YES)->printPanel = panel;

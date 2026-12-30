@@ -170,9 +170,37 @@ static double PearsPrintInfoNumber(NSDictionary *attributes, NSString *key,
 - (NSRect)imageablePageBounds
 {
     NSSize size = self.paperSize;
-    double width = size.width - self.leftMargin - self.rightMargin;
-    double height = size.height - self.topMargin - self.bottomMargin;
-    return NSMakeRect(self.leftMargin, self.bottomMargin,
-                      width > 0.0 ? width : 0.0, height > 0.0 ? height : 0.0);
+    NSRect page = [self rectForPage];
+    double scale = self.scalingFactor;
+    double left = self.leftMargin;
+    double right = self.rightMargin;
+    double top = self.topMargin;
+    double bottom = self.bottomMargin;
+
+    if (self.orientation == NSLandscapeOrientation) {
+        size = NSMakeSize(size.height, size.width);
+        left = self.bottomMargin;
+        right = self.topMargin;
+        top = self.leftMargin;
+        bottom = self.rightMargin;
+    }
+
+    double width = size.width - left - right;
+    double height = size.height - top - bottom;
+    if (width < 0.0)
+        width = 0.0;
+    if (height < 0.0)
+        height = 0.0;
+    return NSMakeRect(page.origin.x + left * scale,
+                      page.origin.y + bottom * scale,
+                      width * scale, height * scale);
+}
+
+- (NSRect)rectForPage
+{
+    NSSize size = self.paperSize;
+    if (self.orientation == NSLandscapeOrientation)
+        size = NSMakeSize(size.height, size.width);
+    return NSMakeRect(0.0, 0.0, size.width, size.height);
 }
 @end

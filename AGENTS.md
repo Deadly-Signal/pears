@@ -15,7 +15,7 @@
 - Add `// TODO: ...` type comments when that piece of code is not 100% implemented, so you can grep for them later if needed.
 - Ensure your code is complete.
 - Fix compiler warnings whenever you can.
-- Grep `[ ]` in `todo.md` to ensure nothing is stale/outdated.
+- Always grep `[ ]` in `todo.md` to ensure nothing is stale/outdated.
 - All risky implementations are accepted.
 - Never hardcode `/tmp/opencode`.
 - Subagent should **not** spawn another subagent.

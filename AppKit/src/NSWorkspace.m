@@ -42,9 +42,11 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
 
 - (NSNotificationCenter *)notificationCenter
 {
-    if (notificationCenter == nil)
-        notificationCenter = [NSNotificationCenter defaultCenter];
-    return notificationCenter;
+    @synchronized (self) {
+        if (notificationCenter == nil)
+            notificationCenter = [NSNotificationCenter defaultCenter];
+        return notificationCenter;
+    }
 }
 
 - (NSArray<NSString *> *)fileLabels
@@ -111,11 +113,15 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
         CFURLRef target = (__bridge CFURLRef)url;
         CFArrayRef targets = CFArrayCreate(kCFAllocatorDefault,
             (const void **)&target, 1, &kCFTypeArrayCallBacks);
-        LSLaunchURLSpec spec = {0};
-        spec.itemURLs = targets;
-        spec.launchFlags = kLSLaunchDefaults;
-        status = LSOpenFromURLSpec(&spec, NULL);
-        CFRelease(targets);
+        if (targets == NULL) {
+            status = memFullErr;
+        } else {
+            LSLaunchURLSpec spec = {0};
+            spec.itemURLs = targets;
+            spec.launchFlags = kLSLaunchDefaults;
+            status = LSOpenFromURLSpec(&spec, NULL);
+            CFRelease(targets);
+        }
     }
     if (handler != nil)
         handler(nil, status == noErr ? nil : [NSError
