@@ -7,6 +7,7 @@
 #import <AppKit/NSMenuItem.h>
 #import <AppKit/NSImage.h>
 #import <Foundation/NSAttributedString.h>
+#import <dispatch/dispatch.h>
 
 @interface StatusButtonTarget : NSObject
 @property (nonatomic) NSUInteger count;
@@ -25,6 +26,20 @@
 int main(void)
 {
     NSStatusBar *bar = [NSStatusBar systemStatusBar];
+    __block NSStatusBar *__strong *concurrentBars =
+        (NSStatusBar *__strong *)calloc(8, sizeof(NSStatusBar *));
+    if (concurrentBars == NULL)
+        return 17;
+    dispatch_apply(8, dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0),
+                   ^(size_t index) {
+                       concurrentBars[index] = [NSStatusBar systemStatusBar];
+                   });
+    for (NSUInteger index = 0; index < 8; index++) {
+        if (concurrentBars[index] != bar)
+            return 16;
+    }
+    free(concurrentBars);
+
     NSStatusItem *item = [[NSStatusItem alloc] init];
     NSStatusBarButton *button = [[NSStatusBarButton alloc]
         initWithFrame:NSMakeRect(0.0, 0.0, 24.0, 24.0) inStatusBar:bar];

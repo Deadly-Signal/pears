@@ -79,5 +79,21 @@ int main(void)
         return 10;
     text.editable = NO;
     [text insertText:@"ignored"];
-    return [text.string isEqualToString:@"hi"] ? 0 : 11;
+    if (![text.string isEqualToString:@"hi"])
+        return 11;
+
+    text.editable = YES;
+    text.richText = NO;
+    NSAttributedString *plain = text.attributedString;
+    if (![plain.string isEqualToString:@"hi"])
+        return 12;
+    text.string = @"plain";
+    if (text.attributedString.length != 5 ||
+        ![text.attributedString.string isEqualToString:@"plain"])
+        return 13;
+
+    NSUInteger notificationsBeforeInvalidRange = delegate.callbackCount;
+    [text replaceCharactersInRange:NSMakeRange(4, 3) withString:@"x"];
+    return [text.string isEqualToString:@"plain"] &&
+        delegate.callbackCount == notificationsBeforeInvalidRange ? 0 : 14;
 }

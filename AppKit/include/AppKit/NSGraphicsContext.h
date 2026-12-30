@@ -9,6 +9,8 @@
 @interface NSGraphicsContext : NSObject
 + (NSGraphicsContext *)currentContext;
 + (void)setCurrentContext:(NSGraphicsContext *)context;
++ (NSGraphicsContext *)_popGraphicsContext;
++ (void)_pushGraphicsContext:(NSGraphicsContext *)context;
 + (void)saveGraphicsState;
 + (void)restoreGraphicsState;
 

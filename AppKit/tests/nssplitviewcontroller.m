@@ -99,6 +99,38 @@ int main(void)
             splitView.arrangedSubviews[0]])
         return 6;
     [controller removeSplitViewItem:remaining];
-    return controller.childViewControllers.count == 0 &&
-        splitView.arrangedSubviews.count == 0 ? 0 : 7;
+    if (controller.childViewControllers.count != 0 ||
+        splitView.arrangedSubviews.count != 0)
+        return 7;
+
+    NSSplitViewController *replacementController =
+        [[NSSplitViewController alloc] init];
+    NSViewController *replacementChild = [[NSViewController alloc] init];
+    NSViewController *discardedChild = [[NSViewController alloc] init];
+    NSSplitViewItem *replacementItem = [NSSplitViewItem
+        splitViewItemWithViewController:replacementChild];
+    NSSplitViewItem *discardedItem = [NSSplitViewItem
+        splitViewItemWithViewController:discardedChild];
+    replacementController.splitViewItems = @[replacementItem, discardedItem];
+    [replacementController loadView];
+    NSSplitView *oldSplitView = replacementController.splitView;
+    NSSplitView *newSplitView = [[NSSplitView alloc] init];
+    replacementController.splitView = newSplitView;
+    if (replacementChild.parentViewController != replacementController ||
+        discardedChild.parentViewController != replacementController ||
+        oldSplitView.arrangedSubviews.count != 0 ||
+        newSplitView.arrangedSubviews.count != 2)
+        return 13;
+
+    replacementController.splitViewItems = @[replacementItem, replacementItem];
+    if (replacementController.splitViewItems.count != 1 ||
+        replacementController.childViewControllers.count != 1 ||
+        discardedChild.parentViewController != nil ||
+        newSplitView.arrangedSubviews.count != 1 ||
+        newSplitView.arrangedSubviews[0] != replacementChild.view)
+        return 14;
+    replacementController.splitViewItems = @[];
+    return replacementController.childViewControllers.count == 0 &&
+        replacementChild.parentViewController == nil &&
+        newSplitView.arrangedSubviews.count == 0 ? 0 : 15;
 }

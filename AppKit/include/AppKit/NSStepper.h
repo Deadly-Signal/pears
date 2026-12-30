@@ -26,6 +26,7 @@
 @property (nonatomic) double doubleValue;
 @property (nonatomic) signed char valueWraps;
 @property (nonatomic) signed char autorepeat;
+- (void)setObjectValue:(id)value;
 - (double)doubleValue;
 - (void)setDoubleValue:(double)value;
 - (void)moveUp:(id)sender;

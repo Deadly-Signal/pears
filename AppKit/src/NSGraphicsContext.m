@@ -2,6 +2,8 @@
 #import <AppKit/NSGraphicsContext.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSValue.h>
+#import <Foundation/NSThread.h>
+#import <Foundation/NSNull.h>
 #import <objc/runtime.h>
 
 #include <pthread.h>
@@ -12,6 +14,7 @@ static int NSGraphicsContextKeyReady;
 static char NSGraphicsContextCGContextKey;
 static char NSGraphicsContextRenderingStateKey;
 static char NSGraphicsContextSavedStatesKey;
+static char NSGraphicsContextContextStackKey;
 
 typedef struct {
     signed char shouldAntialias;
@@ -195,6 +198,35 @@ static void NSGraphicsContextCreateThreadKey(void)
     }
     if (previous != NULL)
         (void)(__bridge_transfer id)previous;
+}
+
++ (void)_pushGraphicsContext:(NSGraphicsContext *)context
+{
+    NSMutableArray *stack = objc_getAssociatedObject(NSThread.currentThread,
+                                                     &NSGraphicsContextContextStackKey);
+    if (stack == nil) {
+        stack = [[NSMutableArray alloc] init];
+        objc_setAssociatedObject(NSThread.currentThread, &NSGraphicsContextContextStackKey,
+                                 stack, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    // NSNull preserves nil entries while allowing a push/pop pair to restore
+    // the absence of a current context.
+    [stack addObject:context == nil ? (id)[NSNull null] : context];
+    [self setCurrentContext:context];
+}
+
++ (NSGraphicsContext *)_popGraphicsContext
+{
+    NSMutableArray *stack = objc_getAssociatedObject(NSThread.currentThread,
+                                                     &NSGraphicsContextContextStackKey);
+    if (stack == nil || [stack count] == 0)
+        return nil;
+
+    id previous = [stack lastObject];
+    [stack removeLastObject];
+    NSGraphicsContext *context = previous == [NSNull null] ? nil : previous;
+    [self setCurrentContext:context];
+    return context;
 }
 
 + (void)saveGraphicsState

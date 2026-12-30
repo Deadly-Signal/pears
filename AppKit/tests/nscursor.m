@@ -37,6 +37,26 @@ int main(void)
     if (!cursor.isSetOnMouseEntered || !cursor.isSetOnMouseExited)
         return 2;
 
+    NSCursor *base = [NSCursor arrowCursor];
+    [base set];
+    [cursor setOnMouseEntered:0];
+    [cursor mouseEntered:nil];
+    if (NSCursor.currentCursor != base)
+        return 18;
+    [cursor setOnMouseEntered:1];
+    [cursor mouseEntered:nil];
+    if (NSCursor.currentCursor != cursor)
+        return 19;
+    [base set];
+    [cursor setOnMouseExited:0];
+    [cursor mouseExited:nil];
+    if (NSCursor.currentCursor != base)
+        return 20;
+    [cursor setOnMouseExited:1];
+    [cursor mouseExited:nil];
+    if (NSCursor.currentCursor != cursor)
+        return 21;
+
     [cursor push];
     if (NSCursor.currentCursor != cursor)
         return 3;
@@ -44,7 +64,6 @@ int main(void)
     if (NSCursor.currentCursor != [NSCursor arrowCursor])
         return 4;
 
-    NSCursor *base = [NSCursor arrowCursor];
     [base set];
     if ([cursor forceSet] != cursor || NSCursor.currentCursor != base)
         return 10;

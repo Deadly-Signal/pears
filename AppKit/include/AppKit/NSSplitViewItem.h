@@ -107,4 +107,7 @@ enum {
 - (void)removeBottomAlignedAccessoryViewControllerAtIndex:(long long)index;
 - (void)setBehavior:(long long)behavior;
 
+- (signed char)_isEffectivelyCollapsed;
+- (void)_didChangeCollapsed;
+
 @end

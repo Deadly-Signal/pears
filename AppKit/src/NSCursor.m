@@ -123,6 +123,20 @@ static int NSCursorWindowServerShapeForType(unsigned int cursorType)
 - (void)setOnMouseEntered:(signed char)entered { _flags.onMouseEntered = entered != 0; }
 - (void)setOnMouseExited:(signed char)exited { _flags.onMouseExited = exited != 0; }
 
+- (void)mouseEntered:(id)event
+{
+    (void)event;
+    if (_flags.onMouseEntered)
+        [self set];
+}
+
+- (void)mouseExited:(id)event
+{
+    (void)event;
+    if (_flags.onMouseExited)
+        [self set];
+}
+
 - (void)set
 {
     @synchronized([NSCursor class]) {

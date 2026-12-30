@@ -69,6 +69,17 @@ int main(void)
         first.nextResponder = nil;
         if (first.nextResponder != nil)
             return 10;
+        NSResponder *cycleA = [NSResponder new];
+        NSResponder *cycleB = [NSResponder new];
+        NSResponder *cycleC = [NSResponder new];
+        cycleA.nextResponder = cycleB;
+        cycleB.nextResponder = cycleC;
+        cycleC.nextResponder = cycleA;
+        if (cycleC.nextResponder != nil || cycleA.nextResponder != cycleB ||
+            cycleB.nextResponder != cycleC)
+            return 12;
+        cycleA.nextResponder = nil;
+        cycleB.nextResponder = nil;
         NSView *view = [[NSView alloc] initWithFrame:NSMakeRect(12, 24, 360, 220)];
         NSRect frame = view.frame;
         NSRect bounds = view.bounds;
@@ -98,7 +109,7 @@ int main(void)
         [view removeFromSuperview];
         if (view.superview != nil || view.nextResponder != nil || other.subviews.count != 0)
             return 8;
-        puts("PearsResponder: PASS forwarding, fallback, weak link and replacement");
+        puts("PearsResponder: PASS forwarding, fallback, weak links and cycle rejection");
         puts("PearsView: PASS initial frame and bounds");
         puts("PearsView: PASS hierarchy and responder links");
     }

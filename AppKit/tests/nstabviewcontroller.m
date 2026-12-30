@@ -105,6 +105,20 @@ int main(void)
     controller.tabStyle = 3;
     controller.transitionOptions = 5;
     controller.canPropagateSelectedChildViewControllerTitle = YES;
+    [tabView setNeedsDisplay:NO];
+    [tabView setNeedsLayout:NO];
+    [controller.view setNeedsDisplay:NO];
+    [controller.view setNeedsLayout:NO];
+    controller.tabStyle = 3;
+    if (tabView.needsDisplay || tabView.needsLayout ||
+        controller.view.needsDisplay || controller.view.needsLayout)
+        return 21;
+    controller.tabStyle = 4;
+    if (tabView.needsDisplay != YES || tabView.needsLayout != YES ||
+        controller.view.needsDisplay != YES ||
+        controller.view.needsLayout != YES || controller.tabStyle != 4)
+        return 22;
+    controller.tabStyle = 3;
     [controller moveTabViewItem:controller.tabViewItems[1] toIndex:0];
     if (controller.selectedTabViewItemIndex != 0 ||
         controller.tabStyle != 3 || controller.transitionOptions != 5 ||

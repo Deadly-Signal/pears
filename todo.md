@@ -1343,3 +1343,11 @@
 - [x] Add NSPageController selection consistency and NSPopover detach lifecycle
 - [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the cells batch
 - [x] Update AppKit source LOC to 40,588
+- [x] Add NSText rich-text normalization and NSResponder cycle-safe chains
+- [x] Add NSEvent clickCount gating and NSComboBox completion matching
+- [x] Add NSGraphicsContext push/pop stack and NSCursor tracking state
+- [x] Add NSStepper value clamping and NSSplitViewItem collapse transitions
+- [x] Add NSStatusBar singleton and NSSplitViewController item reconciliation
+- [x] Add NSTabViewController style invalidation and desktop notification constants
+- [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the responder batch
+- [x] Update AppKit source LOC to 40,794

@@ -78,6 +78,15 @@ int main(void)
     item.canCollapse = NO;
     item.collapsed = NO;
     item.collapsed = YES;
-    return !item.isCollapsed && item.prefersPreservingSiblingSizesOnCollapse
-        ? 0 : 2;
+    if (item.isCollapsed || item._isEffectivelyCollapsed != YES ||
+        item.prefersPreservingSiblingSizesOnCollapse == NO)
+        return 2;
+    item.canCollapse = YES;
+    if (item._isEffectivelyCollapsed || item.isCollapsed)
+        return 9;
+    item.collapsed = YES;
+    if (!item.isCollapsed || !item._isEffectivelyCollapsed)
+        return 10;
+    item.canCollapse = NO;
+    return !item.isCollapsed && item._isEffectivelyCollapsed ? 0 : 11;
 }

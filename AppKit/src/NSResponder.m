@@ -12,6 +12,17 @@
     if (_nextResponder == responder)
         return;
 
+    // A successor that already leads back to us would make every chain walk
+    // cyclic. Reject the assignment before changing either weak-link list.
+    NSMutableSet *visited = [NSMutableSet set];
+    NSResponder *candidate = responder;
+    while (candidate != nil && ![visited containsObject:candidate]) {
+        if (candidate == self)
+            return;
+        [visited addObject:candidate];
+        candidate = candidate.nextResponder;
+    }
+
     NSResponder *oldResponder = _nextResponder;
     if (oldResponder != nil) {
         NSPointerArray *oldBackReferences = oldResponder->_respondersWeAreNextFor;

@@ -46,5 +46,15 @@ int main(void)
         return 4;
     box.usesDataSource = 0;
     [box removeAllItems];
-    return box.numberOfItems == 0 && box.indexOfSelectedItem == -1 ? 0 : 5;
+    [box addItemsWithObjectValues:@[@"Alpine", @"Beta"]];
+    if (![[box comboBox:nil completedString:@"al"] isEqual:@"Alpine"])
+        return 5;
+    [box addItemWithObjectValue:@"Albatross"];
+    if (![[box comboBox:nil completedString:@"Al"] isEqual:@"Al"])
+        return 6;
+    box.completes = 0;
+    if (![[box comboBox:nil completedString:@"Al"] isEqual:@"Al"])
+        return 7;
+    [box removeAllItems];
+    return box.numberOfItems == 0 && box.indexOfSelectedItem == -1 ? 0 : 8;
 }

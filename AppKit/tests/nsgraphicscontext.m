@@ -20,6 +20,16 @@ int main(void)
         return 1;
 
     [NSGraphicsContext setCurrentContext:context];
+    NSGraphicsContext *outerContext = [[NSGraphicsContext alloc] initWithCGContext:NULL];
+    [NSGraphicsContext _pushGraphicsContext:outerContext];
+    if ([NSGraphicsContext currentContext] != outerContext ||
+        [NSGraphicsContext _popGraphicsContext] != context ||
+        [NSGraphicsContext currentContext] != context)
+        return 5;
+    [NSGraphicsContext _pushGraphicsContext:nil];
+    if ([NSGraphicsContext currentContext] != nil ||
+        [NSGraphicsContext _popGraphicsContext] != context)
+        return 6;
     [NSGraphicsContext saveGraphicsState];
     context.shouldAntialias = 0;
     context.imageInterpolation = 1;

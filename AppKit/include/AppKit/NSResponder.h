@@ -16,6 +16,8 @@
     NSPointerArray *_respondersWeAreNextFor;
 }
 @property (nonatomic, weak) NSResponder *nextResponder;
+// A reassignment that would make the successor chain lead back to this
+// responder is ignored, preserving the existing chain.
 - (BOOL)acceptsFirstResponder;
 - (BOOL)becomeFirstResponder;
 - (BOOL)resignFirstResponder;

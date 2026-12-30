@@ -117,7 +117,19 @@ static NSString * const NSTextVerticallyResizableKey = @"verticallyResizable";
 
 TEXT_BOOL_ACCESSORS(isEditable, setEditable, NSTextEditableKey)
 TEXT_BOOL_ACCESSORS(isSelectable, setSelectable, NSTextSelectableKey)
-TEXT_BOOL_ACCESSORS(isRichText, setRichText, NSTextRichTextKey)
+- (BOOL)isRichText
+{
+    return [((NSMutableDictionary *)_ivars)[NSTextRichTextKey] boolValue];
+}
+- (void)setRichText:(BOOL)value
+{
+    ((NSMutableDictionary *)_ivars)[NSTextRichTextKey] = @(value);
+    if (!value) {
+        NSAttributedString *plain =
+            [[NSAttributedString alloc] initWithString:self.string];
+        ((NSMutableDictionary *)_ivars)[NSTextAttributedStringKey] = plain;
+    }
+}
 TEXT_BOOL_ACCESSORS(importsGraphics, setImportsGraphics, NSTextImportsGraphicsKey)
 TEXT_BOOL_ACCESSORS(isFieldEditor, setFieldEditor, NSTextFieldEditorKey)
 TEXT_BOOL_ACCESSORS(usesFontPanel, setUsesFontPanel, NSTextUsesFontPanelKey)
@@ -204,10 +216,8 @@ TEXT_BOOL_ACCESSORS(isVerticallyResizable, setVerticallyResizable,
         return;
     NSString *text = self.string;
     NSUInteger length = text.length;
-    if (range.location > length)
+    if (range.location > length || range.length > length - range.location)
         return;
-    if (range.length > length - range.location)
-        range.length = length - range.location;
     NSString *inserted = replacement ?: @"";
     id<NSTextDelegate> delegate = self.delegate;
     if ([delegate respondsToSelector:

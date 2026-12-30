@@ -47,7 +47,23 @@ static char NSEventUnmodifiedCharactersKey;
     return self;
 }
 - (NSEventType)type { return (NSEventType)_type; }
-- (long long)clickCount { return (long long)_data.mouse.clickCount; }
+- (long long)clickCount
+{
+    switch ((NSEventType)_type) {
+        case NSEventTypeLeftMouseDown:
+        case NSEventTypeLeftMouseUp:
+        case NSEventTypeLeftMouseDragged:
+        case NSEventTypeRightMouseDown:
+        case NSEventTypeRightMouseUp:
+        case NSEventTypeRightMouseDragged:
+        case NSEventTypeOtherMouseDown:
+        case NSEventTypeOtherMouseUp:
+        case NSEventTypeOtherMouseDragged:
+            return (long long)_data.mouse.clickCount;
+        default:
+            return 0;
+    }
+}
 - (unsigned short)keyCode { return _data.key.keyCode; }
 - (NSString *)characters
 {

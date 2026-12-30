@@ -53,6 +53,12 @@ int main(void)
     stepper.doubleValue = 0.0;
     [stepper moveDown:nil];
     if (stepper.doubleValue != 0.0) return 15;
+    stepper.objectValue = @(14.0);
+    if (stepper.doubleValue != 10.0) return 21;
+    stepper.objectValue = @(-3.0);
+    if (stepper.doubleValue != 0.0) return 22;
+    stepper.objectValue = @(6.0);
+    if (stepper.doubleValue != 6.0) return 23;
     stepper.valueWraps = YES;
     stepper.increment = 20.0;
     stepper.doubleValue = 0.0;

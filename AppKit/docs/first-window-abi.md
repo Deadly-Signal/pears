@@ -1810,3 +1810,34 @@ detach lifecycle with delegate guards.
 Remaining gaps include rendered-pixel parity for the new drawing paths, glass
 material rendering (CoreUI/vibrancy), font-exact menu title measurement, and
 live desktop/first-window acceptance.
+
+### Responder and split-view controller behavior batch (2026-12-31)
+
+The latest exact artifact is
+`AppKit/build/abi-pass-responder-batch/AppKit.framework/Versions/C/AppKit`,
+SHA-256
+`7bad39a1e8df28601780a3cda1b4cf863b06c5ecfb5c957342e7df158bb21399`.
+The PureDarwin 26.5 cross-build completed for the framework and all fixtures
+with the cached UIFoundation version warnings only, all 13 host-window checks
+passed, and `AppKit/build-smoke.sh` passed.
+
+Against this exact target, the raw comparison remains 378/378 encodings and
+31/31 memory layouts (26 exact ivar types) in
+`temp/abi-pass-responder-raw/comparison.json`. Desktop import classification
+in `temp/abi-pass-responder-desktop.tsv` reports Finder 71 direct and 8
+reexported names with 0 absent, and Dock 0 overlaps. Static evidence only; no
+VM was booted and fixtures were not guest-run.
+
+This pass added: NSText rich-text normalization and invalid-range rejection;
+NSResponder cycle-safe nextResponder assignment; NSEvent type-gated
+clickCount; NSComboBox data-source-aware completion; NSGraphicsContext
+per-thread push/pop stack; NSCursor mouse-entered/exited tracking state;
+NSStepper numeric objectValue clamping; NSSplitViewItem collapsed-state
+transitions; NSStatusBar dispatch_once system singleton;
+NSSplitViewController split-item lifecycle reconciliation;
+NSTabViewController tabStyle invalidation; and six Tahoe-backed desktop
+window notification constants (public declarations still pending).
+
+Remaining gaps include rendered-pixel parity for the new drawing paths, glass
+material rendering (CoreUI/vibrancy), font-exact menu title measurement, and
+live desktop/first-window acceptance.

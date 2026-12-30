@@ -258,15 +258,29 @@ static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
 - (NSString *)comboBox:(id)cell completedString:(NSString *)string
 {
     (void)cell;
-    id delegate = self.delegate;
-    if (self.completes &&
-        [delegate respondsToSelector:@selector(comboBox:completedString:)])
-        return [delegate comboBox:self completedString:string];
     id source = self.dataSource;
-    if (self.completes &&
+    if (self.usesDataSource &&
         [source respondsToSelector:@selector(comboBox:completedString:)])
         return [source comboBox:self completedString:string];
-    return string;
+
+    // TODO: Match NSTextFieldCell's full completion search and uniqueness rules.
+    if (!self.completes || ![string isKindOfClass:[NSString class]])
+        return string;
+
+    NSString *match = nil;
+    for (NSInteger index = 0; index < self.numberOfItems; index++) {
+        id item = [self itemObjectValueAtIndex:index];
+        if (![item isKindOfClass:[NSString class]] ||
+            [item length] < [string length] ||
+            [item rangeOfString:string
+                        options:(NSAnchoredSearch | NSCaseInsensitiveSearch)].location != 0)
+            continue;
+
+        if (match != nil)
+            return string;
+        match = item;
+    }
+    return match ?: string;
 }
 
 - (void)comboBoxCellSelectionDidChange:(id)change

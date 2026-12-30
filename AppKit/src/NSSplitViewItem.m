@@ -61,12 +61,24 @@ static char PearsPreserveSiblingSizesKey;
 - (signed char)isCollapsed { return _flags.collapsed; }
 - (void)setCollapsed:(signed char)value
 {
-    if (value && !_flags.canCollapse)
+    BOOL collapsed = value != 0;
+    if (collapsed && !_flags.canCollapse)
         return;
-    _flags.collapsed = value != 0;
+    if (_flags.collapsed == collapsed)
+        return;
+    _flags.collapsed = collapsed;
+    [self _didChangeCollapsed];
 }
 - (signed char)canCollapse { return _flags.canCollapse; }
-- (void)setCanCollapse:(signed char)value { _flags.canCollapse = value != 0; }
+- (void)setCanCollapse:(signed char)value
+{
+    BOOL canCollapse = value != 0;
+    if (_flags.canCollapse == canCollapse)
+        return;
+    _flags.canCollapse = canCollapse;
+    if (!canCollapse && _flags.collapsed)
+        self.collapsed = NO;
+}
 - (long long)collapseBehavior { return _collapseBehavior; }
 - (void)setCollapseBehavior:(long long)value { _collapseBehavior = value; }
 - (double)minimumThickness { return _minimumThickness; }
@@ -256,6 +268,18 @@ static char PearsPreserveSiblingSizesKey;
             removeObjectAtIndex:(NSUInteger)index];
 }
 - (void)setBehavior:(long long)value { _behavior = value; }
+
+- (signed char)_isEffectivelyCollapsed
+{
+    return _flags.collapsed || !_flags.canCollapse;
+}
+
+- (void)_didChangeCollapsed
+{
+    id wrapper = _wrapperView;
+    if (wrapper != nil && [wrapper respondsToSelector:@selector(setNeedsLayout:)])
+        [wrapper setNeedsLayout:YES];
+}
 
 // TODO: Connect thickness/behavior to an owning NSSplitViewController and animate layout.
 @end

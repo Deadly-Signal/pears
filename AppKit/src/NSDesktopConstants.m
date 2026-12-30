@@ -19,3 +19,15 @@ NSString * const NSScrollViewDidLiveScrollNotification =
     @"NSScrollViewDidLiveScrollNotification";
 NSString * const NSScrollViewDidEndLiveScrollNotification =
     @"NSScrollViewDidEndLiveScrollNotification";
+NSString * const NSWindowDidBecomeKeyNotification =
+    @"NSWindowDidBecomeKeyNotification";
+NSString * const NSWindowDidBecomeMainNotification =
+    @"NSWindowDidBecomeMainNotification";
+NSString * const NSWindowDidResignKeyNotification =
+    @"NSWindowDidResignKeyNotification";
+NSString * const NSWindowDidResignMainNotification =
+    @"NSWindowDidResignMainNotification";
+NSString * const NSWindowDidResizeNotification =
+    @"NSWindowDidResizeNotification";
+NSString * const NSWindowWillCloseNotification =
+    @"NSWindowWillCloseNotification";

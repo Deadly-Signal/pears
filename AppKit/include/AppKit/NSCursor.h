@@ -40,6 +40,8 @@
 @property (nonatomic, readonly, getter=isSetOnMouseExited) signed char setOnMouseExited;
 - (void)setOnMouseEntered:(signed char)entered;
 - (void)setOnMouseExited:(signed char)exited;
+- (void)mouseEntered:(id)event;
+- (void)mouseExited:(id)event;
 - (void)set;
 - (NSCursor *)forceSet;
 - (void)push;

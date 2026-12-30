@@ -106,7 +106,22 @@ static void NSTabSetControllerForItem(NSTabViewItem *item,
 }
 - (void)setTabStyle:(long long)value
 {
+    long long oldValue = self.tabStyle;
+    if (oldValue == value)
+        return;
     ((NSMutableDictionary *)_tabViewControllerPrivateData)[NSTabStyleKey] = @(value);
+    // Tahoe forwards a changed style into its UI-provider update path. This
+    // implementation has no provider yet, so invalidate the attached tab view
+    // and controller view to ensure any future style-dependent chrome refreshes.
+    if (_tabView != nil) {
+        [_tabView setNeedsDisplay:YES];
+        [_tabView setNeedsLayout:YES];
+    }
+    NSView *rootView = self.viewIfLoaded;
+    if (rootView != nil) {
+        [rootView setNeedsDisplay:YES];
+        [rootView setNeedsLayout:YES];
+    }
 }
 - (unsigned long long)transitionOptions
 {

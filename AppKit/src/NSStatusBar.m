@@ -7,6 +7,7 @@
 #import <AppKit/NSScreen.h>
 #import <Foundation/NSString.h>
 #import <objc/runtime.h>
+#import <dispatch/dispatch.h>
 #import <math.h>
 
 static char PearsStatusBarWindowKey;
@@ -27,11 +28,11 @@ static char PearsStatusBarWindowKey;
 @implementation NSStatusBar
 + (instancetype)systemStatusBar
 {
+    static dispatch_once_t onceToken;
     static NSStatusBar *bar;
-    @synchronized (self) {
-        if (bar == nil)
-            bar = [[self alloc] init];
-    }
+    dispatch_once(&onceToken, ^{
+        bar = [[NSStatusBar alloc] init];
+    });
     return bar;
 }
 

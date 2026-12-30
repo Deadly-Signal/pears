@@ -20,6 +20,74 @@
     return arrangedIndex;
 }
 
+- (void)_removeArrangedViewForController:(NSViewController *)controller
+{
+    if (_splitView == nil || controller == nil ||
+        !controller.isViewLoaded)
+        return;
+    NSView *view = controller.view;
+    if ([_splitView.arrangedSubviews indexOfObjectIdenticalTo:view] ==
+        NSNotFound)
+        return;
+    [_splitView removeArrangedSubview:view];
+    [view removeFromSuperview];
+}
+
+- (void)_reconcileSplitViewItems:(NSArray *)items
+{
+    NSMutableArray *replacement = [[NSMutableArray alloc] init];
+    NSMutableArray *controllers = [[NSMutableArray alloc] init];
+
+    // A controller may appear only once: child ownership and arranged-view
+    // order are both keyed by the controller, not by the item identity.
+    for (id candidate in items) {
+        if (![candidate isKindOfClass:[NSSplitViewItem class]] ||
+            [replacement containsObject:candidate])
+            continue;
+        NSViewController *candidateController =
+            [(NSSplitViewItem *)candidate viewController];
+        if (candidateController != nil &&
+            [controllers indexOfObjectIdenticalTo:candidateController] !=
+                NSNotFound)
+            continue;
+        [replacement addObject:candidate];
+        if (candidateController != nil)
+            [controllers addObject:candidateController];
+    }
+
+    NSArray *oldItems = _splitViewItems ?: @[];
+    NSArray *oldChildren = self.childViewControllers;
+    _splitViewItems = replacement;
+
+    // Remove stale item views before changing parent links. Keep children
+    // that are still represented by a replacement item.
+    for (NSSplitViewItem *item in oldItems) {
+        NSViewController *oldController = item.viewController;
+        if (oldController != nil &&
+            [controllers indexOfObjectIdenticalTo:oldController] ==
+                NSNotFound)
+            [self _removeArrangedViewForController:oldController];
+    }
+    for (NSViewController *child in oldChildren) {
+        if ([controllers indexOfObjectIdenticalTo:child] == NSNotFound)
+            [child removeFromParentViewController];
+    }
+
+    for (NSViewController *candidateController in controllers)
+        if (candidateController.parentViewController != self)
+            [self addChildViewController:candidateController];
+
+    if (_splitView == nil)
+        return;
+
+    for (NSView *subview in [_splitView.arrangedSubviews copy]) {
+        [_splitView removeArrangedSubview:subview];
+        [subview removeFromSuperview];
+    }
+    for (NSViewController *candidateController in controllers)
+        [_splitView addArrangedSubview:candidateController.view];
+}
+
 - (instancetype)initWithNibName:(NSString *)name bundle:(NSBundle *)bundle
 {
     self = [super initWithNibName:name bundle:bundle];
@@ -55,14 +123,15 @@
 {
     if (_splitView == splitView)
         return;
-    _splitView.delegate = nil;
+    NSSplitView *oldSplitView = _splitView;
+    oldSplitView.delegate = nil;
+    for (NSView *subview in [oldSplitView.arrangedSubviews copy]) {
+        [oldSplitView removeArrangedSubview:subview];
+        [subview removeFromSuperview];
+    }
     _splitView = splitView;
     _splitView.delegate = (id<NSSplitViewDelegate>)self;
-    for (NSSplitViewItem *item in _splitViewItems)
-        if (item.viewController != nil) {
-            [_splitView addArrangedSubview:item.viewController.view];
-            [self addChildViewController:item.viewController];
-        }
+    [self _reconcileSplitViewItems:_splitViewItems ?: @[]];
 }
 
 - (NSArray *)splitViewItems
@@ -75,45 +144,7 @@
     if (_flags.settingSplitViewItems)
         return;
     _flags.settingSplitViewItems = 1;
-    NSMutableArray *replacement = [[NSMutableArray alloc] init];
-    // Build the complete replacement before touching children or arranged
-    // views. Invalid entries and duplicate controllers are ignored.
-    for (id candidate in items) {
-        if (![candidate isKindOfClass:[NSSplitViewItem class]] ||
-            [replacement containsObject:candidate])
-            continue;
-        NSViewController *candidateController =
-            [(NSSplitViewItem *)candidate viewController];
-        BOOL hasControllerAlready = NO;
-        for (NSSplitViewItem *existingItem in replacement) {
-            if (existingItem.viewController == candidateController &&
-                candidateController != nil) {
-                hasControllerAlready = YES;
-                break;
-            }
-        }
-        if (hasControllerAlready)
-            continue;
-        [replacement addObject:candidate];
-    }
-    _splitViewItems = replacement;
-    NSArray *existingChildren = self.childViewControllers;
-    for (NSViewController *child in existingChildren)
-        if ([self splitViewItemForViewController:child] == nil)
-            [child removeFromParentViewController];
-    for (NSSplitViewItem *item in replacement)
-        if (item.viewController != nil)
-            [self addChildViewController:item.viewController];
-    if (_splitView != nil) {
-        for (NSView *subview in _splitView.arrangedSubviews) {
-            [_splitView removeArrangedSubview:subview];
-            [subview removeFromSuperview];
-        }
-        for (NSSplitViewItem *item in replacement)
-            if (item.viewController != nil) {
-                [_splitView addArrangedSubview:item.viewController.view];
-            }
-    }
+    [self _reconcileSplitViewItems:items ?: @[]];
     _flags.settingSplitViewItems = 0;
 }
 
@@ -139,6 +170,9 @@
         [_splitViewItems containsObject:item])
         return;
     NSViewController *controller = item.viewController;
+    if (controller != nil &&
+        [self splitViewItemForViewController:controller] != nil)
+        return;
     if (controller != nil &&
         (controller == self ||
          ([controller isViewLoaded] &&

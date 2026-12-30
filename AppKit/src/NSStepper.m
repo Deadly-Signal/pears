@@ -93,9 +93,22 @@ static NSStepperState *PearsStepperState(NSStepper *stepper)
     NSStepperState *state = PearsStepperState(self);
     double bounded = fmin(state->maximum, fmax(state->minimum, value));
     if (self.doubleValue != bounded) {
-        self.objectValue = @(bounded);
+        [super setObjectValue:@(bounded)];
         [self setNeedsDisplay:YES];
     }
+}
+
+- (void)setObjectValue:(id)value
+{
+    if ([value respondsToSelector:@selector(doubleValue)]) {
+        double numericValue = [value doubleValue];
+        if (isfinite(numericValue)) {
+            [self setDoubleValue:numericValue];
+            return;
+        }
+    }
+    [super setObjectValue:value];
+    [self setNeedsDisplay:YES];
 }
 
 - (void)_doSingleStep:(signed char)step
