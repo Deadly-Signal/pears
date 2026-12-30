@@ -93,7 +93,11 @@ int main(void)
     assert(glass._adaptiveAppearance == 5 && glass._useReducedShadowRadius);
     [glass _setPath:NULL];
     assert(glass._path == NULL);
+    assert(glass._vibrantBlendingStyleForSubtree == 0);
     [glass _setVibrantBlendingStyleForSubtree:7];
+    assert(glass._vibrantBlendingStyleForSubtree == 7);
+    [glass _setVibrantBlendingStyleForSubtree:0];
+    assert(glass._vibrantBlendingStyleForSubtree == 0);
 
     // Disable-embedding counting with the sticky negative sentinel.
     [glass _incrementDisableEmbedding];
@@ -137,6 +141,10 @@ int main(void)
     [containerContent addSubview:glass];
     [container layout];
     assert(glass._enclosingGlassEffectContainerView == container);
+    [container _setVibrantBlendingStyleForSubtree:3];
+    assert(glass._vibrantBlendingStyleForSubtree == 3);
+    [container _setVibrantBlendingStyleForSubtree:0];
+    assert(glass._vibrantBlendingStyleForSubtree == 0);
     // The group index is attached to its active enclosing container and
     // identifier replacement removes old membership before registering anew.
     glass._groupIdentifier = @"replacement";

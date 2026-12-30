@@ -367,14 +367,23 @@
     shouldCollapseSubview:(NSView *)subview
     forDoubleClickOnDividerAt:(long long)index
 {
-    (void)index;
+    NSUInteger count = splitView.arrangedSubviews.count;
+    if (index < 0 || (unsigned long long)index + 1 >= count)
+        return NO;
+    NSView *leadingView = splitView.arrangedSubviews[(NSUInteger)index];
+    NSView *trailingView =
+        splitView.arrangedSubviews[(NSUInteger)index + 1];
+    if (subview != leadingView && subview != trailingView)
+        return NO;
     return [self splitView:splitView canCollapseSubview:subview];
 }
 
 - (signed char)splitView:(NSSplitView *)splitView
     doubleClickedOnDividerAtIndex:(long long)index
 {
-    (void)splitView;
+    NSUInteger count = splitView.arrangedSubviews.count;
+    if (index < 0 || (unsigned long long)index + 1 >= count)
+        return NO;
     NSSplitViewItem *leadingItem =
         [self _itemForArrangedViewAtIndex:index];
     NSSplitViewItem *trailingItem =
@@ -386,8 +395,7 @@
 - (signed char)splitView:(NSSplitView *)splitView
     shouldHideDividerAtIndex:(long long)index
 {
-    (void)splitView;
-    NSUInteger count = _splitViewItems.count;
+    NSUInteger count = splitView.arrangedSubviews.count;
     if (count < 2 || index < 0 || (unsigned long long)index + 1 >= count)
         return NO;
     return (index == 0 && _flags.hidesFirstDivider) ||

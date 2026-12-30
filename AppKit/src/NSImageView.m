@@ -422,6 +422,14 @@ static double PearsImageViewFrameInset(NSImageFrameStyle frameStyle)
     PearsImageViewForwardCellAnimation(self, enabled);
 }
 
+- (void)_iconAppearanceConfigurationDidChange:(id)change
+{
+    (void)change;
+    // Frame colors and image representations may depend on the effective
+    // appearance, so repaint without changing image geometry or intrinsic size.
+    [self setNeedsDisplay:YES];
+}
+
 - (void)drawRect:(NSRect)dirtyRect
 {
     NSImage *image = self.image;

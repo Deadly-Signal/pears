@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Model-state fixture for NSRulerView.
 #import <AppKit/NSRulerView.h>
+#import <AppKit/NSRulerMarker.h>
 #import <AppKit/NSScrollView.h>
+#import <AppKit/NSImage.h>
 #import <Foundation/NSNumber.h>
 #include <float.h>
 #include <math.h>
@@ -93,9 +95,15 @@ int main(void)
         return 23;
     client.bounds = NSMakeRect(20.0, 30.0, 50.0, 40.0);
     ruler.orientation = 1;
-    id firstMarker = [[NSObject alloc] init];
-    id secondMarker = [[NSObject alloc] init];
+    id firstMarker = [[NSRulerMarker alloc] initWithRulerView:ruler
+        markerLocation:12.0 image:nil imageOrigin:NSZeroPoint];
+    id secondMarker = [[NSRulerMarker alloc] initWithRulerView:ruler
+        markerLocation:24.0 image:nil imageOrigin:NSZeroPoint];
+    id invalidMarker = [[NSRulerMarker alloc] initWithRulerView:ruler
+        markerLocation:NAN image:nil imageOrigin:NSZeroPoint];
     ruler.markers = @[firstMarker];
+    [ruler addMarker:invalidMarker];
+    [ruler addMarker:(NSRulerMarker *)[[NSObject alloc] init]];
     [ruler addMarker:secondMarker];
     [ruler addMarker:firstMarker];
     if (ruler.markers.count != 2 || ruler.markers[0] != firstMarker ||

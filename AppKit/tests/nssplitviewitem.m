@@ -3,6 +3,7 @@
 #import <AppKit/NSSplitViewItem.h>
 #import <AppKit/NSViewController.h>
 #import <Foundation/NSNumber.h>
+#include <float.h>
 #import <math.h>
 
 @interface NSSplitViewItem (NSSplitViewItemFixturePrivate)
@@ -33,7 +34,7 @@ int main(void)
     [item insertBottomAlignedAccessoryViewController:[[NSObject alloc] init] atIndex:2];
     if (item.behavior != NSSplitViewItemBehaviorSidebar ||
         !item.isSidebar || item.isInspector ||
-        item.viewController != controller || item.minimumThickness != 200.0 ||
+        item.viewController != controller || item.minimumThickness != 160.0 ||
         item.maximumThickness != 160.0 ||
         item.preferredThicknessFraction != 1.0 ||
         item.holdingPriority != 275.0f ||
@@ -55,7 +56,7 @@ int main(void)
     item.minimumThickness = INFINITY;
     item.preferredThicknessFraction = NAN;
     item.holdingPriority = NAN;
-    if (!isnan(item.maximumThickness) || !isinf(item.minimumThickness) ||
+    if (item.maximumThickness != DBL_MAX || item.minimumThickness != 160.0 ||
         item.preferredThicknessFraction != 1.0 ||
         item.holdingPriority != 275.0f)
         return 3;
@@ -73,9 +74,14 @@ int main(void)
     item.maximumThickness = 84.0;
     item.automaticMaximumThickness = -INFINITY;
     if (item.minimumThickness != 12.0 || item.maximumThickness != 84.0 ||
-        !isinf(item.automaticMaximumThickness) ||
-        item.automaticMaximumThickness > 0.0)
+        item.automaticMaximumThickness != 12.0)
         return 6;
+    item.automaticMaximumThickness = 40.0;
+    item.minimumThickness = 20.0;
+    item.maximumThickness = 30.0;
+    if (item.automaticMaximumThickness != 30.0 ||
+        item.preferredThicknessFraction != 1.0)
+        return 19;
     NSArray *replacementAccessories = @[accessory, secondAccessory];
     item.topAlignedAccessoryViewControllers = replacementAccessories;
     item.bottomAlignedAccessoryViewControllers = replacementAccessories;

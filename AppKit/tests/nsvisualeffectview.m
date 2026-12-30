@@ -4,6 +4,8 @@
 
 @interface NSVisualEffectView (PearsMaskCacheTestPrivate)
 - (void)_freeCachedMaskImages;
+- (NSImage *)_generateMaskImageWithCurrentFillColor;
+- (BOOL)_cachedFillMaskMatchesCurrentBackingScale;
 - (BOOL)_needsDarkening;
 - (void)viewDidChangeEffectiveAppearance;
 @end
@@ -80,6 +82,15 @@ int main(void)
     [cacheView setFrameSize:NSMakeSize(41, 50)];
     if (cacheView.maskCacheInvalidationCount != 2)
         return 18;
+    cacheView.materialCornerRadius = 4;
+    if ([cacheView _generateMaskImageWithCurrentFillColor] == nil)
+        return 24;
+    if (![cacheView _cachedFillMaskMatchesCurrentBackingScale])
+        return 26;
+    [cacheView viewDidMoveToWindow];
+    if (cacheView.maskCacheInvalidationCount != 3 ||
+        [cacheView _cachedFillMaskMatchesCurrentBackingScale])
+        return 27;
 
     PearsKeyStateVisualEffectView *keyStateView =
         [[PearsKeyStateVisualEffectView alloc] initWithFrame:NSZeroRect];

@@ -40,11 +40,23 @@ int main(void)
     assert(container.spacing == 0.0);
     container.spacing = 14.0;
     container.frame = NSMakeRect(0, 0, 200, 110);
+    member.frame = NSMakeRect(10, 10, 40, 30);
     [container layout];
     assert(NSEqualRects(content.frame, NSMakeRect(0, 0, 200, 110)));
     assert(member.needsLayout);
     assert(container.needsDisplay);
     assert(member.superview == container);
+    // Layout invalidation includes the blend spacing and remains inside the
+    // container even when a member is positioned at an edge.
+    member.frame = NSMakeRect(0, 0, 12, 12);
+    container.needsDisplay = NO;
+    [container layout];
+    assert(container.needsDisplay);
+    member.frame = NSMakeRect(500, 500, 12, 12);
+    container.needsDisplay = NO;
+    [container layout];
+    assert(!container.needsDisplay);
+    member.frame = NSMakeRect(10, 10, 40, 30);
 
     NSGlassEffectView *lateMember =
         [[NSGlassEffectView alloc] initWithFrame:NSMakeRect(60, 10, 20, 20)];

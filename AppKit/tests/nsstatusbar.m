@@ -4,6 +4,10 @@
 #import <AppKit/NSStatusItem.h>
 #import <math.h>
 
+@interface NSStatusBar (PearsStatusBarLifecycleFixture)
+- (void)_statusItemIsDeallocing:(NSStatusItem *)item;
+@end
+
 int main(void)
 {
     NSStatusBar *bar = [NSStatusBar systemStatusBar];
@@ -49,6 +53,14 @@ int main(void)
     [bar removeStatusItem:secondItem];
     if (bar.numberOfStatusItems != 0 || [bar statusItemAtIndex:0] != nil)
         return 11;
+
+    NSStatusItem *lifecycleItem = [bar statusItemWithLength:24.0];
+    if (lifecycleItem == nil || bar.numberOfStatusItems != 1)
+        return 12;
+    [bar _statusItemIsDeallocing:lifecycleItem];
+    if (bar.numberOfStatusItems != 0 || lifecycleItem.statusBar != nil ||
+        [bar indexOfStatusItem:lifecycleItem] != -1)
+        return 13;
 
     return 0;
 }

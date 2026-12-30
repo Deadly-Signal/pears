@@ -664,9 +664,22 @@ static BOOL PearsStackIsRightToLeft(NSView *view)
         }
     } else if (distribution == NSStackViewDistributionFill) {
         double contentLength = fmax(0.0, availableLength - naturalGaps);
-        double extra = (contentLength - naturalTotal) / (double)count;
-        for (NSUInteger index = 0; index < count; index++)
-            lengths[index] = fmax(0.0, lengths[index] + extra);
+        if (contentLength >= naturalTotal) {
+            double extra = (contentLength - naturalTotal) / (double)count;
+            for (NSUInteger index = 0; index < count; index++)
+                lengths[index] += extra;
+        } else if (naturalTotal > 0.0) {
+            // When the available main-axis space is too small, distribute
+            // compression proportionally. Clamping an equal negative delta
+            // independently can leave the resulting stack wider than its
+            // bounds when one member reaches zero before the others.
+            double scale = contentLength / naturalTotal;
+            for (NSUInteger index = 0; index < count; index++)
+                lengths[index] *= scale;
+        } else {
+            for (NSUInteger index = 0; index < count; index++)
+                lengths[index] = 0.0;
+        }
     } else if (distribution == NSStackViewDistributionEqualSpacing && count > 1) {
         // EqualSpacing distributes all slack evenly between adjacent views;
         // explicit per-view spacing remains a lower bound on each gap.

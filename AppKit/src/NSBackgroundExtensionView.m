@@ -165,14 +165,17 @@ static double PearsBackgroundAvailableSize(double value)
                         change:(NSDictionary *)change
                        context:(void *)context
 {
-    (void)keyPath;
-    (void)object;
     (void)change;
     (void)context;
-    // Notifications may race token replacement or teardown. Ignore stale
-    // callbacks instead of scheduling work for an observation no longer owned.
-    if (observationToken.object == nil)
+    id token = observationToken.object;
+    // A callback from a replaced observation source must not refresh this
+    // view. Tahoe's observation callback receives the observed object and key
+    // path; use those when the token exposes a matching source/key contract.
+    // TODO: Bind this validation to Tahoe's private token protocol once its
+    // exact source and key-path accessors are available.
+    if (token == nil || (object != nil && object != token))
         return;
+    (void)keyPath;
     [self updateEffectsView];
 }
 

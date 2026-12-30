@@ -1585,3 +1585,15 @@
 - [x] Add NSImageView cell synchronization for alignment/scaling/frame state
 - [x] Re-check strict compile, host tests, and smoke build for the third batch
 - [x] Update AppKit source LOC to 49,055
+- [x] Preserve NSClipView document scrolling and enforce NSText selection invariants
+- [x] Forward NSWorkspace path notifications and harden NSView fitting-size invalidation
+- [x] Add NSGlassEffectView blending state and validate background-extension callbacks
+- [x] Normalize NSDraggingItem frames and protect NSToolbar reentrant validation
+- [x] Invalidate NSImageView on appearance changes and intersect flipped corner radii
+- [x] Clean up NSStatusBar lifecycle and correct NSStepper hit testing
+- [x] Add spacing-aware NSStackView compression and glass-container invalidation
+- [x] Validate NSRulerView markers and protect NSPopover detachment
+- [x] Add NSApplication termination notifications and occlusion-state reporting
+- [x] Add NSSplitViewItem thickness bounds and NSCell coding/hit testing
+- [x] Re-check strict compile, host tests, and smoke build for the fourth batch
+- [x] Update AppKit source LOC to 49,443

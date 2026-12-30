@@ -78,7 +78,6 @@
                 containerCornerRadius:(double)containerRadius
                           isFlipped:(BOOL)isFlipped
 {
-    (void)isFlipped;
     if (_capsule) {
         double height = isfinite(rect.size.height) ? fmax(0.0, rect.size.height) : 0.0;
         return fmin(_fixedValue, height * 0.5);
@@ -87,8 +86,15 @@
         return _fixedValue;
     double left = fmax(0.0, NSMinX(rect) - NSMinX(containerRect));
     double right = fmax(0.0, NSMaxX(containerRect) - NSMaxX(rect));
-    double top = fmax(0.0, NSMaxY(containerRect) - NSMaxY(rect));
-    double bottom = fmax(0.0, NSMinY(rect) - NSMinY(containerRect));
+    // NSRect coordinates increase upward in an unflipped view and downward
+    // in a flipped view. Keep the public corner names stable while selecting
+    // the corresponding geometric edge in the container's coordinate space.
+    double top = isFlipped
+        ? fmax(0.0, NSMinY(rect) - NSMinY(containerRect))
+        : fmax(0.0, NSMaxY(containerRect) - NSMaxY(rect));
+    double bottom = isFlipped
+        ? fmax(0.0, NSMaxY(containerRect) - NSMaxY(rect))
+        : fmax(0.0, NSMinY(rect) - NSMinY(containerRect));
     double inset;
     switch (corner) {
     case 1: inset = fmax(left, top); break;

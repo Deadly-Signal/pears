@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Validates drag-item value state only; no drag session or rendering is tested.
 #import <AppKit/NSDraggingItem.h>
+#include <math.h>
 
 int main(void)
 {
@@ -86,6 +87,10 @@ int main(void)
         item.draggingFrame.size.width != 0.0 ||
         item.draggingFrame.size.height != 0.0)
         return 13;
+    item.draggingFrame = NSMakeRect(1.0, 2.0, NAN, INFINITY);
+    if (item.draggingFrame.size.width != 0.0 ||
+        !isinf(item.draggingFrame.size.height))
+        return 19;
     item.draggingFrame = NSMakeRect(0.0, 0.0, 20.0, 20.0);
 
     NSDraggingImageComponent *component =

@@ -96,6 +96,29 @@ static NSRect PearsGlassMemberBounds(NSView *container)
     return memberBounds;
 }
 
+static BOOL PearsGlassRectIsFinite(NSRect rect)
+{
+    return isfinite(rect.origin.x) && isfinite(rect.origin.y) &&
+           isfinite(rect.size.width) && isfinite(rect.size.height);
+}
+
+static NSRect PearsGlassMemberInvalidationBounds(NSView *container,
+                                                  NSRect memberBounds,
+                                                  double spacing)
+{
+    if (!PearsGlassRectIsFinite(memberBounds) ||
+        memberBounds.size.width <= 0.0 || memberBounds.size.height <= 0.0)
+        return NSZeroRect;
+
+    // Spacing contributes to the visible blend region around the member
+    // union. Clamp expansion to the container bounds to avoid huge or invalid
+    // invalidation rectangles when members extend outside the host.
+    NSRect expanded = NSInsetRect(memberBounds, -spacing, -spacing);
+    if (!PearsGlassRectIsFinite(expanded))
+        return memberBounds;
+    return NSIntersectionRect(expanded, container.bounds);
+}
+
 @implementation NSGlassEffectContainerView
 
 - (instancetype)initWithFrame:(NSRect)frame
@@ -186,8 +209,11 @@ static NSRect PearsGlassMemberBounds(NSView *container)
     // Invalidate only the region occupied by members. Surface rebuilding
     // remains TODO until the CoreUI/window-server effects surface exists.
     NSRect memberBounds = PearsGlassMemberBounds(self);
-    if (memberBounds.size.width > 0.0 && memberBounds.size.height > 0.0)
-        [self setNeedsDisplayInRect:memberBounds];
+    NSRect invalidationBounds =
+        PearsGlassMemberInvalidationBounds(self, memberBounds, _smoothness);
+    if (invalidationBounds.size.width > 0.0 &&
+        invalidationBounds.size.height > 0.0)
+        [self setNeedsDisplayInRect:invalidationBounds];
     // TODO: Rebuild Tahoe's shared effects view and member constraints when
     // CoreUI material and Auto Layout activation are available.
 }

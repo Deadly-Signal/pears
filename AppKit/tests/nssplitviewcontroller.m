@@ -89,7 +89,15 @@ int main(void)
         ![controller splitView:splitView
             shouldCollapseSubview:splitView.arrangedSubviews[0]
             forDoubleClickOnDividerAt:0] ||
+        [controller splitView:splitView
+            shouldCollapseSubview:splitView.arrangedSubviews[0]
+            forDoubleClickOnDividerAt:-1] ||
+        [controller splitView:splitView
+            shouldCollapseSubview:splitView.arrangedSubviews[0]
+            forDoubleClickOnDividerAt:1] ||
         ![controller splitView:splitView doubleClickedOnDividerAtIndex:0] ||
+        [controller splitView:splitView doubleClickedOnDividerAtIndex:-1] ||
+        [controller splitView:splitView doubleClickedOnDividerAtIndex:1] ||
         [controller splitView:splitView holdingPriorityForViewAtIndex:0] !=
             315.0f ||
         [controller splitView:splitView
@@ -97,6 +105,11 @@ int main(void)
         [controller splitView:splitView
             constrainMaxCoordinate:1000.0 ofSubviewAt:0] > 240.0)
         return 5;
+    NSView *unrelatedView = [[NSView alloc] init];
+    if ([controller splitView:splitView
+            shouldCollapseSubview:unrelatedView
+            forDoubleClickOnDividerAt:0])
+        return 20;
 
     remaining.canCollapse = NO;
     if ([controller splitView:splitView canCollapseSubview:

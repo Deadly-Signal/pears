@@ -108,12 +108,18 @@ int main(void)
     text.selectable = NO;
     text.selectedRange = NSMakeRange(2, 1);
     [text selectAll:nil];
-    if (!NSEqualRanges(text.selectedRange, NSMakeRange(2, 1)))
+    if (!NSEqualRanges(text.selectedRange, NSMakeRange(0, 0)))
         return 8;
     text.selectable = NO;
-    if (!NSEqualRanges(text.selectedRange, NSMakeRange(2, 1)))
+    if (!NSEqualRanges(text.selectedRange, NSMakeRange(0, 0)))
         return 26;
     text.selectable = YES;
+    text.selectedRange = NSMakeRange(NSUIntegerMax, NSUIntegerMax);
+    if (!NSEqualRanges(text.selectedRange, NSMakeRange(5, 0)))
+        return 32;
+    text.selectedRange = NSMakeRange(2, NSUIntegerMax);
+    if (!NSEqualRanges(text.selectedRange, NSMakeRange(2, 3)))
+        return 33;
     text.editable = NO;
     text.editable = NO;
     if (text.isEditable)

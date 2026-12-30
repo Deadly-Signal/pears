@@ -46,7 +46,16 @@ int main(void)
     if ([stepper hitTestForPoint:NSMakePoint(9, 6) inTrackingRect:trackingRect
                  inReferenceView:nil] != -1) return 12;
     if ([stepper hitTestForPoint:NSMakePoint(20, 6) inTrackingRect:trackingRect
-                  inReferenceView:nil] != 0) return 13;
+                   inReferenceView:nil] != 0) return 13;
+    if ([stepper hitTestForPoint:NSMakePoint(9, 12) inTrackingRect:trackingRect
+                  inReferenceView:nil] != 1) return 30;
+    if ([stepper hitTestForPoint:NSMakePoint(9, 0) inTrackingRect:trackingRect
+                  inReferenceView:nil] != 0) return 31;
+    if ([stepper hitTestForPoint:NSMakePoint(9, 6)
+                  inTrackingRect:NSMakeRect(0, 0, 18, -24)
+                  inReferenceView:nil] != 0) return 32;
+    if ([stepper hitTestForPoint:NSMakePoint(NAN, 6) inTrackingRect:trackingRect
+                  inReferenceView:nil] != 0) return 33;
     stepper.valueWraps = NO;
     stepper.doubleValue = 10.0;
     [stepper moveUp:nil];

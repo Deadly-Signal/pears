@@ -80,4 +80,6 @@ enum {
 - (void)copy:(id)sender;
 - (void)cut:(id)sender;
 - (void)paste:(id)sender;
+// Called when the system's icon appearance configuration changes.
+- (void)_iconAppearanceConfigurationDidChange:(id)change;
 @end

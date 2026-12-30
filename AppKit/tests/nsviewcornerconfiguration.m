@@ -75,6 +75,16 @@ int main(void)
     if (resolved.topLeft != 20.0 || resolved.topRight != 10.0 ||
         resolved.bottomLeft != 5.0 || resolved.bottomRight != 5.0)
         return 11;
+    // In a flipped container, the same numeric y offset is the top inset,
+    // not the bottom inset; this swaps which container radius is inherited.
+    concentric = [NSViewCornerConfiguration configurationWithRadius:
+        [_NSCornerRadius containerConcentricRadius]];
+    resolved = [concentric _resolvedCornerRadiiForSubviewRect:
+        NSMakeRect(10, 5, 80, 40) containerRect:NSMakeRect(0, 0, 100, 60)
+        containerCornerRadii:container isFlipped:YES];
+    if (resolved.topLeft != 25.0 || resolved.topRight != 15.0 ||
+        resolved.bottomLeft != 0.0 || resolved.bottomRight != 0.0)
+        return 12;
 
     NSViewCornerRadii *clamped =
         [[NSViewCornerRadii alloc] initWithTopLeft:-1.0 topRight:INFINITY

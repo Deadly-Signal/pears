@@ -2,6 +2,9 @@
 #import <AppKit/NSVisualEffectView.h>
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSGraphics.h>
+#import <AppKit/NSScreen.h>
+#import <Foundation/NSNumber.h>
+#import <objc/runtime.h>
 
 @interface NSVisualEffectView (PearsMaterialChangePrivate)
 - (void)didChangeValueForKey:(NSString *)key;
@@ -17,6 +20,12 @@
 - (NSImage *)_generateMaskImageWithCurrentFillColor;
 - (NSImage *)_effectiveMaskImage;
 - (NSColor *)_currentFillColor;
+@end
+
+static const void *PearsVisualEffectMaskScaleKey = &PearsVisualEffectMaskScaleKey;
+
+@interface NSWindow (PearsVisualEffectBackingScreenPrivate)
+@property (nonatomic, readonly) NSScreen *screen;
 @end
 
 @interface NSImage (PearsDrawingHandlerPrivate)
@@ -127,17 +136,42 @@
     }
 }
 
+- (void)viewDidMoveToWindow
+{
+    [super viewDidMoveToWindow];
+    [self _freeCachedMaskImages];
+    [self setNeedsDisplay:YES];
+}
+
+- (double)_currentMaskBackingScale
+{
+    double scale = self.window.screen.backingScaleFactor;
+    return scale > 0.0 ? scale : 1.0;
+}
+
+- (BOOL)_cachedFillMaskMatchesCurrentBackingScale
+{
+    if (_cachedFillMaskImage == nil)
+        return NO;
+    NSNumber *cachedScale = objc_getAssociatedObject(self, PearsVisualEffectMaskScaleKey);
+    return cachedScale != nil && cachedScale.doubleValue == [self _currentMaskBackingScale];
+}
+
 - (void)_freeCachedMaskImages
 {
     _cachedFillMaskImage = nil;
+    objc_setAssociatedObject(self, PearsVisualEffectMaskScaleKey, nil,
+        OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     // TODO: Invalidate any scale-specific CoreUI-backed raster representations
     // once this implementation can create and retain them.
 }
 
 - (NSImage *)_generateMaskImageWithCurrentFillColor
 {
-    if (_cachedFillMaskImage != nil)
+    if ([self _cachedFillMaskMatchesCurrentBackingScale])
         return _cachedFillMaskImage;
+    if (_cachedFillMaskImage != nil)
+        [self _freeCachedMaskImages];
 
     NSSize size = self.bounds.size;
     if (!(size.width > 0.0) || !(size.height > 0.0))
@@ -149,6 +183,8 @@
 
     _cachedFillMaskImage = [[NSImage alloc] initWithSize:size];
     _cachedFillMaskImage.backgroundColor = fillColor;
+    objc_setAssociatedObject(self, PearsVisualEffectMaskScaleKey,
+        @([self _currentMaskBackingScale]), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     return _cachedFillMaskImage;
 }
 

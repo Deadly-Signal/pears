@@ -16,6 +16,18 @@
 - (NSData *)TIFFRepresentation;
 @end
 
+@interface NSImageViewInvalidationProbe : NSImageView
+@property (nonatomic) unsigned int invalidationCount;
+@end
+
+@implementation NSImageViewInvalidationProbe
+- (void)setNeedsDisplay:(BOOL)needsDisplay
+{
+    if (needsDisplay)
+        self.invalidationCount++;
+}
+@end
+
 @implementation NSImageViewDrawProbe
 - (instancetype)init
 {
@@ -61,6 +73,15 @@
 
 int main(void)
 {
+    NSImageViewInvalidationProbe *invalidationProbe =
+        [[NSImageViewInvalidationProbe alloc] initWithFrame:NSZeroRect];
+    if (invalidationProbe == nil)
+        return 22;
+    invalidationProbe.invalidationCount = 0;
+    [invalidationProbe _iconAppearanceConfigurationDidChange:nil];
+    if (invalidationProbe.invalidationCount != 1)
+        return 23;
+
     NSImageView *view = [[NSImageView alloc] initWithFrame:NSMakeRect(0, 0, 80, 60)];
     if (view == nil)
         return 1;

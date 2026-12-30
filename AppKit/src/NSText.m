@@ -229,7 +229,9 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
 - (void)setSelectedRange:(NSRange)range
 {
     NSUInteger length = self.string.length;
-    if (range.location > length)
+    if (!self.isSelectable)
+        range = NSMakeRange(0, 0);
+    else if (range.location > length)
         range = NSMakeRange(length, 0);
     else if (range.length > length - range.location)
         range.length = length - range.location;

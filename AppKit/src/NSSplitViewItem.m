@@ -8,6 +8,13 @@
 
 static char PearsPreserveSiblingSizesKey;
 
+static double NSSplitViewItemNormalizeThickness(double value, double fallback)
+{
+    if (isnan(value) || value < 0.0)
+        return fallback;
+    return value;
+}
+
 @implementation NSSplitViewItem
 
 + (instancetype)splitViewItemWithViewController:(NSViewController *)controller
@@ -84,17 +91,25 @@ static char PearsPreserveSiblingSizesKey;
 - (double)minimumThickness { return _minimumThickness; }
 - (void)setMinimumThickness:(double)value
 {
-    _minimumThickness = value;
+    _minimumThickness = NSSplitViewItemNormalizeThickness(value, 0.0);
+    if (_maximumThickness < _minimumThickness)
+        _maximumThickness = _minimumThickness;
 }
 - (double)maximumThickness { return _maximumThickness; }
 - (void)setMaximumThickness:(double)value
 {
-    _maximumThickness = value;
+    _maximumThickness = NSSplitViewItemNormalizeThickness(value, DBL_MAX);
+    if (_maximumThickness < _minimumThickness)
+        _minimumThickness = _maximumThickness;
 }
 - (double)automaticMaximumThickness { return _automaticMaximumThickness; }
 - (void)setAutomaticMaximumThickness:(double)value
 {
-    _automaticMaximumThickness = value;
+    _automaticMaximumThickness = NSSplitViewItemNormalizeThickness(value, DBL_MAX);
+    if (_automaticMaximumThickness < _minimumThickness)
+        _automaticMaximumThickness = _minimumThickness;
+    if (_automaticMaximumThickness > _maximumThickness)
+        _automaticMaximumThickness = _maximumThickness;
 }
 - (double)preferredThicknessFraction { return _preferredThicknessFraction; }
 - (void)setPreferredThicknessFraction:(double)value

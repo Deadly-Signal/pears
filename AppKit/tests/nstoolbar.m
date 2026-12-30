@@ -41,6 +41,25 @@
 }
 @end
 
+@interface ToolbarValidationFixtureTarget : NSObject
+@property (nonatomic, weak) NSToolbar *toolbar;
+@property (nonatomic) NSUInteger validationCalls;
+@property (nonatomic) BOOL removesItemDuringValidation;
+@end
+
+@implementation ToolbarValidationFixtureTarget
+- (BOOL)validateToolbarItem:(NSToolbarItem *)item
+{
+    self.validationCalls++;
+    if (self.removesItemDuringValidation) {
+        self.removesItemDuringValidation = NO;
+        [self.toolbar validateVisibleItems];
+        [self.toolbar removeItemWithItemIdentifier:item.itemIdentifier];
+    }
+    return NO;
+}
+@end
+
 int main(void)
 {
     NSToolbar *owner = [[NSToolbar alloc] initWithIdentifier:@"owner"];
@@ -75,5 +94,22 @@ int main(void)
     [toolbar insertItemWithItemIdentifier:@"outer-2" atIndex:1];
     if (toolbar.items.count != 1)
         return 5;
+
+    NSToolbar *validationToolbar =
+        [[NSToolbar alloc] initWithIdentifier:@"validation"];
+    ToolbarValidationFixtureTarget *validationTarget =
+        [[ToolbarValidationFixtureTarget alloc] init];
+    validationTarget.toolbar = validationToolbar;
+    validationTarget.removesItemDuringValidation = YES;
+    [validationToolbar insertItemWithItemIdentifier:@"validate-me" atIndex:0];
+    NSToolbarItem *validationItem = validationToolbar.items.firstObject;
+    validationItem.target = validationTarget;
+    [validationToolbar validateVisibleItems];
+    if (validationTarget.validationCalls != 1 ||
+        validationToolbar.items.count != 0 || validationItem.toolbar != nil)
+        return 6;
+    [validationToolbar validateVisibleItems];
+    if (validationTarget.validationCalls != 1)
+        return 7;
     return 0;
 }

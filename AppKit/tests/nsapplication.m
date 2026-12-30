@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: MIT
 // Exercise synchronous and deferred application termination decisions.
 #import <AppKit/NSApplication.h>
+#import <Foundation/NSNotification.h>
 
 @interface TerminationDelegateProbe : NSObject
 @property (nonatomic) NSInteger response;
 @property (nonatomic) NSInteger requestCount;
 @property (nonatomic) NSInteger hideCount;
 @property (nonatomic) NSInteger unhideCount;
+@property (nonatomic) NSInteger terminateCount;
 - (NSInteger)applicationShouldTerminate:(NSApplication *)application;
 - (void)applicationDidHide:(NSApplication *)application;
 - (void)applicationDidUnhide:(NSApplication *)application;
+- (void)applicationWillTerminate:(NSApplication *)application;
 @end
 
 @implementation TerminationDelegateProbe
@@ -28,6 +31,11 @@
 {
     self.unhideCount++;
     [application unhide:nil];
+}
+- (void)applicationWillTerminate:(NSApplication *)application
+{
+    (void)application;
+    self.terminateCount++;
 }
 @end
 
@@ -58,15 +66,18 @@ int main(void)
         return 3;
     [application replyToApplicationShouldTerminate:NO];
     [application replyToApplicationShouldTerminate:YES];
-    if (application.isRunning)
+    if (application.isRunning || delegate.terminateCount != 1)
         return 4;
 
     [application activate];
-    [application hide:nil];
-    if (!application.isHidden || application.isActive || delegate.hideCount != 1)
+    if (application.occlusionState != 0)
         return 5;
+    [application hide:nil];
+    if (!application.isHidden || application.isActive || delegate.hideCount != 1 ||
+        application.occlusionState != 0)
+        return 6;
     [application unhide:nil];
     if (application.isHidden || delegate.unhideCount != 1)
-        return 6;
+        return 7;
     return 0;
 }

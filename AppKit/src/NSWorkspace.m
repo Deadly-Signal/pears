@@ -20,6 +20,8 @@ typedef void (^PearsLSOpenURLCompletionBlock)(CFTypeRef application,
 typedef void (*PearsLSOpenURLWithCompletionHandlerFn)(CFURLRef url,
     CFDictionaryRef options, PearsLSOpenURLCompletionBlock handler);
 typedef NSURL *(*PearsGetURLToFinderReplacementFn)(void);
+typedef void (*PearsFNNotifyByPathFn)(CFStringRef path, Boolean flag,
+    CFStringRef notificationName);
 
 static NSWorkspace *NSSharedWorkspace;
 static char NSWorkspaceRunningApplicationsKey;
@@ -439,8 +441,15 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
 
 - (void)noteFileSystemChanged:(NSString *)path
 {
-    (void)path;
-    // TODO: Forward path invalidation to the file notification service.
+    if (![path isKindOfClass:[NSString class]] || path.length == 0)
+        return;
+    PearsFNNotifyByPathFn notifyByPath =
+        (PearsFNNotifyByPathFn)dlsym(RTLD_DEFAULT, "FNNotifyByPath");
+    if (notifyByPath == NULL)
+        return;
+    // Tahoe forwards a nonempty path to the file notification service with
+    // the shared invalidation flag and no named notification.
+    notifyByPath((__bridge CFStringRef)path, true, NULL);
 }
 
 - (void)noteUserDefaultsChanged

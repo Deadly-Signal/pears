@@ -23,6 +23,8 @@ static char PearsViewAutoresizingMaskKey;
 static char PearsViewTrackingRectsKey;
 static char PearsViewToolTipKey;
 static char PearsViewIntrinsicSizeInvalidKey;
+static char PearsViewConstraintsDirtyKey;
+static char PearsViewConstraintsUpdatingKey;
 static char PearsViewCornerConfigurationKey;
 static char PearsViewEffectiveCornerRadiiKey;
 static long long PearsNextTrackingRectTag;
@@ -774,9 +776,9 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     // Tahoe instance layout remains unchanged.
     objc_setAssociatedObject(self, &PearsViewIntrinsicSizeInvalidKey, @YES,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsUpdateConstraints:YES];
     [self setNeedsLayout:YES];
     [self.superview _intrinsicContentSizeInvalidatedForChildView:self];
-    // TODO: Invalidate constraint-engine measurements and notify window layout.
 }
 
 - (void)_intrinsicContentSizeInvalidatedForChildView:(NSView *)view
@@ -785,8 +787,68 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
         return;
     objc_setAssociatedObject(self, &PearsViewIntrinsicSizeInvalidKey, @YES,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsUpdateConstraints:YES];
     [self setNeedsLayout:YES];
     [self.superview _intrinsicContentSizeInvalidatedForChildView:self];
+}
+
+- (BOOL)needsUpdateConstraints
+{
+    return objc_getAssociatedObject(self, &PearsViewConstraintsDirtyKey) != nil;
+}
+
+- (void)setNeedsUpdateConstraints:(BOOL)needsUpdateConstraints
+{
+    if (!needsUpdateConstraints) {
+        objc_setAssociatedObject(self, &PearsViewConstraintsDirtyKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        return;
+    }
+    if (self.needsUpdateConstraints)
+        return;
+    objc_setAssociatedObject(self, &PearsViewConstraintsDirtyKey, @YES,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    for (NSView *ancestor = self.superview; ancestor != nil;
+         ancestor = ancestor.superview) {
+        objc_setAssociatedObject(ancestor, &PearsViewConstraintsDirtyKey, @YES,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+}
+
+- (void)updateConstraints
+{
+    // Subclasses install or revise their own constraints in this hook.
+}
+
+- (void)updateConstraintsForSubtreeIfNeeded
+{
+    if (!self.needsUpdateConstraints ||
+        objc_getAssociatedObject(self, &PearsViewConstraintsUpdatingKey) != nil)
+        return;
+
+    objc_setAssociatedObject(self, &PearsViewConstraintsUpdatingKey, @YES,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    @try {
+        for (NSView *child in [self.subviews copy])
+            [child updateConstraintsForSubtreeIfNeeded];
+        if (self.needsUpdateConstraints) {
+            [self updateConstraints];
+            [self setNeedsUpdateConstraints:NO];
+        }
+    } @finally {
+        objc_setAssociatedObject(self, &PearsViewConstraintsUpdatingKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+}
+
+- (NSSize)fittingSize
+{
+    NSSize size = [self intrinsicContentSize];
+    if (!isfinite(size.width) || size.width < 0.0)
+        size.width = 0.0;
+    if (!isfinite(size.height) || size.height < 0.0)
+        size.height = 0.0;
+    return size;
 }
 
 // Keep hierarchy notifications overridable while making the base class safe

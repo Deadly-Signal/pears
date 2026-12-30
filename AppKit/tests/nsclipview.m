@@ -165,6 +165,13 @@ int main(void)
     if (ownershipClip.documentRect.size.width != 190 ||
         ownershipClip.contentSize.width != 190)
         return 12;
+    [ownershipClip scrollToPoint:NSMakePoint(40, 35)];
+    [replacement setFrame:NSMakeRect(12, 18, 190, 140)];
+    if (ownershipClip.bounds.origin.x != 52 ||
+        ownershipClip.bounds.origin.y != 53 ||
+        ownershipClip.documentRect.origin.x != 12 ||
+        ownershipClip.documentRect.origin.y != 18)
+        return 24;
     [replacement setBounds:NSMakeRect(15, 25, 205, 155)];
     if (ownershipClip.contentSize.width != 205 ||
         ownershipClip.contentSize.height != 155 ||

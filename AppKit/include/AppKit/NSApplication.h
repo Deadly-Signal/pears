@@ -28,6 +28,11 @@ typedef NS_ENUM(NSInteger, NSApplicationActivationPolicy) {
     NSApplicationActivationPolicyProhibited = 2
 };
 typedef unsigned long long NSApplicationPresentationOptions;
+extern NSString *const NSApplicationWillTerminateNotification;
+extern NSString *const NSApplicationDidTerminateNotification;
+typedef NS_OPTIONS(NSUInteger, NSApplicationOcclusionState) {
+    NSApplicationOcclusionStateVisible = 1UL << 0
+};
 enum {
     NSApplicationPresentationDefault = 0,
     NSApplicationPresentationAutoHideDock = 1ULL << 0,
@@ -132,6 +137,7 @@ extern NSApplication *NSApp;
 @property (nonatomic, readonly, copy) NSArray *orderedWindows;
 @property (nonatomic, readonly, getter=isActive) BOOL active;
 @property (nonatomic, readonly, getter=isHidden) BOOL hidden;
+@property (nonatomic, readonly) NSApplicationOcclusionState occlusionState;
 - (void)terminate:(id)sender;
 - (void)replyToApplicationShouldTerminate:(BOOL)shouldTerminate;
 - (NSApplicationActivationPolicy)activationPolicy;

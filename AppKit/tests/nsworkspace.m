@@ -136,6 +136,9 @@ int main(void)
             recordNotification(notification);
         }];
     [first noteFileSystemChanged];
+    [first noteFileSystemChanged:nil];
+    [first noteFileSystemChanged:@""];
+    [first noteFileSystemChanged:(NSString *)(id)@42];
     [first noteFileSystemChanged:@"/fixture/item"];
     if (notificationCount != 0) {
         [first.notificationCenter removeObserver:observer];

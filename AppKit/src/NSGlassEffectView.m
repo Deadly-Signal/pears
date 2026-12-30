@@ -14,6 +14,7 @@
 
 static char PearsGlassGroupMembersKey;
 static char PearsGlassLastResolvedRadiusKey;
+static char PearsGlassSubtreeBlendingStyleKey;
 
 static NSHashTable *PearsGlassMembersForGroup(
     NSGlassEffectContainerView *container, NSString *identifier, BOOL create)
@@ -274,14 +275,17 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
 
 - (unsigned long long)_vibrantBlendingStyleForSubtree
 {
-    // Tahoe reads the blending style from the vibrancy system; the local
-    // surface reports the style resolved from the enclosing container.
-    return 0;
+    NSNumber *style = objc_getAssociatedObject(
+        self, &PearsGlassSubtreeBlendingStyleKey);
+    return style != nil ? style.unsignedLongLongValue : 0;
 }
 - (void)_setVibrantBlendingStyleForSubtree:(unsigned long long)subtree
 {
-    // TODO: Propagate the subtree blending style to the effects layer.
-    (void)subtree;
+    if ([self _vibrantBlendingStyleForSubtree] == subtree)
+        return;
+    objc_setAssociatedObject(self, &PearsGlassSubtreeBlendingStyleKey,
+                             @(subtree), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
     [self _updateEnclosingGlassEffectContainer];
 }
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSRulerView.h>
+#import <AppKit/NSRulerMarker.h>
 #import <AppKit/NSScrollView.h>
 #import <AppKit/NSGraphicsContext.h>
 #import <Foundation/NSMutableArray.h>
@@ -275,7 +276,10 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
 
 - (void)addMarker:(id)marker
 {
-    if (marker == nil)
+    // NSRulerMarker positions are ruler-space coordinates. Reject foreign
+    // objects and non-finite positions before they can poison marker layout.
+    if (![marker isKindOfClass:[NSRulerMarker class]] ||
+        !isfinite([(NSRulerMarker *)marker markerLocation]))
         return;
     if (_markers == nil)
         _markers = [[NSMutableArray alloc] init];

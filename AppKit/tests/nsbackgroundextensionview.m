@@ -67,6 +67,12 @@ int main(void)
     assert(background.observationToken == token);
     // A delivered observation invalidates the extension view for refresh.
     [background observeValueForKeyPath:@"frame"
+                              ofObject:token
+                                change:nil
+                               context:NULL];
+    // Events attributed to a different source must not be accepted as the
+    // currently installed token's observation.
+    [background observeValueForKeyPath:@"frame"
                               ofObject:background
                                 change:nil
                                context:NULL];

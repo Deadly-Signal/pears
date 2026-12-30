@@ -1102,22 +1102,40 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
 }
 - (void)validateVisibleItems
 {
+    // Tahoe tracks validation in the toolbar flags. Besides preventing nested
+    // validation, this keeps target callouts from recursively validating the
+    // same items while they mutate toolbar state.
+    if (_tbFlags.inAutovalidation)
+        return;
+    _tbFlags.inAutovalidation = 1;
     SEL validateToolbarItem = @selector(validateToolbarItem:);
     SEL validateUserInterfaceItem = @selector(validateUserInterfaceItem:);
-    for (NSToolbarItem *item in self.visibleItems) {
-        if (!item.autovalidates)
-            continue;
-        if (item.target == nil)
-            continue;
-        id target = item.target;
-        SEL selector = [target respondsToSelector:validateToolbarItem] ?
-            validateToolbarItem : validateUserInterfaceItem;
-        if (![target respondsToSelector:selector])
-            continue;
-        id<PearsToolbarValidation> validator = target;
-        item.enabled = selector == validateToolbarItem ?
-            [validator validateToolbarItem:item] :
-            [validator validateUserInterfaceItem:item];
+    @try {
+        // Validation callbacks are client code and may remove or hide items.
+        // Iterate a stable list, then verify ownership and visibility again
+        // before invoking the callback.
+        NSArray *itemsToValidate = [self.visibleItems copy];
+        for (NSToolbarItem *item in itemsToValidate) {
+            if (!item.autovalidates || item.toolbar != self ||
+                ![self.visibleItems containsObject:item])
+                continue;
+            id target = item.target;
+            if (target == nil)
+                continue;
+            SEL selector = [target respondsToSelector:validateToolbarItem] ?
+                validateToolbarItem : validateUserInterfaceItem;
+            if (![target respondsToSelector:selector])
+                continue;
+            id<PearsToolbarValidation> validator = target;
+            BOOL enabled = selector == validateToolbarItem ?
+                [validator validateToolbarItem:item] :
+                [validator validateUserInterfaceItem:item];
+            // The callback may have detached or hidden its item.
+            if (item.toolbar == self && item.isVisible)
+                item.enabled = enabled;
+        }
+    } @finally {
+        _tbFlags.inAutovalidation = 0;
     }
 }
 - (void)removeItemAtIndex:(long long)index

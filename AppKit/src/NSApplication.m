@@ -8,12 +8,17 @@
 #import <Foundation/NSValue.h>
 #import <Foundation/NSLock.h>
 #import <Foundation/NSRunLoop.h>
+#import <Foundation/NSNotification.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 #include <stdlib.h>
 #include "window/window_events.h"
 
 NSApplication *NSApp;
+NSString *const NSApplicationWillTerminateNotification =
+    @"NSApplicationWillTerminateNotification";
+NSString *const NSApplicationDidTerminateNotification =
+    @"NSApplicationDidTerminateNotification";
 
 @interface NSEvent (PearsWindowAssociation)
 - (void)pearsSetWindow:(NSWindow *)window;
@@ -314,6 +319,16 @@ static NSInteger PearsModalSessionResponse(NSApplication *application,
 }
 - (BOOL)isActive { @synchronized (self) { return _appFlags._active; } }
 - (BOOL)isHidden { @synchronized (self) { return _appFlags._hidden; } }
+- (NSApplicationOcclusionState)occlusionState
+{
+    if (self.isHidden)
+        return 0;
+    for (NSWindow *window in self.orderedWindows) {
+        if (window.isVisible)
+            return NSApplicationOcclusionStateVisible;
+    }
+    return 0;
+}
 - (void)activate
 {
     if (self.activationPolicy == NSApplicationActivationPolicyProhibited)
@@ -561,6 +576,7 @@ static NSInteger PearsModalSessionResponse(NSApplication *application,
 }
 - (void)replyToApplicationShouldTerminate:(BOOL)shouldTerminate
 {
+    id delegate = nil;
     @synchronized (self) {
         NSNumber *pending = objc_getAssociatedObject(
             self, &PearsApplicationTerminationPendingKey);
@@ -570,10 +586,20 @@ static NSInteger PearsModalSessionResponse(NSApplication *application,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         _appFlags._waitingForTerminationReply = NO;
         _appFlags._inTerminate = NO;
-        if (shouldTerminate)
+        if (shouldTerminate) {
+            _appFlags._inTerminatePastPointOfNoReturn = YES;
+            delegate = _delegate;
             _running = NO;
+        }
     }
     if (shouldTerminate) {
+        SEL callback = @selector(applicationWillTerminate:);
+        if ([delegate respondsToSelector:callback])
+            ((void (*)(id, SEL, id))objc_msgSend)(delegate, callback, self);
+        [[NSNotificationCenter defaultCenter]
+            postNotificationName:NSApplicationWillTerminateNotification object:self];
+        [[NSNotificationCenter defaultCenter]
+            postNotificationName:NSApplicationDidTerminateNotification object:self];
         NSCondition *condition = PearsApplicationEventCondition(self, NO);
         if (condition != nil) {
             [condition lock];

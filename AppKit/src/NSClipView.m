@@ -137,11 +137,20 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
     if (!_docView)
         return;
     NSRect currentFrame = _docView.frame;
+    NSRect previousFrame = _oldDocFrame;
+    NSPoint preservedOrigin = self.bounds.origin;
+    // Keep the same document-space viewport point when the document is moved.
+    // Size changes are handled by the existing bounds constraint below.
+    if (isfinite(previousFrame.origin.x) && isfinite(previousFrame.origin.y) &&
+        isfinite(currentFrame.origin.x) && isfinite(currentFrame.origin.y)) {
+        preservedOrigin.x += currentFrame.origin.x - previousFrame.origin.x;
+        preservedOrigin.y += currentFrame.origin.y - previousFrame.origin.y;
+    }
     _docRect = currentFrame;
     _oldDocFrame = currentFrame;
     if (_cvFlags.automaticallyCalculateContentSize)
         _contentSize = _docView.bounds.size;
-    [self setBoundsOrigin:self.bounds.origin];
+    [self setBoundsOrigin:preservedOrigin];
     [self setNeedsDisplay:YES];
 }
 

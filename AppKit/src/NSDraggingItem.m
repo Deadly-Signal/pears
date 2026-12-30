@@ -73,12 +73,15 @@ static char NSDraggingItemPasteboardKey;
 }
 - (void)setDraggingFrame:(NSRect)frame
 {
-    // Tahoe clamps negative extents to zero. NaN compares unequal to zero and
-    // is preserved by that rule, so retain it rather than silently inventing
-    // geometry not implied by the reference behavior.
+    // Tahoe clamps invalid negative extents. Its default path also normalizes
+    // NaN via the platform max operation; keep finite origins independent.
     if (frame.size.width < 0.0)
         frame.size.width = 0.0;
     if (frame.size.height < 0.0)
+        frame.size.height = 0.0;
+    if (isnan(frame.size.width))
+        frame.size.width = 0.0;
+    if (isnan(frame.size.height))
         frame.size.height = 0.0;
     @synchronized (self) {
         _frame = frame;

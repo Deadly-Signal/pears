@@ -5,6 +5,12 @@
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSAttributedString.h>
 #import <Foundation/NSFormatter.h>
+#import <AppKit/NSEvent.h>
+#import <AppKit/NSGraphics.h>
+
+@protocol PearsNSCellPointConversion
+- (NSPoint)convertPoint:(NSPoint)point fromView:(id)view;
+@end
 
 @implementation NSCell
 
@@ -182,6 +188,70 @@
 - (void)setBezeled:(BOOL)value { _cFlags.bezeled = value != NO; }
 - (BOOL)isBordered { return _cFlags.bordered; }
 - (void)setBordered:(BOOL)value { _cFlags.bordered = value != NO; }
+- (long long)type { return _cFlags.type; }
+- (long long)cellType { return _cFlags.type; }
+- (void)setCellType:(long long)type
+{
+    if (type < 0) type = 0;
+    if (type > 3) type = 3;
+    _cFlags.type = (unsigned int)type;
+}
+- (void)setImagePosition:(long long)position
+{
+    // NSImageOnly (1) uses the vertically centered image-cell hit region.
+    _cFlags.type = position == 1 ? 2U : 0U;
+}
+
+- (NSUInteger)hitTestForEvent:(NSEvent *)event
+                       inRect:(NSRect)rect
+                       ofView:(id)view
+{
+    if (event == nil) {
+        return 0;
+    }
+
+    NSPoint point = event.locationInWindow;
+    if (view != nil &&
+        [(id)view respondsToSelector:@selector(convertPoint:fromView:)]) {
+        point = [(id<PearsNSCellPointConversion>)view convertPoint:point
+                                                          fromView:nil];
+    }
+    if (!NSMouseInRect(point, rect, NO)) {
+        return 0;
+    }
+
+    // Tahoe's type-0 path returns the content bit (1) and adds tracking bit
+    // 4 when tracking is enabled. Its type-1 path evaluates the inset content
+    // area; type-2 delegates to image-cell behavior; type-3 returns both bits.
+    switch (_cFlags.type) {
+        case 0:
+            return (_cFlags.actOnMouseDown ? 1U : 5U);
+        case 1: {
+            if (rect.size.width <= 0.0 || rect.size.height <= 0.0) return 0;
+            CGFloat inset = (_cFlags.bezeled || _cFlags.bordered) ? 1.0 : 0.0;
+            NSRect contentRect = NSInsetRect(rect, inset, inset);
+            return NSMouseInRect(point, contentRect, NO) ? 1U : 0U;
+        }
+        case 2: {
+            NSRect imageRect = rect;
+            if (_image != nil) {
+                NSSize imageSize = _image.size;
+                imageRect.size = imageSize;
+                imageRect.origin.x +=
+                    (rect.size.width - imageSize.width) / 2.0;
+                if (_cFlags.vCentered) {
+                    imageRect.origin.y +=
+                        (rect.size.height - imageSize.height) / 2.0;
+                }
+            }
+            return NSMouseInRect(point, imageRect, NO) ? 1U : 0U;
+        }
+        case 3:
+            return 5U;
+        default:
+            return 0;
+    }
+}
 
 - (NSImage *)image { return _image; }
 - (void)setImage:(NSImage *)image

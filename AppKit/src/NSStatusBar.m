@@ -191,6 +191,28 @@ static char PearsSystemStatusBarIdentityKey;
     [self pearsLayoutItems];
 }
 
+- (void)_statusItemIsDeallocing:(NSStatusItem *)item
+{
+    if (item == nil)
+        return;
+
+    NSMutableArray *items = (NSMutableArray *)_items;
+    NSUInteger count = items.count;
+    for (NSUInteger index = 0; index < count; index++) {
+        if (items[index] != item)
+            continue;
+
+        // A deallocating item cannot be kept alive merely to complete normal
+        // unbinding. Remove its owning slot first, then detach the button.
+        [items removeObjectAtIndex:index];
+        NSStatusBarButton *button = item.button;
+        [button removeFromSuperview];
+        [item pearsBindStatusBar:nil window:nil button:nil];
+        [self pearsLayoutItems];
+        return;
+    }
+}
+
 - (NSStatusItem *)statusItemWithLength:(double)length
 {
     if (!isfinite(length) || length < -2.0)

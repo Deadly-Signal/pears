@@ -4,9 +4,11 @@
 #import <Foundation/NSObject.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSCoder.h>
+#import <Foundation/NSGeometry.h>
 
 @class NSControl, NSImage, NSFont, NSMutableDictionary, NSFormatter;
 @class NSMenu, NSAttributedString, NSTouch, NSTimer;
+@class NSEvent;
 
 @interface NSCell : NSObject <NSCoding> {
 @private
@@ -128,6 +130,13 @@
 - (void)setBezeled:(BOOL)bezeled;
 - (BOOL)isBordered;
 - (void)setBordered:(BOOL)bordered;
+- (void)setCellType:(long long)type;
+- (long long)type;
+- (long long)cellType;
+- (void)setImagePosition:(long long)position;
+- (NSUInteger)hitTestForEvent:(NSEvent *)event
+                       inRect:(NSRect)rect
+                       ofView:(id)view;
 @property (nonatomic, retain) NSImage *image;
 @property (nonatomic, retain) id representedObject;
 - (instancetype)initWithCoder:(NSCoder *)coder;

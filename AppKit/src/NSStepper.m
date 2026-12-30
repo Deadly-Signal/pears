@@ -33,6 +33,13 @@ static NSStepperState *PearsStepperState(NSStepper *stepper)
     return state;
 }
 
+static NSRect PearsStepperUpperPartRect(NSRect rect)
+{
+    CGFloat upperHeight = rect.size.height / 2.0;
+    return NSMakeRect(rect.origin.x, rect.origin.y + rect.size.height - upperHeight,
+                      rect.size.width, upperHeight);
+}
+
 @implementation NSStepper
 
 - (instancetype)initWithFrame:(NSRect)frame
@@ -171,8 +178,13 @@ static NSStepperState *PearsStepperState(NSStepper *stepper)
              inReferenceView:(NSView *)view
 {
     NSPoint localPoint = view == nil ? point : [self convertPoint:point fromView:view];
-    if (!NSPointInRect(localPoint, rect)) return 0;
-    return localPoint.y >= NSMidY(rect) ? 1 : -1;
+    if (!isfinite(localPoint.x) || !isfinite(localPoint.y) ||
+        !isfinite(rect.origin.x) || !isfinite(rect.origin.y) ||
+        !isfinite(rect.size.width) || !isfinite(rect.size.height) ||
+        rect.size.width <= 0.0 || rect.size.height <= 0.0 ||
+        !NSPointInRect(localPoint, rect))
+        return 0;
+    return NSPointInRect(localPoint, PearsStepperUpperPartRect(rect)) ? 1 : -1;
 }
 - (NSString *)accessibilityLabel { return @"Stepper"; }
 - (id)accessibilityValue { return self.objectValue ?: @([self minValue]); }

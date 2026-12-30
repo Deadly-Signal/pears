@@ -188,12 +188,22 @@ enum {
     if ([delegate respondsToSelector:shouldDetachSelector] &&
         ![delegate popoverShouldDetach:self])
         return;
+    // Delegate callbacks may synchronously close or otherwise end the shown
+    // lifecycle. Do not continue the detach handshake from stale state.
+    if (!self.isShown || self.isDetached ||
+        (_flags & NSPopoverClosingFlag) != 0)
+        return;
 
     // Tahoe delegates the actual window conversion to the delegate-provided
     // detachableWindowForPopover: object; without one, detachment is refused.
     SEL detachableWindowSelector = @selector(detachableWindowForPopover:);
     if (![delegate respondsToSelector:detachableWindowSelector] ||
         [delegate detachableWindowForPopover:self] == nil)
+        return;
+    // The window-provider callback is reentrant too; it can close the popover
+    // while returning a non-nil window.
+    if (!self.isShown || self.isDetached ||
+        (_flags & NSPopoverClosingFlag) != 0)
         return;
 
     _flags |= NSPopoverDetachedFlag;

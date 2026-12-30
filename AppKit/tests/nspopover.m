@@ -23,6 +23,8 @@
 @property (nonatomic, strong) NSWindow *detachedWindow;
 @property (nonatomic) BOOL reenterOnWillShow;
 @property (nonatomic) BOOL closeOnWillShow;
+@property (nonatomic) BOOL closeOnShouldDetach;
+@property (nonatomic) BOOL closeOnDetachableWindow;
 @property (nonatomic, strong) NSView *reentryAnchor;
 @end
 
@@ -64,8 +66,11 @@
 }
 - (BOOL)popoverShouldDetach:(NSPopover *)popover
 {
-    (void)popover;
     self.shouldDetachCount++;
+    if (self.closeOnShouldDetach) {
+        self.closeOnShouldDetach = NO;
+        [popover close];
+    }
     return self.permitsDetach;
 }
 - (void)popoverDidDetach:(NSPopover *)popover
@@ -75,7 +80,10 @@
 }
 - (NSWindow *)detachableWindowForPopover:(NSPopover *)popover
 {
-    (void)popover;
+    if (self.closeOnDetachableWindow) {
+        self.closeOnDetachableWindow = NO;
+        [popover close];
+    }
     return self.detachedWindow;
 }
 @end
@@ -204,14 +212,30 @@ int main(void)
     [popover detach];
     if (delegate.shouldDetachCount != 2 || delegate.didDetachCount != 1)
         return 1;
+    [popover close];
+    [popover showRelativeToRect:rect ofView:anchor preferredEdge:2];
+    delegate.closeOnShouldDetach = YES;
+    [popover detach];
+    if (popover.isShown || popover.isDetached ||
+        delegate.shouldDetachCount != 3 || delegate.didDetachCount != 1)
+        return 1;
+    [popover showRelativeToRect:rect ofView:anchor preferredEdge:2];
+    delegate.closeOnDetachableWindow = YES;
+    [popover detach];
+    if (popover.isShown || popover.isDetached ||
+        delegate.shouldDetachCount != 4 || delegate.didDetachCount != 1)
+        return 1;
+    [popover showRelativeToRect:rect ofView:anchor preferredEdge:2];
+    if (delegate.willShowCount != 6 || delegate.didShowCount != 6)
+        return 1;
     [popover showRelativeToRect:rect ofView:anchor preferredEdge:2];
     if (popover.isDetached || !popover.isShown ||
-        delegate.willShowCount != 4 || delegate.didShowCount != 4)
+        delegate.willShowCount != 6 || delegate.didShowCount != 6)
         return 1;
     [popover close];
     [popover close];
-    if (popover.isShown || delegate.shouldCloseCount != 3 ||
-        delegate.willCloseCount != 2 || delegate.didCloseCount != 2)
+    if (popover.isShown || delegate.shouldCloseCount != 6 ||
+        delegate.willCloseCount != 5 || delegate.didCloseCount != 5)
         return 1;
     if ([popover _registeredTransientBehavior] !=
             NSPopoverBehaviorApplicationDefined ||

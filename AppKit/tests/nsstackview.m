@@ -256,6 +256,21 @@ int main(void)
     if (!nearly_equal(small.frame.size.width, equalWidth))
         return 9;
 
+    // Fill compression must honor the available size even when one member
+    // would hit zero under an equal absolute reduction.
+    NSStackView *compressed = [[NSStackView alloc]
+        initWithFrame:NSMakeRect(0.0, 0.0, 45.0, 20.0)];
+    NSView *wide = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 90, 10)];
+    NSView *narrow = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 10, 10)];
+    compressed.distribution = NSStackViewDistributionFill;
+    compressed.spacing = 5.0;
+    [compressed addArrangedSubview:wide];
+    [compressed addArrangedSubview:narrow];
+    if (!nearly_equal(wide.frame.size.width, 36.0) ||
+        !nearly_equal(narrow.frame.size.width, 4.0) ||
+        !nearly_equal(NSMaxX(narrow.frame), 45.0))
+        return 43;
+
     [stack removeArrangedSubview:second];
     if (stack.arrangedSubviews.count != 2 || second.superview != stack)
         return 10;
