@@ -63,6 +63,9 @@ int main(void)
         [outline parentForItem:@"root"] != nil ||
         [outline parentForItem:nil] != nil ||
         [outline levelForRow:1] != 1 ||
+        [outline childIndexForItem:@"leaf"] != 0 ||
+        [outline childIndexForItem:@"root"] != -1 ||
+        [outline childIndexForItem:nil] != -1 ||
         [outline numberOfChildrenOfItem:nil] != 2 ||
         ![[outline child:0 ofItem:nil] isEqual:@"root"] ||
         [outline numberOfChildrenOfItem:@"root"] != 1 ||

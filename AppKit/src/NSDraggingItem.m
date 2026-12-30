@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSDraggingItem.h>
+#include <math.h>
 
 @implementation NSDraggingItem
 
@@ -34,8 +35,27 @@
 - (id)item { return _item; }
 - (id)localObject { return _localObject; }
 - (void)setLocalObject:(id)object { _localObject = object; }
-- (NSRect)draggingFrame { return _frame; }
-- (void)setDraggingFrame:(NSRect)frame { _frame = frame; }
+- (NSRect)draggingFrame
+{
+    NSRect frame;
+    @synchronized (self) {
+        frame = _frame;
+    }
+    return frame;
+}
+- (void)setDraggingFrame:(NSRect)frame
+{
+    // Tahoe clamps negative extents to zero. NaN compares unequal to zero and
+    // is preserved by that rule, so retain it rather than silently inventing
+    // geometry not implied by the reference behavior.
+    if (frame.size.width < 0.0)
+        frame.size.width = 0.0;
+    if (frame.size.height < 0.0)
+        frame.size.height = 0.0;
+    @synchronized (self) {
+        _frame = frame;
+    }
+}
 - (NSArray<NSDraggingImageComponent *> *)imageComponents
 {
     if (_components == nil && _componentsProvider != nil) {
@@ -64,6 +84,7 @@
 - (void)setDraggingFrame:(NSRect)frame contents:(id)contents
 {
     [self setDraggingFrame:frame];
+    frame = self.draggingFrame;
     if (contents == nil) {
         _components = nil;
         return;

@@ -108,11 +108,18 @@
                 [_reuseQueue removeObjectForKey:identifier];
         }
     }
+    if (controller != nil && controller.view == nil)
+        controller = nil;
     if (identifier != nil && [(id)_delegate respondsToSelector:
         @selector(pageController:viewControllerForIdentifier:)] &&
-        controller == nil)
-        controller = [_delegate pageController:self
+        controller == nil) {
+        NSViewController *candidate = [_delegate pageController:self
             viewControllerForIdentifier:identifier];
+        // Tahoe only accepts a delegate-produced controller when it has a
+        // usable view; a nil candidate falls through to a plain controller.
+        if (candidate.view != nil)
+            controller = candidate;
+    }
     if (controller == nil)
         controller = [[NSViewController alloc] init];
     if ([(id)_delegate respondsToSelector:

@@ -13,6 +13,10 @@
 #import <objc/runtime.h>
 #include <math.h>
 
+@interface NSScrollView (PearsRulerLayout)
+- (void)tile;
+@end
+
 @interface NSThread : NSObject
 + (BOOL)isMainThread;
 @end
@@ -201,23 +205,9 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
     if (_accessoryView.superview == self)
         [_accessoryView removeFromSuperview];
     _accessoryView = view;
-    if (view != nil) {
-        NSRect bounds = self.bounds;
-        double thickness = self.reservedThicknessForAccessoryView;
-        if (!isfinite(thickness) || thickness < 0.0)
-            thickness = 0.0;
-        if (self.orientation == 0) {
-            thickness = fmin(thickness, bounds.size.height);
-            [view setFrame:NSMakeRect(bounds.origin.x, bounds.origin.y,
-                                      bounds.size.width, thickness)];
-        } else {
-            thickness = fmin(thickness, bounds.size.width);
-            [view setFrame:NSMakeRect(bounds.origin.x, bounds.origin.y,
-                                      thickness, bounds.size.height)];
-        }
-        if (view.superview != self)
-            [self addSubview:view];
-    }
+    if (view != nil && view.superview != self)
+        [self addSubview:view];
+    [self _layoutAccessoryView];
     [self setNeedsDisplay:YES];
 }
 
@@ -262,7 +252,12 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
 
 - (void)setRuleThickness:(double)value
 {
+    if (_ruleThickness == value)
+        return;
     _ruleThickness = value;
+    _cachedHashDict = nil;
+    NSScrollView *scrollView = self.scrollView;
+    [scrollView tile];
     [self setNeedsDisplay:YES];
 }
 
@@ -274,9 +269,14 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
 
 - (void)setReservedThicknessForMarkers:(double)value
 {
+    if (_thicknessForMarkers == value)
+        return;
     _thicknessForMarkers = value;
     objc_setAssociatedObject(self, &PearsRulerViewMarkerThicknessKey, @(value),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    _cachedHashDict = nil;
+    NSScrollView *scrollView = self.scrollView;
+    [scrollView tile];
     [self setNeedsDisplay:YES];
 }
 
@@ -288,10 +288,40 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
 
 - (void)setReservedThicknessForAccessoryView:(double)value
 {
+    if (_thicknessForAccessoryView == value)
+        return;
     _thicknessForAccessoryView = value;
     objc_setAssociatedObject(self, &PearsRulerViewAccessoryThicknessKey, @(value),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    NSScrollView *scrollView = self.scrollView;
+    [scrollView tile];
+    [self _layoutAccessoryView];
     [self setNeedsDisplay:YES];
+}
+
+- (void)_layoutAccessoryView
+{
+    NSView *view = self.accessoryView;
+    if (view == nil || view.superview != self)
+        return;
+
+    NSRect bounds = self.bounds;
+    double availableThickness = self.orientation == 0 ?
+        bounds.size.height : bounds.size.width;
+    double thickness = self.reservedThicknessForAccessoryView;
+    if (!isfinite(availableThickness) || availableThickness < 0.0)
+        availableThickness = 0.0;
+    if (!isfinite(thickness) || thickness < 0.0)
+        thickness = 0.0;
+    thickness = fmin(thickness, availableThickness);
+
+    if (self.orientation == 0) {
+        [view setFrame:NSMakeRect(bounds.origin.x, bounds.origin.y,
+                                  bounds.size.width, thickness)];
+    } else {
+        [view setFrame:NSMakeRect(bounds.origin.x, bounds.origin.y,
+                                  thickness, bounds.size.height)];
+    }
 }
 
 - (double)baselineLocation

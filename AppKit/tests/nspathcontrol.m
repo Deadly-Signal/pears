@@ -110,6 +110,8 @@
 @interface PathControlDelegateProbe : NSObject <NSPathControlDelegate>
 @property (nonatomic) NSUInteger popupNotifications;
 @property (nonatomic, strong) NSMenu *notifiedMenu;
+@property (nonatomic) NSUInteger displayNotifications;
+@property (nonatomic, strong) NSPathControlItem *displayedItem;
 @end
 
 @implementation PathControlDelegateProbe
@@ -118,6 +120,14 @@
     (void)pathControl;
     self.popupNotifications++;
     self.notifiedMenu = menu;
+}
+- (void)pathControl:(NSPathControl *)pathControl
+ willDisplayPathItem:(NSPathControlItem *)pathItem
+{
+    (void)pathControl;
+    self.displayNotifications++;
+    self.displayedItem = pathItem;
+    pathItem.title = @"Delegate title";
 }
 @end
 
@@ -258,6 +268,8 @@ int main(void)
     assert(control.URL == nil);
     assert(control.pathItems.count == 0);
     control.pathItems = @[custom];
+    PathControlDelegateProbe *displayDelegate = [[PathControlDelegateProbe alloc] init];
+    control.delegate = displayDelegate;
     uint8_t pixels[240 * 24 * 4] = {0};
     CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
     CGContextRef bitmap = CGBitmapContextCreate(pixels, 240, 24, 8, 240 * 4,
@@ -268,6 +280,9 @@ int main(void)
     [control drawRect:control.bounds];
     [NSGraphicsContext setCurrentContext:nil];
     CGContextRelease(bitmap);
+    assert(displayDelegate.displayNotifications == 1);
+    assert(displayDelegate.displayedItem == custom);
+    assert([custom.title isEqualToString:@"Delegate title"]);
     assert(componentImage.drawCount == 1 && componentImage.lastDrawRect.size.width <= 16.0 &&
            componentImage.lastDrawRect.size.height <= 16.0);
 

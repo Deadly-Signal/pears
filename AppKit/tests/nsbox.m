@@ -31,6 +31,10 @@ int main(void)
         [titleCell.title isEqualToString:@"Replacement"] &&
         titleCell.alignment == 0 && titleCell.font == (id)titleFont;
     box.title = @"Finder";
+    [box setTitleWithMnemonic:@"Mnemonic"];
+    BOOL mnemonicTitleStored = [box.title isEqualToString:@"Mnemonic"] &&
+        [titleCell.title isEqualToString:@"Mnemonic"];
+    box.title = @"Finder";
     titleCell.alignment = 2;
     box.borderWidth = 1.5;
     box.cornerRadius = 4.0;
@@ -85,7 +89,8 @@ int main(void)
             title.size.height > 0.0 && longerTitle.size.width > title.size.width &&
             titleCell == box.titleCell && titleCell.font == (id)titleFont &&
             [titleCell.title isEqualToString:@"Finder"] &&
-             titleCellTracksReplacement &&
+              titleCellTracksReplacement &&
+              mnemonicTitleStored &&
              boxTypeUsesThreeBitStorage && borderTypeUsesTwoBitStorage &&
              leftTitle.origin.x < centeredTitle.origin.x &&
            centeredTitle.origin.x < rightTitle.origin.x ? 0 : 1;

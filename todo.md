@@ -1378,3 +1378,11 @@
 - [x] Link the staged UniformTypeIdentifiers framework for NSSavePanel
 - [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the new-class batch
 - [x] Update AppKit source LOC to 42,631
+- [x] Add NSBrowser path/scroll helpers and NSBox mnemonic titles
+- [x] Add NSOutlineView child indexes and NSBezierPath containsPoint
+- [x] Add NSPathControl display callbacks and NSAnimation threaded timing
+- [x] Add NSDraggingItem frame normalization and NSGraphics NSDivideRect
+- [x] Add NSPageController view guards and NSRulerView thickness invalidation
+- [x] Add NSTabViewItem tooltip copy and NSWorkspace openURL validation
+- [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the misc batch
+- [x] Update AppKit source LOC to 42,891

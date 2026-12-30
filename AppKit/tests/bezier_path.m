@@ -25,6 +25,27 @@ int main(void)
     if (!valid)
         return 1;
 
+    NSBezierPath *hitPath = [NSBezierPath bezierPathWithRect:
+        NSMakeRect(10, 20, 30, 40)];
+    if (![hitPath containsPoint:NSMakePoint(15, 25)] ||
+        [hitPath containsPoint:NSMakePoint(45, 25)] ||
+        [hitPath containsPoint:NSMakePoint(9, 25)] ||
+        [hitPath containsPoint:NSMakePoint(NAN, 25)])
+        return 14;
+    [hitPath removeAllPoints];
+    if ([hitPath containsPoint:NSMakePoint(15, 25)])
+        return 15;
+
+    NSBezierPath *holePath = [NSBezierPath bezierPath];
+    [holePath appendBezierPathWithRect:NSMakeRect(0, 0, 20, 20)];
+    [holePath appendBezierPathWithRect:NSMakeRect(5, 5, 10, 10)];
+    if (![holePath containsPoint:NSMakePoint(10, 10)])
+        return 16;
+    holePath.windingRule = NSEvenOddWindingRule;
+    if ([holePath containsPoint:NSMakePoint(10, 10)] ||
+        ![holePath containsPoint:NSMakePoint(2, 2)])
+        return 17;
+
     NSBezierPath *flattened = path.bezierPathByFlatteningPath;
     if (flattened == nil || flattened == path ||
         flattened.elementCount <= path.elementCount ||

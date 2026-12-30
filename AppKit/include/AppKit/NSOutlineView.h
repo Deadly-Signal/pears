@@ -98,6 +98,7 @@
 - (BOOL)isExpandable:(id)item;
 - (long long)numberOfChildrenOfItem:(id)item;
 - (id)child:(long long)index ofItem:(id)item;
+- (long long)childIndexForItem:(id)item;
 - (long long)levelForItem:(id)item;
 - (long long)levelForRow:(long long)row;
 - (void)expandItem:(id)item;

@@ -37,6 +37,7 @@ int main(void)
         return 3;
     if ([first openURL:nil] ||
         [first openURL:(NSURL *)(id)@42] ||
+        [first openURL:[NSURL URLWithString:@"relative/path"]] ||
         first.frontmostApplication != nil ||
         first.menuBarOwningApplication != nil ||
         [first URLsForApplicationsToOpenURL:nil].count != 0 ||

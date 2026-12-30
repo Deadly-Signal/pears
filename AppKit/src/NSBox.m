@@ -497,6 +497,8 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
 - (void)setTitle:(NSString *)title
 {
     NSString *normalizedTitle = [title copy] ?: @"";
+    if ([[self title] isEqualToString:normalizedTitle])
+        return;
     objc_setAssociatedObject(self, &PearsBoxTitleKey, normalizedTitle,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     NSCell *cell = objc_getAssociatedObject(self, &PearsBoxTitleCellKey);
@@ -508,6 +510,17 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
         cell.font = objc_getAssociatedObject(self, &PearsBoxTitleFontKey);
     }
     [self setNeedsDisplay:YES];
+}
+- (void)setTitleWithMnemonic:(NSString *)title
+{
+    // Tahoe forwards mnemonic processing to NSString before assigning title.
+    // Keep this optional selector dynamic for Foundation implementations that
+    // do not provide mnemonic parsing.
+    NSString *resolvedTitle = title ?: @"";
+    SEL selector = NSSelectorFromString(@"stringByRemovingMnemonic");
+    if ([resolvedTitle respondsToSelector:selector])
+        resolvedTitle = ((id (*)(id, SEL))objc_msgSend)(resolvedTitle, selector);
+    [self setTitle:resolvedTitle];
 }
 - (id)titleFont
 {

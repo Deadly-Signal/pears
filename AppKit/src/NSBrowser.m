@@ -293,6 +293,27 @@ static NSString * const NSBrowserAutohidesScrollerKey = @"autohidesScroller";
 {
     return ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserPathKey];
 }
+
+- (NSString *)pathToColumn:(long long)column
+{
+    if (column < 0 || (NSUInteger)column >= _columns.count)
+        return nil;
+
+    NSMutableArray<NSString *> *components = [[NSMutableArray alloc] init];
+    NSArray *selection = self.selectionIndexPath;
+    for (long long current = 0; current <= column; current++) {
+        long long row = current < (long long)selection.count
+            ? [selection[(NSUInteger)current] longLongValue] : -1;
+        if (row < 0 || row >= [self numberOfRowsInColumn:current])
+            return nil;
+        id item = [self itemAtRow:row inColumn:current];
+        NSString *component = [item isKindOfClass:[NSString class]] ? item : nil;
+        if (component == nil)
+            return nil;
+        [components addObject:component];
+    }
+    return [components componentsJoinedByString:self.pathSeparator];
+}
 - (BOOL)setPath:(NSString *)path
 {
     if (![path isKindOfClass:[NSString class]])
@@ -580,6 +601,29 @@ static NSString * const NSBrowserAutohidesScrollerKey = @"autohidesScroller";
     _numberOfVisibleColumns = (short)MIN((NSUInteger)_numberOfVisibleColumns,
         _columns.count > (NSUInteger)_firstVisibleColumn
             ? _columns.count - (NSUInteger)_firstVisibleColumn : 0);
+}
+
+- (void)scrollColumnsLeftBy:(long long)columns
+{
+    if (columns <= 0 || _firstVisibleColumn <= 0)
+        return;
+    long long first = (long long)_firstVisibleColumn - columns;
+    _firstVisibleColumn = (short)MAX(0, first);
+    [self validateVisibleColumns];
+}
+
+- (void)scrollColumnsRightBy:(long long)columns
+{
+    if (columns <= 0 || _columns.count == 0)
+        return;
+    long long maxFirst = (long long)_columns.count - _numberOfVisibleColumns;
+    if (maxFirst < 0)
+        maxFirst = 0;
+    long long remaining = maxFirst - (long long)_firstVisibleColumn;
+    long long first = columns >= remaining ? maxFirst :
+        (long long)_firstVisibleColumn + columns;
+    _firstVisibleColumn = (short)MIN(first, maxFirst);
+    [self validateVisibleColumns];
 }
 - (id)matrixInColumn:(long long)column
 {

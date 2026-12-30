@@ -469,6 +469,14 @@ static NSBezierPathCachedElement *NSBezierPathBuildElementCache(
     return _cgPath == NULL ? NSZeroRect : CGPathGetPathBoundingBox((CGPathRef)_cgPath);
 }
 
+- (BOOL)containsPoint:(NSPoint)point
+{
+    if (_cgPath == NULL || !isfinite(point.x) || !isfinite(point.y))
+        return NO;
+    return CGPathContainsPoint((CGPathRef)_cgPath, NULL, point,
+                               self.windingRule == NSEvenOddWindingRule);
+}
+
 - (NSBezierPath *)bezierPathByFlatteningPath
 {
     NSBezierPath *flattened = [[[self class] alloc] init];

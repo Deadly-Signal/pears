@@ -27,3 +27,7 @@ FOUNDATION_EXPORT NSRect NSIntersectionRect(NSRect aRect, NSRect bRect);
 FOUNDATION_EXPORT NSRect NSUnionRect(NSRect aRect, NSRect bRect);
 FOUNDATION_EXPORT NSRect NSInsetRect(NSRect aRect, CGFloat dX, CGFloat dY);
 FOUNDATION_EXPORT NSRect NSOffsetRect(NSRect aRect, CGFloat dX, CGFloat dY);
+
+FOUNDATION_EXPORT void NSDivideRect(NSRect inRect, NSRect *slice,
+                                    NSRect *remainder, CGFloat amount,
+                                    NSRectEdge edge);

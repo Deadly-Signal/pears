@@ -12,7 +12,7 @@
 - Be systematic.
 - Prefer `rg` over `grep`.
 - Ensure you code is best suited for long-term usage.
-- **Ensure to always add `// TODO: ...` type comments when that piece of code is not 100% implemented, so you can grep for them later if needed.**
+- **Ensure to always add `// TODO: ...` type comments when that piece of code is not 100% implemented, so you can grep for them later and see the remaining work to do.**
 - Ensure your code is complete.
 - Fix compiler warnings whenever you can.
 - Always grep `[ ]` in `todo.md` to ensure nothing is stale/outdated.

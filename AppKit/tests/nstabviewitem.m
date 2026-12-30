@@ -24,6 +24,15 @@ int main(void)
         item.initialFirstResponder != responder ||
         ![item.toolTip isEqual:@"General preferences"])
         return 2;
+    NSMutableString *mutableTip = [NSMutableString stringWithString:@"General"];
+    item.toolTip = mutableTip;
+    [mutableTip appendString:@" preferences"];
+    if (![item.toolTip isEqual:@"General"])
+        return 10;
+    item.toolTip = nil;
+    if (item.toolTip != nil)
+        return 11;
+    item.toolTip = @"General preferences";
     [item _setTabEnabled:0];
     if (item.isTabEnabled)
         return 3;

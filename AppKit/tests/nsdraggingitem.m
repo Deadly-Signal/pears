@@ -28,6 +28,14 @@ int main(void)
     item.draggingFrame = NSMakeRect(0.0, 0.0, 20.0, 20.0);
     if (item.localObject != local || item.draggingFrame.size.width != 20.0)
         return 2;
+    NSRect negativeExtentFrame = NSMakeRect(3.0, 4.0, -8.0, -2.0);
+    item.draggingFrame = negativeExtentFrame;
+    if (item.draggingFrame.origin.x != 3.0 ||
+        item.draggingFrame.origin.y != 4.0 ||
+        item.draggingFrame.size.width != 0.0 ||
+        item.draggingFrame.size.height != 0.0)
+        return 13;
+    item.draggingFrame = NSMakeRect(0.0, 0.0, 20.0, 20.0);
 
     NSDraggingImageComponent *component =
         [NSDraggingImageComponent draggingImageComponentWithKey:@"preview"];

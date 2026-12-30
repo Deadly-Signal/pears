@@ -20,6 +20,8 @@
 @protocol NSPathControlDelegate <NSObject>
 @optional
 - (void)pathControl:(NSPathControl *)pathControl willPopUpMenu:(NSMenu *)menu;
+- (void)pathControl:(NSPathControl *)pathControl
+ willDisplayPathItem:(NSPathControlItem *)pathItem;
 @end
 
 typedef NS_ENUM(NSInteger, NSPathStyle) {

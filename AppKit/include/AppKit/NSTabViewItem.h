@@ -11,6 +11,7 @@
 // Tahoe 26 x86-64 storage order: 13 ivars in a 144-byte instance (including isa).
 // Tab attachment and selection are implemented; native tab chrome remains open.
 // Label changes invalidate cached sizing and request a redraw from the owner.
+// Explicit tooltip values are copied; nil clears the item's tooltip.
 @interface NSTabViewItem : NSObject <NSCoding> {
 @private
     id _identifier;

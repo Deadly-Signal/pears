@@ -214,6 +214,23 @@
     return ((id (*)(id, SEL, id, long long, id))[source methodForSelector:selector])
         (source, selector, self, index, item);
 }
+- (long long)childIndexForItem:(id)item
+{
+    if (item == nil)
+        return -1;
+
+    id parent = [self parentForItem:item];
+    if (parent == nil)
+        return -1;
+
+    long long childCount = [self numberOfChildrenOfItem:parent];
+    for (long long index = 0; index < childCount; ++index) {
+        id sibling = [self child:index ofItem:parent];
+        if ([sibling isEqual:item])
+            return index;
+    }
+    return -1;
+}
 - (void)expandItem:(id)item { [self expandItem:item expandChildren:NO]; }
 - (void)collapseItem:(id)item { [self collapseItem:item collapseChildren:NO]; }
 - (void)expandItem:(id)item expandChildren:(BOOL)expandChildren

@@ -62,6 +62,48 @@ NSRect NSOffsetRect(NSRect aRect, CGFloat dX, CGFloat dY)
     return aRect;
 }
 
+void NSDivideRect(NSRect inRect, NSRect *slice, NSRect *remainder,
+                  CGFloat amount, NSRectEdge edge)
+{
+    NSRect dividedSlice = NSZeroRect;
+    NSRect dividedRemainder = inRect;
+
+    switch (edge) {
+    case NSMinXEdge:
+        dividedSlice = NSMakeRect(inRect.origin.x, inRect.origin.y,
+                                  amount, inRect.size.height);
+        dividedRemainder.origin.x += amount;
+        dividedRemainder.size.width -= amount;
+        break;
+    case NSMaxXEdge:
+        dividedSlice = NSMakeRect(inRect.origin.x + inRect.size.width - amount,
+                                  inRect.origin.y, amount, inRect.size.height);
+        dividedRemainder.size.width -= amount;
+        break;
+    case NSMinYEdge:
+        dividedSlice = NSMakeRect(inRect.origin.x, inRect.origin.y,
+                                  inRect.size.width, amount);
+        dividedRemainder.origin.y += amount;
+        dividedRemainder.size.height -= amount;
+        break;
+    case NSMaxYEdge:
+        dividedSlice = NSMakeRect(inRect.origin.x,
+                                  inRect.origin.y + inRect.size.height - amount,
+                                  inRect.size.width, amount);
+        dividedRemainder.size.height -= amount;
+        break;
+    default:
+        // TODO: Confirm Tahoe behavior for invalid NSRectEdge values.
+        dividedRemainder = inRect;
+        break;
+    }
+
+    if (slice != NULL)
+        *slice = dividedSlice;
+    if (remainder != NULL)
+        *remainder = dividedRemainder;
+}
+
 static CGBlendMode NSBlendModeForCompositingOperation(
     NSCompositingOperation operation)
 {

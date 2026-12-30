@@ -8,6 +8,7 @@
     NSUInteger willSelect;
     NSUInteger didSelect;
     BOOL replaceModelDuringWillSelect;
+    BOOL returnControllerWithoutView;
     id lastObject;
     NSViewController *lastController;
 }
@@ -41,6 +42,9 @@
     (void)controller;
     (void)identifier;
     lastController = [[NSViewController alloc] init];
+    if (returnControllerWithoutView)
+        return lastController;
+    (void)lastController.view;
     return lastController;
 }
 - (void)pageController:(id)controller prepareViewController:
@@ -125,5 +129,10 @@ int main(void)
         ![pages.arrangedObjects[0] isEqual:@"replacement"] ||
         ![pages.currentIdentifier isEqual:@"replacement"])
         return 14;
+    delegate->returnControllerWithoutView = YES;
+    pages.arrangedObjects = @[@"view-check"];
+    if (pages.selectedViewController == delegate->lastController ||
+        pages.selectedViewController.view == nil)
+        return 15;
     return 0;
 }

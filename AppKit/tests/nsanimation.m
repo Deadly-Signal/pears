@@ -55,6 +55,15 @@ int main(void)
     [blocking startAnimation];
     assert(!blocking.isAnimating && blocking.currentProgress == 1.0f);
 
+    NSAnimation *threaded = [[NSAnimation alloc] initWithDuration:0.04
+                                                    animationCurve:NSAnimationLinear];
+    threaded.animationBlockingMode = NSAnimationNonblockingThreaded;
+    [threaded startAnimation];
+    assert(threaded.isAnimating);
+    [[NSRunLoop currentRunLoop] runUntilDate:
+        [NSDate dateWithTimeIntervalSinceNow:0.08]];
+    assert(!threaded.isAnimating && threaded.currentProgress == 1.0f);
+
     NSAnimation *animation = [[NSAnimation alloc] initWithDuration:2.5
                                                     animationCurve:NSAnimationLinear];
     animation.animationBlockingMode = NSAnimationNonblocking;

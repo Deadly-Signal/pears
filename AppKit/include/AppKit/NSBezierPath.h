@@ -48,6 +48,7 @@ enum {
 - (void)curveToPoint:(NSPoint)point controlPoint1:(NSPoint)point1
        controlPoint2:(NSPoint)point2;
 - (void)closePath;
+- (BOOL)containsPoint:(NSPoint)point;
 - (NSBezierPathElement)elementAtIndex:(long long)index;
 - (NSBezierPathElement)elementAtIndex:(long long)index
                       associatedPoints:(NSPoint *)points;

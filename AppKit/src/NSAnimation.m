@@ -8,6 +8,7 @@
 #import <Foundation/NSDate.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSTimer.h>
+#import <dispatch/dispatch.h>
 #import <CoreFoundation/CoreFoundation.h>
 #import <objc/runtime.h>
 #include <math.h>
@@ -101,6 +102,7 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
 
 @interface NSAnimation ()
 - (void)_animationTimerFired:(NSTimer *)timer;
+- (void)_runInNewThread;
 - (void)_scheduleTimerOnRunLoop:(NSRunLoop *)runLoop;
 - (void)_addTargetAnimation:(NSAnimation *)animation
                       start:(BOOL)start
@@ -382,13 +384,19 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
 
 - (void)startAnimation
 {
+    NSAnimationBlockingMode blockingMode = self.animationBlockingMode;
     id<NSAnimationDelegate> delegate = self.delegate;
     if ([delegate respondsToSelector:@selector(animationShouldStart:)] &&
         ![delegate animationShouldStart:self])
         return;
 
+    if (blockingMode == NSAnimationNonblockingThreaded) {
+        [self _runInNewThread];
+        return;
+    }
+
     NSRunLoop *runLoop = [NSRunLoop currentRunLoop];
-    BOOL blocksUserInput = self.animationBlockingMode == NSAnimationBlocking;
+    BOOL blocksUserInput = blockingMode == NSAnimationBlocking;
     @synchronized (self) {
         if (_aFlags.animating)
             return;
@@ -408,6 +416,39 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
                          beforeDate:deadline];
         }
     }
+}
+
+- (void)_runInNewThread
+{
+    @synchronized (self) {
+        if (_aFlags.animating)
+            return;
+        _currentProgress = 0.0f;
+        _startTime = CFAbsoluteTimeGetCurrent();
+        _nextProgressMark = 0;
+        _aFlags.animating = 1;
+        NSAnimationSetScheduledBlockingMode(self, NO);
+    }
+
+    /* Tahoe runs threaded animations on a utility queue, independently of the
+       caller's run loop. Keep the timer and callbacks on that worker loop. */
+    __weak NSAnimation *weakAnimation = self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSAnimation *animation = weakAnimation;
+        if (animation == nil || !animation.isAnimating)
+            return;
+        NSRunLoop *runLoop = [NSRunLoop currentRunLoop];
+        @synchronized (animation) {
+            if (!animation->_aFlags.animating)
+                return;
+            [animation _scheduleTimerOnRunLoop:runLoop];
+        }
+        while (animation.isAnimating) {
+            NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:
+                NSAnimationTimerInterval(animation)];
+            (void)[runLoop runMode:NSRunLoopCommonModes beforeDate:deadline];
+        }
+    });
 }
 
 - (void)stopAnimation

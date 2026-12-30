@@ -89,7 +89,10 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
 {
     if (![url isKindOfClass:[NSURL class]])
         return NO;
-    CFURLRef target = (__bridge CFURLRef)url;
+    NSURL *absoluteURL = url.absoluteURL;
+    if (absoluteURL == nil || absoluteURL.scheme.length == 0)
+        return NO;
+    CFURLRef target = (__bridge CFURLRef)absoluteURL;
     CFArrayRef targets = CFArrayCreate(kCFAllocatorDefault,
         (const void **)&target, 1, &kCFTypeArrayCallBacks);
     if (targets == NULL)

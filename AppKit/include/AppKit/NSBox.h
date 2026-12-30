@@ -58,5 +58,6 @@ enum {
 @property (nonatomic) double borderWidth;
 @property (nonatomic) double cornerRadius;
 - (void)layout;
+- (void)setTitleWithMnemonic:(NSString *)title;
 @property (nonatomic, getter=isTransparent) BOOL transparent;
 @end

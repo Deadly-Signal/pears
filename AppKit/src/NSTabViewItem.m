@@ -2,10 +2,12 @@
 #import <AppKit/NSTabViewItem.h>
 #import <AppKit/NSTabView.h>
 #import <Foundation/NSCoder.h>
+#import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
 
 static char PearsTabViewItemImageKey;
 static char PearsTabViewItemToolTipKey;
+static char PearsTabViewItemToolTipExplicitKey;
 
 @interface NSTabView (PearsTabViewItemViewChange)
 - (void)_tabViewItem:(NSTabViewItem *)item didReplaceView:(NSView *)oldView
@@ -94,12 +96,27 @@ static char PearsTabViewItemToolTipKey;
 
 - (NSString *)toolTip
 {
-    return objc_getAssociatedObject(self, &PearsTabViewItemToolTipKey);
+    id isExplicit =
+        objc_getAssociatedObject(self, &PearsTabViewItemToolTipExplicitKey);
+    if (isExplicit != nil && ![isExplicit boolValue])
+        return nil;
+
+    NSString *explicitToolTip =
+        objc_getAssociatedObject(self, &PearsTabViewItemToolTipKey);
+    if (explicitToolTip != nil)
+        return explicitToolTip;
+
+    return nil;
 }
 
 - (void)setToolTip:(NSString *)toolTip
 {
+    // Keep explicit nil distinct from an unset tooltip: the latter may be
+    // supplied by a future item-level default, while nil means suppress it.
     objc_setAssociatedObject(self, &PearsTabViewItemToolTipKey, [toolTip copy],
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsTabViewItemToolTipExplicitKey,
+                             toolTip != nil ? @YES : @NO,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 

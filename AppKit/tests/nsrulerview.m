@@ -41,6 +41,21 @@ int main(void)
         return 2;
     if (ruler.baselineLocation != 5.0 || ruler.isFlipped)
         return 3;
+    if (ruler.accessoryView.frame.size.width != 8.0)
+        return 14;
+    ruler.reservedThicknessForAccessoryView = 14.0;
+    if (ruler.accessoryView.frame.size.width != 14.0 ||
+        ruler.requiredThickness != 22.0)
+        return 15;
+    ruler.reservedThicknessForAccessoryView = -4.0;
+    if (ruler.accessoryView.frame.size.width != 0.0 ||
+        ruler.requiredThickness != 4.0)
+        return 16;
+    ruler.reservedThicknessForAccessoryView = 8.0;
+    ruler.ruleThickness = 18.0;
+    ruler.reservedThicknessForMarkers = 12.0;
+    if (ruler.requiredThickness != 16.0)
+        return 17;
     if ([ruler _locationFromUnitsValue:10.0] != 15.0 ||
         [ruler _unitsForRulerLocation:15.0] != 10.0)
         return 11;

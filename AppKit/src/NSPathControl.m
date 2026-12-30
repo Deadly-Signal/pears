@@ -684,6 +684,10 @@ static void NSPathUpdateHoveredItem(NSPathControl *control, NSUInteger index)
     NSNumber *hoveredItemIndex = NSPathValue(self, @"hoveredPathItemIndex");
     for (NSUInteger index = 0; index < items.count; index++) {
         NSPathControlItem *item = items[index];
+        id<NSPathControlDelegate> delegate = self.delegate;
+        SEL displaySelector = @selector(pathControl:willDisplayPathItem:);
+        if ([delegate respondsToSelector:displaySelector])
+            [delegate pathControl:self willDisplayPathItem:item];
         double width = [widths[index] doubleValue];
         BOOL hovered = hoveredItemIndex != nil &&
                        hoveredItemIndex.unsignedIntegerValue == index;

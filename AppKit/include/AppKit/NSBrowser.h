@@ -106,6 +106,7 @@
 @property (nonatomic, retain) NSColor *backgroundColor;
 
 - (NSString *)path;
+- (NSString *)pathToColumn:(long long)column;
 - (BOOL)setPath:(NSString *)path;
 - (void)addColumn;
 - (void)addColumnForItem:(id)item;
@@ -122,4 +123,6 @@
 - (void)reloadColumn:(long long)column;
 - (void)setWidth:(double)width ofColumn:(long long)column;
 - (double)widthOfColumn:(long long)column;
+- (void)scrollColumnsLeftBy:(long long)columns;
+- (void)scrollColumnsRightBy:(long long)columns;
 @end

@@ -78,6 +78,9 @@ int main(void)
         [browser selectedRowInColumn:1] != 1 ||
         [browser matrixInColumn:0] != nil)
         return 7;
+    if (![[browser pathToColumn:1] isEqualToString:@"item-2:item-1"] ||
+        [browser pathToColumn:2] != nil)
+        return 15;
     [browser setTitle:@"Root" ofColumn:0];
     if (![[browser titleOfColumn:0] isEqualToString:@"Root"] ||
         [browser titleOfColumn:1] != nil ||
@@ -90,6 +93,24 @@ int main(void)
         return 9;
     if ([browser selectedCellInColumn:1] == nil)
         return 12;
+    NSBrowser *scrolled = [[NSBrowser alloc]
+        initWithFrame:NSMakeRect(0.0, 0.0, 400.0, 240.0)];
+    scrolled.maxVisibleColumns = 2;
+    for (int index = 0; index < 5; index++)
+        [scrolled addColumn];
+    [scrolled scrollColumnsRightBy:2];
+    if (scrolled.firstVisibleColumn != 2 ||
+        scrolled.lastVisibleColumn != 3)
+        return 16;
+    [scrolled scrollColumnsRightBy:100000];
+    if (scrolled.firstVisibleColumn != 3 || scrolled.lastVisibleColumn != 4)
+        return 17;
+    [scrolled scrollColumnsLeftBy:2];
+    if (scrolled.firstVisibleColumn != 1 || scrolled.lastVisibleColumn != 2)
+        return 18;
+    [scrolled scrollColumnsLeftBy:100000];
+    if (scrolled.firstVisibleColumn != 0)
+        return 19;
     [browser setWidth:125.2 ofColumn:1];
     if ([browser widthOfColumn:1] != 127.0 ||
         [browser widthOfColumn:99] != 0.0)

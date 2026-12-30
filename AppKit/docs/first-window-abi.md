@@ -1941,3 +1941,34 @@ Remaining gaps include rendered-pixel parity for the new drawing paths, glass
 material rendering (CoreUI/vibrancy), font-exact menu title measurement,
 live desktop/first-window acceptance, and the broader NSMatrix/NSDrawer
 behavior surfaces beyond their initial slices.
+
+### Browser, ruler, and misc behavior batch (2026-12-31)
+
+The latest exact artifact is
+`AppKit/build/abi-pass-misc-batch/AppKit.framework/Versions/C/AppKit`,
+SHA-256
+`f0249f8c1eeea1feddfb6828ed0f5041b553fc215d1fa0cae8bcdb08ca6a7de0`.
+The PureDarwin 26.5 cross-build completed for the framework and all fixtures
+with the cached UIFoundation version warnings only, all 13 host-window checks
+passed, and `AppKit/build-smoke.sh` passed.
+
+Against this exact target, the raw comparison remains 378/378 encodings and
+31/31 memory layouts (26 exact ivar types) in
+`temp/abi-pass-misc-raw/comparison.json`. Desktop import classification in
+`temp/abi-pass-misc-desktop.tsv` reports Finder 71 direct and 8 reexported
+names with 0 absent, and Dock 0 overlaps. Static evidence only; no VM was
+booted and fixtures were not guest-run.
+
+This pass added: NSBrowser `pathToColumn:` and clamped column scrolling;
+NSBox mnemonic title assignment; NSOutlineView `childIndexForItem:`;
+NSPathControl `pathControl:willDisplayPathItem:` display callbacks;
+NSBezierPath `containsPoint:` with winding rules; NSAnimation
+nonblocking-threaded timing; NSDraggingItem frame normalization;
+NSGraphics `NSDivideRect`; NSPageController delegate-view guards;
+NSRulerView thickness/layout invalidation; NSTabViewItem tooltip copy; and
+NSWorkspace legacy `openURL:` validation.
+
+Remaining gaps include rendered-pixel parity for the new drawing paths, glass
+material rendering (CoreUI/vibrancy), font-exact menu title measurement,
+live desktop/first-window acceptance, and the broader NSMatrix/NSDrawer
+behavior surfaces beyond their initial slices.
