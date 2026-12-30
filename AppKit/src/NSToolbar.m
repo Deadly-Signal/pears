@@ -6,6 +6,8 @@
 #import <AppKit/NSButton.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSGraphics.h>
+#import <AppKit/NSMenu.h>
+#import <AppKit/NSMenuItem.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSMutableArray.h>
@@ -27,6 +29,7 @@ static char PearsToolbarAvailableWidthKey;
 static char PearsToolbarClippedItemsKey;
 static char PearsToolbarItemVisibilityPriorityKey;
 static char PearsToolbarItemGeneratedViewKey;
+static char PearsToolbarItemGeneratedMenuRepresentationKey;
 static char PearsToolbarLogicalWindowKey;
 
 @interface PearsToolbarLogicalWindow : NSObject
@@ -37,13 +40,16 @@ static char PearsToolbarLogicalWindowKey;
 
 @interface PearsToolbarView : NSView {
     __weak NSToolbar *_toolbar;
+    NSButton *_overflowButton;
 }
 - (void)setToolbar:(NSToolbar *)toolbar;
 - (void)layoutToolbar;
+- (void)showOverflowMenu:(id)sender;
 @end
 
 @interface NSToolbarItem (PearsToolbarItemLayout)
 - (void)pearsToolbarItemDidChange;
+- (NSMenuItem *)_menuFormRepresentationForOverflowMenu;
 @end
 
 @interface NSToolbar (PearsToolbarLayout)
@@ -53,6 +59,7 @@ static char PearsToolbarLogicalWindowKey;
 - (NSView *)pearsToolbarView;
 - (double)pearsToolbarHeight;
 - (void)pearsToolbarItemsDidChange;
+- (NSMenu *)pearsOverflowMenu;
 @end
 
 @interface NSWindow (PearsToolbarLayoutNotification)
@@ -201,6 +208,41 @@ static NSToolbarItem *PearsToolbarExistingItem(NSToolbar *toolbar,
     return [items objectAtIndex:index];
 }
 
+static NSMenuItem *PearsToolbarCopyMenuItem(NSMenuItem *source,
+                                             id representedObject,
+                                             NSUInteger depth)
+{
+    if (source == nil)
+        return nil;
+    if (source.separatorItem)
+        return [NSMenuItem separatorItem];
+    NSMenuItem *copy = [[NSMenuItem alloc] initWithTitle:source.title ?: @""
+        action:source.action keyEquivalent:source.keyEquivalent ?: @""];
+    copy.target = source.target;
+    copy.tag = source.tag;
+    copy.state = source.state;
+    copy.indentationLevel = source.indentationLevel;
+    copy.hidden = source.hidden;
+    copy.alternate = source.alternate;
+    copy.keyEquivalentModifierMask = source.keyEquivalentModifierMask;
+    copy.representedObject = representedObject ?: source.representedObject;
+    [copy setEnabled:source.isEnabled];
+
+    // Clone nested menus so the overflow copy does not steal an existing
+    // submenu from the toolbar item's custom representation.
+    if (depth < 16 && source.submenu != nil) {
+        NSMenu *submenu = [[NSMenu alloc] initWithTitle:source.submenu.title ?: @""];
+        for (NSMenuItem *child in source.submenu.itemArray) {
+            NSMenuItem *childCopy = PearsToolbarCopyMenuItem(child, nil,
+                                                              depth + 1);
+            if (childCopy != nil)
+                [submenu addItem:childCopy];
+        }
+        copy.submenu = submenu;
+    }
+    return copy;
+}
+
 @interface PearsToolbarSeparatorView : NSView
 @end
 @implementation PearsToolbarSeparatorView
@@ -268,10 +310,27 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
                                NSWidth(self.bounds), 1.0);
     NSRectFill(bottom);
 }
+- (void)showOverflowMenu:(id)sender
+{
+    (void)sender;
+    NSToolbar *toolbar = _toolbar;
+    if (toolbar == nil || !toolbar.pearsHasOverflowItems || self.window == nil)
+        return;
+    NSMenu *menu = [toolbar pearsOverflowMenu];
+    if (menu.numberOfItems == 0)
+        return;
+    NSPoint anchor = NSMakePoint(NSMaxX(_overflowButton.frame),
+                                 NSMinY(_overflowButton.frame));
+    (void)[menu popUpMenuPositioningItem:nil atLocation:anchor inView:self];
+}
 - (void)layoutToolbar
 {
     NSToolbar *toolbar = _toolbar;
     NSArray *visibleItems = toolbar.visibleItems ?: @[];
+    BOOL hasOverflow = toolbar.pearsClippedItems.count != 0;
+    const double overflowButtonWidth = 30.0;
+    double layoutWidth = fmax(0.0, NSWidth(self.bounds) -
+        (hasOverflow ? overflowButtonWidth : 0.0));
     NSMutableArray *wantedViews = [[NSMutableArray alloc] init];
     double usedWidth = 0.0;
     NSUInteger flexibleCount = 0;
@@ -283,7 +342,7 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
             usedWidth += PearsToolbarItemWidth(item);
         }
     }
-    double remaining = fmax(0.0, NSWidth(self.bounds) - usedWidth);
+    double remaining = fmax(0.0, layoutWidth - usedWidth);
     double sharedFlexibleWidth = flexibleCount == 0 ? 0.0 :
         remaining / (double)flexibleCount;
     double x = 0.0;
@@ -307,6 +366,22 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
             [wantedViews addObject:view];
         }
         x += width;
+    }
+    if (hasOverflow) {
+        if (_overflowButton == nil) {
+            _overflowButton = [[NSButton alloc] initWithFrame:NSZeroRect];
+            _overflowButton.bezelStyle = NSBezelStyleToolbar;
+            _overflowButton.title = @"…";
+            _overflowButton.toolTip = @"Show clipped toolbar items";
+            _overflowButton.target = self;
+            _overflowButton.action = @selector(showOverflowMenu:);
+        }
+        double height = fmin(NSHeight(self.bounds), 24.0);
+        _overflowButton.frame = NSMakeRect(
+            fmax(0.0, NSWidth(self.bounds) - overflowButtonWidth),
+            (NSHeight(self.bounds) - height) * 0.5,
+            fmin(overflowButtonWidth, NSWidth(self.bounds)), height);
+        [wantedViews addObject:_overflowButton];
     }
     NSArray *currentViews = [self.subviews copy];
     BOOL unchanged = currentViews.count == wantedViews.count;
@@ -452,7 +527,9 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
             double usedWidth = 0.0;
             for (NSToolbarItem *item in visible)
                 usedWidth += PearsToolbarItemWidth(item);
-            if (usedWidth <= availableWidth)
+        double targetWidth = clipped.count == 0 ? availableWidth :
+            fmax(0.0, availableWidth - 30.0);
+        if (usedWidth <= targetWidth)
                 break;
 
             NSUInteger candidateIndex = NSNotFound;
@@ -541,6 +618,39 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
 {
     (void)self.visibleItems;
     return objc_getAssociatedObject(self, &PearsToolbarClippedItemsKey) ?: @[];
+}
+- (NSMenu *)pearsOverflowMenu
+{
+    NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Toolbar Items"];
+    for (NSToolbarItem *toolbarItem in self.pearsClippedItems) {
+        NSString *identifier = toolbarItem.itemIdentifier;
+        if (PearsToolbarIdentifierIsFlexibleSpace(identifier) ||
+            PearsToolbarIdentifierIsFixedSpace(identifier))
+            continue;
+        if (PearsToolbarIdentifierIsSeparator(identifier)) {
+            if (menu.numberOfItems > 0 &&
+                !menu.itemArray.lastObject.separatorItem)
+                [menu addItem:[NSMenuItem separatorItem]];
+            continue;
+        }
+        NSMenuItem *representation =
+            [toolbarItem _menuFormRepresentationForOverflowMenu];
+        if (representation.isSeparatorItem) {
+            if (menu.numberOfItems > 0 &&
+                !menu.itemArray.lastObject.separatorItem)
+                [menu addItem:[NSMenuItem separatorItem]];
+            continue;
+        }
+        NSMenuItem *entry = PearsToolbarCopyMenuItem(representation,
+                                                      toolbarItem, 0);
+        if (entry == nil)
+            continue;
+        [entry setEnabled:toolbarItem.isEnabled && representation.isEnabled];
+        [menu addItem:entry];
+    }
+    if (menu.numberOfItems > 0 && menu.itemArray.lastObject.separatorItem)
+        [menu removeItemAtIndex:menu.numberOfItems - 1];
+    return menu;
 }
 - (BOOL)pearsHasOverflowItems
 {
@@ -661,6 +771,41 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
 - (void)setPaletteLabel:(NSString *)value { _paletteLabel = [value copy]; }
 - (NSString *)toolTip { return _toolTip; }
 - (void)setToolTip:(NSString *)value { _toolTip = [value copy]; }
+- (NSMenuItem *)menuFormRepresentation
+{
+    BOOL generated = [objc_getAssociatedObject(
+        self, &PearsToolbarItemGeneratedMenuRepresentationKey) boolValue];
+    if (_menuItemRep == nil) {
+        NSString *title = self.label.length > 0 ? self.label :
+            (self.title ?: self.itemIdentifier);
+        _menuItemRep = [[NSMenuItem alloc] initWithTitle:title ?: @""
+            action:self.action keyEquivalent:@""];
+        generated = YES;
+        objc_setAssociatedObject(self,
+            &PearsToolbarItemGeneratedMenuRepresentationKey, @YES,
+            OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    if (generated) {
+        _menuItemRep.title = self.label.length > 0 ? self.label :
+            (self.title ?: self.itemIdentifier);
+        [_menuItemRep setAction:self.action];
+        _menuItemRep.target = self.target;
+        [_menuItemRep setEnabled:self.isEnabled];
+    }
+    return _menuItemRep;
+}
+- (NSMenuItem *)_menuFormRepresentationForOverflowMenu
+{
+    return self.menuFormRepresentation;
+}
+- (void)setMenuFormRepresentation:(NSMenuItem *)representation
+{
+    _menuItemRep = representation;
+    objc_setAssociatedObject(self,
+        &PearsToolbarItemGeneratedMenuRepresentationKey, nil,
+        OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self pearsToolbarItemDidChange];
+}
 - (NSImage *)image { return _image; }
 - (void)setImage:(NSImage *)value
 {

@@ -153,6 +153,17 @@ static NSWindow *PearsActiveSheetWindow(NSApplication *application)
     return window.isSheet ? window : nil;
 }
 
+static BOOL PearsApplicationHasModalWindow(NSApplication *application,
+                                           NSWindow *window)
+{
+    for (PearsApplicationModalState *state in
+         PearsApplicationModalStack(application, NO)) {
+        if (state.window == window)
+            return YES;
+    }
+    return NO;
+}
+
 @interface NSWindow (PearsApplicationWindowState)
 - (void)pearsSetKeyWindowFlag:(BOOL)key;
 - (void)pearsSetMainWindowFlag:(BOOL)main;
@@ -408,6 +419,12 @@ static NSWindow *PearsActiveSheetWindow(NSApplication *application)
 {
     if (window == nil)
         return NULL;
+    // Each modal depth must own a distinct window. Reopening a window already
+    // in the stack would make modalWindow ambiguous and can strand its parent.
+    @synchronized (self) {
+        if (PearsApplicationHasModalWindow(self, window))
+            return NULL;
+    }
     NSModalSession session = calloc(1, sizeof(*session));
     if (session == NULL)
         return NULL;
@@ -424,6 +441,10 @@ static NSWindow *PearsActiveSheetWindow(NSApplication *application)
     NSMutableArray *stack = PearsApplicationModalStack(self, YES);
     NSMutableDictionary *sessions = PearsApplicationModalSessions(self, YES);
     @synchronized (self) {
+        if (PearsApplicationHasModalWindow(self, window)) {
+            free(session);
+            return NULL;
+        }
         [stack addObject:state];
         sessions[PearsModalSessionKey(session)] = state;
     }
@@ -446,6 +467,12 @@ static NSWindow *PearsActiveSheetWindow(NSApplication *application)
         return NSRunAbortedResponse;
     if (state.sessionGeneration != (unsigned long long)session->x5)
         return NSRunAbortedResponse;
+    @synchronized (self) {
+        // A nested modal owns event pumping until it ends. An outer session
+        // remains live but must not consume events aimed at the inner window.
+        if (PearsApplicationModalStack(self, NO).lastObject != state)
+            return NSRunContinuesResponse;
+    }
     if (state.finished)
         return state.returnCode;
 
@@ -466,9 +493,10 @@ static NSWindow *PearsActiveSheetWindow(NSApplication *application)
     NSMutableDictionary *sessions = PearsApplicationModalSessions(self, NO);
     @synchronized (self) {
         state = sessions[key];
+        if (state == nil || stack.lastObject != state)
+            return;
         [sessions removeObjectForKey:key];
-        if (state != nil)
-            [stack removeObjectIdenticalTo:state];
+        [stack removeLastObject];
     }
     free(session);
     NSWindow *previous = state.previousKeyWindow;

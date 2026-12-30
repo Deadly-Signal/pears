@@ -6,7 +6,9 @@
 #import <AppKit/NSScreen.h>
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSToolbar.h>
+#import <AppKit/NSTextField.h>
 #import <Foundation/NSString.h>
+#import <Foundation/NSNotification.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSMutableArray.h>
 #import <CoreGraphics/CGBitmapContext.h>
@@ -910,19 +912,41 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 - (void)endEditingFor:(id)object
 {
     id fieldEditor = _fieldEditor;
-    if (fieldEditor == nil)
+    id activeEditor = fieldEditor ?: _firstResponder;
+    if (activeEditor == nil || activeEditor == self)
         return;
 
     id editorDelegate = nil;
     SEL delegateSelector = @selector(delegate);
-    if ([fieldEditor respondsToSelector:delegateSelector])
-        editorDelegate = ((id (*)(id, SEL))objc_msgSend)(fieldEditor,
+    if ([activeEditor respondsToSelector:delegateSelector])
+        editorDelegate = ((id (*)(id, SEL))objc_msgSend)(activeEditor,
                                                           delegateSelector);
-    if (object != nil && object != self && object != fieldEditor &&
+    if (object != nil && object != self && object != activeEditor &&
         object != editorDelegate)
         return;
 
-    (void)[self makeFirstResponder:nil];
+    SEL unmarkTextSelector = @selector(unmarkText);
+    if ([activeEditor respondsToSelector:unmarkTextSelector])
+        ((void (*)(id, SEL))objc_msgSend)(activeEditor, unmarkTextSelector);
+
+    if (![self makeFirstResponder:nil])
+        return;
+
+    id control = fieldEditor != nil && editorDelegate != nil ?
+        editorDelegate : activeEditor;
+    SEL endEditingSelector = @selector(textDidEndEditing:);
+    if ([control respondsToSelector:endEditingSelector]) {
+        NSNotification *notification = [NSNotification
+            notificationWithName:NSControlTextDidEndEditingNotification
+                          object:control userInfo:nil];
+        ((void (*)(id, SEL, id))objc_msgSend)(control, endEditingSelector,
+                                               notification);
+    }
+    if ([control isKindOfClass:[NSControl class]]) {
+        NSControl *textControl = control;
+        if (textControl.action != NULL)
+            (void)[textControl sendAction:textControl.action to:textControl.target];
+    }
 }
 - (void)pearsPointerLeftWindow
 {

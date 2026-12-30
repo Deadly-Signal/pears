@@ -4,6 +4,8 @@
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSView.h>
 #import <AppKit/NSButton.h>
+#import <AppKit/NSMenu.h>
+#import <AppKit/NSMenuItem.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSUserDefaults.h>
@@ -13,6 +15,24 @@
 - (NSArray *)pearsClippedItems;
 - (BOOL)pearsHasOverflowItems;
 - (NSView *)pearsToolbarView;
+- (NSMenu *)pearsOverflowMenu;
+@end
+
+@interface NSToolbarItem (OverflowRepresentationFixture)
+- (NSMenuItem *)_menuFormRepresentationForOverflowMenu;
+@end
+
+@interface ToolbarOverflowTarget : NSObject
+@property (nonatomic) NSUInteger actionCount;
+- (void)runOverflowAction:(id)sender;
+@end
+
+@implementation ToolbarOverflowTarget
+- (void)runOverflowAction:(id)sender
+{
+    (void)sender;
+    self.actionCount++;
+}
 @end
 
 @interface ToolbarDelegate : NSObject <NSToolbarDelegate>
@@ -128,6 +148,15 @@ int main(void)
     lowPriority.label = @"Navigate back";
     lowPriority.visibilityPriority = -100;
     lowPriority.minSize = NSMakeSize(80.0, 20.0);
+    ToolbarOverflowTarget *overflowTarget = [[ToolbarOverflowTarget alloc] init];
+    NSMenuItem *customOverflowRepresentation = [[NSMenuItem alloc]
+        initWithTitle:@"Custom back" action:@selector(runOverflowAction:)
+        keyEquivalent:@""];
+    customOverflowRepresentation.target = overflowTarget;
+    lowPriority.menuFormRepresentation = customOverflowRepresentation;
+    if ([lowPriority _menuFormRepresentationForOverflowMenu] !=
+        customOverflowRepresentation)
+        return 23;
     highPriority.label = @"Search";
     highPriority.visibilityPriority = 100;
     highPriority.minSize = NSMakeSize(60.0, 20.0);
@@ -139,6 +168,17 @@ int main(void)
         narrowClippedItems[0] != lowPriority || lowPriority.visible ||
         !highPriority.visible || !layoutToolbar.pearsHasOverflowItems)
         return 12;
+    NSMenu *overflowMenu = layoutToolbar.pearsOverflowMenu;
+    NSMenuItem *overflowEntry = [overflowMenu itemAtIndex:0];
+    if (overflowMenu.numberOfItems != 1 ||
+        ![overflowEntry.title isEqualToString:@"Custom back"] ||
+        overflowEntry.representedObject != lowPriority ||
+        overflowEntry.target != overflowTarget ||
+        overflowEntry.action != @selector(runOverflowAction:))
+        return 21;
+    [overflowMenu performActionForItemAtIndex:0];
+    if (overflowTarget.actionCount != 1)
+        return 22;
     [layoutToolbar pearsSetAvailableWidth:200.0];
     if (layoutToolbar.visibleItems.count != 3 ||
         layoutToolbar.pearsClippedItems.count != 0 || !lowPriority.visible)
@@ -153,11 +193,17 @@ int main(void)
     layoutWindow.contentView = documentView;
     layoutWindow.toolbar = layoutToolbar;
     NSView *toolbarView = [layoutToolbar pearsToolbarView];
+    BOOL hasOverflowButton = NO;
+    for (NSView *toolbarSubview in toolbarView.subviews)
+        if ([toolbarSubview isKindOfClass:[NSButton class]] &&
+            [[(NSButton *)toolbarSubview title] isEqualToString:@"…"])
+            hasOverflowButton = YES;
     if (layoutWindow.toolbar != layoutToolbar ||
         layoutWindow.contentView != documentView ||
         documentView.superview == nil ||
         fabs(NSHeight(documentView.frame) - 262.0) > 0.01 ||
-        toolbarView.superview == nil || toolbarView.subviews.count != 1 ||
+        toolbarView.superview == nil || toolbarView.subviews.count != 2 ||
+        !hasOverflowButton ||
         layoutToolbar.visibleItems.count != 2 ||
         layoutToolbar.pearsClippedItems.count != 1)
         return 14;

@@ -27,11 +27,14 @@ replaces the character-count estimate while keeping button and icon rows in
 the same layout pass. An explicit `icon` takes precedence across style changes; setting it
 to `nil` restores the style default. Warning and informational styles request
 `NSApplicationIcon`, following Tahoe's documented shared default appearance.
-Critical style requests `IconAlertCautionBadge`, then falls back to
-`NSCaution`. `NSImage imageNamed:` now resolves common file-backed formats from
-the main bundle; it does not yet resolve Tahoe image catalogs or symbol assets.
-The critical caution/app-icon composition also remains incomplete when only
-the fallback image is available.
+Critical style requests `IconAlertCautionBadge` first. If that resource is
+missing and both `NSApplicationIcon` and `NSCaution` resolve, the alert draws a
+64-point application icon with a proportional caution badge at its lower right
+into a bitmap image; if either component is unavailable, the standalone
+caution icon is used. `NSImage imageNamed:` resolves common file-backed formats
+from the main bundle; it does not yet resolve Tahoe image catalogs or symbol
+assets. The composition is a local fallback strategy, not a guest-verified
+match for Tahoe's badge artwork or placement.
 
 `icon` uses Tahoe's retained NSImage property and the existing `_imageView`
 ivar; its dimensions are capped for layout and the view uses proportional
@@ -43,15 +46,19 @@ read from `temp/dyld-local/dyld_shared_cache_x86_64h` (SHA-256
 `9683fb41ee1890a0b57abe1d3c15ed1fd54a983e13f7d48f5031457e6906b8b3`); Rizin
 used the exact extracted `temp/extracted/AppKit` artifact (SHA-256
 `398ca14c0d75f8f67709cc60a66d0a8d5ffe606e7d43bce6d453e334bbda3646`).
+`ipsw class-dump` and `ipsw dyld a2s` identify Tahoe
+`-[NSImage drawInRect:fromRect:operation:fraction:]` at `0x7ff806f0d458`;
+Rizin shows that entry forwarding to the image-representation drawing path.
+This confirms the drawing surface used by the local composition routine, not
+the exact Tahoe badge recipe.
 Apple documents warning and informational styles as sharing the default app
 icon treatment and critical style as caution-badged ([NSAlert styles](https://developer.apple.com/documentation/appkit/nsalert/style)).
 
 Full Tahoe constraint priorities, document delegate callbacks, HelpManager
-integration, suppression persistence, and critical caution/application-icon
-composition remain incomplete. The fixture checks explicit icon placement,
-sizing, and retention across style changes; default resource lookup and guest
-appearance behavior have not been tested. See `nsimage-named-resources.md` for
-lookup scope and evidence.
+integration, and suppression persistence remain incomplete. The fixture checks
+explicit icon placement, sizing, and retention across style changes; default
+resource lookup and guest appearance behavior have not been tested. See
+`nsimage-named-resources.md` for lookup scope and evidence.
 
 For text layout, `ipsw dyld a2s` confirms the cached Tahoe
 `NSAlert layout` implementation at `0x7ff8070cb58d`; Rizin disassembly of that

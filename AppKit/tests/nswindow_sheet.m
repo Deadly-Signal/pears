@@ -2,7 +2,9 @@
 // Exercise attached sheet bookkeeping without requiring a WindowServer.
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSEvent.h>
+#import <AppKit/NSTextField.h>
 #import <Foundation/NSArray.h>
+#import <Foundation/NSNotification.h>
 #import <objc/runtime.h>
 
 @interface NSEvent (PearsChromeFixture)
@@ -34,6 +36,30 @@
         self.endedEditing = YES;
     return YES;
 }
+@end
+
+@interface EndEditingProbe : NSObject <NSTextFieldDelegate>
+@property NSUInteger endCount;
+@property NSUInteger actionCount;
+- (void)commitField:(id)sender;
+@end
+
+@implementation EndEditingProbe
+- (void)commitField:(id)sender { (void)sender; self.actionCount++; }
+- (void)controlTextDidEndEditing:(NSNotification *)notification
+{
+    if ([notification.object isKindOfClass:[NSTextField class]])
+        self.endCount++;
+}
+@end
+
+@interface FixtureFieldEditor : NSObject
+@property (nonatomic, weak) id delegate;
+@property NSUInteger unmarkCount;
+- (void)unmarkText;
+@end
+@implementation FixtureFieldEditor
+- (void)unmarkText { self.unmarkCount++; }
 @end
 
 @interface ChromeFixtureWindow : NSWindow
@@ -116,6 +142,19 @@ int main(void)
     editingWindow.endedEditing = NO;
     [editingWindow endEditingFor:[[NSObject alloc] init]];
     BOOL unrelatedEditorPreserved = !editingWindow.endedEditing;
+    NSTextField *field = [[NSTextField alloc] initWithFrame:NSZeroRect];
+    EndEditingProbe *endEditingProbe = [[EndEditingProbe alloc] init];
+    field.delegate = endEditingProbe;
+    field.target = endEditingProbe;
+    field.action = @selector(commitField:);
+    FixtureFieldEditor *fieldEditor = [[FixtureFieldEditor alloc] init];
+    fieldEditor.delegate = field;
+    object_setIvar(editingWindow, editorSlot, fieldEditor);
+    editingWindow.endedEditing = NO;
+    [editingWindow endEditingFor:field];
+    BOOL fieldCommitDelivered = editingWindow.endedEditing &&
+        endEditingProbe.endCount == 1 && endEditingProbe.actionCount == 1 &&
+        fieldEditor.unmarkCount == 1;
     editingWindow.endedEditing = NO;
     object_setIvar(editingWindow, editorSlot, [[NSObject alloc] init]);
     [editingWindow close];
@@ -149,7 +188,7 @@ int main(void)
     return stableHoverAvoidsRedraw && movingAcrossButtonsRedraws &&
         leavingWindowClearsHover && pressDoesNotActivate && releaseOutsideDoesNotActivate &&
         allTitlebarButtonsActivateOnMatchingRelease && attached && completed &&
-        editingEnded && unrelatedEditorPreserved &&
+        editingEnded && unrelatedEditorPreserved && fieldCommitDelivered &&
         closeEndedEditing &&
         parentCloseEndedSheet && closedParentRejectedSheet &&
         sheetCloseFinishedParentState ? 0 : 1;

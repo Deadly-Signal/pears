@@ -25,6 +25,14 @@ non-US layouts, dead keys, marked text, or IME composition. The local
 WindowServer client provides key codes and modifier flags without the text
 strings that Tahoe's field-editor path receives.
 
+`NSWindow.endEditingFor:` now falls back to its active first responder when no
+separate field editor exists. After a successful responder transition it sends
+`textDidEndEditing:` to the associated control and fires its configured action.
+A field editor that implements `unmarkText` is asked to clear its marked text
+before the transition. A failed resignation sends neither end callback nor
+action. This covers cleanup hooks and local text-field commit, but there is
+still no marked-text input or full field-editor bridge.
+
 Tahoe's `NSTextField -selectText:` selector and encoding were confirmed in the
 25G229 x86-64h dyld shared cache with `ipsw class-dump` (`v24@0:8@16`). Rizin
 disassembled `0x7ff806f88eb0` in `temp/extracted/AppKit` (SHA-256
@@ -45,3 +53,11 @@ printable insertion, text change/end callbacks, Return action dispatch, and
 the noneditable guard. An earlier fixture version cross-linked in a staged
 build; the updated keyboard fixture has not been rebuilt because the available
 PureDarwin stage is incomplete. No guest run is claimed.
+
+Tahoe `NSWindow.endEditingFor:` is at `0x7ff806f88fa7` in the same extracted
+AppKit image. Rizin shows it matching the field editor and its delegate,
+transitioning first responder, and calling `__NSClearMarkedRange` before its
+remaining editor cleanup. The repository uses `makeFirstResponder:` and
+control callbacks but has no marked-range support. The updated
+`nswindow_sheet.m` fixture checks the local end notification and action path;
+it has not been rebuilt in the incomplete SDK stage.

@@ -174,6 +174,7 @@
 @property (nonatomic, copy) NSString *label;
 @property (nonatomic, copy) NSString *paletteLabel;
 @property (nonatomic, copy) NSString *toolTip;
+@property (nonatomic, retain) NSMenuItem *menuFormRepresentation;
 @property (nonatomic, retain) NSImage *image;
 @property (nonatomic, retain) NSView *view;
 @property (nonatomic) long long tag;

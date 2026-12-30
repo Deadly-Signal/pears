@@ -1192,6 +1192,19 @@ event routing to the active modal window, and key-window restoration. This is
 repository implementation evidence only; modal ordering and rejection have
 not been compared under a guest runtime.
 
+Nested session handling now requires distinct windows, lets only the top
+session pump events, and accepts end only for the active top session. Ending a
+child restores its parent modal as key; ending the parent restores the prior
+key window. The fixture queues an event for the outer session while an inner
+session is active, checks that the event stays queued, rejects a duplicate
+window session, and then verifies both cleanup steps. Tahoe's
+`runModalSession:` at `0x7ff80763d933` enters `__NSTryRunModal` before the modal
+run bridge; Rizin shows a main-thread gate and the nested-run handoff. Tahoe's
+`endModalSession:` at `0x7ff80709c80b` checks session state before routing to
+cleanup helpers. These static control-flow observations do not confirm the
+repository's duplicate-window policy or exact nested-session responses.
+The expanded fixture is not built in the incomplete SDK stage.
+
 ### Parent-sheet teardown
 
 `NSWindow.close` now ends attached sheets with the stopped response before
@@ -1231,8 +1244,8 @@ window with no later event still needs a server-side exit notification. The
 fixture is source evidence until a complete SDK build runs it.
 
 The selector manifest now includes the new sheet, modal-session, box drawing,
-path-control drag, tracking, title-font, named-image, window-toolbar, and
-menu-supermenu APIs.
+path-control drag, tracking, title-font, named-image, window-toolbar,
+menu-supermenu, accessibility-element geometry, and toolbar overflow APIs.
 Their signatures were checked against
 the cached schema at
 `temp/abi-pass-post-df2c5fe-final-raw/tahoe/appkit-schema9.jsonl`, which is

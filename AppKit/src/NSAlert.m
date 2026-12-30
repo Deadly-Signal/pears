@@ -5,6 +5,7 @@
 #import <AppKit/NSPanel.h>
 #import <AppKit/NSView.h>
 #import <AppKit/NSImageView.h>
+#import <AppKit/NSGraphicsContext.h>
 #import <AppKit/NSApplication.h>
 #import <Foundation/NSAttributedString.h>
 #import <Foundation/NSArray.h>
@@ -14,7 +15,10 @@
 #import <CoreText/CTLine.h>
 #import <CoreText/CTTypesetter.h>
 #import <CoreText/CTStringAttributes.h>
+#import <CoreGraphics/CGContext.h>
+#include <stdint.h>
 #include <stdarg.h>
+#include <stdlib.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 #import <math.h>
@@ -24,6 +28,8 @@ static char PearsAlertAttributedInformativeKey;
 static char PearsAlertReturnCodeKey;
 static char PearsAlertModalRunningKey;
 static char PearsAlertHasCustomIconKey;
+
+enum { PearsAlertDefaultIconPixels = 64 };
 
 @interface NSImage (PearsAlertNamedImage)
 + (NSImage *)imageNamed:(NSString *)name;
@@ -40,7 +46,12 @@ static NSImage *PearsAlertStyleImage(unsigned long long style)
         NSImage *badged = lookup(imageClass, imageNamedSelector, @"IconAlertCautionBadge");
         if (badged != nil)
             return badged;
-        return lookup(imageClass, imageNamedSelector, @"NSCaution");
+        NSImage *applicationIcon = lookup(imageClass, imageNamedSelector,
+                                            @"NSApplicationIcon");
+        NSImage *cautionIcon = lookup(imageClass, imageNamedSelector, @"NSCaution");
+        NSImage *composed = PearsAlertComposeCriticalIcon(applicationIcon,
+                                                           cautionIcon);
+        return composed ?: cautionIcon;
     }
     NSString *name = @"NSApplicationIcon";
     return lookup(imageClass, imageNamedSelector, name);
@@ -57,6 +68,74 @@ static void PearsAlertAssignIcon(NSImageView **imageViewStorage, NSImage *image)
     (*imageViewStorage).image = image;
     (*imageViewStorage).imageScaling = NSImageScaleProportionallyDown;
     (*imageViewStorage).imageAlignment = NSImageAlignTopLeft;
+}
+
+static NSImage *PearsAlertComposeCriticalIcon(NSImage *applicationIcon,
+                                               NSImage *cautionIcon)
+{
+    if (applicationIcon == nil || cautionIcon == nil)
+        return nil;
+
+    const size_t dimension = PearsAlertDefaultIconPixels;
+    const size_t bytesPerRow = dimension * 4;
+    uint8_t *pixels = calloc(dimension * dimension, 4);
+    if (pixels == NULL)
+        return nil;
+
+    CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
+    if (colorSpace == NULL) {
+        free(pixels);
+        return nil;
+    }
+    CGContextRef context = CGBitmapContextCreate(pixels, dimension, dimension,
+        8, bytesPerRow, colorSpace,
+        kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+    CGColorSpaceRelease(colorSpace);
+    if (context == NULL) {
+        free(pixels);
+        return nil;
+    }
+
+    NSGraphicsContext *previous = [NSGraphicsContext currentContext];
+    NSGraphicsContext *current = [[NSGraphicsContext alloc]
+        initWithCGContext:context];
+    if (current == nil) {
+        CGContextRelease(context);
+        free(pixels);
+        return nil;
+    }
+    NSImage *composed = nil;
+    @try {
+        [NSGraphicsContext setCurrentContext:current];
+        if ([NSGraphicsContext currentContext] == current) {
+            [applicationIcon drawInRect:NSMakeRect(0.0, 0.0, dimension, dimension)
+                               fromRect:NSZeroRect operation:NSCompositeCopy
+                               fraction:1.0];
+            double badgeBox = (double)dimension * 0.42;
+            NSSize cautionSize = cautionIcon.size;
+            if (!isfinite(cautionSize.width) || cautionSize.width <= 0.0 ||
+                !isfinite(cautionSize.height) || cautionSize.height <= 0.0)
+                cautionSize = NSMakeSize(badgeBox, badgeBox);
+            double badgeScale = fmin(badgeBox / cautionSize.width,
+                                     badgeBox / cautionSize.height);
+            double badgeWidth = cautionSize.width * badgeScale;
+            double badgeHeight = cautionSize.height * badgeScale;
+            [cautionIcon drawInRect:NSMakeRect((double)dimension - badgeWidth,
+                0.0, badgeWidth, badgeHeight) fromRect:NSZeroRect
+                operation:NSCompositeSourceOver fraction:1.0];
+            CGImageRef image = CGBitmapContextCreateImage(context);
+            if (image != NULL) {
+                composed = [[NSImage alloc] initWithCGImage:image
+                    size:NSMakeSize(dimension, dimension)];
+                CGImageRelease(image);
+            }
+        }
+    } @finally {
+        [NSGraphicsContext setCurrentContext:previous];
+        CGContextRelease(context);
+        free(pixels);
+    }
+    return composed;
 }
 
 static double PearsAlertButtonWidth(NSString *title)

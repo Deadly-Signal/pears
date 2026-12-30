@@ -193,6 +193,42 @@ int main(void)
     if (abortedResult != NSRunAbortedResponse || application.modalWindow != nil)
         return 17;
 
+    ModalWindowProbe *outerModal = [[ModalWindowProbe alloc] init];
+    ModalWindowProbe *innerModal = [[ModalWindowProbe alloc] init];
+    outerModal.application = application;
+    innerModal.application = application;
+    innerModal.stopWithoutCode = YES;
+    NSModalSession outerSession =
+        [application beginModalSessionForWindow:(NSWindow *)outerModal];
+    NSModalSession innerSession =
+        [application beginModalSessionForWindow:(NSWindow *)innerModal];
+    if (outerSession == NULL || innerSession == NULL ||
+        application.modalWindow != (NSWindow *)innerModal ||
+        [application beginModalSessionForWindow:(NSWindow *)innerModal] != NULL)
+        return 23;
+    NSEvent *outerQueuedEvent =
+        [[NSEvent alloc] initPearsWithType:NSEventTypeMouseDown keyCode:0];
+    [application pearsQueueEvent:outerQueuedEvent forWindow:(NSWindow *)outerModal];
+    if ([application runModalSession:outerSession] != NSRunContinuesResponse ||
+        [application nextEventMatchingMask:NSEventMaskAny untilDate:nil
+                                    inMode:@"PearsQueueFixture" dequeue:NO] != outerQueuedEvent)
+        return 24;
+    [application endModalSession:outerSession];
+    if (application.modalWindow != (NSWindow *)innerModal)
+        return 25;
+    [application stopModalWithCode:73];
+    if ([application runModalSession:innerSession] != 73)
+        return 26;
+    [application endModalSession:innerSession];
+    if (application.modalWindow != (NSWindow *)outerModal ||
+        application.keyWindow != (NSWindow *)outerModal)
+        return 27;
+    if ([application runModalSession:outerSession] != 42)
+        return 28;
+    [application endModalSession:outerSession];
+    if (application.modalWindow != nil || application.keyWindow != (NSWindow *)first)
+        return 29;
+
     KeyWindowProbe *activeSheet = [[KeyWindowProbe alloc] init];
     activeSheet.application = application;
     activeSheet.visible = YES;

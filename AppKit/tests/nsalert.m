@@ -127,6 +127,24 @@ int main(void)
     BOOL customIconSurvivedStyleChange = alert.icon == alertIcon;
     alert.alertStyle = NSCriticalAlertStyle;
     customIconSurvivedStyleChange = customIconSurvivedStyleChange && alert.icon == alertIcon;
+    NSImage *precomposedCriticalIcon = [NSImage imageNamed:@"IconAlertCautionBadge"];
+    NSImage *applicationIcon = [NSImage imageNamed:@"NSApplicationIcon"];
+    NSImage *cautionIcon = [NSImage imageNamed:@"NSCaution"];
+    NSAlert *criticalDefaults = [[NSAlert alloc] init];
+    criticalDefaults.alertStyle = NSCriticalAlertStyle;
+    BOOL criticalDefaultUsesAvailableResources = YES;
+    if (precomposedCriticalIcon != nil) {
+        criticalDefaultUsesAvailableResources =
+            criticalDefaults.icon == precomposedCriticalIcon;
+    } else if (applicationIcon != nil && cautionIcon != nil) {
+        criticalDefaultUsesAvailableResources = criticalDefaults.icon != nil &&
+            criticalDefaults.icon != applicationIcon &&
+            criticalDefaults.icon != cautionIcon &&
+            criticalDefaults.icon.size.width == 64.0 &&
+            criticalDefaults.icon.size.height == 64.0;
+    } else {
+        criticalDefaultUsesAvailableResources = criticalDefaults.icon == cautionIcon;
+    }
     [confirm performClick:nil];
     return alert.buttons.count == 3 && cancel != nil && confirm != nil &&
            other != nil && tooMany == nil && sheetWasCreated &&
@@ -141,7 +159,7 @@ int main(void)
            alert.suppressionButton != nil &&
            [alert.helpAnchor isEqualToString:@"replace"] &&
            helpCallbackReceivedAlert && suppressionRowWasSized &&
-           suppressionStateToggled &&
+           suppressionStateToggled && criticalDefaultUsesAvailableResources &&
            textLayoutUsesMeasuredWrapping &&
            factory.buttons.count == 1 &&
            [factory.informativeText isEqualToString:@"Count 3"]

@@ -179,7 +179,8 @@
 - [x] Route NSWindow endEditingFor: to the matching field editor
 - [x] End the active field editor before NSWindow close teardown
 - [ ] Run the NSWindow close/editor fixture against a complete SDK
-- [ ] Complete marked-text cleanup and control commit callbacks on endEditingFor:
+- [x] Send text-end and control-action callbacks from endEditingFor:
+- [x] Unmark active field-editor text before endEditingFor: completes
 - [x] Restore a visible prior key window after resignation or close
 - [x] Implement frame/content rectangle mapping for accepted window styles
 - [ ] Host-test Objective-C NSView point-conversion hierarchy
@@ -874,8 +875,8 @@
 - [x] Assert NSAlert icon retention and frame sizing in the fixture
 - [x] Route NSAlert sheet responses through a completion handler when supported
 - [x] Preserve custom NSAlert icons across style changes and restore defaults on nil
-- [ ] Implement NSImage named resource lookup for NSAlert style defaults
-- [ ] Compose the critical caution badge over the application icon
+- [x] Resolve NSAlert style icons from named bundle resources
+- [x] Compose a caution badge over the critical alert application icon fallback
 - [x] Add NSWindow sheet attachment, completion, and relationship selectors
 - [x] Record Tahoe NSWindow sheet ABI and disassembly evidence
 - [x] Add a WindowServer-free sheet lifecycle fixture
@@ -978,13 +979,14 @@
 - [x] Add modal response and key-restoration coverage to the event fixture
 - [x] Add nonblocking NSApplication modal-session begin, pump, and end paths
 - [x] Return Tahoe continue, stop, and abort responses from modal sessions
+- [x] Restrict nested modal pumping and teardown to the top distinct window
 - [x] Route key input to the active sheet and reject covered-parent pointer events
 - [x] Record and reject conflicting Tahoe `sendEvent:` address evidence
-- [x] Add Tahoe-typed NSBox, NSImage, NSWindow, NSMenu, and accessibility methods to the 315-selector manifest
+- [x] Add Tahoe-typed NSBox, NSImage, NSWindow, NSMenu, accessibility, and toolbar methods to the 318-selector manifest
 - [ ] Rebuild AppKit and run the active-sheet event fixture with a complete SDK
 - [ ] Run the modal-session fixture in a valid SDK build
 - [ ] Run the modal response and key-restoration fixture in a valid SDK build
-- [ ] Match NSApplication modal rejection and nested-window behavior against Tahoe runtime
+- [ ] Compare modal rejection and nested-window behavior against Tahoe runtime
 - [x] Match NSClipView callback and helper ivar encodings
 - [x] Preserve the full 64-bit NSScrollView flag storage extent
 - [x] Refresh raw-method and desktop import reports against the same binary
@@ -1059,6 +1061,7 @@
 - [x] Create status-bar buttons and route WindowServer events to them
 - [x] Feed NSWindow content width into NSToolbar overflow recalculation
 - [x] Lay out toolbar item views and spaces in window chrome
+- [x] Route clipped toolbar items through a live overflow menu button
 - [ ] Match Tahoe toolbar overflow menu, customization, and key-view behavior
 - [x] Retain status items in the system status bar and relayout visible buttons
 - [x] Recompute status-bar bounds and clamp item widths on each layout pass

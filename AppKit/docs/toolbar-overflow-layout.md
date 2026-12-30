@@ -21,6 +21,18 @@ the document view as the window content root. `toolbar.m` covers resizing,
 document replacement and removal, toolbar replacement, and a nil document
 view; the fixture has not run in the current incomplete SDK stage.
 
+When clipping removes ordinary items, the strip reserves 30 points for an
+overflow button and includes the clipped items in a popup menu. Each
+`NSToolbarItem` lazily builds a `menuFormRepresentation` from its label/title,
+target, action, and enabled state; callers can supply a custom representation.
+The overflow menu copies the representation into the popup, associates each
+entry with its toolbar item, retains action/target and enabled state, and
+omits boundary separators. The popup is rebuilt when opened so current clipped
+items and item state are used. The fixture checks button presence in a narrow
+window and routes a custom overflow representation through its action. This
+local menu path does not reproduce Tahoe's item viewer, transition animation,
+customization, or key-view loop.
+
 ## Tahoe evidence
 
 Static evidence came from
@@ -36,6 +48,16 @@ confirm that Tahoe's visible-item result is sourced through its toolbar view
 and that visibility priority is held in item auxiliary state. These are
 reference findings; this repository implementation remains unverified against
 a built binary or guest runtime.
+
+For overflow representations, `ipsw class-dump` identifies
+`NSToolbarItem.menuFormRepresentation` and
+`_menuFormRepresentationForOverflowMenu`. `ipsw dyld a2s` resolves the former
+to `0x7ff806fd997a` and the latter to `0x7ff807bf2d7c` in this same cache.
+Rizin shows `menuFormRepresentation` retaining a generated representation
+when one is absent; the private overflow accessor tail-calls that public
+representation path. The repository synthesizes local representations from
+its existing item fields and does not claim equivalent internal caching or
+overflow presentation.
 
 The window toolbar accessors are `NSWindow.toolbar` at `0x7ff806df2643` and
 `setToolbar:` at `0x7ff807c94dbe`; `NSToolbarView.setFrameSize:` is
