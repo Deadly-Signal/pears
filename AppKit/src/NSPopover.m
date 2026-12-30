@@ -57,10 +57,21 @@ enum {
         return;
 
     _contentViewController = controller;
-    if (controller != nil && controller.viewIfLoaded != nil) {
-        _contentSize = controller.view.frame.size;
-        if (_appearance != nil)
-            [controller.view setAppearance:_appearance];
+    // A controller may already own a view before it is assigned. Adopt that
+    // view's usable size, but do not let an unloaded/zero-sized view erase the
+    // last meaningful size configured by the caller.
+    NSView *contentView = controller.viewIfLoaded;
+    if (contentView == nil)
+        return;
+
+    NSSize viewSize = contentView.frame.size;
+    if (isfinite(viewSize.width) && isfinite(viewSize.height) &&
+        viewSize.width > 0.0 && viewSize.height > 0.0)
+        _contentSize = viewSize;
+
+    if (_appearance != nil) {
+        [contentView setAppearance:_appearance];
+        [contentView setNeedsDisplay:YES];
     }
 }
 - (NSPopoverBehavior)behavior { return (NSPopoverBehavior)_behavior; }

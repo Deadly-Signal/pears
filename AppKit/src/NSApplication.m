@@ -352,31 +352,45 @@ static NSInteger PearsModalSessionResponse(NSApplication *application,
 - (void)hide:(id)sender
 {
     (void)sender;
-    [self deactivate];
     id delegate;
     @synchronized (self) {
-        if (_appFlags._hidden)
+        if (_appFlags._hidden || _appFlags._doingHide || _appFlags._doingUnhide)
             return;
+        _appFlags._doingHide = YES;
         _appFlags._hidden = 1;
         delegate = _delegate;
     }
-    SEL callback = @selector(applicationDidHide:);
-    if ([delegate respondsToSelector:callback])
-        ((void (*)(id, SEL, id))objc_msgSend)(delegate, callback, self);
+    @try {
+        [self deactivate];
+        SEL callback = @selector(applicationDidHide:);
+        if ([delegate respondsToSelector:callback])
+            ((void (*)(id, SEL, id))objc_msgSend)(delegate, callback, self);
+    } @finally {
+        @synchronized (self) {
+            _appFlags._doingHide = NO;
+        }
+    }
 }
 - (void)unhide:(id)sender
 {
     (void)sender;
     id delegate;
     @synchronized (self) {
-        if (!_appFlags._hidden)
+        if (!_appFlags._hidden || _appFlags._doingHide || _appFlags._doingUnhide)
             return;
+        _appFlags._doingUnhide = YES;
         _appFlags._hidden = 0;
         delegate = _delegate;
     }
-    SEL callback = @selector(applicationDidUnhide:);
-    if ([delegate respondsToSelector:callback])
-        ((void (*)(id, SEL, id))objc_msgSend)(delegate, callback, self);
+    @try {
+        SEL callback = @selector(applicationDidUnhide:);
+        if ([delegate respondsToSelector:callback])
+            ((void (*)(id, SEL, id))objc_msgSend)(delegate, callback, self);
+    } @finally {
+        @synchronized (self) {
+            _appFlags._doingUnhide = NO;
+        }
+    }
 }
 - (NSWindow *)modalWindow
 {

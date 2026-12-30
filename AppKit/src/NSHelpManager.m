@@ -241,6 +241,37 @@ NSNotificationName const NSContextHelpModeDidDeactivateNotification =
     }
 }
 
+- (NSBundle *)_helpBundleForObject:(id)object
+{
+    NSString *requestedBook = [self helpBookForObject:object];
+    NSBundle *mainBundle = [NSBundle mainBundle];
+    @synchronized(self) {
+        if (_bundleMapTable == nil) {
+            return nil;
+        }
+
+        NSArray *bundles = [[_bundleMapTable keyEnumerator] allObjects];
+        if ([requestedBook length] != 0) {
+            for (NSBundle *bundle in bundles) {
+                NSDictionary *registration = [_bundleMapTable objectForKey:bundle];
+                id registeredBook = [registration objectForKey:@"CFBundleHelpBookName"];
+                if ([registeredBook isKindOfClass:[NSString class]] &&
+                    [registeredBook isEqualToString:requestedBook]) {
+                    return bundle;
+                }
+            }
+            return nil;
+        }
+
+        // Tahoe's object lookup falls back to the main bundle when no object-specific
+        // help book is associated. Only return it if it has been registered.
+        if (mainBundle != nil && [_bundleMapTable objectForKey:mainBundle] != nil) {
+            return mainBundle;
+        }
+    }
+    return nil;
+}
+
 - (void)showHelp:(id)sender
 {
     (void)[self contextHelpForObject:sender];

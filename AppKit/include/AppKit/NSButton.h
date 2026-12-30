@@ -98,6 +98,7 @@ enum {
 @property (nonatomic) NSInteger state;
 @property (nonatomic) NSButtonType buttonType;
 @property (nonatomic) BOOL allowsMixedState;
+@property (nonatomic) BOOL alwaysEnablesRadioButtonExclusivity;
 @property (nonatomic, getter=isBordered) BOOL bordered;
 @property (nonatomic, getter=isTransparent) BOOL transparent;
 @property (nonatomic) BOOL showsBorderOnlyWhileMouseInside;

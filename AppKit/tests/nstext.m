@@ -31,6 +31,14 @@ replacementString:(NSString *)replacement
 int main(void)
 {
     NSText *text = [[NSText alloc] initWithFrame:NSMakeRect(0.0, 0.0, 200.0, 40.0)];
+    if (text.isRulerVisible)
+        return 29;
+    [text toggleRuler:nil];
+    if (!text.isRulerVisible)
+        return 30;
+    [text toggleRuler:text];
+    if (text.isRulerVisible)
+        return 31;
     text.string = @"hello";
     NSAttributedString *styled =
         [[NSAttributedString alloc] initWithString:@"hello"];

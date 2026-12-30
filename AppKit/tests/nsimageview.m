@@ -2,9 +2,14 @@
 // Focused NSImageView property and invalid-enum behavior checks.
 #import <AppKit/NSImageView.h>
 #import <AppKit/NSImage.h>
+#import <AppKit/NSCell.h>
 #import <AppKit/NSMenuItem.h>
 #import <AppKit/NSPasteboard.h>
 #import <Foundation/NSData.h>
+
+@interface NSImageView (NSImageViewCellTestAccess)
+- (void)setCell:(NSCell *)cell;
+@end
 
 @interface NSImageViewDrawProbe : NSImage
 @property (nonatomic) unsigned int drawCount;
@@ -36,6 +41,24 @@
 }
 @end
 
+@interface NSImageViewCellProbe : NSCell
+@property (nonatomic) unsigned long long alignment;
+@property (nonatomic) unsigned long long scaling;
+@property (nonatomic) unsigned long long frameStyle;
+@property (nonatomic) signed char animationValue;
+- (void)setImageAlignment:(unsigned long long)value;
+- (void)setImageScaling:(unsigned long long)value;
+- (void)setImageFrameStyle:(unsigned long long)value;
+- (void)setAnimates:(signed char)value;
+@end
+
+@implementation NSImageViewCellProbe
+- (void)setImageAlignment:(unsigned long long)value { self.alignment = value; }
+- (void)setImageScaling:(unsigned long long)value { self.scaling = value; }
+- (void)setImageFrameStyle:(unsigned long long)value { self.frameStyle = value; }
+- (void)setAnimates:(signed char)value { self.animationValue = value; }
+@end
+
 int main(void)
 {
     NSImageView *view = [[NSImageView alloc] initWithFrame:NSMakeRect(0, 0, 80, 60)];
@@ -55,6 +78,17 @@ int main(void)
         view.imageScaling != NSImageScaleAxesIndependently ||
         view.imageFrameStyle != NSImageFramePhoto)
         return 3;
+    NSImageViewCellProbe *cellProbe = [[NSImageViewCellProbe alloc] init];
+    [view setCell:cellProbe];
+    view.imageAlignment = NSImageAlignRight;
+    view.imageScaling = NSImageScaleNone;
+    view.imageFrameStyle = NSImageFrameGroove;
+    view.animates = 1;
+    if (cellProbe.alignment != NSImageAlignRight ||
+        cellProbe.scaling != NSImageScaleNone ||
+        cellProbe.frameStyle != NSImageFrameGroove || !cellProbe.animationValue)
+        return 21;
+    [view setCell:nil];
     // Reassigning the same image and normalized geometry is a no-op; verify
     // object identity remains stable while exercising every setter path.
     NSImageViewDrawProbe *probe = [[NSImageViewDrawProbe alloc] init];

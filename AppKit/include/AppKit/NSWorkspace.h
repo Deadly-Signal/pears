@@ -42,6 +42,10 @@
 - (void)openURL:(NSURL *)url configuration:(id)configuration
     completionHandler:(void (^)(NSRunningApplication *application,
         NSError *error))handler;
+- (id)openURLs:(NSArray<NSURL *> *)urls
+    withApplicationAtURL:(NSURL *)applicationURL
+    options:(unsigned long long)options configuration:(id)configuration
+    error:(NSError **)error;
 - (NSImage *)iconForFile:(NSString *)file;
 - (NSURL *)URLForApplicationToOpenURL:(NSURL *)url;
 - (NSURL *)URLForApplicationToOpenContentType:(id)type;

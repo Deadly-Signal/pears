@@ -36,6 +36,7 @@ FOUNDATION_EXPORT NSNotificationName const NSContextHelpModeDidDeactivateNotific
 - (void)setHelpAnchor:(NSString *)anchor inBook:(NSString *)book forObject:(id)object;
 - (NSString *)helpAnchorForObject:(id)object;
 - (NSString *)helpBookForObject:(id)object;
+- (NSBundle *)_helpBundleForObject:(id)object;
 - (void)showHelp:(id)sender;
 - (void)openHelpAnchor:(NSString *)anchor inBook:(NSString *)book;
 @end

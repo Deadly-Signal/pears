@@ -37,6 +37,20 @@ int main(void)
     [button performClick:nil];
     if (button.state != 1 || radioPeer.state != 0)
         return 33;
+    NSButton *unrelatedRadio = [[NSButton alloc] initWithFrame:NSZeroRect];
+    unrelatedRadio.buttonType = NSButtonTypeRadio;
+    unrelatedRadio.state = 1;
+    [group addSubview:unrelatedRadio];
+    button.alwaysEnablesRadioButtonExclusivity = NO;
+    [button performClick:nil];
+    if (unrelatedRadio.state != 1)
+        return 34;
+    button.alwaysEnablesRadioButtonExclusivity = YES;
+    if (!button.alwaysEnablesRadioButtonExclusivity)
+        return 35;
+    [button performClick:nil];
+    if (unrelatedRadio.state != 0)
+        return 36;
     button.buttonType = (NSButtonType)99;
     if (button.buttonType != NSButtonTypeMomentaryPushIn)
         return 27;

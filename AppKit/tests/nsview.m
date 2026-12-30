@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Focused checks for geometry-driven corner invalidation.
 #import <AppKit/NSView.h>
+#import <AppKit/NSViewCornerConfiguration.h>
 
 @interface NSView (PearsCornerFixture)
 - (void)_setObservingEffectiveCornerConfiguration:(BOOL)observing;
@@ -32,6 +33,18 @@ int main(void)
 
     [container setFrameSize:NSMakeSize(120, 60)];
     if (!dependent.needsDisplay || independent.needsDisplay)
+        return 1;
+
+    [dependent setCornerConfiguration:
+        [NSViewCornerConfiguration configurationWithUniformRadius:
+            [_NSCornerRadius fixedRadius:7.0]]];
+    if (dependent._effectiveCornerRadii.topLeft != 7.0 ||
+        dependent._effectiveCornerRadii.bottomRight != 7.0)
+        return 1;
+    [dependent setCornerConfiguration:
+        [NSViewCornerConfiguration configurationWithUniformRadius:
+            [_NSCornerRadius fixedRadius:11.0]]];
+    if (dependent._effectiveCornerRadii.topLeft != 11.0)
         return 1;
 
     [dependent setNeedsDisplay:NO];

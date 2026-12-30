@@ -5,6 +5,7 @@
 @interface NSVisualEffectView (PearsMaskCacheTestPrivate)
 - (void)_freeCachedMaskImages;
 - (BOOL)_needsDarkening;
+- (void)viewDidChangeEffectiveAppearance;
 @end
 
 @interface PearsInvalidationVisualEffectView : NSVisualEffectView {
@@ -100,8 +101,11 @@ int main(void)
     view.material = NSVisualEffectMaterialSidebar;
     if (view.invalidationCount != 1 || view.materialReactionCount != 1)
         return 3;
+    [view viewDidChangeEffectiveAppearance];
+    if (view.invalidationCount != 2 || view.materialReactionCount != 2)
+        return 23;
     view.material = NSVisualEffectMaterialSidebar;
-    if (view.invalidationCount != 1)
+    if (view.invalidationCount != 2)
         return 4;
     view.blendingMode = NSVisualEffectBlendingModeWithinWindow;
     view.state = NSVisualEffectStateActive;
@@ -113,7 +117,7 @@ int main(void)
     view.useContinuousCorners = YES;
     view.inheritsBlendGroup = YES;
     view.groupName = @"test-group";
-    if (view.invalidationCount != 9)
+    if (view.invalidationCount != 10)
         return 5;
     if (view.material != NSVisualEffectMaterialSidebar ||
         view.blendingMode != NSVisualEffectBlendingModeWithinWindow ||
@@ -145,13 +149,13 @@ int main(void)
     if (view.invalidationCount != 11)
         return 22;
     view.material = (NSVisualEffectMaterial)999;
-    if (view.material != (NSVisualEffectMaterial)999 || view.invalidationCount != 12 ||
-        view.materialReactionCount != 2)
+    if (view.material != (NSVisualEffectMaterial)999 || view.invalidationCount != 13 ||
+        view.materialReactionCount != 3)
         return 10;
     view.state = NSVisualEffectStateFollowsWindowActiveState;
     [view _windowChangedKeyState];
     if (view.state != NSVisualEffectStateFollowsWindowActiveState ||
-        view.invalidationCount != 13)
+        view.invalidationCount != 14)
         return 12;
     return view.allowsVibrancy && view.interiorBackgroundStyle == 0 ? 0 : 9;
 }

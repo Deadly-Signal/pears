@@ -40,6 +40,13 @@ int main(void)
     glass.cornerRadius = 20.0;
     id boundedConfiguration = glass._cornerConfiguration;
     assert(boundedConfiguration != roundedConfiguration);
+    // The effective radius changes with bounds even when the requested radius
+    // remains fixed, and becomes the requested value again as space grows.
+    glass.frame = NSMakeRect(0, 0, 40, 30);
+    id expandedConfiguration = glass._cornerConfiguration;
+    assert(expandedConfiguration != boundedConfiguration);
+    glass.frame = NSMakeRect(0, 0, 10, 6);
+    assert(glass._cornerConfiguration != expandedConfiguration);
 
     // Tint and content view lifecycle.
     NSColor *tint = [NSColor redColor];

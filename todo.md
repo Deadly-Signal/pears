@@ -1561,3 +1561,27 @@
 - [x] Add NSTabView keyboard focus navigation via _focusedTabViewItem
 - [x] Re-check strict compile, host tests, and smoke build for the second 20-slice batch
 - [x] Update AppKit source LOC to 48,507
+- [x] Add NSGlassEffectView resolved-radius cache with effective-corner-radii hook
+- [x] Add NSView effective-corner-radii cache with configuration invalidation
+- [x] Add NSWorkspace batch openURLs: validation and dispatch
+- [x] Add NSText toggleRuler: with per-instance visibility state
+- [x] Add NSGlassEffectContainerView finite-spacing validation
+- [x] Add NSVisualEffectView effective-appearance material rebuild
+- [x] Add NSPopover content-controller replacement size hardening
+- [x] Add NSBackgroundExtensionView widthConsumption clamped setting
+- [x] Add NSApplication hide/unhide reentrancy flags
+- [x] Add NSHelpManager _helpBundleForObject: registered-bundle resolution
+- [x] Add NSTableView identifier-keyed view recycle pool
+- [x] Add NSCell NSCoding round-trip for state flags
+- [x] Add NSButton alwaysEnablesRadioButtonExclusivity with peer policies
+- [x] Add NSSegmentedControl style/tracking-mode redraw invalidation
+- [x] Add NSRulerView finite-safe measurement conversion
+- [x] Add NSPrintInfo dictionary-backed margin validation
+- [x] Add NSTabView removal fallback with focused-item redirection
+- [x] Add NSStatusBar item ordering, lookup, and duplicate-identity guards
+- [x] Add NSSavePanel content-type identity matching
+- [x] Add NSViewCornerConfiguration concentric container-radius intersection
+- [x] Add NSPageLayout conditional readPrintInfo/writePrintInfo forwarding
+- [x] Add NSImageView cell synchronization for alignment/scaling/frame state
+- [x] Re-check strict compile, host tests, and smoke build for the third batch
+- [x] Update AppKit source LOC to 49,055

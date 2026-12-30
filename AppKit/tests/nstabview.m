@@ -11,6 +11,8 @@
 @property (nonatomic, strong) NSTabViewItem *lastWillSelect;
 @property (nonatomic, strong) NSTabViewItem *lastDidSelect;
 @property (nonatomic, strong) NSTabViewItem *nestedSelection;
+@property (nonatomic, strong) NSTabViewItem *selectionWhenCountChanged;
+@property (nonatomic) long long countSeenByDelegate;
 @end
 
 @implementation TabViewFixtureDelegate
@@ -40,8 +42,9 @@
 }
 - (void)tabViewDidChangeNumberOfTabViewItems:(NSTabView *)tabView
 {
-    (void)tabView;
     self.itemCountChanges++;
+    self.selectionWhenCountChanged = tabView.selectedTabViewItem;
+    self.countSeenByDelegate = tabView.numberOfTabViewItems;
 }
 @end
 
@@ -70,6 +73,9 @@ int main(void)
         delegate.itemCountChanges != 2 || one.tabView != tabs || two.tabView != tabs ||
         outOfRange.tabView != nil)
         return 1;
+    if (delegate.countSeenByDelegate != 2 ||
+        delegate.selectionWhenCountChanged != one)
+        return 24;
     NSRect plainContentRect = tabs.contentRect;
     if (plainContentRect.size.width < 0 || plainContentRect.size.height < 0 ||
         tabs.minimumSize.width < 0 || tabs.minimumSize.height < 0)
@@ -157,6 +163,8 @@ int main(void)
     [tabs removeTabViewItem:one];
     if (tabs.numberOfTabViewItems != 1 || tabs.selectedTabViewItem != two ||
         replacementView.superview != nil || one.tabView != nil ||
+        delegate.selectionWhenCountChanged != two ||
+        delegate.countSeenByDelegate != 1 ||
         delegate.itemCountChanges != 3 || delegate.didSelectCalls != 2 ||
         delegate.lastDidSelect != two)
         return 6;

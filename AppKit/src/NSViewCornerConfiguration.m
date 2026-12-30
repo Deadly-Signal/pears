@@ -72,6 +72,35 @@
         && _concentricMinimum == 0.0);
 }
 - (BOOL)_isDependentOnContainerCornerRadii { return NO; }
+- (double)_resolvedRadiusForCorner:(unsigned long long)corner
+                         subviewRect:(NSRect)rect
+                        containerRect:(NSRect)containerRect
+                containerCornerRadius:(double)containerRadius
+                          isFlipped:(BOOL)isFlipped
+{
+    (void)isFlipped;
+    if (_capsule) {
+        double height = isfinite(rect.size.height) ? fmax(0.0, rect.size.height) : 0.0;
+        return fmin(_fixedValue, height * 0.5);
+    }
+    if (_fixedValue != 0.0 || _concentricMinimum < 0.0)
+        return _fixedValue;
+    double left = fmax(0.0, NSMinX(rect) - NSMinX(containerRect));
+    double right = fmax(0.0, NSMaxX(containerRect) - NSMaxX(rect));
+    double top = fmax(0.0, NSMaxY(containerRect) - NSMaxY(rect));
+    double bottom = fmax(0.0, NSMinY(rect) - NSMinY(containerRect));
+    double inset;
+    switch (corner) {
+    case 1: inset = fmax(left, top); break;
+    case 2: inset = fmax(right, top); break;
+    case 4: inset = fmax(left, bottom); break;
+    case 8: inset = fmax(right, bottom); break;
+    default: return 0.0;
+    }
+    double remaining = isfinite(containerRadius)
+        ? fmax(0.0, containerRadius - inset) : 0.0;
+    return fmax(_concentricMinimum, remaining);
+}
 - (double)_resolvedRadiusForView:(NSView *)view
                           corner:(unsigned long long)corner
 {
@@ -152,42 +181,25 @@
                                       containerCornerRadii:(NSViewCornerRadii *)radii
                                                  isFlipped:(BOOL)isFlipped
 {
-    (void)isFlipped;
     // Resolve once, then classify the effective radii. Classification is
     // performed after container-derived values are known, since those values
     // can make otherwise different corner sources equal.
-    double containerTL = radii.topLeft;
-    double containerTR = radii.topRight;
-    double containerBL = radii.bottomLeft;
-    double containerBR = radii.bottomRight;
-    double leftInset = fmax(0.0, NSMinX(rect) - NSMinX(containerRect));
-    double rightInset = fmax(0.0, NSMaxX(containerRect) - NSMaxX(rect));
-    double topInset = fmax(0.0, NSMaxY(containerRect) - NSMaxY(rect));
-    double bottomInset = fmax(0.0, NSMinY(rect) - NSMinY(containerRect));
-    double values[4] = {
-        [_topLeftRadius _resolvedRadiusForHeight:rect.size.height],
-        [_topRightRadius _resolvedRadiusForHeight:rect.size.height],
-        [_bottomLeftRadius _resolvedRadiusForHeight:rect.size.height],
-        [_bottomRightRadius _resolvedRadiusForHeight:rect.size.height]
-    };
-    double containerValues[4] = {
-        containerTL - fmax(leftInset, topInset),
-        containerTR - fmax(rightInset, topInset),
-        containerBL - fmax(leftInset, bottomInset),
-        containerBR - fmax(rightInset, bottomInset)
-    };
+    double containerValues[4] = { radii.topLeft, radii.topRight,
+                                  radii.bottomLeft, radii.bottomRight };
     _NSCornerRadius *sources[4] = {
         _topLeftRadius, _topRightRadius, _bottomLeftRadius, _bottomRightRadius
     };
+    unsigned long long corners[4] = { 1, 2, 4, 8 };
+    double values[4];
     for (NSUInteger index = 0; index < 4; index++) {
+        values[index] = [sources[index] _resolvedRadiusForCorner:corners[index]
+            subviewRect:rect containerRect:containerRect
+            containerCornerRadius:containerValues[index] isFlipped:isFlipped];
         // Treat malformed or overflowed intermediate values as no radius.
         // Radius objects normally sanitize fixed inputs, but concentric
         // arithmetic can still overflow when supplied extreme rectangles.
         if (!isfinite(values[index]))
             values[index] = DBL_MAX;
-        if ([sources[index] _isDependentOnContainerCornerRadii])
-            values[index] = isfinite(containerValues[index])
-                ? fmax(0.0, containerValues[index]) : 0.0;
     }
     long long uniformity = _cornerUniformity;
     if (uniformity == 0) {

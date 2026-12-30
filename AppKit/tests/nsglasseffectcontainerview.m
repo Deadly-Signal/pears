@@ -3,6 +3,7 @@
 #import <AppKit/NSGlassEffectView.h>
 #import <AppKit/NSView.h>
 #include <assert.h>
+#include <math.h>
 
 int main(void)
 {
@@ -31,6 +32,13 @@ int main(void)
 
     container.spacing = 14.0;
     assert(container.spacing == 14.0);
+    container.spacing = INFINITY;
+    assert(container.spacing == 0.0);
+    container.spacing = NAN;
+    assert(container.spacing == 0.0);
+    container.spacing = -4.0;
+    assert(container.spacing == 0.0);
+    container.spacing = 14.0;
     container.frame = NSMakeRect(0, 0, 200, 110);
     [container layout];
     assert(NSEqualRects(content.frame, NSMakeRect(0, 0, 200, 110)));

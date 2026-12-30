@@ -26,6 +26,9 @@
 + (instancetype)systemStatusBar;
 - (NSStatusItem *)statusItemWithLength:(double)length;
 - (void)removeStatusItem:(NSStatusItem *)item;
+- (NSUInteger)numberOfStatusItems;
+- (NSStatusItem *)statusItemAtIndex:(NSUInteger)index;
+- (NSInteger)indexOfStatusItem:(NSStatusItem *)item;
 @property (nonatomic, readonly, getter=isVertical) BOOL vertical;
 @property (nonatomic, readonly) double thickness;
 @end

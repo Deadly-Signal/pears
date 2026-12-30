@@ -334,7 +334,11 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
     double clientOrigin = self.orientation == 0 ? clientBounds.origin.x : clientBounds.origin.y;
     double rulerOrigin = self.orientation == 0 ? self.bounds.origin.x : self.bounds.origin.y;
     double conversion = PearsRulerClientAxisScale(self.clientView, self.orientation == 0);
-    return rulerOrigin + (clientOrigin + value) * conversion;
+    if (!isfinite(value) || !isfinite(clientOrigin) || !isfinite(rulerOrigin) ||
+        !isfinite(conversion) || conversion <= 0.0)
+        return 0.0;
+    double location = rulerOrigin + (clientOrigin + value) * conversion;
+    return isfinite(location) ? location : 0.0;
 }
 
 - (double)_unitsForRulerLocation:(double)location
@@ -343,9 +347,11 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
     double clientOrigin = self.orientation == 0 ? clientBounds.origin.x : clientBounds.origin.y;
     double rulerOrigin = self.orientation == 0 ? self.bounds.origin.x : self.bounds.origin.y;
     double conversion = PearsRulerClientAxisScale(self.clientView, self.orientation == 0);
-    if (!isfinite(conversion) || conversion <= 0.0)
+    if (!isfinite(location) || !isfinite(clientOrigin) || !isfinite(rulerOrigin) ||
+        !isfinite(conversion) || conversion <= 0.0)
         return 0.0;
-    return (location - rulerOrigin) / conversion - clientOrigin;
+    double value = (location - rulerOrigin) / conversion - clientOrigin;
+    return isfinite(value) ? value : 0.0;
 }
 
 - (double)ruleThickness

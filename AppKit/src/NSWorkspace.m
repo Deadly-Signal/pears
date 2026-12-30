@@ -211,6 +211,58 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
         handler(nil, status == noErr ? nil : NSWorkspaceErrorFromStatus(status));
 }
 
+- (id)openURLs:(NSArray<NSURL *> *)urls
+    withApplicationAtURL:(NSURL *)applicationURL
+    options:(unsigned long long)options configuration:(id)configuration
+    error:(NSError **)error
+{
+    if (error != NULL)
+        *error = nil;
+    if (![urls isKindOfClass:[NSArray class]]) {
+        if (error != NULL)
+            *error = NSWorkspaceErrorFromStatus(paramErr);
+        return nil;
+    }
+
+    NSMutableArray<NSURL *> *validatedURLs = [NSMutableArray arrayWithCapacity:
+        urls.count];
+    for (id url in urls) {
+        NSURL *absoluteURL = NSWorkspaceValidatedURL(url);
+        if (absoluteURL == nil) {
+            if (error != NULL)
+                *error = NSWorkspaceErrorFromStatus(paramErr);
+            return nil;
+        }
+        [validatedURLs addObject:absoluteURL];
+    }
+
+    NSURL *validatedApplicationURL = nil;
+    if (applicationURL != nil) {
+        validatedApplicationURL = NSWorkspaceValidatedURL(applicationURL);
+        if (validatedApplicationURL == nil) {
+            if (error != NULL)
+                *error = NSWorkspaceErrorFromStatus(paramErr);
+            return nil;
+        }
+    }
+
+    SEL openSelector = sel_registerName(
+        "_openURLs:withApplicationAtURL:options:configuration:error:");
+    if (![self respondsToSelector:openSelector]) {
+        // TODO: Implement the workspace launch-service transport for batch
+        // opens; keep validated inputs from reaching an absent private helper.
+        if (error != NULL)
+            *error = NSWorkspaceErrorFromStatus(paramErr);
+        return nil;
+    }
+
+    typedef id (*PearsOpenURLsWithOptionsFn)(id, SEL, NSArray<NSURL *> *,
+        NSURL *, unsigned long long, id, NSError **);
+    PearsOpenURLsWithOptionsFn invoke = (PearsOpenURLsWithOptionsFn)objc_msgSend;
+    return invoke(self, openSelector, validatedURLs, validatedApplicationURL,
+        options, configuration, error);
+}
+
 - (NSImage *)iconForFile:(NSString *)file
 {
     if (file.length == 0 || ![file hasPrefix:@"/"])

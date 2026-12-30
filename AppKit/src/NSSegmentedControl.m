@@ -165,8 +165,11 @@ static void PearsSegmentSetCopied(NSSegmentedControl *control, long long index,
 }
 - (void)setSegmentStyle:(long long)value
 {
+    if (self.segmentStyle == value)
+        return;
     objc_setAssociatedObject(self, &PearsSegmentStyleKey, @(value),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
 }
 - (unsigned long long)trackingMode
 {
@@ -174,8 +177,11 @@ static void PearsSegmentSetCopied(NSSegmentedControl *control, long long index,
 }
 - (void)setTrackingMode:(unsigned long long)value
 {
+    if (self.trackingMode == value)
+        return;
     objc_setAssociatedObject(self, &PearsSegmentTrackingKey, @(value),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
 }
 - (long long)segmentDistribution
 {
@@ -183,8 +189,11 @@ static void PearsSegmentSetCopied(NSSegmentedControl *control, long long index,
 }
 - (void)setSegmentDistribution:(long long)value
 {
+    if (self.segmentDistribution == value)
+        return;
     objc_setAssociatedObject(self, &PearsSegmentDistributionKey, @(value),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
 }
 - (signed char)hidesUnselectedLabelsWhenNecessary
 {
@@ -194,8 +203,12 @@ static void PearsSegmentSetCopied(NSSegmentedControl *control, long long index,
 }
 - (void)setHidesUnselectedLabelsWhenNecessary:(signed char)value
 {
+    BOOL hidesLabels = value != 0;
+    if (self.hidesUnselectedLabelsWhenNecessary == hidesLabels)
+        return;
     objc_setAssociatedObject(self, &PearsSegmentHidesUnselectedLabelsKey,
-                             @(value != 0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                             @(hidesLabels), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
 }
 - (signed char)isSpringLoaded
 {

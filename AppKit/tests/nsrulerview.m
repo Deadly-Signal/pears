@@ -3,6 +3,8 @@
 #import <AppKit/NSRulerView.h>
 #import <AppKit/NSScrollView.h>
 #import <Foundation/NSNumber.h>
+#include <float.h>
+#include <math.h>
 
 @interface NSRulerView (PearsRulerDrawingFixture)
 - (void)drawHashMarksAndLabelsInRect:(NSRect)rect;
@@ -72,6 +74,11 @@ int main(void)
     if ([ruler _locationFromUnitsValue:10.0] != 15.0 ||
         [ruler _unitsForRulerLocation:15.0] != 10.0)
         return 11;
+    if ([ruler _locationFromUnitsValue:NAN] != 0.0 ||
+        [ruler _locationFromUnitsValue:INFINITY] != 0.0 ||
+        [ruler _unitsForRulerLocation:NAN] != 0.0 ||
+        [ruler _unitsForRulerLocation:INFINITY] != 0.0)
+        return 22;
     client.bounds = NSMakeRect(20.0, 30.0, 50.0, 40.0);
     client.frame = NSMakeRect(0.0, 0.0, 100.0, 80.0);
     if ([ruler _locationFromUnitsValue:5.0] != 55.0 ||
@@ -81,6 +88,10 @@ int main(void)
     if ([ruler _locationFromUnitsValue:5.0] != 45.0 ||
         [ruler _unitsForRulerLocation:45.0] != 5.0)
         return 13;
+    client.bounds = NSMakeRect(20.0, DBL_MAX, 50.0, 40.0);
+    if ([ruler _locationFromUnitsValue:DBL_MAX] != 0.0)
+        return 23;
+    client.bounds = NSMakeRect(20.0, 30.0, 50.0, 40.0);
     ruler.orientation = 1;
     id firstMarker = [[NSObject alloc] init];
     id secondMarker = [[NSObject alloc] init];

@@ -4,18 +4,25 @@
 #import <AppKit/NSTableColumn.h>
 #import <AppKit/NSCell.h>
 #import <AppKit/NSView.h>
+#import <objc/runtime.h>
 #include <math.h>
+
+@interface NSTableView (PearsReuseTesting)
+- (void)recycleView:(NSView *)view;
+@end
 
 @interface PearsTableFixture : NSObject <NSTableViewDataSource, NSTableViewDelegate> {
     NSInteger _selectionChanges;
     NSCell *_fixtureCell;
     NSView *_fixtureView;
+    NSView *_reuseView;
     NSInteger _viewRequests;
 }
 @property (nonatomic, readonly) NSInteger selectionChanges;
 @property (nonatomic, readonly) NSInteger viewRequests;
 - (instancetype)initWithCell:(NSCell *)cell;
 - (instancetype)initWithCell:(NSCell *)cell view:(NSView *)view;
+- (NSView *)reuseView;
 @end
 
 @implementation PearsTableFixture
@@ -29,6 +36,7 @@
     if (self != nil) {
         _fixtureCell = cell;
         _fixtureView = view;
+        _reuseView = [[NSView alloc] initWithFrame:NSZeroRect];
     }
     return self;
 }
@@ -86,6 +94,7 @@
     return row == 1 ? 31.5 : 22.0;
 }
 - (NSInteger)viewRequests { return _viewRequests; }
+- (NSView *)reuseView { return _reuseView; }
 @end
 
 int main(void)
@@ -173,6 +182,18 @@ int main(void)
         [table makeViewForTableColumn:column row:4] != nil ||
         [table makeViewWithIdentifier:@"unused" owner:fixture] != nil)
         return 4;
+    objc_setAssociatedObject(fixture.reuseView, @selector(identifier),
+        @"row-cell", OBJC_ASSOCIATION_COPY_NONATOMIC);
+    [table recycleView:fixture.reuseView];
+    if ([table makeViewWithIdentifier:@"row-cell" owner:fixture] !=
+            fixture.reuseView ||
+        [table makeViewWithIdentifier:@"row-cell" owner:fixture] != nil)
+        return 20;
+    [table recycleView:fixture.reuseView];
+    [table recycleView:fixture.reuseView];
+    if ([table makeViewWithIdentifier:@"row-cell" owner:fixture] !=
+            fixture.reuseView)
+        return 21;
     table.rowHeight = 23.0;
     if ([table viewAtColumn:0 row:1 makeIfNecessary:NO] != nil ||
         [table viewAtColumn:0 row:1 makeIfNecessary:YES] != view ||

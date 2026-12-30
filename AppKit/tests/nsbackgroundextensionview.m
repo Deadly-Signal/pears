@@ -38,6 +38,7 @@ int main(void)
     assert(background.disableAutomaticLayout == 0);
     assert(background.observationToken == nil);
     assert(background.contentView == nil);
+    assert(background.widthConsumption == 1.0);
 
     // disableAutomaticLayout is the inverse of automatic placement.
     background.disableAutomaticLayout = 1;
@@ -117,6 +118,21 @@ int main(void)
     [background layout];
     assert(measured.frame.origin.x == 90 && measured.frame.origin.y == 35);
     assert(measured.frame.size.width == 40 && measured.frame.size.height == 20);
+
+    // Width consumption reserves a fraction of the available horizontal
+    // extent while preserving centered placement and the vertical policy.
+    background.widthConsumption = 0.5;
+    [background layout];
+    assert(measured.frame.origin.x == 90 && measured.frame.size.width == 40);
+    NSView *wideIntrinsic = [[NSView alloc] initWithFrame:NSZeroRect];
+    background.contentView = wideIntrinsic;
+    [background layout];
+    assert(wideIntrinsic.frame.origin.x == 55);
+    assert(wideIntrinsic.frame.size.width == 110);
+    background.widthConsumption = 2.0;
+    assert(background.widthConsumption == 1.0);
+    background.widthConsumption = -1.0;
+    assert(background.widthConsumption == 1.0);
 
     // An unspecified intrinsic axis keeps the available bounds on that axis.
     NSBackgroundExtensionPartialSizeView *partial =

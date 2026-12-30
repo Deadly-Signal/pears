@@ -33,6 +33,14 @@ static double PearsPrintInfoNumber(NSDictionary *attributes, NSString *key,
     return isfinite(result) ? result : fallback;
 }
 
+static BOOL PearsPrintInfoMarginIsValid(id value)
+{
+    if (![value respondsToSelector:@selector(doubleValue)])
+        return NO;
+    double margin = [value doubleValue];
+    return isfinite(margin) && margin >= 0.0;
+}
+
 @implementation NSPrintInfo
 
 + (instancetype)sharedPrintInfo
@@ -75,6 +83,17 @@ static double PearsPrintInfoNumber(NSDictionary *attributes, NSString *key,
     return [self initWithDictionary:nil];
 }
 
+- (void)_validateMarginAttributes
+{
+    NSArray *keys = @[PearsLeftMarginKey, PearsRightMarginKey,
+                      PearsTopMarginKey, PearsBottomMarginKey];
+    for (NSString *key in keys) {
+        id value = [_attributes objectForKey:key];
+        if (value != nil && !PearsPrintInfoMarginIsValid(value))
+            [_attributes removeObjectForKey:key];
+    }
+}
+
 - (instancetype)initWithDictionary:(NSDictionary *)dictionary
 {
     self = [super init];
@@ -82,6 +101,7 @@ static double PearsPrintInfoNumber(NSDictionary *attributes, NSString *key,
         _attributes = dictionary != nil ? [dictionary mutableCopy] : [[NSMutableDictionary alloc] init];
         [self _validatePaginationAttributes];
         [self _validatePaperAttributes];
+        [self _validateMarginAttributes];
     }
     return self;
 }
@@ -137,13 +157,29 @@ static double PearsPrintInfoNumber(NSDictionary *attributes, NSString *key,
     }
 }
 - (double)leftMargin { return PearsPrintInfoNumber(_attributes, PearsLeftMarginKey, 72.0); }
-- (void)setLeftMargin:(double)value { [_attributes setObject:@(value) forKey:PearsLeftMarginKey]; }
+- (void)setLeftMargin:(double)value
+{
+    if (isfinite(value) && value >= 0.0)
+        [_attributes setObject:@(value) forKey:PearsLeftMarginKey];
+}
 - (double)rightMargin { return PearsPrintInfoNumber(_attributes, PearsRightMarginKey, 72.0); }
-- (void)setRightMargin:(double)value { [_attributes setObject:@(value) forKey:PearsRightMarginKey]; }
+- (void)setRightMargin:(double)value
+{
+    if (isfinite(value) && value >= 0.0)
+        [_attributes setObject:@(value) forKey:PearsRightMarginKey];
+}
 - (double)topMargin { return PearsPrintInfoNumber(_attributes, PearsTopMarginKey, 72.0); }
-- (void)setTopMargin:(double)value { [_attributes setObject:@(value) forKey:PearsTopMarginKey]; }
+- (void)setTopMargin:(double)value
+{
+    if (isfinite(value) && value >= 0.0)
+        [_attributes setObject:@(value) forKey:PearsTopMarginKey];
+}
 - (double)bottomMargin { return PearsPrintInfoNumber(_attributes, PearsBottomMarginKey, 72.0); }
-- (void)setBottomMargin:(double)value { [_attributes setObject:@(value) forKey:PearsBottomMarginKey]; }
+- (void)setBottomMargin:(double)value
+{
+    if (isfinite(value) && value >= 0.0)
+        [_attributes setObject:@(value) forKey:PearsBottomMarginKey];
+}
 - (NSUInteger)horizontalPagination
 {
     return (NSUInteger)PearsPrintInfoNumber(_attributes, PearsHorizontalPaginationKey, NSFitPagination);

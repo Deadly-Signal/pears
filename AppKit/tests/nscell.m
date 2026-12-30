@@ -95,6 +95,8 @@ int main(void)
     cell.state = 0;
     cell.highlighted = NO;
     cell.controlView = nil;
-    return cell.state == 0 && !cell.isHighlighted && cell.controlView == nil
-        ? 0 : 1;
+    if (cell.state != 0 || cell.isHighlighted || cell.controlView != nil)
+        return 1;
+
+    return 0;
 }

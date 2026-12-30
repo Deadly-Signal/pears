@@ -67,6 +67,14 @@ int main(void)
     if (resolved.topLeft != 20.0 || resolved.topRight != 10.0 ||
         resolved.bottomLeft != 2.0 || resolved.bottomRight != 0.0)
         return 2;
+    concentric = [NSViewCornerConfiguration configurationWithRadius:
+        [_NSCornerRadius containerConcentricRadiusWithMinimum:5.0]];
+    resolved = [concentric _resolvedCornerRadiiForSubviewRect:
+        NSMakeRect(10, 10, 80, 40) containerRect:NSMakeRect(0, 0, 100, 60)
+        containerCornerRadii:container isFlipped:YES];
+    if (resolved.topLeft != 20.0 || resolved.topRight != 10.0 ||
+        resolved.bottomLeft != 5.0 || resolved.bottomRight != 5.0)
+        return 11;
 
     NSViewCornerRadii *clamped =
         [[NSViewCornerRadii alloc] initWithTopLeft:-1.0 topRight:INFINITY

@@ -56,6 +56,7 @@
 - (void)alignCenter:(id)sender;
 - (void)alignRight:(id)sender;
 - (void)selectAll:(id)sender;
+- (void)toggleRuler:(id)sender;
 - (NSString *)string;
 - (void)setString:(NSString *)string;
 - (void)changeSpelling:(id)sender;

@@ -95,6 +95,19 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
         [copied indexOfObjectIdenticalTo:oldSelection] == NSNotFound &&
         self.selectedTabViewItem == oldSelection)
         [self selectTabViewItem:nil];
+    if (_focusedTabViewItem != nil &&
+        [copied indexOfObjectIdenticalTo:_focusedTabViewItem] == NSNotFound) {
+        NSTabViewItem *replacementFocus = self.selectedTabViewItem;
+        if (replacementFocus == nil) {
+            for (NSTabViewItem *candidate in copied) {
+                if (candidate.isTabEnabled) {
+                    replacementFocus = candidate;
+                    break;
+                }
+            }
+        }
+        _focusedTabViewItem = replacementFocus;
+    }
     [self setNeedsDisplay:YES];
     if (previousCount != copied.count) {
         id<NSTabViewDelegate> delegate = self.delegate;
@@ -144,9 +157,37 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
 {
     long long index = [self indexOfTabViewItem:item];
     if (index < 0) return;
+    BOOL removesSelection = item == self.selectedTabViewItem;
+    BOOL removesFocus = item == _focusedTabViewItem;
     NSMutableArray *items = [self.tabViewItems mutableCopy];
     [items removeObjectAtIndex:(NSUInteger)index];
     [self setTabViewItems:items];
+    if (removesSelection && self.selectedTabViewItem == nil) {
+        NSArray *remainingItems = self.tabViewItems;
+        NSUInteger start = MIN((NSUInteger)index, remainingItems.count);
+        NSTabViewItem *fallback = nil;
+        for (NSUInteger offset = 0; offset < remainingItems.count; offset++) {
+            NSTabViewItem *candidate =
+                remainingItems[(start + offset) % remainingItems.count];
+            if (candidate.isTabEnabled) {
+                fallback = candidate;
+                break;
+            }
+        }
+        [self selectTabViewItem:fallback];
+    }
+    if (removesFocus) {
+        _focusedTabViewItem = self.selectedTabViewItem;
+        if (_focusedTabViewItem == nil) {
+            for (NSTabViewItem *candidate in self.tabViewItems) {
+                if (candidate.isTabEnabled) {
+                    _focusedTabViewItem = candidate;
+                    break;
+                }
+            }
+        }
+        [self setNeedsDisplay:YES];
+    }
 }
 
 - (void)selectTabViewItem:(NSTabViewItem *)item

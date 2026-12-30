@@ -8,6 +8,16 @@
 @interface PageLayoutCopyableInfo : NSObject <NSCopying>
 @end
 
+@interface PageLayoutForwardingInfo : NSObject <NSCopying>
+{
+    NSUInteger *_readCount;
+    NSUInteger *_writeCount;
+}
+- (instancetype)initWithReadCount:(NSUInteger *)readCount writeCount:(NSUInteger *)writeCount;
+- (void)readPrintInfo;
+- (void)writePrintInfo;
+@end
+
 @interface PageLayoutDictionaryInfo : NSObject <NSCopying>
 {
     NSDictionary *_values;
@@ -39,6 +49,33 @@
 {
     (void)zone;
     return [[PageLayoutCopyableInfo alloc] init];
+}
+@end
+
+@implementation PageLayoutForwardingInfo
+- (instancetype)initWithReadCount:(NSUInteger *)readCount writeCount:(NSUInteger *)writeCount
+{
+    self = [super init];
+    if (self != nil) {
+        _readCount = readCount;
+        _writeCount = writeCount;
+    }
+    return self;
+}
+- (id)copyWithZone:(NSZone *)zone
+{
+    (void)zone;
+    return [[PageLayoutForwardingInfo alloc] initWithReadCount:_readCount writeCount:_writeCount];
+}
+- (void)readPrintInfo
+{
+    if (_readCount != NULL)
+        ++*_readCount;
+}
+- (void)writePrintInfo
+{
+    if (_writeCount != NULL)
+        ++*_writeCount;
 }
 @end
 
@@ -113,6 +150,16 @@ int main(void)
     [layout readPrintInfo];
     assert(layout.printInfo != nil);
     assert(layout.printInfo != (id)copyableInfo);
+
+    NSUInteger readCount = 0;
+    NSUInteger writeCount = 0;
+    PageLayoutForwardingInfo *forwardingInfo =
+        [[PageLayoutForwardingInfo alloc] initWithReadCount:&readCount writeCount:&writeCount];
+    [layout runModalUsingPrintInfo:(id)forwardingInfo];
+    assert(readCount == 1);
+    [layout writePrintInfo];
+    assert(writeCount == 1);
+    assert(layout.printInfo != (id)forwardingInfo);
 
     id panelInfo = layout.printInfo;
     [layout setAccessoryView:controller];

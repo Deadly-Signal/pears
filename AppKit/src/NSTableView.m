@@ -29,6 +29,8 @@ static char PearsTableGridStyleMaskKey;
 static char PearsTableIntercellSpacingKey;
 static char PearsTableAlternatingRowsKey;
 static char PearsTableRowGeometryCacheKey;
+static char PearsTableViewReusePoolsKey;
+static char PearsTableViewReuseIdentifierKey;
 static NSMapTable *PearsTableDataSources;
 static NSMapTable *PearsTableDelegates;
 
@@ -480,10 +482,56 @@ static void PearsTableSetColumns(NSTableView *table,
 }
 - (NSView *)makeViewWithIdentifier:(id)identifier owner:(id)owner
 {
-    (void)identifier;
     (void)owner;
-    // TODO: Implement reuse pools and registered nib instantiation.
+    if (identifier == nil)
+        return nil;
+    NSMutableDictionary *pools = objc_getAssociatedObject(self,
+        &PearsTableViewReusePoolsKey);
+    NSMutableArray *pool = [pools[identifier] mutableCopy];
+    NSView *view = nil;
+    while (pool.count != 0 && view == nil) {
+        id candidate = pool.lastObject;
+        [pool removeLastObject];
+        if ([candidate isKindOfClass:[NSView class]])
+            view = candidate;
+    }
+    if (pool.count == 0)
+        [pools removeObjectForKey:identifier];
+    else
+        pools[identifier] = pool;
+    if (view != nil) {
+        objc_setAssociatedObject(view, &PearsTableViewReuseIdentifierKey,
+            identifier, OBJC_ASSOCIATION_COPY_NONATOMIC);
+        return view;
+    }
+
+    // TODO: Instantiate a registered NSNib when no reusable view is available.
     return nil;
+}
+- (void)recycleView:(NSView *)view
+{
+    if (![view isKindOfClass:[NSView class]])
+        return;
+    id identifier = objc_getAssociatedObject(view,
+        &PearsTableViewReuseIdentifierKey);
+    if (identifier == nil)
+        return;
+    NSMutableDictionary *pools = objc_getAssociatedObject(self,
+        &PearsTableViewReusePoolsKey);
+    if (pools == nil) {
+        pools = [[NSMutableDictionary alloc] init];
+        objc_setAssociatedObject(self, &PearsTableViewReusePoolsKey, pools,
+            OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    NSMutableArray *pool = pools[identifier];
+    if (pool == nil) {
+        pool = [[NSMutableArray alloc] init];
+        pools[identifier] = pool;
+    }
+    objc_setAssociatedObject(view, &PearsTableViewReuseIdentifierKey,
+        identifier, OBJC_ASSOCIATION_COPY_NONATOMIC);
+    if (![pool containsObject:view])
+        [pool addObject:view];
 }
 - (void)reloadData
 {

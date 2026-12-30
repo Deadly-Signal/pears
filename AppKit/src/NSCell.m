@@ -193,5 +193,42 @@
 - (id)representedObject { return _representedObject; }
 - (void)setRepresentedObject:(id)object { _representedObject = object; }
 
-// TODO: Implement coding, tracking, layout, accessibility, focus, and drawing contracts.
+- (instancetype)initWithCoder:(NSCoder *)coder
+{
+    self = [super init];
+    if (self == nil) return nil;
+
+    // Decode durable cell state; owning control and rendering caches are
+    // intentionally restored by their containing view.
+    id value = [coder decodeObjectForKey:@"NSContents"];
+    _contents = [value copy] ?: @"";
+    _cFlags.disabled = [coder decodeBoolForKey:@"NSDisabled"];
+    _cFlags.editable = [coder decodeBoolForKey:@"NSEditable"];
+    _cFlags.selectable = [coder decodeBoolForKey:@"NSSelectable"];
+    _cFlags.state = [coder decodeBoolForKey:@"NSState"];
+    _cFlags.inMixedState = [coder decodeBoolForKey:@"NSMixedState"];
+    _cFlags.highlighted = [coder decodeBoolForKey:@"NSHighlighted"];
+    _cFlags.bezeled = [coder decodeBoolForKey:@"NSBezeled"];
+    _cFlags.bordered = [coder decodeBoolForKey:@"NSBordered"];
+    _cFlags.alignment = (unsigned int)[coder decodeIntegerForKey:@"NSAlignment"] & 7;
+    _cFlags.invalidObjectValue = 0;
+    _cFlags.hasInvalidObject = 0;
+    return self;
+}
+
+- (void)encodeWithCoder:(NSCoder *)coder
+{
+    [coder encodeObject:_contents forKey:@"NSContents"];
+    [coder encodeBool:_cFlags.disabled forKey:@"NSDisabled"];
+    [coder encodeBool:_cFlags.editable forKey:@"NSEditable"];
+    [coder encodeBool:_cFlags.selectable forKey:@"NSSelectable"];
+    [coder encodeBool:_cFlags.state forKey:@"NSState"];
+    [coder encodeBool:_cFlags.inMixedState forKey:@"NSMixedState"];
+    [coder encodeBool:_cFlags.highlighted forKey:@"NSHighlighted"];
+    [coder encodeBool:_cFlags.bezeled forKey:@"NSBezeled"];
+    [coder encodeBool:_cFlags.bordered forKey:@"NSBordered"];
+    [coder encodeInteger:(NSInteger)_cFlags.alignment forKey:@"NSAlignment"];
+}
+
+// TODO: Implement tracking, layout, accessibility, focus, and drawing contracts.
 @end

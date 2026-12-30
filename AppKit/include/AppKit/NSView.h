@@ -24,6 +24,8 @@
 @class NSBezierPath;
 @class NSAppearance;
 @class NSColor;
+@class NSViewCornerConfiguration;
+@class NSViewCornerRadii;
 @protocol NSViewRoot;
 @protocol NSContentStyle;
 
@@ -265,6 +267,9 @@ typedef NSInteger NSTrackingRectTag;
 @property (nonatomic, readonly, weak) NSView *superview;
 @property (nonatomic, readonly, copy) NSArray<NSView *> *subviews;
 @property (nonatomic) double cornerRadius;
+- (NSViewCornerConfiguration *)_cornerConfiguration;
+- (NSViewCornerRadii *)_effectiveCornerRadii;
+- (void)setCornerConfiguration:(NSViewCornerConfiguration *)configuration;
 - (void)_setCornerRadius:(double)radius;
 - (void)_viewDidChangeEffectiveCornerRadii;
 - (void)drawRect:(NSRect)dirtyRect;

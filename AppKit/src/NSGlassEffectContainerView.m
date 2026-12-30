@@ -4,6 +4,7 @@
 #import <Foundation/NSGeometry.h>
 #import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
+#include <math.h>
 
 static char PearsGlassContainerBlendingStyleKey;
 
@@ -111,7 +112,9 @@ static NSRect PearsGlassMemberBounds(NSView *container)
 {
     // Negative spacing is clamped to zero; spacing drives how smoothly the
     // glass materials of member views blend across shared regions.
-    double resolvedSpacing = spacing > 0.0 ? spacing : 0.0;
+    // Reject non-finite values as well: NaN can poison equality checks and
+    // infinity is not a meaningful spacing distance for layout/rendering.
+    double resolvedSpacing = isfinite(spacing) && spacing > 0.0 ? spacing : 0.0;
     if (_smoothness == resolvedSpacing)
         return;
     _smoothness = resolvedSpacing;

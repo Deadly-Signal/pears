@@ -6,6 +6,8 @@
 
 static const void *PearsBackgroundClipsToSafeAreaKey =
     &PearsBackgroundClipsToSafeAreaKey;
+static const void *PearsBackgroundWidthConsumptionKey =
+    &PearsBackgroundWidthConsumptionKey;
 
 static BOOL PearsBackgroundSizeIsUsable(double value)
 {
@@ -72,6 +74,27 @@ static double PearsBackgroundAvailableSize(double value)
 {
     return automaticallyPlacesContentView;
 }
+
+- (double)widthConsumption
+{
+    NSNumber *value =
+        objc_getAssociatedObject(self, PearsBackgroundWidthConsumptionKey);
+    return value != nil ? value.doubleValue : 1.0;
+}
+
+- (void)setWidthConsumption:(double)consumption
+{
+    if (!(consumption >= 0.0) || consumption >= 1.0e100)
+        consumption = 1.0;
+    if (consumption > 1.0)
+        consumption = 1.0;
+    if (self.widthConsumption == consumption)
+        return;
+    objc_setAssociatedObject(self, PearsBackgroundWidthConsumptionKey,
+                             @(consumption), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsLayout:YES];
+}
+
 - (void)setAutomaticallyPlacesContentView:(signed char)places
 {
     places = places ? 1 : 0;
@@ -169,9 +192,10 @@ static double PearsBackgroundAvailableSize(double value)
         // Resolve each axis independently: NSView permits an intrinsic size
         // to be unspecified on one axis while providing the other. Clamp each
         // usable intrinsic dimension to the available extent before centering.
+        double widthLimit = bounds.size.width * self.widthConsumption;
         if (PearsBackgroundSizeIsUsable(intrinsicSize.width))
-            size.width = intrinsicSize.width < bounds.size.width
-                             ? intrinsicSize.width : bounds.size.width;
+            size.width = intrinsicSize.width < widthLimit
+                             ? intrinsicSize.width : widthLimit;
         if (PearsBackgroundSizeIsUsable(intrinsicSize.height))
             size.height = intrinsicSize.height < bounds.size.height
                               ? intrinsicSize.height : bounds.size.height;

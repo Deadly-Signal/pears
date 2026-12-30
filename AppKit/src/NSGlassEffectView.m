@@ -7,11 +7,13 @@
 #import <Foundation/NSGeometry.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSHashTable.h>
+#import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
 #import <CoreGraphics/CGPath.h>
 #import <math.h>
 
 static char PearsGlassGroupMembersKey;
+static char PearsGlassLastResolvedRadiusKey;
 
 static NSHashTable *PearsGlassMembersForGroup(
     NSGlassEffectContainerView *container, NSString *identifier, BOOL create)
@@ -65,6 +67,8 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
 @interface NSGlassEffectView ()
 - (void)_sizeContentViewToBounds;
 - (double)_resolvedCornerRadius;
+- (void)_viewDidChangeEffectiveCornerRadii;
+- (void)_invalidateResolvedCornerRadius;
 - (void)_updateEnclosingGlassEffectContainer;
 @end
 
@@ -111,8 +115,7 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
     if (_actualCornerRadius == radius)
         return;
     _actualCornerRadius = radius;
-    // TODO: Propagate the resolved corner radius to the effects layer and
-    // intersect with container-specific concentric radii.
+    [self _invalidateResolvedCornerRadius];
     [self setNeedsDisplay:YES];
 }
 
@@ -342,6 +345,7 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
 {
     [super setFrameSize:size];
     [self _sizeContentViewToBounds];
+    [self _invalidateResolvedCornerRadius];
     [self setNeedsDisplay:YES];
 }
 
@@ -349,6 +353,7 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
 {
     [super setBounds:bounds];
     [self _sizeContentViewToBounds];
+    [self _invalidateResolvedCornerRadius];
     [self setNeedsDisplay:YES];
 }
 
@@ -356,6 +361,29 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
 {
     [super setBoundsSize:size];
     [self _sizeContentViewToBounds];
+    [self _invalidateResolvedCornerRadius];
+    [self setNeedsDisplay:YES];
+}
+
+- (void)_invalidateResolvedCornerRadius
+{
+    objc_setAssociatedObject(self, &PearsGlassLastResolvedRadiusKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self _viewDidChangeEffectiveCornerRadii];
+}
+
+- (void)_viewDidChangeEffectiveCornerRadii
+{
+    [super _viewDidChangeEffectiveCornerRadii];
+    NSNumber *resolved =
+        objc_getAssociatedObject(self, &PearsGlassLastResolvedRadiusKey);
+    double radius = [self _resolvedCornerRadius];
+    if (resolved != nil && resolved.doubleValue == radius)
+        return;
+    objc_setAssociatedObject(self, &PearsGlassLastResolvedRadiusKey,
+                             @(radius), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    // TODO: Propagate the resolved radius to the effects layer and intersect
+    // it with container-specific concentric radii when that surface exists.
     [self setNeedsDisplay:YES];
 }
 
@@ -433,14 +461,6 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
         [PearsGlassMembersForGroup(container, identifier, YES)
             addObject:self];
     }
-    [self setNeedsDisplay:YES];
-}
-
-- (void)_viewDidChangeEffectiveCornerRadii
-{
-    [super _viewDidChangeEffectiveCornerRadii];
-    // TODO: Intersect each resolved corner with the container's effective
-    // per-corner radii once NSView exposes those values to this renderer.
     [self setNeedsDisplay:YES];
 }
 

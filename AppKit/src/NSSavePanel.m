@@ -80,6 +80,35 @@ static BOOL PearsSaveIsContentType(id contentType)
     return [extension isKindOfClass:[NSString class]];
 }
 
+static BOOL PearsSaveContentTypesEqual(id first, id second)
+{
+    if (first == second)
+        return YES;
+    if (first == nil || second == nil)
+        return NO;
+
+    SEL identifierSelector = sel_registerName("identifier");
+    if ([first respondsToSelector:identifierSelector] &&
+        [second respondsToSelector:identifierSelector]) {
+        id (*send)(id, SEL) = (id (*)(id, SEL))objc_msgSend;
+        id firstIdentifier = send(first, identifierSelector);
+        id secondIdentifier = send(second, identifierSelector);
+        if ([firstIdentifier isKindOfClass:[NSString class]] &&
+            [secondIdentifier isKindOfClass:[NSString class]])
+            return [firstIdentifier isEqualToString:secondIdentifier];
+    }
+    return [first isEqual:second];
+}
+
+static id PearsSaveMatchingContentType(NSArray *types, id soughtType)
+{
+    for (id type in types) {
+        if (PearsSaveContentTypesEqual(type, soughtType))
+            return type;
+    }
+    return nil;
+}
+
 static NSString *PearsSaveSanitizeFilename(NSString *filename)
 {
     if (filename == nil || filename.length == 0)
@@ -305,7 +334,8 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
     if (matchingType != nil) {
         _currentContentType = matchingType;
     } else if (_currentContentType == nil ||
-               ![_allowedContentTypes containsObject:_currentContentType]) {
+               PearsSaveMatchingContentType(_allowedContentTypes,
+                                            _currentContentType) == nil) {
         _currentContentType = [_allowedContentTypes count] == 0 ? nil :
             [_allowedContentTypes objectAtIndex:0];
     }
@@ -317,9 +347,13 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
 {
     if (value != nil && !PearsSaveIsContentType(value))
         return;
-    if (value != nil && [_allowedContentTypes count] != 0 &&
-        ![_allowedContentTypes containsObject:value])
-        return;
+    if (value != nil && [_allowedContentTypes count] != 0) {
+        id allowedType = PearsSaveMatchingContentType(_allowedContentTypes,
+                                                      value);
+        if (allowedType == nil)
+            return;
+        value = allowedType;
+    }
 
     _currentContentType = [value copy];
     NSString *extension = PearsSavePreferredExtension(_currentContentType);

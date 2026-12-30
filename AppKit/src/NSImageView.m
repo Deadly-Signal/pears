@@ -9,7 +9,9 @@
 #import <Foundation/NSData.h>
 #import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 #import <math.h>
+#import <string.h>
 
 static char PearsImageViewImageKey;
 static char PearsImageViewAlignmentKey;
@@ -33,6 +35,31 @@ static void PearsSetImageViewValue(id view, const void *key,
                                    unsigned long long value)
 {
     objc_setAssociatedObject(view, key, @(value), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static id PearsImageViewCell(NSImageView *view)
+{
+    Ivar cellIvar = class_getInstanceVariable([NSControl class], "_cell");
+    return cellIvar == NULL ? nil : object_getIvar(view, cellIvar);
+}
+
+static void PearsImageViewForwardCellValue(NSImageView *view, SEL selector,
+                                           unsigned long long value)
+{
+    id cell = PearsImageViewCell(view);
+    if ([cell respondsToSelector:selector])
+        ((void (*)(id, SEL, unsigned long long))objc_msgSend)(cell, selector, value);
+}
+
+static void PearsImageViewForwardCellAnimation(NSImageView *view, BOOL enabled)
+{
+    id cell = PearsImageViewCell(view);
+    SEL selector = @selector(setAnimates:);
+    if (![cell respondsToSelector:selector])
+        return;
+    if ([cell respondsToSelector:selector])
+        ((void (*)(id, SEL, signed char))objc_msgSend)(cell, selector,
+                                                       enabled ? 1 : 0);
 }
 
 static BOOL PearsImageViewRectsIntersect(NSRect first, NSRect second)
@@ -227,6 +254,7 @@ static double PearsImageViewFrameInset(NSImageFrameStyle frameStyle)
     if (self.imageAlignment == alignment)
         return;
     PearsSetImageViewValue(self, &PearsImageViewAlignmentKey, alignment);
+    PearsImageViewForwardCellValue(self, @selector(setImageAlignment:), alignment);
     [self setNeedsDisplay:YES];
 }
 
@@ -242,6 +270,7 @@ static double PearsImageViewFrameInset(NSImageFrameStyle frameStyle)
     if (self.imageScaling == scaling)
         return;
     PearsSetImageViewValue(self, &PearsImageViewScalingKey, scaling);
+    PearsImageViewForwardCellValue(self, @selector(setImageScaling:), scaling);
     [self setNeedsDisplay:YES];
 }
 
@@ -257,6 +286,7 @@ static double PearsImageViewFrameInset(NSImageFrameStyle frameStyle)
     if (self.imageFrameStyle == frameStyle)
         return;
     PearsSetImageViewValue(self, &PearsImageViewFrameStyleKey, frameStyle);
+    PearsImageViewForwardCellValue(self, @selector(setImageFrameStyle:), frameStyle);
     [self invalidateIntrinsicContentSize];
     [self setNeedsDisplay:YES];
 }
@@ -304,8 +334,7 @@ static double PearsImageViewFrameInset(NSImageFrameStyle frameStyle)
     _ivFlags._editable = newValue;
     // Tahoe forwards this state to its cell. NSControl owns the cell storage;
     // keep that relationship dynamic so cell-less controls remain supported.
-    Ivar cellIvar = class_getInstanceVariable([NSControl class], "_cell");
-    id cell = cellIvar == NULL ? nil : object_getIvar(self, cellIvar);
+    id cell = PearsImageViewCell(self);
     if ([cell respondsToSelector:@selector(setEditable:)])
         [(NSCell *)cell setEditable:newValue];
     [self setNeedsDisplay:YES];
@@ -386,10 +415,11 @@ static double PearsImageViewFrameInset(NSImageFrameStyle frameStyle)
 
 - (void)setAnimates:(signed char)animates
 {
-    // NSImageView's public value is boolean even though its ABI uses char.
-    // Keep it separate from image geometry; animation scheduling is driven by
-    // the image/cell integration, which this view-only implementation lacks.
-    PearsSetImageViewValue(self, &PearsImageViewAnimatesKey, animates != 0);
+    BOOL enabled = animates != 0;
+    if ((self.animates != 0) == enabled)
+        return;
+    PearsSetImageViewValue(self, &PearsImageViewAnimatesKey, enabled);
+    PearsImageViewForwardCellAnimation(self, enabled);
 }
 
 - (void)drawRect:(NSRect)dirtyRect

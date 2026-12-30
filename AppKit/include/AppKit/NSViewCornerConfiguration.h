@@ -15,6 +15,11 @@
 @property (nonatomic, readonly) BOOL _isDependentOnContainerCornerRadii;
 - (double)_resolvedRadiusForView:(NSView *)view
                           corner:(unsigned long long)corner;
+- (double)_resolvedRadiusForCorner:(unsigned long long)corner
+                         subviewRect:(NSRect)rect
+                        containerRect:(NSRect)containerRect
+                containerCornerRadius:(double)containerRadius
+                          isFlipped:(BOOL)isFlipped;
 - (double)_resolvedRadiusForHeight:(double)height;
 - (void)_setCapsuleMaximumRadius:(double)radius;
 @end

@@ -126,6 +126,9 @@ static id PearsPageLayoutCopyPrintInfo(id info)
     if (_presentedPrintInfo == nil)
         return;
 
+    SEL selector = @selector(readPrintInfo);
+    if ([_presentedPrintInfo respondsToSelector:selector])
+        ((void (*)(id, SEL))objc_msgSend)(_presentedPrintInfo, selector);
 }
 
 - (void)writePrintInfo
@@ -135,18 +138,9 @@ static id PearsPageLayoutCopyPrintInfo(id info)
     if (original == nil || presented == nil)
         return;
 
-    SEL dictionarySelector = @selector(dictionary);
-    SEL setDictionarySelector = @selector(setDictionary:);
-    if ([original respondsToSelector:setDictionarySelector] &&
-        [presented respondsToSelector:dictionarySelector]) {
-        id dictionary = ((id (*)(id, SEL))objc_msgSend)(presented, dictionarySelector);
-        if ([dictionary isKindOfClass:[NSDictionary class]])
-            ((void (*)(id, SEL, id))objc_msgSend)(original, setDictionarySelector, dictionary);
-    } else {
-        // TODO: Preserve value updates for non-NSPrintInfo copyable objects.
-        _originalPrintInfo = PearsPageLayoutCopyPrintInfo(presented);
-    }
-
+    SEL selector = @selector(writePrintInfo);
+    if ([original respondsToSelector:selector])
+        ((void (*)(id, SEL))objc_msgSend)(original, selector);
 }
 
 - (void)convertOldFactor:(float *)oldFactor newFactor:(float *)newFactor

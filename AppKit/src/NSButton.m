@@ -41,6 +41,7 @@ static char PearsButtonKeyEquivalentKey;
 static char PearsButtonKeyEquivalentModifierMaskKey;
 static char PearsButtonShowsBorderOnlyWhileInsideKey;
 static char PearsButtonHighlightedKey;
+static char PearsButtonAlwaysEnablesRadioExclusivityKey;
 
 static BOOL PearsButtonPointerIsInside(NSButton *button, NSEvent *event)
 {
@@ -348,14 +349,14 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
             break;
         case NSButtonTypeRadio:
             self.state = 1;
-            // TODO: Tahoe's alwaysEnablesRadioButtonExclusivity setting and
-            // group boundaries are not represented by this compact view API.
             for (NSView *sibling in self.superview.subviews) {
                 if (![sibling isKindOfClass:[NSButton class]] || sibling == self)
                     continue;
                 NSButton *peer = (NSButton *)sibling;
+                BOOL sameActionGroup = self.action != NULL &&
+                    peer.action == self.action;
                 if (peer.buttonType == NSButtonTypeRadio &&
-                    peer.action == self.action)
+                    (self.alwaysEnablesRadioButtonExclusivity || sameActionGroup))
                     peer.state = 0;
             }
             break;
@@ -369,6 +370,18 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
     if (self.buttonType == NSButtonTypeMomentaryChange ||
         self.buttonType == NSButtonTypeMomentaryLight)
         self.state = 0;
+}
+
+- (BOOL)alwaysEnablesRadioButtonExclusivity
+{
+    return [objc_getAssociatedObject(self, &PearsButtonAlwaysEnablesRadioExclusivityKey)
+        boolValue];
+}
+
+- (void)setAlwaysEnablesRadioButtonExclusivity:(BOOL)enabled
+{
+    objc_setAssociatedObject(self, &PearsButtonAlwaysEnablesRadioExclusivityKey,
+                             @(enabled), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 - (BOOL)allowsMixedState

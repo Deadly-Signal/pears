@@ -91,6 +91,19 @@ int main(void)
     popover.contentViewController = controller;
     NSSize controllerSize = popover.contentSize;
     if (controllerSize.width != 180 || controllerSize.height != 90) return 1;
+    NSViewController *replacementController =
+        [[NSViewController alloc] initWithNibName:nil bundle:nil];
+    replacementController.view =
+        [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 120, 70)];
+    popover.contentViewController = replacementController;
+    NSSize replacementSize = popover.contentSize;
+    if (replacementSize.width != 120 || replacementSize.height != 70) return 1;
+    NSViewController *emptyController =
+        [[NSViewController alloc] initWithNibName:nil bundle:nil];
+    popover.contentViewController = emptyController;
+    NSSize retainedSize = popover.contentSize;
+    if (retainedSize.width != 120 || retainedSize.height != 70) return 1;
+    popover.contentViewController = controller;
     popover.contentSize = NSMakeSize(240, 160);
     NSSize resizedView = controller.view.frame.size;
     if (resizedView.width != 240 || resizedView.height != 160) return 1;

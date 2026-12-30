@@ -8,6 +8,7 @@
 #import <Foundation/NSDate.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
+#import <AppKit/NSViewCornerConfiguration.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 #include "window/view_coordinates.h"
@@ -22,6 +23,8 @@ static char PearsViewAutoresizingMaskKey;
 static char PearsViewTrackingRectsKey;
 static char PearsViewToolTipKey;
 static char PearsViewIntrinsicSizeInvalidKey;
+static char PearsViewCornerConfigurationKey;
+static char PearsViewEffectiveCornerRadiiKey;
 static long long PearsNextTrackingRectTag;
 static NSMapTable *PearsViewNextKeyViews;
 static NSMapTable *PearsViewPreviousKeyViews;
@@ -286,6 +289,8 @@ static void distribute_axis(double oldOrigin, double oldLength,
         oldFrame.size.width == frame.size.width && oldFrame.size.height == frame.size.height)
         return;
     _frame = frame;
+    objc_setAssociatedObject(self, &PearsViewEffectiveCornerRadiiKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (_bounds.size.width == oldFrame.size.width)
         _bounds.size.width = frame.size.width;
     if (_bounds.size.height == oldFrame.size.height)
@@ -1081,11 +1086,59 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
         return;
 
     _cornerRadius = radius;
+    objc_setAssociatedObject(self, &PearsViewEffectiveCornerRadiiKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     // The backing layer's corner shape and Tahoe's constraint-based corner
     // guides must be updated by their full subsystems when those are available.
     [self setNeedsDisplay:YES];
     [self _viewDidChangeEffectiveCornerRadii];
     // TODO: Update backing-layer corner constraints and window-server state.
+}
+
+- (NSViewCornerConfiguration *)_cornerConfiguration
+{
+    NSViewCornerConfiguration *configuration =
+        objc_getAssociatedObject(self, &PearsViewCornerConfigurationKey);
+    if (configuration != nil)
+        return configuration;
+    _NSCornerRadius *radius = [_NSCornerRadius fixedRadius:_cornerRadius];
+    return [NSViewCornerConfiguration configurationWithUniformRadius:radius];
+}
+
+- (void)setCornerConfiguration:(NSViewCornerConfiguration *)configuration
+{
+    if (configuration == nil)
+        objc_setAssociatedObject(self, &PearsViewCornerConfigurationKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    else
+        objc_setAssociatedObject(self, &PearsViewCornerConfigurationKey,
+                                 [configuration copy],
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsViewEffectiveCornerRadiiKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
+    [self _viewDidChangeEffectiveCornerRadii];
+}
+
+- (NSViewCornerRadii *)_effectiveCornerRadii
+{
+    NSViewCornerRadii *cached =
+        objc_getAssociatedObject(self, &PearsViewEffectiveCornerRadiiKey);
+    if (cached != nil)
+        return cached;
+
+    NSView *container = self.superview;
+    NSViewCornerRadii *containerRadii = container._effectiveCornerRadii;
+    NSViewCornerRadii *resolved =
+        [self._cornerConfiguration _resolvedCornerRadiiForSubviewRect:self.frame
+            containerRect:container != nil ? container.bounds : self.frame
+            containerCornerRadii:containerRadii isFlipped:self.isFlipped];
+    if (resolved == nil)
+        resolved = [[NSViewCornerRadii alloc] initWithTopLeft:0.0 topRight:0.0
+            bottomLeft:0.0 bottomRight:0.0];
+    objc_setAssociatedObject(self, &PearsViewEffectiveCornerRadiiKey, resolved,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return resolved;
 }
 
 - (void)_setObservingEffectiveCornerConfiguration:(BOOL)observing
@@ -1109,6 +1162,8 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
 
 - (void)_viewDidChangeEffectiveCornerRadii
 {
+    objc_setAssociatedObject(self, &PearsViewEffectiveCornerRadiiKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     // Corner configuration may depend on a container's radius. Notify only
     // descendants which opted into that relationship; independent branches
     // are left untouched. The flag matches Tahoe's existing ivar slot.

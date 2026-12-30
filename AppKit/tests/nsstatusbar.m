@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Focused NSStatusBar singleton and invalid-length factory fixture.
+// Focused NSStatusBar singleton, item ordering, and invalid-length fixture.
 #import <AppKit/NSStatusBar.h>
 #import <AppKit/NSStatusItem.h>
 #import <math.h>
@@ -26,16 +26,29 @@ int main(void)
     NSStatusItem *item = [bar statusItemWithLength:32.0];
     if (item == nil || item.statusBar != bar)
         return 5;
+    if (bar.numberOfStatusItems != 1 || [bar statusItemAtIndex:0] != item ||
+        [bar statusItemAtIndex:1] != nil || [bar indexOfStatusItem:item] != 0)
+        return 6;
     [independentBar removeStatusItem:item];
     if (item.statusBar != bar)
-        return 6;
-
-    [bar removeStatusItem:item];
-    if (item.statusBar != nil)
         return 7;
+
+    NSStatusItem *secondItem = [bar statusItemWithLength:48.0];
+    if (secondItem == nil || bar.numberOfStatusItems != 2 ||
+        [bar statusItemAtIndex:1] != secondItem ||
+        [bar indexOfStatusItem:secondItem] != 1)
+        return 8;
+    [bar removeStatusItem:item];
+    if (item.statusBar != nil || bar.numberOfStatusItems != 1 ||
+        [bar statusItemAtIndex:0] != secondItem ||
+        [bar indexOfStatusItem:item] != -1)
+        return 9;
     [bar removeStatusItem:item];
     if (item.statusBar != nil)
-        return 8;
+        return 10;
+    [bar removeStatusItem:secondItem];
+    if (bar.numberOfStatusItems != 0 || [bar statusItemAtIndex:0] != nil)
+        return 11;
 
     return 0;
 }

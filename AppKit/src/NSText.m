@@ -16,6 +16,7 @@ static NSString * const NSTextUsesFontPanelKey = @"usesFontPanel";
 static NSString * const NSTextDrawsBackgroundKey = @"drawsBackground";
 static NSString * const NSTextBackgroundColorKey = @"backgroundColor";
 static NSString * const NSTextSelectedRangeKey = @"selectedRange";
+static NSString * const NSTextRulerVisibleKey = @"rulerVisible";
 static NSString * const NSTextFontKey = @"font";
 static NSString * const NSTextTextColorKey = @"textColor";
 static NSString * const NSTextAlignmentKey = @"alignment";
@@ -53,6 +54,7 @@ static NSString * const NSTextVerticallyResizableKey = @"verticallyResizable";
         state[NSTextAlignmentKey] = @0;
         state[NSTextWritingDirectionKey] = @0;
         state[NSTextSelectedRangeKey] = NSStringFromRange(NSMakeRange(0, 0));
+        state[NSTextRulerVisibleKey] = @NO;
         state[NSTextMaxSizeKey] = NSStringFromSize(NSMakeSize(0.0, 0.0));
         state[NSTextMinSizeKey] = NSStringFromSize(NSMakeSize(0.0, 0.0));
         state[NSTextHorizontallyResizableKey] = @NO;
@@ -207,7 +209,16 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
 - (BOOL)isRulerVisible
 {
     // TODO: Provide an NSRulerView-backed implementation.
-    return NO;
+    return [((NSMutableDictionary *)_ivars)[NSTextRulerVisibleKey] boolValue];
+}
+
+- (void)toggleRuler:(id)sender
+{
+    (void)sender;
+    NSMutableDictionary *state = _ivars;
+    BOOL visible = self.isRulerVisible;
+    state[NSTextRulerVisibleKey] = @(!visible);
+    [self setNeedsDisplay:YES];
 }
 
 - (NSRange)selectedRange

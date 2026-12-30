@@ -23,6 +23,11 @@ int main(void)
     info.rightMargin = 20.0;
     info.topMargin = 30.0;
     info.bottomMargin = 40.0;
+    info.leftMargin = -1.0;
+    info.rightMargin = NAN;
+    info.topMargin = INFINITY;
+    assert(info.leftMargin == 10.0 && info.rightMargin == 20.0);
+    assert(info.topMargin == 30.0 && info.bottomMargin == 40.0);
     NSRect bounds = info.imageablePageBounds;
     assert(bounds.origin.x == 10.0 && bounds.origin.y == 40.0);
     assert(bounds.size.width == 570.0 && bounds.size.height == 730.0);
@@ -79,6 +84,10 @@ int main(void)
     bounds = hostile.imageablePageBounds;
     assert(bounds.origin.x == 0.0 && bounds.origin.y == 20.0);
     assert(bounds.size.width == 612.0 && bounds.size.height == 752.0);
+    assert(hostile.leftMargin == 72.0 && hostile.rightMargin == 72.0);
+    hostile.bottomMargin = -INFINITY;
+    hostile.topMargin = -2.0;
+    assert(hostile.bottomMargin == 20.0 && hostile.topMargin == 20.0);
 
     info.jobDisposition = @"NSPrintSaveJob";
     assert([info.jobDisposition isEqualToString:@"NSPrintSaveJob"]);

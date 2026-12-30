@@ -98,6 +98,13 @@ int main(void)
         URL:bundleURL];
     if (![manager registerBooksInBundle:validBundle])
         return 10;
+    [manager setHelpAnchor:@"intro" inBook:@"ExampleHelp" forObject:object];
+    if ([manager _helpBundleForObject:object] != validBundle)
+        return 18;
+    [manager setHelpAnchor:@"missing" inBook:@"UnregisteredHelp" forObject:object];
+    if ([manager _helpBundleForObject:object] != nil)
+        return 19;
+    [manager setHelpAnchor:nil inBook:nil forObject:object];
     NSArray *registeredBundles = [manager _registeredHelpBookBundles];
     if ([registeredBundles count] != 1 || [registeredBundles objectAtIndex:0] != validBundle)
         return 16;

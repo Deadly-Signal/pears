@@ -70,6 +70,30 @@ static char PearsSystemStatusBarIdentityKey;
     return [(NSArray *)_items copy];
 }
 
+- (NSUInteger)numberOfStatusItems
+{
+    return [(NSArray *)_items count];
+}
+
+- (NSStatusItem *)statusItemAtIndex:(NSUInteger)index
+{
+    NSArray *items = (NSArray *)_items;
+    return index < items.count ? items[index] : nil;
+}
+
+- (NSInteger)indexOfStatusItem:(NSStatusItem *)item
+{
+    if (item == nil)
+        return -1;
+    NSArray *items = (NSArray *)_items;
+    NSUInteger count = items.count;
+    for (NSUInteger index = 0; index < count; index++) {
+        if (items[index] == item)
+            return (NSInteger)index;
+    }
+    return -1;
+}
+
 - (NSRect)pearsFrameForScreen:(NSScreen *)screen
 {
     NSRect frame = screen.frame;
@@ -184,6 +208,10 @@ static char PearsSystemStatusBarIdentityKey;
     if (button == nil)
         return nil;
     [item pearsBindStatusBar:self window:window button:button];
+    // Keep insertion order stable and reject duplicate item identity if a
+    // future factory path reuses an item rather than constructing one here.
+    if ([self indexOfStatusItem:item] >= 0)
+        return nil;
     [(NSMutableArray *)_items addObject:item];
     [window.contentView addSubview:button];
     [self pearsLayoutItems];

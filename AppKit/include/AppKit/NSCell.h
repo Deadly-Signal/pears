@@ -3,11 +3,12 @@
 
 #import <Foundation/NSObject.h>
 #import <Foundation/NSString.h>
+#import <Foundation/NSCoder.h>
 
 @class NSControl, NSImage, NSFont, NSMutableDictionary, NSFormatter;
 @class NSMenu, NSAttributedString, NSTouch, NSTimer;
 
-@interface NSCell : NSObject {
+@interface NSCell : NSObject <NSCoding> {
 @private
     id _contents;
     struct {
@@ -129,4 +130,6 @@
 - (void)setBordered:(BOOL)bordered;
 @property (nonatomic, retain) NSImage *image;
 @property (nonatomic, retain) id representedObject;
+- (instancetype)initWithCoder:(NSCoder *)coder;
+- (void)encodeWithCoder:(NSCoder *)coder;
 @end

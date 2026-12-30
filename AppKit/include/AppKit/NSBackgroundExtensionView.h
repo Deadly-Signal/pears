@@ -30,6 +30,10 @@
 // declaration; the class implementation owns this API for compatible clients.
 @property (nonatomic) signed char clipsToBoundsToSafeArea;
 @property (nonatomic) signed char automaticallyPlacesContentView;
+// Additional fraction of available width reserved for automatically placed
+// content. Defaults to 1; values are normalized to the inclusive range [0, 1].
+// TODO: This clean-room extension is not part of Tahoe's exported class surface.
+@property (nonatomic) double widthConsumption;
 // Tahoe exposes disableAutomaticLayout as the inverse of
 // automaticallyPlacesContentView.
 @property (nonatomic) signed char disableAutomaticLayout;

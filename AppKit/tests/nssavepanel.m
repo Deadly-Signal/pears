@@ -7,6 +7,7 @@
 
 @interface TestSaveContentType : NSObject
 @property (nonatomic, copy) NSString *preferredFilenameExtension;
+@property (nonatomic, copy) NSString *identifier;
 @end
 
 @implementation TestSaveContentType
@@ -44,6 +45,10 @@ int main(void)
     text.preferredFilenameExtension = @"txt";
     TestSaveContentType *pdf = [[TestSaveContentType alloc] init];
     pdf.preferredFilenameExtension = @"pdf";
+    pdf.identifier = @"public.pdf";
+    TestSaveContentType *equivalentPDF = [[TestSaveContentType alloc] init];
+    equivalentPDF.preferredFilenameExtension = @"other-pdf-extension";
+    equivalentPDF.identifier = @"public.pdf";
 
     NSSavePanel *panel = [NSSavePanel savePanel];
     panel.directoryURL = [NSURL fileURLWithPath:@"folder/../Documents"
@@ -93,6 +98,12 @@ int main(void)
         panel.allowedContentTypes[0] != text ||
         panel.allowedContentTypes[1] != pdf)
         return 23;
+    panel.currentContentType = equivalentPDF;
+    if (panel.currentContentType != equivalentPDF)
+        return 27;
+    panel.allowedContentTypes = @[text, pdf];
+    if (panel.currentContentType != pdf)
+        return 28;
     id priorContentType = panel.currentContentType;
     panel.currentContentType = @"not-a-content-type";
     if (panel.currentContentType != priorContentType)

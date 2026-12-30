@@ -61,6 +61,23 @@ int main(void)
         [first fullPathForApplication:(NSString *)(id)@42] != nil ||
         [first fullPathForApplication:@"not/an/application"] != nil)
         return 4;
+    NSError *batchOpenError = nil;
+    if ([first openURLs:nil withApplicationAtURL:nil options:0
+            configuration:nil error:&batchOpenError] != nil ||
+        batchOpenError == nil ||
+        batchOpenError.domain == nil ||
+        [first openURLs:@[(NSURL *)(id)@42] withApplicationAtURL:nil options:0
+            configuration:nil error:&batchOpenError] != nil ||
+        batchOpenError == nil ||
+        [first openURLs:@[[NSURL URLWithString:@"relative/path"]]
+            withApplicationAtURL:nil options:0 configuration:nil
+            error:&batchOpenError] != nil ||
+        batchOpenError == nil ||
+        [first openURLs:@[] withApplicationAtURL:
+            [NSURL URLWithString:@"relative/application"] options:0
+            configuration:nil error:&batchOpenError] != nil ||
+        batchOpenError == nil)
+        return 14;
     WorkspaceTestContentType *plainText =
         [[WorkspaceTestContentType alloc] init];
     plainText.identifier = @"public.plain-text";

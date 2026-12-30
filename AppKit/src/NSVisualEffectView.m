@@ -99,6 +99,14 @@
         [self setState:NSVisualEffectStateInactive];
 }
 
+- (void)viewDidChangeEffectiveAppearance
+{
+    [super viewDidChangeEffectiveAppearance];
+    // Appearance changes can alter CoreUI inputs and generated fill masks.
+    [self _reactToMaterialChangeDiscardingMaterialLayers:YES
+        invalidatingPreferredAppearance:NO];
+}
+
 - (NSImage *)maskImage { return _maskImage; }
 - (void)setMaskImage:(NSImage *)image
 {

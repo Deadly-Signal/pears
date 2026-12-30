@@ -5,7 +5,11 @@
 @interface TerminationDelegateProbe : NSObject
 @property (nonatomic) NSInteger response;
 @property (nonatomic) NSInteger requestCount;
+@property (nonatomic) NSInteger hideCount;
+@property (nonatomic) NSInteger unhideCount;
 - (NSInteger)applicationShouldTerminate:(NSApplication *)application;
+- (void)applicationDidHide:(NSApplication *)application;
+- (void)applicationDidUnhide:(NSApplication *)application;
 @end
 
 @implementation TerminationDelegateProbe
@@ -14,6 +18,16 @@
     (void)application;
     self.requestCount++;
     return self.response;
+}
+- (void)applicationDidHide:(NSApplication *)application
+{
+    self.hideCount++;
+    [application hide:nil];
+}
+- (void)applicationDidUnhide:(NSApplication *)application
+{
+    self.unhideCount++;
+    [application unhide:nil];
 }
 @end
 
@@ -46,5 +60,13 @@ int main(void)
     [application replyToApplicationShouldTerminate:YES];
     if (application.isRunning)
         return 4;
+
+    [application activate];
+    [application hide:nil];
+    if (!application.isHidden || application.isActive || delegate.hideCount != 1)
+        return 5;
+    [application unhide:nil];
+    if (application.isHidden || delegate.unhideCount != 1)
+        return 6;
     return 0;
 }
