@@ -48,6 +48,12 @@ int main(void)
     if (control.target != target || control.tag != 73 ||
         ![control.stringValue isEqualToString:@"desktop"])
         return 2;
+    control.enabled = NO;
+    if (control.isEnabled)
+        return 25;
+    control.enabled = YES;
+    if (!control.isEnabled)
+        return 26;
     control.integerValue = 42;
     if (control.integerValue != 42 || control.intValue != 42 ||
         control.doubleValue != 42.0 || control.floatValue != 42.0f)

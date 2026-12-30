@@ -2007,3 +2007,42 @@ Remaining gaps include rendered-pixel parity for the new drawing paths, glass
 material rendering (CoreUI/vibrancy), font-exact menu title measurement, live
 desktop/first-window acceptance, and the broader NSMatrix/NSDrawer/NSMenuView
 behavior surfaces beyond their initial slices.
+
+### Twelve-slice core batch (2026-12-31)
+
+The latest exact artifact is
+`AppKit/build/abi-pass-twelve-batch/AppKit.framework/Versions/C/AppKit`,
+SHA-256
+`20f7525385a20a971d5db5d5dec68f5b732dd57b337612caca14e1fa82caf9ad`.
+The PureDarwin 26.5 cross-build completed for the framework and all fixtures
+with the cached UIFoundation version warnings only, all 13 host-window checks
+passed, and `AppKit/build-smoke.sh` passed.
+
+Against this exact target, the raw comparison remains 378/378 encodings and
+31/31 memory layouts (26 exact ivar types) in
+`temp/abi-pass-twelve-raw/comparison.json`. Desktop import classification in
+`temp/abi-pass-twelve-desktop.tsv` reports Finder 71 direct and 8 reexported
+names with 0 absent, and Dock 0 overlaps. Static evidence only; no VM was
+booted and fixtures were not guest-run.
+
+This pass added improvement slices across the core classes: NSView tooltip
+storage/access; NSMenuItem hiddenOrHasHiddenAncestor with submenu ancestor
+walks; NSControl enabled-state propagation to the cell with redraw; NSColor
+cached standard/system color factories; NSGraphicsContext
+graphicsContextWithCGContext:flipped:; NSResponder
+supplementalTargetForAction:sender: (nil, matching Tahoe's base); NSEvent
+NSEventModifierFlagDeviceIndependentFlagsMask; NSText scrollRangeToVisible:
+with range validation; NSPopover anchor-state sync on close; NSOpenPanel
+superclass-dispatch accessory-disclosure forwarding; NSSavePanel directoryURL
+fixture coverage; and NSPrintOperation per-thread currentOperation with
+save/restore through runOperation.
+
+One integration fix was required: the NSOpenPanel disclosure helpers'
+typed-alias declarations needed `_objc_msgSendSuper2` asm labels (Mach-O
+symbols carry a leading underscore) to link against the staged libobjc.
+
+Remaining gaps include rendered-pixel parity for the new drawing paths, glass
+material rendering (CoreUI/vibrancy), font-exact menu title measurement, live
+desktop/first-window acceptance, dynamic appearance-aware NSColor system
+colors, and the broader NSMatrix/NSDrawer/NSMenuView behavior surfaces beyond
+their initial slices.

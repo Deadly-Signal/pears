@@ -69,6 +69,16 @@ static void NSGraphicsContextCreateThreadKey(void)
     return self;
 }
 
++ (NSGraphicsContext *)graphicsContextWithCGContext:(CGContextRef)context
+                                              flipped:(signed char)flipped
+{
+    if (context == NULL)
+        return nil;
+    NSGraphicsContext *graphicsContext = [[self alloc] initWithCGContext:context];
+    graphicsContext.flipped = flipped;
+    return graphicsContext;
+}
+
 - (CGContextRef)CGContext
 {
     return [objc_getAssociatedObject(self, &NSGraphicsContextCGContextKey) pointerValue];

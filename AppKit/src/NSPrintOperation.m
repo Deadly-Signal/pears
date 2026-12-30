@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSPrintOperation.h>
 #import <AppKit/NSView.h>
+#import <Foundation/NSThread.h>
 #import <objc/runtime.h>
 
 @interface NSPrintOperationState : NSObject {
@@ -26,7 +27,20 @@
 @end
 
 static char PearsPrintOperationStateKey;
-static __thread __unsafe_unretained NSPrintOperation *NSCurrentPrintOperation;
+static char PearsCurrentPrintOperationKey;
+
+static NSPrintOperation *PearsCurrentPrintOperation(void)
+{
+    return objc_getAssociatedObject([NSThread currentThread],
+                                    &PearsCurrentPrintOperationKey);
+}
+
+static void PearsSetCurrentPrintOperation(NSPrintOperation *operation)
+{
+    objc_setAssociatedObject([NSThread currentThread],
+                             &PearsCurrentPrintOperationKey, operation,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
 
 static NSPrintOperationState *PearsPrintState(NSPrintOperation *operation,
                                                BOOL create)
@@ -46,8 +60,10 @@ static NSPrintOperationState *PearsPrintState(NSPrintOperation *operation,
 }
 
 @implementation NSPrintOperation
-+ (instancetype)currentOperation { return NSCurrentPrintOperation; }
-+ (void)setCurrentOperation:(NSPrintOperation *)operation { NSCurrentPrintOperation = operation; }
++ (instancetype)currentOperation { return PearsCurrentPrintOperation(); }
++ (void)setCurrentOperation:(NSPrintOperation *)operation {
+    PearsSetCurrentPrintOperation(operation);
+}
 + (instancetype)printOperationWithView:(NSView *)view {
     return [self printOperationWithView:view printInfo:nil];
 }
@@ -118,8 +134,8 @@ static NSPrintOperationState *PearsPrintState(NSPrintOperation *operation,
 
     state->running = YES;
     state->cancelled = NO;
-    NSPrintOperation *previousOperation = NSCurrentPrintOperation;
-    NSCurrentPrintOperation = self;
+    NSPrintOperation *previousOperation = PearsCurrentPrintOperation();
+    PearsSetCurrentPrintOperation(self);
     @try {
         // Tahoe's base implementation requests a concrete implementation and
         // returns NO; the framework's print subclasses own rendering/delivery.
@@ -129,8 +145,8 @@ static NSPrintOperationState *PearsPrintState(NSPrintOperation *operation,
             return NO;
         return NO;
     } @finally {
-        if (NSCurrentPrintOperation == self)
-            NSCurrentPrintOperation = previousOperation;
+        if (PearsCurrentPrintOperation() == self)
+            PearsSetCurrentPrintOperation(previousOperation);
         state->running = NO;
     }
 }

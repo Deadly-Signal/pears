@@ -9,6 +9,8 @@
 @interface NSGraphicsContext : NSObject
 + (NSGraphicsContext *)currentContext;
 + (void)setCurrentContext:(NSGraphicsContext *)context;
++ (NSGraphicsContext *)graphicsContextWithCGContext:(CGContextRef)context
+                                            flipped:(signed char)flipped;
 + (NSGraphicsContext *)_popGraphicsContext;
 + (void)_pushGraphicsContext:(NSGraphicsContext *)context;
 + (void)saveGraphicsState;

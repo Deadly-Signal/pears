@@ -64,6 +64,9 @@ int main(void)
         !NSEqualRanges(text.selectedRange, NSMakeRange(1, 0)))
         return 4;
 
+    [text scrollRangeToVisible:NSMakeRange(0, 8)];
+    [text scrollRangeToVisible:NSMakeRange(50, 1)];
+
     NSTextFixtureDelegate *delegate = [[NSTextFixtureDelegate alloc] init];
     text.delegate = delegate;
     delegate.allowsChange = NO;

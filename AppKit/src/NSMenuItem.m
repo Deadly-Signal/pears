@@ -147,6 +147,27 @@ static char PearsMenuItemMixedStateImageKey;
 
 - (BOOL)isHidden { return _miFlags.hidden; }
 - (void)setHidden:(BOOL)hidden { _miFlags.hidden = hidden; }
+- (BOOL)isHiddenOrHasHiddenAncestor
+{
+    if (_miFlags.hidden)
+        return YES;
+
+    NSMenu *owningMenu = _menu;
+    if (owningMenu == nil)
+        return NO;
+
+    // A submenu's supermenu identifies the menu that owns its parent item.
+    NSMenu *parentMenu = owningMenu.supermenu;
+    if (parentMenu == nil)
+        return NO;
+
+    for (NSInteger index = 0; index < parentMenu.numberOfItems; index++) {
+        NSMenuItem *parentItem = [parentMenu itemAtIndex:index];
+        if (parentItem.submenu == owningMenu)
+            return parentItem.hiddenOrHasHiddenAncestor;
+    }
+    return NO;
+}
 - (BOOL)isAlternate { return _miFlags.alternate; }
 - (void)setAlternate:(BOOL)alternate { _miFlags.alternate = alternate; }
 - (NSImage *)image

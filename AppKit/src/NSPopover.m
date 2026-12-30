@@ -10,6 +10,7 @@
 
 enum {
     NSPopoverAnimatesFlag = 1u << 0,
+    NSPopoverPositioningRectIsBoundsFlag = 1u << 1,
     NSPopoverShownFlag = 1u << 4,
     NSPopoverClosingFlag = 1u << 6,
     NSPopoverDetachedFlag = 1u << 10
@@ -30,7 +31,13 @@ enum {
 - (id)delegate { return _delegate; }
 - (void)setDelegate:(id)value { _delegate = value; }
 - (NSView *)positioningView { return _positioningView; }
-- (void)setPositioningView:(NSView *)view { _positioningView = view; }
+- (void)setPositioningView:(NSView *)view
+{
+    if (_positioningView == view)
+        return;
+    _positioningView = view;
+    _positioningWindow = view.window;
+}
 - (NSWindow *)positioningWindow { return _positioningWindow; }
 - (void)setPositioningWindow:(NSWindow *)window { _positioningWindow = window; }
 - (NSViewController *)contentViewController { return _contentViewController; }
@@ -78,7 +85,11 @@ enum {
         [contentView setFrameSize:value];
 }
 - (NSRect)positioningRect { return _positioningRect; }
-- (void)setPositioningRect:(NSRect)value { _positioningRect = value; }
+- (void)setPositioningRect:(NSRect)value
+{
+    _positioningRect = value;
+    _flags &= ~NSPopoverPositioningRectIsBoundsFlag;
+}
 - (NSPopoverAnchorEdge)anchorEdge { return _preferredEdge; }
 - (void)setAnchorEdge:(NSPopoverAnchorEdge)value { _preferredEdge = value; }
 - (BOOL)isShown { return (_flags & NSPopoverShownFlag) != 0; }
@@ -117,6 +128,7 @@ enum {
 
     BOOL wasShown = self.isShown;
     _positioningRect = rect;
+    _flags &= ~NSPopoverPositioningRectIsBoundsFlag;
     _positioningView = view;
     _positioningWindow = view.window;
     _preferredEdge = edge;
@@ -140,6 +152,7 @@ enum {
     if ([delegate respondsToSelector:@selector(popoverWillShow:)])
         [delegate popoverWillShow:self];
     _flags |= NSPopoverShownFlag;
+    _flags &= ~NSPopoverPositioningRectIsBoundsFlag;
     if ([delegate respondsToSelector:@selector(popoverDidShow:)])
         [delegate popoverDidShow:self];
     // TODO: Create/position the transient popover window and animate presentation.
@@ -159,6 +172,9 @@ enum {
     if ([delegate respondsToSelector:@selector(popoverWillClose:)])
         [delegate popoverWillClose:self];
     _flags &= ~(NSPopoverShownFlag | NSPopoverDetachedFlag);
+    _positioningView = nil;
+    _positioningWindow = nil;
+    _positioningRect = NSZeroRect;
     if ([delegate respondsToSelector:@selector(popoverDidClose:)])
         [delegate popoverDidClose:self];
     _flags &= ~NSPopoverClosingFlag;

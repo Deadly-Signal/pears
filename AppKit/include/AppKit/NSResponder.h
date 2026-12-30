@@ -22,6 +22,7 @@
 - (BOOL)becomeFirstResponder;
 - (BOOL)resignFirstResponder;
 - (BOOL)tryToPerform:(SEL)action with:(id)sender;
+- (id)supplementalTargetForAction:(SEL)action sender:(id)sender;
 - (void)keyDown:(NSEvent *)event;
 - (void)keyUp:(NSEvent *)event;
 - (void)flagsChanged:(NSEvent *)event;

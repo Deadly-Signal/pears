@@ -9,6 +9,12 @@
 #import <objc/runtime.h>
 
 extern id objc_msgSendSuper2(struct objc_super *superInfo, SEL selector);
+// Mach-O symbols carry a leading underscore, so the asm labels must too.
+extern BOOL objc_msgSendSuper2Bool(struct objc_super *superInfo, SEL selector)
+    __asm__("_objc_msgSendSuper2");
+extern void objc_msgSendSuper2VoidBool(struct objc_super *superInfo,
+                                      SEL selector, BOOL value)
+    __asm__("_objc_msgSendSuper2");
 
 static char PearsOpenResolvesAliasesKey;
 static char PearsOpenCanChooseDirectoriesKey;
@@ -56,22 +62,19 @@ static void PearsOpenSetFlag(id object, const void *key, BOOL value)
 - (void)setCanDownloadUbiquitousContents:(BOOL)value { PearsOpenSetFlag(self, &PearsOpenCanDownloadContentsKey, value); }
 - (BOOL)isAccessoryViewDisclosed
 {
-    SEL selector = @selector(isAccessoryViewDisclosed);
-    if (![super respondsToSelector:selector])
-        return NO;
-    BOOL (*getDisclosed)(id, SEL) = (BOOL (*)(id, SEL))objc_msgSend;
-    return getDisclosed(self, selector);
+    // Tahoe delegates disclosure state to NSSavePanel's accessory-view
+    // machinery, so query the immediate superclass implementation directly.
+    struct objc_super superInfo = { self, [NSOpenPanel class] };
+    return objc_msgSendSuper2Bool(&superInfo,
+                                  @selector(isAccessoryViewDisclosed));
 }
 - (void)setAccessoryViewDisclosed:(BOOL)value
 {
-    // Tahoe delegates disclosure state to NSSavePanel's accessory-view
-    // machinery; keeping a second associated value would diverge from UI state.
-    SEL selector = @selector(setAccessoryViewDisclosed:);
-    if (![super respondsToSelector:selector])
-        return;
-    void (*setDisclosed)(id, SEL, BOOL) =
-        (void (*)(id, SEL, BOOL))objc_msgSend;
-    setDisclosed(self, selector, value);
+    // Keep this in NSSavePanel's state; a second associated value could diverge
+    // from the actual accessory-view UI state.
+    struct objc_super superInfo = { self, [NSOpenPanel class] };
+    objc_msgSendSuper2VoidBool(&superInfo,
+                               @selector(setAccessoryViewDisclosed:), value);
 }
 - (NSArray *)URLs
 {

@@ -43,6 +43,16 @@ int main(void) {
     assert([NSPrintOperation currentOperation] == nil);
     [NSPrintOperation setCurrentOperation:operation];
     assert([NSPrintOperation currentOperation] == operation);
+    __weak NSPrintOperation *weakCurrentOperation = nil;
+    @autoreleasepool {
+        NSPrintOperation *retainedOperation = [[NSPrintOperation alloc] init];
+        weakCurrentOperation = retainedOperation;
+        [NSPrintOperation setCurrentOperation:retainedOperation];
+        retainedOperation = nil;
+    }
+    assert(weakCurrentOperation != nil);
+    assert([NSPrintOperation currentOperation] == weakCurrentOperation);
     [NSPrintOperation setCurrentOperation:nil];
+    assert(weakCurrentOperation == nil);
     return 0;
 }

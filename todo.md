@@ -1396,3 +1396,11 @@
 - [x] Add NSSlider range state, NSStepper bounds, NSDrawer size bounds, NSSound volume
 - [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the twenty batch
 - [x] Update AppKit source LOC to 43,582
+- [x] Add NSView tooltips and NSMenuItem hidden-ancestor checks
+- [x] Add NSControl enabled propagation and NSColor cached factories
+- [x] Add NSGraphicsContext CG factory and NSResponder supplemental target
+- [x] Add NSEvent device-independent mask and NSText scrollRangeToVisible
+- [x] Add NSPopover anchor sync and NSOpenPanel disclosure dispatch
+- [x] Add NSSavePanel directoryURL checks and NSPrintOperation currentOperation
+- [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the twelve batch
+- [x] Update AppKit source LOC to 43,730

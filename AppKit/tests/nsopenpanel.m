@@ -78,6 +78,9 @@ int main(void)
     panel.accessoryViewDisclosed = NO;
     if (panel.isAccessoryViewDisclosed || panel.accessoryView != accessory)
         return 14;
+    panel.accessoryViewDisclosed = YES;
+    if (!panel.isAccessoryViewDisclosed || panel.accessoryView != accessory)
+        return 15;
 
     panel.canChooseFiles = YES;
     panel.canChooseDirectories = NO;

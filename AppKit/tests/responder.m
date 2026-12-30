@@ -55,6 +55,7 @@ int main(void)
             if (last.receivedEvent != event || last.unhandledSelector != @selector(keyUp:) ||
                 ![first tryToPerform:@selector(recordAction:) with:sender] ||
                 last.receivedSender != sender ||
+                [first supplementalTargetForAction:@selector(recordAction:) sender:sender] != nil ||
                 [first tryToPerform:@selector(responderFixtureMissingAction) with:nil])
                 return 1;
         }

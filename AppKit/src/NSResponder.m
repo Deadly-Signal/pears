@@ -85,6 +85,15 @@
     return NO;
 }
 
+// Tahoe's NSResponder implementation returns nil here. Subclasses may override
+// this hook to supply an action target without changing the responder chain.
+- (id)supplementalTargetForAction:(SEL)action sender:(id)sender
+{
+    (void)action;
+    (void)sender;
+    return nil;
+}
+
 // Read through the accessor so subclasses can provide a dynamic successor.
 #define FORWARD_EVENT(method) \
     - (void)method:(NSEvent *)event \

@@ -4,6 +4,14 @@
 
 int main(void)
 {
+    CGContextRef rawContext = (CGContextRef)(void *)0x1234;
+    NSGraphicsContext *factoryContext =
+        [NSGraphicsContext graphicsContextWithCGContext:rawContext flipped:1];
+    if (factoryContext == nil || factoryContext.CGContext != rawContext ||
+        !factoryContext.isFlipped ||
+        [NSGraphicsContext graphicsContextWithCGContext:NULL flipped:0] != nil)
+        return 7;
+
     NSGraphicsContext *context = [[NSGraphicsContext alloc] initWithCGContext:NULL];
     CGPoint phase = {2.5, -3.0};
     context.shouldAntialias = 1;

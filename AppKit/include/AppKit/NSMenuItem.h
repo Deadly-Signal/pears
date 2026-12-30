@@ -76,6 +76,7 @@
 @property (nonatomic) NSInteger tag;
 @property (nonatomic, readonly, getter=isEnabled) BOOL enabled;
 @property (nonatomic, getter=isHidden) BOOL hidden;
+@property (nonatomic, readonly, getter=isHiddenOrHasHiddenAncestor) BOOL hiddenOrHasHiddenAncestor;
 @property (nonatomic, getter=isAlternate) BOOL alternate;
 @property (nonatomic, strong) NSImage *image;
 @property (nonatomic, strong) NSImage *onStateImage;

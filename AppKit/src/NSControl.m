@@ -93,7 +93,15 @@ static NSMutableDictionary *PearsControlStorage(NSControl *control, BOOL create)
 
 - (void)setEnabled:(BOOL)enabled
 {
-    _conFlags.enabled = enabled ? 1 : 0;
+    BOOL newValue = enabled ? YES : NO;
+    BOOL oldValue = _conFlags.enabled != 0;
+    if (oldValue == newValue)
+        return;
+
+    _conFlags.enabled = newValue ? 1 : 0;
+    if (_cell != nil && [_cell respondsToSelector:@selector(setEnabled:)])
+        [_cell setEnabled:newValue];
+    [self setNeedsDisplay:YES];
 }
 
 - (id)objectValue

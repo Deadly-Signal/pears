@@ -67,6 +67,7 @@ int main(void)
 {
     NSPopover *popover = [[NSPopover alloc] init];
     NSView *anchor = [[NSView alloc] initWithFrame:NSMakeRect(10, 20, 80, 30)];
+    NSView *secondAnchor = [[NSView alloc] initWithFrame:NSMakeRect(30, 40, 20, 10)];
     NSViewController *controller =
         [[NSViewController alloc] initWithNibName:nil bundle:nil];
     controller.view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 180, 90)];
@@ -89,6 +90,9 @@ int main(void)
     popover.delegate = delegate;
     [popover showRelativeToRect:rect ofView:nil preferredEdge:2];
     if (popover.isShown || delegate.willShowCount != 0) return 1;
+    popover.positioningView = secondAnchor;
+    if (popover.positioningView != secondAnchor) return 1;
+    popover.positioningView = anchor;
     [popover showRelativeToRect:rect ofView:anchor preferredEdge:2];
     NSRect actual = popover.positioningRect;
     NSSize size = popover.contentSize;
@@ -106,7 +110,13 @@ int main(void)
         return 1;
     delegate.permitsClose = YES;
     [popover close];
-    if (popover.isShown || delegate.willShowCount != 1 ||
+    if (popover.isShown || popover.positioningView != nil ||
+        popover.positioningWindow != nil ||
+        popover.positioningRect.origin.x != 0 ||
+        popover.positioningRect.origin.y != 0 ||
+        popover.positioningRect.size.width != 0 ||
+        popover.positioningRect.size.height != 0 ||
+        delegate.willShowCount != 1 ||
         delegate.didShowCount != 1 || delegate.shouldCloseCount != 2 ||
         delegate.willCloseCount != 1 || delegate.didCloseCount != 1)
         return 1;

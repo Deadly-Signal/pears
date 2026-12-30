@@ -231,6 +231,20 @@ TEXT_BOOL_ACCESSORS(isVerticallyResizable, setVerticallyResizable,
     self.selectedRange = NSMakeRange(range.location + inserted.length, 0);
 }
 
+- (void)scrollRangeToVisible:(NSRange)range
+{
+    NSUInteger length = self.string.length;
+    if (range.location > length)
+        return;
+    if (range.length > length - range.location)
+        range.length = length - range.location;
+
+    // TODO: Forward the validated character range to a text layout manager;
+    // NSText's Tahoe entry point delegates visibility to private layout state.
+    ((NSMutableDictionary *)_ivars)[@"visibleCharacterRange"] =
+        NSStringFromRange(range);
+}
+
 - (void)insertText:(id)value
 {
     if (![value isKindOfClass:[NSString class]])

@@ -420,6 +420,25 @@ int main(void)
     enableGrandchildLeaf.tag = 99;
     enableRoot.submenu = enableChild;
     enableGrandchildItem.submenu = enableGrandchild;
+    if (enableLeaf.hiddenOrHasHiddenAncestor ||
+        enableGrandchildLeaf.hiddenOrHasHiddenAncestor)
+        return 95;
+    enableRoot.hidden = YES;
+    if (!enableLeaf.hiddenOrHasHiddenAncestor ||
+        !enableGrandchildLeaf.hiddenOrHasHiddenAncestor ||
+        enableRoot.hiddenOrHasHiddenAncestor)
+        return 96;
+    enableRoot.hidden = NO;
+    if (enableLeaf.hiddenOrHasHiddenAncestor ||
+        enableGrandchildLeaf.hiddenOrHasHiddenAncestor)
+        return 97;
+    enableLeaf.hidden = YES;
+    if (!enableLeaf.hiddenOrHasHiddenAncestor ||
+        enableGrandchildLeaf.hiddenOrHasHiddenAncestor)
+        return 98;
+    enableLeaf.hidden = NO;
+    if (enableLeaf.hiddenOrHasHiddenAncestor)
+        return 99;
     enableLeaf.enabled = YES;
     enableGrandchildLeaf.enabled = YES;
     [enableTree update];

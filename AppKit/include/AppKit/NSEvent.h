@@ -45,6 +45,9 @@ enum {
 };
 enum { NSEventMaskAny = (unsigned long long)-1 };
 enum {
+    // AppKit's device-independent modifier flags occupy the high 16 bits.
+    // Keep device-specific state out of this public mask.
+    NSEventModifierFlagDeviceIndependentFlagsMask = 0xffff0000UL,
     NSEventModifierFlagCapsLock = 1UL << 16,
     NSEventModifierFlagShift = 1UL << 17,
     NSEventModifierFlagControl = 1UL << 18,

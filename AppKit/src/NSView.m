@@ -7,6 +7,7 @@
 #import <Foundation/NSMapTable.h>
 #import <Foundation/NSDate.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSString.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 #include "window/view_coordinates.h"
@@ -19,6 +20,7 @@
 static char PearsViewHiddenKey;
 static char PearsViewAutoresizingMaskKey;
 static char PearsViewTrackingRectsKey;
+static char PearsViewToolTipKey;
 static long long PearsNextTrackingRectTag;
 static NSMapTable *PearsViewNextKeyViews;
 static NSMapTable *PearsViewPreviousKeyViews;
@@ -616,6 +618,19 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
 - (NSArray<NSView *> *)subviews
 {
     return _subviews == nil ? @[] : [_subviews copy];
+}
+
+- (NSString *)toolTip
+{
+    return objc_getAssociatedObject(self, &PearsViewToolTipKey);
+}
+
+- (void)setToolTip:(NSString *)toolTip
+{
+    if (toolTip != nil && ![toolTip isKindOfClass:[NSString class]])
+        return;
+    objc_setAssociatedObject(self, &PearsViewToolTipKey, [toolTip copy],
+                             OBJC_ASSOCIATION_COPY_NONATOMIC);
 }
 
 - (NSView *)nextKeyView

@@ -47,6 +47,13 @@ int main(void)
     panel.directoryURL = nil;
     if (panel.directoryURL != nil)
         return 15;
+    panel.nameFieldStringValue = @"report.pdf";
+    panel.directoryURL = [NSURL fileURLWithPath:@"relative/place"
+                                    isDirectory:NO];
+    if (![panel.directoryURL.path hasSuffix:@"/relative/place"] ||
+        ![panel.directoryURL.absoluteString hasSuffix:@"/relative/place/"] ||
+        ![panel.nameFieldStringValue isEqualToString:@"report.pdf"])
+        return 22;
 
     NSView *accessory = [[NSView alloc] init];
     panel.accessoryView = accessory;

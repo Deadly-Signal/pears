@@ -4,6 +4,8 @@
 #import <CoreGraphics/CGContext.h>
 #import <CoreGraphics/CGColor.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSDictionary.h>
+#import <Foundation/NSString.h>
 #import <math.h>
 #import <objc/runtime.h>
 
@@ -11,6 +13,7 @@ static char NSColorRedKey;
 static char NSColorGreenKey;
 static char NSColorBlueKey;
 static char NSColorAlphaKey;
+static char NSColorSystemColorCacheKey;
 
 static double NSColorComponent(NSColor *color, const void *key)
 {
@@ -35,6 +38,29 @@ static double NSColorClamp(double component)
     if (component > 1.0)
         return 1.0;
     return component;
+}
+
+static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
+                                         double red, double green,
+                                         double blue, double alpha)
+{
+    @synchronized (colorClass) {
+        NSMutableDictionary *cache = (NSMutableDictionary *)
+            objc_getAssociatedObject(colorClass, &NSColorSystemColorCacheKey);
+        if (cache == nil) {
+            cache = [[NSMutableDictionary alloc] init];
+            objc_setAssociatedObject(colorClass, &NSColorSystemColorCacheKey, cache,
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        NSString *key = NSStringFromSelector(selector);
+        NSColor *color = [cache objectForKey:key];
+        if (color == nil) {
+            color = [colorClass colorWithCalibratedRed:red green:green blue:blue alpha:alpha];
+            if (color != nil)
+                [cache setObject:color forKey:key];
+        }
+        return color;
+    }
 }
 
 @implementation NSColor
@@ -94,59 +120,59 @@ static double NSColorClamp(double component)
                                    blue:blue + offset alpha:alpha];
 }
 
-+ (instancetype)blackColor { return [self colorWithCalibratedWhite:0 alpha:1]; }
-+ (instancetype)whiteColor { return [self colorWithCalibratedWhite:1 alpha:1]; }
-+ (instancetype)grayColor { return [self colorWithCalibratedWhite:0.5 alpha:1]; }
-+ (instancetype)darkGrayColor { return [self colorWithCalibratedWhite:1.0 / 3.0 alpha:1]; }
-+ (instancetype)lightGrayColor { return [self colorWithCalibratedWhite:2.0 / 3.0 alpha:1]; }
++ (instancetype)blackColor { return NSColorCachedSystemColor(self, _cmd, 0, 0, 0, 1); }
++ (instancetype)whiteColor { return NSColorCachedSystemColor(self, _cmd, 1, 1, 1, 1); }
++ (instancetype)grayColor { return NSColorCachedSystemColor(self, _cmd, 0.5, 0.5, 0.5, 1); }
++ (instancetype)darkGrayColor { return NSColorCachedSystemColor(self, _cmd, 1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0, 1); }
++ (instancetype)lightGrayColor { return NSColorCachedSystemColor(self, _cmd, 2.0 / 3.0, 2.0 / 3.0, 2.0 / 3.0, 1); }
 + (instancetype)redColor
 {
-    return [self colorWithCalibratedRed:1 green:0 blue:0 alpha:1];
+    return NSColorCachedSystemColor(self, _cmd, 1, 0, 0, 1);
 }
 + (instancetype)greenColor
 {
-    return [self colorWithCalibratedRed:0 green:1 blue:0 alpha:1];
+    return NSColorCachedSystemColor(self, _cmd, 0, 1, 0, 1);
 }
 + (instancetype)blueColor
 {
-    return [self colorWithCalibratedRed:0 green:0 blue:1 alpha:1];
+    return NSColorCachedSystemColor(self, _cmd, 0, 0, 1, 1);
 }
-+ (instancetype)clearColor { return [self colorWithCalibratedWhite:0 alpha:0]; }
++ (instancetype)clearColor { return NSColorCachedSystemColor(self, _cmd, 0, 0, 0, 0); }
 + (instancetype)controlTextColor
 {
-    return [self colorWithCalibratedWhite:0.12 alpha:1.0];
+    return NSColorCachedSystemColor(self, _cmd, 0.12, 0.12, 0.12, 1.0);
 }
 + (instancetype)disabledControlTextColor
 {
-    return [self colorWithCalibratedWhite:0.45 alpha:1.0];
+    return NSColorCachedSystemColor(self, _cmd, 0.45, 0.45, 0.45, 1.0);
 }
 + (instancetype)selectedControlColor
 {
-    return [self colorWithCalibratedRed:0.20 green:0.45 blue:0.90 alpha:1.0];
+    return NSColorCachedSystemColor(self, _cmd, 0.20, 0.45, 0.90, 1.0);
 }
 + (instancetype)selectedControlTextColor
 {
-    return [self whiteColor];
+    return NSColorCachedSystemColor(self, _cmd, 1, 1, 1, 1);
 }
 + (instancetype)controlBackgroundColor
 {
-    return [self colorWithCalibratedWhite:0.94 alpha:1.0];
+    return NSColorCachedSystemColor(self, _cmd, 0.94, 0.94, 0.94, 1.0);
 }
 + (instancetype)windowBackgroundColor
 {
-    return [self colorWithCalibratedWhite:0.98 alpha:1.0];
+    return NSColorCachedSystemColor(self, _cmd, 0.98, 0.98, 0.98, 1.0);
 }
 + (instancetype)textColor
 {
-    return [self controlTextColor];
+    return NSColorCachedSystemColor(self, _cmd, 0.12, 0.12, 0.12, 1.0);
 }
 + (instancetype)textBackgroundColor
 {
-    return [self whiteColor];
+    return NSColorCachedSystemColor(self, _cmd, 1, 1, 1, 1);
 }
 + (instancetype)contentBackgroundColor
 {
-    return [self colorWithCalibratedWhite:0.96 alpha:1.0];
+    return NSColorCachedSystemColor(self, _cmd, 0.96, 0.96, 0.96, 1.0);
 }
 
 - (double)redComponent { return NSColorComponent(self, &NSColorRedKey); }

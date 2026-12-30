@@ -45,6 +45,7 @@
 
 - (instancetype)initWithFrame:(NSRect)frame;
 - (void)replaceCharactersInRange:(NSRange)range withString:(NSString *)string;
+- (void)scrollRangeToVisible:(NSRange)range;
 - (void)insertText:(id)string;
 - (void)deleteSelection:(id)sender;
 - (void)alignLeft:(id)sender;

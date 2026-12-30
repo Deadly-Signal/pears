@@ -3,6 +3,7 @@
 #import <AppKit/NSView.h>
 #import <AppKit/NSEvent.h>
 #import <Foundation/NSArray.h>
+#import <Foundation/NSString.h>
 
 @interface NSEvent (PearsTrackingFixture)
 - (instancetype)initPearsWithType:(NSEventType)type keyCode:(unsigned short)keyCode
@@ -120,6 +121,18 @@ int main(void)
         return 1;
     view.hidden = NO;
     if (view.isHidden || view.isHiddenOrHasHiddenAncestor || view.drawCount != 7)
+        return 1;
+
+    view.toolTip = @"View help";
+    if (![view.toolTip isEqualToString:@"View help"])
+        return 1;
+    NSMutableString *mutableToolTip = [NSMutableString stringWithString:@"Mutable help"];
+    view.toolTip = mutableToolTip;
+    [mutableToolTip appendString:@" changed"];
+    if (![view.toolTip isEqualToString:@"Mutable help"])
+        return 1;
+    view.toolTip = nil;
+    if (view.toolTip != nil)
         return 1;
 
     DisplayProbeView *parent = [[DisplayProbeView alloc]

@@ -5,6 +5,7 @@
 #import <Foundation/NSGeometry.h>
 
 @interface NSColor : NSObject <NSCopying>
+// Standard and system factory results are cached per receiver class.
 + (instancetype)colorWithCalibratedRed:(double)red
                                   green:(double)green
                                    blue:(double)blue

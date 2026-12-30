@@ -18,6 +18,11 @@ int main(void)
         [NSColor controlBackgroundColor].alphaComponent != 1.0 ||
         [NSColor windowBackgroundColor].blueComponent < 0.9)
         return 3;
+    if ([NSColor controlTextColor] != [NSColor controlTextColor] ||
+        [NSColor windowBackgroundColor] != [NSColor windowBackgroundColor] ||
+        [NSColor blackColor] != [NSColor blackColor] ||
+        [NSColor clearColor] != [NSColor clearColor])
+        return 8;
     NSColor *yellow = [NSColor colorWithCalibratedHue:1.0 / 6.0 saturation:1.0
         brightness:1.0 alpha:1.0];
     NSColor *wrappedHue = [NSColor colorWithCalibratedHue:-5.0 / 6.0 saturation:1.0
