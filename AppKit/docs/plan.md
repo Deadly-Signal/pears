@@ -25,6 +25,15 @@ public declarations under `AppKit/include/AppKit/`, and fixtures under
 `AppKit/tests/`. Introduce an environment-controlled logging sink before
 adding code paths that cross the runtime or server boundary.
 
+The latest ten class slices are `NSGridView`, `NSStackView`, `NSRulerView`,
+`NSAnimation`, `NSColorPanel`, `NSFontPanel`, `NSPageLayout`,
+`NSPrintOperation`, `NSCollectionView`, and `NSPageController`. Their Tahoe
+ivar names/offsets are checked against the exact linked binary; several store
+model state without reproducing their AppKit layout engine, panel UI, timers,
+printing, virtualization, or transition machinery. Static coverage and
+remaining behavior are recorded separately in
+[`first-window-abi.md`](first-window-abi.md); no fixture has been guest-run.
+
 An existing pearOS ISO has been exercised as a separate
 [guest baseline](pearos-guest-baseline.md); it is not evidence that this
 repository's framework loads. The [bootstrap overlay](overlay-first-window.md)

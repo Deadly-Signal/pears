@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: MIT
+#import <AppKit/NSPrintOperation.h>
+#import <AppKit/NSView.h>
+#import <objc/runtime.h>
+
+@interface NSPrintOperationState : NSObject {
+@public
+    NSView *view;
+    NSPrintInfo *printInfo;
+    NSString *jobTitle;
+    NSPrintPanel *printPanel;
+    NSPDFPanel *PDFPanel;
+    NSGraphicsContext *context;
+    NSRange pageRange;
+    NSInteger currentPage;
+    NSInteger pageOrder;
+    BOOL showsPrintPanel;
+    BOOL showsProgressPanel;
+    BOOL canSpawnSeparateThread;
+    BOOL copyingOperation;
+}
+@end
+@implementation NSPrintOperationState
+@end
+
+static char PearsPrintOperationStateKey;
+static __thread __unsafe_unretained NSPrintOperation *NSCurrentPrintOperation;
+
+static NSPrintOperationState *PearsPrintState(NSPrintOperation *operation,
+                                               BOOL create)
+{
+    NSPrintOperationState *state =
+        objc_getAssociatedObject(operation, &PearsPrintOperationStateKey);
+    if (state == nil && create) {
+        state = [[NSPrintOperationState alloc] init];
+        state->pageRange = NSMakeRange(1, 0);
+        state->currentPage = 1;
+        state->showsPrintPanel = YES;
+        state->showsProgressPanel = YES;
+        objc_setAssociatedObject(operation, &PearsPrintOperationStateKey, state,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return state;
+}
+
+@implementation NSPrintOperation
++ (instancetype)currentOperation { return NSCurrentPrintOperation; }
++ (void)setCurrentOperation:(NSPrintOperation *)operation { NSCurrentPrintOperation = operation; }
++ (instancetype)printOperationWithView:(NSView *)view {
+    return [self printOperationWithView:view printInfo:nil];
+}
++ (instancetype)printOperationWithView:(NSView *)view printInfo:(NSPrintInfo *)info {
+    NSPrintOperation *operation = [[self alloc] init];
+    NSPrintOperationState *state = PearsPrintState(operation, YES);
+    state->view = view;
+    state->printInfo = info;
+    return operation;
+}
+- (NSView *)view { return PearsPrintState(self, YES)->view; }
+- (NSPrintInfo *)printInfo { return PearsPrintState(self, YES)->printInfo; }
+- (void)setPrintInfo:(NSPrintInfo *)info {
+    PearsPrintState(self, YES)->printInfo = info;
+}
+- (NSGraphicsContext *)context { return PearsPrintState(self, YES)->context; }
+- (NSRange)pageRange { return PearsPrintState(self, YES)->pageRange; }
+- (NSInteger)currentPage { return PearsPrintState(self, YES)->currentPage; }
+- (NSString *)jobTitle { return PearsPrintState(self, YES)->jobTitle; }
+- (void)setJobTitle:(NSString *)title {
+    PearsPrintState(self, YES)->jobTitle = [title copy];
+}
+- (BOOL)showsPrintPanel { return PearsPrintState(self, YES)->showsPrintPanel; }
+- (void)setShowsPrintPanel:(BOOL)value { PearsPrintState(self, YES)->showsPrintPanel = value; }
+- (BOOL)showsProgressPanel { return PearsPrintState(self, YES)->showsProgressPanel; }
+- (void)setShowsProgressPanel:(BOOL)value { PearsPrintState(self, YES)->showsProgressPanel = value; }
+- (NSPrintPanel *)printPanel { return PearsPrintState(self, YES)->printPanel; }
+- (void)setPrintPanel:(NSPrintPanel *)panel {
+    PearsPrintState(self, YES)->printPanel = panel;
+}
+- (NSPDFPanel *)PDFPanel { return PearsPrintState(self, YES)->PDFPanel; }
+- (void)setPDFPanel:(NSPDFPanel *)panel {
+    PearsPrintState(self, YES)->PDFPanel = panel;
+}
+- (BOOL)canSpawnSeparateThread { return PearsPrintState(self, YES)->canSpawnSeparateThread; }
+- (void)setCanSpawnSeparateThread:(BOOL)value { PearsPrintState(self, YES)->canSpawnSeparateThread = value; }
+- (NSInteger)pageOrder { return PearsPrintState(self, YES)->pageOrder; }
+- (void)setPageOrder:(NSInteger)value { PearsPrintState(self, YES)->pageOrder = value; }
+- (BOOL)isCopyingOperation { return PearsPrintState(self, YES)->copyingOperation; }
+- (BOOL)runOperation {
+    // TODO: Pagination, rendering, panel interaction, and print delivery are not implemented.
+    return NO;
+}
+@end

@@ -1,0 +1,218 @@
+// SPDX-License-Identifier: MIT
+#import <AppKit/NSPageController.h>
+#import <AppKit/NSView.h>
+#import <Foundation/NSMutableArray.h>
+#import <Foundation/NSMutableDictionary.h>
+#import <Foundation/NSString.h>
+#import <Foundation/NSNumber.h>
+
+@protocol PearsUserInterfaceActionItem
+- (SEL)action;
+@end
+
+@implementation NSPageController
+
+- (instancetype)init
+{
+    self = [super init];
+    if (self) {
+        _arrangedObjects = [[NSMutableArray alloc] init];
+        _snapshots = [[NSMutableArray alloc] init];
+        _reuseQueue = [[NSMutableDictionary alloc] init];
+        _templateCache = [[NSMutableDictionary alloc] init];
+        _selectedIndex = -1;
+    }
+    return self;
+}
+
+- (instancetype)initWithNibName:(NSString *)name bundle:(NSBundle *)bundle
+{
+    self = [super initWithNibName:name bundle:bundle];
+    if (self) {
+        _arrangedObjects = [[NSMutableArray alloc] init];
+        _snapshots = [[NSMutableArray alloc] init];
+        _reuseQueue = [[NSMutableDictionary alloc] init];
+        _templateCache = [[NSMutableDictionary alloc] init];
+        _selectedIndex = -1;
+    }
+    return self;
+}
+
+- (NSArray *)arrangedObjects { return [_arrangedObjects copy]; }
+
+- (void)setArrangedObjects:(NSArray *)objects
+{
+    NSMutableArray *replacement = [[NSMutableArray alloc] init];
+    for (id object in objects ?: @[])
+        if (object != nil)
+            [replacement addObject:object];
+    _arrangedObjects = replacement;
+    [_snapshots removeAllObjects];
+    _selectedIndex = -1;
+    if (replacement.count != 0)
+        self.selectedIndex = 0;
+    else
+        [self setSelectedViewController:nil];
+}
+
+- (long long)selectedIndex { return _selectedIndex; }
+
+- (void)setSelectedIndex:(long long)index
+{
+    if (index < 0 || (unsigned long long)index >= _arrangedObjects.count)
+        return;
+    if (_selectedIndex == index && _selectedViewController != nil)
+        return;
+    _selectedIndex = index;
+    id object = _arrangedObjects[(NSUInteger)index];
+    NSString *identifier = nil;
+    if ([(id)_delegate respondsToSelector:
+        @selector(pageController:identifierForRepresentedObject:)])
+        identifier = [_delegate pageController:self
+            identifierForRepresentedObject:object];
+    self.currentIdentifier = identifier;
+
+    NSViewController *controller = nil;
+    if (identifier != nil && [(id)_delegate respondsToSelector:
+        @selector(pageController:viewControllerForIdentifier:)])
+        controller = [_delegate pageController:self
+            viewControllerForIdentifier:identifier];
+    if (controller == nil)
+        controller = [[NSViewController alloc] init];
+    if ([(id)_delegate respondsToSelector:
+        @selector(pageController:prepareViewController:withObject:)])
+        [_delegate pageController:self prepareViewController:controller
+            withObject:object];
+    self.selectedViewController = controller;
+    if ([(id)_delegate respondsToSelector:
+        @selector(pageController:didTransitionToObject:)])
+        [_delegate pageController:self didTransitionToObject:object];
+}
+
+- (NSViewController *)selectedViewController { return _selectedViewController; }
+
+- (void)setSelectedViewController:(NSViewController *)controller
+{
+    if (_selectedViewController == controller)
+        return;
+    NSView *oldView = _selectedViewController.viewIfLoaded;
+    if (oldView.superview == _contentView)
+        [oldView removeFromSuperview];
+    _selectedViewController = controller;
+    if (_selectedViewController != nil && _contentView != nil)
+        [_contentView addSubview:_selectedViewController.view];
+}
+
+- (NSView *)contentView { return _contentView; }
+
+- (void)setContentView:(NSView *)view
+{
+    if (_contentView == view)
+        return;
+    NSView *selected = _selectedViewController.viewIfLoaded;
+    if (selected.superview == _contentView)
+        [selected removeFromSuperview];
+    _contentView = view;
+    if (selected != nil && view != nil)
+        [view addSubview:selected];
+}
+
+- (NSString *)currentIdentifier { return _currentIdentifier; }
+- (void)setCurrentIdentifier:(NSString *)identifier
+{
+    if (_currentIdentifier == identifier || [_currentIdentifier isEqual:identifier])
+        return;
+    _currentIdentifier = [identifier copy];
+}
+- (id<NSPageControllerDelegate>)delegate { return _delegate; }
+- (void)setDelegate:(id<NSPageControllerDelegate>)delegate { _delegate = delegate; }
+- (long long)transitionStyle { return _transitionStyle; }
+- (void)setTransitionStyle:(long long)value { _transitionStyle = value; }
+- (NSDictionary *)animations { return _animationsDictionary; }
+- (void)setAnimations:(NSDictionary *)value
+{
+    if (_animationsDictionary == value)
+        return;
+    _animationsDictionary = [value copy];
+}
+
+- (void)navigateBack:(id)sender
+{
+    (void)sender;
+    if (_selectedIndex > 0)
+        self.selectedIndex = _selectedIndex - 1;
+}
+
+- (void)navigateForward:(id)sender
+{
+    (void)sender;
+    if (_selectedIndex >= 0 &&
+        (unsigned long long)(_selectedIndex + 1) < _arrangedObjects.count)
+        self.selectedIndex = _selectedIndex + 1;
+}
+
+- (void)navigateForwardToObject:(id)object
+{
+    if (object == nil)
+        return;
+    NSUInteger index = [_arrangedObjects indexOfObject:object];
+    if (index == NSNotFound) {
+        while (_arrangedObjects.count > (NSUInteger)MAX(_selectedIndex + 1, 0))
+            [_arrangedObjects removeLastObject];
+        [_arrangedObjects addObject:object];
+        index = _arrangedObjects.count - 1;
+    }
+    self.selectedIndex = (long long)index;
+}
+
+- (void)removeForwardNavigableObjects
+{
+    if (_selectedIndex < 0)
+        return;
+    while (_arrangedObjects.count > (NSUInteger)(_selectedIndex + 1))
+        [_arrangedObjects removeLastObject];
+}
+
+- (void)takeSelectedIndexFrom:(id)sender
+{
+    if ([sender respondsToSelector:@selector(selectedIndex)])
+        self.selectedIndex = (long long)[sender selectedIndex];
+}
+
+- (BOOL)validateUserInterfaceItem:(id)item
+{
+    SEL action = [item respondsToSelector:@selector(action)]
+        ? [(id<PearsUserInterfaceActionItem>)item action] : NULL;
+    if (action == @selector(navigateBack:))
+        return _selectedIndex > 0;
+    if (action == @selector(navigateForward:))
+        return _selectedIndex >= 0 &&
+            (unsigned long long)(_selectedIndex + 1) < _arrangedObjects.count;
+    return YES;
+}
+
+- (void)completeTransition { _pcFlags.inSwipeGesture = 0; }
+- (BOOL)wantsScrollEventsForSwipeTrackingOnAxis:(long long)axis
+{
+    (void)axis;
+    return _arrangedObjects.count > 1;
+}
+- (void)scrollWheel:(id)event
+{
+    (void)event;
+    // TODO: Map tracked scroll gestures to live page transitions.
+}
+- (BOOL)dontCacheViewControllers { return NO; }
+- (void)setDontCacheViewControllers:(BOOL)value { (void)value; }
+- (void)hideTransitionView { [_transitionView removeFromSuperview]; }
+- (id)animator { return self; }
+- (id)animationForKey:(NSString *)key { return _animationsDictionary[key]; }
++ (id)defaultAnimationForKey:(NSString *)key { (void)key; return nil; }
++ (void)_performWithoutAnimation:(void (^)(void))animation
+{
+    if (animation != nil)
+        animation();
+}
+
+// TODO: Implement snapshot caching, transition animation, and gesture tracking.
+@end

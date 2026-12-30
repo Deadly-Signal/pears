@@ -679,6 +679,28 @@
 - [x] Inspect Tahoe status-item visibility dispatch with rizin
 - [x] Run host window tests and AppKit progress checks
 - [x] Update AppKit source LOC to 13,527
+- [x] Implement NSGridView row/column placement and cell lookup slice
+- [x] Implement NSStackView arranged-subview and configuration state
+- [x] Implement NSRulerView marker, unit, and client-view state
+- [x] Implement NSAnimation bounded progress and curve mapping
+- [x] Implement NSColorPanel shared color and picker-mode state
+- [x] Implement NSFontPanel shared panel and font-selection entry points
+- [x] Implement NSPageLayout shared accessory and print-info state
+- [x] Implement NSPrintOperation print configuration state slice
+- [x] Implement NSCollectionView section counts and bounded selection
+- [x] Implement NSPageController bounded object navigation
+- [x] Compare all ten new ivar layouts against Tahoe with ipsw
+- [x] Keep NSCollectionView storage at Tahoe ivar offsets
+- [x] Keep NSRulerView storage at Tahoe ivar offsets
+- [x] Remove non-Tahoe NSFontPanel target/action and panelFont selectors
+- [x] Inspect Tahoe grid, collection, stack, and page-layout methods with Rizin
+- [x] Integrate ten new sources and fixtures into framework build
+- [x] Cross-link ten additional AppKit fixtures
+- [x] Compare selected new method encodings against schema 9
+- [x] Recheck first-window raw encodings against exact final binary
+- [x] Refresh desktop import classification against exact final binary
+- [x] Document static evidence and remaining UI/runtime gaps
+- [x] Update AppKit source LOC to 15,526
 - [x] Inspect Tahoe NSWorkspace public surface with ipsw
 - [x] Inspect Tahoe sharedWorkspace and openURL implementations with rizin
 - [x] Inspect Tahoe application URL lookup and file-label paths with rizin

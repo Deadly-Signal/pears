@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+
+#import <Foundation/Foundation.h>
+
+typedef NS_ENUM(NSUInteger, NSAnimationCurve) {
+    NSAnimationEaseInOut = 0,
+    NSAnimationEaseIn = 1,
+    NSAnimationEaseOut = 2,
+    NSAnimationLinear = 3
+};
+
+@interface NSAnimation : NSObject {
+@private
+    double _duration;
+    float _currentProgress;
+    float _framesPerSecond;
+    id _delegate;
+    id _displayLink;
+    double _startTime;
+    id _progressMarks;
+    id _startAnimation;
+    float _startProgressTrigger;
+    id _stopAnimation;
+    float _stopProgressTrigger;
+    id _scheduledRunLoop;
+    id _progressHandler;
+    int _nextProgressMark;
+    struct {
+        unsigned int delegateAnimationShouldStart:1;
+        unsigned int delegateAnimationDidStop:1;
+        unsigned int delegateAnimationDidEnd:1;
+        unsigned int delegateAnimationValueForProgress:1;
+        unsigned int delegateAnimationDidReachProgressMark:1;
+        unsigned int animating:1;
+        unsigned int blocking:1;
+        unsigned int sendProgressAllTheTime:1;
+        unsigned int animationCurve:8;
+        unsigned int animationBlockingMode:2;
+        unsigned int reserved:14;
+    } _aFlags;
+}
+- (instancetype)initWithDuration:(double)duration animationCurve:(NSAnimationCurve)curve;
+- (void)startAnimation;
+- (void)stopAnimation;
+@property (nonatomic) double duration;
+@property (nonatomic) float frameRate;
+@property (nonatomic) NSAnimationCurve animationCurve;
+@property (nonatomic) float currentProgress;
+@property (nonatomic, readonly, getter=isAnimating) signed char animating;
+@property (nonatomic, readonly) float currentValue;
+@end

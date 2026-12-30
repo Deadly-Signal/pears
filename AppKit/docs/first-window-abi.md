@@ -649,6 +649,51 @@ The Tahoe extracted image UUID is `54773882-E518-35C0-83BE-78779C3D0940`.
 The surveyed pearOS stage image UUID is `4C4C4445-5555-3144-A160-098B690D322D`;
 its contents and UUID can change when that sibling project is rebuilt.
 
+### Ten layout, panel, and navigation slices
+
+The exact linked artifact
+`AppKit/build/abi-pass-next-ten-b/AppKit.framework/Versions/C/AppKit` has
+SHA-256 `66a06818cf6c637cfeb9d9afc4b703f9ac5cee527abd3a698fae7b06f91df13b`.
+`ipsw class-dump` against the Tahoe cache and that repository binary matched
+every Tahoe-declared ivar name and offset: `NSAnimation` 15, `NSColorPanel` 41,
+`NSFontPanel` 52, `NSGridView` 10, `NSStackView` 11, `NSRulerView` 19,
+`NSPageLayout` 4, `NSPrintOperation` 0, `NSCollectionView` 37, and
+`NSPageController` 17. `NSCollectionView` uses a four-byte local padding field
+to occupy the gap between this repository's shorter `NSView` extent and the
+first Tahoe subclass ivar; all 37 Tahoe fields still land at their measured
+offsets.
+
+Schema-9 method encodings match 218/235 selected local class entries:
+`NSAnimation` 15/15, `NSCollectionView` 24/25, `NSColorPanel` 20/21,
+`NSFontPanel` 8/9, `NSGridView` 29/31, `NSPageController` 35/35,
+`NSPageLayout` 13/16, `NSPrintOperation` 26/26, `NSRulerView` 25/25, and
+`NSStackView` 23/26. Remaining differences include generated destructors,
+local grid helper selectors, the two `NSEdgeInsets` type-tag spellings, and
+two page-layout sheet declarations. They are not claimed as complete selector
+or ABI parity. The first-window comparison remains 101/101; the Finder name
+audit against this binary is 71 direct, 8 reexported, and 0 missing.
+
+The code provides grid row/column/cell bookkeeping; stack arranged-subview and
+configuration state; ruler measurements, marker and accessory state; clamped
+animation progress/curve state; shared color/font panel state; page-layout
+accessory and print-info state; print-operation configuration; collection
+section counts and bounded selection; and page-controller object navigation.
+Rizin inspection of Tahoe `NSGridView -addRowWithViews:` at `0x7ff8077d4a17`
+shows a short branch to the unavailable implementation stub, not a functional
+grid layout. Tahoe `NSCollectionView -reloadData` at `0x7ff806f886c7` proceeds
+into debug/refresh work absent locally; Tahoe `NSStackView -setOrientation:`
+at `0x7ff806f86b51` updates orientation and invalidates layout. The local
+stack slice stores orientation but does not implement Auto Layout constraints.
+`NSPageLayout -runModalUsingPrintInfo:` at `0x7ff80799c0f8` delegates to modal
+presentation and returns a boolean result; local modal calls do not present UI.
+
+Layout/drawing and merged grid cells, stack constraint solving, ruler ticks and
+unit conversion, animation scheduling/delegate delivery, native color/font
+picker UI, page-layout sheets, print pagination/rendering/delivery, collection
+view reuse/virtualization, and page-controller transitions/gestures are
+incomplete. All ten fixtures cross-link. They were not guest-run; no VM was
+booted, and this static evidence is not desktop or runtime compatibility.
+
 The reproducible export-trie survey below follows `LC_REEXPORT_DYLIB`
 recursively, keeping image provenance and renamed explicit reexports. It
 visited 29 Tahoe images and one pearOS image. Tahoe AppKit itself has 8,749
