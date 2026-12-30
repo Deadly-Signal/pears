@@ -4,6 +4,7 @@
 #import <AppKit/NSColorPanel.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSImage.h>
+#import "../src/NSColorWellPrivate.h"
 
 @interface NSColorWellActionProbe : NSObject {
 @public
@@ -38,7 +39,7 @@ int main(void)
     well.target = probe;
     well.action = @selector(colorChanged:);
     NSColorPanel *panel = [NSColorPanel sharedColorPanel];
-    if (panel.target != well || panel.action == NULL)
+    if (panel.target != well || panel.action == NULL || panel.contentView == nil)
         return 4;
     NSColor *continuousColor =
         [NSColor colorWithCalibratedRed:0.7 green:0.1 blue:0.3 alpha:1.0];
@@ -69,6 +70,45 @@ int main(void)
         well.image == nil)
         return 9;
 
+    long long originalMask = panel.colorMask;
+    (void)[panel setColorMask:(1LL << NSColorPanelModeCMYK) |
+                              (1LL << NSColorPanelModeHSB)];
+    panel.mode = NSColorPanelModeCMYK;
+    if (panel.mode != NSColorPanelModeCMYK ||
+        panel.colorMask != ((1LL << NSColorPanelModeCMYK) |
+                            (1LL << NSColorPanelModeHSB)))
+        return 10;
+    (void)[panel setColorMask:1LL << NSColorPanelModeHSB];
+    if (panel.mode != NSColorPanelModeHSB)
+        return 11;
+    (void)[panel setColorMask:originalMask];
+    panel.mode = NSColorPanelModeRGB;
+    panel.maximumLinearExposure = 8.0;
+    if (panel.maximumLinearExposure != 8.0)
+        return 12;
+
+    NSColorWell *secondWell = [[NSColorWell alloc] initWithFrame:
+        NSMakeRect(30, 0, 24, 24)];
+    NSColor *secondInitial = [NSColor colorWithCalibratedRed:0.8 green:0.2
+                                                         blue:0.1 alpha:1.0];
+    secondWell.color = secondInitial;
+    [secondWell activate:YES];
+    if (!well.isActive || !secondWell.isActive ||
+        well.color.redComponent != secondInitial.redComponent)
+        return 13;
+    NSColor *sharedColor = [NSColor colorWithCalibratedRed:0.15 green:0.35
+                                                       blue:0.85 alpha:1.0];
+    panel.color = sharedColor;
+    if (well.color.blueComponent != sharedColor.blueComponent ||
+        secondWell.color.blueComponent != sharedColor.blueComponent)
+        return 14;
+    [secondWell deactivate];
+    if (!well.isActive || panel.target != well)
+        return 15;
+
+    [NSColorWell _deactivateAllColorWells];
+    if (well.isActive || secondWell.isActive || panel.target != nil)
+        return 16;
     well.enabled = NO;
-    return well.isActive ? 10 : 0;
+    return well.isActive ? 17 : 0;
 }

@@ -55,6 +55,8 @@ typedef struct {
     BOOL closePending;
     double screenHeight;
     NSString *title;
+    NSWindowTitleVisibility titleVisibility;
+    BOOL titlebarAppearsTransparent;
     __weak NSView *mouseDownViews[32];
 }
 @end
@@ -385,6 +387,25 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 - (void)setTitle:(NSString *)title
 {
     _title = [title copy] ?: @"";
+}
+- (NSWindowTitleVisibility)titleVisibility
+{
+    return window_state(self)->titleVisibility;
+}
+- (void)setTitleVisibility:(NSWindowTitleVisibility)value
+{
+    // TODO: Ask the titlebar/border renderer to relayout when it is available.
+    window_state(self)->titleVisibility = value;
+}
+- (BOOL)titlebarAppearsTransparent
+{
+    return window_state(self)->titlebarAppearsTransparent;
+}
+- (void)setTitlebarAppearsTransparent:(BOOL)value
+{
+    // TODO: Invalidate the border view and KVO dependencies after titlebar
+    // presentation is connected to the WindowServer surface.
+    window_state(self)->titlebarAppearsTransparent = value;
 }
 - (id)delegate { return _delegate; }
 - (void)setDelegate:(id)delegate { _delegate = delegate; }

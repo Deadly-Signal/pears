@@ -4,20 +4,54 @@
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSViewController.h>
 
+@interface CountingWindowController : NSWindowController {
+    unsigned int _loadAttempts;
+    unsigned int _didLoadCalls;
+}
+@property (readonly) unsigned int loadAttempts;
+@property (readonly) unsigned int didLoadCalls;
+- (void)loadWindow;
+- (void)windowDidLoad;
+@end
+
+@implementation CountingWindowController
+- (unsigned int)loadAttempts { return _loadAttempts; }
+- (unsigned int)didLoadCalls { return _didLoadCalls; }
+- (void)loadWindow
+{
+    _loadAttempts++;
+    [super loadWindow];
+}
+- (void)windowDidLoad { _didLoadCalls++; }
+@end
+
 int main(void)
 {
+    CountingWindowController *counting =
+        [[CountingWindowController alloc] initWithWindow:nil];
+    [counting close];
+    if (counting.isWindowLoaded || counting.loadAttempts != 0)
+        return 1;
+    NSWindow *loadedOnce = counting.window;
+    if (loadedOnce == nil || counting.loadAttempts != 1 ||
+        counting.didLoadCalls != 1 || counting.windowIfLoaded != loadedOnce)
+        return 2;
+    if (counting.window != loadedOnce || counting.loadAttempts != 1 ||
+        counting.didLoadCalls != 1)
+        return 3;
+
     NSWindowController *controller =
         [[NSWindowController alloc] initWithWindow:nil];
     if (controller == nil || controller.isWindowLoaded ||
         controller.windowIfLoaded != nil)
-        return 1;
+        return 4;
 
     NSViewController *content = [[NSViewController alloc] init];
     controller.contentViewController = content;
     NSWindow *window = controller.window;
     if (window == nil || !controller.isWindowLoaded ||
         window.contentView != content.view)
-        return 2;
+        return 5;
 
     NSWindow *replacement =
         [[NSWindow alloc] initWithContentRect:NSZeroRect
@@ -25,10 +59,17 @@ int main(void)
     controller.window = replacement;
     if (controller.windowIfLoaded != replacement ||
         replacement.contentView != content.view)
-        return 3;
+        return 6;
+
+    controller.contentViewController = nil;
+    if (replacement.contentView != nil)
+        return 7;
+    controller.contentViewController = content;
+    if (replacement.contentView != content.view)
+        return 8;
 
     controller.windowFrameAutosaveName = @"Main";
     controller.shouldCascadeWindows = NO;
     return [controller.windowFrameAutosaveName isEqualToString:@"Main"] &&
-        !controller.shouldCascadeWindows ? 0 : 4;
+        !controller.shouldCascadeWindows ? 0 : 9;
 }

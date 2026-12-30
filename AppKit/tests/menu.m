@@ -190,6 +190,14 @@ int main(void)
     if (actionCount != 4)
         return 7;
 
+    open.enabled = YES;
+    if (![menu popUpMenuPositioningItem:open atLocation:NSMakePoint(12, 24)
+                                 inView:nil] || menu.highlightedItem != open)
+        return 25;
+    [menu cancelTracking];
+    if (menu.highlightedItem != nil)
+        return 26;
+
     [menu removeItem:close];
     if (menu.numberOfItems != 1 || close.menu != nil)
         return 3;

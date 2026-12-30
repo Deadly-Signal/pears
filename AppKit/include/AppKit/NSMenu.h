@@ -3,6 +3,7 @@
 
 #import <Foundation/NSObject.h>
 #import <Foundation/NSString.h>
+#import <Foundation/NSGeometry.h>
 
 @class NSArray;
 @class NSMenu;
@@ -61,6 +62,7 @@
 @property (nonatomic, readonly) NSInteger numberOfItems;
 @property (nonatomic, weak) id<NSMenuDelegate> delegate;
 @property (nonatomic) signed char autoenablesItems;
+@property (nonatomic, readonly, weak) NSMenuItem *highlightedItem;
 - (NSMenuItem *)itemAtIndex:(NSInteger)index;
 - (NSInteger)indexOfItem:(NSMenuItem *)item;
 - (NSInteger)indexOfItemWithRepresentedObject:(id)object;
@@ -82,6 +84,10 @@
 - (void)removeItemAtIndex:(NSInteger)index;
 - (void)removeAllItems;
 - (void)performActionForItemAtIndex:(NSInteger)index;
+- (BOOL)popUpMenuPositioningItem:(NSMenuItem *)item
+                      atLocation:(NSPoint)location
+                          inView:(id)view;
+- (void)cancelTracking;
 - (BOOL)performKeyEquivalent:(id)event;
 - (void)update;
 @end

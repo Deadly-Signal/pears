@@ -111,6 +111,7 @@ enum {
     NSDictionary *_previousCoalescedTouches; // 0xb0, 0x08
 }
 @property (nonatomic, readonly) NSEventType type;
+@property (nonatomic, readonly) long long clickCount;
 @property (nonatomic, readonly, weak) NSWindow *window;
 @property (nonatomic, readonly) unsigned short keyCode;
 @property (nonatomic, readonly) NSPoint locationInWindow;

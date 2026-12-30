@@ -24,6 +24,12 @@
 typedef unsigned long NSWindowStyleMask;
 typedef unsigned long NSBackingStoreType;
 enum { NSWindowStyleMaskTitled = 1UL << 0 };
+typedef long long NSWindowTitleVisibility;
+enum {
+    NSWindowTitleVisible = 0,
+    NSWindowTitleHidden = 1,
+    NSWindowTitleHiddenWhenActive = 2,
+};
 
 // Partial implementation with Tahoe's measured NSWindow instance layout.
 @interface NSWindow : NSResponder {
@@ -120,6 +126,8 @@ enum { NSWindowStyleMaskTitled = 1UL << 0 };
 @property (nonatomic, strong) NSView *contentView;
 @property (nonatomic, weak) id delegate;
 @property (nonatomic, copy) NSString *title;
+@property NSWindowTitleVisibility titleVisibility;
+@property BOOL titlebarAppearsTransparent;
 @property (nonatomic, readonly) NSWindowStyleMask styleMask;
 @property (nonatomic, readonly, getter=isVisible) BOOL visible;
 @property (nonatomic, readonly, getter=isKeyWindow) BOOL keyWindow;

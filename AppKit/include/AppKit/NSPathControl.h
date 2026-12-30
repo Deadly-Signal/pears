@@ -13,6 +13,12 @@
 @class NSPathControlItem;
 @protocol NSPathControlDelegate;
 
+typedef NS_ENUM(NSInteger, NSPathStyle) {
+    NSPathStyleStandard = 0,
+    NSPathStyleNavigationBar = 1,
+    NSPathStylePopUp = 2,
+};
+
 // Tahoe stores two drag masks, a delegate, and a private auxiliary object
 // after the NSControl superclass. Keep that measured ivar tail intact.
 @interface NSPathControl : NSControl {
@@ -29,7 +35,7 @@
 @property (nonatomic, copy) NSAttributedString *placeholderAttributedString;
 @property (nonatomic, copy) NSURL *URL;
 @property (nonatomic) SEL doubleAction;
-@property (nonatomic) long long pathStyle;
+@property (nonatomic) NSPathStyle pathStyle;
 @property (nonatomic, readonly) NSPathControlItem *clickedPathItem;
 @property (nonatomic, copy) NSArray *pathItems;
 @property (nonatomic, copy) NSColor *backgroundColor;

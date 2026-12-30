@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Link fixture for NSViewController's selected Tahoe API surface.
 #import <AppKit/NSViewController.h>
+#import <Foundation/NSArray.h>
 
 @interface LazyViewController : NSViewController {
     NSUInteger _loadCount;
@@ -15,6 +16,35 @@
     self.view = [[NSView alloc] initWithFrame:NSZeroRect];
 }
 - (NSUInteger)loadCount { return _loadCount; }
+@end
+
+@interface LifecycleViewController : NSViewController {
+    NSUInteger _willMoveCount;
+    NSUInteger _didMoveCount;
+    BOOL _lastWillMoveWasRemoval;
+    BOOL _lastDidMoveWasRemoval;
+}
+@property (nonatomic, readonly) NSUInteger willMoveCount;
+@property (nonatomic, readonly) NSUInteger didMoveCount;
+@property (nonatomic, readonly) BOOL lastWillMoveWasRemoval;
+@property (nonatomic, readonly) BOOL lastDidMoveWasRemoval;
+@end
+
+@implementation LifecycleViewController
+- (void)willMoveToParentViewController:(NSViewController *)parent
+{
+    ++_willMoveCount;
+    _lastWillMoveWasRemoval = parent == nil;
+}
+- (void)didMoveToParentViewController:(NSViewController *)parent
+{
+    ++_didMoveCount;
+    _lastDidMoveWasRemoval = parent == nil;
+}
+- (NSUInteger)willMoveCount { return _willMoveCount; }
+- (NSUInteger)didMoveCount { return _didMoveCount; }
+- (BOOL)lastWillMoveWasRemoval { return _lastWillMoveWasRemoval; }
+- (BOOL)lastDidMoveWasRemoval { return _lastDidMoveWasRemoval; }
 @end
 
 int main(void)
@@ -54,5 +84,49 @@ int main(void)
 
     NSView *replacement = [[NSView alloc] initWithFrame:NSZeroRect];
     controller.view = replacement;
-    return controller.viewIfLoaded == replacement ? 0 : 8;
+    if (controller.viewIfLoaded != replacement)
+        return 8;
+
+    NSViewController *parent = [[NSViewController alloc] init];
+    NSViewController *newParent = [[NSViewController alloc] init];
+    LifecycleViewController *child = [[LifecycleViewController alloc] init];
+    if (parent.parentViewController != nil || parent.childViewControllers.count != 0)
+        return 9;
+    [parent addChildViewController:child];
+    if (child.parentViewController != parent ||
+        parent.childViewControllers.count != 1 ||
+        [parent.childViewControllers objectAtIndex:0] != child ||
+        child.willMoveCount != 1 || child.didMoveCount != 1)
+        return 10;
+    [parent addChildViewController:child];
+    [parent addChildViewController:parent];
+    if (parent.childViewControllers.count != 1 || child.willMoveCount != 1)
+        return 11;
+
+    LifecycleViewController *grandchild = [[LifecycleViewController alloc] init];
+    [child addChildViewController:grandchild];
+    [grandchild addChildViewController:parent];
+    if (grandchild.parentViewController != child || parent.parentViewController != nil)
+        return 12;
+    [child removeChildViewControllerAtIndex:0];
+    if (grandchild.parentViewController != nil ||
+        child.childViewControllers.count != 0 ||
+        !grandchild.lastWillMoveWasRemoval || !grandchild.lastDidMoveWasRemoval)
+        return 13;
+
+    [newParent addChildViewController:child];
+    if (child.parentViewController != newParent ||
+        parent.childViewControllers.count != 0 ||
+        newParent.childViewControllers.count != 1 || child.willMoveCount != 3 ||
+        child.didMoveCount != 3 || child.lastWillMoveWasRemoval ||
+        child.lastDidMoveWasRemoval)
+        return 14;
+    [child removeFromParentViewController];
+    [child removeFromParentViewController];
+    if (child.parentViewController != nil || newParent.childViewControllers.count != 0 ||
+        child.willMoveCount != 4 || child.didMoveCount != 4 ||
+        !child.lastWillMoveWasRemoval || !child.lastDidMoveWasRemoval)
+        return 15;
+    [parent removeChildViewControllerAtIndex:-1];
+    return parent.childViewControllers.count == 0 ? 0 : 16;
 }

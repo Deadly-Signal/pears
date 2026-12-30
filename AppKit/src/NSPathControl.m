@@ -1,10 +1,18 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSPathControl.h>
 #import <AppKit/NSColor.h>
+#import <AppKit/NSGraphics.h>
+#import <AppKit/NSGraphicsContext.h>
+#import <AppKit/NSEvent.h>
 #import <Foundation/NSAttributedString.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSValue.h>
 #import <Foundation/NSURL.h>
+#import <CoreText/CTFont.h>
+#import <CoreText/CTLine.h>
+#import <CoreText/CTStringAttributes.h>
+#import <CoreGraphics/CGContext.h>
+#import <math.h>
 
 @interface NSPathControlItem ()
 @end
@@ -76,6 +84,77 @@ static void NSSetPathValue(NSPathControl *control, NSString *key, id value)
         [aux->values removeObjectForKey:key];
 }
 
+static CTLineRef NSPathCreateLine(NSString *title, CTFontRef font)
+{
+    if (title == nil)
+        title = @"";
+    NSDictionary *attributes = @{
+        (__bridge id)kCTFontAttributeName: (__bridge id)font
+    };
+    NSAttributedString *attributed = [[NSAttributedString alloc]
+        initWithString:title attributes:attributes];
+    return CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)attributed);
+}
+
+static NSString *NSPathTitle(NSPathControlItem *item)
+{
+    NSAttributedString *attributed = item.attributedTitle;
+    if (attributed.length > 0)
+        return attributed.string;
+    if (item.title.length > 0)
+        return item.title;
+    return item.URL.lastPathComponent ?: @"";
+}
+
+static double NSPathTitleWidth(NSString *title, CTFontRef font)
+{
+    CTLineRef line = NSPathCreateLine(title, font);
+    if (line == NULL)
+        return 0.0;
+    double width = CTLineGetTypographicBounds(line, NULL, NULL, NULL);
+    CFRelease(line);
+    return isfinite(width) && width > 0.0 ? width : 0.0;
+}
+
+static NSArray<NSNumber *> *NSPathComponentWidths(NSArray *items, CTFontRef font,
+                                                   double availableWidth)
+{
+    NSMutableArray<NSNumber *> *widths = [[NSMutableArray alloc] init];
+    double total = 0.0;
+    for (NSPathControlItem *item in items) {
+        double width = fmax(28.0, NSPathTitleWidth(NSPathTitle(item), font) + 20.0);
+        [widths addObject:@(width)];
+        total += width;
+    }
+    double separatorWidth = items.count > 1 ? (double)(items.count - 1) * 15.0 : 0.0;
+    double budget = fmax(0.0, availableWidth - separatorWidth);
+    if (total > budget && total > 0.0) {
+        double scale = budget / total;
+        for (NSUInteger index = 0; index < widths.count; index++)
+            widths[index] = @([widths[index] doubleValue] * scale);
+    }
+    return widths;
+}
+
+static NSUInteger NSPathItemIndexAtPoint(NSPathControl *control, NSPoint point,
+                                         CTFontRef font)
+{
+    NSArray *items = control.pathItems;
+    if (items.count == 0)
+        return NSNotFound;
+    double inset = control.pathStyle == NSPathStylePopUp ? 8.0 : 4.0;
+    NSArray<NSNumber *> *widths = NSPathComponentWidths(
+        items, font, fmax(0.0, control.bounds.size.width - inset * 2.0));
+    double x = control.bounds.origin.x + inset;
+    for (NSUInteger index = 0; index < items.count; index++) {
+        double width = [widths[index] doubleValue];
+        if (point.x >= x && point.x <= x + width)
+            return index;
+        x += width + 15.0;
+    }
+    return NSNotFound;
+}
+
 @implementation NSPathControl
 
 - (id)_pathAuxiliary { return _pathAux; }
@@ -98,13 +177,28 @@ static void NSSetPathValue(NSPathControl *control, NSString *key, id value)
 }
 
 - (BOOL)isEditable { return [NSPathValue(self, @"editable") boolValue]; }
-- (void)setEditable:(BOOL)value { NSSetPathValue(self, @"editable", @(value)); }
+- (void)setEditable:(BOOL)value
+{
+    NSSetPathValue(self, @"editable", @(value));
+    [self setNeedsDisplay:YES];
+}
 - (NSArray *)allowedTypes { return NSPathValue(self, @"allowedTypes"); }
-- (void)setAllowedTypes:(NSArray *)value { NSSetPathValue(self, @"allowedTypes", [value copy]); }
+- (void)setAllowedTypes:(NSArray *)value
+{
+    NSSetPathValue(self, @"allowedTypes", [value copy]);
+}
 - (NSString *)placeholderString { return NSPathValue(self, @"placeholderString"); }
-- (void)setPlaceholderString:(NSString *)value { NSSetPathValue(self, @"placeholderString", [value copy]); }
+- (void)setPlaceholderString:(NSString *)value
+{
+    NSSetPathValue(self, @"placeholderString", [value copy]);
+    [self setNeedsDisplay:YES];
+}
 - (NSAttributedString *)placeholderAttributedString { return NSPathValue(self, @"placeholderAttributedString"); }
-- (void)setPlaceholderAttributedString:(NSAttributedString *)value { NSSetPathValue(self, @"placeholderAttributedString", [value copy]); }
+- (void)setPlaceholderAttributedString:(NSAttributedString *)value
+{
+    NSSetPathValue(self, @"placeholderAttributedString", [value copy]);
+    [self setNeedsDisplay:YES];
+}
 - (NSURL *)URL { return NSPathValue(self, @"URL"); }
 - (void)setURL:(NSURL *)value
 {
@@ -123,11 +217,18 @@ static void NSSetPathValue(NSPathControl *control, NSString *key, id value)
         cursor = parent;
     }
     NSSetPathValue(self, @"pathItems", [items copy]);
+    [self setNeedsDisplay:YES];
 }
 - (SEL)doubleAction { return (SEL)[NSPathValue(self, @"doubleAction") pointerValue]; }
 - (void)setDoubleAction:(SEL)value { NSSetPathValue(self, @"doubleAction", [NSValue valueWithPointer:value]); }
-- (long long)pathStyle { return [NSPathValue(self, @"pathStyle") longLongValue]; }
-- (void)setPathStyle:(long long)value { NSSetPathValue(self, @"pathStyle", @(value)); }
+- (NSPathStyle)pathStyle { return (NSPathStyle)[NSPathValue(self, @"pathStyle") longLongValue]; }
+- (void)setPathStyle:(NSPathStyle)value
+{
+    NSPathStyle style = value < NSPathStyleStandard || value > NSPathStylePopUp ?
+        NSPathStyleStandard : value;
+    NSSetPathValue(self, @"pathStyle", @(style));
+    [self setNeedsDisplay:YES];
+}
 - (NSPathControlItem *)clickedPathItem { return NSPathValue(self, @"clickedPathItem"); }
 - (NSArray *)pathItems { return NSPathValue(self, @"pathItems"); }
 - (void)setPathItems:(NSArray *)value
@@ -141,20 +242,133 @@ static void NSSetPathValue(NSPathControl *control, NSString *key, id value)
             lastURL = [lastItem URL];
     }
     NSSetPathValue(self, @"URL", [lastURL copy]);
+    [self setNeedsDisplay:YES];
 }
 - (NSColor *)backgroundColor { return NSPathValue(self, @"backgroundColor"); }
-- (void)setBackgroundColor:(NSColor *)value { NSSetPathValue(self, @"backgroundColor", [value copy]); }
+- (void)setBackgroundColor:(NSColor *)value
+{
+    NSSetPathValue(self, @"backgroundColor", [value copy]);
+    [self setNeedsDisplay:YES];
+}
 - (id)delegate { return _delegate; }
 - (void)setDelegate:(id)value { _delegate = value; }
 - (NSMenu *)menu { return NSPathValue(self, @"menu"); }
 - (void)setMenu:(NSMenu *)value { NSSetPathValue(self, @"menu", value); }
 - (NSArray *)pathComponentCells { return NSPathValue(self, @"pathComponentCells"); }
-- (void)setPathComponentCells:(NSArray *)value { NSSetPathValue(self, @"pathComponentCells", [value copy] ?: @[]); }
+- (void)setPathComponentCells:(NSArray *)value
+{
+    NSSetPathValue(self, @"pathComponentCells", [value copy] ?: @[]);
+    [self setNeedsDisplay:YES];
+}
 
 - (void)drawRect:(NSRect)dirtyRect
 {
     (void)dirtyRect;
-    // TODO: Render path component cells, separators, focus, and placeholder.
+    CGContextRef context = [NSGraphicsContext currentContext].CGContext;
+    if (context == NULL)
+        return;
+
+    NSRect bounds = self.bounds;
+    CGContextSaveGState(context);
+    CGContextClipToRect(context, CGRectMake(bounds.origin.x, bounds.origin.y,
+                                            bounds.size.width, bounds.size.height));
+    NSColor *background = self.backgroundColor ?: [NSColor controlBackgroundColor];
+    [background setFill];
+    NSRectFill(bounds);
+
+    BOOL popup = self.pathStyle == NSPathStylePopUp;
+    if (popup) {
+        [[NSColor grayColor] setStroke];
+        NSFrameRect(bounds);
+    }
+
+    NSArray *items = self.pathItems;
+    CTFontRef font = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 13.0, NULL);
+    if (font == NULL) {
+        CGContextRestoreGState(context);
+        return;
+    }
+    NSString *placeholder = self.placeholderAttributedString.length > 0 ?
+        self.placeholderAttributedString.string : self.placeholderString;
+    if (items.count == 0 && placeholder.length > 0) {
+        CTLineRef line = NSPathCreateLine(placeholder, font);
+        if (line != NULL) {
+            CGContextSetTextPosition(context, bounds.origin.x + 7.0,
+                bounds.origin.y + (bounds.size.height - 13.0) * 0.5);
+            [[NSColor grayColor] set];
+            CTLineDraw(line, context);
+            CFRelease(line);
+        }
+        CGContextRestoreGState(context);
+        CFRelease(font);
+        return;
+    }
+
+    double inset = popup ? 8.0 : 4.0;
+    NSArray<NSNumber *> *widths = NSPathComponentWidths(
+        items, font, fmax(0.0, bounds.size.width - inset * 2.0));
+    double x = bounds.origin.x + inset;
+    double baseline = bounds.origin.y + (bounds.size.height - 13.0) * 0.5;
+    for (NSUInteger index = 0; index < items.count; index++) {
+        NSPathControlItem *item = items[index];
+        double width = [widths[index] doubleValue];
+        if (self.pathStyle == NSPathStyleNavigationBar) {
+            NSColor *fill = index + 1 == items.count ?
+                [NSColor colorWithCalibratedWhite:0.90 alpha:1.0] :
+                [NSColor colorWithCalibratedWhite:0.96 alpha:1.0];
+            [fill setFill];
+            NSRectFill(NSMakeRect(x, bounds.origin.y, width, bounds.size.height));
+        }
+        CTLineRef line = NSPathCreateLine(NSPathTitle(item), font);
+        if (line != NULL) {
+            double textWidth = CTLineGetTypographicBounds(line, NULL, NULL, NULL);
+            CGContextSetTextPosition(context, x + fmax(4.0, (width - textWidth) * 0.5), baseline);
+            [(self.isEnabled ? [NSColor controlTextColor] :
+                               [NSColor disabledControlTextColor]) set];
+            CTLineDraw(line, context);
+            CFRelease(line);
+        }
+        x += width;
+        if (index + 1 < items.count) {
+            [[NSColor grayColor] set];
+            CGContextBeginPath(context);
+            CGContextMoveToPoint(context, x + 4.0, bounds.origin.y + bounds.size.height * 0.32);
+            CGContextAddLineToPoint(context, x + 8.0, bounds.origin.y + bounds.size.height * 0.5);
+            CGContextAddLineToPoint(context, x + 4.0, bounds.origin.y + bounds.size.height * 0.68);
+            CGContextStrokePath(context);
+            x += 15.0;
+        }
+    }
+    CGContextRestoreGState(context);
+    CFRelease(font);
+}
+
+- (void)mouseDown:(id)event
+{
+    if (!self.isEnabled) {
+        [super mouseDown:event];
+        return;
+    }
+    NSPoint point = [self convertPoint:[event locationInWindow] fromView:nil];
+    CTFontRef font = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 13.0, NULL);
+    NSUInteger index = NSNotFound;
+    if (font != NULL) {
+        index = NSPathItemIndexAtPoint(self, point, font);
+        CFRelease(font);
+    }
+    if (index == NSNotFound) {
+        [super mouseDown:event];
+        return;
+    }
+
+    NSPathControlItem *item = self.pathItems[index];
+    NSSetPathValue(self, @"clickedPathItem", item);
+    SEL action = self.action;
+    SEL doubleAction = self.doubleAction;
+    if (doubleAction != NULL && [event clickCount] > 1)
+        action = doubleAction;
+    if (action != NULL)
+        (void)[self sendAction:action to:self.target];
 }
 
 @end

@@ -10,12 +10,15 @@ The staged CoreGraphics implementation accepts the ICC data API but represents
 only the color model for profiles it cannot parse, so conversion accuracy is not
 claimed for arbitrary profiles.
 
-`NSColorWell` now synchronizes its selected color with the shared panel, sends
-continuous changes immediately and deferred changes on deactivation, enforces
-alpha support, and draws its mixed state, border, and optional image. The panel
-currently stores one target and color; it has no presentable picker view. Thus
-`orderColorPanelOnActivate` is recorded but cannot show a picker, and multiple
-simultaneously active wells are not modeled.
+`NSColorWell` synchronizes registered active wells through a weak shared set,
+sends continuous changes immediately and deferred changes on deactivation,
+enforces alpha support, and draws its mixed state, border, and optional image.
+`NSColorPanel` now owns a built-in grid surface with grayscale, RGB, CMYK, and
+HSB presentations. A click maps back to panel color; picker masks reject
+unsupported modes and choose the first available mode. `orderColorPanelOnActivate`
+orders the shared panel forward. Custom picker plug-ins, named color-list
+contents, precise CMYK/HSB component controls, persistence, and picker visual
+parity remain incomplete.
 
 ## Static reference evidence
 
@@ -40,8 +43,12 @@ extracted image with `-q -e bin.strings=false -e scr.color=0` and disassembled
 `0x7ff807507c57`, and `_takeColorFromAndSendActionIfContinuous:` at
 `0x7ff807507bba`. The latter reads color from its argument and gates its action
 path on the continuous flag; the class callback routes panel changes through
-active wells. This implementation preserves those observable selection and
-action semantics within the local single-target panel model.
+active wells. `NSColorPanel -setColor:` at `0x7ff8076ff02c` checks the
+continuous flag while routing its active internal well and then action path;
+`NSColorWell +_deactivateAllColorWells` at `0x7ff807508986` snapshots the
+shared well list before deactivation. These findings informed the local weak
+registry and action routing. The local grid picker is a repository-created
+surface; reference disassembly does not establish its visual equivalence.
 
 ## Checks
 
@@ -50,4 +57,6 @@ truncation, oversized extent, bad signature, unsupported model, and unsupported
 PCS. `nscolorspace.m` and `nscolorwell.m` are cross-linked fixture coverage in
 `build-responder.sh`; they cover profile round-trip/container trimming, named
 space distinction, panel synchronization, continuous/deferred dispatch, alpha,
-and well state. These are host/cross-link checks, not guest UI acceptance.
+and well state. The color-well fixture also checks mode-mask fallback and two
+simultaneously active wells receiving shared picker updates. These are
+cross-link checks, not guest UI acceptance.

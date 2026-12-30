@@ -4,7 +4,22 @@
 #import <Foundation/NSObject.h>
 #import <Foundation/NSString.h>
 
-@class NSArray, NSMutableArray, NSSet, NSImage, NSColor, NSMenuItem, NSToolbarItem, NSToolbarItemGroup, NSView, NSWindow, NSToolbarConfigPanel, NSToolbarView, NSToolbarItemViewer, _NSToolbarItemAuxiliary;
+@class NSArray, NSMutableArray, NSSet, NSNotification, NSImage, NSColor, NSMenuItem, NSToolbar, NSToolbarItem, NSToolbarItemGroup, NSView, NSWindow, NSToolbarConfigPanel, NSToolbarView, NSToolbarItemViewer, _NSToolbarItemAuxiliary;
+
+@protocol NSToolbarDelegate <NSObject>
+@optional
+- (NSToolbarItem *)toolbar:(NSToolbar *)toolbar
+    itemForItemIdentifier:(NSString *)identifier
+    willBeInsertedIntoToolbar:(BOOL)flag;
+- (BOOL)toolbar:(NSToolbar *)toolbar
+    itemIdentifier:(NSString *)identifier canBeInsertedAtIndex:(NSInteger)index;
+- (NSArray *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar;
+- (NSArray *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar;
+- (void)toolbarDidRemoveItem:(NSNotification *)notification;
+- (NSSet *)toolbarImmovableItemIdentifiers:(NSToolbar *)toolbar;
+- (NSArray *)toolbarSelectableItemIdentifiers:(NSToolbar *)toolbar;
+- (void)toolbarWillAddItem:(NSNotification *)notification;
+@end
 
 // Tahoe's 17 slots, including the opaque flags word, keep the 144-byte ABI.
 @interface NSToolbar : NSObject {
@@ -71,6 +86,7 @@
 - (NSArray *)_allowedItemIdentifiers;
 - (NSArray *)_defaultItems;
 - (NSArray *)_selectableItems;
+- (void)validateVisibleItems;
 - (void)insertItemWithItemIdentifier:(NSString *)identifier atIndex:(long long)index;
 - (void)removeItemAtIndex:(long long)index;
 - (void)removeItemWithItemIdentifier:(NSString *)identifier;

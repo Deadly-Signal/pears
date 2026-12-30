@@ -10,6 +10,11 @@ static char PearsAccessibilityRoleKey;
 static char PearsAccessibilityFrameKey;
 static char PearsAccessibilityLabelKey;
 static char PearsAccessibilityTitleKey;
+static char PearsAccessibilityChildrenKey;
+static char PearsAccessibilityNavigationChildrenKey;
+static char PearsAccessibilityHelpKey;
+static char PearsAccessibilityRoleDescriptionKey;
+static char PearsAccessibilityValueKey;
 static NSMapTable *PearsAccessibilityParents;
 
 static id PearsAccessibilityParent(id element)
@@ -105,6 +110,61 @@ static void PearsSetAccessibilityParent(id element, id parent)
 - (void)setAccessibilityParent:(id)parent
 {
     PearsSetAccessibilityParent(self, parent);
+}
+
+- (NSArray *)accessibilityChildren
+{
+    return objc_getAssociatedObject(self, &PearsAccessibilityChildrenKey);
+}
+
+- (void)setAccessibilityChildren:(NSArray *)children
+{
+    objc_setAssociatedObject(self, &PearsAccessibilityChildrenKey, children,
+                             OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
+
+- (NSArray *)accessibilityChildrenInNavigationOrder
+{
+    return objc_getAssociatedObject(self, &PearsAccessibilityNavigationChildrenKey);
+}
+
+- (void)setAccessibilityChildrenInNavigationOrder:(NSArray *)children
+{
+    objc_setAssociatedObject(self, &PearsAccessibilityNavigationChildrenKey, children,
+                             OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
+
+- (NSString *)accessibilityHelp
+{
+    return objc_getAssociatedObject(self, &PearsAccessibilityHelpKey);
+}
+
+- (void)setAccessibilityHelp:(NSString *)help
+{
+    objc_setAssociatedObject(self, &PearsAccessibilityHelpKey, help,
+                             OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
+
+- (NSString *)accessibilityRoleDescription
+{
+    return objc_getAssociatedObject(self, &PearsAccessibilityRoleDescriptionKey);
+}
+
+- (void)setAccessibilityRoleDescription:(NSString *)description
+{
+    objc_setAssociatedObject(self, &PearsAccessibilityRoleDescriptionKey, description,
+                             OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
+
+- (id)accessibilityValue
+{
+    return objc_getAssociatedObject(self, &PearsAccessibilityValueKey);
+}
+
+- (void)setAccessibilityValue:(id)value
+{
+    objc_setAssociatedObject(self, &PearsAccessibilityValueKey, value,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 @end

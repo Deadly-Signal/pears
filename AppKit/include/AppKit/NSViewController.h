@@ -39,6 +39,13 @@
 @property (nonatomic, retain) NSView *view;
 @property (nonatomic, readonly) NSView *viewIfLoaded;
 @property (nonatomic, readonly, getter=isViewLoaded) BOOL viewLoaded;
+@property (nonatomic, readonly) NSViewController *parentViewController;
+@property (nonatomic, readonly, copy) NSArray<NSViewController *> *childViewControllers;
+- (void)addChildViewController:(NSViewController *)childController;
+- (void)removeChildViewControllerAtIndex:(NSInteger)index;
+- (void)removeFromParentViewController;
+- (void)willMoveToParentViewController:(NSViewController *)parent;
+- (void)didMoveToParentViewController:(NSViewController *)parent;
 - (void)loadView;
 - (void)loadViewIfNeeded;
 @end

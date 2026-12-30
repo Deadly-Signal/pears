@@ -76,15 +76,20 @@ static char PearsWindowControllerContentViewControllerKey;
 {
     // TODO: Instantiate and connect nib/storyboard windows; this fallback
     // supplies only an empty in-memory window.
-    if (_window != nil)
+    if (_window != nil || _wcFlags.isLoadingNib)
         return;
     _wcFlags.isLoadingNib = 1;
-    _window = [[NSWindow alloc] initWithContentRect:NSZeroRect
+    NSWindow *loadedWindow = [[NSWindow alloc] initWithContentRect:NSZeroRect
         styleMask:0 backing:2 defer:NO];
+    if (loadedWindow == nil) {
+        _wcFlags.isLoadingNib = 0;
+        return;
+    }
+    _window = loadedWindow;
     if (self.contentViewController != nil)
         _window.contentView = self.contentViewController.view;
-    _wcFlags.isLoadingNib = 0;
     _wcFlags.nibIsLoaded = 1;
+    _wcFlags.isLoadingNib = 0;
     [self windowDidLoad];
 }
 

@@ -4,9 +4,21 @@
 #import <AppKit/NSPanel.h>
 #import <AppKit/NSColor.h>
 
+typedef enum NSColorPanelModeValue {
+    NSColorPanelModeNone = -1,
+    NSColorPanelModeGray = 0,
+    NSColorPanelModeRGB = 1,
+    NSColorPanelModeCMYK = 2,
+    NSColorPanelModeHSB = 3,
+    NSColorPanelModeCustomPalette = 4,
+    NSColorPanelModeColorList = 5,
+    NSColorPanelModeWheel = 6,
+    NSColorPanelModeCrayon = 7,
+} NSColorPanelModeValue;
+
 // Tahoe NSColorPanel extends NSPanel's 520-byte instance with the ivars
 // listed in the local Tahoe 25G229 Objective-C metadata. Keep declared storage
-// in that order; UI/picker internals are intentionally not implemented here.
+// in that order; picker state and UI storage stay out of line or use these slots.
 @interface NSColorPanel : NSPanel {
 @private
     id _colorSwatch;
@@ -64,4 +76,7 @@
 @property (nonatomic) id target;
 @property (nonatomic) SEL action;
 @property (nonatomic, retain) id accessoryView;
+@property (nonatomic, readonly) long long colorMask;
+@property (nonatomic) double maximumLinearExposure;
+- (id)setColorMask:(long long)mask;
 @end

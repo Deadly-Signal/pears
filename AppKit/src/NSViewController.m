@@ -1,8 +1,130 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSViewController.h>
+#import <Foundation/NSMutableArray.h>
+#import <Foundation/NSMapTable.h>
 #import <Foundation/NSGeometry.h>
+#import <objc/runtime.h>
+
+static char PearsViewControllerChildrenKey;
+static NSMapTable *PearsViewControllerParents;
+
+static NSMapTable *PearsControllerParentMap(void)
+{
+    @synchronized ([NSViewController class]) {
+        if (PearsViewControllerParents == nil)
+            PearsViewControllerParents = [NSMapTable weakToWeakObjectsMapTable];
+        return PearsViewControllerParents;
+    }
+}
+
+static NSMutableArray *PearsControllerMutableChildren(NSViewController *controller,
+                                                       BOOL create)
+{
+    @synchronized (controller) {
+        NSMutableArray *children = objc_getAssociatedObject(
+            controller, &PearsViewControllerChildrenKey);
+        if (children == nil && create) {
+            children = [[NSMutableArray alloc] init];
+            objc_setAssociatedObject(controller, &PearsViewControllerChildrenKey,
+                                     children, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        return children;
+    }
+}
 
 @implementation NSViewController
+
+- (NSViewController *)parentViewController
+{
+    NSMapTable *parents = PearsControllerParentMap();
+    @synchronized (parents) {
+        return [parents objectForKey:self];
+    }
+}
+
+- (NSArray<NSViewController *> *)childViewControllers
+{
+    NSMutableArray *children = PearsControllerMutableChildren(self, NO);
+    @synchronized (self) {
+        return children == nil ? @[] : [children copy];
+    }
+}
+
+- (void)willMoveToParentViewController:(NSViewController *)parent
+{
+    (void)parent;
+}
+
+- (void)didMoveToParentViewController:(NSViewController *)parent
+{
+    (void)parent;
+}
+
+- (void)addChildViewController:(NSViewController *)child
+{
+    if (child == nil || child == self ||
+        ![child isKindOfClass:[NSViewController class]])
+        return;
+
+    // Attaching an ancestor would make responder/controller traversal cyclic.
+    for (NSViewController *ancestor = self; ancestor != nil;
+         ancestor = ancestor.parentViewController) {
+        if (ancestor == child)
+            return;
+    }
+
+    NSViewController *oldParent = child.parentViewController;
+    if (oldParent == self)
+        return;
+    if (oldParent != nil)
+        [child removeFromParentViewController];
+
+    [child willMoveToParentViewController:self];
+    NSMutableArray *children = PearsControllerMutableChildren(self, YES);
+    @synchronized (self) {
+        if ([children indexOfObjectIdenticalTo:child] == NSNotFound)
+            [children addObject:child];
+    }
+    NSMapTable *parents = PearsControllerParentMap();
+    @synchronized (parents) {
+        [parents setObject:self forKey:child];
+    }
+    [child didMoveToParentViewController:self];
+}
+
+- (void)removeChildViewControllerAtIndex:(NSInteger)index
+{
+    NSMutableArray *children = PearsControllerMutableChildren(self, NO);
+    NSViewController *child = nil;
+    @synchronized (self) {
+        if (index < 0 || (NSUInteger)index >= children.count)
+            return;
+        child = children[(NSUInteger)index];
+    }
+    [child willMoveToParentViewController:nil];
+    @synchronized (self) {
+        NSUInteger currentIndex = [children indexOfObjectIdenticalTo:child];
+        if (currentIndex != NSNotFound)
+            [children removeObjectAtIndex:currentIndex];
+    }
+    NSMapTable *parents = PearsControllerParentMap();
+    @synchronized (parents) {
+        if ([parents objectForKey:child] == self)
+            [parents removeObjectForKey:child];
+    }
+    [child didMoveToParentViewController:nil];
+}
+
+- (void)removeFromParentViewController
+{
+    NSViewController *parent = self.parentViewController;
+    if (parent == nil)
+        return;
+    NSArray<NSViewController *> *siblings = parent.childViewControllers;
+    NSUInteger index = [siblings indexOfObjectIdenticalTo:self];
+    if (index != NSNotFound)
+        [parent removeChildViewControllerAtIndex:(NSInteger)index];
+}
 
 - (instancetype)init
 {

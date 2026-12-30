@@ -4,9 +4,19 @@
 #import <AppKit/NSColorPanel.h>
 #import <AppKit/NSImage.h>
 #import <AppKit/NSGraphics.h>
+#import <Foundation/NSArray.h>
+#import <Foundation/NSHashTable.h>
 #import <objc/runtime.h>
 
 static char NSColorWellActivationColorKey;
+static NSHashTable *NSColorWellSharedInstances;
+
+static NSHashTable *NSColorWellInstances(void)
+{
+    if (NSColorWellSharedInstances == nil)
+        NSColorWellSharedInstances = [NSHashTable weakObjectsHashTable];
+    return NSColorWellSharedInstances;
+}
 
 static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
 {
@@ -28,6 +38,7 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
         _color = [[NSColor whiteColor] copy];
         _cwFlags.isBordered = 1;
         _maxGain = 1.0;
+        [NSColorWellInstances() addObject:self];
     }
     return self;
 }
@@ -69,26 +80,30 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
 
     NSColorPanel *panel = [NSColorPanel sharedColorPanel];
     if (activate) {
-        id previousTarget = panel.target;
-        if (previousTarget != nil && previousTarget != self &&
-            [previousTarget isKindOfClass:[NSColorWell class]])
-            [(NSColorWell *)previousTarget deactivate];
-
         objc_setAssociatedObject(self, &NSColorWellActivationColorKey,
                                  [_color copy], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        panel.color = _color;
+        _cwFlags.isActive = 1;
         panel.continuous = self.isContinuous;
         panel.target = self;
         panel.action = @selector(_colorPanelDidChange:);
-        _cwFlags.isActive = 1;
+        panel.color = _color;
+        if (_orderColorPanelOnActivate)
+            [panel makeKeyAndOrderFront:self];
     } else {
         NSColor *initialColor = objc_getAssociatedObject(
             self, &NSColorWellActivationColorKey);
         BOOL changed = !NSColorWellColorsMatch(initialColor, _color);
         _cwFlags.isActive = 0;
         if (panel.target == self) {
-            panel.target = nil;
-            panel.action = NULL;
+            NSColorWell *nextActive = nil;
+            for (NSColorWell *candidate in NSColorWellInstances()) {
+                if (candidate != self && candidate.isActive) {
+                    nextActive = candidate;
+                    break;
+                }
+            }
+            panel.target = nextActive;
+            panel.action = nextActive == nil ? NULL : @selector(_colorPanelDidChange:);
         }
         if (changed && !self.isContinuous)
             (void)[self sendAction:self.action to:self.target];
@@ -176,6 +191,31 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
     if (panel != [NSColorPanel sharedColorPanel] || !self.isActive)
         return;
     [self acceptColor:panel.color atPoint:NSZeroPoint];
+}
+
++ (void)colorPanelColorChanged:(id)sender
+{
+    NSColorPanel *panel = [sender isKindOfClass:[NSColorPanel class]] ? sender :
+        [NSColorPanel sharedColorPanel];
+    NSColor *color = [sender isKindOfClass:[NSColor class]] ? sender : panel.color;
+    if (panel == nil || color == nil)
+        return;
+
+    // Snapshot the weak table because an action can release or create wells.
+    NSArray *wells = [NSColorWellInstances() allObjects];
+    for (NSColorWell *well in wells) {
+        if (well.isActive)
+            [well acceptColor:color atPoint:NSZeroPoint];
+    }
+}
+
++ (void)_deactivateAllColorWells
+{
+    NSArray *wells = [NSColorWellInstances() allObjects];
+    for (NSColorWell *well in wells) {
+        if (well.isActive)
+            [well deactivate];
+    }
 }
 
 - (void)performClick:(id)sender

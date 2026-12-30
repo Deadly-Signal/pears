@@ -21,5 +21,17 @@ int main(void)
         element.accessibilityFrame.size.height != frame.size.height)
         return 2;
     element.accessibilityTitle = @"Selected item";
-    return [element.accessibilityTitle isEqualToString:@"Selected item"] ? 0 : 3;
+    element.accessibilityChildren = @[parent];
+    element.accessibilityChildrenInNavigationOrder = @[parent];
+    element.accessibilityHelp = @"Opens the selected desktop item";
+    element.accessibilityRoleDescription = @"Image";
+    element.accessibilityValue = @"Selected item";
+    if (![element.accessibilityTitle isEqualToString:@"Selected item"] ||
+        element.accessibilityChildren.count != 1 ||
+        element.accessibilityChildrenInNavigationOrder.count != 1 ||
+        ![element.accessibilityHelp isEqualToString:@"Opens the selected desktop item"] ||
+        ![element.accessibilityRoleDescription isEqualToString:@"Image"] ||
+        ![element.accessibilityValue isEqual:@"Selected item"])
+        return 3;
+    return 0;
 }

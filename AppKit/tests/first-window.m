@@ -28,6 +28,9 @@ typedef unsigned long NSUInteger;
 typedef unsigned long NSWindowStyleMask;
 enum {
     PearsWindowStyleTitled = 1,
+    PearsWindowTitleVisible = 0,
+    PearsWindowTitleHidden = 1,
+    PearsWindowTitleHiddenWhenActive = 2,
     PearsBackingStoreBuffered = 2
 };
 extern const char *PearsAppKitIdentityVersion(void);
@@ -70,6 +73,8 @@ __attribute__((objc_root_class))
     backing:(NSUInteger)backing defer:(BOOL)defer;
 @property (readonly) CGRect frame;
 @property (readonly) NSWindowStyleMask styleMask;
+@property long long titleVisibility;
+@property BOOL titlebarAppearsTransparent;
 - (id)title;
 - (id)screen;
 - (id)deepestScreen;
@@ -214,10 +219,27 @@ int main(void)
         backing:PearsBackingStoreBuffered defer:NO];
     if (window.frame.origin.x != 140 || window.frame.origin.y != 120 ||
         window.frame.size.width != 360 || window.frame.size.height != 220 ||
-        window.styleMask != PearsWindowStyleTitled) {
+        window.styleMask != PearsWindowStyleTitled ||
+        window.titleVisibility != PearsWindowTitleVisible ||
+        window.titlebarAppearsTransparent) {
         fprintf(stderr, "PearsFirstWindow: FAIL initial frame\n");
         return 1;
     }
+    window.titleVisibility = PearsWindowTitleHiddenWhenActive;
+    window.titlebarAppearsTransparent = YES;
+    if (window.titleVisibility != PearsWindowTitleHiddenWhenActive ||
+        !window.titlebarAppearsTransparent) {
+        fprintf(stderr, "PearsFirstWindow: FAIL titlebar property roundtrip\n");
+        return 1;
+    }
+    window.titleVisibility = PearsWindowTitleHidden;
+    window.titlebarAppearsTransparent = NO;
+    if (window.titleVisibility != PearsWindowTitleHidden ||
+        window.titlebarAppearsTransparent) {
+        fprintf(stderr, "PearsFirstWindow: FAIL titlebar property reset\n");
+        return 1;
+    }
+    window.titleVisibility = PearsWindowTitleVisible;
     CGRect contentRect = MakeRect(3, 4, 200, 100);
     CGRect frameRect = [NSWindow frameRectForContentRect:contentRect
         styleMask:PearsWindowStyleTitled];

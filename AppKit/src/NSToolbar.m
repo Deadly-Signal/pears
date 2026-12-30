@@ -12,6 +12,11 @@ static NSMapTable *PearsToolbarItemTargets;
 static char PearsToolbarItemActionKey;
 static char PearsToolbarGroupSelectedIndexKey;
 
+@protocol PearsToolbarValidation
+- (BOOL)validateToolbarItem:(NSToolbarItem *)item;
+- (BOOL)validateUserInterfaceItem:(id)item;
+@end
+
 static NSMapTable *PearsToolbarTargets(void)
 {
     @synchronized ([NSToolbarItem class]) {
@@ -19,6 +24,70 @@ static NSMapTable *PearsToolbarTargets(void)
             PearsToolbarItemTargets = [NSMapTable weakToWeakObjectsMapTable];
         return PearsToolbarItemTargets;
     }
+}
+
+static id PearsToolbarDelegateCall(NSToolbar *toolbar, SEL selector)
+{
+    id delegate = toolbar.delegate;
+    if (delegate == nil || ![delegate respondsToSelector:selector])
+        return nil;
+    id<NSToolbarDelegate> typedDelegate = delegate;
+    if (selector == @selector(toolbarAllowedItemIdentifiers:))
+        return [typedDelegate toolbarAllowedItemIdentifiers:toolbar];
+    if (selector == @selector(toolbarDefaultItemIdentifiers:))
+        return [typedDelegate toolbarDefaultItemIdentifiers:toolbar];
+    if (selector == @selector(toolbarSelectableItemIdentifiers:))
+        return [typedDelegate toolbarSelectableItemIdentifiers:toolbar];
+    return nil;
+}
+
+static BOOL PearsToolbarDelegateAllows(NSToolbar *toolbar, NSString *identifier,
+                                       long long index)
+{
+    id delegate = toolbar.delegate;
+    if (delegate == nil)
+        return YES;
+    SEL canInsert = @selector(toolbar:itemIdentifier:canBeInsertedAtIndex:);
+    if ([delegate respondsToSelector:canInsert]) {
+        id<NSToolbarDelegate> typedDelegate = delegate;
+        if (![typedDelegate toolbar:toolbar itemIdentifier:identifier
+                 canBeInsertedAtIndex:(NSInteger)index])
+            return NO;
+    }
+    NSArray *allowed = PearsToolbarDelegateCall(
+        toolbar, @selector(toolbarAllowedItemIdentifiers:));
+    return ![allowed isKindOfClass:[NSArray class]] ||
+        [allowed containsObject:identifier];
+}
+
+static NSToolbarItem *PearsToolbarItemForIdentifier(NSToolbar *toolbar,
+                                                     NSString *identifier,
+                                                     BOOL willBeInserted)
+{
+    id delegate = toolbar.delegate;
+    SEL factory = @selector(toolbar:itemForItemIdentifier:willBeInsertedIntoToolbar:);
+    if (delegate != nil && [delegate respondsToSelector:factory]) {
+        id<NSToolbarDelegate> typedDelegate = delegate;
+        id item = [typedDelegate toolbar:toolbar itemForItemIdentifier:identifier
+            willBeInsertedIntoToolbar:willBeInserted];
+        if ([item isKindOfClass:[NSToolbarItem class]]) {
+            NSToolbarItem *toolbarItem = item;
+            if ([toolbarItem.itemIdentifier isEqualToString:identifier])
+                return toolbarItem;
+        }
+    }
+    return [[NSToolbarItem alloc] initWithItemIdentifier:identifier];
+}
+
+static NSToolbarItem *PearsToolbarExistingItem(NSToolbar *toolbar,
+                                                NSString *identifier)
+{
+    NSArray *identifiers = toolbar.itemIdentifiers;
+    NSUInteger index = [identifiers indexOfObject:identifier];
+    NSArray *items = toolbar.items;
+    if (index == NSNotFound || index >= items.count)
+        return nil;
+    return [items objectAtIndex:index];
 }
 
 @implementation NSToolbar
@@ -52,25 +121,72 @@ static NSMapTable *PearsToolbarTargets(void)
 }
 - (NSArray *)visibleItems
 {
-    NSMutableArray *result = [[NSMutableArray alloc] init];
-    for (NSToolbarItem *item in _currentItems) {
-        if (item.enabled)
-            [result addObject:item];
-    }
-    return result;
+    return [_currentItems copy];
 }
-- (NSArray *)_allowedItemIdentifiers { return [_currentItemIdentifiers copy]; }
-- (NSArray *)_defaultItems { return [_currentItems copy]; }
-- (NSArray *)_selectableItems { return [self visibleItems]; }
+- (NSArray *)_allowedItemIdentifiers
+{
+    NSArray *identifiers = PearsToolbarDelegateCall(
+        self, @selector(toolbarAllowedItemIdentifiers:));
+    return [identifiers isKindOfClass:[NSArray class]] ? [identifiers copy] :
+        [_currentItemIdentifiers copy];
+}
+- (NSArray *)_defaultItems
+{
+    NSArray *identifiers = PearsToolbarDelegateCall(
+        self, @selector(toolbarDefaultItemIdentifiers:));
+    if (![identifiers isKindOfClass:[NSArray class]])
+        return [_currentItems copy];
+    NSMutableArray *items = [[NSMutableArray alloc] init];
+    for (id identifier in identifiers) {
+        if (![identifier isKindOfClass:[NSString class]])
+            continue;
+        NSToolbarItem *item = PearsToolbarExistingItem(self, identifier) ?:
+            PearsToolbarItemForIdentifier(self, identifier, NO);
+        [items addObject:item];
+    }
+    return items;
+}
+- (NSArray *)_selectableItems
+{
+    NSArray *identifiers = PearsToolbarDelegateCall(
+        self, @selector(toolbarSelectableItemIdentifiers:));
+    if (![identifiers isKindOfClass:[NSArray class]])
+        return [self visibleItems];
+    NSMutableArray *items = [[NSMutableArray alloc] init];
+    for (NSToolbarItem *item in _currentItems)
+        if ([identifiers containsObject:item.itemIdentifier])
+            [items addObject:item];
+    return items;
+}
 - (void)insertItemWithItemIdentifier:(NSString *)identifier atIndex:(long long)index
 {
     if (!identifier || [_currentItemIdentifiers containsObject:identifier]) return;
     if (index < 0) index = 0;
     if ((NSUInteger)index > _currentItems.count) index = (long long)_currentItems.count;
-    NSToolbarItem *item = [[NSToolbarItem alloc] initWithItemIdentifier:identifier];
+    if (!PearsToolbarDelegateAllows(self, identifier, index))
+        return;
+    NSToolbarItem *item = PearsToolbarItemForIdentifier(self, identifier, YES);
     [item _setToolbar:self];
     [_currentItems insertObject:item atIndex:(NSUInteger)index];
     [_currentItemIdentifiers insertObject:[identifier copy] atIndex:(NSUInteger)index];
+}
+- (void)validateVisibleItems
+{
+    SEL validateToolbarItem = @selector(validateToolbarItem:);
+    SEL validateUserInterfaceItem = @selector(validateUserInterfaceItem:);
+    for (NSToolbarItem *item in self.visibleItems) {
+        if (item.target == nil)
+            continue;
+        id target = item.target;
+        SEL selector = [target respondsToSelector:validateToolbarItem] ?
+            validateToolbarItem : validateUserInterfaceItem;
+        if (![target respondsToSelector:selector])
+            continue;
+        id<PearsToolbarValidation> validator = target;
+        item.enabled = selector == validateToolbarItem ?
+            [validator validateToolbarItem:item] :
+            [validator validateUserInterfaceItem:item];
+    }
 }
 - (void)removeItemAtIndex:(long long)index
 {

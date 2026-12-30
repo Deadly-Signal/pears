@@ -272,6 +272,10 @@
 - [x] Add NSMenu weak delegate update and target validation flow
 - [x] Dispatch delegate-provided menu key equivalents
 - [x] Cross-build menu update, validation, and delegate key routing
+- [x] Reject invalid and stale targets before NSMenu action dispatch
+- [x] Add associated NSMenu popup highlight and cancellation state
+- [x] Cover menu popup state and cancellation in the focused fixture
+- [ ] Add responder-chain target resolution and visible popup input tracking
 - [x] Add Tahoe NSMenuItem separator factory and readonly query
 - [x] Transfer menu items safely between owners without duplicates
 - [x] Keep stale-menu removal from clearing a different owner's item
@@ -863,7 +867,12 @@
 - [x] Expose the Tahoe NSBezelStyle property and legacy aliases
 - [x] Draw rounded, textured, square, recessed, and inline NSButton bezels
 - [x] Check NSButton bezel-style values in the control fixture
-- [x] Match all 210 selected raw encodings against the final built artifact
+- [x] Match all 236 selected raw encodings against the final built artifact
+- [x] Add Tahoe NSToolbarDelegate allowed/default/selectable identifier hooks
+- [x] Build delegate-created toolbar items and reject disallowed insertions
+- [x] Validate toolbar item enabled state without hiding disabled items
+- [x] Cover toolbar delegate fallback, custom factories, and validation
+- [ ] Implement toolbar customization persistence and overflow layout
 - [x] Audit Finder and Dock imports against the same exact artifact
 - [x] Cross-link the complete framework and first-window fixture set
 - [ ] Run the full first-window acceptance suite in a guest
@@ -887,7 +896,7 @@
 - [x] Match NSClipView callback and helper ivar encodings
 - [x] Preserve the full 64-bit NSScrollView flag storage extent
 - [x] Refresh raw-method and desktop import reports against the same binary
-- [x] Implement Tahoe NSPanel resignKeyWindow override and match all 210 selected encodings
+- [x] Implement Tahoe NSPanel resignKeyWindow override and match all 236 selected encodings
 - [x] Record current framework SHA-256 and comparison artifact paths
 - [x] Match NSView and NSEvent class layouts exactly
 - [x] Match all Tahoe NSImage ivar names, offsets, sizes, and type encodings
@@ -904,9 +913,33 @@
 - [x] Synchronize NSColorWell selection and actions with the shared panel
 - [x] Support continuous and deferred NSColorWell color changes
 - [x] Enforce NSColorWell alpha and mixed-state presentation
-- [ ] Present picker contents and coordinate multiple active wells in NSColorPanel
+- [x] Draw and select colors from the built-in NSColorPanel picker surface
+- [x] Constrain panel modes to the configured color-picker mask
+- [x] Synchronize active NSColorWells through a weak shared registry
+- [x] Hand the shared color-panel action owner to a remaining active well
+- [x] Deactivate all registered active wells from a stable snapshot
+- [ ] Implement external color pickers, color-list contents, and picker persistence
 - [x] Build NSPathControl root-to-leaf items from URL paths
+- [x] Expose Tahoe NSWindow title-visibility and transparent-titlebar selectors
+- [x] Store NSWindow titlebar state without changing the measured ivar layout
+- [x] Add Tahoe title-visibility constants and first-window round-trip coverage
+- [x] Add NSAccessibilityElement children and navigation-order attributes
+- [x] Add NSAccessibilityElement help, role-description, and value attributes
+- [x] Preserve the zero-ivar accessibility element layout with associated values
+- [ ] Draw titlebar visibility and transparency in the window surface
+- [x] Guard NSWindowController lazy loading against recursive entry and retry failed allocation
+- [x] Keep windowIfLoaded and isWindowLoaded passive and test windowDidLoad once-only behavior
+- [x] Sync NSViewController content views when NSWindowController window/controller changes
+- [ ] Load NSWindowController nibs and reproduce document close and segue lifecycles
 - [x] Synchronize NSPathControl URL and pathItems assignments
 - [x] Preserve NSPathControl ivar layout while adding URL model behavior
 - [x] Compile the focused NSPathControl URL round-trip fixture
 - [ ] Implement NSPathControl drawing, tracking, and double-action delivery
+- [x] Expose Tahoe NSViewController parent and child relationship selectors
+- [x] Reparent child controllers with ordered will/did movement callbacks
+- [x] Reject NSViewController self-parent and ancestor-cycle insertions
+- [x] Test controller detach, duplicate attach, indexed removal, and transfer
+- [x] Draw bounded NSPathControl components, separators, and placeholders
+- [x] Route NSPathControl component clicks and Tahoe doubleAction
+- [x] Expose NSEvent clickCount from the Tahoe mouse-event field without ivars
+- [ ] Complete NSPathControl hover, mouse-up, drag/drop, and pop-up menu tracking

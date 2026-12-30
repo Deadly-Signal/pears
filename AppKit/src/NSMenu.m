@@ -10,6 +10,9 @@
 @interface PearsNSMenuState : NSObject
 @property (nonatomic, weak) id<NSMenuDelegate> delegate;
 @property (nonatomic) signed char autoenablesItems;
+@property (nonatomic, weak) NSMenuItem *highlightedItem;
+@property (nonatomic) BOOL tracking;
+@property (nonatomic) NSPoint trackingLocation;
 @end
 
 @implementation PearsNSMenuState
@@ -237,8 +240,45 @@ static BOOL pears_menu_key_equivalent_input(id input, NSString **characters,
 - (void)performActionForItemAtIndex:(NSInteger)index
 {
     NSMenuItem *item = [self itemAtIndex:index];
-    if (item.enabled && !item.hidden && item.action != NULL && item.target != nil)
-        ((void (*)(id, SEL, id))objc_msgSend)(item.target, item.action, item);
+    if (item == nil || !item.enabled || item.hidden || item.separatorItem ||
+        item.action == NULL)
+        return;
+    id target = item.target;
+    if (target == nil || ![target respondsToSelector:item.action])
+        return;
+
+    PearsNSMenuState *state = pears_menu_state(self, YES);
+    state.tracking = NO;
+    state.highlightedItem = nil;
+    ((void (*)(id, SEL, id))objc_msgSend)(target, item.action, item);
+}
+
+- (NSMenuItem *)highlightedItem
+{
+    return pears_menu_state(self, NO).highlightedItem;
+}
+
+- (BOOL)popUpMenuPositioningItem:(NSMenuItem *)item
+                      atLocation:(NSPoint)location
+                          inView:(id)view
+{
+    (void)view;
+    [self update];
+    if (item != nil && ([self indexOfItem:item] < 0 || !item.enabled ||
+                        item.hidden || item.separatorItem))
+        return NO;
+    PearsNSMenuState *state = pears_menu_state(self, YES);
+    state.trackingLocation = location;
+    state.highlightedItem = item;
+    state.tracking = YES;
+    return YES;
+}
+
+- (void)cancelTracking
+{
+    PearsNSMenuState *state = pears_menu_state(self, NO);
+    state.tracking = NO;
+    state.highlightedItem = nil;
 }
 
 - (BOOL)performKeyEquivalent:(id)event

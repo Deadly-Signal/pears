@@ -2,6 +2,7 @@
 #pragma once
 
 #import <AppKit/NSAccessibility.h>
+#import <Foundation/NSArray.h>
 #import <Foundation/NSGeometry.h>
 #import <Foundation/NSObject.h>
 
@@ -17,4 +18,9 @@
 @property (nonatomic, copy) NSString *accessibilityLabel;
 @property (nonatomic, copy) NSString *accessibilityTitle;
 @property (nonatomic, weak) id accessibilityParent;
+@property (nonatomic, copy) NSArray *accessibilityChildren;
+@property (nonatomic, copy) NSArray *accessibilityChildrenInNavigationOrder;
+@property (nonatomic, copy) NSString *accessibilityHelp;
+@property (nonatomic, copy) NSString *accessibilityRoleDescription;
+@property (nonatomic, strong) id accessibilityValue;
 @end

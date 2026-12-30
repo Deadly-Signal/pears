@@ -1,16 +1,124 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSColorPanel.h>
+#import <AppKit/NSColorWell.h>
+#import <AppKit/NSGraphics.h>
+#import <AppKit/NSEvent.h>
+#import <AppKit/NSView.h>
 #import <Foundation/NSNumber.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
+#import <math.h>
+#import "NSColorWellPrivate.h"
 
-// TODO: Implement the picker views, color-space switching, persistence, and
-// visual presentation. This bounded implementation models shared state only.
 static NSColorPanel *NSColorPanelShared;
 static NSInteger NSColorPanelDefaultMode;
-static unsigned long NSColorPanelDefaultPickerMask;
+static unsigned long long NSColorPanelDefaultPickerMask = 0xff;
 static char NSColorPanelColorKey;
 static char NSColorPanelModeKey;
+static char NSColorPanelColorMaskKey;
+
+static NSColor *NSColorPanelPickerColor(double hue, double saturation,
+                                        double brightness, double alpha)
+{
+    hue -= floor(hue);
+    double sector = hue * 6.0;
+    double fraction = sector - floor(sector);
+    double low = brightness * (1.0 - saturation);
+    double descending = brightness * (1.0 - fraction * saturation);
+    double ascending = brightness * (1.0 - (1.0 - fraction) * saturation);
+    double red = 0.0, green = 0.0, blue = 0.0;
+    switch ((int)floor(sector) % 6) {
+        case 0: red = brightness; green = ascending; blue = low; break;
+        case 1: red = descending; green = brightness; blue = low; break;
+        case 2: red = low; green = brightness; blue = ascending; break;
+        case 3: red = low; green = descending; blue = brightness; break;
+        case 4: red = ascending; green = low; blue = brightness; break;
+        default: red = brightness; green = low; blue = descending; break;
+    }
+    return [NSColor colorWithCalibratedRed:red green:green blue:blue alpha:alpha];
+}
+
+@interface PearsColorPanelPickerView : NSView
+@end
+
+@implementation PearsColorPanelPickerView
+
+- (void)drawRect:(NSRect)dirtyRect
+{
+    (void)dirtyRect;
+    NSRect bounds = self.bounds;
+    NSUInteger columns = MAX(1, (NSUInteger)floor(bounds.size.width / 22.0));
+    NSUInteger rows = MAX(1, (NSUInteger)floor(bounds.size.height / 22.0));
+    double cellWidth = bounds.size.width / (double)columns;
+    double cellHeight = bounds.size.height / (double)rows;
+    NSInteger mode = [NSColorPanel sharedColorPanel].mode;
+    for (NSUInteger row = 0; row < rows; row++) {
+        double vertical = rows > 1 ? (double)row / (double)(rows - 1) : 0.5;
+        for (NSUInteger column = 0; column < columns; column++) {
+            double hue = (double)column / (double)columns;
+            NSColor *color;
+            if (mode == NSColorPanelModeGray) {
+                color = [NSColor colorWithCalibratedWhite:vertical alpha:1.0];
+            } else if (mode == NSColorPanelModeRGB) {
+                double red = (double)column / (double)columns;
+                double green = vertical;
+                double blue = 0.5;
+                color = [NSColor colorWithCalibratedRed:red green:green blue:blue alpha:1.0];
+            } else if (mode == NSColorPanelModeCMYK) {
+                double cyan = (double)column / (double)columns;
+                double magenta = vertical;
+                double yellow = 0.35;
+                double black = 0.1;
+                color = [NSColor colorWithCalibratedRed:(1.0 - cyan) * (1.0 - black)
+                                                   green:(1.0 - magenta) * (1.0 - black)
+                                                    blue:(1.0 - yellow) * (1.0 - black)
+                                                   alpha:1.0];
+            } else {
+                color = NSColorPanelPickerColor(hue, 1.0 - vertical * 0.75,
+                                                0.25 + vertical * 0.75, 1.0);
+            }
+            [color setFill];
+            NSRect cell = NSMakeRect(bounds.origin.x + (double)column * cellWidth,
+                                     bounds.origin.y + (double)row * cellHeight,
+                                     cellWidth + 0.5, cellHeight + 0.5);
+            NSRectFill(cell);
+        }
+    }
+    [[NSColor grayColor] setStroke];
+    NSFrameRect(bounds);
+}
+
+- (void)mouseDown:(NSEvent *)event
+{
+    NSRect bounds = self.bounds;
+    if (bounds.size.width <= 0.0 || bounds.size.height <= 0.0)
+        return;
+    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    double x = fmin(1.0, fmax(0.0,
+        (point.x - bounds.origin.x) / bounds.size.width));
+    double y = fmin(1.0, fmax(0.0,
+        (point.y - bounds.origin.y) / bounds.size.height));
+    NSColorPanel *panel = [NSColorPanel sharedColorPanel];
+    double alpha = panel.showsAlpha ? panel.alpha : 1.0;
+    NSColor *selected;
+    if (panel.mode == NSColorPanelModeGray) {
+        selected = [NSColor colorWithCalibratedWhite:y alpha:alpha];
+    } else if (panel.mode == NSColorPanelModeRGB) {
+        selected = [NSColor colorWithCalibratedRed:x green:y blue:0.5 alpha:alpha];
+    } else if (panel.mode == NSColorPanelModeCMYK) {
+        double black = 0.1;
+        selected = [NSColor colorWithCalibratedRed:(1.0 - x) * (1.0 - black)
+                                              green:(1.0 - y) * (1.0 - black)
+                                               blue:(1.0 - 0.35) * (1.0 - black)
+                                              alpha:alpha];
+    } else {
+        selected = NSColorPanelPickerColor(x, 1.0 - y * 0.75,
+                                           0.25 + y * 0.75, alpha);
+    }
+    panel.color = selected;
+}
+
+@end
 
 @implementation NSColorPanel
 
@@ -35,18 +143,27 @@ static char NSColorPanelModeKey;
 
 + (void)setPickerMask:(unsigned long)mask
 {
-    NSColorPanelDefaultPickerMask = mask;
-    (void)NSColorPanelDefaultPickerMask; // Picker selection UI is incomplete.
+    NSColorPanelDefaultPickerMask = (unsigned long long)mask;
+    NSColorPanel *panel = NSColorPanelShared;
+    if (panel == nil)
+        return;
+    (void)[panel setColorMask:(long long)NSColorPanelDefaultPickerMask];
 }
 
 - (instancetype)init
 {
-    self = [super init];
+    self = [super initWithContentRect:NSMakeRect(0, 0, 280, 190)
+                             styleMask:NSWindowStyleMaskTitled
+                               backing:2 defer:NO];
     if (self != nil) {
         [self setColor:[NSColor blackColor]];
         self.mode = NSColorPanelDefaultMode;
+        (void)[self setColorMask:(long long)NSColorPanelDefaultPickerMask];
         _showsAlpha = 1;
         _continuous = 1;
+        _pickerView = [[PearsColorPanelPickerView alloc]
+            initWithFrame:NSMakeRect(0, 0, 280, 190)];
+        self.contentView = _pickerView;
     }
     return self;
 }
@@ -69,9 +186,12 @@ static char NSColorPanelModeKey;
 
     objc_setAssociatedObject(self, &NSColorPanelColorKey, [color copy],
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [NSColorWell colorPanelColorChanged:self];
     id target = _target;
     SEL action = _action;
-    if (target != nil && action != NULL) {
+    BOOL activeWellTarget = [target isKindOfClass:[NSColorWell class]] &&
+        [(NSColorWell *)target isActive];
+    if (target != nil && action != NULL && !activeWellTarget) {
         void (*sendAction)(id, SEL, id) = (void (*)(id, SEL, id))objc_msgSend;
         sendAction(target, action, self);
     }
@@ -83,8 +203,21 @@ static char NSColorPanelModeKey;
 }
 - (void)setMode:(NSInteger)mode
 {
+    if (mode < 0 || mode > 7 ||
+        (((unsigned long long)1 << (unsigned long long)mode) &
+         (unsigned long long)self.colorMask) == 0) {
+        mode = -1;
+        for (NSInteger candidate = 0; candidate <= 7; candidate++) {
+            if (((unsigned long long)1 << (unsigned long long)candidate) &
+                (unsigned long long)self.colorMask) {
+                mode = candidate;
+                break;
+            }
+        }
+    }
     objc_setAssociatedObject(self, &NSColorPanelModeKey, @(mode),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [_pickerView setNeedsDisplay:YES];
 }
 - (BOOL)showsAlpha { return _showsAlpha != 0; }
 - (void)setShowsAlpha:(BOOL)value { _showsAlpha = value != NO; }
@@ -97,5 +230,24 @@ static char NSColorPanelModeKey;
 - (void)setAction:(SEL)action { _action = action; }
 - (id)accessoryView { return _accessoryView; }
 - (void)setAccessoryView:(id)view { _accessoryView = view; }
+- (long long)colorMask
+{
+    NSNumber *mask = objc_getAssociatedObject(self, &NSColorPanelColorMaskKey);
+    return mask == nil ? (long long)NSColorPanelDefaultPickerMask : mask.longLongValue;
+}
+- (id)setColorMask:(long long)mask
+{
+    objc_setAssociatedObject(self, &NSColorPanelColorMaskKey, @(mask),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setMode:self.mode];
+    return self;
+}
+- (double)maximumLinearExposure { return _maximumLinearExposure; }
+- (void)setMaximumLinearExposure:(double)value
+{
+    if (!isfinite(value) || value < 0.0)
+        value = 0.0;
+    _maximumLinearExposure = value;
+}
 
 @end

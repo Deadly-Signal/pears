@@ -42,6 +42,7 @@ static char NSEventPreciseScrollingKey;
     return self;
 }
 - (NSEventType)type { return (NSEventType)_type; }
+- (long long)clickCount { return (long long)_data.mouse.clickCount; }
 - (unsigned short)keyCode { return _data.key.keyCode; }
 - (NSPoint)locationInWindow { return _location; }
 - (NSInteger)buttonNumber { return _data.mouse.buttonNumber; }
