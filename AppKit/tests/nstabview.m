@@ -7,6 +7,7 @@
 @property (nonatomic) BOOL rejectsSelection;
 @property (nonatomic) long long willSelectCalls;
 @property (nonatomic) long long didSelectCalls;
+@property (nonatomic) long long shouldSelectCalls;
 @property (nonatomic, strong) NSTabViewItem *lastWillSelect;
 @property (nonatomic, strong) NSTabViewItem *lastDidSelect;
 @property (nonatomic, strong) NSTabViewItem *nestedSelection;
@@ -17,6 +18,7 @@
 {
     (void)tabView;
     (void)item;
+    self.shouldSelectCalls++;
     return !self.rejectsSelection;
 }
 - (void)tabView:(NSTabView *)tabView willSelectTabViewItem:(NSTabViewItem *)item
@@ -67,7 +69,8 @@ int main(void)
     [tabs selectTabViewItemAtIndex:0];
     if (tabs.selectedTabViewItem != two || twoView.superview != tabs ||
         oneView.superview != nil || delegate.willSelectCalls != 1 ||
-        delegate.didSelectCalls != 1 || delegate.lastWillSelect != two ||
+        delegate.didSelectCalls != 1 || delegate.shouldSelectCalls != 1 ||
+        delegate.lastWillSelect != two ||
         delegate.lastDidSelect != two)
         return 2;
     [tabs selectNextTabViewItem:nil];
@@ -77,7 +80,7 @@ int main(void)
     [tabs addTabViewItem:reentrantTarget];
     delegate.nestedSelection = one;
     [tabs selectTabViewItem:two];
-    if (tabs.selectedTabViewItem != one)
+    if (tabs.selectedTabViewItem != one || delegate.shouldSelectCalls != 4)
         return 9;
     [tabs removeTabViewItem:reentrantTarget];
     tabs.controlSize = 2;
@@ -105,7 +108,7 @@ int main(void)
     delegate.rejectsSelection = YES;
     [tabs selectTabViewItem:two];
     if (tabs.selectedTabViewItem != one || delegate.willSelectCalls != 2 ||
-        delegate.didSelectCalls != 1)
+        delegate.didSelectCalls != 1 || delegate.shouldSelectCalls != 5)
         return 5;
     delegate.rejectsSelection = NO;
     [tabs removeTabViewItem:one];

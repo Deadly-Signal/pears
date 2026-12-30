@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSBox.h>
 #import <AppKit/NSCell.h>
+#include <math.h>
 
 @interface NSBoxFontFixture : NSObject
 @property (nonatomic) double pointSize;
@@ -58,6 +59,16 @@ int main(void)
     NSRect resizedContentFrame = content.frame;
     [box setBounds:NSMakeRect(3.0, 4.0, 100.0, 50.0)];
     NSRect changedBoundsContentFrame = content.frame;
+    box.titlePosition = 0;
+    NSRect titlelessContentFrame = content.frame;
+    box.titlePosition = 3;
+    NSRect titledContentFrame = content.frame;
+    box.borderType = 0;
+    NSRect borderlessContentFrame = content.frame;
+    box.borderType = 2;
+    box.contentViewMargins = NSMakeSize(-4.0, INFINITY);
+    NSSize normalizedMargins = box.contentViewMargins;
+    NSRect normalizedContentFrame = content.frame;
     box.boxType = 9;
     BOOL boxTypeUsesThreeBitStorage = box.boxType == 1;
     box.borderType = 6;
@@ -83,6 +94,13 @@ int main(void)
               changedBoundsContentFrame.origin.y == 13.0 &&
               changedBoundsContentFrame.size.width == 86.0 &&
               changedBoundsContentFrame.size.height == 32.0 &&
+              titlelessContentFrame.size.height > titledContentFrame.size.height &&
+              titledContentFrame.origin.y >= titlelessContentFrame.origin.y &&
+              borderlessContentFrame.size.width > titledContentFrame.size.width &&
+              normalizedMargins.width == 0.0 &&
+              normalizedMargins.height == 0.0 &&
+              normalizedContentFrame.size.width == 98.0 &&
+              normalizedContentFrame.size.height == 48.0 &&
             border.origin.y == 1.5 && border.size.width == 117.0 &&
             border.size.height == 37.0 && title.size.width > 0.0 &&
             noTitle.size.width == 0.0 && noTitle.size.height == 0.0 &&

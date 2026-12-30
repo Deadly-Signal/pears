@@ -9,6 +9,26 @@ int main(void)
     NSButton *button = [[NSButton alloc] initWithFrame:NSZeroRect];
     if (button == nil || !button.isBordered || button.isTransparent)
         return 1;
+    if (button.buttonType != NSButtonTypeMomentaryPushIn)
+        return 25;
+    button.buttonType = NSButtonTypeToggle;
+    if (button.buttonType != NSButtonTypeToggle)
+        return 26;
+    button.state = 0;
+    [button performClick:nil];
+    if (button.state != 1)
+        return 28;
+    [button performClick:nil];
+    if (button.state != 0)
+        return 29;
+    button.buttonType = NSButtonTypeRadio;
+    [button performClick:nil];
+    [button performClick:nil];
+    if (button.state != 1)
+        return 30;
+    button.buttonType = (NSButtonType)99;
+    if (button.buttonType != NSButtonTypeMomentaryPushIn)
+        return 27;
 
     NSAttributedString *styled =
         [[NSAttributedString alloc] initWithString:@"Styled"];

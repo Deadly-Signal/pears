@@ -71,12 +71,15 @@ int main(void)
         return 4;
     if (!panel.showsAlpha)
         return 18;
+    [well setNeedsDisplay:NO];
+    if (well.needsDisplay)
+        return 33;
     NSColor *programmaticColor =
         [NSColor colorWithCalibratedRed:0.25 green:0.55 blue:0.75 alpha:1.0];
     well.color = programmaticColor;
     if (panel.color.redComponent != programmaticColor.redComponent ||
         panel.color.greenComponent != programmaticColor.greenComponent ||
-        probe->actionCount != 0)
+        probe->actionCount != 0 || !well.needsDisplay)
         return 31;
     NSColor *continuousColor =
         [NSColor colorWithCalibratedRed:0.7 green:0.1 blue:0.3 alpha:1.0];

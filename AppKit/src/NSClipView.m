@@ -7,6 +7,10 @@
 #import <Foundation/NSValue.h>
 #import <math.h>
 
+@interface NSView (NSClipViewBoundsHandling)
+- (void)_handleBoundsChangeForSubview:(NSView *)subview;
+@end
+
 static NSString * const NSClipViewFrameChangeNotification =
     @"NSViewFrameDidChangeNotification";
 static NSString * const NSClipViewBoundsChangeNotification =
@@ -110,10 +114,22 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
 {
     if (notification.object != _docView)
         return;
+    [self _reflectDocumentViewBoundsChange];
+}
+
+- (void)_reflectDocumentViewBoundsChange
+{
+    if (!_docView)
+        return;
     if (_cvFlags.automaticallyCalculateContentSize)
         _contentSize = _docView.bounds.size;
     [self setBoundsOrigin:self.bounds.origin];
     [self setNeedsDisplay:YES];
+    // NSScrollView uses this callback to refresh scroller state after the
+    // document's coordinate bounds change independently of its frame.
+    NSView *ancestor = self.superview;
+    if ([ancestor respondsToSelector:@selector(_handleBoundsChangeForSubview:)])
+        [ancestor _handleBoundsChangeForSubview:self];
 }
 
 - (void)_reflectDocumentViewFrameChange
@@ -255,6 +271,17 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
     // invalidation. Route the proposed point through this class's public
     // constraint policy first so direct bounds changes match scroll requests.
     [super setBoundsOrigin:[self constrainScrollPoint:origin]];
+    [self _selfBoundsChanged];
+}
+
+- (void)_selfBoundsChanged
+{
+    if (_docView && _cvFlags.automaticallyCalculateContentSize)
+        _contentSize = _docView.bounds.size;
+    [self _pinDocRect];
+    NSView *ancestor = self.superview;
+    if ([ancestor respondsToSelector:@selector(_handleBoundsChangeForSubview:)])
+        [ancestor _handleBoundsChangeForSubview:self];
 }
 
 - (void)setFrame:(NSRect)frame

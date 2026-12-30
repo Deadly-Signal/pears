@@ -9,6 +9,10 @@ int main(void)
 {
     NSProgressIndicator *indicator =
         [[NSProgressIndicator alloc] initWithFrame:NSMakeRect(0, 0, 120, 12)];
+    NSSize intrinsicSize = indicator.intrinsicContentSize;
+    if (intrinsicSize.width != -1.0 ||
+        intrinsicSize.height != 12.0)
+        return 38;
     if (indicator.minValue != 0.0 || indicator.maxValue != 100.0 ||
         indicator.doubleValue != 0.0)
         return 1;
@@ -107,6 +111,10 @@ int main(void)
         indicator.controlSize != 2 ||
         !indicator.isBezeled)
         return 7;
+    intrinsicSize = indicator.intrinsicContentSize;
+    if (intrinsicSize.width != -1.0 ||
+        intrinsicSize.height != 16.0)
+        return 39;
     indicator.indeterminate = NO;
     indicator.minValue = 0.0;
     indicator.maxValue = 100.0;

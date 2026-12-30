@@ -3,6 +3,7 @@
 
 #import <AppKit/NSTableView.h>
 #import <Foundation/NSArray.h>
+#import <Foundation/NSNotification.h>
 
 @class NSTableColumn;
 @class NSButtonCell;
@@ -11,6 +12,11 @@
 @class NSMutableArray;
 @class NSMutableSet;
 @class _NSOVRowEntry;
+
+FOUNDATION_EXPORT NSNotificationName const NSOutlineViewItemDidExpandNotification;
+FOUNDATION_EXPORT NSNotificationName const NSOutlineViewItemDidCollapseNotification;
+FOUNDATION_EXPORT NSNotificationName const NSOutlineViewItemWillExpandNotification;
+FOUNDATION_EXPORT NSNotificationName const NSOutlineViewItemWillCollapseNotification;
 
 @interface NSOutlineView : NSTableView {
 @private

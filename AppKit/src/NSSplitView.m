@@ -427,8 +427,16 @@ static BOOL NSSplitViewDividerPositionBounds(NSSplitView *splitView,
     trailingFrame = NSSplitViewSubviewFrame(trailingFrame, vertical,
         vertical ? trailingFrame.origin.x : trailingFrame.origin.y,
         trailingLength - delta);
+    if (delta == 0.0)
+        return;
+    SEL willResizeSelector = @selector(splitViewWillResizeSubviews:);
+    if ([delegate respondsToSelector:willResizeSelector])
+        [delegate splitViewWillResizeSubviews:self];
     [leading setFrame:leadingFrame];
     [trailing setFrame:trailingFrame];
+    SEL didResizeSelector = @selector(splitViewDidResizeSubviews:);
+    if ([delegate respondsToSelector:didResizeSelector])
+        [delegate splitViewDidResizeSubviews:self];
 }
 
 - (void)drawDividerInRect:(NSRect)rect

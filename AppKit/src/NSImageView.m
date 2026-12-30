@@ -183,6 +183,8 @@ static NSRect PearsImageViewDestinationRect(NSRect bounds, NSSize imageSize,
 
 - (void)setImage:(NSImage *)image
 {
+    if (self.image == image)
+        return;
     objc_setAssociatedObject(self, &PearsImageViewImageKey, image,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];
@@ -197,6 +199,8 @@ static NSRect PearsImageViewDestinationRect(NSRect bounds, NSSize imageSize,
 {
     if (alignment > NSImageAlignRight)
         alignment = NSImageAlignCenter;
+    if (self.imageAlignment == alignment)
+        return;
     PearsSetImageViewValue(self, &PearsImageViewAlignmentKey, alignment);
     [self setNeedsDisplay:YES];
 }
@@ -210,6 +214,8 @@ static NSRect PearsImageViewDestinationRect(NSRect bounds, NSSize imageSize,
 {
     if (scaling > NSImageScaleProportionallyUpOrDown)
         scaling = NSImageScaleProportionallyDown;
+    if (self.imageScaling == scaling)
+        return;
     PearsSetImageViewValue(self, &PearsImageViewScalingKey, scaling);
     [self setNeedsDisplay:YES];
 }
@@ -223,6 +229,8 @@ static NSRect PearsImageViewDestinationRect(NSRect bounds, NSSize imageSize,
 {
     if (frameStyle > NSImageFrameButton)
         frameStyle = NSImageFrameNone;
+    if (self.imageFrameStyle == frameStyle)
+        return;
     PearsSetImageViewValue(self, &PearsImageViewFrameStyleKey, frameStyle);
     [self setNeedsDisplay:YES];
 }

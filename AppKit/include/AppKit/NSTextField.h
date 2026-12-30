@@ -105,4 +105,5 @@ FOUNDATION_EXPORT NSString * const NSControlTextDidBeginEditingNotification;
 - (void)textDidBeginEditing:(NSNotification *)notification;
 - (void)textDidEndEditing:(NSNotification *)notification;
 - (BOOL)textShouldBeginEditing:(id)editor;
+- (BOOL)textShouldEndEditing:(id)editor;
 @end

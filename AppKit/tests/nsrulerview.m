@@ -56,6 +56,18 @@ int main(void)
     ruler.reservedThicknessForMarkers = 12.0;
     if (ruler.requiredThickness != 16.0)
         return 17;
+    ruler.frame = NSMakeRect(5.0, 7.0, 100.0, 10.0);
+    if (accessory.frame.size.width != 8.0 ||
+        accessory.frame.size.height != 10.0)
+        return 18;
+    ruler.orientation = 0;
+    if (accessory.frame.size.width != 100.0 ||
+        accessory.frame.size.height != 8.0)
+        return 19;
+    ruler.orientation = 1;
+    if (accessory.frame.size.width != 8.0 ||
+        accessory.frame.size.height != 10.0)
+        return 20;
     if ([ruler _locationFromUnitsValue:10.0] != 15.0 ||
         [ruler _unitsForRulerLocation:15.0] != 10.0)
         return 11;

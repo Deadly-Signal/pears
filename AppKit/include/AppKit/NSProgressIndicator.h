@@ -47,6 +47,7 @@ typedef NS_ENUM(NSInteger, NSProgressIndicatorStyle) {
 /* Geometry used by determinate bar drawing, in the view's coordinate space. */
 - (NSRect)_trackRect;
 - (NSRect)_barRect;
+- (NSPoint)_baselineOffsetsAtSize:(NSSize)size;
 
 @property (nonatomic) double minValue;
 @property (nonatomic) double maxValue;
@@ -64,5 +65,6 @@ typedef NS_ENUM(NSInteger, NSProgressIndicatorStyle) {
 @property (nonatomic, strong) NSProgress *observedProgress;
 @property (nonatomic, strong) NSFont *font;
 @property (nonatomic, strong) NSColor *roundDeterminateColor;
+@property (nonatomic, readonly) NSSize intrinsicContentSize;
 
 @end

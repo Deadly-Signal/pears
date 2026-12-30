@@ -97,6 +97,17 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
 
 - (BOOL)isActive { return _cwFlags.isActive != 0; }
 
+- (void)setNeedsDisplay:(BOOL)needsDisplay
+{
+    /*
+     * Tahoe delegates active-well invalidation to its visual provider. This
+     * implementation has no provider yet, so forward to NSControl in both
+     * states; this preserves redraw scheduling until provider rendering lands.
+     */
+    // TODO: Route active invalidation through the visual provider once implemented.
+    [super setNeedsDisplay:needsDisplay];
+}
+
 - (void)activate:(BOOL)activate
 {
     if (!self.isEnabled)

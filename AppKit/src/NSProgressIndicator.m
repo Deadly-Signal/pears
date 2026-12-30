@@ -491,6 +491,25 @@ static void NSProgressIndicatorUpdateObservedProgress(
 
 - (NSFont *)font { return _font; }
 - (void)setFont:(NSFont *)font { _font = font; }
+
+- (NSSize)intrinsicContentSize
+{
+    /* Keep the width flexible like Tahoe's provider-backed indicator, while
+     * supplying a natural control-size-dependent height for layout. */
+    double height = self.isIndeterminate ? 16.0 :
+                    self.controlSize == 1 ? 10.0 :
+                    self.controlSize == 2 ? 8.0 :
+                    self.controlSize == 3 ? 16.0 : 12.0;
+    return NSMakeSize(-1.0, height);
+}
+
+- (NSPoint)_baselineOffsetsAtSize:(NSSize)size
+{
+    (void)size;
+    /* Without a font/provider baseline, center text against the control box. */
+    return NSMakePoint(0.0, 0.0);
+}
+
 - (NSColor *)roundDeterminateColor
 {
     return objc_getAssociatedObject(self, &NSProgressIndicatorRoundColorKey);

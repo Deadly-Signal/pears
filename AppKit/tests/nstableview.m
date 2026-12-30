@@ -165,6 +165,16 @@ int main(void)
         [table makeViewForTableColumn:column row:4] != nil ||
         [table makeViewWithIdentifier:@"unused" owner:fixture] != nil)
         return 4;
+    table.rowHeight = 23.0;
+    if ([table viewAtColumn:0 row:1 makeIfNecessary:NO] != nil ||
+        [table viewAtColumn:0 row:1 makeIfNecessary:YES] != view ||
+        fixture.viewRequests != 2 ||
+        [table rectOfRow:2].origin.y != 58.5)
+        return 16;
+    table.rowHeight = 23.0;
+    if ([table viewAtColumn:0 row:1 makeIfNecessary:NO] != view ||
+        fixture.viewRequests != 2)
+        return 17;
     [table reloadData];
     if ([table viewAtColumn:0 row:1 makeIfNecessary:NO] != nil)
         return 5;

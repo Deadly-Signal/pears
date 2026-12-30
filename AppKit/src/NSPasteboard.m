@@ -4,6 +4,7 @@
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSString.h>
+#import <Foundation/NSPropertyListSerialization.h>
 #import <objc/runtime.h>
 
 @interface NSObject (NSPasteboardDataProvider)
@@ -204,7 +205,9 @@ static void NSPasteboardAddOrderedType(NSPasteboard *pasteboard, NSString *type)
 
 - (BOOL)setPropertyList:(id)propertyList forType:(NSString *)type
 {
-    if (propertyList == nil || type == nil)
+    if (propertyList == nil || type == nil ||
+        ![NSPropertyListSerialization propertyList:propertyList
+                                isValidForFormat:NSPropertyListBinaryFormat_v1_0])
         return NO;
     @synchronized (self) {
         [(NSMutableDictionary *)_pboard setObject:propertyList forKey:type];
@@ -234,7 +237,20 @@ static void NSPasteboardAddOrderedType(NSPasteboard *pasteboard, NSString *type)
             value = [(NSDictionary *)_pboard objectForKey:type];
         }
     }
-    return [value isKindOfClass:[NSData class]] ? value : nil;
+    if ([value isKindOfClass:[NSData class]])
+        return value;
+    if ([value isKindOfClass:[NSString class]])
+        return [(NSString *)value dataUsingEncoding:4];
+    if ([NSPropertyListSerialization propertyList:value
+                               isValidForFormat:NSPropertyListBinaryFormat_v1_0]) {
+        NSError *error = nil;
+        NSData *data = [NSPropertyListSerialization dataWithPropertyList:value
+                                                                  format:NSPropertyListBinaryFormat_v1_0
+                                                                 options:0
+                                                                   error:&error];
+        return error == nil ? data : nil;
+    }
+    return nil;
 }
 
 - (NSString *)stringForType:(NSString *)type

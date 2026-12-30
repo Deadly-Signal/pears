@@ -1404,3 +1404,14 @@
 - [x] Add NSSavePanel directoryURL checks and NSPrintOperation currentOperation
 - [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the twelve batch
 - [x] Update AppKit source LOC to 43,730
+- [x] Implement NSFont and NSDocumentController
+- [x] Add NSButton types and NSStatusItem custom views
+- [x] Add NSBox content layout and NSBrowser selection filtering
+- [x] Add NSClipView reflection and NSOutlineView expansion notifications
+- [x] Add NSPasteboard conversions and NSProgressIndicator intrinsic sizing
+- [x] Add NSRulerView layout and NSScrollView flashScrollers
+- [x] Add NSSplitView resize notifications and NSTabView delegate handling
+- [x] Add NSTableView rowHeight, NSTextfield textShouldEndEditing, NSToolbar insertion lifecycle
+- [x] Add NSImageView idempotent setters, NSColorWell redraw, NSWorkspace URL opening
+- [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the twentycore batch
+- [x] Update AppKit source LOC to 44,458

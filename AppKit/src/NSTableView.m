@@ -118,8 +118,14 @@ static void PearsTableSetColumns(NSTableView *table,
 {
     if (!isfinite(value) || value < 0.0)
         value = 0.0;
+    if (self.rowHeight == value)
+        return;
     objc_setAssociatedObject(self, &PearsTableRowHeightKey, @(value),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    // TODO: Recompute realized row frames once NSTableRowData is modeled.
+    objc_setAssociatedObject(self, &PearsTableViewCacheKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
 }
 - (double)heightOfRow:(NSInteger)row
 {

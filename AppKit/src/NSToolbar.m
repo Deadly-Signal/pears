@@ -1052,9 +1052,36 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
     if ((NSUInteger)index > _currentItems.count) index = (long long)_currentItems.count;
     if (!PearsToolbarDelegateAllows(self, identifier, index))
         return;
+    // Delegate policy is arbitrary client code and may mutate the toolbar.
+    // Re-check the insertion slot and identifier after that callout.
+    if ([_currentItemIdentifiers containsObject:identifier])
+        return;
+    if (index < 0) index = 0;
+    if ((NSUInteger)index > _currentItems.count)
+        index = (long long)_currentItems.count;
     NSToolbarItem *item = PearsToolbarItemForIdentifier(self, identifier, YES);
+    // A factory may return an item already owned by another toolbar. Do not
+    // steal it: NSToolbarItem has one weak toolbar back-reference.
+    if (![item.itemIdentifier isEqualToString:identifier] ||
+        (item.toolbar != nil && item.toolbar != self))
+        return;
+    // The factory is another client callout and may have inserted this
+    // identifier recursively while producing the item.
+    if ([_currentItemIdentifiers containsObject:identifier])
+        return;
+    if (index < 0) index = 0;
+    if ((NSUInteger)index > _currentItems.count)
+        index = (long long)_currentItems.count;
     PearsToolbarNotifyDelegate(self, @selector(toolbarWillAddItem:),
                                NSToolbarWillAddItemNotification, item);
+    // Notification observers can also mutate the collection. Avoid inserting
+    // a duplicate or attaching an item that became owned elsewhere.
+    if ([_currentItemIdentifiers containsObject:identifier] ||
+        (item.toolbar != nil && item.toolbar != self))
+        return;
+    if (index < 0) index = 0;
+    if ((NSUInteger)index > _currentItems.count)
+        index = (long long)_currentItems.count;
     [item _setToolbar:self];
     [_currentItems insertObject:item atIndex:(NSUInteger)index];
     [_currentItemIdentifiers insertObject:[identifier copy] atIndex:(NSUInteger)index];

@@ -2046,3 +2046,41 @@ material rendering (CoreUI/vibrancy), font-exact menu title measurement, live
 desktop/first-window acceptance, dynamic appearance-aware NSColor system
 colors, and the broader NSMatrix/NSDrawer/NSMenuView behavior surfaces beyond
 their initial slices.
+
+### Twenty-slice core batch (2026-12-31)
+
+The latest exact artifact is
+`AppKit/build/abi-pass-twentycore-batch/AppKit.framework/Versions/C/AppKit`,
+SHA-256
+`40be40be68498a66fdc9a58f0d6861c973fe762c6e105e11d419ea0450fb9b5b`.
+The PureDarwin 26.5 cross-build completed for the framework and all fixtures
+with the cached UIFoundation version warnings only, all 13 host-window checks
+passed, and `AppKit/build-smoke.sh` passed.
+
+Against this exact target, the raw comparison remains 378/378 encodings and
+31/31 memory layouts (26 exact ivar types) in
+`temp/abi-pass-twentycore-raw/comparison.json`. Desktop import classification
+in `temp/abi-pass-twentycore-desktop.tsv` reports Finder 72 direct and 7
+reexported names with 0 absent, and Dock 0 overlaps. Static evidence only; no
+VM was booted and fixtures were not guest-run.
+
+This pass added two classes, NSFont (CoreText-backed factories, accessors,
+copy, and coding) and NSDocumentController (shared singleton with ordered
+document tracking), plus improvement slices: NSButton type-aware click
+behavior with NSButtonType constants; NSStatusItem custom-view accessors;
+NSBox content layout with border and title insets; NSBrowser selection-path
+filtering; NSClipView document-bounds reflection hooks; NSColorWell redraw
+forwarding; NSImageView idempotent setters; NSOutlineView expansion/collapse
+delegate callbacks and notifications; NSPasteboard dataForType/setPropertyList
+conversions; NSProgressIndicator intrinsic sizing; NSRulerView accessory-view
+layout sync; NSScrollView flashScrollers; NSSplitView delegate resize
+notifications; NSTabView delegate-response bitfield handling; NSTableView
+rowHeight invalidation; NSTextField textShouldEndEditing; NSToolbar insertion
+lifecycle with delegate re-checks; and NSWorkspace shared URL-opening
+validation with the LaunchServices completion path.
+
+Remaining gaps include rendered-pixel parity for the new drawing paths, glass
+material rendering (CoreUI/vibrancy), font-exact menu title measurement, live
+desktop/first-window acceptance, dynamic appearance-aware NSColor system
+colors, the broader NSMatrix/NSDrawer/NSMenuView behavior surfaces beyond
+their initial slices, and the 105 tracked TODO items across AppKit/src.

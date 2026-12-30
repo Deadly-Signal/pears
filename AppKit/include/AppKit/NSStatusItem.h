@@ -68,6 +68,7 @@
 @property (nonatomic, getter=isVisible) signed char visible;
 @property (nonatomic, readonly, weak) NSStatusBar *statusBar;
 @property (nonatomic, readonly) NSStatusBarButton *button;
+@property (nonatomic, retain) NSView *view;
 @property (nonatomic, copy) NSString *title;
 @property (nonatomic, copy) NSString *toolTip;
 @property (nonatomic, getter=isEnabled) signed char enabled;

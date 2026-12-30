@@ -65,6 +65,7 @@ static NSEvent *TextFieldKeyEvent(unsigned short keyCode, NSEventModifierFlags f
 @property (nonatomic, strong) NSNotification *lastNotification;
 - (BOOL)control:(id)control textShouldEndEditing:(id)editor;
 - (BOOL)control:(id)control textShouldBeginEditing:(id)editor;
+- (BOOL)control:(id)control textShouldEndEditing:(id)editor;
 - (void)controlTextDidEndEditing:(NSNotification *)notification;
 - (void)controlTextDidBeginEditing:(NSNotification *)notification;
 - (void)recordEndNotification:(NSNotification *)notification;
@@ -337,6 +338,12 @@ int main(void)
     if ([field textShouldBeginEditing:field])
         return 44;
     field.editable = YES;
+    if (![field textShouldEndEditing:field])
+        return 50;
+    probe.allowsEndEditing = NO;
+    if ([field textShouldEndEditing:field])
+        return 51;
+    probe.allowsEndEditing = YES;
     if ([field resignFirstResponder])
         return 20;
     probe.allowsEndEditing = YES;

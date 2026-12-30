@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: MIT
+#import <Foundation/NSObject.h>
+#import <Foundation/NSGeometry.h>
+
+@class NSString;
+@class NSFontDescriptor;
+
+@interface NSFont : NSObject <NSCopying, NSSecureCoding> {
+@private
+    void *_font;
+}
+
++ (instancetype)systemFontOfSize:(CGFloat)fontSize;
++ (instancetype)boldSystemFontOfSize:(CGFloat)fontSize;
++ (instancetype)monospacedSystemFontOfSize:(CGFloat)fontSize weight:(CGFloat)weight;
++ (instancetype)userFontOfSize:(CGFloat)fontSize;
++ (instancetype)fontWithName:(NSString *)fontName size:(CGFloat)fontSize;
+
+@property (nonatomic, readonly) CGFloat pointSize;
+@property (nonatomic, readonly, copy) NSString *fontName;
+@property (nonatomic, readonly) NSFontDescriptor *fontDescriptor;
+
+- (instancetype)initWithName:(NSString *)fontName size:(CGFloat)fontSize;
+
+@end

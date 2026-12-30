@@ -613,16 +613,28 @@ static unsigned long long NSScrollViewAdvanceLiveScrollGeneration(NSScrollView *
 
 - (void)flashScrollers
 {
-    if (self.scrollerStyle != NSScrollerStyleOverlay)
+    BOOL overlays = self.scrollerStyle == NSScrollerStyleOverlay;
+    BOOL verticalShown = _sFlags.vScrollerStatus != 0;
+    BOOL horizontalShown = _sFlags.hScrollerStatus != 0;
+    if (!verticalShown && !horizontalShown)
         return;
+
+    if (!overlays) {
+        if (verticalShown)
+            [_vScroller setHidden:NO];
+        if (horizontalShown)
+            [_hScroller setHidden:NO];
+        return;
+    }
+
     PearsScrollIndicatorView *vertical = NSScrollViewIndicator(self, YES, NO);
     PearsScrollIndicatorView *horizontal = NSScrollViewIndicator(self, NO, NO);
     objc_setAssociatedObject(self, &NSScrollViewOverlayVisibleKey, @YES,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    [vertical pearsSetOverlayAlpha:1.0];
-    [horizontal pearsSetOverlayAlpha:1.0];
-    [vertical setHidden:NO];
-    [horizontal setHidden:NO];
+    [vertical pearsSetOverlayAlpha:verticalShown ? 1.0 : 0.0];
+    [horizontal pearsSetOverlayAlpha:horizontalShown ? 1.0 : 0.0];
+    [vertical setHidden:!verticalShown];
+    [horizontal setHidden:!horizontalShown];
     unsigned long long generation = NSScrollViewAdvanceOverlayGeneration(self);
     __weak NSScrollView *weakScrollView = self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,

@@ -4,7 +4,18 @@
 #import <Foundation/NSMutableSet.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSArray.h>
+#import <Foundation/NSDictionary.h>
+#import <Foundation/NSNotification.h>
 #import <objc/runtime.h>
+
+NSNotificationName const NSOutlineViewItemWillExpandNotification =
+    @"NSOutlineViewItemWillExpandNotification";
+NSNotificationName const NSOutlineViewItemDidExpandNotification =
+    @"NSOutlineViewItemDidExpandNotification";
+NSNotificationName const NSOutlineViewItemWillCollapseNotification =
+    @"NSOutlineViewItemWillCollapseNotification";
+NSNotificationName const NSOutlineViewItemDidCollapseNotification =
+    @"NSOutlineViewItemDidCollapseNotification";
 
 @implementation NSOutlineView
 
@@ -235,17 +246,37 @@
 - (void)collapseItem:(id)item { [self collapseItem:item collapseChildren:NO]; }
 - (void)expandItem:(id)item expandChildren:(BOOL)expandChildren
 {
-    if (item == nil)
+    if (item == nil || ![self isExpandable:item] || [self isItemExpanded:item])
         return;
     SEL shouldExpand = @selector(outlineView:shouldExpandItem:);
     id delegate = self.delegate;
     if (delegate != nil && [delegate respondsToSelector:shouldExpand] &&
         !((BOOL (*)(id, SEL, id, id))[delegate methodForSelector:shouldExpand])
-            (delegate, shouldExpand, self, item))
+             (delegate, shouldExpand, self, item))
         return;
+
+    SEL willExpand = @selector(outlineViewItemWillExpand:);
+    if (delegate != nil && [delegate respondsToSelector:willExpand])
+        ((void (*)(id, SEL, id))[delegate methodForSelector:willExpand])
+            (delegate, willExpand, item);
+    [[NSNotificationCenter defaultCenter]
+        postNotificationName:NSOutlineViewItemWillExpandNotification
+                      object:self
+                    userInfo:[NSDictionary dictionaryWithObject:item forKey:@"NSObject"]];
+
     if (_expandSet == nil)
         _expandSet = [[NSMutableSet alloc] init];
     [_expandSet addObject:item];
+
+    SEL didExpand = @selector(outlineViewItemDidExpand:);
+    if (delegate != nil && [delegate respondsToSelector:didExpand])
+        ((void (*)(id, SEL, id))[delegate methodForSelector:didExpand])
+            (delegate, didExpand, item);
+    [[NSNotificationCenter defaultCenter]
+        postNotificationName:NSOutlineViewItemDidExpandNotification
+                      object:self
+                    userInfo:[NSDictionary dictionaryWithObject:item forKey:@"NSObject"]];
+
     if (expandChildren) {
         long long count = [self numberOfChildrenOfItem:item];
         for (long long index = 0; index < count; ++index)
@@ -254,20 +285,39 @@
 }
 - (void)collapseItem:(id)item collapseChildren:(BOOL)collapseChildren
 {
-    if (item == nil)
+    if (item == nil || ![self isItemExpanded:item])
         return;
     SEL shouldCollapse = @selector(outlineView:shouldCollapseItem:);
     id delegate = self.delegate;
     if (delegate != nil && [delegate respondsToSelector:shouldCollapse] &&
         !((BOOL (*)(id, SEL, id, id))[delegate methodForSelector:shouldCollapse])
-            (delegate, shouldCollapse, self, item))
+             (delegate, shouldCollapse, self, item))
         return;
+
+    SEL willCollapse = @selector(outlineViewItemWillCollapse:);
+    if (delegate != nil && [delegate respondsToSelector:willCollapse])
+        ((void (*)(id, SEL, id))[delegate methodForSelector:willCollapse])
+            (delegate, willCollapse, item);
+    [[NSNotificationCenter defaultCenter]
+        postNotificationName:NSOutlineViewItemWillCollapseNotification
+                      object:self
+                    userInfo:[NSDictionary dictionaryWithObject:item forKey:@"NSObject"]];
+
     if (collapseChildren) {
         long long count = [self numberOfChildrenOfItem:item];
         for (long long index = 0; index < count; ++index)
             [self collapseItem:[self child:index ofItem:item] collapseChildren:YES];
     }
     [_expandSet removeObject:item];
+
+    SEL didCollapse = @selector(outlineViewItemDidCollapse:);
+    if (delegate != nil && [delegate respondsToSelector:didCollapse])
+        ((void (*)(id, SEL, id))[delegate methodForSelector:didCollapse])
+            (delegate, didCollapse, item);
+    [[NSNotificationCenter defaultCenter]
+        postNotificationName:NSOutlineViewItemDidCollapseNotification
+                      object:self
+                    userInfo:[NSDictionary dictionaryWithObject:item forKey:@"NSObject"]];
 }
 - (long long)levelForItem:(id)item
 {

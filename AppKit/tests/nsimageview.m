@@ -46,6 +46,16 @@ int main(void)
         view.imageScaling != NSImageScaleAxesIndependently ||
         view.imageFrameStyle != NSImageFramePhoto)
         return 3;
+    // Reassigning the same image and normalized geometry is a no-op; verify
+    // object identity remains stable while exercising every setter path.
+    NSImageViewDrawProbe *probe = [[NSImageViewDrawProbe alloc] init];
+    view.image = probe;
+    view.image = probe;
+    view.imageAlignment = NSImageAlignTopLeft;
+    view.imageScaling = NSImageScaleAxesIndependently;
+    view.imageFrameStyle = NSImageFramePhoto;
+    if (view.image != probe)
+        return 12;
 
     // Nonzero signed-char inputs are normalized to a stable boolean value.
     view.editable = -1;
@@ -91,8 +101,8 @@ int main(void)
         view.imageFrameStyle != NSImageFrameNone)
         return 9;
 
-    NSImageViewDrawProbe *probe = [[NSImageViewDrawProbe alloc] init];
-    view.image = probe;
+    view.imageAlignment = NSImageAlignCenter;
+    view.imageScaling = NSImageScaleProportionallyDown;
     [view drawRect:NSMakeRect(0.0, 0.0, 5.0, 5.0)];
     if (probe.drawCount != 0)
         return 10;

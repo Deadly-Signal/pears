@@ -8,9 +8,21 @@
 @property double maximum;
 @property unsigned int calls;
 @property NSRect effectiveRect;
+@property unsigned int willResizeCalls;
+@property unsigned int didResizeCalls;
 @end
 
 @implementation DividerConstraintProbe
+- (void)splitViewWillResizeSubviews:(NSSplitView *)splitView
+{
+    (void)splitView;
+    self.willResizeCalls++;
+}
+- (void)splitViewDidResizeSubviews:(NSSplitView *)splitView
+{
+    (void)splitView;
+    self.didResizeCalls++;
+}
 - (double)splitView:(NSSplitView *)splitView
     constrainMinCoordinate:(double)proposed ofSubviewAt:(long long)index
 {
@@ -127,8 +139,14 @@ int main(void)
         return 7;
     [splitView setPosition:193.0 ofDividerAtIndex:0];
     if ([splitView positionOfDividerAtIndex:0] != 175.0 ||
-        constraintDelegate.calls < 9)
+        constraintDelegate.calls < 9 ||
+        constraintDelegate.willResizeCalls != 3 ||
+        constraintDelegate.didResizeCalls != 3)
         return 8;
+    [splitView setPosition:175.0 ofDividerAtIndex:0];
+    if (constraintDelegate.willResizeCalls != 3 ||
+        constraintDelegate.didResizeCalls != 3)
+        return 22;
     splitView.delegate = nil;
     [splitView setPosition:190.0 ofDividerAtIndex:0];
     splitView.vertical = NO;

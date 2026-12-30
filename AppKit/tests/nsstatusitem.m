@@ -67,6 +67,17 @@ int main(void)
         return 12;
 
     NSStatusItem *item = [[NSStatusItem alloc] init];
+    NSView *customView = [[NSView alloc]
+        initWithFrame:NSMakeRect(0.0, 0.0, 37.0, 19.0)];
+    if (item.view != nil)
+        return 35;
+    item.view = customView;
+    if (item.view != customView || item.button != (id)customView)
+        return 36;
+    item.view = nil;
+    if (item.view != nil)
+        return 37;
+
     StatusItemButtonProbe *button = [[StatusItemButtonProbe alloc] init];
     Ivar buttonSlot = class_getInstanceVariable([NSStatusItem class], "_fView");
     if (buttonSlot == NULL)

@@ -20,6 +20,7 @@ static char PearsButtonAlternateTitleKey;
 static char PearsButtonAttributedTitleKey;
 static char PearsButtonAttributedAlternateTitleKey;
 static char PearsButtonStateKey;
+static char PearsButtonTypeKey;
 static char PearsButtonBorderedKey;
 static char PearsButtonTransparentKey;
 static char PearsButtonImageKey;
@@ -313,6 +314,47 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
     objc_setAssociatedObject(self, &PearsButtonStateKey, @(state),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];
+}
+
+- (NSButtonType)buttonType
+{
+    NSNumber *value = objc_getAssociatedObject(self, &PearsButtonTypeKey);
+    return value == nil ? NSButtonTypeMomentaryPushIn : value.unsignedIntegerValue;
+}
+
+- (void)setButtonType:(NSButtonType)type
+{
+    if (type > NSButtonTypeMultiLevelAccelerator)
+        type = NSButtonTypeMomentaryPushIn;
+    if (self.buttonType == type)
+        return;
+    objc_setAssociatedObject(self, &PearsButtonTypeKey, @(type),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (type == NSButtonTypeSwitch || type == NSButtonTypeRadio)
+        self.allowsMixedState = NO;
+    [self setNeedsDisplay:YES];
+}
+
+- (void)performClick:(id)sender
+{
+    // TODO: Radio-button exclusivity requires coordinating peer controls in the
+    // containing view; this slice implements only the selected-state contract.
+    switch (self.buttonType) {
+        case NSButtonTypePushOnPushOff:
+        case NSButtonTypeToggle:
+        case NSButtonTypeSwitch:
+            self.state = self.state == 0 ? 1 : 0;
+            break;
+        case NSButtonTypeRadio:
+            self.state = 1;
+            break;
+        default:
+            break;
+    }
+    [super performClick:sender];
+    if (self.buttonType == NSButtonTypeMomentaryChange ||
+        self.buttonType == NSButtonTypeMomentaryLight)
+        self.state = 0;
 }
 
 - (BOOL)allowsMixedState

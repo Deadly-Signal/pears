@@ -35,13 +35,51 @@
 }
 @end
 
+@interface PearsOutlineFixtureDelegate : NSObject <NSTableViewDelegate>
+@property NSInteger willExpandCount;
+@property NSInteger didExpandCount;
+@property NSInteger willCollapseCount;
+@property NSInteger didCollapseCount;
+@property BOOL vetoExpansion;
+@end
+@implementation PearsOutlineFixtureDelegate
+- (BOOL)outlineView:(NSOutlineView *)view shouldExpandItem:(id)item
+{
+    (void)view;
+    (void)item;
+    return !self.vetoExpansion;
+}
+- (void)outlineViewItemWillExpand:(id)item
+{
+    (void)item;
+    ++self.willExpandCount;
+}
+- (void)outlineViewItemDidExpand:(id)item
+{
+    (void)item;
+    ++self.didExpandCount;
+}
+- (void)outlineViewItemWillCollapse:(id)item
+{
+    (void)item;
+    ++self.willCollapseCount;
+}
+- (void)outlineViewItemDidCollapse:(id)item
+{
+    (void)item;
+    ++self.didCollapseCount;
+}
+@end
+
 int main(void)
 {
     NSOutlineView *outline = [[NSOutlineView alloc]
         initWithFrame:NSMakeRect(0.0, 0.0, 360.0, 220.0)];
     PearsOutlineFixtureSource *source = [[PearsOutlineFixtureSource alloc] init];
+    PearsOutlineFixtureDelegate *delegate = [[PearsOutlineFixtureDelegate alloc] init];
     NSTableColumn *column = [[NSTableColumn alloc] initWithIdentifier:@"name"];
     outline.dataSource = source;
+    outline.delegate = delegate;
     [outline addTableColumn:column];
     [outline reloadData];
     if (outline.numberOfRows != 4 || outline.tableColumns.count != 1)
@@ -72,6 +110,21 @@ int main(void)
         ![outline isExpandable:@"root"] || [outline isExpandable:@"leaf"] ||
         [outline child:2 ofItem:nil] != nil)
         return 2;
+    if (delegate.willExpandCount != 1 || delegate.didExpandCount != 1)
+        return 5;
+    [outline expandItem:@"leaf"];
+    if (delegate.willExpandCount != 1 || delegate.didExpandCount != 1)
+        return 6;
+    delegate.vetoExpansion = YES;
+    [outline collapseItem:@"root"];
+    if (delegate.willCollapseCount != 1 || delegate.didCollapseCount != 1)
+        return 7;
+    delegate.vetoExpansion = NO;
+    [outline expandItem:@"root"];
+    [outline collapseItem:@"root"];
+    if (delegate.willCollapseCount != 1 || delegate.didCollapseCount != 1)
+        return 8;
+    [outline expandItem:@"root" expandChildren:YES];
     [outline reloadData];
     if (![outline isItemExpanded:@"root"] || ![outline isItemExpanded:@"leaf"] ||
         [outline rowForItem:@"leaf"] != 1)

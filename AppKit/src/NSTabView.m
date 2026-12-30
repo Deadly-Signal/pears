@@ -5,7 +5,6 @@
 #import <objc/runtime.h>
 
 static char PearsTabViewItemsKey;
-static char PearsTabViewDelegateKey;
 static char PearsTabViewSelectedKey;
 static char PearsTabViewSelectionGenerationKey;
 
@@ -96,8 +95,7 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
     [self setNeedsDisplay:YES];
     if (previousCount != copied.count) {
         id<NSTabViewDelegate> delegate = self.delegate;
-        if ([delegate respondsToSelector:
-            @selector(tabViewDidChangeNumberOfTabViewItems:)])
+        if (_delegateRespondTo.didChangeNumberOfTabViewItems)
             [delegate tabViewDidChangeNumberOfTabViewItems:self];
     }
 }
@@ -155,11 +153,10 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
     if (old == item) return;
     PearsTabViewAdvanceSelectionGeneration(self);
     unsigned long long generation = PearsTabViewSelectionGeneration(self);
-    id<NSTabViewDelegate> delegate = self.delegate;
-    if (item != nil && [delegate respondsToSelector:
-        @selector(tabView:shouldSelectTabViewItem:)] &&
+    id<NSTabViewDelegate> delegate = _delegate;
+    if (item != nil && _delegateRespondTo.shouldSelectTabViewItem &&
         ![delegate tabView:self shouldSelectTabViewItem:item]) return;
-    if ([delegate respondsToSelector:@selector(tabView:willSelectTabViewItem:)])
+    if (_delegateRespondTo.willSelectTabViewItem)
         [delegate tabView:self willSelectTabViewItem:item];
 
     // Delegate code may synchronously select another item or mutate the item
@@ -174,8 +171,8 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (item.view != nil) [self addSubview:item.view];
     [self setNeedsDisplay:YES];
-    delegate = self.delegate;
-    if ([delegate respondsToSelector:@selector(tabView:didSelectTabViewItem:)])
+    delegate = _delegate;
+    if (_delegateRespondTo.didSelectTabViewItem)
         [delegate tabView:self didSelectTabViewItem:item];
 }
 
@@ -245,11 +242,20 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
     }
 }
 
-- (id)delegate { return objc_getAssociatedObject(self, &PearsTabViewDelegateKey); }
+- (id)delegate { return _delegate; }
 - (void)setDelegate:(id)value
 {
-    objc_setAssociatedObject(self, &PearsTabViewDelegateKey, value,
-                             OBJC_ASSOCIATION_ASSIGN);
+    id<NSTabViewDelegate> delegate = value;
+    _delegate = delegate;
+    _delegateRespondTo.shouldSelectTabViewItem =
+        [delegate respondsToSelector:@selector(tabView:shouldSelectTabViewItem:)];
+    _delegateRespondTo.willSelectTabViewItem =
+        [delegate respondsToSelector:@selector(tabView:willSelectTabViewItem:)];
+    _delegateRespondTo.didSelectTabViewItem =
+        [delegate respondsToSelector:@selector(tabView:didSelectTabViewItem:)];
+    _delegateRespondTo.didChangeNumberOfTabViewItems =
+        [delegate respondsToSelector:
+            @selector(tabViewDidChangeNumberOfTabViewItems:)];
 }
 
 - (void)_tabViewItem:(NSTabViewItem *)item didReplaceView:(NSView *)oldView

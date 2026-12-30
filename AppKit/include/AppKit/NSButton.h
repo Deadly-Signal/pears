@@ -62,6 +62,20 @@ enum {
     NSBezelStyleBadge = 12,
 };
 
+typedef NSUInteger NSButtonType;
+enum {
+    NSButtonTypeMomentaryPushIn = 0,
+    NSButtonTypePushOnPushOff = 1,
+    NSButtonTypeToggle = 2,
+    NSButtonTypeSwitch = 3,
+    NSButtonTypeRadio = 4,
+    NSButtonTypeMomentaryChange = 5,
+    NSButtonTypeOnOff = 6,
+    NSButtonTypeMomentaryLight = 7,
+    NSButtonTypeAccelerator = 8,
+    NSButtonTypeMultiLevelAccelerator = 9,
+};
+
 // Button state is stored out of line; Tahoe's NSButton ivars stay at the same
 // offsets and its instance size remains 640 bytes.
 @interface NSButton : NSControl {
@@ -81,6 +95,7 @@ enum {
 @property (nonatomic, copy) NSAttributedString *attributedTitle;
 @property (nonatomic, copy) NSAttributedString *attributedAlternateTitle;
 @property (nonatomic) NSInteger state;
+@property (nonatomic) NSButtonType buttonType;
 @property (nonatomic) BOOL allowsMixedState;
 @property (nonatomic, getter=isBordered) BOOL bordered;
 @property (nonatomic, getter=isTransparent) BOOL transparent;
@@ -99,4 +114,5 @@ enum {
 - (void)setNextState;
 - (void)highlight:(BOOL)highlight;
 - (BOOL)performKeyEquivalent:(id)event;
+- (void)performClick:(id)sender;
 @end

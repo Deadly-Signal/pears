@@ -150,10 +150,13 @@ static CTLineRef PearsBoxCreateTitleLine(NSString *title, CTFontRef font)
 
 static NSRect PearsBoxBorderRectForStyle(NSBox *box, NSInteger style)
 {
-    (void)style;
     NSRect bounds = box.bounds;
-    double inset = [box borderType] == PearsBoxNoBorder ? 0.0 : box.borderWidth;
+    double inset = [box borderType] == PearsBoxNoBorder ? 0.0 :
+        MAX(0.0, box.borderWidth);
     inset = MIN(inset, MIN(bounds.size.width, bounds.size.height) * 0.5);
+    if ([box boxType] == NSBoxOldStyle && style == PearsBoxProviderOldStyle)
+        inset = MIN(MIN(bounds.size.width, bounds.size.height) * 0.5,
+                    MAX(inset, 2.0));
     return NSMakeRect(bounds.origin.x + inset, bounds.origin.y + inset,
         MAX(0.0, bounds.size.width - inset * 2.0),
         MAX(0.0, bounds.size.height - inset * 2.0));
@@ -181,13 +184,19 @@ static NSRect PearsBoxTitleRectForStyle(NSBox *box, NSInteger style)
     double titleHeight = MIN(bounds.size.height,
         MAX(1.0, ascent + descent + leading));
     double top = bounds.origin.y + bounds.size.height;
+    double borderInset = [box borderType] == PearsBoxNoBorder ? 0.0 :
+        MAX(0.0, box.borderWidth);
     double y = top - titleHeight;
     switch (box.titlePosition) {
-    case PearsBoxAtTop: y = top - titleHeight * 0.75; break;
-    case PearsBoxBelowTop: y = top - titleHeight * 2.0; break;
-    case PearsBoxAboveBottom: y = bounds.origin.y; break;
-    case PearsBoxAtBottom: y = bounds.origin.y - titleHeight * 0.25; break;
-    case PearsBoxBelowBottom: y = bounds.origin.y - titleHeight; break;
+    case PearsBoxAtTop: y = top - borderInset - titleHeight * 0.75; break;
+    case PearsBoxBelowTop: y = top - borderInset - titleHeight * 2.0; break;
+    case PearsBoxAboveBottom: y = bounds.origin.y + borderInset; break;
+    case PearsBoxAtBottom:
+        y = bounds.origin.y + borderInset - titleHeight * 0.25;
+        break;
+    case PearsBoxBelowBottom:
+        y = bounds.origin.y + borderInset - titleHeight;
+        break;
     default: break;
     }
     y = MAX(bounds.origin.y, MIN(y, top - titleHeight));
@@ -387,6 +396,8 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
         return;
     PearsBoxSetInteger(self, &PearsBoxTypeKey, value);
     _visualProvider = nil;
+    [self _layoutContentViewIfLegacy];
+    [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }
 - (NSBorderType)borderType { return (NSBorderType)PearsBoxInteger(self, &PearsBoxBorderTypeKey); }
@@ -397,33 +408,36 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
     if ([self borderType] == value)
         return;
     PearsBoxSetInteger(self, &PearsBoxBorderTypeKey, value);
+    [self _layoutContentViewIfLegacy];
+    [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }
 - (NSTitlePosition)titlePosition { return (NSTitlePosition)PearsBoxInteger(self, &PearsBoxTitlePositionKey); }
-- (void)setTitlePosition:(NSTitlePosition)value { PearsBoxSetInteger(self, &PearsBoxTitlePositionKey, value); [self setNeedsDisplay:YES]; }
+- (void)setTitlePosition:(NSTitlePosition)value
+{
+    value &= 0x7;
+    if ([self titlePosition] == value)
+        return;
+    PearsBoxSetInteger(self, &PearsBoxTitlePositionKey, value);
+    [self _layoutContentViewIfLegacy];
+    [self setNeedsLayout:YES];
+    [self setNeedsDisplay:YES];
+}
 - (NSSize)contentViewMargins
 {
     return _offsets;
 }
 - (void)setContentViewMargins:(NSSize)margins
 {
+    if (!isfinite(margins.width) || margins.width < 0.0)
+        margins.width = 0.0;
+    if (!isfinite(margins.height) || margins.height < 0.0)
+        margins.height = 0.0;
     if (NSEqualSizes(_offsets, margins))
         return;
     _offsets = margins;
-    // Keep the legacy content view aligned to the box's inset content area.
-    // NSBox's modern provider owns its subview layout; this implementation
-    // uses the legacy frame contract for the directly assigned content view.
-    NSView *contentView = _contentView;
-    if (contentView != nil) {
-        NSRect bounds = self.bounds;
-        double horizontalInset = MAX(0.0, margins.width);
-        double verticalInset = MAX(0.0, margins.height);
-        double width = MAX(0.0, bounds.size.width - horizontalInset * 2.0);
-        double height = MAX(0.0, bounds.size.height - verticalInset * 2.0);
-        [contentView setFrame:NSMakeRect(bounds.origin.x + horizontalInset,
-                                         bounds.origin.y + verticalInset,
-                                         width, height)];
-    }
+    [self _layoutContentViewIfLegacy];
+    [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }
 - (NSView *)contentView { return _contentView; }
@@ -434,15 +448,9 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
     _contentView = view;
     if (view != nil) {
         [self addSubview:view];
-        NSSize margins = self.contentViewMargins;
-        NSRect bounds = self.bounds;
-        double horizontalInset = MAX(0.0, margins.width);
-        double verticalInset = MAX(0.0, margins.height);
-        [view setFrame:NSMakeRect(bounds.origin.x + horizontalInset,
-                                  bounds.origin.y + verticalInset,
-                                  MAX(0.0, bounds.size.width - horizontalInset * 2.0),
-                                  MAX(0.0, bounds.size.height - verticalInset * 2.0))];
+        [self _layoutContentViewIfLegacy];
     }
+    [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }
 
@@ -455,12 +463,25 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
         return;
     NSSize margins = _offsets;
     NSRect bounds = self.bounds;
-    double horizontalInset = MAX(0.0, margins.width);
-    double verticalInset = MAX(0.0, margins.height);
+    NSRect border = [self borderRect];
+    NSRect title = [self titleRect];
+    double horizontalInset = margins.width +
+        MAX(0.0, border.origin.x - bounds.origin.x);
+    double verticalInset = margins.height +
+        MAX(0.0, border.origin.y - bounds.origin.y);
+    double rightInset = margins.width +
+        MAX(0.0, NSMaxX(bounds) - NSMaxX(border));
+    double topInset = margins.height +
+        MAX(0.0, NSMaxY(bounds) - NSMaxY(border));
+    if (title.size.width > 0.0 &&
+        title.origin.y + title.size.height >= NSMaxY(border) - 1.0)
+        topInset += title.size.height * 0.5;
     NSRect frame = NSMakeRect(bounds.origin.x + horizontalInset,
                               bounds.origin.y + verticalInset,
-                              MAX(0.0, bounds.size.width - horizontalInset * 2.0),
-                              MAX(0.0, bounds.size.height - verticalInset * 2.0));
+                              MAX(0.0, bounds.size.width -
+                                  horizontalInset - rightInset),
+                              MAX(0.0, bounds.size.height -
+                                  verticalInset - topInset));
     if (!NSEqualRects(contentView.frame, frame))
         [contentView setFrame:frame];
 }
@@ -474,12 +495,14 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
 {
     [super setFrameSize:size];
     [self _layoutContentViewIfLegacy];
+    [self setNeedsLayout:YES];
 }
 
 - (void)setBounds:(NSRect)bounds
 {
     [super setBounds:bounds];
     [self _layoutContentViewIfLegacy];
+    [self setNeedsLayout:YES];
 }
 
 - (NSString *)title { return objc_getAssociatedObject(self, &PearsBoxTitleKey); }
@@ -509,6 +532,8 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
         cell.alignment = 0;
         cell.font = objc_getAssociatedObject(self, &PearsBoxTitleFontKey);
     }
+    [self _layoutContentViewIfLegacy];
+    [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }
 - (void)setTitleWithMnemonic:(NSString *)title
@@ -535,6 +560,8 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
     NSCell *cell = objc_getAssociatedObject(self, &PearsBoxTitleCellKey);
     if (cell != nil)
         cell.font = font;
+    [self _layoutContentViewIfLegacy];
+    [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }
 - (double)borderWidth

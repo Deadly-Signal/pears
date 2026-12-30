@@ -10,8 +10,28 @@
 typedef CFArrayRef (*PearsCopyApplicationURLsForContentTypeFn)(
     CFStringRef contentType, LSRolesMask roles, CFErrorRef *error);
 typedef LSRolesMask (*PearsGetOpenRolesFn)(void);
+typedef void (^PearsLSOpenURLCompletionBlock)(CFTypeRef application,
+    CFErrorRef error);
+typedef void (*PearsLSOpenURLWithCompletionHandlerFn)(CFURLRef url,
+    CFDictionaryRef options, PearsLSOpenURLCompletionBlock handler);
 
 static NSWorkspace *NSSharedWorkspace;
+
+static NSURL *NSWorkspaceValidatedURL(id url)
+{
+    if (![url isKindOfClass:[NSURL class]])
+        return nil;
+    NSURL *absoluteURL = [url absoluteURL];
+    if (absoluteURL == nil || absoluteURL.scheme.length == 0)
+        return nil;
+    return absoluteURL;
+}
+
+static NSError *NSWorkspaceErrorFromStatus(OSStatus status)
+{
+    return [NSError errorWithDomain:@"NSOSStatusErrorDomain" code:status
+        userInfo:@{}];
+}
 
 @protocol NSWorkspaceContentTypeProviding
 - (NSString *)identifier;
@@ -87,10 +107,8 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
 
 - (BOOL)openURL:(NSURL *)url
 {
-    if (![url isKindOfClass:[NSURL class]])
-        return NO;
-    NSURL *absoluteURL = url.absoluteURL;
-    if (absoluteURL == nil || absoluteURL.scheme.length == 0)
+    NSURL *absoluteURL = NSWorkspaceValidatedURL(url);
+    if (absoluteURL == nil)
         return NO;
     CFURLRef target = (__bridge CFURLRef)absoluteURL;
     CFArrayRef targets = CFArrayCreate(kCFAllocatorDefault,
@@ -109,27 +127,47 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
     completionHandler:(void (^)(NSRunningApplication *, NSError *))handler
 {
     (void)configuration;
-    OSStatus status = noErr;
-    if (![url isKindOfClass:[NSURL class]]) {
-        status = paramErr;
-    } else {
-        CFURLRef target = (__bridge CFURLRef)url;
-        CFArrayRef targets = CFArrayCreate(kCFAllocatorDefault,
-            (const void **)&target, 1, &kCFTypeArrayCallBacks);
-        if (targets == NULL) {
-            status = memFullErr;
-        } else {
-            LSLaunchURLSpec spec = {0};
-            spec.itemURLs = targets;
-            spec.launchFlags = kLSLaunchDefaults;
-            status = LSOpenFromURLSpec(&spec, NULL);
-            CFRelease(targets);
-        }
+    NSURL *absoluteURL = NSWorkspaceValidatedURL(url);
+    if (absoluteURL == nil) {
+        if (handler != nil)
+            handler(nil, NSWorkspaceErrorFromStatus(paramErr));
+        return;
     }
+
+    PearsLSOpenURLWithCompletionHandlerFn openWithCompletion =
+        (PearsLSOpenURLWithCompletionHandlerFn)dlsym(RTLD_DEFAULT,
+            "_LSOpenURLWithCompletionHandler");
+    if (openWithCompletion != NULL) {
+        openWithCompletion((__bridge CFURLRef)absoluteURL, NULL,
+            ^(CFTypeRef application, CFErrorRef error) {
+                (void)application;
+                if (handler != nil) {
+                    NSError *openError = error != NULL ?
+                        CFBridgingRelease(CFRetain(error)) : nil;
+                    // TODO: Resolve the LaunchServices ASN to
+                    // NSRunningApplication once the workspace app registry
+                    // is implemented.
+                    handler(nil, openError);
+                }
+            });
+        return;
+    }
+
+    CFURLRef target = (__bridge CFURLRef)absoluteURL;
+    CFArrayRef targets = CFArrayCreate(kCFAllocatorDefault,
+        (const void **)&target, 1, &kCFTypeArrayCallBacks);
+    if (targets == NULL) {
+        if (handler != nil)
+            handler(nil, NSWorkspaceErrorFromStatus(memFullErr));
+        return;
+    }
+    LSLaunchURLSpec spec = {0};
+    spec.itemURLs = targets;
+    spec.launchFlags = kLSLaunchDefaults;
+    OSStatus status = LSOpenFromURLSpec(&spec, NULL);
+    CFRelease(targets);
     if (handler != nil)
-        handler(nil, status == noErr ? nil : [NSError
-            errorWithDomain:@"NSOSStatusErrorDomain" code:status
-                     userInfo:@{}]);
+        handler(nil, status == noErr ? nil : NSWorkspaceErrorFromStatus(status));
 }
 
 - (NSImage *)iconForFile:(NSString *)file

@@ -67,6 +67,19 @@ int main(void)
     }];
     if (openError == nil || openError.code == 0)
         return 7;
+    __block NSError *invalidURLCompletionError = nil;
+    [first openURL:[NSURL URLWithString:@"relative/path"] configuration:nil
+        completionHandler:^(NSRunningApplication *application, NSError *error) {
+            if (application != nil)
+                invalidURLCompletionError = [NSError
+                    errorWithDomain:@"fixture" code:98 userInfo:@{}];
+            else
+                invalidURLCompletionError = error;
+        }];
+    if (![invalidURLCompletionError.domain
+            isEqualToString:@"NSOSStatusErrorDomain"] ||
+        invalidURLCompletionError.code == 0)
+        return 11;
     if ([first iconForFile:@"relative/file"] != nil ||
         [first iconForFile:@""] != nil)
         return 8;

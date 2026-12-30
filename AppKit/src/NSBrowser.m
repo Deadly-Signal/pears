@@ -170,16 +170,7 @@ static NSString * const NSBrowserAutohidesScrollerKey = @"autohidesScroller";
 }
 - (void)setSelectionIndexPath:(id)indexPath
 {
-    if (indexPath == nil)
-        [(NSMutableDictionary *)_brAuxiliaryStorage
-            removeObjectForKey:NSBrowserSelectedPathKey];
-    else
-        ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserSelectedPathKey] =
-            [indexPath copy];
-    ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserSelectionPathsKey] =
-        indexPath == nil ? @[] : @[[indexPath copy]];
-    ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserSelectedColumnKey] =
-        indexPath == nil ? @(-1) : @((long long)[indexPath count] - 1);
+    self.selectionIndexPaths = indexPath == nil ? @[] : @[[indexPath copy]];
 }
 - (NSArray *)selectionIndexPaths
 {
@@ -188,14 +179,46 @@ static NSString * const NSBrowserAutohidesScrollerKey = @"autohidesScroller";
 }
 - (void)setSelectionIndexPaths:(NSArray *)paths
 {
-    NSArray *replacement = [paths copy] ?: @[];
-    if (!self.allowsMultipleSelection && replacement.count > 1)
-        replacement = @[replacement.firstObject];
-    ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserSelectionPathsKey] = replacement;
-    ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserSelectedPathKey] =
-        replacement.firstObject;
-    ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserSelectedColumnKey] =
-        replacement.count == 0 ? @(-1) : @((long long)[replacement.firstObject count] - 1);
+    NSMutableArray *validPaths = [[NSMutableArray alloc] init];
+    for (id candidate in paths) {
+        if (![candidate respondsToSelector:@selector(count)] ||
+            ![candidate respondsToSelector:@selector(objectAtIndex:)])
+            continue;
+        NSMutableArray *path = [[NSMutableArray alloc] init];
+        BOOL valid = YES;
+        for (NSUInteger column = 0; column < [candidate count]; column++) {
+            id rowValue = [candidate objectAtIndex:column];
+            if (![rowValue respondsToSelector:@selector(longLongValue)]) {
+                valid = NO;
+                break;
+            }
+            long long row = [rowValue longLongValue];
+            if (row < 0 || row >= [self numberOfRowsInColumn:(long long)column]) {
+                valid = NO;
+                break;
+            }
+            [path addObject:@(row)];
+        }
+        if (valid && path.count != 0 && ![validPaths containsObject:path])
+            [validPaths addObject:[path copy]];
+        if (!self.allowsMultipleSelection && validPaths.count != 0)
+            break;
+    }
+    NSMutableDictionary *state = (NSMutableDictionary *)_brAuxiliaryStorage;
+    NSArray *replacement = [validPaths copy];
+    state[NSBrowserSelectionPathsKey] = replacement;
+    state[NSBrowserSelectedPathKey] = replacement.firstObject;
+    state[NSBrowserSelectedColumnKey] = replacement.count == 0
+        ? @(-1) : @((long long)[replacement.firstObject count] - 1);
+    NSMutableArray *cells = [[NSMutableArray alloc] init];
+    for (NSArray *path in replacement) {
+        long long column = (long long)path.count - 1;
+        id cell = [self itemAtRow:[path.lastObject longLongValue] inColumn:column];
+        if (cell != nil)
+            [cells addObject:cell];
+    }
+    state[NSBrowserSelectedCellsKey] = [cells copy];
+    state[NSBrowserSelectedCellKey] = cells.firstObject;
 }
 
 - (long long)lastColumn
@@ -479,13 +502,27 @@ static NSString * const NSBrowserAutohidesScrollerKey = @"autohidesScroller";
             [path addObject:@0];
     }
     [path addObject:@(row)];
-    self.selectionIndexPath = path;
+    NSMutableArray *paths = self.allowsMultipleSelection
+        ? [self.selectionIndexPaths mutableCopy] : [[NSMutableArray alloc] init];
+    NSArray *newPath = [path copy];
+    [paths removeObject:newPath];
+    [paths insertObject:newPath atIndex:0];
+    self.selectionIndexPaths = paths;
     ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserSelectedColumnKey] = @(column);
     ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserSelectedCellKey] =
         [self itemAtRow:row inColumn:column];
+    NSMutableArray *selectedCells = [[NSMutableArray alloc] init];
+    for (NSArray *selectedPath in self.selectionIndexPaths) {
+        long long selectedColumn = (long long)selectedPath.count - 1;
+        id selected = [self itemAtRow:[selectedPath.lastObject longLongValue]
+                            inColumn:selectedColumn];
+        if (selected != nil)
+            [selectedCells addObject:selected];
+    }
     ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserSelectedCellsKey] =
-        @[[self itemAtRow:row inColumn:column] ?: [NSNull null]];
-    // TODO: Multiple selections need a row-index set per real column matrix.
+        [selectedCells copy];
+    if ([delegate respondsToSelector:@selector(browser:selectRow:inColumn:)])
+        [delegate browser:self selectRow:row inColumn:column];
     while (_columns.count > (NSUInteger)column + 1)
         [_columns removeLastObject];
     [self setLastColumn:column];

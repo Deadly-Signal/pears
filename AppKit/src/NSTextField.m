@@ -301,6 +301,17 @@ FIELD_BOOL_PROPERTY(Bordered, "bordered", YES)
     return YES;
 }
 
+- (BOOL)textShouldEndEditing:(id)editor
+{
+    if (!self.isEnabled)
+        return NO;
+
+    id<NSTextFieldDelegate> delegate = self.delegate;
+    if ([delegate respondsToSelector:@selector(control:textShouldEndEditing:)])
+        return [delegate control:self textShouldEndEditing:editor];
+    return YES;
+}
+
 - (void)drawRect:(NSRect)dirtyRect
 {
     (void)dirtyRect;

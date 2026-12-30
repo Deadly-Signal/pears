@@ -128,6 +128,12 @@ int main(void)
     if (ownershipClip.documentRect.size.width != 190 ||
         ownershipClip.contentSize.width != 190)
         return 12;
+    [replacement setBounds:NSMakeRect(15, 25, 205, 155)];
+    if (ownershipClip.contentSize.width != 205 ||
+        ownershipClip.contentSize.height != 155 ||
+        ownershipClip.documentVisibleRect.origin.x != 15 ||
+        ownershipClip.documentVisibleRect.origin.y != 25)
+        return 19;
     ownershipClip.automaticallyCalculatesContentSize = NO;
     ownershipClip.contentSize = NSMakeSize(150, 110);
     [replacement setFrame:NSMakeRect(0, 0, 210, 160)];

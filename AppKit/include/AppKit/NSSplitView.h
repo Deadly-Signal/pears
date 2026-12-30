@@ -17,6 +17,8 @@
     constrainMaxCoordinate:(double)proposedMaximum ofSubviewAt:(long long)index;
 - (double)splitView:(NSSplitView *)splitView
     constrainSplitPosition:(double)proposedPosition ofSubviewAt:(long long)index;
+- (void)splitViewWillResizeSubviews:(NSSplitView *)splitView;
+- (void)splitViewDidResizeSubviews:(NSSplitView *)splitView;
 - (NSRect)splitView:(NSSplitView *)splitView effectiveRect:(NSRect)rect
     forDrawnRect:(NSRect)drawnRect ofDividerAtIndex:(long long)index;
 @end

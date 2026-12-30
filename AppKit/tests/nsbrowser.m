@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Covers NSBrowser options plus delegate-backed column and selection state.
 #import <AppKit/NSBrowser.h>
+#import <Foundation/NSNumber.h>
 
 @interface BrowserDelegate : NSObject <NSBrowserDelegate>
 @property (nonatomic) BOOL invalidColumnOne;
 @property (nonatomic) long long rowCount;
+@property (nonatomic) long long notifiedRow;
+@property (nonatomic) long long notifiedColumn;
 @end
 
 @implementation BrowserDelegate
@@ -28,6 +31,12 @@
 {
     (void)browser;
     return !(self.invalidColumnOne && column == 1);
+}
+- (void)browser:(NSBrowser *)browser selectRow:(long long)row inColumn:(long long)column
+{
+    (void)browser;
+    self.notifiedRow = row;
+    self.notifiedColumn = column;
 }
 @end
 
@@ -59,6 +68,8 @@ int main(void)
         return 3;
     browser.selectionIndexPaths = @[];
     BrowserDelegate *delegate = [[BrowserDelegate alloc] init];
+    delegate.notifiedRow = -1;
+    delegate.notifiedColumn = -1;
     browser.delegate = delegate;
     [browser addColumnForItem:nil];
     if ([browser numberOfRowsInColumn:0] != 3 ||
@@ -71,7 +82,8 @@ int main(void)
     [browser selectRow:2 inColumn:0];
     if ([browser selectedRowInColumn:0] != 2 ||
         browser.selectedColumn != 0 ||
-        ![browser.selectedCell isEqual:@"item-2"])
+        ![browser.selectedCell isEqual:@"item-2"] ||
+        delegate.notifiedRow != 2 || delegate.notifiedColumn != 0)
         return 6;
     [browser selectRow:1 inColumn:1];
     if (browser.numberOfVisibleColumns != 2 ||
@@ -93,6 +105,15 @@ int main(void)
         return 9;
     if ([browser selectedCellInColumn:1] == nil)
         return 12;
+    browser.allowsMultipleSelection = YES;
+    browser.selectionIndexPaths = @[@[@2], @[@1], @[@99], @[]];
+    if (browser.selectionIndexPaths.count != 2 ||
+        browser.selectedCells.count != 2 ||
+        [browser selectedRowInColumn:0] != 2)
+        return 20;
+    browser.selectionIndexPath = @[@99];
+    if (browser.selectionIndexPaths.count != 0 || browser.selectedCell != nil)
+        return 21;
     NSBrowser *scrolled = [[NSBrowser alloc]
         initWithFrame:NSMakeRect(0.0, 0.0, 400.0, 240.0)];
     scrolled.maxVisibleColumns = 2;

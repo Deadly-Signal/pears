@@ -150,6 +150,20 @@ int main(void)
     if (verticalIndicator.isHidden ||
         [verticalIndicator pearsOverlayAlpha] != 1.0)
         return 8;
+    scrollView.hasHorizontalScroller = NO;
+    [scrollView tile];
+    [scrollView flashScrollers];
+    NSView *horizontalIndicator = nil;
+    for (NSView *subview in scrollView.subviews) {
+        if (subview.frame.size.height == 8.0 &&
+            subview.frame.size.width > 8.0)
+            horizontalIndicator = subview;
+    }
+    if (horizontalIndicator == nil || !horizontalIndicator.isHidden ||
+        [horizontalIndicator pearsOverlayAlpha] != 0.0)
+        return 25;
+    scrollView.hasHorizontalScroller = YES;
+    [scrollView tile];
     [scrollView scrollClipView:scrollView.contentView toPoint:NSMakePoint(4, 8)];
     if (verticalIndicator.isHidden ||
         [verticalIndicator pearsOverlayAlpha] != 1.0)
@@ -160,6 +174,10 @@ int main(void)
         verticalIndicator.isHidden ||
         [verticalIndicator pearsOverlayAlpha] != 1.0)
         return 10;
+    verticalIndicator.hidden = YES;
+    [scrollView flashScrollers];
+    if (verticalIndicator.isHidden)
+        return 26;
     NSEvent *wheel = [[NSEvent alloc]
         initPearsWithType:NSEventTypeScrollWheel keyCode:0
         location:NSMakePoint(10, 12) button:0 deltaX:6 deltaY:-3 precise:YES

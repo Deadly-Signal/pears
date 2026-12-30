@@ -1,0 +1,208 @@
+// SPDX-License-Identifier: MIT
+#import <AppKit/NSFont.h>
+#import <Foundation/NSString.h>
+#import <CoreText/CTFont.h>
+#import <CoreText/CTFontDescriptor.h>
+#import <CoreText/CTFontTraits.h>
+#import <CoreFoundation/CFString.h>
+#import <objc/runtime.h>
+#import <math.h>
+
+static const void *NSFontCoreTextFontKey = &NSFontCoreTextFontKey;
+static NSObject *NSFontFactoryLock;
+
+static CGFloat NSFontSanitizedSize(CGFloat size)
+{
+    return isfinite(size) && size > 0.0 ? size : 12.0;
+}
+
+static CTFontRef NSFontCreateNamed(NSString *name, CGFloat size)
+{
+    if (name == nil || [name length] == 0) {
+        return NULL;
+    }
+    return CTFontCreateWithName((__bridge CFStringRef)name, NSFontSanitizedSize(size), NULL);
+}
+
+static CTFontRef NSFontCreateSystem(CGFloat size, BOOL bold, BOOL monospaced, CGFloat weight)
+{
+    CTFontRef base = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem,
+                                                   NSFontSanitizedSize(size), NULL);
+    if (base == NULL) {
+        base = CTFontCreateWithName(CFSTR(".AppleSystemUIFont"),
+                                    NSFontSanitizedSize(size), NULL);
+    }
+    if (base == NULL) {
+        return NULL;
+    }
+
+    if (!bold && !monospaced) {
+        return base;
+    }
+
+    CTFontDescriptorRef descriptor = CTFontCopyFontDescriptor(base);
+    CFRelease(base);
+    if (descriptor == NULL) {
+        return NULL;
+    }
+
+    CTFontSymbolicTraits traits = bold ? kCTFontBoldTrait : 0;
+    CTFontDescriptorRef styled = CTFontDescriptorCreateCopyWithSymbolicTraits(
+        descriptor, traits, kCTFontBoldTrait);
+    CFRelease(descriptor);
+    if (styled == NULL) {
+        return NULL;
+    }
+
+    CTFontRef result = CTFontCreateWithFontDescriptor(styled, NSFontSanitizedSize(size), NULL);
+    CFRelease(styled);
+    if (monospaced && result != NULL) {
+        CTFontDescriptorRef monoDescriptor = CTFontCopyFontDescriptor(result);
+        CFRelease(result);
+        result = monoDescriptor == NULL ? NULL :
+            CTFontCreateWithName(CFSTR("Menlo-Regular"), NSFontSanitizedSize(size), NULL);
+        if (monoDescriptor != NULL) {
+            CFRelease(monoDescriptor);
+        }
+    }
+    (void)weight;
+    return result;
+}
+
+@implementation NSFont
+
++ (void)initialize
+{
+    if (self == [NSFont class]) {
+        NSFontFactoryLock = [[NSObject alloc] init];
+    }
+}
+
++ (instancetype)fontWithName:(NSString *)fontName size:(CGFloat)fontSize
+{
+    return [[self alloc] initWithName:fontName size:fontSize];
+}
+
++ (instancetype)systemFontOfSize:(CGFloat)fontSize
+{
+    @synchronized(NSFontFactoryLock) {
+        static NSFont *font;
+        static CGFloat cachedSize;
+        CGFloat size = NSFontSanitizedSize(fontSize);
+        if (font == nil || cachedSize != size) {
+            CTFontRef coreTextFont = NSFontCreateSystem(size, NO, NO, 0.0);
+            font = coreTextFont == NULL ? nil : [[self alloc] init];
+            if (font != nil) {
+                objc_setAssociatedObject(font, NSFontCoreTextFontKey,
+                                         (__bridge id)coreTextFont,
+                                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            }
+            if (coreTextFont != NULL) {
+                CFRelease(coreTextFont);
+            }
+            cachedSize = size;
+        }
+        return font;
+    }
+}
+
++ (instancetype)boldSystemFontOfSize:(CGFloat)fontSize
+{
+    CGFloat size = NSFontSanitizedSize(fontSize);
+    CTFontRef coreTextFont = NSFontCreateSystem(size, YES, NO, 0.0);
+    if (coreTextFont == NULL) {
+        return nil;
+    }
+    NSFont *font = [[self alloc] init];
+    objc_setAssociatedObject(font, NSFontCoreTextFontKey, (__bridge id)coreTextFont,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    CFRelease(coreTextFont);
+    return font;
+}
+
++ (instancetype)monospacedSystemFontOfSize:(CGFloat)fontSize weight:(CGFloat)weight
+{
+    (void)weight;
+    CGFloat size = NSFontSanitizedSize(fontSize);
+    CTFontRef coreTextFont = NSFontCreateSystem(size, NO, YES, weight);
+    if (coreTextFont == NULL) {
+        return nil;
+    }
+    NSFont *font = [[self alloc] init];
+    objc_setAssociatedObject(font, NSFontCoreTextFontKey, (__bridge id)coreTextFont,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    CFRelease(coreTextFont);
+    return font;
+}
+
++ (instancetype)userFontOfSize:(CGFloat)fontSize
+{
+    return [self systemFontOfSize:fontSize];
+}
+
+- (instancetype)initWithName:(NSString *)fontName size:(CGFloat)fontSize
+{
+    self = [super init];
+    if (self != nil) {
+        CTFontRef font = NSFontCreateNamed(fontName, fontSize);
+        if (font == NULL) {
+            return nil;
+        }
+        objc_setAssociatedObject(self, NSFontCoreTextFontKey, (__bridge id)font,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        CFRelease(font);
+    }
+    return self;
+}
+
+- (CGFloat)pointSize
+{
+    CTFontRef font = (__bridge CTFontRef)objc_getAssociatedObject(self, NSFontCoreTextFontKey);
+    return font == NULL ? 0.0 : CTFontGetSize(font);
+}
+
+- (NSString *)fontName
+{
+    CTFontRef font = (__bridge CTFontRef)objc_getAssociatedObject(self, NSFontCoreTextFontKey);
+    if (font == NULL) {
+        return nil;
+    }
+    CFStringRef name = CTFontCopyPostScriptName(font);
+    return CFBridgingRelease(name);
+}
+
+- (NSFontDescriptor *)fontDescriptor
+{
+    CTFontRef font = (__bridge CTFontRef)objc_getAssociatedObject(self, NSFontCoreTextFontKey);
+    if (font == NULL) {
+        return nil;
+    }
+    CTFontDescriptorRef descriptor = CTFontCopyFontDescriptor(font);
+    return CFBridgingRelease(descriptor);
+}
+
+- (id)copyWithZone:(NSZone *)zone
+{
+    (void)zone;
+    return self;
+}
+
++ (BOOL)supportsSecureCoding
+{
+    return YES;
+}
+
+- (void)encodeWithCoder:(NSCoder *)coder
+{
+    [coder encodeObject:self.fontName forKey:@"NSName"];
+    [coder encodeDouble:self.pointSize forKey:@"NSSize"];
+}
+
+- (instancetype)initWithCoder:(NSCoder *)coder
+{
+    NSString *name = [coder decodeObjectOfClass:[NSString class] forKey:@"NSName"];
+    CGFloat size = (CGFloat)[coder decodeDoubleForKey:@"NSSize"];
+    return [self initWithName:name size:size];
+}
+
+@end

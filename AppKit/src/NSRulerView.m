@@ -133,7 +133,23 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
 
 - (void)setOrientation:(unsigned long long)orientation
 {
+    if (_orientation == orientation)
+        return;
     _orientation = orientation;
+    [self _layoutAccessoryView];
+    [self setNeedsDisplay:YES];
+}
+
+- (void)layout
+{
+    [super layout];
+    [self _layoutAccessoryView];
+}
+
+- (void)setFrameSize:(NSSize)size
+{
+    [super setFrameSize:size];
+    [self _layoutAccessoryView];
 }
 
 - (NSString *)measurementUnits { return _units; }

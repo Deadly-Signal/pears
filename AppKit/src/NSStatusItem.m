@@ -84,6 +84,19 @@ static NSMapTable *PearsStatusItemTargetMap(void)
 }
 - (NSStatusBar *)statusBar { return _fStatusBar; }
 - (NSStatusBarButton *)button { return (NSStatusBarButton *)_fView; }
+- (NSView *)view
+{
+    return _flags.customView ? _fView : nil;
+}
+- (void)setView:(NSView *)view
+{
+    if (_fView == view && _flags.customView == (view != nil))
+        return;
+
+    _fView = view;
+    _flags.customView = view != nil;
+    [_fStatusBar pearsStatusItemDidChange:self];
+}
 - (NSString *)title
 {
     return objc_getAssociatedObject(self, &PearsStatusItemTitleKey);

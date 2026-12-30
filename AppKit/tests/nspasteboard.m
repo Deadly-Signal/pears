@@ -2,6 +2,7 @@
 // Exercise the bounded in-process pasteboard state model.
 #import <AppKit/NSPasteboard.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSPropertyListSerialization.h>
 
 @interface NSPasteboardReadableTestObject : NSObject
 + (NSArray *)readableTypesForPasteboard:(NSPasteboard *)pasteboard;
@@ -42,6 +43,11 @@ int main(void)
         return 3;
     if (![[pasteboard stringForType:@"public.utf8-plain-text"] isEqualToString:@"local value"])
         return 4;
+    NSData *textData = [pasteboard dataForType:@"public.utf8-plain-text"];
+    if (textData == nil ||
+        ![[[NSString alloc] initWithData:textData encoding:4]
+            isEqualToString:@"local value"])
+        return 28;
     if ([pasteboard stringForType:@"public.missing"] != nil ||
         [pasteboard stringForType:nil] != nil)
         return 22;
@@ -59,6 +65,17 @@ int main(void)
         return 8;
     if (![[pasteboard propertyListForType:@"public.test-list"] isEqual:@[@"entry"]])
         return 9;
+    NSData *propertyListData = [pasteboard dataForType:@"public.test-list"];
+    NSPropertyListFormat propertyListFormat = NSPropertyListOpenStepFormat;
+    if (propertyListData == nil ||
+        ![[NSPropertyListSerialization propertyListWithData:propertyListData
+                                                    options:NSPropertyListImmutable
+                                                     format:&propertyListFormat
+                                                      error:NULL] isEqual:@[@"entry"]])
+        return 29;
+    if ([pasteboard setPropertyList:[[NSObject alloc] init]
+                            forType:@"public.invalid-property-list"])
+        return 30;
     if ([pasteboard propertyListForType:@"public.utf8-plain-text"] != nil ||
         [pasteboard propertyListForType:nil] != nil)
         return 23;
