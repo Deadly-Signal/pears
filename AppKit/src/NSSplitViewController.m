@@ -356,6 +356,26 @@
 }
 
 - (signed char)splitView:(NSSplitView *)splitView
+    shouldCollapseSubview:(NSView *)subview
+    forDoubleClickOnDividerAt:(long long)index
+{
+    (void)index;
+    return [self splitView:splitView canCollapseSubview:subview];
+}
+
+- (signed char)splitView:(NSSplitView *)splitView
+    doubleClickedOnDividerAtIndex:(long long)index
+{
+    (void)splitView;
+    NSSplitViewItem *leadingItem =
+        [self _itemForArrangedViewAtIndex:index];
+    NSSplitViewItem *trailingItem =
+        [self _itemForArrangedViewAtIndex:index + 1];
+    return (leadingItem != nil && leadingItem.canCollapse) ||
+        (trailingItem != nil && trailingItem.canCollapse);
+}
+
+- (signed char)splitView:(NSSplitView *)splitView
     shouldHideDividerAtIndex:(long long)index
 {
     (void)splitView;

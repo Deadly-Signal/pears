@@ -2,6 +2,7 @@
 #pragma once
 
 #import <AppKit/NSControl.h>
+#import <Foundation/NSArray.h>
 
 @class NSCell;
 
@@ -65,6 +66,11 @@
 @property (readonly) NSCell *selectedCell;
 @property (readonly) NSInteger selectedRow;
 @property (readonly) NSInteger selectedColumn;
+@property BOOL allowsEmptySelection;
+- (NSArray *)selectedCells;
+- (void)selectCellAtRow:(NSInteger)row column:(NSInteger)column;
+- (void)deselectSelectedCell;
+- (void)deselectAllCells;
 @property (getter=isSelectionByRect) BOOL selectionByRect;
 @property Class cellClass;
 @property (copy) NSCell *prototype;

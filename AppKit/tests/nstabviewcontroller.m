@@ -96,9 +96,13 @@ int main(void)
     if (controller.selectedTabViewItemIndex != 0 ||
         firstView.superview != controller.view || secondView.superview != nil)
         return 8;
+    [tabView selectTabViewItemAtIndex:1];
+    if (controller.selectedTabViewItemIndex != 1 ||
+        firstView.superview != nil || secondView.superview != controller.view)
+        return 23;
     [controller tabView:tabView didSelectTabViewItem:controller.tabViewItems[1]];
     [controller tabViewDidChangeNumberOfTabViewItems:tabView];
-    if (controller.selectedTabViewItemIndex != 0 ||
+    if (controller.selectedTabViewItemIndex != 1 ||
         controller.tabViewItems.count != 2)
         return 18;
 

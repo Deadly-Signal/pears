@@ -6,6 +6,8 @@
 
 @class NSColorList;
 
+FOUNDATION_EXPORT NSString * const NSColorPanelColorDidChangeNotification;
+
 typedef enum NSColorPanelModeValue {
     NSColorPanelModeNone = -1,
     NSColorPanelModeGray = 0,

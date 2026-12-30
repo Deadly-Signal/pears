@@ -2,6 +2,7 @@
 #import <AppKit/NSFontPanel.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
+#import <AppKit/NSFontManager.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
 
@@ -130,12 +131,24 @@ static BOOL PearsFontPanelFontsHaveSameSelection(id oldFont, id newFont)
     /*
      * Commit both pieces of selection state before notifying the target. A
      * target may synchronously inspect or change the panel from its action.
-     * TODO: Reproduce Tahoe's font-manager and text-change notification path
-     * when this framework has those collaborating objects wired up.
+     * Keep the font manager's selection synchronized before delivering the
+     * panel action, so delegates observing either object see one state.
      */
     _selection = font;
     objc_setAssociatedObject(self, &PearsFontPanelMultipleKey, @(isMultiple),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    NSFontManager *manager = _manager;
+    if (manager == nil) {
+        Class managerClass = objc_getClass("NSFontManager");
+        SEL sharedManager = sel_registerName("sharedFontManager");
+        if (managerClass != Nil && [managerClass respondsToSelector:sharedManager])
+            manager = ((id (*)(id, SEL))objc_msgSend)(managerClass, sharedManager);
+        _manager = manager;
+    }
+    SEL setSelectedFont = sel_registerName("setSelectedFont:isMultiple:");
+    if (manager != nil && [manager respondsToSelector:setSelectedFont])
+        ((void (*)(id, SEL, id, BOOL))objc_msgSend)(manager, setSelectedFont,
+                                                    font, isMultiple);
     if (changed)
         [self sendAction];
 }

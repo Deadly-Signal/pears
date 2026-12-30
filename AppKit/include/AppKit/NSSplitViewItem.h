@@ -8,6 +8,7 @@
 @class NSAppearance;
 @class NSView;
 @class NSViewController;
+@class NSNumber;
 
 typedef long long NSSplitViewItemBehavior;
 typedef long long NSSplitViewItemCollapseBehavior;
@@ -107,6 +108,9 @@ enum {
 - (void)removeBottomAlignedAccessoryViewControllerAtIndex:(long long)index;
 - (void)setBehavior:(long long)behavior;
 
+- (NSNumber *)_overrideHoldingPriority;
+- (void)_setOverrideHoldingPriority:(NSNumber *)priority;
+- (float)_effectiveHoldingPriority;
 - (signed char)_isEffectivelyCollapsed;
 - (void)_didChangeCollapsed;
 

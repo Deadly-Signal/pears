@@ -1,23 +1,17 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSForm.h>
 #import <AppKit/NSCell.h>
-#import <Foundation/NSMutableArray.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSArray.h>
 #import <objc/runtime.h>
 
-static char PearsNSFormEntriesKey;
-static char PearsNSFormSelectedIndexKey;
+@interface NSMatrix (PearsNSFormRowOperations)
+- (void)addRowWithCells:(NSArray *)cells;
+- (void)insertRow:(NSInteger)row withCells:(NSArray *)cells;
+- (void)removeRow:(NSInteger)row;
+@end
 
-static NSMutableArray *PearsNSFormEntries(NSForm *form, BOOL create)
-{
-    NSMutableArray *entries = objc_getAssociatedObject(form, &PearsNSFormEntriesKey);
-    if (entries == nil && create) {
-        entries = [NSMutableArray array];
-        objc_setAssociatedObject(form, &PearsNSFormEntriesKey, entries,
-                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    }
-    return entries;
-}
+static char PearsNSFormSelectedIndexKey;
 
 static NSInteger PearsNSFormSelectedIndex(NSForm *form)
 {
@@ -35,7 +29,7 @@ static void PearsNSFormSetSelectedIndex(NSForm *form, NSInteger index)
 
 - (id)addEntry:(NSString *)title
 {
-    return [self insertEntry:title atIndex:(NSInteger)PearsNSFormEntries(self, YES).count];
+    return [self insertEntry:title atIndex:self.numberOfRows];
 }
 
 - (NSInteger)indexOfSelectedItem
@@ -45,11 +39,15 @@ static void PearsNSFormSetSelectedIndex(NSForm *form, NSInteger index)
 
 - (id)insertEntry:(NSString *)title atIndex:(NSInteger)index
 {
-    NSMutableArray *entries = PearsNSFormEntries(self, YES);
-    if (index < 0 || (NSUInteger)index > entries.count) return nil;
+    NSInteger rowCount = self.numberOfRows;
+    if (index < 0 || index > rowCount) return nil;
 
     NSCell *cell = [[NSCell alloc] initTextCell:title ?: @""];
-    [entries insertObject:cell atIndex:(NSUInteger)index];
+    if (index == rowCount) {
+        [self addRowWithCells:@[cell]];
+    } else {
+        [self insertRow:index withCells:@[cell]];
+    }
     NSInteger selected = PearsNSFormSelectedIndex(self);
     if (selected >= index) PearsNSFormSetSelectedIndex(self, selected + 1);
     return cell;
@@ -57,28 +55,32 @@ static void PearsNSFormSetSelectedIndex(NSForm *form, NSInteger index)
 
 - (void)removeEntryAtIndex:(NSInteger)index
 {
-    NSMutableArray *entries = PearsNSFormEntries(self, NO);
-    if (index < 0 || (NSUInteger)index >= entries.count) return;
-    [entries removeObjectAtIndex:(NSUInteger)index];
+    NSInteger rowCount = self.numberOfRows;
+    if (index < 0 || index >= rowCount) return;
+    [self removeRow:index];
 
     NSInteger selected = PearsNSFormSelectedIndex(self);
     if (selected == index)
-        PearsNSFormSetSelectedIndex(self, entries.count == 0 ? -1 :
-                                    (NSInteger)MIN((NSUInteger)index, entries.count - 1));
+        PearsNSFormSetSelectedIndex(self, rowCount == 1 ? -1 :
+                                    (NSInteger)MIN(index, rowCount - 2));
     else if (selected > index)
         PearsNSFormSetSelectedIndex(self, selected - 1);
 }
 
 - (NSCell *)cellOfColumn:(NSInteger)column
 {
-    return column == 0 ? [self entryAtIndex:0] : nil;
+    return column == 0 ? [self cellAtIndex:0] : nil;
+}
+
+- (NSCell *)cellAtIndex:(NSInteger)index
+{
+    return [self entryAtIndex:index];
 }
 
 - (NSCell *)entryAtIndex:(NSInteger)index
 {
-    NSArray *entries = PearsNSFormEntries(self, NO);
-    if (index < 0 || (NSUInteger)index >= entries.count) return nil;
-    return entries[(NSUInteger)index];
+    if (index < 0 || index >= self.numberOfRows) return nil;
+    return [self cellAtRow:index column:0];
 }
 
 - (void)setTitle:(NSString *)title ofEntry:(NSInteger)index

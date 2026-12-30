@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: MIT
+#import <AppKit/NSGlassEffectContainerView.h>
+#import <AppKit/NSGlassEffectView.h>
+#import <AppKit/NSView.h>
+#include <assert.h>
+
+int main(void)
+{
+    NSGlassEffectContainerView *container =
+        [[NSGlassEffectContainerView alloc] initWithFrame:
+            NSMakeRect(0, 0, 120, 80)];
+    assert(container != nil);
+    assert(container.spacing == 0.0);
+    assert([container _vibrantBlendingStyleForSubtree] == 0);
+
+    NSView *content = [[NSView alloc] initWithFrame:NSZeroRect];
+    container.contentView = content;
+    assert(container.contentView == content);
+    assert(content.superview == container);
+    assert(NSEqualRects(content.frame, NSMakeRect(0, 0, 120, 80)));
+
+    NSGlassEffectView *member =
+        [[NSGlassEffectView alloc] initWithFrame:NSMakeRect(10, 10, 40, 30)];
+    [container addSubview:member];
+    [container _setVibrantBlendingStyleForSubtree:3];
+    assert([container _vibrantBlendingStyleForSubtree] == 3);
+
+    container.spacing = 14.0;
+    assert(container.spacing == 14.0);
+    container.frame = NSMakeRect(0, 0, 200, 110);
+    [container layout];
+    assert(NSEqualRects(content.frame, NSMakeRect(0, 0, 200, 110)));
+    assert(member.needsLayout);
+
+    NSView *replacement = [[NSView alloc] initWithFrame:NSZeroRect];
+    container.contentView = replacement;
+    assert(container.contentView == replacement);
+    assert(replacement.superview == container);
+    assert(content.superview == nil);
+
+    container.contentView = nil;
+    assert(container.contentView == nil);
+    assert(replacement.superview == nil);
+    return 0;
+}

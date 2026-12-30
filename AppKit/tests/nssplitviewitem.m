@@ -2,6 +2,7 @@
 // Verifies split-item model state only; controller layout/animation is not claimed.
 #import <AppKit/NSSplitViewItem.h>
 #import <AppKit/NSViewController.h>
+#import <Foundation/NSNumber.h>
 #import <math.h>
 
 int main(void)
@@ -12,6 +13,7 @@ int main(void)
     item.maximumThickness = 160.0;
     item.preferredThicknessFraction = 1.4;
     item.holdingPriority = 275.0f;
+    [item _setOverrideHoldingPriority:@300.0f];
     item.collapsed = YES;
     item.springLoaded = YES;
     item.canCollapseFromWindowResize = YES;
@@ -28,7 +30,8 @@ int main(void)
         item.viewController != controller || item.minimumThickness != 200.0 ||
         item.maximumThickness != 160.0 ||
         item.preferredThicknessFraction != 1.0 ||
-        item.holdingPriority != 275.0f || !item.isCollapsed ||
+        item.holdingPriority != 275.0f ||
+        item._effectiveHoldingPriority != 300.0f || !item.isCollapsed ||
         !item.isSpringLoaded || !item.canCollapseFromWindowResize ||
         !item.allowsFullHeightLayout ||
         item.topAlignedAccessoryViewControllers.count != 2 ||
@@ -50,6 +53,16 @@ int main(void)
         item.preferredThicknessFraction != 1.0 ||
         item.holdingPriority != 275.0f)
         return 3;
+    [item _setOverrideHoldingPriority:nil];
+    if (item._overrideHoldingPriority != nil ||
+        item._effectiveHoldingPriority != 275.0f)
+        return 12;
+    [item _setOverrideHoldingPriority:@275.0f];
+    if (item._effectiveHoldingPriority != 275.0f)
+        return 13;
+    item.holdingPriority = 325.0f;
+    if (item._effectiveHoldingPriority != 275.0f)
+        return 14;
     item.minimumThickness = 12.0;
     item.maximumThickness = 84.0;
     item.automaticMaximumThickness = -INFINITY;

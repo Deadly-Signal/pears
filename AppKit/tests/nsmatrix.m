@@ -11,6 +11,16 @@ int main(void) {
     if (!matrix || matrix.numberOfRows != 2 || matrix.numberOfColumns != 3) return 1;
     if (![matrix cellAtRow:1 column:2] || [matrix cellAtRow:2 column:0]) return 2;
     if (matrix.selectedCell || matrix.selectedRow != -1 || matrix.selectedColumn != -1) return 3;
+    [matrix selectCellAtRow:1 column:2];
+    if (matrix.selectedCell != [matrix cellAtRow:1 column:2] || matrix.selectedRow != 1 || matrix.selectedColumn != 2) return 8;
+    if ([matrix.selectedCells count] != 1 || [matrix.selectedCells objectAtIndex:0] != matrix.selectedCell) return 9;
+    [matrix selectCellAtRow:2 column:0];
+    if (matrix.selectedRow != 1 || matrix.selectedColumn != 2) return 10;
+    [matrix deselectSelectedCell];
+    if (!matrix.selectedCell) return 11;
+    matrix.allowsEmptySelection = YES;
+    [matrix deselectSelectedCell];
+    if (matrix.selectedCell || matrix.selectedRow != -1 || matrix.selectedColumn != -1) return 12;
     matrix.selectionByRect = YES;
     if (!matrix.isSelectionByRect) return 4;
     [matrix renewRows:1 columns:2];

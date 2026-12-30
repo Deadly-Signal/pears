@@ -2120,3 +2120,44 @@ material rendering (CoreUI/vibrancy), font-exact menu title measurement, live
 desktop/first-window acceptance, dynamic appearance-aware NSColor system
 colors, and the broader NSMatrix/NSDrawer/NSMenuView behavior surfaces beyond
 their initial slices.
+
+### Twelve-slice controllers batch (2026-12-31)
+
+The latest exact artifact is
+`AppKit/build/abi-pass-controllers-batch/AppKit.framework/Versions/C/AppKit`,
+SHA-256
+`75bf257ff8c40bf03512d59d97e788b435105cb43db7a438afba78965b0c92e1`.
+The PureDarwin 26.5 cross-build completed for the framework and all fixtures
+with the cached UIFoundation version warnings only, all 13 host-window checks
+passed, and `AppKit/build-smoke.sh` passed.
+
+Against this exact target, the raw comparison remains 378/378 encodings and
+31/31 memory layouts (26 exact ivar types) in
+`temp/abi-pass-controllers-raw/comparison.json`. Desktop import classification
+in `temp/abi-pass-controllers-desktop.tsv` reports Finder 72 direct and 7
+reexported names with 0 absent, and Dock 0 overlaps. Static evidence only; no
+VM was booted and fixtures were not guest-run.
+
+This pass addressed tracked TODOs across twelve classes: NSMatrix selection
+state with bounds-checked coordinates; NSForm matrix-backed entry
+management with cellAtIndex; NSDrawer reentrant open/close transitions;
+NSViewCornerConfiguration container-concentric corner radii; NSFontPanel
+shared-font-manager synchronization; NSColorPanel
+NSColorPanelColorDidChangeNotification posting; NSSplitViewItem
+override-aware holding priorities; NSSplitViewController double-click
+collapse delegates; NSBackgroundExtensionView intrinsic placement
+resolution; NSGlassEffectContainerView frame pinning with blending-style
+propagation; and NSGraphics NSStandardizeRect with hardened NSDivideRect.
+
+Two integration fixes were required: NSFontManager.o (pre-existing source,
+never wired into the build script) was compiled and linked, resolving the
+NSFontPanel class reference; and NSFontManager.m compile errors (missing
+objc/message.h import, un-declared selector sends on id receivers, one
+unbridged CF cast, and bare interface names rejected as expressions by the
+staged clang, which requires NSFont.class) were fixed at integration.
+
+Remaining gaps include rendered-pixel parity for the new drawing paths, glass
+material rendering (CoreUI/vibrancy), font-exact menu title measurement, live
+desktop/first-window acceptance, dynamic appearance-aware NSColor system
+colors, and the broader NSMatrix/NSDrawer/NSMenuView behavior surfaces beyond
+their initial slices.

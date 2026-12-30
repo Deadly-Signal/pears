@@ -1,6 +1,42 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSGlassEffectContainerView.h>
+#import <AppKit/NSGlassEffectView.h>
 #import <Foundation/NSGeometry.h>
+#import <Foundation/NSNumber.h>
+#import <objc/runtime.h>
+
+static char PearsGlassContainerBlendingStyleKey;
+
+static void PearsGlassApplyBlendingStyle(NSView *view,
+                                         unsigned long long style)
+{
+    if ([view isKindOfClass:[NSGlassEffectView class]]) {
+        NSGlassEffectView *glassView = (NSGlassEffectView *)view;
+        [glassView _setVibrantBlendingStyleForSubtree:style];
+    }
+    for (NSView *subview in view.subviews)
+        PearsGlassApplyBlendingStyle(subview, style);
+}
+
+static void PearsGlassRefreshMembers(NSView *view)
+{
+    if ([view isKindOfClass:[NSGlassEffectView class]])
+        [view setNeedsLayout:YES];
+    for (NSView *subview in view.subviews)
+        PearsGlassRefreshMembers(subview);
+}
+
+static void PearsGlassUpdateContentFrame(NSGlassEffectContainerView *container)
+{
+    NSView *contentView = container.contentView;
+    if (contentView == nil)
+        return;
+    NSRect bounds = container.bounds;
+    NSRect contentFrame = NSMakeRect(0, 0, bounds.size.width,
+                                     bounds.size.height);
+    if (!NSEqualRects(contentView.frame, contentFrame))
+        contentView.frame = contentFrame;
+}
 
 @implementation NSGlassEffectContainerView
 
@@ -16,13 +52,15 @@
 - (double)spacing { return _smoothness; }
 - (void)setSpacing:(double)spacing
 {
-    if (_smoothness == spacing)
-        return;
     // Negative spacing is clamped to zero; spacing drives how smoothly the
     // glass materials of member views blend across shared regions.
-    _smoothness = spacing > 0.0 ? spacing : 0.0;
-    // TODO: Rebuild the container's shared effects view with the new
-    // smoothness and update member constraints.
+    double resolvedSpacing = spacing > 0.0 ? spacing : 0.0;
+    if (_smoothness == resolvedSpacing)
+        return;
+    _smoothness = resolvedSpacing;
+    // TODO: Rebuild the shared CoreUI/window-server effects surface. Local
+    // member invalidation is safe here, but cannot create the native surface.
+    PearsGlassRefreshMembers(self);
     [self setNeedsDisplay:YES];
 }
 
@@ -34,36 +72,44 @@
     [_contentView removeFromSuperview];
     _contentView = view;
     if (view != nil) {
-        view.frame = NSMakeRect(0, 0, self.bounds.size.width,
-                                self.bounds.size.height);
         if (view.superview != self)
             [self addSubview:view];
-        // TODO: Install the Tahoe content-view constraints instead of frame
-        // pinning once the layout constraint surface exists.
+        PearsGlassUpdateContentFrame(self);
     }
+    // TODO: Install Tahoe's retained NSLayoutConstraint objects when the
+    // constraint activation surface is implemented; frame pinning is kept
+    // synchronized in the meantime.
+    PearsGlassRefreshMembers(self);
+    [self setNeedsLayout:YES];
 }
 
 - (unsigned long long)_vibrantBlendingStyleForSubtree
 {
-    // Tahoe reads the blending style from the vibrancy system; the local
-    // surface reports the container's resolved subtree style.
-    return 0;
+    NSNumber *style = objc_getAssociatedObject(
+        self, &PearsGlassContainerBlendingStyleKey);
+    return style != nil ? style.unsignedLongLongValue : 0;
 }
 - (void)_setVibrantBlendingStyleForSubtree:(unsigned long long)subtree
 {
-    // TODO: Propagate the subtree blending style to member effect views.
-    (void)subtree;
+    if ([self _vibrantBlendingStyleForSubtree] == subtree)
+        return;
+    objc_setAssociatedObject(self, &PearsGlassContainerBlendingStyleKey,
+                             @(subtree), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    for (NSView *subview in self.subviews)
+        PearsGlassApplyBlendingStyle(subview, subtree);
+    [self setNeedsDisplay:YES];
 }
 
 - (void)layout
 {
     [super layout];
-    if (_contentView != nil) {
-        NSRect bounds = self.bounds;
-        _contentView.frame = NSMakeRect(0, 0, bounds.size.width,
-                                        bounds.size.height);
-    }
-    // TODO: Refresh the shared effects view and member view constraints.
+    PearsGlassUpdateContentFrame(self);
+    unsigned long long style = [self _vibrantBlendingStyleForSubtree];
+    for (NSView *subview in self.subviews)
+        PearsGlassApplyBlendingStyle(subview, style);
+    PearsGlassRefreshMembers(self);
+    // TODO: Rebuild Tahoe's shared effects view and member constraints when
+    // CoreUI material and Auto Layout activation are available.
 }
 
 - (void)_windowChangedKeyState

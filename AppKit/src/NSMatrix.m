@@ -2,8 +2,12 @@
 #import <AppKit/NSMatrix.h>
 #import <AppKit/NSCell.h>
 #import <Foundation/NSArray.h>
+#import <objc/runtime.h>
+#import <Foundation/NSNumber.h>
 
 @implementation NSMatrix
+
+static const void *NSMatrixAllowsEmptySelectionKey = &NSMatrixAllowsEmptySelectionKey;
 
 - (instancetype)initWithFrame:(NSRect)frame mode:(NSUInteger)mode cellClass:(Class)cellClass numberOfRows:(NSInteger)rows numberOfColumns:(NSInteger)columns {
     (void)mode;
@@ -36,6 +40,37 @@
 - (NSCell *)selectedCell { return _selectedCell; }
 - (NSInteger)selectedRow { return _selectedRow; }
 - (NSInteger)selectedColumn { return _selectedCol; }
+
+- (BOOL)allowsEmptySelection {
+    return [objc_getAssociatedObject(self, NSMatrixAllowsEmptySelectionKey) boolValue];
+}
+
+- (void)setAllowsEmptySelection:(BOOL)allowsEmptySelection {
+    objc_setAssociatedObject(self, NSMatrixAllowsEmptySelectionKey, @(allowsEmptySelection), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (NSArray *)selectedCells {
+    return _selectedCell ? @[_selectedCell] : @[];
+}
+
+- (void)selectCellAtRow:(NSInteger)row column:(NSInteger)column {
+    NSCell *cell = [self cellAtRow:row column:column];
+    if (!cell) return;
+    _selectedCell = cell;
+    _selectedRow = row;
+    _selectedCol = column;
+}
+
+- (void)deselectSelectedCell {
+    if (![self allowsEmptySelection]) return;
+    [self deselectAllCells];
+}
+
+- (void)deselectAllCells {
+    _selectedCell = nil;
+    _selectedRow = -1;
+    _selectedCol = -1;
+}
 
 - (BOOL)isSelectionByRect { return _mFlags.selectionByRect != 0; }
 - (void)setSelectionByRect:(BOOL)value { _mFlags.selectionByRect = value ? 1U : 0U; }

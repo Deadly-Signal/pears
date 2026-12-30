@@ -8,11 +8,14 @@ int main(void)
     NSCell *first = [form addEntry:@"Name"];
     NSCell *last = [form addEntry:@"Value"];
     if (first == nil || last == nil || [form entryAtIndex:0] != first ||
-        [form cellOfColumn:0] != first || [form entryAtIndex:2] != nil) return 1;
+        [form cellAtIndex:0] != first || [form cellOfColumn:0] != first ||
+        [form entryAtIndex:2] != nil || form.numberOfRows != 2 ||
+        form.numberOfColumns != 1) return 1;
 
     NSCell *middle = [form insertEntry:@"Middle" atIndex:1];
     if (middle == nil || [form entryAtIndex:1] != middle ||
-        [form entryAtIndex:2] != last) return 1;
+        [form cellAtIndex:1] != middle || [form entryAtIndex:2] != last ||
+        form.numberOfRows != 3) return 1;
 
     [form setTitle:@"Updated" ofEntry:1];
     [form setTitle:@"Ignored" ofEntry:8];
@@ -22,6 +25,7 @@ int main(void)
 
     [form removeEntryAtIndex:1];
     [form removeEntryAtIndex:99];
-    return [form entryAtIndex:1] == last && [form indexOfSelectedItem] == -1
+    return [form entryAtIndex:1] == last && form.numberOfRows == 2 &&
+        [form indexOfSelectedItem] == -1
         ? 0 : 1;
 }

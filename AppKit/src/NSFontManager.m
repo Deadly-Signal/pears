@@ -18,6 +18,7 @@
 #import <CoreText/CTFontManager.h>
 #import <CoreFoundation/CFArray.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 
 static NSFontManager *NSFontManagerSharedInstance;
 static Class NSFontManagerFactoryClass;
@@ -137,7 +138,7 @@ static NSArray *NSFontManagerCopyFontNames(void)
     if (name == nil || ![NSFont instancesRespondToSelector:@selector(fontWithName:size:)]) {
         return nil;
     }
-    return ((id (*)(id, SEL, id, double))objc_msgSend)(NSFont, @selector(fontWithName:size:), name, size);
+    return ((id (*)(id, SEL, id, double))objc_msgSend)(NSFont.class, @selector(fontWithName:size:), name, size);
 }
 
 - (NSFont *)convertFont:(NSFont *)font toHaveTrait:(unsigned long long)trait
@@ -153,18 +154,20 @@ static NSArray *NSFontManagerCopyFontNames(void)
         ![descriptor respondsToSelector:@selector(fontDescriptorWithSymbolicTraits:)]) {
         return font;
     }
-    unsigned long long currentTraits = (unsigned long long)[descriptor symbolicTraits];
+    unsigned long long currentTraits = ((unsigned long long (*)(id, SEL))objc_msgSend)(
+        descriptor, @selector(symbolicTraits));
     if ((currentTraits & trait) == trait) {
         return font;
     }
-    id converted = [descriptor fontDescriptorWithSymbolicTraits:currentTraits | trait];
+    id converted = ((id (*)(id, SEL, unsigned long long))objc_msgSend)(
+        descriptor, @selector(fontDescriptorWithSymbolicTraits:), currentTraits | trait);
     if (converted == nil) {
         return font;
     }
     if (![NSFont instancesRespondToSelector:@selector(fontWithDescriptor:size:)]) {
         return font;
     }
-    return ((id (*)(id, SEL, id, double))objc_msgSend)(NSFont, @selector(fontWithDescriptor:size:), converted, [font pointSize]) ?: font;
+    return ((id (*)(id, SEL, id, double))objc_msgSend)(NSFont.class, @selector(fontWithDescriptor:size:), converted, [font pointSize]) ?: font;
 }
 
 - (NSArray *)availableFonts
@@ -237,7 +240,7 @@ static NSArray *NSFontManagerCopyFontNames(void)
     if (![descriptor respondsToSelector:@selector(fontAttributes)]) {
         return 0;
     }
-    NSDictionary *attributes = [descriptor fontAttributes];
+    NSDictionary *attributes = ((id (*)(id, SEL))objc_msgSend)(descriptor, @selector(fontAttributes));
     id traits = [attributes objectForKey:(__bridge NSString *)kCTFontTraitsAttribute];
     if (![traits respondsToSelector:@selector(objectForKey:)]) {
         return 0;
@@ -258,7 +261,7 @@ static NSArray *NSFontManagerCopyFontNames(void)
     if (![descriptor respondsToSelector:@selector(fontAttributes)]) {
         return 0;
     }
-    NSDictionary *attributes = [descriptor fontAttributes];
+    NSDictionary *attributes = ((id (*)(id, SEL))objc_msgSend)(descriptor, @selector(fontAttributes));
     id symbolic = [attributes objectForKey:(__bridge NSString *)kCTFontSymbolicTrait];
     unsigned long long traits = [symbolic respondsToSelector:@selector(unsignedLongLongValue)]
         ? [symbolic unsignedLongLongValue] : 0;
@@ -292,7 +295,7 @@ static NSArray *NSFontManagerCopyFontNames(void)
         CTFontSymbolicTraits candidateTraits = CTFontGetSymbolicTraits(ctFont);
         CFRelease(ctFont);
         BOOL familyMatches = candidateFamily != NULL &&
-            [(NSString *)candidateFamily caseInsensitiveCompare:family] == NSOrderedSame;
+            [(__bridge NSString *)candidateFamily caseInsensitiveCompare:family] == NSOrderedSame;
         if (candidateFamily != NULL) {
             CFRelease(candidateFamily);
         }
@@ -300,7 +303,7 @@ static NSArray *NSFontManagerCopyFontNames(void)
             continue;
         }
         long long candidateWeight = [self weightOfFont:
-            ((id (*)(id, SEL, id, double))objc_msgSend)(NSFont, @selector(fontWithName:size:), candidate, size)];
+            ((id (*)(id, SEL, id, double))objc_msgSend)(NSFont.class, @selector(fontWithName:size:), candidate, size)];
         long long distance = candidateWeight - weight;
         if (distance < 0) {
             distance = -distance;
@@ -311,7 +314,7 @@ static NSArray *NSFontManagerCopyFontNames(void)
         }
     }
     return bestName == nil ? nil :
-        ((id (*)(id, SEL, id, double))objc_msgSend)(NSFont, @selector(fontWithName:size:), bestName, size);
+        ((id (*)(id, SEL, id, double))objc_msgSend)(NSFont.class, @selector(fontWithName:size:), bestName, size);
 }
 
 - (BOOL)sendAction

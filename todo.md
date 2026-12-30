@@ -1423,3 +1423,11 @@
 - [x] Add NSGlassEffectView path ownership and NSImage rep-size hints
 - [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the todo batch
 - [x] Update AppKit source LOC to 44,746
+- [x] Add NSMatrix selection and NSForm matrix-backed entries
+- [x] Add NSDrawer transitions and NSViewCornerConfiguration geometry
+- [x] Add NSFontPanel sync and NSColorPanel change notification
+- [x] Add NSSplitViewItem priorities and NSSplitViewController collapse delegates
+- [x] Add NSBackgroundExtensionView placement and NSGlassEffectContainerView blending
+- [x] Add NSGraphics rect helpers and wire NSFontManager.o into the build
+- [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the controllers batch
+- [x] Update AppKit source LOC to 45,073

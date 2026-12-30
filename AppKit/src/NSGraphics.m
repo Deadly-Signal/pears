@@ -23,6 +23,14 @@ static CGFloat NSRectMaxY(NSRect rect)
     return rect.size.height < 0 ? rect.origin.y : rect.origin.y + rect.size.height;
 }
 
+NSRect NSStandardizeRect(NSRect rect)
+{
+    CGFloat minX = NSRectMinX(rect);
+    CGFloat minY = NSRectMinY(rect);
+    return NSMakeRect(minX, minY, NSRectMaxX(rect) - minX,
+                      NSRectMaxY(rect) - minY);
+}
+
 NSRect NSIntersectionRect(NSRect aRect, NSRect bRect)
 {
     NSRect result = NSZeroRect;
@@ -68,25 +76,39 @@ void NSDivideRect(NSRect inRect, NSRect *slice, NSRect *remainder,
     NSRect dividedSlice = NSZeroRect;
     NSRect dividedRemainder = inRect;
 
+    // Negative dimensions cannot be divided consistently. Keep the input
+    // intact and return an empty slice rather than creating inverted geometry.
+    if (amount < 0 || inRect.size.width < 0 || inRect.size.height < 0) {
+        if (slice != NULL)
+            *slice = dividedSlice;
+        if (remainder != NULL)
+            *remainder = dividedRemainder;
+        return;
+    }
+
     switch (edge) {
     case NSMinXEdge:
+        amount = amount > inRect.size.width ? inRect.size.width : amount;
         dividedSlice = NSMakeRect(inRect.origin.x, inRect.origin.y,
                                   amount, inRect.size.height);
         dividedRemainder.origin.x += amount;
         dividedRemainder.size.width -= amount;
         break;
     case NSMaxXEdge:
+        amount = amount > inRect.size.width ? inRect.size.width : amount;
         dividedSlice = NSMakeRect(inRect.origin.x + inRect.size.width - amount,
                                   inRect.origin.y, amount, inRect.size.height);
         dividedRemainder.size.width -= amount;
         break;
     case NSMinYEdge:
+        amount = amount > inRect.size.height ? inRect.size.height : amount;
         dividedSlice = NSMakeRect(inRect.origin.x, inRect.origin.y,
                                   inRect.size.width, amount);
         dividedRemainder.origin.y += amount;
         dividedRemainder.size.height -= amount;
         break;
     case NSMaxYEdge:
+        amount = amount > inRect.size.height ? inRect.size.height : amount;
         dividedSlice = NSMakeRect(inRect.origin.x,
                                   inRect.origin.y + inRect.size.height - amount,
                                   inRect.size.width, amount);

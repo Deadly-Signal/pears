@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSFontPanel.h>
+#import <AppKit/NSFontManager.h>
 #import <Foundation/NSObject.h>
 #import <assert.h>
 
@@ -60,10 +61,15 @@ int main(void)
     assert(panel.panelFont == (NSFont *)font);
     assert(!panel.isMultiple);
     assert(target.actionCount == 1);
+    NSFontManager *manager = [NSFontManager sharedFontManager];
+    assert(manager.selectedFont == (NSFont *)font);
+    assert(!manager.isMultiple);
     [panel setPanelFont:(NSFont *)font isMultiple:NO];
     assert(target.actionCount == 1);
     [panel setPanelFont:(NSFont *)font isMultiple:YES];
     assert(target.actionCount == 2);
+    assert(manager.selectedFont == (NSFont *)font);
+    assert(manager.isMultiple);
     NSFontPanelTestFont *equivalentFont = [[NSFontPanelTestFont alloc] init];
     equivalentFont.familyName = font.familyName;
     equivalentFont.fontName = font.fontName;
@@ -84,5 +90,7 @@ int main(void)
     [panel setPanelFont:nil isMultiple:NO];
     assert(panel.panelFont == nil);
     assert(target.actionCount == 4);
+    assert(manager.selectedFont == nil);
+    assert(!manager.isMultiple);
     return 0;
 }

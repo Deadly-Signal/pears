@@ -268,10 +268,12 @@ static void NSTabSetControllerForItem(NSTabViewItem *item,
 
 - (void)tabView:(NSTabView *)tabView didSelectTabViewItem:(NSTabViewItem *)item
 {
-    // Selection state is managed by the controller's setter, not this
-    // notification callback.
-    (void)tabView;
-    (void)item;
+    if (tabView != _tabView || _tabViewControllerFlags._changingSelection)
+        return;
+    NSUInteger index = [self.tabViewItems indexOfObjectIdenticalTo:item];
+    if (index == NSNotFound)
+        return;
+    [self setSelectedTabViewItemIndex:(long long)index];
 }
 
 - (void)tabViewDidChangeNumberOfTabViewItems:(NSTabView *)tabView

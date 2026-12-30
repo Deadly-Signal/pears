@@ -6,6 +6,7 @@
 #import <AppKit/NSEvent.h>
 #import <AppKit/NSView.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSNotification.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 #import <math.h>
@@ -18,6 +19,9 @@ static char NSColorPanelColorKey;
 static char NSColorPanelModeKey;
 static char NSColorPanelColorMaskKey;
 static char NSColorPanelDeferredColorActionKey;
+
+NSString * const NSColorPanelColorDidChangeNotification =
+    @"NSColorPanelColorDidChangeNotification";
 
 static NSColor *NSColorPanelPickerColor(double hue, double saturation,
                                         double brightness, double alpha)
@@ -239,10 +243,9 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
         invoke(target, action, self);
     }
     if (sendNotification) {
-        /*
-         * TODO: Post NSColorPanelColorDidChangeNotification when the local
-         * notification-name and NSNotificationCenter surface is available.
-         */
+        [[NSNotificationCenter defaultCenter]
+            postNotificationName:NSColorPanelColorDidChangeNotification
+                          object:self];
     }
     if (sendFirstResponder) {
         objc_setAssociatedObject(self, &NSColorPanelDeferredColorActionKey, nil,

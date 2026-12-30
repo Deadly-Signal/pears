@@ -14,6 +14,16 @@
 }
 @end
 
+@interface NSBackgroundExtensionPartialSizeView : NSView
+@end
+
+@implementation NSBackgroundExtensionPartialSizeView
+- (NSSize)intrinsicContentSize
+{
+    return NSMakeSize(55, -1);
+}
+@end
+
 int main(void)
 {
     NSBackgroundExtensionView *background =
@@ -38,6 +48,13 @@ int main(void)
     // Blur disable toggles independently.
     background.disableBlurEffects = 1;
     assert(background.disableBlurEffects == 1);
+
+    // Observation tokens are strongly retained and replaceable.
+    NSObject *token = [[NSObject alloc] init];
+    background.observationToken = token;
+    assert(background.observationToken == token);
+    background.observationToken = nil;
+    assert(background.observationToken == nil);
 
     // Content view lifecycle and frame pinning.
     NSView *content = [[NSView alloc] initWithFrame:NSZeroRect];
@@ -68,7 +85,24 @@ int main(void)
     assert(measured.frame.origin.x == 90 && measured.frame.origin.y == 35);
     assert(measured.frame.size.width == 40 && measured.frame.size.height == 20);
 
+    // An unspecified intrinsic axis keeps the available bounds on that axis.
+    NSBackgroundExtensionPartialSizeView *partial =
+        [[NSBackgroundExtensionPartialSizeView alloc] initWithFrame:NSZeroRect];
+    background.contentView = partial;
+    [background layout];
+    assert(partial.frame.origin.x == 82.5 && partial.frame.origin.y == 0);
+    assert(partial.frame.size.width == 55 && partial.frame.size.height == 90);
+
+    // Intrinsic dimensions larger than the available bounds are capped.
+    NSBackgroundExtensionTestView *larger =
+        [[NSBackgroundExtensionTestView alloc] initWithFrame:NSZeroRect];
+    background.frame = NSMakeRect(0, 0, 20, 10);
+    background.contentView = larger;
+    [background layout];
+    assert(larger.frame.size.width == 20 && larger.frame.size.height == 10);
+
     // Disabling automatic placement restores full-bounds content geometry.
+    background.frame = NSMakeRect(0, 0, 220, 90);
     background.automaticallyPlacesContentView = 0;
     [background layout];
     assert(measured.frame.origin.x == 0 && measured.frame.origin.y == 0);

@@ -2,6 +2,13 @@
 #import <AppKit/NSBackgroundExtensionView.h>
 #import <Foundation/NSGeometry.h>
 
+static BOOL PearsBackgroundSizeIsUsable(double value)
+{
+    // AppKit's no-intrinsic-size sentinel is a negative value. Treat NaNs and
+    // infinities as unusable too, rather than allowing them into view geometry.
+    return value >= 0.0 && value < 1.0e100;
+}
+
 @implementation NSBackgroundExtensionView
 
 - (instancetype)initWithFrame:(NSRect)frame
@@ -25,7 +32,7 @@
     if (_disableBlurEffects == effects)
         return;
     _disableBlurEffects = effects;
-    // TODO: Rebuild the background effects view without the blur pass.
+    [self updateEffectsView];
     [self setNeedsDisplay:YES];
 }
 
@@ -38,8 +45,6 @@
     if (automaticallyPlacesContentView == places)
         return;
     automaticallyPlacesContentView = places;
-    // TODO: Recompute the content placement inset when automatic placement
-    // is enabled.
     [self setNeedsLayout:YES];
 }
 
@@ -58,9 +63,12 @@
 {
     if (observationToken.object == token)
         return;
-    // TODO: Retain the observation token under the target memory model and
-    // rewire the KVO observation it represents.
+    // The ivar is a strong Objective-C object slot. ARC retains the new token
+    // before releasing the previous value, making self-assignment safe.
     observationToken.object = token;
+    // TODO: Connect token semantics to the Tahoe observation source once the
+    // private token protocol and its observed key paths are available.
+    [self updateEffectsView];
 }
 
 - (NSView *)contentView { return contentView; }
@@ -70,11 +78,9 @@
         return;
     [contentView removeFromSuperview];
     contentView = view;
-    if (view != nil) {
-        if (view.superview != self)
-            [self addSubview:view];
-    }
-    // TODO: Rebuild the background effects view for the new content.
+    if (view != nil && view.superview != self)
+        [self addSubview:view];
+    [self setNeedsLayout:YES];
     [self updateEffectsView];
 }
 
@@ -83,6 +89,10 @@
     // TODO: Create the private effects view backing the extended background
     // once the WindowServer background-extension surface is available. The
     // Tahoe layout records it at 0x248 (`effectsView`).
+    // Keep any future private view out of the content-view layout path until
+    // the backing surface can be created and owned correctly.
+    [self setNeedsLayout:YES];
+    [self setNeedsDisplay:YES];
 }
 
 - (void)observeValueForKeyPath:(NSString *)keyPath
@@ -106,12 +116,14 @@
         NSSize size = bounds.size;
         if (automaticallyPlacesContentView) {
             NSSize intrinsicSize = [contentView intrinsicContentSize];
-            if (intrinsicSize.width > 0.0 && intrinsicSize.height > 0.0) {
+            // Resolve each axis independently: NSView permits an intrinsic
+            // size to be unspecified on one axis while providing the other.
+            if (PearsBackgroundSizeIsUsable(intrinsicSize.width))
                 size.width = intrinsicSize.width < bounds.size.width
                                  ? intrinsicSize.width : bounds.size.width;
+            if (PearsBackgroundSizeIsUsable(intrinsicSize.height))
                 size.height = intrinsicSize.height < bounds.size.height
                                   ? intrinsicSize.height : bounds.size.height;
-            }
         }
         contentView.frame = NSMakeRect(
             bounds.origin.x + (bounds.size.width - size.width) / 2.0,
@@ -119,7 +131,7 @@
             size.width, size.height);
     }
     // TODO: Apply the background extension beyond the frame edges when the
-    // clipping surface supports it.
+    // WindowServer clipping surface supports it.
 }
 
 @end

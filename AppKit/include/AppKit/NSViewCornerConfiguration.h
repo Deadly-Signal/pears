@@ -17,6 +17,19 @@
                           corner:(unsigned long long)corner;
 @end
 
+// Resolved corner radii are ordered top-left, top-right, bottom-left,
+// bottom-right. This value object is used by the geometry resolver.
+@interface NSViewCornerRadii : NSObject
+@property (nonatomic, readonly) double topLeft;
+@property (nonatomic, readonly) double topRight;
+@property (nonatomic, readonly) double bottomLeft;
+@property (nonatomic, readonly) double bottomRight;
+- (instancetype)initWithTopLeft:(double)topLeft
+                       topRight:(double)topRight
+                     bottomLeft:(double)bottomLeft
+                    bottomRight:(double)bottomRight;
+@end
+
 // NSViewCornerConfiguration is a macOS 26 AppKit class describing per-corner
 // radii for a view. This clean-room reimplementation preserves the Tahoe
 // ivar order and offsets (0x8 through 0x48).
@@ -47,4 +60,8 @@
 @property (nonatomic, readonly) long long _cornerUniformity;
 @property (nonatomic, readonly) BOOL _isDependentOnOwnGeometry;
 @property (nonatomic, readonly) BOOL _isDependentOnContainerCornerRadii;
+- (NSViewCornerRadii *)_resolvedCornerRadiiForSubviewRect:(NSRect)rect
+                                              containerRect:(NSRect)containerRect
+                                      containerCornerRadii:(NSViewCornerRadii *)radii
+                                                 isFlipped:(BOOL)isFlipped;
 @end

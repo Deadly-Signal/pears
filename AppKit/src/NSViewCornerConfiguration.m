@@ -2,6 +2,24 @@
 #import <AppKit/NSViewCornerConfiguration.h>
 #import <AppKit/NSView.h>
 #import <Foundation/NSGeometry.h>
+#import <math.h>
+
+@implementation NSViewCornerRadii
+- (instancetype)initWithTopLeft:(double)topLeft
+                       topRight:(double)topRight
+                     bottomLeft:(double)bottomLeft
+                    bottomRight:(double)bottomRight
+{
+    self = [super init];
+    if (self) {
+        _topLeft = isfinite(topLeft) ? fmax(0.0, topLeft) : 0.0;
+        _topRight = isfinite(topRight) ? fmax(0.0, topRight) : 0.0;
+        _bottomLeft = isfinite(bottomLeft) ? fmax(0.0, bottomLeft) : 0.0;
+        _bottomRight = isfinite(bottomRight) ? fmax(0.0, bottomRight) : 0.0;
+    }
+    return self;
+}
+@end
 
 @implementation _NSCornerRadius {
     // Fixed radii store their value; container-concentric radii store the
@@ -113,6 +131,89 @@
         || [_topRightRadius _isDependentOnContainerCornerRadii]
         || [_bottomLeftRadius _isDependentOnContainerCornerRadii]
         || [_bottomRightRadius _isDependentOnContainerCornerRadii];
+}
+- (NSViewCornerRadii *)_resolvedCornerRadiiForSubviewRect:(NSRect)rect
+                                              containerRect:(NSRect)containerRect
+                                      containerCornerRadii:(NSViewCornerRadii *)radii
+                                                 isFlipped:(BOOL)isFlipped
+{
+    (void)isFlipped;
+    double containerTL = radii.topLeft;
+    double containerTR = radii.topRight;
+    double containerBL = radii.bottomLeft;
+    double containerBR = radii.bottomRight;
+    double leftInset = fmax(0.0, NSMinX(rect) - NSMinX(containerRect));
+    double rightInset = fmax(0.0, NSMaxX(containerRect) - NSMaxX(rect));
+    double topInset = fmax(0.0, NSMaxY(containerRect) - NSMaxY(rect));
+    double bottomInset = fmax(0.0, NSMinY(rect) - NSMinY(containerRect));
+    double values[4] = {
+        [_topLeftRadius _resolvedRadiusForView:nil corner:1],
+        [_topRightRadius _resolvedRadiusForView:nil corner:2],
+        [_bottomLeftRadius _resolvedRadiusForView:nil corner:4],
+        [_bottomRightRadius _resolvedRadiusForView:nil corner:8]
+    };
+    double containerValues[4] = {
+        containerTL - fmax(leftInset, topInset),
+        containerTR - fmax(rightInset, topInset),
+        containerBL - fmax(leftInset, bottomInset),
+        containerBR - fmax(rightInset, bottomInset)
+    };
+    _NSCornerRadius *sources[4] = {
+        _topLeftRadius, _topRightRadius, _bottomLeftRadius, _bottomRightRadius
+    };
+    for (NSUInteger index = 0; index < 4; index++) {
+        if ([sources[index] _isDependentOnContainerCornerRadii])
+            values[index] = fmax(0.0, containerValues[index]);
+    }
+    // Tahoe uniformity values encode which edge pairs share a radius; each
+    // constrained pair uses the larger radius so neither corner cuts inward.
+    switch (_cornerUniformity) {
+    case 1:
+        values[0] = values[1] = values[2] = values[3] =
+            fmax(fmax(values[0], values[1]), fmax(values[2], values[3]));
+        break;
+    case 2:
+        values[0] = values[2] = fmax(values[0], values[2]);
+        values[1] = values[3] = fmax(values[1], values[3]);
+        break;
+    case 3:
+        values[0] = values[1] = fmax(values[0], values[1]);
+        values[2] = values[3] = fmax(values[2], values[3]);
+        break;
+    case 4:
+        values[0] = values[2] = fmax(values[0], values[2]);
+        break;
+    case 5:
+        values[0] = values[1] = fmax(values[0], values[1]);
+        break;
+    case 6:
+        values[1] = values[3] = fmax(values[1], values[3]);
+        break;
+    case 7:
+        values[2] = values[3] = fmax(values[2], values[3]);
+        break;
+    default:
+        break;
+    }
+    double width = fmax(0.0, rect.size.width);
+    double height = fmax(0.0, rect.size.height);
+    double scale = 1.0;
+    double sum = values[0] + values[1];
+    if (sum > width && sum > 0.0)
+        scale = fmin(scale, width / sum);
+    sum = values[2] + values[3];
+    if (sum > width && sum > 0.0)
+        scale = fmin(scale, width / sum);
+    sum = values[0] + values[2];
+    if (sum > height && sum > 0.0)
+        scale = fmin(scale, height / sum);
+    sum = values[1] + values[3];
+    if (sum > height && sum > 0.0)
+        scale = fmin(scale, height / sum);
+    return [[NSViewCornerRadii alloc] initWithTopLeft:values[0] * scale
+                                             topRight:values[1] * scale
+                                           bottomLeft:values[2] * scale
+                                          bottomRight:values[3] * scale];
 }
 - (_NSCornerRadius *)topLeftRadius { return _topLeftRadius; }
 - (void)setTopLeftRadius:(_NSCornerRadius *)radius

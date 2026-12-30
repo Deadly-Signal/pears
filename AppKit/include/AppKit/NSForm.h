@@ -13,6 +13,7 @@
 - (NSInteger)indexOfSelectedItem;
 - (id)insertEntry:(NSString *)title atIndex:(NSInteger)index;
 - (void)removeEntryAtIndex:(NSInteger)index;
+- (NSCell *)cellAtIndex:(NSInteger)index;
 - (NSCell *)cellOfColumn:(NSInteger)column;
 - (NSCell *)entryAtIndex:(NSInteger)index;
 - (void)setTitle:(NSString *)title ofEntry:(NSInteger)index;

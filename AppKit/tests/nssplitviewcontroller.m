@@ -86,6 +86,10 @@ int main(void)
     remaining.sidebar = YES;
     if (![controller splitView:splitView canCollapseSubview:
             splitView.arrangedSubviews[0]] ||
+        ![controller splitView:splitView
+            shouldCollapseSubview:splitView.arrangedSubviews[0]
+            forDoubleClickOnDividerAt:0] ||
+        ![controller splitView:splitView doubleClickedOnDividerAtIndex:0] ||
         [controller splitView:splitView holdingPriorityForViewAtIndex:0] !=
             315.0f ||
         [controller splitView:splitView
@@ -96,7 +100,11 @@ int main(void)
 
     remaining.canCollapse = NO;
     if ([controller splitView:splitView canCollapseSubview:
-            splitView.arrangedSubviews[0]])
+            splitView.arrangedSubviews[0]] ||
+        [controller splitView:splitView
+            shouldCollapseSubview:splitView.arrangedSubviews[0]
+            forDoubleClickOnDividerAt:0] ||
+        [controller splitView:splitView doubleClickedOnDividerAtIndex:0])
         return 6;
     [controller removeSplitViewItem:remaining];
     if (controller.childViewControllers.count != 0 ||
@@ -130,7 +138,12 @@ int main(void)
         newSplitView.arrangedSubviews[0] != replacementChild.view)
         return 14;
     replacementController.splitViewItems = @[];
+    if (replacementController.childViewControllers.count != 0 ||
+        replacementChild.parentViewController != nil ||
+        newSplitView.arrangedSubviews.count != 0)
+        return 15;
+
     return replacementController.childViewControllers.count == 0 &&
-        replacementChild.parentViewController == nil &&
-        newSplitView.arrangedSubviews.count == 0 ? 0 : 15;
+        newSplitView.arrangedSubviews.count == 0 &&
+        replacementChild.parentViewController == nil ? 0 : 17;
 }

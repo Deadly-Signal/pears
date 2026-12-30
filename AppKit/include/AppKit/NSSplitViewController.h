@@ -44,6 +44,11 @@
 - (signed char)splitView:(NSSplitView *)splitView
     canCollapseSubview:(NSView *)subview;
 - (signed char)splitView:(NSSplitView *)splitView
+    shouldCollapseSubview:(NSView *)subview
+    forDoubleClickOnDividerAt:(long long)index;
+- (signed char)splitView:(NSSplitView *)splitView
+    doubleClickedOnDividerAtIndex:(long long)index;
+- (signed char)splitView:(NSSplitView *)splitView
     shouldHideDividerAtIndex:(long long)index;
 - (float)splitView:(NSSplitView *)splitView
     holdingPriorityForViewAtIndex:(long long)index;

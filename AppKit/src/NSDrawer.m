@@ -157,21 +157,28 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
 }
 
 - (void)openOnEdge:(NSDrawerEdge)edge {
+    if (_drawerState == NSDrawerOpenState || _drawerState == NSDrawerOpeningState) {
+        return;
+    }
     id<NSDrawerDelegate> delegate = self.delegate;
     if (delegate != nil && [delegate respondsToSelector:@selector(drawerShouldOpen:)] &&
         ![delegate drawerShouldOpen:self]) {
         return;
     }
-    if (_drawerState == NSDrawerOpenState || _drawerState == NSDrawerOpeningState) {
-        return;
-    }
     _drawerNextEdge = edge;
     _drawerEdge = edge;
+    _drawerNextState = NSDrawerOpeningState;
     _drawerState = NSDrawerOpeningState;
     if (delegate != nil && [delegate respondsToSelector:@selector(drawerWillOpen:)]) {
         [delegate drawerWillOpen:self];
     }
+    // Delegate callbacks may synchronously request the opposite transition.
+    // Do not complete an opening transition that was superseded from a callback.
+    if (_drawerState != NSDrawerOpeningState) {
+        return;
+    }
     _drawerState = NSDrawerOpenState;
+    _drawerNextState = NSDrawerOpenState;
     _drawerPercent = 1.0F;
     if (delegate != nil && [delegate respondsToSelector:@selector(drawerDidOpen:)]) {
         [delegate drawerDidOpen:self];
@@ -179,6 +186,9 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
 }
 
 - (void)close {
+    if (_drawerState == NSDrawerClosedState || _drawerState == NSDrawerClosingState) {
+        return;
+    }
     id<NSDrawerDelegate> delegate = self.delegate;
     if (delegate != nil && [delegate respondsToSelector:@selector(drawerShouldClose:)] &&
         ![delegate drawerShouldClose:self]) {
@@ -187,11 +197,17 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
     if (_drawerState == NSDrawerClosedState || _drawerState == NSDrawerClosingState) {
         return;
     }
+    _drawerNextState = NSDrawerClosingState;
     _drawerState = NSDrawerClosingState;
     if (delegate != nil && [delegate respondsToSelector:@selector(drawerWillClose:)]) {
         [delegate drawerWillClose:self];
     }
+    // A will-close callback can reopen the drawer. That newer transition wins.
+    if (_drawerState != NSDrawerClosingState) {
+        return;
+    }
     _drawerState = NSDrawerClosedState;
+    _drawerNextState = NSDrawerClosedState;
     _drawerPercent = 0.0F;
     if (delegate != nil && [delegate respondsToSelector:@selector(drawerDidClose:)]) {
         [delegate drawerDidClose:self];

@@ -3,10 +3,18 @@
 #import <AppKit/NSColorPanel.h>
 #import <AppKit/NSColorList.h>
 #import <AppKit/NSView.h>
+#import <Foundation/NSNotification.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 
 static int actionCount;
+static int notificationCount;
+
+static void PanelColorDidChange(NSNotification *notification)
+{
+    if (notification.object == [NSColorPanel sharedColorPanel])
+        notificationCount++;
+}
 
 static void PanelAction(id target, SEL action, id sender)
 {
@@ -33,12 +41,20 @@ int main(void)
     NSObject *actionTarget = [[NSObject alloc] init];
     panel.target = actionTarget;
     panel.action = (SEL)PanelAction;
+    NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+    id observer = [center addObserverForName:NSColorPanelColorDidChangeNotification
+                                      object:panel
+                                       queue:nil
+                                  usingBlock:^(NSNotification *notification) {
+        PanelColorDidChange(notification);
+    }];
+    notificationCount = 0;
     actionCount = 0;
     panel.color = [NSColor colorWithCalibratedRed:0.25 green:0.45 blue:0.65 alpha:1.0];
     if (panel.color == color || panel.color.redComponent < 0.19 ||
         panel.mode != 3 || panel.showsAlpha || panel.continuous ||
         panel.target != actionTarget || panel.action != (SEL)PanelAction ||
-        panel.alpha != 1.0 || actionCount != 0)
+        panel.alpha != 1.0 || actionCount != 0 || notificationCount != 0)
         return 3;
 
     SEL commitColorAction = sel_registerName("_sendActionAndNotification");
@@ -49,6 +65,13 @@ int main(void)
     sendCommit(panel, commitColorAction);
     if (actionCount != 1)
         return 18;
+
+    SEL forceSend = sel_registerName("_forceSendAction:notification:firstResponder:");
+    void (*sendNotification)(id, SEL, BOOL, BOOL, BOOL) =
+        (void (*)(id, SEL, BOOL, BOOL, BOOL))objc_msgSend;
+    sendNotification(panel, forceSend, NO, YES, NO);
+    if (notificationCount != 1 || actionCount != 1)
+        return 22;
 
     panel.continuous = YES;
     NSColor *lastValidColor = panel.color;
@@ -117,5 +140,6 @@ int main(void)
         return 20;
     [panel detachColorList:list];
     [panel detachColorList:nil];
+    [center removeObserver:observer];
     return [lists count] == 0 ? 0 : 21;
 }

@@ -108,6 +108,22 @@ static char PearsPreserveSiblingSizesKey;
     if (isfinite(value))
         _holdingPriority = value;
 }
+- (NSNumber *)_overrideHoldingPriority
+{
+    return _overrideHoldingPriority;
+}
+- (void)_setOverrideHoldingPriority:(NSNumber *)priority
+{
+    if (_overrideHoldingPriority == priority ||
+        [_overrideHoldingPriority isEqual:priority])
+        return;
+    _overrideHoldingPriority = priority;
+}
+- (float)_effectiveHoldingPriority
+{
+    NSNumber *override = self._overrideHoldingPriority;
+    return override != nil ? override.floatValue : self.holdingPriority;
+}
 - (NSAppearance *)appearance { return _appearance; }
 - (void)setAppearance:(NSAppearance *)value { _appearance = value; }
 - (NSAppearance *)effectiveAppearance { return _appearance; }

@@ -25,6 +25,7 @@ FOUNDATION_EXPORT void NSRectFillUsingOperation(NSRect rect,
 
 FOUNDATION_EXPORT NSRect NSIntersectionRect(NSRect aRect, NSRect bRect);
 FOUNDATION_EXPORT NSRect NSUnionRect(NSRect aRect, NSRect bRect);
+FOUNDATION_EXPORT NSRect NSStandardizeRect(NSRect aRect);
 FOUNDATION_EXPORT NSRect NSInsetRect(NSRect aRect, CGFloat dX, CGFloat dY);
 FOUNDATION_EXPORT NSRect NSOffsetRect(NSRect aRect, CGFloat dX, CGFloat dY);
 

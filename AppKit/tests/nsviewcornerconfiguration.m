@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: MIT
+// Focused geometry checks for corner-radius resolution and normalization.
+#import <AppKit/NSViewCornerConfiguration.h>
+
+int main(void)
+{
+    _NSCornerRadius *fixed = [_NSCornerRadius fixedRadius:18.0];
+    NSViewCornerConfiguration *configuration =
+        [NSViewCornerConfiguration configurationWithRadius:fixed];
+    NSViewCornerRadii *container =
+        [[NSViewCornerRadii alloc] initWithTopLeft:30.0 topRight:20.0
+                                        bottomLeft:12.0 bottomRight:10.0];
+    NSViewCornerRadii *resolved =
+        [configuration _resolvedCornerRadiiForSubviewRect:NSMakeRect(10, 10, 80, 40)
+                                             containerRect:NSMakeRect(0, 0, 100, 60)
+                                     containerCornerRadii:container
+                                                isFlipped:NO];
+    if (resolved.topLeft != 18.0 || resolved.topRight != 18.0 ||
+        resolved.bottomLeft != 18.0 || resolved.bottomRight != 18.0)
+        return 1;
+
+    NSViewCornerConfiguration *concentric =
+        [NSViewCornerConfiguration configurationWithRadius:
+            [_NSCornerRadius containerConcentricRadius]];
+    resolved = [concentric _resolvedCornerRadiiForSubviewRect:NSMakeRect(10, 10, 80, 40)
+                                                containerRect:NSMakeRect(0, 0, 100, 60)
+                                        containerCornerRadii:container
+                                                   isFlipped:NO];
+    if (resolved.topLeft != 20.0 || resolved.topRight != 10.0 ||
+        resolved.bottomLeft != 2.0 || resolved.bottomRight != 0.0)
+        return 2;
+
+    NSViewCornerRadii *clamped =
+        [[NSViewCornerRadii alloc] initWithTopLeft:-1.0 topRight:INFINITY
+                                        bottomLeft:4.0 bottomRight:8.0];
+    if (clamped.topLeft != 0.0 || clamped.topRight != 0.0)
+        return 3;
+    return 0;
+}
