@@ -22,6 +22,7 @@ static id PearsGridEmptyCellValue(void)
 @interface NSGridView ()
 - (void)_layoutGrid;
 - (void)_dimensionDidChange;
+- (void)_unmergeCellsInRect:(NSRect)rect;
 @end
 
 @interface NSGridCell ()
@@ -368,6 +369,72 @@ static BOOL PearsGridCellBelongsToMerge(NSGridCell *cell, NSGridCell *head)
     for (NSGridRow *row in _rows) if (i < (long long)row->_cells.count) [row->_cells removeObjectAtIndex:(NSUInteger)i];
     _currentConstraintGeneration++;
     [self _layoutGrid];
+}
+- (void)_unmergeCellsInRect:(NSRect)rect
+{
+    long long firstColumn = (long long)rect.origin.x;
+    long long firstRow = (long long)rect.origin.y;
+    long long lastColumn = (long long)NSMaxX(rect) - 1;
+    long long lastRow = (long long)NSMaxY(rect) - 1;
+    if (firstColumn < 0 || firstRow < 0 || lastColumn >= self.numberOfColumns ||
+        lastRow >= self.numberOfRows)
+        return;
+
+    NSGridCell *cell = [self cellAtColumnIndex:firstColumn rowIndex:firstRow];
+    if (![cell isKindOfClass:[NSGridCell class]] || cell->_headOfMergedCell == nil)
+        return;
+    NSGridCell *head = cell->_headOfMergedCell;
+    NSRect oldBounds = [head _findMergeBounds];
+    for (long long row = (long long)oldBounds.origin.y;
+         row < (long long)NSMaxY(oldBounds); row++) {
+        for (long long column = (long long)oldBounds.origin.x;
+             column < (long long)NSMaxX(oldBounds); column++) {
+            NSGridCell *member = [self cellAtColumnIndex:column rowIndex:row];
+            if ([member isKindOfClass:[NSGridCell class]] &&
+                PearsGridCellBelongsToMerge(member, head))
+                member->_headOfMergedCell = nil;
+        }
+    }
+}
+- (void)mergeCellsInHorizontalRange:(NSRange)horizontalRange
+                      verticalRange:(NSRange)verticalRange
+{
+    NSUInteger columns = (NSUInteger)self.numberOfColumns;
+    NSUInteger rows = (NSUInteger)self.numberOfRows;
+    if (horizontalRange.length == 0 || verticalRange.length == 0 ||
+        horizontalRange.location > columns ||
+        horizontalRange.length > columns - horizontalRange.location ||
+        verticalRange.location > rows ||
+        verticalRange.length > rows - verticalRange.location)
+        return;
+
+    NSGridCell *head = [self cellAtColumnIndex:(long long)horizontalRange.location
+                                       rowIndex:(long long)verticalRange.location];
+    if (![head isKindOfClass:[NSGridCell class]])
+        return;
+    for (NSUInteger row = verticalRange.location;
+         row < verticalRange.location + verticalRange.length; row++) {
+        for (NSUInteger column = horizontalRange.location;
+             column < horizontalRange.location + horizontalRange.length; column++) {
+            [self _unmergeCellsInRect:NSMakeRect((double)column, (double)row, 1, 1)];
+        }
+    }
+
+    head->_headOfMergedCell = head;
+    for (NSUInteger row = verticalRange.location;
+         row < verticalRange.location + verticalRange.length; row++) {
+        for (NSUInteger column = horizontalRange.location;
+             column < horizontalRange.location + horizontalRange.length; column++) {
+            NSGridCell *member = [self cellAtColumnIndex:(long long)column
+                                                  rowIndex:(long long)row];
+            if (![member isKindOfClass:[NSGridCell class]] || member == head)
+                continue;
+            [member.contentView removeFromSuperview];
+            member->_contentView = nil;
+            member->_headOfMergedCell = head;
+        }
+    }
+    [self _dimensionDidChange];
 }
 - (void)deleteRow:(NSGridRow *)row { long long i = [_rows indexOfObjectIdenticalTo:row]; if (i != NSNotFound) [self removeRowAtIndex:i]; }
 - (void)deleteColumn:(NSGridColumn *)column { long long i = [_columns indexOfObjectIdenticalTo:column]; if (i != NSNotFound) [self removeColumnAtIndex:i]; }

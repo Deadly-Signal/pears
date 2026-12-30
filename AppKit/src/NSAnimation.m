@@ -15,6 +15,7 @@
 static char NSAnimationTimerKey;
 static char NSAnimationTargetTriggersKey;
 static char NSAnimationScheduledBlockingKey;
+static char NSAnimationProgressHandlerKey;
 static NSMapTable *NSAnimationDelegates;
 static NSString * const NSAnimationBlockingRunLoopMode =
     @"NSAnimationBlockingRunLoopMode";
@@ -61,6 +62,24 @@ static BOOL NSAnimationUsesBlockingRunLoopMode(NSAnimation *animation)
         &NSAnimationScheduledBlockingKey) boolValue];
 }
 
+typedef void (^NSAnimationProgressHandler)(float progress, BOOL didStop,
+                                            BOOL didFinish);
+
+static NSAnimationProgressHandler NSAnimationProgressHandlerFor(
+    NSAnimation *animation)
+{
+    return objc_getAssociatedObject(animation, &NSAnimationProgressHandlerKey);
+}
+
+static void NSAnimationCallProgressHandler(NSAnimation *animation,
+                                           float progress, BOOL didStop,
+                                           BOOL didFinish)
+{
+    NSAnimationProgressHandler handler = NSAnimationProgressHandlerFor(animation);
+    if (handler != nil)
+        handler(progress, didStop, didFinish);
+}
+
 static NSMutableArray<PearsAnimationTargetTrigger *> *
 NSAnimationTargetTriggers(NSAnimation *animation, BOOL create)
 {
@@ -86,6 +105,9 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
 - (void)_addTargetAnimation:(NSAnimation *)animation
                       start:(BOOL)start
                  atProgress:(float)progress;
+- (void)_setProgressHandler:(NSAnimationProgressHandler)handler;
+- (NSAnimationProgressHandler)_progressHandler;
+- (void)_setSendProgressAllTheTime:(signed char)send;
 @end
 
 @implementation NSAnimation
@@ -375,6 +397,24 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
     id<NSAnimationDelegate> delegate = self.delegate;
     if (stopped && [delegate respondsToSelector:@selector(animationDidStop:)])
         [delegate animationDidStop:self];
+    if (stopped)
+        NSAnimationCallProgressHandler(self, _currentProgress, YES, NO);
+}
+
+- (NSAnimationProgressHandler)_progressHandler
+{
+    return NSAnimationProgressHandlerFor(self);
+}
+
+- (void)_setProgressHandler:(NSAnimationProgressHandler)handler
+{
+    objc_setAssociatedObject(self, &NSAnimationProgressHandlerKey, handler,
+                             OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
+
+- (void)_setSendProgressAllTheTime:(signed char)send
+{
+    _aFlags.sendProgressAllTheTime = send != 0;
 }
 
 - (void)_addTargetAnimation:(NSAnimation *)animation
@@ -464,6 +504,7 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
         for (NSNumber *mark in reachedMarks)
             [delegate animation:self didReachProgressMark:mark.floatValue];
     }
+    NSAnimationCallProgressHandler(self, _currentProgress, NO, finished);
     for (PearsAnimationTargetTrigger *trigger in reachedTriggers) {
         NSAnimation *animation = trigger.animation;
         if (animation == nil)

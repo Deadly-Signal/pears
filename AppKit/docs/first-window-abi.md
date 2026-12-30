@@ -1439,3 +1439,38 @@ NSColor `darkGrayColor`/`lightGrayColor`. These are partial behavior slices:
 Tahoe visual parity, cell delegation, pagination/delivery, native panel
 presentation, live animation timing, accessibility bridge, and runtime
 first-window acceptance remain unverified.
+
+### Post-ebb0aa7 multi-slice follow-up (2026-12-30)
+
+The latest exact artifact is
+`AppKit/build/abi-pass-post-ebb0aa7/AppKit.framework/Versions/C/AppKit`, SHA-256
+`f13d083555f3ee4fcd243040364c79ab02705279bcc895d858d332c89e9eaf1b`.
+The PureDarwin 26.5 cross-build completed for the framework and all fixtures
+with the existing cached 26.7 UIFoundation version warnings only.
+`AppKit/build-smoke.sh` passed, and all 13 host-window checks passed.
+
+Against this exact target, the raw comparison remains 353/353 encodings in
+`temp/abi-pass-post-ebb0aa7-final/comparison.json`. A fresh 28-class layout
+dump matched measured fields for 27/28 classes, with only the known opaque
+`NSScreen` state spelling differing while its start offset/extent match.
+Desktop import classification is in
+`temp/finder-desktop-imports-post-ebb0aa7.tsv` and its provenance sidecar:
+Finder has 71 direct and 8 reexported AppKit names, 0 absent; Dock has 0
+overlaps. These remain static surface results; no VM was booted and fixtures
+were not guest-run.
+
+This pass added: NSGridView cell range merging with relayout and covered-view
+removal; scale-aware NSRulerView tick spacing and cache invalidation;
+NSScroller page stepping by the non-visible knob fraction; NSSplitView divider
+hit testing and color filling; NSTabView item replacement with selection repair,
+ownership checks, view attachment, and count notifications; NSVisualEffectView
+setter normalization, corner-radius clamping, and change-driven redraw;
+NSBrowser delegate-backed columns, item lookup, and row selection; NSPasteboard
+`addTypes:owner:` with type deduplication and change counts; NSAnimation’s
+private progress handler with stop/finish flags and associated block storage;
+and NSSearchField immediate-search deduplication. Integration also corrected
+NSTabViewItem declaration/import compile issues, NSVisualEffectView sign
+checking, and the NSGridCell merged-state header declaration. Remaining gaps
+include native tab chrome and animation, browser matrices/rendering, system
+pasteboard transport, ruler unit/cycle algorithms, appearance-specific split
+dividers, full visual-effect rendering/masks, and live runtime acceptance.

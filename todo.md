@@ -1208,3 +1208,17 @@
 - [x] Recheck 353 raw method encodings and 28 class layouts on the exact artifact
 - [x] Refresh Finder/Dock import classification and host-window test results
 - [x] Update AppKit source LOC to 30,464
+- [x] Implement NSGridView horizontal/vertical cell merging with relayout
+- [x] Make NSRulerView tick spacing scale-aware and invalidate layout caches
+- [x] Use non-visible fraction page stepping in NSScroller
+- [x] Route NSSplitView divider hits and draw configured divider color
+- [x] Repair NSTabView selection, ownership, view attachment, and count callbacks
+- [x] Validate and redraw NSVisualEffectView state transitions
+- [x] Add NSBrowser delegate-backed columns, item lookup, and row selection
+- [x] Implement NSPasteboard addTypes:owner: with deduplication and change counts
+- [x] Support NSAnimation progress handlers without changing measured layout
+- [x] Deduplicate NSSearchField immediate-search actions
+- [x] Cross-build the post-ebb0aa7 framework and all fixtures with PureDarwin
+- [x] Recheck 353 raw encodings, 27/28 class layouts, and desktop imports
+- [x] Re-run host-window tests and smoke build against the integrated tree
+- [x] Update AppKit source LOC to 30,907

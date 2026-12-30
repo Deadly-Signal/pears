@@ -44,25 +44,40 @@ int main(void)
     if (fabs(scroller.knobProportion - 0.2) > 0.0001)
         return 5;
 
-    NSRect knob = [scroller rectForPart:NSScrollerKnob];
-    NSPoint knobCenter = NSMakePoint(NSMidX(knob), NSMidY(knob));
-    if ([scroller testPart:knobCenter] != NSScrollerKnob)
+    [scroller setDoubleValue:0.5];
+    NSRect track = [scroller rectForPart:NSScrollerKnobSlot];
+    NSPoint incrementPagePoint = NSMakePoint(NSMaxX(track) - 1.0,
+                                              NSMidY(track));
+    if ([scroller testPart:incrementPagePoint] != NSScrollerIncrementPage)
         return 6;
-    if ([scroller testPart:NSMakePoint(1.0, 7.0)] != NSScrollerDecrementPage)
-        return 7;
-    if (scroller.usableParts != NSAllScrollerParts)
-        return 8;
-
     PearsScrollerTarget *target = [[PearsScrollerTarget alloc] init];
     scroller.target = target;
     scroller.action = @selector(scrolled:);
+    NSEvent *pageUp = [[NSEvent alloc]
+        initPearsWithType:NSEventTypeLeftMouseDown keyCode:0
+        location:incrementPagePoint button:0];
+    [scroller mouseDown:pageUp];
+    if (fabs(scroller.doubleValue - 1.0) > 0.0001 ||
+        target.actionCount != 1)
+        return 7;
+
+    [scroller setFloatValue:0.5f knobProportion:0.2];
+    NSRect knob = [scroller rectForPart:NSScrollerKnob];
+    NSPoint knobCenter = NSMakePoint(NSMidX(knob), NSMidY(knob));
+    if ([scroller testPart:knobCenter] != NSScrollerKnob)
+        return 8;
+    if ([scroller testPart:NSMakePoint(1.0, 7.0)] != NSScrollerDecrementPage)
+        return 9;
+    if (scroller.usableParts != NSAllScrollerParts)
+        return 10;
+
     NSEvent *pageDown = [[NSEvent alloc]
         initPearsWithType:NSEventTypeLeftMouseDown keyCode:0
         location:NSMakePoint(1.0, 7.0) button:0];
     [scroller mouseDown:pageDown];
     if (scroller.hitPart != NSScrollerDecrementPage ||
-        scroller.doubleValue >= 0.5 || target.actionCount != 1)
-        return 9;
+        scroller.doubleValue != 0.0 || target.actionCount != 2)
+        return 11;
 
     [scroller setDoubleValue:0.5];
     knob = [scroller rectForPart:NSScrollerKnob];
@@ -78,15 +93,15 @@ int main(void)
         location:NSMakePoint(80.0, knobCenter.y) button:0];
     [scroller mouseDown:thumbDown];
     [scroller mouseDragged:thumbDrag];
-    if (scroller.doubleValue <= 0.5 || target.actionCount != 2)
-        return 10;
+    if (scroller.doubleValue <= 0.5 || target.actionCount != 3)
+        return 12;
     [scroller mouseUp:thumbUp];
     if (scroller.hitPart != NSScrollerNoPart)
-        return 11;
+        return 13;
 
     scroller.enabled = NO;
     if (scroller.usableParts != NSNoScrollerParts ||
         [scroller testPart:NSMakePoint(2.0, 2.0)] != NSScrollerNoPart)
-        return 12;
+        return 14;
     return 0;
 }

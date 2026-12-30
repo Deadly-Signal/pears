@@ -6,6 +6,13 @@
 #import <Foundation/NSDate.h>
 #include <assert.h>
 
+typedef void (^AnimationProgressHandler)(float progress, BOOL didStop,
+                                         BOOL didFinish);
+
+@interface NSAnimation (AnimationProgressHandlerTesting)
+- (void)_setProgressHandler:(AnimationProgressHandler)handler;
+@end
+
 @interface AnimationProbe : NSObject <NSAnimationDelegate>
 @property (nonatomic) BOOL allowStart;
 @property (nonatomic) NSUInteger starts;
@@ -80,10 +87,29 @@ int main(void)
         [NSDate dateWithTimeIntervalSinceNow:0.12]];
     assert(!animation.isAnimating && probe.ends == 1 && probe.marks == 2);
 
+    /* Tahoe keeps this progress callback private; exercise it without adding
+       public surface or changing NSAnimation's measured ivar layout. */
+    __block NSUInteger progressCalls = 0;
+    __block BOOL progressDidStop = NO;
+    __block BOOL progressDidFinish = NO;
+    void (^handler)(float, BOOL, BOOL) = ^(float progress, BOOL didStop,
+                                           BOOL didFinish) {
+        assert(progress >= 0.0f && progress <= 1.0f);
+        progressCalls++;
+        progressDidStop = didStop;
+        progressDidFinish = didFinish;
+    };
+    [animation _setProgressHandler:handler];
+    [animation startAnimation];
+    [[NSRunLoop currentRunLoop] runUntilDate:
+        [NSDate dateWithTimeIntervalSinceNow:0.12]];
+    assert(progressCalls > 0 && progressDidFinish && !progressDidStop);
+
     animation.duration = 1.0;
     [animation startAnimation];
     [animation stopAnimation];
     assert(!animation.isAnimating && probe.stops == 1);
+    assert(progressDidStop && !progressDidFinish);
 
     probe.allowStart = NO;
     [animation startAnimation];

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Exercise the bounded in-process pasteboard state model.
 #import <AppKit/NSPasteboard.h>
+#import <Foundation/NSNumber.h>
 
 int main(void)
 {
@@ -25,6 +26,22 @@ int main(void)
         return 10;
     if ([pasteboard.types count] != 2)
         return 5;
+    long long beforeAdd = pasteboard.changeCount;
+    if ([pasteboard addTypes:@[@"public.test-list", @"public.test-data",
+                               @"public.test-data", @42] owner:nil] != beforeAdd + 1)
+        return 11;
+    if ([pasteboard.types count] != 3 ||
+        ![[pasteboard availableTypeFromArray:@[@"public.test-data"]]
+            isEqualToString:@"public.test-data"])
+        return 12;
+    if ([pasteboard addTypes:@[@"public.test-data"] owner:nil] != beforeAdd + 1)
+        return 13;
+    if (![[pasteboard propertyListForType:@"public.test-list"] isEqual:@[@"entry"]])
+        return 14;
+    if ([pasteboard declareTypes:@[@"public.replacement"] owner:nil] != beforeAdd + 2 ||
+        [pasteboard.types count] != 1 ||
+        [pasteboard propertyListForType:@"public.test-list"] != nil)
+        return 15;
     long long beforeClear = pasteboard.changeCount;
     if ([pasteboard clearContents] != beforeClear + 1 || [pasteboard.types count] != 0)
         return 6;

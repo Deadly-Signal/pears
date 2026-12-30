@@ -3,7 +3,6 @@
 
 @implementation NSVisualEffectView
 
-// TODO: Build and invalidate material layers from state/window appearance.
 - (instancetype)initWithFrame:(NSRect)frame
 {
     self = [super initWithFrame:frame];
@@ -16,31 +15,106 @@
 }
 
 - (NSVisualEffectMaterial)material { return _material; }
-- (void)setMaterial:(NSVisualEffectMaterial)value { _material = value; }
+- (void)setMaterial:(NSVisualEffectMaterial)value
+{
+    if (_material == value)
+        return;
+    _material = value;
+    // TODO: Rebuild the active/inactive CoreUI material layers.
+    [self setNeedsDisplay:YES];
+}
+
 - (NSVisualEffectBlendingMode)blendingMode { return _blendingMode; }
-- (void)setBlendingMode:(NSVisualEffectBlendingMode)value { _blendingMode = value; }
+- (void)setBlendingMode:(NSVisualEffectBlendingMode)value
+{
+    if (_blendingMode == value)
+        return;
+    _blendingMode = value;
+    [self setNeedsDisplay:YES];
+}
+
 - (NSVisualEffectState)state { return _state; }
-- (void)setState:(NSVisualEffectState)value { _state = value; }
+- (void)setState:(NSVisualEffectState)value
+{
+    if (_state == value)
+        return;
+    _state = value;
+    // TODO: Resolve follows-window state from the owning window's key state.
+    [self setNeedsDisplay:YES];
+}
+
 - (NSImage *)maskImage { return _maskImage; }
-- (void)setMaskImage:(NSImage *)image { _maskImage = image; }
+- (void)setMaskImage:(NSImage *)image
+{
+    if (_maskImage == image)
+        return;
+    _maskImage = image;
+    // TODO: Regenerate the cached fill mask at the material's effective scale.
+    [self setNeedsDisplay:YES];
+}
+
 - (BOOL)isEmphasized { return _emphasized; }
 - (BOOL)emphasized { return _emphasized; }
-- (void)setEmphasized:(BOOL)value { _emphasized = value; }
+- (void)setEmphasized:(BOOL)value
+{
+    value = value != NO;
+    if (_emphasized == value)
+        return;
+    _emphasized = value;
+    [self setNeedsDisplay:YES];
+}
+
 - (BOOL)appearsDarker { return _appearsDarker; }
-- (void)setAppearsDarker:(BOOL)value { _appearsDarker = value; }
+- (void)setAppearsDarker:(BOOL)value
+{
+    value = value != NO;
+    if (_appearsDarker == value)
+        return;
+    _appearsDarker = value;
+    // TODO: Apply the darkening choice to the effective material recipe.
+    [self setNeedsDisplay:YES];
+}
+
 - (NSString *)_groupName { return _groupName; }
-- (void)_setGroupName:(NSString *)name { _groupName = [name copy]; }
+- (void)_setGroupName:(NSString *)name
+{
+    if (_groupName == name || [_groupName isEqualToString:name])
+        return;
+    _groupName = [name copy];
+    [self setNeedsDisplay:YES];
+}
+
 - (double)_materialCornerRadius { return _materialCornerRadius; }
 - (void)_setMaterialCornerRadius:(double)value
 {
-    _materialCornerRadius = value < 0 ? 0 : value;
+    value = value < 0 ? 0 : value;
+    if (_materialCornerRadius == value)
+        return;
+    _materialCornerRadius = value;
+    [self setNeedsDisplay:YES];
 }
-- (BOOL)_useContinuousCorners { return _useContinuousCorners; }
-- (void)_setUseContinuousCorners:(BOOL)value { _useContinuousCorners = value; }
-- (BOOL)inheritsBlendGroup { return _inheritsBlendGroup; }
-- (void)setInheritsBlendGroup:(BOOL)value { _inheritsBlendGroup = value; }
 
-// This model does not calculate composited pixels or window appearance.
+- (BOOL)_useContinuousCorners { return _useContinuousCorners; }
+- (void)_setUseContinuousCorners:(BOOL)value
+{
+    value = value != NO;
+    if ((_useContinuousCorners != 0) == value)
+        return;
+    _useContinuousCorners = value ? 1u : 0u;
+    [self setNeedsDisplay:YES];
+}
+
+- (BOOL)inheritsBlendGroup { return _inheritsBlendGroup; }
+- (void)setInheritsBlendGroup:(BOOL)value
+{
+    value = value != NO;
+    if (_inheritsBlendGroup == value)
+        return;
+    _inheritsBlendGroup = value;
+    [self setNeedsDisplay:YES];
+}
+
+// NSVisualEffectView does not contribute an opaque interior background style.
 - (long long)interiorBackgroundStyle { return 0; }
 - (BOOL)allowsVibrancy { return YES; }
 

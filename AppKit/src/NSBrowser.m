@@ -3,6 +3,7 @@
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSNull.h>
 #include <limits.h>
 #include <math.h>
 
@@ -177,6 +178,8 @@ static NSString * const NSBrowserAutohidesScrollerKey = @"autohidesScroller";
             [indexPath copy];
     ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserSelectionPathsKey] =
         indexPath == nil ? @[] : @[[indexPath copy]];
+    ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserSelectedColumnKey] =
+        indexPath == nil ? @(-1) : @((long long)[indexPath count] - 1);
 }
 - (NSArray *)selectionIndexPaths
 {
@@ -191,6 +194,8 @@ static NSString * const NSBrowserAutohidesScrollerKey = @"autohidesScroller";
     ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserSelectionPathsKey] = replacement;
     ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserSelectedPathKey] =
         replacement.firstObject;
+    ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserSelectedColumnKey] =
+        replacement.count == 0 ? @(-1) : @((long long)[replacement.firstObject count] - 1);
 }
 
 - (long long)lastColumn
@@ -205,7 +210,10 @@ static NSString * const NSBrowserAutohidesScrollerKey = @"autohidesScroller";
     ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserLastColumnKey] = @(column);
     NSUInteger required = column < 0 ? 0 : (NSUInteger)column + 1;
     if (required > _columns.count)
-        _numberOfVisibleColumns = (short)MIN(required, (NSUInteger)_maxVisibleColumns);
+        while (_columns.count < required)
+            [_columns addObject:[NSMutableDictionary dictionary]];
+    _numberOfVisibleColumns = (short)MIN(_columns.count,
+        (NSUInteger)_maxVisibleColumns);
     [self validateVisibleColumns];
 }
 - (long long)numberOfVisibleColumns { return _numberOfVisibleColumns; }
@@ -303,16 +311,93 @@ static NSString * const NSBrowserAutohidesScrollerKey = @"autohidesScroller";
 
 - (void)addColumn
 {
-    [_columns addObject:@(_columns.count)];
+    [_columns addObject:[NSMutableDictionary dictionary]];
     _numberOfVisibleColumns = (short)MIN(_columns.count,
         (NSUInteger)_maxVisibleColumns);
     [self validateVisibleColumns];
 }
 - (void)addColumnForItem:(id)item
 {
-    (void)item;
     [self addColumn];
-    // TODO: Ask NSBrowserDelegate for row contents and build a real column view.
+    long long column = (long long)_columns.count - 1;
+    NSMutableDictionary *state = [_columns lastObject];
+    state[@"parent"] = item ?: [NSNull null];
+    state[@"items"] = @[];
+    id<NSBrowserDelegate> delegate = self.delegate;
+    if ([delegate respondsToSelector:@selector(browser:numberOfRowsInColumn:)]) {
+        long long count = [delegate browser:self numberOfRowsInColumn:column];
+        if (count < 0)
+            count = 0;
+        if (count > INT_MAX)
+            count = INT_MAX;
+        NSMutableArray *items = [[NSMutableArray alloc] initWithCapacity:(NSUInteger)count];
+        for (long long row = 0; row < count; row++) {
+            id child = nil;
+            if ([delegate respondsToSelector:@selector(browser:child:ofItem:)])
+                child = [delegate browser:self child:row ofItem:item];
+            [items addObject:child ?: [NSNull null]];
+        }
+        state[@"items"] = items;
+    }
+}
+
+- (long long)numberOfRowsInColumn:(long long)column
+{
+    if (column < 0 || (NSUInteger)column >= _columns.count)
+        return 0;
+    return (long long)[_columns[(NSUInteger)column][@"items"] count];
+}
+
+- (id)itemAtRow:(long long)row inColumn:(long long)column
+{
+    if (column < 0 || (NSUInteger)column >= _columns.count ||
+        row < 0 || row >= [self numberOfRowsInColumn:column])
+        return nil;
+    id item = _columns[(NSUInteger)column][@"items"][(NSUInteger)row];
+    return item == [NSNull null] ? nil : item;
+}
+
+- (long long)selectedRowInColumn:(long long)column
+{
+    NSArray *path = self.selectionIndexPath;
+    if (column < 0 || (NSUInteger)column >= path.count)
+        return -1;
+    return [path[(NSUInteger)column] longLongValue];
+}
+
+- (void)selectRow:(long long)row inColumn:(long long)column
+{
+    if (column < 0 || (NSUInteger)column >= _columns.count)
+        return;
+    long long rowCount = [self numberOfRowsInColumn:column];
+    if (row < 0 || row >= rowCount) {
+        if (self.allowsEmptySelection)
+            self.selectionIndexPaths = @[];
+        return;
+    }
+    id<NSBrowserDelegate> delegate = self.delegate;
+    if ([delegate respondsToSelector:@selector(browser:shouldSelectRow:inColumn:)] &&
+        ![delegate browser:self shouldSelectRow:row inColumn:column])
+        return;
+    NSMutableArray *path = [[NSMutableArray alloc] init];
+    NSArray *oldPath = self.selectionIndexPath;
+    for (long long index = 0; index < column; index++) {
+        if ((NSUInteger)index < oldPath.count)
+            [path addObject:oldPath[(NSUInteger)index]];
+        else
+            [path addObject:@0];
+    }
+    [path addObject:@(row)];
+    self.selectionIndexPath = path;
+    ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserSelectedColumnKey] = @(column);
+    ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserSelectedCellKey] =
+        [self itemAtRow:row inColumn:column];
+    ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserSelectedCellsKey] =
+        @[[self itemAtRow:row inColumn:column] ?: [NSNull null]];
+    // TODO: Multiple selections need a row-index set per real column matrix.
+    while (_columns.count > (NSUInteger)column + 1)
+        [_columns removeLastObject];
+    [self setLastColumn:column];
 }
 - (void)validateVisibleColumns
 {
@@ -324,6 +409,10 @@ static NSString * const NSBrowserAutohidesScrollerKey = @"autohidesScroller";
         _numberOfVisibleColumns = _maxVisibleColumns;
     if ((NSUInteger)_firstVisibleColumn > _columns.count)
         _firstVisibleColumn = (short)_columns.count;
+    NSUInteger maxFirst = _columns.count > (NSUInteger)_numberOfVisibleColumns
+        ? _columns.count - (NSUInteger)_numberOfVisibleColumns : 0;
+    if ((NSUInteger)_firstVisibleColumn > maxFirst)
+        _firstVisibleColumn = (short)MIN(maxFirst, (NSUInteger)SHRT_MAX);
 }
 - (id)matrixInColumn:(long long)column
 {

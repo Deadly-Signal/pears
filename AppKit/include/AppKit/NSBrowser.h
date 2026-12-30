@@ -8,7 +8,14 @@
 #import <Foundation/NSGeometry.h>
 
 @class NSScroller;
-@protocol NSBrowserDelegate;
+@class NSBrowser;
+@protocol NSBrowserDelegate <NSObject>
+@optional
+- (long long)browser:(NSBrowser *)browser numberOfRowsInColumn:(long long)column;
+- (id)browser:(NSBrowser *)browser child:(long long)index ofItem:(id)item;
+- (BOOL)browser:(NSBrowser *)browser isLeafItem:(id)item;
+- (BOOL)browser:(NSBrowser *)browser shouldSelectRow:(long long)row inColumn:(long long)column;
+@end
 
 @interface NSBrowser : NSControl {
 @private
@@ -103,4 +110,8 @@
 - (void)addColumnForItem:(id)item;
 - (void)validateVisibleColumns;
 - (id)matrixInColumn:(long long)column;
+- (long long)numberOfRowsInColumn:(long long)column;
+- (id)itemAtRow:(long long)row inColumn:(long long)column;
+- (void)selectRow:(long long)row inColumn:(long long)column;
+- (long long)selectedRowInColumn:(long long)column;
 @end

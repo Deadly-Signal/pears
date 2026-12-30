@@ -6,7 +6,6 @@
 static char PearsTabViewItemsKey;
 static char PearsTabViewDelegateKey;
 static char PearsTabViewSelectedKey;
-static char PearsTabViewItemOwnerKey;
 
 @implementation NSTabView
 
@@ -29,35 +28,62 @@ static char PearsTabViewItemOwnerKey;
 
 - (void)setTabViewItems:(NSArray<NSTabViewItem *> *)items
 {
-    NSMutableArray *replacement = [[NSMutableArray alloc] init];
-    for (id item in items ?: @[])
-        if ([item isKindOfClass:[NSTabViewItem class]] &&
-            ![replacement containsObject:item])
-            [replacement addObject:item];
-
+    NSArray *previousItems = self.tabViewItems;
+    NSUInteger previousCount = previousItems.count;
     NSTabViewItem *oldSelection = _selectedTabViewItem;
-    for (NSTabViewItem *item in self.tabViewItems) {
+    NSUInteger oldSelectionIndex = [previousItems indexOfObjectIdenticalTo:oldSelection];
+    NSMutableArray *replacement = [[NSMutableArray alloc] init];
+    for (id item in items ?: @[]) {
+        if (![item isKindOfClass:[NSTabViewItem class]])
+            continue;
+        NSTabViewItem *tabItem = (NSTabViewItem *)item;
+        if ((tabItem.tabView == nil || tabItem.tabView == self) &&
+            ![replacement containsObject:tabItem])
+            [replacement addObject:tabItem];
+    }
+
+    for (NSTabViewItem *item in previousItems) {
         if (![replacement containsObject:item]) {
             if (item.view.superview == self)
                 [item.view removeFromSuperview];
-            objc_setAssociatedObject(item, &PearsTabViewItemOwnerKey, nil,
-                                     OBJC_ASSOCIATION_ASSIGN);
+            [item _setTabView:nil];
         }
     }
     for (NSTabViewItem *item in replacement)
-        objc_setAssociatedObject(item, &PearsTabViewItemOwnerKey, self,
-                                 OBJC_ASSOCIATION_ASSIGN);
+        [item _setTabView:self];
 
     NSArray *copied = [replacement copy];
     _tabViewItems = copied;
     objc_setAssociatedObject(self, &PearsTabViewItemsKey, copied,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    if (oldSelection != nil && ![copied containsObject:oldSelection])
-        [self selectTabViewItemAtIndex:copied.count == 0 ? -1 :
-            MIN((long long)copied.count - 1, [self indexOfTabViewItem:oldSelection])];
-    if (oldSelection == nil && copied.count != 0)
-        [self selectTabViewItemAtIndex:0];
+    if (oldSelection != nil && [copied indexOfObjectIdenticalTo:oldSelection] != NSNotFound) {
+        // Reordering the collection does not itself change the selected item.
+    } else if (copied.count == 0) {
+        [self selectTabViewItem:nil];
+    } else {
+        NSUInteger start = oldSelectionIndex == NSNotFound ? 0 :
+            MIN(oldSelectionIndex, copied.count - 1);
+        NSTabViewItem *candidate = nil;
+        for (NSUInteger offset = 0; offset < copied.count; offset++) {
+            NSTabViewItem *item = copied[(start + offset) % copied.count];
+            if (item.isTabEnabled) {
+                candidate = item;
+                break;
+            }
+        }
+        [self selectTabViewItem:candidate];
+    }
+    if (oldSelection != nil &&
+        [copied indexOfObjectIdenticalTo:oldSelection] == NSNotFound &&
+        self.selectedTabViewItem == oldSelection)
+        [self selectTabViewItem:nil];
     [self setNeedsDisplay:YES];
+    if (previousCount != copied.count) {
+        id<NSTabViewDelegate> delegate = self.delegate;
+        if ([delegate respondsToSelector:
+            @selector(tabViewDidChangeNumberOfTabViewItems:)])
+            [delegate tabViewDidChangeNumberOfTabViewItems:self];
+    }
 }
 
 - (long long)numberOfTabViewItems { return (long long)self.tabViewItems.count; }
@@ -90,8 +116,7 @@ static char PearsTabViewItemOwnerKey;
 - (void)insertTabViewItem:(NSTabViewItem *)item atIndex:(long long)index
 {
     if (item == nil || [self indexOfTabViewItem:item] >= 0 ||
-        (objc_getAssociatedObject(item, &PearsTabViewItemOwnerKey) != nil &&
-         objc_getAssociatedObject(item, &PearsTabViewItemOwnerKey) != self)) return;
+        (item.tabView != nil && item.tabView != self)) return;
     NSMutableArray *items = [self.tabViewItems mutableCopy];
     index = MAX(0, MIN(index, (long long)items.count));
     [items insertObject:item atIndex:(NSUInteger)index];
@@ -131,7 +156,7 @@ static char PearsTabViewItemOwnerKey;
 }
 - (void)selectTabViewItemAtIndex:(long long)index
 {
-    if (index == -1) { [self selectTabViewItem:nil]; return; }
+    if (index < 0) { [self selectTabViewItem:nil]; return; }
     NSTabViewItem *item = [self tabViewItemAtIndex:index];
     if (item != nil) [self selectTabViewItem:item];
 }
@@ -174,6 +199,17 @@ static char PearsTabViewItemOwnerKey;
 {
     objc_setAssociatedObject(self, &PearsTabViewDelegateKey, value,
                              OBJC_ASSOCIATION_ASSIGN);
+}
+
+- (void)_tabViewItem:(NSTabViewItem *)item didReplaceView:(NSView *)oldView
+             withView:(NSView *)newView
+{
+    if (item != self.selectedTabViewItem) return;
+    if (oldView != newView && oldView.superview == self)
+        [oldView removeFromSuperview];
+    if (newView != nil && newView.superview != self)
+        [self addSubview:newView];
+    [self setNeedsDisplay:YES];
 }
 - (unsigned long long)tabViewType { return _typeFlags.tabViewBorderType; }
 - (void)setTabViewType:(unsigned long long)value { self.tabViewBorderType = value; }

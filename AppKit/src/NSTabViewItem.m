@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSTabViewItem.h>
+#import <AppKit/NSTabView.h>
 #import <Foundation/NSCoder.h>
 #import <objc/runtime.h>
 
 static char PearsTabViewItemImageKey;
 static char PearsTabViewItemToolTipKey;
+
+@interface NSTabView (PearsTabViewItemViewChange)
+- (void)_tabViewItem:(NSTabViewItem *)item didReplaceView:(NSView *)oldView
+             withView:(NSView *)newView;
+@end
 
 @implementation NSTabViewItem
 
@@ -28,6 +34,8 @@ static char PearsTabViewItemToolTipKey;
 
 - (id)identifier { return _identifier; }
 - (void)setIdentifier:(id)identifier { _identifier = identifier; }
+- (NSTabView *)tabView { return _tabView; }
+- (void)_setTabView:(NSTabView *)tabView { _tabView = tabView; }
 - (NSString *)label { return __label; }
 - (void)setLabel:(NSString *)label
 {
@@ -35,7 +43,15 @@ static char PearsTabViewItemToolTipKey;
     _tviFlags.labelSizeIsValid = 0;
 }
 - (NSView *)view { return _view; }
-- (void)setView:(NSView *)view { _view = view; }
+- (void)setView:(NSView *)view
+{
+    NSView *oldView = _view;
+    if (oldView == view) return;
+    _view = view;
+    NSTabView *tabView = self.tabView;
+    if (tabView != nil)
+        [tabView _tabViewItem:self didReplaceView:oldView withView:view];
+}
 - (NSColor *)color { return __color; }
 - (void)setColor:(NSColor *)color
 {

@@ -15,6 +15,7 @@
 - Fix compiler warnings whenever you can.
 - All risky implementations are accepted.
 - Never hardcode `/tmp/opencode`.
+- Subagent should **not** spawn another subagent.
 - Comparison screenshots can go on a `screenshots/` dir.
 - Always websearch when uncertain.
 - Use `QEMU MCP` to boot VMs and always take desktop ppms to `/tmp/opencode/`, keeping only the last three ppm screenshots.

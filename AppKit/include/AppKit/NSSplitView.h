@@ -128,4 +128,5 @@ enum {
 - (void)setSubviews:(NSArray<NSView *> *)subviews;
 - (void)layout;
 - (void)drawDividerInRect:(NSRect)rect;
+- (NSView *)hitTest:(NSPoint)point;
 @end

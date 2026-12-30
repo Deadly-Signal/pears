@@ -49,6 +49,11 @@ int main(void)
         leading.frame.size.width != 150.0 ||
         trailing.frame.origin.x != 160.0)
         return 1;
+    if ([splitView hitTest:NSMakePoint(155.0, 50.0)] != splitView ||
+        [splitView hitTest:NSMakePoint(10.0, 50.0)] != leading)
+        return 9;
+    if ([splitView hitTest:NSMakePoint(155.0, 100.0)] != nil)
+        return 10;
 
     [splitView setPosition:190.0 ofDividerAtIndex:0];
     if ([splitView positionOfDividerAtIndex:0] != 190.0 ||

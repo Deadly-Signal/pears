@@ -62,6 +62,21 @@ static double PearsRulerNiceMajorUnitStep(double unitToPoints)
     return best;
 }
 
+static double PearsRulerClientAxisScale(NSView *clientView, BOOL horizontal)
+{
+    if (clientView == nil)
+        return 1.0;
+    NSRect frame = clientView.frame;
+    NSRect bounds = clientView.bounds;
+    double frameLength = horizontal ? frame.size.width : frame.size.height;
+    double boundsLength = horizontal ? bounds.size.width : bounds.size.height;
+    if (!isfinite(frameLength) || !isfinite(boundsLength) ||
+        frameLength <= 0.0 || boundsLength <= 0.0)
+        return 1.0;
+    double scale = frameLength / boundsLength;
+    return isfinite(scale) && scale > 0.0 ? scale : 1.0;
+}
+
 static CTLineRef PearsRulerCreateLabel(NSString *string)
 {
     if (string.length == 0)
@@ -118,7 +133,12 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
 }
 
 - (NSString *)measurementUnits { return _units; }
-- (void)setMeasurementUnits:(NSString *)units { _units = [units copy] ?: @""; }
+- (void)setMeasurementUnits:(NSString *)units
+{
+    _units = [units copy] ?: @"";
+    _cachedHashDict = nil;
+    [self setNeedsDisplay:YES];
+}
 
 - (NSView *)clientView
 {
@@ -129,6 +149,8 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
 - (void)setClientView:(NSView *)view
 {
     _clientView = view;
+    _cachedHashDict = nil;
+    [self setNeedsDisplay:YES];
 }
 
 - (NSArray *)markers
@@ -162,6 +184,7 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
 - (void)setOriginOffset:(double)value
 {
     _originOffset = value;
+    [self setNeedsDisplay:YES];
 }
 
 - (double)ruleThickness
@@ -173,6 +196,7 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
 - (void)setRuleThickness:(double)value
 {
     _ruleThickness = value;
+    [self setNeedsDisplay:YES];
 }
 
 - (double)reservedThicknessForMarkers
@@ -186,6 +210,7 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
     _thicknessForMarkers = value;
     objc_setAssociatedObject(self, &PearsRulerViewMarkerThicknessKey, @(value),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
 }
 
 - (double)reservedThicknessForAccessoryView
@@ -199,6 +224,7 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
     _thicknessForAccessoryView = value;
     objc_setAssociatedObject(self, &PearsRulerViewAccessoryThicknessKey, @(value),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
 }
 
 - (double)baselineLocation
@@ -240,12 +266,13 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
         return;
 
     BOOL horizontal = self.orientation == 0;
+    double clientScale = PearsRulerClientAxisScale(self.clientView, horizontal);
     double axisStart = horizontal ? CGRectGetMinX(bounds) : CGRectGetMinY(bounds);
     double axisEnd = horizontal ? CGRectGetMaxX(bounds) : CGRectGetMaxY(bounds);
     double axisLength = axisEnd - axisStart;
     double origin = axisStart + self.originOffset;
     double unitStep = PearsRulerNiceMajorUnitStep(unitToPoints);
-    double majorStep = unitToPoints * unitStep;
+    double majorStep = unitToPoints * unitStep * clientScale;
     double minorStep = majorStep * 0.25;
     if (!isfinite(axisLength) || axisLength <= 0.0 ||
         !isfinite(origin) || !isfinite(majorStep) || majorStep <= 0.0 ||
@@ -290,7 +317,7 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
 
         if (!major)
             continue;
-        double unitValue = (tickIndex / 4.0) * unitStep;
+        double unitValue = (tickIndex / 4.0) * unitStep * clientScale;
         NSString *label = [NSString stringWithFormat:@"%.4g", unitValue];
         CTLineRef line = PearsRulerCreateLabel(label);
         if (line == NULL)

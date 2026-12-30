@@ -17,6 +17,15 @@ static id NSPasteboardRecordedTypeNames(id cachedTypeNames, NSString *type)
     return declared;
 }
 
+static NSArray *NSPasteboardUniqueTypes(NSArray *types)
+{
+    NSMutableArray *unique = [[NSMutableArray alloc] init];
+    for (id type in types)
+        if ([type isKindOfClass:[NSString class]] && ![unique containsObject:type])
+            [unique addObject:type];
+    return unique;
+}
+
 @implementation NSPasteboard
 
 + (void)initialize
@@ -69,17 +78,36 @@ static id NSPasteboardRecordedTypeNames(id cachedTypeNames, NSString *type)
 - (long long)declareTypes:(NSArray *)types owner:(id)owner
 {
     (void)owner;
-    NSMutableDictionary *contents = (NSMutableDictionary *)_pboard;
-    [contents removeAllObjects];
-    NSMutableArray *declared = [[NSMutableArray alloc] init];
-    for (NSString *type in types)
-        if ([type isKindOfClass:[NSString class]] &&
-            ![declared containsObject:type])
-            [declared addObject:type];
-    _cachedTypeNames = declared;
-    _gen++;
-    _cachedTypeNameChangeCount = -1;
-    return _gen;
+    @synchronized (self) {
+        [(NSMutableDictionary *)_pboard removeAllObjects];
+        _cachedTypeNames = NSPasteboardUniqueTypes(types);
+        _gen++;
+        _cachedTypeNameChangeCount = -1;
+        return _gen;
+    }
+}
+
+- (long long)addTypes:(NSArray *)types owner:(id)owner
+{
+    (void)owner;
+    @synchronized (self) {
+        NSMutableArray *declared = _cachedTypeNames;
+        if (declared == nil)
+            declared = [[NSMutableArray alloc] init];
+        BOOL changed = NO;
+        for (NSString *type in NSPasteboardUniqueTypes(types)) {
+            if (![declared containsObject:type]) {
+                [declared addObject:type];
+                changed = YES;
+            }
+        }
+        if (changed) {
+            _cachedTypeNames = declared;
+            _gen++;
+            _cachedTypeNameChangeCount = -1;
+        }
+        return _gen;
+    }
 }
 
 - (BOOL)setData:(NSData *)data forType:(NSString *)type
@@ -108,10 +136,12 @@ static id NSPasteboardRecordedTypeNames(id cachedTypeNames, NSString *type)
 {
     if (propertyList == nil || type == nil)
         return NO;
-    [(NSMutableDictionary *)_pboard setObject:propertyList forKey:type];
-    _cachedTypeNames = NSPasteboardRecordedTypeNames(_cachedTypeNames, type);
-    _gen++;
-    _cachedTypeNameChangeCount = -1;
+    @synchronized (self) {
+        [(NSMutableDictionary *)_pboard setObject:propertyList forKey:type];
+        _cachedTypeNames = NSPasteboardRecordedTypeNames(_cachedTypeNames, type);
+        _gen++;
+        _cachedTypeNameChangeCount = -1;
+    }
     return YES;
 }
 

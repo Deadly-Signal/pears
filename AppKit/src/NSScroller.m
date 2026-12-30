@@ -331,9 +331,12 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
         return;
     }
 
+    // A page advances by the amount of document content represented outside
+    // the visible knob.  Using the knob size here made paging slower as the
+    // viewport became smaller, the opposite of the expected scrollbar model.
     double amount = (part == NSScrollerIncrementLine ||
                      part == NSScrollerDecrementLine) ? 0.05 :
-                     fmax(0.1, _knobSize * 0.9);
+                     fmax(0.0, 1.0 - _knobSize);
     BOOL increment = part == NSScrollerIncrementLine ||
                      part == NSScrollerIncrementPage;
     [self _setValue:_curValue + (increment ? amount : -amount)

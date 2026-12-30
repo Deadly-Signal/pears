@@ -31,6 +31,7 @@
 
 - (long long)clearContents;
 - (long long)declareTypes:(NSArray *)types owner:(id)owner;
+- (long long)addTypes:(NSArray *)types owner:(id)owner;
 - (BOOL)setData:(NSData *)data forType:(NSString *)type;
 - (BOOL)setString:(NSString *)string forType:(NSString *)type;
 - (BOOL)setPropertyList:(id)propertyList forType:(NSString *)type;

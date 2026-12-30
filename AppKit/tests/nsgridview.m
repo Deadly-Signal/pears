@@ -69,6 +69,29 @@ int main(void)
     assert(NSEqualRects([head _findMergeBounds], NSMakeRect(0, 0, 2, 2)));
     assert(discardedA.superview == nil && discardedB.superview == nil &&
            discardedC.superview == nil);
+    NSView *mergedByAPI = [[NSView alloc] initWithFrame:NSZeroRect];
+    NSView *removedByAPI = [[NSView alloc] initWithFrame:NSZeroRect];
+    NSGridView *apiGrid = [NSGridView gridViewWithViews:@[
+        @[mergedByAPI, removedByAPI], @[
+            [[NSView alloc] initWithFrame:NSZeroRect],
+            [[NSView alloc] initWithFrame:NSZeroRect]
+        ]
+    ]];
+    [apiGrid setFrameSize:NSMakeSize(40, 40)];
+    for (long long index = 0; index < 2; index++) {
+        [apiGrid columnAtIndex:index].width = 10;
+        [apiGrid rowAtIndex:index].height = 10;
+    }
+    [apiGrid mergeCellsInHorizontalRange:NSMakeRange(0, 2)
+                            verticalRange:NSMakeRange(0, 2)];
+    assert(fabs(mergedByAPI.frame.size.width - 20) < 0.001);
+    assert(fabs(mergedByAPI.frame.size.height - 20) < 0.001);
+    assert(removedByAPI.superview == nil);
+    assert([[apiGrid cellAtColumnIndex:1 rowIndex:1] _isMerged]);
+    NSRect preservedFrame = mergedByAPI.frame;
+    [apiGrid mergeCellsInHorizontalRange:NSMakeRange(2, 1)
+                            verticalRange:NSMakeRange(0, 1)];
+    assert(NSEqualRects(mergedByAPI.frame, preservedFrame));
     [merged removeRowAtIndex:0];
     assert([below _findMergeBounds].size.width == 1 &&
            [below _findMergeBounds].size.height == 1);

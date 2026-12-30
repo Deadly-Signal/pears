@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSSplitView.h>
+#import <AppKit/NSColor.h>
 #import <Foundation/NSMutableArray.h>
 #import <objc/runtime.h>
 #include <math.h>
@@ -302,8 +303,44 @@ static BOOL NSSplitViewDividerPositionBounds(NSSplitView *splitView,
 
 - (void)drawDividerInRect:(NSRect)rect
 {
-    (void)rect;
-    // TODO: Draw the style-specific divider and optional dimple.
+    if (rect.size.width <= 0.0 || rect.size.height <= 0.0)
+        return;
+
+    NSColor *color = self.dividerColor;
+    if (color == nil) {
+        // Tahoe's default divider uses the current appearance's separator-like
+        // tone. The local color surface has no separator color yet.
+        color = [NSColor grayColor];
+    }
+    [color setFill];
+    NSRectFill(rect);
+}
+
+- (NSView *)hitTest:(NSPoint)point
+{
+    NSView *hit = [super hitTest:point];
+    if (hit == nil || hit == self || self.ignoresMouseEvents)
+        return hit;
+
+    BOOL vertical = self.isVertical;
+    double coordinate = vertical ? point.x : point.y;
+    double perpendicular = vertical ? point.y : point.x;
+    NSRect bounds = self.bounds;
+    double perpendicularStart = vertical ? bounds.origin.y : bounds.origin.x;
+    double perpendicularEnd = perpendicularStart +
+        (vertical ? bounds.size.height : bounds.size.width);
+    if (perpendicular < perpendicularStart || perpendicular >= perpendicularEnd)
+        return hit;
+
+    NSUInteger count = _arrangedSubviews.count;
+    double thickness = self.dividerThickness;
+    for (NSUInteger index = 0; index + 1 < count; index++) {
+        double dividerStart = [self positionOfDividerAtIndex:(long long)index];
+        if (coordinate >= dividerStart &&
+            coordinate < dividerStart + thickness)
+            return self;
+    }
+    return hit;
 }
 
 @end

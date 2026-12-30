@@ -36,13 +36,20 @@ int main(void)
     [field performSearch:nil];
     if (probe.calls != 1 || ![probe.query isEqualToString:@"  pears  "] ||
         ![field.recentSearches isEqual:@[@"pears"]]) return 2;
+    field.sendsSearchStringImmediately = YES;
+    field.stringValue = @"  pears  ";
+    if (probe.calls != 1) return 6;
+    field.stringValue = @"plums";
+    if (probe.calls != 2 || ![probe.query isEqualToString:@"plums"]) return 7;
+    field.sendsSearchStringImmediately = NO;
     field.stringValue = @"apples";
     [field performSearch:nil];
     field.stringValue = @"oranges";
     [field performSearch:nil];
-    if (![field.recentSearches isEqual:@[@"oranges", @"apples"]]) return 3;
+    if (![field.recentSearches isEqual:@[@"oranges", @"apples"]] ||
+        probe.calls != 4) return 3;
     [field cancelOperation:nil];
-    if (field.stringValue.length != 0 || probe.calls != 4) return 4;
+    if (field.stringValue.length != 0 || probe.calls != 5) return 4;
     [field cancelOperation:nil];
-    return probe.calls == 4 ? 0 : 5;
+    return probe.calls == 5 ? 0 : 5;
 }

@@ -1,6 +1,28 @@
 // SPDX-License-Identifier: MIT
-// Covers NSBrowser stored layout state and path/selection policy, not columns.
+// Covers NSBrowser options plus delegate-backed column and selection state.
 #import <AppKit/NSBrowser.h>
+
+@interface BrowserDelegate : NSObject <NSBrowserDelegate>
+@end
+
+@implementation BrowserDelegate
+- (long long)browser:(NSBrowser *)browser numberOfRowsInColumn:(long long)column
+{
+    (void)browser;
+    return column == 0 ? 3 : 2;
+}
+- (id)browser:(NSBrowser *)browser child:(long long)index ofItem:(id)item
+{
+    (void)browser;
+    (void)item;
+    return [NSString stringWithFormat:@"item-%lld", index];
+}
+- (BOOL)browser:(NSBrowser *)browser shouldSelectRow:(long long)row inColumn:(long long)column
+{
+    (void)browser;
+    return column != 0 || row != 1;
+}
+@end
 
 int main(void)
 {
@@ -29,6 +51,25 @@ int main(void)
         browser.reusesColumns || browser.selectedCells.count != 0)
         return 3;
     browser.selectionIndexPaths = @[];
-    return browser.selectionIndexPaths.count == 0 &&
-        [browser matrixInColumn:0] == nil ? 0 : 4;
+    BrowserDelegate *delegate = [[BrowserDelegate alloc] init];
+    browser.delegate = delegate;
+    [browser addColumnForItem:nil];
+    if ([browser numberOfRowsInColumn:0] != 3 ||
+        ![[browser itemAtRow:2 inColumn:0] isEqualToString:@"item-2"])
+        return 4;
+    [browser addColumnForItem:@"item-2"];
+    [browser selectRow:1 inColumn:0];
+    if ([browser selectedRowInColumn:0] != -1)
+        return 5;
+    [browser selectRow:2 inColumn:0];
+    if ([browser selectedRowInColumn:0] != 2 ||
+        browser.selectedColumn != 0 ||
+        ![browser.selectedCell isEqual:@"item-2"])
+        return 6;
+    [browser selectRow:1 inColumn:1];
+    if (browser.numberOfVisibleColumns != 2 ||
+        [browser selectedRowInColumn:1] != 1 ||
+        [browser matrixInColumn:0] != nil)
+        return 7;
+    return browser.selectionIndexPaths.count == 1 ? 0 : 8;
 }

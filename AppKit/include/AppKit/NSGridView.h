@@ -47,6 +47,8 @@
 - (void)deleteColumn:(NSGridColumn *)column;
 - (long long)indexOfRow:(NSGridRow *)row;
 - (long long)indexOfColumn:(NSGridColumn *)column;
+- (void)mergeCellsInHorizontalRange:(NSRange)horizontalRange
+                      verticalRange:(NSRange)verticalRange;
 @end
 
 @interface NSGridCell : NSObject {
@@ -67,6 +69,7 @@
 @property (nonatomic) long long yPlacement;
 @property (nonatomic) long long rowAlignment;
 @property (nonatomic, copy) NSArray *customPlacementConstraints;
+- (signed char)_isMerged;
 @end
 
 @interface NSGridRow : NSObject {

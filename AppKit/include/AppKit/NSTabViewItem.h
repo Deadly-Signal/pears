@@ -9,7 +9,7 @@
 @class NSTabView;
 
 // Tahoe 26 x86-64 storage order: 13 ivars in a 144-byte instance (including isa).
-// This is a model-only slice; tab attachment and switching are not implemented.
+// Tab attachment and selection are implemented; native tab chrome remains open.
 @interface NSTabViewItem : NSObject <NSCoding> {
 @private
     id _identifier;
@@ -17,7 +17,7 @@
     NSView *_view;
     __weak NSView *__initialFirstResponder;
     NSColor *__color;
-    NSTabView *_tabView;
+    __weak NSTabView *_tabView;
     unsigned long long _tabState;
     NSView *_lastKeyView;
     struct {
@@ -44,4 +44,7 @@
 @property (nonatomic, copy) NSString *toolTip;
 @property (nonatomic, getter=isTabEnabled) BOOL tabEnabled;
 - (void)_setTabEnabled:(signed char)enabled;
+// Internal ownership hooks use Tahoe's existing _tabView ivar.
+- (NSTabView *)tabView;
+- (void)_setTabView:(NSTabView *)tabView;
 @end

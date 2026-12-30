@@ -99,9 +99,13 @@ static NSMutableDictionary *PearsSearchFieldState(NSSearchField *field, BOOL cre
 
 - (void)setStringValue:(NSString *)value
 {
+    NSString *previousValue = self.stringValue;
+    NSString *nextValue = value ?: @"";
+    BOOL didChange = ![previousValue isEqualToString:nextValue];
     [super setStringValue:value];
     [self _updateSearchingState];
-    if (self.sendsSearchStringImmediately && self.action != NULL && self.target != nil)
+    if (didChange && self.sendsSearchStringImmediately &&
+        self.action != NULL && self.target != nil)
         (void)[self sendAction:self.action to:self.target];
 }
 

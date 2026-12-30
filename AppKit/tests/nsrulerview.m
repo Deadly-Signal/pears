@@ -58,5 +58,14 @@ int main(void)
     [ruler drawHashMarksAndLabelsInRect:ruler.bounds];
     ruler.measurementUnits = @"Inches";
     [ruler drawHashMarksAndLabelsInRect:ruler.bounds];
+    // Setters affecting the scale or coordinate origin invalidate ruler state;
+    // assigning equal values remains safe and keeps model updates deterministic.
+    ruler.clientView = client;
+    ruler.measurementUnits = @"Points";
+    ruler.originOffset = -12.0;
+    ruler.ruleThickness = 20.0;
+    if (ruler.originOffset != -12.0 || ruler.ruleThickness != 20.0 ||
+        ![ruler.measurementUnits isEqual:@"Points"] || ruler.clientView != client)
+        return 6;
     return 0;
 }
