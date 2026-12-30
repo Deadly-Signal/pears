@@ -342,34 +342,9 @@
     if (NSIsEmptyRect(rect))
         return;
 
-    NSColor *fillColor = _backgroundColor;
-    BOOL drawsSelection = _rowFlags.selected &&
-                          _selectionHighlightStyle != 0 &&
-                          _selectionAlpha > 0.0;
-    BOOL drawsDropFeedback = _rowFlags.targetForDropOperation &&
-                             _draggingDestinationFeedbackStyle != 0;
-    if (drawsSelection || drawsDropFeedback ||
-        (_rowFlags.highlighted && fillColor == nil)) {
-        NSColor *selectionColor = [NSColor selectedControlColor];
-        double alpha = drawsSelection ? _selectionAlpha : 1.0;
-        fillColor = alpha < 1.0
-            ? [selectionColor colorWithAlphaComponent:alpha]
-            : selectionColor;
-    }
-
-    if (fillColor != nil) {
-        [fillColor setFill];
-        NSRect fillRect = rect;
-        if (drawsDropFeedback && !drawsSelection &&
-            _dropOperationIndentation > 0.0) {
-            double inset = fmin(_dropOperationIndentation, NSWidth(fillRect));
-            fillRect.origin.x += inset;
-            fillRect.size.width -= inset;
-        }
-        if (!NSIsEmptyRect(fillRect))
-            NSRectFill(fillRect);
-    }
-
+    [self drawBackgroundInRect:rect];
+    [self drawSelectionInRect:rect];
+    [self drawDraggingDestinationFeedbackInRect:rect];
     if (_separatorColor != nil && (_rowFlags.gridStyleMask & 0x8) != 0) {
         [_separatorColor setFill];
         NSRect separator = NSMakeRect(NSMinX(rect), NSMaxY(bounds) - 1.0,
@@ -378,6 +353,65 @@
         if (!NSIsEmptyRect(clippedSeparator))
             NSRectFill(clippedSeparator);
     }
+}
+
+- (void)drawBackgroundInRect:(NSRect)rect
+{
+    NSRect clippedRect = NSIntersectionRect(self.bounds, rect);
+    if (NSIsEmptyRect(clippedRect))
+        return;
+
+    NSColor *fillColor = _backgroundColor;
+    if (fillColor == nil && _rowFlags.highlighted)
+        fillColor = [NSColor selectedControlColor];
+    if (fillColor == nil)
+        return;
+
+    [fillColor setFill];
+    NSRectFill(clippedRect);
+}
+
+- (void)drawSelectionInRect:(NSRect)rect
+{
+    if (!_rowFlags.selected || _selectionHighlightStyle == 0 ||
+        _selectionAlpha <= 0.0)
+        return;
+
+    NSRect clippedRect = NSIntersectionRect(self.bounds, rect);
+    if (NSIsEmptyRect(clippedRect))
+        return;
+
+    NSColor *selectionColor = [NSColor selectedControlColor];
+    if (_selectionAlpha < 1.0)
+        selectionColor = [selectionColor colorWithAlphaComponent:_selectionAlpha];
+    [selectionColor setFill];
+    NSRectFill(clippedRect);
+}
+
+- (void)drawDraggingDestinationFeedbackInRect:(NSRect)rect
+{
+    if (!_rowFlags.targetForDropOperation ||
+        _draggingDestinationFeedbackStyle == 0)
+        return;
+
+    NSRect feedbackRect = NSIntersectionRect(self.bounds, rect);
+    if (NSIsEmptyRect(feedbackRect))
+        return;
+
+    if (_rowFlags.selected && _selectionHighlightStyle != 0 &&
+        _selectionAlpha > 0.0)
+        return;
+
+    if (_dropOperationIndentation > 0.0) {
+        double inset = fmin(_dropOperationIndentation, NSWidth(feedbackRect));
+        feedbackRect.origin.x += inset;
+        feedbackRect.size.width -= inset;
+    }
+    if (NSIsEmptyRect(feedbackRect))
+        return;
+
+    [[NSColor selectedControlColor] setFill];
+    NSRectFill(feedbackRect);
 }
 
 - (void)prepareForReuse

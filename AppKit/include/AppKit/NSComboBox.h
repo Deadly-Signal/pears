@@ -2,9 +2,13 @@
 #pragma once
 
 #import <AppKit/NSTextField.h>
+#import <Foundation/NSNotification.h>
 
 @class NSArray;
 @class NSString;
+
+FOUNDATION_EXPORT NSNotificationName const NSComboBoxSelectionDidChangeNotification;
+FOUNDATION_EXPORT NSNotificationName const NSComboBoxSelectionIsChangingNotification;
 
 @protocol NSComboBoxDataSource <NSObject>
 @optional

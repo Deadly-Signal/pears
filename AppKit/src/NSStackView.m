@@ -635,9 +635,13 @@ static NSMapTable *PearsStackVisibilityPriorityMap(NSStackView *stack,
         for (NSUInteger index = 0; index < count; index++)
             lengths[index] = fmax(0.0, lengths[index] + extra);
     } else if (distribution == NSStackViewDistributionEqualSpacing && count > 1) {
-        double equalGap = fmax(0.0, (availableLength - naturalTotal) / gaps);
+        // EqualSpacing distributes all slack evenly between adjacent views;
+        // explicit per-view spacing remains a lower bound on each gap.
+        double requiredGaps = naturalGaps;
+        double slack = fmax(0.0, availableLength - naturalTotal - requiredGaps);
+        double equalExtra = slack / gaps;
         for (NSUInteger index = 0; index + 1 < count; index++)
-            gapsByView[index] = fmax(gapsByView[index], equalGap);
+            gapsByView[index] += equalExtra;
     }
 
     double laidOutTotal = 0.0;
@@ -652,18 +656,15 @@ static NSMapTable *PearsStackVisibilityPriorityMap(NSStackView *stack,
     double cursor;
     if (self.orientation == NSUserInterfaceLayoutOrientationHorizontal) {
         cursor = bounds.origin.x + left;
-        if (distribution == NSStackViewDistributionGravityAreas ||
-            distribution == NSStackViewDistributionEqualSpacing)
+        if (distribution == NSStackViewDistributionGravityAreas)
             cursor += extraLength * 0.5;
     } else if (self.isFlipped) {
         cursor = bounds.origin.y + top;
-        if (distribution == NSStackViewDistributionGravityAreas ||
-            distribution == NSStackViewDistributionEqualSpacing)
+        if (distribution == NSStackViewDistributionGravityAreas)
             cursor += extraLength * 0.5;
     } else {
         cursor = NSMaxY(bounds) - top;
-        if (distribution == NSStackViewDistributionGravityAreas ||
-            distribution == NSStackViewDistributionEqualSpacing)
+        if (distribution == NSStackViewDistributionGravityAreas)
             cursor -= extraLength * 0.5;
     }
 

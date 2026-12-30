@@ -76,6 +76,7 @@ static NSInteger actionCount;
     MenuActionTarget *keyTarget;
     NSMenu *reentrantMenu;
     BOOL reenterUpdate;
+    NSMenuItem *itemToRemoveDuringUpdate;
 }
 @end
 @implementation MenuDelegateFixture
@@ -94,6 +95,10 @@ static NSInteger actionCount;
     (void)menu;
     (void)item;
     updateItemCount++;
+    if (item == itemToRemoveDuringUpdate) {
+        itemToRemoveDuringUpdate = nil;
+        [menu removeItem:item];
+    }
     return shouldCancel || (cancelAtIndex >= 0 && index == cancelAtIndex);
 }
 - (NSInteger)numberOfItemsInMenu:(NSMenu *)menu
@@ -296,6 +301,22 @@ int main(void)
     if (reentrantDelegate->needsUpdateCount != 1 ||
         reentrantDelegate->countQueryCount != 1)
         return 100;
+    NSMenu *mutatingMenu = [[NSMenu alloc] initWithTitle:@"Mutating update"];
+    MenuDelegateFixture *mutatingDelegate = [[MenuDelegateFixture alloc] init];
+    mutatingDelegate->cancelAtIndex = -1;
+    mutatingDelegate->requestedItemCount = 2;
+    mutatingMenu.delegate = mutatingDelegate;
+    NSMenuItem *removedDuringUpdate = [mutatingMenu addItemWithTitle:@"Removed"
+        action:@selector(openDocument:) keyEquivalent:@""];
+    removedDuringUpdate.target = target;
+    removedDuringUpdate.enabled = NO;
+    [mutatingMenu addItemWithTitle:@"Still live" action:NULL keyEquivalent:@""];
+    mutatingDelegate->itemToRemoveDuringUpdate = removedDuringUpdate;
+    [mutatingMenu update];
+    if (mutatingMenu.numberOfItems != 1 ||
+        [mutatingMenu itemAtIndex:0].menu != mutatingMenu ||
+        removedDuringUpdate.menu != nil || removedDuringUpdate.enabled)
+        return 101;
     delegate->requestedItemCount = 1;
     [menu update];
     if (menu.numberOfItems != 1 || [menu itemAtIndex:0] != close ||

@@ -585,9 +585,33 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
 {
     if (self.isHidden == hidden)
         return;
+    BOOL wasHidden = self.isHiddenOrHasHiddenAncestor;
     objc_setAssociatedObject(self, &PearsViewHiddenKey, @(hidden),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    BOOL isHidden = self.isHiddenOrHasHiddenAncestor;
+    if (wasHidden != isHidden) {
+        if (isHidden)
+            [self viewDidHide];
+        else
+            [self viewDidUnhide];
+        for (NSView *child in [self.subviews copy])
+            [child pearsNotifyHiddenTransition:isHidden];
+        [self setNeedsLayout:YES];
+    }
     [self setNeedsDisplay:YES];
+}
+- (void)pearsNotifyHiddenTransition:(BOOL)hidden
+{
+    // A locally hidden child remains effectively hidden across an ancestor
+    // transition, so neither it nor its descendants receive a transition.
+    if (self.isHidden)
+        return;
+    if (hidden)
+        [self viewDidHide];
+    else
+        [self viewDidUnhide];
+    for (NSView *child in [self.subviews copy])
+        [child pearsNotifyHiddenTransition:hidden];
 }
 - (BOOL)isHiddenOrHasHiddenAncestor
 {
@@ -795,6 +819,28 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
 - (void)setNeedsLayout:(BOOL)needsLayout
 {
     _layoutIsClean = needsLayout == NO;
+    if (needsLayout) {
+        for (NSView *ancestor = self.superview; ancestor != nil;
+             ancestor = ancestor.superview)
+            ancestor->_subviewLayoutIsClean = 0;
+    }
+}
+
+- (NSView *)viewWithTag:(NSInteger)tag
+{
+    if (tag == -1)
+        return nil;
+    if ([self respondsToSelector:@selector(tag)]) {
+        NSInteger (*getTag)(id, SEL) = (NSInteger (*)(id, SEL))objc_msgSend;
+        if (getTag(self, @selector(tag)) == tag)
+            return self;
+    }
+    for (NSView *child in self.subviews) {
+        NSView *match = [child viewWithTag:tag];
+        if (match != nil)
+            return match;
+    }
+    return nil;
 }
 
 - (void)displayIfNeeded
@@ -919,17 +965,19 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
 
 - (void)viewDidChangeEffectiveAppearance
 {
-    // TODO: Notify the view hierarchy of appearance changes.
+    for (NSView *child in [self.subviews copy])
+        [child viewDidChangeEffectiveAppearance];
+    [self setNeedsDisplay:YES];
 }
 
 - (void)viewDidHide
 {
-    // TODO: Suspend drawing state while hidden.
+    [self setNeedsDisplay:YES];
 }
 
 - (void)viewDidUnhide
 {
-    // TODO: Resume drawing state when unhidden.
+    [self setNeedsDisplay:YES];
 }
 
 - (void)_windowChangedKeyState

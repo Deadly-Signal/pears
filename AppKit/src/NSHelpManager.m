@@ -6,6 +6,8 @@
 #import <Foundation/NSObject.h>
 #import <Foundation/NSMapTable.h>
 #import <Foundation/NSString.h>
+#import <Foundation/NSURL.h>
+#import <Foundation/NSPathUtilities.h>
 #import <objc/runtime.h>
 
 static char NSHelpManagerContextHelpModeKey;
@@ -82,10 +84,18 @@ static NSHelpManager *NSHelpManagerSharedInstance;
 - (BOOL)registerHelpBook
 {
     NSBundle *bundle = [NSBundle mainBundle];
-    if (bundle == nil || ![bundle respondsToSelector:@selector(infoDictionary)]) {
+    if (bundle == nil) {
         return NO;
     }
+    return [self registerBooksInBundle:bundle];
+}
 
+- (BOOL)registerBooksInBundle:(NSBundle *)bundle
+{
+    if (bundle == nil || ![bundle respondsToSelector:@selector(infoDictionary)] ||
+        ![bundle respondsToSelector:@selector(bundleURL)]) {
+        return NO;
+    }
     NSDictionary *info = [bundle infoDictionary];
     if (![info isKindOfClass:[NSDictionary class]]) {
         return NO;
@@ -98,8 +108,34 @@ static NSHelpManager *NSHelpManagerSharedInstance;
     if (bookFolder != nil && ![bookFolder isKindOfClass:[NSString class]]) {
         return NO;
     }
+    NSURL *bundleURL = [bundle bundleURL];
+    if (![bundleURL isKindOfClass:[NSURL class]] ||
+        ![[bundleURL scheme] isEqualToString:@"file"] ||
+        [[bundleURL path] length] == 0) {
+        return NO;
+    }
+    NSString *folder = bookFolder == nil ? @"" : bookFolder;
+    if ([folder length] != 0 &&
+        ([folder isAbsolutePath] || [folder rangeOfString:@".."].location != NSNotFound ||
+         [folder rangeOfString:@":"].location != NSNotFound)) {
+        return NO;
+    }
+    NSString *standardizedPath = [[bundleURL path] stringByStandardizingPath];
+    if ([standardizedPath length] == 0 || ![standardizedPath isAbsolutePath]) {
+        return NO;
+    }
 
-    // TODO: Register validated bundle metadata with the platform Help service.
+    @synchronized(self) {
+        if (_bundleMapTable == nil) {
+            _bundleMapTable = [NSMapTable strongToStrongObjectsMapTable];
+        }
+        NSDictionary *registration = @{
+            @"CFBundleHelpBookName": [bookName copy],
+            @"CFBundleHelpBookFolder": [folder copy],
+            @"BundlePath": standardizedPath
+        };
+        [_bundleMapTable setObject:registration forKey:bundle];
+    }
     return YES;
 }
 

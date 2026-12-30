@@ -65,6 +65,21 @@ static id PearsSaveTypeForExtension(NSArray *types, NSString *extension)
     return nil;
 }
 
+static BOOL PearsSaveIsContentType(id contentType)
+{
+    if (contentType == nil)
+        return NO;
+
+    // UTType objects expose this stable filename-extension API. Keep support
+    // for lightweight compatible objects used by clients and tests.
+    SEL selector = sel_registerName("preferredFilenameExtension");
+    if (![contentType respondsToSelector:selector])
+        return NO;
+    id (*send)(id, SEL) = (id (*)(id, SEL))objc_msgSend;
+    id extension = send(contentType, selector);
+    return [extension isKindOfClass:[NSString class]];
+}
+
 static NSString *PearsSaveSanitizeFilename(NSString *filename)
 {
     if (filename == nil || filename.length == 0)
@@ -275,7 +290,14 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
 }
 - (void)setAllowedContentTypes:(NSArray *)value
 {
-    _allowedContentTypes = [value copy] ?: @[];
+    NSMutableArray *validTypes = [NSMutableArray array];
+    if ([value isKindOfClass:[NSArray class]]) {
+        for (id type in value) {
+            if (PearsSaveIsContentType(type))
+                [validTypes addObject:type];
+        }
+    }
+    _allowedContentTypes = [validTypes copy];
     NSString *typedExtension =
         [[NSURL fileURLWithPath:self.nameFieldStringValue ?: @""] pathExtension];
     id matchingType = PearsSaveTypeForExtension(_allowedContentTypes,
@@ -293,6 +315,8 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
 - (id)currentContentType { return _currentContentType; }
 - (void)setCurrentContentType:(id)value
 {
+    if (value != nil && !PearsSaveIsContentType(value))
+        return;
     if (value != nil && [_allowedContentTypes count] != 0 &&
         ![_allowedContentTypes containsObject:value])
         return;

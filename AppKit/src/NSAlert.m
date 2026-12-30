@@ -516,6 +516,19 @@ static PearsAlertTextMetrics PearsAlertMeasureText(NSString *text,
         _panel = (_NSAlertPanel *)panel;
     }
     NSPanel *panel = (NSPanel *)_panel;
+    NSRect panelFrame = panel.frame;
+    NSRect desiredPanelFrame = [NSPanel frameRectForContentRect:
+        NSMakeRect(panelFrame.origin.x, panelFrame.origin.y, panelWidth,
+                   panelHeight) styleMask:NSWindowStyleMaskTitled];
+    if (panelFrame.size.width != desiredPanelFrame.size.width ||
+        panelFrame.size.height != desiredPanelFrame.size.height) {
+        // Keep the alert's top edge stable while content changes its measured
+        // size, matching the constraint layout's top-anchored presentation.
+        panelFrame.origin.y += panelFrame.size.height -
+            desiredPanelFrame.size.height;
+        panelFrame.size = desiredPanelFrame.size;
+        [panel setFrame:panelFrame display:NO];
+    }
     NSRect contentFrame = NSMakeRect(0.0, 0.0, panelWidth, panelHeight);
     NSView *content = [[NSView alloc] initWithFrame:contentFrame];
     double currentY = panelHeight - topInset;

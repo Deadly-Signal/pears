@@ -1439,3 +1439,11 @@
 - [x] Add NSPrintInfo page-format validation
 - [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the chrome batch
 - [x] Update AppKit source LOC to 45,402
+- [x] Add NSMatrix mode accessors and NSSavePanel content-type validation
+- [x] Add NSWorkspace fullPathForApplication and NSComboBox selection notifications
+- [x] Add NSHelpManager book registration and NSStackView spacing distribution
+- [x] Add NSPageController delegate caching and NSTableRowView drawing hooks
+- [x] Add NSMenu update hardening and NSPopover reentrant presentation
+- [x] Add NSView lifecycle dispatch and NSAlert panel resizing
+- [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the lifecycle batch
+- [x] Update AppKit source LOC to 45,654

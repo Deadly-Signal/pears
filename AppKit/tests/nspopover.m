@@ -16,13 +16,25 @@
 @property (nonatomic) unsigned int shouldDetachCount;
 @property (nonatomic) unsigned int didDetachCount;
 @property (nonatomic, strong) NSWindow *detachedWindow;
+@property (nonatomic) BOOL reenterOnWillShow;
+@property (nonatomic) BOOL closeOnWillShow;
+@property (nonatomic, strong) NSView *reentryAnchor;
 @end
 
 @implementation PopoverDelegateFixture
 - (void)popoverWillShow:(NSPopover *)popover
 {
-    (void)popover;
     self.willShowCount++;
+    if (self.reenterOnWillShow) {
+        self.reenterOnWillShow = NO;
+        [popover showRelativeToRect:NSMakeRect(4, 5, 6, 7)
+                              ofView:self.reentryAnchor
+                       preferredEdge:3];
+    }
+    if (self.closeOnWillShow) {
+        self.closeOnWillShow = NO;
+        [popover close];
+    }
 }
 - (void)popoverDidShow:(NSPopover *)popover
 {
@@ -149,8 +161,31 @@ int main(void)
         return 1;
     [popover close];
     [popover close];
-    return popover.isShown || delegate.shouldCloseCount != 3 ||
-                   delegate.willCloseCount != 2 || delegate.didCloseCount != 2
+    if (popover.isShown || delegate.shouldCloseCount != 3 ||
+        delegate.willCloseCount != 2 || delegate.didCloseCount != 2)
+        return 1;
+
+    NSPopover *reentrantPopover = [[NSPopover alloc] init];
+    PopoverDelegateFixture *reentrantDelegate =
+        [[PopoverDelegateFixture alloc] init];
+    reentrantDelegate.reentryAnchor = anchor;
+    reentrantDelegate.reenterOnWillShow = YES;
+    reentrantPopover.delegate = reentrantDelegate;
+    [reentrantPopover showRelativeToRect:rect ofView:anchor preferredEdge:2];
+    if (!reentrantPopover.isShown || reentrantDelegate.willShowCount != 1 ||
+        reentrantDelegate.didShowCount != 1 ||
+        reentrantPopover.positioningRect.origin.x != 4 ||
+        reentrantPopover.anchorEdge != 3)
+        return 1;
+
+    reentrantDelegate.closeOnWillShow = YES;
+    reentrantDelegate.permitsClose = YES;
+    [reentrantPopover close];
+    [reentrantPopover showRelativeToRect:rect ofView:anchor preferredEdge:2];
+    return reentrantPopover.isShown || reentrantDelegate.willShowCount != 2 ||
+                   reentrantDelegate.didShowCount != 1 ||
+                   reentrantDelegate.willCloseCount != 1 ||
+                   reentrantDelegate.didCloseCount != 1
                ? 1
                : 0;
 }

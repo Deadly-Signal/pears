@@ -75,8 +75,7 @@
         return;
     id object = _arrangedObjects[(NSUInteger)index];
     NSString *identifier = nil;
-    if ([(id)_delegate respondsToSelector:
-        @selector(pageController:identifierForRepresentedObject:)])
+    if (_pcDelegateFlags.delegateRespondsToIdentifierForRepresentedObject)
         identifier = [_delegate pageController:self
             identifierForRepresentedObject:object];
     if (identifier == nil)
@@ -110,8 +109,8 @@
     }
     if (controller != nil && controller.view == nil)
         controller = nil;
-    if (identifier != nil && [(id)_delegate respondsToSelector:
-        @selector(pageController:viewControllerForIdentifier:)] &&
+    if (identifier != nil &&
+        _pcDelegateFlags.delegateRespondsToViewControllerForIdentifier &&
         controller == nil) {
         NSViewController *candidate = [_delegate pageController:self
             viewControllerForIdentifier:identifier];
@@ -122,8 +121,7 @@
     }
     if (controller == nil)
         controller = [[NSViewController alloc] init];
-    if ([(id)_delegate respondsToSelector:
-        @selector(pageController:prepareViewController:withObject:)])
+    if (_pcDelegateFlags.delegateRespondsToPrepareView)
         [_delegate pageController:self prepareViewController:controller
             withObject:object];
     _selectedIndex = index;
@@ -132,8 +130,7 @@
     if ([(id)_delegate respondsToSelector:
         @selector(pageController:didSelectObject:)])
         [_delegate pageController:self didSelectObject:object];
-    if ([(id)_delegate respondsToSelector:
-        @selector(pageController:didTransitionToObject:)])
+    if (_pcDelegateFlags.delegateRespondsToDidTransition)
         [_delegate pageController:self didTransitionToObject:object];
 }
 
@@ -191,7 +188,22 @@
     _currentIdentifier = [identifier copy];
 }
 - (id<NSPageControllerDelegate>)delegate { return _delegate; }
-- (void)setDelegate:(id<NSPageControllerDelegate>)delegate { _delegate = delegate; }
+- (void)setDelegate:(id<NSPageControllerDelegate>)delegate
+{
+    _delegate = delegate;
+    _pcDelegateFlags.delegateRespondsToIdentifierForRepresentedObject =
+        [(id)delegate respondsToSelector:
+            @selector(pageController:identifierForRepresentedObject:)];
+    _pcDelegateFlags.delegateRespondsToViewControllerForIdentifier =
+        [(id)delegate respondsToSelector:
+            @selector(pageController:viewControllerForIdentifier:)];
+    _pcDelegateFlags.delegateRespondsToPrepareView =
+        [(id)delegate respondsToSelector:
+            @selector(pageController:prepareViewController:withObject:)];
+    _pcDelegateFlags.delegateRespondsToDidTransition =
+        [(id)delegate respondsToSelector:
+            @selector(pageController:didTransitionToObject:)];
+}
 - (long long)transitionStyle { return _transitionStyle; }
 - (void)setTransitionStyle:(long long)value { _transitionStyle = value; }
 - (NSDictionary *)animations { return _animationsDictionary; }

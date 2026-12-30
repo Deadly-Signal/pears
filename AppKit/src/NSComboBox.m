@@ -5,7 +5,13 @@
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSNull.h>
+#import <Foundation/NSNotification.h>
 #import <objc/runtime.h>
+
+NSNotificationName const NSComboBoxSelectionDidChangeNotification =
+    @"_NSComboBoxSelectionDidChangeNotification";
+NSNotificationName const NSComboBoxSelectionIsChangingNotification =
+    @"_NSComboBoxSelectionIsChangingNotification";
 
 static char PearsComboBoxStateKey;
 static char PearsComboBoxDelegateKey;
@@ -291,6 +297,8 @@ static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
 
 - (void)comboBoxCellSelectionDidChange:(id)change
 {
+    [[NSNotificationCenter defaultCenter]
+        postNotificationName:NSComboBoxSelectionDidChangeNotification object:self];
     id delegate = self.delegate;
     if ([delegate respondsToSelector:@selector(comboBoxSelectionDidChange:)])
         [delegate comboBoxSelectionDidChange:change];
@@ -298,6 +306,8 @@ static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
 
 - (void)comboBoxCellSelectionIsChanging:(id)change
 {
+    [[NSNotificationCenter defaultCenter]
+        postNotificationName:NSComboBoxSelectionIsChangingNotification object:self];
     id delegate = self.delegate;
     if ([delegate respondsToSelector:@selector(comboBoxSelectionIsChanging:)])
         [delegate comboBoxSelectionIsChanging:change];

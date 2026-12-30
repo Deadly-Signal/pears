@@ -6,6 +6,12 @@
 
 @class NSCell;
 
+typedef NS_ENUM(NSUInteger, NSMatrixMode) {
+    NSRadioModeMatrix = 0,
+    NSHighlightModeMatrix = 1,
+    NSListModeMatrix = 2
+};
+
 @interface NSMatrix : NSControl {
 @private
     id _reserved2;
@@ -60,6 +66,7 @@
 }
 
 - (instancetype)initWithFrame:(NSRect)frame mode:(NSUInteger)mode cellClass:(Class)cellClass numberOfRows:(NSInteger)rows numberOfColumns:(NSInteger)columns;
+@property NSMatrixMode mode;
 @property (readonly) NSInteger numberOfRows;
 @property (readonly) NSInteger numberOfColumns;
 - (NSCell *)cellAtRow:(NSInteger)row column:(NSInteger)column;

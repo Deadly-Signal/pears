@@ -3,6 +3,7 @@
 #import <AppKit/NSSavePanel.h>
 #import <AppKit/NSView.h>
 #import <Foundation/NSURL.h>
+#import <Foundation/NSNumber.h>
 
 @interface TestSaveContentType : NSObject
 @property (nonatomic, copy) NSString *preferredFilenameExtension;
@@ -76,6 +77,16 @@ int main(void)
     if (panel.currentContentType != text ||
         ![panel.currentExtension isEqualToString:@"txt"])
         return 1;
+
+    panel.allowedContentTypes = @[text, @"not-a-content-type", pdf, @42];
+    if (panel.allowedContentTypes.count != 2 ||
+        panel.allowedContentTypes[0] != text ||
+        panel.allowedContentTypes[1] != pdf)
+        return 23;
+    id priorContentType = panel.currentContentType;
+    panel.currentContentType = @"not-a-content-type";
+    if (panel.currentContentType != priorContentType)
+        return 24;
 
     panel.allowedFileTypes = @[@"txt", @".pdf", @""];
     if (panel.allowedFileTypes.count != 2 ||

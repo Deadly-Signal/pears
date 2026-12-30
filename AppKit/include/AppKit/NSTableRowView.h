@@ -81,6 +81,9 @@
                   toColumn:(long long)destinationColumn;
 - (void)removeViewAtUnknownColumn:(NSView *)view;
 - (void)setNumberOfColumns:(long long)count;
+- (void)drawBackgroundInRect:(NSRect)rect;
+- (void)drawSelectionInRect:(NSRect)rect;
+- (void)drawDraggingDestinationFeedbackInRect:(NSRect)rect;
 @property (nonatomic) unsigned long long rowViewType;
 @property (nonatomic, getter=isSelected) signed char selected;
 @property (nonatomic, getter=isEmphasized) signed char emphasized;

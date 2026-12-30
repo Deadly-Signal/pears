@@ -3,12 +3,27 @@
 #import <AppKit/NSCell.h>
 
 int main(void) {
+    NSMatrix *invalidMode = [[NSMatrix alloc] initWithFrame:NSMakeRect(0, 0, 1, 1)
+                                                        mode:3
+                                                   cellClass:[NSCell class]
+                                               numberOfRows:1
+                                            numberOfColumns:1];
+    if (invalidMode) return 13;
     NSMatrix *matrix = [[NSMatrix alloc] initWithFrame:NSMakeRect(0, 0, 80, 40)
                                                   mode:0
                                              cellClass:[NSCell class]
                                          numberOfRows:2
                                       numberOfColumns:3];
     if (!matrix || matrix.numberOfRows != 2 || matrix.numberOfColumns != 3) return 1;
+    if (matrix.mode != NSRadioModeMatrix) return 14;
+    matrix.mode = NSHighlightModeMatrix;
+    if (matrix.mode != NSHighlightModeMatrix) return 15;
+    matrix.mode = NSListModeMatrix;
+    if (matrix.mode != NSListModeMatrix) return 16;
+    matrix.mode = NSRadioModeMatrix;
+    if (matrix.mode != NSRadioModeMatrix) return 17;
+    matrix.mode = (NSMatrixMode)3;
+    if (matrix.mode != NSRadioModeMatrix) return 18;
     if (![matrix cellAtRow:1 column:2] || [matrix cellAtRow:2 column:0]) return 2;
     if (matrix.selectedCell || matrix.selectedRow != -1 || matrix.selectedColumn != -1) return 3;
     [matrix selectCellAtRow:1 column:2];

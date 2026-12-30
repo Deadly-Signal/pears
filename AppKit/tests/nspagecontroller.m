@@ -145,5 +145,15 @@ int main(void)
     if (pages.selectedViewController == delegate->lastController ||
         pages.selectedViewController.view == nil)
         return 15;
+    PageControllerDelegate *replacementDelegate =
+        [[PageControllerDelegate alloc] init];
+    pages.delegate = nil;
+    pages.delegate = replacementDelegate;
+    pages.arrangedObjects = @[@"delegate-a", @"delegate-b"];
+    [pages navigateForward:nil];
+    if (replacementDelegate->prepared != 2 ||
+        replacementDelegate->transitioned != 2 ||
+        ![pages.currentIdentifier isEqual:@"delegate-b"])
+        return 21;
     return 0;
 }

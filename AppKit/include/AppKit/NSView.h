@@ -275,6 +275,7 @@ typedef NSInteger NSTrackingRectTag;
 - (void)display;
 - (void)addSubview:(NSView *)view;
 - (void)removeFromSuperview;
+- (NSView *)viewWithTag:(NSInteger)tag;
 @property (nonatomic, copy) NSString *toolTip;
 // View lifecycle and display hooks that subclasses override.
 - (void)layout;

@@ -15,6 +15,7 @@ int main(void)
     row.gridStyleMask = 0x1f;
     row.indentationForDropOperation = 18.0;
     row.selectionAlpha = 1.5;
+    row.selectionHighlightStyle = 2;
     row.targetForDropOperation = YES;
     row.draggingDestinationFeedbackStyle = 1;
     row.nextRowSelected = YES;
@@ -24,6 +25,7 @@ int main(void)
     if (row.rowViewType != 2 || !row.isSelected || !row.isEmphasized ||
         !row.isGroupRowStyle || !row.isPreviousRowSelected ||
         row.gridStyleMask != 0xf || row.selectionAlpha != 1.0 ||
+        row.selectionHighlightStyle != 2 ||
         row.indentationForDropOperation != 18.0 ||
         !row.isTargetForDropOperation || !row.isNextRowSelected ||
         !row.isHighlighted || row.backgroundColor == nil ||
@@ -69,6 +71,14 @@ int main(void)
         return 12;
     [row setNumberOfColumns:0];
     [row drawRect:row.bounds];
+    row.selectionAlpha = 0.25;
+    [row drawSelectionInRect:NSMakeRect(0, 0, 12, 28)];
+    [row drawDraggingDestinationFeedbackInRect:
+        NSMakeRect(0, 0, 12, 28)];
+    row.selectionHighlightStyle = 0;
+    [row drawSelectionInRect:row.bounds];
+    row.selectionHighlightStyle = 2;
+    row.selectionAlpha = 1.0;
     row.selected = NO;
     if (row.selectionAlpha != 0.0 || row.interiorBackgroundStyle != 1)
         return 2;

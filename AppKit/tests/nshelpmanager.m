@@ -2,6 +2,7 @@
 // Checks local object help bookkeeping without implying AppleHelp presentation.
 #import <AppKit/NSHelpManager.h>
 #import <Foundation/NSString.h>
+#import <Foundation/NSBundle.h>
 
 int main(void)
 {
@@ -27,5 +28,7 @@ int main(void)
         return 5;
     [manager setContextHelp:@"Ignored." forObject:nil];
     [manager removeContextHelpForObject:nil];
+    if ([manager registerBooksInBundle:nil])
+        return 6;
     return 0;
 }

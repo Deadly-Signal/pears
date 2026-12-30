@@ -22,6 +22,7 @@
 + (BOOL)isContextHelpModeActive;
 + (void)setContextHelpModeActive:(BOOL)active;
 - (BOOL)registerHelpBook;
+- (BOOL)registerBooksInBundle:(NSBundle *)bundle;
 - (void)setContextHelp:(NSString *)help forObject:(id)object;
 - (NSString *)contextHelpForObject:(id)object;
 - (void)removeContextHelpForObject:(id)object;

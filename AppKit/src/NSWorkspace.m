@@ -3,6 +3,8 @@
 #import <AppKit/NSColor.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSDictionary.h>
+#import <Foundation/NSString.h>
+#import <Foundation/NSURL.h>
 #import <CoreServices/LaunchServices.h>
 #import <CoreFoundation/CoreFoundation.h>
 #import <dlfcn.h>
@@ -206,6 +208,38 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
         (__bridge CFStringRef)identifier, NULL);
     NSArray *urls = CFBridgingRelease(applicationURLs);
     return urls.firstObject;
+}
+
+- (NSString *)fullPathForApplication:(NSString *)application
+{
+    if (![application isKindOfClass:[NSString class]] ||
+        application.length == 0)
+        return nil;
+
+    if ([application rangeOfString:@"/"].location != NSNotFound)
+        return nil;
+
+    CFURLRef applicationURL = NULL;
+    OSStatus status = LSFindApplicationForInfo(0,
+        (__bridge CFStringRef)application, NULL, NULL, &applicationURL);
+    if (status != noErr || applicationURL == NULL) {
+        if (applicationURL != NULL) {
+            CFRelease(applicationURL);
+            applicationURL = NULL;
+        }
+        status = LSFindApplicationForInfo(0, NULL,
+            (__bridge CFStringRef)application, NULL, &applicationURL);
+    }
+
+    if (status != noErr || applicationURL == NULL) {
+        if (applicationURL != NULL)
+            CFRelease(applicationURL);
+        return nil;
+    }
+    CFStringRef path = CFURLCopyFileSystemPath(applicationURL,
+        kCFURLPOSIXPathStyle);
+    CFRelease(applicationURL);
+    return CFBridgingRelease(path);
 }
 
 - (NSArray<NSURL *> *)URLsForApplicationsToOpenURL:(NSURL *)url

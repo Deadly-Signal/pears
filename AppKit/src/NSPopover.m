@@ -149,9 +149,15 @@ enum {
     if (_contentSize.width <= 0.0 || _contentSize.height <= 0.0)
         _contentSize = NSMakeSize(300.0, 200.0);
     id<NSPopoverDelegate> delegate = _delegate;
+    // Publish the shown state before notifying the delegate. A delegate may
+    // synchronously request another presentation from popoverWillShow:.
+    _flags |= NSPopoverShownFlag;
     if ([delegate respondsToSelector:@selector(popoverWillShow:)])
         [delegate popoverWillShow:self];
-    _flags |= NSPopoverShownFlag;
+    // The will-show callback is allowed to close the popover. Do not report a
+    // completed presentation if that callback already ended this lifecycle.
+    if (!self.isShown)
+        return;
     _flags &= ~NSPopoverPositioningRectIsBoundsFlag;
     if ([delegate respondsToSelector:@selector(popoverDidShow:)])
         [delegate popoverDidShow:self];

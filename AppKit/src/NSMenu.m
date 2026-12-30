@@ -1177,6 +1177,10 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
             if (shouldCancel)
                 break;
         }
+        // Delegate code may remove or reparent this snapshot item. Do not
+        // apply this menu's automatic enablement policy to a detached item.
+        if ([self indexOfItem:item] < 0)
+            continue;
         if (item.hidden)
             continue;
         if (self.autoenablesItems && item.action != NULL) {

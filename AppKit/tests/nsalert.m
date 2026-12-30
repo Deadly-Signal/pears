@@ -98,6 +98,20 @@ int main(void)
         wrappedTextWindow != nil &&
         wrappedTextWindow.frame.size.width >= shortTextWindow.frame.size.width &&
         wrappedTextWindow.frame.size.height > shortTextWindow.frame.size.height;
+    NSAlert *resizedAlert = [[NSAlert alloc] init];
+    resizedAlert.messageText = @"Brief";
+    NSWindow *initiallySizedWindow = resizedAlert.window;
+    NSRect initialPanelFrame = initiallySizedWindow.frame;
+    resizedAlert.messageText =
+        @"A much longer alert message expands across multiple measured lines and must resize the existing panel.";
+    NSWindow *resizedWindow = resizedAlert.window;
+    NSRect resizedPanelFrame = resizedWindow.frame;
+    BOOL panelTracksRecomputedContent =
+        resizedWindow == initiallySizedWindow &&
+        resizedPanelFrame.size.height > initialPanelFrame.size.height &&
+        resizedPanelFrame.size.width >= initialPanelFrame.size.width &&
+        resizedPanelFrame.origin.y + resizedPanelFrame.size.height ==
+            initialPanelFrame.origin.y + initialPanelFrame.size.height;
     NSAlert *accessoryAlert = [[NSAlert alloc] init];
     NSView *accessory = [[NSView alloc]
         initWithFrame:NSMakeRect(0.0, 0.0, 160.0, 36.0)];
@@ -254,6 +268,7 @@ int main(void)
             hiddenSuppressionButtonWasRetained &&
             suppressionStateSurvivedVisibilityChange &&
                textLayoutUsesMeasuredWrapping && reentrantSheetCanFinish &&
+               panelTracksRecomputedContent &&
               identicalAccessoryDidNotRelayout && replacementAccessoryWasInstalled &&
                accessoryHasDedicatedCenteredRow &&
                accessoryCallerSizeSurvivesReflow &&

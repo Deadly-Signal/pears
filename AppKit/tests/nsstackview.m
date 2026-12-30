@@ -149,6 +149,31 @@ int main(void)
         !nearly_equal(topView.frame.origin.x, 3.0))
         return 7;
 
+    // EqualSpacing keeps explicit gaps as minima and distributes remaining
+    // space equally instead of centering the whole content block.
+    NSStackView *spacingStack = [[NSStackView alloc]
+        initWithFrame:NSMakeRect(0.0, 0.0, 100.0, 20.0)];
+    NSView *spacingFirst = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 10, 10)];
+    NSView *spacingSecond = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 20, 10)];
+    NSView *spacingThird = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 10, 10)];
+    spacingStack.distribution = NSStackViewDistributionEqualSpacing;
+    spacingStack.spacing = 5.0;
+    [spacingStack addArrangedSubview:spacingFirst];
+    [spacingStack addArrangedSubview:spacingSecond];
+    [spacingStack addArrangedSubview:spacingThird];
+    if (!nearly_equal(spacingSecond.frame.origin.x -
+                      NSMaxX(spacingFirst.frame), 30.0) ||
+        !nearly_equal(spacingThird.frame.origin.x -
+                      NSMaxX(spacingSecond.frame), 30.0) ||
+        !nearly_equal(spacingFirst.frame.origin.x, 0.0))
+        return 36;
+    [spacingStack setCustomSpacing:40.0 afterView:spacingFirst];
+    if (!nearly_equal(spacingSecond.frame.origin.x -
+                      NSMaxX(spacingFirst.frame), 40.0) ||
+        !nearly_equal(spacingThird.frame.origin.x -
+                      NSMaxX(spacingSecond.frame), 20.0))
+        return 37;
+
     NSRect hiddenFrame = middleView.frame;
     vertical.detachesHiddenViews = YES;
     middleView.hidden = YES;

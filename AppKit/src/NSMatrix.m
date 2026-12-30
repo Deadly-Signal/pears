@@ -10,8 +10,7 @@
 static const void *NSMatrixAllowsEmptySelectionKey = &NSMatrixAllowsEmptySelectionKey;
 
 - (instancetype)initWithFrame:(NSRect)frame mode:(NSUInteger)mode cellClass:(Class)cellClass numberOfRows:(NSInteger)rows numberOfColumns:(NSInteger)columns {
-    (void)mode;
-    if (rows < 0 || columns < 0) return nil;
+    if (mode > NSListModeMatrix || rows < 0 || columns < 0) return nil;
     self = [super initWithFrame:frame];
     if (!self) return nil;
     _numRows = rows;
@@ -19,6 +18,7 @@ static const void *NSMatrixAllowsEmptySelectionKey = &NSMatrixAllowsEmptySelecti
     _selectedRow = -1;
     _selectedCol = -1;
     _cellClass = cellClass ?: [NSCell class];
+    self.mode = (NSMatrixMode)mode;
     NSMutableArray *cells = [NSMutableArray arrayWithCapacity:(NSUInteger)rows * (NSUInteger)columns];
     for (NSInteger i = 0; i < rows * columns; i++) {
         id cell = [[_cellClass alloc] init];
@@ -27,6 +27,19 @@ static const void *NSMatrixAllowsEmptySelectionKey = &NSMatrixAllowsEmptySelecti
     }
     _cells = cells;
     return self;
+}
+
+- (NSMatrixMode)mode {
+    if (_mFlags.listMode) return NSListModeMatrix;
+    if (_mFlags.highlightMode) return NSHighlightModeMatrix;
+    return NSRadioModeMatrix;
+}
+
+- (void)setMode:(NSMatrixMode)mode {
+    if (mode > NSListModeMatrix) return;
+    _mFlags.radioMode = mode == NSRadioModeMatrix;
+    _mFlags.highlightMode = mode == NSHighlightModeMatrix;
+    _mFlags.listMode = mode == NSListModeMatrix;
 }
 
 - (NSInteger)numberOfRows { return _numRows; }

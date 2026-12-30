@@ -2,9 +2,12 @@
 // Fixture covers in-memory items, data-source forwarding, and completion.
 #import <AppKit/NSComboBox.h>
 #import <Foundation/NSArray.h>
+#import <Foundation/NSNotification.h>
 
 @interface ComboBoxFixtureSource : NSObject <NSComboBoxDataSource, NSComboBoxDelegate,
     NSTextFieldDelegate>
+@property (nonatomic) NSInteger didChangeCount;
+@property (nonatomic) NSInteger isChangingCount;
 @end
 @implementation ComboBoxFixtureSource
 - (NSInteger)numberOfItemsInComboBox:(id)comboBox { (void)comboBox; return 2; }
@@ -17,6 +20,16 @@
 {
     (void)comboBox;
     return [string isEqualToString:@"Al"] ? @"Alpha" : string;
+}
+- (void)comboBoxSelectionDidChange:(id)notification
+{
+    (void)notification;
+    self.didChangeCount++;
+}
+- (void)comboBoxSelectionIsChanging:(id)notification
+{
+    (void)notification;
+    self.isChangingCount++;
 }
 @end
 
@@ -40,9 +53,29 @@ int main(void)
     box.delegate = source;
     box.usesDataSource = 1;
     box.completes = 1;
+    __block NSInteger didChangeNotifications = 0;
+    __block NSInteger changingNotifications = 0;
+    id didChangeObserver = [[NSNotificationCenter defaultCenter]
+        addObserverForName:NSComboBoxSelectionDidChangeNotification object:box
+        queue:nil usingBlock:^(NSNotification *notification) {
+            (void)notification;
+            didChangeNotifications++;
+        }];
+    id changingObserver = [[NSNotificationCenter defaultCenter]
+        addObserverForName:NSComboBoxSelectionIsChangingNotification object:box
+        queue:nil usingBlock:^(NSNotification *notification) {
+            (void)notification;
+            changingNotifications++;
+        }];
+    [box comboBoxCellSelectionIsChanging:nil];
+    [box selectItemAtIndex:0];
+    [[NSNotificationCenter defaultCenter] removeObserver:didChangeObserver];
+    [[NSNotificationCenter defaultCenter] removeObserver:changingObserver];
     if (box.numberOfItems != 2 ||
         ![[box itemObjectValueAtIndex:0] isEqual:@"Alpha"] ||
-        ![[box comboBox:nil completedString:@"Al"] isEqual:@"Alpha"])
+        ![[box comboBox:nil completedString:@"Al"] isEqual:@"Alpha"] ||
+        source.didChangeCount != 1 || source.isChangingCount != 1 ||
+        didChangeNotifications != 1 || changingNotifications != 1)
         return 4;
     box.usesDataSource = 0;
     [box removeAllItems];

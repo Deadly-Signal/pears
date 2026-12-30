@@ -42,7 +42,11 @@ int main(void)
         first.menuBarOwningApplication != nil ||
         [first URLsForApplicationsToOpenURL:nil].count != 0 ||
         [first URLsForApplicationsToOpenContentType:nil].count != 0 ||
-        [first URLsForApplicationsToOpenContentType:@42].count != 0)
+        [first URLsForApplicationsToOpenContentType:@42].count != 0 ||
+        [first fullPathForApplication:nil] != nil ||
+        [first fullPathForApplication:@""] != nil ||
+        [first fullPathForApplication:(NSString *)(id)@42] != nil ||
+        [first fullPathForApplication:@"not/an/application"] != nil)
         return 4;
     WorkspaceTestContentType *plainText =
         [[WorkspaceTestContentType alloc] init];
@@ -56,6 +60,12 @@ int main(void)
         [first URLsForApplicationsToOpenContentType:@"public.plain-text"] ==
             nil)
         return 10;
+    NSString *textEditorPath =
+        [first fullPathForApplication:@"com.apple.TextEdit"];
+    if (textEditorPath != nil &&
+        (![textEditorPath isKindOfClass:[NSString class]] ||
+         ![textEditorPath hasPrefix:@"/"]))
+        return 12;
     __block NSError *openError = nil;
     [first openURL:nil configuration:nil completionHandler:^(
         NSRunningApplication *application, NSError *error) {

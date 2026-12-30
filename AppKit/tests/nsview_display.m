@@ -26,6 +26,10 @@
 }
 @property (nonatomic, readonly) unsigned drawCount;
 @property (nonatomic, readonly) NSRect lastDirtyRect;
+@property (nonatomic) NSInteger tag;
+@property (nonatomic) unsigned hiddenCount;
+@property (nonatomic) unsigned unhiddenCount;
+@property (nonatomic) unsigned appearanceCount;
 @end
 
 @interface TrackingProbeView : NSView
@@ -53,6 +57,13 @@
 {
     _lastDirtyRect = dirtyRect;
     _drawCount++;
+}
+- (void)viewDidHide { self.hiddenCount++; [super viewDidHide]; }
+- (void)viewDidUnhide { self.unhiddenCount++; [super viewDidUnhide]; }
+- (void)viewDidChangeEffectiveAppearance
+{
+    self.appearanceCount++;
+    [super viewDidChangeEffectiveAppearance];
 }
 @end
 
@@ -137,13 +148,28 @@ int main(void)
 
     DisplayProbeView *parent = [[DisplayProbeView alloc]
         initWithFrame:NSMakeRect(0, 0, 100, 100)];
-    NSView *child = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 20, 20)];
+    DisplayProbeView *child = [[DisplayProbeView alloc]
+        initWithFrame:NSMakeRect(0, 0, 20, 20)];
     [parent addSubview:child];
     parent.hidden = YES;
-    if (!child.isHiddenOrHasHiddenAncestor || [parent hitTest:NSMakePoint(2, 2)] != nil)
+    if (!child.isHiddenOrHasHiddenAncestor || [parent hitTest:NSMakePoint(2, 2)] != nil ||
+        parent.hiddenCount != 1 || child.needsDisplay == NO)
         return 1;
     parent.hidden = NO;
-    if (child.isHiddenOrHasHiddenAncestor)
+    if (child.isHiddenOrHasHiddenAncestor || parent.unhiddenCount != 1)
+        return 1;
+    parent.tag = 41;
+    child.tag = 42;
+    if ([parent viewWithTag:41] != parent || [parent viewWithTag:42] != child ||
+        [parent viewWithTag:43] != nil || [parent viewWithTag:-1] != nil)
+        return 1;
+    [parent setNeedsLayout:YES];
+    if (!parent.needsLayout)
+        return 1;
+    [parent setNeedsLayout:NO];
+    [parent viewDidChangeEffectiveAppearance];
+    if (parent.appearanceCount != 1 || child.appearanceCount != 1 ||
+        !parent.needsDisplay || !child.needsDisplay)
         return 1;
 
     DisplayProbeView *otherParent = [[DisplayProbeView alloc]

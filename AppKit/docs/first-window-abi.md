@@ -2196,3 +2196,38 @@ material rendering (CoreUI/vibrancy), font-exact menu title measurement, live
 desktop/first-window acceptance, dynamic appearance-aware NSColor system
 colors, and the broader NSMatrix/NSDrawer/NSMenuView behavior surfaces beyond
 their initial slices.
+
+### Twelve-slice lifecycle batch (2026-12-31)
+
+The latest exact artifact is
+`AppKit/build/abi-pass-lifecycle-batch/AppKit.framework/Versions/C/AppKit`,
+SHA-256
+`7e1ee17bf76a30c8a9c2637f3d5cf5e28a9727e277a406b875e8aeafb16146c8`.
+The PureDarwin 26.5 cross-build completed for the framework and all fixtures
+with the cached UIFoundation version warnings only, all 13 host-window checks
+passed, and `AppKit/build-smoke.sh` passed.
+
+Against this exact target, the raw comparison remains 378/378 encodings and
+31/31 memory layouts (26 exact ivar types) in
+`temp/abi-pass-lifecycle-raw/comparison.json`. Desktop import classification
+in `temp/abi-pass-lifecycle-desktop.tsv` reports Finder 72 direct and 7
+reexported names with 0 absent, and Dock 0 overlaps. Static evidence only; no
+VM was booted and fixtures were not guest-run.
+
+This pass addressed tracked TODOs across twelve classes: NSMatrix mode
+accessors in the ABI-preserved flag bits; NSSavePanel content-type
+validation; NSWorkspace fullPathForApplication with LaunchServices lookup;
+NSComboBox selection-change notifications; NSHelpManager validated Help
+Book registration; NSStackView equal-spacing distribution with leading-edge
+anchoring; NSPageController delegate capability caching; NSTableRowView
+drawBackground/drawSelection/drawDraggingDestinationFeedback hooks; NSMenu
+update reconciliation after delegate removals; NSPopover reentrant
+presentation handling; NSView hidden-state and appearance dispatch through
+descendants with recursive viewWithTag; and NSAlert panel resizing during
+re-layout.
+
+Remaining gaps include rendered-pixel parity for the new drawing paths, glass
+material rendering (CoreUI/vibrancy), font-exact menu title measurement, live
+desktop/first-window acceptance, dynamic appearance-aware NSColor system
+colors, and the broader NSMatrix/NSDrawer/NSMenuView behavior surfaces beyond
+their initial slices.
