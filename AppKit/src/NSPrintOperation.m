@@ -89,8 +89,9 @@ static NSPrintOperationState *PearsPrintState(NSPrintOperation *operation,
 - (BOOL)isCopyingOperation { return PearsPrintState(self, YES)->copyingOperation; }
 - (void)cancelOperation {
     NSPrintOperationState *state = PearsPrintState(self, YES);
-    if (state->running)
-        state->cancelled = YES;
+    // Cancellation is sticky until the next run, including a request issued
+    // just before the operation starts.
+    state->cancelled = YES;
 }
 - (BOOL)runOperation {
     NSPrintOperationState *state = PearsPrintState(self, YES);
@@ -98,15 +99,19 @@ static NSPrintOperationState *PearsPrintState(NSPrintOperation *operation,
         return NO;
 
     state->running = YES;
-    state->cancelled = NO;
+    if (state->cancelled) {
+        state->running = NO;
+        return NO;
+    }
     NSPrintOperation *previousOperation = NSCurrentPrintOperation;
     NSCurrentPrintOperation = self;
     @try {
-        // TODO: Pagination, rendering, panel interaction, and print delivery are not implemented.
-        // Refuse a missing view rather than report a successful empty print job.
+        // Tahoe's base implementation requires concrete subclasses to provide
+        // the actual print pipeline; do not claim a job was delivered here.
+        // TODO: Add pagination, rendering, panel interaction, and delivery.
         if (state->view == nil)
             return NO;
-        return !state->cancelled;
+        return NO;
     } @finally {
         if (NSCurrentPrintOperation == self)
             NSCurrentPrintOperation = previousOperation;

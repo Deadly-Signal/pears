@@ -8,12 +8,26 @@
 
 @class NSColor;
 @class NSTableColumn;
+@class NSCell;
+@class NSView;
 
 @protocol NSTableViewDataSource
 - (NSInteger)numberOfRowsInTableView:(id)tableView;
+@optional
+- (id)tableView:(id)tableView objectValueForTableColumn:(NSTableColumn *)column
+            row:(NSInteger)row;
 @end
 
 @protocol NSTableViewDelegate
+@optional
+- (NSCell *)tableView:(id)tableView dataCellForTableColumn:(NSTableColumn *)column
+                  row:(NSInteger)row;
+- (NSView *)tableView:(id)tableView viewForTableColumn:(NSTableColumn *)column
+                  row:(NSInteger)row;
+- (BOOL)tableView:(id)tableView shouldSelectRow:(NSInteger)row;
+- (NSIndexSet *)tableView:(id)tableView
+    selectionIndexesForProposedSelection:(NSIndexSet *)proposedSelection;
+- (void)tableViewSelectionDidChange:(id)notification;
 @end
 
 @interface NSTableView : NSControl {
@@ -37,6 +51,10 @@
 - (void)addTableColumn:(NSTableColumn *)column;
 - (void)removeTableColumn:(NSTableColumn *)column;
 - (void)reloadData;
+- (id)objectValueForTableColumn:(NSTableColumn *)column row:(NSInteger)row;
+- (NSCell *)preparedCellAtColumn:(NSInteger)column row:(NSInteger)row;
+- (NSView *)viewAtColumn:(NSInteger)column row:(NSInteger)row
+          makeIfNecessary:(BOOL)makeIfNecessary;
 - (NSIndexSet *)selectedRowIndexes;
 - (void)selectRowIndexes:(NSIndexSet *)indexes byExtendingSelection:(BOOL)extend;
 - (void)deselectAll:(id)sender;

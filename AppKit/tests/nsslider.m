@@ -53,6 +53,22 @@ int main(void)
     slider.value = 20.0;
     if (slider.value != 10.0)
         return 3;
+    slider.minimumValue = 12.0;
+    if (slider.minimumValue != 12.0 || slider.maximumValue != 12.0 ||
+        slider.value != 12.0)
+        return 8;
+    slider.minimumValue = -2.0;
+    slider.maximumValue = 8.0;
+    slider.value = 4.0;
+    slider.incrementValue = 0.0;
+    slider.altIncrementValue = 2.0;
+    if (![slider accessibilityPerformIncrement] || slider.value != 6.0 ||
+        ![slider accessibilityPerformDecrement] || slider.value != 4.0)
+        return 9;
+    double savedValue = slider.value;
+    slider.value = INFINITY;
+    if (slider.value != savedValue)
+        return 10;
     [slider performClick:nil];
-    return target.calls == 3 ? 0 : 4;
+    return target.calls == 5 ? 0 : 4;
 }

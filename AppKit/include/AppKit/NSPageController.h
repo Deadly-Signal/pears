@@ -3,6 +3,7 @@
 
 #import <AppKit/NSViewController.h>
 #import <Foundation/NSArray.h>
+#import <Foundation/NSGeometry.h>
 
 @class NSDictionary;
 @class NSString;
@@ -13,6 +14,10 @@
 
 @protocol NSPageControllerDelegate
 @optional
+- (NSRect)pageController:(id)pageController
+    frameForRepresentedObject:(id)object;
+- (void)pageController:(id)pageController
+    willTransitionToObject:(id)object;
 - (NSString *)pageController:(id)pageController
     identifierForRepresentedObject:(id)object;
 - (NSViewController *)pageController:(id)pageController
@@ -22,6 +27,12 @@
     withObject:(id)object;
 - (void)pageController:(id)pageController
     didTransitionToObject:(id)object;
+- (void)pageController:(id)pageController
+    willLiveTransitionToObject:(id)object
+    direction:(long long)direction;
+- (void)pageController:(id)pageController
+    didLiveTransitionToObject:(id)object
+    direction:(long long)direction;
 @end
 
 @interface NSPageController : NSViewController {

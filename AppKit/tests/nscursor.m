@@ -10,6 +10,24 @@ int main(void)
     if (cursor.image != image || cursor.hotSpot.x != 3 || cursor.hotSpot.y != 5)
         return 1;
 
+    [NSCursor unhide];
+    [NSCursor hide];
+    [NSCursor hide];
+    if (![NSCursor _isHidden])
+        return 12;
+    [NSCursor unhide];
+    if (![NSCursor _isHidden])
+        return 13;
+    [NSCursor unhide];
+    if ([NSCursor _isHidden])
+        return 14;
+    [NSCursor setHiddenUntilMouseMoves:1];
+    if (![NSCursor _isHidden])
+        return 15;
+    [NSCursor setHiddenUntilMouseMoves:0];
+    if ([NSCursor _isHidden])
+        return 16;
+
     [cursor setOnMouseEntered:1];
     [cursor setOnMouseExited:1];
     if (!cursor.isSetOnMouseEntered || !cursor.isSetOnMouseExited)

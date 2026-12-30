@@ -69,7 +69,7 @@ typedef NS_ENUM(NSInteger, NSPathStyle) {
 @private
     NSPathComponentCell *_cell;
 }
-@property (nonatomic, copy) NSURL *URL;
+@property (nonatomic, readonly, copy) NSURL *URL;
 @property (nonatomic, copy) NSString *title;
 @property (nonatomic, copy) NSAttributedString *attributedTitle;
 @property (nonatomic, retain) NSImage *image;

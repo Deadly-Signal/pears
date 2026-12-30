@@ -134,7 +134,16 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
 - (long long)colorWellStyle { return _colorWellStyle; }
 - (void)setColorWellStyle:(long long)style
 {
+    if (_colorWellStyle == style)
+        return;
     _colorWellStyle = style;
+    /*
+     * Tahoe selects a visual provider and pull-down behavior from this value.
+     * Those private provider classes are not part of this implementation;
+     * refresh the current view and panel alpha policy without claiming parity.
+     */
+    if (self.isActive)
+        [NSColorWell _updateSharedPanelShowsAlpha];
     [self setNeedsDisplay:YES];
 }
 
@@ -188,6 +197,40 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
     self.color = color;
     if (self.isContinuous)
         (void)[self sendAction:self.action to:self.target];
+}
+
+- (void)takeColorFrom:(id)sender
+{
+    NSColor *color = nil;
+    if ([sender isKindOfClass:[NSColor class]])
+        color = sender;
+    else if ([sender respondsToSelector:@selector(color)])
+        color = [sender color];
+    if (color != nil)
+        [self acceptColor:color atPoint:NSZeroPoint];
+}
+
+- (id)_takeColorFrom:(id)sender andSendAction:(signed char)sendAction
+{
+    NSColor *color = [sender isKindOfClass:[NSColor class]] ? sender :
+        ([sender respondsToSelector:@selector(color)] ? [sender color] : nil);
+    if (color == nil || !self.isEnabled)
+        return nil;
+    BOOL changed = !NSColorWellColorsMatch(_color, color);
+    self.color = color;
+    if (changed && sendAction)
+        (void)[self sendAction:self.action to:self.target];
+    return self;
+}
+
+- (void)_takeColorFromAndSendActionIfContinuous:(id)sender
+{
+    (void)[self _takeColorFrom:sender andSendAction:(signed char)self.isContinuous];
+}
+
+- (id)_takeColorFromDoAction:(id)sender
+{
+    return [self _takeColorFrom:sender andSendAction:1];
 }
 
 - (void)_colorPanelDidChange:(NSColorPanel *)panel

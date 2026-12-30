@@ -2,8 +2,10 @@
 #import <AppKit/NSText.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSAttributedString.h>
 
 static NSString * const NSTextStringKey = @"string";
+static NSString * const NSTextAttributedStringKey = @"attributedString";
 static NSString * const NSTextDelegateKey = @"delegate";
 static NSString * const NSTextEditableKey = @"editable";
 static NSString * const NSTextSelectableKey = @"selectable";
@@ -64,8 +66,31 @@ static NSString * const NSTextVerticallyResizableKey = @"verticallyResizable";
 {
     NSString *replacement = [string copy] ?: @"";
     ((NSMutableDictionary *)_ivars)[NSTextStringKey] = replacement;
+    [(NSMutableDictionary *)_ivars removeObjectForKey:NSTextAttributedStringKey];
     NSRange selected = self.selectedRange;
     NSUInteger length = replacement.length;
+    if (selected.location > length)
+        selected = NSMakeRange(length, 0);
+    else if (selected.length > length - selected.location)
+        selected.length = length - selected.location;
+    self.selectedRange = selected;
+}
+
+- (NSAttributedString *)attributedString
+{
+    NSAttributedString *value =
+        ((NSMutableDictionary *)_ivars)[NSTextAttributedStringKey];
+    return value ?: [[NSAttributedString alloc] initWithString:self.string];
+}
+
+- (void)setAttributedString:(NSAttributedString *)value
+{
+    NSAttributedString *replacement = value != nil
+        ? [value copy] : [[NSAttributedString alloc] initWithString:@""];
+    ((NSMutableDictionary *)_ivars)[NSTextAttributedStringKey] = replacement;
+    ((NSMutableDictionary *)_ivars)[NSTextStringKey] = replacement.string ?: @"";
+    NSRange selected = self.selectedRange;
+    NSUInteger length = self.string.length;
     if (selected.location > length)
         selected = NSMakeRange(length, 0);
     else if (selected.length > length - selected.location)
@@ -181,11 +206,16 @@ TEXT_BOOL_ACCESSORS(isVerticallyResizable, setVerticallyResizable,
         return;
     if (range.length > length - range.location)
         range.length = length - range.location;
-    NSMutableString *updated = [text mutableCopy];
-    [updated replaceCharactersInRange:range withString:replacement ?: @""];
-    self.string = updated;
-    self.selectedRange = NSMakeRange(range.location + (replacement ?: @"").length, 0);
+    NSString *inserted = replacement ?: @"";
+    NSMutableAttributedString *updated = [self.attributedString mutableCopy];
+    [updated replaceCharactersInRange:range withString:inserted];
+    [self setAttributedString:updated];
+    self.selectedRange = NSMakeRange(range.location + inserted.length, 0);
 }
+
+- (void)alignLeft:(id)sender { (void)sender; self.alignment = 0; }
+- (void)alignCenter:(id)sender { (void)sender; self.alignment = 2; }
+- (void)alignRight:(id)sender { (void)sender; self.alignment = 1; }
 
 - (NSString *)RTFFromRange:(NSRange)range
 {

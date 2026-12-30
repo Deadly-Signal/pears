@@ -5,8 +5,10 @@
 
 @interface LazyViewController : NSViewController {
     NSUInteger _loadCount;
+    NSUInteger _didLoadCount;
 }
 @property (nonatomic, readonly) NSUInteger loadCount;
+@property (nonatomic, readonly) NSUInteger didLoadCount;
 @end
 
 @implementation LazyViewController
@@ -16,6 +18,8 @@
     self.view = [[NSView alloc] initWithFrame:NSZeroRect];
 }
 - (NSUInteger)loadCount { return _loadCount; }
+- (void)viewDidLoad { ++_didLoadCount; }
+- (NSUInteger)didLoadCount { return _didLoadCount; }
 @end
 
 @interface LifecycleViewController : NSViewController {
@@ -57,17 +61,19 @@ int main(void)
         return 1;
 
     LazyViewController *lazy = [[LazyViewController alloc] init];
-    if (lazy.viewIfLoaded != nil || lazy.loadCount != 0)
+    if (lazy.viewIfLoaded != nil || lazy.loadCount != 0 ||
+        lazy.didLoadCount != 0)
         return 2;
     [lazy loadViewIfNeeded];
     NSView *lazyView = lazy.viewIfLoaded;
     if (lazyView == nil || !lazy.isViewLoaded || lazy.loadCount != 1 ||
-        lazy.view != lazyView || lazy.loadCount != 1)
+        lazy.didLoadCount != 1 || lazy.view != lazyView ||
+        lazy.loadCount != 1 || lazy.didLoadCount != 1)
         return 3;
     lazy.view = nil;
     if (lazy.isViewLoaded || lazy.viewIfLoaded != nil)
         return 4;
-    if (lazy.view == nil || lazy.loadCount != 2)
+    if (lazy.view == nil || lazy.loadCount != 2 || lazy.didLoadCount != 2)
         return 5;
 
     NSObject *representedObject = [[NSObject alloc] init];

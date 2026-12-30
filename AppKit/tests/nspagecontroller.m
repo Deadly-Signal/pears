@@ -1,16 +1,62 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSPageController.h>
 
+@interface PageControllerDelegate : NSObject <NSPageControllerDelegate> {
+@public
+    NSUInteger prepared;
+    NSUInteger transitioned;
+    id lastObject;
+}
+@end
+
+@implementation PageControllerDelegate
+- (NSString *)pageController:(id)controller
+    identifierForRepresentedObject:(id)object
+{
+    (void)controller;
+    return [object description];
+}
+- (NSViewController *)pageController:(id)controller
+    viewControllerForIdentifier:(NSString *)identifier
+{
+    (void)controller;
+    (void)identifier;
+    return [[NSViewController alloc] init];
+}
+- (void)pageController:(id)controller prepareViewController:
+    (NSViewController *)viewController withObject:(id)object
+{
+    (void)controller;
+    (void)viewController;
+    prepared++;
+    lastObject = object;
+}
+- (void)pageController:(id)controller didTransitionToObject:(id)object
+{
+    (void)controller;
+    transitioned++;
+    lastObject = object;
+}
+@end
+
 int main(void)
 {
     NSPageController *pages = [[NSPageController alloc] init];
+    PageControllerDelegate *delegate = [[PageControllerDelegate alloc] init];
+    pages.delegate = delegate;
     NSArray *objects = [NSArray arrayWithObjects:@"first", @"second",
         @"third", nil];
     pages.arrangedObjects = objects;
     if (pages.arrangedObjects.count != 3 || pages.selectedIndex != 0)
         return 1;
+    if (![pages.currentIdentifier isEqual:@"first"] ||
+        delegate->prepared != 1 || delegate->transitioned != 1 ||
+        delegate->lastObject != objects[0])
+        return 7;
     [pages navigateForward:nil];
-    if (pages.selectedIndex != 1 || pages.selectedViewController == nil)
+    if (pages.selectedIndex != 1 || pages.selectedViewController == nil ||
+        ![pages.currentIdentifier isEqual:@"second"] ||
+        delegate->prepared != 2 || delegate->transitioned != 2)
         return 2;
     [pages navigateForward:nil];
     [pages navigateForward:nil];
@@ -20,10 +66,22 @@ int main(void)
     if (pages.selectedIndex != 1)
         return 4;
     [pages removeForwardNavigableObjects];
-    if (pages.arrangedObjects.count != 2)
+    if (pages.arrangedObjects.count != 2 || pages.selectedIndex != 1)
         return 5;
+    [pages navigateForwardToObject:@"fourth"];
+    if (pages.arrangedObjects.count != 3 || pages.selectedIndex != 2 ||
+        ![pages.currentIdentifier isEqual:@"fourth"])
+        return 8;
+    pages.arrangedObjects = @[@"replacement"];
+    if (pages.selectedIndex != 0 || pages.arrangedObjects.count != 1 ||
+        ![pages.currentIdentifier isEqual:@"replacement"])
+        return 9;
+    pages.arrangedObjects = @[];
+    if (pages.selectedIndex != -1 || pages.selectedViewController != nil ||
+        pages.currentIdentifier != nil)
+        return 10;
     pages.selectedIndex = 100;
-    if (pages.selectedIndex != 1)
+    if (pages.selectedIndex != -1)
         return 6;
     return 0;
 }

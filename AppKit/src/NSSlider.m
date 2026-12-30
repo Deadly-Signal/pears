@@ -47,9 +47,13 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
 {
     double minimum = self.minimumValue;
     double maximum = self.maximumValue;
+    if (!isfinite(value))
+        return;
+    if (isfinite(minimum) && isfinite(maximum) && minimum > maximum)
+        maximum = minimum;
     if (value < minimum)
         value = minimum;
-    if (value > maximum)
+    if (isfinite(maximum) && value > maximum)
         value = maximum;
     PearsSliderStorage(self, YES)[@"value"] = @(value);
 }
@@ -61,6 +65,8 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
 
 - (void)setMinimumValue:(double)value
 {
+    if (!isnan(value) && value > self.maximumValue)
+        self.maximumValue = value;
     PearsSliderStorage(self, YES)[@"minimumValue"] = @(value);
     if (self.value < value)
         self.value = value;
@@ -75,6 +81,8 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
 
 - (void)setMaximumValue:(double)value
 {
+    if (!isnan(value) && value < self.minimumValue)
+        self.minimumValue = value;
     PearsSliderStorage(self, YES)[@"maximumValue"] = @(value);
     if (self.value > value)
         self.value = value;
@@ -125,6 +133,8 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
 - (BOOL)accessibilityPerformIncrement
 {
     double increment = self.incrementValue;
+    if (increment <= 0.0)
+        increment = self.altIncrementValue;
     if (!isfinite(increment) || increment <= 0.0)
         return NO;
     double oldValue = self.value;
@@ -137,6 +147,8 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
 - (BOOL)accessibilityPerformDecrement
 {
     double increment = self.incrementValue;
+    if (increment <= 0.0)
+        increment = self.altIncrementValue;
     if (!isfinite(increment) || increment <= 0.0)
         return NO;
     double oldValue = self.value;

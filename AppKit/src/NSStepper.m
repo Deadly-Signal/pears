@@ -102,13 +102,22 @@ static NSStepperState *PearsStepperState(NSStepper *stepper)
 {
     if (step == 0) return;
     NSStepperState *state = PearsStepperState(self);
-    double value = self.doubleValue + (step > 0 ? state->increment : -state->increment);
+    double current = self.doubleValue;
+    double value = current + (step > 0 ? state->increment : -state->increment);
     if (state->wraps) {
         double range = state->maximum - state->minimum;
+        /*
+         * A step that crosses either endpoint wraps to the opposite endpoint.
+         * Keep an oversized increment bounded as well; wrapping by the
+         * remainder preserves the configured step instead of discarding it.
+         */
         if (range > 0.0 && value > state->maximum)
-            value = state->minimum;
-        else if (range > 0.0 && value < state->minimum)
-            value = state->maximum;
+            value = state->minimum + fmod(value - state->minimum, range);
+        else if (range > 0.0 && value < state->minimum) {
+            double remainder = fmod(state->minimum - value, range);
+            value = remainder == 0.0 ? state->maximum :
+                state->maximum - remainder;
+        }
     }
     [self setDoubleValue:value];
 }

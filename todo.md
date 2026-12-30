@@ -1235,3 +1235,36 @@
 - [x] Cross-build the post-93eabc5 framework and all fixtures with PureDarwin
 - [x] Recheck 353 raw encodings, 27/28 class layouts, desktop imports, host tests, and smoke build
 - [x] Update AppKit source LOC to 31,345
+- [x] Add NSColor component conversion, blending, and equality behavior
+- [x] Implement NSColorWell color transfer and style updates
+- [x] Balance NSCursor hide/unhide and hidden-until-move state
+- [x] Validate NSPopUpButton item selection and removal edge cases
+- [x] Clamp NSProgressIndicator ranges and reject non-finite values
+- [x] Synchronize NSText attributed storage and alignment actions
+- [x] Implement NSWorkspace URL open status handling and icon path validation
+- [x] Add NSPageController selection, transition, and history behavior
+- [x] Detach hidden NSStackView arranged views
+- [x] Validate NSRulerMarker drag and pinned state
+- [x] Implement NSTableView data-source, prepared-cell, and selection hooks
+- [x] Validate NSMenu insertion indexes
+- [x] Add NSOpenPanel alias resolution and result filtering
+- [x] Implement NSSavePanel content-type selection by extension
+- [x] Validate NSPanel style masks
+- [x] Implement NSScrollView background/border drawing without layout changes
+- [x] Add NSStatusItem width and relayout checks
+- [x] Add NSPrintOperation cancellation and concrete-run guards
+- [x] Implement NSBezierPath elements, winding, and clipping
+- [x] Reset NSAlert response state on new presentations
+- [x] Fix NSSegmentedControl single-selection consistency
+- [x] Deliver NSViewController viewDidLoad after lazy load
+- [x] Implement NSPathControl URL component chains and selection retention
+- [x] Forward NSWindowController frame autosave names
+- [x] Add NSLevelIndicator tick-mark model
+- [x] Clamp NSSlider ranges and reject non-finite values
+- [x] Add NSBox content-view margins and ownership
+- [x] Order NSToolbar selectable items by delegate identifiers
+- [x] Wrap oversized NSStepper increments
+- [x] Populate NSScreen deviceDescription
+- [x] Validate NSControl sendAction targets and outcomes
+- [x] Re-check raw encodings, class layouts, desktop imports, host tests, and smoke build
+- [x] Update AppKit source LOC to 32,333

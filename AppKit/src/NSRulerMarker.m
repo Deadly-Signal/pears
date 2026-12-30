@@ -37,6 +37,8 @@
 - (signed char)isMovable { return _rFlags.movable != 0; }
 - (void)setMovable:(signed char)value { _rFlags.movable = value != 0; }
 - (signed char)isRemovable { return _rFlags.removable != 0; }
+- (signed char)isPinned { return _rFlags.pinned != 0; }
+- (void)setPinned:(signed char)value { _rFlags.pinned = value != 0; }
 - (void)setRemovable:(signed char)value { _rFlags.removable = value != 0; }
 - (signed char)isDragging { return _rFlags.dragging != 0; }
 - (id)representedObject { return _representedObject; }
@@ -69,10 +71,12 @@
 - (signed char)trackMouse:(NSEvent *)event adding:(signed char)adding
 {
     NSRulerView *ruler = _ruler;
-    if (ruler == nil || event == nil || !_rFlags.movable)
+    if (ruler == nil || event == nil)
         return 0;
 
     if (adding) {
+        if (!_rFlags.movable || _rFlags.pinned)
+            return 0;
         _rFlags.dragging = 1;
         return 1;
     }
@@ -88,10 +92,15 @@
         return 1;
 
     NSPoint point = [ruler convertPoint:event.locationInWindow fromView:nil];
+    double location;
     if (ruler.orientation == 0)
-        self.markerLocation = point.x + ruler.originOffset;
+        location = point.x + ruler.originOffset;
     else
-        self.markerLocation = point.y + ruler.originOffset;
+        location = point.y + ruler.originOffset;
+    if (!isfinite(location))
+        return 1;
+    if (!_rFlags.pinned)
+        self.markerLocation = location;
     [ruler setNeedsDisplay:YES];
     return 1;
 }

@@ -177,11 +177,18 @@ static void PearsSegmentSet(NSSegmentedControl *control, long long index,
 }
 - (void)setSelected:(signed char)selected forSegment:(long long)segment
 {
-    PearsSegmentSet(self, segment, @"selected", @(selected != 0));
-    if (selected)
+    // Keep the per-segment flags and the control-level selected index in sync.
+    // Cocoa exposes a single selected segment, even when callers use the
+    // per-segment setter.
+    if (segment < 0 || segment >= self.segmentCount)
+        return;
+    if (selected) {
         self.selectedSegment = segment;
-    else if (self.selectedSegment == segment)
+    } else if (self.selectedSegment == segment) {
         self.selectedSegment = -1;
+    } else {
+        PearsSegmentSet(self, segment, @"selected", @NO);
+    }
 }
 - (signed char)isEnabledForSegment:(long long)segment
 {

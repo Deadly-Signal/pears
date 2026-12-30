@@ -4,6 +4,7 @@
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSDictionary.h>
 #import <CoreServices/LaunchServices.h>
+#import <CoreFoundation/CoreFoundation.h>
 
 static NSWorkspace *NSSharedWorkspace;
 
@@ -72,16 +73,31 @@ static NSWorkspace *NSSharedWorkspace;
     completionHandler:(void (^)(NSRunningApplication *, NSError *))handler
 {
     (void)configuration;
-    BOOL opened = [self openURL:url];
+    OSStatus status = noErr;
+    if (url == nil) {
+        status = paramErr;
+    } else {
+        CFURLRef target = (__bridge CFURLRef)url;
+        CFArrayRef targets = CFArrayCreate(kCFAllocatorDefault,
+            (const void **)&target, 1, &kCFTypeArrayCallBacks);
+        LSLaunchURLSpec spec = {0};
+        spec.itemURLs = targets;
+        spec.launchFlags = kLSLaunchDefaults;
+        status = LSOpenFromURLSpec(&spec, NULL);
+        CFRelease(targets);
+    }
     if (handler != nil)
-        handler(nil, opened ? nil : [NSError errorWithDomain:@"NSWorkspace"
-            code:1 userInfo:@{}]);
+        handler(nil, status == noErr ? nil : [NSError
+            errorWithDomain:@"NSOSStatusErrorDomain" code:status
+                     userInfo:@{}]);
 }
 
 - (NSImage *)iconForFile:(NSString *)file
 {
-    (void)file;
-    // TODO: Resolve file icons from metadata and the image catalog.
+    if (file.length == 0 || ![file hasPrefix:@"/"])
+        return nil;
+    // TODO: Decode LaunchServices icon data into NSImage when the image
+    // catalog bridge is available.
     return nil;
 }
 

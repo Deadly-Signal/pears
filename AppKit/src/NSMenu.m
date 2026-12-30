@@ -782,7 +782,9 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
 
 - (void)insertItem:(NSMenuItem *)item atIndex:(NSInteger)index
 {
-    if (item == nil)
+    // Tahoe rejects indexes outside the current insertion range. Do this
+    // before detaching the item, so an invalid move leaves its owner intact.
+    if (item == nil || index < 0 || index > self.numberOfItems)
         return;
 
     NSMenu *previousMenu = item.menu;
@@ -795,10 +797,7 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
     else if (previousMenu == self)
         [_itemArray removeObjectIdenticalTo:item];
 
-    NSInteger count = self.numberOfItems;
-    NSUInteger insertionIndex = (index < 0 || index > count)
-        ? (NSUInteger)count : (NSUInteger)index;
-    [_itemArray insertObject:item atIndex:insertionIndex];
+    [_itemArray insertObject:item atIndex:(NSUInteger)index];
     [item setMenu:self];
 }
 

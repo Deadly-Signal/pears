@@ -224,10 +224,17 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
 - (void)setAllowedContentTypes:(NSArray *)value
 {
     _allowedContentTypes = [value copy] ?: @[];
-    if (_currentContentType == nil ||
-        ![_allowedContentTypes containsObject:_currentContentType])
+    NSString *typedExtension =
+        [[NSURL fileURLWithPath:self.nameFieldStringValue ?: @""] pathExtension];
+    id matchingType = PearsSaveTypeForExtension(_allowedContentTypes,
+                                                typedExtension);
+    if (matchingType != nil) {
+        _currentContentType = matchingType;
+    } else if (_currentContentType == nil ||
+               ![_allowedContentTypes containsObject:_currentContentType]) {
         _currentContentType = [_allowedContentTypes count] == 0 ? nil :
             [_allowedContentTypes objectAtIndex:0];
+    }
 }
 - (BOOL)allowsOtherFileTypes { return PearsSaveFlag(self, &PearsSaveAllowsOtherFileTypesKey); }
 - (void)setAllowsOtherFileTypes:(BOOL)value { PearsSaveSetFlag(self, &PearsSaveAllowsOtherFileTypesKey, value); }

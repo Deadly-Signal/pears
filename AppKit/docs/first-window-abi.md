@@ -1516,3 +1516,52 @@ table-driven resize notifications and full cell/header rendering, split-view
 overlay/collapse animation geometry, tab transition animation and toolbar-style
 UI, full ColorSync cross-space conversion when transforms are absent, and live
 desktop/first-window acceptance.
+
+### Post-7bc7937 multi-slice follow-up (2026-12-30)
+
+The latest exact artifact is
+`AppKit/build/abi-pass-post-7bc7937/AppKit.framework/Versions/C/AppKit`,
+SHA-256
+`e44df6a85dc460c453ff4d39a88b5763e327efcc9e8762ea2e3381efda5aa1bd`.
+The PureDarwin 26.5 cross-build completed for the framework and all fixtures
+with the existing cached 26.7 UIFoundation version warnings only.
+`AppKit/build-smoke.sh` passed and all 13 host-window checks passed.
+
+Against this exact target, the raw comparison remains 353/353 encodings in
+`temp/abi-pass-post-7bc7937-final/comparison.json`. A fresh 28-class layout dump
+matched measured fields for 27/28 classes; only the known opaque `NSScreen`
+state spelling differs while its start offset and extent match. Desktop import
+classification in `temp/finder-desktop-imports-post-7bc7937.tsv` and its
+provenance sidecar reports Finder 71 direct and 8 reexported names with 0
+absent, and Dock 0 overlaps. These are static results: no VM was booted and
+fixtures were not guest-run.
+
+This pass added: NSColor component access, blending, alpha replacement, and
+component equality/hash; NSColorWell takeColorFrom/action and style refresh;
+balanced NSCursor hide/unhide and hidden-until-move state; NSPopUpButton
+selection/removal validation; NSProgressIndicator range clamping and non-finite
+input rejection; NSText attributed storage and alignment actions; NSWorkspace
+LaunchServices status errors and icon path validation; NSPageController
+selection, delegate transitions, history, and identifier updates;
+NSStackView hidden-view detachment; NSRulerMarker pinned drag handling;
+NSTableView data-source/prepared-cell/delegate selection hooks;
+NSMenu insertion-index validation; NSOpenPanel alias resolution and result
+filtering; NSSavePanel extension-driven content-type selection; NSPanel style
+mask validation; NSScrollView background and border drawing; NSStatusItem width
+and relayout checks; NSPrintOperation cancellation and concrete-run guards;
+NSBezierPath element/winding/clip methods; NSAlert response reset;
+NSSegmentedControl single-selection repair; NSViewController viewDidLoad
+delivery; NSPathControl URL component chains and selection retention;
+NSWindowController frame-autosave forwarding; NSLevelIndicator tick-mark model;
+NSSlider range/alternate stepping; NSBox content-view margins/ownership;
+NSToolbar delegate-ordered selectable items; oversized NSStepper wrap;
+NSScreen deviceDescription; and NSControl sendAction target/outcome checks.
+Integration kept NSScrollView's measured layout intact by moving new background
+state to associated objects, registered the new NSTableView fixture in
+`build-responder.sh`, and fixed several fixture header/API compile mismatches.
+
+Remaining gaps include native rendering for colors, panels, alerts, toolbars,
+and table/collection views; NSWindow frame-autosave persistence; full
+NSViewController nib/appearance lifecycle; page-controller snapshots and
+gestures; split-view/tab transition animations; and live desktop/first-window
+acceptance.

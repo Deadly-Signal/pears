@@ -12,6 +12,8 @@
 static char PearsStackDistributionKey;
 static char PearsStackGravityMapKey;
 static char PearsStackHiddenObservationContext;
+static char PearsStackDetachedViewsKey;
+static char PearsStackChangingAttachmentKey;
 
 static double PearsStackFiniteNonnegative(double value)
 {
@@ -41,6 +43,7 @@ static NSStackViewGravity PearsStackGravityForView(NSStackView *stack,
 
 @interface NSStackView ()
 - (void)pearsLayoutArrangedSubviews;
+- (void)pearsSynchronizeDetachedViews;
 @end
 
 @implementation NSStackView
@@ -122,6 +125,7 @@ static NSStackViewGravity PearsStackGravityForView(NSStackView *stack,
 - (void)setDetachesHiddenViews:(signed char)value
 {
     _flags._detachesHiddenViews = value != 0;
+    [self pearsSynchronizeDetachedViews];
     [self pearsLayoutArrangedSubviews];
 }
 
@@ -132,9 +136,37 @@ static NSStackViewGravity PearsStackGravityForView(NSStackView *stack,
 
 - (NSArray<NSView *> *)detachedViews
 {
-    // Hidden arranged views stay attached in this frame-based layout slice.
-    // TODO: Recreate Tahoe's constraint-backed physical detachment lifecycle.
-    return @[];
+    return [objc_getAssociatedObject(self, &PearsStackDetachedViewsKey) copy] ?: @[];
+}
+
+- (void)pearsSynchronizeDetachedViews
+{
+    NSMutableArray<NSView *> *detached =
+        objc_getAssociatedObject(self, &PearsStackDetachedViewsKey);
+    if (detached == nil) {
+        detached = [[NSMutableArray alloc] init];
+        objc_setAssociatedObject(self, &PearsStackDetachedViewsKey, detached,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+
+    for (id candidate in [_private copy]) {
+        if (![candidate isKindOfClass:[NSView class]])
+            continue;
+        NSView *view = candidate;
+        BOOL shouldDetach = self.detachesHiddenViews && view.isHidden;
+        NSUInteger detachedIndex = [detached indexOfObjectIdenticalTo:view];
+        if (shouldDetach && view.superview == self) {
+            [detached addObject:view];
+            objc_setAssociatedObject(self, &PearsStackChangingAttachmentKey, @YES,
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            [view removeFromSuperview];
+            objc_setAssociatedObject(self, &PearsStackChangingAttachmentKey, nil,
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        } else if (!shouldDetach && detachedIndex != NSNotFound) {
+            [detached removeObjectAtIndex:detachedIndex];
+            [self addSubview:view];
+        }
+    }
 }
 
 - (void)addArrangedSubview:(NSView *)subview
@@ -238,6 +270,7 @@ static NSStackViewGravity PearsStackGravityForView(NSStackView *stack,
     [PearsStackGravityMap(self, YES) setObject:@(gravity) forKey:view];
     [view addObserver:self forKeyPath:@"hidden" options:0
               context:&PearsStackHiddenObservationContext];
+    [self pearsSynchronizeDetachedViews];
     [self pearsLayoutArrangedSubviews];
 }
 
@@ -270,6 +303,8 @@ static NSStackViewGravity PearsStackGravityForView(NSStackView *stack,
                         context:&PearsStackHiddenObservationContext];
         [_private removeObjectAtIndex:index];
         [PearsStackGravityMap(self, NO) removeObjectForKey:subview];
+        [objc_getAssociatedObject(self, &PearsStackDetachedViewsKey)
+            removeObject:subview];
         [self pearsLayoutArrangedSubviews];
     }
 }
@@ -282,6 +317,8 @@ static NSStackViewGravity PearsStackGravityForView(NSStackView *stack,
 
 - (void)willRemoveSubview:(NSView *)subview
 {
+    if ([objc_getAssociatedObject(self, &PearsStackChangingAttachmentKey) boolValue])
+        return;
     [self removeArrangedSubview:subview];
 }
 
@@ -303,6 +340,7 @@ static NSStackViewGravity PearsStackGravityForView(NSStackView *stack,
     if (context == &PearsStackHiddenObservationContext &&
         [keyPath isEqualToString:@"hidden"] &&
         [_private indexOfObjectIdenticalTo:object] != NSNotFound) {
+        [self pearsSynchronizeDetachedViews];
         [self pearsLayoutArrangedSubviews];
         return;
     }

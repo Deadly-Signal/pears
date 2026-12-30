@@ -127,5 +127,19 @@ int main(void)
     if ([singleSectionView makeItemWithIdentifier:@"fixture-item"
                                       forIndexPath:invalidPath] != nil)
         return 13;
+    [singleSectionView registerClass:[PearsReusableCollectionItem class]
+        forSupplementaryViewOfKind:@"header" withReuseIdentifier:@"fixture-view"];
+    id header = [singleSectionView makeSupplementaryViewOfKind:@"header"
+        withIdentifier:@"fixture-view" forIndexPath:singlePath];
+    if (header == nil ||
+        [singleSectionView makeSupplementaryViewOfKind:@"footer"
+            withIdentifier:@"fixture-view" forIndexPath:singlePath] != nil)
+        return 14;
+    [singleSectionView reuseSupplementaryView:header forElementKind:@"header"
+        withIdentifier:@"fixture-view"];
+    if ([header reuseCount] != 1 ||
+        [singleSectionView dequeueReusableSupplementaryViewOfKind:@"header"
+            withReuseIdentifier:@"fixture-view" forIndexPath:singlePath] != header)
+        return 15;
     return 0;
 }

@@ -3,6 +3,8 @@
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSViewController.h>
 #import <Foundation/NSArray.h>
+#import <Foundation/NSString.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 
 static char PearsWindowControllerContentViewControllerKey;
@@ -127,6 +129,14 @@ static char PearsWindowControllerContentViewControllerKey;
 - (void)setWindowFrameAutosaveName:(NSString *)name
 {
     _frameAutosaveName = [name copy];
+    if (_window != nil) {
+        // NSWindow does not yet declare this selector in the partial headers;
+        // forward to the loaded window so a probe/superclass can observe it.
+        SEL setter = sel_registerName("setFrameAutosaveName:");
+        if ([_window respondsToSelector:setter])
+            ((void (*)(id, SEL, id))objc_msgSend)(_window, setter,
+                                                   _frameAutosaveName);
+    }
 }
 - (BOOL)shouldCascadeWindows { return _wcFlags.shouldCascade; }
 - (void)setShouldCascadeWindows:(BOOL)value { _wcFlags.shouldCascade = value; }

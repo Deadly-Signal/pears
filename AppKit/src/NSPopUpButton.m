@@ -59,8 +59,19 @@ static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger directio
 - (void)setMenu:(NSMenu *)menu
 {
     objc_setAssociatedObject(self, &MenuKey, menu, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    if ([menu indexOfItem:objc_getAssociatedObject(self, &SelectedItemKey)] < 0)
-        objc_setAssociatedObject(self, &SelectedItemKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    NSMenuItem *selected = self.selectedItem;
+    if (selected == nil && !self.pullsDown) {
+        for (NSInteger index = 0; index < menu.numberOfItems; index++) {
+            if (NSPopUpButtonCanSelectItem(self, index)) {
+                selected = [menu itemAtIndex:index];
+                break;
+            }
+        }
+    }
+    objc_setAssociatedObject(self, &SelectedItemKey, selected,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (self.altersStateOfSelectedItem && selected != nil)
+        selected.state = 1;
     [self synchronizeTitleAndSelectedItem];
 }
 - (NSArray *)itemArray { return self.menu.itemArray ?: @[]; }
@@ -98,26 +109,64 @@ static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger directio
 }
 - (void)insertItemWithTitle:(NSString *)title atIndex:(NSInteger)index
 {
+    if (index < 0 || index > self.numberOfItems)
+        return;
     [self.menu insertItemWithTitle:title action:NULL keyEquivalent:@"" atIndex:index];
-    if (self.selectedItem == nil && self.numberOfItems) [self selectItemAtIndex:0];
+    if (self.selectedItem == nil && !self.pullsDown) {
+        NSInteger selectable = index;
+        if (!NSPopUpButtonCanSelectItem(self, selectable)) {
+            for (selectable = 0; selectable < self.numberOfItems; selectable++) {
+                if (NSPopUpButtonCanSelectItem(self, selectable))
+                    break;
+            }
+        }
+        if (selectable < self.numberOfItems)
+            [self selectItemAtIndex:selectable];
+    }
 }
 - (void)removeAllItems
 {
+    NSMenuItem *previous = self.selectedItem;
     [self.menu removeAllItems];
     objc_setAssociatedObject(self, &SelectedItemKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (self.altersStateOfSelectedItem)
+        previous.state = 0;
     [self synchronizeTitleAndSelectedItem];
 }
 - (void)removeItemAtIndex:(NSInteger)index
 {
     NSMenuItem *item = [self itemAtIndex:index];
-    if (item == self.selectedItem)
+    if (item == nil)
+        return;
+    BOOL removedSelection = item == self.selectedItem;
+    if (removedSelection) {
+        if (self.altersStateOfSelectedItem)
+            item.state = 0;
         objc_setAssociatedObject(self, &SelectedItemKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
     [self.menu removeItemAtIndex:index];
-    if (!self.selectedItem && self.numberOfItems) [self selectItemAtIndex:0];
+    if (removedSelection && !self.pullsDown) {
+        NSInteger replacement = index < self.numberOfItems ? index : self.numberOfItems - 1;
+        for (NSInteger distance = 0; distance < self.numberOfItems; distance++) {
+            NSInteger candidate = replacement - distance;
+            if (candidate >= 0 && NSPopUpButtonCanSelectItem(self, candidate)) {
+                [self selectItemAtIndex:candidate];
+                break;
+            }
+            candidate = replacement + distance + 1;
+            if (candidate < self.numberOfItems && NSPopUpButtonCanSelectItem(self, candidate)) {
+                [self selectItemAtIndex:candidate];
+                break;
+            }
+        }
+    }
+    [self synchronizeTitleAndSelectedItem];
 }
 - (void)removeItemWithTitle:(NSString *)title
 {
-    [self removeItemAtIndex:[self indexOfItemWithTitle:title]];
+    NSInteger index = [self indexOfItemWithTitle:title];
+    if (index >= 0)
+        [self removeItemAtIndex:index];
 }
 - (NSInteger)indexOfItem:(NSMenuItem *)item { return [self.menu indexOfItem:item]; }
 - (NSInteger)indexOfItemWithRepresentedObject:(id)object
@@ -131,6 +180,8 @@ static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger directio
 - (void)selectItem:(NSMenuItem *)item
 {
     if ([self.menu indexOfItem:item] < 0) return;
+    NSInteger index = [self.menu indexOfItem:item];
+    if (!NSPopUpButtonCanSelectItem(self, index)) return;
     NSMenuItem *previous = self.selectedItem;
     if (self.altersStateOfSelectedItem && previous != item)
         previous.state = 0;
@@ -139,7 +190,11 @@ static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger directio
         item.state = 1;
     [self synchronizeTitleAndSelectedItem];
 }
-- (void)selectItemAtIndex:(NSInteger)index { [self selectItem:[self itemAtIndex:index]]; }
+- (void)selectItemAtIndex:(NSInteger)index
+{
+    if (index >= 0 && index < self.numberOfItems)
+        [self selectItem:[self itemAtIndex:index]];
+}
 - (signed char)selectItemWithTag:(NSInteger)tag
 {
     NSInteger index = [self indexOfItemWithTag:tag];

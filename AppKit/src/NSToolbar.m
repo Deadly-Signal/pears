@@ -907,9 +907,13 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
     if (![identifiers isKindOfClass:[NSArray class]])
         return [self visibleItems];
     NSMutableArray *items = [[NSMutableArray alloc] init];
-    for (NSToolbarItem *item in _currentItems)
-        if ([identifiers containsObject:item.itemIdentifier])
+    for (id identifier in identifiers) {
+        if (![identifier isKindOfClass:[NSString class]])
+            continue;
+        NSToolbarItem *item = PearsToolbarExistingItem(self, identifier);
+        if (item != nil)
             [items addObject:item];
+    }
     return items;
 }
 - (void)insertItemWithItemIdentifier:(NSString *)identifier atIndex:(long long)index

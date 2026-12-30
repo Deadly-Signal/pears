@@ -25,6 +25,10 @@
 + (instancetype)openHandCursor;
 + (instancetype)closedHandCursor;
 + (instancetype)currentCursor;
++ (void)hide;
++ (void)unhide;
++ (void)setHiddenUntilMouseMoves:(signed char)moves;
++ (signed char)_isHidden;
 + (void)pop;
 @property (class, nonatomic, readonly) NSCursor *currentCursor;
 

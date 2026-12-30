@@ -48,11 +48,21 @@
             [replacement addObject:object];
     _arrangedObjects = replacement;
     [_snapshots removeAllObjects];
-    _selectedIndex = -1;
-    if (replacement.count != 0)
-        self.selectedIndex = 0;
-    else
-        [self setSelectedViewController:nil];
+    long long previousIndex = _selectedIndex;
+    if (replacement.count == 0) {
+        _selectedIndex = -1;
+        self.currentIdentifier = nil;
+        self.selectedViewController = nil;
+    } else {
+        long long index = previousIndex;
+        if (index < 0)
+            index = 0;
+        if ((unsigned long long)index >= replacement.count)
+            index = (long long)replacement.count - 1;
+        // Re-resolve the retained selection against the replacement model.
+        _selectedIndex = -1;
+        self.selectedIndex = index;
+    }
 }
 
 - (long long)selectedIndex { return _selectedIndex; }
@@ -63,14 +73,18 @@
         return;
     if (_selectedIndex == index && _selectedViewController != nil)
         return;
-    _selectedIndex = index;
     id object = _arrangedObjects[(NSUInteger)index];
     NSString *identifier = nil;
     if ([(id)_delegate respondsToSelector:
         @selector(pageController:identifierForRepresentedObject:)])
         identifier = [_delegate pageController:self
             identifierForRepresentedObject:object];
-    self.currentIdentifier = identifier;
+    if (identifier == nil)
+        identifier = [object description];
+
+    if ([(id)_delegate respondsToSelector:
+        @selector(pageController:willTransitionToObject:)])
+        [(id)_delegate pageController:self willTransitionToObject:object];
 
     NSViewController *controller = nil;
     if (identifier != nil && [(id)_delegate respondsToSelector:
@@ -83,6 +97,8 @@
         @selector(pageController:prepareViewController:withObject:)])
         [_delegate pageController:self prepareViewController:controller
             withObject:object];
+    _selectedIndex = index;
+    self.currentIdentifier = identifier;
     self.selectedViewController = controller;
     if ([(id)_delegate respondsToSelector:
         @selector(pageController:didTransitionToObject:)])
@@ -157,8 +173,7 @@
         return;
     NSUInteger index = [_arrangedObjects indexOfObject:object];
     if (index == NSNotFound) {
-        while (_arrangedObjects.count > (NSUInteger)MAX(_selectedIndex + 1, 0))
-            [_arrangedObjects removeLastObject];
+        [self removeForwardNavigableObjects];
         [_arrangedObjects addObject:object];
         index = _arrangedObjects.count - 1;
     }
@@ -191,7 +206,11 @@
     return YES;
 }
 
-- (void)completeTransition { _pcFlags.inSwipeGesture = 0; }
+- (void)completeTransition
+{
+    _pcFlags.inSwipeGesture = 0;
+    [self hideTransitionView];
+}
 - (BOOL)wantsScrollEventsForSwipeTrackingOnAxis:(long long)axis
 {
     (void)axis;
@@ -202,8 +221,13 @@
     (void)event;
     // TODO: Map tracked scroll gestures to live page transitions.
 }
-- (BOOL)dontCacheViewControllers { return NO; }
-- (void)setDontCacheViewControllers:(BOOL)value { (void)value; }
+- (BOOL)dontCacheViewControllers { return _pcFlags.private1 != 0; }
+- (void)setDontCacheViewControllers:(BOOL)value
+{
+    _pcFlags.private1 = value != NO;
+    if (value)
+        [_reuseQueue removeAllObjects];
+}
 - (void)hideTransitionView { [_transitionView removeFromSuperview]; }
 - (id)animator { return self; }
 - (id)animationForKey:(NSString *)key { return _animationsDictionary[key]; }

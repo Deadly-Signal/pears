@@ -2,8 +2,10 @@
 #import <AppKit/NSScreen.h>
 #import <AppKit/NSColorSpace.h>
 #import <Foundation/NSArray.h>
+#import <Foundation/NSDictionary.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSString.h>
 #include "window/ws_window_backend.h"
 #include <ws_client.h>
 #include <objc/runtime.h>
@@ -102,6 +104,22 @@ static BOOL PearsReadScreenFrame(NSInteger screenNumber, NSRect *frame)
 {
     // pearOS window surfaces are 8-bit BGRA and are interpreted as sRGB.
     return [NSColorSpace sRGBColorSpace];
+}
+
+- (NSDictionary *)deviceDescription
+{
+    NSRect screenFrame = self.frame;
+    NSArray *resolution = @[
+        @(screenFrame.size.width * self.backingScaleFactor),
+        @(screenFrame.size.height * self.backingScaleFactor)
+    ];
+    return @{
+        @"NSDeviceIsScreen": @YES,
+        @"NSDeviceBitsPerSample": @8,
+        @"NSDeviceSize": resolution,
+        @"NSDeviceResolution": @[@72.0, @72.0],
+        @"NSColorSpace": self.colorSpace
+    };
 }
 
 - (NSInteger)screenNumber

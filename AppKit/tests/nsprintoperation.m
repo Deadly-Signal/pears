@@ -11,8 +11,14 @@ int main(void) {
     assert(operation.printInfo == info);
     assert(operation.currentPage == 1);
     assert(operation.pageRange.location == 1);
-    assert(operation.runOperation == NO);
     [operation cancelOperation];
+    assert(operation.runOperation == NO);
+    // A fresh operation is also not a concrete print implementation, and
+    // must restore the thread-local current operation after returning.
+    NSPrintOperation *freshOperation = [NSPrintOperation printOperationWithView:view];
+    assert(freshOperation.runOperation == NO);
+    assert([NSPrintOperation currentOperation] == nil);
+    [freshOperation cancelOperation];
     assert(operation.runOperation == NO);
     assert([NSPrintOperation currentOperation] == nil);
     NSPrintOperation *invalidOperation = [NSPrintOperation printOperationWithView:nil];

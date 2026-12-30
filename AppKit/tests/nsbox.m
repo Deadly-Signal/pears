@@ -29,6 +29,9 @@ int main(void)
     box.borderWidth = 1.5;
     box.cornerRadius = 4.0;
     box.transparent = YES;
+    box.contentViewMargins = NSMakeSize(7.0, 9.0);
+    NSView *content = [[NSView alloc] initWithFrame:NSZeroRect];
+    box.contentView = content;
     NSRect border = box.borderRect;
     NSRect title = box.titleRect;
     box.titlePosition = 0;
@@ -41,6 +44,9 @@ int main(void)
            box.titlePosition == 3 && [box.title isEqualToString:@"Finder"] &&
            box.borderWidth == 1.5 && box.cornerRadius == 4.0 &&
            box.isTransparent && border.origin.x == 1.5 &&
+            box.contentView == content && content.superview == box &&
+            box.contentViewMargins.width == 7.0 &&
+            box.contentViewMargins.height == 9.0 &&
             border.origin.y == 1.5 && border.size.width == 117.0 &&
             border.size.height == 37.0 && title.size.width > 0.0 &&
             noTitle.size.width == 0.0 && noTitle.size.height == 0.0 &&

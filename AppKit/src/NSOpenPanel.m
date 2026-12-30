@@ -66,6 +66,19 @@ static BOOL PearsOpenPanelAllowsURL(NSOpenPanel *panel, NSURL *candidate,
     if (![candidate isKindOfClass:[NSURL class]])
         return NO;
     NSURL *url = candidate.isFileURL ? [candidate standardizedURL] : candidate;
+    if (panel.resolvesAliases && url.isFileURL) {
+        // NSURL alias resolution is optional on the host Foundation; use the
+        // standard API when supplied by the target runtime.
+        SEL resolveSelector =
+            sel_registerName("URLByResolvingAliasFileAtURL:options:error:");
+        if ([NSURL respondsToSelector:resolveSelector]) {
+            NSURL *(*resolve)(id, SEL, id, NSUInteger, NSError **) =
+                (NSURL *(*)(id, SEL, id, NSUInteger, NSError **))objc_msgSend;
+            NSURL *resolved = resolve(NSURL.class, resolveSelector, url, 0, NULL);
+            if (resolved != nil)
+                url = [resolved standardizedURL];
+        }
+    }
     BOOL isDirectory = NO;
     BOOL exists = NO;
     if (url.isFileURL && url.path != nil) {

@@ -25,6 +25,30 @@ int main(void)
     if (!valid)
         return 1;
 
+    NSPoint points[3] = { NSZeroPoint, NSZeroPoint, NSZeroPoint };
+    if ([path elementAtIndex:0 associatedPoints:points] !=
+            NSMoveToBezierPathElement ||
+        points[0].x != 2 || points[0].y != 3 ||
+        [path elementAtIndex:1 associatedPoints:points] !=
+            NSLineToBezierPathElement ||
+        points[0].x != 8 || points[0].y != 3 ||
+        [path elementAtIndex:2 associatedPoints:points] !=
+            NSCurveToBezierPathElement ||
+        points[0].x != 9 || points[0].y != 5 ||
+        points[1].x != 9 || points[1].y != 7 ||
+        points[2].x != 8 || points[2].y != 9 ||
+        [path elementAtIndex:3] != NSClosePathBezierPathElement ||
+        [path elementAtIndex:-1] != NSClosePathBezierPathElement ||
+        [path elementAtIndex:path.elementCount] != NSClosePathBezierPathElement)
+        return 7;
+
+    if (path.windingRule != NSNonZeroWindingRule)
+        return 8;
+    path.windingRule = NSEvenOddWindingRule;
+    if (path.windingRule != NSEvenOddWindingRule)
+        return 9;
+    path.windingRule = NSNonZeroWindingRule;
+
     double dash[] = { 4.0, 2.0, 1.5 };
     [path setLineDash:dash count:3 phase:0.75];
     dash[0] = 99.0;

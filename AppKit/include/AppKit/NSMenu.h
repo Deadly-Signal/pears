@@ -74,6 +74,8 @@
 - (NSInteger)indexOfItemWithTitle:(NSString *)title;
 - (NSMenuItem *)itemWithTitle:(NSString *)title;
 - (void)addItem:(NSMenuItem *)item;
+// Inserts at an existing index or exactly at numberOfItems; invalid indexes
+// leave both the item and its current menu membership unchanged.
 - (void)insertItem:(NSMenuItem *)item atIndex:(NSInteger)index;
 - (NSMenuItem *)addItemWithTitle:(NSString *)title
                           action:(SEL)action

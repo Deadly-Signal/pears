@@ -43,7 +43,8 @@
 - During an active ABI and first-window pass, advance at least five concise
   `todo.md` items and make a signed partial commit with gathered evidence.
 - Don't update this file unless user explicitly asks to.
-- You can use up to seven `GPT-6 Luna` subagents to help on long implementations/audits. Use that exact model ID by default, fallback to another if unavailable.
+- You can use up to 20 `GPT-6 Luna ('medium' reasoning effort level)` subagents to help on long implementations/audits. Use that exact model ID by default, fallback to another if unavailable.
+- Give subagents highly detailed instructions of what they should/shouldn't do, with good context.
 - Add detailed reimplementation complemeteness progress bars with percentage to README.
 - Your code is MIT license. Always add the `SPDX-License-Identifier: MIT` to our own code header comments.
 - Do simple, concise meaningful sanity check tests, host tests, visual test. Don't need to add many tests.
@@ -86,6 +87,7 @@ ipsw class-dump temp/dyld-local/dyld_shared_cache_x86_64h <FrameworkName> --clas
 ```bash
 rizin -q -e bin.strings=false -e scr.color=0 -c "s <VADDR>; af; pdf" temp/extracted/<FrameworkName> 2>/dev/null
 ```
+- Prefer using `ipsw` tool instead of `borer`.
 - Always pass `-q`, `-e bin.strings=false`, and `-e scr.color=0`** to prevent slow string scans and ANSI escape codes from polluting output.
 - Always append `2>/dev/null`** to suppress Mach-O duplicate class warnings on `stderr`.
 - Fallback for unanalyzed/large functions:** Replace `af; pdf` with `pd 80` to print a fixed instruction count without function boundary analysis.

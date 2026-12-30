@@ -11,6 +11,10 @@
 #include <assert.h>
 #include <stdint.h>
 
+@interface NSPathControlItem (PathControlURLFixture)
+- (void)setURL:(NSURL *)URL;
+@end
+
 @interface PathControlTestEvent : NSEvent {
     NSPoint _testLocation;
     long long _testClickCount;
@@ -208,6 +212,8 @@ int main(void)
     assert(control.allowedTypes.count == 1);
     assert(control.isEditable);
     assert(control.pathStyle == 1);
+    assert([control.URL isEqual:url]);
+    assert([control.pathItems.lastObject URL] != nil);
 
     NSPathControlItem *custom = [[NSPathControlItem alloc] init];
     custom.URL = [NSURL URLWithString:@"file:///tmp/custom"];
@@ -217,6 +223,7 @@ int main(void)
     control.pathItems = @[custom];
     assert(control.URL == custom.URL || [control.URL isEqual:custom.URL]);
     assert(control.pathItems.count == 1);
+    assert([control.pathItems.lastObject isEqual:custom]);
     NSPathControlItem *selected = [control.pathItems objectAtIndex:0];
     assert([selected.title isEqualToString:@"Custom"] && selected.image == componentImage);
     uint8_t pixels[240 * 24 * 4] = {0};

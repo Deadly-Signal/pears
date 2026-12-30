@@ -143,6 +143,32 @@ int main(void)
     layoutItem.length = 32.0;
     if (fabs(NSWidth(layoutItem.button.frame) - 32.0) > 0.01)
         return 16;
+
+    layoutItem.length = -2.0;
+    if (fabs(NSWidth(layoutItem.button.frame) - statusBar.thickness) > 0.01)
+        return 17;
+
+    layoutItem.length = -1.0;
+    layoutItem.title = @"Status";
+    double titleSizedWidth = fmin(512.0,
+        fmax(statusBar.thickness, (double)layoutItem.title.length * 8.0 + 16.0));
+    if (fabs(NSWidth(layoutItem.button.frame) - titleSizedWidth) > 0.01)
+        return 18;
+
+    layoutItem.title = @"A longer status title";
+    double expandedTitleWidth = fmin(512.0,
+        fmax(statusBar.thickness,
+             (double)layoutItem.title.length * 8.0 + 16.0));
+    if (expandedTitleWidth <= titleSizedWidth ||
+        fabs(NSWidth(layoutItem.button.frame) - expandedTitleWidth) > 0.01)
+        return 19;
+
+    layoutItem.length = INFINITY;
+    if (layoutItem.length != -1.0)
+        return 20;
+    layoutItem.length = NAN;
+    if (layoutItem.length != -1.0)
+        return 21;
     [statusBar removeStatusItem:layoutItem];
     return 0;
 }

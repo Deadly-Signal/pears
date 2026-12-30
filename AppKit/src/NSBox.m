@@ -388,6 +388,26 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
 - (void)setBorderType:(NSBorderType)value { PearsBoxSetInteger(self, &PearsBoxBorderTypeKey, value); [self setNeedsDisplay:YES]; }
 - (NSTitlePosition)titlePosition { return (NSTitlePosition)PearsBoxInteger(self, &PearsBoxTitlePositionKey); }
 - (void)setTitlePosition:(NSTitlePosition)value { PearsBoxSetInteger(self, &PearsBoxTitlePositionKey, value); [self setNeedsDisplay:YES]; }
+- (NSSize)contentViewMargins
+{
+    return _offsets;
+}
+- (void)setContentViewMargins:(NSSize)margins
+{
+    if (NSEqualSizes(_offsets, margins))
+        return;
+    _offsets = margins;
+    [self setNeedsDisplay:YES];
+}
+- (NSView *)contentView { return _contentView; }
+- (void)setContentView:(NSView *)view
+{
+    if (_contentView == view) return;
+    [_contentView removeFromSuperview];
+    _contentView = view;
+    if (view != nil) [self addSubview:view];
+    [self setNeedsDisplay:YES];
+}
 - (NSString *)title { return objc_getAssociatedObject(self, &PearsBoxTitleKey); }
 - (NSCell *)titleCell
 {

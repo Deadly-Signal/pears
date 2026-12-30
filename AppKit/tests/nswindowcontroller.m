@@ -4,6 +4,10 @@
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSViewController.h>
 
+@interface NSWindow (NSWindowControllerAutosaveTesting)
+- (BOOL)setFrameAutosaveName:(NSString *)name;
+@end
+
 @interface CountingWindowController : NSWindowController {
     unsigned int _loadAttempts;
     unsigned int _willLoadCalls;
@@ -16,6 +20,25 @@
 @property (readonly) BOOL recursiveWindowAccessReturnedNil;
 - (void)loadWindow;
 - (void)windowDidLoad;
+@end
+
+@interface AutosaveProbeWindow : NSWindow {
+    NSString *_observedAutosaveName;
+    unsigned int _autosaveCalls;
+}
+@property (readonly, copy) NSString *observedAutosaveName;
+@property (readonly) unsigned int autosaveCalls;
+@end
+
+@implementation AutosaveProbeWindow
+- (NSString *)observedAutosaveName { return _observedAutosaveName; }
+- (unsigned int)autosaveCalls { return _autosaveCalls; }
+- (BOOL)setFrameAutosaveName:(NSString *)name
+{
+    _autosaveCalls++;
+    _observedAutosaveName = [name copy];
+    return YES;
+}
 @end
 
 @interface CloseProbeWindow : NSWindow
@@ -102,6 +125,35 @@ int main(void)
 
     controller.windowFrameAutosaveName = @"Main";
     controller.shouldCascadeWindows = NO;
-    return [controller.windowFrameAutosaveName isEqualToString:@"Main"] &&
-        !controller.shouldCascadeWindows ? 0 : 10;
+    if (![controller.windowFrameAutosaveName isEqualToString:@"Main"] ||
+        controller.shouldCascadeWindows)
+        return 10;
+
+    AutosaveProbeWindow *autosaveWindow =
+        [[AutosaveProbeWindow alloc] initWithContentRect:NSZeroRect
+            styleMask:0 backing:0 defer:NO];
+    NSWindowController *autosaveController =
+        [[NSWindowController alloc] initWithWindow:autosaveWindow];
+    autosaveController.windowFrameAutosaveName = @"Initial";
+    if (autosaveWindow.autosaveCalls != 1 ||
+        ![autosaveWindow.observedAutosaveName isEqualToString:@"Initial"])
+        return 11;
+    autosaveController.windowFrameAutosaveName = nil;
+    if (autosaveWindow.autosaveCalls != 2 ||
+        autosaveWindow.observedAutosaveName != nil)
+        return 12;
+
+    NSWindowController *lazyAutosaveController =
+        [[NSWindowController alloc] initWithWindow:nil];
+    lazyAutosaveController.windowFrameAutosaveName = @"BeforeLoad";
+    AutosaveProbeWindow *lazyAutosaveWindow =
+        [[AutosaveProbeWindow alloc] initWithContentRect:NSZeroRect
+            styleMask:0 backing:0 defer:NO];
+    lazyAutosaveController.window = lazyAutosaveWindow;
+    if (lazyAutosaveWindow.autosaveCalls != 0)
+        return 13;
+    lazyAutosaveController.windowFrameAutosaveName = @"AfterLoad";
+    return lazyAutosaveWindow.autosaveCalls == 1 &&
+        [lazyAutosaveWindow.observedAutosaveName isEqualToString:@"AfterLoad"]
+        ? 0 : 14;
 }

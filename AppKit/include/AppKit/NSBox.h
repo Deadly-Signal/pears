@@ -51,6 +51,8 @@ enum {
 @property (nonatomic, readonly) NSCell *titleCell;
 @property (nonatomic, readonly) NSRect borderRect;
 @property (nonatomic, readonly) NSRect titleRect;
+@property (nonatomic) NSSize contentViewMargins;
+@property (nonatomic, retain) NSView *contentView;
 @property (nonatomic, copy) NSColor *borderColor;
 @property (nonatomic, copy) NSColor *fillColor;
 @property (nonatomic) double borderWidth;

@@ -168,10 +168,19 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
     view = [[NSView alloc] initWithFrame:NSZeroRect];
 }
 
+- (void)viewDidLoad
+{
+}
+
 - (void)loadViewIfNeeded
 {
-    if (view == nil)
+    if (view == nil) {
         [self loadView];
+        // A subclass may intentionally leave the view unset. In that case the
+        // loading callback is deferred until a later successful load.
+        if (view != nil)
+            [self viewDidLoad];
+    }
 }
 
 - (NSView *)viewIfLoaded { return view; }

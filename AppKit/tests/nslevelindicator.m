@@ -33,5 +33,21 @@ int main(void)
     indicator.editable = 1;
     assert(indicator.levelIndicatorStyle == NSDiscreteCapacityLevelIndicatorStyle);
     assert(indicator.isEditable);
+    indicator.numberOfTickMarks = 5;
+    indicator.numberOfMajorTickMarks = 9;
+    assert(indicator.numberOfTickMarks == 5);
+    assert(indicator.numberOfMajorTickMarks == 5);
+    assert([indicator tickMarkValueAtIndex:0] == -2.0);
+    assert([indicator tickMarkValueAtIndex:2] == 3.0);
+    assert([indicator tickMarkValueAtIndex:4] == 8.0);
+    assert(isnan([indicator tickMarkValueAtIndex:-1]));
+    assert(isnan([indicator tickMarkValueAtIndex:5]));
+    indicator.numberOfTickMarks = -3;
+    assert(indicator.numberOfTickMarks == 0);
+    assert(indicator.numberOfMajorTickMarks == 0);
+    indicator.tickMarkPosition = NSTickMarkPositionAbove;
+    assert(indicator.tickMarkPosition == NSTickMarkPositionAbove);
+    indicator.tickMarkPosition = (NSTickMarkPosition)2;
+    assert(indicator.tickMarkPosition == NSTickMarkPositionAbove);
     return 0;
 }

@@ -10,6 +10,8 @@
 #import <objc/runtime.h>
 
 static char NSScrollViewLiveScrollGenerationKey;
+static char NSScrollViewBackgroundColorKey;
+static char NSScrollViewDrawsBackgroundKey;
 static char NSScrollViewVerticalIndicatorKey;
 static char NSScrollViewHorizontalIndicatorKey;
 static char NSScrollViewScrollerStyleKey;
@@ -391,8 +393,91 @@ static unsigned long long NSScrollViewAdvanceLiveScrollGeneration(NSScrollView *
 - (NSBorderType)borderType { return (NSBorderType)_sFlags.borderType; }
 - (void)setBorderType:(NSBorderType)borderType
 {
-    if (borderType <= NSGrooveBorder)
-        _sFlags.borderType = (unsigned int)borderType;
+    if (borderType > NSGrooveBorder || _sFlags.borderType == borderType)
+        return;
+    _sFlags.borderType = (unsigned int)borderType;
+    [self setNeedsDisplay:YES];
+}
+
+- (NSColor *)backgroundColor
+{
+    // Associated storage keeps the measured Tahoe NSScrollView layout intact.
+    return objc_getAssociatedObject(self, &NSScrollViewBackgroundColorKey);
+}
+- (void)setBackgroundColor:(NSColor *)color
+{
+    if (self.backgroundColor == color)
+        return;
+    objc_setAssociatedObject(self, &NSScrollViewBackgroundColorKey, color,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [_contentView setBackgroundColor:color];
+    [self setNeedsDisplay:YES];
+}
+- (BOOL)drawsBackground
+{
+    NSNumber *value = objc_getAssociatedObject(self,
+                                               &NSScrollViewDrawsBackgroundKey);
+    return value == nil ? NO : value.boolValue;
+}
+- (void)setDrawsBackground:(BOOL)drawsBackground
+{
+    objc_setAssociatedObject(self, &NSScrollViewDrawsBackgroundKey,
+                             @(drawsBackground != NO),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [_contentView setDrawsBackground:drawsBackground];
+    [self setNeedsDisplay:YES];
+}
+
+- (void)drawRect:(NSRect)dirtyRect
+{
+    if (dirtyRect.size.width <= 0.0 || dirtyRect.size.height <= 0.0)
+        return;
+    NSRect bounds = self.bounds;
+    NSColor *backgroundColor = self.backgroundColor;
+    if (self.drawsBackground && backgroundColor != nil) {
+        double minX = fmax(NSMinX(bounds), NSMinX(dirtyRect));
+        double minY = fmax(NSMinY(bounds), NSMinY(dirtyRect));
+        double maxX = fmin(NSMaxX(bounds), NSMaxX(dirtyRect));
+        double maxY = fmin(NSMaxY(bounds), NSMaxY(dirtyRect));
+        NSRect background = NSMakeRect(minX, minY,
+                                       fmax(0.0, maxX - minX),
+                                       fmax(0.0, maxY - minY));
+        if (background.size.width > 0.0 && background.size.height > 0.0) {
+            [backgroundColor setFill];
+            NSRectFill(background);
+        }
+    }
+    NSRect border = NSMakeRect(NSMinX(bounds) + 0.5, NSMinY(bounds) + 0.5,
+                               fmax(0.0, NSWidth(bounds) - 1.0),
+                               fmax(0.0, NSHeight(bounds) - 1.0));
+    switch (self.borderType) {
+        case NSLineBorder:
+            if (border.size.width > 0.0 && border.size.height > 0.0) {
+                [[NSColor grayColor] setStroke];
+                NSFrameRect(border);
+            }
+            break;
+        case NSBezelBorder:
+            if (border.size.width > 2.0 && border.size.height > 2.0) {
+                [[NSColor grayColor] setStroke];
+                NSFrameRect(NSMakeRect(NSMinX(border) + 1.0, NSMinY(border) + 1.0,
+                                       NSWidth(border) - 2.0, NSHeight(border) - 2.0));
+            }
+            break;
+        case NSGrooveBorder:
+            if (border.size.width > 0.0 && border.size.height > 0.0) {
+                [[NSColor grayColor] setStroke];
+                NSFrameRect(border);
+                if (border.size.width > 2.0 && border.size.height > 2.0)
+                    NSFrameRect(NSMakeRect(NSMinX(border) + 1.0, NSMinY(border) + 1.0,
+                                           NSWidth(border) - 2.0,
+                                           NSHeight(border) - 2.0));
+            }
+            break;
+        case NSNoBorder:
+        default:
+            break;
+    }
 }
 
 - (NSRect)documentVisibleRect

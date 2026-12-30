@@ -13,6 +13,9 @@
     double current;
     NSLevelIndicatorStyle style;
     signed char editable;
+    NSTickMarkPosition tickMarkPosition;
+    long long numberOfTickMarks;
+    long long numberOfMajorTickMarks;
 }
 @end
 
@@ -44,6 +47,47 @@ static NSLevelIndicatorState *PearsLevelState(NSLevelIndicator *indicator)
 - (double)doubleValue { return PearsLevelState(self)->current; }
 - (NSLevelIndicatorStyle)levelIndicatorStyle { return PearsLevelState(self)->style; }
 - (signed char)isEditable { return PearsLevelState(self)->editable; }
+- (NSTickMarkPosition)tickMarkPosition { return PearsLevelState(self)->tickMarkPosition; }
+- (long long)numberOfTickMarks { return PearsLevelState(self)->numberOfTickMarks; }
+- (long long)numberOfMajorTickMarks { return PearsLevelState(self)->numberOfMajorTickMarks; }
+
+- (void)setTickMarkPosition:(NSTickMarkPosition)position
+{
+    if (position != NSTickMarkPositionBelow && position != NSTickMarkPositionAbove) return;
+    NSLevelIndicatorState *state = PearsLevelState(self);
+    if (state->tickMarkPosition == position) return;
+    state->tickMarkPosition = position;
+    [self setNeedsDisplay:YES];
+}
+
+- (void)setNumberOfTickMarks:(long long)marks
+{
+    NSLevelIndicatorState *state = PearsLevelState(self);
+    long long bounded = marks < 0 ? 0 : marks;
+    if (state->numberOfTickMarks == bounded) return;
+    state->numberOfTickMarks = bounded;
+    if (state->numberOfMajorTickMarks > bounded) state->numberOfMajorTickMarks = bounded;
+    [self setNeedsDisplay:YES];
+}
+
+- (void)setNumberOfMajorTickMarks:(long long)marks
+{
+    NSLevelIndicatorState *state = PearsLevelState(self);
+    long long bounded = marks < 0 ? 0 : marks;
+    if (bounded > state->numberOfTickMarks) bounded = state->numberOfTickMarks;
+    if (state->numberOfMajorTickMarks == bounded) return;
+    state->numberOfMajorTickMarks = bounded;
+    [self setNeedsDisplay:YES];
+}
+
+- (double)tickMarkValueAtIndex:(long long)index
+{
+    NSLevelIndicatorState *state = PearsLevelState(self);
+    if (index < 0 || index >= state->numberOfTickMarks) return NAN;
+    if (state->numberOfTickMarks <= 1) return state->minimum;
+    double fraction = (double)index / (double)(state->numberOfTickMarks - 1);
+    return state->minimum + (state->maximum - state->minimum) * fraction;
+}
 
 - (void)setMinValue:(double)value
 {

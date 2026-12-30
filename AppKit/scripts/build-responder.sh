@@ -440,6 +440,11 @@ grep -Fq '_NSRectFillUsingOperation' <<< "$symbols"
     -o "$out/pears-nstableview-keyboard"
 "$objdump" --macho --dylibs-used "$out/pears-nstableview-keyboard" |
     grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
+"$cc" "${compile[@]}" -c "$root/tests/nstableview.m" -o "$out/nstableview.o"
+"$ld" "${link[@]}" "$out/nstableview.o" "$binary" \
+    -o "$out/pears-nstableview"
+"$objdump" --macho --dylibs-used "$out/pears-nstableview" |
+    grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
 "$cc" "${compile[@]}" -c "$root/tests/nsclipview.m" -o "$out/nsclipview.o"
 "$ld" "${link[@]}" "$out/nsclipview.o" "$binary" -o "$out/pears-nsclipview"
 "$cc" "${compile[@]}" -c "$root/tests/nsprogressindicator.m" -o "$out/nsprogressindicator.o"
@@ -534,6 +539,7 @@ printf 'Save-panel fixture: %s/pears-nssavepanel\n' "$out"
 printf 'Window-sheet fixture: %s/pears-nswindow-sheet\n' "$out"
 printf 'Outline-view fixture: %s/pears-nsoutlineview\n' "$out"
 printf 'Table-view keyboard fixture: %s/pears-nstableview-keyboard\n' "$out"
+printf 'Table-view fixture: %s/pears-nstableview\n' "$out"
 printf 'Clip-view fixture: %s/pears-nsclipview\n' "$out"
 printf 'Progress-indicator fixture: %s/pears-nsprogressindicator\n' "$out"
 printf 'Path-control fixture: %s/pears-nspathcontrol\n' "$out"

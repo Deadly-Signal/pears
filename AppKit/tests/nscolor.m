@@ -17,6 +17,21 @@ int main(void)
         [NSColor controlBackgroundColor].alphaComponent != 1.0 ||
         [NSColor windowBackgroundColor].blueComponent < 0.9)
         return 3;
+    double hue, saturation, brightness, alpha;
+    [color getHue:&hue saturation:&saturation brightness:&brightness alpha:&alpha];
+    if (hue < 0.58 || hue > 0.60 || saturation < 0.65 || brightness != 0.6 || alpha != 0.8)
+        return 4;
+    double components[4];
+    [color getComponents:components];
+    if (components[0] != 0.2 || components[3] != 0.8 ||
+        color.numberOfComponents != 4 || color.whiteComponent != 0.4)
+        return 5;
+    NSColor *transparent = [color colorWithAlphaComponent:0.25];
+    NSColor *mixed = [color blendedColorWithFraction:0.5 ofColor:[NSColor whiteColor]];
+    if (transparent.alphaComponent != 0.25 || mixed.redComponent != 0.6 ||
+        ![color isEqual:[NSColor colorWithCalibratedRed:0.2 green:0.4 blue:0.6 alpha:0.8]] ||
+        color.hash != [NSColor colorWithCalibratedRed:0.2 green:0.4 blue:0.6 alpha:0.8].hash)
+        return 6;
     [color setFill];
     [color setStroke];
     NSRectFill(NSMakeRect(0, 0, 10, 10));

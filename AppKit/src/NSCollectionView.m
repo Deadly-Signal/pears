@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSCollectionView.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSString.h>
 #import <Foundation/NSSet.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <objc/message.h>
@@ -18,6 +19,8 @@
     NSMutableArray<NSNumber *> *sectionCounts;
     NSMutableDictionary *registeredItemClasses;
     NSMutableDictionary *reuseQueues;
+    NSMutableDictionary *registeredSupplementaryClasses;
+    NSMutableDictionary *supplementaryReuseQueues;
     NSUInteger totalItems;
 }
 @end
@@ -25,6 +28,14 @@
 @end
 
 static char PearsCollectionViewStateKey;
+
+static NSString *PearsSupplementaryRegistrationKey(id kind, id identifier)
+{
+    if (![kind isKindOfClass:[NSString class]] ||
+        ![identifier isKindOfClass:[NSString class]])
+        return nil;
+    return [NSString stringWithFormat:@"%@\x1f%@", kind, identifier];
+}
 
 static PearsCollectionViewState *PearsCollectionState(NSCollectionView *view,
                                                        BOOL create)
@@ -36,6 +47,8 @@ static PearsCollectionViewState *PearsCollectionState(NSCollectionView *view,
         state->sectionCounts = [[NSMutableArray alloc] init];
         state->registeredItemClasses = [[NSMutableDictionary alloc] init];
         state->reuseQueues = [[NSMutableDictionary alloc] init];
+        state->registeredSupplementaryClasses = [[NSMutableDictionary alloc] init];
+        state->supplementaryReuseQueues = [[NSMutableDictionary alloc] init];
         objc_setAssociatedObject(view, &PearsCollectionViewStateKey, state,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
@@ -415,6 +428,34 @@ static void PearsCollectionNormalizeSelection(NSMutableIndexSet *selection,
     [self registerClass:itemClass forItemWithReuseIdentifier:identifier];
 }
 
+- (void)registerClass:(Class)viewClass
+    forSupplementaryViewOfKind:(id)kind withReuseIdentifier:(id)identifier
+{
+    NSString *key = PearsSupplementaryRegistrationKey(kind, identifier);
+    if (key == nil)
+        return;
+    PearsCollectionViewState *state = PearsCollectionState(self, YES);
+    if (viewClass != Nil)
+        state->registeredSupplementaryClasses[key] = viewClass;
+    else
+        [state->registeredSupplementaryClasses removeObjectForKey:key];
+    [state->supplementaryReuseQueues removeObjectForKey:key];
+}
+
+- (id)dequeueReusableItemWithReuseIdentifier:(id)identifier
+                                forIndexPath:(id)path
+{
+    return [self makeItemWithIdentifier:identifier forIndexPath:path];
+}
+
+- (id)dequeueReusableSupplementaryViewOfKind:(id)kind
+                         withReuseIdentifier:(id)identifier
+                                forIndexPath:(id)path
+{
+    return [self makeSupplementaryViewOfKind:kind withIdentifier:identifier
+                                forIndexPath:path];
+}
+
 - (id)makeItemWithIdentifier:(id)identifier forIndexPath:(id)path
 {
     NSUInteger section = 0;
@@ -462,6 +503,51 @@ static void PearsCollectionNormalizeSelection(NSMutableIndexSet *selection,
         state->reuseQueues[identifier] = queue;
     }
     [queue addObject:item];
+}
+
+- (id)makeSupplementaryViewOfKind:(id)kind withIdentifier:(id)identifier
+                     forIndexPath:(id)path
+{
+    NSUInteger section = 0;
+    NSUInteger item = 0;
+    NSString *key = PearsSupplementaryRegistrationKey(kind, identifier);
+    PearsCollectionViewState *state = PearsCollectionState(self, YES);
+    if (key == nil || !PearsCollectionReadIndexPath(path, &section, &item) ||
+        section >= state->sectionCounts.count ||
+        item >= state->sectionCounts[section].unsignedIntegerValue)
+        return nil;
+    Class viewClass = state->registeredSupplementaryClasses[key];
+    if (viewClass == Nil)
+        return nil;
+    NSMutableArray *queue = state->supplementaryReuseQueues[key];
+    id result = queue.lastObject;
+    if (result != nil)
+        [queue removeLastObject];
+    else
+        result = [[viewClass alloc] init];
+    return result;
+}
+
+- (void)reuseSupplementaryView:(id)view forElementKind:(id)kind
+                withIdentifier:(id)identifier
+{
+    NSString *key = PearsSupplementaryRegistrationKey(kind, identifier);
+    if (view == nil || key == nil)
+        return;
+    PearsCollectionViewState *state = PearsCollectionState(self, YES);
+    if (state->registeredSupplementaryClasses[key] != object_getClass(view))
+        return;
+    SEL prepareSelector = sel_registerName("prepareForReuse");
+    if ([view respondsToSelector:prepareSelector]) {
+        void (*send)(id, SEL) = (void (*)(id, SEL))objc_msgSend;
+        send(view, prepareSelector);
+    }
+    NSMutableArray *queue = state->supplementaryReuseQueues[key];
+    if (queue == nil) {
+        queue = [[NSMutableArray alloc] init];
+        state->supplementaryReuseQueues[key] = queue;
+    }
+    [queue addObject:view];
 }
 
 - (void)layout

@@ -542,19 +542,25 @@ static void NSPathUpdateHoveredItem(NSPathControl *control, NSUInteger index)
 {
     NSSetPathValue(self, @"URL", [value copy]);
     NSMutableArray *items = [[NSMutableArray alloc] init];
-    NSURL *cursor = value;
+    // Build the chain from the filesystem root; URLByDeletingLastPathComponent
+    // on a relative or non-file URL need not describe path components.
+    NSURL *cursor = [value isFileURL] ? ([value standardizedURL] ?: value) : value;
     while (cursor != nil) {
         NSString *component = [cursor lastPathComponent];
         NSPathControlItem *item = [[NSPathControlItem alloc] init];
         item.URL = cursor;
-        item.title = ([component length] > 0) ? component : [cursor path];
+        item.title = component.length > 0 ? component :
+            (cursor.isFileURL ? (cursor.path ?: cursor.absoluteString) :
+                                (cursor.absoluteString ?: @""));
         [items insertObject:item atIndex:0];
         NSURL *parent = [cursor URLByDeletingLastPathComponent];
-        if (parent == nil || [parent isEqual:cursor])
+        if (parent == nil || [parent isEqual:cursor] ||
+            (cursor.isFileURL && parent.path.length == cursor.path.length))
             break;
         cursor = parent;
     }
     NSSetPathValue(self, @"pathItems", [items copy]);
+    NSSetPathValue(self, @"selectedPathItem", items.lastObject);
     [self setNeedsDisplay:YES];
 }
 - (SEL)doubleAction { return (SEL)[NSPathValue(self, @"doubleAction") pointerValue]; }
@@ -571,7 +577,12 @@ static void NSPathUpdateHoveredItem(NSPathControl *control, NSUInteger index)
 - (NSArray *)pathItems { return NSPathValue(self, @"pathItems"); }
 - (void)setPathItems:(NSArray *)value
 {
-    NSArray *items = [value copy] ?: @[];
+    NSMutableArray *validatedItems = [[NSMutableArray alloc] init];
+    for (id item in value ?: @[]) {
+        if ([item isKindOfClass:[NSPathControlItem class]])
+            [validatedItems addObject:item];
+    }
+    NSArray *items = [validatedItems copy];
     NSSetPathValue(self, @"pathItems", items);
     NSPathControlItem *selected = NSPathValue(self, @"selectedPathItem");
     if (selected != nil && [items indexOfObjectIdenticalTo:selected] == NSNotFound)
@@ -583,6 +594,9 @@ static void NSPathUpdateHoveredItem(NSPathControl *control, NSUInteger index)
             lastURL = [lastItem URL];
     }
     NSSetPathValue(self, @"URL", [lastURL copy]);
+    NSSetPathValue(self, @"selectedPathItem",
+                   selected != nil && [items indexOfObjectIdenticalTo:selected] != NSNotFound ?
+                       selected : items.lastObject);
     [self setNeedsDisplay:YES];
 }
 - (NSColor *)backgroundColor { return NSPathValue(self, @"backgroundColor"); }

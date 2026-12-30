@@ -106,7 +106,18 @@
 - (id)itemAtIndexPath:(id)indexPath;
 - (void)registerClass:(Class)itemClass forItemWithIdentifier:(id)identifier;
 - (void)registerClass:(Class)itemClass forItemWithReuseIdentifier:(id)identifier;
+- (void)registerClass:(Class)viewClass forSupplementaryViewOfKind:(id)kind
+    withReuseIdentifier:(id)identifier;
 - (void)reuseItem:(id)item withIdentifier:(id)identifier;
+- (void)reuseSupplementaryView:(id)view forElementKind:(id)kind
+               withIdentifier:(id)identifier;
 - (id)makeItemWithIdentifier:(id)identifier forIndexPath:(id)indexPath;
+- (id)makeSupplementaryViewOfKind:(id)kind withIdentifier:(id)identifier
+                     forIndexPath:(id)indexPath;
+- (id)dequeueReusableItemWithReuseIdentifier:(id)identifier
+                                forIndexPath:(id)indexPath;
+- (id)dequeueReusableSupplementaryViewOfKind:(id)kind
+                         withReuseIdentifier:(id)identifier
+                                forIndexPath:(id)indexPath;
 - (void)layout;
 @end

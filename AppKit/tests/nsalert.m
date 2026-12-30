@@ -110,6 +110,13 @@ int main(void)
     BOOL reentrantSheetCanFinish = reentrantSheetAttached &&
         parent.testSheet == reentrantNextAlert.window;
     [(NSButton *)reentrantNextAlert.buttons[0] performClick:nil];
+    __block long long reusedResponse = -1;
+    [alert beginSheetModalForWindow:parent
+                  completionHandler:^(long long value) { reusedResponse = value; }];
+    BOOL reusedAlertWasPresented = parent.testSheet == alert.window;
+    [(NSButton *)alert.buttons[0] performClick:nil];
+    reusedAlertWasPresented = reusedAlertWasPresented &&
+        reusedResponse == NSAlertFirstButtonReturn;
     BOOL iconWasLaidOut = NO;
     NSButton *helpButton = nil;
     BOOL suppressionRowWasSized = NO;
@@ -174,8 +181,9 @@ int main(void)
            alert.suppressionButton != nil &&
            [alert.helpAnchor isEqualToString:@"replace"] &&
            helpCallbackReceivedAlert && suppressionRowWasSized &&
-           suppressionStateToggled && criticalDefaultUsesAvailableResources &&
-            textLayoutUsesMeasuredWrapping && reentrantSheetCanFinish &&
+            suppressionStateToggled && criticalDefaultUsesAvailableResources &&
+             textLayoutUsesMeasuredWrapping && reentrantSheetCanFinish &&
+            reusedAlertWasPresented &&
            factory.buttons.count == 1 &&
            [factory.informativeText isEqualToString:@"Count 3"]
         ? 0 : 1;

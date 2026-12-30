@@ -37,6 +37,7 @@
 @property (nonatomic) NSPoint imageOrigin;
 @property (nonatomic, getter=isMovable) signed char movable;
 @property (nonatomic, getter=isRemovable) signed char removable;
+@property (nonatomic, getter=isPinned) signed char pinned;
 @property (nonatomic, readonly, getter=isDragging) signed char dragging;
 @property (nonatomic, retain) id<NSCopying> representedObject;
 @property (nonatomic, readonly) NSRect imageRectInRuler;

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSTableView.h>
 #import <AppKit/NSTableColumn.h>
+#import <AppKit/NSCell.h>
+#import <AppKit/NSView.h>
 #import <AppKit/NSEvent.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSIndexSet.h>
@@ -167,6 +169,47 @@ static void PearsTableSetColumns(NSTableView *table,
     [columns removeObjectIdenticalTo:column];
     PearsTableSetColumns(self, columns);
 }
+- (id)objectValueForTableColumn:(NSTableColumn *)column row:(NSInteger)row
+{
+    if (row < 0 || row >= self.numberOfRows || column == nil ||
+        ![self.tableColumns containsObject:column])
+        return nil;
+    id dataSource = self.dataSource;
+    SEL selector = @selector(tableView:objectValueForTableColumn:row:);
+    if (![dataSource respondsToSelector:selector])
+        return nil;
+    return [dataSource tableView:self objectValueForTableColumn:column row:row];
+}
+- (NSCell *)preparedCellAtColumn:(NSInteger)column row:(NSInteger)row
+{
+    if (column < 0 || (NSUInteger)column >= self.tableColumns.count ||
+        row < 0 || row >= self.numberOfRows)
+        return nil;
+    NSTableColumn *tableColumn = self.tableColumns[(NSUInteger)column];
+    id delegate = self.delegate;
+    SEL selector = @selector(tableView:dataCellForTableColumn:row:);
+    NSCell *cell = [delegate respondsToSelector:selector] ?
+        [delegate tableView:self dataCellForTableColumn:tableColumn row:row] :
+        [tableColumn dataCellForRow:row];
+    if (cell == nil)
+        return nil;
+    [cell setObjectValue:[self objectValueForTableColumn:tableColumn row:row]];
+    return cell;
+}
+- (NSView *)viewAtColumn:(NSInteger)column row:(NSInteger)row
+          makeIfNecessary:(BOOL)makeIfNecessary
+{
+    if (column < 0 || (NSUInteger)column >= self.tableColumns.count ||
+        row < 0 || row >= self.numberOfRows)
+        return nil;
+    id delegate = self.delegate;
+    SEL selector = @selector(tableView:viewForTableColumn:row:);
+    if (![delegate respondsToSelector:selector])
+        return nil;
+    NSTableColumn *tableColumn = self.tableColumns[(NSUInteger)column];
+    NSView *view = [delegate tableView:self viewForTableColumn:tableColumn row:row];
+    return [view isKindOfClass:[NSView class]] ? view : nil;
+}
 - (void)reloadData
 {
     id dataSource = self.dataSource;
@@ -198,15 +241,33 @@ static void PearsTableSetColumns(NSTableView *table,
 {
     NSMutableIndexSet *selection = extend ? [self.selectedRowIndexes mutableCopy] :
         [[NSMutableIndexSet alloc] init];
+    id delegate = self.delegate;
+    SEL shouldSelect = @selector(tableView:shouldSelectRow:);
     [indexes enumerateIndexesUsingBlock:^(NSUInteger row, BOOL *stop) {
         (void)stop;
         if ((long long)row < self.numberOfRows &&
+            (![delegate respondsToSelector:shouldSelect] ||
+             [delegate tableView:self shouldSelectRow:(NSInteger)row]) &&
             (self.allowsMultipleSelection || selection.count == 0))
             [selection addIndex:row];
     }];
     if (selection.count == 0 && !self.allowsEmptySelection &&
         self.numberOfRows > 0)
         [selection addIndex:0];
+    SEL adjustSelection =
+        @selector(tableView:selectionIndexesForProposedSelection:);
+    if ([delegate respondsToSelector:adjustSelection]) {
+        NSIndexSet *adjusted = [delegate
+            tableView:self selectionIndexesForProposedSelection:selection];
+        NSMutableIndexSet *bounded = [[NSMutableIndexSet alloc] init];
+        [adjusted enumerateIndexesUsingBlock:^(NSUInteger row, BOOL *stop) {
+            (void)stop;
+            if ((long long)row < self.numberOfRows)
+                [bounded addIndex:row];
+        }];
+        selection = bounded;
+    }
+    NSIndexSet *previous = self.selectedRowIndexes;
     objc_setAssociatedObject(self, &PearsTableSelectionKey, [selection copy],
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (!extend) {
@@ -218,6 +279,9 @@ static void PearsTableSetColumns(NSTableView *table,
             firstIndex == NSNotFound ? nil : @(firstIndex),
             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
+    if (![previous isEqualToIndexSet:selection] &&
+        [delegate respondsToSelector:@selector(tableViewSelectionDidChange:)])
+        [delegate tableViewSelectionDidChange:self];
 }
 - (void)keyDown:(NSEvent *)event
 {

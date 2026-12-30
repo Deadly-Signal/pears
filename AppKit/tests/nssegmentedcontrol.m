@@ -36,5 +36,15 @@ int main(void)
     [control setEnabled:NO forSegment:1];
     if (![control selectSegmentWithTag:42] || control.selectedSegment != 1)
         return 2;
+    [control setSelected:YES forSegment:0];
+    if (control.selectedSegment != 0 ||
+        [control isSelectedForSegment:1] ||
+        ![control isSelectedForSegment:0])
+        return 7;
+    [control setSelected:NO forSegment:2];
+    [control setSelected:YES forSegment:-1];
+    if (control.selectedSegment != 0 ||
+        ![control isSelectedForSegment:0])
+        return 8;
     return [control isEnabledForSegment:0] ? 0 : 3;
 }

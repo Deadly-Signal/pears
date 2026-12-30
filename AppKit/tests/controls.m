@@ -128,5 +128,12 @@ int main(void)
     [button mouseUp:upInside];
     [button keyDown:spaceDown];
     [button keyUp:spaceUp];
-    return target.calls == 3 && ![button acceptsFirstResponder] ? 0 : 13;
+    if (target.calls != 3 || [button acceptsFirstResponder])
+        return 13;
+    if (![control sendAction:@selector(activate:) to:target] ||
+        target.calls != 4 ||
+        [control sendAction:NULL to:target] ||
+        [control sendAction:@selector(activate:) to:nil])
+        return 20;
+    return 0;
 }

@@ -93,8 +93,25 @@ int main(void)
     if (!nearly_equal(topView.frame.origin.y, 80.0) ||
         !nearly_equal(bottomView.frame.origin.y, 10.0) ||
         !NSEqualRects(middleView.frame, hiddenFrame) ||
-        middleView.superview != vertical)
+        middleView.superview != nil ||
+        ![vertical.detachedViews isEqual:@[middleView]] ||
+        vertical.arrangedSubviews.count != 3)
         return 8;
+    middleView.hidden = NO;
+    if (middleView.superview != vertical || vertical.detachedViews.count != 0 ||
+        vertical.arrangedSubviews.count != 3)
+        return 15;
+    middleView.hidden = YES;
+    vertical.detachesHiddenViews = NO;
+    if (middleView.superview != vertical || vertical.detachedViews.count != 0)
+        return 16;
+    vertical.detachesHiddenViews = YES;
+    if (middleView.superview != nil ||
+        ![vertical.detachedViews isEqual:@[middleView]])
+        return 17;
+    [vertical removeView:middleView];
+    if (vertical.detachedViews.count != 0 || vertical.arrangedSubviews.count != 2)
+        return 18;
 
     [horizontal setFrameSize:NSMakeSize(130.0, 40.0)];
     equalWidth = (130.0 - 2.0 - 3.0 - 10.0) / 3.0;

@@ -5,6 +5,8 @@
 
 static NSMutableArray<NSCursor *> *NSCursorStack;
 static NSCursor *NSCursorCurrent;
+static unsigned int NSCursorHideCount;
+static signed char NSCursorHiddenUntilMouseMoves;
 
 static int NSCursorWindowServerShapeForType(unsigned int cursorType)
 {
@@ -54,6 +56,35 @@ static int NSCursorWindowServerShapeForType(unsigned int cursorType)
 {
     @synchronized([NSCursor class]) {
         return NSCursorCurrent ?: [self arrowCursor];
+    }
+}
+
++ (void)hide
+{
+    @synchronized([NSCursor class]) {
+        ++NSCursorHideCount;
+    }
+}
+
++ (void)unhide
+{
+    @synchronized([NSCursor class]) {
+        if (NSCursorHideCount != 0)
+            --NSCursorHideCount;
+    }
+}
+
++ (void)setHiddenUntilMouseMoves:(signed char)moves
+{
+    @synchronized([NSCursor class]) {
+        NSCursorHiddenUntilMouseMoves = moves != 0;
+    }
+}
+
++ (signed char)_isHidden
+{
+    @synchronized([NSCursor class]) {
+        return NSCursorHideCount != 0 || NSCursorHiddenUntilMouseMoves;
     }
 }
 

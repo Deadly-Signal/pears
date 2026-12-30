@@ -72,6 +72,22 @@ int main(void)
     if (!well.showsMixedState || !well.orderColorPanelOnActivate ||
         well.image == nil)
         return 9;
+    long long style = well.colorWellStyle;
+    well.colorWellStyle = 1;
+    if (well.colorWellStyle != 1)
+        return 21;
+    well.colorWellStyle = style;
+    if (well.colorWellStyle != style)
+        return 21;
+    NSColor *takenColor =
+        [NSColor colorWithCalibratedRed:0.35 green:0.45 blue:0.55 alpha:1.0];
+    [well takeColorFrom:takenColor];
+    if (well.color.blueComponent != takenColor.blueComponent ||
+        probe->actionCount != 3)
+        return 22;
+    [well _takeColorFromAndSendActionIfContinuous:takenColor];
+    if (probe->actionCount != 3)
+        return 23;
 
     long long originalMask = panel.colorMask;
     (void)[panel setColorMask:(1LL << NSColorPanelModeCMYK) |

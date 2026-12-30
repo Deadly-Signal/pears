@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Checks singleton and local value APIs; no LaunchServices behavior is implied.
 #import <AppKit/NSWorkspace.h>
+#import <Foundation/NSDictionary.h>
+#import <Foundation/NSError.h>
 
 static NSUInteger notificationCount;
 static NSString *lastNotificationName;
@@ -28,6 +30,20 @@ int main(void)
         first.menuBarOwningApplication != nil ||
         [first URLsForApplicationsToOpenURL:nil].count != 0)
         return 4;
+    __block NSError *openError = nil;
+    [first openURL:nil configuration:nil completionHandler:^(
+        NSRunningApplication *application, NSError *error) {
+        if (application != nil)
+            openError = [NSError errorWithDomain:@"fixture" code:99
+                                            userInfo:@{}];
+        else
+            openError = error;
+    }];
+    if (openError == nil || openError.code == 0)
+        return 7;
+    if ([first iconForFile:@"relative/file"] != nil ||
+        [first iconForFile:@""] != nil)
+        return 8;
 
     id observer = [first.notificationCenter addObserverForName:nil
         object:first queue:nil usingBlock:^(NSNotification *notification) {

@@ -14,6 +14,12 @@ enum {
     NSClosePathBezierPathElement = 3,
 };
 
+typedef NSUInteger NSWindingRule;
+enum {
+    NSNonZeroWindingRule = 0,
+    NSEvenOddWindingRule = 1,
+};
+
 @interface NSBezierPath : NSObject <NSCopying, NSSecureCoding> {
 @private
     double _lineWidth;
@@ -42,6 +48,9 @@ enum {
 - (void)curveToPoint:(NSPoint)point controlPoint1:(NSPoint)point1
        controlPoint2:(NSPoint)point2;
 - (void)closePath;
+- (NSBezierPathElement)elementAtIndex:(long long)index;
+- (NSBezierPathElement)elementAtIndex:(long long)index
+                      associatedPoints:(NSPoint *)points;
 - (void)appendBezierPathWithRect:(NSRect)rect;
 - (void)appendBezierPath:(NSBezierPath *)path;
 - (void)removeAllPoints;
@@ -55,4 +64,7 @@ enum {
 - (void)setLineDash:(const double *)dash count:(long long)count phase:(double)phase;
 - (void)fill;
 - (void)stroke;
+- (void)addClip;
+- (void)setClip;
+@property NSWindingRule windingRule;
 @end

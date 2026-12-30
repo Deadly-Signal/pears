@@ -3,6 +3,7 @@
 #import <AppKit/NSProgressIndicator.h>
 #import <Foundation/NSProgress.h>
 #include <float.h>
+#include <math.h>
 
 int main(void)
 {
@@ -17,6 +18,15 @@ int main(void)
     indicator.doubleValue = 24.0;
     if (indicator.doubleValue != 20.0)
         return 2;
+    indicator.maxValue = 15.0;
+    if (indicator.doubleValue != 15.0)
+        return 24;
+    indicator.minValue = 16.0;
+    if (indicator.minValue != 16.0 || indicator.maxValue != 16.0 ||
+        indicator.doubleValue != 16.0)
+        return 25;
+    indicator.minValue = 10.0;
+    indicator.maxValue = 20.0;
     [indicator incrementBy:-3.0];
     if (indicator.doubleValue != 17.0)
         return 3;
@@ -26,6 +36,12 @@ int main(void)
     [indicator incrementBy:-DBL_MAX];
     if (indicator.doubleValue != 10.0)
         return 10;
+    indicator.doubleValue = NAN;
+    indicator.minValue = INFINITY;
+    indicator.maxValue = -INFINITY;
+    if (indicator.minValue != 10.0 || indicator.maxValue != 20.0 ||
+        indicator.doubleValue != 10.0)
+        return 26;
 
     /* Finite endpoints must remain usable even when their subtraction would
      * overflow a double during rendering's normalized fraction calculation. */
@@ -42,6 +58,9 @@ int main(void)
     [indicator startAnimation:nil];
     if (!indicator.isIndeterminate || indicator.isDisplayedWhenStopped)
         return 5;
+    [indicator startAnimation:nil];
+    if (!indicator.isIndeterminate)
+        return 27;
     /* Hiding-on-stop changes apply immediately, even while animation runs. */
     indicator.displayedWhenStopped = YES;
     if (!indicator.isDisplayedWhenStopped)
@@ -58,6 +77,9 @@ int main(void)
     [indicator stopAnimation:nil];
     if (!indicator.isIndeterminate || indicator.isDisplayedWhenStopped)
         return 6;
+    [indicator stopAnimation:nil];
+    if (!indicator.isIndeterminate || indicator.isDisplayedWhenStopped)
+        return 28;
     indicator.displayedWhenStopped = YES;
     indicator.bezeled = YES;
     indicator.controlSize = 2;

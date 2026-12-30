@@ -47,6 +47,7 @@
 @property (nonatomic) signed char supportsAlpha;
 @property (nonatomic) signed char showsMixedState;
 @property (nonatomic) signed char orderColorPanelOnActivate;
+- (void)takeColorFrom:(id)sender;
 - (void)activate:(BOOL)activate;
 - (void)deactivate;
 - (void)acceptColor:(NSColor *)color atPoint:(NSPoint)point;

@@ -75,6 +75,23 @@ int main(void)
     if (panel.URLs.count != 0)
         return 6;
 
+    panel.canChooseFiles = YES;
+    panel.canChooseDirectories = YES;
+    panel.allowsMultipleSelection = YES;
+    panel.finalURLs = @[[NSURL fileURLWithPath:@"/Users/example/one.txt"],
+                        [NSURL fileURLWithPath:@"/"]];
+    if (panel.URLs.count != 2)
+        return 10;
+    // URL results are derived from current policy rather than cached, so
+    // changing selection flags must immediately filter the existing results.
+    panel.canChooseDirectories = NO;
+    if (panel.URLs.count != 1 ||
+        ![[[panel.URLs objectAtIndex:0] path] isEqualToString:@"/Users/example/one.txt"])
+        return 11;
+    panel.canChooseFiles = NO;
+    if (panel.URLs.count != 0)
+        return 12;
+
     panel.allowedContentTypes = @[];
     panel.tagNames = @[@"Review"];
     panel.title = @"Choose a document";

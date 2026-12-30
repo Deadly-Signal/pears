@@ -91,5 +91,21 @@ int main(void)
         ![dragged trackMouse:end adding:NO] || dragged.isDragging)
         return 5;
 
+    dragged.pinned = YES;
+    if ([dragged trackMouse:begin adding:YES] || dragged.isDragging)
+        return 6;
+    dragged.pinned = NO;
+    dragged.movable = NO;
+    if ([dragged trackMouse:begin adding:YES] || dragged.isDragging)
+        return 7;
+
+    dragged.movable = YES;
+    if (![dragged trackMouse:begin adding:YES])
+        return 8;
+    dragged.pinned = YES;
+    if (![dragged trackMouse:drag adding:NO] || dragged.markerLocation != 31.0 ||
+        ![dragged trackMouse:end adding:NO] || dragged.isDragging)
+        return 9;
+
     return 0;
 }

@@ -78,6 +78,24 @@ static void NSBezierPathCountElement(void *info, const CGPathElement *element)
     ++*(long long *)info;
 }
 
+typedef struct {
+    long long target;
+    long long current;
+    NSBezierPathElement type;
+    NSPoint points[3];
+} NSBezierPathElementLookup;
+
+static void NSBezierPathLookupElement(void *info, const CGPathElement *element)
+{
+    NSBezierPathElementLookup *lookup = info;
+    if (lookup->current++ != lookup->target)
+        return;
+    lookup->type = (NSBezierPathElement)element->type;
+    size_t pointCount = NSBezierPathPointCount(element->type);
+    for (size_t point = 0; point < pointCount; ++point)
+        lookup->points[point] = element->points[point];
+}
+
 @implementation NSBezierPath
 
 + (instancetype)bezierPath { return [[self alloc] init]; }
@@ -320,6 +338,46 @@ static void NSBezierPathCountElement(void *info, const CGPathElement *element)
     return count;
 }
 
+- (NSBezierPathElement)elementAtIndex:(long long)index
+{
+    return [self elementAtIndex:index associatedPoints:NULL];
+}
+
+- (NSBezierPathElement)elementAtIndex:(long long)index
+                      associatedPoints:(NSPoint *)points
+{
+    if (_cgPath == NULL || index < 0)
+        return NSClosePathBezierPathElement;
+
+    long long count = [self elementCount];
+    if (index >= count)
+        return NSClosePathBezierPathElement;
+
+    NSBezierPathElementLookup lookup = { .target = index };
+    // TODO: Replace the traversal with the Tahoe-style local element cache
+    // when the cache representation is implemented.
+    CGPathApply((CGPathRef)_cgPath, &lookup, NSBezierPathLookupElement);
+    if (points != NULL) {
+        size_t pointCount = lookup.type <= NSClosePathBezierPathElement
+            ? NSBezierPathPointCount((CGPathElementType)lookup.type) : 0;
+        for (size_t point = 0; point < pointCount; ++point)
+            points[point] = lookup.points[point];
+    }
+    return lookup.type;
+}
+
+- (NSWindingRule)windingRule
+{
+    return (_bpFlags._flags & 0x08) != 0
+        ? NSEvenOddWindingRule : NSNonZeroWindingRule;
+}
+
+- (void)setWindingRule:(NSWindingRule)rule
+{
+    _bpFlags._flags = (_bpFlags._flags & (unsigned char)~0x08) |
+        (unsigned char)((rule & 1) << 3);
+}
+
 - (double)lineWidth { return _lineWidth; }
 - (void)setLineWidth:(double)width { _lineWidth = width; }
 
@@ -381,8 +439,35 @@ static void NSBezierPathCountElement(void *info, const CGPathElement *element)
     CGContextRef context = NSGraphicsContext.currentContext.CGContext;
     if (context != NULL && _cgPath != NULL) {
         CGContextAddPath(context, (CGPathRef)_cgPath);
-        CGContextFillPath(context);
+        if (self.windingRule == NSEvenOddWindingRule)
+            CGContextEOFillPath(context);
+        else
+            CGContextFillPath(context);
     }
+}
+
+- (void)addClip
+{
+    CGContextRef context = NSGraphicsContext.currentContext.CGContext;
+    if (context == NULL || _cgPath == NULL)
+        return;
+    CGContextSetFlatness(context, _flatness);
+    CGContextBeginPath(context);
+    CGContextAddPath(context, (CGPathRef)_cgPath);
+    if (self.windingRule == NSEvenOddWindingRule)
+        CGContextEOClip(context);
+    else
+        CGContextClip(context);
+    CGContextBeginPath(context);
+}
+
+- (void)setClip
+{
+    CGContextRef context = NSGraphicsContext.currentContext.CGContext;
+    if (context == NULL)
+        return;
+    CGContextResetClip(context);
+    [self addClip];
 }
 
 - (void)stroke

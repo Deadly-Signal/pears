@@ -54,6 +54,40 @@ int main(void)
         ![popup.title isEqualToString:@""])
         return 4;
 
+    NSPopUpButton *mutations = [[NSPopUpButton alloc] initWithFrame:NSZeroRect];
+    [mutations.menu addItem:[NSMenuItem separatorItem]];
+    NSMenuItem *disabled = [mutations.menu addItemWithTitle:@"Disabled"
+                                                      action:NULL
+                                               keyEquivalent:@""];
+    disabled.enabled = NO;
+    [mutations addItemWithTitle:@"Chosen"];
+    [mutations addItemWithTitle:@"Next"];
+    if (mutations.indexOfSelectedItem != 2)
+        return 5;
+    [mutations selectItemAtIndex:-1];
+    [mutations selectItemAtIndex:mutations.numberOfItems];
+    if (mutations.indexOfSelectedItem != 2)
+        return 6;
+    [mutations removeItemWithTitle:@"Missing"];
+    if (mutations.numberOfItems != 4)
+        return 7;
+    [mutations removeItemAtIndex:2];
+    if (mutations.indexOfSelectedItem != 3 ||
+        ![mutations.titleOfSelectedItem isEqualToString:@"Next"] ||
+        [mutations itemAtIndex:2].state != 0)
+        return 8;
+    [mutations removeItemAtIndex:3];
+    if (mutations.selectedItem != nil || ![mutations.title isEqualToString:@""])
+        return 9;
+    [mutations insertItemWithTitle:@"Inserted" atIndex:0];
+    if (mutations.indexOfSelectedItem != 0 ||
+        ![mutations.titleOfSelectedItem isEqualToString:@"Inserted"])
+        return 10;
+    [mutations insertItemWithTitle:@"Out of range" atIndex:99];
+    [mutations insertItemWithTitle:@"Negative" atIndex:-1];
+    if (mutations.numberOfItems != 3)
+        return 11;
+
     NSPopUpButton *navigation = [[NSPopUpButton alloc] initWithFrame:NSZeroRect];
     [navigation addItemsWithTitles:@[@"First", @"Disabled", @"Hidden"]];
     [navigation itemAtIndex:1].enabled = NO;
@@ -63,22 +97,22 @@ int main(void)
     [navigation moveDown:nil];
     if (navigation.indexOfSelectedItem != 4 || [navigation itemAtIndex:0].state != 0 ||
         navigation.selectedItem.state != 1)
-        return 5;
+        return 12;
     [navigation moveUp:nil];
     if (navigation.indexOfSelectedItem != 0)
-        return 6;
+        return 13;
     PopupArrowEvent *down = [[PopupArrowEvent alloc] initWithKeyCode:125];
     [navigation keyDown:down];
     if (navigation.indexOfSelectedItem != 4)
-        return 7;
+        return 14;
     [navigation performClick:nil];
     if (navigation.menu.highlightedItem != navigation.selectedItem)
-        return 8;
+        return 15;
     [navigation.menu cancelTracking];
     navigation.enabled = NO;
     [navigation performClick:nil];
     if (navigation.menu.highlightedItem != nil)
-        return 9;
+        return 16;
     navigation.enabled = YES;
     NSMenu *unavailable = [[NSMenu alloc] initWithTitle:@"Unavailable"];
     NSMenuItem *onlyDisabled = [unavailable addItemWithTitle:@"Disabled"
@@ -87,5 +121,5 @@ int main(void)
     onlyDisabled.enabled = NO;
     navigation.menu = unavailable;
     [navigation performClick:nil];
-    return navigation.menu.highlightedItem == nil ? 0 : 10;
+    return navigation.menu.highlightedItem == nil ? 0 : 17;
 }

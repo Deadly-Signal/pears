@@ -587,6 +587,10 @@ static PearsAlertTextMetrics PearsAlertMeasureText(NSString *text,
     NSApplication *application = [NSApplication sharedApplication];
     SEL runModalSelector = @selector(runModalForWindow:);
     if ([application respondsToSelector:runModalSelector]) {
+        // A modal invocation owns a fresh response. A prior completed sheet
+        // must not cause a later runModal call to return without presenting.
+        objc_setAssociatedObject(self, &PearsAlertReturnCodeKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         objc_setAssociatedObject(self, &PearsAlertModalRunningKey, @YES,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         long long result = ((long long (*)(id, SEL, id))objc_msgSend)(
@@ -606,6 +610,12 @@ static PearsAlertTextMetrics PearsAlertMeasureText(NSString *text,
                completionHandler:(void (^)(long long))handler
 {
     [self layout];
+    // Each presentation has independent completion and response state. In
+    // particular, reusing an alert after a prior button press must still
+    // attach a new sheet rather than exposing the old response.
+    _completionHandler = nil;
+    objc_setAssociatedObject(self, &PearsAlertReturnCodeKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     _docWindow = window;
     if (window != nil && [window respondsToSelector:
         @selector(beginSheet:completionHandler:)]) {

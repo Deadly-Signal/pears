@@ -39,6 +39,17 @@ int main(void)
         ![panel.currentExtension isEqualToString:@"txt"])
         return 1;
 
+    panel.nameFieldStringValue = @"draft.pdf";
+    panel.allowedContentTypes = @[text, pdf];
+    if (panel.currentContentType != pdf ||
+        ![panel.currentExtension isEqualToString:@"pdf"])
+        return 9;
+    panel.nameFieldStringValue = @"";
+    panel.allowedContentTypes = @[text, pdf];
+    if (panel.currentContentType != text ||
+        ![panel.currentExtension isEqualToString:@"txt"])
+        return 10;
+
     const unichar invalidNameCharacters[] = {
         'b', 'a', 'd', 2, 'f', 'i', 'l', 'e', '\r', 'n', 'a', 'm', 'e', '\n',
         0x85, '.', 'p', 'd', 'f'

@@ -3,6 +3,8 @@
 #import <AppKit/NSScreen.h>
 #import <AppKit/NSColorSpace.h>
 #import <Foundation/NSArray.h>
+#import <Foundation/NSDictionary.h>
+#import <Foundation/NSNumber.h>
 
 @interface ScaledTestScreen : NSScreen
 @end
@@ -31,6 +33,18 @@ int main(void)
     if (screen.colorSpace == nil ||
         screen.colorSpace.colorSpaceModel != NSColorSpaceModelRGB)
         return 3;
+    NSDictionary *device = screen.deviceDescription;
+    id isScreen = [device objectForKey:@"NSDeviceIsScreen"];
+    id bitsPerSample = [device objectForKey:@"NSDeviceBitsPerSample"];
+    id deviceSize = [device objectForKey:@"NSDeviceSize"];
+    id deviceResolution = [device objectForKey:@"NSDeviceResolution"];
+    id deviceColorSpace = [device objectForKey:@"NSColorSpace"];
+    if (device == nil || ![isScreen boolValue] ||
+        [bitsPerSample integerValue] != 8 ||
+        [(NSArray *)deviceSize count] != 2 ||
+        [(NSArray *)deviceResolution count] != 2 ||
+        deviceColorSpace != screen.colorSpace)
+        return 9;
     if (screen.visibleFrame.size.width != screen.frame.size.width)
         return 4;
 

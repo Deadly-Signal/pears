@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSScrollView.h>
 #import <AppKit/NSClipView.h>
+#import <AppKit/NSColor.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSNotification.h>
 #import <objc/runtime.h>
@@ -40,6 +41,17 @@ int main(void)
     scrollView.hasHorizontalScroller = YES;
     scrollView.autohidesScrollers = YES;
     scrollView.borderType = NSBezelBorder;
+    NSColor *backgroundColor = [NSColor whiteColor];
+    scrollView.backgroundColor = backgroundColor;
+    scrollView.drawsBackground = YES;
+    if (scrollView.backgroundColor != backgroundColor ||
+        !scrollView.drawsBackground ||
+        scrollView.contentView.backgroundColor != backgroundColor ||
+        !scrollView.contentView.drawsBackground)
+        return 11;
+    scrollView.drawsBackground = NO;
+    if (scrollView.drawsBackground || scrollView.contentView.drawsBackground)
+        return 12;
     if (scrollView.subviews.count != 3 ||
         scrollView.contentView.frame.size.width != 227.0 ||
         scrollView.contentView.frame.size.height != 147.0)

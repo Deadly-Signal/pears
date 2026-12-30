@@ -3,6 +3,7 @@
 #import <AppKit/NSGraphicsContext.h>
 #import <CoreGraphics/CGContext.h>
 #import <Foundation/NSNumber.h>
+#import <math.h>
 #import <objc/runtime.h>
 
 static char NSColorRedKey;
@@ -26,6 +27,8 @@ static void NSColorSetComponents(NSColor *color, double red, double green,
 
 static double NSColorClamp(double component)
 {
+    if (isnan(component))
+        return 0.0;
     if (component < 0.0)
         return 0.0;
     if (component > 1.0)
@@ -111,6 +114,111 @@ static double NSColorClamp(double component)
 - (double)greenComponent { return NSColorComponent(self, &NSColorGreenKey); }
 - (double)blueComponent { return NSColorComponent(self, &NSColorBlueKey); }
 - (double)alphaComponent { return NSColorComponent(self, &NSColorAlphaKey); }
+
+- (void)getRed:(double *)red green:(double *)green blue:(double *)blue alpha:(double *)alpha
+{
+    if (red != NULL) *red = self.redComponent;
+    if (green != NULL) *green = self.greenComponent;
+    if (blue != NULL) *blue = self.blueComponent;
+    if (alpha != NULL) *alpha = self.alphaComponent;
+}
+
+- (void)getWhite:(double *)white alpha:(double *)alpha
+{
+    if (white != NULL)
+        *white = (self.redComponent + self.greenComponent + self.blueComponent) / 3.0;
+    if (alpha != NULL) *alpha = self.alphaComponent;
+}
+
+- (void)getHue:(double *)hue saturation:(double *)saturation
+    brightness:(double *)brightness alpha:(double *)alpha
+{
+    double red = self.redComponent, green = self.greenComponent, blue = self.blueComponent;
+    double maximum = fmax(red, fmax(green, blue));
+    double minimum = fmin(red, fmin(green, blue));
+    double delta = maximum - minimum;
+    double h = 0.0;
+    if (delta != 0.0) {
+        if (maximum == red)
+            h = fmod((green - blue) / delta, 6.0);
+        else if (maximum == green)
+            h = (blue - red) / delta + 2.0;
+        else
+            h = (red - green) / delta + 4.0;
+        h /= 6.0;
+        if (h < 0.0) h += 1.0;
+    }
+    if (hue != NULL) *hue = h;
+    if (saturation != NULL) *saturation = maximum == 0.0 ? 0.0 : delta / maximum;
+    if (brightness != NULL) *brightness = maximum;
+    if (alpha != NULL) *alpha = self.alphaComponent;
+}
+
+- (double)hueComponent
+{
+    double value;
+    [self getHue:&value saturation:NULL brightness:NULL alpha:NULL];
+    return value;
+}
+- (double)saturationComponent
+{
+    double value;
+    [self getHue:NULL saturation:&value brightness:NULL alpha:NULL];
+    return value;
+}
+- (double)brightnessComponent
+{
+    double value;
+    [self getHue:NULL saturation:NULL brightness:&value alpha:NULL];
+    return value;
+}
+- (double)whiteComponent
+{
+    return (self.redComponent + self.greenComponent + self.blueComponent) / 3.0;
+}
+- (void)getComponents:(double *)components
+{
+    if (components != NULL)
+        [self getRed:&components[0] green:&components[1] blue:&components[2] alpha:&components[3]];
+}
+- (long)numberOfComponents { return 4; }
+
+- (instancetype)colorWithAlphaComponent:(double)alpha
+{
+    return [[self class] colorWithCalibratedRed:self.redComponent green:self.greenComponent
+        blue:self.blueComponent alpha:NSColorClamp(alpha)];
+}
+
+- (instancetype)blendedColorWithFraction:(double)fraction ofColor:(NSColor *)color
+{
+    if (color == nil)
+        return nil;
+    double amount = NSColorClamp(fraction);
+    return [[self class] colorWithCalibratedRed:self.redComponent * (1.0 - amount) + color.redComponent * amount
+        green:self.greenComponent * (1.0 - amount) + color.greenComponent * amount
+        blue:self.blueComponent * (1.0 - amount) + color.blueComponent * amount
+        alpha:self.alphaComponent * (1.0 - amount) + color.alphaComponent * amount];
+}
+
+- (unsigned long)hash
+{
+    union { double d; unsigned long long u; } values[4];
+    values[0].d = self.redComponent; values[1].d = self.greenComponent;
+    values[2].d = self.blueComponent; values[3].d = self.alphaComponent;
+    unsigned long result = 0;
+    for (unsigned int i = 0; i < 4; i++)
+        result = (result * 33UL) ^ (unsigned long)(values[i].u ^ (values[i].u >> 32));
+    return result;
+}
+
+- (BOOL)isEqual:(id)object
+{
+    if (object == self) return YES;
+    if (object == nil || ![object isKindOfClass:[NSColor class]]) return NO;
+    NSColor *other = object;
+    return self.redComponent == other.redComponent && self.greenComponent == other.greenComponent &&
+        self.blueComponent == other.blueComponent && self.alphaComponent == other.alphaComponent;
+}
 
 - (id)copyWithZone:(NSZone *)zone
 {

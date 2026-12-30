@@ -48,4 +48,5 @@
 - (void)didMoveToParentViewController:(NSViewController *)parent;
 - (void)loadView;
 - (void)loadViewIfNeeded;
+- (void)viewDidLoad;
 @end

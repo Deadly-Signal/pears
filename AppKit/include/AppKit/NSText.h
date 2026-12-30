@@ -8,6 +8,7 @@
 #import <Foundation/NSGeometry.h>
 
 @class NSFont;
+@class NSAttributedString;
 @protocol NSTextDelegate;
 
 @interface NSText : NSView {
@@ -16,6 +17,7 @@
 }
 
 @property (nonatomic, copy) NSString *string;
+@property (nonatomic, copy) NSAttributedString *attributedString;
 @property (nonatomic, weak) id<NSTextDelegate> delegate;
 @property (nonatomic, getter=isEditable) BOOL editable;
 @property (nonatomic, getter=isSelectable) BOOL selectable;
@@ -38,6 +40,9 @@
 
 - (instancetype)initWithFrame:(NSRect)frame;
 - (void)replaceCharactersInRange:(NSRange)range withString:(NSString *)string;
+- (void)alignLeft:(id)sender;
+- (void)alignCenter:(id)sender;
+- (void)alignRight:(id)sender;
 - (NSString *)string;
 - (void)setString:(NSString *)string;
 - (void)changeSpelling:(id)sender;

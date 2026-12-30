@@ -141,6 +141,10 @@ int main(void)
     [toolbar insertItemWithItemIdentifier:@"not-allowed" atIndex:2];
     if (toolbar.items.count != 2)
         return 6;
+    if (toolbar._selectableItems.count != 2 ||
+        toolbar._selectableItems[0] != toolbar.items[0] ||
+        toolbar._selectableItems[1] != toolbar.items[1])
+        return 28;
     if (delegate.willAddCount != 2 || delegate.didRemoveCount != 0 ||
         !delegate.notificationsDescribeExpectedItem)
         return 27;

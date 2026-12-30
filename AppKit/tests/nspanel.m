@@ -38,6 +38,14 @@ int main(void)
     if (panel.isFloatingPanel || panel.becomesKeyOnlyIfNeeded ||
         panel.worksWhenModal)
         return 3;
+    NSWindowStyleMask validated =
+        [NSPanel _validateStyleMask:(1UL << 4) | (1UL << 12)];
+    if (validated != (1UL << 4))
+        return 4;
+    validated = [NSPanel _validateStyleMask:1UL << 13];
+    if (!(validated & (1UL << 4)) || (validated & ((1UL << 6) |
+                                                   (1UL << 12))))
+        return 5;
 
     PanelEditingProbe *editingPanel = [[PanelEditingProbe alloc]
         initWithContentRect:NSMakeRect(0, 0, 120, 80)
@@ -46,12 +54,12 @@ int main(void)
                       defer:NO];
     [editingPanel resignKeyWindow];
     if (editingPanel.endEditingCalls != 0)
-        return 4;
+        return 6;
     editingPanel.becomesKeyOnlyIfNeeded = YES;
     [editingPanel resignKeyWindow];
     if (editingPanel.endEditingCalls != 1 ||
         !editingPanel.receivedSelfAsEditingTarget)
-        return 5;
+        return 7;
     [editingPanel resignKeyWindow];
-    return editingPanel.endEditingCalls == 2 ? 0 : 6;
+    return editingPanel.endEditingCalls == 2 ? 0 : 8;
 }
