@@ -359,6 +359,8 @@ static NSColorSpace *NSColorSpaceNamed(Class colorSpaceClass, CFStringRef name)
     NSColorSpaceAppend(all, [self deviceCMYKColorSpace]);
     NSColorSpaceAppend(all, [self adobeRGB1998ColorSpace]);
     NSColorSpaceAppend(all, [self DCIP3ColorSpace]);
+    NSColorSpaceAppend(all, [self _invertedDeviceGrayColorSpace]);
+    NSColorSpaceAppend(all, [self _invertedGenericGrayColorSpace]);
     NSMutableArray *matches = [NSMutableArray array];
     for (NSColorSpace *space in all)
         if (space != nil && (model == NSColorSpaceModelUnknown ||
@@ -406,5 +408,40 @@ static NSColorSpace *NSColorSpaceNamed(Class colorSpaceClass, CFStringRef name)
 }
 + (instancetype)adobeRGB1998ColorSpace { return NSColorSpaceNamed(self, kCGColorSpaceAdobeRGB1998); }
 + (instancetype)DCIP3ColorSpace { return NSColorSpaceNamed(self, kCGColorSpaceDCIP3); }
++ (instancetype)_invertedDeviceGrayColorSpace
+{
+    // TODO: Build the inverted device profile used by AppKit's private ID.
+    return nil;
+}
++ (instancetype)_invertedGenericGrayColorSpace
+{
+    // TODO: Build the inverted generic profile used by AppKit's private ID.
+    return nil;
+}
++ (instancetype)specialColorSpaceWithID:(int)identifier
+{
+    /*
+     * AppKit's private IDs represent its built-in catalog. IDs observed in the
+     * public color-space sequence map to CoreGraphics catalog spaces.
+     * TODO: Verify the complete Tahoe private-ID table and profile variants.
+     */
+    CFStringRef names[] = {
+        kCGColorSpaceSRGB,
+        kCGColorSpaceGenericRGB,
+        kCGColorSpaceGenericGray,
+        kCGColorSpaceGenericCMYK,
+        kCGColorSpaceDisplayP3,
+        kCGColorSpaceAdobeRGB1998,
+        kCGColorSpaceDCIP3,
+        kCGColorSpaceExtendedSRGB,
+        kCGColorSpaceLinearSRGB,
+        kCGColorSpaceExtendedLinearSRGB,
+        kCGColorSpaceExtendedGray
+    };
+    if (identifier < 0 ||
+        (size_t)identifier >= sizeof(names) / sizeof(names[0]))
+        return nil;
+    return NSColorSpaceNamed(self, names[identifier]);
+}
 
 @end

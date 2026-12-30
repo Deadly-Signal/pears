@@ -7,6 +7,7 @@
 #import <Foundation/NSFormatter.h>
 #import <AppKit/NSEvent.h>
 #import <AppKit/NSGraphics.h>
+#import <AppKit/NSAccessibility.h>
 
 @protocol PearsNSCellPointConversion
 - (NSPoint)convertPoint:(NSPoint)point fromView:(id)view;
@@ -169,7 +170,11 @@
 - (NSControl *)controlView { return _controlView; }
 - (void)setControlView:(NSControl *)controlView
 {
-    _controlView = [controlView isKindOfClass:[NSControl class]] ? controlView : nil;
+    NSControl *replacement =
+        [controlView isKindOfClass:[NSControl class]] ? controlView : nil;
+    if (_controlView == replacement) return;
+    _controlView = replacement;
+    _cFlags.isLoaded = 0;
 }
 - (NSFont *)font { return _font; }
 - (void)setFont:(NSFont *)font { _font = font; }
@@ -201,6 +206,120 @@
     // NSImageOnly (1) uses the vertically centered image-cell hit region.
     _cFlags.type = position == 1 ? 2U : 0U;
 }
+
+- (NSUInteger)focusRingType { return _cFlags.focusRingType; }
+- (void)setFocusRingType:(NSUInteger)type
+{
+    _cFlags.focusRingType = (unsigned int)(type > 3 ? 0 : type);
+}
+- (BOOL)showsFirstResponder { return _cFlags.showsFirstResponder; }
+- (void)setShowsFirstResponder:(BOOL)shows
+{
+    _cFlags.showsFirstResponder = shows != NO;
+}
+- (BOOL)refusesFirstResponder { return _cFlags.refusesFirstResponder; }
+- (void)setRefusesFirstResponder:(BOOL)refuses
+{
+    _cFlags.refusesFirstResponder = refuses != NO;
+}
+
+- (NSRect)drawingRectForBounds:(NSRect)bounds
+{
+    CGFloat inset = (_cFlags.bordered || _cFlags.bezeled) ? 1.0 : 0.0;
+    return NSInsetRect(bounds, inset, inset);
+}
+
+- (NSRect)imageRectForBounds:(NSRect)bounds
+{
+    if (_image == nil) return NSZeroRect;
+    NSSize size = _image.size;
+    if (size.width < 0.0) size.width = 0.0;
+    if (size.height < 0.0) size.height = 0.0;
+    return NSMakeRect(bounds.origin.x + (bounds.size.width - size.width) / 2.0,
+                      bounds.origin.y + (bounds.size.height - size.height) / 2.0,
+                      size.width, size.height);
+}
+
+- (NSRect)titleRectForBounds:(NSRect)bounds
+{
+    if (_image == nil || _cFlags.type == 2) return bounds;
+    NSRect imageRect = [self imageRectForBounds:bounds];
+    CGFloat gap = 4.0;
+    if (_cFlags.layoutDirectionRTL) {
+        CGFloat edge = imageRect.origin.x - gap;
+        bounds.size.width = edge > bounds.origin.x ? edge - bounds.origin.x : 0.0;
+    } else {
+        CGFloat right = NSMaxX(imageRect) + gap;
+        CGFloat edge = NSMaxX(bounds);
+        bounds.origin.x = right;
+        bounds.size.width = right < edge ? edge - right : 0.0;
+    }
+    return bounds;
+}
+
+- (NSSize)cellSize
+{
+    NSSize size = _image != nil ? _image.size : NSZeroSize;
+    // Text metrics depend on the active font backend; use the portable string
+    // width approximation until AppKit's text layout engine is available.
+    size.width += (CGFloat)[self.stringValue length] * 7.0;
+    size.height = size.height > 16.0 ? size.height : 16.0;
+    return size;
+}
+- (NSSize)cellSizeForBounds:(NSRect)bounds
+{
+    NSRect drawing = [self drawingRectForBounds:bounds];
+    return NSMakeSize(drawing.size.width, drawing.size.height);
+}
+
+- (BOOL)startTrackingAt:(NSPoint)point inView:(id)view
+{
+    (void)point;
+    (void)view;
+    _okToTrack = !_cFlags.disabled;
+    return _okToTrack;
+}
+- (BOOL)continueTracking:(NSPoint)lastPoint at:(NSPoint)point inView:(id)view
+{
+    (void)lastPoint;
+    (void)point;
+    (void)view;
+    return _cFlags.actOnMouseDragged || !_cFlags.disabled;
+}
+- (void)stopTracking:(NSPoint)lastPoint at:(NSPoint)point
+              inView:(id)view mouseIsUp:(BOOL)mouseIsUp
+{
+    (void)lastPoint;
+    (void)point;
+    (void)view;
+    (void)mouseIsUp;
+    _okToTrack = 0;
+    _cFlags.highlighted = 0;
+}
+- (BOOL)trackMouse:(NSEvent *)event inRect:(NSRect)rect
+            ofView:(id)view untilMouseUp:(BOOL)untilMouseUp
+{
+    if (event == nil || ![self startTrackingAt:event.locationInWindow inView:view])
+        return NO;
+    (void)rect;
+    (void)untilMouseUp;
+    return YES;
+}
+- (BOOL)keyDown:(NSEvent *)event inRect:(NSRect)rect ofView:(id)view
+{
+    (void)event; (void)rect; (void)view;
+    return NO;
+}
+- (BOOL)keyUp:(NSEvent *)event inRect:(NSRect)rect ofView:(id)view
+{
+    (void)event; (void)rect; (void)view;
+    return NO;
+}
+
+- (NSString *)accessibilityTitle { return self.title ?: @""; }
+- (id)accessibilityValue { return self.objectValue; }
+- (id)accessibilityRole { return NSAccessibilityCellRole; }
+- (BOOL)isAccessibilityElement { return YES; }
 
 - (NSUInteger)hitTestForEvent:(NSEvent *)event
                        inRect:(NSRect)rect
@@ -263,6 +382,22 @@
 - (id)representedObject { return _representedObject; }
 - (void)setRepresentedObject:(id)object { _representedObject = object; }
 
+- (void)drawWithFrame:(NSRect)frame inView:(id)view
+{
+    // TODO: Share background/bezel rendering with NSControl once the cell
+    // drawing contract is extracted from the individual control subclasses.
+    [self drawInteriorWithFrame:frame inView:view];
+}
+
+- (void)drawInteriorWithFrame:(NSRect)frame inView:(id)view
+{
+    // TODO: Draw the cell title and image through the shared text layout and
+    // image composition paths rather than leaving this base implementation
+    // empty for custom cell subclasses.
+    (void)frame;
+    (void)view;
+}
+
 - (instancetype)initWithCoder:(NSCoder *)coder
 {
     self = [super init];
@@ -300,5 +435,6 @@
     [coder encodeInteger:(NSInteger)_cFlags.alignment forKey:@"NSAlignment"];
 }
 
-// TODO: Implement tracking, layout, accessibility, focus, and drawing contracts.
+// TODO: Implement full pointer-event iteration and control action dispatch in trackMouse:.
+// TODO: Replace estimated text sizing with the shared AppKit text layout engine.
 @end

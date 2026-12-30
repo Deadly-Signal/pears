@@ -5,6 +5,7 @@
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSPropertyListSerialization.h>
+#import <Foundation/NSURL.h>
 #import <objc/runtime.h>
 
 @interface NSObject (NSPasteboardDataProvider)
@@ -19,6 +20,7 @@ static NSMutableDictionary *NSPasteboardRegistry;
 static NSString * const NSPasteboardGeneralName = @"NSGeneralPboard";
 static char NSPasteboardTypeOwnersKey;
 static char NSPasteboardTypeOrderKey;
+static char NSPasteboardProviderRequestKey;
 
 static NSMutableDictionary *NSPasteboardTypeOwners(NSPasteboard *pasteboard)
 {
@@ -70,7 +72,45 @@ static void NSPasteboardAddOrderedType(NSPasteboard *pasteboard, NSString *type)
         [order addObject:type];
 }
 
+@interface NSPasteboard ()
+- (id)_valueForType:(NSString *)type;
+@end
+
 @implementation NSPasteboard
+
+- (id)_valueForType:(NSString *)type
+{
+    id value = nil;
+    id owner = nil;
+    @synchronized (self) {
+        value = [(NSDictionary *)_pboard objectForKey:type];
+        if (value == nil && [_cachedTypeNames containsObject:type])
+            owner = [NSPasteboardTypeOwners(self) objectForKey:type];
+    }
+    if (value == nil && owner != nil) {
+        NSMutableArray *requests = objc_getAssociatedObject(
+            self, &NSPasteboardProviderRequestKey);
+        if (requests == nil) {
+            requests = [[NSMutableArray alloc] init];
+            objc_setAssociatedObject(self, &NSPasteboardProviderRequestKey, requests,
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        @synchronized (requests) {
+            if ([requests containsObject:type])
+                return nil;
+            [requests addObject:type];
+        }
+        if ([owner respondsToSelector:@selector(pasteboard:provideDataForType:)])
+            [owner pasteboard:self provideDataForType:type];
+        @synchronized (requests) {
+            [requests removeObject:type];
+        }
+        @synchronized (self) {
+            value = [(NSDictionary *)_pboard objectForKey:type];
+        }
+    }
+    return value;
+}
 
 + (void)initialize
 {
@@ -170,8 +210,10 @@ static void NSPasteboardAddOrderedType(NSPasteboard *pasteboard, NSString *type)
 - (void)releaseGlobally
 {
     @synchronized ([NSPasteboard class]) {
-        if ([NSPasteboardRegistry objectForKey:_owners] == self)
+        if ([NSPasteboardRegistry objectForKey:_owners] == self) {
+            [self clearContents];
             [NSPasteboardRegistry removeObjectForKey:_owners];
+        }
     }
 }
 
@@ -193,6 +235,11 @@ static void NSPasteboardAddOrderedType(NSPasteboard *pasteboard, NSString *type)
 {
     if (string == nil || type == nil)
         return NO;
+    if ([type isEqualToString:@"public.file-url"]) {
+        NSURL *url = [NSURL URLWithString:string];
+        if (url != nil)
+            return [self setPropertyList:[url absoluteString] forType:type];
+    }
     @synchronized (self) {
         [(NSMutableDictionary *)_pboard setObject:[string copy] forKey:type];
         _cachedTypeNames = NSPasteboardRecordedTypeNames(_cachedTypeNames, type);
@@ -223,20 +270,7 @@ static void NSPasteboardAddOrderedType(NSPasteboard *pasteboard, NSString *type)
 {
     if (type == nil)
         return nil;
-    id value = nil;
-    id owner = nil;
-    @synchronized (self) {
-        value = [(NSDictionary *)_pboard objectForKey:type];
-        if (value == nil && [_cachedTypeNames containsObject:type])
-            owner = [NSPasteboardTypeOwners(self) objectForKey:type];
-    }
-    if (value == nil && owner != nil) {
-        if ([owner respondsToSelector:@selector(pasteboard:provideDataForType:)])
-            [owner pasteboard:self provideDataForType:type];
-        @synchronized (self) {
-            value = [(NSDictionary *)_pboard objectForKey:type];
-        }
-    }
+    id value = [self _valueForType:type];
     if ([value isKindOfClass:[NSData class]])
         return value;
     if ([value isKindOfClass:[NSString class]])
@@ -257,30 +291,26 @@ static void NSPasteboardAddOrderedType(NSPasteboard *pasteboard, NSString *type)
 {
     if (type == nil)
         return nil;
-    id value = nil;
-    @synchronized (self) {
-        value = [(NSDictionary *)_pboard objectForKey:type];
-    }
-    return [value isKindOfClass:[NSString class]] ? value : nil;
+    id value = [self _valueForType:type];
+    if ([value isKindOfClass:[NSString class]])
+        return value;
+    if ([value isKindOfClass:[NSData class]])
+        return [[NSString alloc] initWithData:value encoding:4];
+    if ([value isKindOfClass:[NSURL class]])
+        return [value absoluteString];
+    return nil;
 }
 
 - (id)propertyListForType:(NSString *)type
 {
     if (type == nil)
         return nil;
-    id value = nil;
-    id owner = nil;
-    @synchronized (self) {
-        value = [(NSDictionary *)_pboard objectForKey:type];
-        if (value == nil && [_cachedTypeNames containsObject:type])
-            owner = [NSPasteboardTypeOwners(self) objectForKey:type];
-    }
-    if (value == nil && owner != nil) {
-        if ([owner respondsToSelector:@selector(pasteboard:provideDataForType:)])
-            [owner pasteboard:self provideDataForType:type];
-        @synchronized (self) {
-            value = [(NSDictionary *)_pboard objectForKey:type];
-        }
+    id value = [self _valueForType:type];
+    if ([value isKindOfClass:[NSData class]]) {
+        NSPropertyListFormat format = NSPropertyListOpenStepFormat;
+        return [NSPropertyListSerialization propertyListWithData:value
+                                                         options:NSPropertyListImmutable
+                                                          format:&format error:NULL];
     }
     return value;
 }

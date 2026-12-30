@@ -4,12 +4,14 @@
 #import <AppKit/NSGraphics.h>
 #import <AppKit/NSGraphicsContext.h>
 #import <AppKit/NSApplication.h>
+#import <AppKit/NSCell.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSMapTable.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSValue.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
+#import <dlfcn.h>
 
 @interface NSApplication (PearsControlActionDispatch)
 - (BOOL)sendAction:(SEL)action to:(id)target from:(id)sender;
@@ -109,6 +111,42 @@ static NSMutableDictionary *PearsControlStorage(NSControl *control, BOOL create)
     [self setNeedsDisplay:YES];
 }
 
+- (id)cell
+{
+    return _cell;
+}
+
+- (void)setCell:(id)cell
+{
+    if (_cell == cell)
+        return;
+    id previous = _cell;
+    if ([previous respondsToSelector:@selector(setControlView:)])
+        [previous setControlView:nil];
+    _cell = cell;
+    if ([_cell respondsToSelector:@selector(setControlView:)])
+        [_cell setControlView:self];
+    if ([_cell respondsToSelector:@selector(setEnabled:)])
+        [_cell setEnabled:self.isEnabled];
+    if ([_cell respondsToSelector:@selector(setStringValue:)] &&
+        [PearsControlStorage(self, NO) objectForKey:@"stringValue"] != nil)
+        [_cell setStringValue:[PearsControlStorage(self, NO) objectForKey:@"stringValue"]];
+    [self setNeedsDisplay:YES];
+    [self invalidateIntrinsicContentSize];
+}
+
+- (void)updateCell:(id)cell
+{
+    id current = cell ?: _cell;
+    if (current == nil)
+        return;
+    if ([current respondsToSelector:@selector(setEnabled:)])
+        [current setEnabled:self.isEnabled];
+    if ([current respondsToSelector:@selector(setControlView:)])
+        [current setControlView:self];
+    [self setNeedsDisplay:YES];
+}
+
 - (id)objectValue
 {
     return PearsControlStorage(self, NO)[@"objectValue"];
@@ -134,15 +172,16 @@ static NSMutableDictionary *PearsControlStorage(NSControl *control, BOOL create)
 
 - (void)setStringValue:(NSString *)value
 {
-    if (_cell != nil && [_cell respondsToSelector:@selector(setStringValue:)]) {
-        [_cell setStringValue:value ?: @""];
-        return;
-    }
     NSMutableDictionary *storage = PearsControlStorage(self, YES);
     if (value == nil)
         [storage removeObjectForKey:@"stringValue"];
     else
         storage[@"stringValue"] = [value copy];
+    if (_cell != nil && [_cell respondsToSelector:@selector(setStringValue:)]) {
+        [_cell setStringValue:value ?: @""];
+        [self setNeedsDisplay:YES];
+        return;
+    }
     [self setNeedsDisplay:YES];
 }
 
@@ -249,8 +288,12 @@ static NSMutableDictionary *PearsControlStorage(NSControl *control, BOOL create)
 
 - (void)mouseDown:(id)event
 {
-    // TODO: Replace initial-press dispatch with Tahoe's cell/control tracking
-    // sequence once the event loop exposes tracking events.
+    if (!self.isEnabled)
+        return;
+    if (_cell != nil && [_cell respondsToSelector:@selector(trackMouse:inRect:ofView:untilMouseUp:)]) {
+        (void)[_cell trackMouse:event inRect:self.bounds ofView:self untilMouseUp:YES];
+        return;
+    }
     [self performClick:event];
 }
 
@@ -273,9 +316,13 @@ static NSMutableDictionary *PearsControlStorage(NSControl *control, BOOL create)
         [application respondsToSelector:@selector(sendAction:to:from:)])
         return [application sendAction:action to:nil from:self];
 
-    // TODO: Match Tahoe's application-level no-responder feedback when NSApp
-    // is unavailable; this fallback only searches the control responder chain.
-    return [self tryToPerform:action with:self];
+    BOOL handled = [self tryToPerform:action with:self];
+    if (!handled) {
+        void (*beep)(void) = (void (*)(void))dlsym(RTLD_DEFAULT, "NSBeep");
+        if (beep != NULL)
+            beep();
+    }
+    return handled;
 }
 
 @end

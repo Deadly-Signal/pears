@@ -35,6 +35,7 @@
 @property (nonatomic, readonly, copy) NSArray *draggingImageComponents;
 @property (nonatomic, retain) NSTintConfiguration *tintConfiguration;
 - (void)layout;
+- (void)viewDidChangeEffectiveAppearance;
 - (NSTextField *)_textFieldForStyling;
 - (void)_updateViewsForTintConfiguration;
 - (void)_setIsGroupRow:(signed char)isGroupRow

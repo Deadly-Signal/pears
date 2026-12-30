@@ -2,12 +2,52 @@
 #import <AppKit/NSSlider.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSGraphicsContext.h>
+#import <AppKit/NSEvent.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
 #include <math.h>
 
 static char PearsSliderStorageKey;
+
+static NSRect PearsSliderTrackRect(NSSlider *slider, double knob, double *travel)
+{
+    NSRect bounds = slider.bounds;
+    double width = fmax(0.0, bounds.size.width);
+    double height = fmax(0.0, bounds.size.height);
+    knob = fmin(knob, fmin(width, height));
+    if (slider.isVertical) {
+        double thick = fmin(4.0, width);
+        if (travel != NULL)
+            *travel = fmax(0.0, height - knob);
+        return NSMakeRect(bounds.origin.x + (width - thick) * 0.5,
+                          bounds.origin.y + knob * 0.5,
+                          thick, fmax(0.0, height - knob));
+    }
+    double thick = fmin(4.0, height);
+    if (travel != NULL)
+        *travel = fmax(0.0, width - knob);
+    return NSMakeRect(bounds.origin.x + knob * 0.5,
+                      bounds.origin.y + (height - thick) * 0.5,
+                      fmax(0.0, width - knob), thick);
+}
+
+static double PearsSliderFractionAtPoint(NSSlider *slider, NSPoint point)
+{
+    double travel = 0.0;
+    (void)PearsSliderTrackRect(slider, slider.knobThickness, &travel);
+    if (travel <= 0.0)
+        return 0.0;
+    NSRect bounds = slider.bounds;
+    double coordinate = slider.isVertical ? point.y - bounds.origin.y :
+                                            point.x - bounds.origin.x;
+    double fraction = (coordinate - slider.knobThickness * 0.5) / travel;
+    if (fraction < 0.0)
+        return 0.0;
+    if (fraction > 1.0)
+        return 1.0;
+    return fraction;
+}
 
 static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
 {
@@ -63,6 +103,28 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
         return;
     storage[@"value"] = @(value);
     [self setNeedsDisplay:YES];
+}
+
+- (void)mouseDown:(NSEvent *)event
+{
+    if (!self.isEnabled || event == nil)
+        return;
+    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    double initial = self.value;
+    double fraction = PearsSliderFractionAtPoint(self, point);
+    double next = self.minimumValue + fraction * (self.maximumValue - self.minimumValue);
+    if (event.modifierFlags & NSEventModifierFlagOption) {
+        double step = self.altIncrementValue;
+        if (step > 0.0 && isfinite(step))
+            next = initial + copysign(step, next - initial);
+    }
+    self.value = next;
+    BOOL changed = self.value != initial;
+    if (changed && self.action != NULL)
+        [self sendAction:self.action to:self.target];
+
+    // TODO: Track drag/up events through the window event loop; NSView currently
+    // exposes no event capture API, so this provides click-to-position only.
 }
 
 - (long long)numberOfTickMarks
@@ -354,6 +416,7 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
 - (void)setVertical:(BOOL)value
 {
     PearsSliderStorage(self, YES)[@"vertical"] = @(value);
+    [self setNeedsDisplay:YES];
 }
 
 - (unsigned long long)sliderType
@@ -405,23 +468,17 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
     double height = bounds.size.height;
     double x = bounds.origin.x;
     double y = bounds.origin.y;
-    double knobDiameter = fmin(12.0, fmin(width, height) * 0.65);
+    double knobDiameter = self.knobThickness;
     NSRect track;
     NSRect knob;
+    double travel = 0.0;
+    track = PearsSliderTrackRect(self, knobDiameter, &travel);
     if (self.isVertical) {
-        double trackWidth = fmin(4.0, width);
-        track = NSMakeRect(x + (width - trackWidth) * 0.5,
-                           y + knobDiameter * 0.5,
-                           trackWidth, fmax(0.0, height - knobDiameter));
         knob = NSMakeRect(x + (width - knobDiameter) * 0.5,
-                          y + fraction * fmax(0.0, height - knobDiameter),
+                          y + fraction * travel,
                           knobDiameter, knobDiameter);
     } else {
-        double trackHeight = fmin(4.0, height);
-        track = NSMakeRect(x + knobDiameter * 0.5,
-                           y + (height - trackHeight) * 0.5,
-                           fmax(0.0, width - knobDiameter), trackHeight);
-        knob = NSMakeRect(x + fraction * fmax(0.0, width - knobDiameter),
+        knob = NSMakeRect(x + fraction * travel,
                           y + (height - knobDiameter) * 0.5,
                           knobDiameter, knobDiameter);
     }
@@ -429,6 +486,12 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
     [[NSColor grayColor] setFill];
     CGContextFillRect(context, CGRectMake(track.origin.x, track.origin.y,
         track.size.width, track.size.height));
+    for (long long index = 0; index < self.numberOfTickMarks; index++) {
+        NSRect mark = [self rectOfTickMarkAtIndex:index];
+        if (mark.size.width > 0.0 && mark.size.height > 0.0)
+            CGContextFillRect(context, CGRectMake(mark.origin.x, mark.origin.y,
+                mark.size.width, mark.size.height));
+    }
     [[NSColor controlTextColor] setFill];
     CGContextFillRect(context, CGRectMake(knob.origin.x, knob.origin.y,
         knob.size.width, knob.size.height));

@@ -4,8 +4,11 @@
 #import <AppKit/NSSplitView.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSGeometry.h>
+#import <objc/runtime.h>
 #include <math.h>
 #include <float.h>
+
+static char NSSplitViewOwnerKey;
 
 @implementation NSSplitViewController
 
@@ -80,6 +83,8 @@
 
     if (_splitView == nil)
         return;
+    objc_setAssociatedObject(_splitView, &NSSplitViewOwnerKey,
+        self, OBJC_ASSOCIATION_ASSIGN);
 
     for (NSView *subview in [_splitView.arrangedSubviews copy]) {
         [_splitView removeArrangedSubview:subview];
@@ -105,6 +110,8 @@
         return;
     NSSplitView *view = [[NSSplitView alloc] initWithFrame:NSZeroRect];
     _splitView = view;
+    objc_setAssociatedObject(view, &NSSplitViewOwnerKey, self,
+        OBJC_ASSOCIATION_ASSIGN);
     view.delegate = (id<NSSplitViewDelegate>)self;
     for (NSSplitViewItem *item in _splitViewItems)
         if (item.viewController != nil) {
@@ -126,12 +133,18 @@
         return;
     NSSplitView *oldSplitView = _splitView;
     oldSplitView.delegate = nil;
+    objc_setAssociatedObject(oldSplitView, &NSSplitViewOwnerKey, nil,
+        OBJC_ASSOCIATION_ASSIGN);
     for (NSView *subview in [oldSplitView.arrangedSubviews copy]) {
         [oldSplitView removeArrangedSubview:subview];
         [subview removeFromSuperview];
     }
     _splitView = splitView;
-    _splitView.delegate = (id<NSSplitViewDelegate>)self;
+    if (splitView != nil) {
+        objc_setAssociatedObject(splitView, &NSSplitViewOwnerKey, self,
+            OBJC_ASSOCIATION_ASSIGN);
+        splitView.delegate = (id<NSSplitViewDelegate>)self;
+    }
     [self _reconcileSplitViewItems:_splitViewItems ?: @[]];
 }
 
@@ -252,11 +265,13 @@
 - (void)setHidesFirstDivider:(signed char)value
 {
     _flags.hidesFirstDivider = value != 0;
+    [_splitView setNeedsDisplay:YES];
 }
 - (signed char)hidesLastDivider { return _flags.hidesLastDivider; }
 - (void)setHidesLastDivider:(signed char)value
 {
     _flags.hidesLastDivider = value != 0;
+    [_splitView setNeedsDisplay:YES];
 }
 
 - (void)insertChildViewController:(NSViewController *)controller
@@ -403,6 +418,19 @@
          _flags.hidesLastDivider);
 }
 
-// TODO: Apply collapsed state to pane geometry and implement overlay, edge
-// reveal, and window-resize behavior with the owning window.
+- (void)_updateOverlays
+{
+    if (_splitView == nil)
+        return;
+    for (NSSplitViewItem *item in _splitViewItems) {
+        if (!item.isOverlaid || item.viewController == nil ||
+            !item.viewController.isViewLoaded)
+            continue;
+        // Overlay panes remain in arranged order; the compact implementation
+        // does not yet provide Tahoe's window-edge reveal/compositor behavior.
+        [item.viewController.view setNeedsDisplay:YES];
+    }
+}
+
+// TODO: Implement fullscreen edge-hover tracking and animated window resizing.
 @end

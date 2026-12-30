@@ -11,6 +11,7 @@ static char PearsFontPanelEnabledKey;
 static char PearsFontPanelTargetKey;
 static char PearsFontPanelActionKey;
 static char PearsFontPanelWorksWhenModalKey;
+static char PearsFontPanelVisibleKey;
 static NSFontPanel *PearsSharedFontPanel;
 
 static BOOL PearsFontPanelFontsHaveSameSelection(id oldFont, id newFont)
@@ -63,6 +64,26 @@ static BOOL PearsFontPanelFontsHaveSameSelection(id oldFont, id newFont)
 {
     NSNumber *enabled = objc_getAssociatedObject(self, &PearsFontPanelEnabledKey);
     return enabled == nil ? YES : enabled.boolValue;
+}
+
+- (void)orderFront:(id)sender
+{
+    objc_setAssociatedObject(self, &PearsFontPanelVisibleKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    struct objc_super superInfo = { self, class_getSuperclass(object_getClass(self)) };
+    ((void (*)(struct objc_super *, SEL, id))objc_msgSendSuper)(&superInfo, _cmd, sender);
+}
+
+- (void)orderOut:(id)sender
+{
+    objc_setAssociatedObject(self, &PearsFontPanelVisibleKey, @NO, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    struct objc_super superInfo = { self, class_getSuperclass(object_getClass(self)) };
+    ((void (*)(struct objc_super *, SEL, id))objc_msgSendSuper)(&superInfo, _cmd, sender);
+}
+
+- (BOOL)isVisible
+{
+    NSNumber *value = objc_getAssociatedObject(self, &PearsFontPanelVisibleKey);
+    return value == nil ? NO : value.boolValue;
 }
 
 - (void)setEnabled:(BOOL)value

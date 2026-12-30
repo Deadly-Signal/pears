@@ -48,7 +48,6 @@
 - (NSPoint)pearsLocationFromServer:(NSPoint)point;
 - (void)pearsPostDidResizeNotification;
 @end
-
 @interface NSWindow (PearsAutomaticKeyViewLoop)
 - (void)_recalculateKeyViewLoopIfNeeded;
 - (NSView *)pearsAutomaticKeyViewFollowingView:(NSView *)view backwards:(BOOL)backwards;
@@ -102,6 +101,10 @@ typedef struct {
     NSView *toolbarContentHost;
     __weak NSView *mouseDownViews[32];
     NSViewController *contentViewController;
+    NSSize minimumSize;
+    NSSize maximumSize;
+    NSSize contentAspectRatio;
+    NSString *representedFilename;
 }
 @end
 
@@ -175,6 +178,7 @@ static PearsNSWindowState *window_state(NSWindow *window)
         state->hoveredChromeButton = -1;
         state->pressedChromeButton = -1;
         state->autorecalculatesKeyViewLoop = YES;
+        state->maximumSize = NSMakeSize(DBL_MAX, DBL_MAX);
         objc_setAssociatedObject(window, &pearsNSWindowStateKey, state,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
@@ -522,6 +526,59 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 }
 - (NSWindowStyleMask)styleMask { return _styleMask; }
 - (NSRect)frame { return _frame; }
+- (NSSize)minSize { return window_state(self)->minimumSize; }
+- (void)setMinSize:(NSSize)size
+{
+    if (!isfinite(size.width) || !isfinite(size.height) ||
+        size.width < 0.0 || size.height < 0.0)
+        return;
+    PearsNSWindowState *state = window_state(self);
+    state->minimumSize.width = fmin(size.width, state->maximumSize.width);
+    state->minimumSize.height = fmin(size.height, state->maximumSize.height);
+    [self setFrame:_frame display:YES];
+}
+- (NSSize)maxSize { return window_state(self)->maximumSize; }
+- (void)setMaxSize:(NSSize)size
+{
+    if (!isfinite(size.width) || !isfinite(size.height) ||
+        size.width <= 0.0 || size.height <= 0.0)
+        return;
+    PearsNSWindowState *state = window_state(self);
+    state->maximumSize.width = fmax(size.width, state->minimumSize.width);
+    state->maximumSize.height = fmax(size.height, state->minimumSize.height);
+    [self setFrame:_frame display:YES];
+}
+- (NSSize)aspectRatio { return window_state(self)->contentAspectRatio; }
+- (void)setAspectRatio:(NSSize)ratio
+{
+    if (!isfinite(ratio.width) || !isfinite(ratio.height) ||
+        ratio.width < 0.0 || ratio.height < 0.0 ||
+        ((ratio.width == 0.0) != (ratio.height == 0.0)))
+        return;
+    window_state(self)->contentAspectRatio = ratio;
+    [self setFrame:_frame display:YES];
+}
+- (NSInteger)level { return _level; }
+- (void)setLevel:(NSInteger)level
+{
+    // TODO: The current WindowServer bridge exposes no per-window stacking level operation.
+    _level = (int)level;
+}
+- (NSString *)representedFilename { return window_state(self)->representedFilename; }
+- (void)setRepresentedFilename:(NSString *)filename
+{
+    window_state(self)->representedFilename =
+        [filename isKindOfClass:[NSString class]] ? [filename copy] : nil;
+}
+- (BOOL)isDocumentEdited { return _wFlags.docEdited != 0; }
+- (void)setDocumentEdited:(BOOL)edited
+{
+    edited = edited != NO;
+    if ((_wFlags.docEdited != 0) == edited)
+        return;
+    _wFlags.docEdited = edited ? 1 : 0;
+    [self display];
+}
 - (NSToolbar *)toolbar { return _toolbar; }
 - (void)setToolbar:(NSToolbar *)toolbar
 {
@@ -542,6 +599,24 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 - (NSScreen *)deepestScreen { return screen_for_window_frame(_frame, NO); }
 - (void)setFrame:(NSRect)frame display:(BOOL)display
 {
+    PearsNSWindowState *state = window_state(self);
+    frame.size.width = fmin(state->maximumSize.width,
+                            fmax(state->minimumSize.width, frame.size.width));
+    frame.size.height = fmin(state->maximumSize.height,
+                             fmax(state->minimumSize.height, frame.size.height));
+    NSSize ratio = state->contentAspectRatio;
+    if (ratio.width > 0.0 && ratio.height > 0.0) {
+        double target = ratio.width / ratio.height;
+        double widthFromHeight = frame.size.height * target;
+        double heightFromWidth = frame.size.width / target;
+        if (fabs(widthFromHeight - frame.size.width) <=
+            fabs(heightFromWidth - frame.size.height))
+            frame.size.width = fmin(state->maximumSize.width,
+                fmax(state->minimumSize.width, widthFromHeight));
+        else
+            frame.size.height = fmin(state->maximumSize.height,
+                fmax(state->minimumSize.height, heightFromWidth));
+    }
     if (!_window.window || frame.size.width <= 0 || frame.size.height <= 0 ||
         frame.size.width > INT_MAX || frame.size.height > INT_MAX ||
         trunc(frame.size.width) != frame.size.width || trunc(frame.size.height) != frame.size.height)
@@ -575,6 +650,11 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
         [self display];
     if (resized)
         [self pearsPostDidResizeNotification];
+}
+- (void)setFrame:(NSRect)frame display:(BOOL)display animate:(BOOL)animate
+{
+    (void)animate;
+    [self setFrame:frame display:display];
 }
 
 - (void)pearsPostDidResizeNotification
@@ -1201,6 +1281,17 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
     [self resignKeyWindow];
     [self resignMainWindow];
 }
+- (void)orderFront:(id)sender { (void)sender; [self makeKeyAndOrderFront:nil]; }
+- (void)orderBack:(id)sender
+{
+    (void)sender;
+    if (!_window.window || pears_window_order((PearsWindow *)&_window, 0) != 0)
+        return;
+    _wFlags.visible = 0;
+    [self resignKeyWindow];
+    [self resignMainWindow];
+}
+- (void)orderFrontRegardless { [self orderFront:nil]; }
 - (NSArray<NSWindow *> *)sheets
 {
     return [mutable_sheets(self, NO) copy] ?: @[];
@@ -1303,6 +1394,16 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
         target = self.screen.frame;
     if (NSWidth(target) <= 0.0 || NSHeight(target) <= 0.0)
         return;
+    target.size.width = fmin(state->maximumSize.width,
+                             fmax(state->minimumSize.width, target.size.width));
+    target.size.height = fmin(state->maximumSize.height,
+                              fmax(state->minimumSize.height, target.size.height));
+    NSSize ratio = state->contentAspectRatio;
+    if (ratio.width > 0.0 && ratio.height > 0.0) {
+        double scale = fmin(target.size.width / ratio.width,
+                            target.size.height / ratio.height);
+        target.size = NSMakeSize(ratio.width * scale, ratio.height * scale);
+    }
 
     NSRect current = _frame;
     BOOL alreadyZoomed = state->zoomed &&
@@ -1415,6 +1516,8 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
     if (window_is_closing(self))
         return;
     set_window_closing(self, YES);
+    [[NSNotificationCenter defaultCenter]
+        postNotificationName:NSWindowWillCloseNotification object:self];
     // Commit any active field editor while its owning window is still intact.
     // Marking the close first keeps an editor callback from recursively closing
     // this window a second time.

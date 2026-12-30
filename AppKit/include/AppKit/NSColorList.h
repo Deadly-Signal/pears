@@ -40,6 +40,9 @@ extern NSString * const NSColorListDidChangeNotification;
 + (BOOL)supportsSecureCoding;
 + (instancetype)colorListNamed:(NSString *)name;
 + (NSArray<NSColorList *> *)availableColorLists;
++ (NSColorList *)_colorListNamed:(NSString *)name forDeviceType:(NSString *)type;
++ (NSColorList *)_findColorListNamed:(NSString *)name forDeviceType:(NSString *)type;
++ (void)_setColorList:(NSColorList *)list forDeviceType:(NSString *)type;
 
 - (instancetype)init;
 - (instancetype)initWithName:(NSString *)name;

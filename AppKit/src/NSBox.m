@@ -65,6 +65,8 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style);
 + (Class)_visualProviderClassForBoxType:(NSBoxType)type;
 - (id)_visualProviderForBoxType:(NSBoxType)type;
 - (id)_visualProvider;
+- (void)_refreshVisualProvider;
+- (void)_invalidateConfiguration;
 @end
 
 static NSInteger PearsBoxInteger(id box, const void *key)
@@ -163,7 +165,8 @@ static NSRect PearsBoxBorderRectForStyle(NSBox *box, NSInteger style)
     double inset = [box borderType] == PearsBoxNoBorder ? 0.0 :
         MAX(0.0, box.borderWidth);
     inset = MIN(inset, MIN(bounds.size.width, bounds.size.height) * 0.5);
-    if ([box boxType] == NSBoxOldStyle && style == PearsBoxProviderOldStyle)
+    if (style == PearsBoxProviderOldStyle &&
+        [box borderType] != PearsBoxNoBorder)
         inset = MIN(MIN(bounds.size.width, bounds.size.height) * 0.5,
                     MAX(inset, 2.0));
     return NSMakeRect(bounds.origin.x + inset, bounds.origin.y + inset,
@@ -189,12 +192,16 @@ static NSRect PearsBoxTitleRectForStyle(NSBox *box, NSInteger style)
     if (line != NULL) CFRelease(line);
     CFRelease(font);
 
-    double titleWidth = MIN(bounds.size.width, MAX(8.0, measuredWidth + 8.0));
+    double horizontalPad = style == PearsBoxProviderOldStyle ? 6.0 : 8.0;
+    double verticalPad = style == PearsBoxProviderOldStyle ? 2.0 : 0.0;
+    double titleWidth = MIN(bounds.size.width,
+        MAX(horizontalPad, measuredWidth + horizontalPad));
     double titleHeight = MIN(bounds.size.height,
-        MAX(1.0, ascent + descent + leading));
+        MAX(1.0, ascent + descent + leading + verticalPad));
     double top = bounds.origin.y + bounds.size.height;
     double borderInset = [box borderType] == PearsBoxNoBorder ? 0.0 :
-        MAX(0.0, box.borderWidth);
+        MAX(0.0, NSMinX(PearsBoxBorderRectForStyle(box, style)) -
+                   NSMinX(bounds));
     double y = top - titleHeight;
     switch (box.titlePosition) {
     case PearsBoxAtTop: y = top - borderInset - titleHeight * 0.75; break;
@@ -210,8 +217,9 @@ static NSRect PearsBoxTitleRectForStyle(NSBox *box, NSInteger style)
     }
     y = MAX(bounds.origin.y, MIN(y, top - titleHeight));
 
-    double left = bounds.origin.x + 8.0;
-    double right = bounds.origin.x + bounds.size.width - 8.0 - titleWidth;
+    double left = bounds.origin.x + horizontalPad * 0.5;
+    double right = bounds.origin.x + bounds.size.width -
+                   horizontalPad * 0.5 - titleWidth;
     double x = left;
     switch (box.titleCell.alignment) {
     case 1: x = right; break;
@@ -358,10 +366,11 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
         if (inner.size.width > 0.0 && inner.size.height > 0.0) {
             NSBezierPath *innerPath = [NSBezierPath bezierPathWithRect:inner];
             innerPath.lineWidth = 1.0;
-            if (box.borderType == PearsBoxBezelBorder)
+            if (box.borderType == PearsBoxBezelBorder) {
                 [[NSColor darkGrayColor] setStroke];
-            else
+            } else {
                 [[NSColor lightGrayColor] setStroke];
+            }
             [innerPath stroke];
         }
     }
@@ -418,7 +427,8 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
     if ([self boxType] == value)
         return;
     PearsBoxSetInteger(self, &PearsBoxTypeKey, value);
-    _visualProvider = nil;
+    [self _refreshVisualProvider];
+    [self _invalidateConfiguration];
     [self _layoutContentViewIfLegacy];
     [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
@@ -431,6 +441,7 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
     if ([self borderType] == value)
         return;
     PearsBoxSetInteger(self, &PearsBoxBorderTypeKey, value);
+    [self _invalidateConfiguration];
     [self _layoutContentViewIfLegacy];
     [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
@@ -442,6 +453,7 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
     if ([self titlePosition] == value)
         return;
     PearsBoxSetInteger(self, &PearsBoxTitlePositionKey, value);
+    [self _invalidateConfiguration];
     [self _layoutContentViewIfLegacy];
     [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
@@ -459,6 +471,7 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
     if (NSEqualSizes(_offsets, margins))
         return;
     _offsets = margins;
+    [self _invalidateConfiguration];
     [self _layoutContentViewIfLegacy];
     [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
@@ -551,6 +564,7 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
         return;
     objc_setAssociatedObject(self, &PearsBoxTitleKey, normalizedTitle,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self _invalidateConfiguration];
     NSCell *cell = objc_getAssociatedObject(self, &PearsBoxTitleCellKey);
     if (cell != nil) {
         cell.title = normalizedTitle;
@@ -587,6 +601,7 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
     NSCell *cell = objc_getAssociatedObject(self, &PearsBoxTitleCellKey);
     if (cell != nil)
         cell.font = font;
+    [self _invalidateConfiguration];
     [self _layoutContentViewIfLegacy];
     [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
@@ -600,23 +615,34 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
 - (void)setBorderWidth:(double)value
 {
     if (!isfinite(value) || value < 0.0) value = 0.0;
+    if (fabs([self borderWidth] - value) < 1e-9)
+        return;
     PearsBoxSetDouble(self, &PearsBoxBorderWidthKey, value);
     objc_setAssociatedObject(self, &PearsBoxBorderWidthSetKey, @YES,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self _invalidateConfiguration];
+    [self _layoutContentViewIfLegacy];
+    [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }
 - (double)cornerRadius { return PearsBoxDouble(self, &PearsBoxCornerRadiusKey); }
 - (void)setCornerRadius:(double)value
 {
     if (!isfinite(value) || value < 0.0) value = 0.0;
+    if (fabs([self cornerRadius] - value) < 1e-9)
+        return;
     PearsBoxSetDouble(self, &PearsBoxCornerRadiusKey, value);
+    [self _invalidateConfiguration];
     [self setNeedsDisplay:YES];
 }
 - (BOOL)isTransparent { return [objc_getAssociatedObject(self, &PearsBoxTransparentKey) boolValue]; }
 - (void)setTransparent:(BOOL)value
 {
+    if (self.isTransparent == value)
+        return;
     objc_setAssociatedObject(self, &PearsBoxTransparentKey, @(value),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self _invalidateConfiguration];
     [self setNeedsDisplay:YES];
 }
 
@@ -632,8 +658,12 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
 
 - (void)setBorderColor:(NSColor *)color
 {
+    if ((color == nil && objc_getAssociatedObject(self, &PearsBoxBorderColorKey) == nil) ||
+        [objc_getAssociatedObject(self, &PearsBoxBorderColorKey) isEqual:color])
+        return;
     objc_setAssociatedObject(self, &PearsBoxBorderColorKey, [color copy],
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self _invalidateConfiguration];
     [self setNeedsDisplay:YES];
 }
 
@@ -645,14 +675,41 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
 
 - (void)setFillColor:(NSColor *)color
 {
+    if ((color == nil && objc_getAssociatedObject(self, &PearsBoxFillColorKey) == nil) ||
+        [objc_getAssociatedObject(self, &PearsBoxFillColorKey) isEqual:color])
+        return;
     objc_setAssociatedObject(self, &PearsBoxFillColorKey, [color copy],
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self _invalidateConfiguration];
     [self setNeedsDisplay:YES];
 }
 
 - (void)drawRect:(NSRect)dirtyRect
 {
     [(id)[self _visualProvider] drawRect:dirtyRect];
+}
+
+- (void)_refreshVisualProvider
+{
+    _visualProvider = nil;
+    (void)[self _visualProvider];
+}
+
+- (void)_invalidateConfiguration
+{
+    // Tahoe rebuilds provider configuration on these mutations. The compact
+    // provider used here derives metrics from NSBox directly, so invalidating
+    // the cached geometry and scheduling both layout and paint is sufficient.
+    _borderRect = NSZeroRect;
+    _titleRect = NSZeroRect;
+    [self setNeedsLayout:YES];
+    [self setNeedsDisplay:YES];
+}
+
+- (void)viewDidChangeEffectiveAppearance
+{
+    [super viewDidChangeEffectiveAppearance];
+    [self _invalidateConfiguration];
 }
 
 @end

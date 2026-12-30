@@ -51,6 +51,7 @@ static char PearsTabViewItemToolTipExplicitKey;
     // The item owns the cached label measurement; the tab view owns the
     // resulting chrome and must redraw when the label changes.
     [_tabView setNeedsDisplay:YES];
+    [_tabView setNeedsLayout:YES];
 }
 
 - (void)_invalidLabelSize
@@ -92,6 +93,8 @@ static char PearsTabViewItemToolTipExplicitKey;
 {
     objc_setAssociatedObject(self, &PearsTabViewItemImageKey, image,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [_tabView setNeedsLayout:YES];
+    [_tabView setNeedsDisplay:YES];
 }
 
 - (NSString *)toolTip

@@ -67,11 +67,18 @@ static NSString *NSTabTitleForItem(NSTabViewItem *item)
 {
     if (self.viewIfLoaded != nil)
         return;
-    self.view = [[NSView alloc] initWithFrame:NSZeroRect];
+    NSRect frame = NSZeroRect;
+    if (_tabView != nil)
+        frame = _tabView.frame;
+    else
+        _tabView = [[NSTabView alloc] initWithFrame:frame];
+    self.view = _tabView;
+    _tabView.delegate = self;
+    _tabView.tabViewItems = self.tabViewItems;
     long long index = self.selectedTabViewItemIndex;
     NSArray *items = self.tabViewItems;
     if (index >= 0 && (unsigned long long)index < items.count)
-        [self.view addSubview:[items[(NSUInteger)index] view]];
+        [_tabView selectTabViewItemAtIndex:index];
 }
 
 - (void)setView:(NSView *)view
@@ -85,7 +92,11 @@ static NSString *NSTabTitleForItem(NSTabViewItem *item)
     if (selectedView.superview == oldView)
         [selectedView removeFromSuperview];
     [super setView:view];
-    if (selectedView != nil && view != nil)
+    if (_tabView != nil && view != nil && view != _tabView) {
+        [view addSubview:_tabView];
+        _tabView.frame = view.bounds;
+        _tabView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    } else if (selectedView != nil && view != nil)
         [view addSubview:selectedView];
 }
 
@@ -105,6 +116,12 @@ static NSString *NSTabTitleForItem(NSTabViewItem *item)
     tabView.tabViewItems = self.tabViewItems;
     long long index = self.selectedTabViewItemIndex;
     [tabView selectTabViewItemAtIndex:index];
+    NSView *rootView = self.viewIfLoaded;
+    if (rootView != nil && rootView != tabView) {
+        [rootView addSubview:tabView];
+        tabView.frame = rootView.bounds;
+        tabView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    }
 }
 
 - (long long)tabStyle
@@ -118,9 +135,8 @@ static NSString *NSTabTitleForItem(NSTabViewItem *item)
     if (oldValue == value)
         return;
     ((NSMutableDictionary *)_tabViewControllerPrivateData)[NSTabStyleKey] = @(value);
-    // Tahoe forwards a changed style into its UI-provider update path. This
-    // implementation has no provider yet, so invalidate the attached tab view
-    // and controller view to ensure any future style-dependent chrome refreshes.
+    if (_tabView != nil)
+        _tabView.tabViewType = value == 0 ? 0 : (unsigned long long)value;
     if (_tabView != nil) {
         [_tabView setNeedsDisplay:YES];
         [_tabView setNeedsLayout:YES];
@@ -173,6 +189,16 @@ static NSString *NSTabTitleForItem(NSTabViewItem *item)
 {
     ((NSMutableDictionary *)_tabViewControllerPrivateData)[NSTabPropagatesTitleKey] =
         @(value != 0);
+    [self _updateSelectedTabTitle];
+}
+
+- (void)_updateSelectedTabTitle
+{
+    NSTabViewItem *item = self.selectedTabViewItemIndex >= 0 &&
+        (unsigned long long)self.selectedTabViewItemIndex < self.tabViewItems.count
+        ? self.tabViewItems[(NSUInteger)self.selectedTabViewItemIndex] : nil;
+    if (item != nil && self.canPropagateSelectedChildViewControllerTitle)
+        item.label = NSTabTitleForItem(item) ?: @"";
 }
 
 - (NSArray<NSTabViewItem *> *)tabViewItems
@@ -254,9 +280,10 @@ static NSString *NSTabTitleForItem(NSTabViewItem *item)
     if (_tabView != nil && _tabView.selectedTabViewItem !=
         (index >= 0 ? items[(NSUInteger)index] : nil))
         [_tabView selectTabViewItemAtIndex:index];
-    if (index >= 0 && rootView != nil)
+    if (index >= 0 && _tabView == nil && rootView != nil)
         [rootView addSubview:[items[(NSUInteger)index] view]];
     _tabViewControllerFlags._changingSelection = 0;
+    [self _updateSelectedTabTitle];
 }
 
 - (BOOL)tabView:(NSTabView *)tabView shouldSelectTabViewItem:(NSTabViewItem *)item
@@ -488,5 +515,5 @@ static NSString *NSTabTitleForItem(NSTabViewItem *item)
     self.selectedTabViewItemIndex = items.count == 0 ? -1 : 0;
 }
 
-// TODO: Integrate a real NSTabView, tab-bar UI, transition animation, and title propagation.
+// TODO: Add Core Animation-backed transitions and Tahoe's style-specific tab UI providers.
 @end

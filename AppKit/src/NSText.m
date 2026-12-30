@@ -3,6 +3,8 @@
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSAttributedString.h>
+#import <objc/message.h>
+#import <objc/runtime.h>
 
 static NSString * const NSTextStringKey = @"string";
 static NSString * const NSTextAttributedStringKey = @"attributedString";
@@ -208,7 +210,13 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
 
 - (BOOL)isRulerVisible
 {
-    // TODO: Provide an NSRulerView-backed implementation.
+    NSView *ancestor = self.superview;
+    while (ancestor != nil) {
+        if ([ancestor respondsToSelector:@selector(areRulersVisible)])
+            return ((BOOL (*)(id, SEL))objc_msgSend)(
+                ancestor, sel_registerName("areRulersVisible"));
+        ancestor = ancestor.superview;
+    }
     return [((NSMutableDictionary *)_ivars)[NSTextRulerVisibleKey] boolValue];
 }
 
@@ -217,6 +225,16 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
     (void)sender;
     NSMutableDictionary *state = _ivars;
     BOOL visible = self.isRulerVisible;
+    NSView *ancestor = self.superview;
+    while (ancestor != nil) {
+        if ([ancestor respondsToSelector:@selector(setRulersVisible:)]) {
+            ((void (*)(id, SEL, BOOL))objc_msgSend)(
+                ancestor, sel_registerName("setRulersVisible:"), !visible);
+            [self setNeedsDisplay:YES];
+            return;
+        }
+        ancestor = ancestor.superview;
+    }
     state[NSTextRulerVisibleKey] = @(!visible);
     [self setNeedsDisplay:YES];
 }
@@ -372,6 +390,15 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
     if (range.location > length || range.length > length - range.location)
         return;
     NSString *inserted = replacement ?: @"";
+    if (self.isFieldEditor) {
+        id host = ((NSMutableDictionary *)_ivars)[@"fieldEditorHost"];
+        SEL selector = sel_registerName(
+            "textView:shouldChangeTextInRange:replacementString:");
+        if (host != nil && [host respondsToSelector:selector] &&
+            !((BOOL (*)(id, SEL, id, NSRange, id))objc_msgSend)(
+                host, selector, self, range, inserted))
+            return;
+    }
     id<NSTextDelegate> delegate = self.delegate;
     if ([delegate respondsToSelector:
             @selector(textView:shouldChangeTextInRange:replacementString:)] &&
@@ -385,6 +412,66 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
     [self setNeedsDisplay:YES];
     if ([delegate respondsToSelector:@selector(textDidChange:)])
         [delegate textDidChange:nil];
+    if (self.isFieldEditor) {
+        id host = ((NSMutableDictionary *)_ivars)[@"fieldEditorHost"];
+        SEL selector = sel_registerName("textDidChange:");
+        if ([host respondsToSelector:selector])
+            ((void (*)(id, SEL, id))objc_msgSend)(host, selector, nil);
+    }
+}
+
+- (void)replaceCharactersInRange:(NSRange)range withAttributedString:(NSAttributedString *)replacement
+{
+    if (!self.isEditable || !self.isSelectable || replacement == nil ||
+        ![replacement isKindOfClass:[NSAttributedString class]])
+        return;
+    NSUInteger length = self.attributedString.length;
+    if (range.location > length || range.length > length - range.location)
+        return;
+    NSString *plain = replacement.string ?: @"";
+    if (!self.isRichText)
+        replacement = [[NSAttributedString alloc] initWithString:plain];
+    if (self.isFieldEditor) {
+        id host = ((NSMutableDictionary *)_ivars)[@"fieldEditorHost"];
+        SEL selector = sel_registerName(
+            "textView:shouldChangeTextInRange:replacementString:");
+        if (host != nil && [host respondsToSelector:selector] &&
+            !((BOOL (*)(id, SEL, id, NSRange, id))objc_msgSend)(
+                host, selector, self, range, plain))
+            return;
+    }
+    id<NSTextDelegate> delegate = self.delegate;
+    if ([delegate respondsToSelector:@selector(textView:shouldChangeTextInRange:replacementString:)] &&
+        ![delegate textView:self shouldChangeTextInRange:range replacementString:plain])
+        return;
+    NSMutableAttributedString *updated = [self.attributedString mutableCopy];
+    [updated replaceCharactersInRange:range withAttributedString:replacement];
+    [self setAttributedString:updated];
+    self.selectedRange = NSMakeRange(range.location + replacement.length, 0);
+    [self setNeedsDisplay:YES];
+    if ([delegate respondsToSelector:@selector(textDidChange:)])
+        [delegate textDidChange:nil];
+    if (self.isFieldEditor) {
+        id host = ((NSMutableDictionary *)_ivars)[@"fieldEditorHost"];
+        SEL selector = sel_registerName("textDidChange:");
+        if ([host respondsToSelector:selector])
+            ((void (*)(id, SEL, id))objc_msgSend)(host, selector, nil);
+    }
+}
+
+- (void)replaceCharactersInRange:(NSRange)range withRTF:(NSData *)rtf
+{
+    (void)range;
+    (void)rtf;
+    // TODO: RTF import requires Foundation's document-attribute APIs, not
+    // declared by the current SDK surface.
+}
+
+- (void)replaceCharactersInRange:(NSRange)range withRTFD:(NSData *)rtfd
+{
+    (void)range;
+    (void)rtfd;
+    // TODO: RTFD import additionally requires attachment decoding support.
 }
 
 - (void)scrollRangeToVisible:(NSRange)range
@@ -429,14 +516,25 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
 
 - (NSString *)RTFFromRange:(NSRange)range
 {
-    (void)range;
-    // TODO: Export rich text once attributed-string and RTF support is present.
+    if (!self.isRichText)
+        return nil;
+    if (!self.isRichText)
+        return nil;
+    NSUInteger length = self.attributedString.length;
+    if (range.location > length || range.length > length - range.location)
+        return nil;
+    // TODO: Foundation document export is not exposed by the staged SDK.
     return nil;
 }
 - (NSString *)RTFDFromRange:(NSRange)range
 {
+    if (!self.isRichText)
+        return nil;
+    NSUInteger length = self.attributedString.length;
+    if (range.location > length || range.length > length - range.location)
+        return nil;
     (void)range;
-    // TODO: Export rich text with attachments once attachment storage exists.
+    // TODO: Foundation RTFD export and attachment serialization are unavailable.
     return nil;
 }
 - (void)changeSpelling:(id)sender { (void)sender; }

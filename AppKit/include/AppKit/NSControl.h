@@ -58,6 +58,9 @@
 - (int)intValue;
 - (void)setIntValue:(int)value;
 - (void)performClick:(id)sender;
+- (id)cell;
+- (void)setCell:(id)cell;
 - (void)mouseDown:(id)event;
 - (BOOL)sendAction:(SEL)action to:(id)target;
+- (void)updateCell:(id)cell;
 @end

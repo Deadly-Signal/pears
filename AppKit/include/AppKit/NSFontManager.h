@@ -37,6 +37,11 @@
 - (void)setSelectedFont:(NSFont *)font isMultiple:(BOOL)multiple;
 - (NSFont *)convertFont:(NSFont *)font toSize:(double)size;
 - (NSFont *)convertFont:(NSFont *)font toHaveTrait:(unsigned long long)trait;
+- (NSFont *)convertFont:(NSFont *)font toNotHaveTrait:(unsigned long long)trait;
+- (NSFont *)convertFont:(NSFont *)font toFamily:(NSString *)family;
+- (NSFont *)convertFont:(NSFont *)font toFace:(NSString *)face;
+- (NSFont *)convertFont:(NSFont *)font toApproximateTraits:(unsigned long long)traits;
+- (NSArray *)availableFontNamesWithTraits:(unsigned long long)traits;
 - (unsigned long long)traitsOfFont:(NSFont *)font;
 - (long long)weightOfFont:(NSFont *)font;
 - (NSFont *)fontWithFamily:(NSString *)family traits:(unsigned long long)traits weight:(long long)weight size:(double)size;

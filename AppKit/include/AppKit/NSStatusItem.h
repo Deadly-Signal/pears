@@ -77,6 +77,8 @@
 @property (nonatomic) SEL doubleAction;
 @property (nonatomic, retain) NSImage *image;
 @property (nonatomic, retain) NSImage *alternateImage;
+@property (nonatomic, copy) NSString *autosaveName;
+@property (nonatomic, readonly, copy) NSString *defaultAutosaveName;
 - (signed char)highlightMode;
 - (void)setHighlightMode:(signed char)highlightMode;
 - (void)popUpStatusItemMenu:(NSMenu *)menu;

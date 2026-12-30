@@ -69,6 +69,18 @@
 - (BOOL)autoscroll:(NSEvent *)event;
 - (BOOL)scrollRectToVisible:(NSRect)rect;
 - (NSPoint)constrainScrollPoint:(NSPoint)point;
+- (NSPoint)_pixelAlignProposedScrollPosition:(NSPoint)position;
+- (void)_alignCoords;
+- (void)_animatedScrollToPoint:(NSPoint)point;
+- (NSPoint)_animatingScrollTargetOrigin;
+- (signed char)_canAnimateScrolls;
+- (void)_setCanAnimateScrolls:(signed char)flag;
+- (void)_setAnimationCompletionHandler:(void (^)(void))handler;
+- (signed char)_isAnimatingScroll;
+- (void)_updateOverhangSubviewsIfNeeded;
+- (void)_removeOverhangSubviewsIfNeeded;
+- (void)_finishAnimationGeneration:(unsigned long long)generation step:(NSUInteger)step;
+- (void)_setDocumentViewAlignment:(unsigned long long)alignment;
 - (NSRect)constrainBoundsRect:(NSRect)rect;
 - (void)_pinDocRect;
 - (void)_reflectDocumentViewBoundsChange;

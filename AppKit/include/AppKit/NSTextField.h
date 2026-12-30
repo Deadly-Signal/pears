@@ -26,6 +26,7 @@
 - (id)control:(id)control textView:(id)view completions:(id)completions
     forPartialWordRange:(NSRange)range indexOfSelectedItem:(NSInteger *)index;
 - (signed char)control:(id)control textView:(id)view doCommandBySelector:(SEL)selector;
+- (signed char)control:(id)control textView:(id)view shouldChangeTextInRange:(NSRange)range replacementString:(id)string;
 - (void)controlTextDidBeginEditing:(NSNotification *)notification;
 - (void)controlTextDidChange:(NSNotification *)notification;
 - (void)controlTextDidEndEditing:(NSNotification *)notification;
@@ -106,4 +107,6 @@ FOUNDATION_EXPORT NSString * const NSControlTextDidBeginEditingNotification;
 - (void)textDidEndEditing:(NSNotification *)notification;
 - (BOOL)textShouldBeginEditing:(id)editor;
 - (BOOL)textShouldEndEditing:(id)editor;
+- (BOOL)textView:(id)view shouldChangeTextInRange:(NSRange)range replacementString:(NSString *)string;
+- (void)markedTextDidChange:(NSNotification *)notification;
 @end

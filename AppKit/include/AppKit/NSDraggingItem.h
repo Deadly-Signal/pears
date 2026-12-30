@@ -3,6 +3,7 @@
 
 #import <AppKit/NSDraggingImageComponent.h>
 #import <Foundation/NSArray.h>
+#import <Foundation/NSDictionary.h>
 
 @interface NSDraggingItem : NSObject {
 @private
@@ -22,6 +23,8 @@
 @property (nonatomic, retain) id localObject;
 @property (nonatomic, readonly) id item;
 @property (nonatomic, retain) id draggingPasteboard;
+// Immutable type-to-payload snapshot captured when draggingPasteboard is set.
+@property (nonatomic, readonly, copy) NSDictionary *draggingPasteboardSnapshot;
 @property (nonatomic) NSRect draggingFrame;
 @property (nonatomic, copy) NSArray<NSDraggingImageComponent *> *(^imageComponentsProvider)(void);
 - (void)setDraggingFrame:(NSRect)frame contents:(id)contents;

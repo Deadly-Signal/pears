@@ -18,4 +18,9 @@
 - (void)menuDidChange;
 - (void)itemChanged:(NSMenuItem *)item;
 - (void)itemChanged:(NSMenuItem *)item atIndex:(NSInteger)index;
+- (void)mouseMoved:(id)event;
+- (void)mouseEntered:(id)event;
+- (void)mouseDown:(id)event;
+- (void)mouseDragged:(id)event;
+- (void)mouseUp:(id)event;
 @end

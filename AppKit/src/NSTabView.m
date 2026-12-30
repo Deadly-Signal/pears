@@ -3,6 +3,7 @@
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSNumber.h>
 #import <AppKit/NSFont.h>
+#import <AppKit/NSEvent.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
 
@@ -10,6 +11,19 @@ static char PearsTabViewItemsKey;
 static char PearsTabViewSelectedKey;
 static char PearsTabViewSelectionGenerationKey;
 static char PearsTabViewUsesSegmentedControlKey;
+static char PearsTabViewRectCacheKey;
+static NSRect PearsTabRectForItem(NSTabView *tabView, NSTabViewItem *item)
+{
+    (void)tabView;
+    NSValue *value = objc_getAssociatedObject(item, &PearsTabViewRectCacheKey);
+    return value != nil ? value.rectValue : NSZeroRect;
+}
+
+static void PearsTabSetRectForItem(NSTabViewItem *item, NSRect rect)
+{
+    objc_setAssociatedObject(item, &PearsTabViewRectCacheKey,
+        [NSValue valueWithRect:rect], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
 
 static unsigned long long PearsTabViewSelectionGeneration(NSTabView *tabView)
 {
@@ -215,6 +229,7 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
     objc_setAssociatedObject(self, &PearsTabViewSelectedKey, item,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (item.view != nil) [self addSubview:item.view];
+    _focusedTabViewItem = item;
     [self setNeedsDisplay:YES];
     delegate = _delegate;
     if (_delegateRespondTo.didSelectTabViewItem)
@@ -322,6 +337,56 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
     if (focusItem != nil && [self indexOfTabViewItem:focusItem] >= 0 &&
         focusItem.isTabEnabled)
         [self selectTabViewItem:focusItem];
+}
+
+- (void)layout
+{
+    [super layout];
+    NSArray<NSTabViewItem *> *items = self.tabViewItems;
+    BOOL horizontal = self.tabPosition != 3 && self.tabPosition != 4;
+    NSRect bounds = self.bounds;
+    CGFloat tabHeight = _tabHeight > 0 ? _tabHeight : 24.0;
+    if (self.tabViewType != 0 || self.usesSegmentedControl)
+        tabHeight = 0;
+    CGFloat cursor = horizontal ? NSMinX(bounds) + 2 : NSMinY(bounds) + 2;
+    CGFloat limit = horizontal ? NSMaxX(bounds) - 2 : NSMaxY(bounds) - 2;
+    for (NSTabViewItem *item in items) {
+        CGFloat extent = MAX(28.0, (CGFloat)item.label.length * 7.0 + 22.0);
+        extent = MIN(extent, MAX(0, limit - cursor));
+        NSRect rect = horizontal
+            ? NSMakeRect(cursor, self.isFlipped ? NSMinY(bounds) :
+                NSMaxY(bounds) - tabHeight, extent, tabHeight)
+            : NSMakeRect(self.tabPosition == 3 ? NSMinX(bounds) :
+                NSMaxX(bounds) - tabHeight, cursor, tabHeight, extent);
+        PearsTabSetRectForItem(item, rect);
+        cursor += MAX(0, extent - (CGFloat)MAX(0, _maxOverlap));
+    }
+    _flags.needsLayout = 0;
+}
+
+- (NSView *)hitTest:(NSPoint)point
+{
+    for (NSTabViewItem *item in self.tabViewItems.reverseObjectEnumerator) {
+        if (NSPointInRect(point, PearsTabRectForItem(self, item)))
+            return self;
+    }
+    return [super hitTest:point];
+}
+
+- (void)mouseDown:(NSEvent *)event
+{
+    [self layout];
+    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    for (NSTabViewItem *item in self.tabViewItems) {
+        if (NSPointInRect(point, PearsTabRectForItem(self, item))) {
+            _pressedTabViewItem = item;
+            _focusedTabViewItem = item;
+            [self selectTabViewItem:item];
+            _pressedTabViewItem = nil;
+            return;
+        }
+    }
+    [super mouseDown:event];
 }
 
 - (signed char)usesSegmentedControl
@@ -480,7 +545,7 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
                       2 + tabHeight);
 }
 
-// TODO: Implement Tahoe window-server-backed tab chrome, hit-testing, and
-// segmented-control presentation; current minimum sizing does not lay out tabs.
-// TODO: Implement selection transition animation, keyboard focus, and full delegate callbacks.
+// TODO: Replace approximate label widths and plain rectangles with CoreUI tab
+// metrics, orientation-specific shapes, and native segmented-control rendering.
+// TODO: Add delayed keyboard activation and animated content-view transitions.
 @end

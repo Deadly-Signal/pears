@@ -9,6 +9,8 @@
 
 static const void *NSTableRowViewColumnCapacityKey =
     &NSTableRowViewColumnCapacityKey;
+static const void *NSTableRowViewMaterialColorKey =
+    &NSTableRowViewMaterialColorKey;
 
 static size_t NSTableRowViewColumnCapacity(NSTableRowView *row)
 {
@@ -81,7 +83,7 @@ static BOOL NSTableRowViewEnsureColumnCapacity(NSTableRowView *row,
     _rowFlags.selected = selected;
     // Tahoe couples selection state to the row's selection alpha and redraws
     // its selection/background views when this bit changes.
-    _selectionAlpha = selected ? 1.0 : 0.0;
+    _selectionAlpha = selected || _rowFlags.targetForDropOperation ? 1.0 : 0.0;
     [self setNeedsDisplay:YES];
 }
 - (signed char)isEmphasized { return _rowFlags.emphasized; }
@@ -91,7 +93,7 @@ static BOOL NSTableRowViewEnsureColumnCapacity(NSTableRowView *row,
     if (_rowFlags.emphasized == emphasized)
         return;
     _rowFlags.emphasized = emphasized;
-    // Refresh the current fallback renderer when emphasis changes.
+    _rowFlags.backgroundStylesDirty = 1;
     [self setNeedsDisplay:YES];
 }
 - (signed char)isHighlighted { return _rowFlags.highlighted; }
@@ -110,6 +112,7 @@ static BOOL NSTableRowViewEnsureColumnCapacity(NSTableRowView *row,
     if (_rowFlags.groupRowStyle == groupRowStyle)
         return;
     _rowFlags.groupRowStyle = groupRowStyle;
+    _rowFlags.backgroundStylesDirty = 1;
     [self setNeedsDisplay:YES];
 }
 - (long long)groupRowStyle2 { return _rowFlags.groupRowStyle; }
@@ -119,6 +122,7 @@ static BOOL NSTableRowViewEnsureColumnCapacity(NSTableRowView *row,
     if (_rowFlags.groupRowStyle == style)
         return;
     _rowFlags.groupRowStyle = style;
+    _rowFlags.backgroundStylesDirty = 1;
     [self setNeedsDisplay:YES];
 }
 - (signed char)isPreviousRowSelected { return _rowFlags.previousRowSelected; }
@@ -146,6 +150,7 @@ static BOOL NSTableRowViewEnsureColumnCapacity(NSTableRowView *row,
     if (_rowFlags.isFloating == floating)
         return;
     _rowFlags.isFloating = floating;
+    _rowFlags.backgroundStylesDirty = 1;
     [self setNeedsDisplay:YES];
 }
 - (signed char)isTargetForDropOperation
@@ -184,6 +189,7 @@ static BOOL NSTableRowViewEnsureColumnCapacity(NSTableRowView *row,
     if (_selectionHighlightStyle == value)
         return;
     _selectionHighlightStyle = value;
+    _rowFlags.backgroundStylesDirty = 1;
     [self setNeedsDisplay:YES];
 }
 - (long long)draggingDestinationFeedbackStyle
@@ -220,7 +226,11 @@ static BOOL NSTableRowViewEnsureColumnCapacity(NSTableRowView *row,
 - (unsigned long long)gridStyleMask { return _rowFlags.gridStyleMask; }
 - (void)setGridStyleMask:(unsigned long long)value
 {
-    _rowFlags.gridStyleMask = (unsigned int)value & 0xf;
+    unsigned int mask = (unsigned int)value & 0xf;
+    if (_rowFlags.gridStyleMask == mask)
+        return;
+    _rowFlags.gridStyleMask = mask;
+    [self setNeedsDisplay:YES];
 }
 - (NSColor *)backgroundColor { return _backgroundColor; }
 - (void)setBackgroundColor:(NSColor *)value
@@ -231,7 +241,13 @@ static BOOL NSTableRowViewEnsureColumnCapacity(NSTableRowView *row,
     [self setNeedsDisplay:YES];
 }
 - (NSColor *)separatorColor { return _separatorColor; }
-- (void)setSeparatorColor:(NSColor *)value { _separatorColor = value; }
+- (void)setSeparatorColor:(NSColor *)value
+{
+    if (_separatorColor == value)
+        return;
+    _separatorColor = value;
+    [self setNeedsDisplay:YES];
+}
 - (long long)interiorBackgroundStyle
 {
     return (_rowFlags.selected && _selectionHighlightStyle != 0) ||
@@ -250,8 +266,10 @@ static BOOL NSTableRowViewEnsureColumnCapacity(NSTableRowView *row,
 - (double)_backgroundOffset { return _backgroundOffset; }
 - (void)_setBackgroundOffset:(double)value
 {
-    if (isfinite(value))
+    if (isfinite(value) && _backgroundOffset != value) {
         _backgroundOffset = value;
+        [self setNeedsDisplay:YES];
+    }
 }
 - (signed char)_usingCachedImageOnly { return _rowFlags.usingCachedImageOnly; }
 - (void)_setUsingCachedImageOnly:(signed char)value
@@ -277,7 +295,11 @@ static BOOL NSTableRowViewEnsureColumnCapacity(NSTableRowView *row,
 }
 - (void)setCanUseSelectionMaterialWithRegularHighlights:(signed char)value
 {
-    _rowFlags.canUseSelectionMaterialWithRegularHighlights = value != 0;
+    unsigned int enabled = value != 0;
+    if (_rowFlags.canUseSelectionMaterialWithRegularHighlights == enabled)
+        return;
+    _rowFlags.canUseSelectionMaterialWithRegularHighlights = enabled;
+    [self setNeedsDisplay:YES];
 }
 - (signed char)_showingActionButtons { return _rowFlags.showingActionButtons; }
 - (void)_setShowingActionButtons:(signed char)value
@@ -403,14 +425,7 @@ static BOOL NSTableRowViewEnsureColumnCapacity(NSTableRowView *row,
     [self drawBackgroundInRect:rect];
     [self drawSelectionInRect:rect];
     [self drawDraggingDestinationFeedbackInRect:rect];
-    if (_separatorColor != nil && (_rowFlags.gridStyleMask & 0x8) != 0) {
-        [_separatorColor setFill];
-        NSRect separator = NSMakeRect(NSMinX(rect), NSMaxY(bounds) - 1.0,
-                                      NSWidth(rect), 1.0);
-        NSRect clippedSeparator = NSIntersectionRect(separator, rect);
-        if (!NSIsEmptyRect(clippedSeparator))
-            NSRectFill(clippedSeparator);
-    }
+    [self drawSeparatorInRect:rect];
 }
 
 - (void)drawBackgroundInRect:(NSRect)rect
@@ -420,6 +435,17 @@ static BOOL NSTableRowViewEnsureColumnCapacity(NSTableRowView *row,
         return;
 
     NSColor *fillColor = _backgroundColor;
+    if (fillColor == nil && _rowFlags.isFloating) {
+        fillColor = objc_getAssociatedObject(self,
+                                             NSTableRowViewMaterialColorKey);
+        if (fillColor == nil) {
+            fillColor = [NSColor windowBackgroundColor];
+            objc_setAssociatedObject(self, NSTableRowViewMaterialColorKey,
+                                     fillColor, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+    }
+    if (fillColor == nil && _rowFlags.groupRowStyle != 0)
+        fillColor = [NSColor controlBackgroundColor];
     if (fillColor == nil && _rowFlags.highlighted)
         fillColor = [NSColor selectedControlColor];
     if (fillColor == nil)
@@ -440,6 +466,14 @@ static BOOL NSTableRowViewEnsureColumnCapacity(NSTableRowView *row,
         return;
 
     NSColor *selectionColor = [NSColor selectedControlColor];
+    if (!_rowFlags.emphasized) {
+        NSColor *base = _backgroundColor != nil ? _backgroundColor
+                                                : [NSColor windowBackgroundColor];
+        selectionColor = [selectionColor blendedColorWithFraction:0.35
+                                                         ofColor:base];
+    }
+    if (_selectionHighlightStyle == 2 && !_rowFlags.emphasized)
+        selectionColor = [selectionColor colorWithAlphaComponent:0.72];
     if (_selectionAlpha < 1.0)
         selectionColor = [selectionColor colorWithAlphaComponent:_selectionAlpha];
     [selectionColor setFill];
@@ -468,8 +502,34 @@ static BOOL NSTableRowViewEnsureColumnCapacity(NSTableRowView *row,
     if (NSIsEmptyRect(feedbackRect))
         return;
 
-    [[NSColor selectedControlColor] setFill];
+    NSColor *dropColor = [NSColor selectedControlColor];
+    if (_rowFlags.emphasizedForDropOperation)
+        dropColor = [dropColor blendedColorWithFraction:0.25
+                                                ofColor:[NSColor whiteColor]];
+    [dropColor setFill];
     NSRectFill(feedbackRect);
+}
+
+- (void)drawSeparatorInRect:(NSRect)rect
+{
+    if (_separatorColor == nil || _rowFlags.gridStyleMask == 0)
+        return;
+    NSRect bounds = self.bounds;
+    NSRect separator = NSZeroRect;
+    if ((_rowFlags.gridStyleMask & 0x8) != 0)
+        separator = NSMakeRect(NSMinX(bounds), NSMaxY(bounds) - 1.0,
+                               NSWidth(bounds), 1.0);
+    else if ((_rowFlags.gridStyleMask & 0x4) != 0)
+        separator = NSMakeRect(NSMinX(bounds), NSMinY(bounds),
+                               NSWidth(bounds), 1.0);
+    else if ((_rowFlags.gridStyleMask & 0x3) != 0)
+        separator = NSMakeRect(NSMinX(bounds), NSMaxY(bounds) - 1.0,
+                               NSWidth(bounds), 1.0);
+    NSRect clipped = NSIntersectionRect(separator, rect);
+    if (!NSIsEmptyRect(clipped)) {
+        [_separatorColor setFill];
+        NSRectFill(clipped);
+    }
 }
 
 - (void)prepareForReuse
@@ -481,11 +541,15 @@ static BOOL NSTableRowViewEnsureColumnCapacity(NSTableRowView *row,
     _rowFlags.emphasized = 0;
     _rowFlags.highlighted = 0;
     _rowFlags.emphasizedForDropOperation = 0;
+    _rowFlags.backgroundStylesDirty = 1;
+    _rowFlags.isFloating = 0;
+    _rowFlags.groupRowStyle = 0;
     _draggingDestinationFeedbackStyle = 0;
     _dropOperationIndentation = 0.0;
     _selectionAlpha = 1.0;
     [self setNeedsDisplay:YES];
 }
 
-// TODO: Implement Tahoe selection materials and floating/group-row layers.
+// TODO: Replace the deterministic color fallback with Tahoe's CoreUI selection
+// material and its live window/appearance-backed background layer.
 @end

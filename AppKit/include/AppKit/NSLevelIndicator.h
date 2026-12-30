@@ -4,6 +4,7 @@
 #import <AppKit/NSControl.h>
 
 @class NSImage;
+@class NSColor;
 
 typedef unsigned long long NSLevelIndicatorStyle;
 typedef unsigned long long NSTickMarkPosition;
@@ -40,6 +41,9 @@ enum {
 @property (nonatomic) long long numberOfTickMarks;
 @property (nonatomic) long long numberOfMajorTickMarks;
 @property (nonatomic) signed char drawsTieredCapacityLevels;
+@property (nonatomic, copy) NSColor *fillColor;
+@property (nonatomic, copy) NSColor *warningFillColor;
+@property (nonatomic, copy) NSColor *criticalFillColor;
 @property (nonatomic) NSLevelIndicatorPlaceholderVisibility placeholderVisibility;
 @property (nonatomic, retain) NSImage *ratingImage;
 @property (nonatomic, retain) NSImage *ratingPlaceholderImage;
@@ -47,4 +51,6 @@ enum {
 - (NSRect)rectOfTickMarkAtIndex:(long long)index;
 - (void)updateCell:(id)cell;
 - (void)setDoubleValue:(double)value;
+- (void)drawRect:(NSRect)dirtyRect;
+- (void)mouseDown:(id)event;
 @end

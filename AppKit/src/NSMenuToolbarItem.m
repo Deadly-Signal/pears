@@ -5,6 +5,10 @@
 #import <AppKit/NSView.h>
 #import <objc/message.h>
 
+@interface NSToolbarItem (PearsMenuToolbarSynchronization)
+- (void)pearsToolbarItemDidChange;
+@end
+
 @implementation NSMenuToolbarItem
 - (id)initWithItemIdentifier:(NSString *)identifier
 {
@@ -20,6 +24,7 @@
     _menu = menu;
     if (_control != nil && [_control respondsToSelector:@selector(setMenu:)])
         [(id)_control setMenu:menu];
+    [self pearsToolbarItemDidChange];
 }
 - (signed char)showsIndicator { return _showsIndicator; }
 - (void)setShowsIndicator:(signed char)value
@@ -34,15 +39,28 @@
         [(id)_control setShowsIndicator:value];
 }
 - (id)target { return _target; }
-- (void)setTarget:(id)value { _target = value; }
+- (void)setTarget:(id)value
+{
+    _target = value;
+    if ([_control respondsToSelector:@selector(setTarget:)])
+        [(id)_control setTarget:self];
+    [self pearsToolbarItemDidChange];
+}
 - (SEL)action { return _action; }
-- (void)setAction:(SEL)value { _action = value; }
+- (void)setAction:(SEL)value
+{
+    _action = value;
+    if ([_control respondsToSelector:@selector(setAction:)])
+        [(id)_control setAction:@selector(_performAction:)];
+    [self pearsToolbarItemDidChange];
+}
 - (NSImage *)image { return _menuItemImage; }
 - (void)setImage:(NSImage *)image
 {
     _menuItemImage = image;
     if ([_control respondsToSelector:@selector(setImage:)])
         [(id)_control setImage:image];
+    [self pearsToolbarItemDidChange];
 }
 - (NSString *)title { return _menuItemTitle; }
 - (void)setTitle:(NSString *)title
@@ -50,6 +68,7 @@
     _menuItemTitle = [title copy];
     if ([_control respondsToSelector:@selector(setTitle:)])
         [(id)_control setTitle:_menuItemTitle ?: @""];
+    [self pearsToolbarItemDidChange];
 }
 - (id)menuFormRepresentation
 {
@@ -92,6 +111,7 @@
         [(id)_control setAction:@selector(_performAction:)];
     if ([_control respondsToSelector:@selector(setImage:)])
         [(id)_control setImage:_menuItemImage];
+    [self pearsToolbarItemDidChange];
 }
 - (void)_setControlSizeAndFontForDisplayMode:(unsigned long long)mode sizeMode:(unsigned long long)sizeMode
 {

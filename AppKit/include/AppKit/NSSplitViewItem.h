@@ -111,5 +111,8 @@ enum {
 - (float)_effectiveHoldingPriority;
 - (signed char)_isEffectivelyCollapsed;
 - (void)_didChangeCollapsed;
+- (signed char)isAnimating;
+- (void)_markAnimationStart;
+- (void)_markAnimationEnd;
 
 @end

@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSRulerView.h>
 #import <AppKit/NSRulerMarker.h>
+#import <AppKit/NSImage.h>
 #import <AppKit/NSScrollView.h>
 #import <AppKit/NSGraphicsContext.h>
+#import <AppKit/NSApplication.h>
+#import <AppKit/NSEvent.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSDictionary.h>
@@ -257,6 +260,8 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
 
 - (void)setClientView:(NSView *)view
 {
+    if (_clientView == view)
+        return;
     _clientView = view;
     _cachedHashDict = nil;
     [self setNeedsDisplay:YES];
@@ -270,7 +275,14 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
 
 - (void)setMarkers:(NSArray *)markers
 {
-    _markers = [markers mutableCopy] ?: [[NSMutableArray alloc] init];
+    NSMutableArray *replacement = [[NSMutableArray alloc] init];
+    for (id marker in markers) {
+        if ([marker isKindOfClass:[NSRulerMarker class]] &&
+            isfinite([(NSRulerMarker *)marker markerLocation]) &&
+            [replacement indexOfObjectIdenticalTo:marker] == NSNotFound)
+            [replacement addObject:marker];
+    }
+    _markers = replacement;
     [self setNeedsDisplay:YES];
 }
 
@@ -447,8 +459,11 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
 - (double)requiredThickness
 {
     double accessoryThickness = self.reservedThicknessForAccessoryView;
-    double rulerThickness = [NSThread isMainThread] ? 8.0 :
-        self.ruleThickness + self.reservedThicknessForMarkers;
+    double markerThickness = 0.0;
+    for (NSRulerMarker *marker in self.markers)
+        markerThickness = fmax(markerThickness, marker.thicknessRequiredInRuler);
+    double rulerThickness = fmax(self.ruleThickness,
+        fmax(self.reservedThicknessForMarkers, markerThickness));
     return accessoryThickness + rulerThickness;
 }
 
@@ -485,7 +500,8 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
     double origin = axisStart + self.originOffset;
     double unitStep = PearsRulerRegisteredMajorUnitStep(unitRegistration);
     double majorStep = unitToPoints * unitStep * clientScale;
-    double minorStep = majorStep * 0.25;
+    double minimumHashSpacing = horizontal ? 5.0 : 4.0;
+    double minorStep = fmax(minimumHashSpacing, majorStep * 0.25);
     if (!isfinite(axisLength) || axisLength <= 0.0 ||
         !isfinite(origin) || !isfinite(majorStep) || majorStep <= 0.0 ||
         !isfinite(minorStep) || minorStep <= 0.0)
@@ -514,7 +530,8 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
     double labelInset = fmin(thickness, 9.0);
     for (double tickIndex = firstTickValue; tickIndex <= lastTickValue; tickIndex += 1.0) {
         double position = origin + tickIndex * minorStep;
-        long long subdivision = (long long)fmod(fabs(tickIndex), 4.0);
+        double majorTickIndex = (position - origin) / majorStep;
+        long long subdivision = (long long)fmod(fabs(majorTickIndex * 4.0), 4.0);
         BOOL major = subdivision == 0;
         BOOL halfway = subdivision == 2;
         double tickLength = major ? fmin(8.0, thickness * 0.55) :
@@ -529,7 +546,7 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
 
         if (!major)
             continue;
-        double unitValue = (tickIndex / 4.0) * unitStep * clientScale;
+        double unitValue = majorTickIndex * unitStep;
         NSString *abbreviation = unitRegistration[@"abbreviation"];
         NSString *label = [NSString stringWithFormat:@"%.4g %@",
                            unitValue, abbreviation ?: @""];
@@ -538,14 +555,121 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
             continue;
         if (horizontal)
             CGContextSetTextPosition(context, position + 1.5, baseline + labelInset);
-        else
-            CGContextSetTextPosition(context, baseline + labelInset, position + 1.5);
+        else {
+            CGContextSaveGState(context);
+            CGContextTranslateCTM(context, baseline + labelInset, position + 1.5);
+            CGContextRotateCTM(context, -M_PI_2);
+            CGContextSetTextPosition(context, 0.0, 0.0);
+        }
         CTLineDraw(line, context);
+        if (!horizontal)
+            CGContextRestoreGState(context);
         CFRelease(line);
     }
     CGContextRestoreGState(context);
 }
 
-// TODO: Derive native hash spacing from the client view, rotate vertical labels,
-// and draw/track NSRulerMarker geometry.
+- (void)drawRect:(NSRect)dirtyRect
+{
+    [self drawHashMarksAndLabelsInRect:dirtyRect];
+    [self drawMarkersInRect:dirtyRect];
+}
+
+- (void)drawMarkersInRect:(NSRect)dirtyRect
+{
+    CGContextRef context = [NSGraphicsContext currentContext].CGContext;
+    if (context == NULL)
+        return;
+    BOOL horizontal = self.orientation == 0;
+    CGContextSaveGState(context);
+    CGContextClipToRect(context, NSRectToCGRect(NSIntersectionRect(self.bounds, dirtyRect)));
+    CGContextSetRGBFillColor(context, 0.18, 0.35, 0.68, 1.0);
+    for (NSRulerMarker *marker in self.markers) {
+        if (![marker isKindOfClass:[NSRulerMarker class]] ||
+            !isfinite(marker.markerLocation))
+            continue;
+        NSRect imageRect = marker.imageRectInRuler;
+        if (marker.image != nil) {
+            NSRect destination = imageRect;
+            double delta = marker.markerLocation -
+                (horizontal ? NSMidX(imageRect) : NSMidY(imageRect));
+            if (horizontal)
+                destination.origin.x += delta;
+            else
+                destination.origin.y += delta;
+            [marker.image drawInRect:destination fromRect:NSZeroRect
+                operation:2 fraction:1.0];
+        } else {
+            double baseline = self.baselineLocation;
+            if (horizontal)
+                CGContextFillRect(context, CGRectMake(marker.markerLocation - 3.0,
+                    baseline, 7.0, fmax(4.0, self.reservedThicknessForMarkers)));
+            else
+                CGContextFillRect(context, CGRectMake(baseline,
+                    marker.markerLocation - 3.0,
+                    fmax(4.0, self.reservedThicknessForMarkers), 7.0));
+        }
+    }
+    CGContextRestoreGState(context);
+}
+
+- (NSRulerMarker *)_markerHitTest:(NSPoint)point
+{
+    for (NSRulerMarker *marker in [self.markers reverseObjectEnumerator]) {
+        if (![marker isKindOfClass:[NSRulerMarker class]])
+            continue;
+        NSRect rect = marker.imageRectInRuler;
+        BOOL horizontal = self.orientation == 0;
+        double axisCenter = horizontal ? NSMidX(rect) : NSMidY(rect);
+        double delta = marker.markerLocation - axisCenter;
+        if (horizontal)
+            rect.origin.x += delta;
+        else
+            rect.origin.y += delta;
+        if (NSPointInRect(point, NSInsetRect(rect, -3.0, -3.0)))
+            return marker;
+        NSRect fallback = horizontal ?
+            NSMakeRect(marker.markerLocation - 4.0, self.bounds.origin.y, 8.0,
+                       self.bounds.size.height) :
+            NSMakeRect(self.bounds.origin.x, marker.markerLocation - 4.0,
+                       self.bounds.size.width, 8.0);
+        if (NSPointInRect(point, fallback))
+            return marker;
+    }
+    return nil;
+}
+
+- (void)mouseDown:(NSEvent *)event
+{
+    NSRulerMarker *marker = [self _markerHitTest:
+        [self convertPoint:event.locationInWindow fromView:nil]];
+    if (marker == nil || !marker.isMovable || marker.isPinned) {
+        [super mouseDown:event];
+        return;
+    }
+    _draggingMarker = marker;
+    if (![marker trackMouse:event adding:1]) {
+        _draggingMarker = nil;
+        return;
+    }
+    for (;;) {
+        NSEvent *next = [[NSApplication sharedApplication]
+            nextEventMatchingMask:NSEventMaskAny untilDate:nil
+            inMode:@"NSEventTracking" dequeue:YES];
+        if (next == nil)
+            break;
+        [marker trackMouse:next adding:0];
+        if (next.type == NSEventTypeLeftMouseUp)
+            break;
+    }
+    [marker trackMouse:event adding:0];
+    _draggingMarker = nil;
+    [self setNeedsDisplay:YES];
+}
+
+- (void)invalidateHashMarks
+{
+    _cachedHashDict = nil;
+    [self setNeedsDisplay:YES];
+}
 @end

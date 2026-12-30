@@ -70,6 +70,7 @@ enum {
 @property (nonatomic) NSImageScaling imageScaling;
 // Frames consume an inset from bounds before image scaling and alignment.
 @property (nonatomic) NSImageFrameStyle imageFrameStyle;
+@property (nonatomic, copy) NSColor *templateTintColor;
 - (NSSize)intrinsicContentSize;
 - (struct CGRect)_drawingRectForImage;
 // Interaction flags are independent of the image's drawing configuration.

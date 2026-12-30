@@ -2,6 +2,7 @@
 #import <AppKit/NSVisualEffectView.h>
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSGraphics.h>
+#import <AppKit/NSBezierPath.h>
 #import <AppKit/NSScreen.h>
 #import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
@@ -23,6 +24,10 @@
 @end
 
 static const void *PearsVisualEffectMaskScaleKey = &PearsVisualEffectMaskScaleKey;
+@interface NSVisualEffectView (PearsRepresentativeMaterialColor)
++ (NSColor *)_representativeColorForMaterial:(long long)material
+                                    isActive:(signed char)active;
+@end
 
 @interface NSWindow (PearsVisualEffectBackingScreenPrivate)
 @property (nonatomic, readonly) NSScreen *screen;
@@ -190,9 +195,43 @@ static const void *PearsVisualEffectMaskScaleKey = &PearsVisualEffectMaskScaleKe
 
 - (NSColor *)_currentFillColor
 {
-    // TODO: Resolve the material/state/appearance fill through Tahoe's CoreUI
-    // recipe. A clear fallback avoids inventing a visible material tint.
-    return [NSColor clearColor];
+    BOOL active = _state == NSVisualEffectStateActive ||
+        (_state == NSVisualEffectStateFollowsWindowActiveState &&
+         self.window.isKeyWindow);
+    NSColor *color = nil;
+    if ([NSVisualEffectView respondsToSelector:
+            @selector(_representativeColorForMaterial:isActive:)])
+        color = [NSVisualEffectView _representativeColorForMaterial:_material
+            isActive:active];
+    if (color == nil) {
+        switch (_material) {
+        case NSVisualEffectMaterialDark:
+        case NSVisualEffectMaterialHUDWindow:
+            color = [NSColor colorWithCalibratedWhite:0.12 alpha:0.62];
+            break;
+        case NSVisualEffectMaterialLight:
+        case NSVisualEffectMaterialTitlebar:
+            color = [NSColor colorWithCalibratedWhite:0.92 alpha:0.58];
+            break;
+        case NSVisualEffectMaterialSelection:
+            color = [NSColor selectedControlColor];
+            break;
+        case NSVisualEffectMaterialMenu:
+        case NSVisualEffectMaterialPopover:
+            color = [NSColor windowBackgroundColor];
+            break;
+        default:
+            color = [NSColor controlBackgroundColor];
+            break;
+        }
+    }
+    if (!active)
+        color = [color blendedColorWithFraction:0.18 ofColor:[NSColor grayColor]];
+    if (_appearsDarker)
+        color = [color blendedColorWithFraction:0.18 ofColor:[NSColor blackColor]];
+    if (_emphasized)
+        color = [color blendedColorWithFraction:0.12 ofColor:[NSColor whiteColor]];
+    return color ?: [NSColor clearColor];
 }
 
 - (NSImage *)_effectiveMaskImage
@@ -201,9 +240,12 @@ static const void *PearsVisualEffectMaskScaleKey = &PearsVisualEffectMaskScaleKe
         return _maskImage;
     if (_materialCornerRadius > 0.0)
         return [self _generateMaskImageWithCurrentFillColor];
-    // TODO: Return Tahoe's shared stretchable square mask after image assets
-    // are available in this clean-room build.
-    return nil;
+    NSSize size = self.bounds.size;
+    if (!(size.width > 0.0) || !(size.height > 0.0))
+        return nil;
+    NSImage *mask = [[NSImage alloc] initWithSize:NSMakeSize(16.0, 16.0)];
+    mask.backgroundColor = [NSColor whiteColor];
+    return mask;
 }
 
 - (BOOL)isEmphasized { return _emphasized; }

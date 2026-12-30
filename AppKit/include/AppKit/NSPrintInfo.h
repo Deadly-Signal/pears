@@ -27,6 +27,9 @@ typedef NS_ENUM(NSUInteger, NSPrintingPaginationMode) {
 + (instancetype)sharedPrintInfo;
 + (void)setSharedPrintInfo:(NSPrintInfo *)printInfo;
 + (NSSize)sizeForPaperName:(NSString *)name;
++ (NSArray *)allowedAttributeClasses;
++ (NSPrinter *)defaultPrinter;
++ (void)setDefaultPrinter:(NSPrinter *)printer;
 - (instancetype)initWithDictionary:(NSDictionary *)dictionary;
 - (NSDictionary *)dictionary;
 @property (copy) NSString *paperName;
@@ -48,4 +51,7 @@ typedef NS_ENUM(NSUInteger, NSPrintingPaginationMode) {
 @property (readonly) NSMutableDictionary *printSettings;
 @property (getter=isSelectionOnly) BOOL selectionOnly;
 - (NSRect)rectForPage;
+- (void)setUpPrintOperationDefaultValues;
+- (void)updateFromPMPageFormat;
+- (void)updateFromPMPrintSettings;
 @end

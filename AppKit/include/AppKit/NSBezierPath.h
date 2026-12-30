@@ -6,6 +6,8 @@
 #import <Foundation/NSGeometry.h>
 #import <CoreGraphics/CGPath.h>
 
+@class NSAffineTransform;
+
 typedef NSUInteger NSBezierPathElement;
 enum {
     NSMoveToBezierPathElement = 0,
@@ -19,6 +21,11 @@ enum {
     NSNonZeroWindingRule = 0,
     NSEvenOddWindingRule = 1,
 };
+
+typedef NSUInteger NSLineCapStyle;
+enum { NSButtLineCapStyle = 0, NSSquareLineCapStyle = 1, NSRoundLineCapStyle = 2 };
+typedef NSUInteger NSLineJoinStyle;
+enum { NSMiterLineJoinStyle = 0, NSRoundLineJoinStyle = 1, NSBevelLineJoinStyle = 2 };
 
 @interface NSBezierPath : NSObject <NSCopying, NSSecureCoding> {
 @private
@@ -39,6 +46,7 @@ enum {
 }
 + (instancetype)bezierPath;
 + (instancetype)bezierPathWithRect:(NSRect)rect;
++ (instancetype)bezierPathWithCGPath:(CGPathRef)path;
 + (BOOL)supportsSecureCoding;
 - (instancetype)init;
 - (instancetype)initWithCoder:(NSCoder *)coder;
@@ -54,14 +62,23 @@ enum {
                       associatedPoints:(NSPoint *)points;
 - (void)appendBezierPathWithRect:(NSRect)rect;
 - (void)appendBezierPath:(NSBezierPath *)path;
+- (void)appendBezierPathWithCGPath:(CGPathRef)path;
+- (void)transformUsingAffineTransform:(NSAffineTransform *)transform;
+- (void)setCGPath:(CGPathRef)path;
+- (NSBezierPath *)bezierPathByReversingPath;
 - (void)removeAllPoints;
 @property (readonly) CGPathRef CGPath;
 @property (readonly, getter=isEmpty) signed char empty;
 @property (readonly) NSPoint currentPoint;
 @property (readonly) NSRect bounds;
+@property (readonly) NSRect controlPointBounds;
 @property (readonly) long long elementCount;
 @property (readonly, copy) NSBezierPath *bezierPathByFlatteningPath;
 @property double lineWidth;
+@property double miterLimit;
+@property double flatness;
+@property NSLineCapStyle lineCapStyle;
+@property NSLineJoinStyle lineJoinStyle;
 - (void)getLineDash:(double *)dash count:(long long *)count phase:(double *)phase;
 - (void)setLineDash:(const double *)dash count:(long long)count phase:(double)phase;
 - (void)fill;

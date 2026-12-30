@@ -70,6 +70,18 @@ static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
     PearsComboBoxState(self, YES)[@"completes"] = @(value != 0);
 }
 
+- (NSInteger)numberOfVisibleItems
+{
+    id value = PearsComboBoxState(self, NO)[@"numberOfVisibleItems"];
+    return value == nil ? 5 : [value integerValue];
+}
+
+- (void)setNumberOfVisibleItems:(NSInteger)value
+{
+    PearsComboBoxState(self, YES)[@"numberOfVisibleItems"] = @(MAX(0, value));
+    [self setNeedsDisplay:YES];
+}
+
 - (signed char)hasVerticalScroller
 {
     return [PearsComboBoxState(self, NO)[@"hasVerticalScroller"] boolValue];
@@ -207,6 +219,8 @@ static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
     NSInteger selected = [state[@"selectedIndex"] integerValue];
     if (selected < 0 || selected >= self.numberOfItems)
         state[@"selectedIndex"] = @(-1);
+    // Keep the popup's cached row model in sync with both local and external data.
+    state[@"popupItems"] = [self objectValues];
     [self setNeedsDisplay:YES];
 }
 
@@ -226,9 +240,7 @@ static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
         return;
     PearsComboBoxState(self, YES)[@"selectedIndex"] = @(index);
     id value = [self itemObjectValueAtIndex:index];
-    if ([value isKindOfClass:[NSString class]])
-        self.stringValue = value;
-    else
+    if (value != nil)
         self.objectValue = value;
     [self comboBoxCellSelectionDidChange:nil];
 }
@@ -242,11 +254,25 @@ static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
 
 - (void)deselectItemAtIndex:(NSInteger)index
 {
-    if (index == self.indexOfSelectedItem)
+    if (index == self.indexOfSelectedItem) {
         PearsComboBoxState(self, YES)[@"selectedIndex"] = @(-1);
+        [self setNeedsDisplay:YES];
+    }
 }
 
 - (void)reloadData { [self noteNumberOfItemsChanged]; }
+
+- (void)scrollItemAtIndexToTop:(NSInteger)index
+{
+    (void)index;
+    // TODO: Connect scrolling to the native popup table once popup presentation exists.
+}
+
+- (void)scrollItemAtIndexToVisible:(NSInteger)index
+{
+    (void)index;
+    // TODO: Connect scrolling to the native popup table once popup presentation exists.
+}
 
 - (NSUInteger)comboBoxCell:(id)cell indexOfItemWithStringValue:(NSString *)value
 {

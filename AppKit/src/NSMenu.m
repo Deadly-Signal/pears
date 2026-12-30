@@ -704,8 +704,6 @@ static BOOL pears_menu_key_equivalent_input(id input, NSString **characters,
     SEL typeSelector = @selector(type);
     SEL modifiersSelector = @selector(modifierFlags);
     SEL charactersSelector = @selector(charactersIgnoringModifiers);
-    // TODO: Translate keyCode through the active keyboard layout when the
-    // pearOS event payload exposes no character string.
     if (![input respondsToSelector:typeSelector] ||
         ![input respondsToSelector:modifiersSelector] ||
         ![input respondsToSelector:charactersSelector])
@@ -719,6 +717,34 @@ static BOOL pears_menu_key_equivalent_input(id input, NSString **characters,
     if (getType(input, typeSelector) != NSEventTypeKeyDown)
         return NO;
     *characters = getCharacters(input, charactersSelector);
+    if ([*characters length] == 0) {
+        SEL keyCodeSelector = @selector(keyCode);
+        if ([input respondsToSelector:keyCodeSelector]) {
+            unsigned short (*getKeyCode)(id, SEL) =
+                (unsigned short (*)(id, SEL))objc_msgSend;
+            // WindowServer currently provides hardware codes without text;
+            // use the standard US ANSI physical-key mapping as a deterministic
+            // fallback. A system input-source service is not exposed here.
+            static const struct { unsigned short code; unichar character; } keys[] = {
+                {0,'a'},{1,'s'},{2,'d'},{3,'f'},{4,'h'},{5,'g'},{6,'z'},
+                {7,'x'},{8,'c'},{9,'v'},{11,'b'},{12,'q'},{13,'w'},{14,'e'},
+                {15,'r'},{16,'y'},{17,'t'},{18,'1'},{19,'2'},{20,'3'},
+                {21,'4'},{22,'6'},{23,'5'},{25,'9'},{26,'7'},{28,'8'},
+                {29,'0'},{31,'o'},{32,'u'},{34,'i'},{35,'p'},{37,'l'},
+                {38,'j'},{40,'k'},{45,'n'},{46,'m'},{49,' '}
+            };
+            unsigned short code = getKeyCode(input, keyCodeSelector);
+            for (NSUInteger index = 0; index < sizeof(keys) / sizeof(keys[0]); index++) {
+                if (keys[index].code == code) {
+                    unichar character = keys[index].character;
+                    *characters = [[NSString alloc] initWithCharacters:&character length:1];
+                    break;
+                }
+            }
+        }
+    }
+    if ([*characters length] == 0)
+        return NO;
     *modifierFlags = getModifiers(input, modifiersSelector);
     *requiresModifierMatch = YES;
     return [*characters length] != 0;
@@ -1143,14 +1169,18 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
     if (!pears_menu_key_equivalent_input(event, &characters, &modifiers,
                                          &requiresModifierMatch))
         return NO;
-    // TODO: Resolve duplicate-equivalent precedence against Tahoe's full
-    // key-equivalent uniquing rules; continue past entries that cannot dispatch.
+    // Preserve menu order as the stable tie-breaker: a disabled/non-dispatching
+    // duplicate cannot shadow a later live command, while an executable match
+    // wins before submenu traversal or the delegate.
     for (NSUInteger index = 0; index < [_itemArray count]; index++) {
         NSMenuItem *item = [_itemArray objectAtIndex:index];
-        unsigned long long required = item.keyEquivalentModifierMask & 0x00ff0000ULL;
-        unsigned long long actual = modifiers & 0x00ff0000ULL;
-        if (item.enabled && (!item.hidden || item.allowsKeyEquivalentWhenHidden) &&
-            (!item.alternate || (required & actual) != 0) &&
+        unsigned long long required = item.keyEquivalentModifierMask &
+            NSEventModifierFlagDeviceIndependentFlagsMask;
+        unsigned long long actual = modifiers &
+            NSEventModifierFlagDeviceIndependentFlagsMask;
+        if (item.enabled && !item.separatorItem &&
+            (!item.hidden || item.allowsKeyEquivalentWhenHidden) &&
+            (!item.alternate || required == actual) &&
             pears_menu_key_equivalent_matches(item.keyEquivalent, characters) &&
             (!requiresModifierMatch || required == actual) &&
             item.action != NULL) {

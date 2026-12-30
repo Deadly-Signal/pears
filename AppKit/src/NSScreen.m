@@ -72,25 +72,24 @@ static BOOL PearsReadScreenFrame(NSInteger screenNumber, NSRect *frame)
 
 - (NSRect)visibleFrame
 {
-    /*
-     * The current WindowServer protocol publishes display dimensions but no
-     * menu-bar, dock, or safe-area insets.  Until those reservations are
-     * available, the visible desktop is exactly the display's full frame.
-     */
     NSRect frame = NSZeroRect;
     (void)PearsReadScreenFrame(self.screenNumber, &frame);
+    /*
+     * TODO: WindowServer currently exposes no reservation/layout query for
+     * menu bar, Dock, or safe-area insets; retain a safe full-frame fallback.
+     */
     return frame;
 }
 
 - (NSRect)auxiliaryTopLeftArea
 {
-    // TODO: Populate menu-bar auxiliary regions from WindowServer layout data.
+    // TODO: WindowServer does not expose the active menu-bar's left exclusion.
     return NSZeroRect;
 }
 
 - (NSRect)auxiliaryTopRightArea
 {
-    // TODO: Populate menu-bar auxiliary regions from WindowServer layout data.
+    // TODO: WindowServer does not expose status-item/notch exclusion geometry.
     return NSZeroRect;
 }
 

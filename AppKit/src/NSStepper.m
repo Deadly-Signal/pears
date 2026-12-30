@@ -1,8 +1,30 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSStepper.h>
 #import <Foundation/NSNumber.h>
+#import <AppKit/NSCell.h>
+#import <AppKit/NSEvent.h>
+#import <AppKit/NSApplication.h>
 #import <objc/runtime.h>
 #import <math.h>
+
+@interface NSControl (PearsStepperCellAccess)
+- (NSCell *)cell;
+- (void)setCell:(NSCell *)cell;
+@end
+
+@interface NSCell (PearsStepperCellRendering)
+- (void)drawWithFrame:(NSRect)frame inView:(NSView *)view;
+- (void)setMinValue:(double)value;
+- (void)setMaxValue:(double)value;
+- (void)setIncrement:(double)value;
+- (void)setValueWraps:(signed char)value;
+- (void)setAutorepeat:(signed char)value;
+@end
+
+@interface NSDate : NSObject
++ (instancetype)dateWithTimeIntervalSinceNow:(double)interval;
++ (NSDate *)distantFuture;
+@end
 
 @interface NSStepperState : NSObject {
 @public
@@ -11,6 +33,7 @@
     double increment;
     signed char wraps;
     signed char autorepeat;
+    signed char highlighted;
 }
 @end
 @implementation NSStepperState
@@ -71,6 +94,11 @@ static NSRect PearsStepperUpperPartRect(NSRect rect)
     state->minimum = value;
     if (state->maximum < value) state->maximum = value;
     [self setDoubleValue:self.doubleValue];
+    id cell = self.cell;
+    if ([cell respondsToSelector:@selector(setMinValue:)])
+        [cell setMinValue:state->minimum];
+    if ([cell respondsToSelector:@selector(setMaxValue:)])
+        [cell setMaxValue:state->maximum];
     if (oldMinimum != state->minimum || oldMaximum != state->maximum)
         [self setNeedsDisplay:YES];
 }
@@ -83,24 +111,70 @@ static NSRect PearsStepperUpperPartRect(NSRect rect)
     double oldMaximum = state->maximum;
     state->maximum = value < state->minimum ? state->minimum : value;
     [self setDoubleValue:self.doubleValue];
+    id cell = self.cell;
+    if ([cell respondsToSelector:@selector(setMaxValue:)])
+        [cell setMaxValue:state->maximum];
     if (oldMinimum != state->minimum || oldMaximum != state->maximum)
         [self setNeedsDisplay:YES];
 }
 
 - (void)setIncrement:(double)value
 {
-    if (isfinite(value) && value > 0.0)
+    if (isfinite(value) && value > 0.0) {
         PearsStepperState(self)->increment = value;
+        id cell = self.cell;
+        if ([cell respondsToSelector:@selector(setIncrement:)])
+            [cell setIncrement:value];
+        [self setNeedsDisplay:YES];
+    }
 }
 
 - (void)setValueWraps:(signed char)value
 {
     PearsStepperState(self)->wraps = value != 0;
+    id cell = self.cell;
+    if ([cell respondsToSelector:@selector(setValueWraps:)])
+        [cell setValueWraps:value != 0];
+    [self setNeedsDisplay:YES];
 }
 - (void)setAutorepeat:(signed char)value
 {
     PearsStepperState(self)->autorepeat = value != 0;
+    id cell = self.cell;
+    if ([cell respondsToSelector:@selector(setAutorepeat:)])
+        [cell setAutorepeat:value != 0];
 }
+
+- (void)setCell:(NSCell *)cell
+{
+    [super setCell:cell];
+    if ([cell respondsToSelector:@selector(setDoubleValue:)])
+        [cell setDoubleValue:self.doubleValue];
+    if ([cell respondsToSelector:@selector(setMinValue:)])
+        [cell setMinValue:self.minValue];
+    if ([cell respondsToSelector:@selector(setMaxValue:)])
+        [cell setMaxValue:self.maxValue];
+    if ([cell respondsToSelector:@selector(setIncrement:)])
+        [cell setIncrement:self.increment];
+    if ([cell respondsToSelector:@selector(setValueWraps:)])
+        [cell setValueWraps:self.valueWraps];
+    if ([cell respondsToSelector:@selector(setAutorepeat:)])
+        [cell setAutorepeat:self.autorepeat];
+}
+
+- (void)setHighlighted:(signed char)value
+{
+    NSStepperState *state = PearsStepperState(self);
+    signed char highlighted = value != 0;
+    if (state->highlighted == highlighted) return;
+    state->highlighted = highlighted;
+    id cell = self.cell;
+    if ([cell respondsToSelector:@selector(setHighlighted:)])
+        [cell setHighlighted:highlighted];
+    [self setNeedsDisplay:YES];
+}
+
+- (signed char)isHighlighted { return PearsStepperState(self)->highlighted; }
 
 - (void)setDoubleValue:(double)value
 {
@@ -109,6 +183,9 @@ static NSRect PearsStepperUpperPartRect(NSRect rect)
     double bounded = fmin(state->maximum, fmax(state->minimum, value));
     if (self.doubleValue != bounded) {
         [super setObjectValue:@(bounded)];
+        id cell = self.cell;
+        if ([cell respondsToSelector:@selector(setDoubleValue:)])
+            [cell setDoubleValue:bounded];
         [self setNeedsDisplay:YES];
     }
 }
@@ -172,6 +249,58 @@ static NSRect PearsStepperUpperPartRect(NSRect rect)
     [self sendAction:self.action to:self.target];
 }
 
+- (void)drawRect:(NSRect)dirtyRect
+{
+    (void)dirtyRect;
+    id cell = self.cell;
+    if ([cell respondsToSelector:@selector(drawWithFrame:inView:)]) {
+        [cell drawWithFrame:self.bounds inView:self];
+        return;
+    }
+    // TODO: Provide the Tahoe visual-provider rendering path when appearance drawing is available.
+}
+
+- (void)mouseDown:(NSEvent *)event
+{
+    if (!self.isEnabled || event == nil) return;
+    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    NSRect trackingRect = self.bounds;
+    long long direction = [self hitTestForPoint:point inTrackingRect:trackingRect
+                                inReferenceView:nil];
+    if (direction == 0) return;
+    NSStepperState *state = PearsStepperState(self);
+    self->_trackingState.trackingRect = trackingRect;
+    self->_trackingState.isTrackingUp = direction > 0;
+    self->_trackingState.lastActionTimestamp = event.timestamp;
+    [self setHighlighted:YES];
+    [self _doSingleStep:(signed char)direction];
+    if (state->autorepeat) {
+        for (;;) {
+            NSEvent *next = [NSApp nextEventMatchingMask:
+                ((1ULL << NSEventTypeLeftMouseDragged) | (1ULL << NSEventTypeLeftMouseUp))
+                untilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]
+                inMode:@"NSDefaultRunLoopMode" dequeue:YES];
+            if (next == nil || next.type == NSEventTypeLeftMouseUp) break;
+            NSPoint dragPoint = [self convertPoint:next.locationInWindow fromView:nil];
+            long long dragDirection = [self hitTestForPoint:dragPoint
+                                             inTrackingRect:trackingRect
+                                            inReferenceView:nil];
+            if (dragDirection != direction) continue;
+            double now = next.timestamp;
+            double elapsed = now - self->_trackingState.lastActionTimestamp;
+            if (elapsed >= 0.5) {
+                [self _doSingleStep:(signed char)direction];
+                self->_trackingState.lastActionTimestamp = now;
+            }
+        }
+    } else {
+            NSEvent *up = [NSApp nextEventMatchingMask:(1ULL << NSEventTypeLeftMouseUp)
+            untilDate:[NSDate distantFuture] inMode:@"NSDefaultRunLoopMode" dequeue:YES];
+        (void)up;
+    }
+    [self setHighlighted:NO];
+}
+
 - (void)moveUp:(id)sender { (void)sender; [self _doSingleStep:1]; }
 - (void)moveDown:(id)sender { (void)sender; [self _doSingleStep:-1]; }
 - (long long)hitTestForPoint:(NSPoint)point inTrackingRect:(NSRect)rect
@@ -201,5 +330,5 @@ static NSRect PearsStepperUpperPartRect(NSRect rect)
     return 1;
 }
 
-// TODO: cell/model delegation, tracking, autorepeat timing and rendering remain incomplete.
+// TODO: Use event timestamps and the native periodic-event delay/interval contract for precise autorepeat.
 @end

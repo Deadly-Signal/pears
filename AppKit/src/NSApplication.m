@@ -582,7 +582,8 @@ static NSInteger PearsModalSessionResponse(NSApplication *application,
     (void)sender;
     id delegate;
     @synchronized (self) {
-        if (_appFlags._inTerminate || _appFlags._waitingForTerminationReply)
+        if (_appFlags._inTerminate || _appFlags._waitingForTerminationReply ||
+            _appFlags._inTerminatePastPointOfNoReturn)
             return;
         _appFlags._inTerminate = YES;
         objc_setAssociatedObject(self, &PearsApplicationTerminationPendingKey,
@@ -634,8 +635,12 @@ static NSInteger PearsModalSessionResponse(NSApplication *application,
         NSArray *windows = self.orderedWindows;
         for (NSWindow *window in [windows reverseObjectEnumerator])
             [window close];
-        // TODO: Confirm Tahoe's exact close-versus-delegate callback ordering;
-        // the indirect native termination path does not establish it yet.
+        // A window's close callback may replace the application delegate.
+        // Resolve it after closing so the termination callback goes to the
+        // delegate that owns the final application state.
+        @synchronized (self) {
+            delegate = _delegate;
+        }
         SEL callback = @selector(applicationWillTerminate:);
         if ([delegate respondsToSelector:callback])
             ((void (*)(id, SEL, id))objc_msgSend)(delegate, callback, self);

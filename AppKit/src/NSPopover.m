@@ -4,6 +4,15 @@
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSViewController.h>
 #include <math.h>
+#include <objc/message.h>
+
+@interface NSWindow (NSPopoverLifecycle)
+- (void)setFrame:(NSRect)frame display:(BOOL)display;
+- (void)setContentSize:(NSSize)size;
+- (void)makeKeyAndOrderFront:(id)sender;
+- (void)orderOut:(id)sender;
+- (void)close;
+@end
 
 @interface NSView (NSPopoverAppearanceForwarding)
 - (void)setAppearance:(NSAppearance *)appearance;
@@ -20,6 +29,74 @@ enum {
 };
 
 @implementation NSPopover
+
+- (NSWindow *)_popoverWindow
+{
+    return (NSWindow *)_visualRepresentation;
+}
+
+- (NSRect)_frameForPositioningRect:(NSRect)anchor
+{
+    NSSize size = _contentSize;
+    if (size.width <= 0.0 || size.height <= 0.0)
+        size = NSMakeSize(300.0, 200.0);
+
+    // Anchor edges follow the standard AppKit values: minY, minX, maxY, maxX.
+    switch (_preferredEdge) {
+        case 1: // left
+            return NSMakeRect(anchor.origin.x - size.width,
+                              anchor.origin.y + (anchor.size.height - size.height) / 2.0,
+                              size.width, size.height);
+        case 2: // bottom
+            return NSMakeRect(anchor.origin.x + (anchor.size.width - size.width) / 2.0,
+                              anchor.origin.y - size.height, size.width, size.height);
+        case 3: // right
+            return NSMakeRect(anchor.origin.x + anchor.size.width,
+                              anchor.origin.y + (anchor.size.height - size.height) / 2.0,
+                              size.width, size.height);
+        default: // top
+            return NSMakeRect(anchor.origin.x + (anchor.size.width - size.width) / 2.0,
+                              anchor.origin.y + anchor.size.height, size.width, size.height);
+    }
+}
+
+- (void)_presentOrRepositionWindow
+{
+    if (!self.isShown || self.isDetached || _positioningView == nil)
+        return;
+
+    NSWindow *parent = _positioningView.window;
+    if (parent == nil)
+        return;
+    _positioningWindow = parent;
+
+    NSWindow *popoverWindow = [self _popoverWindow];
+    if (popoverWindow == nil) {
+        popoverWindow = [[NSWindow alloc]
+            initWithContentRect:NSMakeRect(0.0, 0.0, _contentSize.width, _contentSize.height)
+                      styleMask:0
+                        backing:NSBackingStoreBuffered
+                          defer:NO];
+        if (popoverWindow == nil)
+            return;
+        _visualRepresentation = popoverWindow;
+    }
+
+    if ([popoverWindow respondsToSelector:@selector(setAnimates:)])
+        ((void (*)(id, SEL, BOOL))objc_msgSend)(popoverWindow,
+                                                @selector(setAnimates:),
+                                                self.animates);
+    NSView *contentView = _contentViewController.viewIfLoaded;
+    if (contentView != nil)
+        popoverWindow.contentView = contentView;
+    [popoverWindow setContentSize:_contentSize];
+
+    NSRect anchor = [_positioningView convertRect:[self positioningRect] toView:nil];
+    anchor = [parent convertRectToScreen:anchor];
+    NSRect frame = [self _frameForPositioningRect:anchor];
+    [popoverWindow setFrame:frame display:YES];
+    [popoverWindow makeKeyAndOrderFront:nil];
+}
 
 - (instancetype)init
 {
@@ -47,6 +124,8 @@ enum {
         _positioningRect = NSZeroRect;
         _flags &= ~NSPopoverPositioningRectIsBoundsFlag;
     }
+    if (self.isShown)
+        [self _presentOrRepositionWindow];
 }
 - (NSWindow *)positioningWindow { return _positioningWindow; }
 - (void)setPositioningWindow:(NSWindow *)window { _positioningWindow = window; }
@@ -127,6 +206,11 @@ enum {
         [contentView setAppearance:appearance];
         [contentView setNeedsDisplay:YES];
     }
+    NSWindow *window = [self _popoverWindow];
+    if (window != nil && [window.contentView respondsToSelector:@selector(setAppearance:)]) {
+        [window.contentView setAppearance:appearance];
+        [window.contentView setNeedsDisplay:YES];
+    }
 }
 - (BOOL)animates { return (_flags & NSPopoverAnimatesFlag) != 0; }
 - (void)setAnimates:(BOOL)value
@@ -148,6 +232,8 @@ enum {
     NSView *contentView = _contentViewController.viewIfLoaded;
     if (contentView != nil)
         [contentView setFrameSize:value];
+    if (self.isShown)
+        [self _presentOrRepositionWindow];
 }
 - (NSRect)positioningRect
 {
@@ -171,10 +257,18 @@ enum {
         _flags |= NSPopoverPositioningRectIsBoundsFlag;
     else
         _flags &= ~NSPopoverPositioningRectIsBoundsFlag;
-    // TODO: Reposition an already-visible popover after its anchor rectangle changes.
+    if (self.isShown)
+        [self _presentOrRepositionWindow];
 }
 - (NSPopoverAnchorEdge)anchorEdge { return _preferredEdge; }
-- (void)setAnchorEdge:(NSPopoverAnchorEdge)value { _preferredEdge = value; }
+- (void)setAnchorEdge:(NSPopoverAnchorEdge)value
+{
+    if (_preferredEdge == value)
+        return;
+    _preferredEdge = value;
+    if (self.isShown)
+        [self _presentOrRepositionWindow];
+}
 - (BOOL)isShown { return (_flags & NSPopoverShownFlag) != 0; }
 - (BOOL)isDetached { return (_flags & NSPopoverDetachedFlag) != 0; }
 
@@ -232,6 +326,7 @@ enum {
     if (wasShown && !self.isDetached) {
         // A second show request for a visible, attached popover updates only
         // its anchor and content configuration; it is not another lifecycle.
+        [self _presentOrRepositionWindow];
         return;
     }
     if (self.isDetached) {
@@ -256,6 +351,7 @@ enum {
     // completed presentation if that callback already ended this lifecycle.
     if (!self.isShown)
         return;
+    [self _presentOrRepositionWindow];
     _flags &= ~NSPopoverPositioningRectIsBoundsFlag;
     if ([delegate respondsToSelector:@selector(popoverDidShow:)])
         [delegate popoverDidShow:self];
@@ -273,6 +369,9 @@ enum {
         return;
 
     _flags |= NSPopoverClosingFlag;
+    NSWindow *popoverWindow = [self _popoverWindow];
+    if (popoverWindow != nil)
+        [popoverWindow orderOut:nil];
     if ([delegate respondsToSelector:@selector(popoverWillClose:)])
         [delegate popoverWillClose:self];
     _flags &= ~(NSPopoverShownFlag | NSPopoverDetachedFlag);
@@ -283,6 +382,5 @@ enum {
     if ([delegate respondsToSelector:@selector(popoverDidClose:)])
         [delegate popoverDidClose:self];
     _flags &= ~NSPopoverClosingFlag;
-    // TODO: Dismiss the transient popover window when presentation is implemented.
-}
+    }
 @end

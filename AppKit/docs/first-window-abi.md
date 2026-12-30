@@ -4,7 +4,7 @@
 
 Reference: local macOS 26.7 build 25G229, x86-64h dyld split cache,
 AppKit `Versions/C`. This is a **static metadata inventory**, not evidence
-that pearOS implements or can load this ABI. The expanded 28-class slice
+that pearOS implements or can load this ABI. The expanded 31-class slice
 covers the first-window responder, view, event, image, control, and menu
 surface plus alerts, boxes, path controls, status-bar items, toolbars, and
 window controllers. Keep generated reference artifacts in `temp/` rather than
@@ -2374,8 +2374,8 @@ selectFile:inFileViewerRootedAtPath: with Finder-replacement delegation.
 ### Current first-window ABI recheck (2026-12-31)
 
 The exact target is
-`AppKit/build/abi-pass-desktop-selectors/AppKit.framework/Versions/C/AppKit`,
-SHA-256 `fc9ff26276eb589a2eb5fc4b7124d19aa5b72e7f66dff13f37f10716d1a4a903`.
+`AppKit/build/responder/AppKit.framework/Versions/C/AppKit`, SHA-256
+`6b9d10c06e4adb95f92e52f496d9427feb0608a725dfb89d00c14cb0848f0a9f`.
 It was rebuilt from this checkout with the PureDarwin 26.5 SDK. Cached Tahoe
 26.7 UIFoundation was used only as the link-time reexport input.
 
@@ -2385,23 +2385,23 @@ memory layout for all 31 inventoried classes; 26 also match ivar type
 encodings. The five remaining opaque/reserved type surfaces are
 `NSBackgroundExtensionView`, `NSGlassEffectContainerView`, `NSGlassEffectView`,
 `NSScreen`, and `NSScrollView`. Reports are in
-`temp/abi-pass-desktop-selectors-final-raw/comparison.json`. This batch adds
-NSApplication action-target lookup and dispatch, NSWindowController
-document/window reassociation, NSViewController appearance transitions, NSView
-descendant checks, NSTableView selectAll:, NSOutlineView visible-row and
-geometry synchronization, transactional NSMenu itemArray replacement, and
-NSMenuItem subtitle storage.
+`temp/abi-pass-batch-1211f4e-raw/comparison.json`. This integrated batch adds
+the NSForm/NSMatrix entry layout and selection work, NSCell drawing hooks and
+NSView layout-direction state, NSColor/NSColorSpace/NSColorList/NSBezierPath
+conversion and geometry slices, control/panel/toolbar/table/browser/glass/view
+behavior, and wires NSComboBox and NSPrintInfo into the framework link. All 55
+newly added desktop/control fixtures cross-link against this exact binary.
 
 Against this same binary, the export-trie import audit reports Finder 72 direct
 exports and 7 through the inspected UIFoundation reexport, with zero absent;
 Dock has zero AppKit name overlaps. Exact artifact hashes are in
-`temp/abi-pass-desktop-selectors-imports.tsv.provenance.tsv`. Two additional
-static audits separate unverified candidate signals: the method-name audit
-finds 490 shared `__objc_methname` strings in Finder and 134 in Dock
-(`temp/abi-pass-desktop-selector-names.tsv`), while the dynamic-lookup inventory
-records Finder 3 lookup-API import candidates and 6 literal candidates, Dock 2
-and 4 (`temp/abi-pass-desktop-lookups.dRgn4GAL/evidence.tsv`). Shared names do
-not prove selector references or calls, and lookup imports/literals do not
-prove dynamic resolution. This is static ABI and name evidence only: fixtures
-cross-link but were not executed, and the framework has not been loaded in a
-guest. The first-window gate remains open.
+`temp/abi-pass-batch-1211f4e-imports.tsv.provenance.tsv`. Two additional static
+audits separate unverified candidate signals: the method-name audit finds 506
+shared `__objc_methname` strings in Finder and 136 in Dock
+(`temp/abi-pass-batch-1211f4e-selector-names.tsv`), while the dynamic-lookup
+inventory records Finder 3 lookup-API import candidates and 6 literal
+candidates, Dock 2 and 4 (`temp/abi-pass-batch-1211f4e-lookups/evidence.tsv`).
+Shared names do not prove selector references or calls, and lookup
+imports/literals do not prove dynamic resolution. This is static ABI and name
+evidence only: fixtures cross-link but were not executed, and the framework has
+not been loaded in a guest. The first-window gate remains open.

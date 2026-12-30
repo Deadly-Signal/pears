@@ -6,6 +6,7 @@
 #import <AppKit/NSTableHeaderCell.h>
 #import <AppKit/NSTextFieldCell.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 #include <float.h>
 #include <math.h>
 
@@ -52,13 +53,31 @@ static char PearsTableColumnTitleKey;
         value = _minWidth;
     if (value > _maxWidth)
         value = _maxWidth;
+    if (_width == value)
+        return;
+    double oldWidth = _width;
+    NSTableView *tableView = _tableView;
+    SEL willResize = sel_registerName("_column:willResizeToWidth:");
+    if (tableView != nil && [tableView respondsToSelector:willResize]) {
+        void (*sendWillResize)(id, SEL, id, double) =
+            (void (*)(id, SEL, id, double))(void *)objc_msgSend;
+        sendWillResize(tableView, willResize, self, value);
+    }
     _width = value;
     _cachedPosition.length = value;
+    SEL didResize = sel_registerName("_column:didResizeFromWidth:");
+    if (tableView != nil && [tableView respondsToSelector:didResize]) {
+        void (*sendDidResize)(id, SEL, id, double) =
+            (void (*)(id, SEL, id, double))(void *)objc_msgSend;
+        sendDidResize(tableView, didResize, self, oldWidth);
+    } else if (tableView != nil) {
+        [tableView setNeedsDisplay:YES];
+    }
 }
 - (double)minWidth { return _minWidth; }
 - (void)setMinWidth:(double)value
 {
-    if (!isfinite(value) || value < 0.0)
+    if (!isfinite(value) || value < 0.0 || _minWidth == value)
         return;
     _minWidth = value;
     if (_maxWidth < value)
@@ -71,7 +90,10 @@ static char PearsTableColumnTitleKey;
 {
     if (!isfinite(value) || value < 0.0)
         return;
-    _maxWidth = fmax(value, _minWidth);
+    value = fmax(value, _minWidth);
+    if (_maxWidth == value)
+        return;
+    _maxWidth = value;
     if (_width > _maxWidth)
         [self setWidth:_maxWidth];
 }
@@ -86,6 +108,7 @@ static char PearsTableColumnTitleKey;
                              OBJC_ASSOCIATION_COPY_NONATOMIC);
     // Tahoe forwards the title to the current header cell after storing it.
     [_headerCell setStringValue:copiedTitle];
+    [_tableView setNeedsDisplay:YES];
 }
 - (NSTableHeaderCell *)headerCell { return _headerCell; }
 - (void)setHeaderCell:(NSTableHeaderCell *)value
@@ -93,7 +116,9 @@ static char PearsTableColumnTitleKey;
     if (_headerCell == value)
         return;
     _headerCell = value;
-    [value setStringValue:self.title];
+    if (value != nil) {
+        [value setStringValue:self.title];
+    }
     NSTableView *tableView = _tableView;
     if (tableView != nil)
         [tableView reloadData];
@@ -122,18 +147,35 @@ static char PearsTableColumnTitleKey;
 }
 - (void)setResizingMask:(unsigned long long)value
 {
-    _cFlags.userResizingAllowed = (value & 1U) != 0;
-    _cFlags.autoResizingAllowed = (value & 2U) != 0;
+    unsigned int userResize = (value & 1U) != 0;
+    unsigned int autoResize = (value & 2U) != 0;
+    if (_cFlags.userResizingAllowed == userResize &&
+        _cFlags.autoResizingAllowed == autoResize)
+        return;
+    _cFlags.userResizingAllowed = userResize;
+    _cFlags.autoResizingAllowed = autoResize;
+    [_tableView setNeedsDisplay:YES];
 }
 - (signed char)isResizable { return _cFlags.userResizingAllowed; }
 - (void)setResizable:(signed char)value
 {
-    _cFlags.userResizingAllowed = value != 0;
+    unsigned int allowed = value != 0;
+    if (_cFlags.userResizingAllowed == allowed)
+        return;
+    _cFlags.userResizingAllowed = allowed;
+    [_tableView setNeedsDisplay:YES];
 }
 - (NSString *)headerToolTip { return _headerToolTip; }
 - (void)setHeaderToolTip:(NSString *)value { _headerToolTip = [value copy]; }
 - (signed char)isHidden { return _cFlags.hidden; }
-- (void)setHidden:(signed char)value { _cFlags.hidden = value != 0; }
+- (void)setHidden:(signed char)value
+{
+    unsigned int hidden = value != 0;
+    if (_cFlags.hidden == hidden)
+        return;
+    _cFlags.hidden = hidden;
+    [_tableView reloadData];
+}
 - (NSCell *)dataCellForRow:(long long)row
 {
     (void)row;

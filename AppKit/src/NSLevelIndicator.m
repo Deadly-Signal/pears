@@ -2,6 +2,8 @@
 #import <AppKit/NSLevelIndicator.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
+#import <AppKit/NSColor.h>
+#import <AppKit/NSGraphicsContext.h>
 
 #import <math.h>
 
@@ -20,6 +22,9 @@
     NSLevelIndicatorPlaceholderVisibility placeholderVisibility;
     NSImage *ratingImage;
     NSImage *ratingPlaceholderImage;
+    NSColor *fillColor;
+    NSColor *warningFillColor;
+    NSColor *criticalFillColor;
 }
 @end
 
@@ -40,6 +45,22 @@ static NSLevelIndicatorState *PearsLevelState(NSLevelIndicator *indicator)
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     return state;
+}
+
+static double PearsLevelFraction(NSLevelIndicatorState *state)
+{
+    if (!isfinite(state->minimum) || !isfinite(state->maximum) ||
+        !isfinite(state->current) || state->maximum <= state->minimum)
+        return 0.0;
+    double fraction = (state->current - state->minimum) /
+                      (state->maximum - state->minimum);
+    if (!isfinite(fraction)) fraction = state->current >= state->maximum ? 1.0 : 0.0;
+    return fmax(0.0, fmin(1.0, fraction));
+}
+
+static void PearsInvalidate(NSLevelIndicator *indicator)
+{
+    [indicator setNeedsDisplay:YES];
 }
 
 static void PearsSetCellValue(id cell, SEL selector, double value)
@@ -312,6 +333,88 @@ static void PearsSyncLevelIndicatorCell(NSLevelIndicator *indicator, id cell)
     }
 }
 
+- (NSColor *)fillColor { return PearsLevelState(self)->fillColor; }
+- (NSColor *)warningFillColor { return PearsLevelState(self)->warningFillColor; }
+- (NSColor *)criticalFillColor { return PearsLevelState(self)->criticalFillColor; }
+
+- (void)setFillColor:(NSColor *)color
+{
+    NSLevelIndicatorState *state = PearsLevelState(self);
+    if (state->fillColor == color) return;
+    state->fillColor = color;
+    [self updateCell:((id (*)(id, SEL))objc_msgSend)(self, sel_registerName("cell"))];
+    PearsInvalidate(self);
+}
+
+- (void)setWarningFillColor:(NSColor *)color
+{
+    NSLevelIndicatorState *state = PearsLevelState(self);
+    if (state->warningFillColor == color) return;
+    state->warningFillColor = color;
+    [self updateCell:((id (*)(id, SEL))objc_msgSend)(self, sel_registerName("cell"))];
+    PearsInvalidate(self);
+}
+
+- (void)setCriticalFillColor:(NSColor *)color
+{
+    NSLevelIndicatorState *state = PearsLevelState(self);
+    if (state->criticalFillColor == color) return;
+    state->criticalFillColor = color;
+    [self updateCell:((id (*)(id, SEL))objc_msgSend)(self, sel_registerName("cell"))];
+    PearsInvalidate(self);
+}
+
+- (void)drawRect:(NSRect)dirtyRect
+{
+    (void)dirtyRect;
+    NSLevelIndicatorState *state = PearsLevelState(self);
+    id cell = ((id (*)(id, SEL))objc_msgSend)(self, sel_registerName("cell"));
+    SEL drawSelector = sel_registerName("drawWithFrame:inView:");
+    if (cell != nil && [cell respondsToSelector:drawSelector]) {
+        void (*draw)(id, SEL, NSRect, id) = (void (*)(id, SEL, NSRect, id))objc_msgSend;
+        draw(cell, drawSelector, self.bounds, self);
+        return;
+    }
+    if ([NSGraphicsContext currentContext].CGContext == NULL) return;
+    NSRect bounds = self.bounds;
+    [[NSColor controlBackgroundColor] setFill];
+    NSRectFill(bounds);
+    NSRect fill = bounds;
+    if (state->tickMarkPosition == NSTickMarkPositionAbove)
+        fill.origin.y += bounds.size.height * 0.2;
+    fill.size.height *= 0.6;
+    double fraction = PearsLevelFraction(state);
+    if (state->style == NSDiscreteCapacityLevelIndicatorStyle && state->numberOfTickMarks > 1) {
+        double steps = (double)(state->numberOfTickMarks - 1);
+        fraction = floor(fraction * steps + 0.5) / steps;
+    }
+    fill.size.width *= fraction;
+    NSColor *color = state->current >= state->critical ? state->criticalFillColor :
+                     state->current >= state->warning ? state->warningFillColor : state->fillColor;
+    if (color == nil) color = [NSColor selectedControlColor];
+    [color setFill];
+    NSRectFill(fill);
+}
+
+- (void)mouseDown:(id)event
+{
+    (void)event;
+    NSLevelIndicatorState *state = PearsLevelState(self);
+    if (!state->editable || !self.isEnabled) return;
+    NSPoint (*locationInWindow)(id, SEL) =
+        (NSPoint (*)(id, SEL))objc_msgSend;
+    NSPoint point = [self convertPoint:locationInWindow(
+        event, sel_registerName("locationInWindow")) fromView:nil];
+    NSRect bounds = self.bounds;
+    double fraction = bounds.size.width > 0.0 ? (point.x - bounds.origin.x) / bounds.size.width : 0.0;
+    fraction = fmax(0.0, fmin(1.0, fraction));
+    if (state->numberOfTickMarks > 1)
+        fraction = floor(fraction * (double)(state->numberOfTickMarks - 1) + 0.5) /
+                   (double)(state->numberOfTickMarks - 1);
+    [self setDoubleValue:state->minimum + (state->maximum - state->minimum) * fraction];
+    (void)[self sendAction:self.action to:self.target];
+}
+
 - (void)setLevelIndicatorStyle:(NSLevelIndicatorStyle)style
 {
     if (style > NSRatingLevelIndicatorStyleVibrant) return;
@@ -337,5 +440,5 @@ static void PearsSyncLevelIndicatorCell(NSLevelIndicator *indicator, id cell)
     PearsSyncLevelIndicatorCell(self, cell);
 }
 
-// TODO: Add Tahoe visual-provider drawing, tick hit-testing, and tracking.
+// TODO: Add continuous drag tracking when NSView exposes mouse-drag event polling.
 @end

@@ -43,6 +43,9 @@
 - (void)windowWillLoad;
 - (void)windowDidLoad;
 - (void)showWindow:(id)sender;
+- (void)prepareForSegue:(id)segue sender:(id)sender;
+- (BOOL)shouldPerformSegueWithIdentifier:(NSString *)identifier sender:(id)sender;
+- (void)performSegueWithIdentifier:(NSString *)identifier sender:(id)sender;
 - (void)close;
 - (void)setDocumentEdited:(BOOL)edited;
 - (void)synchronizeWindowTitleWithDocumentName;

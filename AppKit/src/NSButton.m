@@ -42,6 +42,7 @@ static char PearsButtonKeyEquivalentModifierMaskKey;
 static char PearsButtonShowsBorderOnlyWhileInsideKey;
 static char PearsButtonHighlightedKey;
 static char PearsButtonAlwaysEnablesRadioExclusivityKey;
+static char PearsButtonControlSizeKey;
 
 static BOOL PearsButtonPointerIsInside(NSButton *button, NSEvent *event)
 {
@@ -251,6 +252,7 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
     objc_setAssociatedObject(self, &PearsButtonAttributedTitleKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];
+    [self invalidateIntrinsicContentSize];
 }
 
 - (NSString *)alternateTitle
@@ -265,6 +267,7 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
     objc_setAssociatedObject(self, &PearsButtonAttributedAlternateTitleKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];
+    [self invalidateIntrinsicContentSize];
 }
 
 - (NSAttributedString *)attributedTitle
@@ -282,6 +285,7 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
     objc_setAssociatedObject(self, &PearsButtonTitleKey, copy.string,
                              OBJC_ASSOCIATION_COPY_NONATOMIC);
     [self setNeedsDisplay:YES];
+    [self invalidateIntrinsicContentSize];
 }
 
 - (NSAttributedString *)attributedAlternateTitle
@@ -299,6 +303,7 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
     objc_setAssociatedObject(self, &PearsButtonAlternateTitleKey, copy.string,
                              OBJC_ASSOCIATION_COPY_NONATOMIC);
     [self setNeedsDisplay:YES];
+    [self invalidateIntrinsicContentSize];
 }
 
 - (NSInteger)state
@@ -315,6 +320,8 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
     if (state == -1 &&
         ![objc_getAssociatedObject(self, &PearsButtonAllowsMixedStateKey) boolValue])
         state = 0;
+    if (self.state == state)
+        return;
     objc_setAssociatedObject(self, &PearsButtonStateKey, @(state),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];
@@ -323,6 +330,9 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
 - (void)setEnabled:(BOOL)enabled
 {
     [super setEnabled:enabled];
+    id cell = self.cell;
+    if ([cell respondsToSelector:@selector(setEnabled:)])
+        [cell setEnabled:enabled];
     if (!enabled) {
         objc_setAssociatedObject(self, &PearsButtonKeyboardTrackingKey, nil,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -347,7 +357,12 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (type == NSButtonTypeSwitch || type == NSButtonTypeRadio)
         self.allowsMixedState = NO;
+    if (type == NSButtonTypeSwitch && self.bezelStyle == NSBezelStyleAutomatic)
+        self.bordered = NO;
+    if (type == NSButtonTypeRadio || type == NSButtonTypeSwitch)
+        self.imagePosition = NSNoImage;
     [self setNeedsDisplay:YES];
+    [self invalidateIntrinsicContentSize];
 }
 
 - (void)performClick:(id)sender
@@ -469,6 +484,7 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
     objc_setAssociatedObject(self, &PearsButtonBorderedKey, @(bordered),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];
+    [self invalidateIntrinsicContentSize];
 }
 
 - (BOOL)isTransparent
@@ -516,9 +532,12 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
 
 - (void)setImage:(NSImage *)image
 {
+    if (self.image == image)
+        return;
     objc_setAssociatedObject(self, &PearsButtonImageKey, image,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];
+    [self invalidateIntrinsicContentSize];
 }
 
 - (NSImage *)alternateImage
@@ -531,6 +550,7 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
     objc_setAssociatedObject(self, &PearsButtonAlternateImageKey, image,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];
+    [self invalidateIntrinsicContentSize];
 }
 
 - (NSSound *)sound
@@ -581,15 +601,74 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
     objc_setAssociatedObject(self, &PearsButtonBezelStyleKey, @(style),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];
+    [self invalidateIntrinsicContentSize];
+}
+
+- (NSSize)intrinsicContentSize
+{
+    NSSize size = [super intrinsicContentSize];
+    NSUInteger controlSize = self.controlSize;
+    double standardHeight = controlSize == 2 ? 16.0 : controlSize == 1 ? 19.0 : 22.0;
+    double titleWidth = self.title.length *
+        (controlSize == 2 ? 5.5 : controlSize == 1 ? 6.5 : 7.0);
+    NSImage *image = self.image;
+    double imageWidth = image.isValid ? image.size.width : 0.0;
+    double imageHeight = image.isValid ? image.size.height : 0.0;
+    switch (self.imagePosition) {
+        case NSImageOnly:
+            size.width = imageWidth;
+            size.height = imageHeight;
+            break;
+        case NSImageLeft:
+        case NSImageRight:
+        case NSImageLeading:
+        case NSImageTrailing:
+            size.width = titleWidth + (imageWidth > 0.0 ? imageWidth + 5.0 : 0.0);
+            size.height = fmax(standardHeight, imageHeight);
+            break;
+        case NSImageAbove:
+        case NSImageBelow:
+            size.width = fmax(titleWidth, imageWidth);
+            size.height = standardHeight + (imageHeight > 0.0 ? imageHeight + 4.0 : 0.0);
+            break;
+        default:
+            size.width = fmax(titleWidth, imageWidth);
+            size.height = fmax(standardHeight, imageHeight);
+            break;
+    }
+    size.width += self.isBordered ? 14.0 : 4.0;
+    size.height += self.isBordered ? 8.0 : 4.0;
+    return size;
+}
+
+- (NSUInteger)controlSize
+{
+    NSNumber *size = objc_getAssociatedObject(self, &PearsButtonControlSizeKey);
+    return size == nil ? 0 : size.unsignedIntegerValue;
+}
+
+- (void)setControlSize:(NSUInteger)size
+{
+    if (size > 2)
+        size = 0;
+    if (self.controlSize == size)
+        return;
+    objc_setAssociatedObject(self, &PearsButtonControlSizeKey, @(size),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self invalidateIntrinsicContentSize];
+    [self setNeedsDisplay:YES];
 }
 
 - (void)setImagePosition:(NSCellImagePosition)position
 {
     if (position > NSImageTrailing)
         return;
+    if (self.imagePosition == position)
+        return;
     objc_setAssociatedObject(self, &PearsButtonImagePositionKey, @(position),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];
+    [self invalidateIntrinsicContentSize];
 }
 
 - (NSString *)keyEquivalent
@@ -600,8 +679,11 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
 - (void)setKeyEquivalent:(NSString *)equivalent
 {
     NSString *normalized = equivalent ?: @"";
+    if ([self.keyEquivalent isEqualToString:normalized])
+        return;
     objc_setAssociatedObject(self, &PearsButtonKeyEquivalentKey, normalized,
                              OBJC_ASSOCIATION_COPY_NONATOMIC);
+    [self setNeedsDisplay:YES];
 }
 
 - (NSUInteger)keyEquivalentModifierMask
@@ -612,6 +694,8 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
 
 - (void)setKeyEquivalentModifierMask:(NSUInteger)mask
 {
+    if (self.keyEquivalentModifierMask == mask)
+        return;
     objc_setAssociatedObject(self, &PearsButtonKeyEquivalentModifierMaskKey, @(mask),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
@@ -847,6 +931,12 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
     PearsButtonUpdateTracking(self, NO, NO);
     if (shouldActivate)
         [self performClick:event];
+}
+
+- (void)viewDidMoveToWindow
+{
+    [super viewDidMoveToWindow];
+    [self invalidateIntrinsicContentSize];
 }
 
 @end

@@ -83,4 +83,21 @@ typedef NS_ENUM(NSUInteger, NSMatrixMode) {
 @property Class cellClass;
 @property (copy) NSCell *prototype;
 - (void)renewRows:(NSInteger)rows columns:(NSInteger)columns;
+@property NSSize cellSize;
+@property NSSize intercellSpacing;
+- (NSRect)cellFrameAtRow:(NSInteger)row column:(NSInteger)column;
+- (BOOL)getRow:(NSInteger *)row column:(NSInteger *)column forPoint:(NSPoint)point;
+- (void)addRow;
+- (void)addColumn;
+- (void)insertRow:(NSInteger)row;
+- (void)insertColumn:(NSInteger)column;
+- (void)removeRow:(NSInteger)row;
+- (void)removeColumn:(NSInteger)column;
+- (void)putCell:(NSCell *)cell atRow:(NSInteger)row column:(NSInteger)column;
+- (void)moveUp:(id)sender;
+- (void)moveDown:(id)sender;
+- (void)moveLeft:(id)sender;
+- (void)moveRight:(id)sender;
+- (void)keyDown:(id)event;
+- (void)mouseDown:(id)event;
 @end

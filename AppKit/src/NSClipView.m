@@ -3,8 +3,13 @@
 #import <AppKit/NSScrollView.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSGraphics.h>
+#import <AppKit/NSWindow.h>
+#import <AppKit/NSScreen.h>
 #import <Foundation/NSNotification.h>
 #import <Foundation/NSValue.h>
+#import <Foundation/NSMutableArray.h>
+#import <dispatch/dispatch.h>
+#import <objc/runtime.h>
 #import <math.h>
 
 @interface NSView (NSClipViewBoundsHandling)
@@ -15,6 +20,20 @@ static NSString * const NSClipViewFrameChangeNotification =
     @"NSViewFrameDidChangeNotification";
 static NSString * const NSClipViewBoundsChangeNotification =
     @"NSViewBoundsDidChangeNotification";
+static char NSClipViewAnimationGenerationKey;
+static char NSClipViewAnimationTargetKey;
+static char NSClipViewOverhangViewsKey;
+static const int64_t NSClipViewAnimationStepNanoseconds = 16 * NSEC_PER_MSEC;
+static const NSUInteger NSClipViewAnimationSteps = 12;
+
+static NSPoint NSClipViewPointFromValue(NSValue *value, NSPoint fallback)
+{
+    if (value == nil)
+        return fallback;
+    NSPoint point = fallback;
+    [value getValue:&point];
+    return point;
+}
 
 static double NSClipViewFiniteNonnegative(double value)
 {
@@ -32,6 +51,41 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
 }
 
 @implementation NSClipView
+
+- (void)_finishAnimationGeneration:(unsigned long long)generation step:(NSUInteger)step
+{
+    NSNumber *storedGeneration = objc_getAssociatedObject(
+        self, &NSClipViewAnimationGenerationKey);
+    if (storedGeneration.unsignedLongLongValue != generation)
+        return;
+    NSPoint target = NSClipViewPointFromValue(
+        objc_getAssociatedObject(self, &NSClipViewAnimationTargetKey),
+        self.bounds.origin);
+    if (step >= NSClipViewAnimationSteps) {
+        [self setBoundsOrigin:target];
+        _cvFlags.scrollInProgress = 0;
+        void (^completion)(void) = __scrollCompletionHandler;
+        __scrollCompletionHandler = nil;
+        objc_setAssociatedObject(self, &NSClipViewAnimationTargetKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if (completion != nil)
+            completion();
+        return;
+    }
+    double fraction = (double)(step + 1) / (double)NSClipViewAnimationSteps;
+    NSPoint current = self.bounds.origin;
+    current.x += (target.x - current.x) * fraction;
+    current.y += (target.y - current.y) * fraction;
+    [self setBoundsOrigin:current];
+    __weak NSClipView *weakClipView = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+                                 NSClipViewAnimationStepNanoseconds),
+                   dispatch_get_main_queue(), ^{
+        NSClipView *clipView = weakClipView;
+        if (clipView != nil)
+            [clipView _finishAnimationGeneration:generation step:step + 1];
+    });
+}
 
 - (instancetype)initWithFrame:(NSRect)frame
 {
@@ -279,8 +333,133 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
     // The superclass performs bounds constraints, notifications, and display
     // invalidation. Route the proposed point through this class's public
     // constraint policy first so direct bounds changes match scroll requests.
-    [super setBoundsOrigin:[self constrainScrollPoint:origin]];
+    if (!_cvFlags.dontConstrainScroll)
+        origin = [self constrainScrollPoint:origin];
+    origin = [self _pixelAlignProposedScrollPosition:origin];
+    [super setBoundsOrigin:origin];
     [self _selfBoundsChanged];
+}
+
+- (NSPoint)_pixelAlignProposedScrollPosition:(NSPoint)position
+{
+    if (!isfinite(position.x) || !isfinite(position.y))
+        return self.bounds.origin;
+
+    NSWindow *window = self.window;
+    if (window == nil)
+        return position;
+    double scale = 1.0;
+    NSScreen *screen = window.screen;
+    if ([screen respondsToSelector:@selector(backingScaleFactor)]) {
+        double candidate = screen.backingScaleFactor;
+        if (isfinite(candidate) && candidate > 0.0)
+            scale = candidate;
+    }
+    return NSMakePoint(round(position.x * scale) / scale,
+                       round(position.y * scale) / scale);
+}
+
+- (void)_alignCoords
+{
+    NSPoint aligned = [self _pixelAlignProposedScrollPosition:self.bounds.origin];
+    if (aligned.x != self.bounds.origin.x || aligned.y != self.bounds.origin.y)
+        [self setBoundsOrigin:aligned];
+}
+
+- (signed char)_canAnimateScrolls
+{
+    return _cvFlags.canAnimateScrolls != 0;
+}
+
+- (void)_setCanAnimateScrolls:(signed char)flag
+{
+    _cvFlags.canAnimateScrolls = flag != 0;
+}
+
+- (signed char)_isAnimatingScroll
+{
+    return _cvFlags.scrollInProgress != 0;
+}
+
+- (NSPoint)_animatingScrollTargetOrigin
+{
+    return NSClipViewPointFromValue(
+        objc_getAssociatedObject(self, &NSClipViewAnimationTargetKey),
+        self.bounds.origin);
+}
+
+- (void)_setAnimationCompletionHandler:(void (^)(void))handler
+{
+    __scrollCompletionHandler = [handler copy];
+}
+
+- (void)_animatedScrollToPoint:(NSPoint)point
+{
+    point = [self constrainScrollPoint:point];
+    point = [self _pixelAlignProposedScrollPosition:point];
+    if (!_cvFlags.canAnimateScrolls ||
+        (point.x == self.bounds.origin.x && point.y == self.bounds.origin.y)) {
+        [self setBoundsOrigin:point];
+        void (^completion)(void) = __scrollCompletionHandler;
+        __scrollCompletionHandler = nil;
+        if (completion != nil)
+            completion();
+        return;
+    }
+
+    NSNumber *previous = objc_getAssociatedObject(
+        self, &NSClipViewAnimationGenerationKey);
+    unsigned long long generation = previous.unsignedLongLongValue + 1;
+    if (generation == 0)
+        generation = 1;
+    objc_setAssociatedObject(self, &NSClipViewAnimationGenerationKey,
+                             @(generation), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &NSClipViewAnimationTargetKey,
+                             [NSValue valueWithBytes:&point objCType:@encode(NSPoint)],
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    _cvFlags.scrollInProgress = 1;
+    __weak NSClipView *weakClipView = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+                                 NSClipViewAnimationStepNanoseconds),
+                   dispatch_get_main_queue(), ^{
+        NSClipView *clipView = weakClipView;
+        if (clipView != nil)
+            [clipView _finishAnimationGeneration:generation step:0];
+    });
+}
+
+- (void)_updateOverhangSubviewsIfNeeded
+{
+    NSRect visible = NSClipViewRectFromEdges(self.bounds, _contentInsets);
+    NSRect document = [self documentRect];
+    NSMutableArray<NSValue *> *overhangs = [NSMutableArray array];
+    double left = fmax(0.0, NSMinX(document) - NSMinX(visible));
+    double right = fmax(0.0, NSMaxX(visible) - NSMaxX(document));
+    double bottom = fmax(0.0, NSMinY(document) - NSMinY(visible));
+    double top = fmax(0.0, NSMaxY(visible) - NSMaxY(document));
+    NSRect candidates[4] = {
+        NSMakeRect(NSMinX(visible), NSMinY(visible), left, NSHeight(visible)),
+        NSMakeRect(NSMaxX(document), NSMinY(visible), right, NSHeight(visible)),
+        NSMakeRect(NSMinX(visible), NSMinY(visible), NSWidth(visible), bottom),
+        NSMakeRect(NSMinX(visible), NSMaxY(document), NSWidth(visible), top)
+    };
+    for (NSUInteger index = 0; index < 4; index++) {
+        NSRect rect = candidates[index];
+        if (isfinite(rect.origin.x) && isfinite(rect.origin.y) &&
+            isfinite(rect.size.width) && isfinite(rect.size.height) &&
+            rect.size.width > 0.0 && rect.size.height > 0.0)
+            [overhangs addObject:[NSValue valueWithBytes:&rect objCType:@encode(NSRect)]];
+    }
+    objc_setAssociatedObject(self, &NSClipViewOverhangViewsKey, overhangs,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
+}
+
+- (void)_removeOverhangSubviewsIfNeeded
+{
+    objc_setAssociatedObject(self, &NSClipViewOverhangViewsKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
 }
 
 - (void)_selfBoundsChanged
@@ -288,6 +467,7 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
     if (_docView && _cvFlags.automaticallyCalculateContentSize)
         _contentSize = _docView.bounds.size;
     [self _pinDocRect];
+    [self _updateOverhangSubviewsIfNeeded];
     NSView *ancestor = self.superview;
     if ([ancestor respondsToSelector:@selector(_handleBoundsChangeForSubview:)])
         [ancestor _handleBoundsChangeForSubview:self];
@@ -530,6 +710,16 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
     _cvFlags.documentViewAlignment = (unsigned int)(alignment & 0x0f);
 }
 
+- (void)_setDontConstrainScroll:(signed char)flag
+{
+    _cvFlags.dontConstrainScroll = flag != 0;
+}
+
+- (signed char)_shouldDontConstrainScroll
+{
+    return _cvFlags.dontConstrainScroll != 0;
+}
+
 - (void)scrollWheel:(NSEvent *)event
 {
     if (event == nil || event.type != NSEventTypeScrollWheel) {
@@ -550,6 +740,8 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
     [super scrollWheel:event];
 }
 
-// TODO: implement Tahoe's animation, overhang, backing-pixel alignment,
-// scroll completion callbacks, and inset propagation.
+// TODO: Replace associated overhang rectangles with Tahoe's dedicated
+// _NSClipViewOverhangView children and reproduce their shadow drawing.
+// TODO: Match Tahoe's elasticity-specific rubber-band curve and spring-back
+// animation; scroll-view elasticity flag encodings are not public here.
 @end

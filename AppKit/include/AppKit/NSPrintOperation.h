@@ -33,4 +33,6 @@
 @property (nonatomic, readonly, getter=isCopyingOperation) BOOL copyingOperation;
 - (void)cancelOperation;
 - (BOOL)runOperation;
+- (void)runOperationModalForWindow:(id)window delegate:(id)delegate
+                   didRunSelector:(SEL)selector contextInfo:(void *)contextInfo;
 @end

@@ -20,6 +20,8 @@ static char PearsStatusItemDoubleActionKey;
 static char PearsStatusItemImageKey;
 static char PearsStatusItemAlternateImageKey;
 static char PearsStatusItemToolTipKey;
+static char PearsStatusItemAutosaveNameKey;
+static char PearsStatusItemDefaultAutosaveNameKey;
 static NSMapTable *PearsStatusItemTargets;
 
 @interface NSStatusBar (PearsStatusItemChange)
@@ -48,7 +50,7 @@ static NSMapTable *PearsStatusItemTargetMap(void)
 {
     // Tahoe accepts any finite requested length. Negative lengths select a
     // content-sized mode; the status bar/button decide its rendered width.
-    if (!isfinite(value))
+    if (!isfinite(value) || value > 2048.0)
         return;
     if (_fLength == value)
         return;
@@ -93,9 +95,14 @@ static NSMapTable *PearsStatusItemTargetMap(void)
     if (_fView == view && _flags.customView == (view != nil))
         return;
 
+    NSView *oldView = _fView;
+    if (oldView != nil && oldView != view && oldView.superview != nil)
+        [oldView removeFromSuperview];
     _fView = view;
     _flags.customView = view != nil;
     [_fStatusBar pearsStatusItemDidChange:self];
+    if (view != nil)
+        view.hidden = !_flags.visible;
 }
 - (NSString *)title
 {
@@ -159,7 +166,11 @@ static NSMapTable *PearsStatusItemTargetMap(void)
 - (signed char)highlightMode { return _flags.highlightMode; }
 - (void)setHighlightMode:(signed char)value
 {
-    _flags.highlightMode = value != 0;
+    BOOL enabled = value != 0;
+    if (_flags.highlightMode == enabled)
+        return;
+    _flags.highlightMode = enabled;
+    [self.button setState:(enabled && self.isEnabled && self.isVisible) ? 1 : 0];
     [_fStatusBar pearsStatusItemDidChange:self];
 }
 - (signed char)isEnabled
@@ -169,10 +180,27 @@ static NSMapTable *PearsStatusItemTargetMap(void)
 }
 - (void)setEnabled:(signed char)value
 {
+    if (self.isEnabled == (value != 0))
+        return;
     objc_setAssociatedObject(self, &PearsStatusItemEnabledKey, @(value != 0),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if ([_fView isKindOfClass:[NSStatusBarButton class]])
         ((NSStatusBarButton *)_fView).appearsDisabled = value == 0;
+    [_fStatusBar pearsStatusItemDidChange:self];
+}
+- (NSString *)autosaveName
+{
+    return objc_getAssociatedObject(self, &PearsStatusItemAutosaveNameKey);
+}
+- (void)setAutosaveName:(NSString *)name
+{
+    NSString *copy = [name copy];
+    objc_setAssociatedObject(self, &PearsStatusItemAutosaveNameKey, copy,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+- (NSString *)defaultAutosaveName
+{
+    return objc_getAssociatedObject(self, &PearsStatusItemDefaultAutosaveNameKey);
 }
 - (id)target
 {
@@ -262,9 +290,12 @@ static NSMapTable *PearsStatusItemTargetMap(void)
 
     id target = self.target;
     SEL action = self.action;
-    if (target != nil && action != NULL && [target respondsToSelector:action])
+    if (target != nil && action != NULL && [target respondsToSelector:action]) {
         ((void (*)(id, SEL, id))objc_msgSend)(target, action,
                                                sender ?: (id)self);
+        return;
+    }
+    // TODO: Resolve nil targets through NSApplication's responder chain.
 }
 
 - (void)pearsBindStatusBar:(NSStatusBar *)statusBar window:(NSWindow *)window
@@ -285,6 +316,8 @@ static NSMapTable *PearsStatusItemTargetMap(void)
         button.alternateImage = self.alternateImage;
         button.appearsDisabled = !self.isEnabled;
         button.hidden = !_flags.visible;
+        [button setState:(_flags.highlightMode && self.isEnabled &&
+                          self.isVisible) ? 1 : 0];
     }
 }
 

@@ -611,6 +611,19 @@ static unsigned long long NSScrollViewAdvanceLiveScrollGeneration(NSScrollView *
     [NSScrollViewIndicator(self, NO, NO) setNeedsDisplay:YES];
 }
 
+- (void)_handleBoundsChangeForSubview:(NSView *)subview
+{
+    if (subview != _contentView)
+        return;
+    [self reflectScrolledClipView:_contentView];
+    PearsScrollIndicatorView *vertical = NSScrollViewIndicator(self, YES, NO);
+    PearsScrollIndicatorView *horizontal = NSScrollViewIndicator(self, NO, NO);
+    [vertical setNeedsDisplay:YES];
+    [horizontal setNeedsDisplay:YES];
+    if (self.scrollerStyle == NSScrollerStyleOverlay)
+        [self flashScrollers];
+}
+
 - (void)flashScrollers
 {
     BOOL overlays = self.scrollerStyle == NSScrollerStyleOverlay;
@@ -698,6 +711,7 @@ static unsigned long long NSScrollViewAdvanceLiveScrollGeneration(NSScrollView *
     _sFlags.needsTile = 0;
     [_contentView setFrame:NSMakeRect(contentOriginX, contentOriginY,
                                       contentWidth, contentHeight)];
+    [_contentView setContentInsets:_contentInsets];
 
     if (_vScroller != nil && showVertical) {
         [_vScroller setFrame:NSMakeRect(contentOriginX + availableWidth - NSScrollViewIndicatorThickness,

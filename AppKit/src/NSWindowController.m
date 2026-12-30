@@ -127,8 +127,6 @@ static char PearsWindowControllerContentViewControllerKey;
 
 - (void)loadWindow
 {
-    // TODO: Instantiate and connect nib/storyboard windows; this fallback
-    // supplies only an empty in-memory window.
     if (_window != nil || _wcFlags.isLoadingNib)
         return;
     _wcFlags.isLoadingNib = 1;
@@ -137,6 +135,48 @@ static char PearsWindowControllerContentViewControllerKey;
         [self windowWillLoad];
     }
     NSWindow *loadedWindow = _window;
+    NSArray *loadedObjects = nil;
+    if (loadedWindow == nil && _windowNibName != nil) {
+        // NSNib is intentionally resolved dynamically: Foundation/AppKit
+        // builds may provide either the modern NSNib or legacy NSBundle API.
+        Class nibClass = NSClassFromString(@"NSNib");
+        id nib = nil;
+        if (nibClass != Nil) {
+            SEL initSelector = sel_registerName("initWithNibNamed:bundle:");
+            id allocatedNib = ((id (*)(id, SEL))objc_msgSend)(
+                nibClass, sel_registerName("alloc"));
+            if ([allocatedNib respondsToSelector:initSelector])
+                nib = ((id (*)(id, SEL, id, id))objc_msgSend)(
+                    allocatedNib, initSelector, _windowNibName, nil);
+        }
+        if (nib != nil) {
+            SEL instantiateSelector =
+                sel_registerName("instantiateWithOwner:topLevelObjects:");
+            if ([nib respondsToSelector:instantiateSelector]) {
+                NSArray *objects = nil;
+                BOOL success = ((BOOL (*)(id, SEL, id, id *))objc_msgSend)(
+                    nib, instantiateSelector, _owner ?: self, &objects);
+                if (success)
+                    loadedObjects = objects;
+            } else {
+                SEL legacySelector =
+                    sel_registerName("instantiateNibWithOwner:topLevelObjects:");
+                if ([nib respondsToSelector:legacySelector]) {
+                    NSArray *objects = nil;
+                    BOOL success = ((BOOL (*)(id, SEL, id, id *))objc_msgSend)(
+                        nib, legacySelector, _owner ?: self, &objects);
+                    if (success)
+                        loadedObjects = objects;
+                }
+            }
+        }
+        for (id object in loadedObjects) {
+            if ([object isKindOfClass:[NSWindow class]]) {
+                loadedWindow = object;
+                break;
+            }
+        }
+    }
     if (loadedWindow == nil)
         loadedWindow = [[NSWindow alloc] initWithContentRect:NSZeroRect
             styleMask:0 backing:2 defer:NO];
@@ -147,7 +187,9 @@ static char PearsWindowControllerContentViewControllerKey;
     // Route the loaded window through the public attachment path so state
     // configured before loading (notably frame autosave) is applied uniformly.
     [self setWindow:loadedWindow];
-    if (_topLevelObjects == nil)
+    if (loadedObjects != nil)
+        _topLevelObjects = loadedObjects;
+    else if (_topLevelObjects == nil)
         _topLevelObjects = @[loadedWindow];
     if (self.contentViewController != nil)
         _window.contentView = self.contentViewController.view;
@@ -162,8 +204,7 @@ static char PearsWindowControllerContentViewControllerKey;
 
 - (void)showWindow:(id)sender
 {
-    (void)sender;
-    [[self window] makeKeyAndOrderFront:nil];
+    [[self window] makeKeyAndOrderFront:sender];
 }
 
 - (void)close
@@ -255,6 +296,27 @@ static char PearsWindowControllerContentViewControllerKey;
     if ([documentObject respondsToSelector:addControllerSelector])
         ((void (*)(id, SEL, id))objc_msgSend)(document, addControllerSelector,
                                                self);
+}
+
+- (void)prepareForSegue:(id)segue sender:(id)sender
+{
+    (void)segue;
+    (void)sender;
+}
+
+- (BOOL)shouldPerformSegueWithIdentifier:(NSString *)identifier
+                                  sender:(id)sender
+{
+    (void)identifier;
+    (void)sender;
+    return YES;
+}
+
+- (void)performSegueWithIdentifier:(NSString *)identifier sender:(id)sender
+{
+    (void)identifier;
+    (void)sender;
+    // TODO: Execute storyboard segue templates once NSStoryboard is implemented.
 }
 
 - (void)setDocumentEdited:(BOOL)edited

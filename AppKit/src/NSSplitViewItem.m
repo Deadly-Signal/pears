@@ -1,12 +1,28 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSSplitViewItem.h>
 #import <AppKit/NSViewController.h>
+#import <AppKit/NSSplitViewController.h>
+#import <AppKit/NSSplitView.h>
+#import <objc/runtime.h>
 #import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
 #include <float.h>
 #include <math.h>
 
 static char PearsPreserveSiblingSizesKey;
+static char PearsAnimationStateKey;
+
+@interface NSSplitViewItem (NSSplitViewPrivate)
+- (void)_setWrapperView:(id)view;
+- (id)_splitViewController;
+@end
+
+static NSSplitViewController *NSSplitViewItemOwner(NSSplitViewItem *item)
+{
+    NSViewController *controller = item.viewController;
+    id parent = controller.parentViewController;
+    return [parent isKindOfClass:[NSSplitViewController class]] ? parent : nil;
+}
 
 static double NSSplitViewItemNormalizeThickness(double value, double fallback)
 {
@@ -63,6 +79,7 @@ static double NSSplitViewItemNormalizeThickness(double value, double fallback)
     if (_viewController == controller)
         return;
     _viewController = controller;
+    [self _didChangeCollapsed];
 }
 - (long long)behavior { return _behavior; }
 - (signed char)isCollapsed { return _flags.collapsed; }
@@ -317,10 +334,52 @@ static double NSSplitViewItemNormalizeThickness(double value, double fallback)
 
 - (void)_didChangeCollapsed
 {
+    NSSplitViewController *owner = NSSplitViewItemOwner(self);
+    if (owner != nil) {
+        NSView *view = self.viewController.isViewLoaded ?
+            self.viewController.view : nil;
+        NSUInteger index = [owner.splitView.arrangedSubviews
+            indexOfObjectIdenticalTo:view];
+        if (index != NSNotFound)
+            [owner.splitView adjustSubviews];
+        if ([owner respondsToSelector:@selector(_updateOverlays)])
+            [owner performSelector:@selector(_updateOverlays)];
+    }
     id wrapper = _wrapperView;
     if (wrapper != nil && [wrapper respondsToSelector:@selector(setNeedsLayout:)])
         [wrapper setNeedsLayout:YES];
 }
 
-// TODO: Connect thickness/behavior to an owning NSSplitViewController and animate layout.
+- (void)_setWrapperView:(id)view { _wrapperView = view; }
+- (id)_splitViewController { return NSSplitViewItemOwner(self); }
+- (void)_markAnimationStart
+{
+    _currentAnimationCount++;
+    objc_setAssociatedObject(self, &PearsAnimationStateKey, @YES,
+        OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+- (void)_markAnimationEnd
+{
+    if (_currentAnimationCount > 0)
+        _currentAnimationCount--;
+    if (_currentAnimationCount == 0)
+        objc_setAssociatedObject(self, &PearsAnimationStateKey, nil,
+            OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+- (signed char)isAnimating
+{
+    return _currentAnimationCount > 0 ||
+        [objc_getAssociatedObject(self, &PearsAnimationStateKey) boolValue];
+}
+- (signed char)_canLiveCollapse
+{
+    return self.canCollapse && self.viewController.isViewLoaded &&
+        self.viewController.view.superview != nil;
+}
+- (void)_setCollapsed:(signed char)value { self.collapsed = value; }
+- (void)_uncollapsePreferringOverlay
+{
+    if (self.canCollapse)
+        self.collapsed = NO;
+}
 @end

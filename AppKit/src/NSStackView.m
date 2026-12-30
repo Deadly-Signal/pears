@@ -236,7 +236,11 @@ static BOOL PearsStackIsRightToLeft(NSView *view)
 }
 - (void)setBaselineRelativeArrangement:(signed char)value
 {
+    if (_flags._baselineRelativeArrangement == (value != 0))
+        return;
     _flags._baselineRelativeArrangement = value != 0;
+    [self setNeedsLayout:YES];
+    [self pearsLayoutArrangedSubviews];
 }
 - (signed char)detachesHiddenViews { return _flags._detachesHiddenViews; }
 - (void)setDetachesHiddenViews:(signed char)value
@@ -254,6 +258,43 @@ static BOOL PearsStackIsRightToLeft(NSView *view)
 - (NSArray<NSView *> *)detachedViews
 {
     return [objc_getAssociatedObject(self, &PearsStackDetachedViewsKey) copy] ?: @[];
+}
+
+- (double)firstBaselineOffsetFromTop
+{
+    NSArray<NSView *> *views = self.arrangedSubviews;
+    for (NSView *view in views) {
+        if (view.superview != self || view.isHidden)
+            continue;
+        SEL selector = @selector(firstBaselineOffsetFromTop);
+        if ([view respondsToSelector:selector]) {
+            double (*implementation)(id, SEL) =
+                (double (*)(id, SEL))[view methodForSelector:selector];
+            return fmax(0.0, view.frame.origin.y - self.bounds.origin.y +
+                implementation(view, selector));
+        }
+        return fmax(0.0, view.frame.origin.y - self.bounds.origin.y +
+            view.frame.size.height);
+    }
+    return 0.0;
+}
+
+- (double)lastBaselineOffsetFromBottom
+{
+    NSArray<NSView *> *views = self.arrangedSubviews;
+    for (NSView *view in [views reverseObjectEnumerator]) {
+        if (view.superview != self || view.isHidden)
+            continue;
+        SEL selector = @selector(lastBaselineOffsetFromBottom);
+        if ([view respondsToSelector:selector]) {
+            double (*implementation)(id, SEL) =
+                (double (*)(id, SEL))[view methodForSelector:selector];
+            return fmax(0.0, NSMaxY(self.bounds) - NSMaxY(view.frame) +
+                implementation(view, selector));
+        }
+        return fmax(0.0, NSMaxY(self.bounds) - NSMaxY(view.frame));
+    }
+    return 0.0;
 }
 
 - (void)pearsSynchronizeDetachedViews
@@ -699,6 +740,28 @@ static BOOL PearsStackIsRightToLeft(NSView *view)
     double centerStep = equalCentering ?
         fmax(0.0, (availableLength - (lengths[0] + lengths[count - 1]) * 0.5) / gaps) : 0.0;
 
+    // Gravity areas reserve the outer runs for their respective edges and
+    // center the middle run in the remaining interval.
+    double leadingCursor = self.orientation == NSUserInterfaceLayoutOrientationHorizontal ?
+        bounds.origin.x + left : (self.isFlipped ? bounds.origin.y + top :
+        NSMaxY(bounds) - top);
+    double trailingCursor = self.orientation == NSUserInterfaceLayoutOrientationHorizontal ?
+        NSMaxX(bounds) - right : (self.isFlipped ? NSMaxY(bounds) - bottom :
+        bounds.origin.y + bottom);
+    double centerExtent = 0.0;
+    if (distribution == NSStackViewDistributionGravityAreas) {
+        for (NSUInteger index = 0; index < count; index++) {
+            if (PearsStackGravityForView(self, activeViews[index]) ==
+                NSStackViewGravityCenter)
+                centerExtent += lengths[index] + gapsByView[index];
+        }
+    }
+    double centerCursor = self.orientation == NSUserInterfaceLayoutOrientationHorizontal ?
+        bounds.origin.x + left + fmax(0.0, availableLength - centerExtent) * 0.5 :
+        (self.isFlipped ? bounds.origin.y + top : NSMaxY(bounds) - top) +
+            (self.isFlipped ? 1.0 : -1.0) *
+                fmax(0.0, availableLength - centerExtent) * 0.5;
+
     double cursor;
     if (self.orientation == NSUserInterfaceLayoutOrientationHorizontal) {
         cursor = bounds.origin.x + left;
@@ -745,7 +808,20 @@ static BOOL PearsStackIsRightToLeft(NSView *view)
                 crossOriginForView += (crossLength - crossSize) * 0.5;
                 break;
             }
-            if (equalCentering) {
+            if (distribution == NSStackViewDistributionGravityAreas) {
+                NSStackViewGravity gravity = PearsStackGravityForView(self, view);
+                if (gravity == NSStackViewGravityLeading) {
+                    frame.origin.x = leadingCursor;
+                    leadingCursor += mainSize + gapsByView[index];
+                } else if (gravity == NSStackViewGravityTrailing) {
+                    trailingCursor -= mainSize;
+                    frame.origin.x = trailingCursor;
+                    trailingCursor -= gapsByView[index];
+                } else {
+                    frame.origin.x = centerCursor;
+                    centerCursor += mainSize + gapsByView[index];
+                }
+            } else if (equalCentering) {
                 double firstCenter = bounds.origin.x + left + lengths[0] * 0.5;
                 frame.origin.x = firstCenter + centerStep * (double)index - mainSize * 0.5;
             } else {
@@ -776,7 +852,21 @@ static BOOL PearsStackIsRightToLeft(NSView *view)
             break;
         }
         double mainOrigin;
-        if (equalCentering) {
+        if (distribution == NSStackViewDistributionGravityAreas) {
+            NSStackViewGravity gravity = PearsStackGravityForView(self, view);
+            double *areaCursor = gravity == NSStackViewGravityLeading ?
+                &leadingCursor : (gravity == NSStackViewGravityTrailing ?
+                &trailingCursor : &centerCursor);
+            if (gravity == NSStackViewGravityTrailing) {
+                mainOrigin = *areaCursor + (self.isFlipped ? -mainSize : 0.0);
+                *areaCursor += (self.isFlipped ? -1.0 : 1.0) *
+                    (mainSize + gapsByView[index]);
+            } else {
+                mainOrigin = self.isFlipped ? *areaCursor : *areaCursor - mainSize;
+                *areaCursor += (self.isFlipped ? 1.0 : -1.0) *
+                    (mainSize + gapsByView[index]);
+            }
+        } else if (equalCentering) {
             double firstCenter = self.isFlipped ?
                 bounds.origin.y + top + lengths[0] * 0.5 : NSMaxY(bounds) - top - lengths[0] * 0.5;
             double center = firstCenter + (self.isFlipped ? 1.0 : -1.0) *

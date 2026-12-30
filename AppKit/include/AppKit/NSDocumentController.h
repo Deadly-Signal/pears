@@ -7,15 +7,21 @@
 @class NSArray;
 @class NSDocument;
 @class NSURL;
+@class NSSet;
 
 @interface NSDocumentController : NSObject
 - (instancetype)init;
 + (NSDocumentController *)sharedDocumentController;
 @property (readonly, copy) NSArray *documents;
 @property (readonly) NSDocument *currentDocument;
+@property (readonly, copy) NSArray *recentDocumentURLs;
+@property (readonly) NSUInteger maximumRecentDocumentCount;
 - (void)addDocument:(NSDocument *)document;
 - (void)removeDocument:(NSDocument *)document;
 - (NSDocument *)documentForURL:(NSURL *)url;
+- (void)noteNewRecentDocument:(NSDocument *)document;
+- (void)noteNewRecentDocumentURL:(NSURL *)url;
+- (void)clearRecentDocuments:(id)sender;
 @end
 
 #endif

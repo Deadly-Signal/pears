@@ -3,10 +3,15 @@
 #import <AppKit/NSTextField.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
+#import <math.h>
 
 static char PearsSearchStringKey;
 static char PearsSearchPlaceholderKey;
 static char PearsSearchLabelKey;
+
+@interface NSToolbarItem (PearsSearchToolbarSynchronization)
+- (void)pearsToolbarItemDidChange;
+@end
 
 @implementation NSSearchToolbarItem
 @dynamic view;
@@ -23,6 +28,10 @@ static char PearsSearchLabelKey;
     NSString *placeholder = objc_getAssociatedObject(self, &PearsSearchPlaceholderKey);
     if (placeholder && [field respondsToSelector:@selector(setPlaceholderString:)])
         [field setPlaceholderString:placeholder];
+    if (_preferredWidthForSearchField > 0.0)
+        self.minSize = NSMakeSize(
+            fmax(_minimumWidthForSearchFieldRepresentation,
+                 _preferredWidthForSearchField), self.minSize.height);
 }
 - (id)delegate { return _delegate; }
 - (void)setDelegate:(id)value { _delegate = value; }
@@ -70,11 +79,24 @@ static char PearsSearchLabelKey;
 - (signed char)allowsButtonRepresentation { return _allowsButtonRepresentation; }
 - (void)setAllowsButtonRepresentation:(signed char)value { _allowsButtonRepresentation = value != 0; }
 - (double)minimumWidthForSearchFieldRepresentation { return _minimumWidthForSearchFieldRepresentation; }
-- (void)setMinimumWidthForSearchFieldRepresentation:(double)value { _minimumWidthForSearchFieldRepresentation = value; }
+- (void)setMinimumWidthForSearchFieldRepresentation:(double)value
+{
+    _minimumWidthForSearchFieldRepresentation =
+        isfinite(value) ? fmax(0.0, value) : 0.0;
+    [self pearsToolbarItemDidChange];
+}
 - (double)preferredWidthForSearchFieldRepresentation { return _preferredWidthForSearchField; }
-- (void)setPreferredWidthForSearchFieldRepresentation:(double)value { _preferredWidthForSearchField = value; }
+- (void)setPreferredWidthForSearchFieldRepresentation:(double)value
+{
+    _preferredWidthForSearchField = isfinite(value) ? fmax(0.0, value) : 0.0;
+    [self pearsToolbarItemDidChange];
+}
 - (double)preferredWidthForSearchField { return _preferredWidthForSearchField; }
-- (void)setPreferredWidthForSearchField:(double)value { _preferredWidthForSearchField = value; }
+- (void)setPreferredWidthForSearchField:(double)value
+{
+    _preferredWidthForSearchField = isfinite(value) ? fmax(0.0, value) : 0.0;
+    [self pearsToolbarItemDidChange];
+}
 - (signed char)resignsFirstResponderWithCancel { return _resignsFirstResponderWithCancel; }
 - (void)setResignsFirstResponderWithCancel:(signed char)value { _resignsFirstResponderWithCancel = value != 0; }
 - (signed char)isEditing { return _isEditing; }

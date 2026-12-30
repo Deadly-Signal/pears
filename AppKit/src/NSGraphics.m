@@ -142,12 +142,46 @@ static CGBlendMode NSBlendModeForCompositingOperation(
 
 void NSRectFillUsingOperation(NSRect rect, NSCompositingOperation operation)
 {
-    CGContextRef context = NSGraphicsContext.currentContext.CGContext;
+    NSGraphicsContext *graphicsContext = NSGraphicsContext.currentContext;
+    CGContextRef context = graphicsContext.CGContext;
     if (context == NULL)
         return;
 
     CGContextSaveGState(context);
     CGContextSetBlendMode(context, NSBlendModeForCompositingOperation(operation));
+    CGPoint phase = graphicsContext.patternPhase;
+    CGContextSetPatternPhase(context, CGSizeMake(phase.x, phase.y));
     CGContextFillRect(context, rect);
     CGContextRestoreGState(context);
+}
+
+void NSRectFill(NSRect rect)
+{
+    NSRectFillUsingOperation(rect, NSCompositeSourceOver);
+}
+
+void NSFrameRect(NSRect rect)
+{
+    CGContextRef context = NSGraphicsContext.currentContext.CGContext;
+    if (context != NULL)
+        CGContextStrokeRect(context, rect);
+}
+
+void NSRectClip(NSRect rect)
+{
+    CGContextRef context = NSGraphicsContext.currentContext.CGContext;
+    if (context != NULL)
+        CGContextClipToRect(context, rect);
+}
+
+void NSRectClipList(const NSRect *rects, NSInteger count)
+{
+    CGContextRef context = NSGraphicsContext.currentContext.CGContext;
+    if (context == NULL || rects == NULL || count <= 0)
+        return;
+
+    CGContextBeginPath(context);
+    for (NSInteger index = 0; index < count; index++)
+        CGContextAddRect(context, rects[index]);
+    CGContextClip(context);
 }

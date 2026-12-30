@@ -33,4 +33,6 @@
 - (void)performSearch:(id)sender;
 - (void)cancelOperation:(id)sender;
 - (void)_updateSearchingState;
+- (void)updateCell:(id)cell;
+- (signed char)sendAction:(SEL)action to:(id)target;
 @end

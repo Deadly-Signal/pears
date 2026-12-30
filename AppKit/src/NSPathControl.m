@@ -11,6 +11,7 @@
 #import <Foundation/NSAttributedString.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSValue.h>
+#import <Foundation/NSNull.h>
 #import <Foundation/NSURL.h>
 #import <CoreText/CTFont.h>
 #import <CoreText/CTLine.h>
@@ -234,7 +235,7 @@ static NSUInteger NSPathItemIndexAtPoint(NSPathControl *control, NSPoint point,
                                          CTFontRef font)
 {
     NSArray *items = control.pathItems;
-    if (items.count == 0)
+    if (items.count == 0 || !NSPointInRect(point, control.bounds))
         return NSNotFound;
     double inset = control.pathStyle == NSPathStylePopUp ? 8.0 : 4.0;
     NSArray<NSNumber *> *widths = NSPathComponentWidths(
@@ -242,7 +243,7 @@ static NSUInteger NSPathItemIndexAtPoint(NSPathControl *control, NSPoint point,
     double x = control.bounds.origin.x + inset;
     for (NSUInteger index = 0; index < items.count; index++) {
         double width = [widths[index] doubleValue];
-        if (point.x >= x && point.x <= x + width)
+        if (point.x >= x && point.x < x + width)
             return index;
         x += width + 15.0;
     }
@@ -710,7 +711,10 @@ static void NSPathUpdateHoveredItem(NSPathControl *control, NSUInteger index)
             [fill setFill];
             NSRectFill(NSMakeRect(x, bounds.origin.y, width, bounds.size.height));
         }
-        CTLineRef line = NSPathCreateLine(NSPathTitle(item), font);
+        CTLineRef line = item.attributedTitle.length > 0 ?
+            CTLineCreateWithAttributedString(
+                (__bridge CFAttributedStringRef)item.attributedTitle) :
+            NSPathCreateLine(NSPathTitle(item), font);
         if (line != NULL) {
             double textWidth = CTLineGetTypographicBounds(line, NULL, NULL, NULL);
             NSSize iconSize = NSPathItemImageSlotSize(item);

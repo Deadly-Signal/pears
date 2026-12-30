@@ -42,6 +42,6 @@
 - (BOOL)canReadObjectForClasses:(NSArray *)classes options:(NSDictionary *)options;
 - (void)releaseGlobally;
 
-// TODO: Security scopes, cross-process promises, and system type conversion
-// require the pasteboard service and are not modeled by this local slice.
+// TODO: Cross-process promises and system-wide type conversion require the
+// pasteboard server transport and are not modeled by this local slice.
 @end

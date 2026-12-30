@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSDraggingItem.h>
+#import <AppKit/NSPasteboard.h>
+#import <AppKit/NSView.h>
+#import <AppKit/NSImage.h>
+#import <Foundation/NSDictionary.h>
 #include <math.h>
 #include <objc/runtime.h>
 
 static char NSDraggingItemPasteboardKey;
+static char NSDraggingItemPasteboardSnapshotKey;
 
 @implementation NSDraggingItem
 
@@ -15,6 +20,10 @@ static char NSDraggingItemPasteboardKey;
     _localObject = nil;
     _components = nil;
     _componentsProvider = nil;
+    objc_setAssociatedObject(self, &NSDraggingItemPasteboardKey, nil,
+        OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &NSDraggingItemPasteboardSnapshotKey, nil,
+        OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 - (instancetype)initWithPasteboardWriter:(id)writer
@@ -58,6 +67,41 @@ static char NSDraggingItemPasteboardKey;
     @synchronized (self) {
         objc_setAssociatedObject(self, &NSDraggingItemPasteboardKey,
             pasteboard, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        // Keep a stable copy of the pasteboard item's transport-visible data.
+        // The original writer remains `_item`; this snapshot is deliberately
+        // separate so later pasteboard mutations do not silently change it.
+        if (pasteboard != nil) {
+            NSArray *types = [pasteboard respondsToSelector:@selector(types)]
+                ? [pasteboard types] : nil;
+            NSMutableDictionary *snapshot = [NSMutableDictionary dictionary];
+            for (id type in types) {
+                id value = nil;
+                if ([pasteboard respondsToSelector:@selector(dataForType:)])
+                    value = [pasteboard dataForType:type];
+                if (value == nil &&
+                    [pasteboard respondsToSelector:@selector(propertyListForType:)])
+                    value = [pasteboard propertyListForType:type];
+                if (value == nil &&
+                    [pasteboard respondsToSelector:@selector(stringForType:)])
+                    value = [pasteboard stringForType:type];
+                if (value != nil)
+                    snapshot[type] = value;
+            }
+            objc_setAssociatedObject(self, &NSDraggingItemPasteboardSnapshotKey,
+                [snapshot copy], OBJC_ASSOCIATION_COPY_NONATOMIC);
+        } else {
+            objc_setAssociatedObject(self, &NSDraggingItemPasteboardSnapshotKey,
+                nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+    }
+}
+
+- (NSDictionary *)draggingPasteboardSnapshot
+{
+    @synchronized (self) {
+        NSDictionary *snapshot = objc_getAssociatedObject(
+            self, &NSDraggingItemPasteboardSnapshotKey);
+        return snapshot ?: [NSDictionary dictionary];
     }
 }
 
@@ -108,6 +152,8 @@ static char NSDraggingItemPasteboardKey;
 - (void)setImageComponents:(NSArray<NSDraggingImageComponent *> *)components
 {
     NSArray<NSDraggingImageComponent *> *snapshot = [components copy];
+    if (snapshot == nil)
+        snapshot = @[];
     @synchronized (self) {
         _components = snapshot;
     }
@@ -133,6 +179,23 @@ static char NSDraggingItemPasteboardKey;
 {
     [self setDraggingFrame:frame];
     frame = self.draggingFrame;
+    if ([contents respondsToSelector:@selector(bounds)]) {
+        NSRect bounds = [contents bounds];
+        if (isfinite(bounds.size.width) && isfinite(bounds.size.height) &&
+            bounds.size.width >= 0.0 && bounds.size.height >= 0.0) {
+            frame.size = bounds.size;
+            [self setDraggingFrame:frame];
+            frame = self.draggingFrame;
+        }
+    } else if ([contents respondsToSelector:@selector(size)]) {
+        NSSize size = [contents size];
+        if (isfinite(size.width) && isfinite(size.height) &&
+            size.width >= 0.0 && size.height >= 0.0) {
+            frame.size = size;
+            [self setDraggingFrame:frame];
+            frame = self.draggingFrame;
+        }
+    }
     // Tahoe defers creation until imageComponents is requested; capturing the
     // normalized frame here keeps later frame-only changes from moving it.
     self.imageComponentsProvider = ^NSArray<NSDraggingImageComponent *> *{
@@ -151,6 +214,6 @@ static char NSDraggingItemPasteboardKey;
         _item, NSStringFromRect(_frame)];
 }
 
-// TODO: Connect this pasteboard state to drag-session transport and snapshots.
-// TODO: Render image components through the live dragging-image pipeline.
+// TODO: Connect pasteboard snapshots and component images to the live
+// drag-session transport/rendering pipeline; no session renderer exists here.
 @end

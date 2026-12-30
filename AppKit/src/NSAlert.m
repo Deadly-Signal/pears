@@ -667,28 +667,28 @@ static double PearsAlertButtonWidth(NSString *title)
 
 - (long long)runModal
 {
-    NSNumber *response = objc_getAssociatedObject(self, &PearsAlertReturnCodeKey);
-    if (response != nil)
-        return response.longLongValue;
     [self layout];
     NSApplication *application = [NSApplication sharedApplication];
     SEL runModalSelector = @selector(runModalForWindow:);
     if ([application respondsToSelector:runModalSelector]) {
-        // A modal invocation owns a fresh response. A prior completed sheet
-        // must not cause a later runModal call to return without presenting.
         objc_setAssociatedObject(self, &PearsAlertReturnCodeKey, nil,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         objc_setAssociatedObject(self, &PearsAlertModalRunningKey, @YES,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        long long result = ((long long (*)(id, SEL, id))objc_msgSend)(
-            application, runModalSelector, _panel);
-        objc_setAssociatedObject(self, &PearsAlertModalRunningKey, nil,
-                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        long long result = NSAlertFirstButtonReturn;
+        @try {
+            result = ((long long (*)(id, SEL, id))objc_msgSend)(
+                application, runModalSelector, _panel);
+        } @finally {
+            objc_setAssociatedObject(self, &PearsAlertModalRunningKey, nil,
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
         objc_setAssociatedObject(self, &PearsAlertReturnCodeKey, @(result),
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         return result;
     }
-    // TODO: Provide NSApplication's modal event-loop bridge in this target.
+    // Keep a visible fallback for minimal hosts that do not implement modal
+    // sessions; button actions can still dismiss it through the host window.
     [(NSPanel *)_panel makeKeyAndOrderFront:nil];
     return 0;
 }
@@ -716,7 +716,8 @@ static double PearsAlertButtonWidth(NSString *title)
         ((void (*)(id, SEL, id, id))objc_msgSend)(
             window, @selector(beginSheet:completionHandler:), _panel, finished);
     } else {
-        // TODO: Attach this panel when NSWindow sheets enter the local ABI.
+        // A window-less presentation has no sheet lifecycle. Retain the
+        // completion until an alert button is pressed and show the panel.
         _completionHandler = [handler copy];
         [(NSPanel *)_panel makeKeyAndOrderFront:nil];
     }

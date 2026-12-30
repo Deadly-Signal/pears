@@ -6,12 +6,20 @@
 #import <Foundation/NSArray.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSValue.h>
+#import <AppKit/NSColor.h>
+#import <AppKit/NSEvent.h>
+#import <Foundation/NSString.h>
 #import <objc/runtime.h>
+
+@interface NSMenu (NSMenuViewSelectionDispatch)
+- (void)performActionForItemAtIndex:(NSInteger)index;
+@end
 
 static void *NSMenuViewMenuKey = &NSMenuViewMenuKey;
 static void *NSMenuViewHighlightedItemKey = &NSMenuViewHighlightedItemKey;
 static void *NSMenuViewItemFramesKey = &NSMenuViewItemFramesKey;
 static void *NSMenuViewHorizontalKey = &NSMenuViewHorizontalKey;
+static void *NSMenuViewPressedItemKey = &NSMenuViewPressedItemKey;
 
 @implementation NSMenuView
 
@@ -119,6 +127,86 @@ static void *NSMenuViewHorizontalKey = &NSMenuViewHorizontalKey;
     if ((NSUInteger)index < frames.count) {
         [self setNeedsDisplayInRect:frames[(NSUInteger)index].rectValue];
     }
+}
+
+- (BOOL)isFlipped {
+    return YES;
+}
+
+- (NSView *)hitTest:(NSPoint)point {
+    return NSPointInRect(point, self.bounds) ? self : nil;
+}
+
+- (void)drawRect:(NSRect)dirtyRect {
+    (void)dirtyRect;
+    NSMenu *menu = self.menu;
+    NSArray<NSValue *> *frames =
+        objc_getAssociatedObject(self, NSMenuViewItemFramesKey);
+    [[NSColor windowBackgroundColor] set];
+    NSRectFill(self.bounds);
+    (void)menu;
+    for (NSUInteger index = 0; index < frames.count; index++) {
+        NSMenuItem *item = [self itemAtIndex:(NSInteger)index];
+        if (item == nil || item.hidden)
+            continue;
+        NSRect row = frames[index].rectValue;
+        if (item.separatorItem) {
+            [[NSColor grayColor] set];
+            NSRectFill(NSMakeRect(NSMinX(row) + 6.0, NSMidY(row),
+                                  MAX(0.0, NSWidth(row) - 12.0), 1.0));
+            continue;
+        }
+        if (item == self.highlightedItem) {
+            [[NSColor selectedControlColor] set];
+            NSRectFill(NSInsetRect(row, 2.0, 1.0));
+        }
+        NSColor *color = item.enabled ? [NSColor controlTextColor] :
+                                         [NSColor disabledControlTextColor];
+        [color set];
+        // TODO: Render item titles, state images, and submenu indicators with
+        // Tahoe's menu-cell metrics once the menu-cell drawing slice is present.
+    }
+}
+
+- (void)updateHighlightAtPoint:(NSPoint)point {
+    NSInteger index = [self indexOfItemAtPoint:point];
+    NSMenuItem *item = index == NSNotFound ? nil : [self itemAtIndex:index];
+    if (item != nil && (!item.enabled || item.hidden || item.separatorItem))
+        item = nil;
+    self.highlightedItem = item;
+}
+
+- (void)mouseMoved:(NSEvent *)event {
+    [self updateHighlightAtPoint:[self convertPoint:event.locationInWindow fromView:nil]];
+}
+
+- (void)mouseEntered:(NSEvent *)event {
+    [self mouseMoved:event];
+}
+
+- (void)mouseDown:(NSEvent *)event {
+    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    [self updateHighlightAtPoint:point];
+    objc_setAssociatedObject(self, NSMenuViewPressedItemKey, self.highlightedItem,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (void)mouseDragged:(NSEvent *)event {
+    [self mouseMoved:event];
+}
+
+- (void)mouseUp:(NSEvent *)event {
+    [self mouseMoved:event];
+    NSMenuItem *pressed = objc_getAssociatedObject(self, NSMenuViewPressedItemKey);
+    objc_setAssociatedObject(self, NSMenuViewPressedItemKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    NSMenuItem *item = self.highlightedItem;
+    NSMenu *menu = self.menu;
+    if (item == nil || item != pressed || [menu indexOfItem:item] < 0) {
+        self.highlightedItem = nil;
+        return;
+    }
+    [menu performActionForItemAtIndex:[menu indexOfItem:item]];
 }
 
 - (void)setFrameSize:(NSSize)newSize {

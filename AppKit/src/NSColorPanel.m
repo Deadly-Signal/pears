@@ -291,6 +291,8 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
     }
     objc_setAssociatedObject(self, &NSColorPanelModeKey, @(mode),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    // Keep the visible picker surface aligned and refreshed when selection changes.
+    [_pickerView setFrame:self.contentView.bounds];
     [_pickerView setNeedsDisplay:YES];
 }
 - (BOOL)showsAlpha { return _showsAlpha != 0; }
@@ -342,6 +344,7 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
      * interaction.
      */
     [self setMode:self.mode];
+    [_pickerView setNeedsDisplay:YES];
     return self;
 }
 - (double)maximumLinearExposure { return _maximumLinearExposure; }
@@ -354,9 +357,12 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
 
 - (void)attachColorList:(NSColorList *)colorList
 {
+    if (colorList == nil)
+        return;
     if (_customPickerList == nil)
         _customPickerList = [[NSMutableArray alloc] init];
     [(NSMutableArray *)_customPickerList addObject:colorList];
+    [_pickerView setNeedsDisplay:YES];
 }
 
 - (void)detachColorList:(NSColorList *)colorList
@@ -364,6 +370,7 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
     if (_customPickerList == nil)
         return;
     [(NSMutableArray *)_customPickerList removeObject:colorList];
+    [_pickerView setNeedsDisplay:YES];
 }
 
 @end

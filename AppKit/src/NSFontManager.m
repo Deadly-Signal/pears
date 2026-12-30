@@ -170,6 +170,78 @@ static NSArray *NSFontManagerCopyFontNames(void)
     return ((id (*)(id, SEL, id, double))objc_msgSend)(NSFont.class, @selector(fontWithDescriptor:size:), converted, [font pointSize]) ?: font;
 }
 
+- (NSFont *)convertFont:(NSFont *)font toNotHaveTrait:(unsigned long long)trait
+{
+    if (font == nil || ![font respondsToSelector:@selector(fontDescriptor)]) return font;
+    id descriptor = [font fontDescriptor];
+    if (![descriptor respondsToSelector:@selector(symbolicTraits)] ||
+        ![descriptor respondsToSelector:@selector(fontDescriptorWithSymbolicTraits:)] ||
+        ![NSFont instancesRespondToSelector:@selector(fontWithDescriptor:size:)]) return font;
+    unsigned long long current = ((unsigned long long (*)(id, SEL))objc_msgSend)(descriptor, @selector(symbolicTraits));
+    id converted = ((id (*)(id, SEL, unsigned long long))objc_msgSend)(
+        descriptor, @selector(fontDescriptorWithSymbolicTraits:), current & ~trait);
+    return converted ? ((id (*)(id, SEL, id, double))objc_msgSend)(
+        NSFont.class, @selector(fontWithDescriptor:size:), converted, [font pointSize]) ?: font : font;
+}
+
+- (NSFont *)convertFont:(NSFont *)font toFamily:(NSString *)family
+{
+    if (font == nil || family.length == 0) return font;
+    return [self fontWithFamily:family traits:[self traitsOfFont:font]
+                         weight:[self weightOfFont:font] size:[font pointSize]] ?: font;
+}
+
+- (NSFont *)convertFont:(NSFont *)font toFace:(NSString *)face
+{
+    if (font == nil || face.length == 0) return font;
+    SEL familySelector = sel_registerName("familyName");
+    id family = [font respondsToSelector:familySelector]
+        ? ((id (*)(id, SEL))objc_msgSend)(font, familySelector) : nil;
+    NSArray *members = [self availableMembersOfFontFamily:family];
+    for (NSString *name in members) {
+        CTFontRef ctFont = CTFontCreateWithName((__bridge CFStringRef)name, [font pointSize], NULL);
+        if (ctFont == NULL) continue;
+        CFStringRef faceName = CTFontCopyName(ctFont, kCTFontStyleNameKey);
+        BOOL matches = faceName != NULL && [(__bridge NSString *)faceName caseInsensitiveCompare:face] == NSOrderedSame;
+        if (faceName) CFRelease(faceName);
+        CFRelease(ctFont);
+        if (matches) return ((id (*)(id, SEL, id, double))objc_msgSend)(
+            NSFont.class, @selector(fontWithName:size:), name, [font pointSize]);
+    }
+    return font;
+}
+
+- (NSFont *)convertFont:(NSFont *)font toApproximateTraits:(unsigned long long)traits
+{
+    if (font == nil) return nil;
+    NSArray *names = [self availableFontNamesWithTraits:traits];
+    SEL familySelector = sel_registerName("familyName");
+    NSString *family = [font respondsToSelector:familySelector]
+        ? ((id (*)(id, SEL))objc_msgSend)(font, familySelector) : nil;
+    NSFont *best = family ? [self fontWithFamily:family traits:traits
+        weight:[self weightOfFont:font] size:[font pointSize]] : nil;
+    if (best != nil || names.count == 0) return best ?: font;
+    for (NSString *name in names) {
+        NSFont *candidate = ((id (*)(id, SEL, id, double))objc_msgSend)(
+            NSFont.class, @selector(fontWithName:size:), name, [font pointSize]);
+        if (candidate != nil) return candidate;
+    }
+    return font;
+}
+
+- (NSArray *)availableFontNamesWithTraits:(unsigned long long)traits
+{
+    NSMutableArray *matches = [NSMutableArray array];
+    for (NSString *name in [self availableFonts]) {
+        CTFontRef font = CTFontCreateWithName((__bridge CFStringRef)name, 12.0, NULL);
+        if (font == NULL) continue;
+        BOOL matchesTraits = (((unsigned long long)CTFontGetSymbolicTraits(font) & traits) == traits);
+        CFRelease(font);
+        if (matchesTraits) [matches addObject:name];
+    }
+    return [matches sortedArrayUsingSelector:@selector(compare:)];
+}
+
 - (NSArray *)availableFonts
 {
     @synchronized(NSFontManagerFontNamesLock) {
@@ -324,8 +396,7 @@ static NSArray *NSFontManagerCopyFontNames(void)
     }
     id target = _target;
     if (target == nil) {
-        target = [NSFontManagerSharedInstance.delegate respondsToSelector:_action]
-            ? NSFontManagerSharedInstance.delegate : nil;
+        target = [_delegate respondsToSelector:_action] ? _delegate : nil;
     }
     if (target == nil || ![target respondsToSelector:_action]) {
         return NO;

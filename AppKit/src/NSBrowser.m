@@ -5,6 +5,7 @@
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSNull.h>
+#import <AppKit/NSMatrix.h>
 #include <limits.h>
 #include <math.h>
 
@@ -168,6 +169,10 @@ static NSString * const NSBrowserColumnParentKey = @"parent";
 - (void)setPathSeparator:(NSString *)separator
 {
     _pathSeparator = separator.length == 0 ? [@"/" copy] : [separator copy];
+    NSArray *components = [self _componentsForIndexPath:self.selectionIndexPath ?: @[]];
+    if (components.count != 0)
+        ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserPathKey] =
+            [components componentsJoinedByString:_pathSeparator];
 }
 
 - (long long)clickedColumn
@@ -250,6 +255,26 @@ static NSString * const NSBrowserColumnParentKey = @"parent";
     }
     state[NSBrowserSelectedCellsKey] = [cells copy];
     state[NSBrowserSelectedCellKey] = cells.firstObject;
+    if (replacement.count != 0) {
+        NSArray *components = [self _componentsForIndexPath:replacement.firstObject];
+        if (components.count == [(NSArray *)replacement.firstObject count])
+            state[NSBrowserPathKey] = [components componentsJoinedByString:self.pathSeparator];
+    } else {
+        [state removeObjectForKey:NSBrowserPathKey];
+    }
+}
+
+- (NSArray *)_componentsForIndexPath:(NSArray *)path
+{
+    NSMutableArray *components = [[NSMutableArray alloc] init];
+    for (NSUInteger column = 0; column < path.count; column++) {
+        long long row = [path[column] longLongValue];
+        id item = [self itemAtRow:row inColumn:(long long)column];
+        if (![item isKindOfClass:[NSString class]])
+            break;
+        [components addObject:item];
+    }
+    return components;
 }
 
 - (long long)lastColumn
@@ -649,6 +674,9 @@ static NSString * const NSBrowserColumnParentKey = @"parent";
     while (_columns.count > (NSUInteger)column + 1)
         [_columns removeLastObject];
     [self setLastColumn:column];
+    if (![self isLeafItem:[self itemAtRow:row inColumn:column]])
+        [self addColumnForItem:[self itemAtRow:row inColumn:column]];
+    [self setNeedsDisplay:YES];
 }
 
 - (NSIndexSet *)selectionIndexesInColumn:(long long)column
@@ -777,6 +805,13 @@ static NSString * const NSBrowserColumnParentKey = @"parent";
     NSMutableDictionary *state = (NSMutableDictionary *)_brAuxiliaryStorage;
     state[NSBrowserSelectedCellsKey] = [selectedCells copy];
     state[NSBrowserSelectedCellKey] = selectedCells.firstObject;
+    if (self.selectionIndexPath == nil) {
+        [state removeObjectForKey:NSBrowserPathKey];
+    } else {
+        NSArray *components = [self _componentsForIndexPath:self.selectionIndexPath];
+        state[NSBrowserPathKey] = [components componentsJoinedByString:self.pathSeparator];
+    }
+    [self setNeedsDisplay:YES];
 }
 
 - (void)setWidth:(double)width ofColumn:(long long)column
@@ -789,6 +824,7 @@ static NSString * const NSBrowserColumnParentKey = @"parent";
     width = MAX((double)_minColumnWidth, ceil(width) + 1.0);
     _columns[(NSUInteger)column][@"width"] = @(width);
     _columnSize.width = width;
+    [self setNeedsDisplay:YES];
 }
 
 - (double)widthOfColumn:(long long)column
@@ -815,7 +851,7 @@ static NSString * const NSBrowserColumnParentKey = @"parent";
         _firstVisibleColumn = (short)MIN(maxFirst, (NSUInteger)SHRT_MAX);
     id<NSBrowserDelegate> delegate = self.delegate;
     if (![delegate respondsToSelector:@selector(browser:isColumnValid:)])
-        return;
+        goto updateCount;
 
     long long column = _firstVisibleColumn;
     long long endColumn = (long long)_firstVisibleColumn +
@@ -834,6 +870,7 @@ static NSString * const NSBrowserColumnParentKey = @"parent";
         }
         column++;
     }
+updateCount:
     _numberOfVisibleColumns = (short)MIN((NSUInteger)_numberOfVisibleColumns,
         _columns.count > (NSUInteger)_firstVisibleColumn
             ? _columns.count - (NSUInteger)_firstVisibleColumn : 0);
@@ -863,8 +900,35 @@ static NSString * const NSBrowserColumnParentKey = @"parent";
 }
 - (id)matrixInColumn:(long long)column
 {
-    (void)column;
-    return nil;
+    if (column < 0 || (NSUInteger)column >= _columns.count)
+        return nil;
+    NSMutableDictionary *columnState = _columns[(NSUInteger)column];
+    id matrix = columnState[@"matrix"];
+    if (matrix != nil)
+        return matrix;
+    Class cellClass = self.cellPrototype != nil
+        ? [self.cellPrototype class] : [NSBrowserCell class];
+    NSMatrix *created = [[NSMatrix alloc]
+        initWithFrame:NSMakeRect(0.0, 0.0, [self columnWidthForColumn:column],
+                                 MAX(0.0, self.rowHeight *
+                                     [self numberOfRowsInColumn:column]))
+                  mode:NSListModeMatrix cellClass:cellClass
+         numberOfRows:[self numberOfRowsInColumn:column] numberOfColumns:1];
+    [created setAllowsEmptySelection:self.allowsEmptySelection];
+    for (long long row = 0; row < [self numberOfRowsInColumn:column]; row++) {
+        id item = [self preparedCellAtRow:row inColumn:column];
+        id cell = [created cellAtRow:row column:0];
+        if ([cell respondsToSelector:@selector(setObjectValue:)])
+            [cell setObjectValue:item];
+        if ([cell respondsToSelector:@selector(setLeaf:)])
+            [cell setLeaf:[self isLeafItem:item]];
+    }
+    long long selected = [self selectedRowInColumn:column];
+    if (selected >= 0)
+        [created selectCellAtRow:selected column:0];
+    columnState[@"matrix"] = created;
+    return created;
 }
 
+// TODO: Wire mouse/key tracking to column matrices and dispatch action/doubleAction.
 @end

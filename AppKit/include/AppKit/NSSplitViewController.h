@@ -53,4 +53,8 @@
 - (float)splitView:(NSSplitView *)splitView
     holdingPriorityForViewAtIndex:(long long)index;
 - (void)loadView;
+- (double)splitView:(NSSplitView *)splitView
+    constrainMinCoordinate:(double)minimum ofSubviewAt:(long long)index;
+- (double)splitView:(NSSplitView *)splitView
+    constrainMaxCoordinate:(double)maximum ofSubviewAt:(long long)index;
 @end

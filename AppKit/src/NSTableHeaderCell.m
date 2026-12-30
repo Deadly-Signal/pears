@@ -4,6 +4,8 @@
 #import <AppKit/NSColor.h>
 #import <AppKit/NSGraphics.h>
 #import <AppKit/NSImage.h>
+#import <AppKit/NSView.h>
+#import <AppKit/NSControl.h>
 #import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
 
@@ -13,6 +15,7 @@ static char PearsHeaderAscendingKey;
 static char PearsHeaderPriorityKey;
 static char PearsHeaderHighlightKey;
 static char PearsHeaderIndicatorImageKey;
+static char PearsHeaderIndicatorVisibleKey;
 
 @implementation NSTableHeaderCell
 
@@ -36,6 +39,7 @@ static char PearsHeaderIndicatorImageKey;
     if (!sortable)
         [self _setSortable:0 showSortIndicator:0 ascending:1 priority:0
           highlightForSort:0];
+    [(NSView *)self.controlView setNeedsDisplay:YES];
 }
 
 - (void)_setSortable:(signed char)sortable
@@ -44,6 +48,9 @@ static char PearsHeaderIndicatorImageKey;
             priority:(long long)priority
      highlightForSort:(signed char)highlight
 {
+    NSNumber *oldVisible = objc_getAssociatedObject(
+        self, &PearsHeaderIndicatorVisibleKey);
+    BOOL changed = oldVisible == nil || oldVisible.boolValue != (show && sortable);
     objc_setAssociatedObject(self, &PearsHeaderSortableKey,
                              @(sortable != 0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(self, &PearsHeaderShowsIndicatorKey,
@@ -54,6 +61,10 @@ static char PearsHeaderIndicatorImageKey;
                              @(priority), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(self, &PearsHeaderHighlightKey,
                              @(highlight != 0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsHeaderIndicatorVisibleKey,
+                             @(show && sortable), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (changed || highlight)
+        [(NSView *)self.controlView setNeedsDisplay:YES];
 }
 
 - (signed char)_shouldLeaveSpaceForSortIndicator
@@ -132,23 +143,42 @@ static char PearsHeaderIndicatorImageKey;
         return;
 
     NSBezierPath *glyph = [NSBezierPath bezierPath];
+    double centerX = glyphFrame.origin.x + glyphFrame.size.width / 2.0;
+    double centerY = glyphFrame.origin.y + glyphFrame.size.height / 2.0;
+    double priorityInset = priority > 0
+        ? fmin(glyphFrame.size.width * 0.15, (double)priority) : 0.0;
     if (ascending) {
-        [glyph moveToPoint:(NSPoint){glyphFrame.origin.x, glyphFrame.origin.y}];
-        [glyph lineToPoint:(NSPoint){glyphFrame.origin.x + glyphFrame.size.width,
-                                     glyphFrame.origin.y}];
-        [glyph lineToPoint:(NSPoint){glyphFrame.origin.x + glyphFrame.size.width / 2.0,
-                                     glyphFrame.origin.y + glyphFrame.size.height}];
+        [glyph moveToPoint:(NSPoint){glyphFrame.origin.x + priorityInset,
+                                     centerY - glyphFrame.size.height * 0.22}];
+        [glyph lineToPoint:(NSPoint){glyphFrame.origin.x + glyphFrame.size.width -
+                                     priorityInset,
+                                     centerY - glyphFrame.size.height * 0.22}];
+        [glyph lineToPoint:(NSPoint){centerX, glyphFrame.origin.y +
+                                     glyphFrame.size.height}];
     } else {
-        [glyph moveToPoint:(NSPoint){glyphFrame.origin.x,
-                                     glyphFrame.origin.y + glyphFrame.size.height}];
-        [glyph lineToPoint:(NSPoint){glyphFrame.origin.x + glyphFrame.size.width,
-                                     glyphFrame.origin.y + glyphFrame.size.height}];
-        [glyph lineToPoint:(NSPoint){glyphFrame.origin.x + glyphFrame.size.width / 2.0,
-                                     glyphFrame.origin.y}];
+        [glyph moveToPoint:(NSPoint){glyphFrame.origin.x + priorityInset,
+                                     centerY + glyphFrame.size.height * 0.22}];
+        [glyph lineToPoint:(NSPoint){glyphFrame.origin.x + glyphFrame.size.width -
+                                     priorityInset,
+                                     centerY + glyphFrame.size.height * 0.22}];
+        [glyph lineToPoint:(NSPoint){centerX, glyphFrame.origin.y}];
     }
     [glyph closePath];
     [[NSColor controlTextColor] set];
     [glyph fill];
+}
+
+- (void)drawInteriorWithFrame:(NSRect)frame inView:(NSView *)view
+{
+    struct CGRect indicator = [self sortIndicatorRectForBounds:frame];
+    if ([objc_getAssociatedObject(self, &PearsHeaderIndicatorVisibleKey)
+            boolValue]) {
+        [self drawSortIndicatorWithFrame:indicator inView:view
+                               ascending:[objc_getAssociatedObject(
+                                   self, &PearsHeaderAscendingKey) boolValue]
+                                priority:[objc_getAssociatedObject(
+                                    self, &PearsHeaderPriorityKey) longLongValue]];
+    }
 }
 
 @end

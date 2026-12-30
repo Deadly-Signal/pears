@@ -1624,3 +1624,12 @@
 - [x] Add static desktop method-name and dynamic-lookup audit scripts
 - [x] Re-check strict compile, host tests, and smoke build for the desktop-selector batch
 - [x] Update AppKit source LOC to 49,932
+- [x] Recover NUL-corrupted NSForm/NSMatrix sources and empty fixtures
+- [x] Complete NSForm entry layout, selection, and style propagation
+- [x] Complete NSMatrix geometry, selection, row/column mutation, and input routing
+- [x] Add NSCell drawing hooks and NSView layout-direction contract
+- [x] Wire NSComboBox and NSPrintInfo into the framework build
+- [x] Link all 55 new desktop/control fixtures against the exact framework
+- [x] Recheck 394 raw encodings and 31 class layouts on artifact 6b9d10c0
+- [x] Refresh desktop import, selector, and lookup audits for the new artifact
+- [x] Update AppKit source LOC to 55,488

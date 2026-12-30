@@ -200,6 +200,22 @@ static NSRect PearsGlassMemberInvalidationBounds(NSView *container,
     [self setNeedsDisplay:YES];
 }
 
+- (void)setFrameSize:(NSSize)size
+{
+    [super setFrameSize:size];
+    PearsGlassUpdateContentFrame(self);
+    [self setNeedsLayout:YES];
+    [self setNeedsDisplay:YES];
+}
+
+- (void)setBounds:(NSRect)bounds
+{
+    [super setBounds:bounds];
+    PearsGlassUpdateContentFrame(self);
+    [self setNeedsLayout:YES];
+    [self setNeedsDisplay:YES];
+}
+
 - (void)layout
 {
     [super layout];

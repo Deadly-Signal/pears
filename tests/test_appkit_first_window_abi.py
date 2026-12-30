@@ -25,15 +25,17 @@ class FirstWindowAbiTests(unittest.TestCase):
                 subprocess.run([OBJC, CACHE, "--image", IMAGE], stdout=output, check=True)
             result = json.loads(subprocess.check_output([ABI, inventory]))
         classes = result["classes"]
-        self.assertEqual(set(classes), {
+        manifest = json.loads(
+            (ROOT / "AppKit/first-window-raw-selectors.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(set(classes), {entry["class"] for entry in manifest})
+        self.assertTrue({
             "NSApplication", "NSResponder", "NSWindow", "NSView",
             "NSButton", "NSImage", "NSTextField", "NSControl", "NSMenu", "NSMenuItem",
             "NSScrollView", "NSClipView",
             "NSEvent", "NSGraphicsContext", "NSColor", "NSAccessibilityElement",
-            "NSScreen",
-            "NSPanel",
-            "NSViewController",
-        })
+            "NSScreen", "NSPanel", "NSViewController",
+        }.issubset(classes))
         window = classes["NSWindow"]
         self.assertEqual(window["superclass"], "NSResponder")
         methods = {(item["selector"], item["types"]) for item in window["instance"]["methods"]}

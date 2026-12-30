@@ -99,6 +99,8 @@ static char PearsStatusBarButtonAlternateImageKey;
 - (void)pearsActivateStatusItem:(id)sender
 {
     NSStatusItem *item = objc_getAssociatedObject(self, &PearsStatusBarButtonItemKey);
+    if (item == nil || !item.isVisible || !item.isEnabled)
+        return;
     NSMenu *menu = self.statusMenu;
     if (menu != nil) {
         [item popUpStatusItemMenu:menu];
@@ -132,6 +134,8 @@ static char PearsStatusBarButtonAlternateImageKey;
 
 - (void)setStatusMenu:(NSMenu *)menu
 {
+    if (self.statusMenu == menu)
+        return;
     objc_setAssociatedObject(self, &PearsStatusBarButtonStatusMenuKey, menu,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     NSStatusItem *item = objc_getAssociatedObject(self, &PearsStatusBarButtonItemKey);
@@ -148,10 +152,25 @@ static char PearsStatusBarButtonAlternateImageKey;
 - (void)setAppearsDisabled:(signed char)value
 {
     BOOL disabled = value != 0;
+    if (self.appearsDisabled == disabled)
+        return;
     objc_setAssociatedObject(self, &PearsStatusBarButtonAppearsDisabledKey, @(value != 0),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     self.enabled = !disabled;
     [self setNeedsDisplay:YES];
+}
+
+- (void)rightMouseDown:(NSEvent *)event
+{
+    NSStatusItem *item = objc_getAssociatedObject(self, &PearsStatusBarButtonItemKey);
+    if (item == nil || !item.isVisible || !item.isEnabled)
+        return;
+    NSMenu *menu = self.statusMenu;
+    if (menu != nil) {
+        [item popUpStatusItemMenu:menu];
+        return;
+    }
+    [super rightMouseDown:event];
 }
 
 // NSStatusItem owns its target/action state. Keep the button's action routed

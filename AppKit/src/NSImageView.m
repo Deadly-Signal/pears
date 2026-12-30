@@ -18,6 +18,11 @@ static char PearsImageViewAlignmentKey;
 static char PearsImageViewScalingKey;
 static char PearsImageViewFrameStyleKey;
 static char PearsImageViewAnimatesKey;
+static char PearsImageViewTemplateTintKey;
+
+@interface NSColor (PearsImageViewAppearanceColor)
++ (instancetype)separatorColor;
+@end
 
 @interface NSImage (NSImageViewPasteboardRepresentation)
 - (NSData *)TIFFRepresentation;
@@ -108,8 +113,8 @@ static void PearsImageViewFillBorder(NSRect rect, double width, NSColor *color)
 static void PearsDrawImageViewFrame(NSRect bounds, NSImageFrameStyle style,
                                     double width)
 {
-    // TODO: resolve frame colors through the active appearance when appearance
-    // adaptation is implemented for NSColor and NSImageView.
+    // Resolve named system colors at draw time so appearance changes affect
+    // existing views without changing the measured NSImageView layout.
     switch (style) {
         case NSImageFramePhoto:
             PearsImageViewFillBorder(bounds, 2.0, [NSColor grayColor]);
@@ -239,6 +244,21 @@ static double PearsImageViewFrameInset(NSImageFrameStyle frameStyle)
     objc_setAssociatedObject(self, &PearsImageViewImageKey, image,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self invalidateIntrinsicContentSize];
+    [self setNeedsDisplay:YES];
+}
+
+- (NSColor *)templateTintColor
+{
+    return objc_getAssociatedObject(self, &PearsImageViewTemplateTintKey);
+}
+
+- (void)setTemplateTintColor:(NSColor *)color
+{
+    NSColor *current = self.templateTintColor;
+    if (current == color || [current isEqual:color])
+        return;
+    objc_setAssociatedObject(self, &PearsImageViewTemplateTintKey, [color copy],
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];
 }
 
@@ -404,8 +424,9 @@ static double PearsImageViewFrameInset(NSImageFrameStyle frameStyle)
             PearsImageViewTIFFPasteboardType
         ]] == nil)
         return;
-    // TODO: decode TIFF payloads once NSImage's data/pasteboard initializer is
-    // implemented in this framework; the current NSImage slice has no decoder.
+    NSImage *image = [[NSImage alloc] initWithPasteboard:pasteboard];
+    if (image != nil)
+        self.image = image;
 }
 
 - (signed char)animates

@@ -12,9 +12,28 @@
 #import <Foundation/NSURL.h>
 #import <Foundation/NSPathUtilities.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
+#import <Foundation/NSCharacterSet.h>
+#import <dlfcn.h>
 
 static char NSHelpManagerContextHelpModeKey;
+static char NSHelpManagerContextHelpTargetKey;
 static NSHelpManager *NSHelpManagerSharedInstance;
+typedef void (*NSHelpManagerOpenAnchorFunction)(NSString *, NSString *);
+
+static NSHelpManagerOpenAnchorFunction NSHelpManagerAppleHelpOpenAnchor(void)
+{
+    static NSHelpManagerOpenAnchorFunction function;
+    static BOOL lookedUp;
+    @synchronized([NSHelpManager class]) {
+        if (!lookedUp) {
+            lookedUp = YES;
+            function = (NSHelpManagerOpenAnchorFunction)dlsym(RTLD_DEFAULT,
+                                                               "AHLookupAnchor");
+        }
+    }
+    return function;
+}
 
 static BOOL NSHelpManagerIsSafeHelpBookComponent(NSString *component)
 {
@@ -74,6 +93,14 @@ NSNotificationName const NSContextHelpModeDidDeactivateNotification =
 
     @synchronized(self) {
         [_helpMapTable removeObjectForKey:object];
+        [_keyMapTable removeObjectForKey:object];
+    }
+}
+
+- (void)_removeHelpKeyForObject:(id)object
+{
+    if (object == nil) return;
+    @synchronized(self) {
         [_keyMapTable removeObjectForKey:object];
     }
 }
@@ -155,6 +182,10 @@ NSNotificationName const NSContextHelpModeDidDeactivateNotification =
         }
     }
     if (changed) {
+        if (!active) {
+            objc_setAssociatedObject(self, &NSHelpManagerContextHelpTargetKey,
+                                     nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
         NSNotificationName notificationName = active
             ? NSContextHelpModeDidActivateNotification
             : NSContextHelpModeDidDeactivateNotification;
@@ -241,6 +272,20 @@ NSNotificationName const NSContextHelpModeDidDeactivateNotification =
     }
 }
 
+- (void)_cleanupHelpForQuit
+{
+    @synchronized(self) {
+        [_helpMapTable removeAllObjects];
+        [_keyMapTable removeAllObjects];
+        [_bundleMapTable removeAllObjects];
+        _helpBundle = nil;
+        _helpWindow = nil;
+        _shadowWindow = nil;
+        _evtWindow = nil;
+    }
+    [[self class] setContextHelpModeActive:NO];
+}
+
 - (NSBundle *)_helpBundleForObject:(id)object
 {
     NSString *requestedBook = [self helpBookForObject:object];
@@ -274,8 +319,24 @@ NSNotificationName const NSContextHelpModeDidDeactivateNotification =
 
 - (void)showHelp:(id)sender
 {
-    (void)[self contextHelpForObject:sender];
-    // TODO: Present the resolved help text through the platform Help service.
+    NSString *help = [self contextHelpForObject:sender];
+    if ([help length] != 0) {
+        Class workspaceClass = objc_getClass("NSWorkspace");
+        SEL sharedSelector = NSSelectorFromString(@"sharedWorkspace");
+        id workspace = [workspaceClass respondsToSelector:sharedSelector]
+            ? ((id (*)(id, SEL))objc_msgSend)(workspaceClass, sharedSelector) : nil;
+        SEL openSelector = NSSelectorFromString(@"openURL:");
+        NSString *encoded = [help stringByAddingPercentEncodingWithAllowedCharacters:
+            [NSCharacterSet URLQueryAllowedCharacterSet]];
+        NSURL *url = encoded == nil ? nil : [NSURL URLWithString:
+            [@"https://help.invalid/?q=" stringByAppendingString:encoded]];
+        if ([workspace respondsToSelector:openSelector] && url != nil) {
+            ((BOOL (*)(id, SEL, id))objc_msgSend)(workspace, openSelector, url);
+        }
+        return;
+    }
+    NSString *anchor = [self helpAnchorForObject:sender];
+    if (anchor != nil) [self openHelpAnchor:anchor inBook:[self helpBookForObject:sender]];
 }
 
 - (void)openHelpAnchor:(NSString *)anchor inBook:(NSString *)book
@@ -285,7 +346,13 @@ NSNotificationName const NSContextHelpModeDidDeactivateNotification =
         return;
     }
 
-    // TODO: Dispatch the validated anchor/book pair to AppleHelp.
+    if (book != nil && !NSHelpManagerIsSafeHelpBookComponent(book)) return;
+    NSHelpManagerOpenAnchorFunction openAnchor = NSHelpManagerAppleHelpOpenAnchor();
+    if (openAnchor != NULL) {
+        openAnchor(anchor, book);
+        return;
+    }
+    // TODO: AppleHelp is unavailable; the local Help viewer service is not implemented.
 }
 
 @end

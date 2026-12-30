@@ -24,6 +24,7 @@ NSString * const NSColorListDidChangeNotification =
 static NSString * const PearsColorListErrorDomain = @"NSColorListErrorDomain";
 static NSMutableDictionary *PearsColorListsByName;
 static NSMutableArray *PearsRegisteredColorLists;
+static NSMutableDictionary *PearsDeviceColorLists;
 
 static void PearsColorListSetError(NSError **error, NSInteger code,
                                    NSString *description)
@@ -120,6 +121,43 @@ static BOOL PearsColorListParseReleaseTwo(NSString *contents,
     return YES;
 }
 
+// Accept simple catalog exports as ordered "key,red,green,blue[,alpha]"
+// rows. Headers and comments are ignored; malformed data rejects the whole file.
+static BOOL PearsColorListParseCatalog(NSString *contents,
+                                       NSArray **outKeys, NSArray **outColors)
+{
+    NSMutableArray *keys = [[NSMutableArray alloc] init];
+    NSMutableArray *colors = [[NSMutableArray alloc] init];
+    NSCharacterSet *whitespace = [NSCharacterSet whitespaceAndNewlineCharacterSet];
+    for (NSString *rawLine in [contents componentsSeparatedByString:@"\n"]) {
+        NSString *line = [rawLine stringByTrimmingCharactersInSet:whitespace];
+        if (line.length == 0 || [line hasPrefix:@"#"])
+            continue;
+        NSArray *fields = [line componentsSeparatedByString:@","];
+        if (fields.count < 4 || fields.count > 5)
+            continue; // catalog metadata/header row
+        NSString *key = [fields[0] stringByTrimmingCharactersInSet:whitespace];
+        if (key.length == 0 || [keys containsObject:key])
+            return NO;
+        double components[4] = {0.0, 0.0, 0.0, 1.0};
+        for (NSUInteger index = 1; index < fields.count; index++) {
+            NSScanner *scanner = [NSScanner scannerWithString:
+                [fields[index] stringByTrimmingCharactersInSet:whitespace]];
+            if (![scanner scanDouble:&components[index - 1]] || !scanner.isAtEnd ||
+                !isfinite(components[index - 1]))
+                return NO;
+        }
+        [keys addObject:[key copy]];
+        [colors addObject:[NSColor colorWithCalibratedRed:components[0]
+            green:components[1] blue:components[2] alpha:components[3]]];
+    }
+    if (keys.count == 0)
+        return NO;
+    if (outKeys != NULL) *outKeys = keys;
+    if (outColors != NULL) *outColors = colors;
+    return YES;
+}
+
 @interface NSColorList ()
 - (BOOL)pearsInstallPropertyList:(id)propertyList;
 @end
@@ -155,6 +193,23 @@ static void PearsRegisterColorList(NSColorList *list)
         return NO;
     NSDictionary *dictionary = propertyList;
     id records = dictionary[@"colors"];
+    if (records == nil)
+        records = dictionary[@"NSColorListColors"] ?: dictionary[@"ColorList"];
+    if ([records isKindOfClass:[NSDictionary class]]) {
+        NSDictionary *namedColors = records;
+        NSMutableArray *orderedRecords = [[NSMutableArray alloc] init];
+        for (NSString *key in [[namedColors allKeys] sortedArrayUsingSelector:
+                @selector(compare:)]) {
+            id value = namedColors[key];
+            if (![value isKindOfClass:[NSArray class]] || [value count] < 3)
+                return NO;
+            NSArray *rgba = value;
+            [orderedRecords addObject:@{ @"key": key, @"red": rgba[0],
+                @"green": rgba[1], @"blue": rgba[2],
+                @"alpha": rgba.count > 3 ? rgba[3] : @1 }];
+        }
+        records = orderedRecords;
+    }
     if (![records isKindOfClass:[NSArray class]])
         return NO;
 
@@ -202,6 +257,7 @@ static void PearsRegisterColorList(NSColorList *list)
         return;
     PearsColorListsByName = [[NSMutableDictionary alloc] init];
     PearsRegisteredColorLists = [[NSMutableArray alloc] init];
+    PearsDeviceColorLists = [[NSMutableDictionary alloc] init];
 }
 
 + (BOOL)supportsSecureCoding { return YES; }
@@ -222,6 +278,36 @@ static void PearsRegisterColorList(NSColorList *list)
     }
 }
 
++ (NSColorList *)_colorListNamed:(NSString *)name forDeviceType:(NSString *)type
+{
+    if (name.length == 0)
+        return nil;
+    @synchronized([NSColorList class]) {
+        NSString *deviceKey = type.length == 0 ? @"" : type;
+        NSString *specificKey = [NSString stringWithFormat:@"%@\n%@", name,
+            deviceKey];
+        NSColorList *specific = PearsDeviceColorLists[specificKey];
+        NSColorList *defaultList = PearsDeviceColorLists[
+            [name stringByAppendingString:@"\n"]];
+        return specific ?: PearsColorListsByName[name] ?: defaultList;
+    }
+}
+
++ (NSColorList *)_findColorListNamed:(NSString *)name forDeviceType:(NSString *)type
+{
+    return [self _colorListNamed:name forDeviceType:type];
+}
+
++ (void)_setColorList:(NSColorList *)list forDeviceType:(NSString *)type
+{
+    if (list == nil || type.length == 0)
+        return;
+    @synchronized([NSColorList class]) {
+        PearsDeviceColorLists[[NSString stringWithFormat:@"%@\n%@", list.name,
+            type]] = list;
+    }
+}
+
 - (instancetype)init
 {
     return [self initWithName:@"Untitled"];
@@ -237,6 +323,10 @@ static void PearsRegisterColorList(NSColorList *list)
     _colorArray = [[NSMutableArray alloc] init];
     _flags.colorsLoaded = 1;
     _flags.editable = 1;
+    @synchronized([NSColorList class]) {
+        if (PearsDeviceColorLists != nil)
+            PearsDeviceColorLists[[NSString stringWithFormat:@"%@\n", _name]] = self;
+    }
     return self;
 }
 
@@ -287,7 +377,8 @@ static void PearsRegisterColorList(NSColorList *list)
             NSArray *keys = nil;
             NSArray *colors = nil;
             if (!PearsColorListParseReleaseTwo(contents, &keys, &colors))
-                return nil;
+                if (!PearsColorListParseCatalog(contents, &keys, &colors))
+                    return nil;
             _keyArray = [keys mutableCopy];
             _colorArray = [colors mutableCopy];
             _flags.colorsLoaded = 1;
@@ -373,6 +464,7 @@ static void PearsRegisterColorList(NSColorList *list)
         return;
     }
     _colorArray[index] = color;
+    _flags.dirty = 1;
     [self pearsDidChange];
 }
 
@@ -395,6 +487,7 @@ static void PearsRegisterColorList(NSColorList *list)
     NSUInteger insertionIndex = (NSUInteger)MIN(index, _keyArray.count);
     [_keyArray insertObject:[key copy] atIndex:insertionIndex];
     [_colorArray insertObject:color atIndex:insertionIndex];
+    _flags.dirty = 1;
     [self pearsDidChange];
 }
 
@@ -408,6 +501,7 @@ static void PearsRegisterColorList(NSColorList *list)
     [_keyArray removeObjectAtIndex:index];
     if (index < _colorArray.count)
         [_colorArray removeObjectAtIndex:index];
+    _flags.dirty = 1;
     [self pearsDidChange];
 }
 
@@ -489,6 +583,10 @@ static void PearsRegisterColorList(NSColorList *list)
     if ([[NSFileManager defaultManager] removeItemAtPath:_fileName error:&error]) {
         _fileName = nil;
         @synchronized([NSColorList class]) {
+            for (NSString *deviceKey in [PearsDeviceColorLists allKeys]) {
+                if (PearsDeviceColorLists[deviceKey] == self)
+                    [PearsDeviceColorLists removeObjectForKey:deviceKey];
+            }
             if (PearsColorListsByName[_name] == self) {
                 [PearsColorListsByName removeObjectForKey:_name];
                 [PearsRegisteredColorLists removeObjectIdenticalTo:self];

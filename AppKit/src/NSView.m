@@ -27,6 +27,7 @@ static char PearsViewConstraintsDirtyKey;
 static char PearsViewConstraintsUpdatingKey;
 static char PearsViewCornerConfigurationKey;
 static char PearsViewEffectiveCornerRadiiKey;
+static char PearsViewManagedLayerKey;
 static long long PearsNextTrackingRectTag;
 static NSMapTable *PearsViewNextKeyViews;
 static NSMapTable *PearsViewPreviousKeyViews;
@@ -306,6 +307,7 @@ static void distribute_axis(double oldOrigin, double oldLength,
     // Dependent child corner configurations resolve against this container's
     // geometry, so a frame change invalidates only opted-in branches.
     [self _viewDidChangeEffectiveCornerRadii];
+    [self pearsUpdateLayerGeometry];
 }
 - (void)setFrameOrigin:(NSPoint)origin
 {
@@ -621,6 +623,7 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
         [self setNeedsLayout:YES];
     }
     [self setNeedsDisplay:YES];
+    [self pearsUpdateLayerGeometry];
 }
 - (void)pearsNotifyHiddenTransition:(BOOL)hidden
 {
@@ -968,10 +971,23 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
 
     _atomicFlags._wantsLayer = requested;
     os_unfair_lock_unlock(&_atomicFlagsLock);
+    if (requested) {
+        _appkitManagesLayer = 1;
+        if (_layer == nil) {
+            Class layerClass = NSClassFromString(@"CALayer");
+            if (layerClass != Nil) {
+                objc_setAssociatedObject(self, &PearsViewManagedLayerKey, @YES,
+                                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                [self setLayer:[[layerClass alloc] init]];
+            }
+        }
+    } else if (objc_getAssociatedObject(self, &PearsViewManagedLayerKey) != nil) {
+        objc_setAssociatedObject(self, &PearsViewManagedLayerKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        _appkitManagesLayer = 0;
+        [self setLayer:nil];
+    }
     [self setNeedsDisplay:YES];
-
-    // TODO: Create/tear down AppKit-managed backing layers and synchronize
-    // layer hosting with the window server when Core Animation is available.
 }
 
 - (CALayer *)layer
@@ -985,10 +1001,48 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
         return;
 
     _layer = layer;
+    _appkitManagesLayer =
+        objc_getAssociatedObject(self, &PearsViewManagedLayerKey) != nil;
+    if ([(id)layer respondsToSelector:@selector(setDelegate:)]) {
+        void (*invoke)(id, SEL, id) = (void (*)(id, SEL, id))objc_msgSend;
+        invoke(layer, @selector(setDelegate:), self);
+    }
+    [self pearsUpdateLayerGeometry];
+    [self pearsUpdateLayerCorners];
     [self setNeedsDisplay:YES];
+    // TODO: Attach/detach layers to WindowServer hosting when its backend
+    // exposes a layer-tree hosting primitive.
+}
 
-    // TODO: Configure delegate, geometry, and window-server hosting for an
-    // externally supplied backing layer.
+- (void)pearsUpdateLayerGeometry
+{
+    CALayer *layer = self.layer;
+    if (layer == nil)
+        return;
+    if ([(id)layer respondsToSelector:@selector(setBounds:)]) {
+        void (*invoke)(id, SEL, NSRect) = (void (*)(id, SEL, NSRect))objc_msgSend;
+        invoke(layer, @selector(setBounds:), self.bounds);
+    }
+    if ([(id)layer respondsToSelector:@selector(setPosition:)]) {
+        void (*invoke)(id, SEL, NSPoint) = (void (*)(id, SEL, NSPoint))objc_msgSend;
+        invoke(layer, @selector(setPosition:), self.frame.origin);
+    }
+}
+
+- (void)pearsUpdateLayerCorners
+{
+    CALayer *layer = self.layer;
+    if (layer == nil)
+        return;
+    NSViewCornerRadii *radii = self._effectiveCornerRadii;
+    if (radii.topLeft != radii.topRight ||
+        radii.topLeft != radii.bottomLeft ||
+        radii.topLeft != radii.bottomRight)
+        return;
+    if ([(id)layer respondsToSelector:@selector(setCornerRadius:)]) {
+        void (*invoke)(id, SEL, double) = (void (*)(id, SEL, double))objc_msgSend;
+        invoke(layer, @selector(setCornerRadius:), radii.topLeft);
+    }
 }
 
 - (void)pearsInvalidateLayoutForHierarchyChange
@@ -1135,7 +1189,12 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
 
 - (void)renewGState
 {
-    // TODO: Renew window-server drawing state for layer-backed views.
+    if (self.layer == nil)
+        return;
+    [self pearsUpdateLayerGeometry];
+    [self pearsUpdateLayerCorners];
+    // TODO: Renew native WindowServer graphics state when the backend exposes
+    // a layer-backed graphics-state renewal operation.
 }
 
 - (void)viewDidChangeEffectiveAppearance
@@ -1185,7 +1244,7 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     // guides must be updated by their full subsystems when those are available.
     [self setNeedsDisplay:YES];
     [self _viewDidChangeEffectiveCornerRadii];
-    // TODO: Update backing-layer corner constraints and window-server state.
+    [self pearsUpdateLayerCorners];
 }
 
 - (NSViewCornerConfiguration *)_cornerConfiguration
@@ -1211,6 +1270,7 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];
     [self _viewDidChangeEffectiveCornerRadii];
+    [self pearsUpdateLayerCorners];
 }
 
 - (NSViewCornerRadii *)_effectiveCornerRadii
@@ -1267,8 +1327,23 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
             [child _viewDidChangeEffectiveCornerRadii];
         }
     }
-    // TODO: Resolve NSViewCornerConfiguration values and propagate radii to
-    // material/backing layers once CoreUI and layer-tree support are present.
+    [self pearsUpdateLayerCorners];
+}
+
+- (long long)userInterfaceLayoutDirection
+{
+    return (long long)_userInterfaceLayoutDirection;
+}
+
+- (void)setUserInterfaceLayoutDirection:(long long)direction
+{
+    unsigned int normalized = direction == 1 ? 1U : 0U;
+    if (_userInterfaceLayoutDirection == normalized) return;
+    _userInterfaceLayoutDirection = normalized;
+    // TODO: Propagate effective layout direction to descendants when
+    // _userInterfaceLayoutDirectionPropagatesToDescendants is enabled.
+    [self setNeedsLayout:YES];
+    [self setNeedsDisplay:YES];
 }
 
 @end

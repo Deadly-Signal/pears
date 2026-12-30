@@ -5,6 +5,9 @@
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSArray.h>
+#import <AppKit/NSStringDrawing.h>
+#import <AppKit/NSEvent.h>
+#import <AppKit/NSGraphicsContext.h>
 #include <math.h>
 #import <objc/runtime.h>
 
@@ -16,6 +19,32 @@ static char PearsSegmentDistributionKey;
 static char PearsSegmentBorderedKey;
 static char PearsSegmentBezelColorKey;
 static char PearsSegmentHidesUnselectedLabelsKey;
+static char PearsSegmentHighlightedIndexKey;
+static char PearsSegmentKeyboardKey;
+static char PearsSegmentMouseTrackingKey;
+
+static long long PearsSegmentAtPoint(NSSegmentedControl *control, NSPoint point)
+{
+    NSRect bounds = control.bounds;
+    if (point.x < NSMinX(bounds) || point.x >= NSMaxX(bounds) ||
+        point.y < NSMinY(bounds) || point.y >= NSMaxY(bounds))
+        return -1;
+    long long count = control.segmentCount;
+    if (count <= 0 || bounds.size.width <= 0.0)
+        return -1;
+    double segmentWidth = bounds.size.width / (double)count;
+    long long index = (long long)((point.x - NSMinX(bounds)) / segmentWidth);
+    return index >= 0 && index < count ? index : -1;
+}
+
+static NSPoint PearsSegmentPointInView(NSSegmentedControl *control,
+                                       NSEvent *event)
+{
+    NSPoint point = event.locationInWindow;
+    if ([control respondsToSelector:@selector(convertPoint:fromView:)])
+        point = [control convertPoint:point fromView:nil];
+    return point;
+}
 
 static NSMutableArray *PearsSegments(NSSegmentedControl *control, BOOL create)
 {
@@ -64,8 +93,154 @@ static void PearsSegmentSetCopied(NSSegmentedControl *control, long long index,
 
 @implementation NSSegmentedControl
 
-// TODO: Render segment cells and connect pointer/keyboard tracking to selection.
 - (long long)segmentCount { return (long long)[PearsSegments(self, NO) count]; }
+
+- (void)drawRect:(NSRect)dirtyRect
+{
+    if ([NSGraphicsContext currentContext].CGContext == NULL)
+        return;
+    NSRect bounds = self.bounds;
+    [[NSColor controlBackgroundColor] setFill];
+    NSRectFill(NSIntersectionRect(bounds, dirtyRect));
+    long long count = self.segmentCount;
+    if (count <= 0 || bounds.size.width <= 0.0)
+        return;
+
+    id highlightValue = objc_getAssociatedObject(self,
+                                                  &PearsSegmentHighlightedIndexKey);
+    long long highlighted = highlightValue == nil ? -1
+        : [highlightValue longLongValue];
+    double unitWidth = bounds.size.width / (double)count;
+    for (long long index = 0; index < count; ++index) {
+        NSRect rect = NSMakeRect(NSMinX(bounds) + unitWidth * (double)index,
+                                 NSMinY(bounds), unitWidth, bounds.size.height);
+        if (index == count - 1)
+            rect.size.width = NSMaxX(bounds) - NSMinX(rect);
+        if (index == self.selectedSegment || index == highlighted) {
+            NSColor *fill = index == self.selectedSegment
+                ? (self.selectedSegmentBezelColor ?: [NSColor selectedControlColor])
+                : [NSColor selectedControlColor];
+            [fill setFill];
+            NSRectFill(NSIntersectionRect(rect, dirtyRect));
+        }
+        NSString *label = [self labelForSegment:index];
+        if (label.length != 0) {
+            [[self isEnabledForSegment:index] ? [NSColor controlTextColor]
+                                              : [NSColor disabledControlTextColor] set];
+            NSSize size = [label sizeWithAttributes:nil];
+            NSPoint origin = NSMakePoint(NSMinX(rect) + (rect.size.width - size.width) / 2.0,
+                                         NSMinY(rect) + (rect.size.height - size.height) / 2.0);
+            [label drawAtPoint:origin withAttributes:nil];
+        }
+        NSImage *image = index == highlighted && [self alternateImageForSegment:index]
+            ? [self alternateImageForSegment:index] : [self imageForSegment:index];
+        if (image != nil) {
+            NSSize imageSize = image.size;
+            NSRect imageRect = NSMakeRect(NSMinX(rect) + (rect.size.width - imageSize.width) / 2.0,
+                                          NSMinY(rect) + (rect.size.height - imageSize.height) / 2.0,
+                                          imageSize.width, imageSize.height);
+            [image drawInRect:imageRect fromRect:NSZeroRect
+                   operation:NSCompositeSourceOver
+                    fraction:[self isEnabledForSegment:index] ? 1.0 : 0.45];
+        }
+        if (self.isBordered) {
+            [[NSColor grayColor] setStroke];
+            NSFrameRect(rect);
+        }
+    }
+}
+
+- (void)mouseDown:(NSEvent *)event
+{
+    if (!self.isEnabled || event == nil || self.isHiddenOrHasHiddenAncestor)
+        return;
+    long long index = PearsSegmentAtPoint(self, PearsSegmentPointInView(self, event));
+    if (index < 0 || ![self isEnabledForSegment:index])
+        return;
+    objc_setAssociatedObject(self, &PearsSegmentMouseTrackingKey, @YES,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsSegmentHighlightedIndexKey, @(index),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
+}
+
+- (void)mouseDragged:(NSEvent *)event
+{
+    if (![objc_getAssociatedObject(self, &PearsSegmentMouseTrackingKey) boolValue] ||
+        event == nil)
+        return;
+    long long index = PearsSegmentAtPoint(self, PearsSegmentPointInView(self, event));
+    if (index >= 0 && ![self isEnabledForSegment:index])
+        index = -1;
+    objc_setAssociatedObject(self, &PearsSegmentHighlightedIndexKey,
+                             index < 0 ? nil : @(index),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
+}
+
+- (void)mouseUp:(NSEvent *)event
+{
+    if (![objc_getAssociatedObject(self, &PearsSegmentMouseTrackingKey) boolValue])
+        return;
+    id tracked = objc_getAssociatedObject(self, &PearsSegmentHighlightedIndexKey);
+    long long initial = [tracked longLongValue];
+    long long index = event == nil ? -1
+        : PearsSegmentAtPoint(self, PearsSegmentPointInView(self, event));
+    objc_setAssociatedObject(self, &PearsSegmentHighlightedIndexKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsSegmentMouseTrackingKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
+    if (self.isEnabled && index == initial && [self isEnabledForSegment:index]) {
+        self.selectedSegment = index;
+        [self sendAction:self.action to:self.target];
+    }
+}
+
+- (void)keyDown:(NSEvent *)event
+{
+    if (!self.isEnabled || event.type != NSEventTypeKeyDown) {
+        [super keyDown:event];
+        return;
+    }
+    unsigned short key = event.keyCode;
+    if (key == 36 || key == 76 || key == 49) {
+        long long index = self.selectedSegment;
+        if (index < 0) {
+            for (long long i = 0; i < self.segmentCount; ++i)
+                if ([self isEnabledForSegment:i]) { index = i; break; }
+        }
+        if (index >= 0) {
+            objc_setAssociatedObject(self, &PearsSegmentKeyboardKey, @(key),
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            objc_setAssociatedObject(self, &PearsSegmentHighlightedIndexKey, @(index),
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            [self setNeedsDisplay:YES];
+        }
+        return;
+    }
+    [super keyDown:event];
+}
+
+- (void)keyUp:(NSEvent *)event
+{
+    NSNumber *tracked = objc_getAssociatedObject(self, &PearsSegmentKeyboardKey);
+    if (tracked == nil || event.type != NSEventTypeKeyUp ||
+        tracked.unsignedShortValue != event.keyCode) {
+        [super keyUp:event];
+        return;
+    }
+    NSNumber *segment = objc_getAssociatedObject(self, &PearsSegmentHighlightedIndexKey);
+    objc_setAssociatedObject(self, &PearsSegmentKeyboardKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsSegmentHighlightedIndexKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
+    if (self.isEnabled && segment != nil) {
+        self.selectedSegment = segment.longLongValue;
+        [self sendAction:self.action to:self.target];
+    }
+}
 
 - (void)setSegmentCount:(long long)count
 {

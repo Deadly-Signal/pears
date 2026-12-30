@@ -170,18 +170,32 @@ static char PearsSystemStatusBarIdentityKey;
     NSView *root = window.contentView;
     if (root == nil)
         return;
-    double remaining = self.isVertical ? NSHeight(root.bounds) : NSWidth(root.bounds);
-    double crossAxis = self.isVertical ? NSWidth(root.bounds) : NSHeight(root.bounds);
-    for (NSStatusItem *item in (NSArray *)_items) {
+    BOOL vertical = self.isVertical;
+    double extent = vertical ? NSHeight(root.bounds) : NSWidth(root.bounds);
+    double crossAxis = vertical ? NSWidth(root.bounds) : NSHeight(root.bounds);
+    double cursor = extent;
+    NSArray *items = [(NSArray *)_items copy];
+    // Status items are packed toward the trailing edge in insertion order.
+    // Snapshotting prevents an item's callback from invalidating enumeration.
+    for (NSStatusItem *item in items) {
         NSStatusBarButton *button = item.button;
-        if (button == nil || !item.isVisible)
+        if (button == nil)
             continue;
-        double itemLength = fmin([self pearsWidthForItem:item], remaining);
-        remaining -= itemLength;
-        button.hidden = itemLength <= 0.0 || crossAxis <= 0.0;
-        [button setFrame:[self pearsItemFrameAtOffset:remaining
-                                                width:itemLength
-                                               height:crossAxis]];
+        BOOL visible = item.isVisible && item.isEnabled;
+        NSView *view = item.view ?: (NSView *)button;
+        NSRect frame = view.frame;
+        double itemLength = item.view != nil
+            ? (vertical ? NSHeight(frame) : NSWidth(frame))
+            : [self pearsWidthForItem:item];
+        if (!isfinite(itemLength) || itemLength < 0.0)
+            itemLength = 0.0;
+        itemLength = fmin(itemLength, cursor);
+        cursor -= itemLength;
+        button.hidden = !visible || itemLength <= 0.0 || crossAxis <= 0.0;
+        if (item.view == nil)
+            [button setFrame:[self pearsItemFrameAtOffset:cursor
+                                                    width:itemLength
+                                                   height:crossAxis]];
     }
 }
 

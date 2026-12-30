@@ -5,9 +5,47 @@
 #import <Foundation/NSCoder.h>
 #import <objc/runtime.h>
 #include <math.h>
+#include <string.h>
 
 static char PearsSoundClockKey;
 static char PearsSoundPausedKey;
+static char PearsSoundDurationKey;
+static char PearsSoundRegistryKey;
+static char PearsSoundStateKey;
+
+static NSMutableDictionary *PearsSoundRegistry(void)
+{
+    static NSMutableDictionary *registry;
+    @synchronized([NSSound class]) {
+        if (registry != nil)
+            return registry;
+        registry = [[NSMutableDictionary alloc] init];
+    }
+    return registry;
+}
+
+static BOOL PearsSoundValidData(NSData *data)
+{
+    if (data.length < 12)
+        return NO;
+    const unsigned char *bytes = data.bytes;
+    if (data.length >= 12 &&
+        ((memcmp(bytes, "RIFF", 4) == 0 && memcmp(bytes + 8, "WAVE", 4) == 0) ||
+         (memcmp(bytes, "FORM", 4) == 0 &&
+          (memcmp(bytes + 8, "AIFF", 4) == 0 || memcmp(bytes + 8, "AIFC", 4) == 0)))) {
+        if (data.length < 16)
+            return NO;
+        // TODO: Parse codec-specific frame counts for exact duration metadata.
+        return YES;
+    }
+    if (data.length >= 4 && memcmp(bytes, "OggS", 4) == 0)
+        return YES;
+    if (data.length >= 3 && memcmp(bytes, "ID3", 3) == 0)
+        return YES;
+    if (data.length >= 2 && bytes[0] == 0xff && (bytes[1] & 0xe0) == 0xe0)
+        return YES;
+    return NO;
+}
 
 static double PearsSoundClock(NSSound *sound)
 {
@@ -40,10 +78,19 @@ static void PearsSoundSetPaused(NSSound *sound, BOOL paused)
 {
     if (name.length == 0)
         return nil;
-    NSSound *sound = [[self alloc] init];
-    sound->_name = [name copy];
-    sound->_flags.skipRegisterSoundName = 1;
-    return sound;
+    @synchronized(PearsSoundRegistry()) {
+        NSSound *registered = PearsSoundRegistry()[name];
+        if (registered != nil)
+            return registered;
+        NSSound *sound = [[self alloc] init];
+        sound->_name = [name copy];
+        sound->_flags.skipRegisterSoundName = 1;
+        // TODO: Resolve names from the system sound catalog.
+        PearsSoundRegistry()[name] = sound;
+        objc_setAssociatedObject(sound, &PearsSoundRegistryKey, @YES,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        return sound;
+    }
 }
 
 - (instancetype)init
@@ -71,7 +118,7 @@ static void PearsSoundSetPaused(NSSound *sound, BOOL paused)
     if (url == nil || !url.isFileURL)
         return nil;
     NSData *data = [NSData dataWithContentsOfURL:url];
-    if (data == nil)
+    if (!PearsSoundValidData(data))
         return nil;
     self = [self initWithData:data];
     if (self != nil) {
@@ -83,11 +130,16 @@ static void PearsSoundSetPaused(NSSound *sound, BOOL paused)
 
 - (instancetype)initWithData:(NSData *)data
 {
-    if (data == nil)
+    if (!PearsSoundValidData(data))
         return nil;
     self = [self init];
-    if (self != nil)
+    if (self != nil) {
         _data = [data copy];
+        objc_setAssociatedObject(self, &PearsSoundDurationKey, @0.0,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(self, &PearsSoundStateKey, @"loaded",
+                                 OBJC_ASSOCIATION_COPY_NONATOMIC);
+    }
     return self;
 }
 
@@ -95,7 +147,10 @@ static void PearsSoundSetPaused(NSSound *sound, BOOL paused)
 - (id<NSSoundDelegate>)delegate { return _delegate; }
 - (void)setDelegate:(id<NSSoundDelegate>)delegate { _delegate = delegate; }
 - (signed char)isPlaying { return (signed char)(_flags.isPlaying != 0); }
-- (double)duration { return 0.0; }
+- (double)duration
+{
+    return [objc_getAssociatedObject(self, &PearsSoundDurationKey) doubleValue];
+}
 
 - (float)volume { return _volume; }
 - (void)setVolume:(float)volume
@@ -133,8 +188,12 @@ static void PearsSoundSetPaused(NSSound *sound, BOOL paused)
 {
     if (_flags.isPlaying)
         return 0;
+    if (_data == nil && _url == nil && _name == nil)
+        return 0;
     _flags.isPlaying = 1;
     PearsSoundSetPaused(self, NO);
+    objc_setAssociatedObject(self, &PearsSoundStateKey, @"playing",
+                             OBJC_ASSOCIATION_COPY_NONATOMIC);
     return 1;
 }
 
@@ -143,6 +202,8 @@ static void PearsSoundSetPaused(NSSound *sound, BOOL paused)
     if (!_flags.isPlaying || PearsSoundPaused(self))
         return 0;
     PearsSoundSetPaused(self, YES);
+    objc_setAssociatedObject(self, &PearsSoundStateKey, @"paused",
+                             OBJC_ASSOCIATION_COPY_NONATOMIC);
     return 1;
 }
 
@@ -151,6 +212,8 @@ static void PearsSoundSetPaused(NSSound *sound, BOOL paused)
     if (!_flags.isPlaying || !PearsSoundPaused(self))
         return 0;
     PearsSoundSetPaused(self, NO);
+    objc_setAssociatedObject(self, &PearsSoundStateKey, @"playing",
+                             OBJC_ASSOCIATION_COPY_NONATOMIC);
     return 1;
 }
 
@@ -161,6 +224,8 @@ static void PearsSoundSetPaused(NSSound *sound, BOOL paused)
     _flags.isPlaying = 0;
     PearsSoundSetPaused(self, NO);
     PearsSoundSetClock(self, 0.0);
+    objc_setAssociatedObject(self, &PearsSoundStateKey, @"stopped",
+                             OBJC_ASSOCIATION_COPY_NONATOMIC);
     id<NSSoundDelegate> delegate = _delegate;
     SEL selector = @selector(sound:didFinishPlaying:);
     if (delegate != nil && [delegate respondsToSelector:selector])
@@ -184,7 +249,8 @@ static void PearsSoundSetPaused(NSSound *sound, BOOL paused)
     if (self != nil) {
         _name = [[coder decodeObjectOfClass:[NSString class] forKey:@"NSSoundName"] copy];
         _url = [coder decodeObjectOfClass:[NSURL class] forKey:@"NSSoundURL"];
-        _data = [coder decodeObjectOfClass:[NSData class] forKey:@"NSSoundData"];
+        NSData *decodedData = [coder decodeObjectOfClass:[NSData class] forKey:@"NSSoundData"];
+        _data = PearsSoundValidData(decodedData) ? [decodedData copy] : nil;
         _volume = [coder decodeFloatForKey:@"NSSoundVolume"];
         if (!isfinite(_volume))
             _volume = 1.0f;
@@ -207,6 +273,7 @@ static void PearsSoundSetPaused(NSSound *sound, BOOL paused)
     copy->_flags.shouldLoop = _flags.shouldLoop;
     copy->_volume = _volume;
     PearsSoundSetClock(copy, PearsSoundClock(self));
+    PearsSoundSetPaused(copy, NO);
     return copy;
 }
 

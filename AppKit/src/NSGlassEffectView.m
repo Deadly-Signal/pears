@@ -4,6 +4,7 @@
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSViewCornerConfiguration.h>
 #import <AppKit/NSGraphicsContext.h>
+#import <AppKit/NSVisualEffectView.h>
 #import <Foundation/NSGeometry.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSHashTable.h>
@@ -15,6 +16,7 @@
 static char PearsGlassGroupMembersKey;
 static char PearsGlassLastResolvedRadiusKey;
 static char PearsGlassSubtreeBlendingStyleKey;
+static char PearsGlassResolvedTintKey;
 
 static NSHashTable *PearsGlassMembersForGroup(
     NSGlassEffectContainerView *container, NSString *identifier, BOOL create)
@@ -127,8 +129,9 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
     if (_tintColor == color || [_tintColor isEqual:color])
         return;
     _tintColor = color;
-    // TODO: Rebuild the material tint layer from a resolved CGColor. This
-    // implementation has no CoreUI material surface to receive that value.
+    objc_setAssociatedObject(self, &PearsGlassResolvedTintKey, color,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self _viewDidChangeEffectiveCornerRadii];
     [self setNeedsDisplay:YES];
 }
 
@@ -172,7 +175,7 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
     if (_variant == style)
         return;
     _variant = style;
-    // TODO: Map the style to a CoreUI material and refresh the effects view.
+    [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }
 
@@ -182,6 +185,7 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
     if (_variant == variant)
         return;
     _variant = variant;
+    [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }
 
@@ -191,6 +195,7 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
     if (_subvariant == subvariant)
         return;
     _subvariant = subvariant;
+    [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }
 
@@ -213,6 +218,7 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
     if (_interactionState == state)
         return;
     _interactionState = state;
+    [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }
 
@@ -222,6 +228,7 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
     if (_subduedState == state)
         return;
     _subduedState = state;
+    [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }
 
@@ -231,6 +238,7 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
     if (_scrimState == state)
         return;
     _scrimState = state;
+    [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }
 
@@ -240,6 +248,7 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
     if (_contentLensing == lensing)
         return;
     _contentLensing = lensing;
+    [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }
 
@@ -249,6 +258,7 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
     if (_adaptiveAppearance == appearance)
         return;
     _adaptiveAppearance = appearance;
+    [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }
 
@@ -258,6 +268,7 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
     if (_useReducedShadowRadius == radius)
         return;
     _useReducedShadowRadius = radius;
+    [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }
 
@@ -324,8 +335,7 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
 {
     [super layout];
     [self _sizeContentViewToBounds];
-    // TODO: Rebuild the material backing when CoreUI/window-server glass
-    // surfaces are available.
+    [self _viewDidChangeEffectiveCornerRadii];
 }
 
 - (void)_sizeContentViewToBounds
@@ -386,8 +396,11 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
         return;
     objc_setAssociatedObject(self, &PearsGlassLastResolvedRadiusKey,
                              @(radius), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    // TODO: Propagate the resolved radius to the effects layer and intersect
-    // it with container-specific concentric radii when that surface exists.
+    NSVisualEffectView *materialView =
+        [self isKindOfClass:[NSVisualEffectView class]]
+            ? (NSVisualEffectView *)self : nil;
+    if (materialView != nil)
+        materialView.materialCornerRadius = radius;
     [self setNeedsDisplay:YES];
 }
 
@@ -400,7 +413,7 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
 - (void)viewDidChangeEffectiveAppearance
 {
     [super viewDidChangeEffectiveAppearance];
-    // TODO: Resolve the adaptive appearance into the material tint.
+    [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }
 
@@ -408,8 +421,7 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
 {
     [super viewDidMoveToWindow];
     [self _updateEnclosingGlassEffectContainer];
-    // TODO: Rebind the registered blend group to the window-server glass
-    // surface when that service is implemented.
+    [self setNeedsLayout:YES];
     [self _windowChangedKeyState];
 }
 
@@ -465,6 +477,8 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
         [PearsGlassMembersForGroup(container, identifier, YES)
             addObject:self];
     }
+    if (container != nil)
+        [container setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }
 

@@ -2,10 +2,14 @@
 #import <AppKit/NSSavePanel.h>
 #import <AppKit/NSOpenPanel.h>
 #import <AppKit/NSView.h>
+#import <AppKit/NSApplication.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSURL.h>
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wnullability-completeness"
 #import <UniformTypeIdentifiers/UTType.h>
+#pragma clang diagnostic pop
 #import <objc/message.h>
 #import <objc/runtime.h>
 
@@ -25,6 +29,39 @@ static char PearsSaveShowsHiddenFilesKey;
 static char PearsSaveShowsTagFieldKey;
 static char PearsSaveTagNamesKey;
 static char PearsSaveIdentifierKey;
+static char PearsSaveSheetParentKey;
+static char PearsSaveModalRunningKey;
+static char PearsSaveReturnCodeKey;
+static char PearsSaveNewFolderCountKey;
+
+enum { PearsSavePanelCancel = 0, PearsSavePanelOK = 1 };
+
+static void PearsSaveComplete(NSSavePanel *panel, NSInteger result)
+{
+    if (panel.panelCompleted)
+        return;
+    panel.panelCompleted = YES;
+    panel.runMode = 0;
+    objc_setAssociatedObject(panel, &PearsSaveReturnCodeKey, @(result),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    id parent = objc_getAssociatedObject(panel, &PearsSaveSheetParentKey);
+    objc_setAssociatedObject(panel, &PearsSaveSheetParentKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (parent != nil && [parent respondsToSelector:
+        @selector(endSheet:returnCode:)]) {
+        ((void (*)(id, SEL, id, NSInteger))objc_msgSend)(
+            parent, @selector(endSheet:returnCode:), panel, result);
+    } else if ([objc_getAssociatedObject(panel, &PearsSaveModalRunningKey)
+                    boolValue]) {
+        [[NSApplication sharedApplication] stopModalWithCode:result];
+    } else {
+        [panel orderOut:nil];
+    }
+    void (^handler)(NSInteger) = panel.completionHandler;
+    panel.completionHandler = nil;
+    if (handler != nil)
+        handler(result);
+}
 
 static BOOL PearsSavePanelDelegateValidatesURL(NSSavePanel *panel, NSURL *url)
 {
@@ -171,6 +208,10 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
     PearsSaveSet(object, key, @(value), NO);
 }
 
+@interface NSSavePanel ()
+- (void)_prepareForReuse;
+@end
+
 @implementation NSSavePanel
 
 + (instancetype)savePanel
@@ -238,7 +279,20 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
     _finalURL = candidate;
 }
 - (NSArray *)finalURLs { return _finalURLs; }
-- (void)setFinalURLs:(NSArray *)value { _finalURLs = [value copy] ?: @[]; }
+- (void)setFinalURLs:(NSArray *)value
+{
+    NSMutableArray *accepted = [NSMutableArray array];
+    if ([value isKindOfClass:[NSArray class]]) {
+        for (id item in value) {
+            if (![item isKindOfClass:[NSURL class]])
+                continue;
+            NSURL *url = item;
+            if (url.isFileURL && PearsSavePanelDelegateValidatesURL(self, url))
+                [accepted addObject:url];
+        }
+    }
+    _finalURLs = [accepted copy];
+}
 - (BOOL)observingBridge { return _observingBridge; }
 - (void)setObservingBridge:(BOOL)value { _observingBridge = value; }
 - (BOOL)attachSandboxExtensionsToFinalURLDone { return _attachSandboxExtensionsToFinalURLDone; }
@@ -441,19 +495,140 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
 - (BOOL)showsContentTypes { return _showsContentTypes; }
 - (void)setShowsContentTypes:(BOOL)value { _showsContentTypes = value; }
 
+- (NSArray *)URLs
+{
+    if (![self isKindOfClass:[NSOpenPanel class]])
+        return self.finalURL == nil ? @[] : @[self.finalURL];
+    NSOpenPanel *openPanel = (NSOpenPanel *)self;
+    NSMutableArray *result = [NSMutableArray array];
+    for (NSURL *url in self.finalURLs) {
+        BOOL directory = url.hasDirectoryPath;
+        if (directory ? !openPanel.canChooseDirectories : !openPanel.canChooseFiles)
+            continue;
+        if (!openPanel.allowsMultipleSelection && result.count != 0)
+            break;
+        [result addObject:url];
+    }
+    return result;
+}
+
+- (NSArray *)filenames
+{
+    NSMutableArray *result = [NSMutableArray array];
+    for (NSURL *url in self.URLs)
+        [result addObject:url.path.lastPathComponent ?: @""];
+    return result;
+}
+
 - (NSInteger)runModal
 {
-    // TODO: Present and run the open/save service panel instead of cancelling.
-    return 0;
+    [self _prepareForReuse];
+    self.runMode = 1;
+    self.panelCompleted = NO;
+    self.retainedSelf = self;
+    objc_setAssociatedObject(self, &PearsSaveReturnCodeKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsSaveModalRunningKey, @YES,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    NSApplication *application = [NSApplication sharedApplication];
+    NSInteger result = 0;
+    if ([application respondsToSelector:@selector(runModalForWindow:)]) {
+        [self makeKeyAndOrderFront:nil];
+        result = [application runModalForWindow:self];
+    } else {
+        [self makeKeyAndOrderFront:nil];
+        NSNumber *completed = objc_getAssociatedObject(self,
+                                                        &PearsSaveReturnCodeKey);
+        result = completed == nil ? 0 : completed.integerValue;
+    }
+    objc_setAssociatedObject(self, &PearsSaveModalRunningKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    self.retainedSelf = nil;
+    return result;
 }
 
 - (void)beginSheetModalForWindow:(id)window
                completionHandler:(void (^)(NSInteger result))handler
 {
-    (void)window;
-    // TODO: Attach a real panel sheet and deliver its user-selected result.
-    if (handler != nil)
-        handler(0);
+    [self _prepareForReuse];
+    self.runMode = 2;
+    self.panelCompleted = NO;
+    self.retainedSelf = self;
+    self.completionHandler = handler;
+    objc_setAssociatedObject(self, &PearsSaveReturnCodeKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (window != nil && [window respondsToSelector:
+        @selector(beginSheet:completionHandler:)]) {
+        objc_setAssociatedObject(self, &PearsSaveSheetParentKey, window,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        ((void (*)(id, SEL, id, id))objc_msgSend)(
+            window, @selector(beginSheet:completionHandler:), self,
+            ^(NSInteger response) {
+                if (!self.panelCompleted)
+                    PearsSaveComplete(self, response);
+                self.retainedSelf = nil;
+            });
+    } else {
+        // TODO: Route presentation through the unavailable remote open/save
+        // panel service; local panel actions remain usable as a fallback.
+        [self makeKeyAndOrderFront:nil];
+    }
+}
+
+- (void)_prepareForReuse
+{
+    if (self.panelCompleted)
+        self.panelCompleted = NO;
+    self.finalURL = nil;
+    self.finalURLs = @[];
+    self.didPrepareToRun = YES;
+    self.didBeginServicePanel = YES;
+    self.panelIsNowUseless = NO;
+    objc_setAssociatedObject(self, &PearsSaveSheetParentKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (void)ok:(id)sender
+{
+    (void)sender;
+    NSURL *candidate = self.finalURL;
+    if ([self isKindOfClass:[NSOpenPanel class]]) {
+        NSArray *urls = [(NSOpenPanel *)self URLs];
+        candidate = urls.firstObject;
+        if (urls.count == 0)
+            return;
+        self.finalURLs = urls;
+    } else if (candidate == nil && self.nameFieldStringValue.length != 0) {
+        NSURL *directory = self.directoryURL;
+        if (directory == nil)
+            directory = [NSURL fileURLWithPath:@"." isDirectory:YES];
+        candidate = [directory URLByAppendingPathComponent:
+            self.nameFieldStringValue];
+        self.finalURL = candidate;
+        candidate = self.finalURL;
+    }
+    if (candidate == nil || !PearsSavePanelDelegateValidatesURL(self, candidate))
+        return;
+    PearsSaveComplete(self, PearsSavePanelOK);
+}
+
+- (void)cancel:(id)sender
+{
+    (void)sender;
+    self.finalURL = nil;
+    self.finalURLs = @[];
+    PearsSaveComplete(self, PearsSavePanelCancel);
+}
+
+- (void)newFolder:(id)sender
+{
+    (void)sender;
+    NSUInteger count = [objc_getAssociatedObject(self,
+        &PearsSaveNewFolderCountKey) unsignedIntegerValue];
+    objc_setAssociatedObject(self, &PearsSaveNewFolderCountKey, @(count + 1),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    // TODO: Create and navigate to a folder through the unavailable remote
+    // file-picker service; preserve the action lifecycle locally.
 }
 
 @end

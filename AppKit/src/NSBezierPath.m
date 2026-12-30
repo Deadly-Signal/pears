@@ -8,6 +8,10 @@
 #include <limits.h>
 #include <stdint.h>
 
+@interface NSAffineTransform : NSObject
+- (NSPoint)transformPoint:(NSPoint)point;
+@end
+
 // Store path commands as scalar records rather than archiving a private
 // CoreGraphics object, so decoding never instantiates untrusted classes.
 typedef struct {
@@ -76,6 +80,42 @@ static void NSBezierPathCountElement(void *info, const CGPathElement *element)
 {
     (void)element;
     ++*(long long *)info;
+}
+
+typedef struct {
+    CGMutablePathRef path;
+    const CGAffineTransform *transform;
+} NSBezierPathTransformContext;
+
+static void NSBezierPathAppendTransformedElement(void *info,
+                                                 const CGPathElement *element)
+{
+    NSBezierPathTransformContext *context = info;
+    size_t pointCount = NSBezierPathPointCount(element->type);
+    CGPoint points[3];
+    for (size_t index = 0; index < pointCount; index++)
+        points[index] = CGPointApplyAffineTransform(element->points[index],
+                                                    *context->transform);
+    switch (element->type) {
+    case kCGPathElementMoveToPoint:
+        CGPathMoveToPoint(context->path, NULL, points[0].x, points[0].y);
+        break;
+    case kCGPathElementAddLineToPoint:
+        CGPathAddLineToPoint(context->path, NULL, points[0].x, points[0].y);
+        break;
+    case kCGPathElementAddQuadCurveToPoint:
+        CGPathAddQuadCurveToPoint(context->path, NULL, points[0].x, points[0].y,
+                                  points[1].x, points[1].y);
+        break;
+    case kCGPathElementAddCurveToPoint:
+        CGPathAddCurveToPoint(context->path, NULL, points[0].x, points[0].y,
+                              points[1].x, points[1].y,
+                              points[2].x, points[2].y);
+        break;
+    case kCGPathElementCloseSubpath:
+        CGPathCloseSubpath(context->path);
+        break;
+    }
 }
 
 // Convert cubic segments into line segments using adaptive De Casteljau
@@ -246,6 +286,14 @@ static NSBezierPathCachedElement *NSBezierPathBuildElementCache(
     NSBezierPath *path = [[self alloc] init];
     [path appendBezierPathWithRect:rect];
     return path;
+}
+
++ (instancetype)bezierPathWithCGPath:(CGPathRef)path
+{
+    NSBezierPath *result = [[self alloc] init];
+    if (path != NULL)
+        [result appendBezierPathWithCGPath:path];
+    return result;
 }
 
 - (instancetype)init
@@ -440,6 +488,93 @@ static NSBezierPathCachedElement *NSBezierPathBuildElementCache(
     _localPathCache = NULL;
 }
 
+- (void)appendBezierPathWithCGPath:(CGPathRef)path
+{
+    if (_cgPath == NULL || path == NULL) return;
+    CGPathAddPath((CGMutablePathRef)_cgPath, NULL, path);
+    free(_localPathCache);
+    _localPathCache = NULL;
+}
+
+- (void)setCGPath:(CGPathRef)path
+{
+    CGMutablePathRef replacement = path == NULL ? CGPathCreateMutable() :
+        CGPathCreateMutableCopy(path);
+    if (replacement == NULL) return;
+    if (_cgPath != NULL) CGPathRelease((CGPathRef)_cgPath);
+    _cgPath = (struct CGPath *)replacement;
+    free(_localPathCache);
+    _localPathCache = NULL;
+}
+
+- (void)transformUsingAffineTransform:(NSAffineTransform *)transform
+{
+    if (_cgPath == NULL || transform == nil) return;
+    NSPoint origin = [transform transformPoint:NSZeroPoint];
+    NSPoint xAxis = [transform transformPoint:NSMakePoint(1.0, 0.0)];
+    NSPoint yAxis = [transform transformPoint:NSMakePoint(0.0, 1.0)];
+    CGAffineTransform matrix = CGAffineTransformMake(
+        xAxis.x - origin.x, xAxis.y - origin.y,
+        yAxis.x - origin.x, yAxis.y - origin.y, origin.x, origin.y);
+    CGMutablePathRef transformed = CGPathCreateMutable();
+    if (transformed == NULL) return;
+    NSBezierPathTransformContext context = {
+        .path = transformed,
+        .transform = &matrix
+    };
+    CGPathApply((CGPathRef)_cgPath, &context,
+                NSBezierPathAppendTransformedElement);
+    CGPathRelease((CGPathRef)_cgPath);
+    _cgPath = (struct CGPath *)transformed;
+    free(_localPathCache);
+    _localPathCache = NULL;
+}
+
+- (NSBezierPath *)bezierPathByReversingPath
+{
+    NSBezierPath *result = [[[self class] alloc] init];
+    if (result == nil || _cgPath == NULL) return result;
+    size_t count = 0;
+    NSBezierPathCachedElement *elements =
+        NSBezierPathBuildElementCache((CGPathRef)_cgPath, &count);
+    if (count == 0 || elements == NULL) {
+        free(elements);
+        return result;
+    }
+    // Reverse the element sequence and exchange cubic controls. This retains
+    // exact segment geometry for a single subpath; multiple subpaths are
+    // emitted in reverse order as independent open paths.
+    NSPoint endpoint = elements[count - 1].points[0];
+    if (elements[count - 1].type == kCGPathElementCloseSubpath)
+        endpoint = elements[count - 2].points[0];
+    [result moveToPoint:endpoint];
+    NSPoint prior = endpoint;
+    for (size_t offset = count; offset > 0; --offset) {
+        NSBezierPathCachedElement element = elements[offset - 1];
+        if (element.type == kCGPathElementAddLineToPoint) {
+            NSPoint start = offset >= 2 ? elements[offset - 2].points[0] : NSZeroPoint;
+            [result lineToPoint:start];
+            prior = start;
+        } else if (element.type == kCGPathElementAddCurveToPoint) {
+            NSPoint start = offset >= 2 ? elements[offset - 2].points[0] : NSZeroPoint;
+            [result curveToPoint:start controlPoint1:element.points[1]
+                   controlPoint2:element.points[0]];
+            prior = start;
+        } else if (element.type == kCGPathElementCloseSubpath) {
+            [result closePath];
+        }
+    }
+    (void)prior;
+    free(elements);
+    result.lineWidth = _lineWidth;
+    result.miterLimit = _miterLimit;
+    result.flatness = _flatness;
+    result.windingRule = self.windingRule;
+    result.lineCapStyle = self.lineCapStyle;
+    result.lineJoinStyle = self.lineJoinStyle;
+    return result;
+}
+
 - (void)removeAllPoints
 {
     if (_cgPath != NULL)
@@ -467,6 +602,11 @@ static NSBezierPathCachedElement *NSBezierPathBuildElementCache(
 - (NSRect)bounds
 {
     return _cgPath == NULL ? NSZeroRect : CGPathGetPathBoundingBox((CGPathRef)_cgPath);
+}
+
+- (NSRect)controlPointBounds
+{
+    return _cgPath == NULL ? NSZeroRect : CGPathGetBoundingBox((CGPathRef)_cgPath);
 }
 
 - (BOOL)containsPoint:(NSPoint)point
@@ -574,6 +714,22 @@ static NSBezierPathCachedElement *NSBezierPathBuildElementCache(
 
 - (double)lineWidth { return _lineWidth; }
 - (void)setLineWidth:(double)width { _lineWidth = width; }
+- (double)miterLimit { return _miterLimit; }
+- (void)setMiterLimit:(double)value { if (isfinite(value) && value >= 0.0) _miterLimit = value; }
+- (double)flatness { return _flatness; }
+- (void)setFlatness:(double)value { if (isfinite(value) && value >= 0.0) _flatness = value; }
+- (NSLineCapStyle)lineCapStyle { return (NSLineCapStyle)((_bpFlags._flags >> 4) & 3); }
+- (void)setLineCapStyle:(NSLineCapStyle)value
+{
+    _bpFlags._flags = (unsigned char)((_bpFlags._flags & 0xcf) |
+        (((value <= NSRoundLineCapStyle ? value : NSButtLineCapStyle) & 3) << 4));
+}
+- (NSLineJoinStyle)lineJoinStyle { return (NSLineJoinStyle)((_bpFlags._flags >> 6) & 3); }
+- (void)setLineJoinStyle:(NSLineJoinStyle)value
+{
+    _bpFlags._flags = (unsigned char)((_bpFlags._flags & 0x3f) |
+        (((value <= NSBevelLineJoinStyle ? value : NSMiterLineJoinStyle) & 3) << 6));
+}
 
 - (void)getLineDash:(double *)dash count:(long long *)count phase:(double *)phase
 {
@@ -670,6 +826,10 @@ static NSBezierPathCachedElement *NSBezierPathBuildElementCache(
     if (context != NULL && _cgPath != NULL) {
         CGContextSaveGState(context);
         CGContextSetLineWidth(context, _lineWidth);
+        CGContextSetFlatness(context, _flatness);
+        CGContextSetMiterLimit(context, _miterLimit);
+        CGContextSetLineCap(context, (CGLineCap)self.lineCapStyle);
+        CGContextSetLineJoin(context, (CGLineJoin)self.lineJoinStyle);
         CGContextSetLineDash(context, _dashedLinePhase, _dashedLinePattern,
                              (size_t)_dashedLineCount);
         CGContextAddPath(context, (CGPathRef)_cgPath);

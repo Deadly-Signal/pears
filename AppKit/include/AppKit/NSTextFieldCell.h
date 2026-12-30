@@ -54,6 +54,8 @@
 - (void)setEditable:(BOOL)editable;
 - (void)setSelectable:(BOOL)selectable;
 - (struct CGRect)drawingRectForBounds:(struct CGRect)bounds;
+- (void)drawWithFrame:(struct CGRect)frame inView:(id)view;
+- (void)drawInteriorWithFrame:(struct CGRect)frame inView:(id)view;
 - (NSString *)placeholderString;
 - (void)setPlaceholderString:(NSString *)string;
 - (NSAttributedString *)placeholderAttributedString;

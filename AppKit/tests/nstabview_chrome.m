@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: MIT
+// Validate layout-backed tab hit-testing, selection, and controller integration.
+#import <AppKit/NSTabView.h>
+#import <AppKit/NSTabViewController.h>
+#import <assert.h>
+
+int main(void)
+{
+    NSTabView *tabs = [[NSTabView alloc]
+        initWithFrame:NSMakeRect(0, 0, 260, 140)];
+    NSTabViewItem *first = [[NSTabViewItem alloc] initWithIdentifier:@"first"];
+    NSTabViewItem *second = [[NSTabViewItem alloc] initWithIdentifier:@"second"];
+    first.label = @"General";
+    second.label = @"Advanced";
+    [tabs addTabViewItem:first];
+    [tabs addTabViewItem:second];
+    [tabs layout];
+    NSRect content = tabs.contentRect;
+    assert(content.size.height < tabs.bounds.size.height);
+    NSPoint tabPoint = NSMakePoint(8, NSMaxY(tabs.bounds) - 10);
+    if (tabs.isFlipped)
+        tabPoint.y = 10;
+    assert([tabs hitTest:tabPoint] == tabs);
+    assert(tabs.minimumSize.width >= 28);
+
+    NSTabViewController *controller = [[NSTabViewController alloc] init];
+    controller.tabViewItems = @[first, second];
+    controller.selectedTabViewItemIndex = 1;
+    [controller loadView];
+    assert(controller.tabView != nil);
+    assert(controller.tabView.superview == controller.view);
+    assert(controller.tabView.selectedTabViewItem == second);
+    return 0;
+}

@@ -30,7 +30,7 @@ services for pearOS, targeting x86-64. Goal of reaching 100% completion of the A
 | Tahoe AppKit collection literals | `██████████` 100% of 336 observed array and dictionary pointer vectors decoded |
 | Tahoe AppKit number literals | `██████████` 100% of 550 observed integer, double and float records decoded |
 | AppKit framework | [Milestone status and implementation plan](AppKit/docs/plan.md) |
-| AppKit source | 49,932 lines across `.c`, `.h`, and `.m` files (tests and build output excluded; counted with `AppKit/scripts/count-loc.py`) |
+| AppKit source | 55,488 lines across `.c`, `.h`, and `.m` files (tests and build output excluded; counted with `AppKit/scripts/count-loc.py`) |
 | Rust objc-list port | `██████████` ~95% (schema 9 JSONL, Objective-C/Swift decoders and byte-preserving metadata verified; Python remains the reference) |
 
 <!-- appkit-progress:start -->
@@ -53,7 +53,7 @@ type differences are reserved or opaque ivars in `NSBackgroundExtensionView`,
 `NSScrollView`. Against that same built binary,
 Finder has 72 direct AppKit exports, seven through the inspected UIFoundation
 reexport, and zero missing names; Dock has no AppKit name overlap. Static
-method-name audits find 490 shared strings in Finder and 134 in Dock, while
+method-name audits find 506 shared strings in Finder and 136 in Dock, while
 dynamic-lookup inventories record only unverified import/literal candidates.
 Exact paths, SHA-256 values, static reports, and evidence limits are recorded
 in `AppKit/docs/first-window-abi.md`. These checks do not establish guest

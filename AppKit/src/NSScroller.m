@@ -9,11 +9,16 @@
 static char PearsScrollerDragOffsetKey;
 static char PearsScrollerThumbingValueKey;
 static char PearsScrollerThumbingProportionKey;
+static char PearsScrollerKnobAlphaKey;
+static char PearsScrollerTrackAlphaKey;
+static char PearsScrollerOverlayStateKey;
 
 @interface NSScroller ()
 - (NSRect)_trackRect;
 - (NSRect)_knobRect;
 - (void)_setValue:(double)value sendAction:(BOOL)sendAction;
+- (void)_setOverlayScrollerState:(unsigned long long)state
+                 forceImmediately:(BOOL)immediately;
 @end
 
 static double PearsScrollerClamp(double value, double minimum, double maximum,
@@ -154,6 +159,71 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
     [self setNeedsDisplay:YES];
 }
 
+- (double)overlayScrollerKnobAlpha
+{
+    NSNumber *alpha = objc_getAssociatedObject(self, &PearsScrollerKnobAlphaKey);
+    return alpha != nil ? alpha.doubleValue :
+        (self.scrollerStyle == NSScrollerStyleOverlay ? 0.0 : 1.0);
+}
+
+- (double)overlayScrollerTrackAlpha
+{
+    NSNumber *alpha = objc_getAssociatedObject(self, &PearsScrollerTrackAlphaKey);
+    return alpha != nil ? alpha.doubleValue :
+        (self.scrollerStyle == NSScrollerStyleOverlay ? 0.0 : 1.0);
+}
+
+- (void)setOverlayScrollerKnobAlpha:(double)alpha
+{
+    double next = PearsScrollerClamp(alpha, 0.0, 1.0, 0.0);
+    if (fabs(self.overlayScrollerKnobAlpha - next) < 0.000001)
+        return;
+    objc_setAssociatedObject(self, &PearsScrollerKnobAlphaKey, @(next),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
+}
+
+- (void)setOverlayScrollerTrackAlpha:(double)alpha
+{
+    double next = PearsScrollerClamp(alpha, 0.0, 1.0, 0.0);
+    if (fabs(self.overlayScrollerTrackAlpha - next) < 0.000001)
+        return;
+    objc_setAssociatedObject(self, &PearsScrollerTrackAlphaKey, @(next),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
+}
+
+- (unsigned long long)_overlayScrollerState
+{
+    NSNumber *state = objc_getAssociatedObject(self, &PearsScrollerOverlayStateKey);
+    return state != nil ? state.unsignedLongLongValue : _sFlags2.overlayScrollerState;
+}
+
+- (void)_setOverlayScrollerState:(unsigned long long)state
+                 forceImmediately:(BOOL)immediately
+{
+    (void)immediately;
+    state = state > 3 ? 0 : state;
+    _sFlags2.overlayScrollerState = (unsigned int)state;
+    objc_setAssociatedObject(self, &PearsScrollerOverlayStateKey, @(state),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    double alpha = state == 0 ? 0.0 : 1.0;
+    [self setOverlayScrollerKnobAlpha:alpha];
+    [self setOverlayScrollerTrackAlpha:alpha];
+}
+
+- (BOOL)_accessibilityIsSupportedPartCode:(unsigned long long)code
+{
+    if (code > NSScrollerKnobSlot || !self.isEnabled)
+        return NO;
+    return !NSEqualRects([self rectForPart:(NSScrollerPart)code], NSZeroRect);
+}
+
+- (id)_accessibilityUIElementForPartCode:(unsigned long long)code
+{
+    return [self _accessibilityIsSupportedPartCode:code] ? self : nil;
+}
+
 - (double)_thumbingDoubleValue
 {
     NSNumber *value = objc_getAssociatedObject(self, &PearsScrollerThumbingValueKey);
@@ -193,6 +263,10 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
     if (style != NSScrollerStyleLegacy && style != NSScrollerStyleOverlay)
         return;
     _sFlags2.style = style == NSScrollerStyleOverlay;
+    objc_setAssociatedObject(self, &PearsScrollerKnobAlphaKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsScrollerTrackAlphaKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];
 }
 
@@ -265,6 +339,21 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
 - (NSRect)_trackRect
 {
     NSRect track = self.bounds;
+    if (self.scrollerStyle == NSScrollerStyleOverlay) {
+        double thickness = fmin(NSWidth(track), NSHeight(track));
+        double overlayWidth = [[self class]
+            scrollerWidthForControlSize:self.controlSize
+            scrollerStyle:NSScrollerStyleOverlay];
+        double inset = fmax(0.0, (thickness - overlayWidth * 0.55) * 0.5);
+        if (self.isHorizontal) {
+            track.origin.y += inset;
+            track.size.height = fmax(0.0, track.size.height - inset * 2.0);
+        } else {
+            track.origin.x += inset;
+            track.size.width = fmax(0.0, track.size.width - inset * 2.0);
+        }
+        return track;
+    }
     if (self.arrowsPosition == NSScrollerArrowsNone)
         return track;
     double length = self.isHorizontal ? NSWidth(track) : NSHeight(track);
@@ -291,8 +380,9 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
 {
     NSRect track = [self _trackRect];
     double length = self.isHorizontal ? NSWidth(track) : NSHeight(track);
-    double knobLength = fmin(length, fmax(fmin(18.0, length),
-                                         length * _knobSize));
+    double minimum = self.scrollerStyle == NSScrollerStyleOverlay ?
+                     fmin(26.0, length) : fmin(18.0, length);
+    double knobLength = fmin(length, fmax(minimum, length * _knobSize));
     double origin = (length - knobLength) * _percent;
     if (self.isHorizontal) {
         track.origin.x += origin;
@@ -389,9 +479,15 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
 
 - (void)drawKnob
 {
+    if (self.scrollerStyle == NSScrollerStyleOverlay &&
+        self.overlayScrollerKnobAlpha <= 0.0)
+        return;
     NSRect knob = [self _knobRect];
-    double white = self.knobStyle == NSScrollerKnobStyleLight ? 0.85 : 0.42;
-    [[NSColor colorWithCalibratedWhite:white alpha:0.85] setFill];
+    double white = self.knobStyle == NSScrollerKnobStyleLight ? 0.85 :
+                   self.knobStyle == NSScrollerKnobStyleDark ? 0.25 : 0.42;
+    double alpha = self.scrollerStyle == NSScrollerStyleOverlay ?
+                   self.overlayScrollerKnobAlpha : 0.85;
+    [[NSColor colorWithCalibratedWhite:white alpha:alpha] setFill];
     NSRectFill(knob);
 }
 
@@ -400,6 +496,10 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
     NSRect track = [self _trackRect];
     if (self.scrollerStyle == NSScrollerStyleLegacy) {
         [[NSColor colorWithCalibratedWhite:0.82 alpha:1.0] setFill];
+        NSRectFill(track);
+    } else if (self.overlayScrollerTrackAlpha > 0.0) {
+        [[NSColor colorWithCalibratedWhite:0.15
+                                     alpha:self.overlayScrollerTrackAlpha * 0.12] setFill];
         NSRectFill(track);
     }
     [self drawKnob];
@@ -413,6 +513,8 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
 
 - (void)mouseDown:(NSEvent *)event
 {
+    if (self.scrollerStyle == NSScrollerStyleOverlay)
+        [self _setOverlayScrollerState:2 forceImmediately:YES];
     NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
     NSScrollerPart part = [self testPart:point];
     [self _setHitPart:part];
@@ -483,6 +585,8 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
     objc_setAssociatedObject(self, &PearsScrollerThumbingProportionKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self _setHitPart:NSScrollerNoPart];
+    if (self.scrollerStyle == NSScrollerStyleOverlay)
+        [self _setOverlayScrollerState:1 forceImmediately:NO];
     objc_setAssociatedObject(self, &PearsScrollerDragOffsetKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }

@@ -6,7 +6,9 @@
 #import <Foundation/NSString.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSNull.h>
+#import <AppKit/NSEvent.h>
 #import <limits.h>
+#import <math.h>
 #import <objc/runtime.h>
 
 static const NSUInteger NSPageControllerMaximumCachedControllersPerIdentifier = 4;
@@ -15,6 +17,21 @@ static const void *NSPageControllerSnapshotAccessOrderKey =
     &NSPageControllerSnapshotAccessOrderKey;
 static const void *NSPageControllerSnapshotAccessCounterKey =
     &NSPageControllerSnapshotAccessCounterKey;
+static const void *NSPageControllerTransitionStateKey =
+    &NSPageControllerTransitionStateKey;
+
+@interface NSPageControllerTransitionState : NSObject
+@property(nonatomic, strong) NSViewController *sourceController;
+@property(nonatomic, strong) NSViewController *destinationController;
+@property(nonatomic, strong) id destinationObject;
+@property(nonatomic) long long destinationIndex;
+@property(nonatomic) long long direction;
+@property(nonatomic) double accumulatedDelta;
+@property(nonatomic) BOOL active;
+@property(nonatomic) BOOL live;
+@end
+@implementation NSPageControllerTransitionState
+@end
 
 static void NSPageControllerEnsureSnapshotSlots(NSMutableArray *snapshots,
     NSUInteger count)
@@ -133,6 +150,9 @@ static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
         _reuseQueue = [[NSMutableDictionary alloc] init];
         _templateCache = [[NSMutableDictionary alloc] init];
         _selectedIndex = -1;
+        objc_setAssociatedObject(self, NSPageControllerTransitionStateKey,
+            [[NSPageControllerTransitionState alloc] init],
+            OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     return self;
 }
@@ -146,6 +166,9 @@ static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
         _reuseQueue = [[NSMutableDictionary alloc] init];
         _templateCache = [[NSMutableDictionary alloc] init];
         _selectedIndex = -1;
+        objc_setAssociatedObject(self, NSPageControllerTransitionStateKey,
+            [[NSPageControllerTransitionState alloc] init],
+            OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     return self;
 }
@@ -272,8 +295,31 @@ static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
 // implementation; the animated flag is reserved for transition composition.
 - (void)_navigateToIndex:(long long)index animated:(signed char)animated
 {
-    (void)animated;
+    if (index < 0 || (unsigned long long)index >= _arrangedObjects.count)
+        return;
+    if (index == _selectedIndex)
+        return;
+    NSPageControllerTransitionState *state =
+        objc_getAssociatedObject(self, NSPageControllerTransitionStateKey);
+    if (state.active)
+        [self completeTransition];
+    state.sourceController = _selectedViewController;
+    state.destinationIndex = index;
+    state.destinationObject = _arrangedObjects[(NSUInteger)index];
+    state.direction = index > _selectedIndex ? 1 : -1;
+    state.active = YES;
+    state.live = NO;
+    // Retain the outgoing controller until completion; selection itself is
+    // synchronous, matching the framework's model update ordering.
     self.selectedIndex = index;
+    state.destinationController = _selectedViewController;
+    if (state.sourceController != state.destinationController) {
+        NSView *sourceView = state.sourceController.viewIfLoaded;
+        if (sourceView != nil && sourceView.superview == _contentView)
+            [sourceView removeFromSuperview];
+    }
+    if (!animated)
+        [self completeTransition];
 }
 
 - (NSViewController *)selectedViewController { return _selectedViewController; }
@@ -444,18 +490,80 @@ static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
 
 - (void)completeTransition
 {
+    NSPageControllerTransitionState *state =
+        objc_getAssociatedObject(self, NSPageControllerTransitionStateKey);
+    if (state.active && state.live &&
+        _pcDelegateFlags.delegateRespondsToDidLiveTransition)
+        [_delegate pageController:self didLiveTransitionToObject:
+            state.destinationObject direction:state.direction];
+    state.active = NO;
+    state.live = NO;
+    state.sourceController = nil;
+    state.destinationController = nil;
+    state.destinationObject = nil;
+    state.accumulatedDelta = 0;
     _pcFlags.inSwipeGesture = 0;
     [self hideTransitionView];
 }
 - (BOOL)wantsScrollEventsForSwipeTrackingOnAxis:(long long)axis
 {
-    (void)axis;
-    return _arrangedObjects.count > 1;
+    return (axis == 0 || axis == 1) && _arrangedObjects.count > 1;
 }
 - (void)scrollWheel:(id)event
 {
-    (void)event;
-    // TODO: Map tracked scroll gestures to live page transitions.
+    NSPageControllerTransitionState *state =
+        objc_getAssociatedObject(self, NSPageControllerTransitionStateKey);
+    double dx = [event scrollingDeltaX];
+    double dy = [event scrollingDeltaY];
+    double delta = fabs(dx) >= fabs(dy) ? dx : dy;
+    NSEventPhase phase = [event phase];
+    NSEventPhase momentum = [event momentumPhase];
+    BOOL began = ((phase | momentum) & NSEventPhaseBegan) != 0;
+    BOOL ended = ((phase | momentum) &
+        (NSEventPhaseEnded | NSEventPhaseCancelled)) != 0;
+    if (began) {
+        if (state.active)
+            [self completeTransition];
+        state.sourceController = _selectedViewController;
+        state.destinationController = nil;
+        state.destinationObject = nil;
+        state.destinationIndex = -1;
+        state.direction = 0;
+        state.accumulatedDelta = 0;
+        state.active = YES;
+        state.live = YES;
+        _pcFlags.inSwipeGesture = 1;
+    }
+    if (!state.active || _selectedIndex < 0) {
+        if (ended)
+            [self completeTransition];
+        return;
+    }
+    state.accumulatedDelta += delta;
+    if (state.accumulatedDelta > 0)
+        state.direction = -1;
+    else if (state.accumulatedDelta < 0)
+        state.direction = 1;
+    long long target = _selectedIndex;
+    if (state.direction > 0 && target < LLONG_MAX)
+        target++;
+    else if (state.direction < 0 && target > LLONG_MIN)
+        target--;
+    if (state.direction != 0 && target >= 0 &&
+        (unsigned long long)target < _arrangedObjects.count &&
+        state.destinationIndex != target) {
+        state.destinationIndex = target;
+        state.destinationObject = _arrangedObjects[(NSUInteger)target];
+        if (_pcDelegateFlags.delegateRespondsToWillLiveTransition)
+            [_delegate pageController:self willLiveTransitionToObject:
+                state.destinationObject direction:state.direction];
+    }
+    if (ended) {
+        if (state.destinationIndex >= 0 &&
+            state.destinationIndex != _selectedIndex)
+            [self _navigateToIndex:state.destinationIndex animated:1];
+        [self completeTransition];
+    }
 }
 - (BOOL)dontCacheViewControllers { return _pcFlags.private1 != 0; }
 - (void)setDontCacheViewControllers:(BOOL)value
@@ -474,5 +582,5 @@ static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
         animation();
 }
 
-// TODO: Implement transition animation and gesture tracking.
+// TODO: Render and interpolate Tahoe's snapshot-based transition views.
 @end

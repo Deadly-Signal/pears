@@ -91,6 +91,8 @@ enum {
 - (double)effectiveSpacingAfterView:(NSView *)view;
 - (float)visibilityPriorityForView:(NSView *)view;
 - (void)setVisibilityPriority:(float)priority forView:(NSView *)view;
+- (double)firstBaselineOffsetFromTop;
+- (double)lastBaselineOffsetFromBottom;
 - (void)removeArrangedSubview:(NSView *)subview;
 - (void)removeView:(NSView *)view;
 - (float)huggingPriorityForOrientation:(NSUserInterfaceLayoutOrientation)orientation;

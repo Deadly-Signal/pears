@@ -108,6 +108,7 @@ enum {
 @property (nonatomic, strong) NSSound *sound;
 @property (nonatomic) NSCellImagePosition imagePosition;
 @property (nonatomic) NSImageScaling imageScaling;
+@property (nonatomic) NSUInteger controlSize;
 @property (nonatomic, copy) NSString *keyEquivalent;
 @property (nonatomic) NSUInteger keyEquivalentModifierMask;
 @property (nonatomic) double periodicDelay;

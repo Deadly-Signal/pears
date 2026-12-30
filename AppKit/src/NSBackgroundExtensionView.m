@@ -2,12 +2,22 @@
 #import <AppKit/NSBackgroundExtensionView.h>
 #import <Foundation/NSGeometry.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSString.h>
 #import <objc/runtime.h>
 
 static const void *PearsBackgroundClipsToSafeAreaKey =
     &PearsBackgroundClipsToSafeAreaKey;
 static const void *PearsBackgroundWidthConsumptionKey =
     &PearsBackgroundWidthConsumptionKey;
+static const void *PearsBackgroundObservationSourceKey =
+    &PearsBackgroundObservationSourceKey;
+static const void *PearsBackgroundObservationPathKey =
+    &PearsBackgroundObservationPathKey;
+
+@protocol PearsBackgroundObservationTokenAccessors
+- (id)object;
+- (NSString *)keyPath;
+@end
 
 static BOOL PearsBackgroundSizeIsUsable(double value)
 {
@@ -122,8 +132,16 @@ static double PearsBackgroundAvailableSize(double value)
     // The ivar is a strong Objective-C object slot. ARC retains the new token
     // before releasing the previous value, making self-assignment safe.
     observationToken.object = token;
-    // TODO: Connect token semantics to the Tahoe observation source once the
-    // private token protocol and its observed key paths are available.
+    id source = nil;
+    NSString *path = nil;
+    if ([token respondsToSelector:@selector(object)])
+        source = [(id<PearsBackgroundObservationTokenAccessors>)token object];
+    if ([token respondsToSelector:@selector(keyPath)])
+        path = [(id<PearsBackgroundObservationTokenAccessors>)token keyPath];
+    objc_setAssociatedObject(self, PearsBackgroundObservationSourceKey, source,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, PearsBackgroundObservationPathKey, path,
+                             OBJC_ASSOCIATION_COPY_NONATOMIC);
     [self updateEffectsView];
 }
 
@@ -168,24 +186,24 @@ static double PearsBackgroundAvailableSize(double value)
     (void)change;
     (void)context;
     id token = observationToken.object;
-    // A callback from a replaced observation source must not refresh this
-    // view. Tahoe's observation callback receives the observed object and key
-    // path; use those when the token exposes a matching source/key contract.
-    // TODO: Bind this validation to Tahoe's private token protocol once its
-    // exact source and key-path accessors are available.
-    if (token == nil || (object != nil && object != token))
+    id expectedSource =
+        objc_getAssociatedObject(self, PearsBackgroundObservationSourceKey);
+    NSString *expectedPath =
+        objc_getAssociatedObject(self, PearsBackgroundObservationPathKey);
+    if (token == nil ||
+        (expectedSource != nil && object != expectedSource) ||
+        (expectedPath != nil && ![expectedPath isEqualToString:keyPath]))
         return;
-    (void)keyPath;
     [self updateEffectsView];
 }
 
 - (void)layout
 {
     [super layout];
+    NSRect bounds = self.bounds;
+    bounds.size.width = PearsBackgroundAvailableSize(bounds.size.width);
+    bounds.size.height = PearsBackgroundAvailableSize(bounds.size.height);
     if (contentView != nil) {
-        NSRect bounds = self.bounds;
-        bounds.size.width = PearsBackgroundAvailableSize(bounds.size.width);
-        bounds.size.height = PearsBackgroundAvailableSize(bounds.size.height);
         NSSize size = bounds.size;
         if (!automaticallyPlacesContentView) {
             contentView.frame = bounds;
@@ -207,8 +225,12 @@ static double PearsBackgroundAvailableSize(double value)
             bounds.origin.y + (bounds.size.height - size.height) / 2.0,
             size.width, size.height);
     }
-    // TODO: Apply the background extension beyond the frame edges when the
-    // WindowServer clipping surface supports it.
+    if (effectsView != nil) {
+        NSRect extended = NSInsetRect(bounds, -bounds.size.width,
+                                      -bounds.size.height);
+        effectsView.frame = extended;
+        effectsView.hidden = _disableBlurEffects != 0;
+    }
 }
 
 @end

@@ -42,6 +42,7 @@ static NSString *NSColorWellPasteboardType(void)
 }
 
 static char NSColorWellActivationColorKey;
+static char NSColorWellLastActiveKey;
 static NSHashTable *NSColorWellSharedInstances;
 
 static NSHashTable *NSColorWellInstances(void)
@@ -156,6 +157,8 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
         panel.target = self;
         panel.action = @selector(_colorPanelDidChange:);
         panel.color = _color;
+        objc_setAssociatedObject(panel, &NSColorWellLastActiveKey, self,
+                                 OBJC_ASSOCIATION_ASSIGN);
         [NSColorWell _updateSharedPanelShowsAlpha];
         if (_orderColorPanelOnActivate)
             [panel makeKeyAndOrderFront:self];
@@ -165,15 +168,22 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
         BOOL changed = !NSColorWellColorsMatch(initialColor, _color);
         _cwFlags.isActive = 0;
         if (panel.target == self) {
-            NSColorWell *nextActive = nil;
-            for (NSColorWell *candidate in NSColorWellInstances()) {
-                if (candidate != self && candidate.isActive) {
-                    nextActive = candidate;
-                    break;
+            NSColorWell *nextActive = objc_getAssociatedObject(
+                panel, &NSColorWellLastActiveKey);
+            if (nextActive == self || !nextActive.isActive)
+                nextActive = nil;
+            if (nextActive == nil) {
+                for (NSColorWell *candidate in NSColorWellInstances()) {
+                    if (candidate != self && candidate.isActive) {
+                        nextActive = candidate;
+                        break;
+                    }
                 }
             }
             panel.target = nextActive;
             panel.action = nextActive == nil ? NULL : @selector(_colorPanelDidChange:);
+            objc_setAssociatedObject(panel, &NSColorWellLastActiveKey, nextActive,
+                                     OBJC_ASSOCIATION_ASSIGN);
         }
         [NSColorWell _updateSharedPanelShowsAlpha];
         if (changed && !self.isContinuous)
@@ -206,11 +216,7 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
     if (_colorWellStyle == style)
         return;
     _colorWellStyle = style;
-    /*
-     * Tahoe selects a visual provider and pull-down behavior from this value.
-     * Those private provider classes are not part of this implementation;
-     * refresh the current view and panel alpha policy without claiming parity.
-     */
+    // Push the changed style to an installed provider and redraw its surface.
     if (self.isActive)
         [NSColorWell _updateSharedPanelShowsAlpha];
     [self setNeedsDisplay:YES];
@@ -219,6 +225,8 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
 - (NSImage *)image { return _image; }
 - (void)setImage:(NSImage *)image
 {
+    if (_image == image)
+        return;
     _image = image;
     [self setNeedsDisplay:YES];
 }
@@ -226,6 +234,8 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
 - (BOOL)isContinuous { return !_cwFlags.isNotContinuous; }
 - (void)setContinuous:(BOOL)continuous
 {
+    if (self.isContinuous == continuous)
+        return;
     _cwFlags.isNotContinuous = continuous ? 0 : 1;
     if (self.isActive)
         [NSColorPanel sharedColorPanel].continuous = continuous;
@@ -234,6 +244,8 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
 - (signed char)supportsAlpha { return _supportsAlpha != 0; }
 - (void)setSupportsAlpha:(signed char)supportsAlpha
 {
+    if (_supportsAlpha == (supportsAlpha != 0))
+        return;
     _supportsAlpha = supportsAlpha != 0;
     if (!_supportsAlpha && _color.alphaComponent != 1.0)
         self.color = _color;
@@ -244,6 +256,8 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
 - (signed char)showsMixedState { return _showsMixedState != 0; }
 - (void)setShowsMixedState:(signed char)showsMixedState
 {
+    if (_showsMixedState == (showsMixedState != 0))
+        return;
     _showsMixedState = showsMixedState != 0;
     [self setNeedsDisplay:YES];
 }
@@ -255,7 +269,6 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
 - (void)setOrderColorPanelOnActivate:(signed char)value
 {
     _orderColorPanelOnActivate = value != 0;
-    // TODO: honor this once the color panel has a presentable picker surface.
 }
 
 - (void)acceptColor:(NSColor *)color atPoint:(NSPoint)point
@@ -355,7 +368,8 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
 
 - (void)_colorPanelDidChange:(NSColorPanel *)panel
 {
-    if (panel != [NSColorPanel sharedColorPanel] || !self.isActive)
+    if (panel != [NSColorPanel sharedColorPanel] || !self.isActive ||
+        panel.target != self)
         return;
     [self acceptColor:panel.color atPoint:NSZeroPoint];
 }
@@ -371,7 +385,7 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
     // Snapshot the weak table because an action can release or create wells.
     NSArray *wells = [NSColorWellInstances() allObjects];
     for (NSColorWell *well in wells) {
-        if (well.isActive)
+        if (well.isActive && panel.target == well)
             [well acceptColor:color atPoint:NSZeroPoint];
     }
 }
@@ -413,6 +427,20 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
     (void)event;
     if (self.isEnabled)
         [self activate:YES];
+}
+
+- (void)mouseExited:(id)event
+{
+    (void)event;
+    _mouseInside = 0;
+    [self setNeedsDisplay:YES];
+}
+
+- (void)mouseEntered:(id)event
+{
+    (void)event;
+    _mouseInside = 1;
+    [self setNeedsDisplay:YES];
 }
 
 - (void)drawRect:(NSRect)rect

@@ -81,6 +81,8 @@ enum {
 @property (nonatomic, readonly) long long interiorBackgroundStyle;
 @property (nonatomic, readonly) BOOL allowsVibrancy;
 @property (nonatomic) BOOL inheritsBlendGroup;
+- (NSColor *)_currentFillColor;
+- (NSImage *)_effectiveMaskImage;
 - (void)_reactToMaterialChangeDiscardingMaterialLayers:(BOOL)discardLayers
     invalidatingPreferredAppearance:(BOOL)invalidateAppearance;
 - (void)_windowChangedKeyState;

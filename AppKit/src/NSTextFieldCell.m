@@ -4,6 +4,8 @@
 #import <Foundation/NSArray.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <objc/runtime.h>
+#import <AppKit/NSGraphics.h>
+#import <AppKit/NSView.h>
 
 static char PearsTextFieldCellStateKey;
 static NSString * const PearsPlaceholderStringKey = @"placeholderString";
@@ -34,20 +36,31 @@ static NSMutableDictionary *PearsTextFieldCellState(NSTextFieldCell *cell, BOOL 
 - (NSColor *)backgroundColor { return _backgroundColor; }
 - (void)setBackgroundColor:(NSColor *)value
 {
-    if (_backgroundColor != value) _backgroundColor = [value copy];
+    if (_backgroundColor != value) {
+        _backgroundColor = [value copy];
+        [self.controlView setNeedsDisplay:YES];
+    }
 }
 - (BOOL)drawsBackground { return _tfFlags.drawsBackground; }
-- (void)setDrawsBackground:(BOOL)value { _tfFlags.drawsBackground = value != NO; }
+- (void)setDrawsBackground:(BOOL)value
+{
+    BOOL draws = value != NO;
+    if (_tfFlags.drawsBackground == draws) return;
+    _tfFlags.drawsBackground = draws;
+    [self.controlView setNeedsDisplay:YES];
+}
 - (NSColor *)textColor { return _textColor; }
 - (void)setTextColor:(NSColor *)value
 {
     if (_textColor != value) _textColor = [value copy];
     _tfFlags.invalidTextColor = 1;
+    [self.controlView setNeedsDisplay:YES];
 }
 - (unsigned long long)bezelStyle { return _tfFlags.bezelStyle; }
 - (void)setBezelStyle:(unsigned long long)value
 {
     _tfFlags.bezelStyle = (unsigned int)value & 7;
+    [self.controlView setNeedsDisplay:YES];
 }
 
 - (void)setEditable:(BOOL)value
@@ -64,9 +77,36 @@ static NSMutableDictionary *PearsTextFieldCellState(NSTextFieldCell *cell, BOOL 
 
 - (struct CGRect)drawingRectForBounds:(struct CGRect)bounds
 {
-    // Baseline behavior: subclasses such as NSTableHeaderCell adjust this
-    // rect for sort indicators and other decorations.
+    CGFloat inset = self.isBezeled ? 3.0 : (self.isBordered ? 2.0 : 0.0);
+    bounds.origin.x += inset;
+    bounds.origin.y += inset;
+    bounds.size.width = fmax(0.0, bounds.size.width - inset * 2.0);
+    bounds.size.height = fmax(0.0, bounds.size.height - inset * 2.0);
     return bounds;
+}
+
+- (void)drawWithFrame:(struct CGRect)frame inView:(id)view
+{
+    if (_tfFlags.drawsBackground && _backgroundColor != nil) {
+        [_backgroundColor set];
+        NSRectFill(frame);
+    }
+    if (self.isBezeled || self.isBordered) {
+        NSColor *edge = self.isEnabled ? [NSColor grayColor] : [NSColor disabledControlTextColor];
+        [edge set];
+        NSFrameRect(frame);
+    }
+    [super drawWithFrame:frame inView:view];
+}
+
+- (void)drawInteriorWithFrame:(struct CGRect)frame inView:(id)view
+{
+    if (self.stringValue.length == 0 && self.placeholderAttributedString != nil) {
+        // TODO: Draw the attributed placeholder through the shared AppKit
+        // text layout path; NSTextField currently renders placeholders itself.
+        return;
+    }
+    [super drawInteriorWithFrame:frame inView:view];
 }
 
 - (NSString *)placeholderString
@@ -86,6 +126,7 @@ static NSMutableDictionary *PearsTextFieldCellState(NSTextFieldCell *cell, BOOL 
         [state removeObjectForKey:PearsPlaceholderStringKey];
     else
         state[PearsPlaceholderStringKey] = [string copy];
+    [self.controlView setNeedsDisplay:YES];
 }
 
 - (NSAttributedString *)placeholderAttributedString
@@ -104,6 +145,7 @@ static NSMutableDictionary *PearsTextFieldCellState(NSTextFieldCell *cell, BOOL 
     NSAttributedString *copy = [string copy];
     state[PearsPlaceholderAttributedStringKey] = copy;
     state[PearsPlaceholderStringKey] = [copy.string copy];
+    [self.controlView setNeedsDisplay:YES];
 }
 
 - (NSArray *)allowedInputSourceLocales

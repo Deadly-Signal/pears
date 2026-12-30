@@ -3,7 +3,7 @@
 
 #import <AppKit/NSControl.h>
 
-@class NSTrackingArea;
+@class NSTrackingArea, NSCell;
 
 @interface NSStepper : NSControl {
 @private
@@ -26,9 +26,12 @@
 @property (nonatomic) double doubleValue;
 @property (nonatomic) signed char valueWraps;
 @property (nonatomic) signed char autorepeat;
+@property (nonatomic, getter=isHighlighted) signed char highlighted;
 - (void)setObjectValue:(id)value;
 - (double)doubleValue;
 - (void)setDoubleValue:(double)value;
+- (void)setCell:(NSCell *)cell;
+- (void)drawRect:(NSRect)dirtyRect;
 - (void)moveUp:(id)sender;
 - (void)moveDown:(id)sender;
 - (void)_doSingleStep:(signed char)step;

@@ -9,6 +9,10 @@ void PearsTextFieldInputSelectText(NSTextField *field, id sender);
 // public compatibility header until the Tahoe field-editor bridge is present.
 @interface NSTextField (PearsInput)
 @property (nonatomic) NSRange selectedRange;
+- (void)setMarkedText:(id)text selectedRange:(NSRange)range replacementRange:(NSRange)replacementRange;
+- (void)unmarkText;
+- (BOOL)hasMarkedText;
+- (NSRange)markedRange;
 - (void)insertText:(id)text;
 - (void)deleteBackward:(id)sender;
 - (void)deleteForward:(id)sender;

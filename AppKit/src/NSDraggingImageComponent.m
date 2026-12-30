@@ -1,5 +1,15 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSDraggingImageComponent.h>
+#include <math.h>
+
+static NSRect NSDraggingImageComponentNormalizeRect(NSRect frame)
+{
+    if (!isfinite(frame.size.width) || frame.size.width < 0.0)
+        frame.size.width = 0.0;
+    if (!isfinite(frame.size.height) || frame.size.height < 0.0)
+        frame.size.height = 0.0;
+    return frame;
+}
 
 @interface NSObject (NSDraggingCoreDragComponentAccessors)
 - (id)key;
@@ -65,8 +75,19 @@
         _contents = contents;
     }
 }
-- (NSRect)frame { return _frame; }
-- (void)setFrame:(NSRect)frame { _frame = frame; }
+- (NSRect)frame
+{
+    @synchronized (self) {
+        return _frame;
+    }
+}
+- (void)setFrame:(NSRect)frame
+{
+    frame = NSDraggingImageComponentNormalizeRect(frame);
+    @synchronized (self) {
+        _frame = frame;
+    }
+}
 - (id)image { return self.contents; }
 - (id (^)(void))animationKeyFrameBlock { return nil; }
 - (NSString *)description

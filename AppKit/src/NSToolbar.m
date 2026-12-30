@@ -16,6 +16,7 @@
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSUserDefaults.h>
 #import <Foundation/NSMapTable.h>
+#import <Foundation/NSSet.h>
 #import <Foundation/NSNotification.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
@@ -41,6 +42,7 @@ static char PearsToolbarItemGeneratedViewKey;
 static char PearsToolbarItemGeneratedMenuRepresentationKey;
 static char PearsToolbarLogicalWindowKey;
 static char PearsToolbarCustomizationIdentifierKey;
+static char PearsToolbarDefaultsObserverKey;
 
 @interface PearsToolbarLogicalWindow : NSObject
 @property (nonatomic, weak) NSWindow *window;
@@ -105,6 +107,43 @@ static NSString *PearsToolbarConfigurationDefaultsKey(NSString *name)
     if (name.length == 0)
         return nil;
     return [@"NSToolbar.Configuration." stringByAppendingString:name];
+}
+
+@interface PearsToolbarDefaultsObserver : NSObject
+@property (nonatomic, weak) NSToolbar *toolbar;
+- (void)defaultsDidChange:(NSNotification *)notification;
+@end
+
+@implementation PearsToolbarDefaultsObserver
+- (void)defaultsDidChange:(NSNotification *)notification
+{
+    (void)notification;
+    NSToolbar *toolbar = self.toolbar;
+    if (toolbar.autosavesConfiguration && toolbar.identifier.length > 0)
+        (void)[toolbar setConfigurationUsingName:toolbar.identifier];
+}
+@end
+
+static void PearsToolbarObserveDefaults(NSToolbar *toolbar, BOOL observe)
+{
+    PearsToolbarDefaultsObserver *observer = objc_getAssociatedObject(
+        toolbar, &PearsToolbarDefaultsObserverKey);
+    if (!observe) {
+        if (observer != nil)
+            [[NSNotificationCenter defaultCenter] removeObserver:observer];
+        objc_setAssociatedObject(toolbar, &PearsToolbarDefaultsObserverKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        return;
+    }
+    if (observer == nil) {
+        observer = [[PearsToolbarDefaultsObserver alloc] init];
+        observer.toolbar = toolbar;
+        objc_setAssociatedObject(toolbar, &PearsToolbarDefaultsObserverKey,
+                                 observer, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [[NSNotificationCenter defaultCenter]
+            addObserver:observer selector:@selector(defaultsDidChange:)
+            name:NSUserDefaultsDidChangeNotification object:nil];
+    }
 }
 
 static BOOL PearsToolbarIsApplyingConfiguration(NSToolbar *toolbar)
@@ -800,9 +839,9 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
     if (_tbFlags.autosavesUsingIdentifier == shouldSave)
         return;
     _tbFlags.autosavesUsingIdentifier = shouldSave;
+    PearsToolbarObserveDefaults(self, shouldSave);
     if (!shouldSave)
         return;
-    // TODO: observe synchronized defaults and apply cross-process changes.
     if (![self setConfigurationUsingName:self.identifier])
         [self saveConfigurationUsingName:self.identifier];
 }
@@ -1142,6 +1181,8 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
 {
     if (index < 0 || (NSUInteger)index >= _currentItems.count) return;
     NSToolbarItem *item = [_currentItems objectAtIndex:(NSUInteger)index];
+    if ([_immovableItemIdentifiers containsObject:item.itemIdentifier])
+        return;
     [item _setToolbar:nil];
     [_currentItems removeObjectAtIndex:(NSUInteger)index];
     [_currentItemIdentifiers removeObjectAtIndex:(NSUInteger)index];
@@ -1339,6 +1380,8 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
 }
 - (void)setVisibilityPriority:(long long)priority
 {
+    if (self.visibilityPriority == priority)
+        return;
     objc_setAssociatedObject(self, &PearsToolbarItemVisibilityPriorityKey, @(priority),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self pearsToolbarItemDidChange];
@@ -1346,6 +1389,8 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
 - (signed char)isHidden { return _tbiFlags.hidden; }
 - (void)setHidden:(signed char)hidden
 {
+    if (_tbiFlags.hidden == (hidden != 0))
+        return;
     _tbiFlags.hidden = hidden != 0;
     NSToolbar *toolbar = self.toolbar;
     if (toolbar != nil &&

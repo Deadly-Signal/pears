@@ -58,6 +58,10 @@ static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger directio
 - (NSMenu *)menu { return objc_getAssociatedObject(self, &MenuKey); }
 - (void)setMenu:(NSMenu *)menu
 {
+    NSMenu *oldMenu = self.menu;
+    NSMenuItem *oldSelection = self.selectedItem;
+    if (oldMenu != menu && oldSelection != nil && self.altersStateOfSelectedItem)
+        oldSelection.state = 0;
     objc_setAssociatedObject(self, &MenuKey, menu, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (menu != nil)
         menu.autoenablesItems = self.autoenablesItems;
@@ -256,7 +260,17 @@ static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger directio
 - (signed char)altersStateOfSelectedItem
 { return [objc_getAssociatedObject(self, &AltersStateKey) charValue]; }
 - (void)setAltersStateOfSelectedItem:(signed char)value
-{ objc_setAssociatedObject(self, &AltersStateKey, @(value), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+{
+    BOOL alters = value != 0;
+    if (self.altersStateOfSelectedItem == alters)
+        return;
+    if (!alters && self.selectedItem != nil)
+        self.selectedItem.state = 0;
+    objc_setAssociatedObject(self, &AltersStateKey, @(alters),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (alters && self.selectedItem != nil)
+        self.selectedItem.state = 1;
+}
 - (unsigned long long)preferredEdge
 { return [objc_getAssociatedObject(self, &PreferredEdgeKey) unsignedLongLongValue]; }
 - (void)setPreferredEdge:(unsigned long long)value
@@ -308,8 +322,8 @@ static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger directio
     }
     if (initialItem == nil)
         return;
+    NSPoint anchor = NSMakePoint(NSMinX(self.bounds), NSMaxY(self.bounds));
     (void)[self.menu popUpMenuPositioningItem:initialItem
-                                  atLocation:self.bounds.origin
-                                      inView:self];
+                                  atLocation:anchor inView:self];
 }
 @end

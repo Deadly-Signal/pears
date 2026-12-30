@@ -413,6 +413,7 @@ static void NSProgressIndicatorUpdateObservedProgress(
         return;
     objc_setAssociatedObject(self, &NSProgressIndicatorControlSizeKey,
                              @(size), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self invalidateIntrinsicContentSize];
     [self setNeedsDisplay:YES];
 }
 
@@ -490,7 +491,20 @@ static void NSProgressIndicatorUpdateObservedProgress(
 }
 
 - (NSFont *)font { return _font; }
-- (void)setFont:(NSFont *)font { _font = font; }
+- (void)setFont:(NSFont *)font
+{
+    if (_font == font)
+        return;
+    _font = font;
+    [self invalidateIntrinsicContentSize];
+    [self setNeedsDisplay:YES];
+}
+
+- (void)viewDidChangeEffectiveAppearance
+{
+    [super viewDidChangeEffectiveAppearance];
+    [self setNeedsDisplay:YES];
+}
 
 - (NSSize)intrinsicContentSize
 {

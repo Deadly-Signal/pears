@@ -12,7 +12,7 @@
 // The opaque state preserves Tahoe's measured instance size and ivar offset.
 @interface NSScreen : NSObject {
 @private
-    unsigned long long _state[38];
+    void *_state[38];
 }
 + (NSArray *)screens;
 + (instancetype)mainScreen;

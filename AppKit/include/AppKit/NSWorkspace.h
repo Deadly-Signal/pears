@@ -50,6 +50,7 @@
 - (NSURL *)URLForApplicationToOpenURL:(NSURL *)url;
 - (NSURL *)URLForApplicationToOpenContentType:(id)type;
 - (NSURL *)URLForApplicationWithBundleIdentifier:(NSString *)identifier;
+- (NSString *)absolutePathForAppBundleWithIdentifier:(NSString *)identifier;
 - (NSString *)fullPathForApplication:(NSString *)application;
 - (NSArray<NSURL *> *)URLsForApplicationsToOpenURL:(NSURL *)url;
 - (NSArray<NSURL *> *)URLsForApplicationsToOpenContentType:(id)type;

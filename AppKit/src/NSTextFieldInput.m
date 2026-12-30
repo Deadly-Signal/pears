@@ -23,6 +23,7 @@ static char PearsTextFieldInputStateKey;
 static NSString * const PearsTextFieldSelectionKey = @"selectedRange";
 static NSString * const PearsTextFieldSelectionAnchorKey = @"selectionAnchor";
 static NSString * const PearsTextFieldSelectionCaretKey = @"selectionCaret";
+static NSString * const PearsTextFieldMarkedRangeKey = @"markedRange";
 
 typedef struct {
     unsigned short keyCode;
@@ -327,7 +328,10 @@ void PearsTextFieldInputSelectText(NSTextField *field, id sender)
         return;
 
     NSString *current = self.stringValue;
-    NSRange range = PearsTextFieldInputClampRange(self.selectedRange, current.length);
+    NSRange range = [self hasMarkedText] ? self.markedRange :
+        PearsTextFieldInputClampRange(self.selectedRange, current.length);
+    if (![self textView:self shouldChangeTextInRange:range replacementString:replacement])
+        return;
     if (range.length == 0 && replacement.length == 0)
         return;
     NSMutableString *updated = [current mutableCopy];
@@ -337,6 +341,53 @@ void PearsTextFieldInputSelectText(NSTextField *field, id sender)
     [PearsTextFieldInputState(self, NO) removeObjectForKey:PearsTextFieldSelectionAnchorKey];
     [PearsTextFieldInputState(self, NO) removeObjectForKey:PearsTextFieldSelectionCaretKey];
     PearsTextFieldInputNotifyChange(self);
+    [PearsTextFieldInputState(self, NO) removeObjectForKey:PearsTextFieldMarkedRangeKey];
+}
+
+- (BOOL)hasMarkedText
+{
+    return PearsTextFieldInputState(self, NO)[PearsTextFieldMarkedRangeKey] != nil;
+}
+
+- (NSRange)markedRange
+{
+    NSValue *value = PearsTextFieldInputState(self, NO)[PearsTextFieldMarkedRangeKey];
+    return value == nil ? NSMakeRange(NSNotFound, 0) :
+        PearsTextFieldInputClampRange(value.rangeValue, self.stringValue.length);
+}
+
+- (void)setMarkedText:(id)value selectedRange:(NSRange)selection
+replacementRange:(NSRange)replacement
+{
+    if (!self.isEditable || value == nil)
+        return;
+    NSString *string = [value isKindOfClass:[NSAttributedString class]] ?
+        [(NSAttributedString *)value string] : value;
+    if (![string isKindOfClass:[NSString class]])
+        return;
+    NSString *current = self.stringValue;
+    NSRange target = replacement.location == NSNotFound ?
+        (self.hasMarkedText ? self.markedRange : self.selectedRange) :
+        PearsTextFieldInputClampRange(replacement, current.length);
+    if (![self textView:self shouldChangeTextInRange:target replacementString:string])
+        return;
+    NSMutableString *updated = [current mutableCopy];
+    [updated replaceCharactersInRange:target withString:string];
+    self.stringValue = updated;
+    NSRange marked = NSMakeRange(target.location, string.length);
+    PearsTextFieldInputState(self, YES)[PearsTextFieldMarkedRangeKey] =
+        [NSValue valueWithRange:marked];
+    NSRange inner = PearsTextFieldInputClampRange(selection, string.length);
+    self.selectedRange = NSMakeRange(marked.location + inner.location, inner.length);
+    [self markedTextDidChange:nil];
+}
+
+- (void)unmarkText
+{
+    if (![self hasMarkedText])
+        return;
+    [PearsTextFieldInputState(self, NO) removeObjectForKey:PearsTextFieldMarkedRangeKey];
+    [self markedTextDidChange:nil];
 }
 
 - (void)deleteBackward:(id)sender
@@ -350,7 +401,11 @@ void PearsTextFieldInputSelectText(NSTextField *field, id sender)
         NSUInteger start = PearsTextFieldInputPreviousBoundary(current, range.location);
         range = NSMakeRange(start, range.location - start);
     }
+    if ([self hasMarkedText])
+        range = self.markedRange;
     if (range.length == 0)
+        return;
+    if (![self textView:self shouldChangeTextInRange:range replacementString:@""])
         return;
     NSMutableString *updated = [current mutableCopy];
     [updated deleteCharactersInRange:range];
@@ -368,11 +423,15 @@ void PearsTextFieldInputSelectText(NSTextField *field, id sender)
         return;
     NSString *current = self.stringValue;
     NSRange range = PearsTextFieldInputClampRange(self.selectedRange, current.length);
+    if ([self hasMarkedText])
+        range = self.markedRange;
     if (range.length == 0 && range.location < current.length) {
         NSUInteger end = PearsTextFieldInputNextBoundary(current, range.location);
         range.length = end - range.location;
     }
     if (range.length == 0)
+        return;
+    if (![self textView:self shouldChangeTextInRange:range replacementString:@""])
         return;
     NSMutableString *updated = [current mutableCopy];
     [updated deleteCharactersInRange:range];

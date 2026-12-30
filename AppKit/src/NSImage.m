@@ -6,6 +6,8 @@
 #import <Foundation/NSBundle.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSMutableDictionary.h>
+#import <Foundation/NSData.h>
+#import <AppKit/NSPasteboard.h>
 #import <CoreGraphics/CGImageSource.h>
 #import <CoreGraphics/CGImageProperties.h>
 #import <CoreGraphics/CGContext.h>
@@ -193,6 +195,36 @@ static PearsCGImageRepresentation *image_representation_from_url(
     if (height != NULL)
         *height = decodedHeight;
     return representation;
+}
+
+static NSArray *image_representations_from_data(NSData *data,
+                                                 NSSize *logicalSize)
+{
+    if (data == nil || data.length == 0)
+        return nil;
+    CGImageSourceRef source = CGImageSourceCreateWithData(
+        (__bridge CFDataRef)data, NULL);
+    if (source == NULL)
+        return nil;
+    __strong id sourceOwner = (__bridge_transfer id)source;
+    int64_t width = 0;
+    int64_t height = 0;
+    CGImageSourceRef ownedSource = (__bridge CGImageSourceRef)sourceOwner;
+    if (!read_image_dimensions(ownedSource, &width, &height))
+        return nil;
+    CGImageRef decoded = CGImageSourceCreateImageAtIndex(ownedSource, 0, NULL);
+    if (decoded == NULL)
+        return nil;
+    PearsCGImageRepresentation *representation =
+        [[PearsCGImageRepresentation alloc] initWithCGImage:decoded];
+    CGImageRelease(decoded);
+    if (representation == nil || representation->image == NULL ||
+        representation->pixelWidth != (size_t)width ||
+        representation->pixelHeight != (size_t)height)
+        return nil;
+    if (logicalSize != NULL)
+        *logicalSize = NSMakeSize((double)width, (double)height);
+    return @[ representation ];
 }
 
 static NSURL *image_resolution_variant_url(NSURL *url, unsigned int scale)
@@ -548,6 +580,41 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
     if (path == nil || path.length == 0)
         return nil;
     return [self initWithContentsOfURL:[NSURL fileURLWithPath:path]];
+}
+
+- (instancetype)initWithData:(NSData *)data
+{
+    if (data == nil || data.length == 0)
+        return nil;
+    self = [super init];
+    if (self == nil)
+        return nil;
+    NSSize logicalSize = NSZeroSize;
+    NSArray *representations = image_representations_from_data(data,
+                                                                &logicalSize);
+    if (representations.count == 0)
+        return nil;
+    _reps = (id<NSImageRepProvider>)representations[0];
+    _size = logicalSize;
+    return self;
+}
+
+- (instancetype)initWithPasteboard:(NSPasteboard *)pasteboard
+{
+    if (pasteboard == nil)
+        return nil;
+    static NSString * const imageTypes[] = {
+        @"public.tiff", @"NSTIFFPboardType", @"public.png",
+        @"public.jpeg", @"public.gif"
+    };
+    for (NSUInteger index = 0;
+         index < sizeof(imageTypes) / sizeof(imageTypes[0]); index++) {
+        NSData *data = [pasteboard dataForType:imageTypes[index]];
+        NSImage *image = data == nil ? nil : [self initWithData:data];
+        if (image != nil)
+            return image;
+    }
+    return nil;
 }
 
 - (instancetype)initWithContentsOfURL:(NSURL *)url

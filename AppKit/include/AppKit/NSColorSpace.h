@@ -53,6 +53,9 @@ enum {
 + (instancetype)deviceCMYKColorSpace;
 + (instancetype)adobeRGB1998ColorSpace;
 + (instancetype)DCIP3ColorSpace;
++ (instancetype)_invertedDeviceGrayColorSpace;
++ (instancetype)_invertedGenericGrayColorSpace;
++ (instancetype)specialColorSpaceWithID:(int)identifier;
 + (instancetype)colorSpaceForColorSpaceName:(NSString *)name;
 + (instancetype)colorSpaceForCGColorSpace:(CGColorSpaceRef)space;
 + (NSArray *)availableColorSpacesWithModel:(NSColorSpaceModel)model;

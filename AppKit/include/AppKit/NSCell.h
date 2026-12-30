@@ -135,8 +135,33 @@
 - (long long)cellType;
 - (void)setImagePosition:(long long)position;
 - (NSUInteger)hitTestForEvent:(NSEvent *)event
-                       inRect:(NSRect)rect
-                       ofView:(id)view;
+                        inRect:(NSRect)rect
+                        ofView:(id)view;
+- (NSRect)drawingRectForBounds:(NSRect)bounds;
+- (NSRect)imageRectForBounds:(NSRect)bounds;
+- (NSRect)titleRectForBounds:(NSRect)bounds;
+- (void)drawWithFrame:(NSRect)frame inView:(id)view;
+- (void)drawInteriorWithFrame:(NSRect)frame inView:(id)view;
+- (NSSize)cellSize;
+- (NSSize)cellSizeForBounds:(NSRect)bounds;
+- (BOOL)startTrackingAt:(NSPoint)point inView:(id)view;
+- (BOOL)continueTracking:(NSPoint)lastPoint at:(NSPoint)point inView:(id)view;
+- (void)stopTracking:(NSPoint)lastPoint at:(NSPoint)point
+              inView:(id)view mouseIsUp:(BOOL)mouseIsUp;
+- (BOOL)trackMouse:(NSEvent *)event inRect:(NSRect)rect
+            ofView:(id)view untilMouseUp:(BOOL)untilMouseUp;
+- (BOOL)keyDown:(NSEvent *)event inRect:(NSRect)rect ofView:(id)view;
+- (BOOL)keyUp:(NSEvent *)event inRect:(NSRect)rect ofView:(id)view;
+- (NSUInteger)focusRingType;
+- (void)setFocusRingType:(NSUInteger)type;
+- (BOOL)showsFirstResponder;
+- (void)setShowsFirstResponder:(BOOL)shows;
+- (BOOL)refusesFirstResponder;
+- (void)setRefusesFirstResponder:(BOOL)refuses;
+- (NSString *)accessibilityTitle;
+- (id)accessibilityValue;
+- (id)accessibilityRole;
+- (BOOL)isAccessibilityElement;
 @property (nonatomic, retain) NSImage *image;
 @property (nonatomic, retain) id representedObject;
 - (instancetype)initWithCoder:(NSCoder *)coder;

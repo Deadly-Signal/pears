@@ -141,7 +141,9 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/NSBezierPath.m" -o "$out/NSBezierPath.o"
 "$cc" "${compile[@]}" -c "$root/src/NSSlider.m" -o "$out/NSSlider.o"
 "$cc" "${compile[@]}" -c "$root/src/NSTextField.m" -o "$out/NSTextField.o"
+"$cc" "${compile[@]}" -c "$root/src/NSComboBox.m" -o "$out/NSComboBox.o"
 "$cc" "${compile[@]}" -c "$root/src/NSSearchField.m" -o "$out/NSSearchField.o"
+"$cc" "${compile[@]}" -c "$root/src/NSPrintInfo.m" -o "$out/NSPrintInfo.o"
 "$cc" "${compile[@]}" -c "$root/src/NSTextFieldInput.m" -o "$out/NSTextFieldInput.o"
 "$cc" "${compile[@]}" -c "$root/src/NSScrollView.m" -o "$out/NSScrollView.o"
 "$cc" "${compile[@]}" -c "$root/src/NSScroller.m" -o "$out/NSScroller.o"
@@ -213,7 +215,7 @@ framework_objects=(
     "$out/NSImageView.o" "$out/NSBox.o" "$out/NSColorList.o"
     "$out/NSColorSpace.o" "$out/NSColorWell.o"
     "$out/NSBezierPath.o" "$out/NSSlider.o" "$out/NSTextField.o"
-    "$out/NSSearchField.o"
+    "$out/NSComboBox.o" "$out/NSSearchField.o" "$out/NSPrintInfo.o"
     "$out/NSTextFieldInput.o" "$out/NSScrollView.o" "$out/NSScroller.o"
     "$out/NSToolbar.o"
     "$out/window_events.o" "$out/window_chrome.o"
@@ -564,6 +566,35 @@ done
     grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
 "$objdump" --macho --dylibs-used "$out/pears-first-window" |
     grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
+# Batch fixtures for the desktop, panel, control, and view behavior added on
+# top of the responder baseline. They are linked against the exact framework
+# built above; CoreGraphics is supplied for geometry/color fixtures.
+for fixture in \
+    nsalert_modal_sheet nsanimation_timing nsapplication_lifecycle_desktop \
+    nsbezierpath_geometry nsbox_visual nsbrowser_path nsbutton_desktop \
+    nscell_contract nsclipview_scroll nscollectionview_layout \
+    nscolor_conversion nscolorlist_catalog nscolorspace_profile \
+    nscolorwell_panel nscombobox_selection nsdocumentcontroller_order \
+    nsdraggingitem_transport nsdrawer_state nsfontmanager_panel \
+    nsform_layout nsgraphicscontext_state nshelpmanager_service \
+    nsimage_bitmap nslevelindicator_tracking nsmatrix_interaction \
+    nsmenu_keyequivalent_desktop nspagecontroller_transition \
+    nspasteboard_types nspathcontrol_interaction nspopover_presentation \
+    nspopupbutton_tracking nsprintinfo_bridge \
+    nsprogressindicator_animation nsrulerview_native nssavepanel_service \
+    nsscreen_regions nsscroller_overlay nssearchfield_behavior \
+    nssegmentedcontrol_tracking nsslider_tracking nssound_state \
+    nssplitview_collapse nsstackview_gravity nsstatusbar_layout \
+    nsstepper_tracking nstablecolumn_cell nstablerowview_materials \
+    nstabview_chrome nstextfield_editing nstoolbar_customization \
+    nsview_layer_state nsvisualeffectview_glass nswindowcontroller_load \
+    nswindow_desktop nsworkspace_desktop; do
+    "$cc" "${compile[@]}" -c "$root/tests/$fixture.m" -o "$out/$fixture.o"
+    "$ld" "${link[@]}" "$out/$fixture.o" "$binary" \
+        "$stage/usr/lib/libCoreGraphics.dylib" -o "$out/pears-$fixture"
+    "$objdump" --macho --dylibs-used "$out/pears-$fixture" |
+        grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
+done
 printf 'Standalone responder fixture: %s/pears-responder\n' "$out"
 printf 'UIFoundation reexport fixture: %s/pears-uifoundation-font-lookup\n' "$out"
 printf 'Accessibility role ABI fixture: %s/pears-accessibility-roles\n' "$out"

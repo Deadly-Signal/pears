@@ -41,6 +41,7 @@ FOUNDATION_EXPORT NSNotificationName const NSComboBoxSelectionIsChangingNotifica
 @property (nonatomic, readonly) NSInteger indexOfSelectedItem;
 @property (nonatomic, readonly) id objectValueOfSelectedItem;
 @property (nonatomic, readonly, copy) NSArray *objectValues;
+@property (nonatomic) NSInteger numberOfVisibleItems;
 - (id)itemObjectValueAtIndex:(NSInteger)index;
 - (void)addItemWithObjectValue:(id)value;
 - (void)addItemsWithObjectValues:(NSArray *)values;
@@ -53,6 +54,8 @@ FOUNDATION_EXPORT NSNotificationName const NSComboBoxSelectionIsChangingNotifica
 - (void)selectItemWithObjectValue:(id)value;
 - (void)deselectItemAtIndex:(NSInteger)index;
 - (void)reloadData;
+- (void)scrollItemAtIndexToTop:(NSInteger)index;
+- (void)scrollItemAtIndexToVisible:(NSInteger)index;
 - (void)noteNumberOfItemsChanged;
 - (NSString *)comboBox:(id)cell completedString:(NSString *)string;
 - (NSInteger)numberOfItemsInComboBoxCell:(id)cell;

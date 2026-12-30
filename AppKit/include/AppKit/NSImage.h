@@ -12,7 +12,9 @@
 @class NSURL;
 @class NSDictionary;
 @class NSArray;
+@class NSData;
 @class NSGraphicsContext;
+@class NSPasteboard;
 @protocol NSImageDelegate;
 @protocol NSImageRepProvider;
 
@@ -58,6 +60,8 @@
 }
 
 - (instancetype)initWithSize:(NSSize)size;
+- (instancetype)initWithData:(NSData *)data;
+- (instancetype)initWithPasteboard:(NSPasteboard *)pasteboard;
 - (instancetype)initWithContentsOfFile:(NSString *)path;
 - (instancetype)initWithContentsOfURL:(NSURL *)url;
 - (instancetype)initWithCGImage:(CGImageRef)image size:(NSSize)size;

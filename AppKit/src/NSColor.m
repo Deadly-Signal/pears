@@ -6,6 +6,8 @@
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSString.h>
+#import <Foundation/NSCoder.h>
+#import <AppKit/NSColorSpace.h>
 #import <math.h>
 #import <objc/runtime.h>
 
@@ -14,6 +16,8 @@ static char NSColorGreenKey;
 static char NSColorBlueKey;
 static char NSColorAlphaKey;
 static char NSColorSystemColorCacheKey;
+static char NSColorSpaceKey;
+static char NSColorPatternKey;
 
 static double NSColorComponent(NSColor *color, const void *key)
 {
@@ -65,6 +69,8 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
 
 @implementation NSColor
 
++ (BOOL)supportsSecureCoding { return YES; }
+
 + (instancetype)colorWithCalibratedRed:(double)red green:(double)green
                                    blue:(double)blue alpha:(double)alpha
 {
@@ -80,6 +86,60 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
     double component = NSColorClamp(white);
     return [self colorWithCalibratedRed:component green:component
                                    blue:component alpha:alpha];
+}
+
++ (instancetype)colorWithDeviceRed:(double)red green:(double)green blue:(double)blue alpha:(double)alpha
+{
+    return [self colorWithCalibratedRed:red green:green blue:blue alpha:alpha];
+}
++ (instancetype)colorWithDeviceWhite:(double)white alpha:(double)alpha
+{
+    return [self colorWithCalibratedWhite:white alpha:alpha];
+}
++ (instancetype)colorWithDeviceHue:(double)hue saturation:(double)saturation brightness:(double)brightness alpha:(double)alpha
+{
+    return [self colorWithCalibratedHue:hue saturation:saturation brightness:brightness alpha:alpha];
+}
++ (instancetype)colorWithDeviceCyan:(double)cyan magenta:(double)magenta yellow:(double)yellow black:(double)black alpha:(double)alpha
+{
+    cyan = NSColorClamp(cyan); magenta = NSColorClamp(magenta);
+    yellow = NSColorClamp(yellow); black = NSColorClamp(black);
+    return [self colorWithCalibratedRed:(1.0-cyan)*(1.0-black)
+        green:(1.0-magenta)*(1.0-black) blue:(1.0-yellow)*(1.0-black) alpha:alpha];
+}
++ (instancetype)colorWithColorSpace:(NSColorSpace *)space components:(const double *)components count:(long)count
+{
+    if (space == nil || components == NULL || count < 1)
+        return nil;
+    NSColorSpaceModel model = space.colorSpaceModel;
+    if (model == NSColorSpaceModelGray && count >= 2)
+        return [self colorWithCalibratedWhite:components[0] alpha:components[1]];
+    if (model == NSColorSpaceModelCMYK && count >= 5)
+        return [self colorWithDeviceCyan:components[0] magenta:components[1]
+            yellow:components[2] black:components[3] alpha:components[4]];
+    if (model == NSColorSpaceModelRGB && count >= 4)
+        return [self colorWithCalibratedRed:components[0] green:components[1]
+            blue:components[2] alpha:components[3]];
+    return nil;
+}
++ (instancetype)colorWithPatternImage:(NSImage *)image
+{
+    if (image == nil) return nil;
+    NSColor *color = [[self alloc] init];
+    objc_setAssociatedObject(color, &NSColorPatternKey, image, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return color;
+}
++ (instancetype)colorWithCatalogName:(id)catalogName colorName:(id)colorName
+{
+    (void)catalogName; (void)colorName;
+    // TODO: Resolve colors from NSColorList and asset catalogs.
+    return nil;
+}
++ (instancetype)colorNamed:(id)name
+{
+    (void)name;
+    // TODO: Resolve named colors through bundles and appearance variants.
+    return nil;
 }
 
 + (instancetype)colorWithCalibratedHue:(double)hue saturation:(double)saturation
@@ -179,6 +239,28 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
 - (double)greenComponent { return NSColorComponent(self, &NSColorGreenKey); }
 - (double)blueComponent { return NSColorComponent(self, &NSColorBlueKey); }
 - (double)alphaComponent { return NSColorComponent(self, &NSColorAlphaKey); }
+- (NSImage *)patternImage { return objc_getAssociatedObject(self, &NSColorPatternKey); }
+- (NSColorSpace *)colorSpace
+{
+    NSColorSpace *space = objc_getAssociatedObject(self, &NSColorSpaceKey);
+    return space ?: [NSColorSpace genericRGBColorSpace];
+}
+- (double)cyanComponent { return 1.0 - self.redComponent; }
+- (double)magentaComponent { return 1.0 - self.greenComponent; }
+- (double)yellowComponent { return 1.0 - self.blueComponent; }
+- (double)blackComponent
+{
+    double minimum = fmin(self.redComponent, fmin(self.greenComponent, self.blueComponent));
+    return 1.0 - minimum;
+}
+- (void)getCyan:(double *)cyan magenta:(double *)magenta yellow:(double *)yellow black:(double *)black alpha:(double *)alpha
+{
+    if (cyan) *cyan = self.cyanComponent;
+    if (magenta) *magenta = self.magentaComponent;
+    if (yellow) *yellow = self.yellowComponent;
+    if (black) *black = self.blackComponent;
+    if (alpha) *alpha = self.alphaComponent;
+}
 
 - (void)getRed:(double *)red green:(double *)green blue:(double *)blue alpha:(double *)alpha
 {
@@ -265,14 +347,50 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
         alpha:self.alphaComponent * (1.0 - amount) + color.alphaComponent * amount];
 }
 
+- (instancetype)colorUsingColorSpace:(NSColorSpace *)space
+{
+    if (space == nil || self.patternImage != nil) return nil;
+    const double components[] = {self.redComponent, self.greenComponent,
+        self.blueComponent, self.alphaComponent};
+    NSColor *converted = [[self class] colorWithColorSpace:space components:components count:4];
+    if (converted != nil)
+        objc_setAssociatedObject(converted, &NSColorSpaceKey, space, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return converted;
+}
+- (instancetype)colorUsingColorSpaceName:(id)name
+{
+    NSColorSpace *space = [NSColorSpace colorSpaceForColorSpaceName:name];
+    return space == nil ? nil : [self colorUsingColorSpace:space];
+}
+
+- (void)encodeWithCoder:(NSCoder *)coder
+{
+    [coder encodeDouble:self.redComponent forKey:@"red"];
+    [coder encodeDouble:self.greenComponent forKey:@"green"];
+    [coder encodeDouble:self.blueComponent forKey:@"blue"];
+    [coder encodeDouble:self.alphaComponent forKey:@"alpha"];
+    [coder encodeObject:self.colorSpace forKey:@"colorSpace"];
+}
+- (instancetype)initWithCoder:(NSCoder *)coder
+{
+    self = [self init];
+    if (self != nil) {
+        NSColorSetComponents(self, NSColorClamp([coder decodeDoubleForKey:@"red"]),
+            NSColorClamp([coder decodeDoubleForKey:@"green"]),
+            NSColorClamp([coder decodeDoubleForKey:@"blue"]),
+            NSColorClamp([coder decodeDoubleForKey:@"alpha"]));
+        NSColorSpace *space = [coder decodeObjectOfClass:[NSColorSpace class] forKey:@"colorSpace"];
+        if (space != nil) objc_setAssociatedObject(self, &NSColorSpaceKey, space, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return self;
+}
+
 - (unsigned long)hash
 {
-    union { double d; unsigned long long u; } values[4];
-    values[0].d = self.redComponent; values[1].d = self.greenComponent;
-    values[2].d = self.blueComponent; values[3].d = self.alphaComponent;
+    double values[4] = {self.redComponent, self.greenComponent, self.blueComponent, self.alphaComponent};
     unsigned long result = 0;
     for (unsigned int i = 0; i < 4; i++)
-        result = (result * 33UL) ^ (unsigned long)(values[i].u ^ (values[i].u >> 32));
+        result = (result * 33UL) ^ (unsigned long)(values[i] * 65535.0);
     return result;
 }
 
@@ -360,17 +478,3 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
     CGContextRestoreGState(context);
 }
 @end
-
-void NSRectFill(NSRect rect)
-{
-    CGContextRef context = NSGraphicsContext.currentContext.CGContext;
-    if (context != NULL)
-        CGContextFillRect(context, rect);
-}
-
-void NSFrameRect(NSRect rect)
-{
-    CGContextRef context = NSGraphicsContext.currentContext.CGContext;
-    if (context != NULL)
-        CGContextStrokeRect(context, rect);
-}

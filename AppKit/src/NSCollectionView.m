@@ -11,6 +11,7 @@
 @interface NSObject (PearsCollectionLayoutGeometry)
 - (NSRect)frame;
 - (id)layoutAttributesForItemAtIndexPath:(id)indexPath;
+- (id)view;
 @end
 
 @protocol PearsCollectionIndexPath
@@ -28,6 +29,7 @@
     NSMutableDictionary *registeredSupplementaryClasses;
     NSMutableDictionary *supplementaryReuseQueues;
     NSUInteger totalItems;
+    NSMutableDictionary *displayedByPath;
 }
 @end
 @implementation PearsCollectionViewState
@@ -55,6 +57,7 @@ static PearsCollectionViewState *PearsCollectionState(NSCollectionView *view,
         state->reuseQueues = [[NSMutableDictionary alloc] init];
         state->registeredSupplementaryClasses = [[NSMutableDictionary alloc] init];
         state->supplementaryReuseQueues = [[NSMutableDictionary alloc] init];
+        state->displayedByPath = [[NSMutableDictionary alloc] init];
         objc_setAssociatedObject(view, &PearsCollectionViewStateKey, state,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
@@ -281,6 +284,7 @@ static void PearsCollectionNotifySelectionChange(NSCollectionView *view,
         send(value, invalidateSelector);
     }
     [self setNeedsLayout:YES];
+    [self layout];
 }
 
 - (NSArray *)backgroundColors
@@ -419,6 +423,12 @@ static void PearsCollectionNotifySelectionChange(NSCollectionView *view,
     // must not survive an explicit reload.
     [state->reuseQueues removeAllObjects];
     [state->supplementaryReuseQueues removeAllObjects];
+    for (id pathKey in state->displayedByPath.allKeys) {
+        id item = state->displayedByPath[pathKey];
+        [item removeFromSuperview];
+    }
+    [state->displayedByPath removeAllObjects];
+    [_displayedItems removeAllObjects];
     // Selection is stored as a flattened index set. Preserve its index-path
     // meaning across count changes by snapshotting paths against old counts.
     NSMutableArray *selectedPaths = [[NSMutableArray alloc] init];
@@ -563,6 +573,11 @@ static void PearsCollectionNotifySelectionChange(NSCollectionView *view,
     if (section != 0 || _content == nil || item >= _content.count)
         return nil;
     return _content[item];
+}
+
+- (void)selectItemAtIndexPath:(id)path
+{
+    [self selectItemAtIndexPath:path scrollPosition:0];
 }
 
 - (id)layoutAttributesForItemAtIndexPath:(id)path
@@ -748,10 +763,20 @@ static void PearsCollectionNotifySelectionChange(NSCollectionView *view,
         send(layout, prepareSelector);
     }
 
-    // Apply all available item attributes, not only visible ones. Visibility
-    // virtualization is separate; this provides deterministic geometry for
-    // callers and keeps existing item views synchronized with the layout.
+    // Create and position layout-backed items. This implementation deliberately
+    // does not virtualize against a clip view; all layout attributes are walked.
     PearsCollectionViewState *state = PearsCollectionState(self, YES);
+    if (_displayedItems == nil)
+        _displayedItems = [[NSMutableArray alloc] init];
+    NSUInteger flatCount = state->totalItems;
+    while (_displayedItems.count < flatCount)
+        [_displayedItems addObject:[NSNull null]];
+    while (_displayedItems.count > flatCount) {
+        id old = _displayedItems.lastObject;
+        if (old != [NSNull null] && [old respondsToSelector:@selector(removeFromSuperview)])
+            [old removeFromSuperview];
+        [_displayedItems removeLastObject];
+    }
     for (NSUInteger section = 0; section < state->sectionCounts.count; ++section) {
         NSUInteger count = state->sectionCounts[section].unsignedIntegerValue;
         for (NSUInteger item = 0; item < count; ++item) {
@@ -769,8 +794,36 @@ static void PearsCollectionNotifySelectionChange(NSCollectionView *view,
             if (flat >= _displayedItems.count)
                 continue;
             id view = _displayedItems[flat];
-            if (view == [NSNull null] || ![view respondsToSelector:
-                    sel_registerName("setFrame:")])
+            if (view == [NSNull null]) {
+                id path = PearsCollectionCreateIndexPath(section, item);
+                SEL provider = sel_registerName("collectionView:itemForRepresentedObjectAtIndexPath:");
+                if (state->dataSource != nil && [state->dataSource respondsToSelector:provider]) {
+                    view = [state->dataSource collectionView:self itemForRepresentedObjectAtIndexPath:path];
+                } else {
+                    Class registeredClass = Nil;
+                    for (id key in state->registeredItemClasses)
+                        { registeredClass = state->registeredItemClasses[key]; break; }
+                    if (registeredClass != Nil)
+                        view = [self makeItemWithIdentifier:state->registeredItemClasses.allKeys.firstObject
+                                                forIndexPath:path];
+                }
+                if (view == nil) {
+                    _displayedItems[flat] = [NSNull null];
+                    continue;
+                }
+                _displayedItems[flat] = view;
+                state->displayedByPath[path] = view;
+                if ([view respondsToSelector:@selector(view)])
+                    view = [view view];
+                if ([view respondsToSelector:@selector(addSubview:)])
+                    [self addSubview:view];
+                view = _displayedItems[flat];
+                if ([view respondsToSelector:@selector(view)])
+                    view = [view view];
+            } else if ([view respondsToSelector:@selector(view)]) {
+                view = [view view];
+            }
+            if (![view respondsToSelector:sel_registerName("setFrame:")])
                 continue;
             void (*setFrame)(id, SEL, NSRect) =
                 (void (*)(id, SEL, NSRect))objc_msgSend;

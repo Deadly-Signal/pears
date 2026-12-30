@@ -2,7 +2,9 @@
 #import <AppKit/NSPrintOperation.h>
 #import <AppKit/NSView.h>
 #import <Foundation/NSThread.h>
+#import <Foundation/NSInvocation.h>
 #import <objc/runtime.h>
+#include <string.h>
 
 @interface NSPrintOperationState : NSObject {
 @public
@@ -21,6 +23,10 @@
     BOOL copyingOperation;
     BOOL running;
     BOOL cancelled;
+    id modalWindow;
+    id modalDelegate;
+    SEL modalSelector;
+    void *modalContextInfo;
 }
 @end
 @implementation NSPrintOperationState
@@ -148,6 +154,39 @@ static NSPrintOperationState *PearsPrintState(NSPrintOperation *operation,
         if (PearsCurrentPrintOperation() == self)
             PearsSetCurrentPrintOperation(previousOperation);
         state->running = NO;
+    }
+}
+- (void)runOperationModalForWindow:(id)window delegate:(id)delegate
+                   didRunSelector:(SEL)selector contextInfo:(void *)contextInfo
+{
+    NSPrintOperationState *state = PearsPrintState(self, YES);
+    state->modalWindow = window;
+    state->modalDelegate = delegate;
+    state->modalSelector = selector;
+    state->modalContextInfo = contextInfo;
+    BOOL result = [self runOperation];
+    id callbackTarget = state->modalDelegate;
+    SEL callback = state->modalSelector;
+    void *callbackInfo = state->modalContextInfo;
+    state->modalWindow = nil;
+    state->modalDelegate = nil;
+    state->modalSelector = NULL;
+    state->modalContextInfo = NULL;
+    if (callbackTarget != nil && callback != NULL &&
+        [callbackTarget respondsToSelector:callback]) {
+        NSMethodSignature *signature = [callbackTarget methodSignatureForSelector:callback];
+        if (signature != nil && [signature numberOfArguments] == 4 &&
+            strcmp([signature methodReturnType], @encode(void)) == 0 &&
+            strcmp([signature getArgumentTypeAtIndex:2], @encode(NSInteger)) == 0 &&
+            strcmp([signature getArgumentTypeAtIndex:3], @encode(void *)) == 0) {
+            NSInvocation *invocation = [NSInvocation invocationWithMethodSignature:signature];
+            [invocation setTarget:callbackTarget];
+            [invocation setSelector:callback];
+            NSInteger resultCode = result ? 1 : 0;
+            [invocation setArgument:&resultCode atIndex:2];
+            [invocation setArgument:&callbackInfo atIndex:3];
+            [invocation invoke];
+        }
     }
 }
 @end

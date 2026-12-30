@@ -63,6 +63,7 @@ enum {
 @property (nonatomic) NSPopoverAnchorEdge anchorEdge;
 @property (nonatomic, readonly, getter=isShown) BOOL shown;
 @property (nonatomic, readonly, getter=isDetached) BOOL detached;
+- (NSWindow *)_popoverWindow;
 - (void)showRelativeToRect:(NSRect)rect
                     ofView:(NSView *)view
              preferredEdge:(NSPopoverAnchorEdge)edge;

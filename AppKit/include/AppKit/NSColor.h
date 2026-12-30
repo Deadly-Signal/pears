@@ -3,14 +3,25 @@
 
 #import <Foundation/NSObject.h>
 #import <Foundation/NSGeometry.h>
+#import <Foundation/NSCoder.h>
 
-@interface NSColor : NSObject <NSCopying>
+@class NSColorSpace, NSImage;
+
+@interface NSColor : NSObject <NSCopying, NSSecureCoding>
 // Standard and system factory results are cached per receiver class.
 + (instancetype)colorWithCalibratedRed:(double)red
                                   green:(double)green
                                    blue:(double)blue
                                   alpha:(double)alpha;
 + (instancetype)colorWithCalibratedWhite:(double)white alpha:(double)alpha;
++ (instancetype)colorWithDeviceRed:(double)red green:(double)green blue:(double)blue alpha:(double)alpha;
++ (instancetype)colorWithDeviceWhite:(double)white alpha:(double)alpha;
++ (instancetype)colorWithDeviceHue:(double)hue saturation:(double)saturation brightness:(double)brightness alpha:(double)alpha;
++ (instancetype)colorWithDeviceCyan:(double)cyan magenta:(double)magenta yellow:(double)yellow black:(double)black alpha:(double)alpha;
++ (instancetype)colorWithColorSpace:(NSColorSpace *)space components:(const double *)components count:(long)count;
++ (instancetype)colorWithPatternImage:(NSImage *)image;
++ (instancetype)colorWithCatalogName:(id)catalogName colorName:(id)colorName;
++ (instancetype)colorNamed:(id)name;
 + (instancetype)colorWithCalibratedHue:(double)hue
                             saturation:(double)saturation
                             brightness:(double)brightness
@@ -37,6 +48,12 @@
 @property (nonatomic, readonly) double greenComponent;
 @property (nonatomic, readonly) double blueComponent;
 @property (nonatomic, readonly) double alphaComponent;
+@property (nonatomic, readonly) double cyanComponent;
+@property (nonatomic, readonly) double magentaComponent;
+@property (nonatomic, readonly) double yellowComponent;
+@property (nonatomic, readonly) double blackComponent;
+@property (nonatomic, readonly, retain) NSColorSpace *colorSpace;
+@property (nonatomic, readonly, retain) NSImage *patternImage;
 - (void)getRed:(double *)red green:(double *)green blue:(double *)blue alpha:(double *)alpha;
 - (void)getWhite:(double *)white alpha:(double *)alpha;
 - (void)getHue:(double *)hue saturation:(double *)saturation brightness:(double *)brightness alpha:(double *)alpha;
@@ -48,6 +65,11 @@
 - (long)numberOfComponents;
 - (instancetype)colorWithAlphaComponent:(double)alpha;
 - (instancetype)blendedColorWithFraction:(double)fraction ofColor:(NSColor *)color;
+- (instancetype)colorUsingColorSpace:(NSColorSpace *)space;
+- (instancetype)colorUsingColorSpaceName:(id)name;
+- (void)getCyan:(double *)cyan magenta:(double *)magenta yellow:(double *)yellow black:(double *)black alpha:(double *)alpha;
+- (void)encodeWithCoder:(NSCoder *)coder;
+- (instancetype)initWithCoder:(NSCoder *)coder;
 - (unsigned long)hash;
 - (BOOL)isEqual:(id)object;
 - (void)set;

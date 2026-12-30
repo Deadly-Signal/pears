@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSWorkspace.h>
 #import <AppKit/NSColor.h>
+#import <AppKit/NSImage.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSString.h>
@@ -22,6 +23,8 @@ typedef void (*PearsLSOpenURLWithCompletionHandlerFn)(CFURLRef url,
 typedef NSURL *(*PearsGetURLToFinderReplacementFn)(void);
 typedef void (*PearsFNNotifyByPathFn)(CFStringRef path, Boolean flag,
     CFStringRef notificationName);
+typedef CFTypeRef (*PearsLSBindingCreateWithURLFn)(CFAllocatorRef allocator,
+    CFURLRef url);
 
 static NSWorkspace *NSSharedWorkspace;
 static char NSWorkspaceRunningApplicationsKey;
@@ -267,11 +270,27 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
 
 - (NSImage *)iconForFile:(NSString *)file
 {
-    if (file.length == 0 || ![file hasPrefix:@"/"])
+    if (![file isKindOfClass:[NSString class]] || file.length == 0 ||
+        ![file hasPrefix:@"/"])
         return nil;
-    // TODO: Decode LaunchServices icon data into NSImage when the image
-    // catalog bridge is available.
-    return nil;
+
+    NSURL *fileURL = [NSURL fileURLWithPath:file];
+    if (fileURL == nil)
+        return nil;
+    PearsLSBindingCreateWithURLFn createBinding =
+        (PearsLSBindingCreateWithURLFn)dlsym(RTLD_DEFAULT,
+            "_LSBindingCreateWithURL");
+    CFTypeRef binding = createBinding != NULL ?
+        createBinding(kCFAllocatorDefault, (__bridge CFURLRef)fileURL) : NULL;
+    id iconSource = binding != NULL ? CFBridgingRelease(binding) : fileURL;
+    return [[NSImage alloc] initWithContentsOfURL:iconSource];
+}
+
+- (NSString *)absolutePathForAppBundleWithIdentifier:(NSString *)identifier
+{
+    NSURL *applicationURL =
+        [self URLForApplicationWithBundleIdentifier:identifier];
+    return applicationURL.isFileURL ? applicationURL.path : nil;
 }
 
 - (NSURL *)URLForApplicationToOpenURL:(NSURL *)url

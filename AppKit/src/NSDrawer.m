@@ -12,6 +12,37 @@ static char NSDrawerContentSizeKey;
 static char NSDrawerMinimumSizeKey;
 static char NSDrawerMaximumSizeKey;
 
+static BOOL NSDrawerIsValidEdge(NSDrawerEdge edge) {
+    return edge >= NSDrawerMinX && edge <= NSDrawerMaxY;
+}
+
+static BOOL NSDrawerUsesHorizontalExtent(NSDrawerEdge edge) {
+    return edge == NSDrawerMinX || edge == NSDrawerMaxX;
+}
+
+static void NSDrawerApplyContentGeometry(NSDrawer *drawer) {
+    NSView *view = drawer.contentView;
+    if (view == nil) {
+        return;
+    }
+    NSSize size = drawer.contentSize;
+    NSWindow *parent = drawer.parentWindow;
+    NSView *parentView = parent.contentView;
+    if (parentView != nil) {
+        NSSize available = parentView.frame.size;
+        if (NSDrawerUsesHorizontalExtent(drawer.edge)) {
+            size.height = fmin(size.height,
+                               fmax(0.0, available.height - drawer.leadingOffset -
+                                            drawer.trailingOffset));
+        } else {
+            size.width = fmin(size.width,
+                              fmax(0.0, available.width - drawer.leadingOffset -
+                                           drawer.trailingOffset));
+        }
+    }
+    [view setFrameSize:size];
+}
+
 static NSSize NSDrawerSizeFromValue(NSValue *value, NSSize fallback) {
     if (value == nil) {
         return fallback;
@@ -78,7 +109,13 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
 }
 
 - (NSWindow *)parentWindow { return _drawerParentWindow; }
-- (void)setParentWindow:(NSWindow *)window { _drawerParentWindow = window; }
+- (void)setParentWindow:(NSWindow *)window {
+    if (_drawerState == NSDrawerClosedState) {
+        _drawerParentWindow = window;
+    } else {
+        _drawerNextParentWindow = window;
+    }
+}
 - (id<NSDrawerDelegate>)delegate { return _drawerDelegate; }
 - (void)setDelegate:(id<NSDrawerDelegate>)delegate { _drawerDelegate = delegate; }
 
@@ -87,15 +124,25 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
 }
 
 - (void)setContentView:(NSView *)view {
+    NSView *oldView = self.contentView;
+    if (oldView == view) {
+        return;
+    }
+    [oldView removeFromSuperview];
     objc_setAssociatedObject(self, &NSDrawerContentViewKey, view,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (view != nil) {
         [self setContentSize:view.frame.size];
+        NSDrawerApplyContentGeometry(self);
     }
 }
 
 - (NSDrawerEdge)preferredEdge { return (NSDrawerEdge)_drawerPreferredEdge; }
-- (void)setPreferredEdge:(NSDrawerEdge)edge { _drawerPreferredEdge = edge; }
+- (void)setPreferredEdge:(NSDrawerEdge)edge {
+    if (NSDrawerIsValidEdge(edge)) {
+        _drawerPreferredEdge = edge;
+    }
+}
 - (NSDrawerState)state { return (NSDrawerState)_drawerState; }
 - (NSDrawerEdge)edge { return (NSDrawerEdge)_drawerEdge; }
 - (BOOL)isOpen { return _drawerState == NSDrawerOpenState; }
@@ -110,6 +157,7 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
     objc_setAssociatedObject(self, &NSDrawerContentSizeKey,
                              [NSValue valueWithSize:constrainedSize],
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    NSDrawerApplyContentGeometry(self);
 }
 
 - (NSSize)minContentSize {
@@ -148,15 +196,24 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
 }
 
 - (double)leadingOffset { return _drawerLeadingOffset; }
-- (void)setLeadingOffset:(double)offset { _drawerLeadingOffset = offset; }
+- (void)setLeadingOffset:(double)offset {
+    _drawerLeadingOffset = isfinite(offset) ? fmax(0.0, offset) : 0.0;
+    NSDrawerApplyContentGeometry(self);
+}
 - (double)trailingOffset { return _drawerTrailingOffset; }
-- (void)setTrailingOffset:(double)offset { _drawerTrailingOffset = offset; }
+- (void)setTrailingOffset:(double)offset {
+    _drawerTrailingOffset = isfinite(offset) ? fmax(0.0, offset) : 0.0;
+    NSDrawerApplyContentGeometry(self);
+}
 
 - (void)open {
     [self openOnEdge:self.preferredEdge];
 }
 
 - (void)openOnEdge:(NSDrawerEdge)edge {
+    if (!NSDrawerIsValidEdge(edge)) {
+        return;
+    }
     if (_drawerState == NSDrawerOpenState || _drawerState == NSDrawerOpeningState) {
         return;
     }
@@ -167,6 +224,7 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
     }
     _drawerNextEdge = edge;
     _drawerEdge = edge;
+    _drawerNextParentWindow = self.parentWindow;
     _drawerNextState = NSDrawerOpeningState;
     _drawerState = NSDrawerOpeningState;
     if (delegate != nil && [delegate respondsToSelector:@selector(drawerWillOpen:)]) {
@@ -180,6 +238,7 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
     _drawerState = NSDrawerOpenState;
     _drawerNextState = NSDrawerOpenState;
     _drawerPercent = 1.0F;
+    NSDrawerApplyContentGeometry(self);
     if (delegate != nil && [delegate respondsToSelector:@selector(drawerDidOpen:)]) {
         [delegate drawerDidOpen:self];
     }
@@ -209,6 +268,7 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
     _drawerState = NSDrawerClosedState;
     _drawerNextState = NSDrawerClosedState;
     _drawerPercent = 0.0F;
+    _drawerParentWindow = _drawerNextParentWindow;
     if (delegate != nil && [delegate respondsToSelector:@selector(drawerDidClose:)]) {
         [delegate drawerDidClose:self];
     }
@@ -216,11 +276,13 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
 
 - (void)toggle:(id)sender {
     (void)sender;
-    if (self.isOpen) {
+    if (_drawerState == NSDrawerOpenState || _drawerState == NSDrawerOpeningState) {
         [self close];
     } else {
         [self open];
     }
 }
 
+// TODO: Private NSDrawerWindow/NSDrawerFrame chrome is unavailable; this implementation
+// maintains drawer state and content geometry without presenting native drawer chrome.
 @end

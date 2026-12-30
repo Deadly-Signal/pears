@@ -2,6 +2,7 @@
 #import <AppKit/NSRulerMarker.h>
 #import <AppKit/NSImage.h>
 #import <AppKit/NSRulerView.h>
+#import <AppKit/NSView.h>
 #import <Foundation/NSCoder.h>
 #import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
@@ -29,12 +30,34 @@ static char NSRulerMarkerDragOffsetKey;
 - (double)markerLocation { return _location; }
 - (void)setMarkerLocation:(double)location
 {
+    if (!isfinite(location) || _location == location)
+        return;
+    NSRulerView *ruler = _ruler;
+    double oldLocation = _location;
     _location = location;
+    if (ruler != nil) {
+        BOOL horizontal = ruler.orientation == 0;
+        NSRect bounds = ruler.bounds;
+        NSRect dirty = horizontal ?
+            NSMakeRect(fmin(oldLocation, location) - 12.0, bounds.origin.y,
+                fabs(location - oldLocation) + 24.0, bounds.size.height) :
+            NSMakeRect(bounds.origin.x, fmin(oldLocation, location) - 12.0,
+                bounds.size.width, fabs(location - oldLocation) + 24.0);
+        [ruler setNeedsDisplayInRect:dirty];
+    }
 }
 - (NSImage *)image { return _image; }
-- (void)setImage:(NSImage *)image { _image = image; }
+- (void)setImage:(NSImage *)image
+{
+    _image = image;
+    [_ruler setNeedsDisplay:YES];
+}
 - (NSPoint)imageOrigin { return _imageOrigin; }
-- (void)setImageOrigin:(NSPoint)origin { _imageOrigin = origin; }
+- (void)setImageOrigin:(NSPoint)origin
+{
+    _imageOrigin = origin;
+    [_ruler setNeedsDisplay:YES];
+}
 - (signed char)isMovable { return (signed char)(_rFlags.movable != 0); }
 - (void)setMovable:(signed char)value
 {
@@ -118,11 +141,7 @@ static char NSRulerMarkerDragOffsetKey;
         return 1;
 
     NSPoint point = [ruler convertPoint:event.locationInWindow fromView:nil];
-    double location;
-    if (ruler.orientation == 0)
-        location = point.x + ruler.originOffset;
-    else
-        location = point.y + ruler.originOffset;
+    double location = ruler.orientation == 0 ? point.x : point.y;
     if (!isfinite(location))
         return 1;
     if (!_rFlags.pinned)

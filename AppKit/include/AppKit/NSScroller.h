@@ -96,6 +96,13 @@ enum {
 - (void)setFloatValue:(float)value knobProportion:(double)proportion;
 - (double)knobProportion;
 - (void)setKnobProportion:(double)proportion;
+- (unsigned long long)_overlayScrollerState;
+- (double)overlayScrollerKnobAlpha;
+- (double)overlayScrollerTrackAlpha;
+- (void)setOverlayScrollerKnobAlpha:(double)alpha;
+- (void)setOverlayScrollerTrackAlpha:(double)alpha;
+- (void)_setOverlayScrollerState:(unsigned long long)state
+                 forceImmediately:(BOOL)immediately;
 - (double)_thumbingDoubleValue;
 - (void)_setThumbingDoubleValue:(double)value;
 - (double)_thumbingKnobProportion;
@@ -125,6 +132,8 @@ enum {
 - (void)_incrementPage:(id)sender;
 - (id)accessibilityValueAttribute;
 - (void)accessibilitySetValueAttribute:(id)value;
+- (BOOL)_accessibilityIsSupportedPartCode:(unsigned long long)code;
+- (id)_accessibilityUIElementForPartCode:(unsigned long long)code;
 - (void)drawKnob;
 - (void)drawParts;
 - (void)drawRect:(NSRect)dirtyRect;

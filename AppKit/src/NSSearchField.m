@@ -7,6 +7,11 @@
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSMapTable.h>
 #import <Foundation/NSString.h>
+#import <Foundation/NSAttributedString.h>
+#import <AppKit/NSMenu.h>
+#import <AppKit/NSMenuItem.h>
+#import <AppKit/NSCell.h>
+#import <math.h>
 #import <objc/runtime.h>
 
 static char PearsSearchFieldStateKey;
@@ -74,6 +79,7 @@ static NSArray *PearsSearchFieldNormalizedRecents(NSArray *searches,
     NSMutableDictionary *state = PearsSearchFieldState(self, YES);
     if (menu == nil) [state removeObjectForKey:@"searchMenuTemplate"];
     else state[@"searchMenuTemplate"] = menu;
+    [self setNeedsDisplay:YES];
 }
 - (signed char)sendsWholeSearchString
 { return [PearsSearchFieldState(self, NO)[@"sendsWholeSearchString"] boolValue]; }
@@ -111,11 +117,44 @@ static NSArray *PearsSearchFieldNormalizedRecents(NSArray *searches,
     }
 }
 
-// The compact framework has no cell-backed search-button metrics yet. These
-// rectangles keep the inherited control's existing frame and text layout intact.
-- (NSRect)searchTextBounds { return self.bounds; }
-- (NSRect)searchButtonBounds { return NSZeroRect; }
-- (NSRect)cancelButtonBounds { return NSZeroRect; }
+- (NSRect)searchTextBounds
+{
+    NSRect bounds = self.bounds;
+    CGFloat buttonWidth = fmin(20.0, fmax(0.0, bounds.size.width * 0.2));
+    CGFloat inset = fmin(5.0, bounds.size.height * 0.2);
+    BOOL rtl = self.userInterfaceLayoutDirection == 1;
+    bounds.origin.x += rtl ? buttonWidth : inset;
+    bounds.size.width -= buttonWidth + inset * 2.0;
+    bounds.origin.y += inset;
+    bounds.size.height -= inset * 2.0;
+    if (bounds.size.width < 0.0) bounds.size.width = 0.0;
+    if (bounds.size.height < 0.0) bounds.size.height = 0.0;
+    if (_sfFlags._isSearching && !rtl)
+        bounds.size.width = fmax(0.0, bounds.size.width -
+            fmin(20.0, self.bounds.size.width * 0.2));
+    else if (_sfFlags._isSearching && rtl)
+        bounds.origin.x += fmin(20.0, self.bounds.size.width * 0.2);
+    return bounds;
+}
+- (NSRect)searchButtonBounds
+{
+    NSRect bounds = self.bounds;
+    CGFloat width = fmin(20.0, fmax(0.0, bounds.size.width * 0.2));
+    BOOL rtl = self.userInterfaceLayoutDirection == 1;
+    if (rtl) bounds.origin.x += bounds.size.width - width;
+    bounds.size.width = width;
+    return bounds;
+}
+- (NSRect)cancelButtonBounds
+{
+    if (!_sfFlags._isSearching) return NSZeroRect;
+    NSRect bounds = self.bounds;
+    CGFloat width = fmin(20.0, fmax(0.0, bounds.size.width * 0.2));
+    BOOL rtl = self.userInterfaceLayoutDirection == 1;
+    if (!rtl) bounds.origin.x += bounds.size.width - width;
+    bounds.size.width = width;
+    return bounds;
+}
 
 - (void)_updateSearchingState
 {
@@ -160,6 +199,35 @@ static NSArray *PearsSearchFieldNormalizedRecents(NSArray *searches,
         self.recentSearches = recents;
     } else self.recentSearches = @[];
     (void)[self sendAction:self.action to:self.target];
+}
+
+- (void)updateCell:(id)cell
+{
+    if (cell == nil) return;
+    SEL recentSetter = @selector(setRecentSearches:);
+    SEL maximumSetter = @selector(setMaximumRecents:);
+    SEL menuSetter = @selector(setSearchMenuTemplate:);
+    SEL immediateSetter = @selector(setSendsSearchStringImmediately:);
+    if ([cell respondsToSelector:recentSetter]) [cell setRecentSearches:self.recentSearches];
+    if ([cell respondsToSelector:maximumSetter]) [cell setMaximumRecents:self.maximumRecents];
+    if ([cell respondsToSelector:menuSetter]) [cell setSearchMenuTemplate:self.searchMenuTemplate];
+    if ([cell respondsToSelector:immediateSetter])
+        [cell setSendsSearchStringImmediately:self.sendsSearchStringImmediately];
+}
+
+- (signed char)sendAction:(SEL)action to:(id)target
+{
+    if (!self.sendsWholeSearchString && action != NULL && target != nil) {
+        NSMutableArray *recents = [self.recentSearches mutableCopy];
+        NSString *query = [self.stringValue stringByTrimmingCharactersInSet:
+            [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        if (query.length != 0) {
+            [recents removeObject:query];
+            if (self.maximumRecents > 0) [recents insertObject:query atIndex:0];
+            self.recentSearches = recents;
+        }
+    }
+    return [super sendAction:action to:target];
 }
 
 - (void)cancelOperation:(id)sender

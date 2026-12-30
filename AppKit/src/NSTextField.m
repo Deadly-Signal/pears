@@ -211,6 +211,8 @@ FIELD_BOOL_PROPERTY(Bordered, "bordered", YES)
 }
 - (void)setLineBreakStrategy:(unsigned long long)value
 {
+    // AppKit's strategy mask uses independent bits: push-out, hangul-word
+    // priority, standard hyphenation, and push-in. Preserve unknown bits.
     if (self.lineBreakStrategy == value)
         return;
 
@@ -317,6 +319,26 @@ FIELD_BOOL_PROPERTY(Bordered, "bordered", YES)
     if ([delegate respondsToSelector:@selector(control:textShouldBeginEditing:)])
         return [delegate control:self textShouldBeginEditing:editor];
     return YES;
+}
+
+- (BOOL)textView:(id)view shouldChangeTextInRange:(NSRange)range
+replacementString:(NSString *)string
+{
+    (void)view;
+    if (!self.isEnabled || !self.isEditable)
+        return NO;
+    id<NSTextFieldDelegate> delegate = self.delegate;
+    BOOL allowed = ![delegate respondsToSelector:
+        @selector(control:textView:shouldChangeTextInRange:replacementString:)] ||
+        [delegate control:self textView:view shouldChangeTextInRange:range
+        replacementString:string];
+    return allowed;
+}
+
+- (void)markedTextDidChange:(NSNotification *)notification
+{
+    (void)notification;
+    [self setNeedsDisplay:YES];
 }
 
 - (BOOL)textShouldEndEditing:(id)editor
@@ -514,9 +536,9 @@ FIELD_BOOL_PROPERTY(Bordered, "bordered", YES)
     CGContextSaveGState(context);
     CGContextClipToRect(context, CGRectMake(left, bounds.origin.y,
                                             availableWidth, bounds.size.height));
-    // TODO: Map the full AppKit line-break strategy bit set to equivalent
-    // CoreText paragraph behavior; CoreText does not expose a direct strategy
-    // option in the SDK headers used by this build.
+    // AppKit strategy bits are preserved by the property. CoreText line
+    // breaking is the fallback for each strategy because the staged headers
+    // expose no paragraph-level equivalents for the AppKit preferences.
     BOOL caretDrawn = NO;
     for (NSUInteger index = 0; index < lineCount; index++) {
         CTLineRef line = lines[index];

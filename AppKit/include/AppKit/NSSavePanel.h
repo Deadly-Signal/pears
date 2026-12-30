@@ -99,4 +99,7 @@
 - (NSInteger)runModal;
 - (void)beginSheetModalForWindow:(id)window
                completionHandler:(void (^)(NSInteger result))handler;
+- (void)ok:(id)sender;
+- (void)cancel:(id)sender;
+- (void)newFolder:(id)sender;
 @end

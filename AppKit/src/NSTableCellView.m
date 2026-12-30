@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSTableCellView.h>
 #import <Foundation/NSArray.h>
+#import <objc/runtime.h>
+#import <objc/message.h>
 #import <math.h>
 
 static const double PearsTableCellImageGap = 6.0;
@@ -35,8 +37,9 @@ static const double PearsTableCellImageGap = 6.0;
         [self addSubview:field];
         // Keep the displayed value authoritative even when the cell value is nil.
         [field setObjectValue:_objectValue];
-        // A newly installed styling target must reflect the current row style.
         [field setNeedsDisplay:YES];
+        [self _setBackgroundStyleForSubtree:_backgroundStyle];
+        [self _updateViewsForTintConfiguration];
     }
     [self layout];
 }
@@ -50,6 +53,8 @@ static const double PearsTableCellImageGap = 6.0;
     if (view != nil) {
         [self addSubview:view];
         [view setNeedsDisplay:YES];
+        [self _setBackgroundStyleForSubtree:_backgroundStyle];
+        [self _updateViewsForTintConfiguration];
     }
     [self layout];
 }
@@ -81,9 +86,17 @@ static const double PearsTableCellImageGap = 6.0;
 
 - (void)_updateViewsForTintConfiguration
 {
-    // TODO: Apply tint-specific configurations once NSImageView and NSTextField
-    // expose Tahoe's image/text tint APIs; invalidate current styling targets.
+    SEL tintSelector = sel_registerName("setTintConfiguration:");
     NSTextField *stylingField = [self _textFieldForStyling];
+    id configuration = _tintConfiguration;
+    if ([stylingField respondsToSelector:tintSelector]) {
+        void (*sendTint)(id, SEL, id) = (void (*)(id, SEL, id))(void *)objc_msgSend;
+        sendTint(stylingField, tintSelector, configuration);
+    }
+    if ([_imageView respondsToSelector:tintSelector]) {
+        void (*sendTint)(id, SEL, id) = (void (*)(id, SEL, id))(void *)objc_msgSend;
+        sendTint(_imageView, tintSelector, configuration);
+    }
     [stylingField setNeedsDisplay:YES];
     [_imageView setNeedsDisplay:YES];
 }
@@ -96,6 +109,13 @@ static const double PearsTableCellImageGap = 6.0;
         return;
     _tintConfiguration = value;
     [self _updateViewsForTintConfiguration];
+}
+- (void)viewDidChangeEffectiveAppearance
+{
+    [super viewDidChangeEffectiveAppearance];
+    [self _updateViewsForTintConfiguration];
+    [self _setBackgroundStyleForSubtree:_backgroundStyle];
+    [self setNeedsDisplay:YES];
 }
 - (NSArray *)draggingImageComponents { return @[]; }
 

@@ -22,6 +22,7 @@
 @class _NSWMWindowTilingStateController;
 @class NSHostedViewScene;
 @class NSViewController;
+@class NSURL;
 typedef unsigned long NSWindowStyleMask;
 typedef unsigned long NSBackingStoreType;
 enum {
@@ -134,6 +135,8 @@ enum {
 @property (nonatomic, strong) NSToolbar *toolbar;
 @property (nonatomic, weak) id delegate;
 @property (nonatomic, copy) NSString *title;
+@property (nonatomic, copy) NSString *representedFilename;
+@property (nonatomic, getter=isDocumentEdited) BOOL documentEdited;
 @property NSWindowTitleVisibility titleVisibility;
 @property BOOL titlebarAppearsTransparent;
 @property (readonly, copy) NSString *frameAutosaveName;
@@ -143,6 +146,10 @@ enum {
 @property (nonatomic, readonly, getter=isMainWindow) BOOL mainWindow;
 @property signed char autorecalculatesKeyViewLoop;
 @property (nonatomic, readonly) NSRect frame;
+@property NSSize minSize;
+@property NSSize maxSize;
+@property NSSize aspectRatio;
+@property NSInteger level;
 @property (nonatomic, readonly) NSResponder *firstResponder;
 @property (nonatomic, readonly) NSScreen *screen;
 @property (nonatomic, readonly) NSScreen *deepestScreen;
@@ -154,6 +161,7 @@ enum {
 - (NSString *)stringWithSavedFrame;
 - (void)setFrameFromString:(NSString *)string;
 - (void)setFrame:(NSRect)frame display:(BOOL)display;
+- (void)setFrame:(NSRect)frame display:(BOOL)display animate:(BOOL)animate;
 - (void)setContentSize:(NSSize)size;
 - (NSPoint)convertPointToScreen:(NSPoint)point;
 - (NSPoint)convertPointFromScreen:(NSPoint)point;
@@ -186,6 +194,9 @@ enum {
 - (id)delegate;
 - (void)setDelegate:(id)delegate;
 - (void)orderOut:(id)sender;
+- (void)orderFront:(id)sender;
+- (void)orderBack:(id)sender;
+- (void)orderFrontRegardless;
 - (void)beginSheet:(NSWindow *)sheet completionHandler:(void (^)(NSInteger returnCode))handler;
 - (void)endSheet:(NSWindow *)sheet;
 - (void)endSheet:(NSWindow *)sheet returnCode:(NSInteger)returnCode;
