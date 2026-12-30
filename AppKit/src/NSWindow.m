@@ -584,7 +584,12 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 }
 - (void)setContentSize:(NSSize)size
 {
-    [self setFrame:(NSRect){_frame.origin, size} display:YES];
+    NSRect contentRect = [[self class] contentRectForFrameRect:_frame
+                                                     styleMask:_styleMask];
+    contentRect.size = size;
+    NSRect frameRect = [[self class] frameRectForContentRect:contentRect
+                                                   styleMask:_styleMask];
+    [self setFrame:frameRect display:YES];
 }
 - (void)setFrameOrigin:(NSPoint)origin
 {

@@ -496,7 +496,11 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
         MAX(0.0, NSMaxX(bounds) - NSMaxX(border));
     double topInset = margins.height +
         MAX(0.0, NSMaxY(bounds) - NSMaxY(border));
-    if (title.size.width > 0.0 &&
+    // Keep content below a title that occupies the top edge, but do not
+    // steal content space for titles placed at the bottom of the box.
+    BOOL titleAtTop = self.titlePosition >= PearsBoxAboveTop &&
+                      self.titlePosition <= PearsBoxBelowTop;
+    if (titleAtTop && title.size.width > 0.0 &&
         title.origin.y + title.size.height >= NSMaxY(border) - 1.0)
         topInset += title.size.height * 0.5;
     NSRect frame = NSMakeRect(bounds.origin.x + horizontalInset,

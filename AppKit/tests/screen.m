@@ -79,6 +79,9 @@ int main(void)
         return 16;
     if (screen.visibleFrame.size.width != screen.frame.size.width)
         return 4;
+    if (!NSEqualRects(screen.auxiliaryTopLeftArea, NSZeroRect) ||
+        !NSEqualRects(screen.auxiliaryTopRightArea, NSZeroRect))
+        return 17;
 
     NSRect logical = NSMakeRect(3.0, 5.0, 11.0, 13.0);
     NSScreen *scaledScreen = [[ScaledTestScreen alloc] init];

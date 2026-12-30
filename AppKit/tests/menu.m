@@ -5,9 +5,14 @@
 #import <AppKit/NSEvent.h>
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSWindow.h>
+
 #import <AppKit/NSView.h>
 #import <AppKit/NSImage.h>
 #import <AppKit/NSScreen.h>
+
+@interface NSMenuItem (MenuFixtureParentItem)
+- (NSMenuItem *)parentItem;
+@end
 #import <Foundation/NSArray.h>
 #import <Foundation/NSValue.h>
 #import <Foundation/NSRunLoop.h>
@@ -487,6 +492,10 @@ int main(void)
     enableGrandchildLeaf.tag = 99;
     enableRoot.submenu = enableChild;
     enableGrandchildItem.submenu = enableGrandchild;
+    if (enableLeaf.parentItem != enableRoot ||
+        enableGrandchildLeaf.parentItem != enableGrandchildItem ||
+        enableRoot.parentItem != nil)
+        return 98;
     if (enableLeaf.hiddenOrHasHiddenAncestor ||
         enableGrandchildLeaf.hiddenOrHasHiddenAncestor)
         return 95;

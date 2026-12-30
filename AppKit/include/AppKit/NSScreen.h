@@ -25,5 +25,7 @@
 - (NSRect)convertRectToBacking:(NSRect)rect;
 - (NSRect)convertRectFromBacking:(NSRect)rect;
 - (NSRect)backingAlignedRect:(NSRect)rect options:(NSUInteger)options;
+- (NSRect)auxiliaryTopLeftArea;
+- (NSRect)auxiliaryTopRightArea;
 - (NSInteger)screenNumber;
 @end

@@ -416,6 +416,16 @@
   {
     "class": "NSScreen",
     "side": "-",
+    "selector": "auxiliaryTopLeftArea"
+  },
+  {
+    "class": "NSScreen",
+    "side": "-",
+    "selector": "auxiliaryTopRightArea"
+  },
+  {
+    "class": "NSScreen",
+    "side": "-",
     "selector": "depth"
   },
   {
@@ -437,6 +447,11 @@
     "class": "NSPanel",
     "side": "-",
     "selector": "isFloatingPanel"
+  },
+  {
+    "class": "NSPanel",
+    "side": "-",
+    "selector": "init"
   },
   {
     "class": "NSPanel",
@@ -558,6 +573,11 @@
     "class": "NSViewController",
     "side": "-",
     "selector": "loadView"
+  },
+  {
+    "class": "NSViewController",
+    "side": "-",
+    "selector": "viewDidLoad"
   },
   {
     "class": "NSViewController",
@@ -1387,6 +1407,11 @@
   {
     "class": "NSPathControl",
     "side": "-",
+    "selector": "setPathItems:"
+  },
+  {
+    "class": "NSPathControl",
+    "side": "-",
     "selector": "draggingSourceOperationMaskForLocal:",
     "types": "Q20@0:8c16"
   },
@@ -1481,6 +1506,11 @@
     "class": "NSMenuItem",
     "side": "-",
     "selector": "keyEquivalentModifierMask"
+  },
+  {
+    "class": "NSMenuItem",
+    "side": "-",
+    "selector": "parentItem"
   },
   {
     "class": "NSMenuItem",

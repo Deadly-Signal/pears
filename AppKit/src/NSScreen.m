@@ -82,6 +82,18 @@ static BOOL PearsReadScreenFrame(NSInteger screenNumber, NSRect *frame)
     return frame;
 }
 
+- (NSRect)auxiliaryTopLeftArea
+{
+    // TODO: Populate menu-bar auxiliary regions from WindowServer layout data.
+    return NSZeroRect;
+}
+
+- (NSRect)auxiliaryTopRightArea
+{
+    // TODO: Populate menu-bar auxiliary regions from WindowServer layout data.
+    return NSZeroRect;
+}
+
 - (int)depth
 {
     // The WindowServer mapped surface is 32-bit BGRA.

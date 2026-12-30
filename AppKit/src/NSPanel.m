@@ -29,6 +29,16 @@ static void PearsSetPanelState(id panel, const void *key, BOOL enabled)
 
 @implementation NSPanel
 
+- (instancetype)init
+{
+    // Tahoe creates a 100x100 titled, buffered window for the convenience
+    // initializer instead of requiring callers to supply panel geometry.
+    return [self initWithContentRect:NSMakeRect(100.0, 100.0, 100.0, 100.0)
+                           styleMask:NSWindowStyleMaskTitled
+                             backing:NSBackingStoreBuffered
+                               defer:NO];
+}
+
 + (NSWindowStyleMask)_validateStyleMask:(NSWindowStyleMask)mask
 {
     // Tahoe drops unified title/toolbars on every utility window, even when

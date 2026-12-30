@@ -607,6 +607,10 @@ static double PearsAlertButtonWidth(NSString *title)
         buttonX -= buttonWidths[index - 1];
         button.frame = NSMakeRect(buttonX, bottomInset, buttonWidths[index - 1],
                                   buttonHeight);
+        // The first alert action is Tahoe's default action and is activated by
+        // Return. Clear it on every layout so caller edits cannot leave a stale
+        // default on a different slot.
+        button.keyEquivalent = index == 1 ? @"\r" : @"";
         [content addSubview:button];
         buttonX -= _buttonSpacing;
     }

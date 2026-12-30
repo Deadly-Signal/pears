@@ -654,7 +654,8 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
         imagePosition == NSImageTrailing;
     if (!imagePositionSupported)
         image = nil;
-    BOOL titleVisible = imagePosition != NSImageOnly && imagePosition != NSNoImage;
+    // NSNoImage suppresses artwork only; the title remains part of the control.
+    BOOL titleVisible = imagePosition != NSImageOnly;
     BOOL imageOnRight = imagePosition == NSImageRight ||
                         imagePosition == NSImageTrailing;
     BOOL imageAbove = imagePosition == NSImageAbove;

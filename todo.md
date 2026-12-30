@@ -197,7 +197,7 @@
 - [ ] Guest-test application loop and server event delivery
 - [ ] Integrate standalone responder behavior with a repo-owned window
 - [x] Exercise existing pearOS AppKit smoke in a guest as a baseline
-- [ ] Pin the first-slice AppKit exports and Objective-C ABI
+- [x] Pin the first-slice AppKit exports and Objective-C ABI (static; guest load remains open)
 - [ ] Verify framework loading and first-window behavior in a pearOS guest
 - [x] Add NSView.window ownership resolution through the view hierarchy
 - [x] Detach and clear content-view responder links on replacement
@@ -288,6 +288,20 @@
 - [x] Measure and render NSBox titles with clipped CoreText lines
 - [x] Expose NSBox titleCell with named-font and left/center/right alignment support
 - [x] Match NSBox visual-provider ivar protocol encoding
+- [x] Keep NSBox content clear of bottom-positioned titles
+- [x] Map NSWindow setContentSize: through the content-to-frame conversion
+- [x] Forward unscrollable NSScrollView wheel events to the next responder
+- [x] Suppress NSButton artwork for NSNoImage without hiding its title
+- [x] Resolve NSMenuItem parentItem through submenu ownership
+- [x] Keep NSPathControl path-component cells aligned with path items
+- [x] Give NSPanel its Tahoe convenience initializer defaults
+- [x] Reassociate an NSWindowController document when its window changes
+- [x] Deliver NSViewController viewDidLoad once per controller
+- [x] Expose empty NSScreen auxiliary-area fallbacks pending server layout data
+- [x] Give the first NSAlert button the Return key equivalent
+- [x] Expand the exact-binary first-window comparison to 394 selectors
+- [x] Refresh Finder/Dock import classification against the same framework
+- [x] Strict-compile changed Objective-C sources and fixtures with PureDarwin
 - [ ] Match NSBox visual-provider styling and provider-derived title metrics
 - [x] Reduce Finder's remaining import gap from 35 to 32 symbols
 - [ ] Run controls, menu, and image fixtures in pearOS

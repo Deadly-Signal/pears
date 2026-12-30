@@ -590,6 +590,15 @@ static void NSPathUpdateHoveredItem(NSPathControl *control, NSUInteger index)
     }
     NSArray *items = [validatedItems copy];
     NSSetPathValue(self, @"pathItems", items);
+    NSArray *cells = NSPathValue(self, @"pathComponentCells");
+    if (cells.count != items.count) {
+        // Cells are positional; preserve only the prefix that still maps to
+        // the same path-item indices and leave new components cell-less.
+        NSUInteger retainedCount = MIN(cells.count, items.count);
+        NSSetPathValue(self, @"pathComponentCells",
+            retainedCount == 0 ? @[] :
+                [cells subarrayWithRange:NSMakeRange(0, retainedCount)]);
+    }
     NSPathControlItem *clicked = NSPathValue(self, @"clickedPathItem");
     if (clicked != nil && [items indexOfObjectIdenticalTo:clicked] == NSNotFound) {
         NSSetPathValue(self, @"clickedPathItem", nil);

@@ -85,6 +85,19 @@ static char PearsMenuItemMixedStateImageKey;
 - (NSInteger)tag { return _tag; }
 - (void)setTag:(NSInteger)tag { _tag = tag; }
 - (NSMenu *)menu { return _menu; }
+- (NSMenuItem *)parentItem
+{
+    NSMenu *parentMenu = _menu.supermenu;
+    if (parentMenu == nil)
+        return nil;
+
+    for (NSInteger index = 0; index < parentMenu.numberOfItems; index++) {
+        NSMenuItem *candidate = [parentMenu itemAtIndex:index];
+        if (candidate.submenu == _menu)
+            return candidate;
+    }
+    return nil;
+}
 - (void)setMenu:(NSMenu *)menu
 {
     if (_menu == menu)

@@ -263,6 +263,15 @@ int main(void)
     assert([control.pathItems.lastObject isEqual:preceding]);
     control.pathItems = @[custom];
     assert([control.URL isEqual:custom.URL]);
+    id customCell = @"custom-cell";
+    control.pathComponentCells = @[customCell];
+    control.pathItems = @[preceding, custom];
+    assert(control.pathComponentCells.count == 1);
+    assert(control.pathComponentCells.firstObject == customCell);
+    control.pathItems = @[preceding];
+    assert(control.pathComponentCells.count == 1);
+    control.pathItems = @[];
+    assert(control.pathComponentCells.count == 0);
 
     control.pathItems = @[];
     assert(control.URL == nil);

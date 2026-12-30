@@ -779,6 +779,24 @@ static unsigned long long NSScrollViewAdvanceLiveScrollGeneration(NSScrollView *
         !isfinite(origin.x + deltaX) || !isfinite(origin.y + deltaY))
         return;
 
+    if (_sFlags.autoforwardsScrollWheelEvents) {
+        NSRect visibleRect = _contentView.documentVisibleRect;
+        NSRect documentBounds = _contentView.documentView.bounds;
+        BOOL cannotScrollX = NSWidth(documentBounds) <= NSWidth(visibleRect) ||
+            (deltaX < 0.0 && visibleRect.origin.x <= NSMinX(documentBounds)) ||
+            (deltaX > 0.0 && NSMaxX(visibleRect) >= NSMaxX(documentBounds));
+        BOOL cannotScrollY = NSHeight(documentBounds) <= NSHeight(visibleRect) ||
+            (deltaY < 0.0 && visibleRect.origin.y <= NSMinY(documentBounds)) ||
+            (deltaY > 0.0 && NSMaxY(visibleRect) >= NSMaxY(documentBounds));
+        BOOL cannotScrollRequestedAxes =
+            (deltaX == 0.0 || cannotScrollX) &&
+            (deltaY == 0.0 || cannotScrollY);
+        if (cannotScrollRequestedAxes && self.nextResponder != nil) {
+            [self.nextResponder scrollWheel:event];
+            return;
+        }
+    }
+
     BOOL continuous = event.hasPreciseScrollingDeltas != 0;
     NSEventPhase phase = event.phase;
     NSEventPhase momentumPhase = event.momentumPhase;

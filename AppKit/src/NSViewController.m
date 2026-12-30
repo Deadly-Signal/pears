@@ -9,6 +9,7 @@ static char PearsViewControllerChildrenKey;
 static char PearsViewControllerPreferredContentSizeKey;
 static char PearsViewControllerPresentingControllerKey;
 static char PearsViewControllerPresentedControllersKey;
+static char PearsViewControllerDidLoadViewKey;
 static NSMapTable *PearsViewControllerParents;
 
 @interface PearsViewControllerSizeBox : NSObject
@@ -229,8 +230,12 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
         [self loadView];
         // A subclass may intentionally leave the view unset. In that case the
         // loading callback is deferred until a later successful load.
-        if (view != nil)
+        if (view != nil &&
+            objc_getAssociatedObject(self, &PearsViewControllerDidLoadViewKey) == nil) {
+            objc_setAssociatedObject(self, &PearsViewControllerDidLoadViewKey,
+                                     self, OBJC_ASSOCIATION_ASSIGN);
             [self viewDidLoad];
+        }
     }
 }
 

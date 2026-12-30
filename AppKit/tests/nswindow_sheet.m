@@ -192,6 +192,16 @@ int main(void)
     WindowResizeNotificationProbe *resizeProbe =
         [[WindowResizeNotificationProbe alloc] init];
     NSWindow *resizeWindow = [[NSWindow alloc] init];
+    NSRect initialResizeFrame = resizeWindow.frame;
+    [resizeWindow setContentSize:NSMakeSize(640.0, 480.0)];
+    NSRect expectedContentRect =
+        [NSWindow contentRectForFrameRect:initialResizeFrame
+                                styleMask:resizeWindow.styleMask];
+    expectedContentRect.size = NSMakeSize(640.0, 480.0);
+    BOOL contentSizeUsesContentRectConversion =
+        NSEqualRects(resizeWindow.frame,
+                     [NSWindow frameRectForContentRect:expectedContentRect
+                                             styleMask:resizeWindow.styleMask]);
     NSNotificationCenter *notificationCenter = [NSNotificationCenter defaultCenter];
     [notificationCenter addObserver:resizeProbe
                            selector:@selector(windowDidResize:)
@@ -454,7 +464,7 @@ int main(void)
     BOOL deniedMainTransitionPreservesState =
         transitionWindow.keyWindowForFixture &&
         transitionWindow.mainAdmissionCount == 1;
-    return resizeNotificationUsesWindowObject &&
+    return resizeNotificationUsesWindowObject && contentSizeUsesContentRectConversion &&
         stableHoverAvoidsRedraw && movingAcrossButtonsRedraws &&
         leavingWindowClearsHover && pressDoesNotActivate && releaseOutsideDoesNotActivate &&
         allTitlebarButtonsActivateOnMatchingRelease && attached && completed &&

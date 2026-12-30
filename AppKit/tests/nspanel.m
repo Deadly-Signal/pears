@@ -21,6 +21,15 @@ int main(void)
     if ([NSPanel performKeyEquivalent:nil])
         return 17;
 
+    NSPanel *defaultPanel = [[NSPanel alloc] init];
+    if (defaultPanel == nil ||
+        defaultPanel.frame.origin.x != 100.0 ||
+        defaultPanel.frame.origin.y != 100.0 ||
+        defaultPanel.frame.size.width != 100.0 ||
+        defaultPanel.frame.size.height != 100.0 ||
+        defaultPanel.styleMask != NSWindowStyleMaskTitled)
+        return 18;
+
     NSPanel *panel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 240, 120)
                                                 styleMask:0
                                                   backing:2

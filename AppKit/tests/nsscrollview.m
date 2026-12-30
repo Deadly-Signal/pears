@@ -7,6 +7,19 @@
 #import <Foundation/NSNotification.h>
 #import <objc/runtime.h>
 
+@interface PearsScrollWheelRecorder : NSView {
+@public
+    NSUInteger receivedScrollWheelEvents;
+}
+@end
+@implementation PearsScrollWheelRecorder
+- (void)scrollWheel:(NSEvent *)event
+{
+    if (event.type == NSEventTypeScrollWheel)
+        receivedScrollWheelEvents++;
+}
+@end
+
 @interface NSView (PearsScrollIndicatorFixture)
 - (double)pearsOverlayAlpha;
 - (BOOL)pearsBeginTrackingAtPoint:(NSPoint)point;
@@ -49,6 +62,26 @@ int main(void)
     scrollView.autoforwardsScrollWheelEvents = NO;
     if (scrollView.autoforwardsScrollWheelEvents)
         return 24;
+    PearsScrollWheelRecorder *scrollRecorder =
+        [[PearsScrollWheelRecorder alloc] initWithFrame:NSZeroRect];
+    scrollView.nextResponder = scrollRecorder;
+    scrollView.autoforwardsScrollWheelEvents = YES;
+    NSEvent *forwardedWheel = [[NSEvent alloc]
+        initPearsWithType:NSEventTypeScrollWheel keyCode:0
+        location:NSMakePoint(10, 12) button:0 deltaX:0 deltaY:-3 precise:NO
+        modifierFlags:0];
+    [scrollView scrollWheel:forwardedWheel];
+    if (scrollRecorder->receivedScrollWheelEvents != 1)
+        return 27;
+    NSEvent *consumedWheel = [[NSEvent alloc]
+        initPearsWithType:NSEventTypeScrollWheel keyCode:0
+        location:NSMakePoint(10, 12) button:0 deltaX:0 deltaY:1 precise:NO
+        modifierFlags:0];
+    [scrollView scrollWheel:consumedWheel];
+    if (scrollRecorder->receivedScrollWheelEvents != 1)
+        return 28;
+    scrollView.autoforwardsScrollWheelEvents = NO;
+    scrollView.nextResponder = nil;
     scrollView.borderType = NSBezelBorder;
     NSColor *backgroundColor = [NSColor whiteColor];
     scrollView.backgroundColor = backgroundColor;

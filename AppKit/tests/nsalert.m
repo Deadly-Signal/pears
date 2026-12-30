@@ -80,6 +80,10 @@ int main(void)
         cancel.tag == NSAlertFirstButtonReturn &&
         confirm.tag == NSAlertSecondButtonReturn &&
         other.tag == NSAlertThirdButtonReturn;
+    BOOL firstButtonIsDefaultAction =
+        [cancel.keyEquivalent isEqualToString:@"\r"] &&
+        confirm.keyEquivalent.length == 0 &&
+        other.keyEquivalent.length == 0;
     NSAlert *customTagAlert = [[NSAlert alloc] init];
     NSButton *customTagButton = [customTagAlert addButtonWithTitle:@"Continue"];
     customTagButton.tag = 42;
@@ -291,7 +295,8 @@ int main(void)
     }
     [confirm performClick:nil];
     return alert.buttons.count == 3 && cancel != nil && confirm != nil &&
-           buttonReturnTagsArePublicResponses &&
+            buttonReturnTagsArePublicResponses &&
+            firstButtonIsDefaultAction &&
            customButtonTagDoesNotChangeResponse &&
            limitFirst != nil && limitSecond != nil && limitThird != nil &&
            limitFourth == nil && buttonLimitAlert.buttons.count == 3 &&

@@ -63,6 +63,9 @@ int main(void)
     NSRect titlelessContentFrame = content.frame;
     box.titlePosition = 3;
     NSRect titledContentFrame = content.frame;
+    box.titlePosition = 5;
+    NSRect bottomTitledContentFrame = content.frame;
+    box.titlePosition = 3;
     box.borderType = 0;
     NSRect borderlessContentFrame = content.frame;
     box.borderType = 2;
@@ -101,6 +104,7 @@ int main(void)
               changedBoundsContentFrame.size.height == 32.0 &&
               titlelessContentFrame.size.height > titledContentFrame.size.height &&
               titledContentFrame.origin.y >= titlelessContentFrame.origin.y &&
+              NSEqualRects(bottomTitledContentFrame, titlelessContentFrame) &&
               borderlessContentFrame.size.width > titledContentFrame.size.width &&
               normalizedMargins.width == 0.0 &&
               normalizedMargins.height == 0.0 &&

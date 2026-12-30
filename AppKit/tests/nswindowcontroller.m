@@ -382,8 +382,15 @@ int main(void)
         attachment.controllerAssignments != 1 ||
         !replacement.isDocumentEdited)
         return 21;
+    NSWindow *reassociatedWindow =
+        [[NSWindow alloc] initWithContentRect:NSZeroRect
+            styleMask:0 backing:0 defer:NO];
+    attachmentController.window = reassociatedWindow;
+    if (attachment.attachedWindow != reassociatedWindow ||
+        attachment.windowAssignments != 2)
+        return 29;
     attachmentController.document = (NSDocument *)attachment;
-    if (attachment.windowAssignments != 1 ||
+    if (attachment.windowAssignments != 2 ||
         attachment.controllerAssignments != 1)
         return 22;
 

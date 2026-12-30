@@ -99,7 +99,7 @@ int main(void)
     lazy.view = nil;
     if (lazy.isViewLoaded || lazy.viewIfLoaded != nil)
         return 4;
-    if (lazy.view == nil || lazy.loadCount != 2 || lazy.didLoadCount != 2)
+    if (lazy.view == nil || lazy.loadCount != 2 || lazy.didLoadCount != 1)
         return 5;
 
     NSObject *representedObject = [[NSObject alloc] init];

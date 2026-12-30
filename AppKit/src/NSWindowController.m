@@ -83,6 +83,16 @@ static char PearsWindowControllerContentViewControllerKey;
     if (window != nil && [window respondsToSelector:setWindowControllerSelector])
         ((void (*)(id, SEL, id))objc_msgSend)(window,
             setWindowControllerSelector, self);
+    if (_document != nil) {
+        SEL setDocumentWindowSelector = sel_registerName("setWindow:");
+        BOOL documentCanSetWindow =
+            ((BOOL (*)(id, SEL, SEL))objc_msgSend)(
+                _document, @selector(respondsToSelector:),
+                setDocumentWindowSelector);
+        if (documentCanSetWindow)
+            ((void (*)(id, SEL, id))objc_msgSend)(_document,
+                setDocumentWindowSelector, window);
+    }
     if (_window != nil && _frameAutosaveName != nil) {
         SEL setter = sel_registerName("setFrameAutosaveName:");
         if ([_window respondsToSelector:setter])
