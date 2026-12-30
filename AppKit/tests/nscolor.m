@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Cross-build/link fixture for solid-color construction and drawing.
 #import <AppKit/NSColor.h>
+#import <AppKit/NSGraphicsContext.h>
 
 int main(void)
 {
@@ -42,6 +43,7 @@ int main(void)
         ![color isEqual:[NSColor colorWithCalibratedRed:0.2 green:0.4 blue:0.6 alpha:0.8]] ||
         color.hash != [NSColor colorWithCalibratedRed:0.2 green:0.4 blue:0.6 alpha:0.8].hash)
         return 6;
+    // setFill/setStroke are also safe without an installed graphics context.
     [color setFill];
     [color setStroke];
     NSRectFill(NSMakeRect(0, 0, 10, 10));

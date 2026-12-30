@@ -78,6 +78,96 @@ static void NSBezierPathCountElement(void *info, const CGPathElement *element)
     ++*(long long *)info;
 }
 
+// Convert cubic segments into line segments using adaptive De Casteljau
+// subdivision. The limit bounds work for pathological or non-finite geometry.
+static double NSBezierPathDistanceFromLine(NSPoint point, NSPoint start,
+                                           NSPoint end)
+{
+    double dx = end.x - start.x;
+    double dy = end.y - start.y;
+    double length = hypot(dx, dy);
+    if (length == 0.0)
+        return hypot(point.x - start.x, point.y - start.y);
+    return fabs(dy * point.x - dx * point.y + end.x * start.y -
+                end.y * start.x) / length;
+}
+
+static void NSBezierPathFlattenCubic(NSBezierPath *path, NSPoint start,
+                                     NSPoint control1, NSPoint control2,
+                                     NSPoint end, double tolerance,
+                                     unsigned int depth)
+{
+    double error = fmax(NSBezierPathDistanceFromLine(control1, start, end),
+                        NSBezierPathDistanceFromLine(control2, start, end));
+    if (depth == 0 || !isfinite(error) || error <= tolerance) {
+        [path lineToPoint:end];
+        return;
+    }
+
+    NSPoint firstMid = NSMakePoint((start.x + control1.x) * 0.5,
+                                   (start.y + control1.y) * 0.5);
+    NSPoint controlMid = NSMakePoint((control1.x + control2.x) * 0.5,
+                                     (control1.y + control2.y) * 0.5);
+    NSPoint lastMid = NSMakePoint((control2.x + end.x) * 0.5,
+                                  (control2.y + end.y) * 0.5);
+    NSPoint leftMid = NSMakePoint((firstMid.x + controlMid.x) * 0.5,
+                                  (firstMid.y + controlMid.y) * 0.5);
+    NSPoint rightMid = NSMakePoint((controlMid.x + lastMid.x) * 0.5,
+                                   (controlMid.y + lastMid.y) * 0.5);
+    NSPoint midpoint = NSMakePoint((leftMid.x + rightMid.x) * 0.5,
+                                   (leftMid.y + rightMid.y) * 0.5);
+    NSBezierPathFlattenCubic(path, start, firstMid, leftMid, midpoint,
+                             tolerance, depth - 1);
+    NSBezierPathFlattenCubic(path, midpoint, rightMid, lastMid, end,
+                             tolerance, depth - 1);
+}
+
+typedef struct {
+    NSBezierPath *path;
+    NSPoint current;
+    NSPoint subpathStart;
+    double tolerance;
+} NSBezierPathFlattenContext;
+
+static void NSBezierPathFlattenElement(void *info, const CGPathElement *element)
+{
+    NSBezierPathFlattenContext *context = info;
+    switch (element->type) {
+    case kCGPathElementMoveToPoint:
+        context->current = element->points[0];
+        context->subpathStart = context->current;
+        [context->path moveToPoint:context->current];
+        break;
+    case kCGPathElementAddLineToPoint:
+        context->current = element->points[0];
+        [context->path lineToPoint:context->current];
+        break;
+    case kCGPathElementAddQuadCurveToPoint: {
+        NSPoint start = context->current;
+        NSPoint control = element->points[0];
+        NSPoint end = element->points[1];
+        NSPoint control1 = NSMakePoint(start.x + (control.x - start.x) * (2.0 / 3.0),
+                                       start.y + (control.y - start.y) * (2.0 / 3.0));
+        NSPoint control2 = NSMakePoint(end.x + (control.x - end.x) * (2.0 / 3.0),
+                                       end.y + (control.y - end.y) * (2.0 / 3.0));
+        NSBezierPathFlattenCubic(context->path, start, control1, control2,
+                                 end, context->tolerance, 12);
+        context->current = end;
+        break;
+    }
+    case kCGPathElementAddCurveToPoint:
+        NSBezierPathFlattenCubic(context->path, context->current,
+                                 element->points[0], element->points[1],
+                                 element->points[2], context->tolerance, 12);
+        context->current = element->points[2];
+        break;
+    case kCGPathElementCloseSubpath:
+        [context->path closePath];
+        context->current = context->subpathStart;
+        break;
+    }
+}
+
 typedef struct {
     long long target;
     long long current;
@@ -377,6 +467,39 @@ static NSBezierPathCachedElement *NSBezierPathBuildElementCache(
 - (NSRect)bounds
 {
     return _cgPath == NULL ? NSZeroRect : CGPathGetPathBoundingBox((CGPathRef)_cgPath);
+}
+
+- (NSBezierPath *)bezierPathByFlatteningPath
+{
+    NSBezierPath *flattened = [[[self class] alloc] init];
+    if (flattened == nil)
+        return nil;
+    flattened->_lineWidth = _lineWidth;
+    flattened->_miterLimit = _miterLimit;
+    flattened->_flatness = _flatness;
+    flattened->_bpFlags = _bpFlags;
+    flattened->_dashedLinePhase = _dashedLinePhase;
+    if (_dashedLineCount > 0 && _dashedLinePattern != NULL) {
+        if (_dashedLineCount > SIZE_MAX / sizeof(*_dashedLinePattern))
+            return nil;
+        size_t bytes = (size_t)_dashedLineCount * sizeof(*_dashedLinePattern);
+        flattened->_dashedLinePattern = malloc(bytes);
+        if (flattened->_dashedLinePattern == NULL)
+            return nil;
+        memcpy(flattened->_dashedLinePattern, _dashedLinePattern, bytes);
+        flattened->_dashedLineCount = _dashedLineCount;
+    }
+
+    if (_cgPath != NULL) {
+        NSBezierPathFlattenContext context = {
+            .path = flattened,
+            .current = NSZeroPoint,
+            .subpathStart = NSZeroPoint,
+            .tolerance = _flatness > 0.0 ? _flatness : 0.1,
+        };
+        CGPathApply((CGPathRef)_cgPath, &context, NSBezierPathFlattenElement);
+    }
+    return flattened;
 }
 
 - (long long)elementCount

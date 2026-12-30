@@ -118,4 +118,8 @@
 - (id)itemAtRow:(long long)row inColumn:(long long)column;
 - (void)selectRow:(long long)row inColumn:(long long)column;
 - (long long)selectedRowInColumn:(long long)column;
+- (id)selectedCellInColumn:(long long)column;
+- (void)reloadColumn:(long long)column;
+- (void)setWidth:(double)width ofColumn:(long long)column;
+- (double)widthOfColumn:(long long)column;
 @end

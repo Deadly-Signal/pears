@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSClipView.h>
 #import <AppKit/NSScrollView.h>
+#import <AppKit/NSColor.h>
+#import <AppKit/NSGraphics.h>
 #import <Foundation/NSNotification.h>
 #import <Foundation/NSValue.h>
 #import <math.h>
@@ -211,7 +213,11 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
 - (signed char)drawsBackground { return _cvFlags.drawsBackground; }
 - (void)setDrawsBackground:(signed char)flag
 {
-    _cvFlags.drawsBackground = flag != 0;
+    signed char drawsBackground = flag != 0;
+    if (_cvFlags.drawsBackground == drawsBackground)
+        return;
+    _cvFlags.drawsBackground = drawsBackground;
+    [self setNeedsDisplay:YES];
 }
 - (signed char)copiesOnScroll { return !_cvFlags.noCopyOnScroll; }
 - (void)setCopiesOnScroll:(signed char)flag
@@ -222,7 +228,11 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
 - (NSColor *)backgroundColor { return _backgroundColor; }
 - (void)setBackgroundColor:(NSColor *)color
 {
+    if (_backgroundColor == color)
+        return;
     _backgroundColor = color;
+    if (_cvFlags.drawsBackground)
+        [self setNeedsDisplay:YES];
 }
 - (NSCursor *)documentCursor { return _cursor; }
 - (void)setDocumentCursor:(NSCursor *)cursor
@@ -265,6 +275,25 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
 {
     [super setFrameSize:size];
     [self setBoundsOrigin:self.bounds.origin];
+}
+
+- (void)drawRect:(NSRect)dirtyRect
+{
+    if (!_cvFlags.drawsBackground || !_backgroundColor)
+        return;
+
+    NSRect bounds = self.bounds;
+    double minX = fmax(dirtyRect.origin.x, bounds.origin.x);
+    double minY = fmax(dirtyRect.origin.y, bounds.origin.y);
+    double maxX = fmin(NSMaxX(dirtyRect), NSMaxX(bounds));
+    double maxY = fmin(NSMaxY(dirtyRect), NSMaxY(bounds));
+    if (maxX <= minX || maxY <= minY)
+        return;
+
+    [_backgroundColor setFill];
+    NSRectFillUsingOperation(NSMakeRect(minX, minY, maxX - minX,
+                                        maxY - minY),
+                             NSCompositeSourceOver);
 }
 
 - (NSRect)bounds
@@ -345,5 +374,4 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
 
 // TODO: implement Tahoe's document alignment, animation, overhang, autoscroll,
 // backing-pixel alignment, scroll completion callbacks, and inset propagation.
-// TODO: refresh document geometry when the document changes its frame/bounds.
 @end

@@ -25,6 +25,18 @@ int main(void)
     if (!valid)
         return 1;
 
+    NSBezierPath *flattened = path.bezierPathByFlatteningPath;
+    if (flattened == nil || flattened == path ||
+        flattened.elementCount <= path.elementCount ||
+        flattened.bounds.origin.x != bounds.origin.x ||
+        flattened.bounds.origin.y != bounds.origin.y ||
+        flattened.windingRule != path.windingRule)
+        return 12;
+    for (long long index = 0; index < flattened.elementCount; ++index) {
+        if ([flattened elementAtIndex:index] == NSCurveToBezierPathElement)
+            return 13;
+    }
+
     NSPoint points[3] = { NSZeroPoint, NSZeroPoint, NSZeroPoint };
     if ([path elementAtIndex:0 associatedPoints:points] !=
             NSMoveToBezierPathElement ||

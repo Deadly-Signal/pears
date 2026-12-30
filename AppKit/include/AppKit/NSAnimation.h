@@ -7,7 +7,8 @@ typedef NS_ENUM(NSUInteger, NSAnimationCurve) {
     NSAnimationEaseInOut = 0,
     NSAnimationEaseIn = 1,
     NSAnimationEaseOut = 2,
-    NSAnimationLinear = 3
+    NSAnimationLinear = 3,
+    NSAnimationEaseInOutExponential = 4
 };
 
 typedef NS_ENUM(NSUInteger, NSAnimationBlockingMode) {

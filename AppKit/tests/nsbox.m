@@ -54,6 +54,10 @@ int main(void)
     NSRect resizedContentFrame = content.frame;
     [box setBounds:NSMakeRect(3.0, 4.0, 100.0, 50.0)];
     NSRect changedBoundsContentFrame = content.frame;
+    box.boxType = 9;
+    BOOL boxTypeUsesThreeBitStorage = box.boxType == 1;
+    box.borderType = 6;
+    BOOL borderTypeUsesTwoBitStorage = box.borderType == 2;
     return box.boxType == 1 && box.borderType == 2 &&
            box.titlePosition == 3 && [box.title isEqualToString:@"Finder"] &&
            box.borderWidth == 1.5 && box.cornerRadius == 4.0 &&
@@ -81,7 +85,8 @@ int main(void)
             title.size.height > 0.0 && longerTitle.size.width > title.size.width &&
             titleCell == box.titleCell && titleCell.font == (id)titleFont &&
             [titleCell.title isEqualToString:@"Finder"] &&
-            titleCellTracksReplacement &&
-            leftTitle.origin.x < centeredTitle.origin.x &&
+             titleCellTracksReplacement &&
+             boxTypeUsesThreeBitStorage && borderTypeUsesTwoBitStorage &&
+             leftTitle.origin.x < centeredTitle.origin.x &&
            centeredTitle.origin.x < rightTitle.origin.x ? 0 : 1;
 }

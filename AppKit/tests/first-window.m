@@ -133,19 +133,31 @@ __attribute__((objc_root_class))
 
 @interface FirstWindowView : NSView {
     BOOL _receivedKey;
+    BOOL _throwsOnResign;
     unsigned _willMoveToWindowCount;
     unsigned _didMoveToWindowCount;
 }
 - (BOOL)receivedKey;
+- (void)setThrowsOnResign:(BOOL)enabled;
 - (unsigned)willMoveToWindowCount;
 - (unsigned)didMoveToWindowCount;
+- (BOOL)resignFirstResponder;
 - (void)viewWillMoveToWindow:(id)window;
 - (void)viewDidMoveToWindow;
 @end
 @implementation FirstWindowView
 - (BOOL)receivedKey { return _receivedKey; }
+- (void)setThrowsOnResign:(BOOL)enabled { _throwsOnResign = enabled; }
 - (unsigned)willMoveToWindowCount { return _willMoveToWindowCount; }
 - (unsigned)didMoveToWindowCount { return _didMoveToWindowCount; }
+- (BOOL)resignFirstResponder
+{
+    if (_throwsOnResign) {
+        _throwsOnResign = NO;
+        @throw self;
+    }
+    return YES;
+}
 - (void)viewWillMoveToWindow:(id)window
 {
     (void)window;
@@ -179,6 +191,12 @@ __attribute__((objc_root_class))
 @end
 @implementation RejectingFirstResponder
 - (BOOL)acceptsFirstResponder { return NO; }
+@end
+
+@interface AcceptingResponderView : NSView
+@end
+@implementation AcceptingResponderView
+- (BOOL)acceptsFirstResponder { return YES; }
 @end
 
 @interface FirstWindowController : NSObject {
@@ -354,6 +372,24 @@ int main(void)
         fprintf(stderr, "PearsFirstWindow: FAIL responder eligibility validation\n");
         return 1;
     }
+    AcceptingResponderView *nestedResponder = [[AcceptingResponderView alloc]
+        initWithFrame:MakeRect(0, 0, 10, 10)];
+    [view addSubview:nestedResponder];
+    [view setThrowsOnResign:YES];
+    BOOL caughtResponderException = NO;
+    @try {
+        (void)[window makeFirstResponder:nestedResponder];
+    } @catch (id exception) {
+        (void)exception;
+        caughtResponderException = YES;
+    }
+    if (!caughtResponderException || [window firstResponder] != view ||
+        ![window makeFirstResponder:nestedResponder] ||
+        [window firstResponder] != nestedResponder) {
+        fprintf(stderr, "PearsFirstWindow: FAIL responder transition recovery\n");
+        return 1;
+    }
+    (void)[window makeFirstResponder:view];
     NSWindow *transferWindow = [[NSWindow alloc]
         initWithContentRect:MakeRect(500, 120, 240, 160)
                   styleMask:0 backing:PearsBackingStoreBuffered defer:NO];

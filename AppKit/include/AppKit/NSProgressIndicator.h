@@ -44,6 +44,9 @@ typedef NS_ENUM(NSInteger, NSProgressIndicatorStyle) {
  * animation, while effective hidden state also accounts for stopped policy. */
 - (BOOL)_isAnimating;
 - (BOOL)_isEffectivelyHidden;
+/* Geometry used by determinate bar drawing, in the view's coordinate space. */
+- (NSRect)_trackRect;
+- (NSRect)_barRect;
 
 @property (nonatomic) double minValue;
 @property (nonatomic) double maxValue;

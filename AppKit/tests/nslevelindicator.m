@@ -1,9 +1,24 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSLevelIndicator.h>
+#import <AppKit/NSCell.h>
+#import <objc/message.h>
 
 #include <assert.h>
 #include <float.h>
 #include <math.h>
+
+@interface NSLevelIndicatorCellForGeometryTest : NSCell
+@property NSRect returnedTickRect;
+@property long long receivedIndex;
+@end
+
+@implementation NSLevelIndicatorCellForGeometryTest
+- (NSRect)rectOfTickMarkAtIndex:(long long)index
+{
+    self.receivedIndex = index;
+    return self.returnedTickRect;
+}
+@end
 
 int main(void)
 {
@@ -11,6 +26,15 @@ int main(void)
         [[NSLevelIndicator alloc] initWithFrame:NSMakeRect(0, 0, 100, 12)];
     assert(indicator.minValue == 0.0);
     assert(indicator.maxValue == 1.0);
+    assert(NSEqualRects([indicator rectOfTickMarkAtIndex:0], NSZeroRect));
+    NSLevelIndicatorCellForGeometryTest *geometryCell =
+        [[NSLevelIndicatorCellForGeometryTest alloc] init];
+    geometryCell.returnedTickRect = NSMakeRect(7, 3, 2, 5);
+    ((void (*)(id, SEL, id))objc_msgSend)(
+        indicator, sel_registerName("setCell:"), geometryCell);
+    assert(NSEqualRects([indicator rectOfTickMarkAtIndex:3],
+                        NSMakeRect(7, 3, 2, 5)));
+    assert(geometryCell.receivedIndex == 3);
     indicator.minValue = -2.0;
     indicator.maxValue = 8.0;
     indicator.warningValue = 5.0;

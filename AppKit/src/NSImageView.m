@@ -285,6 +285,10 @@ static NSRect PearsImageViewDestinationRect(NSRect bounds, NSSize imageSize,
     NSRect destination = PearsImageViewDestinationRect(
         imageBounds, imageSize, self.imageScaling, self.imageAlignment,
         self.isFlipped);
+    // Skip image representation work when this update only covers the bezel
+    // or another part of the view. Partial overlap remains context-clipped.
+    if (!PearsImageViewRectsIntersect(destination, dirtyRect))
+        return;
     [image drawInRect:destination fromRect:NSZeroRect
             operation:NSCompositeSourceOver fraction:1.0];
 }

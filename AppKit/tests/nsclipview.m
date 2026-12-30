@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSClipView.h>
+#import <AppKit/NSColor.h>
 #import <AppKit/NSScrollView.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSNotification.h>
@@ -14,6 +15,14 @@
 @end
 @interface NSClipView (PearsClipAlignmentFixture)
 - (void)_setDocumentViewAlignment:(unsigned long long)alignment;
+@end
+
+@interface PearsClipViewSpyColor : NSColor
+@property (nonatomic) NSUInteger fillCount;
+@end
+
+@implementation PearsClipViewSpyColor
+- (void)setFill { self.fillCount++; }
 @end
 
 int main(void)
@@ -33,6 +42,19 @@ int main(void)
     if (clip.contentInsets.top != 0 || clip.contentInsets.left != 0 ||
         clip.contentInsets.bottom != 0 || clip.contentInsets.right != 7)
         return 10;
+    PearsClipViewSpyColor *spyColor = [[PearsClipViewSpyColor alloc] init];
+    clip.backgroundColor = spyColor;
+    [clip drawRect:NSMakeRect(0, 0, 20, 20)];
+    if (spyColor.fillCount != 1)
+        return 14;
+    clip.drawsBackground = NO;
+    [clip drawRect:NSMakeRect(0, 0, 20, 20)];
+    if (spyColor.fillCount != 1)
+        return 15;
+    clip.drawsBackground = YES;
+    [clip drawRect:NSMakeRect(100, 80, 10, 10)];
+    if (spyColor.fillCount != 1)
+        return 16;
 
     clip.contentSize = NSMakeSize(320, 180);
     [clip scrollToPoint:NSMakePoint(500, 500)];

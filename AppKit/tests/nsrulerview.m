@@ -41,6 +41,19 @@ int main(void)
         return 2;
     if (ruler.baselineLocation != 5.0 || ruler.isFlipped)
         return 3;
+    if ([ruler _locationFromUnitsValue:10.0] != 15.0 ||
+        [ruler _unitsForRulerLocation:15.0] != 10.0)
+        return 11;
+    client.bounds = NSMakeRect(20.0, 30.0, 50.0, 40.0);
+    client.frame = NSMakeRect(0.0, 0.0, 100.0, 80.0);
+    if ([ruler _locationFromUnitsValue:5.0] != 55.0 ||
+        [ruler _unitsForRulerLocation:55.0] != 5.0)
+        return 12;
+    ruler.orientation = 0;
+    if ([ruler _locationFromUnitsValue:5.0] != 45.0 ||
+        [ruler _unitsForRulerLocation:45.0] != 5.0)
+        return 13;
+    ruler.orientation = 1;
     id firstMarker = [[NSObject alloc] init];
     id secondMarker = [[NSObject alloc] init];
     ruler.markers = @[firstMarker];

@@ -34,6 +34,8 @@ static char PearsButtonPeriodicDelayKey;
 static char PearsButtonPeriodicIntervalKey;
 static char PearsButtonKeyEquivalentKey;
 static char PearsButtonKeyEquivalentModifierMaskKey;
+static char PearsButtonShowsBorderOnlyWhileInsideKey;
+static char PearsButtonHighlightedKey;
 
 static BOOL PearsButtonPointerIsInside(NSButton *button, NSEvent *event)
 {
@@ -125,7 +127,10 @@ static void PearsButtonStrokeRoundedRect(CGContextRef context, NSRect rect,
 
 static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect bounds)
 {
+    BOOL pointerInside =
+        [objc_getAssociatedObject(button, &PearsButtonPressedInsideKey) boolValue];
     if (!button.isBordered || button.isTransparent ||
+        (button.showsBorderOnlyWhileMouseInside && !pointerInside) ||
         bounds.size.width <= 0.0 || bounds.size.height <= 0.0)
         return;
 
@@ -138,7 +143,8 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
         style = NSRoundedBezelStyle;
 
     NSRect bezel = NSInsetRect(bounds, 1.0, 1.0);
-    BOOL pressed = [objc_getAssociatedObject(button, &PearsButtonPressedInsideKey) boolValue] ||
+    BOOL pressed = pointerInside ||
+        [objc_getAssociatedObject(button, &PearsButtonHighlightedKey) boolValue] ||
         objc_getAssociatedObject(button, &PearsButtonKeyboardTrackingKey) != nil;
     NSColor *fill = button.isEnabled ? [NSColor controlBackgroundColor] :
                                       [NSColor grayColor];
@@ -396,6 +402,32 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
     [self setNeedsDisplay:YES];
 }
 
+- (BOOL)showsBorderOnlyWhileMouseInside
+{
+    return [objc_getAssociatedObject(self, &PearsButtonShowsBorderOnlyWhileInsideKey)
+        boolValue];
+}
+
+- (void)setShowsBorderOnlyWhileMouseInside:(BOOL)showsBorderOnlyWhileMouseInside
+{
+    objc_setAssociatedObject(self, &PearsButtonShowsBorderOnlyWhileInsideKey,
+                             @(showsBorderOnlyWhileMouseInside),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
+}
+
+- (void)highlight:(BOOL)highlight
+{
+    BOOL oldHighlight =
+        [objc_getAssociatedObject(self, &PearsButtonHighlightedKey) boolValue];
+    if (oldHighlight == highlight)
+        return;
+    objc_setAssociatedObject(self, &PearsButtonHighlightedKey,
+                             highlight ? @YES : nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
+}
+
 - (NSImage *)image
 {
     return objc_getAssociatedObject(self, &PearsButtonImageKey);
@@ -502,6 +534,7 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
     NSRect bounds = self.bounds;
     PearsButtonDrawBezel(self, context, bounds);
     if ([objc_getAssociatedObject(self, &PearsButtonPressedInsideKey) boolValue] ||
+        [objc_getAssociatedObject(self, &PearsButtonHighlightedKey) boolValue] ||
         objc_getAssociatedObject(self, &PearsButtonKeyboardTrackingKey) != nil) {
         CGContextSaveGState(context);
         CGContextSetRGBFillColor(context, 0.0, 0.0, 0.0, 0.12);

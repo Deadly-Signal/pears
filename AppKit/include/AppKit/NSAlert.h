@@ -80,6 +80,7 @@ enum {
 @property (nonatomic) signed char showsHelp;
 @property (nonatomic, copy) NSString *helpAnchor;
 @property (nonatomic, weak) id delegate;
+/// A custom view centered below the alert message and above its controls.
 @property (nonatomic, retain) NSView *accessoryView;
 @property (nonatomic) signed char showsSuppressionButton;
 @property (nonatomic, readonly) NSButton *suppressionButton;

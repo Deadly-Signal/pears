@@ -62,6 +62,7 @@
 @property (nonatomic, assign) NSMenu *supermenu;
 @property (nonatomic, readonly) NSArray *itemArray;
 @property (nonatomic, readonly) NSInteger numberOfItems;
+@property (nonatomic, readonly) NSSize size;
 @property (nonatomic, weak) id<NSMenuDelegate> delegate;
 @property (nonatomic) signed char autoenablesItems;
 @property (nonatomic, readonly, weak) NSMenuItem *highlightedItem;

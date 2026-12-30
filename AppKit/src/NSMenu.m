@@ -720,6 +720,23 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
 {
     pears_menu_state(self, YES).autoenablesItems = autoenablesItems != 0;
 }
+- (NSSize)size
+{
+    CGFloat width = 144.0;
+    CGFloat height = 16.0;
+    for (NSMenuItem *item in _itemArray) {
+        if (item.hidden)
+            continue;
+        height += PearsMenuRowHeight(item);
+        if (!item.separatorItem) {
+            // TODO: Replace this estimate with font/cell metrics when those
+            // rendering services are available; preserve current row gutters.
+            CGFloat titleWidth = (CGFloat)item.title.length * 7.5 + 42.0;
+            width = MAX(width, MIN(420.0, titleWidth));
+        }
+    }
+    return NSMakeSize(MAX(width, (CGFloat)self.minimumWidth), height);
+}
 - (double)minimumWidth
 {
     return pears_menu_state(self, NO).minimumWidth;
@@ -918,12 +935,7 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
     if (self.numberOfItems == 0)
         return NO;
 
-    CGFloat width = 144.0;
-    for (NSMenuItem *candidate in _itemArray) {
-        if (!candidate.hidden && !candidate.separatorItem)
-            width = MAX(width, MIN(420.0, (CGFloat)candidate.title.length * 7.5 + 42.0));
-    }
-    width = MAX(width, (CGFloat)self.minimumWidth);
+    CGFloat width = self.size.width;
     PearsNSMenuTrackingView *trackingView =
         [[PearsNSMenuTrackingView alloc] initWithMenu:self width:width];
     if (trackingView == nil || trackingView.rowItems.count == 0)

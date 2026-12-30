@@ -540,11 +540,12 @@ static void NSPathUpdateHoveredItem(NSPathControl *control, NSUInteger index)
 - (NSURL *)URL { return NSPathValue(self, @"URL"); }
 - (void)setURL:(NSURL *)value
 {
-    NSSetPathValue(self, @"URL", [value copy]);
+    NSURL *URL = [value copy];
+    NSSetPathValue(self, @"URL", URL);
     NSMutableArray *items = [[NSMutableArray alloc] init];
-    // Build the chain from the filesystem root; URLByDeletingLastPathComponent
-    // on a relative or non-file URL need not describe path components.
-    NSURL *cursor = [value isFileURL] ? ([value standardizedURL] ?: value) : value;
+    // File URLs use standardized absolute paths so trailing separators and
+    // dot components cannot create duplicate or misleading path items.
+    NSURL *cursor = URL.isFileURL ? (URL.standardizedURL ?: URL) : URL;
     while (cursor != nil) {
         NSString *component = [cursor lastPathComponent];
         NSPathControlItem *item = [[NSPathControlItem alloc] init];
@@ -553,13 +554,18 @@ static void NSPathUpdateHoveredItem(NSPathControl *control, NSUInteger index)
             (cursor.isFileURL ? (cursor.path ?: cursor.absoluteString) :
                                 (cursor.absoluteString ?: @""));
         [items insertObject:item atIndex:0];
+        if (!cursor.isFileURL)
+            break;
         NSURL *parent = [cursor URLByDeletingLastPathComponent];
         if (parent == nil || [parent isEqual:cursor] ||
-            (cursor.isFileURL && parent.path.length == cursor.path.length))
+            parent.path.length >= cursor.path.length)
             break;
         cursor = parent;
     }
     NSSetPathValue(self, @"pathItems", [items copy]);
+    // Cells belong to the previous item sequence and must not remain indexed
+    // against newly-created components.
+    NSSetPathValue(self, @"pathComponentCells", @[]);
     NSSetPathValue(self, @"selectedPathItem", items.lastObject);
     [self setNeedsDisplay:YES];
 }

@@ -648,15 +648,20 @@ static unsigned long long NSScrollViewAdvanceLiveScrollGeneration(NSScrollView *
     BOOL showHorizontal = _sFlags.hScrollerRequired != 0;
     if (_sFlags.autohidesScrollers) {
         double reservedExtent = overlays ? 0.0 : NSScrollViewIndicatorThickness;
+        // Resolve visibility from the unobstructed viewport and only add
+        // scrollers. Starting from the requested state can oscillate when
+        // removing one bar makes the other axis overflow again.
+        showVertical = NO;
+        showHorizontal = NO;
         for (NSUInteger pass = 0; pass < 3; pass++) {
             double contentWidth = fmax(0.0, availableWidth -
                 (showVertical ? reservedExtent : 0.0));
             double contentHeight = fmax(0.0, availableHeight -
                 (showHorizontal ? reservedExtent : 0.0));
-            BOOL nextVertical = _sFlags.vScrollerRequired &&
-                documentSize.height > contentHeight;
-            BOOL nextHorizontal = _sFlags.hScrollerRequired &&
-                documentSize.width > contentWidth;
+            BOOL nextVertical = showVertical ||
+                (_sFlags.vScrollerRequired && documentSize.height > contentHeight);
+            BOOL nextHorizontal = showHorizontal ||
+                (_sFlags.hScrollerRequired && documentSize.width > contentWidth);
             if (nextVertical == showVertical && nextHorizontal == showHorizontal)
                 break;
             showVertical = nextVertical;

@@ -248,17 +248,22 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
 
     switch (self.animationCurve) {
         case NSAnimationEaseInOut:
-            return progress < 0.5f ? 2.0f * progress * progress :
-                1.0f - 2.0f * (1.0f - progress) * (1.0f - progress);
+            return sinf((float)(M_PI_2 * (double)progress));
         case NSAnimationEaseIn:
-            return progress * progress;
+            return sinf((float)(M_PI_2 * (double)progress)) *
+                sinf((float)(M_PI_2 * (double)progress));
         case NSAnimationEaseOut:
-            return 1.0f - (1.0f - progress) * (1.0f - progress);
+            /* Tahoe's legacy ease-out curve is intentionally linear. */
+            return progress;
         case NSAnimationLinear:
             return progress;
-        case 4:
-            /* Tahoe exposes this stored curve value without a public name. */
-            return progress;
+        case NSAnimationEaseInOutExponential: {
+            double phase = progress < 0.5f ? 1.0 :
+                exp(-2.4 * (double)progress);
+            double sine = sin(M_PI * (double)progress);
+            double value = 0.5 + 0.5 * phase * sine;
+            return (float)fmin(1.0, fmax(0.0, value));
+        }
     }
     return progress;
 }

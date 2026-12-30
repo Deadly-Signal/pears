@@ -57,6 +57,11 @@
 - (void)removeTableColumn:(NSTableColumn *)column;
 - (void)reloadData;
 - (double)heightOfRow:(NSInteger)row;
+- (NSRect)rectOfRow:(NSInteger)row;
+- (NSRect)rectOfColumn:(NSInteger)column;
+- (NSRange)rowsInRect:(NSRect)rect;
+- (NSInteger)rowAtPoint:(NSPoint)point;
+- (NSInteger)columnAtPoint:(NSPoint)point;
 - (id)objectValueForTableColumn:(NSTableColumn *)column row:(NSInteger)row;
 - (NSCell *)preparedCellAtColumn:(NSInteger)column row:(NSInteger)row;
 - (NSView *)viewAtColumn:(NSInteger)column row:(NSInteger)row

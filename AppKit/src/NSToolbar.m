@@ -186,6 +186,17 @@ static double PearsToolbarItemWidth(NSToolbarItem *item)
     return fmax(0.0, width);
 }
 
+static double PearsToolbarControlScale(NSToolbar *toolbar)
+{
+    // Tahoe's regular and small control sizes retain item dimensions; large
+    // mode expands them without changing the public item-size constraints.
+    switch (toolbar.sizeMode) {
+        case 2: return 1.25;
+        case 1: return 1.0;
+        default: return 1.0;
+    }
+}
+
 @protocol PearsToolbarValidation
 - (BOOL)validateToolbarItem:(NSToolbarItem *)item;
 - (BOOL)validateUserInterfaceItem:(id)item;
@@ -407,6 +418,10 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
 {
     NSToolbar *toolbar = _toolbar;
     NSArray *visibleItems = toolbar.visibleItems ?: @[];
+    double controlScale = PearsToolbarControlScale(toolbar);
+    // Icon-only mode suppresses generated button labels. Custom views remain
+    // owned and rendered as supplied by their NSToolbarItem.
+    BOOL labelsVisible = toolbar.displayMode != 1;
     BOOL hasOverflow = toolbar.pearsClippedItems.count != 0;
     const double overflowButtonWidth = 30.0;
     double layoutWidth = fmax(0.0, NSWidth(self.bounds) -
@@ -419,7 +434,7 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
             flexibleCount++;
             usedWidth += fmax(0.0, item.minSize.width);
         } else {
-            usedWidth += PearsToolbarItemWidth(item);
+            usedWidth += PearsToolbarItemWidth(item) * controlScale;
         }
     }
     double remaining = fmax(0.0, layoutWidth - usedWidth);
@@ -428,7 +443,7 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
     double x = 0.0;
     for (NSToolbarItem *item in visibleItems) {
         NSString *identifier = item.itemIdentifier;
-        double width = PearsToolbarItemWidth(item);
+        double width = PearsToolbarItemWidth(item) * controlScale;
         if (PearsToolbarIdentifierIsFlexibleSpace(identifier)) {
             double minimumWidth = fmax(0.0, item.minSize.width);
             width = minimumWidth + sharedFlexibleWidth;
@@ -440,8 +455,15 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
             double requestedHeight = NSHeight(view.frame);
             if (!isfinite(requestedHeight) || requestedHeight <= 0.0)
                 requestedHeight = 24.0;
-            double height = fmin(NSHeight(self.bounds), requestedHeight);
+            double height = fmin(NSHeight(self.bounds),
+                                 requestedHeight * controlScale);
             double y = (NSHeight(self.bounds) - height) * 0.5;
+            if ([view isKindOfClass:[NSButton class]]) {
+                NSButton *button = (NSButton *)view;
+                NSString *fullTitle = item.label.length > 0 ?
+                    item.label : (item.title ?: @"");
+                button.title = labelsVisible ? fullTitle : @"";
+            }
             view.frame = NSMakeRect(x, y, width, height);
             [wantedViews addObject:view];
         }
@@ -697,6 +719,10 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
 {
     if (mode > 3)
         return;
+    if (mode == 0)
+        mode = 1;
+    if (_tbFlags.displayMode == mode)
+        return;
     _tbFlags.displayMode = (unsigned int)mode;
     [self pearsToolbarItemsDidChange];
 }
@@ -708,7 +734,10 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
 {
     if (mode > 2)
         return;
-    _tbFlags.sizeMode = (unsigned int)(mode == 0 ? 1 : mode);
+    unsigned int normalizedMode = (unsigned int)(mode == 0 ? 1 : mode);
+    if (_tbFlags.sizeMode == normalizedMode)
+        return;
+    _tbFlags.sizeMode = normalizedMode;
     [self pearsToolbarItemsDidChange];
 }
 - (signed char)customizationPaletteIsRunning
@@ -824,10 +853,11 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
     double availableWidth = availableWidthValue == nil ? INFINITY :
         availableWidthValue.doubleValue;
     if (isfinite(availableWidth)) {
+        double controlScale = PearsToolbarControlScale(self);
         while (visible.count > 0) {
             double usedWidth = 0.0;
             for (NSToolbarItem *item in visible)
-                usedWidth += PearsToolbarItemWidth(item);
+                usedWidth += PearsToolbarItemWidth(item) * controlScale;
             double targetWidth = clipped.count == 0 ? availableWidth :
                 fmax(0.0, availableWidth - 30.0);
             if (usedWidth <= targetWidth)
@@ -900,7 +930,7 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
 }
 - (double)pearsToolbarHeight
 {
-    double height = 38.0;
+    double height = self.sizeMode == 2 ? 46.0 : 38.0;
     for (NSToolbarItem *item in self.visibleItems) {
         double itemHeight = fmax(NSHeight(item.view.frame), item.minSize.height);
         if (isfinite(itemHeight) && itemHeight > height - 8.0)

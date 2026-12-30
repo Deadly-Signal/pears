@@ -129,6 +129,108 @@ static void PearsTableSetColumns(NSTableView *table,
     }
     return self.rowHeight;
 }
+- (NSRect)rectOfRow:(NSInteger)row
+{
+    if (row < 0 || row >= self.numberOfRows)
+        return NSZeroRect;
+
+    double y = 0.0;
+    double rowHeight = 0.0;
+    NSSize spacing = self.intercellSpacing;
+    for (NSInteger current = 0; current <= row; current++) {
+        rowHeight = [self heightOfRow:current];
+        if (current != row)
+            y += rowHeight + spacing.height;
+    }
+    double width = 0.0;
+    for (NSTableColumn *column in self.tableColumns)
+        if (!column.isHidden)
+            width += MAX(0.0, column.width);
+    if (self.tableColumns.count > 1)
+        width += spacing.width * (double)(self.tableColumns.count - 1);
+    return NSMakeRect(0.0, y, width, rowHeight);
+}
+- (NSRect)rectOfColumn:(NSInteger)columnIndex
+{
+    if (columnIndex < 0 || (NSUInteger)columnIndex >= self.tableColumns.count)
+        return NSZeroRect;
+
+    NSTableColumn *target = self.tableColumns[(NSUInteger)columnIndex];
+    if (target.isHidden)
+        return NSZeroRect;
+    double x = 0.0;
+    BOOL hasVisibleColumn = NO;
+    NSSize spacing = self.intercellSpacing;
+    for (NSInteger index = 0; index < columnIndex; index++) {
+        NSTableColumn *column = self.tableColumns[(NSUInteger)index];
+        if (column.isHidden)
+            continue;
+        if (hasVisibleColumn)
+            x += spacing.width;
+        x += MAX(0.0, column.width);
+        hasVisibleColumn = YES;
+    }
+    if (hasVisibleColumn)
+        x += spacing.width;
+    double height = 0.0;
+    for (NSInteger row = 0; row < self.numberOfRows; row++)
+        height += [self heightOfRow:row];
+    if (self.numberOfRows > 1)
+        height += spacing.height * (double)(self.numberOfRows - 1);
+    return NSMakeRect(x, 0.0, MAX(0.0, target.width), height);
+}
+- (NSRange)rowsInRect:(NSRect)rect
+{
+    if (self.numberOfRows <= 0 || !isfinite(rect.origin.y) ||
+        !isfinite(rect.size.height) || rect.size.height <= 0.0)
+        return NSMakeRange(NSNotFound, 0);
+
+    double rectMinY = rect.origin.y;
+    double rectMaxY = rectMinY + rect.size.height;
+    if (!isfinite(rectMaxY))
+        return NSMakeRange(NSNotFound, 0);
+    double rowY = 0.0;
+    NSUInteger first = NSNotFound;
+    NSUInteger last = NSNotFound;
+    NSSize spacing = self.intercellSpacing;
+    for (NSInteger row = 0; row < self.numberOfRows; row++) {
+        double height = [self heightOfRow:row];
+        double rowMaxY = rowY + height;
+        if (height > 0.0 && rowMaxY > rectMinY && rowY < rectMaxY) {
+            if (first == NSNotFound)
+                first = (NSUInteger)row;
+            last = (NSUInteger)row;
+        }
+        rowY = rowMaxY + spacing.height;
+    }
+    return first == NSNotFound ? NSMakeRange(NSNotFound, 0) :
+        NSMakeRange(first, last - first + 1);
+}
+- (NSInteger)rowAtPoint:(NSPoint)point
+{
+    if (!isfinite(point.y))
+        return -1;
+    for (NSInteger row = 0; row < self.numberOfRows; row++) {
+        NSRect rowRect = [self rectOfRow:row];
+        if (point.y >= NSMinY(rowRect) && point.y < NSMaxY(rowRect) &&
+            rowRect.size.height > 0.0)
+            return row;
+    }
+    return -1;
+}
+- (NSInteger)columnAtPoint:(NSPoint)point
+{
+    if (!isfinite(point.x))
+        return -1;
+    for (NSInteger column = 0; (NSUInteger)column < self.tableColumns.count;
+         column++) {
+        NSRect columnRect = [self rectOfColumn:column];
+        if (columnRect.size.width > 0.0 && point.x >= NSMinX(columnRect) &&
+            point.x < NSMaxX(columnRect))
+            return column;
+    }
+    return -1;
+}
 - (BOOL)allowsMultipleSelection
 {
     return [objc_getAssociatedObject(self, &PearsTableMultipleSelectionKey) boolValue];

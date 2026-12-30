@@ -1,6 +1,30 @@
 // SPDX-License-Identifier: MIT
 // Focused NSImageView property and invalid-enum behavior checks.
 #import <AppKit/NSImageView.h>
+#import <AppKit/NSImage.h>
+
+@interface NSImageViewDrawProbe : NSImage
+@property (nonatomic) unsigned int drawCount;
+@end
+
+@implementation NSImageViewDrawProbe
+- (instancetype)init
+{
+    return [super initWithSize:NSMakeSize(10.0, 10.0)];
+}
+
+- (void)drawInRect:(NSRect)rect
+          fromRect:(NSRect)fromRect
+         operation:(NSCompositingOperation)operation
+          fraction:(double)fraction
+{
+    (void)rect;
+    (void)fromRect;
+    (void)operation;
+    (void)fraction;
+    self.drawCount++;
+}
+@end
 
 int main(void)
 {
@@ -38,9 +62,16 @@ int main(void)
     view.imageAlignment = ~0ULL;
     view.imageScaling = ~0ULL;
     view.imageFrameStyle = ~0ULL;
-    return view.imageAlignment == NSImageAlignCenter &&
-                   view.imageScaling == NSImageScaleProportionallyDown &&
-                   view.imageFrameStyle == NSImageFrameNone
-               ? 0
-               : 6;
+    if (view.imageAlignment != NSImageAlignCenter ||
+        view.imageScaling != NSImageScaleProportionallyDown ||
+        view.imageFrameStyle != NSImageFrameNone)
+        return 6;
+
+    NSImageViewDrawProbe *probe = [[NSImageViewDrawProbe alloc] init];
+    view.image = probe;
+    [view drawRect:NSMakeRect(0.0, 0.0, 5.0, 5.0)];
+    if (probe.drawCount != 0)
+        return 7;
+    [view drawRect:NSMakeRect(35.0, 25.0, 10.0, 10.0)];
+    return probe.drawCount == 1 ? 0 : 8;
 }

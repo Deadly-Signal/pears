@@ -380,12 +380,25 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
 - (NSBoxType)boxType { return (NSBoxType)PearsBoxInteger(self, &PearsBoxTypeKey); }
 - (void)setBoxType:(NSBoxType)value
 {
+    // Tahoe stores boxType in a three-bit field and avoids invalidating the
+    // provider when the normalized value has not changed.
+    value &= 0x7;
+    if ([self boxType] == value)
+        return;
     PearsBoxSetInteger(self, &PearsBoxTypeKey, value);
     _visualProvider = nil;
     [self setNeedsDisplay:YES];
 }
 - (NSBorderType)borderType { return (NSBorderType)PearsBoxInteger(self, &PearsBoxBorderTypeKey); }
-- (void)setBorderType:(NSBorderType)value { PearsBoxSetInteger(self, &PearsBoxBorderTypeKey, value); [self setNeedsDisplay:YES]; }
+- (void)setBorderType:(NSBorderType)value
+{
+    // The ABI bitfield reserves exactly two bits for borderType.
+    value &= 0x3;
+    if ([self borderType] == value)
+        return;
+    PearsBoxSetInteger(self, &PearsBoxBorderTypeKey, value);
+    [self setNeedsDisplay:YES];
+}
 - (NSTitlePosition)titlePosition { return (NSTitlePosition)PearsBoxInteger(self, &PearsBoxTitlePositionKey); }
 - (void)setTitlePosition:(NSTitlePosition)value { PearsBoxSetInteger(self, &PearsBoxTitlePositionKey, value); [self setNeedsDisplay:YES]; }
 - (NSSize)contentViewMargins

@@ -114,6 +114,8 @@
 - (void)deselectItemsAtIndexPaths:(id)indexPaths;
 - (void)deselectAll:(id)sender;
 - (id)itemAtIndexPath:(id)indexPath;
+- (NSRect)frameForItemAtIndex:(NSUInteger)index;
+- (id)layoutAttributesForItemAtIndexPath:(id)indexPath;
 - (void)registerClass:(Class)itemClass forItemWithIdentifier:(id)identifier;
 - (void)registerClass:(Class)itemClass forItemWithReuseIdentifier:(id)identifier;
 - (void)registerClass:(Class)viewClass forSupplementaryViewOfKind:(id)kind

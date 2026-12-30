@@ -488,6 +488,46 @@ static void NSProgressIndicatorUpdateObservedProgress(
     [self setNeedsDisplay:YES];
 }
 
+- (NSRect)_trackRect
+{
+    NSRect track = self.bounds;
+    double inset = _progressIndicatorFlags.isBezeled ? 1.0 : 0.0;
+    if (inset > 0.0) {
+        inset = fmin(inset, fmin(NSWidth(track) / 2.0,
+                                NSHeight(track) / 2.0));
+        track.origin.x += inset;
+        track.origin.y += inset;
+        track.size.width = fmax(0.0, track.size.width - inset * 2.0);
+        track.size.height = fmax(0.0, track.size.height - inset * 2.0);
+    }
+
+    /* Tahoe's legacy provider selects compact/regular/large metrics from the
+     * control size. Keep horizontal bars centered in short control frames. */
+    double thicknessScale = self.controlSize == 1 ? 0.8 :
+                            self.controlSize == 2 ? 0.65 :
+                            self.controlSize == 3 ? 1.1 : 1.0;
+    double naturalThickness = self.controlSize == 1 ? 10.0 :
+                              self.controlSize == 2 ? 8.0 :
+                              self.controlSize == 3 ? 16.0 : 12.0;
+    double thickness = fmin(NSHeight(track), naturalThickness * thicknessScale);
+    if (thickness < NSHeight(track)) {
+        track.origin.y += (NSHeight(track) - thickness) * 0.5;
+        track.size.height = thickness;
+    }
+    return track;
+}
+
+- (NSRect)_barRect
+{
+    NSRect bar = [self _trackRect];
+    long double span = (long double)_maximum - (long double)_minimum;
+    long double offset = (long double)_value - (long double)_minimum;
+    double fraction = span > 0.0L ? (double)(offset / span) : 0.0;
+    fraction = fmin(1.0, fmax(0.0, fraction));
+    bar.size.width *= fraction;
+    return bar;
+}
+
 - (void)drawRect:(NSRect)dirtyRect
 {
     (void)dirtyRect;
@@ -498,16 +538,10 @@ static void NSProgressIndicatorUpdateObservedProgress(
     if (NSWidth(bounds) <= 0.0 || NSHeight(bounds) <= 0.0)
         return;
 
-    NSRect track = bounds;
+    NSRect track = [self _trackRect];
     if (_progressIndicatorFlags.isBezeled) {
         [[NSColor grayColor] setStroke];
         NSFrameRect(bounds);
-        double inset = fmin(1.0, fmin(NSWidth(bounds) / 4.0,
-                                      NSHeight(bounds) / 4.0));
-        track.origin.x += inset;
-        track.origin.y += inset;
-        track.size.width -= inset * 2.0;
-        track.size.height -= inset * 2.0;
     }
 
     if (self.isIndeterminate) {
@@ -545,18 +579,13 @@ static void NSProgressIndicatorUpdateObservedProgress(
 
     [[NSColor controlBackgroundColor] setFill];
     NSRectFill(track);
-    /* Use extended precision so a valid finite range such as
-     * [-DBL_MAX, DBL_MAX] does not overflow while computing its fraction. */
-    long double span = (long double)_maximum - (long double)_minimum;
-    long double offset = (long double)_value - (long double)_minimum;
-    double fraction = span > 0.0L ? (double)(offset / span) : 0.0;
-    fraction = fmin(1.0, fmax(0.0, fraction));
-    if (fraction <= 0.0)
+    NSRect filled = [self _barRect];
+    if (NSWidth(filled) <= 0.0)
         return;
 
-    NSRect filled = track;
-    filled.size.width *= fraction;
-    NSColor *fillColor = self.roundDeterminateColor ?: [NSColor selectedControlColor];
+    NSColor *fillColor = self.roundDeterminateColor;
+    if (fillColor == nil)
+        fillColor = [NSColor selectedControlColor];
     [fillColor setFill];
     NSRectFill(filled);
 }

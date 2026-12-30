@@ -96,6 +96,19 @@ int main(void)
         scrollView.contentView.frame.size.width != 240.0 ||
         scrollView.contentView.frame.size.height != 160.0)
         return 3;
+    NSScrollView *visibilityView = [[NSScrollView alloc]
+        initWithFrame:NSMakeRect(0, 0, 240, 160)];
+    NSScroller *visibilityScroller = [[NSScroller alloc] initWithFrame:NSZeroRect];
+    visibilityView.verticalScroller = visibilityScroller;
+    visibilityView.autohidesScrollers = YES;
+    visibilityView.documentView = [[NSView alloc]
+        initWithFrame:NSMakeRect(0, 0, 120, 80)];
+    if (!visibilityScroller.isHidden)
+        return 20;
+    visibilityView.documentView = [[NSView alloc]
+        initWithFrame:NSMakeRect(0, 0, 120, 240)];
+    if (visibilityScroller.isHidden)
+        return 21;
     scrollView.documentView = document;
     if (scrollView.subviews.count != 3)
         return 4;

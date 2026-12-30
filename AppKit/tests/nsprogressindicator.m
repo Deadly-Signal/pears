@@ -107,6 +107,31 @@ int main(void)
         indicator.controlSize != 2 ||
         !indicator.isBezeled)
         return 7;
+    indicator.indeterminate = NO;
+    indicator.minValue = 0.0;
+    indicator.maxValue = 100.0;
+    indicator.doubleValue = 50.0;
+    NSRect trackRect = [indicator _trackRect];
+    NSRect barRect = [indicator _barRect];
+    if (NSMinX(trackRect) != 1.0 || NSMinY(trackRect) != 3.4 ||
+        fabs(NSWidth(trackRect) - 118.0) > 0.0001 ||
+        fabs(NSHeight(trackRect) - 5.2) > 0.0001 ||
+        fabs(NSWidth(barRect) - NSWidth(trackRect) * 0.5) > 0.0001 ||
+        NSHeight(barRect) != NSHeight(trackRect))
+        return 32;
+    indicator.controlSize = 0;
+    trackRect = [indicator _trackRect];
+    if (NSMinY(trackRect) != 1.0 || NSHeight(trackRect) != 10.0)
+        return 33;
+    indicator.bezeled = NO;
+    trackRect = [indicator _trackRect];
+    if (NSMinX(trackRect) != 0.0 || NSMinY(trackRect) != 0.0 ||
+        NSHeight(trackRect) != 12.0)
+        return 34;
+    indicator.doubleValue = 0.0;
+    barRect = [indicator _barRect];
+    if (NSWidth(barRect) != 0.0)
+        return 35;
 
     indicator.animationDelay = 0.0;
     [indicator startAnimation:nil];

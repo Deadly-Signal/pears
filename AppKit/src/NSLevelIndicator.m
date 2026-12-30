@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSLevelIndicator.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 
 #import <math.h>
@@ -110,6 +111,22 @@ static NSLevelIndicatorState *PearsLevelState(NSLevelIndicator *indicator)
      * valid finite range spanning most of the double domain.
      */
     return state->minimum * (1.0 - fraction) + state->maximum * fraction;
+}
+
+- (NSRect)rectOfTickMarkAtIndex:(long long)index
+{
+    /*
+     * Tahoe's view implementation delegates tick geometry to its cell. Keep
+     * that boundary intact: a view without a cell has no tick geometry.
+     */
+    id cell = ((id (*)(id, SEL))objc_msgSend)(self, sel_registerName("cell"));
+    if (cell == nil) return NSZeroRect;
+
+    SEL selector = @selector(rectOfTickMarkAtIndex:);
+    if (![cell respondsToSelector:selector]) return NSZeroRect;
+    NSRect (*sendRect)(id, SEL, long long) =
+        (NSRect (*)(id, SEL, long long))objc_msgSend;
+    return sendRect(cell, selector, index);
 }
 
 - (void)setMinValue:(double)value

@@ -104,6 +104,12 @@ int main(void)
     accessoryAlert.accessoryView = accessory;
     NSWindow *accessoryWindow = accessoryAlert.window;
     NSRect installedAccessoryFrame = accessory.frame;
+    BOOL accessoryHasDedicatedCenteredRow =
+        installedAccessoryFrame.origin.x ==
+            (accessoryWindow.frame.size.width - installedAccessoryFrame.size.width) * 0.5 &&
+        installedAccessoryFrame.origin.y >= 0.0 &&
+        installedAccessoryFrame.origin.y + installedAccessoryFrame.size.height <
+            accessoryWindow.frame.size.height;
     accessoryAlert.accessoryView = accessory;
     BOOL identicalAccessoryDidNotRelayout =
         accessoryAlert.window == accessoryWindow &&
@@ -111,8 +117,12 @@ int main(void)
     NSView *replacementAccessory = [[NSView alloc]
         initWithFrame:NSMakeRect(0.0, 0.0, 180.0, 52.0)];
     accessoryAlert.accessoryView = replacementAccessory;
+    NSRect replacementFrame = replacementAccessory.frame;
     BOOL replacementAccessoryWasInstalled =
         accessoryAlert.window == accessoryWindow &&
+        replacementFrame.origin.x ==
+            (accessoryWindow.frame.size.width - replacementFrame.size.width) * 0.5 &&
+        replacementFrame.size.height == 52.0 &&
         [accessoryAlert.window.contentView.subviews
             containsObject:replacementAccessory] &&
         ![accessoryAlert.window.contentView.subviews containsObject:accessory];
@@ -224,7 +234,8 @@ int main(void)
             hiddenSuppressionButtonWasRetained &&
             suppressionStateSurvivedVisibilityChange &&
                textLayoutUsesMeasuredWrapping && reentrantSheetCanFinish &&
-             identicalAccessoryDidNotRelayout && replacementAccessoryWasInstalled &&
+              identicalAccessoryDidNotRelayout && replacementAccessoryWasInstalled &&
+              accessoryHasDedicatedCenteredRow &&
              reusedAlertWasPresented &&
            factory.buttons.count == 1 &&
            [factory.informativeText isEqualToString:@"Count 3"]

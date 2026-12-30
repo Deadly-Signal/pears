@@ -39,5 +39,6 @@ enum {
 @property (nonatomic) long long numberOfMajorTickMarks;
 @property (nonatomic) NSLevelIndicatorPlaceholderVisibility placeholderVisibility;
 - (double)tickMarkValueAtIndex:(long long)index;
+- (NSRect)rectOfTickMarkAtIndex:(long long)index;
 - (void)setDoubleValue:(double)value;
 @end

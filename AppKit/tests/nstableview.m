@@ -112,6 +112,20 @@ int main(void)
     if ([table heightOfRow:1] != 31.5 || [table heightOfRow:0] != 22.0 ||
         [table heightOfRow:4] != 0.0)
         return 6;
+    NSRect firstRow = [table rectOfRow:0];
+    NSRect secondRow = [table rectOfRow:1];
+    NSRect firstColumn = [table rectOfColumn:0];
+    if (firstRow.origin.y != 0.0 || firstRow.size.height != 22.0 ||
+        secondRow.origin.y != 24.0 || secondRow.size.height != 31.5 ||
+        [table rowsInRect:NSMakeRect(0.0, 24.0, 240.0, 31.5)].location != 1 ||
+        [table rowsInRect:NSMakeRect(0.0, 200.0, 240.0, 10.0)].length != 0 ||
+        [table rowAtPoint:NSMakePoint(1.0, 24.0)] != 1 ||
+        [table rowAtPoint:NSMakePoint(1.0, 22.5)] != -1 ||
+        [table columnAtPoint:NSMakePoint(firstColumn.size.width / 2.0, 1.0)] != 0 ||
+        [table columnAtPoint:NSMakePoint(firstColumn.size.width + 1.0, 1.0)] != -1 ||
+        !NSEqualRects([table rectOfRow:4], NSZeroRect) ||
+        !NSEqualRects([table rectOfColumn:-1], NSZeroRect))
+        return 13;
     if (table.gridStyleMask != 0 ||
         !NSEqualSizes(table.intercellSpacing, NSMakeSize(3.0, 2.0)) ||
         table.usesAlternatingRowBackgroundColors)

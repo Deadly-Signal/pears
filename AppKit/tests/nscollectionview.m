@@ -41,6 +41,32 @@
 { (void)view; (void)path; return @"single-section-item"; }
 @end
 
+@interface PearsCollectionLayoutAttributes : NSObject
+@property (nonatomic) NSRect frame;
+@end
+@implementation PearsCollectionLayoutAttributes
+@end
+
+@interface PearsCollectionFixtureLayout : NSObject
+@property (nonatomic) NSUInteger prepareCount;
+- (id)layoutAttributesForItemAtIndexPath:(id)path;
+@end
+@implementation PearsCollectionFixtureLayout
+- (void)prepareLayout { ++_prepareCount; }
+- (id)layoutAttributesForItemAtIndexPath:(id)path
+{
+    NSIndexPath *indexPath = path;
+    NSUInteger section = [indexPath length] == 1 ? 0 :
+        [indexPath indexAtPosition:0];
+    NSUInteger item = [indexPath indexAtPosition:[indexPath length] - 1];
+    PearsCollectionLayoutAttributes *attributes =
+        [[PearsCollectionLayoutAttributes alloc] init];
+    attributes.frame = NSMakeRect((double)(section * 100 + item * 20),
+                                  (double)(section * 10), 18.0, 12.0);
+    return attributes;
+}
+@end
+
 @interface PearsCollectionSelectionDelegate : NSObject <NSCollectionViewDelegate>
 @property (nonatomic) NSUInteger selectedCount;
 @property (nonatomic) NSUInteger deselectedCount;
@@ -174,6 +200,18 @@ int main(void)
     if (singleSectionView.numberOfSections != 1 ||
         [singleSectionView numberOfItemsInSection:0] != 2)
         return 9;
+    PearsCollectionFixtureLayout *geometryLayout =
+        [[PearsCollectionFixtureLayout alloc] init];
+    singleSectionView.collectionViewLayout = (id)geometryLayout;
+    NSRect secondItemFrame = [singleSectionView frameForItemAtIndex:1];
+    if (secondItemFrame.origin.x != 20.0 ||
+        secondItemFrame.origin.y != 0.0 ||
+        secondItemFrame.size.width != 18.0 ||
+        [singleSectionView frameForItemAtIndex:2].size.width != 0.0)
+        return 24;
+    [singleSectionView layout];
+    if (geometryLayout.prepareCount != 1)
+        return 25;
     NSUInteger singleIndexes[1] = {1};
     NSIndexPath *singlePath = [NSIndexPath indexPathWithIndexes:singleIndexes length:1];
     if (![[singleSectionView itemAtIndexPath:singlePath]

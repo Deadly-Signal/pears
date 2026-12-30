@@ -278,15 +278,18 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
     NSRect bounds = self.bounds;
     NSRect track = [self _trackRect];
     NSRect knob = [self _knobRect];
-    if (part == NSScrollerKnob)
+    if (part == NSScrollerKnob && self.usableParts == NSAllScrollerParts)
         return knob;
     if (part == NSScrollerKnobSlot)
         return track;
-    if (self.arrowsPosition != NSScrollerArrowsNone &&
-        (part == NSScrollerIncrementLine || part == NSScrollerDecrementLine)) {
+    if (part == NSScrollerIncrementLine || part == NSScrollerDecrementLine) {
+        if (self.arrowsPosition == NSScrollerArrowsNone)
+            return NSZeroRect;
         double length = self.isHorizontal ? NSWidth(bounds) : NSHeight(bounds);
         double cross = self.isHorizontal ? NSHeight(bounds) : NSWidth(bounds);
         double arrowLength = fmin(cross, length * 0.2);
+        if (!isfinite(arrowLength) || arrowLength <= 0.0)
+            return NSZeroRect;
         BOOL atLowEnd = (part == NSScrollerDecrementLine) ==
                         (self.arrowsPosition == NSScrollerArrowsMaxEnd);
         NSRect arrow = bounds;
@@ -302,6 +305,8 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
         return arrow;
     }
     if (part == NSScrollerDecrementPage || part == NSScrollerIncrementPage) {
+        if (self.usableParts != NSAllScrollerParts)
+            return NSZeroRect;
         NSRect page = track;
         if (self.isHorizontal) {
             if (part == NSScrollerDecrementPage) {
@@ -316,6 +321,9 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
             page.origin.y = NSMaxY(knob);
             page.size.height = fmax(0.0, NSMaxY(track) - NSMaxY(knob));
         }
+        if (!isfinite(page.size.width) || !isfinite(page.size.height) ||
+            page.size.width <= 0.0 || page.size.height <= 0.0)
+            return NSZeroRect;
         return page;
     }
     return NSZeroRect;

@@ -38,6 +38,14 @@ int main(void)
     button.transparent = NO;
     if (button.isTransparent)
         return 8;
+    button.showsBorderOnlyWhileMouseInside = YES;
+    if (!button.showsBorderOnlyWhileMouseInside)
+        return 18;
+    button.showsBorderOnlyWhileMouseInside = NO;
+    if (button.showsBorderOnlyWhileMouseInside)
+        return 19;
+    [button highlight:YES];
+    [button highlight:NO];
     if (button.state != 0 || button.allowsMixedState)
         return 9;
     button.state = -1;

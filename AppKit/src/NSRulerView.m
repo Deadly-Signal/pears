@@ -230,7 +230,28 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
 - (void)setOriginOffset:(double)value
 {
     _originOffset = value;
+    _cachedHashDict = nil;
     [self setNeedsDisplay:YES];
+}
+
+- (double)_locationFromUnitsValue:(double)value
+{
+    NSRect clientBounds = self.clientView != nil ? self.clientView.bounds : NSZeroRect;
+    double clientOrigin = self.orientation == 0 ? clientBounds.origin.x : clientBounds.origin.y;
+    double rulerOrigin = self.orientation == 0 ? self.bounds.origin.x : self.bounds.origin.y;
+    double conversion = PearsRulerClientAxisScale(self.clientView, self.orientation == 0);
+    return rulerOrigin + (clientOrigin + value) * conversion;
+}
+
+- (double)_unitsForRulerLocation:(double)location
+{
+    NSRect clientBounds = self.clientView != nil ? self.clientView.bounds : NSZeroRect;
+    double clientOrigin = self.orientation == 0 ? clientBounds.origin.x : clientBounds.origin.y;
+    double rulerOrigin = self.orientation == 0 ? self.bounds.origin.x : self.bounds.origin.y;
+    double conversion = PearsRulerClientAxisScale(self.clientView, self.orientation == 0);
+    if (!isfinite(conversion) || conversion <= 0.0)
+        return 0.0;
+    return (location - rulerOrigin) / conversion - clientOrigin;
 }
 
 - (double)ruleThickness

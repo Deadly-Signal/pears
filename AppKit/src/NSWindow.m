@@ -1045,11 +1045,18 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
     void *selected = NULL;
     const PearsResponderCallbacks callbacks = {resign_responder, become_responder};
     _changingFirstResponder = YES;
-    int success = pears_responder_transition(NULL, &callbacks, (__bridge void *)self,
+    int success = 0;
+    @try {
+        success = pears_responder_transition(NULL, &callbacks, (__bridge void *)self,
                                              (__bridge void *)current, (__bridge void *)requested,
                                              &selected);
-    _firstResponder = selected == (__bridge void *)self ? nil : (__bridge NSResponder *)selected;
-    _changingFirstResponder = NO;
+        _firstResponder = selected == (__bridge void *)self ?
+            nil : (__bridge NSResponder *)selected;
+    } @finally {
+        // A responder callback may throw; never leave the window permanently
+        // rejecting later focus changes because the transition guard stuck on.
+        _changingFirstResponder = NO;
+    }
     return success ? YES : NO;
 }
 - (signed char)autorecalculatesKeyViewLoop

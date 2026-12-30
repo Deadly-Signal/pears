@@ -143,6 +143,10 @@ int main(void)
     toolbar.sizeMode = 3;
     if (toolbar.displayMode != 2 || toolbar.sizeMode != 2)
         return 31;
+    toolbar.displayMode = 0;
+    if (toolbar.displayMode != 1)
+        return 34;
+    toolbar.displayMode = 2;
     toolbar.visible = YES;
     toolbar.allowsUserCustomization = NO;
     [toolbar runCustomizationPalette:nil];
@@ -253,6 +257,20 @@ int main(void)
     highPriority.label = @"Search";
     highPriority.visibilityPriority = 100;
     highPriority.minSize = NSMakeSize(60.0, 20.0);
+    NSView *layoutProbe = [layoutToolbar pearsToolbarView];
+    layoutProbe.frame = NSMakeRect(0.0, 0.0, 260.0, 38.0);
+    layoutToolbar.displayMode = 1;
+    NSButton *searchButton = (NSButton *)[layoutProbe.subviews lastObject];
+    if (![searchButton.title isEqualToString:@""])
+        return 35;
+    layoutToolbar.displayMode = 2;
+    searchButton = (NSButton *)[layoutProbe.subviews lastObject];
+    if (![searchButton.title isEqualToString:@"Search"])
+        return 36;
+    layoutToolbar.sizeMode = 2;
+    if (fabs(NSHeight(searchButton.frame) - 30.0) > 0.01)
+        return 37;
+    layoutToolbar.sizeMode = 1;
     [layoutToolbar pearsSetAvailableWidth:100.0];
     NSArray *narrowVisibleItems = layoutToolbar.visibleItems;
     NSArray *narrowClippedItems = layoutToolbar.pearsClippedItems;

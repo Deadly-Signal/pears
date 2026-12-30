@@ -82,6 +82,14 @@ int main(void)
         return 9;
     if (scroller.usableParts != NSAllScrollerParts)
         return 10;
+    NSRect decrementPage = [scroller rectForPart:NSScrollerDecrementPage];
+    NSRect incrementPage = [scroller rectForPart:NSScrollerIncrementPage];
+    if (NSWidth(decrementPage) <= 0.0 || NSWidth(incrementPage) <= 0.0 ||
+        NSMinX(decrementPage) != NSMinX(track) ||
+        fabs(NSMaxX(decrementPage) - NSMinX(knob)) > 0.0001 ||
+        fabs(NSMinX(incrementPage) - NSMaxX(knob)) > 0.0001 ||
+        fabs(NSMaxX(incrementPage) - NSMaxX(track)) > 0.0001)
+        return 20;
 
     NSEvent *pageDown = [[NSEvent alloc]
         initPearsWithType:NSEventTypeLeftMouseDown keyCode:0
@@ -118,6 +126,11 @@ int main(void)
 
     scroller.enabled = YES;
     [scroller setKnobProportion:1.0];
+    if (!NSEqualRects([scroller rectForPart:NSScrollerDecrementPage],
+                      NSZeroRect) ||
+        !NSEqualRects([scroller rectForPart:NSScrollerIncrementPage],
+                      NSZeroRect))
+        return 21;
     if (scroller.usableParts != NSOnlyScrollerArrows ||
         [scroller testPart:NSMakePoint(1.0, 7.0)] != NSScrollerNoPart)
         return 15;
@@ -126,5 +139,11 @@ int main(void)
                                        NSMidY(decrementArrow))] !=
         NSScrollerDecrementLine)
         return 16;
+    scroller.arrowsPosition = NSScrollerArrowsNone;
+    if (!NSEqualRects([scroller rectForPart:NSScrollerDecrementLine],
+                      NSZeroRect) ||
+        !NSEqualRects([scroller rectForPart:NSScrollerIncrementLine],
+                      NSZeroRect))
+        return 22;
     return 0;
 }

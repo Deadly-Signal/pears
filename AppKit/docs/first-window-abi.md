@@ -1672,3 +1672,42 @@ Remaining gaps include native rendering for colors, panels, alerts, toolbars,
 and table/collection views; live desktop/first-window acceptance; and runtime
 parity for the new compatibility extensions whose behavior is modeled from the
 API surface rather than recovered inline.
+
+### Rendering-gap batch (2026-12-31)
+
+The latest exact artifact is
+`AppKit/build/abi-pass-render-batch/AppKit.framework/Versions/C/AppKit`,
+SHA-256
+`6903cbf054c5676919ebb3fb957cffd7d2f9989ce662b138e73df42ad5707912`.
+The PureDarwin 26.5 cross-build completed for the framework and all fixtures
+with the cached UIFoundation version warnings only, all 13 host-window checks
+passed, and `AppKit/build-smoke.sh` passed.
+
+Against this exact target, the raw comparison remains 353/353 encodings in
+`temp/abi-pass-render-raw/comparison.json`; the fresh 28-class layout dump
+matched all 28 memory layouts with 26 exact ivar type matches. Desktop import
+classification in `temp/abi-pass-render-desktop.tsv` and its provenance sidecar
+reports Finder 71 direct and 8 reexported names with 0 absent, and Dock 0
+overlaps. Static evidence only; no VM was booted and fixtures were not
+guest-run.
+
+This pass closed documented rendering gaps: NSColor setFill/setStroke deliver
+a CGColor through the current graphics context; NSAlert layout sizes for and
+centers the accessory view; NSTableView gained rectOfRow/column, rowsInRect,
+and row/column point hit testing; NSCollectionView gained
+frameForItemAtIndex, layout-attribute geometry, and layout invalidation;
+NSToolbar tiles item views across display/size modes; NSWindow recovers from
+throwing responder callbacks during focus changes; NSImageView drawRect skips
+non-intersecting dirty regions; NSButton gained showsBorderOnlyWhileMouseInside
+and highlight:; NSClipView drawRect fills the background; NSMenu gained a
+size computation; NSProgressIndicator draws via track/bar rect helpers;
+NSScrollView autohide tiling avoids cross-axis visibility toggling; NSBox
+normalizes box/border types; NSBrowser gained column selection, reload, and
+width state; NSPathControl normalizes file-URL components; NSScroller
+rectForPart geometry; NSLevelIndicator forwards rectOfTickMarkAtIndex:;
+NSRulerView converts units/locations across orientations; NSAnimation curve
+formulas match Tahoe's sinusoidal/ease behavior; and NSBezierPath gained
+bezierPathByFlatteningPath.
+
+Remaining gaps include rendered-pixel parity for the new drawing paths, live
+desktop/first-window acceptance, and font-exact menu title measurement.

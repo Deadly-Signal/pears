@@ -2,6 +2,7 @@
 #import <AppKit/NSColor.h>
 #import <AppKit/NSGraphicsContext.h>
 #import <CoreGraphics/CGContext.h>
+#import <CoreGraphics/CGColor.h>
 #import <Foundation/NSNumber.h>
 #import <math.h>
 #import <objc/runtime.h>
@@ -269,17 +270,27 @@ static double NSColorClamp(double component)
 - (void)setFill
 {
     CGContextRef context = NSGraphicsContext.currentContext.CGContext;
-    if (context != NULL)
-        CGContextSetRGBFillColor(context, self.redComponent, self.greenComponent,
-                                 self.blueComponent, self.alphaComponent);
+    if (context == NULL)
+        return;
+    CGColorRef color = CGColorCreateGenericRGB(self.redComponent, self.greenComponent,
+                                               self.blueComponent, self.alphaComponent);
+    if (color != NULL) {
+        CGContextSetFillColorWithColor(context, color);
+        CGColorRelease(color);
+    }
 }
 
 - (void)setStroke
 {
     CGContextRef context = NSGraphicsContext.currentContext.CGContext;
-    if (context != NULL)
-        CGContextSetRGBStrokeColor(context, self.redComponent, self.greenComponent,
-                                   self.blueComponent, self.alphaComponent);
+    if (context == NULL)
+        return;
+    CGColorRef color = CGColorCreateGenericRGB(self.redComponent, self.greenComponent,
+                                               self.blueComponent, self.alphaComponent);
+    if (color != NULL) {
+        CGContextSetStrokeColorWithColor(context, color);
+        CGColorRelease(color);
+    }
 }
 @end
 

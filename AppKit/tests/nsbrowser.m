@@ -4,13 +4,14 @@
 
 @interface BrowserDelegate : NSObject <NSBrowserDelegate>
 @property (nonatomic) BOOL invalidColumnOne;
+@property (nonatomic) long long rowCount;
 @end
 
 @implementation BrowserDelegate
 - (long long)browser:(NSBrowser *)browser numberOfRowsInColumn:(long long)column
 {
     (void)browser;
-    return column == 0 ? 3 : 2;
+    return self.rowCount > 0 ? self.rowCount : (column == 0 ? 3 : 2);
 }
 - (id)browser:(NSBrowser *)browser child:(long long)index ofItem:(id)item
 {
@@ -87,6 +88,18 @@ int main(void)
         [browser numberOfRowsInColumn:0] != 3 ||
         [browser selectedRowInColumn:1] != 1)
         return 9;
+    if ([browser selectedCellInColumn:1] == nil)
+        return 12;
+    [browser setWidth:125.2 ofColumn:1];
+    if ([browser widthOfColumn:1] != 127.0 ||
+        [browser widthOfColumn:99] != 0.0)
+        return 13;
+    delegate.rowCount = 1;
+    [browser reloadColumn:1];
+    if ([browser numberOfRowsInColumn:1] != 1 ||
+        [browser selectedRowInColumn:1] != -1 ||
+        browser.lastColumn != 0)
+        return 14;
     delegate.invalidColumnOne = YES;
     [browser validateVisibleColumns];
     if (browser.numberOfVisibleColumns != 0 ||

@@ -457,8 +457,15 @@ static PearsAlertTextMetrics PearsAlertMeasureText(NSString *text,
     double iconHeight = _imageView == nil ? 0.0 :
         fmin(64.0, fmax(0.0, _imageView.image.size.height));
     double contentRowHeight = fmax(textBlockHeight, iconHeight);
+    NSRect accessoryBounds = _accessoryView == nil ? NSZeroRect :
+        _accessoryView.frame;
+    double accessoryWidth = isfinite(accessoryBounds.size.width) ?
+        fmax(0.0, accessoryBounds.size.width) : 0.0;
+    double accessoryContentHeight = isfinite(accessoryBounds.size.height) ?
+        fmax(0.0, accessoryBounds.size.height) : 0.0;
+    double accessoryGap = _accessoryView == nil ? 0.0 : 12.0;
     double accessoryHeight = _accessoryView == nil ? 0.0 :
-        fmax(0.0, _accessoryView.frame.size.height) + 12.0;
+        accessoryContentHeight + accessoryGap;
     double suppressionRowHeight = _showsSuppressionButton ? 38.0 : 0.0;
     double buttonWidths[3] = {0.0, 0.0, 0.0};
     NSUInteger buttonCount = MIN((NSUInteger)3, _buttons.count);
@@ -472,7 +479,8 @@ static PearsAlertTextMetrics PearsAlertMeasureText(NSString *text,
         buttonRowWidth += (double)(buttonCount - 1) * 10.0;
     double minimumWidth = _showsSuppressionButton ? 292.0 : 0.0;
     double panelWidth = fmax(minimumWidth,
-        fmax(contentWidth + textInset * 2.0 + iconColumnWidth + iconColumnGap,
+        fmax(fmax(contentWidth + textInset * 2.0 + iconColumnWidth +
+                  iconColumnGap, accessoryWidth + textInset * 2.0),
              buttonRowWidth + 48.0));
     double topInset = 22.0;
     double bottomInset = 20.0;
@@ -516,6 +524,8 @@ static PearsAlertTextMetrics PearsAlertMeasureText(NSString *text,
         [content addSubview:_informationField];
         currentY -= _messagePadding;
     }
+    if (_messageField == nil && _informationField == nil)
+        currentY = panelHeight - topInset - contentRowHeight;
     if (_imageView != nil) {
         double rowTop = panelHeight - topInset;
         double iconWidth = fmin(64.0, fmax(0.0, _imageView.image.size.width));
@@ -524,8 +534,9 @@ static PearsAlertTextMetrics PearsAlertMeasureText(NSString *text,
         [content addSubview:_imageView];
     }
     if (_accessoryView != nil) {
-        NSRect accessoryFrame = _accessoryView.frame;
-        accessoryFrame.origin = NSMakePoint(textInset, currentY - accessoryFrame.size.height);
+        NSRect accessoryFrame = accessoryBounds;
+        accessoryFrame.origin = NSMakePoint((panelWidth - accessoryWidth) * 0.5,
+            currentY - accessoryContentHeight - accessoryGap);
         _accessoryView.frame = accessoryFrame;
         [content addSubview:_accessoryView];
     }

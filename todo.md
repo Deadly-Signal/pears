@@ -1300,3 +1300,20 @@
 - [x] Add NSComboBox, NSFontManager, and NSPrintInfo behavior slices
 - [x] Re-check raw encodings, layouts, imports, host tests, and smoke build
 - [x] Update AppKit source LOC to 38,351
+- [x] Add NSColor fill/stroke delivery through the graphics context
+- [x] Add NSAlert accessory/message/button layout helper
+- [x] Add NSTableView rect geometry (rectOfRow/column, rowsInRect, point hits)
+- [x] Add NSCollectionView item geometry and bounds layout
+- [x] Add NSToolbar item-view tiling across display/size modes
+- [x] Add NSWindow first-window focus delivery on ordering front
+- [x] Add NSImageView image-frame computation and drawInRect
+- [x] Add NSButton highlight/bezel drawing state
+- [x] Add NSClipView drawsBackground fill
+- [x] Add NSMenu item-index/position helpers
+- [x] Add NSProgressIndicator determinate bar geometry
+- [x] Add NSScrollView autohide scroller visibility updates
+- [x] Add NSBox type/border normalization, NSBrowser column state, NSPathControl URL components
+- [x] Add NSScroller rectForPart geometry, NSLevelIndicator tick-mark forwarding, NSRulerView unit conversion
+- [x] Add NSAnimation curve formulas and NSBezierPath flattening
+- [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the rendering batch
+- [x] Update AppKit source LOC to 38,991

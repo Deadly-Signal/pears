@@ -58,4 +58,6 @@
 @property (readonly, getter=isFlipped) signed char flipped;
 - (void)addMarker:(NSRulerMarker *)marker;
 - (void)removeMarker:(NSRulerMarker *)marker;
+- (double)_locationFromUnitsValue:(double)value;
+- (double)_unitsForRulerLocation:(double)location;
 @end

@@ -82,6 +82,7 @@ enum {
 @property (nonatomic) BOOL allowsMixedState;
 @property (nonatomic, getter=isBordered) BOOL bordered;
 @property (nonatomic, getter=isTransparent) BOOL transparent;
+@property (nonatomic) BOOL showsBorderOnlyWhileMouseInside;
 @property (nonatomic) NSBezelStyle bezelStyle;
 @property (nonatomic, strong) NSImage *image;
 @property (nonatomic, strong) NSImage *alternateImage;
@@ -93,5 +94,6 @@ enum {
 - (void)getPeriodicDelay:(float *)delay interval:(float *)interval;
 - (void)setPeriodicDelay:(float)delay interval:(float)interval;
 - (void)setNextState;
+- (void)highlight:(BOOL)highlight;
 - (BOOL)performKeyEquivalent:(id)event;
 @end

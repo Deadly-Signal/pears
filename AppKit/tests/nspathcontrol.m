@@ -215,6 +215,22 @@ int main(void)
     assert([control.URL isEqual:url]);
     assert([control.pathItems.lastObject URL] != nil);
 
+    id staleCell = @"stale-cell";
+    control.pathComponentCells = @[staleCell, staleCell, staleCell];
+    NSURL *normalizedURL = [NSURL URLWithString:@"file:///Users/test/Projects/../Documents/"];
+    control.URL = normalizedURL;
+    assert([control.URL isEqual:[NSURL URLWithString:@"file:///Users/test/Documents"]]);
+    assert(control.pathItems.count == 4);
+    assert([control.pathItems.firstObject URL].path.length == 1);
+    assert([control.pathItems.lastObject URL].path.length > 1);
+    assert(control.pathComponentCells.count == 0);
+    NSURL *rootURL = [NSURL URLWithString:@"file:///"];
+    control.URL = rootURL;
+    assert(control.pathItems.count == 1);
+    assert([control.pathItems.lastObject URL].path.length == 1);
+    control.URL = nil;
+    assert(control.URL == nil && control.pathItems.count == 0);
+
     NSPathControlItem *custom = [[NSPathControlItem alloc] init];
     custom.URL = [NSURL URLWithString:@"file:///tmp/custom"];
     custom.title = @"Custom";

@@ -210,6 +210,8 @@ int main(void)
         return 74;
 
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@"File"];
+    if (menu.size.width < 144.0 || menu.size.height != 16.0)
+        return 87;
     MenuActionTarget *target = [[MenuActionTarget alloc] init];
     MenuDelegateFixture *delegate = [[MenuDelegateFixture alloc] init];
     delegate->cancelAtIndex = -1;
@@ -244,6 +246,12 @@ int main(void)
         ![open.keyEquivalent isEqualToString:@"o"] ||
         open.action != @selector(openDocument:) || !open.enabled)
         return 1;
+    if (menu.size.width < 144.0 || menu.size.height != 66.0)
+        return 88;
+    menu.minimumWidth = 300.0;
+    if (menu.size.width != 300.0)
+        return 89;
+    menu.minimumWidth = 0.0;
     if (delegate->needsUpdateCount != 1 || delegate->updateItemCount != 2 ||
         delegate->countQueryCount != 1 || menu.delegate != delegate ||
         !menu.autoenablesItems)

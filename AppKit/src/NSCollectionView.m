@@ -3,9 +3,15 @@
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSSet.h>
+#import <Foundation/NSNull.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
+
+@interface NSObject (PearsCollectionLayoutGeometry)
+- (NSRect)frame;
+- (id)layoutAttributesForItemAtIndexPath:(id)indexPath;
+@end
 
 @protocol PearsCollectionIndexPath
 - (NSUInteger)length;
@@ -269,6 +275,12 @@ static void PearsCollectionNotifySelectionChange(NSCollectionView *view,
 - (void)setCollectionViewLayout:(NSCollectionViewLayout *)value
 {
     PearsCollectionState(self, YES)->layout = value;
+    SEL invalidateSelector = sel_registerName("invalidateLayout");
+    if ([(id)value respondsToSelector:invalidateSelector]) {
+        void (*send)(id, SEL) = (void (*)(id, SEL))objc_msgSend;
+        send(value, invalidateSelector);
+    }
+    [self setNeedsLayout:YES];
 }
 
 - (NSInteger)numberOfSections
@@ -520,6 +532,35 @@ static void PearsCollectionNotifySelectionChange(NSCollectionView *view,
     return _content[item];
 }
 
+- (id)layoutAttributesForItemAtIndexPath:(id)path
+{
+    NSUInteger flatIndex = 0;
+    if (!PearsCollectionFlatIndexForPath(self, path, &flatIndex))
+        return nil;
+    (void)flatIndex;
+    NSCollectionViewLayout *layout = [self collectionViewLayout];
+    SEL selector = sel_registerName("layoutAttributesForItemAtIndexPath:");
+    if (layout == nil || ![(id)layout respondsToSelector:selector])
+        return nil;
+    id (*send)(id, SEL, id) = (id (*)(id, SEL, id))objc_msgSend;
+    return send(layout, selector, path);
+}
+
+- (NSRect)frameForItemAtIndex:(NSUInteger)index
+{
+    NSUInteger section = 0;
+    NSUInteger item = 0;
+    NSRect emptyRect = NSMakeRect(0.0, 0.0, 0.0, 0.0);
+    if (!PearsCollectionPathForFlatIndex(self, index, &section, &item))
+        return emptyRect;
+    id path = PearsCollectionCreateIndexPath(section, item);
+    id attributes = [self layoutAttributesForItemAtIndexPath:path];
+    SEL frameSelector = sel_registerName("frame");
+    if (attributes == nil || ![attributes respondsToSelector:frameSelector])
+        return emptyRect;
+    return [attributes frame];
+}
+
 - (void)registerClass:(Class)itemClass forItemWithReuseIdentifier:(id)identifier
 {
     if (identifier == nil)
@@ -664,7 +705,45 @@ static void PearsCollectionNotifySelectionChange(NSCollectionView *view,
 
 - (void)layout
 {
-    // TODO: Layout attributes, virtualization, reuse, and drawing are not implemented.
+    NSCollectionViewLayout *layout = [self collectionViewLayout];
+    if (layout == nil)
+        return;
+
+    SEL prepareSelector = sel_registerName("prepareLayout");
+    if ([(id)layout respondsToSelector:prepareSelector]) {
+        void (*send)(id, SEL) = (void (*)(id, SEL))objc_msgSend;
+        send(layout, prepareSelector);
+    }
+
+    // Apply all available item attributes, not only visible ones. Visibility
+    // virtualization is separate; this provides deterministic geometry for
+    // callers and keeps existing item views synchronized with the layout.
+    PearsCollectionViewState *state = PearsCollectionState(self, YES);
+    for (NSUInteger section = 0; section < state->sectionCounts.count; ++section) {
+        NSUInteger count = state->sectionCounts[section].unsignedIntegerValue;
+        for (NSUInteger item = 0; item < count; ++item) {
+            id path = PearsCollectionCreateIndexPath(section, item);
+            id attributes = [self layoutAttributesForItemAtIndexPath:path];
+            if (attributes == nil)
+                continue;
+            SEL frameSelector = sel_registerName("frame");
+            if (![attributes respondsToSelector:frameSelector])
+                continue;
+            NSRect frame = [attributes frame];
+            NSUInteger flat = item;
+            for (NSUInteger prior = 0; prior < section; ++prior)
+                flat += state->sectionCounts[prior].unsignedIntegerValue;
+            if (flat >= _displayedItems.count)
+                continue;
+            id view = _displayedItems[flat];
+            if (view == [NSNull null] || ![view respondsToSelector:
+                    sel_registerName("setFrame:")])
+                continue;
+            void (*setFrame)(id, SEL, NSRect) =
+                (void (*)(id, SEL, NSRect))objc_msgSend;
+            setFrame(view, sel_registerName("setFrame:"), frame);
+        }
+    }
 }
 
 @end

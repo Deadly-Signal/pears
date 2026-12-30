@@ -469,6 +469,79 @@ static NSString * const NSBrowserAutohidesScrollerKey = @"autohidesScroller";
         [_columns removeLastObject];
     [self setLastColumn:column];
 }
+
+- (id)selectedCellInColumn:(long long)column
+{
+    long long row = [self selectedRowInColumn:column];
+    return row < 0 ? nil : [self itemAtRow:row inColumn:column];
+}
+
+- (void)reloadColumn:(long long)column
+{
+    if (column < 0 || (NSUInteger)column >= _columns.count)
+        return;
+
+    NSMutableDictionary *columnState = _columns[(NSUInteger)column];
+    id parent = columnState[@"parent"];
+    if (parent == [NSNull null])
+        parent = nil;
+
+    NSMutableArray *items = [[NSMutableArray alloc] init];
+    id<NSBrowserDelegate> delegate = self.delegate;
+    if ([delegate respondsToSelector:@selector(browser:numberOfRowsInColumn:)]) {
+        long long count = [delegate browser:self numberOfRowsInColumn:column];
+        if (count < 0)
+            count = 0;
+        if (count > INT_MAX)
+            count = INT_MAX;
+        for (long long row = 0; row < count; row++) {
+            id child = [delegate respondsToSelector:@selector(browser:child:ofItem:)]
+                ? [delegate browser:self child:row ofItem:parent] : nil;
+            [items addObject:child ?: [NSNull null]];
+        }
+    }
+    columnState[@"items"] = items;
+
+    long long selectedRow = [self selectedRowInColumn:column];
+    if (selectedRow >= (long long)items.count) {
+        NSMutableArray *selection = [self.selectionIndexPath mutableCopy] ?: [[NSMutableArray alloc] init];
+        while (selection.count > (NSUInteger)column)
+            [selection removeLastObject];
+        self.selectionIndexPath = selection.count == 0 ? nil : selection;
+        while (_columns.count > (NSUInteger)column + 1)
+            [_columns removeLastObject];
+        [self setLastColumn:(long long)_columns.count - 1];
+        [(NSMutableDictionary *)_brAuxiliaryStorage
+            removeObjectForKey:NSBrowserSelectedCellKey];
+        ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserSelectedCellsKey] = @[];
+    } else if (selectedRow >= 0) {
+        id selected = [self itemAtRow:selectedRow inColumn:column];
+        ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserSelectedCellKey] = selected;
+        ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserSelectedCellsKey] =
+            selected == nil ? @[] : @[selected];
+    }
+}
+
+- (void)setWidth:(double)width ofColumn:(long long)column
+{
+    if (column < 0 || (NSUInteger)column >= _columns.count)
+        return;
+    if (!isfinite(width) || width < 0.0)
+        width = 0.0;
+    // AppKit's public width setter rounds upward and honors the minimum width.
+    width = MAX((double)_minColumnWidth, ceil(width) + 1.0);
+    _columns[(NSUInteger)column][@"width"] = @(width);
+    _columnSize.width = width;
+}
+
+- (double)widthOfColumn:(long long)column
+{
+    if (column < 0 || (NSUInteger)column >= _columns.count)
+        return _columnSize.width;
+    NSNumber *width = _columns[(NSUInteger)column][@"width"];
+    return width == nil ? 0.0 : width.doubleValue;
+}
+
 - (void)validateVisibleColumns
 {
     if (_firstVisibleColumn < 0)
