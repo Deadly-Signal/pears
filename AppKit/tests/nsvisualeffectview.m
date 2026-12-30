@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSVisualEffectView.h>
+#import <AppKit/NSWindow.h>
 
 @interface PearsInvalidationVisualEffectView : NSVisualEffectView {
     unsigned int _invalidationCount;
@@ -27,6 +28,22 @@
 - (unsigned int)materialReactionCount { return _materialReactionCount; }
 @end
 
+@interface PearsKeyStateWindow : NSWindow
+@property (nonatomic) BOOL keyForTest;
+@end
+
+@implementation PearsKeyStateWindow
+- (BOOL)isKeyWindow { return self.keyForTest; }
+@end
+
+@interface PearsKeyStateVisualEffectView : NSVisualEffectView
+@property (nonatomic, strong) NSWindow *windowForTest;
+@end
+
+@implementation PearsKeyStateVisualEffectView
+- (NSWindow *)window { return self.windowForTest; }
+@end
+
 int main(void)
 {
     PearsInvalidationVisualEffectView *view = [[PearsInvalidationVisualEffectView alloc]
@@ -37,6 +54,23 @@ int main(void)
         return 1;
     if (view.invalidationCount != 0)
         return 2;
+
+    PearsKeyStateVisualEffectView *keyStateView =
+        [[PearsKeyStateVisualEffectView alloc] initWithFrame:NSZeroRect];
+    PearsKeyStateWindow *keyStateWindow = [[PearsKeyStateWindow alloc] init];
+    keyStateView.windowForTest = keyStateWindow;
+    [keyStateView _windowChangedKeyState];
+    if (keyStateView.state != NSVisualEffectStateInactive)
+        return 11;
+    keyStateWindow.keyForTest = YES;
+    [keyStateView _windowChangedKeyState];
+    if (keyStateView.state != NSVisualEffectStateInactive)
+        return 13;
+    keyStateView.state = NSVisualEffectStateActive;
+    keyStateWindow.keyForTest = NO;
+    [keyStateView _windowChangedKeyState];
+    if (keyStateView.state != NSVisualEffectStateActive)
+        return 14;
 
     view.material = NSVisualEffectMaterialSidebar;
     if (view.invalidationCount != 1 || view.materialReactionCount != 1)
@@ -79,5 +113,10 @@ int main(void)
     if (view.material != (NSVisualEffectMaterial)999 || view.invalidationCount != 11 ||
         view.materialReactionCount != 2)
         return 10;
+    view.state = NSVisualEffectStateFollowsWindowActiveState;
+    [view _windowChangedKeyState];
+    if (view.state != NSVisualEffectStateFollowsWindowActiveState ||
+        view.invalidationCount != 12)
+        return 12;
     return view.allowsVibrancy && view.interiorBackgroundStyle == 0 ? 0 : 9;
 }

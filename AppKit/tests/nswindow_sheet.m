@@ -6,6 +6,7 @@
 #import <AppKit/NSTextField.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSNotification.h>
+#import <AppKit/NSDesktopConstants.h>
 #import <objc/runtime.h>
 
 @interface NSEvent (PearsChromeFixture)
@@ -21,6 +22,21 @@
 @interface NSWindow (PearsTransitionFixture)
 - (void)pearsSetKeyWindowFlag:(BOOL)key;
 - (void)pearsSetMainWindowFlag:(BOOL)main;
+- (void)pearsPostDidResizeNotification;
+@end
+
+@interface WindowResizeNotificationProbe : NSObject
+@property NSUInteger notificationCount;
+@property (nonatomic, weak) id notificationObject;
+- (void)windowDidResize:(NSNotification *)notification;
+@end
+
+@implementation WindowResizeNotificationProbe
+- (void)windowDidResize:(NSNotification *)notification
+{
+    self.notificationCount++;
+    self.notificationObject = notification.object;
+}
 @end
 
 @interface SheetFixtureWindow : NSWindow
@@ -173,6 +189,20 @@
 
 int main(void)
 {
+    WindowResizeNotificationProbe *resizeProbe =
+        [[WindowResizeNotificationProbe alloc] init];
+    NSWindow *resizeWindow = [[NSWindow alloc] init];
+    NSNotificationCenter *notificationCenter = [NSNotificationCenter defaultCenter];
+    [notificationCenter addObserver:resizeProbe
+                           selector:@selector(windowDidResize:)
+                               name:NSWindowDidResizeNotification
+                             object:resizeWindow];
+    [resizeWindow pearsPostDidResizeNotification];
+    BOOL resizeNotificationUsesWindowObject =
+        resizeProbe.notificationCount == 1 &&
+        resizeProbe.notificationObject == resizeWindow;
+    [notificationCenter removeObserver:resizeProbe];
+
     ChromeFixtureWindow *chrome = [[ChromeFixtureWindow alloc] init];
     [chrome sendPointerType:NSEventTypeMouseMoved at:NSMakePoint(14.0, 85.0)];
     NSInteger firstHoverDrawCount = chrome.displayCount;
@@ -424,7 +454,8 @@ int main(void)
     BOOL deniedMainTransitionPreservesState =
         transitionWindow.keyWindowForFixture &&
         transitionWindow.mainAdmissionCount == 1;
-    return stableHoverAvoidsRedraw && movingAcrossButtonsRedraws &&
+    return resizeNotificationUsesWindowObject &&
+        stableHoverAvoidsRedraw && movingAcrossButtonsRedraws &&
         leavingWindowClearsHover && pressDoesNotActivate && releaseOutsideDoesNotActivate &&
         allTitlebarButtonsActivateOnMatchingRelease && attached && completed &&
         editingEnded && unrelatedEditorPreserved && fieldCommitDelivered &&

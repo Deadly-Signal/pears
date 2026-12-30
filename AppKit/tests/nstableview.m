@@ -98,6 +98,21 @@ int main(void)
     PearsTableFixture *fixture = [[PearsTableFixture alloc] initWithCell:cell
         view:view];
     [table addTableColumn:column];
+    NSTableColumn *otherColumn =
+        [[NSTableColumn alloc] initWithIdentifier:@"other"];
+    [table addTableColumn:otherColumn];
+    [table addTableColumn:otherColumn];
+    if (table.numberOfColumns != 2 || [table columnWithIdentifier:@"value"] != 0 ||
+        [table columnWithIdentifier:@"other"] != 1 ||
+        [table tableColumnWithIdentifier:@"value"] != column ||
+        [table columnWithIdentifier:@"missing"] != -1 ||
+        [table tableColumnWithIdentifier:@"missing"] != nil ||
+        column.tableView != table || otherColumn.tableView != table)
+        return 14;
+    [table removeTableColumn:otherColumn];
+    if (table.numberOfColumns != 1 || otherColumn.tableView != nil ||
+        [table tableColumnWithIdentifier:@"other"] != nil)
+        return 15;
     table.dataSource = fixture;
     table.delegate = fixture;
 

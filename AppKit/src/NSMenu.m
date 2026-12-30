@@ -40,6 +40,7 @@
 
 static char PearsNSMenuStateAssociationKey;
 static PearsNSMenuState *pears_menu_state(NSMenu *menu, BOOL create);
+static void pears_menu_refresh_tracking_rows(NSMenu *menu);
 
 static void pears_menu_reset_type_ahead(NSMenu *menu)
 {
@@ -189,6 +190,7 @@ static void pears_menu_close_tracking(NSMenu *menu)
 @property (nonatomic, copy) NSArray *rowFrames;
 - (instancetype)initWithMenu:(NSMenu *)menu width:(CGFloat)width;
 - (NSMenuItem *)itemAtPoint:(NSPoint)point;
+- (void)reloadRows;
 - (void)keyDown:(NSEvent *)event;
 @end
 
@@ -262,6 +264,55 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
             return _rowItems[index];
     }
     return nil;
+}
+- (void)reloadRows
+{
+    NSMenu *menu = _trackedMenu;
+    CGFloat width = self.bounds.size.width;
+    CGFloat height = 8.0;
+    NSMutableArray *items = [[NSMutableArray alloc] init];
+    NSMutableArray *frames = [[NSMutableArray alloc] init];
+    for (NSMenuItem *item in menu.itemArray) {
+        if (item.hidden)
+            continue;
+        CGFloat rowHeight = PearsMenuRowHeight(item);
+        height += rowHeight;
+        [items addObject:item];
+        [frames addObject:[NSValue valueWithRect:
+            NSMakeRect(0.0, height - rowHeight, width, rowHeight)]];
+    }
+    height += 8.0;
+    self.frame = NSMakeRect(self.frame.origin.x, self.frame.origin.y, width, height);
+    NSWindow *window = self.window;
+    if (window != nil)
+        [window setContentSize:NSMakeSize(width, height)];
+    _rowItems = [items copy];
+    _rowFrames = [frames copy];
+    NSArray *oldSubviews = [self.subviews copy];
+    for (NSView *subview in oldSubviews)
+        [subview removeFromSuperview];
+    for (NSUInteger index = 0; index < _rowItems.count; index++) {
+        NSMenuItem *item = _rowItems[index];
+        if (item.separatorItem)
+            continue;
+        NSRect row = [_rowFrames[index] rectValue];
+        NSTextField *label = [[NSTextField alloc] initWithFrame:
+            NSMakeRect(24.0, row.origin.y + 2.0, MAX(0.0, width - 32.0),
+                       MAX(0.0, row.size.height - 4.0))];
+        label.stringValue = item.title ?: @"";
+        label.editable = NO;
+        label.selectable = NO;
+        label.bezeled = NO;
+        label.bordered = NO;
+        label.drawsBackground = NO;
+        label.textColor = item.enabled ? [NSColor controlTextColor] :
+                                         [NSColor disabledControlTextColor];
+        [self addSubview:label];
+    }
+    NSMenuItem *selected = menu.highlightedItem;
+    if (selected != nil && [_rowItems indexOfObjectIdenticalTo:selected] == NSNotFound)
+        [menu highlightItem:nil];
+    [self setNeedsDisplay:YES];
 }
 - (void)setKeyboardHighlight:(NSMenuItem *)item
 {
@@ -536,6 +587,15 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
     }
 }
 @end
+
+static void pears_menu_refresh_tracking_rows(NSMenu *menu)
+{
+    PearsNSMenuState *state = pears_menu_state(menu, NO);
+    id view = state.trackingView;
+    SEL reloadSelector = @selector(reloadRows);
+    if (state.tracking && [view respondsToSelector:reloadSelector])
+        ((void (*)(id, SEL))objc_msgSend)(view, reloadSelector);
+}
 
 static void pears_menu_open_submenu(NSMenu *menu, NSMenuItem *item)
 {
@@ -841,6 +901,7 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
         index = self.numberOfItems;
     [_itemArray insertObject:item atIndex:(NSUInteger)index];
     [item setMenu:self];
+    pears_menu_refresh_tracking_rows(self);
 }
 
 - (NSMenuItem *)addItemWithTitle:(NSString *)title
@@ -875,6 +936,8 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
         [_itemArray removeObjectAtIndex:index];
     if (index != NSNotFound && item.menu == self)
         [item setMenu:nil];
+    if (index != NSNotFound)
+        pears_menu_refresh_tracking_rows(self);
 }
 
 - (void)removeItemAtIndex:(NSInteger)index
@@ -1151,6 +1214,7 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
             [item setMenu:nil];
     }
     [_itemArray removeAllObjects];
+    pears_menu_refresh_tracking_rows(self);
 }
 
 @end

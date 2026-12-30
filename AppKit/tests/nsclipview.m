@@ -15,6 +15,7 @@
 @end
 @interface NSClipView (PearsClipAlignmentFixture)
 - (void)_setDocumentViewAlignment:(unsigned long long)alignment;
+- (void)_pinDocRect;
 @end
 
 @interface PearsClipViewSpyColor : NSColor
@@ -86,6 +87,23 @@ int main(void)
     if (constrained.bounds.origin.x != 320 ||
         constrained.bounds.origin.y != 230)
         return 11;
+    NSClipView *pinned = [[NSClipView alloc]
+        initWithFrame:NSMakeRect(0, 0, 400, 300)];
+    pinned.documentView = [[NSView alloc]
+        initWithFrame:NSMakeRect(20, 30, 100, 80)];
+    [pinned _pinDocRect];
+    if (pinned.documentRect.origin.x != 20 ||
+        pinned.documentRect.origin.y != 30 ||
+        pinned.documentRect.size.width != 400 ||
+        pinned.documentRect.size.height != 300)
+        return 17;
+    [pinned setBoundsOrigin:NSMakePoint(50, 60)];
+    [pinned _pinDocRect];
+    if (pinned.documentRect.origin.x != 50 ||
+        pinned.documentRect.origin.y != 60 ||
+        pinned.documentRect.size.width != 70 ||
+        pinned.documentRect.size.height != 50)
+        return 18;
 
     // A document already owned by another parent must be transferred, and
     // replacing it must leave exactly the new document as the clip's child.

@@ -4,6 +4,7 @@
 #import <AppKit/NSControl.h>
 
 @class NSImage;
+@class NSMenuItem;
 @class _NSImageBezelView;
 
 typedef unsigned long long NSImageScaling;
@@ -73,4 +74,8 @@ enum {
 @property (nonatomic, getter=isEditable) signed char editable;
 @property (nonatomic) signed char allowsCutCopyPaste;
 @property (nonatomic) signed char animates;
+- (signed char)validateMenuItem:(NSMenuItem *)item;
+- (void)copy:(id)sender;
+- (void)cut:(id)sender;
+- (void)paste:(id)sender;
 @end

@@ -161,6 +161,8 @@ FOUNDATION_EXPORT NSString * const NSScrollViewDidEndLiveScrollNotification;
 - (void)setHorizontalScroller:(NSScroller *)scroller;
 - (BOOL)autohidesScrollers;
 - (void)setAutohidesScrollers:(BOOL)flag;
+- (BOOL)autoforwardsScrollWheelEvents;
+- (void)setAutoforwardsScrollWheelEvents:(BOOL)flag;
 - (NSScrollerStyle)scrollerStyle;
 - (void)setScrollerStyle:(NSScrollerStyle)style;
 - (NSBorderType)borderType;

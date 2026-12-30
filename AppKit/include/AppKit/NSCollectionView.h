@@ -98,6 +98,7 @@
 @property (nonatomic, weak) id<NSCollectionViewDelegate> delegate;
 @property (nonatomic, copy) NSArray *content;
 @property (nonatomic, retain) NSCollectionViewLayout *collectionViewLayout;
+@property (nonatomic, copy) NSArray *backgroundColors;
 @property (nonatomic, readonly) NSInteger numberOfSections;
 @property (nonatomic, getter=isSelectable) signed char selectable;
 @property (nonatomic) signed char allowsMultipleSelection;

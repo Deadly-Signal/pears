@@ -460,6 +460,16 @@ int main(void)
     NSView *menuTrackingView = menuWindow.contentView;
     if (NSWidth(menuTrackingView.bounds) < 260.0)
         return 76;
+    NSMenuItem *liveInserted = [[NSMenuItem alloc] initWithTitle:@"Live insertion"
+        action:NULL keyEquivalent:@""];
+    [menu insertItem:liveInserted atIndex:1];
+    if (menuTrackingView.bounds.size.height != menu.size.height ||
+        [[menuTrackingView rowItems] indexOfObjectIdenticalTo:liveInserted] == NSNotFound)
+        return 93;
+    [menu removeItem:liveInserted];
+    if (menuTrackingView.bounds.size.height != menu.size.height ||
+        [[menuTrackingView rowItems] indexOfObjectIdenticalTo:liveInserted] != NSNotFound)
+        return 94;
     NSUInteger openRowIndex =
         [[menuTrackingView rowItems] indexOfObjectIdenticalTo:open];
     if (openRowIndex == NSNotFound)

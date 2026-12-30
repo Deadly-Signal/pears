@@ -70,6 +70,7 @@ static NSMapTable *PearsStackVisibilityPriorityMap(NSStackView *stack,
 @interface NSStackView ()
 - (void)pearsLayoutArrangedSubviews;
 - (void)pearsSynchronizeDetachedViews;
+- (void)pearsReattachViews:(NSArray<NSView *> *)views;
 @end
 
 @implementation NSStackView
@@ -230,12 +231,12 @@ static NSMapTable *PearsStackVisibilityPriorityMap(NSStackView *stack,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
 
-    for (id candidate in [_private copy]) {
+    NSArray<NSView *> *arranged = [_private copy];
+    for (id candidate in arranged) {
         if (![candidate isKindOfClass:[NSView class]])
             continue;
         NSView *view = candidate;
         BOOL shouldDetach = self.detachesHiddenViews && view.isHidden;
-        NSUInteger detachedIndex = [detached indexOfObjectIdenticalTo:view];
         if (shouldDetach && view.superview == self) {
             [detached addObject:view];
             objc_setAssociatedObject(self, &PearsStackChangingAttachmentKey, @YES,
@@ -243,11 +244,55 @@ static NSMapTable *PearsStackVisibilityPriorityMap(NSStackView *stack,
             [view removeFromSuperview];
             objc_setAssociatedObject(self, &PearsStackChangingAttachmentKey, nil,
                                      OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        } else if (!shouldDetach && detachedIndex != NSNotFound) {
-            [detached removeObjectAtIndex:detachedIndex];
-            [self addSubview:view];
         }
     }
+
+    // A view can stop being arranged while detached through paths that do not
+    // pass through the normal explicit removal API. Keep the detached snapshot
+    // limited to views that still belong to this stack.
+    for (NSView *view in [detached copy]) {
+        if ([arranged indexOfObjectIdenticalTo:view] == NSNotFound ||
+            !(self.detachesHiddenViews && view.isHidden)) {
+            [self pearsReattachViews:@[view]];
+        }
+    }
+}
+
+- (void)pearsReattachViews:(NSArray<NSView *> *)views
+{
+    NSMutableArray<NSView *> *detached =
+        objc_getAssociatedObject(self, &PearsStackDetachedViewsKey);
+    if (detached == nil || views.count == 0)
+        return;
+
+    BOOL changed = NO;
+    for (id candidate in views) {
+        if (![candidate isKindOfClass:[NSView class]])
+            continue;
+        NSView *view = candidate;
+        NSUInteger arrangedIndex = [_private indexOfObjectIdenticalTo:view];
+        NSUInteger detachedIndex = [detached indexOfObjectIdenticalTo:view];
+        if (detachedIndex == NSNotFound)
+            continue;
+        if (arrangedIndex == NSNotFound) {
+            [detached removeObjectAtIndex:detachedIndex];
+            continue;
+        }
+        if (self.detachesHiddenViews && view.isHidden)
+            continue;
+
+        [detached removeObjectAtIndex:detachedIndex];
+        if (view.superview != self) {
+            objc_setAssociatedObject(self, &PearsStackChangingAttachmentKey, @YES,
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            [self addSubview:view];
+            objc_setAssociatedObject(self, &PearsStackChangingAttachmentKey, nil,
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        changed = YES;
+    }
+    if (changed)
+        [self pearsLayoutArrangedSubviews];
 }
 
 - (void)addArrangedSubview:(NSView *)subview

@@ -41,6 +41,14 @@ int main(void)
     scrollView.hasVerticalScroller = YES;
     scrollView.hasHorizontalScroller = YES;
     scrollView.autohidesScrollers = YES;
+    if (scrollView.autoforwardsScrollWheelEvents)
+        return 22;
+    scrollView.autoforwardsScrollWheelEvents = YES;
+    if (!scrollView.autoforwardsScrollWheelEvents)
+        return 23;
+    scrollView.autoforwardsScrollWheelEvents = NO;
+    if (scrollView.autoforwardsScrollWheelEvents)
+        return 24;
     scrollView.borderType = NSBezelBorder;
     NSColor *backgroundColor = [NSColor whiteColor];
     scrollView.backgroundColor = backgroundColor;

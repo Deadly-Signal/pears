@@ -85,6 +85,10 @@ static id PearsTableGetWeak(id object, const void *key)
 {
     return objc_getAssociatedObject(self, &PearsTableColumnsKey) ?: @[];
 }
+- (long long)numberOfColumns
+{
+    return (long long)self.tableColumns.count;
+}
 static void PearsTableSetColumns(NSTableView *table,
                                  NSArray<NSTableColumn *> *columns)
 {
@@ -320,17 +324,46 @@ static void PearsTableSetColumns(NSTableView *table,
 }
 - (void)addTableColumn:(NSTableColumn *)column
 {
-    if (column == nil || [self.tableColumns containsObject:column])
+    if (![column isKindOfClass:[NSTableColumn class]] ||
+        [self.tableColumns containsObject:column])
         return;
+    NSTableView *owner = column.tableView;
+    if (owner != nil && owner != self)
+        return;
+    column.tableView = self;
     PearsTableSetColumns(self, [self.tableColumns arrayByAddingObject:column]);
+    objc_setAssociatedObject(self, &PearsTableViewCacheKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
 }
 - (void)removeTableColumn:(NSTableColumn *)column
 {
-    if (column == nil)
+    NSUInteger index = [self.tableColumns indexOfObjectIdenticalTo:column];
+    if (column == nil || index == NSNotFound)
         return;
     NSMutableArray *columns = [self.tableColumns mutableCopy];
-    [columns removeObjectIdenticalTo:column];
+    [columns removeObjectAtIndex:index];
     PearsTableSetColumns(self, columns);
+    if (column.tableView == self)
+        column.tableView = nil;
+    objc_setAssociatedObject(self, &PearsTableViewCacheKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
+}
+- (NSInteger)columnWithIdentifier:(id)identifier
+{
+    if (identifier == nil)
+        return -1;
+    NSArray<NSTableColumn *> *columns = self.tableColumns;
+    for (NSUInteger index = 0; index < columns.count; index++)
+        if ([columns[index].identifier isEqual:identifier])
+            return (NSInteger)index;
+    return -1;
+}
+- (NSTableColumn *)tableColumnWithIdentifier:(id)identifier
+{
+    NSInteger index = [self columnWithIdentifier:identifier];
+    return index < 0 ? nil : self.tableColumns[(NSUInteger)index];
 }
 - (id)objectValueForTableColumn:(NSTableColumn *)column row:(NSInteger)row
 {

@@ -2,6 +2,7 @@
 // Focused NSImageView property and invalid-enum behavior checks.
 #import <AppKit/NSImageView.h>
 #import <AppKit/NSImage.h>
+#import <AppKit/NSMenuItem.h>
 
 @interface NSImageViewDrawProbe : NSImage
 @property (nonatomic) unsigned int drawCount;
@@ -48,16 +49,39 @@ int main(void)
 
     // Nonzero signed-char inputs are normalized to a stable boolean value.
     view.editable = -1;
-    view.allowsCutCopyPaste = 2;
+    view.allowsCutCopyPaste = -1;
     view.animates = -3;
     if (!view.isEditable || !view.allowsCutCopyPaste || !view.animates)
         return 4;
 
+    NSMenuItem *copyItem = [[NSMenuItem alloc] initWithTitle:@"Copy"
+        action:@selector(copy:) keyEquivalent:@""];
+    NSMenuItem *cutItem = [[NSMenuItem alloc] initWithTitle:@"Cut"
+        action:@selector(cut:) keyEquivalent:@""];
+    NSMenuItem *pasteItem = [[NSMenuItem alloc] initWithTitle:@"Paste"
+        action:@selector(paste:) keyEquivalent:@""];
+    if (![view validateMenuItem:copyItem] ||
+        ![view validateMenuItem:cutItem] ||
+        ![view validateMenuItem:pasteItem])
+        return 5;
+
     view.editable = 0;
     view.allowsCutCopyPaste = 0;
     view.animates = 0;
-    if (view.isEditable || view.allowsCutCopyPaste || view.animates)
-        return 5;
+    if (view.isEditable || view.allowsCutCopyPaste || view.animates ||
+        [view validateMenuItem:copyItem] ||
+        [view validateMenuItem:cutItem] ||
+        [view validateMenuItem:pasteItem])
+        return 6;
+
+    // Tahoe's flag setter keeps only the low input bit, unlike the other
+    // signed-char boolean properties which normalize all nonzero values.
+    view.allowsCutCopyPaste = 2;
+    if (view.allowsCutCopyPaste)
+        return 7;
+    view.allowsCutCopyPaste = 3;
+    if (!view.allowsCutCopyPaste)
+        return 8;
 
     view.imageAlignment = ~0ULL;
     view.imageScaling = ~0ULL;
@@ -65,13 +89,13 @@ int main(void)
     if (view.imageAlignment != NSImageAlignCenter ||
         view.imageScaling != NSImageScaleProportionallyDown ||
         view.imageFrameStyle != NSImageFrameNone)
-        return 6;
+        return 9;
 
     NSImageViewDrawProbe *probe = [[NSImageViewDrawProbe alloc] init];
     view.image = probe;
     [view drawRect:NSMakeRect(0.0, 0.0, 5.0, 5.0)];
     if (probe.drawCount != 0)
-        return 7;
+        return 10;
     [view drawRect:NSMakeRect(35.0, 25.0, 10.0, 10.0)];
-    return probe.drawCount == 1 ? 0 : 8;
+    return probe.drawCount == 1 ? 0 : 11;
 }

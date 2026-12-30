@@ -283,6 +283,39 @@ static void PearsCollectionNotifySelectionChange(NSCollectionView *view,
     [self setNeedsLayout:YES];
 }
 
+- (NSArray *)backgroundColors
+{
+    return _backgroundColors;
+}
+
+- (void)setBackgroundColors:(NSArray *)colors
+{
+    NSArray *normalizedColors = colors;
+    if (normalizedColors == nil) {
+        Class colorClass = objc_getClass("NSColor");
+        SEL clearColorSelector = sel_registerName("clearColor");
+        if (colorClass != Nil && [colorClass respondsToSelector:clearColorSelector]) {
+            id (*sendColor)(id, SEL) = (id (*)(id, SEL))objc_msgSend;
+            id clearColor = sendColor((id)colorClass, clearColorSelector);
+            normalizedColors = clearColor != nil ? @[clearColor] : nil;
+        }
+    }
+    if ((_backgroundColors == normalizedColors) ||
+        [_backgroundColors isEqual:normalizedColors])
+        return;
+
+    _backgroundColors = [normalizedColors copy];
+    // Tahoe refreshes the enclosing clip view when the collection's
+    // background palette changes; keep the redraw scoped to that viewport.
+    id parent = [self superview];
+    Class clipViewClass = objc_getClass("NSClipView");
+    if (clipViewClass != Nil && [parent isKindOfClass:clipViewClass] &&
+        [parent respondsToSelector:@selector(setNeedsDisplay:)]) {
+        void (*send)(id, SEL, BOOL) = (void (*)(id, SEL, BOOL))objc_msgSend;
+        send(parent, @selector(setNeedsDisplay:), YES);
+    }
+}
+
 - (NSInteger)numberOfSections
 {
     NSUInteger count = PearsCollectionState(self, YES)->sectionCounts.count;

@@ -38,6 +38,20 @@ int main(void)
     button.transparent = NO;
     if (button.isTransparent)
         return 8;
+    if (button.imageScaling != NSImageScaleProportionallyDown)
+        return 20;
+    button.imageScaling = NSImageScaleAxesIndependently;
+    if (button.imageScaling != NSImageScaleAxesIndependently)
+        return 21;
+    button.imageScaling = NSImageScaleNone;
+    if (button.imageScaling != NSImageScaleNone)
+        return 22;
+    button.imageScaling = NSImageScaleProportionallyUpOrDown;
+    if (button.imageScaling != NSImageScaleProportionallyUpOrDown)
+        return 23;
+    button.imageScaling = (NSImageScaling)99;
+    if (button.imageScaling != NSImageScaleProportionallyDown)
+        return 24;
     button.showsBorderOnlyWhileMouseInside = YES;
     if (!button.showsBorderOnlyWhileMouseInside)
         return 18;

@@ -1873,3 +1873,35 @@ content placement.
 Remaining gaps include rendered-pixel parity for the new drawing paths, glass
 material rendering (CoreUI/vibrancy), font-exact menu title measurement, and
 live desktop/first-window acceptance.
+
+### Window and scroll behavior batch (2026-12-31)
+
+The latest exact artifact is
+`AppKit/build/abi-pass-window-batch/AppKit.framework/Versions/C/AppKit`,
+SHA-256
+`94d31aa369108d637f244c15c336747fca3f3e1d36106ae5338e37f72b31bc59`.
+The PureDarwin 26.5 cross-build completed for the framework and all fixtures
+with the cached UIFoundation version warnings only, all 13 host-window checks
+passed, and `AppKit/build-smoke.sh` passed.
+
+Against this exact target, the raw comparison remains 378/378 encodings and
+31/31 memory layouts (26 exact ivar types) in
+`temp/abi-pass-window-raw/comparison.json`. Desktop import classification in
+`temp/abi-pass-window-desktop.tsv` reports Finder 71 direct and 8 reexported
+names with 0 absent, and Dock 0 overlaps. Static evidence only; no VM was
+booted and fixtures were not guest-run.
+
+This pass added: NSWindow resize-notification posting; NSMenu live popup row
+synchronization on item insert/remove; NSButton image scaling with layout
+application; NSTableView column lookup and ownership-validated add/remove;
+NSScrollView autoforwardsScrollWheelEvents state; NSCollectionView
+backgroundColors with clip-view redraw; NSImageView allowsCutCopyPaste menu
+validation; NSClipView `_pinDocRect` viewport pinning; NSProgressIndicator
+observed-progress synchronization; NSStackView detached-view reattachment;
+NSVisualEffectView window-key-state resolution; and NSSearchField
+recent-search list normalization. The six Tahoe window notification
+constants gained public declarations in `NSDesktopConstants.h`.
+
+Remaining gaps include rendered-pixel parity for the new drawing paths, glass
+material rendering (CoreUI/vibrancy), font-exact menu title measurement, and
+live desktop/first-window acceptance.

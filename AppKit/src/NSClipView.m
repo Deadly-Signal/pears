@@ -307,6 +307,54 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
     _cvFlags.reflectScroll = 1;
 }
 
+- (void)_pinDocRect
+{
+    if (!_docView)
+        return;
+
+    NSRect bounds = self.bounds;
+    NSRect documentBounds = _docView.bounds;
+    if (!isfinite(bounds.size.width) || bounds.size.width < 0.0)
+        bounds.size.width = 0.0;
+    if (!isfinite(bounds.size.height) || bounds.size.height < 0.0)
+        bounds.size.height = 0.0;
+    if (!isfinite(documentBounds.origin.x))
+        documentBounds.origin.x = 0.0;
+    if (!isfinite(documentBounds.origin.y))
+        documentBounds.origin.y = 0.0;
+    if (!isfinite(documentBounds.size.width) || documentBounds.size.width < 0.0)
+        documentBounds.size.width = 0.0;
+    if (!isfinite(documentBounds.size.height) ||
+        documentBounds.size.height < 0.0)
+        documentBounds.size.height = 0.0;
+
+    double maxX = documentBounds.origin.x + documentBounds.size.width;
+    double maxY = documentBounds.origin.y + documentBounds.size.height;
+    NSRect pinned = NSMakeRect(bounds.origin.x, bounds.origin.y,
+                               bounds.size.width, bounds.size.height);
+
+    // Keep the document rectangle rooted at its visible leading edge, but
+    // extend it to cover a viewport larger than the document.
+    if (pinned.origin.x < documentBounds.origin.x)
+        pinned.origin.x = documentBounds.origin.x;
+    if (pinned.origin.y < documentBounds.origin.y)
+        pinned.origin.y = documentBounds.origin.y;
+    pinned.size.width = fmax(0.0, maxX - pinned.origin.x);
+    pinned.size.height = fmax(0.0, maxY - pinned.origin.y);
+    if (pinned.size.width < bounds.size.width) {
+        pinned.size.width = bounds.size.width;
+        NSView *ancestor = self.superview;
+        while (ancestor && ![ancestor isKindOfClass:[NSScrollView class]])
+            ancestor = ancestor.superview;
+        if (ancestor && _cvFlags.documentViewAlignment != 0 &&
+            [(NSScrollView *)ancestor isFlipped])
+            pinned.origin.x -= bounds.size.width - (maxX - pinned.origin.x);
+    }
+    if (pinned.size.height < bounds.size.height)
+        pinned.size.height = bounds.size.height;
+    _docRect = pinned;
+}
+
 - (NSPoint)constrainScrollPoint:(NSPoint)point
 {
     NSRect bounds = self.bounds;

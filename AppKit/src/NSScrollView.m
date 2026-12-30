@@ -395,6 +395,14 @@ static unsigned long long NSScrollViewAdvanceLiveScrollGeneration(NSScrollView *
     _sFlags.autohidesScrollers = flag != NO;
     [self tile];
 }
+- (BOOL)autoforwardsScrollWheelEvents
+{
+    return _sFlags.autoforwardsScrollWheelEvents != 0;
+}
+- (void)setAutoforwardsScrollWheelEvents:(BOOL)flag
+{
+    _sFlags.autoforwardsScrollWheelEvents = flag != NO;
+}
 - (NSScrollerStyle)scrollerStyle
 {
     return NSScrollViewStyle(self);

@@ -3,6 +3,7 @@
 #import <AppKit/NSGraphics.h>
 #import <AppKit/NSImage.h>
 #import <AppKit/NSColor.h>
+#import <AppKit/NSMenuItem.h>
 #import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
 #import <math.h>
@@ -245,7 +246,43 @@ static NSRect PearsImageViewDestinationRect(NSRect bounds, NSSize imageSize,
 
 - (void)setAllowsCutCopyPaste:(signed char)allowsCutCopyPaste
 {
-    _ivFlags._allowsCutCopyPaste = allowsCutCopyPaste != 0;
+    // Tahoe stores this as the bit at _ivFlags bit 29 and masks the incoming
+    // ABI char to its low bit rather than treating every nonzero value as YES.
+    _ivFlags._allowsCutCopyPaste = ((unsigned char)allowsCutCopyPaste & 1U) != 0;
+}
+
+- (signed char)validateMenuItem:(NSMenuItem *)item
+{
+    SEL action = item.action;
+    if (action == @selector(copy:) || action == @selector(cut:) ||
+        action == @selector(paste:))
+        return self.allowsCutCopyPaste;
+    return YES;
+}
+
+- (void)copy:(id)sender
+{
+    (void)sender;
+    if (!self.allowsCutCopyPaste)
+        return;
+    // TODO: implement image TIFF/PNG pasteboard export and NSPasteboard
+    // ownership once the pasteboard service contract is complete.
+}
+
+- (void)cut:(id)sender
+{
+    (void)sender;
+    if (!self.allowsCutCopyPaste)
+        return;
+    // TODO: implement cut after copy/export and image-removal semantics land.
+}
+
+- (void)paste:(id)sender
+{
+    (void)sender;
+    if (!self.allowsCutCopyPaste || !self.isEditable)
+        return;
+    // TODO: implement image-type negotiation and NSPasteboard import.
 }
 
 - (signed char)animates

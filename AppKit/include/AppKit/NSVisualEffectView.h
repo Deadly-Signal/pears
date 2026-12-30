@@ -83,4 +83,5 @@ enum {
 @property (nonatomic) BOOL inheritsBlendGroup;
 - (void)_reactToMaterialChangeDiscardingMaterialLayers:(BOOL)discardLayers
     invalidatingPreferredAppearance:(BOOL)invalidateAppearance;
+- (void)_windowChangedKeyState;
 @end

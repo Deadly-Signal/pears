@@ -67,6 +67,7 @@
 @property (nonatomic, retain) NSCursor *documentCursor;
 - (void)scrollToPoint:(NSPoint)point;
 - (NSPoint)constrainScrollPoint:(NSPoint)point;
+- (void)_pinDocRect;
 - (void)scrollWheel:(NSEvent *)event;
 - (void)setBoundsOrigin:(NSPoint)origin;
 - (NSRect)bounds;

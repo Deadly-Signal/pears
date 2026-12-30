@@ -3,6 +3,7 @@
 #import <AppKit/NSSearchField.h>
 #import <AppKit/NSMenu.h>
 #import <Foundation/NSArray.h>
+#import <Foundation/NSNumber.h>
 
 @interface SearchActionProbe : NSObject
 @property (nonatomic) NSUInteger calls;
@@ -35,6 +36,15 @@ int main(void)
     field.action = @selector(search:);
     field.delegate = (id<NSSearchFieldDelegate>)probe;
     probe.permitsVisibilityChange = 1;
+    field.maximumRecents = 2;
+    field.recentSearches = @[@" pears ", @"", @"plums", @"pears", @42, @"apples"];
+    if (![field.recentSearches isEqual:@[@"pears", @"plums"]]) return 11;
+    field.maximumRecents = 1;
+    if (![field.recentSearches isEqual:@[@"pears"]]) return 12;
+    field.maximumRecents = 2;
+    field.recentSearches = @[@"pears", @"plums"];
+    field.maximumRecents = 0;
+    if (field.recentSearches.count != 0) return 13;
     field.maximumRecents = 2;
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Search options"];
     field.searchMenuTemplate = menu;

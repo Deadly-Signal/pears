@@ -2,6 +2,8 @@
 #pragma once
 
 #import <AppKit/NSControl.h>
+@class NSMenuItem;
+#import <AppKit/NSImageView.h>
 
 @class NSImage;
 @class NSAttributedString;
@@ -87,6 +89,7 @@ enum {
 @property (nonatomic, strong) NSImage *image;
 @property (nonatomic, strong) NSImage *alternateImage;
 @property (nonatomic) NSCellImagePosition imagePosition;
+@property (nonatomic) NSImageScaling imageScaling;
 @property (nonatomic, copy) NSString *keyEquivalent;
 @property (nonatomic) NSUInteger keyEquivalentModifierMask;
 @property (nonatomic) double periodicDelay;

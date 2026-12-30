@@ -25,6 +25,7 @@ static char PearsButtonTransparentKey;
 static char PearsButtonImageKey;
 static char PearsButtonAlternateImageKey;
 static char PearsButtonImagePositionKey;
+static char PearsButtonImageScalingKey;
 static char PearsButtonBezelStyleKey;
 static char PearsButtonTrackingKey;
 static char PearsButtonPressedInsideKey;
@@ -458,6 +459,24 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
     return value == nil ? NSImageLeft : (NSCellImagePosition)value.unsignedIntegerValue;
 }
 
+- (NSImageScaling)imageScaling
+{
+    NSNumber *value = objc_getAssociatedObject(self, &PearsButtonImageScalingKey);
+    return value == nil ? NSImageScaleProportionallyDown :
+        (NSImageScaling)value.unsignedIntegerValue;
+}
+
+- (void)setImageScaling:(NSImageScaling)scaling
+{
+    if (scaling > NSImageScaleProportionallyUpOrDown)
+        scaling = NSImageScaleProportionallyDown;
+    if (self.imageScaling == scaling)
+        return;
+    objc_setAssociatedObject(self, &PearsButtonImageScalingKey, @(scaling),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
+}
+
 - (NSBezelStyle)bezelStyle
 {
     NSNumber *value = objc_getAssociatedObject(self, &PearsButtonBezelStyleKey);
@@ -566,29 +585,47 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
     NSRect contentBounds = NSInsetRect(bounds, inset, inset);
     if (image != nil && image.isValid && image.size.width > 0.0 &&
         image.size.height > 0.0) {
-        double side = fmin(16.0, fmin(image.size.width, image.size.height));
-        double imageX = imageOnRight ? NSMaxX(contentBounds) - side :
-            contentBounds.origin.x;
-        double imageY = contentBounds.origin.y + (contentBounds.size.height - side) / 2.0;
-        if (imageAbove || imageBelow || imageOverlaps) {
-            imageX = contentBounds.origin.x + (contentBounds.size.width - side) / 2.0;
-            imageY = imageBelow ? contentBounds.origin.y :
-                NSMaxY(contentBounds) - side;
+        double imageWidth = 16.0;
+        double imageHeight = 16.0;
+        if (self.imageScaling == NSImageScaleNone) {
+            imageWidth = fmin(image.size.width, contentBounds.size.width);
+            imageHeight = fmin(image.size.height, contentBounds.size.height);
+        } else if (self.imageScaling == NSImageScaleAxesIndependently) {
+            imageWidth = fmin(16.0, contentBounds.size.width);
+            imageHeight = fmin(16.0, contentBounds.size.height);
+        } else {
+            double scale = fmin(16.0 / image.size.width, 16.0 / image.size.height);
+            if (self.imageScaling == NSImageScaleProportionallyDown)
+                scale = fmin(1.0, scale);
+            scale = fmin(scale, fmin(contentBounds.size.width / image.size.width,
+                                     contentBounds.size.height / image.size.height));
+            imageWidth = image.size.width * scale;
+            imageHeight = image.size.height * scale;
         }
-        NSRect imageRect = NSMakeRect(imageX, imageY, side, side);
+        double imageX = imageOnRight ? NSMaxX(contentBounds) - imageWidth :
+            contentBounds.origin.x;
+        double imageY = contentBounds.origin.y +
+            (contentBounds.size.height - imageHeight) / 2.0;
+        if (imageAbove || imageBelow || imageOverlaps) {
+            imageX = contentBounds.origin.x + (contentBounds.size.width - imageWidth) / 2.0;
+            imageY = imageBelow ? contentBounds.origin.y :
+                NSMaxY(contentBounds) - imageHeight;
+        }
+        NSRect imageRect = NSMakeRect(imageX, imageY, imageWidth, imageHeight);
         [image drawInRect:imageRect
                  fromRect:NSZeroRect
                 operation:NSCompositeSourceOver
                   fraction:1.0];
         if (imageAbove || imageBelow) {
-            contentBounds.size.height = fmax(0.0, contentBounds.size.height - side - 4.0);
+            contentBounds.size.height = fmax(0.0, contentBounds.size.height -
+                                                  imageHeight - 4.0);
             if (imageAbove)
-                contentBounds.origin.y += side + 4.0;
+                contentBounds.origin.y += imageHeight + 4.0;
             textLeft = contentBounds.origin.x;
         } else if (imageOverlaps) {
             textLeft = contentBounds.origin.x;
         } else if (!imageOnRight) {
-            textLeft = imageX + side + 5.0;
+            textLeft = imageX + imageWidth + 5.0;
             contentBounds.origin.x = textLeft;
             contentBounds.size.width = fmax(0.0, NSMaxX(bounds) - inset - textLeft);
         } else {

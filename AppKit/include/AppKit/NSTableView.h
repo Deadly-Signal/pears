@@ -42,6 +42,7 @@
 @property (nonatomic, weak) id<NSTableViewDataSource> dataSource;
 @property (nonatomic, weak) id<NSTableViewDelegate> delegate;
 @property (nonatomic, readonly, copy) NSArray<NSTableColumn *> *tableColumns;
+@property (nonatomic, readonly) long long numberOfColumns;
 @property (nonatomic, readonly) long long numberOfRows;
 @property (nonatomic, readonly) long long selectedRow;
 @property (nonatomic) long long userInterfaceLayoutDirection;
@@ -55,6 +56,8 @@
 
 - (void)addTableColumn:(NSTableColumn *)column;
 - (void)removeTableColumn:(NSTableColumn *)column;
+- (NSInteger)columnWithIdentifier:(id)identifier;
+- (NSTableColumn *)tableColumnWithIdentifier:(id)identifier;
 - (void)reloadData;
 - (double)heightOfRow:(NSInteger)row;
 - (NSRect)rectOfRow:(NSInteger)row;

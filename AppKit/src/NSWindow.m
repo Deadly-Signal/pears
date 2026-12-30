@@ -6,6 +6,7 @@
 #import <AppKit/NSGraphicsContext.h>
 #import <AppKit/NSScreen.h>
 #import <AppKit/NSApplication.h>
+#import <AppKit/NSDesktopConstants.h>
 #import <AppKit/NSToolbar.h>
 #import <AppKit/NSTextField.h>
 #import <Foundation/NSString.h>
@@ -45,6 +46,7 @@
 @interface NSWindow (PearsDrawing)
 - (int)pearsFlushSurface;
 - (NSPoint)pearsLocationFromServer:(NSPoint)point;
+- (void)pearsPostDidResizeNotification;
 @end
 
 @interface NSWindow (PearsAutomaticKeyViewLoop)
@@ -560,6 +562,8 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
         (void)pears_window_set_frame((PearsWindow *)&_window, oldServerRect);
         return;
     }
+    BOOL resized = _frame.size.width != frame.size.width ||
+        _frame.size.height != frame.size.height;
     _frame = frame;
     if (_frameSaveName.length != 0)
         [self saveFrameUsingName:_frameSaveName];
@@ -569,6 +573,14 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
         [self pearsToolbarDidChange];
     if (display)
         [self display];
+    if (resized)
+        [self pearsPostDidResizeNotification];
+}
+
+- (void)pearsPostDidResizeNotification
+{
+    [[NSNotificationCenter defaultCenter]
+        postNotificationName:NSWindowDidResizeNotification object:self];
 }
 - (void)setContentSize:(NSSize)size
 {

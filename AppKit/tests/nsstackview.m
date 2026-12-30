@@ -159,9 +159,12 @@ int main(void)
         ![vertical.detachedViews isEqual:@[middleView]] ||
         vertical.arrangedSubviews.count != 3)
         return 8;
+    // If another hierarchy operation reattaches a hidden view first, the
+    // stack must still clear its detached bookkeeping when the view unhides.
+    [vertical addSubview:middleView];
     middleView.hidden = NO;
     if (middleView.superview != vertical || vertical.detachedViews.count != 0 ||
-        vertical.arrangedSubviews.count != 3)
+        vertical.arrangedSubviews.count != 3 || vertical.subviews.count != 3)
         return 15;
     middleView.hidden = YES;
     vertical.detachesHiddenViews = NO;

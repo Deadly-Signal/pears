@@ -147,6 +147,9 @@ int main(void)
 
     NSProgress *progress = [NSProgress progressWithTotalUnitCount:100];
     progress.completedUnitCount = 25;
+    indicator.minValue = -10.0;
+    indicator.maxValue = 10.0;
+    indicator.doubleValue = 0.0;
     indicator.observedProgress = progress;
     if (indicator.isIndeterminate || indicator.minValue != 0.0 ||
         indicator.maxValue != 100.0 || indicator.doubleValue != 25.0)
@@ -155,6 +158,12 @@ int main(void)
     progress.completedUnitCount = 60;
     if (indicator.doubleValue != 60.0)
         return 12;
+    progress.totalUnitCount = 0;
+    if (!indicator.isIndeterminate || indicator.doubleValue != 60.0)
+        return 36;
+    progress.totalUnitCount = 100;
+    if (indicator.isIndeterminate || indicator.doubleValue != 60.0)
+        return 37;
 
     NSProgress *replacement = [NSProgress progressWithTotalUnitCount:200];
     replacement.completedUnitCount = 50;

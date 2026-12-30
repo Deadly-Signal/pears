@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSVisualEffectView.h>
+#import <AppKit/NSWindow.h>
 
 @interface NSVisualEffectView (PearsMaterialChangePrivate)
 - (void)didChangeValueForKey:(NSString *)key;
@@ -11,6 +12,7 @@
 - (void)_updateColorFillLayer;
 - (void)_updateMaterialLayer;
 - (void)viewDidChangeEffectiveAppearance;
+- (void)_windowChangedKeyState;
 @end
 
 @implementation NSVisualEffectView
@@ -72,8 +74,18 @@
     if (_state == value)
         return;
     _state = value;
-    // TODO: Resolve follows-window state from the owning window's key state.
+    [self _updateClearState];
+    [self _updateColorFillLayer];
+    [self _updateMaterialLayer];
     [self setNeedsDisplay:YES];
+}
+
+- (void)_windowChangedKeyState
+{
+    [super _windowChangedKeyState];
+    if (_state == NSVisualEffectStateFollowsWindowActiveState &&
+        !self.window.isKeyWindow)
+        [self setState:NSVisualEffectStateInactive];
 }
 
 - (NSImage *)maskImage { return _maskImage; }

@@ -1359,3 +1359,12 @@
 - [x] Add NSBackgroundExtensionView intrinsic-size content placement
 - [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the color batch
 - [x] Update AppKit source LOC to 41,255
+- [x] Add NSWindow resize notifications and NSMenu popup row synchronization
+- [x] Add NSButton image scaling and NSTableView column management
+- [x] Add NSScrollView wheel forwarding and NSCollectionView background colors
+- [x] Add NSImageView cut/copy/paste state and NSClipView doc-rect pinning
+- [x] Add NSProgressIndicator observed-progress sync and NSStackView reattachment
+- [x] Add NSVisualEffectView key-state resolution and NSSearchField recent searches
+- [x] Add public declarations for the six Tahoe window notification constants
+- [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the window batch
+- [x] Update AppKit source LOC to 41,650

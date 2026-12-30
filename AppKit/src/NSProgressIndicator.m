@@ -22,6 +22,7 @@ static char NSProgressIndicatorStyleKey;
 static char NSProgressIndicatorThreadedAnimationKey;
 static char NSProgressIndicatorDispatchTimerKey;
 static char NSProgressIndicatorObservedProgressContext;
+static char NSProgressIndicatorObservedProgressGuardKey;
 
 static NSTimer *NSProgressIndicatorTimer(NSProgressIndicator *indicator)
 {
@@ -143,9 +144,14 @@ static void NSProgressIndicatorUpdateObservedProgress(
     NSProgressIndicator *indicator)
 {
     NSProgress *progress = indicator.observedProgress;
-    if (progress == nil)
+    if (progress == nil ||
+        [objc_getAssociatedObject(
+            indicator, &NSProgressIndicatorObservedProgressGuardKey) boolValue])
         return;
 
+    objc_setAssociatedObject(indicator,
+                             &NSProgressIndicatorObservedProgressGuardKey,
+                             @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     double fraction = progress.fractionCompleted;
     if (!isfinite(fraction))
         fraction = 0.0;
@@ -155,6 +161,9 @@ static void NSProgressIndicatorUpdateObservedProgress(
     indicator.minValue = 0.0;
     indicator.maxValue = 100.0;
     indicator.doubleValue = fraction * 100.0;
+    objc_setAssociatedObject(indicator,
+                             &NSProgressIndicatorObservedProgressGuardKey,
+                             nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 @implementation NSProgressIndicator
@@ -441,9 +450,15 @@ static void NSProgressIndicatorUpdateObservedProgress(
     }
 
     _observedProgress = progress;
-    if (progress == nil)
+    if (progress == nil) {
+        [self setNeedsDisplay:YES];
         return;
+    }
 
+    /* Tahoe's update-state path reads indeterminate before fractionCompleted,
+     * then resets the displayed range to 0...100 and applies the fraction.
+     * Register without initial KVO delivery so this ordered snapshot is the
+     * only update performed during attachment. */
     [progress addObserver:self
                forKeyPath:@"fractionCompleted"
                   options:NSKeyValueObservingOptionNew

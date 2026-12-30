@@ -3,6 +3,8 @@
 #import <AppKit/NSCollectionView.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSSet.h>
+#import <Foundation/NSArray.h>
+#import <Foundation/NSMutableArray.h>
 
 @interface NSIndexPath : NSObject
 + (instancetype)indexPathWithIndexes:(const NSUInteger *)indexes
@@ -112,6 +114,22 @@ int main(void)
     PearsCollectionFixtureSource *source = [[PearsCollectionFixtureSource alloc] init];
     source.secondSectionItemCount = 2;
     view.dataSource = source;
+    NSMutableArray *backgroundPalette = [[NSMutableArray alloc] initWithObjects:
+        @"primary", @"secondary", nil];
+    view.backgroundColors = backgroundPalette;
+    [backgroundPalette addObject:@"mutated"];
+    if (view.backgroundColors.count != 2 ||
+        ![view.backgroundColors[0] isEqual:@"primary"] ||
+        ![view.backgroundColors[1] isEqual:@"secondary"])
+        return 26;
+    NSArray *equivalentPalette = [[NSArray alloc] initWithObjects:
+        @"primary", @"secondary", nil];
+    view.backgroundColors = equivalentPalette;
+    if (view.backgroundColors.count != 2)
+        return 27;
+    view.backgroundColors = nil;
+    if (view.backgroundColors.count != 1)
+        return 28;
     PearsCollectionSelectionDelegate *selectionDelegate =
         [[PearsCollectionSelectionDelegate alloc] init];
     view.delegate = selectionDelegate;
