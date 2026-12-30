@@ -138,6 +138,7 @@ enum {
 @property (nonatomic, readonly, getter=isVisible) BOOL visible;
 @property (nonatomic, readonly, getter=isKeyWindow) BOOL keyWindow;
 @property (nonatomic, readonly, getter=isMainWindow) BOOL mainWindow;
+@property signed char autorecalculatesKeyViewLoop;
 @property (nonatomic, readonly) NSRect frame;
 @property (nonatomic, readonly) NSResponder *firstResponder;
 @property (nonatomic, readonly) NSScreen *screen;

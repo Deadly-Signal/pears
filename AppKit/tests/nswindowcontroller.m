@@ -18,6 +18,17 @@
 - (void)windowDidLoad;
 @end
 
+@interface CloseProbeWindow : NSWindow
+@property unsigned int closeCalls;
+@end
+
+@implementation CloseProbeWindow
+- (void)close
+{
+    self.closeCalls++;
+}
+@end
+
 @implementation CountingWindowController
 - (unsigned int)loadAttempts { return _loadAttempts; }
 - (unsigned int)willLoadCalls { return _willLoadCalls; }
@@ -40,7 +51,8 @@ int main(void)
     CountingWindowController *counting =
         [[CountingWindowController alloc] initWithWindow:nil];
     [counting close];
-    if (counting.isWindowLoaded || counting.loadAttempts != 0)
+    if (!counting.isWindowLoaded || counting.loadAttempts != 2 ||
+        counting.willLoadCalls != 1 || counting.didLoadCalls != 1)
         return 1;
     NSWindow *loadedOnce = counting.window;
     if (loadedOnce == nil || counting.loadAttempts != 2 ||
@@ -80,8 +92,16 @@ int main(void)
     if (replacement.contentView != content.view)
         return 8;
 
+    CloseProbeWindow *closeProbe =
+        [[CloseProbeWindow alloc] initWithContentRect:NSZeroRect
+            styleMask:0 backing:0 defer:NO];
+    controller.window = closeProbe;
+    [controller close];
+    if (closeProbe.closeCalls != 1)
+        return 9;
+
     controller.windowFrameAutosaveName = @"Main";
     controller.shouldCascadeWindows = NO;
     return [controller.windowFrameAutosaveName isEqualToString:@"Main"] &&
-        !controller.shouldCascadeWindows ? 0 : 9;
+        !controller.shouldCascadeWindows ? 0 : 10;
 }

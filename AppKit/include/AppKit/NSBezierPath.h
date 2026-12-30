@@ -51,6 +51,8 @@ enum {
 @property (readonly) NSRect bounds;
 @property (readonly) long long elementCount;
 @property double lineWidth;
+- (void)getLineDash:(double *)dash count:(long long *)count phase:(double *)phase;
+- (void)setLineDash:(const double *)dash count:(long long)count phase:(double)phase;
 - (void)fill;
 - (void)stroke;
 @end

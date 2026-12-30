@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Cross-check toolbar ownership, item state, and group selection behavior.
 #import <AppKit/NSToolbar.h>
+#import <AppKit/NSApplication.h>
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSView.h>
 #import <AppKit/NSButton.h>
 #import <AppKit/NSMenu.h>
 #import <AppKit/NSMenuItem.h>
+#import <AppKit/NSAccessibility.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSUserDefaults.h>
@@ -20,6 +22,13 @@
 
 @interface NSToolbarItem (OverflowRepresentationFixture)
 - (NSMenuItem *)_menuFormRepresentationForOverflowMenu;
+@end
+
+@interface NSView (ToolbarAccessibilityFixture)
+- (id)accessibilityRoleAttribute;
+- (id)accessibilityLabelAttribute;
+- (id)accessibilityOverflowButtonAttribute;
+- (signed char)accessibilityIsOverflowButtonAttributeSettable;
 @end
 
 @interface ToolbarOverflowTarget : NSObject
@@ -127,6 +136,20 @@ int main(void)
             isEqual:@[@"back", @"search"]])
         return 11;
     [defaults removeObjectForKey:@"NSToolbar.Configuration.fixture"];
+    [toolbar runCustomizationPalette:nil];
+    NSWindow *customizationWindow = [NSApplication sharedApplication].keyWindow;
+    NSArray<NSView *> *customizationControls = customizationWindow.contentView.subviews;
+    if (!toolbar.customizationPaletteIsRunning || customizationControls.count != 3 ||
+        customizationWindow.firstResponder != customizationControls[0] ||
+        customizationControls[0].nextKeyView != customizationControls[1] ||
+        customizationControls[1].nextKeyView != customizationControls[2] ||
+        customizationControls[2].nextKeyView != customizationControls[0] ||
+        customizationControls[0].previousKeyView != customizationControls[2])
+        return 25;
+    [customizationWindow close];
+    if (toolbar.customizationPaletteIsRunning)
+        return 26;
+
     NSToolbarItem *item = [toolbar.items objectAtIndex:0];
     item.title = @"Back";
     item.label = @"Go back";
@@ -198,6 +221,8 @@ int main(void)
     layoutWindow.contentView = documentView;
     layoutWindow.toolbar = layoutToolbar;
     NSView *toolbarView = [layoutToolbar pearsToolbarView];
+    NSButton *accessibleOverflowButton =
+        [toolbarView accessibilityOverflowButtonAttribute];
     BOOL hasOverflowButton = NO;
     for (NSView *toolbarSubview in toolbarView.subviews)
         if ([toolbarSubview isKindOfClass:[NSButton class]] &&
@@ -209,13 +234,22 @@ int main(void)
         fabs(NSHeight(documentView.frame) - 262.0) > 0.01 ||
         toolbarView.superview == nil || toolbarView.subviews.count != 2 ||
         !hasOverflowButton ||
+        ![[toolbarView accessibilityRoleAttribute]
+            isEqualToString:NSAccessibilityToolbarRole] ||
+        accessibleOverflowButton == nil ||
+        ![[accessibleOverflowButton accessibilityRoleAttribute]
+            isEqualToString:NSAccessibilityButtonRole] ||
+        ![[accessibleOverflowButton accessibilityLabelAttribute]
+            isEqualToString:@"More toolbar items"] ||
+        [toolbarView accessibilityIsOverflowButtonAttributeSettable] != 0 ||
         layoutToolbar.visibleItems.count != 2 ||
         layoutToolbar.pearsClippedItems.count != 1)
         return 14;
     [layoutWindow setContentSize:NSMakeSize(200.0, 300.0)];
     if (layoutToolbar.visibleItems.count != 3 ||
         layoutToolbar.pearsClippedItems.count != 0 ||
-        toolbarView.subviews.count != 2)
+        toolbarView.subviews.count != 2 ||
+        [toolbarView accessibilityOverflowButtonAttribute] != nil)
         return 15;
     NSView *replacementDocument = [[NSView alloc]
         initWithFrame:NSMakeRect(0.0, 0.0, 200.0, 300.0)];

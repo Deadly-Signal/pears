@@ -124,13 +124,15 @@
 ## AppKit framework
 
 - [x] Add NSCursor class pop and safe stack underflow handling
-- [ ] Send cursor changes to WindowServer
+- [x] Send standard NSCursor shapes to WindowServer
+- [ ] Upload image-backed NSCursor images and hotspots to WindowServer
 
 - [x] Define the Tahoe AppKit scope and first-window acceptance tests
 - [x] Cross-link and inspect a PureDarwin Objective-C test dylib
 - [x] Track milestone evidence in a Rust CLI and live TUI
 - [x] Inventory first-window Objective-C class metadata
 - [x] Survey export tries and whole-image reexport closure
+- [x] Record exact artifacts and hashes for recursive export comparisons
 - [x] Check AppKit explicit reexport targets and pearOS smoke imports
 - [x] Compare nine first-window fixture declarations including categories
 - [x] Compare 14 fixture raw method encodings including local categories
@@ -206,6 +208,8 @@
 - [x] Cross-build and link accessibility and first-window ABI fixtures with the macOS SDK
 - [x] Refresh Finder import report after accessibility additions
 - [x] Implement server-backed single-display NSScreen geometry
+- [x] Expose a stable NSScreen list snapshot through the available display adapter
+- [x] Keep mainScreen and repeated screen-list identity consistent
 - [x] Preserve NSScreen Tahoe instance size and `_state` offset
 - [x] Match NSScreen opaque state alignment and byte extent
 - [x] Expose NSScreen's sRGB backing color space
@@ -295,10 +299,12 @@
 - [x] Resolve nil NSMenu targets through the key-window responder chain
 - [x] Show NSMenu in a borderless window with visible item rows
 - [x] Track menu pointer movement, drag highlighting, and click selection
+- [x] Revalidate popup row membership before pointer-driven activation
 - [x] Restore the prior key window when menu tracking ends
 - [x] Dismiss a visible menu when the pointer leaves its window
 - [x] Add delayed pointer-driven submenu opening with timer cancellation
 - [x] Navigate visible NSMenu items with keyboard arrows and activation keys
+- [x] Add Home and End to visible NSMenu keyboard selection
 - [x] Open submenus with Right and restore parent selection with Left
 - [x] Add timed, prefix-based type-ahead selection to visible menus
 - [ ] Run the NSMenu keyboard-navigation fixture with a complete SDK
@@ -313,9 +319,12 @@
 - [x] Preserve NSColorSpace 40-byte ivar layout
 - [x] Implement NSColorWell color, style, image, activation, and draw slice
 - [x] Preserve NSColorWell 688-byte ivar layout
+- [x] Implement ordered NSColorList lookup, mutation, coding, and local persistence
+- [ ] Match Tahoe NSColorList device-specific lists, notifications, and native files
 - [x] Add inherited NSControl objectValue getter/setter storage
 - [x] Implement NSBezierPath CGPath-backed move, line, curve, close, and append
 - [x] Implement NSBezierPath bounds, current point, element count, fill, and stroke
+- [x] Store, copy, code, and render NSBezierPath dash patterns
 - [x] Add NSBezierPath secure scalar-record coding
 - [x] Preserve NSBezierPath ivar offsets and aligned instance size
 - [x] Wire all three implementations and fixtures into the framework build
@@ -341,7 +350,8 @@
 - [x] Tile the scroll viewport and draw document-proportional scroller indicators
 - [x] Page and drag local scroll indicator thumbs to move the document
 - [x] Add local overlay indicators with scroll-triggered visibility timeout
-- [ ] Match Tahoe NSScroller overlay controls and fade animation
+- [x] Fade local overlay scroller thumbs after the idle visibility timeout
+- [ ] Match Tahoe NSScroller overlay controls and track fade animation
 - [x] Integrate three new classes and fixtures into the PureDarwin build
 - [x] Cross-build all three fixtures against the repository AppKit install name
 - [x] Verify 229 implemented method encodings against Tahoe schema 9
@@ -584,6 +594,7 @@
 - [x] Re-layout arranged panes on split-view resize
 - [x] Implement divider index validation and position lookup
 - [x] Implement bounded divider movement across adjacent panes
+- [x] Enforce delegate minimum, maximum, and divider-position constraints
 - [x] Integrate NSSplitView as NSSplitViewController's loaded view
 - [x] Synchronize split-item changes with arranged child views
 - [x] Add split-view geometry fixture
@@ -686,6 +697,7 @@
 - [x] Append or replace finalURL extensions under allowsOtherFileTypes policy
 - [x] Add a focused NSSavePanel extension and final-URL fixture
 - [x] Replace Tahoe invalid save-name code units with spaces
+- [x] Validate assigned save URLs through NSOpenSavePanelDelegate
 - [ ] Match save-service validation and modal presentation
 - [x] Implement open-panel file, directory, alias, and multi-selection state
 - [x] Implement open-panel URL and filename result access
@@ -710,6 +722,9 @@
 - [x] Implement table-column add, remove, and replacement state
 - [x] Implement data-source row-count reload behavior
 - [x] Implement bounded selected-row state and empty-selection policy
+- [x] Normalize NSTableView selection through a bounded NSIndexSet
+- [x] Navigate table rows with arrows and Home/End; extend ranges with Shift
+- [x] Add and link a focused NSTableView keyboard-selection fixture
 - [x] Implement NSTableView row-height and background-color state
 - [x] Implement NSTableView user-interface layout-direction state
 - [x] Implement NSOutlineView outline-column state
@@ -729,6 +744,7 @@
 - [x] Update AppKit source LOC to 12,790
 - [x] Add NSClipView document geometry and bounded scrolling model
 - [x] Add NSProgressIndicator range, value, and animation-state model
+- [x] Preserve threaded-animation preference and swap the active scheduler
 - [x] Keep indeterminate style independent from stopped visibility
 - [x] Schedule and invalidate indeterminate animation timers
 - [x] Render determinate progress and indeterminate spinner states
@@ -760,6 +776,9 @@
 - [x] Run host window tests and AppKit progress checks
 - [x] Update AppKit source LOC to 13,527
 - [x] Implement NSGridView row/column placement and cell lookup slice
+- [x] Apply automatic and fixed NSGridView track dimensions, padding, and spacing
+- [x] Record Tahoe grid track ABI and layout invalidation evidence
+- [ ] Implement NSGridView merged-cell and custom placement constraint behavior
 - [x] Implement NSStackView arranged-subview and configuration state
 - [x] Implement NSRulerView marker, unit, and client-view state
 - [x] Implement NSAnimation bounded progress and curve mapping
@@ -768,6 +787,8 @@
 - [x] Implement NSPageLayout shared accessory and print-info state
 - [x] Implement NSPrintOperation print configuration state slice
 - [x] Implement NSCollectionView section counts and bounded selection
+- [x] Honor the optional section-count data-source method and required item provider
+- [x] Keep NSCollectionView selection indexes and index paths synchronized
 - [x] Implement NSPageController bounded object navigation
 - [x] Compare all ten new ivar layouts against Tahoe with ipsw
 - [x] Keep NSCollectionView storage at Tahoe ivar offsets
@@ -945,6 +966,7 @@
 - [x] Draw a focus ring and keyboard pressed state for NSButton
 - [x] Activate focused NSButton on Space or Return key release exactly once
 - [x] Ignore keyboard activation when a button is disabled
+- [x] Cancel pending NSButton activation when the control becomes hidden
 - [x] Expose the Tahoe NSBezelStyle property and legacy aliases
 - [x] Draw rounded, textured, square, recessed, and inline NSButton bezels
 - [x] Check NSButton bezel-style values in the control fixture
@@ -1044,6 +1066,7 @@
 - [x] Send the one-time windowWillLoad hook before local window construction
 - [x] Keep windowIfLoaded and isWindowLoaded passive and test windowDidLoad once-only behavior
 - [x] Sync NSViewController content views when NSWindowController window/controller changes
+- [x] Match NSWindowController.close forwarding and lazy-window resolution
 - [ ] Load NSWindowController nibs and reproduce document close and segue lifecycles
 - [x] Synchronize NSPathControl URL and pathItems assignments
 - [x] Preserve NSPathControl ivar layout while adding URL model behavior
@@ -1057,15 +1080,18 @@
 - [x] Test controller detach, duplicate attach, indexed removal, and transfer
 - [x] Draw bounded NSPathControl components, images, separators, and placeholders
 - [x] Route NSPathControl component clicks and Tahoe doubleAction
+- [x] Add keyboard path-component selection and activation without new ivars
 - [x] Expose NSEvent clickCount from the Tahoe mouse-event field without ivars
 - [x] Add NSPathControl hover, safe mouse-up activation, and menu callback routing
 - [x] Add NSPathControl tracking-rectangle invalidation on frame and window changes
+- [x] Route Tahoe text movement, selection, deletion, and commit selectors through the field delegate
 - [x] Validate path-control drag types and highlight the dragged path component
 - [x] Expose local and nonlocal path-control drag operation masks
 - [x] Add ABI-sized NSView tracking-rectangle registration and removal
 - [x] Store NSView next and previous key-view links without changing ivar layout
 - [x] Advance window focus through visible explicit NSView key-view links
-- [ ] Build automatic cyclic key-view loops and route Tab and Shift-Tab events
+- [x] Add automatic cyclic key-view traversal and Tab/Shift-Tab routing
+- [x] Cross-build automatic key-view traversal and event fixture
 - [x] Synthesize Tahoe enter/exit NSEvents with tracking number and user data
 - [x] Dispatch tracking-rectangle transitions from NSWindow pointer events
 - [x] Cover enter, exit, metadata, and removal in the NSView fixture
@@ -1080,6 +1106,7 @@
 - [x] Lay out toolbar item views and spaces in window chrome
 - [x] Route clipped toolbar items through a live overflow menu button
 - [x] Open an allow-gated toolbar customization panel with add/remove actions
+- [x] Add a keyboard focus cycle and toolbar overflow accessibility attributes
 - [ ] Match Tahoe toolbar overflow menu, customization, and key-view behavior
 - [x] Retain status items in the system status bar and relayout visible buttons
 - [x] Recompute status-bar bounds and clamp item widths on each layout pass
@@ -1091,11 +1118,15 @@
 - [x] Normalize and deliver NSAnimation progress marks
 - [x] Start and stop dependent NSAnimation instances at source progress thresholds
 - [x] Match Tahoe private AppKit ivar type encodings without changing verified layout
-- [x] Refresh the exact-target 340-selector and 28-class ABI comparison
+- [x] Refresh the exact-target 342-selector and 28-class ABI comparison
 - [x] Refresh desktop import classification against the exact target binary
+- [x] Cross-build the NSGridView dimension and NSColorList persistence slices
+- [x] Link image-surface fixture against the staged CoreGraphics dylib
 - [x] Cross-compile NSAnimation scheduler and callback fixture with warnings as errors
 - [ ] Implement NSAnimation display-link timing, blocking modes, and chained animations
 - [x] Resolve NSImage named raster and PDF resources from the main bundle
 - [x] Cache named NSImages and fall back to the receiving class bundle
 - [x] Search loaded bundles and frameworks for named file-backed images
-- [ ] Resolve named images from asset catalogs, symbols, and multi-resolution sets
+- [x] Load matching @2x and @3x file-backed NSImage representations
+- [x] Select the smallest NSImage representation meeting the backing scale
+- [ ] Resolve named images from asset catalogs and symbol catalogs

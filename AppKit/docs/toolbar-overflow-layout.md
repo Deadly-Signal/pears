@@ -33,6 +33,14 @@ window and routes a custom overflow representation through its action. This
 local menu path does not reproduce Tahoe's item viewer, transition animation,
 customization, or key-view loop.
 
+The private strip exposes the standard toolbar accessibility role and an
+overflow-button child only while items are clipped. Its overflow button is a
+dedicated control with a button role and the readable label “More toolbar
+items”. The enclosing `NSWindow` automatic key-view traversal includes that
+button when it is present and removes it from the cycle after the toolbar
+grows. These attributes describe the local control tree; no VoiceOver guest
+check has run.
+
 ## Tahoe evidence
 
 Static evidence came from
@@ -68,3 +76,12 @@ supports the bounds-driven strip strategy, but does not establish runtime
 equivalence: this implementation is a private repository view and does not
 reproduce Tahoe's private item-viewer classes, native overflow menu, drag
 customization, key-view loop, or animation behavior.
+
+The same class dump reports `accessibilityRoleAttribute`,
+`accessibilityOverflowButtonAttribute`, and
+`accessibilityIsOverflowButtonAttributeSettable`. Rizin confirms the role
+method at `0x7ff807c425d4` returns the toolbar role constant, the overflow
+attribute at `0x7ff807c425e4` returns an unignored clipping indicator only
+while visible, and the settable query at `0x7ff807c42615` returns false. The
+local strip follows this shape with its repository overflow button; the local
+button label and role are not a claim about Tahoe's internal item viewer.

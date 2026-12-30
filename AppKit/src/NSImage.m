@@ -113,6 +113,7 @@ static NSImage *PearsImageNamedInLoadedBundles(Class imageClass, NSString *name,
     CGImageRef image;
     size_t pixelWidth;
     size_t pixelHeight;
+    double resolutionScale;
 }
 - (instancetype)initWithCGImage:(CGImageRef)source;
 @end
@@ -125,6 +126,7 @@ static NSImage *PearsImageNamedInLoadedBundles(Class imageClass, NSString *name,
         image = CGImageRetain(source);
         pixelWidth = CGImageGetWidth(source);
         pixelHeight = CGImageGetHeight(source);
+        resolutionScale = 1.0;
     }
     return self;
 }
@@ -135,6 +137,100 @@ static NSImage *PearsImageNamedInLoadedBundles(Class imageClass, NSString *name,
         CGImageRelease(image);
 }
 @end
+
+static BOOL read_image_dimensions(CGImageSourceRef source, int64_t *width,
+                                  int64_t *height);
+
+static PearsCGImageRepresentation *image_representation_from_url(
+    NSURL *url, int64_t *width, int64_t *height)
+{
+    if (url == nil || !url.isFileURL)
+        return nil;
+    CGImageSourceRef source = CGImageSourceCreateWithURL((__bridge CFURLRef)url,
+                                                         NULL);
+    if (source == NULL)
+        return nil;
+    // Open ImageIO returns an Objective-C backed source; transfer ownership
+    // into ARC instead of calling the unavailable CGImageSourceRelease stub.
+    __strong id sourceOwner = (__bridge_transfer id)source;
+    int64_t decodedWidth = 0;
+    int64_t decodedHeight = 0;
+    if (!read_image_dimensions((__bridge CGImageSourceRef)sourceOwner,
+                               &decodedWidth, &decodedHeight))
+        return nil;
+    CGImageRef decoded = CGImageSourceCreateImageAtIndex(
+        (__bridge CGImageSourceRef)sourceOwner, 0, NULL);
+    if (decoded == NULL)
+        return nil;
+    PearsCGImageRepresentation *representation =
+        [[PearsCGImageRepresentation alloc] initWithCGImage:decoded];
+    CGImageRelease(decoded);
+    if (representation == nil || representation->image == NULL ||
+        representation->pixelWidth != (size_t)decodedWidth ||
+        representation->pixelHeight != (size_t)decodedHeight)
+        return nil;
+    if (width != NULL)
+        *width = decodedWidth;
+    if (height != NULL)
+        *height = decodedHeight;
+    return representation;
+}
+
+static NSURL *image_resolution_variant_url(NSURL *url, unsigned int scale)
+{
+    if (url == nil || scale < 2 || scale > 3)
+        return nil;
+    NSString *fileName = url.lastPathComponent;
+    NSString *extension = url.pathExtension;
+    if (fileName.length == 0)
+        return nil;
+    NSUInteger suffixLength = extension.length + (extension.length > 0 ? 1 : 0);
+    if (suffixLength >= fileName.length)
+        return nil;
+    NSString *stem = [fileName substringToIndex:fileName.length - suffixLength];
+    NSString *variant = [stem stringByAppendingString:
+        (scale == 2 ? @"@2x" : @"@3x")];
+    if (extension.length > 0)
+        variant = [[variant stringByAppendingString:@"."]
+            stringByAppendingString:extension];
+    NSURL *directory = [url URLByDeletingLastPathComponent];
+    return [directory URLByAppendingPathComponent:variant];
+}
+
+static NSArray *image_representations_from_url(NSURL *url, NSSize *logicalSize)
+{
+    int64_t baseWidth = 0;
+    int64_t baseHeight = 0;
+    PearsCGImageRepresentation *base = image_representation_from_url(
+        url, &baseWidth, &baseHeight);
+    if (base == nil)
+        return nil;
+    base->resolutionScale = 1.0;
+    NSMutableArray *representations = [[NSMutableArray alloc] init];
+    [representations addObject:base];
+
+    for (unsigned int scale = 2; scale <= 3; scale++) {
+        int64_t variantWidth = 0;
+        int64_t variantHeight = 0;
+        PearsCGImageRepresentation *variant = image_representation_from_url(
+            image_resolution_variant_url(url, scale),
+            &variantWidth, &variantHeight);
+        if (variant == nil)
+            continue;
+        // Only add a sibling that describes the same logical image. A stray
+        // similarly named file must not change NSImage.size or crop mapping.
+        if (variantWidth != baseWidth * scale ||
+            variantHeight != baseHeight * scale) {
+            continue;
+        }
+        variant->resolutionScale = (double)scale;
+        [representations addObject:variant];
+    }
+
+    if (logicalSize != NULL)
+        *logicalSize = NSMakeSize((double)baseWidth, (double)baseHeight);
+    return [representations copy];
+}
 
 static BOOL image_dimensions_are_supported(int64_t width, int64_t height)
 {
@@ -189,6 +285,54 @@ static BOOL image_blend_mode(NSCompositingOperation operation, CGBlendMode *mode
         case NSCompositePlusLighter: *mode = kCGBlendModePlusLighter; return YES;
         default: return NO;
     }
+}
+
+static PearsCGImageRepresentation *image_representation_for_draw(
+    id provider, CGContextRef context, NSRect destination, NSRect source,
+    NSSize logicalSize)
+{
+    if (provider == nil)
+        return nil;
+    if (![provider isKindOfClass:[NSArray class]])
+        return (PearsCGImageRepresentation *)provider;
+    NSArray *representations = provider;
+    if (representations.count == 0)
+        return nil;
+
+    CGAffineTransform transform = CGContextGetCTM(context);
+    double xBackingScale = hypot(transform.a, transform.b);
+    double yBackingScale = hypot(transform.c, transform.d);
+    BOOL fullImage = source.origin.x == 0.0 && source.origin.y == 0.0 &&
+                     source.size.width == 0.0 && source.size.height == 0.0;
+    double sourceWidth = fullImage ? logicalSize.width : source.size.width;
+    double sourceHeight = fullImage ? logicalSize.height : source.size.height;
+    double requiredScale = 1.0;
+    if (isfinite(sourceWidth) && sourceWidth > 0.0)
+        requiredScale = fmax(requiredScale,
+            destination.size.width * xBackingScale / sourceWidth);
+    if (isfinite(sourceHeight) && sourceHeight > 0.0)
+        requiredScale = fmax(requiredScale,
+            destination.size.height * yBackingScale / sourceHeight);
+
+    PearsCGImageRepresentation *adequate = nil;
+    PearsCGImageRepresentation *largest = nil;
+    for (id candidate in representations) {
+        if (![candidate isKindOfClass:[PearsCGImageRepresentation class]])
+            continue;
+        PearsCGImageRepresentation *representation = candidate;
+        if (representation->image == NULL ||
+            !isfinite(representation->resolutionScale) ||
+            representation->resolutionScale <= 0.0)
+            continue;
+        if (largest == nil || representation->resolutionScale >
+                               largest->resolutionScale)
+            largest = representation;
+        if (representation->resolutionScale >= requiredScale &&
+            (adequate == nil || representation->resolutionScale <
+                                adequate->resolutionScale))
+            adequate = representation;
+    }
+    return adequate ?: largest;
 }
 
 static BOOL image_source_crop(NSRect requested, NSSize imageSize,
@@ -304,33 +448,17 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
     self = [super init];
     if (self == nil)
         return nil;
-
-    CGImageSourceRef source = CGImageSourceCreateWithURL((__bridge CFURLRef)url, NULL);
-    if (source == NULL)
+    NSSize logicalSize = NSZeroSize;
+    NSArray *representations = image_representations_from_url(url, &logicalSize);
+    PearsCGImageRepresentation *firstRepresentation =
+        representations.count > 0 ? representations[0] : nil;
+    if (firstRepresentation == nil || firstRepresentation->image == NULL)
         return nil;
-    // The open ImageIO implementation represents its source as an Objective-C
-    // O2ImageSource. Transfer its +1 into ARC instead of calling the declared
-    // but unimplemented CGImageSourceRelease symbol.
-    __strong id sourceOwner = (__bridge_transfer id)source;
-    int64_t width = 0;
-    int64_t height = 0;
-    if (!read_image_dimensions((__bridge CGImageSourceRef)sourceOwner,
-                               &width, &height))
-        return nil;
-
-    CGImageRef decoded = CGImageSourceCreateImageAtIndex(
-        (__bridge CGImageSourceRef)sourceOwner, 0, NULL);
-    if (decoded == NULL)
-        return nil;
-    PearsCGImageRepresentation *representation =
-        [[PearsCGImageRepresentation alloc] initWithCGImage:decoded];
-    CGImageRelease(decoded);
-    if (representation == nil || representation->image == NULL ||
-        representation->pixelWidth != (size_t)width ||
-        representation->pixelHeight != (size_t)height)
-        return nil;
-    _reps = (id<NSImageRepProvider>)representation;
-    _size = NSMakeSize((double)width, (double)height);
+    // Keep a single rep in the historical fast path. Multi-resolution sets
+    // stay out of line in the existing provider slot, so NSImage's ABI is fixed.
+    _reps = (id<NSImageRepProvider>)(representations.count == 1 ?
+        representations[0] : representations);
+    _size = logicalSize;
     return self;
 }
 
@@ -414,8 +542,8 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
         NSRectFillUsingOperation(rect, operation);
     }
 
-    PearsCGImageRepresentation *representation =
-        (PearsCGImageRepresentation *)_reps;
+    PearsCGImageRepresentation *representation = image_representation_for_draw(
+        _reps, context, rect, fromRect, _size);
     if (representation != nil && representation->image != NULL &&
         _size.width > 0.0 && _size.height > 0.0) {
         CGRect pixelCrop;

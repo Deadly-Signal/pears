@@ -10,6 +10,22 @@
 @implementation TestSaveContentType
 @end
 
+@interface TestSavePanelDelegate : NSObject <NSOpenSavePanelDelegate>
+@property BOOL acceptsURL;
+@property NSUInteger validationCount;
+@end
+
+@implementation TestSavePanelDelegate
+- (BOOL)panel:(NSSavePanel *)panel validateURL:(NSURL *)url error:(NSError **)error
+{
+    (void)panel;
+    (void)url;
+    (void)error;
+    self.validationCount++;
+    return self.acceptsURL;
+}
+@end
+
 int main(void)
 {
     TestSaveContentType *text = [[TestSaveContentType alloc] init];
@@ -56,5 +72,17 @@ int main(void)
     panel.finalURL = [NSURL fileURLWithPath:@"/tmp/report.zip"];
     if (![panel.finalURL.lastPathComponent isEqualToString:@"report.txt"])
         return 5;
+
+    TestSavePanelDelegate *delegate = [[TestSavePanelDelegate alloc] init];
+    panel.delegate = delegate;
+    NSURL *acceptedURL = panel.finalURL;
+    panel.finalURL = [NSURL fileURLWithPath:@"/tmp/rejected.txt"];
+    if (panel.finalURL != acceptedURL || delegate.validationCount != 1)
+        return 7;
+    delegate.acceptsURL = YES;
+    panel.finalURL = [NSURL fileURLWithPath:@"/tmp/accepted.txt"];
+    if (![panel.finalURL.lastPathComponent isEqualToString:@"accepted.txt"] ||
+        delegate.validationCount != 2)
+        return 8;
     return 0;
 }

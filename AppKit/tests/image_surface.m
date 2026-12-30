@@ -2,9 +2,92 @@
 // Cross-link NSImage file/source initializers and the NSImageView subset.
 #import <AppKit/NSImage.h>
 #import <AppKit/NSImageView.h>
+#import <AppKit/NSGraphicsContext.h>
+#import <Foundation/NSData.h>
+#import <Foundation/NSString.h>
+#import <CoreGraphics/CGBitmapContext.h>
+#import <CoreGraphics/CGColorSpace.h>
+#import <CoreGraphics/CGContext.h>
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+
+static int test_multi_resolution_file_backing(void)
+{
+    const char *temporaryRoot = getenv("TMPDIR");
+    if (temporaryRoot == NULL || temporaryRoot[0] == '\0')
+        temporaryRoot = "/tmp";
+    char directory[PATH_MAX];
+    int written = snprintf(directory, sizeof(directory),
+                           "%s/pears-image-resolution.XXXXXX", temporaryRoot);
+    if (written <= 0 || (size_t)written >= sizeof(directory) ||
+        mkdtemp(directory) == NULL)
+        return 70;
+
+    char basePath[PATH_MAX];
+    char highPath[PATH_MAX];
+    written = snprintf(basePath, sizeof(basePath), "%s/icon.png", directory);
+    if (written <= 0 || (size_t)written >= sizeof(basePath))
+        return 71;
+    written = snprintf(highPath, sizeof(highPath), "%s/icon@2x.png", directory);
+    if (written <= 0 || (size_t)written >= sizeof(highPath))
+        return 72;
+
+    NSData *basePNG = [[NSData alloc] initWithBase64EncodedString:
+        @"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYPj/HwADAgH/5ncLrgAAAABJRU5ErkJggg=="
+        options:0];
+    NSData *highPNG = [[NSData alloc] initWithBase64EncodedString:
+        @"iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR4nGP4z8DwH4QZYAwAR8oH+WdZbrcAAAAASUVORK5CYII="
+        options:0];
+    NSString *baseFile = [NSString stringWithUTF8String:basePath];
+    NSString *highFile = [NSString stringWithUTF8String:highPath];
+    if (basePNG == nil || highPNG == nil ||
+        ![basePNG writeToFile:baseFile atomically:NO] ||
+        ![highPNG writeToFile:highFile atomically:NO]) {
+        unlink(basePath);
+        unlink(highPath);
+        rmdir(directory);
+        return 73;
+    }
+
+    NSImage *image = [[NSImage alloc] initWithContentsOfFile:baseFile];
+    int result = 74;
+    if (image != nil && image.isValid && image.size.width == 1.0 &&
+        image.size.height == 1.0) {
+        unsigned char pixels[16] = {0};
+        CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
+        CGContextRef bitmap = colorSpace == NULL ? NULL : CGBitmapContextCreate(
+            pixels, 2, 2, 8, 8, colorSpace,
+            kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+        if (bitmap != NULL) {
+            NSGraphicsContext *priorContext = [NSGraphicsContext currentContext];
+            NSGraphicsContext *context = [[NSGraphicsContext alloc]
+                initWithCGContext:bitmap];
+            [NSGraphicsContext setCurrentContext:context];
+            CGContextScaleCTM(bitmap, 2.0, 2.0);
+            [image drawInRect:NSMakeRect(0, 0, 1, 1)
+                     fromRect:NSZeroRect
+                    operation:NSCompositeCopy
+                     fraction:1.0];
+            [NSGraphicsContext setCurrentContext:priorContext];
+            result = pixels[0] > pixels[2] ? 0 : 75;
+            CGContextRelease(bitmap);
+        }
+        if (colorSpace != NULL)
+            CGColorSpaceRelease(colorSpace);
+    }
+    unlink(basePath);
+    unlink(highPath);
+    rmdir(directory);
+    return result;
+}
 
 int main(void)
 {
+    int multiResolutionResult = test_multi_resolution_file_backing();
+    if (multiResolutionResult != 0)
+        return multiResolutionResult;
     if ([NSImage imageNamed:nil] != nil ||
         [NSImage imageNamed:@""] != nil ||
         [NSImage imageNamed:@"pears-fixture-resource-that-does-not-exist"] != nil)

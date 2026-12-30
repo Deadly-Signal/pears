@@ -6,6 +6,9 @@ lays out visible rows in a flipped content view. Mouse movement and dragging
 update the highlighted enabled item; releasing on an item invokes its action.
 Separators and disabled items cannot activate. Cancellation and activation
 close the popup and restore the key window that was active before it opened.
+The row view revalidates its snapshot against current menu membership on every
+pointer update, so removing an item while a popup is open clears its highlight
+and prevents a stale row from dispatching an action.
 When a positioning item is supplied, its row center is placed at the converted
 screen location; without an item, the menu opens upward from that location.
 Screen-edge clamping can shift either placement to keep the popup visible.

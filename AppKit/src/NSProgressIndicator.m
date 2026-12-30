@@ -8,8 +8,10 @@
 #import <Foundation/NSKeyValueObserving.h>
 #import <Foundation/NSRunLoop.h>
 #import <Foundation/NSTimer.h>
+#import <dispatch/dispatch.h>
 
 #import <math.h>
+#import <stdint.h>
 #import <objc/runtime.h>
 
 static char NSProgressIndicatorTimerKey;
@@ -17,6 +19,8 @@ static char NSProgressIndicatorPhaseKey;
 static char NSProgressIndicatorControlSizeKey;
 static char NSProgressIndicatorRoundColorKey;
 static char NSProgressIndicatorStyleKey;
+static char NSProgressIndicatorThreadedAnimationKey;
+static char NSProgressIndicatorDispatchTimerKey;
 static char NSProgressIndicatorObservedProgressContext;
 
 static NSTimer *NSProgressIndicatorTimer(NSProgressIndicator *indicator)
@@ -29,6 +33,37 @@ static void NSProgressIndicatorSetTimer(NSProgressIndicator *indicator,
 {
     objc_setAssociatedObject(indicator, &NSProgressIndicatorTimerKey, timer,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static dispatch_source_t NSProgressIndicatorDispatchTimer(
+    NSProgressIndicator *indicator)
+{
+    return objc_getAssociatedObject(indicator,
+                                    &NSProgressIndicatorDispatchTimerKey);
+}
+
+static void NSProgressIndicatorSetDispatchTimer(NSProgressIndicator *indicator,
+                                                dispatch_source_t timer)
+{
+    objc_setAssociatedObject(indicator, &NSProgressIndicatorDispatchTimerKey,
+                             timer, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static BOOL NSProgressIndicatorUsesThreadedAnimation(
+    NSProgressIndicator *indicator)
+{
+    return [objc_getAssociatedObject(
+        indicator, &NSProgressIndicatorThreadedAnimationKey) boolValue];
+}
+
+static void NSProgressIndicatorCancelScheduler(NSProgressIndicator *indicator)
+{
+    [NSProgressIndicatorTimer(indicator) invalidate];
+    NSProgressIndicatorSetTimer(indicator, nil);
+    dispatch_source_t source = NSProgressIndicatorDispatchTimer(indicator);
+    if (source != nil)
+        dispatch_source_cancel(source);
+    NSProgressIndicatorSetDispatchTimer(indicator, nil);
 }
 
 static double NSProgressIndicatorPhase(NSProgressIndicator *indicator)
@@ -59,6 +94,49 @@ static void NSProgressIndicatorScheduleTimer(NSProgressIndicator *indicator)
     }];
     NSProgressIndicatorSetTimer(indicator, timer);
     [[NSRunLoop currentRunLoop] addTimer:timer forMode:NSRunLoopCommonModes];
+}
+
+static int64_t NSProgressIndicatorDispatchInterval(
+    NSProgressIndicator *indicator)
+{
+    long double nanoseconds =
+        (long double)NSProgressIndicatorTimerInterval(indicator) *
+        (long double)NSEC_PER_SEC;
+    if (nanoseconds >= (long double)INT64_MAX / 2.0L)
+        return INT64_MAX / 2;
+    return (int64_t)nanoseconds;
+}
+
+static void NSProgressIndicatorScheduleDispatchTimer(
+    NSProgressIndicator *indicator)
+{
+    int64_t interval = NSProgressIndicatorDispatchInterval(indicator);
+    dispatch_source_t source = dispatch_source_create(
+        DISPATCH_SOURCE_TYPE_TIMER, 0, 0,
+        dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0));
+    if (source == nil)
+        return;
+
+    __weak NSProgressIndicator *weakIndicator = indicator;
+    dispatch_source_set_event_handler(source, ^{
+        dispatch_async(dispatch_get_main_queue(), ^{
+            NSProgressIndicator *currentIndicator = weakIndicator;
+            if (currentIndicator != nil)
+                [currentIndicator animate:nil];
+        });
+    });
+    dispatch_source_set_timer(source, dispatch_time(DISPATCH_TIME_NOW, interval),
+                              interval, interval / 10);
+    NSProgressIndicatorSetDispatchTimer(indicator, source);
+    dispatch_resume(source);
+}
+
+static void NSProgressIndicatorScheduleAnimation(NSProgressIndicator *indicator)
+{
+    if (NSProgressIndicatorUsesThreadedAnimation(indicator))
+        NSProgressIndicatorScheduleDispatchTimer(indicator);
+    else
+        NSProgressIndicatorScheduleTimer(indicator);
 }
 
 static void NSProgressIndicatorUpdateObservedProgress(
@@ -92,7 +170,7 @@ static void NSProgressIndicatorUpdateObservedProgress(
                       forKeyPath:@"indeterminate"
                          context:&NSProgressIndicatorObservedProgressContext];
     }
-    [NSProgressIndicatorTimer(self) invalidate];
+    NSProgressIndicatorCancelScheduler(self);
 }
 
 - (instancetype)initWithFrame:(NSRect)frame
@@ -190,9 +268,7 @@ static void NSProgressIndicatorUpdateObservedProgress(
     objc_setAssociatedObject(self, &NSProgressIndicatorStyleKey,
                              @(normalized), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (!spinning) {
-        NSTimer *timer = NSProgressIndicatorTimer(self);
-        [timer invalidate];
-        NSProgressIndicatorSetTimer(self, nil);
+        NSProgressIndicatorCancelScheduler(self);
         _progressIndicatorFlags.isSpinning = 0;
         _progressIndicatorFlags.isHidden = _progressIndicatorFlags.hideWhenStopped;
     }
@@ -219,17 +295,16 @@ static void NSProgressIndicatorUpdateObservedProgress(
         return;
     _progressIndicatorFlags.isSpinning = 1;
     _progressIndicatorFlags.isHidden = 0;
-    if (NSProgressIndicatorTimer(self) == nil)
-        NSProgressIndicatorScheduleTimer(self);
+    if (NSProgressIndicatorTimer(self) == nil &&
+        NSProgressIndicatorDispatchTimer(self) == nil)
+        NSProgressIndicatorScheduleAnimation(self);
     [self setNeedsDisplay:YES];
 }
 
 - (void)stopAnimation:(id)sender
 {
     (void)sender;
-    NSTimer *timer = NSProgressIndicatorTimer(self);
-    [timer invalidate];
-    NSProgressIndicatorSetTimer(self, nil);
+    NSProgressIndicatorCancelScheduler(self);
     _progressIndicatorFlags.isSpinning = 0;
     _progressIndicatorFlags.isHidden = _progressIndicatorFlags.hideWhenStopped;
     [self setNeedsDisplay:YES];
@@ -255,10 +330,11 @@ static void NSProgressIndicatorUpdateObservedProgress(
         return;
     _animationDelay = delay;
     NSTimer *timer = NSProgressIndicatorTimer(self);
-    if (timer && timer.isValid) {
-        [timer invalidate];
-        NSProgressIndicatorSetTimer(self, nil);
-        NSProgressIndicatorScheduleTimer(self);
+    dispatch_source_t source = NSProgressIndicatorDispatchTimer(self);
+    if ((timer != nil && timer.isValid) || source != nil) {
+        NSProgressIndicatorCancelScheduler(self);
+        if (_progressIndicatorFlags.isSpinning)
+            NSProgressIndicatorScheduleAnimation(self);
     }
 }
 
@@ -305,11 +381,21 @@ static void NSProgressIndicatorUpdateObservedProgress(
     [self setNeedsDisplay:YES];
 }
 
-- (BOOL)usesThreadedAnimation { return NO; }
+- (BOOL)usesThreadedAnimation
+{
+    return NSProgressIndicatorUsesThreadedAnimation(self);
+}
 - (void)setUsesThreadedAnimation:(BOOL)enabled
 {
-    (void)enabled;
-    // TODO: Match Tahoe's threaded-animation preference and scheduling.
+    BOOL oldValue = self.usesThreadedAnimation;
+    if (oldValue == enabled)
+        return;
+    objc_setAssociatedObject(self, &NSProgressIndicatorThreadedAnimationKey,
+                             @(enabled), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (_progressIndicatorFlags.isSpinning) {
+        NSProgressIndicatorCancelScheduler(self);
+        NSProgressIndicatorScheduleAnimation(self);
+    }
 }
 
 - (NSProgress *)observedProgress { return _observedProgress; }

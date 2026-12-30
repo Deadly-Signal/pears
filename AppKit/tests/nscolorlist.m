@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: MIT
+#import <AppKit/NSColorList.h>
+#import <Foundation/NSArray.h>
+#import <Foundation/NSString.h>
+#import <Foundation/NSURL.h>
+
+static BOOL ColorMatches(NSColor *color, double red, double green, double blue)
+{
+    return color != nil && color.redComponent == red &&
+           color.greenComponent == green && color.blueComponent == blue;
+}
+
+int main(void)
+{
+    NSString *name = @"Pears NSColorList Fixture";
+    NSString *path = @"/tmp/pears-nscolorlist-fixture.clr";
+    NSColorList *list = [[NSColorList alloc] initWithName:name];
+    NSColor *red = [NSColor colorWithCalibratedRed:1.0 green:0.0 blue:0.0 alpha:1.0];
+    NSColor *blue = [NSColor colorWithCalibratedRed:0.0 green:0.0 blue:1.0 alpha:1.0];
+    if (list == nil || !list.isEditable || list.allKeys.count != 0)
+        return 1;
+
+    [list insertColor:red key:@"Accent" atIndex:0];
+    [list insertColor:blue key:@"Background" atIndex:1];
+    [list setColor:blue forKey:@"Accent"];
+    if (list.allKeys.count != 2 ||
+        ![list.allKeys[0] isEqualToString:@"Accent"] ||
+        !ColorMatches([list colorWithKey:@"Accent"], 0.0, 0.0, 1.0))
+        return 2;
+
+    [list insertColor:red key:@"Background" atIndex:0];
+    if (![list.allKeys[0] isEqualToString:@"Background"] ||
+        !ColorMatches([list colorWithKey:@"Background"], 1.0, 0.0, 0.0))
+        return 3;
+    [list removeColorWithKey:@"Accent"];
+    if (list.allKeys.count != 1 || [list colorWithKey:@"Accent"] != nil)
+        return 4;
+
+    NSError *error = nil;
+    if (![list writeToURL:[NSURL fileURLWithPath:path] error:&error] || error != nil)
+        return 5;
+    NSColorList *loaded = [[NSColorList alloc] initWithName:name fromFile:path];
+    if (loaded == nil || loaded.allKeys.count != 1 ||
+        ![loaded.allKeys[0] isEqualToString:@"Background"] ||
+        !ColorMatches([loaded colorWithKey:@"Background"], 1.0, 0.0, 0.0) ||
+        [NSColorList colorListNamed:name] != loaded)
+        return 6;
+
+    [loaded removeFile];
+    return 0;
+}

@@ -7,6 +7,17 @@
 
 @class NSColor;
 @class NSMutableDictionary;
+@class NSSplitView;
+
+@protocol NSSplitViewDelegate <NSObject>
+@optional
+- (double)splitView:(NSSplitView *)splitView
+    constrainMinCoordinate:(double)proposedMinimum ofSubviewAt:(long long)index;
+- (double)splitView:(NSSplitView *)splitView
+    constrainMaxCoordinate:(double)proposedMaximum ofSubviewAt:(long long)index;
+- (double)splitView:(NSSplitView *)splitView
+    constrainSplitPosition:(double)proposedPosition ofSubviewAt:(long long)index;
+@end
 
 typedef long long NSSplitViewDividerStyle;
 enum {
@@ -98,7 +109,7 @@ enum {
 @property (nonatomic, getter=isVertical) signed char vertical;
 @property (nonatomic) NSSplitViewDividerStyle dividerStyle;
 @property (nonatomic, copy) NSString *autosaveName;
-@property (nonatomic, weak) id delegate;
+@property (nonatomic, weak) id<NSSplitViewDelegate> delegate;
 @property (nonatomic, readonly, copy) NSColor *dividerColor;
 @property (nonatomic, readonly) double dividerThickness;
 @property (nonatomic, readonly, copy) NSArray<NSView *> *arrangedSubviews;

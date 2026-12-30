@@ -6,6 +6,7 @@
 #import <AppKit/NSButton.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSGraphics.h>
+#import <AppKit/NSAccessibility.h>
 #import <AppKit/NSMenu.h>
 #import <AppKit/NSMenuItem.h>
 #import <AppKit/NSPanel.h>
@@ -47,6 +48,19 @@ static char PearsToolbarCustomizationIdentifierKey;
 - (void)setToolbar:(NSToolbar *)toolbar;
 - (void)layoutToolbar;
 - (void)showOverflowMenu:(id)sender;
+- (id)accessibilityRoleAttribute;
+- (id)accessibilityOverflowButtonAttribute;
+- (signed char)accessibilityIsOverflowButtonAttributeSettable;
+@end
+
+@interface PearsToolbarOverflowButton : NSButton
+- (id)accessibilityRoleAttribute;
+- (id)accessibilityLabelAttribute;
+@end
+
+@implementation PearsToolbarOverflowButton
+- (id)accessibilityRoleAttribute { return NSAccessibilityButtonRole; }
+- (id)accessibilityLabelAttribute { return @"More toolbar items"; }
 @end
 
 @interface NSToolbarItem (PearsToolbarItemLayout)
@@ -311,6 +325,13 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
     _toolbar = toolbar;
     [self layoutToolbar];
 }
+- (id)accessibilityRoleAttribute { return NSAccessibilityToolbarRole; }
+- (id)accessibilityOverflowButtonAttribute
+{
+    return _overflowButton != nil && _toolbar.pearsHasOverflowItems ?
+        _overflowButton : nil;
+}
+- (signed char)accessibilityIsOverflowButtonAttributeSettable { return 0; }
 - (void)drawRect:(NSRect)dirtyRect
 {
     (void)dirtyRect;
@@ -380,7 +401,8 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
     }
     if (hasOverflow) {
         if (_overflowButton == nil) {
-            _overflowButton = [[NSButton alloc] initWithFrame:NSZeroRect];
+            _overflowButton = [[PearsToolbarOverflowButton alloc]
+                initWithFrame:NSZeroRect];
             _overflowButton.bezelStyle = NSBezelStyleToolbar;
             _overflowButton.title = @"…";
             _overflowButton.target = self;
@@ -417,6 +439,8 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
 @property (nonatomic, weak) NSToolbar *targetToolbar;
 - (instancetype)initWithToolbar:(NSToolbar *)toolbar;
 - (void)rebuildItems;
+- (NSView *)firstFocusableControl;
+- (NSView *)focusControlForIdentifier:(NSString *)identifier;
 - (void)toggleItem:(id)sender;
 - (void)finishCustomization:(id)sender;
 @end
@@ -441,13 +465,16 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
     NSView *content = self.contentView;
     if (content == nil)
         return;
-    for (NSView *view in [content.subviews copy])
+    for (NSView *view in [content.subviews copy]) {
+        [view setNextKeyView:nil];
         [view removeFromSuperview];
+    }
 
     NSToolbar *toolbar = self.targetToolbar;
     if (toolbar == nil)
         return;
     NSArray *identifiers = toolbar._allowedItemIdentifiers ?: @[];
+    NSMutableArray<NSView *> *focusOrder = [[NSMutableArray alloc] init];
     double y = NSHeight(content.bounds) - 44.0;
     NSUInteger row = 0;
     for (id value in identifiers) {
@@ -471,6 +498,7 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
         objc_setAssociatedObject(button, &PearsToolbarCustomizationIdentifierKey,
                                  identifier, OBJC_ASSOCIATION_COPY_NONATOMIC);
         [content addSubview:button];
+        [focusOrder addObject:button];
         row++;
     }
 
@@ -482,6 +510,33 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
     done.target = self;
     done.action = @selector(finishCustomization:);
     [content addSubview:done];
+    [focusOrder addObject:done];
+
+    for (NSUInteger index = 0; index < focusOrder.count; index++) {
+        NSView *current = focusOrder[index];
+        NSView *next = focusOrder[(index + 1) % focusOrder.count];
+        [current setNextKeyView:next];
+    }
+}
+- (NSView *)firstFocusableControl
+{
+    for (NSView *view in self.contentView.subviews)
+        if ([view acceptsFirstResponder])
+            return view;
+    return nil;
+}
+- (NSView *)focusControlForIdentifier:(NSString *)identifier
+{
+    if (identifier.length > 0) {
+        for (NSView *view in self.contentView.subviews) {
+            NSString *candidate = objc_getAssociatedObject(
+                view, &PearsToolbarCustomizationIdentifierKey);
+            if ([candidate isEqualToString:identifier] &&
+                [view acceptsFirstResponder])
+                return view;
+        }
+    }
+    return self.contentView.subviews.lastObject;
 }
 - (void)toggleItem:(id)sender
 {
@@ -497,6 +552,9 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
     else
         [toolbar removeItemWithItemIdentifier:identifier];
     [self rebuildItems];
+    NSView *updatedControl = [self focusControlForIdentifier:identifier];
+    if (updatedControl != nil)
+        (void)[self makeFirstResponder:updatedControl];
 }
 - (void)finishCustomization:(id)sender
 {
@@ -576,6 +634,9 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
     _configPanel = (NSToolbarConfigPanel *)panel;
     _tbFlags.customizationPanelIsRunning = 1;
     [panel makeKeyAndOrderFront:sender];
+    NSView *firstControl = [panel firstFocusableControl];
+    if (firstControl != nil)
+        (void)[panel makeFirstResponder:firstControl];
 }
 - (void)pearsCustomizationPanelDidClose:(id)panel
 {

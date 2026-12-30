@@ -6,3 +6,7 @@ NSAccessibilityRole const NSAccessibilityGroupRole =
     @"NSAccessibilityGroupRole";
 NSAccessibilityRole const NSAccessibilityImageRole =
     @"NSAccessibilityImageRole";
+NSAccessibilityRole const NSAccessibilityButtonRole =
+    @"NSAccessibilityButtonRole";
+NSAccessibilityRole const NSAccessibilityToolbarRole =
+    @"NSAccessibilityToolbarRole";

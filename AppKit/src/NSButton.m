@@ -440,7 +440,10 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
 
 - (void)keyDown:(NSEvent *)event
 {
-    if (![self isEnabled] || event.type != NSEventTypeKeyDown) {
+    if (![self isEnabled] || self.isHiddenOrHasHiddenAncestor ||
+        event.type != NSEventTypeKeyDown) {
+        objc_setAssociatedObject(self, &PearsButtonKeyboardTrackingKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [super keyDown:event];
         return;
     }
@@ -467,7 +470,7 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
     objc_setAssociatedObject(self, &PearsButtonKeyboardTrackingKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];
-    if (self.isEnabled)
+    if (self.isEnabled && !self.isHiddenOrHasHiddenAncestor)
         [self performClick:event];
 }
 

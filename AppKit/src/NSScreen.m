@@ -2,45 +2,62 @@
 #import <AppKit/NSScreen.h>
 #import <AppKit/NSColorSpace.h>
 #import <Foundation/NSArray.h>
+#import <Foundation/NSMutableDictionary.h>
+#import <Foundation/NSNumber.h>
 #include "window/ws_window_backend.h"
 #include <ws_client.h>
+#include <objc/runtime.h>
 
-static BOOL PearsReadScreenSize(int *width, int *height)
+static char NSScreenNumberKey;
+static NSMutableDictionary<NSNumber *, NSScreen *> *NSScreenObjectsByNumber;
+
+static BOOL PearsReadScreenFrame(NSInteger screenNumber, NSRect *frame)
 {
+    if (screenNumber != 0 || frame == NULL)
+        return NO;
     ws_conn *connection = pears_ws_shared_connection();
-    return connection != NULL && ws_conn_screen(connection, width, height) == 0 &&
-           *width > 0 && *height > 0;
+    int width = 0;
+    int height = 0;
+    if (connection == NULL || ws_conn_screen(connection, &width, &height) != 0 ||
+        width <= 0 || height <= 0)
+        return NO;
+    *frame = NSMakeRect(0.0, 0.0, (double)width, (double)height);
+    return YES;
 }
 
 @implementation NSScreen
 
 + (instancetype)mainScreen
 {
-    static NSScreen *screen;
-    @synchronized (self) {
-        int width = 0;
-        int height = 0;
-        if (!PearsReadScreenSize(&width, &height))
-            return nil;
-        if (screen == nil)
-            screen = [[self alloc] init];
-        return screen;
-    }
+    return [[self screens] firstObject];
 }
 
 + (NSArray *)screens
 {
-    NSScreen *screen = [self mainScreen];
-    return screen == nil ? @[] : @[screen];
+    NSRect primaryFrame = NSZeroRect;
+    if (!PearsReadScreenFrame(0, &primaryFrame))
+        return @[];
+
+    @synchronized ([NSScreen class]) {
+        if (NSScreenObjectsByNumber == nil)
+            NSScreenObjectsByNumber = [[NSMutableDictionary alloc] init];
+        NSNumber *number = @0;
+        NSScreen *screen = NSScreenObjectsByNumber[number];
+        if (screen == nil) {
+            screen = [[self alloc] init];
+            objc_setAssociatedObject(screen, &NSScreenNumberKey, number,
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            NSScreenObjectsByNumber[number] = screen;
+        }
+        return @[screen];
+    }
 }
 
 - (NSRect)frame
 {
-    int width = 0;
-    int height = 0;
-    if (!PearsReadScreenSize(&width, &height))
-        return NSZeroRect;
-    return NSMakeRect(0.0, 0.0, width, height);
+    NSRect frame = NSZeroRect;
+    (void)PearsReadScreenFrame(self.screenNumber, &frame);
+    return frame;
 }
 
 - (NSRect)visibleFrame
@@ -69,8 +86,8 @@ static BOOL PearsReadScreenSize(int *width, int *height)
 
 - (NSInteger)screenNumber
 {
-    // The current transport exposes a single primary display.
-    return 0;
+    return [(NSNumber *)objc_getAssociatedObject(self, &NSScreenNumberKey)
+        integerValue];
 }
 
 @end

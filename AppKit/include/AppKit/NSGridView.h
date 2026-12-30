@@ -6,6 +6,8 @@
 
 @class NSGridRow, NSGridColumn, NSGridCell;
 @class NSMutableArray;
+@class NSMapTable;
+@class NSLayoutXAxisAnchor, NSLayoutYAxisAnchor;
 
 // Tahoe x86-64: fields begin at 0x218 and the instance ends at 0x264.
 @interface NSGridView : NSView {
@@ -17,7 +19,7 @@
     double _colSpacing;
     NSMutableArray *_columns;
     NSMutableArray *_rows;
-    id _cellTable;
+    NSMapTable *_cellTable;
     long long _currentConstraintGeneration;
     struct { unsigned int isDecoding : 1; unsigned int _unused : 31; } _flags;
 }
@@ -47,27 +49,68 @@
 - (long long)indexOfColumn:(NSGridColumn *)column;
 @end
 
-@interface NSGridCell : NSObject
+@interface NSGridCell : NSObject {
+@package
+    __weak NSGridRow *_row;
+    __weak NSGridColumn *_column;
+    NSView *_contentView;
+    NSGridCell *_headOfMergedCell;
+    NSArray *_customPlacementConstraints;
+    long long _xPlacement;
+    long long _yPlacement;
+    long long _rowAlignment;
+}
 @property (nonatomic, readonly) NSView *contentView;
+@property (nonatomic, readonly, weak) NSGridRow *row;
+@property (nonatomic, readonly, weak) NSGridColumn *column;
 @property (nonatomic) long long xPlacement;
 @property (nonatomic) long long yPlacement;
+@property (nonatomic) long long rowAlignment;
+@property (nonatomic, copy) NSArray *customPlacementConstraints;
 @end
 
-@interface NSGridRow : NSObject
+@interface NSGridRow : NSObject {
+@package
+    __weak NSGridView *_owningGridView;
+    NSMutableArray *_cells;
+    NSLayoutYAxisAnchor *_top;
+    long long _yPlacement;
+    long long _rowAlignment;
+    long long _hasContentInGeneration;
+    double _height;
+    double _topPadding;
+    double _bottomPadding;
+    signed char _hidden;
+}
+@property (nonatomic, readonly, weak) NSGridView *gridView;
 @property (nonatomic, readonly) long long numberOfCells;
 @property (nonatomic) long long yPlacement;
 @property (nonatomic) long long rowAlignment;
 @property (nonatomic) double height;
 @property (nonatomic) double topPadding;
 @property (nonatomic) double bottomPadding;
+@property (nonatomic, getter=isHidden) signed char hidden;
 - (NSGridCell *)cellAtIndex:(long long)index;
 @end
 
-@interface NSGridColumn : NSObject
+@interface NSGridColumn : NSObject {
+@package
+    __weak NSGridView *_owningGridView;
+    NSLayoutXAxisAnchor *_leading;
+    long long _hasContentInGeneration;
+    long long _xPlacement;
+    double _width;
+    double _trailingPadding;
+    double _leadingPadding;
+    signed char _hidden;
+    NSMutableArray *_cells;
+}
+@property (nonatomic, readonly, weak) NSGridView *gridView;
 @property (nonatomic, readonly) long long numberOfCells;
 @property (nonatomic) long long xPlacement;
 @property (nonatomic) double width;
 @property (nonatomic) double leadingPadding;
 @property (nonatomic) double trailingPadding;
+@property (nonatomic, getter=isHidden) signed char hidden;
 - (NSGridCell *)cellAtIndex:(long long)index;
 @end

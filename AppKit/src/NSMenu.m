@@ -280,6 +280,19 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
         }
     }
 }
+- (void)moveKeyboardSelectionToEdge:(BOOL)lastItem
+{
+    NSInteger index = lastItem ? (NSInteger)_rowItems.count - 1 : 0;
+    NSInteger step = lastItem ? -1 : 1;
+    while (index >= 0 && (NSUInteger)index < _rowItems.count) {
+        NSMenuItem *candidate = _rowItems[(NSUInteger)index];
+        if (candidate.enabled && !candidate.hidden && !candidate.separatorItem) {
+            [self setKeyboardHighlight:candidate];
+            return;
+        }
+        index += step;
+    }
+}
 - (void)activateKeyboardSelection
 {
     NSMenuItem *item = _trackedMenu.highlightedItem;
@@ -375,6 +388,14 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
         pears_menu_reset_type_ahead(_trackedMenu);
         [self moveKeyboardSelectionBy:1];
         return;
+    case 115: // Home
+        pears_menu_reset_type_ahead(_trackedMenu);
+        [self moveKeyboardSelectionToEdge:NO];
+        return;
+    case 119: // End
+        pears_menu_reset_type_ahead(_trackedMenu);
+        [self moveKeyboardSelectionToEdge:YES];
+        return;
     case 124: // Right
         pears_menu_reset_type_ahead(_trackedMenu);
         if (_trackedMenu.highlightedItem.hasSubmenu)
@@ -416,7 +437,10 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
 {
     NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
     NSMenuItem *item = [self itemAtPoint:point];
-    if (item != nil && (!item.enabled || item.separatorItem))
+    // The row view is a snapshot. Revalidate its item against the live menu
+    // before allowing pointer motion or release to select and dispatch it.
+    if (item != nil && ([_trackedMenu indexOfItem:item] < 0 || !item.enabled ||
+                        item.hidden || item.separatorItem))
         item = nil;
     if (_trackedMenu.highlightedItem != item) {
         [_trackedMenu highlightItem:item];

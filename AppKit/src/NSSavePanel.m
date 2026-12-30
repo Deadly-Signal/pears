@@ -24,6 +24,21 @@ static char PearsSaveShowsTagFieldKey;
 static char PearsSaveTagNamesKey;
 static char PearsSaveIdentifierKey;
 
+static BOOL PearsSavePanelDelegateValidatesURL(NSSavePanel *panel, NSURL *url)
+{
+    if (url == nil)
+        return YES;
+    id delegate = panel.openSaveDelegate;
+    SEL selector = sel_registerName("panel:validateURL:error:");
+    if (delegate == nil || ![delegate respondsToSelector:selector])
+        return YES;
+
+    NSError *error = nil;
+    BOOL (*validateURL)(id, SEL, id, id, NSError **) =
+        (BOOL (*)(id, SEL, id, id, NSError **))objc_msgSend;
+    return validateURL(delegate, selector, panel, url, &error);
+}
+
 static NSString *PearsSavePreferredExtension(id contentType)
 {
     SEL selector = sel_registerName("preferredFilenameExtension");
@@ -157,18 +172,24 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
 {
     _completionHandler = [value copy];
 }
-- (id)openSaveDelegate { return _openSaveDelegate; }
-- (void)setOpenSaveDelegate:(id)value { _openSaveDelegate = value; }
+- (id<NSOpenSavePanelDelegate>)openSaveDelegate { return _openSaveDelegate; }
+- (void)setOpenSaveDelegate:(id<NSOpenSavePanelDelegate>)value { _openSaveDelegate = value; }
 - (NSSavePanel *)retainedSelf { return _retainedSelf; }
 - (void)setRetainedSelf:(NSSavePanel *)value { _retainedSelf = value; }
 - (NSURL *)finalURL { return _finalURL; }
 - (void)setFinalURL:(NSURL *)value
 {
+    id previousContentType = _currentContentType;
     id matchingType = PearsSaveTypeForExtension(_allowedContentTypes,
                                                 value.pathExtension);
     if (matchingType != nil)
         _currentContentType = matchingType;
-    _finalURL = PearsSaveURLByApplyingCurrentExtension(self, value);
+    NSURL *candidate = PearsSaveURLByApplyingCurrentExtension(self, value);
+    if (!PearsSavePanelDelegateValidatesURL(self, candidate)) {
+        _currentContentType = previousContentType;
+        return;
+    }
+    _finalURL = candidate;
 }
 - (NSArray *)finalURLs { return _finalURLs; }
 - (void)setFinalURLs:(NSArray *)value { _finalURLs = [value copy] ?: @[]; }
@@ -214,8 +235,8 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
 - (void)setCurrentContentType:(id)value { _currentContentType = [value copy]; }
 - (NSView *)accessoryView { return PearsSaveGet(self, &PearsSaveAccessoryViewKey); }
 - (void)setAccessoryView:(NSView *)value { PearsSaveSet(self, &PearsSaveAccessoryViewKey, value, NO); }
-- (id)delegate { return _openSaveDelegate; }
-- (void)setDelegate:(id)value { _openSaveDelegate = value; }
+- (id<NSOpenSavePanelDelegate>)delegate { return _openSaveDelegate; }
+- (void)setDelegate:(id<NSOpenSavePanelDelegate>)value { _openSaveDelegate = value; }
 - (BOOL)isExpanded { return PearsSaveFlag(self, &PearsSaveExpandedKey); }
 - (BOOL)canCreateDirectories { return PearsSaveFlag(self, &PearsSaveCanCreateDirectoriesKey); }
 - (void)setCanCreateDirectories:(BOOL)value { PearsSaveSetFlag(self, &PearsSaveCanCreateDirectoriesKey, value); }

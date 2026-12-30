@@ -1,28 +1,98 @@
 // SPDX-License-Identifier: MIT
 // Exercises bounded collection counts, content lookup, and selection state.
 #import <AppKit/NSCollectionView.h>
+#import <Foundation/NSString.h>
+#import <Foundation/NSSet.h>
+
+@interface NSIndexPath : NSObject
++ (instancetype)indexPathWithIndexes:(const NSUInteger *)indexes
+                              length:(NSUInteger)length;
+- (NSUInteger)length;
+- (NSUInteger)indexAtPosition:(NSUInteger)position;
+@end
 
 @interface PearsCollectionFixtureSource : NSObject <NSCollectionViewDataSource>
+@property (nonatomic) NSInteger secondSectionItemCount;
 @end
 @implementation PearsCollectionFixtureSource
 - (NSInteger)numberOfSectionsInCollectionView:(id)view { (void)view; return 2; }
 - (NSInteger)collectionView:(id)view numberOfItemsInSection:(NSInteger)section
-{ (void)view; return section == 0 ? 3 : 2; }
+{ (void)view; return section == 0 ? 3 : self.secondSectionItemCount; }
+- (id)collectionView:(id)view itemForRepresentedObjectAtIndexPath:(id)path
+{
+    (void)view;
+    NSIndexPath *indexPath = path;
+    NSUInteger indexes[2] = {
+        [indexPath indexAtPosition:0], [indexPath indexAtPosition:1]
+    };
+    return [NSString stringWithFormat:@"item-%lu-%lu",
+        (unsigned long)indexes[0], (unsigned long)indexes[1]];
+}
+@end
+
+@interface PearsSingleSectionSource : NSObject <NSCollectionViewDataSource>
+@end
+@implementation PearsSingleSectionSource
+- (NSInteger)collectionView:(id)view numberOfItemsInSection:(NSInteger)section
+{ (void)view; (void)section; return 2; }
+- (id)collectionView:(id)view itemForRepresentedObjectAtIndexPath:(id)path
+{ (void)view; (void)path; return @"single-section-item"; }
 @end
 
 int main(void)
 {
     NSCollectionView *view = [[NSCollectionView alloc] initWithFrame:NSMakeRect(0, 0, 300, 200)];
     PearsCollectionFixtureSource *source = [[PearsCollectionFixtureSource alloc] init];
+    source.secondSectionItemCount = 2;
     view.dataSource = source;
     view.allowsMultipleSelection = YES;
-    NSIndexSet *selection = [NSIndexSet indexSetWithIndex:3];
-    view.selectionIndexes = selection;
     if (view.numberOfSections != 2 || [view numberOfItemsInSection:1] != 2 ||
-        view.selectionIndexes.count != 1) return 1;
+        [view numberOfItemsInSection:-1] != 0) return 1;
+    NSUInteger firstPathIndexes[2] = {0, 2};
+    NSUInteger secondPathIndexes[2] = {1, 1};
+    NSIndexPath *firstPath = [NSIndexPath indexPathWithIndexes:firstPathIndexes length:2];
+    NSIndexPath *secondPath = [NSIndexPath indexPathWithIndexes:secondPathIndexes length:2];
+    view.selectionIndexPaths = [[NSSet alloc] initWithObjects:firstPath, secondPath, nil];
+    if (view.selectionIndexes.count != 2 ||
+        ![view.selectionIndexes containsIndex:2] ||
+        ![view.selectionIndexes containsIndex:4] ||
+        view.selectionIndexPaths.count != 2 ||
+        ![[view itemAtIndexPath:secondPath] isEqual:@"item-1-1"])
+        return 2;
+    [view deselectItemAtIndexPath:firstPath];
+    if (view.selectionIndexes.count != 1 ||
+        ![view.selectionIndexes containsIndex:4]) return 3;
+    [view selectItemAtIndexPath:firstPath scrollPosition:0];
+    if (view.selectionIndexes.count != 2) return 4;
+    source.secondSectionItemCount = 1;
+    [view reloadData];
+    if (view.selectionIndexes.count != 1 ||
+        ![view.selectionIndexes containsIndex:2] ||
+        view.selectionIndexPaths.count != 1)
+        return 5;
     view.allowsMultipleSelection = NO;
-    if (view.selectionIndexes.count != 1) return 2;
+    if (view.selectionIndexes.count != 1 ||
+        ![view.selectionIndexes containsIndex:2]) return 6;
+    view.allowsEmptySelection = NO;
+    view.selectionIndexes = nil;
+    if (view.selectionIndexes.count != 1 ||
+        ![view.selectionIndexes containsIndex:0]) return 7;
     view.selectable = NO;
-    if (view.selectionIndexes.count != 0) return 3;
+    if (view.selectionIndexes.count != 0 || view.selectionIndexPaths.count != 0)
+        return 8;
+
+    NSCollectionView *singleSectionView =
+        [[NSCollectionView alloc] initWithFrame:NSMakeRect(0, 0, 100, 100)];
+    PearsSingleSectionSource *singleSectionSource =
+        [[PearsSingleSectionSource alloc] init];
+    singleSectionView.dataSource = singleSectionSource;
+    if (singleSectionView.numberOfSections != 1 ||
+        [singleSectionView numberOfItemsInSection:0] != 2)
+        return 9;
+    NSUInteger singleIndexes[1] = {1};
+    NSIndexPath *singlePath = [NSIndexPath indexPathWithIndexes:singleIndexes length:1];
+    if (![[singleSectionView itemAtIndexPath:singlePath]
+            isEqual:@"single-section-item"])
+        return 10;
     return 0;
 }

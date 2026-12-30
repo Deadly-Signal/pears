@@ -128,6 +128,7 @@ static PearsPathControlItemState *PearsPathItemState(NSPathControlItem *item,
 
 @interface NSPathControl (NSPathControlStateAccess)
 - (id)_pathAuxiliary;
+- (id)clickedPathComponentCell;
 @end
 
 static id NSPathValue(NSPathControl *control, NSString *key)
@@ -243,6 +244,71 @@ static NSUInteger NSPathItemIndexForEvent(NSPathControl *control, NSEvent *event
     return index;
 }
 
+static NSInteger NSPathSelectedItemIndex(NSPathControl *control)
+{
+    NSPathControlItem *selected = NSPathValue(control, @"selectedPathItem");
+    return selected == nil ? -1 :
+        (NSInteger)[control.pathItems indexOfObjectIdenticalTo:selected];
+}
+
+static void NSPathSelectItemAtIndex(NSPathControl *control, NSInteger index)
+{
+    NSArray *items = control.pathItems;
+    NSPathControlItem *item = index >= 0 && (NSUInteger)index < items.count ?
+        items[(NSUInteger)index] : nil;
+    if (NSPathValue(control, @"selectedPathItem") == item)
+        return;
+    NSSetPathValue(control, @"selectedPathItem", item);
+    [control setNeedsDisplay:YES];
+}
+
+static NSPoint NSPathItemCenter(NSPathControl *control, NSUInteger index)
+{
+    NSArray *items = control.pathItems;
+    if (index >= items.count)
+        return NSMakePoint(NSMidX(control.bounds), NSMidY(control.bounds));
+    double inset = control.pathStyle == NSPathStylePopUp ? 8.0 : 4.0;
+    CTFontRef font = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 13.0, NULL);
+    if (font == NULL)
+        return NSMakePoint(NSMidX(control.bounds), NSMidY(control.bounds));
+    NSArray<NSNumber *> *widths = NSPathComponentWidths(
+        items, font, fmax(0.0, control.bounds.size.width - inset * 2.0));
+    CFRelease(font);
+    double x = control.bounds.origin.x + inset;
+    for (NSUInteger current = 0; current < index; current++)
+        x += [widths[current] doubleValue] + 15.0;
+    x += [widths[index] doubleValue] * 0.5;
+    return NSMakePoint(x, NSMidY(control.bounds));
+}
+
+static void NSPathActivateItem(NSPathControl *control, NSUInteger index,
+                               NSPoint anchor, NSInteger clickCount)
+{
+    NSArray *items = control.pathItems;
+    if (!control.isEnabled || index >= items.count)
+        return;
+    NSPathControlItem *item = items[index];
+    NSArray *cells = control.pathComponentCells;
+    id cell = index < cells.count ? cells[index] : nil;
+    NSPathSelectItemAtIndex(control, (NSInteger)index);
+    NSSetPathValue(control, @"clickedPathItem", item);
+    NSSetPathValue(control, @"clickedPathComponentCell", cell);
+
+    NSMenu *menu = control.menu;
+    if (control.pathStyle == NSPathStylePopUp && menu != nil) {
+        [control pathCell:cell willPopUpMenu:menu];
+        if ([menu popUpMenuPositioningItem:nil atLocation:anchor inView:control])
+            return;
+    }
+
+    SEL action = control.action;
+    SEL doubleAction = control.doubleAction;
+    if (doubleAction != NULL && clickCount > 1)
+        action = doubleAction;
+    if (action != NULL)
+        (void)[control sendAction:action to:control.target];
+}
+
 static void NSPathUpdateHoveredItem(NSPathControl *control, NSUInteger index)
 {
     NSNumber *previous = NSPathValue(control, @"hoveredPathItemIndex");
@@ -257,6 +323,67 @@ static void NSPathUpdateHoveredItem(NSPathControl *control, NSUInteger index)
 @implementation NSPathControl
 
 - (id)_pathAuxiliary { return _pathAux; }
+- (id)clickedPathComponentCell
+{
+    return NSPathValue(self, @"clickedPathComponentCell");
+}
+
+- (BOOL)becomeFirstResponder
+{
+    BOOL becameFirstResponder = [super becomeFirstResponder];
+    if (becameFirstResponder && NSPathSelectedItemIndex(self) < 0 &&
+        self.pathItems.count > 0)
+        NSPathSelectItemAtIndex(self, (NSInteger)self.pathItems.count - 1);
+    return becameFirstResponder;
+}
+
+- (BOOL)acceptsFirstResponder
+{
+    return self.isEnabled && self.pathItems.count > 0;
+}
+
+- (void)keyDown:(NSEvent *)event
+{
+    if (event.type != NSEventTypeKeyDown || !self.isEnabled ||
+        self.pathItems.count == 0 ||
+        (event.modifierFlags & (NSEventModifierFlagCommand |
+                                NSEventModifierFlagOption |
+                                NSEventModifierFlagControl)) != 0) {
+        [super keyDown:event];
+        return;
+    }
+
+    NSInteger selectedIndex = NSPathSelectedItemIndex(self);
+    NSInteger lastIndex = (NSInteger)self.pathItems.count - 1;
+    switch (event.keyCode) {
+    case 123: // Left
+        NSPathSelectItemAtIndex(self, selectedIndex < 0 ? lastIndex :
+            (selectedIndex > 0 ? selectedIndex - 1 : 0));
+        return;
+    case 124: // Right
+        NSPathSelectItemAtIndex(self, selectedIndex < 0 ? 0 :
+            (selectedIndex < lastIndex ? selectedIndex + 1 : lastIndex));
+        return;
+    case 125: // Down opens the selected component's menu.
+        if (self.pathStyle == NSPathStylePopUp && self.menu != nil) {
+            NSUInteger index = selectedIndex < 0 ? (NSUInteger)lastIndex :
+                (NSUInteger)selectedIndex;
+            NSPathActivateItem(self, index, NSPathItemCenter(self, index), 1);
+            return;
+        }
+        break;
+    case 36: // Return
+    case 49: // Space
+        if (selectedIndex < 0)
+            selectedIndex = lastIndex;
+        NSPathActivateItem(self, (NSUInteger)selectedIndex,
+                           NSPathItemCenter(self, (NSUInteger)selectedIndex), 1);
+        return;
+    default:
+        break;
+    }
+    [super keyDown:event];
+}
 
 - (instancetype)initWithFrame:(NSRect)frame
 {
@@ -396,6 +523,9 @@ static void NSPathUpdateHoveredItem(NSPathControl *control, NSUInteger index)
 {
     NSArray *items = [value copy] ?: @[];
     NSSetPathValue(self, @"pathItems", items);
+    NSPathControlItem *selected = NSPathValue(self, @"selectedPathItem");
+    if (selected != nil && [items indexOfObjectIdenticalTo:selected] == NSNotFound)
+        NSSetPathValue(self, @"selectedPathItem", nil);
     NSURL *lastURL = nil;
     if ([items count] > 0) {
         id lastItem = [items objectAtIndex:[items count] - 1];
@@ -476,11 +606,12 @@ static void NSPathUpdateHoveredItem(NSPathControl *control, NSUInteger index)
         double width = [widths[index] doubleValue];
         BOOL hovered = hoveredItemIndex != nil &&
                        hoveredItemIndex.unsignedIntegerValue == index;
-        if (self.pathStyle == NSPathStyleNavigationBar || hovered) {
+        BOOL selected = NSPathValue(self, @"selectedPathItem") == item;
+        if (self.pathStyle == NSPathStyleNavigationBar || hovered || selected) {
             NSColor *fill = index + 1 == items.count ?
                 [NSColor colorWithCalibratedWhite:0.90 alpha:1.0] :
                 [NSColor colorWithCalibratedWhite:0.96 alpha:1.0];
-            if (hovered)
+            if (hovered || selected)
                 fill = [NSColor selectedControlColor];
             [fill setFill];
             NSRectFill(NSMakeRect(x, bounds.origin.y, width, bounds.size.height));
@@ -504,7 +635,8 @@ static void NSPathUpdateHoveredItem(NSPathControl *control, NSUInteger index)
             }
             CGContextSetTextPosition(context, textX, baseline);
             NSColor *textColor = !self.isEnabled ? [NSColor disabledControlTextColor] :
-                (hovered ? [NSColor selectedControlTextColor] : [NSColor controlTextColor]);
+                ((hovered || selected) ? [NSColor selectedControlTextColor] :
+                                         [NSColor controlTextColor]);
             [textColor set];
             CTLineDraw(line, context);
             CFRelease(line);
@@ -538,6 +670,7 @@ static void NSPathUpdateHoveredItem(NSPathControl *control, NSUInteger index)
 
     NSPathControlItem *item = self.pathItems[index];
     NSSetPathValue(self, @"pressedPathItem", item);
+    NSPathSelectItemAtIndex(self, (NSInteger)index);
     NSSetPathValue(self, @"pressedPathClickCount", @([event clickCount]));
     NSSetPathValue(self, @"pressedPathInside", @YES);
     NSPathUpdateHoveredItem(self, index);
@@ -576,24 +709,8 @@ static void NSPathUpdateHoveredItem(NSPathControl *control, NSUInteger index)
     if (!shouldActivate)
         return;
 
-    NSPathControlItem *item = self.pathItems[pressedIndex];
-    NSSetPathValue(self, @"clickedPathItem", item);
     NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
-    NSMenu *menu = self.menu;
-    if (self.pathStyle == NSPathStylePopUp && menu != nil) {
-        NSArray *cells = self.pathComponentCells;
-        id cell = pressedIndex < cells.count ? cells[pressedIndex] : nil;
-        [self pathCell:cell willPopUpMenu:menu];
-        if ([menu popUpMenuPositioningItem:nil atLocation:point inView:self])
-            return;
-    }
-
-    SEL action = self.action;
-    SEL doubleAction = self.doubleAction;
-    if (doubleAction != NULL && clickCount.integerValue > 1)
-        action = doubleAction;
-    if (action != NULL)
-        (void)[self sendAction:action to:self.target];
+    NSPathActivateItem(self, pressedIndex, point, clickCount.integerValue);
 }
 
 - (void)mouseEntered:(NSEvent *)event

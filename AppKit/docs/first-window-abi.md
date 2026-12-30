@@ -792,6 +792,9 @@ jq '{reference_observed_names,target_observed_names,common_names,
 Use a fresh output directory under `temp/`: it contains extracted Apple
 images and dumps. The script requires the locally built `dsc_extract` and
 `llvm-objdump`; a missing reexport or unrecognized dump format is an error.
+The current script also emits `reference.provenance.tsv` and
+`target.provenance.tsv`, recording the exact artifact path and SHA-256 for
+every image included in each export closure.
 
 ### Explicit reexports and existing smoke fixture
 
@@ -1287,35 +1290,39 @@ reference-side declaration and does not compare the unbuilt repository source.
 
 The current source tree was cross-built with the local PureDarwin SDK overlay
 into `AppKit/build/abi-pass-keyview/AppKit.framework/Versions/C/AppKit`.
-That exact target artifact has SHA-256
-`7eab486a52ccf8953b5a7cda41cbc8733530310b13b15a6267f78fa652e2b215`.
-The build links the cached Tahoe UIFoundation input
+That exact x86-64 Mach-O target artifact has SHA-256
+`aba580b1802639bded52d676fe74be0c4f75419c14ce38c0f1669facb1f5866a`.
+The build links cached Tahoe UIFoundation
 `temp/extracted/UIFoundation` (SHA-256
 `fd038942b4278c90f034f5344e5629d1c1dbe8870b2f979b98dd2e95a2f44ae0`) and
-emits the Tahoe 26.7 versus 26.5 minimum-version warning. The link script
-normalizes the duplicate UIFoundation load command and its reexport check
-passes.
+emits the Tahoe 26.7 versus 26.5 minimum-version warning. Duplicate
+UIFoundation loads were removed and the reexport check passed. All registered
+framework and fixture targets cross-linked; fixtures were not executed.
 
-The reference is the macOS 26.7 build 25G229 x86-64h cache
+The reference is macOS 26.7 build 25G229 x86-64h cache
 `temp/dyld-local/dyld_shared_cache_x86_64h` (SHA-256
 `9683fb41ee1890a0b57abe1d3c15ed1fd54a983e13f7d48f5031457e6906b8b3`), with
-the exact extracted AppKit image `temp/extracted/AppKit` (SHA-256
+extracted AppKit `temp/extracted/AppKit` (SHA-256
 `398ca14c0d75f8f67709cc60a6d0a8d5ffe606e7d43bce6d453e334bbda3646`). The
-fresh raw comparison is
-`temp/abi-pass-keyview-final2/raw/comparison.json`: 340/340 method encodings
-match, all 28 class memory layouts match, and 26 classes also match all ivar
-type encodings. `NSScreen` keeps an opaque reference state encoding; the
-`NSScrollView` flag layout has the same size and offset while its local
-reserved-field names differ. The comparison is static metadata evidence.
+fresh raw comparison at `temp/abi-pass-current-final/raw/comparison.json`
+matches all 342 selected method encodings. All 28 class memory layouts match;
+26 also match ivar type encodings. `NSScreen` retains an opaque state type and
+`NSScrollView` has reserved flag-name differences. This is static metadata
+evidence, not runtime compatibility.
 
-The desktop classification for this same target is
-`temp/abi-pass-keyview-final2/desktop.tsv`; its sidecar
-`temp/abi-pass-keyview-final2/desktop.tsv.provenance.tsv` records the exact
-target and staged reference hashes. Finder has 79 AppKit-name overlaps: 71
-direct target exports, eight through the inspected UIFoundation reexport, and
-zero absent names. Dock has zero matching names. Export-name overlap is not
-dyld binding evidence. No fixture was guest-run, and this pass does not
-establish framework loading or first-window presentation.
+The desktop import classification for this same target is
+`temp/abi-pass-current-final/desktop.tsv`; its provenance sidecar binds the
+target SHA above and the staged AppKit SHA. Finder has 79 AppKit-name overlaps:
+71 direct exports, eight through the inspected UIFoundation reexport, and no
+absent names. Dock has no matching names. These export-name results do not
+prove dyld binding or desktop behavior.
+
+The broad declared-export closure comparison is at
+`temp/abi-pass-current-final/export/comparison.json`: 50,578 observed reference
+names, 1,417 target names, 1,188 common names, and 49,390 reference-only names.
+This unions direct and transitive framework reexports, so it is not first-window
+parity. No guest was booted; framework loading and first-window presentation
+remain unverified.
 
 ### NSBox title rendering
 
@@ -1334,5 +1341,6 @@ is stored out of line. These are static shape and implementation references;
 the focused fixture has not run against a complete SDK or guest. Tahoe's
 `titleCell` at `0x7ff807e4d987` loads `_titleCell` from `self+0x268`; the local
 cell remains out of line. That reference supports the selector and storage
-shape, not visual equivalence. Visual-provider delegation and Tahoe-specific
-provider styles remain TODO.
+shape, not visual equivalence. Visual-provider delegation now selects separate
+standard, separator, old-style, and custom provider classes. Tahoe-specific
+visual equivalence remains open.

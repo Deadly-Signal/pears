@@ -24,6 +24,54 @@ static NSRect NSSplitViewSubviewFrame(NSRect frame, signed char vertical,
     return frame;
 }
 
+static BOOL NSSplitViewDividerPositionBounds(NSSplitView *splitView,
+    long long index, double *minimum, double *maximum)
+{
+    NSUInteger count = splitView.arrangedSubviews.count;
+    if (index < 0 || (unsigned long long)index + 1 >= count ||
+        minimum == NULL || maximum == NULL)
+        return NO;
+
+    BOOL vertical = splitView.isVertical;
+    NSRect bounds = splitView.bounds;
+    double start = vertical ? bounds.origin.x : bounds.origin.y;
+    double length = NSSplitViewAxisLength(bounds, vertical);
+    double low = start;
+    double high = fmax(start, start + length - splitView.dividerThickness);
+    id<NSSplitViewDelegate> delegate = splitView.delegate;
+
+    if ([delegate respondsToSelector:
+            @selector(splitView:constrainMinCoordinate:ofSubviewAt:)]) {
+        double proposed = [delegate splitView:splitView
+            constrainMinCoordinate:low ofSubviewAt:index];
+        if (isfinite(proposed))
+            low = fmax(low, proposed);
+    }
+    if ([delegate respondsToSelector:
+            @selector(splitView:constrainMaxCoordinate:ofSubviewAt:)]) {
+        double proposed = [delegate splitView:splitView
+            constrainMaxCoordinate:high ofSubviewAt:index];
+        if (isfinite(proposed))
+            high = fmin(high, proposed);
+    }
+
+    // Conflicting delegate limits must not reverse the range or force a jump.
+    // Hold the current divider position until a valid range is supplied.
+    if (low > high) {
+        NSView *leading = splitView.arrangedSubviews[(NSUInteger)index];
+        NSRect frame = leading.frame;
+        double current = vertical ? NSMaxX(frame) : NSMaxY(frame);
+        double fallback = fmin(start + length - splitView.dividerThickness,
+                               fmax(start, current));
+        low = fallback;
+        high = fallback;
+    }
+
+    *minimum = low;
+    *maximum = high;
+    return YES;
+}
+
 @implementation NSSplitView
 
 - (instancetype)initWithFrame:(NSRect)frame
@@ -189,21 +237,18 @@ static NSRect NSSplitViewSubviewFrame(NSRect frame, signed char vertical,
 
 - (double)minPossiblePositionOfDividerAtIndex:(long long)index
 {
-    if (index < 0 || (unsigned long long)index + 1 >= _arrangedSubviews.count)
-        return -1.0;
-    NSRect bounds = self.bounds;
-    return self.isVertical ? bounds.origin.x : bounds.origin.y;
+    double minimum = 0.0;
+    double maximum = 0.0;
+    return NSSplitViewDividerPositionBounds(self, index, &minimum, &maximum) ?
+        minimum : -1.0;
 }
 
 - (double)maxPossiblePositionOfDividerAtIndex:(long long)index
 {
-    if (index < 0 || (unsigned long long)index + 1 >= _arrangedSubviews.count)
-        return -1.0;
-    BOOL vertical = self.isVertical;
-    NSRect bounds = self.bounds;
-    double start = vertical ? bounds.origin.x : bounds.origin.y;
-    double length = NSSplitViewAxisLength(bounds, vertical);
-    return start + length - self.dividerThickness;
+    double minimum = 0.0;
+    double maximum = 0.0;
+    return NSSplitViewDividerPositionBounds(self, index, &minimum, &maximum) ?
+        maximum : -1.0;
 }
 
 - (void)setPosition:(double)position ofDividerAtIndex:(long long)index
@@ -219,8 +264,20 @@ static NSRect NSSplitViewSubviewFrame(NSRect frame, signed char vertical,
     double current = vertical
         ? leadingFrame.origin.x + leadingFrame.size.width
         : leadingFrame.origin.y + leadingFrame.size.height;
-    double minPosition = [self minPossiblePositionOfDividerAtIndex:index];
-    double maxPosition = [self maxPossiblePositionOfDividerAtIndex:index];
+    double minPosition = 0.0;
+    double maxPosition = 0.0;
+    if (!NSSplitViewDividerPositionBounds(self, index, &minPosition,
+                                          &maxPosition))
+        return;
+    id<NSSplitViewDelegate> delegate = self.delegate;
+    SEL constrainSelector =
+        @selector(splitView:constrainSplitPosition:ofSubviewAt:);
+    if ([delegate respondsToSelector:constrainSelector]) {
+        double proposed = [delegate splitView:self
+            constrainSplitPosition:position ofSubviewAt:index];
+        if (isfinite(proposed))
+            position = proposed;
+    }
     position = fmin(maxPosition, fmax(minPosition, position));
     double delta = position - current;
     double trailingLength = vertical ? trailingFrame.size.width

@@ -16,14 +16,14 @@ percent of the visible extent; dragging a thumb maps its travel to the
 document's scrollable range. The fixture checks page and thumb movement as
 well as both indicators for an oversized document and their removal for a
 small one. A local overlay style preserves the full content viewport, draws
-compact edge indicators above content, and flashes them for 0.9 seconds after
-scrolling; repeated scroll input extends the idle timeout. The timer uses a
-generation token so old callbacks cannot hide indicators from newer input.
-This has no fade animation and does not reproduce Tahoe's native scroller
-parts or layout helper. The fixture checks overlay geometry, initial
-visibility, explicit flashing, scroll-triggered visibility, and restoration
-of legacy reserved-space layout. The fixture has not been rebuilt in the
-incomplete SDK stage.
+compact edge indicators above content, and stays fully visible for 0.9 seconds
+after scrolling. It then fades the thumb over eight linear 50 ms alpha steps;
+repeated scroll input extends the idle timeout and invalidates any pending fade
+through the generation token. The fixture checks overlay geometry and alpha
+endpoints, explicit flashing, scroll-triggered visibility, and restoration of
+legacy reserved-space layout. These are repository view indicators and do not
+reproduce Tahoe's native scroller parts or layout helper. The fixture has not
+been guest-run.
 
 Static evidence uses `temp/dyld-local/dyld_shared_cache_x86_64h` (SHA-256
 `9683fb41ee1890a0b57abe1d3c15ed1fd54a983e13f7d48f5031457e6906b8b3`) and
@@ -45,7 +45,8 @@ is at `0x7ff806f790f8`; Rizin shows it forwarding the style to its scroller
 implementation pair and conditionally updating existing scrollers. Tahoe's
 `flashScrollers` entry at `0x7ff80704e2d8` is a short forwarding stub, so it
 does not establish the timing or presentation semantics used here. The
-neighboring `NSScrollerImp.drawKnobWithAlpha:` at `0x7ff807f6ca56` confirms
-alpha-based knob drawing exists in the native stack, but this local slice
-does not implement that fade path. These are static API and call-path facts,
-not runtime parity claims.
+neighboring `NSScrollerImp.drawKnobWithAlpha:` at `0x7ff807f6ca56` rejects
+nonpositive alpha and computes the complementary alpha before drawing. The
+local overlay now uses scheduled alpha steps but does not implement Tahoe's
+native animator or track fade. These are static API and call-path facts, not
+runtime parity claims.

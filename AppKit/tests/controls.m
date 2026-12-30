@@ -98,6 +98,17 @@ int main(void)
     if (target.calls != 3)
         return 12;
 
+    [button keyDown:spaceDown];
+    button.hidden = YES;
+    [button keyUp:spaceUp];
+    if (target.calls != 3)
+        return 14;
+    [button keyDown:spaceDown];
+    button.hidden = NO;
+    [button keyUp:spaceUp];
+    if (target.calls != 3)
+        return 15;
+
     button.enabled = NO;
     [button performClick:nil];
     [button mouseDown:down];

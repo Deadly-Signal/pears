@@ -10,6 +10,12 @@
 @class NSView;
 @class NSURL;
 @class NSSavePanel;
+@class NSError;
+
+@protocol NSOpenSavePanelDelegate <NSObject>
+@optional
+- (BOOL)panel:(NSSavePanel *)panel validateURL:(NSURL *)url error:(NSError **)error;
+@end
 
 @interface NSSavePanel : NSPanel {
 @private
@@ -35,7 +41,7 @@
     signed char _panelIsNowUseless;
     id _advanceToRunPhaseIfNeededSemaphore;
     id _completionHandler;
-    __weak id _openSaveDelegate;
+    __weak id<NSOpenSavePanelDelegate> _openSaveDelegate;
     NSSavePanel *_retainedSelf;
     NSURL *_finalURL;
     NSArray *_finalURLs;
@@ -49,7 +55,7 @@
 @property (nonatomic, retain) id advanceToRunPhaseIfNeededSemaphore;
 @property (nonatomic) NSSize lastReportedAccessorySize;
 @property (nonatomic, copy) void (^completionHandler)(NSInteger result);
-@property (nonatomic, weak) id openSaveDelegate;
+@property (nonatomic, weak) id<NSOpenSavePanelDelegate> openSaveDelegate;
 @property (nonatomic, retain) NSSavePanel *retainedSelf;
 @property (nonatomic, retain) NSURL *finalURL;
 @property (nonatomic, copy) NSArray *finalURLs;
@@ -71,7 +77,7 @@
 @property (nonatomic) BOOL allowsOtherFileTypes;
 @property (nonatomic, copy) id currentContentType;
 @property (nonatomic, retain) NSView *accessoryView;
-@property (nonatomic, weak) id delegate;
+@property (nonatomic, weak) id<NSOpenSavePanelDelegate> delegate;
 @property (nonatomic, readonly, getter=isExpanded) BOOL expanded;
 @property (nonatomic) BOOL canCreateDirectories;
 @property (nonatomic) BOOL canSelectHiddenExtension;

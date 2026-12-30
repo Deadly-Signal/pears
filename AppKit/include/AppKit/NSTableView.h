@@ -4,6 +4,7 @@
 #import <AppKit/NSControl.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSGeometry.h>
+#import <Foundation/NSIndexSet.h>
 
 @class NSColor;
 @class NSTableColumn;
@@ -36,7 +37,7 @@
 - (void)addTableColumn:(NSTableColumn *)column;
 - (void)removeTableColumn:(NSTableColumn *)column;
 - (void)reloadData;
-- (id)selectedRowIndexes;
-- (void)selectRowIndexes:(id)indexes byExtendingSelection:(BOOL)extend;
+- (NSIndexSet *)selectedRowIndexes;
+- (void)selectRowIndexes:(NSIndexSet *)indexes byExtendingSelection:(BOOL)extend;
 - (void)deselectAll:(id)sender;
 @end

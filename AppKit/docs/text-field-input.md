@@ -8,6 +8,14 @@ and Command-A selection. It also retains and renders attributed placeholder
 strings. Deletion preserves composed Unicode characters.
 The current renderer paints the selection and a caret for the focused field.
 
+`doCommandBySelector:` now offers each selector to the optional
+`control:textView:doCommandBySelector:` delegate hook first, then handles
+single-line movement, selection extension, select-all, deletion, newline
+commit, and Tab/Shift-Tab focus traversal. `keyDown:` routes its supported
+hardware keys through this command surface. Since no independent `NSTextView`
+field editor exists yet, the field itself is passed as the delegate's text-view
+argument. Unsupported selectors go to `NSResponder`'s command handler.
+
 Text input can be delivered through `insertText:`. The server event transport
 currently carries key codes and modifier flags but no text-composition payload,
 so keyboard layout translation, marked text, and IME delivery remain open. The
@@ -50,9 +58,21 @@ they do not establish runtime parity for this ANSI fallback. The Objective-C
 fixture in `AppKit/tests/nstextfield.m` covers selection replacement,
 surrogate/composed-character-safe deletion, key navigation, modifier-aware
 printable insertion, text change/end callbacks, Return action dispatch, and
-the noneditable guard. An earlier fixture version cross-linked in a staged
-build; the updated keyboard fixture has not been rebuilt because the available
-PureDarwin stage is incomplete. No guest run is claimed.
+the noneditable guard. The current input source and fixture compile individually
+with warnings as errors against the local PureDarwin SDK overlay. The full
+framework cross-link and guest run are not claimed.
+
+For selector dispatch, Tahoe `NSTextView -doCommandBySelector:` is at
+`0x7ff8070772ed`, and `NSResponder -doCommandBySelector:` is at
+`0x7ff8070c5379` in the same exact cache and extracted AppKit artifacts. Rizin
+shows the text-view method checking its shared-data command hook and falling
+back to its superclass; the responder method contains the general command
+dispatch path. This supports the delegate-first and superclass-fallback shape
+implemented here, but does not prove identical key bindings or editor
+behavior. `ipsw class-dump --proto '^NSControlTextEditingDelegate$'` also
+confirms Tahoe's signed-char `control:textView:doCommandBySelector:` hook.
+The fixture checks delegate consumption, fallback movement, selection
+extension, Option-arrow word movement, and Command-arrow line boundaries.
 
 Tahoe `NSWindow.endEditingFor:` is at `0x7ff806f88fa7` in the same extracted
 AppKit image. Rizin shows it matching the field editor and its delegate,

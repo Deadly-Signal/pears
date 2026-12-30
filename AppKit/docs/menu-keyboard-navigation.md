@@ -2,8 +2,10 @@
 # NSMenu keyboard navigation
 
 The visible menu view now moves selection with Up and Down, skipping disabled
-items and separators and wrapping at the ends. Return, keypad Enter, and Space
-activate through `NSMenu.performActionForItemAtIndex:`. Right opens a selected
+items and separators and wrapping at the ends. Home and End select the first
+and last enabled visible nonseparator row, skipping unavailable boundary rows.
+Return, keypad Enter, and Space activate through
+`NSMenu.performActionForItemAtIndex:`. Right opens a selected
 submenu. Left closes a submenu and restores its parent's highlighted item;
 Escape closes the currently focused menu. Submenu ownership follows
 `NSMenuItem.submenu` and the non-owning `NSMenu.supermenu` relationship.
@@ -41,12 +43,13 @@ used here, not Tahoe's pointer-exit policy for repository popup windows.
 `NSMenu.setSupermenu:` is at `0x7ff806da4ea0`; Rizin confirms its direct
 hierarchy-slot write. Schema 9 records `supermenu` as `@16@0:8` and
 `setSupermenu:` as `v24@0:8@16`. These findings support the existing menu and hierarchy
-surface. The navigation, activation, and type-ahead behavior here is local
-implementation behavior; no Tahoe guest comparison is claimed.
+surface. Home and End use hardware key codes 115 and 119; no private Tahoe
+Home/End dispatch entry is claimed. The navigation, activation, and type-ahead
+behavior here is local implementation behavior; no Tahoe guest comparison is
+claimed.
 
-The menu fixture covers wraparound selection, disabled/separator skipping,
-submenu entry and Left return, Escape cancellation, Return/Space action
-dispatch, multi-character prefix search, idle-time prefix reset, and pointer
-exit dismissal for both a standalone popup and a parent/child popup chain. It
-remains uncompiled because the available PureDarwin stage lacks a complete SDK. The
-popup behaviors have no guest comparison.
+The menu fixture covers wraparound selection, Home/End boundary selection,
+disabled/separator skipping, submenu entry and Left return, Escape
+cancellation, Return/Space action dispatch, multi-character prefix search,
+idle-time prefix reset, and pointer exit dismissal for both a standalone popup
+and a parent/child popup chain. It has no guest comparison.

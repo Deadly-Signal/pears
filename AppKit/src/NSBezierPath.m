@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <limits.h>
+#include <stdint.h>
 
 // Store path commands as scalar records rather than archiving a private
 // CoreGraphics object, so decoding never instantiates untrusted classes.
@@ -166,6 +168,29 @@ static void NSBezierPathCountElement(void *info, const CGPathElement *element)
     _lineWidth = width;
     _miterLimit = miter;
     _flatness = flatness;
+
+    NSUInteger dashByteLength = 0;
+    const uint8_t *dashBytes = [coder decodeBytesForKey:@"NSBezierPathLineDash"
+                                        returnedLength:&dashByteLength];
+    double dashPhase = [coder decodeDoubleForKey:@"NSBezierPathLineDashPhase"];
+    if ((dashByteLength != 0 && dashBytes == NULL) ||
+        dashByteLength % sizeof(double) != 0 || !isfinite(dashPhase))
+        return nil;
+    size_t dashCount = dashByteLength / sizeof(double);
+    if (dashCount > (size_t)LLONG_MAX)
+        return nil;
+    if (dashCount == 0) {
+        _dashedLinePhase = dashPhase;
+    } else {
+        double *dash = malloc(dashByteLength);
+        if (dash == NULL)
+            return nil;
+        memcpy(dash, dashBytes, dashByteLength);
+        [self setLineDash:dash count:(long long)dashCount phase:dashPhase];
+        free(dash);
+        if (_dashedLineCount != dashCount)
+            return nil;
+    }
     return self;
 }
 
@@ -187,6 +212,12 @@ static void NSBezierPathCountElement(void *info, const CGPathElement *element)
         [coder encodeDouble:_lineWidth forKey:@"NSBezierPathLineWidth"];
         [coder encodeDouble:_miterLimit forKey:@"NSBezierPathMiterLimit"];
         [coder encodeDouble:_flatness forKey:@"NSBezierPathFlatness"];
+        if (_dashedLineCount <= NSUIntegerMax / sizeof(double)) {
+            [coder encodeBytes:(const uint8_t *)_dashedLinePattern
+                        length:(NSUInteger)_dashedLineCount * sizeof(double)
+                        forKey:@"NSBezierPathLineDash"];
+            [coder encodeDouble:_dashedLinePhase forKey:@"NSBezierPathLineDashPhase"];
+        }
     }
     free(builder.elements);
 }
@@ -292,6 +323,59 @@ static void NSBezierPathCountElement(void *info, const CGPathElement *element)
 - (double)lineWidth { return _lineWidth; }
 - (void)setLineWidth:(double)width { _lineWidth = width; }
 
+- (void)getLineDash:(double *)dash count:(long long *)count phase:(double *)phase
+{
+    if (count != NULL)
+        *count = (long long)_dashedLineCount;
+    if (phase != NULL)
+        *phase = _dashedLinePhase;
+    if (dash != NULL && _dashedLinePattern != NULL && _dashedLineCount > 0)
+        memcpy(dash, _dashedLinePattern,
+               (size_t)_dashedLineCount * sizeof(*_dashedLinePattern));
+}
+
+- (void)setLineDash:(const double *)dash count:(long long)count phase:(double)phase
+{
+    if (dash == NULL) {
+        free(_dashedLinePattern);
+        _dashedLinePattern = NULL;
+        _dashedLineCount = 0;
+        _dashedLinePhase = 0.0;
+        return;
+    }
+    if (count < 0 || !isfinite(phase) ||
+        (unsigned long long)count > SIZE_MAX / sizeof(*dash))
+        return;
+    if (count == 0) {
+        free(_dashedLinePattern);
+        _dashedLinePattern = NULL;
+        _dashedLineCount = 0;
+        _dashedLinePhase = phase;
+        return;
+    }
+
+    size_t dashCount = (size_t)count;
+    double totalLength = 0.0;
+    for (size_t index = 0; index < dashCount; ++index) {
+        double length = dash[index];
+        if (!isfinite(length) || length < 0.0 ||
+            !isfinite(totalLength + length))
+            return;
+        totalLength += length;
+    }
+    if (totalLength <= 0.0)
+        return;
+
+    double *copy = malloc(dashCount * sizeof(*copy));
+    if (copy == NULL)
+        return;
+    memcpy(copy, dash, dashCount * sizeof(*copy));
+    free(_dashedLinePattern);
+    _dashedLinePattern = copy;
+    _dashedLineCount = (unsigned long long)dashCount;
+    _dashedLinePhase = phase;
+}
+
 - (void)fill
 {
     CGContextRef context = NSGraphicsContext.currentContext.CGContext;
@@ -305,9 +389,13 @@ static void NSBezierPathCountElement(void *info, const CGPathElement *element)
 {
     CGContextRef context = NSGraphicsContext.currentContext.CGContext;
     if (context != NULL && _cgPath != NULL) {
+        CGContextSaveGState(context);
         CGContextSetLineWidth(context, _lineWidth);
+        CGContextSetLineDash(context, _dashedLinePhase, _dashedLinePattern,
+                             (size_t)_dashedLineCount);
         CGContextAddPath(context, (CGPathRef)_cgPath);
         CGContextStrokePath(context);
+        CGContextRestoreGState(context);
     }
 }
 
@@ -322,6 +410,16 @@ static void NSBezierPathCountElement(void *info, const CGPathElement *element)
         copy->_lineWidth = _lineWidth;
         copy->_miterLimit = _miterLimit;
         copy->_flatness = _flatness;
+        if (_dashedLineCount > 0) {
+            size_t dashBytes = (size_t)_dashedLineCount * sizeof(*_dashedLinePattern);
+            copy->_dashedLinePattern = malloc(dashBytes);
+            if (copy->_dashedLinePattern == NULL) {
+                return nil;
+            }
+            memcpy(copy->_dashedLinePattern, _dashedLinePattern, dashBytes);
+            copy->_dashedLineCount = _dashedLineCount;
+        }
+        copy->_dashedLinePhase = _dashedLinePhase;
     }
     return copy;
 }

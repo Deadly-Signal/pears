@@ -22,5 +22,39 @@ int main(void)
         bridge != NULL && !CGPathIsEmpty(bridge);
     if (bridge != NULL)
         CGPathRelease(bridge);
-    return valid ? 0 : 1;
+    if (!valid)
+        return 1;
+
+    double dash[] = { 4.0, 2.0, 1.5 };
+    [path setLineDash:dash count:3 phase:0.75];
+    dash[0] = 99.0;
+    double storedDash[3] = {0.0, 0.0, 0.0};
+    long long storedCount = 0;
+    double storedPhase = 0.0;
+    [path getLineDash:storedDash count:&storedCount phase:&storedPhase];
+    if (storedCount != 3 || storedPhase != 0.75 || storedDash[0] != 4.0 ||
+        storedDash[1] != 2.0 || storedDash[2] != 1.5)
+        return 3;
+
+    NSBezierPath *copy = [path copy];
+    double copiedDash[3] = {0.0, 0.0, 0.0};
+    long long copiedCount = 0;
+    double copiedPhase = 0.0;
+    [copy getLineDash:copiedDash count:&copiedCount phase:&copiedPhase];
+    if (copiedCount != storedCount || copiedPhase != storedPhase ||
+        copiedDash[0] != storedDash[0] || copiedDash[1] != storedDash[1] ||
+        copiedDash[2] != storedDash[2])
+        return 4;
+
+    const double invalidDash[] = { 3.0, -1.0 };
+    [path setLineDash:invalidDash count:2 phase:0.0];
+    [path getLineDash:storedDash count:&storedCount phase:&storedPhase];
+    if (storedCount != 3 || storedPhase != 0.75 || storedDash[0] != 4.0)
+        return 5;
+
+    [path setLineDash:NULL count:0 phase:0.0];
+    [path getLineDash:NULL count:&storedCount phase:&storedPhase];
+    if (storedCount != 0 || storedPhase != 0.0)
+        return 6;
+    return 0;
 }

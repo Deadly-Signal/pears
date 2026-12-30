@@ -290,6 +290,28 @@ int main(void)
     if (actionCount != 6 || menu.highlightedItem != nil ||
         (previousKeyWindow != nil && menuApplication.keyWindow != previousKeyWindow))
         return 33;
+    if (![menu popUpMenuPositioningItem:open atLocation:requestedMenuAnchor
+                                 inView:nil])
+        return 65;
+    menuWindow = menuApplication.keyWindow;
+    menuTrackingView = menuWindow.contentView;
+    openRowIndex = [[menuTrackingView rowItems] indexOfObjectIdenticalTo:open];
+    if (openRowIndex == NSNotFound)
+        return 66;
+    openRow = [[[menuTrackingView rowFrames] objectAtIndex:openRowIndex] rectValue];
+    openItemLocation = [menuTrackingView convertPoint:
+        NSMakePoint(NSMidX(openRow), NSMidY(openRow)) toView:nil];
+    mouseDown = [[NSEvent alloc] initPearsWithType:NSEventTypeLeftMouseDown
+        keyCode:0 location:openItemLocation button:0];
+    mouseUp = [[NSEvent alloc] initPearsWithType:NSEventTypeLeftMouseUp
+        keyCode:0 location:openItemLocation button:0];
+    NSInteger actionCountBeforeRemoval = actionCount;
+    [menu removeItem:open];
+    [menuWindow sendEvent:mouseDown];
+    [menuWindow sendEvent:mouseUp];
+    if (actionCount != actionCountBeforeRemoval || menu.highlightedItem != nil)
+        return 67;
+    [menu insertItem:open atIndex:1];
     open.submenu = recent;
     if (![menu popUpMenuPositioningItem:nil atLocation:NSMakePoint(12, 24)
                                  inView:nil])
@@ -350,7 +372,6 @@ int main(void)
     NSMenuItem *disabledItem = [[NSMenuItem alloc] initWithTitle:@"Unavailable"
         action:NULL keyEquivalent:@""];
     disabledItem.enabled = NO;
-    [keyboardMenu addItem:disabledItem];
     NSMenu *keyboardSubmenu = [[NSMenu alloc] initWithTitle:@"More"];
     NSMenuItem *submenuAction = [keyboardSubmenu addItemWithTitle:@"Run More"
         action:@selector(openDocument:) keyEquivalent:@""];
@@ -358,6 +379,7 @@ int main(void)
     NSMenuItem *submenuItem = [keyboardMenu addItemWithTitle:@"More"
         action:NULL keyEquivalent:@""];
     submenuItem.submenu = keyboardSubmenu;
+    [keyboardMenu addItem:disabledItem];
     NSWindow *keyBeforeKeyboardMenu = menuApplication.keyWindow;
     if (keyboardSubmenu.supermenu != keyboardMenu ||
         ![keyboardMenu popUpMenuPositioningItem:nil
@@ -376,6 +398,12 @@ int main(void)
     sendMenuKey(keyboardWindow, 125);
     if (keyboardMenu.highlightedItem != submenuItem)
         return 41;
+    sendMenuKey(keyboardWindow, 115);
+    if (keyboardMenu.highlightedItem != runItem)
+        return 51;
+    sendMenuKey(keyboardWindow, 119);
+    if (keyboardMenu.highlightedItem != submenuItem)
+        return 52;
     sendMenuKey(keyboardWindow, 124);
     NSWindow *childMenuWindow = menuApplication.keyWindow;
     if (childMenuWindow == nil || childMenuWindow == keyboardWindow ||

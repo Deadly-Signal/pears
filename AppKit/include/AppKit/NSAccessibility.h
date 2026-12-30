@@ -8,3 +8,5 @@ typedef NSString *NSAccessibilityRole;
 
 FOUNDATION_EXPORT NSAccessibilityRole const NSAccessibilityGroupRole;
 FOUNDATION_EXPORT NSAccessibilityRole const NSAccessibilityImageRole;
+FOUNDATION_EXPORT NSAccessibilityRole const NSAccessibilityButtonRole;
+FOUNDATION_EXPORT NSAccessibilityRole const NSAccessibilityToolbarRole;

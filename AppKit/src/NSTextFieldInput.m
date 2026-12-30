@@ -5,6 +5,7 @@
 #import "NSTextFieldInput.h"
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSCharacterSet.h>
 #import <Foundation/NSValue.h>
 #import <Foundation/NSNotification.h>
 #import <Foundation/NSNotification.h>
@@ -13,6 +14,10 @@
 #import <CoreText/CTLine.h>
 #import <CoreText/CTStringAttributes.h>
 #import <objc/runtime.h>
+
+@interface NSResponder (PearsTextFieldCommandDispatch)
+- (void)doCommandBySelector:(SEL)selector;
+@end
 
 static char PearsTextFieldInputStateKey;
 static NSString * const PearsTextFieldSelectionKey = @"selectedRange";
@@ -96,6 +101,44 @@ static NSUInteger PearsTextFieldInputNextBoundary(NSString *string, NSUInteger i
     return NSMaxRange([string rangeOfComposedCharacterSequenceAtIndex:index]);
 }
 
+static BOOL PearsTextFieldInputIsWhitespace(NSString *string, NSUInteger index)
+{
+    if (index >= string.length)
+        return NO;
+    return [[NSCharacterSet whitespaceAndNewlineCharacterSet]
+        characterIsMember:[string characterAtIndex:index]];
+}
+
+static NSUInteger PearsTextFieldInputPreviousWordBoundary(NSString *string,
+                                                           NSUInteger index)
+{
+    while (index > 0) {
+        NSUInteger previous = PearsTextFieldInputPreviousBoundary(string, index);
+        if (!PearsTextFieldInputIsWhitespace(string, previous))
+            break;
+        index = previous;
+    }
+    while (index > 0) {
+        NSUInteger previous = PearsTextFieldInputPreviousBoundary(string, index);
+        if (PearsTextFieldInputIsWhitespace(string, previous))
+            break;
+        index = previous;
+    }
+    return index;
+}
+
+static NSUInteger PearsTextFieldInputNextWordBoundary(NSString *string,
+                                                       NSUInteger index)
+{
+    while (index < string.length &&
+           !PearsTextFieldInputIsWhitespace(string, index))
+        index = PearsTextFieldInputNextBoundary(string, index);
+    while (index < string.length &&
+           PearsTextFieldInputIsWhitespace(string, index))
+        index = PearsTextFieldInputNextBoundary(string, index);
+    return index;
+}
+
 static NSString *PearsTextFieldInputCharactersForEvent(NSEvent *event)
 {
     NSEventModifierFlags modifiers = event.modifierFlags;
@@ -162,6 +205,57 @@ static NSUInteger PearsTextFieldInputIndexAtEvent(NSTextField *field, NSEvent *e
         CFRelease(line);
     }
     return index;
+}
+
+static void PearsTextFieldInputMoveCaret(NSTextField *field, unsigned short keyCode,
+                                         BOOL extendSelection, BOOL byWord)
+{
+    NSString *text = field.stringValue;
+    NSRange selection = PearsTextFieldInputClampRange(field.selectedRange, text.length);
+    NSUInteger anchor = selection.location;
+    NSUInteger caret = selection.location;
+    NSNumber *storedAnchor = PearsTextFieldInputState(field, NO)[PearsTextFieldSelectionAnchorKey];
+    if (extendSelection) {
+        if (storedAnchor != nil) {
+            anchor = MIN(storedAnchor.unsignedIntegerValue, text.length);
+            NSNumber *storedCaret = PearsTextFieldInputState(field, NO)[PearsTextFieldSelectionCaretKey];
+            caret = storedCaret == nil ? anchor :
+                MIN(storedCaret.unsignedIntegerValue, text.length);
+        } else if (selection.length != 0) {
+            BOOL movingToStart = keyCode == 123 || keyCode == 115;
+            anchor = movingToStart ? NSMaxRange(selection) : selection.location;
+            caret = movingToStart ? selection.location : NSMaxRange(selection);
+        }
+    } else if (selection.length != 0) {
+        caret = (keyCode == 123 || keyCode == 115) ? selection.location :
+                                                     NSMaxRange(selection);
+        anchor = caret;
+    }
+
+    if (keyCode == 123)
+        caret = byWord ? PearsTextFieldInputPreviousWordBoundary(text, caret) :
+                         PearsTextFieldInputPreviousBoundary(text, caret);
+    else if (keyCode == 124)
+        caret = byWord ? PearsTextFieldInputNextWordBoundary(text, caret) :
+                         PearsTextFieldInputNextBoundary(text, caret);
+    else if (keyCode == 115)
+        caret = 0;
+    else if (keyCode == 119)
+        caret = text.length;
+
+    if (extendSelection) {
+        NSUInteger start = MIN(anchor, caret);
+        field.selectedRange = NSMakeRange(start, MAX(anchor, caret) - start);
+        PearsTextFieldInputState(field, YES)[PearsTextFieldSelectionAnchorKey] = @(anchor);
+        PearsTextFieldInputState(field, NO)[PearsTextFieldSelectionCaretKey] = @(caret);
+    } else {
+        field.selectedRange = NSMakeRange(caret, 0);
+    }
+}
+
+static BOOL PearsTextFieldInputSelectorIs(SEL selector, const char *name)
+{
+    return selector != NULL && sel_isEqual(selector, sel_registerName(name));
 }
 
 @implementation NSTextField (PearsInput)
@@ -287,6 +381,68 @@ void PearsTextFieldInputSelectText(NSTextField *field, id sender)
     PearsTextFieldInputNotifyChange(self);
 }
 
+- (void)doCommandBySelector:(SEL)selector
+{
+    if (![self acceptsFirstResponder] || selector == NULL)
+        return;
+
+    id<NSTextFieldDelegate> delegate = self.delegate;
+    if ([delegate respondsToSelector:@selector(control:textView:doCommandBySelector:)] &&
+        [delegate control:self textView:self doCommandBySelector:selector])
+        return;
+
+    if (PearsTextFieldInputSelectorIs(selector, "selectAll:")) {
+        PearsTextFieldInputSelectText(self, self);
+    } else if (PearsTextFieldInputSelectorIs(selector, "moveLeft:")) {
+        PearsTextFieldInputMoveCaret(self, 123, NO, NO);
+    } else if (PearsTextFieldInputSelectorIs(selector, "moveRight:")) {
+        PearsTextFieldInputMoveCaret(self, 124, NO, NO);
+    } else if (PearsTextFieldInputSelectorIs(selector, "moveToBeginningOfLine:") ||
+               PearsTextFieldInputSelectorIs(selector, "moveToBeginningOfDocument:")) {
+        PearsTextFieldInputMoveCaret(self, 115, NO, NO);
+    } else if (PearsTextFieldInputSelectorIs(selector, "moveToEndOfLine:") ||
+               PearsTextFieldInputSelectorIs(selector, "moveToEndOfDocument:")) {
+        PearsTextFieldInputMoveCaret(self, 119, NO, NO);
+    } else if (PearsTextFieldInputSelectorIs(selector, "moveWordLeft:")) {
+        PearsTextFieldInputMoveCaret(self, 123, NO, YES);
+    } else if (PearsTextFieldInputSelectorIs(selector, "moveWordRight:")) {
+        PearsTextFieldInputMoveCaret(self, 124, NO, YES);
+    } else if (PearsTextFieldInputSelectorIs(selector, "moveLeftAndModifySelection:")) {
+        PearsTextFieldInputMoveCaret(self, 123, YES, NO);
+    } else if (PearsTextFieldInputSelectorIs(selector, "moveRightAndModifySelection:")) {
+        PearsTextFieldInputMoveCaret(self, 124, YES, NO);
+    } else if (PearsTextFieldInputSelectorIs(selector,
+                                             "moveToBeginningOfLineAndModifySelection:") ||
+               PearsTextFieldInputSelectorIs(selector,
+                                             "moveToBeginningOfDocumentAndModifySelection:")) {
+        PearsTextFieldInputMoveCaret(self, 115, YES, NO);
+    } else if (PearsTextFieldInputSelectorIs(selector,
+                                             "moveToEndOfLineAndModifySelection:") ||
+               PearsTextFieldInputSelectorIs(selector,
+                                             "moveToEndOfDocumentAndModifySelection:")) {
+        PearsTextFieldInputMoveCaret(self, 119, YES, NO);
+    } else if (PearsTextFieldInputSelectorIs(selector,
+                                             "moveWordLeftAndModifySelection:")) {
+        PearsTextFieldInputMoveCaret(self, 123, YES, YES);
+    } else if (PearsTextFieldInputSelectorIs(selector,
+                                             "moveWordRightAndModifySelection:")) {
+        PearsTextFieldInputMoveCaret(self, 124, YES, YES);
+    } else if (PearsTextFieldInputSelectorIs(selector, "deleteBackward:")) {
+        [self deleteBackward:self];
+    } else if (PearsTextFieldInputSelectorIs(selector, "deleteForward:")) {
+        [self deleteForward:self];
+    } else if (PearsTextFieldInputSelectorIs(selector, "insertNewline:") ||
+               PearsTextFieldInputSelectorIs(selector, "insertNewlineIgnoringFieldEditor:")) {
+        PearsTextFieldInputCommit(self);
+    } else if (PearsTextFieldInputSelectorIs(selector, "insertTab:")) {
+        [self.window selectNextKeyView:self];
+    } else if (PearsTextFieldInputSelectorIs(selector, "insertBacktab:")) {
+        [self.window selectPreviousKeyView:self];
+    } else {
+        [super doCommandBySelector:selector];
+    }
+}
+
 - (void)keyDown:(NSEvent *)event
 {
     if (![self acceptsFirstResponder]) {
@@ -294,25 +450,30 @@ void PearsTextFieldInputSelectText(NSTextField *field, id sender)
         return;
     }
 
-    NSString *text = self.stringValue;
-    NSRange selection = PearsTextFieldInputClampRange(self.selectedRange, text.length);
     unsigned short keyCode = event.keyCode;
     BOOL shift = (event.modifierFlags & NSEventModifierFlagShift) != 0;
     BOOL command = (event.modifierFlags & NSEventModifierFlagCommand) != 0;
     if (command && keyCode == 0) {
-        [self selectText:event];
+        [self doCommandBySelector:sel_registerName("selectAll:")];
         return;
     }
     if (keyCode == 51) {
-        [self deleteBackward:event];
+        [self doCommandBySelector:sel_registerName("deleteBackward:")];
         return;
     }
     if (keyCode == 117) {
-        [self deleteForward:event];
+        [self doCommandBySelector:sel_registerName("deleteForward:")];
         return;
     }
     if (keyCode == 36 || keyCode == 76) {
-        PearsTextFieldInputCommit(self);
+        [self doCommandBySelector:sel_registerName("insertNewline:")];
+        return;
+    }
+    if (keyCode == 48 &&
+        (event.modifierFlags & (NSEventModifierFlagCommand |
+                                NSEventModifierFlagControl |
+                                NSEventModifierFlagOption)) == 0) {
+        [self doCommandBySelector:sel_registerName(shift ? "insertBacktab:" : "insertTab:")];
         return;
     }
     if (keyCode != 123 && keyCode != 124 && keyCode != 115 && keyCode != 119) {
@@ -325,43 +486,29 @@ void PearsTextFieldInputSelectText(NSTextField *field, id sender)
         [super keyDown:event];
         return;
     }
-
-    NSUInteger anchor = selection.location;
-    NSUInteger caret = selection.location;
-    NSNumber *storedAnchor = PearsTextFieldInputState(self, NO)[PearsTextFieldSelectionAnchorKey];
-    if (shift) {
-        if (storedAnchor != nil) {
-            anchor = MIN(storedAnchor.unsignedIntegerValue, text.length);
-            NSNumber *storedCaret = PearsTextFieldInputState(self, NO)[PearsTextFieldSelectionCaretKey];
-            caret = storedCaret == nil ? anchor :
-                MIN(storedCaret.unsignedIntegerValue, text.length);
-        } else if (selection.length != 0) {
-            BOOL movingToStart = keyCode == 123 || keyCode == 115;
-            anchor = movingToStart ? NSMaxRange(selection) : selection.location;
-            caret = movingToStart ? selection.location : NSMaxRange(selection);
-        }
-    } else if (selection.length != 0) {
-        caret = (keyCode == 123 || keyCode == 115) ? selection.location : NSMaxRange(selection);
-        anchor = caret;
+    unsigned short movementKey = keyCode;
+    BOOL commandOrControl = (event.modifierFlags & (NSEventModifierFlagCommand |
+                                                    NSEventModifierFlagControl)) != 0;
+    BOOL byWord = !commandOrControl &&
+        (event.modifierFlags & NSEventModifierFlagOption) != 0 &&
+        (keyCode == 123 || keyCode == 124);
+    if (commandOrControl) {
+        movementKey = (keyCode == 123 || keyCode == 115) ? 115 : 119;
     }
-
-    if (keyCode == 123)
-        caret = PearsTextFieldInputPreviousBoundary(text, caret);
-    else if (keyCode == 124)
-        caret = PearsTextFieldInputNextBoundary(text, caret);
-    else if (keyCode == 115)
-        caret = 0;
-    else if (keyCode == 119)
-        caret = text.length;
-
-    if (shift) {
-        NSUInteger start = MIN(anchor, caret);
-        self.selectedRange = NSMakeRange(start, MAX(anchor, caret) - start);
-        PearsTextFieldInputState(self, YES)[PearsTextFieldSelectionAnchorKey] = @(anchor);
-        PearsTextFieldInputState(self, NO)[PearsTextFieldSelectionCaretKey] = @(caret);
-    } else {
-        self.selectedRange = NSMakeRange(caret, 0);
-    }
+    BOOL modifySelection = shift;
+    const char *movementCommand = byWord ?
+        (movementKey == 123 ?
+            (modifySelection ? "moveWordLeftAndModifySelection:" : "moveWordLeft:") :
+            (modifySelection ? "moveWordRightAndModifySelection:" : "moveWordRight:")) :
+        movementKey == 123 ?
+        (modifySelection ? "moveLeftAndModifySelection:" : "moveLeft:") :
+        movementKey == 124 ?
+        (modifySelection ? "moveRightAndModifySelection:" : "moveRight:") :
+        movementKey == 115 ?
+        (modifySelection ? "moveToBeginningOfLineAndModifySelection:" :
+                           "moveToBeginningOfLine:") :
+        (modifySelection ? "moveToEndOfLineAndModifySelection:" : "moveToEndOfLine:");
+    [self doCommandBySelector:sel_registerName(movementCommand)];
 }
 
 - (void)mouseDown:(NSEvent *)event

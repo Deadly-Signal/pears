@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSCollectionView.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSSet.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 
 @protocol PearsCollectionIndexPath
@@ -13,7 +15,7 @@
     __weak id<NSCollectionViewDataSource> dataSource;
     NSCollectionViewLayout *layout;
     NSMutableArray<NSNumber *> *sectionCounts;
-    NSInteger totalItems;
+    NSUInteger totalItems;
 }
 @end
 @implementation PearsCollectionViewState
@@ -33,6 +35,111 @@ static PearsCollectionViewState *PearsCollectionState(NSCollectionView *view,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     return state;
+}
+
+static BOOL PearsCollectionReadIndexPath(id path, NSUInteger *section,
+                                         NSUInteger *item)
+{
+    if (path == nil || ![path respondsToSelector:@selector(length)] ||
+        ![path respondsToSelector:@selector(indexAtPosition:)])
+        return NO;
+
+    id<PearsCollectionIndexPath> indexPath = path;
+    NSUInteger length = indexPath.length;
+    if (length == 1) {
+        *section = 0;
+        *item = [indexPath indexAtPosition:0];
+        return *item != NSNotFound;
+    }
+    if (length != 2)
+        return NO;
+    *section = [indexPath indexAtPosition:0];
+    *item = [indexPath indexAtPosition:1];
+    return *section != NSNotFound && *item != NSNotFound;
+}
+
+static BOOL PearsCollectionFlatIndexForPath(NSCollectionView *view, id path,
+                                            NSUInteger *flatIndex)
+{
+    NSUInteger section = 0;
+    NSUInteger item = 0;
+    if (!PearsCollectionReadIndexPath(path, &section, &item))
+        return NO;
+
+    PearsCollectionViewState *state = PearsCollectionState(view, YES);
+    if (section >= state->sectionCounts.count)
+        return NO;
+    NSUInteger flat = 0;
+    for (NSUInteger prior = 0; prior < section; ++prior) {
+        NSUInteger count = state->sectionCounts[prior].unsignedIntegerValue;
+        if (count > NSUIntegerMax - flat)
+            return NO;
+        flat += count;
+    }
+    NSUInteger count = state->sectionCounts[section].unsignedIntegerValue;
+    if (item >= count || item > NSUIntegerMax - flat)
+        return NO;
+    *flatIndex = flat + item;
+    return YES;
+}
+
+static id PearsCollectionCreateIndexPath(NSUInteger section, NSUInteger item)
+{
+    Class indexPathClass = objc_getClass("NSIndexPath");
+    if (indexPathClass == Nil)
+        return nil;
+    NSUInteger indexes[2] = {section, item};
+    SEL selector = sel_registerName("indexPathWithIndexes:length:");
+    id (*send)(id, SEL, const NSUInteger *, NSUInteger) =
+        (id (*)(id, SEL, const NSUInteger *, NSUInteger))objc_msgSend;
+    return send((id)indexPathClass, selector, indexes, 2);
+}
+
+static BOOL PearsCollectionPathForFlatIndex(NSCollectionView *view,
+                                            NSUInteger flatIndex,
+                                            NSUInteger *section,
+                                            NSUInteger *item)
+{
+    PearsCollectionViewState *state = PearsCollectionState(view, YES);
+    if (flatIndex >= state->totalItems)
+        return NO;
+    for (NSUInteger current = 0; current < state->sectionCounts.count; ++current) {
+        NSUInteger count = state->sectionCounts[current].unsignedIntegerValue;
+        if (flatIndex < count) {
+            *section = current;
+            *item = flatIndex;
+            return YES;
+        }
+        flatIndex -= count;
+    }
+    return NO;
+}
+
+static void PearsCollectionNormalizeSelection(NSMutableIndexSet *selection,
+                                             NSUInteger totalItems,
+                                             BOOL selectable,
+                                             BOOL allowsMultipleSelection,
+                                             BOOL avoidsEmptySelection)
+{
+    if (selection == nil)
+        return;
+    if (!selectable) {
+        [selection removeAllIndexes];
+        return;
+    }
+
+    NSMutableIndexSet *valid = [[NSMutableIndexSet alloc] init];
+    NSUInteger index = selection.firstIndex;
+    while (index != NSNotFound && index < totalItems) {
+        [valid addIndex:index];
+        if (!allowsMultipleSelection)
+            break;
+        index = [selection indexGreaterThanIndex:index];
+    }
+    [selection removeAllIndexes];
+    [selection addIndexes:valid];
+    if (avoidsEmptySelection && selection.count == 0 && totalItems > 0)
+        [selection addIndex:0];
 }
 
 @implementation NSCollectionView
@@ -81,7 +188,8 @@ static PearsCollectionViewState *PearsCollectionState(NSCollectionView *view,
 
 - (NSInteger)numberOfSections
 {
-    return (NSInteger)PearsCollectionState(self, YES)->sectionCounts.count;
+    NSUInteger count = PearsCollectionState(self, YES)->sectionCounts.count;
+    return count > (NSUInteger)NSIntegerMax ? NSIntegerMax : (NSInteger)count;
 }
 
 - (BOOL)isSelectable { return _cvFlags.selectable != 0; }
@@ -89,42 +197,83 @@ static PearsCollectionViewState *PearsCollectionState(NSCollectionView *view,
 {
     _cvFlags.selectable = value != 0;
     if (value == 0)
-        [self deselectAll:nil];
+        [_selectionIndexes removeAllIndexes];
+    else
+        PearsCollectionNormalizeSelection(
+            _selectionIndexes, PearsCollectionState(self, YES)->totalItems,
+            _cvFlags.selectable, _cvFlags.allowsMultipleSelection,
+            _cvFlags.avoidsEmptySelection);
 }
 
 - (BOOL)allowsMultipleSelection { return _cvFlags.allowsMultipleSelection != 0; }
 - (void)setAllowsMultipleSelection:(signed char)value
 {
     _cvFlags.allowsMultipleSelection = value != 0;
-    if (value == 0 && _selectionIndexes.count > 1) {
-        NSUInteger first = _selectionIndexes.firstIndex;
-        [_selectionIndexes removeAllIndexes];
-        if (first != NSNotFound)
-            [_selectionIndexes addIndex:first];
-    }
+    PearsCollectionNormalizeSelection(
+        _selectionIndexes, PearsCollectionState(self, YES)->totalItems,
+        _cvFlags.selectable, _cvFlags.allowsMultipleSelection,
+        _cvFlags.avoidsEmptySelection);
 }
 
 - (BOOL)allowsEmptySelection { return _cvFlags.avoidsEmptySelection == 0; }
 - (void)setAllowsEmptySelection:(signed char)value
 {
     _cvFlags.avoidsEmptySelection = value == 0;
+    PearsCollectionNormalizeSelection(
+        _selectionIndexes, PearsCollectionState(self, YES)->totalItems,
+        _cvFlags.selectable, _cvFlags.allowsMultipleSelection,
+        _cvFlags.avoidsEmptySelection);
 }
 
 - (NSIndexSet *)selectionIndexes { return [_selectionIndexes copy]; }
 - (void)setSelectionIndexes:(NSIndexSet *)indexes
 {
     [_selectionIndexes removeAllIndexes];
-    if (!_cvFlags.selectable)
-        return;
-
     PearsCollectionViewState *state = PearsCollectionState(self, YES);
-    NSUInteger index = indexes.firstIndex;
+    NSUInteger index = indexes != nil ? indexes.firstIndex : NSNotFound;
     while (index != NSNotFound && index < (NSUInteger)state->totalItems) {
         [_selectionIndexes addIndex:index];
         if (!_cvFlags.allowsMultipleSelection)
             break;
         index = [indexes indexGreaterThanIndex:index];
     }
+    PearsCollectionNormalizeSelection(
+        _selectionIndexes, state->totalItems, _cvFlags.selectable,
+        _cvFlags.allowsMultipleSelection, _cvFlags.avoidsEmptySelection);
+}
+
+- (NSSet *)selectionIndexPaths
+{
+    NSMutableArray *paths = [[NSMutableArray alloc] init];
+    NSUInteger index = _selectionIndexes.firstIndex;
+    while (index != NSNotFound) {
+        NSUInteger section = 0;
+        NSUInteger item = 0;
+        if (PearsCollectionPathForFlatIndex(self, index, &section, &item)) {
+            id path = PearsCollectionCreateIndexPath(section, item);
+            if (path != nil)
+                [paths addObject:path];
+        }
+        index = [_selectionIndexes indexGreaterThanIndex:index];
+    }
+    return [[NSSet alloc] initWithArray:paths];
+}
+
+- (void)setSelectionIndexPaths:(NSSet *)paths
+{
+    [_selectionIndexes removeAllIndexes];
+    if (_cvFlags.selectable) {
+        for (id path in paths) {
+            NSUInteger flatIndex = 0;
+            if (!PearsCollectionFlatIndexForPath(self, path, &flatIndex))
+                continue;
+            [_selectionIndexes addIndex:flatIndex];
+        }
+    }
+    PearsCollectionNormalizeSelection(
+        _selectionIndexes, PearsCollectionState(self, YES)->totalItems,
+        _cvFlags.selectable, _cvFlags.allowsMultipleSelection,
+        _cvFlags.avoidsEmptySelection);
 }
 
 - (void)reloadData
@@ -133,7 +282,9 @@ static PearsCollectionViewState *PearsCollectionState(NSCollectionView *view,
     [state->sectionCounts removeAllObjects];
     state->totalItems = 0;
     NSInteger sectionCount = state->dataSource != nil
-        ? [state->dataSource numberOfSectionsInCollectionView:self]
+        ? ([state->dataSource respondsToSelector:
+                @selector(numberOfSectionsInCollectionView:)]
+            ? [state->dataSource numberOfSectionsInCollectionView:self] : 1)
         : (_content != nil ? 1 : 0);
     if (sectionCount < 0)
         sectionCount = 0;
@@ -145,9 +296,14 @@ static PearsCollectionViewState *PearsCollectionState(NSCollectionView *view,
         if (count < 0)
             count = 0;
         [state->sectionCounts addObject:@(count)];
-        state->totalItems += count;
+        NSUInteger unsignedCount = (NSUInteger)count;
+        state->totalItems = unsignedCount > NSUIntegerMax - state->totalItems
+            ? NSUIntegerMax : state->totalItems + unsignedCount;
     }
-    [self setSelectionIndexes:_selectionIndexes];
+    PearsCollectionNormalizeSelection(
+        _selectionIndexes, PearsCollectionState(self, YES)->totalItems,
+        _cvFlags.selectable, _cvFlags.allowsMultipleSelection,
+        _cvFlags.avoidsEmptySelection);
 }
 
 - (NSInteger)numberOfItemsInSection:(NSInteger)section
@@ -155,7 +311,15 @@ static PearsCollectionViewState *PearsCollectionState(NSCollectionView *view,
     PearsCollectionViewState *state = PearsCollectionState(self, YES);
     if (section < 0 || (NSUInteger)section >= state->sectionCounts.count)
         return 0;
-    return state->sectionCounts[(NSUInteger)section].integerValue;
+    NSUInteger count = state->sectionCounts[(NSUInteger)section].unsignedIntegerValue;
+    return count > (NSUInteger)NSIntegerMax ? NSIntegerMax : (NSInteger)count;
+}
+
+- (void)selectItemAtIndexPath:(id)indexPath scrollPosition:(NSUInteger)position
+{
+    if (indexPath == nil)
+        return;
+    [self selectItemsAtIndexPaths:@[indexPath] scrollPosition:position];
 }
 
 - (void)selectItemsAtIndexPaths:(id)paths scrollPosition:(NSUInteger)position
@@ -163,25 +327,42 @@ static PearsCollectionViewState *PearsCollectionState(NSCollectionView *view,
     (void)position;
     if (!_cvFlags.selectable)
         return;
-    PearsCollectionViewState *state = PearsCollectionState(self, YES);
+    BOOL selectedItem = NO;
     for (id<PearsCollectionIndexPath> path in paths) {
-        NSInteger section = path.length > 1
-            ? (NSInteger)[path indexAtPosition:0] : 0;
-        NSInteger item = path.length > 1
-            ? (NSInteger)[path indexAtPosition:1]
-            : (NSInteger)[path indexAtPosition:0];
-        if (section < 0 || (NSUInteger)section >= state->sectionCounts.count)
+        if (!_cvFlags.allowsMultipleSelection && selectedItem)
+            break;
+        NSUInteger flat = 0;
+        if (!PearsCollectionFlatIndexForPath(self, path, &flat))
             continue;
-        NSInteger count = state->sectionCounts[(NSUInteger)section].integerValue;
-        if (item < 0 || item >= count)
-            continue;
-        NSUInteger flat = (NSUInteger)item;
-        for (NSInteger prior = 0; prior < section; ++prior)
-            flat += (NSUInteger)state->sectionCounts[(NSUInteger)prior].unsignedIntegerValue;
         if (!_cvFlags.allowsMultipleSelection)
             [_selectionIndexes removeAllIndexes];
         [_selectionIndexes addIndex:flat];
+        selectedItem = YES;
     }
+}
+
+- (void)deselectItemAtIndexPath:(id)indexPath
+{
+    NSUInteger flat = 0;
+    if (PearsCollectionFlatIndexForPath(self, indexPath, &flat))
+        [_selectionIndexes removeIndex:flat];
+    PearsCollectionNormalizeSelection(
+        _selectionIndexes, PearsCollectionState(self, YES)->totalItems,
+        _cvFlags.selectable, _cvFlags.allowsMultipleSelection,
+        _cvFlags.avoidsEmptySelection);
+}
+
+- (void)deselectItemsAtIndexPaths:(id)indexPaths
+{
+    for (id path in indexPaths) {
+        NSUInteger flat = 0;
+        if (PearsCollectionFlatIndexForPath(self, path, &flat))
+            [_selectionIndexes removeIndex:flat];
+    }
+    PearsCollectionNormalizeSelection(
+        _selectionIndexes, PearsCollectionState(self, YES)->totalItems,
+        _cvFlags.selectable, _cvFlags.allowsMultipleSelection,
+        _cvFlags.avoidsEmptySelection);
 }
 
 - (void)deselectAll:(id)sender
@@ -193,14 +374,22 @@ static PearsCollectionViewState *PearsCollectionState(NSCollectionView *view,
 
 - (id)itemAtIndexPath:(id)path
 {
-    if (_content == nil || path == nil)
+    NSUInteger section = 0;
+    NSUInteger item = 0;
+    if (!PearsCollectionReadIndexPath(path, &section, &item))
         return nil;
-    id<PearsCollectionIndexPath> indexPath = path;
-    NSInteger item = indexPath.length > 1
-        ? (NSInteger)[indexPath indexAtPosition:1]
-        : (NSInteger)[indexPath indexAtPosition:0];
-    return item >= 0 && item < (NSInteger)_content.count
-        ? _content[(NSUInteger)item] : nil;
+    PearsCollectionViewState *state = PearsCollectionState(self, YES);
+    if (section >= state->sectionCounts.count ||
+        item >= state->sectionCounts[section].unsignedIntegerValue)
+        return nil;
+    if (state->dataSource != nil &&
+        [state->dataSource respondsToSelector:
+            @selector(collectionView:itemForRepresentedObjectAtIndexPath:)])
+        return [state->dataSource collectionView:self
+            itemForRepresentedObjectAtIndexPath:path];
+    if (section != 0 || _content == nil || item >= _content.count)
+        return nil;
+    return _content[item];
 }
 
 - (void)layout

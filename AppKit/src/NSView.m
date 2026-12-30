@@ -11,6 +11,10 @@
 #include "window/view_coordinates.h"
 #include <math.h>
 
+@interface NSWindow (PearsAutomaticKeyViewLookup)
+- (NSView *)pearsAutomaticKeyViewFollowingView:(NSView *)view backwards:(BOOL)backwards;
+@end
+
 static char PearsViewHiddenKey;
 static char PearsViewAutoresizingMaskKey;
 static char PearsViewTrackingRectsKey;
@@ -595,21 +599,33 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
 - (NSView *)nextKeyView
 {
     NSMapTable *nextViews = PearsViewKeyViewMap(NO, NO);
-    if (nextViews == nil)
-        return nil;
-    @synchronized ([NSView class]) {
-        return [nextViews objectForKey:self];
+    NSView *nextView = nil;
+    if (nextViews != nil) {
+        @synchronized ([NSView class]) {
+            nextView = [nextViews objectForKey:self];
+        }
     }
+    if (nextView != nil)
+        return nextView;
+    NSWindow *window = self.window;
+    return window.autorecalculatesKeyViewLoop ?
+        [window pearsAutomaticKeyViewFollowingView:self backwards:NO] : nil;
 }
 
 - (NSView *)previousKeyView
 {
     NSMapTable *previousViews = PearsViewKeyViewMap(YES, NO);
-    if (previousViews == nil)
-        return nil;
-    @synchronized ([NSView class]) {
-        return [previousViews objectForKey:self];
+    NSView *previousView = nil;
+    if (previousViews != nil) {
+        @synchronized ([NSView class]) {
+            previousView = [previousViews objectForKey:self];
+        }
     }
+    if (previousView != nil)
+        return previousView;
+    NSWindow *window = self.window;
+    return window.autorecalculatesKeyViewLoop ?
+        [window pearsAutomaticKeyViewFollowingView:self backwards:YES] : nil;
 }
 
 - (void)setNextKeyView:(NSView *)view

@@ -40,6 +40,11 @@
 - (NSPoint)pearsLocationFromServer:(NSPoint)point;
 @end
 
+@interface NSWindow (PearsAutomaticKeyViewLoop)
+- (void)_recalculateKeyViewLoopIfNeeded;
+- (NSView *)pearsAutomaticKeyViewFollowingView:(NSView *)view backwards:(BOOL)backwards;
+@end
+
 @interface NSToolbar (PearsWindowWidth)
 - (void)pearsSetAvailableWidth:(double)width;
 - (NSView *)pearsToolbarView;
@@ -74,6 +79,8 @@ typedef struct {
     int pressedChromeButton;
     BOOL miniaturized;
     BOOL zoomed;
+    BOOL autorecalculatesKeyViewLoop;
+    NSArray<NSView *> *automaticKeyViewLoop;
     NSRect frameBeforeMiniaturize;
     NSRect frameBeforeZoom;
     double screenHeight;
@@ -138,6 +145,7 @@ static PearsNSWindowState *window_state(NSWindow *window)
         state->title = @"";
         state->hoveredChromeButton = -1;
         state->pressedChromeButton = -1;
+        state->autorecalculatesKeyViewLoop = YES;
         objc_setAssociatedObject(window, &pearsNSWindowStateKey, state,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
@@ -154,6 +162,45 @@ static PearsNSWindowState *window_state(NSWindow *window)
 #define _screenHeight (window_state(self)->screenHeight)
 #define _title (window_state(self)->title)
 #define _mouseDownViews (window_state(self)->mouseDownViews)
+
+static BOOL view_is_enabled_for_key_loop(NSView *view)
+{
+    SEL isEnabledSelector = @selector(isEnabled);
+    if (![view respondsToSelector:isEnabledSelector])
+        return YES;
+    BOOL (*isEnabled)(id, SEL) = (BOOL (*)(id, SEL))objc_msgSend;
+    return isEnabled(view, isEnabledSelector);
+}
+
+static void append_key_loop_views(NSView *view, NSWindow *window,
+                                 NSMutableArray<NSView *> *orderedViews,
+                                 NSMutableArray<NSView *> *visitedViews)
+{
+    if (view == nil || [visitedViews indexOfObjectIdenticalTo:view] != NSNotFound)
+        return;
+    [visitedViews addObject:view];
+    if (view.window == window && !view.isHiddenOrHasHiddenAncestor &&
+        [view acceptsFirstResponder] && view_is_enabled_for_key_loop(view)) {
+        [orderedViews addObject:view];
+    }
+    for (NSView *child in view.subviews)
+        append_key_loop_views(child, window, orderedViews, visitedViews);
+}
+
+static NSView *next_automatic_key_view(NSWindow *window, NSView *view, BOOL backwards)
+{
+    PearsNSWindowState *state = window_state(window);
+    NSArray<NSView *> *loop = state->automaticKeyViewLoop;
+    if (loop.count == 0)
+        return nil;
+    NSUInteger currentIndex = view == nil ? NSNotFound :
+        [loop indexOfObjectIdenticalTo:view];
+    if (currentIndex == NSNotFound)
+        return backwards ? loop.lastObject : loop.firstObject;
+    if (backwards)
+        return loop[(currentIndex + loop.count - 1) % loop.count];
+    return loop[(currentIndex + 1) % loop.count];
+}
 
 static void *create_bitmap_context(void *context, const PearsWSBitmap *bitmap)
 {
@@ -659,6 +706,16 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 {
     if (event == nil)
         return;
+    if (event.type == NSEventTypeKeyDown && event.keyCode == 48 &&
+        (event.modifierFlags & (NSEventModifierFlagCommand |
+                                NSEventModifierFlagOption |
+                                NSEventModifierFlagControl)) == 0) {
+        if ((event.modifierFlags & NSEventModifierFlagShift) != 0)
+            [self selectPreviousKeyView:nil];
+        else
+            [self selectNextKeyView:nil];
+        return;
+    }
     PearsNSWindowState *state = window_state(self);
     if (event.type == NSEventTypeLeftMouseDown) {
         int button = pears_window_chrome_button_at_point(self,
@@ -769,22 +826,57 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
     _changingFirstResponder = NO;
     return success ? YES : NO;
 }
+- (signed char)autorecalculatesKeyViewLoop
+{
+    return window_state(self)->autorecalculatesKeyViewLoop ? 1 : 0;
+}
+- (void)setAutorecalculatesKeyViewLoop:(signed char)enabled
+{
+    PearsNSWindowState *state = window_state(self);
+    state->autorecalculatesKeyViewLoop = enabled != 0;
+    state->automaticKeyViewLoop = nil;
+    if (state->autorecalculatesKeyViewLoop)
+        [self _recalculateKeyViewLoopIfNeeded];
+}
+- (void)_recalculateKeyViewLoopIfNeeded
+{
+    PearsNSWindowState *state = window_state(self);
+    if (!state->autorecalculatesKeyViewLoop) {
+        state->automaticKeyViewLoop = nil;
+        return;
+    }
+    NSMutableArray<NSView *> *orderedViews = [[NSMutableArray alloc] init];
+    NSMutableArray<NSView *> *visitedViews = [[NSMutableArray alloc] init];
+    append_key_loop_views(self.contentView, self, orderedViews, visitedViews);
+    state->automaticKeyViewLoop = orderedViews;
+}
+- (NSView *)pearsAutomaticKeyViewFollowingView:(NSView *)view backwards:(BOOL)backwards
+{
+    if (!self.autorecalculatesKeyViewLoop)
+        return nil;
+    [self _recalculateKeyViewLoopIfNeeded];
+    return next_automatic_key_view(self, view, backwards);
+}
 - (void)selectKeyViewFollowingView:(NSView *)view
 {
-    if (view == nil)
-        return;
+    if (self.autorecalculatesKeyViewLoop)
+        [self _recalculateKeyViewLoopIfNeeded];
     NSMutableArray<NSView *> *visited = [[NSMutableArray alloc] init];
     NSView *candidate = view.nextKeyView;
     while (candidate != nil &&
            [visited indexOfObjectIdenticalTo:candidate] == NSNotFound) {
         [visited addObject:candidate];
-        if (candidate.window == self &&
-            !candidate.isHiddenOrHasHiddenAncestor &&
-            [candidate acceptsFirstResponder]) {
+        if (candidate.window == self && !candidate.isHiddenOrHasHiddenAncestor &&
+            [candidate acceptsFirstResponder] && view_is_enabled_for_key_loop(candidate)) {
             (void)[self makeFirstResponder:candidate];
             return;
         }
         candidate = candidate.nextKeyView;
+    }
+    if (self.autorecalculatesKeyViewLoop) {
+        candidate = next_automatic_key_view(self, view, NO);
+        if (candidate != nil)
+            (void)[self makeFirstResponder:candidate];
     }
 }
 - (void)selectNextKeyView:(id)sender
@@ -808,13 +900,18 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
     while (candidate != nil &&
            [visited indexOfObjectIdenticalTo:candidate] == NSNotFound) {
         [visited addObject:candidate];
-        if (candidate.window == self &&
-            !candidate.isHiddenOrHasHiddenAncestor &&
-            [candidate acceptsFirstResponder]) {
+        if (candidate.window == self && !candidate.isHiddenOrHasHiddenAncestor &&
+            [candidate acceptsFirstResponder] && view_is_enabled_for_key_loop(candidate)) {
             (void)[self makeFirstResponder:candidate];
             return;
         }
         candidate = candidate.previousKeyView;
+    }
+    if (self.autorecalculatesKeyViewLoop) {
+        [self _recalculateKeyViewLoopIfNeeded];
+        candidate = next_automatic_key_view(self, currentView, YES);
+        if (candidate != nil)
+            (void)[self makeFirstResponder:candidate];
     }
 }
 - (void)makeKeyAndOrderFront:(id)sender

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSTableView.h>
 #import <AppKit/NSTableColumn.h>
+#import <AppKit/NSEvent.h>
 #import <Foundation/NSMutableArray.h>
+#import <Foundation/NSIndexSet.h>
 #import <Foundation/NSMapTable.h>
 #import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
@@ -17,6 +19,7 @@ static char PearsTableMultipleSelectionKey;
 static char PearsTableEmptySelectionKey;
 static char PearsTableBackgroundColorKey;
 static char PearsTableLayoutDirectionKey;
+static char PearsTableSelectionAnchorKey;
 static NSMapTable *PearsTableDataSources;
 static NSMapTable *PearsTableDelegates;
 
@@ -91,8 +94,8 @@ static void PearsTableSetColumns(NSTableView *table,
 }
 - (long long)selectedRow
 {
-    NSArray *selection = objc_getAssociatedObject(self, &PearsTableSelectionKey);
-    return selection.count == 0 ? -1 : [selection.firstObject longLongValue];
+    NSUInteger firstIndex = self.selectedRowIndexes.firstIndex;
+    return firstIndex == NSNotFound ? -1 : (long long)firstIndex;
 }
 - (double)rowHeight
 {
@@ -114,10 +117,9 @@ static void PearsTableSetColumns(NSTableView *table,
 {
     objc_setAssociatedObject(self, &PearsTableMultipleSelectionKey, @(value),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    NSArray *selection = [self selectedRowIndexes];
+    NSIndexSet *selection = self.selectedRowIndexes;
     if (!value && selection.count > 1) {
-        id first = selection.firstObject;
-        [self selectRowIndexes:first == nil ? @[] : @[first]
+        [self selectRowIndexes:[NSIndexSet indexSetWithIndex:selection.firstIndex]
             byExtendingSelection:NO];
     }
 }
@@ -172,42 +174,102 @@ static void PearsTableSetColumns(NSTableView *table,
         count = [dataSource numberOfRowsInTableView:self];
     objc_setAssociatedObject(self, &PearsTableRowCountKey, @(MAX(0, count)),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    NSMutableArray *valid = [[NSMutableArray alloc] init];
-    for (NSNumber *row in [self selectedRowIndexes])
-        if (row.longLongValue >= 0 && row.longLongValue < count)
-            [valid addObject:row];
+    NSMutableIndexSet *valid = [[NSMutableIndexSet alloc] init];
+    NSUInteger rowCount = count > 0 ? (NSUInteger)count : 0;
+    [self.selectedRowIndexes enumerateIndexesUsingBlock:^(NSUInteger row, BOOL *stop) {
+        (void)stop;
+        if (row < rowCount)
+            [valid addIndex:row];
+    }];
     [self selectRowIndexes:valid byExtendingSelection:NO];
 }
-- (NSArray *)selectedRowIndexes
+- (NSIndexSet *)selectedRowIndexes
 {
-    return objc_getAssociatedObject(self, &PearsTableSelectionKey) ?: @[];
+    return objc_getAssociatedObject(self, &PearsTableSelectionKey) ?:
+        [NSIndexSet indexSet];
 }
-- (void)selectRowIndexes:(id)indexes byExtendingSelection:(BOOL)extend
+- (void)selectRowIndexes:(NSIndexSet *)indexes byExtendingSelection:(BOOL)extend
 {
-    NSMutableArray *selection = extend ?
-        [[self selectedRowIndexes] mutableCopy] : [[NSMutableArray alloc] init];
-    // TODO: Support NSIndexSet directly; this slice accepts array indices.
-    if ([indexes isKindOfClass:[NSArray class]]) {
-        for (id index in indexes)
-            if ([index respondsToSelector:@selector(longLongValue)]) {
-                long long row = [index longLongValue];
-                if (row >= 0 && row < self.numberOfRows &&
-                    ![selection containsObject:index] &&
-                    (self.allowsMultipleSelection || selection.count == 0))
-                    [selection addObject:index];
-            }
-    }
+    NSMutableIndexSet *selection = extend ? [self.selectedRowIndexes mutableCopy] :
+        [[NSMutableIndexSet alloc] init];
+    [indexes enumerateIndexesUsingBlock:^(NSUInteger row, BOOL *stop) {
+        (void)stop;
+        if ((long long)row < self.numberOfRows &&
+            (self.allowsMultipleSelection || selection.count == 0))
+            [selection addIndex:row];
+    }];
     if (selection.count == 0 && !self.allowsEmptySelection &&
         self.numberOfRows > 0)
-        [selection addObject:@0];
+        [selection addIndex:0];
     objc_setAssociatedObject(self, &PearsTableSelectionKey, [selection copy],
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (!extend) {
+        NSUInteger firstIndex = selection.firstIndex;
+        objc_setAssociatedObject(self, &PearsTableSelectionAnchorKey,
+            firstIndex == NSNotFound ? nil : @(firstIndex),
+            OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+}
+- (void)keyDown:(NSEvent *)event
+{
+    if (event == nil || self.numberOfRows <= 0) {
+        [super keyDown:event];
+        return;
+    }
+    NSEventModifierFlags modifiers = event.modifierFlags;
+    if ((modifiers & (NSEventModifierFlagCommand | NSEventModifierFlagOption |
+                      NSEventModifierFlagControl)) != 0) {
+        [super keyDown:event];
+        return;
+    }
+
+    long long target = self.selectedRow;
+    long long rowCount = self.numberOfRows;
+    BOOL extend = (modifiers & NSEventModifierFlagShift) != 0 &&
+                  self.allowsMultipleSelection;
+    switch (event.keyCode) {
+    case 126: // Up
+        target = target < 0 ? rowCount - 1 : target - 1;
+        break;
+    case 125: // Down
+        target = target < 0 ? 0 : target + 1;
+        break;
+    case 115: // Home
+        target = 0;
+        break;
+    case 119: // End
+        target = rowCount - 1;
+        break;
+    default:
+        [super keyDown:event];
+        return;
+    }
+    if (target < 0 || target >= rowCount)
+        return;
+
+    if (extend) {
+        NSNumber *storedAnchor = objc_getAssociatedObject(
+            self, &PearsTableSelectionAnchorKey);
+        NSUInteger anchor = storedAnchor == nil ? (NSUInteger)MAX(0, self.selectedRow) :
+            storedAnchor.unsignedIntegerValue;
+        NSUInteger destination = (NSUInteger)target;
+        NSUInteger first = MIN(anchor, destination);
+        NSUInteger last = MAX(anchor, destination);
+        NSIndexSet *range = [NSIndexSet indexSetWithIndexesInRange:
+            NSMakeRange(first, last - first + 1)];
+        [self selectRowIndexes:range byExtendingSelection:NO];
+        objc_setAssociatedObject(self, &PearsTableSelectionAnchorKey, @(anchor),
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    } else {
+        [self selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)target]
+            byExtendingSelection:NO];
+    }
 }
 - (void)deselectAll:(id)sender
 {
     (void)sender;
     if (self.allowsEmptySelection)
-        [self selectRowIndexes:@[] byExtendingSelection:NO];
+        [self selectRowIndexes:[NSIndexSet indexSet] byExtendingSelection:NO];
 }
 
 @end

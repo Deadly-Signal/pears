@@ -9,10 +9,13 @@
 @class NSCollectionViewItem;
 @class NSNib;
 @class NSMutableArray;
+@class NSSet;
 
-@protocol NSCollectionViewDataSource
-- (NSInteger)numberOfSectionsInCollectionView:(id)collectionView;
+@protocol NSCollectionViewDataSource <NSObject>
+- (id)collectionView:(id)collectionView itemForRepresentedObjectAtIndexPath:(id)indexPath;
 - (NSInteger)collectionView:(id)collectionView numberOfItemsInSection:(NSInteger)section;
+@optional
+- (NSInteger)numberOfSectionsInCollectionView:(id)collectionView;
 @end
 
 @interface NSCollectionView : NSView {
@@ -92,9 +95,13 @@
 @property (nonatomic) signed char allowsMultipleSelection;
 @property (nonatomic) signed char allowsEmptySelection;
 @property (nonatomic, copy) NSIndexSet *selectionIndexes;
+@property (nonatomic, copy) NSSet *selectionIndexPaths;
 - (void)reloadData;
 - (NSInteger)numberOfItemsInSection:(NSInteger)section;
+- (void)selectItemAtIndexPath:(id)indexPath scrollPosition:(NSUInteger)position;
 - (void)selectItemsAtIndexPaths:(id)indexPaths scrollPosition:(NSUInteger)position;
+- (void)deselectItemAtIndexPath:(id)indexPath;
+- (void)deselectItemsAtIndexPaths:(id)indexPaths;
 - (void)deselectAll:(id)sender;
 - (id)itemAtIndexPath:(id)indexPath;
 - (void)layout;

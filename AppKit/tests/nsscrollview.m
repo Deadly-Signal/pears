@@ -6,6 +6,7 @@
 #import <objc/runtime.h>
 
 @interface NSView (PearsScrollIndicatorFixture)
+- (double)pearsOverlayAlpha;
 - (BOOL)pearsBeginTrackingAtPoint:(NSPoint)point;
 - (BOOL)pearsDragToPoint:(NSPoint)point;
 - (void)pearsEndTracking;
@@ -75,18 +76,23 @@ int main(void)
     if (scrollView.contentView.frame.size.width != 240.0 ||
         scrollView.contentView.frame.size.height != 160.0 ||
         verticalIndicator.frame.size.width != 8.0 ||
-        !verticalIndicator.isHidden || scrollView.scrollerStyle != NSScrollerStyleOverlay)
+        !verticalIndicator.isHidden ||
+        [verticalIndicator pearsOverlayAlpha] != 0.0 ||
+        scrollView.scrollerStyle != NSScrollerStyleOverlay)
         return 7;
     [scrollView flashScrollers];
-    if (verticalIndicator.isHidden)
+    if (verticalIndicator.isHidden ||
+        [verticalIndicator pearsOverlayAlpha] != 1.0)
         return 8;
     [scrollView scrollClipView:scrollView.contentView toPoint:NSMakePoint(4, 8)];
-    if (verticalIndicator.isHidden)
+    if (verticalIndicator.isHidden ||
+        [verticalIndicator pearsOverlayAlpha] != 1.0)
         return 9;
     scrollView.scrollerStyle = NSScrollerStyleLegacy;
     if (scrollView.contentView.frame.size.width != 227.0 ||
         scrollView.contentView.frame.size.height != 147.0 ||
-        verticalIndicator.isHidden)
+        verticalIndicator.isHidden ||
+        [verticalIndicator pearsOverlayAlpha] != 1.0)
         return 10;
     NSEvent *wheel = [[NSEvent alloc]
         initPearsWithType:NSEventTypeScrollWheel keyCode:0

@@ -12,4 +12,5 @@ void PearsTextFieldInputSelectText(NSTextField *field, id sender);
 - (void)insertText:(id)text;
 - (void)deleteBackward:(id)sender;
 - (void)deleteForward:(id)sender;
+- (void)doCommandBySelector:(SEL)selector;
 @end

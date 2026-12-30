@@ -42,6 +42,12 @@ int main(void)
     [indicator startAnimation:nil];
     if (!indicator.isIndeterminate || indicator.isDisplayedWhenStopped)
         return 5;
+    indicator.usesThreadedAnimation = YES;
+    if (!indicator.usesThreadedAnimation || !indicator.isIndeterminate)
+        return 20;
+    indicator.usesThreadedAnimation = NO;
+    if (indicator.usesThreadedAnimation || !indicator.isIndeterminate)
+        return 21;
     [indicator stopAnimation:nil];
     if (!indicator.isIndeterminate || indicator.isDisplayedWhenStopped)
         return 6;

@@ -30,13 +30,22 @@ only stores the requested delay in its ivar. Determinate normalization uses
 extended precision so finite endpoints spanning the full double range do not
 overflow before clamping. Incrementing compares against the remaining range
 before addition, so finite extreme deltas saturate without overflowing.
+`usesThreadedAnimation` is stored out of line, preserving the Tahoe instance
+layout. When enabled, a dispatch-source timer runs away from the UI thread and
+posts each animation update to the main queue; changing the preference while
+running swaps schedulers without changing indeterminate style, spinner phase,
+or visibility. When disabled, the common-mode run-loop timer is used. This
+provides a threaded scheduling path, but does not claim Tahoe's cadence, power,
+or display-link equivalence.
+
 `observedProgress` observes `fractionCompleted` and `indeterminate` using a
 private context. Replacing or clearing the progress removes both observation
 registrations, and deallocation unregisters before releasing the progress. Each
 change clamps the fraction to `[0, 1]`, maps it to the indicator's `0...100`
 range, and follows the progress object's determinate state. The range is reset
 when a new progress object is attached, and callbacks from an old object are
-ignored. Tahoe's threaded-animation preference remains TODO.
+ignored. The fixture switches the scheduler while the spinner is running and
+checks the preference state without changing its indeterminate property.
 
 Tahoe's `setObservedProgress:` at `0x7ff8079d6bb8` registers observations for
 `fractionCompleted` and `indeterminate`, then removes them from the previous
@@ -45,6 +54,12 @@ progress's indeterminate state and fraction, sets the indicator's range to
 `0...100`, and multiplies the fraction by 100 before updating the value. These
 addresses were obtained with `ipsw class-dump` from the Tahoe cache and checked
 with Rizin on the extracted AppKit artifact identified above.
+`usesThreadedAnimation` at `0x7ff806e4f911` forwards its getter to the
+out-of-line `_configuration` object; `setUsesThreadedAnimation:` at
+`0x7ff806ff34a5` compares, writes, and publishes the configuration value.
+`setIndeterminate:` at `0x7ff806f62053` likewise updates the configuration
+before refreshing derived state. These are reference control-flow facts, not
+proof of the local scheduler's runtime behavior.
 
 Evidence inputs and captured outputs:
 

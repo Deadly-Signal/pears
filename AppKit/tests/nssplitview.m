@@ -1,6 +1,37 @@
 // SPDX-License-Identifier: MIT
 // Check deterministic pane geometry and arranged-subview bookkeeping.
 #import <AppKit/NSSplitView.h>
+#include <math.h>
+
+@interface DividerConstraintProbe : NSObject <NSSplitViewDelegate>
+@property double minimum;
+@property double maximum;
+@property unsigned int calls;
+@end
+
+@implementation DividerConstraintProbe
+- (double)splitView:(NSSplitView *)splitView
+    constrainMinCoordinate:(double)proposed ofSubviewAt:(long long)index
+{
+    (void)splitView;
+    self.calls++;
+    return index == 0 ? fmax(proposed, self.minimum) : proposed;
+}
+- (double)splitView:(NSSplitView *)splitView
+    constrainMaxCoordinate:(double)proposed ofSubviewAt:(long long)index
+{
+    (void)splitView;
+    self.calls++;
+    return index == 0 ? fmin(proposed, self.maximum) : proposed;
+}
+- (double)splitView:(NSSplitView *)splitView
+    constrainSplitPosition:(double)position ofSubviewAt:(long long)index
+{
+    (void)splitView;
+    self.calls++;
+    return index == 0 ? floor(position / 25.0) * 25.0 : position;
+}
+@end
 
 int main(void)
 {
@@ -25,6 +56,27 @@ int main(void)
         trailing.frame.origin.x != 200.0 ||
         trailing.frame.size.width != 110.0)
         return 2;
+
+    DividerConstraintProbe *constraintDelegate =
+        [[DividerConstraintProbe alloc] init];
+    constraintDelegate.minimum = 80.0;
+    constraintDelegate.maximum = 220.0;
+    splitView.delegate = constraintDelegate;
+    if ([splitView minPossiblePositionOfDividerAtIndex:0] != 80.0 ||
+        [splitView maxPossiblePositionOfDividerAtIndex:0] != 220.0)
+        return 5;
+    [splitView setPosition:65.0 ofDividerAtIndex:0];
+    if ([splitView positionOfDividerAtIndex:0] != 80.0)
+        return 6;
+    [splitView setPosition:300.0 ofDividerAtIndex:0];
+    if ([splitView positionOfDividerAtIndex:0] != 220.0)
+        return 7;
+    [splitView setPosition:193.0 ofDividerAtIndex:0];
+    if ([splitView positionOfDividerAtIndex:0] != 175.0 ||
+        constraintDelegate.calls < 9)
+        return 8;
+    splitView.delegate = nil;
+    [splitView setPosition:190.0 ofDividerAtIndex:0];
     splitView.vertical = NO;
     splitView.dividerStyle = NSSplitViewDividerStyleThin;
     if (splitView.isVertical || splitView.dividerThickness != 1.0 ||

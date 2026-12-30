@@ -17,15 +17,20 @@ static char NSScrollViewOverlayGenerationKey;
 static char NSScrollViewOverlayVisibleKey;
 static const int64_t NSScrollViewLiveScrollIdleNanoseconds = 150 * NSEC_PER_MSEC;
 static const int64_t NSScrollViewOverlayIdleNanoseconds = 900 * NSEC_PER_MSEC;
+static const int64_t NSScrollViewOverlayFadeIntervalNanoseconds = 50 * NSEC_PER_MSEC;
+static const NSUInteger NSScrollViewOverlayFadeSteps = 8;
 static const double NSScrollViewIndicatorThickness = 13.0;
 
 @interface PearsScrollIndicatorView : NSView {
     __weak NSScrollView *_scrollView;
     BOOL _vertical;
     BOOL _isDraggingThumb;
+    double _overlayAlpha;
     double _dragOffset;
 }
 - (instancetype)initWithScrollView:(NSScrollView *)scrollView vertical:(BOOL)vertical;
+- (void)pearsSetOverlayAlpha:(double)alpha;
+- (double)pearsOverlayAlpha;
 - (BOOL)pearsBeginTrackingAtPoint:(NSPoint)point;
 - (BOOL)pearsDragToPoint:(NSPoint)point;
 - (void)pearsEndTracking;
@@ -38,6 +43,7 @@ static const double NSScrollViewIndicatorThickness = 13.0;
     if (self != nil) {
         _scrollView = scrollView;
         _vertical = vertical;
+        _overlayAlpha = 1.0;
     }
     return self;
 }
@@ -82,9 +88,25 @@ static const double NSScrollViewIndicatorThickness = 13.0;
                    fmax(0.0, NSWidth(bounds) - 6.0), thumbLength) :
         NSMakeRect(NSMinX(bounds) + thumbOrigin, NSMinY(bounds) + 3.0,
                    thumbLength, fmax(0.0, NSHeight(bounds) - 6.0));
-    [(scrollView.scrollerStyle == NSScrollerStyleOverlay ?
-        [NSColor grayColor] : [NSColor blackColor]) setFill];
+    NSColor *thumbColor = scrollView.scrollerStyle == NSScrollerStyleOverlay ?
+        [NSColor colorWithCalibratedWhite:0.45 alpha:0.78 * _overlayAlpha] :
+        [NSColor blackColor];
+    [thumbColor setFill];
     NSRectFill(thumb);
+}
+- (void)pearsSetOverlayAlpha:(double)alpha
+{
+    if (!isfinite(alpha))
+        alpha = 0.0;
+    alpha = fmin(1.0, fmax(0.0, alpha));
+    if (fabs(_overlayAlpha - alpha) < 0.001)
+        return;
+    _overlayAlpha = alpha;
+    [self setNeedsDisplay:YES];
+}
+- (double)pearsOverlayAlpha
+{
+    return _overlayAlpha;
 }
 - (BOOL)pearsBeginTrackingAtPoint:(NSPoint)point
 {
@@ -229,6 +251,44 @@ static unsigned long long NSScrollViewAdvanceOverlayGeneration(NSScrollView *scr
     }
 }
 
+static void NSScrollViewFadeOverlay(NSScrollView *scrollView,
+                                    unsigned long long generation,
+                                    NSUInteger step)
+{
+    if (scrollView == nil ||
+        scrollView.scrollerStyle != NSScrollerStyleOverlay)
+        return;
+    NSNumber *stored = objc_getAssociatedObject(
+        scrollView, &NSScrollViewOverlayGenerationKey);
+    if (stored.unsignedLongLongValue != generation)
+        return;
+
+    PearsScrollIndicatorView *vertical = NSScrollViewIndicator(scrollView, YES, NO);
+    PearsScrollIndicatorView *horizontal = NSScrollViewIndicator(scrollView, NO, NO);
+    if (step >= NSScrollViewOverlayFadeSteps) {
+        objc_setAssociatedObject(scrollView, &NSScrollViewOverlayVisibleKey, @NO,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [vertical pearsSetOverlayAlpha:0.0];
+        [horizontal pearsSetOverlayAlpha:0.0];
+        [vertical setHidden:YES];
+        [horizontal setHidden:YES];
+        return;
+    }
+
+    double alpha = 1.0 - (double)(step + 1) /
+                           (double)NSScrollViewOverlayFadeSteps;
+    [vertical pearsSetOverlayAlpha:alpha];
+    [horizontal pearsSetOverlayAlpha:alpha];
+    __weak NSScrollView *weakScrollView = scrollView;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+                                 NSScrollViewOverlayFadeIntervalNanoseconds),
+                   dispatch_get_main_queue(), ^{
+        NSScrollView *currentScrollView = weakScrollView;
+        if (currentScrollView != nil)
+            NSScrollViewFadeOverlay(currentScrollView, generation, step + 1);
+    });
+}
+
 static NSScrollerStyle NSScrollViewStyle(NSScrollView *scrollView)
 {
     NSNumber *stored = objc_getAssociatedObject(scrollView,
@@ -310,15 +370,20 @@ static unsigned long long NSScrollViewAdvanceLiveScrollGeneration(NSScrollView *
 {
     if (style != NSScrollerStyleLegacy && style != NSScrollerStyleOverlay)
         return;
+    (void)NSScrollViewAdvanceOverlayGeneration(self);
     objc_setAssociatedObject(self, &NSScrollViewScrollerStyleKey, @(style),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(self, &NSScrollViewOverlayVisibleKey, @NO,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self tile];
     if (style == NSScrollerStyleOverlay) {
+        [NSScrollViewIndicator(self, YES, NO) pearsSetOverlayAlpha:0.0];
+        [NSScrollViewIndicator(self, NO, NO) pearsSetOverlayAlpha:0.0];
         [NSScrollViewIndicator(self, YES, NO) setHidden:YES];
         [NSScrollViewIndicator(self, NO, NO) setHidden:YES];
     } else {
+        [NSScrollViewIndicator(self, YES, NO) pearsSetOverlayAlpha:1.0];
+        [NSScrollViewIndicator(self, NO, NO) pearsSetOverlayAlpha:1.0];
         [NSScrollViewIndicator(self, YES, NO) setHidden:NO];
         [NSScrollViewIndicator(self, NO, NO) setHidden:NO];
     }
@@ -354,6 +419,8 @@ static unsigned long long NSScrollViewAdvanceLiveScrollGeneration(NSScrollView *
     PearsScrollIndicatorView *horizontal = NSScrollViewIndicator(self, NO, NO);
     objc_setAssociatedObject(self, &NSScrollViewOverlayVisibleKey, @YES,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [vertical pearsSetOverlayAlpha:1.0];
+    [horizontal pearsSetOverlayAlpha:1.0];
     [vertical setHidden:NO];
     [horizontal setHidden:NO];
     unsigned long long generation = NSScrollViewAdvanceOverlayGeneration(self);
@@ -362,17 +429,8 @@ static unsigned long long NSScrollViewAdvanceLiveScrollGeneration(NSScrollView *
                                  NSScrollViewOverlayIdleNanoseconds),
                    dispatch_get_main_queue(), ^{
         NSScrollView *scrollView = weakScrollView;
-        if (scrollView == nil ||
-            scrollView.scrollerStyle != NSScrollerStyleOverlay)
-            return;
-        NSNumber *stored = objc_getAssociatedObject(
-            scrollView, &NSScrollViewOverlayGenerationKey);
-        if (stored.unsignedLongLongValue != generation)
-            return;
-        objc_setAssociatedObject(scrollView, &NSScrollViewOverlayVisibleKey, @NO,
-                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        [NSScrollViewIndicator(scrollView, YES, NO) setHidden:YES];
-        [NSScrollViewIndicator(scrollView, NO, NO) setHidden:YES];
+        if (scrollView != nil)
+            NSScrollViewFadeOverlay(scrollView, generation, 0);
     });
 }
 
@@ -454,6 +512,10 @@ static unsigned long long NSScrollViewAdvanceLiveScrollGeneration(NSScrollView *
     if (overlays) {
         BOOL overlayVisible = [objc_getAssociatedObject(
             self, &NSScrollViewOverlayVisibleKey) boolValue];
+        if (!overlayVisible) {
+            [vertical pearsSetOverlayAlpha:0.0];
+            [horizontal pearsSetOverlayAlpha:0.0];
+        }
         if (!showVertical)
             [vertical setHidden:YES];
         else

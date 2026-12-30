@@ -1,9 +1,22 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSCursor.h>
 #import <Foundation/NSMutableArray.h>
+#import "window/ws_window_backend.h"
 
 static NSMutableArray<NSCursor *> *NSCursorStack;
 static NSCursor *NSCursorCurrent;
+
+static int NSCursorWindowServerShapeForType(unsigned int cursorType)
+{
+    switch (cursorType) {
+    case 1: return 1; // I-beam
+    case 2: return 3; // Crosshair
+    case 3: return 2; // Pointing hand
+    case 4: return 8; // Open hand
+    case 5: return 9; // Closed hand
+    default: return 0; // Arrow or an image-backed cursor without upload support.
+    }
+}
 
 @implementation NSCursor
 
@@ -76,8 +89,8 @@ static NSCursor *NSCursorCurrent;
 {
     @synchronized([NSCursor class]) {
         NSCursorCurrent = self;
+        (void)pears_ws_set_cursor_shape(NSCursorWindowServerShapeForType(_flags.cursorType));
     }
-    // TODO: send cursor image and hotspot to WindowServer.
 }
 
 - (void)push
@@ -85,11 +98,10 @@ static NSCursor *NSCursorCurrent;
     @synchronized([NSCursor class]) {
         if (NSCursorStack == nil)
             NSCursorStack = [[NSMutableArray alloc] init];
-        if (NSCursorCurrent != nil)
-            [NSCursorStack addObject:NSCursorCurrent];
+        [NSCursorStack addObject:NSCursorCurrent ?: [NSCursor arrowCursor]];
         NSCursorCurrent = self;
+        (void)pears_ws_set_cursor_shape(NSCursorWindowServerShapeForType(_flags.cursorType));
     }
-    // TODO: send cursor image and hotspot to WindowServer.
 }
 
 + (void)pop
@@ -99,8 +111,9 @@ static NSCursor *NSCursorCurrent;
             return;
         NSCursorCurrent = NSCursorStack.lastObject;
         [NSCursorStack removeLastObject];
+        (void)pears_ws_set_cursor_shape(NSCursorWindowServerShapeForType(
+            NSCursorCurrent ? NSCursorCurrent->_flags.cursorType : 0));
     }
-    // TODO: restore the WindowServer cursor resource when popping.
 }
 
 - (void)pop

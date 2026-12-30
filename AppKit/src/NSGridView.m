@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSGridView.h>
 #import <Foundation/NSMutableArray.h>
+#import <Foundation/NSMapTable.h>
 #import <dispatch/dispatch.h>
+#import <math.h>
+#import <stdlib.h>
 
 @interface PearsGridEmptyCell : NSObject
 @end
@@ -16,62 +19,58 @@ static id PearsGridEmptyCellValue(void)
     return empty;
 }
 
-@interface NSGridCell () {
-@public
-    NSView *_contentView;
-    long long _xPlacement, _yPlacement;
-}
-@end
-@interface NSGridRow () {
-@public
-    NSMutableArray *_cells;
-    long long _yPlacement, _rowAlignment;
-    double _height, _topPadding, _bottomPadding;
-}
-@end
-@interface NSGridColumn () {
-@public
-    NSMutableArray *_cells;
-    long long _xPlacement;
-    double _width, _leadingPadding, _trailingPadding;
-}
+@interface NSGridView ()
+- (void)_layoutGrid;
+- (void)_dimensionDidChange;
 @end
 
 @implementation NSGridCell
 - (NSView *)contentView { return _contentView; }
+- (NSGridRow *)row { return _row; }
+- (NSGridColumn *)column { return _column; }
 - (long long)xPlacement { return _xPlacement; }
-- (void)setXPlacement:(long long)value { _xPlacement = value; }
+- (void)setXPlacement:(long long)value { _xPlacement = value; [_row.gridView _dimensionDidChange]; }
 - (long long)yPlacement { return _yPlacement; }
-- (void)setYPlacement:(long long)value { _yPlacement = value; }
+- (void)setYPlacement:(long long)value { _yPlacement = value; [_row.gridView _dimensionDidChange]; }
+- (long long)rowAlignment { return _rowAlignment; }
+- (void)setRowAlignment:(long long)value { _rowAlignment = value; [_row.gridView _dimensionDidChange]; }
+- (NSArray *)customPlacementConstraints { return _customPlacementConstraints; }
+- (void)setCustomPlacementConstraints:(NSArray *)constraints { _customPlacementConstraints = [constraints copy]; }
 @end
 
 @implementation NSGridRow
 - (instancetype)init { if ((self = [super init])) _cells = [[NSMutableArray alloc] init]; return self; }
+- (NSGridView *)gridView { return _owningGridView; }
 - (long long)numberOfCells { return (long long)[_cells count]; }
 - (long long)yPlacement { return _yPlacement; }
-- (void)setYPlacement:(long long)v { _yPlacement = v; }
+- (void)setYPlacement:(long long)v { _yPlacement = v; [_owningGridView _dimensionDidChange]; }
 - (long long)rowAlignment { return _rowAlignment; }
-- (void)setRowAlignment:(long long)v { _rowAlignment = v; }
+- (void)setRowAlignment:(long long)v { _rowAlignment = v; [_owningGridView _dimensionDidChange]; }
 - (double)height { return _height; }
-- (void)setHeight:(double)v { _height = v; }
+- (void)setHeight:(double)v { if (isfinite(v) && v >= 0) { _height = v; [_owningGridView _dimensionDidChange]; } }
 - (double)topPadding { return _topPadding; }
-- (void)setTopPadding:(double)v { _topPadding = v; }
+- (void)setTopPadding:(double)v { if (isfinite(v) && v >= 0) { _topPadding = v; [_owningGridView _dimensionDidChange]; } }
 - (double)bottomPadding { return _bottomPadding; }
-- (void)setBottomPadding:(double)v { _bottomPadding = v; }
+- (void)setBottomPadding:(double)v { if (isfinite(v) && v >= 0) { _bottomPadding = v; [_owningGridView _dimensionDidChange]; } }
+- (signed char)isHidden { return _hidden; }
+- (void)setHidden:(signed char)value { _hidden = value != 0; [_owningGridView _dimensionDidChange]; }
 - (NSGridCell *)cellAtIndex:(long long)i { return i >= 0 && i < (long long)_cells.count ? _cells[(NSUInteger)i] : nil; }
 @end
 
 @implementation NSGridColumn
 - (instancetype)init { if ((self = [super init])) _cells = [[NSMutableArray alloc] init]; return self; }
+- (NSGridView *)gridView { return _owningGridView; }
 - (long long)numberOfCells { return (long long)[_cells count]; }
 - (long long)xPlacement { return _xPlacement; }
-- (void)setXPlacement:(long long)v { _xPlacement = v; }
+- (void)setXPlacement:(long long)v { _xPlacement = v; [_owningGridView _dimensionDidChange]; }
 - (double)width { return _width; }
-- (void)setWidth:(double)v { _width = v; }
+- (void)setWidth:(double)v { if (isfinite(v) && v >= 0) { _width = v; [_owningGridView _dimensionDidChange]; } }
 - (double)leadingPadding { return _leadingPadding; }
-- (void)setLeadingPadding:(double)v { _leadingPadding = v; }
+- (void)setLeadingPadding:(double)v { if (isfinite(v) && v >= 0) { _leadingPadding = v; [_owningGridView _dimensionDidChange]; } }
 - (double)trailingPadding { return _trailingPadding; }
-- (void)setTrailingPadding:(double)v { _trailingPadding = v; }
+- (void)setTrailingPadding:(double)v { if (isfinite(v) && v >= 0) { _trailingPadding = v; [_owningGridView _dimensionDidChange]; } }
+- (signed char)isHidden { return _hidden; }
+- (void)setHidden:(signed char)value { _hidden = value != 0; [_owningGridView _dimensionDidChange]; }
 - (NSGridCell *)cellAtIndex:(long long)i { return i >= 0 && i < (long long)_cells.count ? _cells[(NSUInteger)i] : nil; }
 @end
 
@@ -81,7 +80,7 @@ static id PearsGridEmptyCellValue(void)
     if ((self = [super initWithFrame:frame])) {
         _columns = [[NSMutableArray alloc] init];
         _rows = [[NSMutableArray alloc] init];
-        _cellTable = [[NSMutableArray alloc] init];
+        _cellTable = [NSMapTable weakToStrongObjectsMapTable];
     }
     return self;
 }
@@ -114,12 +113,16 @@ static id PearsGridEmptyCellValue(void)
     NSGridCell *cell = [[NSGridCell alloc] init];
     cell->_contentView = view; cell->_xPlacement = c; cell->_yPlacement = r;
     NSGridRow *row = _rows[(NSUInteger)r]; NSGridColumn *col = _columns[(NSUInteger)c];
+    cell->_row = row; cell->_column = col;
+    row->_owningGridView = self; col->_owningGridView = self;
     while (row->_cells.count < (NSUInteger)self.numberOfColumns)
         [row->_cells addObject:PearsGridEmptyCellValue()];
     while (col->_cells.count < (NSUInteger)self.numberOfRows)
         [col->_cells addObject:PearsGridEmptyCellValue()];
     row->_cells[(NSUInteger)c] = cell; col->_cells[(NSUInteger)r] = cell;
     [self addSubview:view];
+    [_cellTable setObject:cell forKey:view];
+    [self _layoutGrid];
 }
 - (long long)numberOfRows { return (long long)_rows.count; }
 - (long long)numberOfColumns { return (long long)_columns.count; }
@@ -128,11 +131,11 @@ static id PearsGridEmptyCellValue(void)
 - (long long)yPlacement { return _yPlacement; }
 - (void)setYPlacement:(long long)v { _yPlacement = v; }
 - (long long)rowAlignment { return _rowAlignment; }
-- (void)setRowAlignment:(long long)v { _rowAlignment = v; }
+- (void)setRowAlignment:(long long)v { _rowAlignment = v; [self _layoutGrid]; }
 - (double)rowSpacing { return _rowSpacing; }
-- (void)setRowSpacing:(double)v { if (v >= 0) _rowSpacing = v; }
+- (void)setRowSpacing:(double)v { if (isfinite(v) && v >= 0) { _rowSpacing = v; [self _layoutGrid]; } }
 - (double)columnSpacing { return _colSpacing; }
-- (void)setColumnSpacing:(double)v { if (v >= 0) _colSpacing = v; }
+- (void)setColumnSpacing:(double)v { if (isfinite(v) && v >= 0) { _colSpacing = v; [self _layoutGrid]; } }
 - (NSGridRow *)rowAtIndex:(long long)i { return i >= 0 && i < self.numberOfRows ? _rows[(NSUInteger)i] : nil; }
 - (NSGridColumn *)columnAtIndex:(long long)i { return i >= 0 && i < self.numberOfColumns ? _columns[(NSUInteger)i] : nil; }
 - (NSGridCell *)cellAtColumnIndex:(long long)c rowIndex:(long long)r
@@ -149,12 +152,15 @@ static id PearsGridEmptyCellValue(void)
 {
     if (i < 0 || i > self.numberOfRows) return nil;
     NSGridRow *row = [[NSGridRow alloc] init];
+    row->_owningGridView = self;
     [_rows insertObject:row atIndex:(NSUInteger)i];
     for (long long c = 0; c < self.numberOfColumns; c++) {
         NSGridCell *cell = [[NSGridCell alloc] init]; cell->_xPlacement = c; cell->_yPlacement = i;
+        cell->_row = row; cell->_column = _columns[(NSUInteger)c];
         if (c < (long long)views.count &&
             views[(NSUInteger)c] != PearsGridEmptyCellValue()) {
             cell->_contentView = views[(NSUInteger)c]; [self addSubview:cell->_contentView];
+            [_cellTable setObject:cell forKey:cell->_contentView];
         }
         [row->_cells addObject:cell];
         NSGridColumn *column = _columns[(NSUInteger)c];
@@ -165,6 +171,7 @@ static id PearsGridEmptyCellValue(void)
         for (NSGridCell *cell in shifted->_cells) if ([cell isKindOfClass:[NSGridCell class]]) cell->_yPlacement = r;
     }
     _currentConstraintGeneration++;
+    [self _layoutGrid];
     return row;
 }
 - (NSGridRow *)addRowWithViews:(NSArray *)views { return [self insertRowAtIndex:self.numberOfRows withViews:views ?: @[]]; }
@@ -172,11 +179,14 @@ static id PearsGridEmptyCellValue(void)
 {
     if (i < 0 || i > self.numberOfColumns) return nil;
     NSGridColumn *column = [[NSGridColumn alloc] init]; [_columns insertObject:column atIndex:(NSUInteger)i];
+    column->_owningGridView = self;
     for (long long r = 0; r < self.numberOfRows; r++) {
         NSGridCell *cell = [[NSGridCell alloc] init]; cell->_xPlacement = i; cell->_yPlacement = r;
+        cell->_row = _rows[(NSUInteger)r]; cell->_column = column;
         if (r < (long long)views.count &&
             views[(NSUInteger)r] != PearsGridEmptyCellValue()) {
             cell->_contentView = views[(NSUInteger)r]; [self addSubview:cell->_contentView];
+            [_cellTable setObject:cell forKey:cell->_contentView];
         }
         NSGridRow *row = _rows[(NSUInteger)r];
         [column->_cells addObject:cell];
@@ -187,6 +197,7 @@ static id PearsGridEmptyCellValue(void)
         }
     }
     _currentConstraintGeneration++;
+    [self _layoutGrid];
     return column;
 }
 - (NSGridColumn *)addColumnWithViews:(NSArray *)views { return [self insertColumnAtIndex:self.numberOfColumns withViews:views ?: @[]]; }
@@ -194,23 +205,113 @@ static id PearsGridEmptyCellValue(void)
 {
     if (i < 0 || i >= self.numberOfRows) return;
     NSGridRow *row = _rows[(NSUInteger)i];
-    for (NSGridCell *cell in row->_cells) if ([cell isKindOfClass:[NSGridCell class]] && cell.contentView) [cell.contentView removeFromSuperview];
+    for (NSGridCell *cell in row->_cells) if ([cell isKindOfClass:[NSGridCell class]] && cell.contentView) {
+        [_cellTable removeObjectForKey:cell.contentView];
+        [cell.contentView removeFromSuperview];
+    }
     [_rows removeObjectAtIndex:(NSUInteger)i];
     for (NSGridColumn *col in _columns) if (i < (long long)col->_cells.count) [col->_cells removeObjectAtIndex:(NSUInteger)i];
     _currentConstraintGeneration++;
+    [self _layoutGrid];
 }
 - (void)removeColumnAtIndex:(long long)i
 {
     if (i < 0 || i >= self.numberOfColumns) return;
     NSGridColumn *column = _columns[(NSUInteger)i];
-    for (NSGridCell *cell in column->_cells) if ([cell isKindOfClass:[NSGridCell class]] && cell.contentView) [cell.contentView removeFromSuperview];
+    for (NSGridCell *cell in column->_cells) if ([cell isKindOfClass:[NSGridCell class]] && cell.contentView) {
+        [_cellTable removeObjectForKey:cell.contentView];
+        [cell.contentView removeFromSuperview];
+    }
     [_columns removeObjectAtIndex:(NSUInteger)i];
     for (NSGridRow *row in _rows) if (i < (long long)row->_cells.count) [row->_cells removeObjectAtIndex:(NSUInteger)i];
     _currentConstraintGeneration++;
+    [self _layoutGrid];
 }
 - (void)deleteRow:(NSGridRow *)row { long long i = [_rows indexOfObjectIdenticalTo:row]; if (i != NSNotFound) [self removeRowAtIndex:i]; }
 - (void)deleteColumn:(NSGridColumn *)column { long long i = [_columns indexOfObjectIdenticalTo:column]; if (i != NSNotFound) [self removeColumnAtIndex:i]; }
 - (long long)indexOfRow:(NSGridRow *)row { NSUInteger i = [_rows indexOfObjectIdenticalTo:row]; return i == NSNotFound ? -1 : (long long)i; }
 - (long long)indexOfColumn:(NSGridColumn *)column { NSUInteger i = [_columns indexOfObjectIdenticalTo:column]; return i == NSNotFound ? -1 : (long long)i; }
-// TODO: implement Tahoe constraint generation, merged-cell semantics, and auto layout/rendering.
+- (void)setFrameSize:(NSSize)size
+{
+    [super setFrameSize:size];
+    [self _layoutGrid];
+}
+- (void)_dimensionDidChange
+{
+    _currentConstraintGeneration++;
+    [self _layoutGrid];
+    [self setNeedsDisplay:YES];
+}
+- (double)_automaticWidthForColumn:(NSGridColumn *)column
+{
+    double result = 0;
+    for (NSGridCell *cell in column->_cells) {
+        if (![cell isKindOfClass:[NSGridCell class]] || !cell.contentView) continue;
+        double width = cell.contentView.frame.size.width;
+        if (isfinite(width) && width > result) result = width;
+    }
+    return result;
+}
+- (double)_automaticHeightForRow:(NSGridRow *)row
+{
+    double result = 0;
+    for (NSGridCell *cell in row->_cells) {
+        if (![cell isKindOfClass:[NSGridCell class]] || !cell.contentView) continue;
+        double height = cell.contentView.frame.size.height;
+        if (isfinite(height) && height > result) result = height;
+    }
+    return result;
+}
+- (void)_layoutGrid
+{
+    NSUInteger columnCount = _columns.count, rowCount = _rows.count;
+    if (columnCount == 0 || rowCount == 0 ||
+        self.bounds.size.width <= 0 || self.bounds.size.height <= 0) return;
+    double *widths = calloc(columnCount, sizeof(double));
+    double *heights = calloc(rowCount, sizeof(double));
+    if (!widths || !heights) { free(widths); free(heights); return; }
+    double totalWidth = 0, totalHeight = 0;
+    NSUInteger visibleColumns = 0, visibleRows = 0;
+    for (NSUInteger c = 0; c < columnCount; c++) {
+        NSGridColumn *column = _columns[c];
+        widths[c] = column.isHidden ? 0 : (column.width > 0 ? column.width : [self _automaticWidthForColumn:column]);
+        if (!column.isHidden) {
+            widths[c] += column.leadingPadding + column.trailingPadding;
+            totalWidth += widths[c]; visibleColumns++;
+        }
+    }
+    for (NSUInteger r = 0; r < rowCount; r++) {
+        NSGridRow *row = _rows[r];
+        heights[r] = row.isHidden ? 0 : (row.height > 0 ? row.height : [self _automaticHeightForRow:row]);
+        if (!row.isHidden) {
+            heights[r] += row.topPadding + row.bottomPadding;
+            totalHeight += heights[r]; visibleRows++;
+        }
+    }
+    if (visibleColumns > 1) totalWidth += (visibleColumns - 1) * _colSpacing;
+    if (visibleRows > 1) totalHeight += (visibleRows - 1) * _rowSpacing;
+    double x = NSMinX(self.bounds) + (self.bounds.size.width - totalWidth) * 0.5;
+    double top = NSMinY(self.bounds) + (self.bounds.size.height + totalHeight) * 0.5;
+    for (NSUInteger c = 0; c < columnCount; c++) {
+        NSGridColumn *column = _columns[c];
+        if (column.isHidden) continue;
+        double contentX = x + column.leadingPadding;
+        double rowTop = top;
+        for (NSUInteger r = 0; r < rowCount; r++) {
+            NSGridRow *row = _rows[r];
+            if (row.isHidden) continue;
+            NSGridCell *cell = [row cellAtIndex:(long long)c];
+            double contentHeight = fmax(0, heights[r] - row.topPadding - row.bottomPadding);
+            double contentWidth = fmax(0, widths[c] - column.leadingPadding - column.trailingPadding);
+            double y = rowTop - row.topPadding - contentHeight;
+            if ([cell isKindOfClass:[NSGridCell class]] && cell.contentView)
+                [cell.contentView setFrame:NSMakeRect(contentX, y, contentWidth, contentHeight)];
+            rowTop -= heights[r] + _rowSpacing;
+        }
+        x += widths[c] + _colSpacing;
+    }
+    free(widths);
+    free(heights);
+    [self setNeedsDisplay:YES];
+}
 @end

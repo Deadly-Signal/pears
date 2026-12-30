@@ -329,6 +329,8 @@
   {"class":"NSWindow","side":"-","selector":"screen"},
   {"class":"NSWindow","side":"-","selector":"deepestScreen"},
   {"class":"NSWindow","side":"-","selector":"styleMask"},
+  {"class":"NSWindow","side":"-","selector":"autorecalculatesKeyViewLoop","types":"c16@0:8"},
+  {"class":"NSWindow","side":"-","selector":"setAutorecalculatesKeyViewLoop:","types":"v24@0:8c16"},
   {"class":"NSWindow","side":"-","selector":"toolbar","types":"@16@0:8"},
   {"class":"NSWindow","side":"-","selector":"setToolbar:","types":"v24@0:8@16"},
   {"class":"NSWindow","side":"-","selector":"endEditingFor:","types":"v24@0:8@16"},

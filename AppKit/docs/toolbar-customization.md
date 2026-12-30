@@ -14,8 +14,11 @@ source for item admission and the default-item view. `runCustomizationPalette:`
 now opens a local nonmodal panel listing allowed identifiers; its buttons add
 missing items or remove present items through the public toolbar mutation
 methods. The panel refuses to open when user customization is disabled and
-tracks its lifetime through `customizationPaletteIsRunning`. This is a local
-entry and editing path, not a claim of Tahoe visual or interaction parity.
+tracks its lifetime through `customizationPaletteIsRunning`. It moves focus
+to the first action and links add/remove buttons with Done in a cyclic key-view
+loop. After a toggle rebuilds the controls, focus returns to that item's new
+row. This is a local entry and editing path, not a claim of Tahoe visual or
+interaction parity.
 Display-mode customization is stored but display-mode values are not yet
 serialized.
 The defaults key prefix is local (`NSToolbar.Configuration.`); Tahoe's
@@ -47,6 +50,10 @@ and observation state (`0x7ff806e9c30c`). The configuration methods are
 already-running requests, begins toolbar-view customization, creates an
 `NSToolbarConfigPanel` with the toolbar, and stores it at offset `0x58`. This
 is static ABI and disassembly evidence, not repository runtime compatibility.
+`NSToolbarView.layout` at `0x7ff806ed399a` calls its key-loop recalculation
+helper after laying out item viewers. The repository explicitly links its
+palette controls because the local panel is a separate `NSWindow`; that link
+strategy is a pearOS implementation detail.
 
 `AppKit/tests/toolbar.m` covers the flags, autosaved ordering/selection, named
 save and restore, delegate filtering, existing validation behavior, and the

@@ -53,6 +53,7 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 # from turning into a warning in our clean build without changing that dependency.
 "$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/NSGraphicsContext.m" -o "$out/NSGraphicsContext.o"
 "$cc" "${compile[@]}" -c "$root/src/NSColor.m" -o "$out/NSColor.o"
+"$cc" "${compile[@]}" -c "$root/src/NSColorList.m" -o "$out/NSColorList.o"
 "$cc" "${compile[@]}" -c "$root/src/NSApplication.m" -o "$out/NSApplication.o"
 "$cc" "${compile[@]}" -c "$root/src/NSScreen.m" -o "$out/NSScreen.o"
 "$cc" "${compile[@]}" -c "$root/src/NSPanel.m" -o "$out/NSPanel.o"
@@ -183,7 +184,8 @@ framework_objects=(
     "$out/NSBrowser.o" "$out/NSButton.o" "$out/NSMenu.o" "$out/NSMenuItem.o"
     "$out/NSAlert.o" "$out/NSMenuToolbarItem.o" "$out/NSSearchToolbarItem.o"
     "$out/NSTableColumn.o" "$out/NSTabViewItem.o" "$out/NSImage.o"
-    "$out/NSImageView.o" "$out/NSBox.o" "$out/NSColorSpace.o" "$out/NSColorWell.o"
+    "$out/NSImageView.o" "$out/NSBox.o" "$out/NSColorList.o"
+    "$out/NSColorSpace.o" "$out/NSColorWell.o"
     "$out/NSBezierPath.o" "$out/NSSlider.o" "$out/NSTextField.o"
     "$out/NSSearchField.o"
     "$out/NSTextFieldInput.o" "$out/NSScrollView.o" "$out/NSToolbar.o"
@@ -273,7 +275,8 @@ grep -Fq '_NSRectFillUsingOperation' <<< "$symbols"
 "$objdump" --macho --dylibs-used "$out/pears-nsalert" |
     grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
 "$cc" "${compile[@]}" -c "$root/tests/image_surface.m" -o "$out/image_surface.o"
-"$ld" "${link[@]}" "$out/image_surface.o" "$binary" -o "$out/pears-image-surface"
+"$ld" "${link[@]}" "$out/image_surface.o" "$binary" \
+    "$stage/usr/lib/libCoreGraphics.dylib" -o "$out/pears-image-surface"
 "$objdump" --macho --dylibs-used "$out/pears-image-surface" |
     grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
 "$cc" "${compile[@]}" -c "$root/tests/nsbox.m" -o "$out/nsbox.o"
@@ -283,6 +286,10 @@ grep -Fq '_NSRectFillUsingOperation' <<< "$symbols"
 "$cc" "${compile[@]}" -c "$root/tests/nscolorspace.m" -o "$out/nscolorspace.o"
 "$ld" "${link[@]}" "$out/nscolorspace.o" "$binary" -o "$out/pears-nscolorspace"
 "$objdump" --macho --dylibs-used "$out/pears-nscolorspace" |
+    grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
+"$cc" "${compile[@]}" -c "$root/tests/nscolorlist.m" -o "$out/nscolorlist.o"
+"$ld" "${link[@]}" "$out/nscolorlist.o" "$binary" -o "$out/pears-nscolorlist"
+"$objdump" --macho --dylibs-used "$out/pears-nscolorlist" |
     grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
 "$cc" "${compile[@]}" -c "$root/tests/nscolorwell.m" -o "$out/nscolorwell.o"
 "$ld" "${link[@]}" "$out/nscolorwell.o" "$binary" -o "$out/pears-nscolorwell"
@@ -410,6 +417,11 @@ grep -Fq '_NSRectFillUsingOperation' <<< "$symbols"
 "$ld" "${link[@]}" "$out/nsoutlineview.o" "$binary" -o "$out/pears-nsoutlineview"
 "$objdump" --macho --dylibs-used "$out/pears-nsoutlineview" |
     grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
+"$cc" "${compile[@]}" -c "$root/tests/nstableview_keyboard.m" -o "$out/nstableview_keyboard.o"
+"$ld" "${link[@]}" "$out/nstableview_keyboard.o" "$binary" \
+    -o "$out/pears-nstableview-keyboard"
+"$objdump" --macho --dylibs-used "$out/pears-nstableview-keyboard" |
+    grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
 "$cc" "${compile[@]}" -c "$root/tests/nsclipview.m" -o "$out/nsclipview.o"
 "$ld" "${link[@]}" "$out/nsclipview.o" "$binary" -o "$out/pears-nsclipview"
 "$cc" "${compile[@]}" -c "$root/tests/nsprogressindicator.m" -o "$out/nsprogressindicator.o"
@@ -475,6 +487,7 @@ printf 'Menu fixture: %s/pears-menu\n' "$out"
 printf 'Image fixture: %s/pears-image-surface\n' "$out"
 printf 'Box fixture: %s/pears-nsbox\n' "$out"
 printf 'Color-space fixture: %s/pears-nscolorspace\n' "$out"
+printf 'Color-list fixture: %s/pears-nscolorlist\n' "$out"
 printf 'Color-well fixture: %s/pears-nscolorwell\n' "$out"
 printf 'Bezier-path fixture: %s/pears-bezier-path\n' "$out"
 printf 'Slider fixture: %s/pears-nsslider\n' "$out"
@@ -494,6 +507,7 @@ printf 'Open-panel fixture: %s/pears-nsopenpanel\n' "$out"
 printf 'Save-panel fixture: %s/pears-nssavepanel\n' "$out"
 printf 'Window-sheet fixture: %s/pears-nswindow-sheet\n' "$out"
 printf 'Outline-view fixture: %s/pears-nsoutlineview\n' "$out"
+printf 'Table-view keyboard fixture: %s/pears-nstableview-keyboard\n' "$out"
 printf 'Clip-view fixture: %s/pears-nsclipview\n' "$out"
 printf 'Progress-indicator fixture: %s/pears-nsprogressindicator\n' "$out"
 printf 'Path-control fixture: %s/pears-nspathcontrol\n' "$out"

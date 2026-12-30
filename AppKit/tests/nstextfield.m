@@ -5,6 +5,7 @@
 #import <Foundation/NSAttributedString.h>
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSNotification.h>
+#import <objc/runtime.h>
 #import "../src/NSTextFieldInput.h"
 
 @interface NSEvent (PearsTextFieldFixtureCreation)
@@ -53,11 +54,15 @@ static NSEvent *TextFieldKeyEvent(unsigned short keyCode, NSEventModifierFlags f
 @interface TextFieldEditingProbe : NSObject <NSTextFieldDelegate>
 @property (nonatomic) NSUInteger delegateEndCount;
 @property (nonatomic) NSUInteger notificationCount;
+@property (nonatomic) NSUInteger commandCount;
 @property (nonatomic) BOOL allowsEndEditing;
+@property (nonatomic) BOOL consumesCommands;
+@property (nonatomic) SEL lastCommand;
 @property (nonatomic, strong) NSNotification *lastNotification;
 - (BOOL)control:(id)control textShouldEndEditing:(id)editor;
 - (void)controlTextDidEndEditing:(NSNotification *)notification;
 - (void)recordEndNotification:(NSNotification *)notification;
+- (BOOL)control:(id)control textView:(id)view doCommandBySelector:(SEL)selector;
 @end
 
 @implementation TextFieldEditingProbe
@@ -76,6 +81,14 @@ static NSEvent *TextFieldKeyEvent(unsigned short keyCode, NSEventModifierFlags f
 {
     self.notificationCount++;
     self.lastNotification = notification;
+}
+- (BOOL)control:(id)control textView:(id)view doCommandBySelector:(SEL)selector
+{
+    if (control != view)
+        return NO;
+    self.commandCount++;
+    self.lastCommand = selector;
+    return self.consumesCommands;
 }
 @end
 
@@ -193,6 +206,20 @@ int main(void)
     if (field.selectedRange.location != 1 || field.selectedRange.length != 1)
         return 16;
 
+    field.stringValue = @"one two";
+    field.selectedRange = NSMakeRange(field.stringValue.length, 0);
+    [field keyDown:TextFieldKeyEvent(123, NSEventModifierFlagOption)];
+    if (field.selectedRange.location != 4 || field.selectedRange.length != 0)
+        return 27;
+    [field keyDown:TextFieldKeyEvent(123, NSEventModifierFlagOption |
+                                        NSEventModifierFlagShift)];
+    if (field.selectedRange.location != 0 || field.selectedRange.length != 4)
+        return 28;
+    [field keyDown:TextFieldKeyEvent(124, NSEventModifierFlagCommand)];
+    if (field.selectedRange.location != field.stringValue.length ||
+        field.selectedRange.length != 0)
+        return 29;
+
     field.stringValue = @"ac";
     field.editable = NO;
     field.selectedRange = NSMakeRange(1, 0);
@@ -230,5 +257,27 @@ int main(void)
         probe.lastNotification.object != field ||
         ![probe.lastNotification.userInfo isEqual:userInfo])
         return 22;
+
+    field.enabled = YES;
+    field.editable = YES;
+    field.stringValue = @"abcd";
+    field.selectedRange = NSMakeRange(1, 0);
+    probe.consumesCommands = YES;
+    [field doCommandBySelector:sel_registerName("moveToEndOfLine:")];
+    if (probe.commandCount != 1 ||
+        probe.lastCommand != sel_registerName("moveToEndOfLine:") ||
+        field.selectedRange.location != 1)
+        return 23;
+
+    probe.consumesCommands = NO;
+    [field doCommandBySelector:sel_registerName("moveToEndOfLine:")];
+    if (field.selectedRange.location != 4 || field.selectedRange.length != 0)
+        return 24;
+    [field doCommandBySelector:sel_registerName("moveLeftAndModifySelection:")];
+    if (field.selectedRange.location != 3 || field.selectedRange.length != 1)
+        return 25;
+    [field doCommandBySelector:sel_registerName("selectAll:")];
+    if (field.selectedRange.location != 0 || field.selectedRange.length != 4)
+        return 26;
     return 0;
 }

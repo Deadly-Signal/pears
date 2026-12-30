@@ -18,6 +18,11 @@ ws_conn *pears_ws_shared_connection(void)
         connection = ws_connect(NULL);
     return connection;
 }
+int pears_ws_set_cursor_shape(int shape)
+{
+    ws_conn *conn = pears_ws_shared_connection();
+    return conn ? ws_cursor_set_shape(conn, shape) : -1;
+}
 static int connection_id(void)
 {
     ws_conn *conn = pears_ws_shared_connection();

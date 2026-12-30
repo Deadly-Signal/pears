@@ -111,9 +111,16 @@ static char PearsWindowControllerContentViewControllerKey;
 
 - (void)close
 {
-    // TODO: Match document close policy, delegate notifications, and nib
-    // lifecycle teardown.
-    [_window close];
+    NSWindow *window = _window;
+    if (window != nil) {
+        [window close];
+        return;
+    }
+
+    // Tahoe resolves the lazy window property when close is sent before the
+    // controller has loaded a window. The close request applies to a window
+    // already present in _window; it does not close one just loaded.
+    (void)self.window;
 }
 
 - (NSString *)windowFrameAutosaveName { return _frameAutosaveName; }

@@ -14,22 +14,42 @@
 @interface PathControlTestEvent : NSEvent {
     NSPoint _testLocation;
     long long _testClickCount;
+    NSEventType _testType;
+    unsigned short _testKeyCode;
 }
 - (instancetype)initWithLocation:(NSPoint)location clickCount:(long long)clickCount;
+- (instancetype)initWithType:(NSEventType)type keyCode:(unsigned short)keyCode;
 @end
 
 @implementation PathControlTestEvent
 - (instancetype)initWithLocation:(NSPoint)location clickCount:(long long)clickCount
 {
-    self = [super init];
+    self = [self initWithType:NSEventTypeLeftMouseDown keyCode:0];
     if (self != nil) {
         _testLocation = location;
         _testClickCount = clickCount;
     }
     return self;
 }
+- (instancetype)initWithType:(NSEventType)type keyCode:(unsigned short)keyCode
+{
+    self = [super init];
+    if (self != nil) {
+        _testType = type;
+        _testKeyCode = keyCode;
+    }
+    return self;
+}
+- (NSEventType)type { return _testType; }
+- (unsigned short)keyCode { return _testKeyCode; }
+- (NSUInteger)modifierFlags { return 0; }
 - (NSPoint)locationInWindow { return _testLocation; }
 - (long long)clickCount { return _testClickCount; }
+@end
+
+@interface NSPathControl (PathControlKeyboardFixture)
+- (void)keyDown:(NSEvent *)event;
+- (id)clickedPathComponentCell;
 @end
 
 @interface PathControlActionProbe : NSObject
@@ -229,6 +249,36 @@ int main(void)
         initWithLocation:NSMakePoint(12, 12) clickCount:2]];
     assert(probe.singleActions == 1);
     assert(probe.doubleActions == 1);
+
+    NSPathControlItem *rootItem = [[NSPathControlItem alloc] init];
+    rootItem.title = @"Root";
+    NSPathControlItem *middleItem = [[NSPathControlItem alloc] init];
+    middleItem.title = @"Middle";
+    NSPathControlItem *leafItem = [[NSPathControlItem alloc] init];
+    leafItem.title = @"Leaf";
+    id rootCell = @"root-cell";
+    id middleCell = @"middle-cell";
+    id leafCell = @"leaf-cell";
+    control.pathStyle = NSPathStyleStandard;
+    control.pathItems = @[rootItem, middleItem, leafItem];
+    control.pathComponentCells = @[rootCell, middleCell, leafCell];
+    assert([control acceptsFirstResponder]);
+    assert([control becomeFirstResponder]);
+    [control keyDown:[[PathControlTestEvent alloc]
+        initWithType:NSEventTypeKeyDown keyCode:123]];
+    [control keyDown:[[PathControlTestEvent alloc]
+        initWithType:NSEventTypeKeyDown keyCode:36]];
+    assert(control.clickedPathItem == middleItem);
+    assert([control clickedPathComponentCell] == middleCell);
+    assert(probe.singleActions == 2);
+
+    PathControlMenuProbe *keyboardMenu = [[PathControlMenuProbe alloc]
+        initWithTitle:@"Keyboard path menu"];
+    control.menu = keyboardMenu;
+    control.pathStyle = NSPathStylePopUp;
+    [control keyDown:[[PathControlTestEvent alloc]
+        initWithType:NSEventTypeKeyDown keyCode:125]];
+    assert(keyboardMenu.popupCount == 1);
 
     PathControlMenuProbe *menu = [[PathControlMenuProbe alloc]
         initWithTitle:@"Path actions"];

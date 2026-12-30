@@ -12,6 +12,14 @@ typedef unsigned long long NSBoxType;
 typedef unsigned long long NSBorderType;
 typedef unsigned long long NSTitlePosition;
 
+enum {
+    NSBoxPrimary = 0,
+    NSBoxSecondary = 1,
+    NSBoxSeparator = 2,
+    NSBoxOldStyle = 3,
+    NSBoxCustom = 4
+};
+
 @interface NSBox : NSView {
 @private
     NSSize _offsets;
