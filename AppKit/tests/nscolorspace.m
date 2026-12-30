@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Cross-link fixture for Finder's NSColorSpace class import and CoreGraphics bridge.
 #import <AppKit/NSColorSpace.h>
+#import <CoreGraphics/CGColor.h>
 
 int main(void)
 {
@@ -12,6 +13,25 @@ int main(void)
     if (![rgb isEqual:copy] || [NSColorSpace availableColorSpacesWithModel:
                                 NSColorSpaceModelRGB].count == 0)
         return 2;
+    if ([rgb _newCGColorByConvertingCGColor:NULL] != NULL)
+        return 7;
+    CGColorRef sourceColor = CGColorCreateGenericRGB(0.25, 0.5, 0.75, 0.8);
+    CGColorRef convertedColor =
+        [rgb _newCGColorByConvertingCGColor:sourceColor];
+    if (sourceColor == NULL)
+        return 8;
+    if (convertedColor == NULL ||
+        CGColorGetColorSpace(convertedColor) != rgb.CGColorSpace ||
+        CGColorGetNumberOfComponents(convertedColor) != 4 ||
+        CGColorGetAlpha(convertedColor) < 0.79 ||
+        CGColorGetAlpha(convertedColor) > 0.81) {
+        if (convertedColor != NULL)
+            CGColorRelease(convertedColor);
+        CGColorRelease(sourceColor);
+        return 8;
+    }
+    CGColorRelease(convertedColor);
+    CGColorRelease(sourceColor);
 
     NSData *profile = rgb.ICCProfileData;
     NSColorSpace *profileSpace =

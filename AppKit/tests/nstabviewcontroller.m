@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Validate tab item selection and controller view switching without tab chrome.
 #import <AppKit/NSTabViewController.h>
+#import <AppKit/NSTabView.h>
 
 int main(void)
 {
@@ -22,9 +23,22 @@ int main(void)
     NSView *secondView = secondChild.view;
     if (firstView.superview != controller.view || secondView.superview != nil)
         return 2;
+    NSTabView *tabView = [[NSTabView alloc] initWithFrame:NSZeroRect];
+    controller.tabView = tabView;
+    if (tabView.tabViewItems.count != 2 ||
+        tabView.selectedTabViewItem != controller.tabViewItems[0] ||
+        controller.childViewControllers.count != 2 ||
+        firstChild.parentViewController != controller)
+        return 6;
     controller.selectedTabViewItemIndex = 1;
     if (firstView.superview != nil || secondView.superview != controller.view)
         return 3;
+    if (tabView.selectedTabViewItem != controller.tabViewItems[1])
+        return 7;
+    [tabView selectTabViewItemAtIndex:0];
+    if (controller.selectedTabViewItemIndex != 0 ||
+        firstView.superview != controller.view || secondView.superview != nil)
+        return 8;
 
     controller.tabStyle = 3;
     controller.transitionOptions = 5;
@@ -38,5 +52,8 @@ int main(void)
 
     [controller removeChildViewControllerAtIndex:0];
     return controller.tabViewItems.count == 1 &&
-        secondView.superview == nil ? 0 : 5;
+        secondView.superview == nil &&
+        firstChild.parentViewController == nil &&
+        controller.childViewControllers.count == 1 &&
+        tabView.tabViewItems.count == 1 ? 0 : 5;
 }

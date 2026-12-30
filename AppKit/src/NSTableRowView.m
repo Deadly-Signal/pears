@@ -17,15 +17,42 @@
 - (unsigned long long)rowViewType { return _rowViewType; }
 - (void)setRowViewType:(unsigned long long)value { _rowViewType = value; }
 - (signed char)isSelected { return _rowFlags.selected; }
-- (void)setSelected:(signed char)value { _rowFlags.selected = value != 0; }
+- (void)setSelected:(signed char)value
+{
+    unsigned int selected = value != 0;
+    if (_rowFlags.selected == selected)
+        return;
+    _rowFlags.selected = selected;
+    // Tahoe updates its selection material and row background after selection
+    // changes; invalidate this view so the local drawing pipeline can respond.
+    [self setNeedsDisplay:YES];
+}
 - (signed char)isEmphasized { return _rowFlags.emphasized; }
-- (void)setEmphasized:(signed char)value { _rowFlags.emphasized = value != 0; }
+- (void)setEmphasized:(signed char)value
+{
+    unsigned int emphasized = value != 0;
+    if (_rowFlags.emphasized == emphasized)
+        return;
+    _rowFlags.emphasized = emphasized;
+    [self setNeedsDisplay:YES];
+}
 - (signed char)isHighlighted { return _rowFlags.highlighted; }
-- (void)setHighlighted:(signed char)value { _rowFlags.highlighted = value != 0; }
+- (void)setHighlighted:(signed char)value
+{
+    unsigned int highlighted = value != 0;
+    if (_rowFlags.highlighted == highlighted)
+        return;
+    _rowFlags.highlighted = highlighted;
+    [self setNeedsDisplay:YES];
+}
 - (signed char)isGroupRowStyle { return _rowFlags.groupRowStyle != 0; }
 - (void)setGroupRowStyle:(signed char)value
 {
-    _rowFlags.groupRowStyle = value != 0;
+    unsigned int groupRowStyle = value != 0;
+    if (_rowFlags.groupRowStyle == groupRowStyle)
+        return;
+    _rowFlags.groupRowStyle = groupRowStyle;
+    [self setNeedsDisplay:YES];
 }
 - (signed char)isPreviousRowSelected { return _rowFlags.previousRowSelected; }
 - (void)setPreviousRowSelected:(signed char)value
@@ -90,8 +117,10 @@
 - (NSColor *)backgroundColor { return _backgroundColor; }
 - (void)setBackgroundColor:(NSColor *)value
 {
-    if (_backgroundColor != value)
-        _savedBackgroundColor = _backgroundColor = [value copy];
+    if (_backgroundColor == value)
+        return;
+    _savedBackgroundColor = _backgroundColor = [value copy];
+    [self setNeedsDisplay:YES];
 }
 - (NSColor *)separatorColor { return _separatorColor; }
 - (void)setSeparatorColor:(NSColor *)value { _separatorColor = value; }

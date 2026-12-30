@@ -10,6 +10,9 @@
 @class NSCoder;
 @class NSError;
 @class NSMutableArray;
+@class NSString;
+
+extern NSString * const NSColorListDidChangeNotification;
 
 @interface NSColorList : NSObject <NSSecureCoding> {
 @private

@@ -35,6 +35,10 @@ static char PearsPageAccessoryViewKey;
 
 - (long long)runModalUsingPrintInfo:(NSPrintInfo *)info
 {
+    // Keep the caller's starting settings separate from the settings exposed
+    // to the page-setup UI. The UI is not implemented yet, so this invocation
+    // remains cancelled after preparing its state.
+    _originalPrintInfo = info;
     _presentedPrintInfo = info;
     // TODO: Present the page-layout dialog and return its actual modal response.
     return 0;

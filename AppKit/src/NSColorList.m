@@ -14,9 +14,12 @@
 #import <Foundation/NSCharacterSet.h>
 #import <Foundation/NSKeyedArchiver.h>
 #import <Foundation/NSKeyedUnarchiver.h>
+#import <Foundation/NSNotification.h>
 #import <objc/runtime.h>
 #include <math.h>
 
+NSString * const NSColorListDidChangeNotification =
+    @"NSColorListDidChangeNotification";
 static NSString * const PearsColorListErrorDomain = @"NSColorListErrorDomain";
 static NSMutableDictionary *PearsColorListsByName;
 static NSMutableArray *PearsRegisteredColorLists;
@@ -134,6 +137,15 @@ static void PearsRegisterColorList(NSColorList *list)
 }
 
 @implementation NSColorList
+
+- (void)pearsDidChange
+{
+    _flags.dirty = 1;
+    if (_flags.notificationsDisabled)
+        return;
+    [[NSNotificationCenter defaultCenter]
+        postNotificationName:NSColorListDidChangeNotification object:self];
+}
 
 - (BOOL)pearsInstallPropertyList:(id)propertyList
 {
@@ -309,7 +321,7 @@ static void PearsRegisterColorList(NSColorList *list)
         return;
     }
     _colorArray[index] = color;
-    _flags.dirty = 1;
+    [self pearsDidChange];
 }
 
 - (void)insertColor:(NSColor *)color key:(NSString *)key
@@ -328,7 +340,7 @@ static void PearsRegisterColorList(NSColorList *list)
     NSUInteger insertionIndex = (NSUInteger)MIN(index, _keyArray.count);
     [_keyArray insertObject:[key copy] atIndex:insertionIndex];
     [_colorArray insertObject:color atIndex:insertionIndex];
-    _flags.dirty = 1;
+    [self pearsDidChange];
 }
 
 - (void)removeColorWithKey:(NSString *)key
@@ -341,7 +353,7 @@ static void PearsRegisterColorList(NSColorList *list)
     [_keyArray removeObjectAtIndex:index];
     if (index < _colorArray.count)
         [_colorArray removeObjectAtIndex:index];
-    _flags.dirty = 1;
+    [self pearsDidChange];
 }
 
 - (signed char)writeToURL:(NSURL *)url error:(NSError **)error

@@ -1,6 +1,66 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSColorSpace.h>
 #import "color/icc_profile.h"
+#import <CoreGraphics/CGColor.h>
+
+/*
+ * CoreGraphics exports these ColorSync-backed operations on Tahoe, but older
+ * SDK header sets used by the host build do not declare the opaque transform.
+ * Keep the ABI opaque here; creation is lazy and the cached object is released
+ * with the color space. When the host CoreGraphics lacks the ColorSync
+ * transform family (as the staged PureDarwin library does), fall back to the
+ * matching API or an equal-component copy so the type remains usable.
+ */
+#import <dlfcn.h>
+
+typedef struct CGColor *CGColorRef;
+typedef struct CGColorTransform *PearsCGColorTransformRef;
+typedef PearsCGColorTransformRef (*PearsTransformCreateFn)(CGColorSpaceRef,
+                                                           void *);
+typedef void (*PearsTransformReleaseFn)(PearsCGColorTransformRef);
+typedef CGColorRef (*PearsTransformConvertFn)(PearsCGColorTransformRef,
+                                              CGColorRef, void *);
+typedef CGColorRef (*PearsColorMatchFn)(CGColorSpaceRef, int, CGColorRef,
+                                        void *);
+
+static PearsTransformCreateFn PearsTransformCreateFunction(void)
+{
+    return (PearsTransformCreateFn)dlsym(RTLD_DEFAULT,
+                                         "CGColorTransformCreate");
+}
+
+static PearsTransformReleaseFn PearsTransformReleaseFunction(void)
+{
+    return (PearsTransformReleaseFn)dlsym(RTLD_DEFAULT,
+                                          "CGColorTransformRelease");
+}
+
+static PearsTransformConvertFn PearsTransformConvertFunction(void)
+{
+    return (PearsTransformConvertFn)dlsym(RTLD_DEFAULT,
+                                          "CGColorTransformConvertColor");
+}
+
+static CGColorRef PearsConvertColorFallback(CGColorSpaceRef destination,
+                                            CGColorRef color)
+{
+    PearsColorMatchFn match =
+        (PearsColorMatchFn)dlsym(RTLD_DEFAULT,
+                                 "CGColorCreateCopyByMatchingToColorSpace");
+    if (match != NULL)
+        return match(destination, 0, color, NULL);
+
+    CGColorSpaceRef source = CGColorGetColorSpace(color);
+    const CGFloat *components = CGColorGetComponents(color);
+    if (source == NULL || components == NULL)
+        return NULL;
+    size_t count = CGColorGetNumberOfComponents(color);
+    size_t destinationCount =
+        CGColorSpaceGetNumberOfComponents(destination) + 1;
+    if (count != destinationCount)
+        return NULL;
+    return CGColorCreate(destination, components);
+}
 
 static void NSColorSpaceAppend(NSMutableArray *spaces, NSColorSpace *space)
 {
@@ -59,10 +119,53 @@ static NSColorSpace *NSColorSpaceNamed(Class colorSpaceClass, CFStringRef name)
 
 - (void)dealloc
 {
+    PearsCGColorTransformRef transform =
+        atomic_load_explicit(&_cgColorTransform, memory_order_acquire);
+    if (transform != NULL) {
+        PearsTransformReleaseFn release = PearsTransformReleaseFunction();
+        if (release != NULL)
+            release(transform);
+    }
     CGColorSpaceRef space = atomic_load_explicit(&_cgColorSpace,
                                                   memory_order_acquire);
     if (space != NULL)
         CGColorSpaceRelease(space);
+}
+
+- (CGColorRef)_newCGColorByConvertingCGColor:(CGColorRef)color
+{
+    if (color == NULL)
+        return NULL;
+
+    CGColorSpaceRef destination = [self CGColorSpace];
+    if (destination == NULL)
+        return NULL;
+
+    PearsTransformCreateFn create = PearsTransformCreateFunction();
+    PearsTransformConvertFn convert = PearsTransformConvertFunction();
+    PearsTransformReleaseFn release = PearsTransformReleaseFunction();
+    if (create == NULL || convert == NULL || release == NULL)
+        return PearsConvertColorFallback(destination, color);
+
+    PearsCGColorTransformRef transform =
+        atomic_load_explicit(&_cgColorTransform, memory_order_acquire);
+    while (transform == NULL) {
+        PearsCGColorTransformRef candidate = create(destination, NULL);
+        if (candidate == NULL)
+            return PearsConvertColorFallback(destination, color);
+
+        PearsCGColorTransformRef expected = NULL;
+        if (atomic_compare_exchange_strong_explicit(
+                &_cgColorTransform, &expected, candidate,
+                memory_order_release, memory_order_acquire)) {
+            transform = candidate;
+        } else {
+            release(candidate);
+            transform = expected;
+        }
+    }
+
+    return convert(transform, color, NULL);
 }
 
 - (CGColorSpaceRef)CGColorSpace

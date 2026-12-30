@@ -3,6 +3,7 @@
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSNumber.h>
+#import <AppKit/NSTabView.h>
 #import <objc/runtime.h>
 
 static char NSTabViewControllerForItemKey;
@@ -62,7 +63,22 @@ static void NSTabSetControllerForItem(NSTabViewItem *item,
 }
 
 - (NSTabView *)tabView { return _tabView; }
-- (void)setTabView:(NSTabView *)tabView { _tabView = tabView; }
+- (void)setTabView:(NSTabView *)tabView
+{
+    if (_tabView == tabView)
+        return;
+    if (_tabView != nil) {
+        _tabView.delegate = nil;
+        _tabView.tabViewItems = @[];
+    }
+    _tabView = tabView;
+    if (tabView == nil)
+        return;
+    tabView.delegate = self;
+    tabView.tabViewItems = self.tabViewItems;
+    long long index = self.selectedTabViewItemIndex;
+    [tabView selectTabViewItemAtIndex:index];
+}
 
 - (long long)tabStyle
 {
@@ -118,6 +134,8 @@ static void NSTabSetControllerForItem(NSTabViewItem *item,
     }
     ((NSMutableDictionary *)_tabViewControllerPrivateData)[@"tabViewItems"] =
         replacement;
+    if (_tabView != nil)
+        _tabView.tabViewItems = replacement;
     long long selected = self.selectedTabViewItemIndex;
     if (selected >= (long long)replacement.count)
         selected = replacement.count == 0 ? -1 : (long long)replacement.count - 1;
@@ -152,9 +170,42 @@ static void NSTabSetControllerForItem(NSTabViewItem *item,
     }
     ((NSMutableDictionary *)_tabViewControllerPrivateData)
         [@"selectedTabViewItemIndex"] = @(index);
+    if (_tabView != nil && _tabView.selectedTabViewItem !=
+        (index >= 0 ? items[(NSUInteger)index] : nil))
+        [_tabView selectTabViewItemAtIndex:index];
     if (index >= 0 && rootView != nil)
         [rootView addSubview:[items[(NSUInteger)index] view]];
     _tabViewControllerFlags._changingSelection = 0;
+}
+
+- (BOOL)tabView:(NSTabView *)tabView shouldSelectTabViewItem:(NSTabViewItem *)item
+{
+    (void)tabView;
+    (void)item;
+    return YES;
+}
+
+- (void)tabView:(NSTabView *)tabView willSelectTabViewItem:(NSTabViewItem *)item
+{
+    (void)tabView;
+    (void)item;
+}
+
+- (void)tabView:(NSTabView *)tabView didSelectTabViewItem:(NSTabViewItem *)item
+{
+    if (tabView != _tabView || _tabViewControllerFlags._changingSelection)
+        return;
+    NSUInteger index = [self.tabViewItems indexOfObjectIdenticalTo:item];
+    if (item == nil)
+        self.selectedTabViewItemIndex = -1;
+    else if (index != NSNotFound)
+        self.selectedTabViewItemIndex = (long long)index;
+}
+
+- (void)tabViewDidChangeNumberOfTabViewItems:(NSTabView *)tabView
+{
+    if (tabView == _tabView && !_tabViewControllerFlags._changingSelection)
+        self.tabViewItems = tabView.tabViewItems;
 }
 
 - (void)addTabViewItem:(NSTabViewItem *)item
@@ -240,18 +291,23 @@ static void NSTabSetControllerForItem(NSTabViewItem *item,
         initWithIdentifier:controller];
     item.view = controller.view;
     NSTabSetControllerForItem(item, controller);
+    [self addChildViewController:controller];
     [self insertTabViewItem:item atIndex:index];
 }
 
 - (void)removeChildViewControllerAtIndex:(long long)index
 {
     NSArray *items = self.tabViewItems;
-    if (index >= 0 && (unsigned long long)index < items.count)
+    if (index >= 0 && (unsigned long long)index < items.count) {
+        NSViewController *controller = NSTabControllerForItem(items[(NSUInteger)index]);
         [self removeTabViewItem:items[(NSUInteger)index]];
+        [controller removeFromParentViewController];
+    }
 }
 
 - (void)setChildViewControllers:(NSArray<NSViewController *> *)controllers
 {
+    NSArray<NSViewController *> *previousChildren = self.childViewControllers;
     NSMutableArray *items = [[NSMutableArray alloc] init];
     for (NSViewController *controller in controllers) {
         BOOL alreadyPresent = NO;
@@ -266,8 +322,17 @@ static void NSTabSetControllerForItem(NSTabViewItem *item,
             initWithIdentifier:controller];
         item.view = controller.view;
         NSTabSetControllerForItem(item, controller);
+        [self addChildViewController:controller];
         [items addObject:item];
     }
+    for (NSViewController *oldChild in previousChildren)
+        if ([items indexOfObjectPassingTest:^BOOL(NSTabViewItem *item,
+            NSUInteger idx, BOOL *stop) {
+                (void)idx;
+                (void)stop;
+                return NSTabControllerForItem(item) == oldChild;
+            }] == NSNotFound)
+            [oldChild removeFromParentViewController];
     [self setTabViewItems:items];
     self.selectedTabViewItemIndex = items.count == 0 ? -1 : 0;
 }

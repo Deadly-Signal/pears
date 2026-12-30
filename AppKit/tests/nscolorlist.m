@@ -4,6 +4,9 @@
 #import <Foundation/NSFileManager.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSURL.h>
+#import <Foundation/NSNotification.h>
+
+static NSUInteger notificationCount;
 
 static BOOL ColorMatches(NSColor *color, double red, double green, double blue)
 {
@@ -18,12 +21,20 @@ int main(void)
     NSColorList *list = [[NSColorList alloc] initWithName:name];
     NSColor *red = [NSColor colorWithCalibratedRed:1.0 green:0.0 blue:0.0 alpha:1.0];
     NSColor *blue = [NSColor colorWithCalibratedRed:0.0 green:0.0 blue:1.0 alpha:1.0];
+    id observer = [[NSNotificationCenter defaultCenter]
+        addObserverForName:NSColorListDidChangeNotification object:list
+        queue:nil usingBlock:^(NSNotification *notification) {
+            (void)notification;
+            notificationCount++;
+        }];
     if (list == nil || !list.isEditable || list.allKeys.count != 0)
         return 1;
 
     [list insertColor:red key:@"Accent" atIndex:0];
     [list insertColor:blue key:@"Background" atIndex:1];
     [list setColor:blue forKey:@"Accent"];
+    if (notificationCount != 3)
+        return 9;
     if (list.allKeys.count != 2 ||
         ![list.allKeys[0] isEqualToString:@"Accent"] ||
         !ColorMatches([list colorWithKey:@"Accent"], 0.0, 0.0, 1.0))
@@ -31,10 +42,12 @@ int main(void)
 
     [list insertColor:red key:@"Background" atIndex:0];
     if (![list.allKeys[0] isEqualToString:@"Background"] ||
-        !ColorMatches([list colorWithKey:@"Background"], 1.0, 0.0, 0.0))
+        !ColorMatches([list colorWithKey:@"Background"], 1.0, 0.0, 0.0) ||
+        notificationCount != 4)
         return 3;
     [list removeColorWithKey:@"Accent"];
-    if (list.allKeys.count != 1 || [list colorWithKey:@"Accent"] != nil)
+    if (list.allKeys.count != 1 || [list colorWithKey:@"Accent"] != nil ||
+        notificationCount != 5)
         return 4;
 
     NSError *error = nil;
@@ -64,5 +77,6 @@ int main(void)
 
     [loaded removeFile];
     [[NSFileManager defaultManager] removeItemAtPath:legacyPath error:NULL];
+    [[NSNotificationCenter defaultCenter] removeObserver:observer];
     return 0;
 }

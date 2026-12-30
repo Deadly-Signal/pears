@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSTableHeaderCell.h>
+#import <AppKit/NSBezierPath.h>
+#import <AppKit/NSColor.h>
 #import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
 
@@ -48,13 +50,23 @@ static char PearsHeaderHighlightKey;
     return [objc_getAssociatedObject(self, &PearsHeaderHighlightKey) boolValue];
 }
 
+- (struct CGRect)drawingRectForBounds:(struct CGRect)bounds
+{
+    struct CGRect textRect = [super drawingRectForBounds:bounds];
+    if (![self _shouldLeaveSpaceForSortIndicator])
+        return textRect;
+
+    struct CGRect indicator = [self sortIndicatorRectForBounds:bounds];
+    double reserve = indicator.size.width + 4.0;
+    if (reserve > textRect.size.width)
+        reserve = textRect.size.width;
+    textRect.size.width -= reserve;
+    return textRect;
+}
+
 - (struct CGRect)sortIndicatorRectForBounds:(struct CGRect)bounds
 {
-    // TODO: Match Tahoe's RTL-aware indicator geometry and cell metrics.
-    if (![objc_getAssociatedObject(self, &PearsHeaderShowsIndicatorKey) boolValue])
-        return (struct CGRect){{bounds.origin.x + bounds.size.width,
-                                bounds.origin.y}, {0.0, 0.0}};
-    double side = bounds.size.height < 12.0 ? bounds.size.height : 12.0;
+    double side = bounds.size.height < 8.0 ? bounds.size.height : 8.0;
     return (struct CGRect){{bounds.origin.x + bounds.size.width - side,
                             bounds.origin.y + (bounds.size.height - side) / 2.0},
                            {side, side}};
@@ -65,11 +77,38 @@ static char PearsHeaderHighlightKey;
                          ascending:(signed char)ascending
                           priority:(long long)priority
 {
-    (void)frame;
     (void)view;
-    (void)ascending;
     (void)priority;
-    // TODO: Draw the Tahoe sort glyph with the current appearance and priority.
+    if (frame.size.width <= 0.0 || frame.size.height <= 0.0)
+        return;
+
+    double inset = frame.size.width < frame.size.height
+        ? frame.size.width * 0.2 : frame.size.height * 0.2;
+    struct CGRect glyphFrame = {
+        {frame.origin.x + inset, frame.origin.y + inset},
+        {frame.size.width - 2.0 * inset, frame.size.height - 2.0 * inset}
+    };
+    if (glyphFrame.size.width <= 0.0 || glyphFrame.size.height <= 0.0)
+        return;
+
+    NSBezierPath *glyph = [NSBezierPath bezierPath];
+    if (ascending) {
+        [glyph moveToPoint:(NSPoint){glyphFrame.origin.x, glyphFrame.origin.y}];
+        [glyph lineToPoint:(NSPoint){glyphFrame.origin.x + glyphFrame.size.width,
+                                     glyphFrame.origin.y}];
+        [glyph lineToPoint:(NSPoint){glyphFrame.origin.x + glyphFrame.size.width / 2.0,
+                                     glyphFrame.origin.y + glyphFrame.size.height}];
+    } else {
+        [glyph moveToPoint:(NSPoint){glyphFrame.origin.x,
+                                     glyphFrame.origin.y + glyphFrame.size.height}];
+        [glyph lineToPoint:(NSPoint){glyphFrame.origin.x + glyphFrame.size.width,
+                                     glyphFrame.origin.y + glyphFrame.size.height}];
+        [glyph lineToPoint:(NSPoint){glyphFrame.origin.x + glyphFrame.size.width / 2.0,
+                                     glyphFrame.origin.y}];
+    }
+    [glyph closePath];
+    [[NSColor controlTextColor] set];
+    [glyph fill];
 }
 
 @end

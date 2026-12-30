@@ -2,12 +2,11 @@
 #pragma once
 
 #import <AppKit/NSViewController.h>
+#import <AppKit/NSTabView.h>
 #import <AppKit/NSTabViewItem.h>
 #import <Foundation/NSArray.h>
 
-@class NSTabView;
-
-@interface NSTabViewController : NSViewController {
+@interface NSTabViewController : NSViewController <NSTabViewDelegate> {
 @private
     NSTabView *_tabView;
     id _tabViewControllerPrivateData;

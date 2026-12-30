@@ -28,6 +28,9 @@ int main(void)
         item.topAlignedAccessoryViewControllers.count != 1)
         return 1;
     item.prefersPreservingSiblingSizesOnCollapse = YES;
-    return item.isCollapsed && item.prefersPreservingSiblingSizesOnCollapse
+    item.canCollapse = NO;
+    item.collapsed = NO;
+    item.collapsed = YES;
+    return !item.isCollapsed && item.prefersPreservingSiblingSizesOnCollapse
         ? 0 : 2;
 }

@@ -292,7 +292,8 @@ grep -Fq '_NSRectFillUsingOperation' <<< "$symbols"
 "$objdump" --macho --dylibs-used "$out/pears-nsbox" |
     grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
 "$cc" "${compile[@]}" -c "$root/tests/nscolorspace.m" -o "$out/nscolorspace.o"
-"$ld" "${link[@]}" "$out/nscolorspace.o" "$binary" -o "$out/pears-nscolorspace"
+"$ld" "${link[@]}" "$out/nscolorspace.o" "$binary" \
+    "$stage/usr/lib/libCoreGraphics.dylib" -o "$out/pears-nscolorspace"
 "$objdump" --macho --dylibs-used "$out/pears-nscolorspace" |
     grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
 "$cc" "${compile[@]}" -c "$root/tests/nscolorlist.m" -o "$out/nscolorlist.o"

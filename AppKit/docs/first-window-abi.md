@@ -1474,3 +1474,45 @@ checking, and the NSGridCell merged-state header declaration. Remaining gaps
 include native tab chrome and animation, browser matrices/rendering, system
 pasteboard transport, ruler unit/cycle algorithms, appearance-specific split
 dividers, full visual-effect rendering/masks, and live runtime acceptance.
+
+### Post-93eabc5 multi-slice follow-up (2026-12-30)
+
+The latest exact artifact is
+`AppKit/build/abi-pass-post-93eabc5/AppKit.framework/Versions/C/AppKit`,
+SHA-256
+`ae74d0cbf6e9106f6470d9c42f27d6417724c334ac58e7768800ff6802ed6a20`.
+The PureDarwin 26.5 cross-build completed for the framework and all fixtures
+with the existing cached 26.7 UIFoundation version warnings only.
+`AppKit/build-smoke.sh` passed and all 13 host-window checks passed.
+
+Against this exact target, the raw comparison remains 353/353 encodings in
+`temp/abi-pass-post-93eabc5-final/comparison.json`. A fresh 28-class layout dump
+matched measured fields for 27/28 classes; only the known opaque `NSScreen`
+state spelling differs while its start offset and extent match. Desktop import
+classification in `temp/finder-desktop-imports-post-93eabc5.tsv` and its
+provenance sidecar reports Finder 71 direct and 8 reexported names with 0
+absent, and Dock 0 overlaps. These are static results: no VM was booted and
+fixtures were not guest-run.
+
+This pass added: NSColorSpace lazy ColorSync transform conversion with runtime
+symbol resolution and a matching/equal-component CoreGraphics fallback for
+hosts without the transform family; NSColorList change notifications on
+successful color edits; NSColorPanel alpha hiding/opaque enforcement and mask
+normalization; NSFontPanel enabled state, strong selection/accessory ownership,
+and NSFontManager conversion bridging; NSPageLayout modal print-info state
+handoff; NSTableColumn `isResizable`/`setResizable:` and corrected resizing
+mask flag order; NSTableHeaderCell sortable header title space reservation,
+bounded indicator geometry, and triangle drawing; NSTableRowView state-driven
+redraw invalidation and NSTableCellView objectValue/textField propagation;
+NSSplitViewController/NSSplitViewItem child containment, delegate thickness/
+priority/sidebar/collapse rules, and collapse permission; and
+NSTabViewController tab-view/delegate synchronization with child containment.
+Integration also fixed NSFontPanel strong-store compile errors, added the
+NSTextFieldCell base `drawingRectForBounds:` declaration/implementation, added
+NSTabViewController's NSTabViewDelegate conformance, imported CGColor headers
+for color-space tests, and linked the color-space fixture against staged
+CoreGraphics. Remaining gaps include native panel presentation and picker UI,
+table-driven resize notifications and full cell/header rendering, split-view
+overlay/collapse animation geometry, tab transition animation and toolbar-style
+UI, full ColorSync cross-space conversion when transforms are absent, and live
+desktop/first-window acceptance.

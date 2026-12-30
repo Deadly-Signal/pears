@@ -37,6 +37,34 @@ int main(void)
     if (controller.splitViewItems.count != 1)
         return 3;
     [controller loadView];
-    return controller.splitView != nil &&
-        controller.splitView.arrangedSubviews.count == 1 ? 0 : 4;
+    NSSplitView *splitView = controller.splitView;
+    if (splitView == nil || splitView.arrangedSubviews.count != 1 ||
+        controller.childViewControllers.count != 1 ||
+        controller.childViewControllers[0] !=
+            ((NSSplitViewItem *)controller.splitViewItems[0]).viewController)
+        return 4;
+
+    NSSplitViewItem *remaining = controller.splitViewItems[0];
+    remaining.minimumThickness = 75.0;
+    remaining.maximumThickness = 240.0;
+    remaining.holdingPriority = 315.0f;
+    controller.minimumThicknessForInlineSidebars = 90.0;
+    remaining.sidebar = YES;
+    if (![controller splitView:splitView canCollapseSubview:
+            splitView.arrangedSubviews[0]] ||
+        [controller splitView:splitView holdingPriorityForViewAtIndex:0] !=
+            315.0f ||
+        [controller splitView:splitView
+            constrainMinCoordinate:0.0 ofSubviewAt:0] < 90.0 ||
+        [controller splitView:splitView
+            constrainMaxCoordinate:1000.0 ofSubviewAt:0] > 240.0)
+        return 5;
+
+    remaining.canCollapse = NO;
+    if ([controller splitView:splitView canCollapseSubview:
+            splitView.arrangedSubviews[0]])
+        return 6;
+    [controller removeSplitViewItem:remaining];
+    return controller.childViewControllers.count == 0 &&
+        splitView.arrangedSubviews.count == 0 ? 0 : 7;
 }

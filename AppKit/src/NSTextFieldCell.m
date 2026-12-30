@@ -28,6 +28,12 @@
 {
     _tfFlags.bezelStyle = (unsigned int)value & 7;
 }
+- (struct CGRect)drawingRectForBounds:(struct CGRect)bounds
+{
+    // Baseline behavior: subclasses such as NSTableHeaderCell adjust this
+    // rect for sort indicators and other decorations.
+    return bounds;
+}
 
 // TODO: Implement placeholder, attributed-text, visual-provider, editing,
 // typesetting, accessibility, and bezel/background drawing behavior.

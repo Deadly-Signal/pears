@@ -13,10 +13,21 @@ int main(void)
     column.editable = YES;
     column.hidden = YES;
     column.resizingMask = 1;
-    return [column.identifier isEqual:@"name"] &&
-           [column.title isEqualToString:@"Name"] &&
-           column.width == 180.0 && column.minWidth == 40.0 &&
-           column.maxWidth == 180.0 && column.editable && column.hidden &&
-           column.resizingMask == 1 &&
-           [column.headerToolTip isEqualToString:@"File name"] ? 0 : 1;
+    if (![column.identifier isEqual:@"name"] ||
+        ![column.title isEqualToString:@"Name"] ||
+        column.width != 180.0 || column.minWidth != 40.0 ||
+        column.maxWidth != 180.0 || !column.editable || !column.hidden ||
+        column.resizingMask != 1 ||
+        ![column.headerToolTip isEqualToString:@"File name"])
+        return 1;
+    column.resizingMask = 2;
+    if (column.resizable || column.resizingMask != 2)
+        return 1;
+    column.resizable = YES;
+    if (!column.resizable || column.resizingMask != 3)
+        return 1;
+    column.resizingMask = 1;
+    if (!column.resizable || column.resizingMask != 1)
+        return 1;
+    return 0;
 }

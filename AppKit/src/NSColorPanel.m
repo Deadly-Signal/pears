@@ -176,6 +176,11 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
 {
     if (color == nil)
         return;
+    if (!self.showsAlpha && color.alphaComponent != 1.0)
+        color = [NSColor colorWithCalibratedRed:color.redComponent
+                                         green:color.greenComponent
+                                          blue:color.blueComponent
+                                         alpha:1.0];
     NSColor *previous = self.color;
     if (previous != nil &&
         previous.redComponent == color.redComponent &&
@@ -220,7 +225,19 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
     [_pickerView setNeedsDisplay:YES];
 }
 - (BOOL)showsAlpha { return _showsAlpha != 0; }
-- (void)setShowsAlpha:(BOOL)value { _showsAlpha = value != NO; }
+- (void)setShowsAlpha:(BOOL)value
+{
+    value = value != NO;
+    if (_showsAlpha == value)
+        return;
+    _showsAlpha = value;
+    if (!value && self.color.alphaComponent != 1.0)
+        self.color = [NSColor colorWithCalibratedRed:self.color.redComponent
+                                               green:self.color.greenComponent
+                                                blue:self.color.blueComponent
+                                               alpha:1.0];
+    [_pickerView setNeedsDisplay:YES];
+}
 - (BOOL)isContinuous { return _continuous != 0; }
 - (void)setContinuous:(BOOL)value { _continuous = value != NO; }
 - (double)alpha { return self.color.alphaComponent; }
@@ -237,6 +254,8 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
 }
 - (id)setColorMask:(long long)mask
 {
+    if (mask < 0)
+        mask = 0;
     objc_setAssociatedObject(self, &NSColorPanelColorMaskKey, @(mask),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setMode:self.mode];

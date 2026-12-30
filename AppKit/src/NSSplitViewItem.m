@@ -53,11 +53,18 @@ static char PearsPreserveSiblingSizesKey;
 - (NSViewController *)viewController { return _viewController; }
 - (void)setViewController:(NSViewController *)controller
 {
+    if (_viewController == controller)
+        return;
     _viewController = controller;
 }
 - (long long)behavior { return _behavior; }
 - (signed char)isCollapsed { return _flags.collapsed; }
-- (void)setCollapsed:(signed char)value { _flags.collapsed = value != 0; }
+- (void)setCollapsed:(signed char)value
+{
+    if (value && !_flags.canCollapse)
+        return;
+    _flags.collapsed = value != 0;
+}
 - (signed char)canCollapse { return _flags.canCollapse; }
 - (void)setCanCollapse:(signed char)value { _flags.canCollapse = value != 0; }
 - (long long)collapseBehavior { return _collapseBehavior; }

@@ -17,7 +17,14 @@ static const double PearsTableCellImageGap = 6.0;
 }
 
 - (id)objectValue { return _objectValue; }
-- (void)setObjectValue:(id)value { _objectValue = value; }
+- (void)setObjectValue:(id)value
+{
+    if (_objectValue == value)
+        return;
+    _objectValue = value;
+    if (_textField != nil)
+        [_textField setObjectValue:value];
+}
 - (NSTextField *)textField { return _textField; }
 - (void)setTextField:(NSTextField *)field
 {
@@ -25,8 +32,11 @@ static const double PearsTableCellImageGap = 6.0;
         return;
     [_textField removeFromSuperview];
     _textField = field;
-    if (field != nil)
+    if (field != nil) {
         [self addSubview:field];
+        if (_objectValue != nil)
+            [field setObjectValue:_objectValue];
+    }
     [self layout];
 }
 - (NSImageView *)imageView { return _imageView; }

@@ -20,9 +20,12 @@ int main(void)
     [cell layout];
     [cell setFrameOrigin:NSMakePoint(4, 6)];
     [cell setFrameSize:NSMakeSize(180, 36)];
+    id replacement = @"updated row";
+    cell.objectValue = replacement;
     return cell.frame.origin.x == 4.0 && cell.frame.origin.y == 6.0 &&
            cell.frame.size.width == 180.0 && cell.frame.size.height == 36.0 &&
-           cell.objectValue == row && cell.backgroundStyle == 2 &&
+           cell.objectValue == replacement &&
+           title.objectValue == replacement && cell.backgroundStyle == 2 &&
            cell.rowSizeStyle == 1 && title.frame.origin.x > icon.frame.size.width &&
            title.frame.size.width > 0 && cell.draggingImageComponents.count == 0
         ? 0 : 1;

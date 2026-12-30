@@ -2,12 +2,12 @@
 #pragma once
 
 #import <AppKit/NSViewController.h>
+#import <AppKit/NSSplitView.h>
 #import <Foundation/NSArray.h>
 
-@class NSSplitView;
 @class NSSplitViewItem;
 
-@interface NSSplitViewController : NSViewController {
+@interface NSSplitViewController : NSViewController <NSSplitViewDelegate> {
 @private
     NSSplitView *_splitView;
     NSMutableArray *_splitViewItems;
@@ -41,5 +41,11 @@
 - (void)insertChildViewController:(NSViewController *)controller
                           atIndex:(long long)index;
 - (void)removeChildViewControllerAtIndex:(long long)index;
+- (signed char)splitView:(NSSplitView *)splitView
+    canCollapseSubview:(NSView *)subview;
+- (signed char)splitView:(NSSplitView *)splitView
+    shouldHideDividerAtIndex:(long long)index;
+- (float)splitView:(NSSplitView *)splitView
+    holdingPriorityForViewAtIndex:(long long)index;
 - (void)loadView;
 @end

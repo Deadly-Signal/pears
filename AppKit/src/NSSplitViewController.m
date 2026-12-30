@@ -24,9 +24,12 @@
         return;
     NSSplitView *view = [[NSSplitView alloc] initWithFrame:NSZeroRect];
     _splitView = view;
+    view.delegate = (id<NSSplitViewDelegate>)self;
     for (NSSplitViewItem *item in _splitViewItems)
-        if (item.viewController != nil)
+        if (item.viewController != nil) {
             [view addArrangedSubview:item.viewController.view];
+            [self addChildViewController:item.viewController];
+        }
     self.view = view;
 }
 
@@ -40,10 +43,14 @@
 {
     if (_splitView == splitView)
         return;
+    _splitView.delegate = nil;
     _splitView = splitView;
+    _splitView.delegate = (id<NSSplitViewDelegate>)self;
     for (NSSplitViewItem *item in _splitViewItems)
-        if (item.viewController != nil)
+        if (item.viewController != nil) {
             [_splitView addArrangedSubview:item.viewController.view];
+            [self addChildViewController:item.viewController];
+        }
 }
 
 - (NSArray *)splitViewItems
@@ -64,14 +71,22 @@
         [replacement addObject:candidate];
     }
     _splitViewItems = replacement;
+    NSArray *existingChildren = self.childViewControllers;
+    for (NSViewController *child in existingChildren)
+        if ([self splitViewItemForViewController:child] == nil)
+            [child removeFromParentViewController];
+    for (NSSplitViewItem *item in replacement)
+        if (item.viewController != nil)
+            [self addChildViewController:item.viewController];
     if (_splitView != nil) {
         for (NSView *subview in _splitView.arrangedSubviews) {
             [_splitView removeArrangedSubview:subview];
             [subview removeFromSuperview];
         }
         for (NSSplitViewItem *item in replacement)
-            if (item.viewController != nil)
+            if (item.viewController != nil) {
                 [_splitView addArrangedSubview:item.viewController.view];
+            }
     }
     _flags.settingSplitViewItems = 0;
 }
@@ -102,6 +117,8 @@
     if ((unsigned long long)index > _splitViewItems.count)
         index = (long long)_splitViewItems.count;
     [_splitViewItems insertObject:item atIndex:(NSUInteger)index];
+    if (item.viewController != nil)
+        [self addChildViewController:item.viewController];
     if (_splitView != nil && item.viewController != nil)
         [_splitView insertArrangedSubview:item.viewController.view atIndex:index];
 }
@@ -109,8 +126,10 @@
 - (void)removeSplitViewItem:(NSSplitViewItem *)item
 {
     NSUInteger index = [_splitViewItems indexOfObjectIdenticalTo:item];
-    if (index != NSNotFound)
+    if (index != NSNotFound) {
         [_splitViewItems removeObjectAtIndex:index];
+        [item.viewController removeFromParentViewController];
+    }
     if (_splitView != nil && item.viewController != nil) {
         NSView *view = item.viewController.view;
         [_splitView removeArrangedSubview:view];
@@ -172,11 +191,103 @@
 
 - (void)removeChildViewControllerAtIndex:(long long)index
 {
-    if (index < 0 || (unsigned long long)index >= _splitViewItems.count)
+    NSArray *children = self.childViewControllers;
+    if (index < 0 || (unsigned long long)index >= children.count)
         return;
-    [_splitViewItems removeObjectAtIndex:(NSUInteger)index];
+    NSViewController *child = children[(NSUInteger)index];
+    NSSplitViewItem *item = [self splitViewItemForViewController:child];
+    if (item != nil)
+        [self removeSplitViewItem:item];
+    else
+        [super removeChildViewControllerAtIndex:index];
 }
 
-// TODO: Synchronize child-controller containment and divider policy, overlay,
-// edge reveal, and window-resize behavior with the owning window.
+- (NSSplitViewItem *)_itemForArrangedViewAtIndex:(long long)index
+{
+    if (index < 0 || (unsigned long long)index >= _splitViewItems.count)
+        return nil;
+    NSSplitView *splitView = self.splitView;
+    if ((unsigned long long)index >= splitView.arrangedSubviews.count)
+        return nil;
+    NSView *view = splitView.arrangedSubviews[(NSUInteger)index];
+    for (NSSplitViewItem *item in _splitViewItems)
+        if (item.viewController.view == view)
+            return item;
+    return nil;
+}
+
+- (double)splitView:(NSSplitView *)splitView
+    constrainMinCoordinate:(double)proposedMinimum ofSubviewAt:(long long)index
+{
+    NSSplitViewItem *item = [self _itemForArrangedViewAtIndex:index];
+    if (item == nil)
+        return proposedMinimum;
+    NSView *view = splitView.arrangedSubviews[(NSUInteger)index];
+    NSRect frame = view.frame;
+    double origin = splitView.isVertical ? frame.origin.x : frame.origin.y;
+    double minimum = item.minimumThickness;
+    if (item.isSidebar)
+        minimum = fmax(minimum, _minimumThicknessForInlineSidebars);
+    return fmax(proposedMinimum, origin + minimum);
+}
+
+- (double)splitView:(NSSplitView *)splitView
+    constrainMaxCoordinate:(double)proposedMaximum ofSubviewAt:(long long)index
+{
+    NSSplitViewItem *item = [self _itemForArrangedViewAtIndex:index];
+    if (item == nil)
+        return proposedMaximum;
+    NSView *view = splitView.arrangedSubviews[(NSUInteger)index];
+    NSRect frame = view.frame;
+    double origin = splitView.isVertical ? frame.origin.x : frame.origin.y;
+    double maximum = fmin(proposedMaximum, origin + item.maximumThickness);
+    NSSplitViewItem *trailingItem =
+        [self _itemForArrangedViewAtIndex:index + 1];
+    if (trailingItem != nil) {
+        NSRect bounds = splitView.bounds;
+        double end = splitView.isVertical
+            ? bounds.origin.x + bounds.size.width
+            : bounds.origin.y + bounds.size.height;
+        double trailingMinimum = trailingItem.minimumThickness;
+        if (trailingItem.isSidebar)
+            trailingMinimum = fmax(trailingMinimum,
+                _minimumThicknessForInlineSidebars);
+        maximum = fmin(maximum, end - splitView.dividerThickness -
+            trailingMinimum);
+    }
+    return maximum;
+}
+
+- (float)splitView:(NSSplitView *)splitView
+    holdingPriorityForViewAtIndex:(long long)index
+{
+    (void)splitView;
+    NSSplitViewItem *item = [self _itemForArrangedViewAtIndex:index];
+    return item != nil ? item.holdingPriority : 250.0f;
+}
+
+- (signed char)splitView:(NSSplitView *)splitView
+    canCollapseSubview:(NSView *)subview
+{
+    (void)splitView;
+    for (NSSplitViewItem *item in _splitViewItems)
+        if (item.viewController.view == subview)
+            return item.canCollapse;
+    return NO;
+}
+
+- (signed char)splitView:(NSSplitView *)splitView
+    shouldHideDividerAtIndex:(long long)index
+{
+    (void)splitView;
+    NSUInteger count = _splitViewItems.count;
+    if (count < 2 || index < 0 || (unsigned long long)index + 1 >= count)
+        return NO;
+    return (index == 0 && _flags.hidesFirstDivider) ||
+        ((unsigned long long)index + 1 == count - 1 &&
+         _flags.hidesLastDivider);
+}
+
+// TODO: Apply collapsed state to pane geometry and implement overlay, edge
+// reveal, and window-resize behavior with the owning window.
 @end

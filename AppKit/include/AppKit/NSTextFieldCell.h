@@ -50,4 +50,5 @@
 - (void)setTextColor:(NSColor *)color;
 - (unsigned long long)bezelStyle;
 - (void)setBezelStyle:(unsigned long long)style;
+- (struct CGRect)drawingRectForBounds:(struct CGRect)bounds;
 @end

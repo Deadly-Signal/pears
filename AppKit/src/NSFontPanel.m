@@ -3,6 +3,7 @@
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 
 static char PearsFontPanelMultipleKey;
 static char PearsFontPanelEnabledKey;
@@ -26,30 +27,45 @@ static NSFontPanel *PearsSharedFontPanel;
 
 - (BOOL)isEnabled
 {
-    (void)PearsFontPanelEnabledKey;
-    return YES;
+    NSNumber *enabled = objc_getAssociatedObject(self, &PearsFontPanelEnabledKey);
+    return enabled == nil ? YES : enabled.boolValue;
 }
 
 - (void)setEnabled:(BOOL)value
 {
-    (void)value;
+    objc_setAssociatedObject(self, &PearsFontPanelEnabledKey, @(value),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 - (NSView *)accessoryView { return _accessoryView; }
-- (void)setAccessoryView:(NSView *)view { _accessoryView = view; }
+- (void)setAccessoryView:(NSView *)view
+{
+    _accessoryView = view;
+}
 
 - (void)setPanelFont:(NSFont *)font isMultiple:(BOOL)isMultiple
 {
     _selection = font;
     objc_setAssociatedObject(self, &PearsFontPanelMultipleKey, @(isMultiple),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    // TODO: Coordinate font selection with NSFontManager and update the font UI.
+    // TODO: Reflect font attributes in the panel controls and notify the target.
 }
 
 - (NSFont *)panelConvertFont:(NSFont *)font
 {
-    // TODO: Apply selected panel traits/attributes through NSFontManager.
-    return font;
+    if (font == nil)
+        return nil;
+
+    Class managerClass = objc_getClass("NSFontManager");
+    SEL sharedManager = sel_registerName("sharedFontManager");
+    SEL convertFont = sel_registerName("convertFont:");
+    if (managerClass == Nil || ![managerClass respondsToSelector:sharedManager])
+        return font;
+
+    id manager = ((id (*)(id, SEL))objc_msgSend)(managerClass, sharedManager);
+    if (manager == nil || ![manager respondsToSelector:convertFont])
+        return font;
+    return ((id (*)(id, SEL, id))objc_msgSend)(manager, convertFont, font);
 }
 
 @end

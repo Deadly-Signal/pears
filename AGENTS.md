@@ -5,7 +5,7 @@
 # General Rules
 - Read `README.md` and others docs.
 - There are no time constraints.
-- You MUST NEVER used scripted Python/sed commands to edit source files. Use your edit tool properly.
+- You MUST NEVER use scripted Python/sed commands to edit source files. Use your edit tool properly.
 - Never hardcode user home dirs anywhere in the code.
 - Keep your responses concise by default.
 - Be systematic.

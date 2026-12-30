@@ -22,8 +22,8 @@
         unsigned int isEditable : 1;
         unsigned int resizedPostingDisableCount : 8;
         unsigned int canUseReorderResizeImageCache : 1;
-        unsigned int userResizingAllowed : 1;
         unsigned int autoResizingAllowed : 1;
+        unsigned int userResizingAllowed : 1;
         unsigned int hidden : 1;
         unsigned int isOutlineTableColumn : 1;
     } _cFlags;
@@ -44,6 +44,7 @@
 @property (nonatomic, getter=isEditable) signed char editable;
 @property (nonatomic, copy) NSSortDescriptor *sortDescriptorPrototype;
 @property (nonatomic) unsigned long long resizingMask;
+@property (nonatomic, getter=isResizable) signed char resizable;
 @property (nonatomic, copy) NSString *headerToolTip;
 @property (nonatomic, getter=isHidden) signed char hidden;
 - (NSCell *)dataCellForRow:(long long)row;

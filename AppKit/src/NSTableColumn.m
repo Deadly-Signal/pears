@@ -86,13 +86,18 @@ static char PearsTableColumnTitleKey;
 }
 - (unsigned long long)resizingMask
 {
-    return (unsigned long long)_cFlags.userResizingAllowed |
-        ((unsigned long long)_cFlags.autoResizingAllowed << 1);
+    return ((unsigned long long)_cFlags.autoResizingAllowed << 1) |
+        ((unsigned long long)_cFlags.userResizingAllowed << 0);
 }
 - (void)setResizingMask:(unsigned long long)value
 {
     _cFlags.userResizingAllowed = (value & 1U) != 0;
     _cFlags.autoResizingAllowed = (value & 2U) != 0;
+}
+- (signed char)isResizable { return _cFlags.userResizingAllowed; }
+- (void)setResizable:(signed char)value
+{
+    _cFlags.userResizingAllowed = value != 0;
 }
 - (NSString *)headerToolTip { return _headerToolTip; }
 - (void)setHeaderToolTip:(NSString *)value { _headerToolTip = [value copy]; }

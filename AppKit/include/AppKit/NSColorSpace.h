@@ -64,4 +64,5 @@ enum {
 - (NSColorSpaceModel)colorSpaceModel;
 - (NSString *)localizedName;
 - (NSString *)colorSpaceName;
+- (struct CGColor *)_newCGColorByConvertingCGColor:(struct CGColor *)color;
 @end

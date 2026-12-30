@@ -1222,3 +1222,16 @@
 - [x] Recheck 353 raw encodings, 27/28 class layouts, and desktop imports
 - [x] Re-run host-window tests and smoke build against the integrated tree
 - [x] Update AppKit source LOC to 30,907
+- [x] Add NSColorSpace transform resolution with CoreGraphics fallback
+- [x] Post NSColorListDidChangeNotification on color edits
+- [x] Normalize NSColorPanel alpha/mask handling
+- [x] Implement NSFontPanel enabled state and font conversion bridge
+- [x] Record NSPageLayout modal print-info handoff
+- [x] Fix NSTableColumn resizable/resizing-mask semantics
+- [x] Add NSTableHeaderCell sort space reservation and indicator geometry
+- [x] Invalidate NSTableRowView and propagate NSTableCellView values
+- [x] Add NSSplitViewController containment, delegate sizing, and collapse rules
+- [x] Synchronize NSTabViewController tab view, selection, and child containment
+- [x] Cross-build the post-93eabc5 framework and all fixtures with PureDarwin
+- [x] Recheck 353 raw encodings, 27/28 class layouts, desktop imports, host tests, and smoke build
+- [x] Update AppKit source LOC to 31,345
