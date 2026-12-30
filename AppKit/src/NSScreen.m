@@ -78,6 +78,26 @@ static BOOL PearsReadScreenFrame(NSInteger screenNumber, NSRect *frame)
     return 1.0;
 }
 
+- (NSRect)convertRectToBacking:(NSRect)rect
+{
+    double scale = self.backingScaleFactor;
+    rect.origin.x *= scale;
+    rect.origin.y *= scale;
+    rect.size.width *= scale;
+    rect.size.height *= scale;
+    return rect;
+}
+
+- (NSRect)convertRectFromBacking:(NSRect)rect
+{
+    double scale = self.backingScaleFactor;
+    rect.origin.x /= scale;
+    rect.origin.y /= scale;
+    rect.size.width /= scale;
+    rect.size.height /= scale;
+    return rect;
+}
+
 - (NSColorSpace *)colorSpace
 {
     // pearOS window surfaces are 8-bit BGRA and are interpreted as sRGB.

@@ -122,6 +122,20 @@ int main(void)
     if (window.firstResponder != firstField)
         return 9;
 
+    NSView *hitRoot = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 100, 60)];
+    NSView *underlay = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 60, 40)];
+    NSView *overlay = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 60, 40)];
+    [hitRoot addSubview:underlay];
+    [hitRoot addSubview:overlay];
+    if ([hitRoot hitTest:NSMakePoint(10, 10)] != overlay)
+        return 17;
+    overlay.ignoresMouseEvents = YES;
+    if ([hitRoot hitTest:NSMakePoint(10, 10)] != underlay)
+        return 18;
+    overlay.ignoresMouseEvents = NO;
+    if ([hitRoot hitTest:NSMakePoint(10, 10)] != overlay)
+        return 19;
+
     window.autorecalculatesKeyViewLoop = NO;
     firstField.hidden = NO;
     thirdField.enabled = YES;

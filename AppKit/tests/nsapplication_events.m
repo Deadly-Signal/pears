@@ -21,6 +21,26 @@
 - (void)pearsWindowDidClose:(NSWindow *)window;
 @end
 
+@interface NSApplication (PearsLaunchFixture)
+- (void)setDelegate:(id)delegate;
+@end
+
+@interface LaunchDelegateProbe : NSObject
+@property (nonatomic, weak) NSApplication *application;
+@property (nonatomic) NSInteger launchCount;
+- (void)applicationDidFinishLaunching:(NSApplication *)application;
+@end
+@implementation LaunchDelegateProbe
+- (void)applicationDidFinishLaunching:(NSApplication *)application
+{
+    if (application != self.application)
+        return;
+    self.launchCount++;
+    // Reentrant completion must not dispatch the callback again.
+    [application finishLaunching];
+}
+@end
+
 @interface KeyWindowProbe : NSObject
 @property (nonatomic, weak) NSApplication *application;
 @property (nonatomic) BOOL key;
@@ -112,6 +132,13 @@ static NSEventMask maskFor(NSEventType type)
 int main(void)
 {
     NSApplication *application = [[NSApplication alloc] init];
+    LaunchDelegateProbe *launchDelegate = [[LaunchDelegateProbe alloc] init];
+    launchDelegate.application = application;
+    [application setDelegate:launchDelegate];
+    [application finishLaunching];
+    [application finishLaunching];
+    if (launchDelegate.launchCount != 1)
+        return 33;
     NSEvent *key = [[NSEvent alloc] initPearsWithType:NSEventTypeKeyDown keyCode:7];
     NSEvent *scroll = [[NSEvent alloc] initPearsWithType:NSEventTypeScrollWheel keyCode:0];
     [application postEvent:key atStart:NO];

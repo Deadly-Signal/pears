@@ -20,5 +20,7 @@
 @property (nonatomic, readonly) NSRect visibleFrame;
 @property (nonatomic, readonly) double backingScaleFactor;
 @property (nonatomic, readonly, strong) NSColorSpace *colorSpace;
+- (NSRect)convertRectToBacking:(NSRect)rect;
+- (NSRect)convertRectFromBacking:(NSRect)rect;
 - (NSInteger)screenNumber;
 @end

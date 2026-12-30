@@ -245,6 +245,16 @@ int main(void)
     delegate->keyTarget = target;
     if (![menu performKeyEquivalent:keyEvent] || actionCount != 5)
         return 13;
+    NSMenu *shortcutSubmenu = [[NSMenu alloc] initWithTitle:@"Shortcuts"];
+    NSMenuItem *nestedShortcut = [shortcutSubmenu addItemWithTitle:@"Nested"
+        action:@selector(openDocument:) keyEquivalent:@"x"];
+    nestedShortcut.target = target;
+    NSMenuItem *shortcutParent = [menu addItemWithTitle:@"Shortcuts"
+        action:NULL keyEquivalent:@""];
+    shortcutParent.submenu = shortcutSubmenu;
+    if (![menu performKeyEquivalent:keyEvent] || actionCount != 6)
+        return 68;
+    [menu removeItem:shortcutParent];
     open.tag = 99;
     [menu update];
     if (open.enabled || delegate->needsUpdateCount != 2 ||

@@ -30,10 +30,15 @@ int main(void)
         ![component.key isEqualToString:@"preview"] ||
         component.image != contents)
         return 3;
+    __block NSUInteger providerCalls = 0;
+    item.imageComponents = nil;
     item.imageComponentsProvider = ^NSArray<NSDraggingImageComponent *> *{
+        providerCalls++;
         return @[component];
     };
     if (item.imageComponents.count != 1 || item.imageComponents[0] != component)
         return 4;
+    if (providerCalls != 1 || item.imageComponents.count != 1 || providerCalls != 1)
+        return 5;
     return 0;
 }

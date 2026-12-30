@@ -2,6 +2,15 @@
 // Checks singleton and local value APIs; no LaunchServices behavior is implied.
 #import <AppKit/NSWorkspace.h>
 
+static NSUInteger notificationCount;
+static NSString *lastNotificationName;
+
+static void recordNotification(NSNotification *notification)
+{
+    notificationCount++;
+    lastNotificationName = notification.name;
+}
+
 int main(void)
 {
     NSWorkspace *first = [NSWorkspace sharedWorkspace];
@@ -19,5 +28,20 @@ int main(void)
         first.menuBarOwningApplication != nil ||
         [first URLsForApplicationsToOpenURL:nil].count != 0)
         return 4;
+
+    id observer = [first.notificationCenter addObserverForName:nil
+        object:first queue:nil usingBlock:^(NSNotification *notification) {
+            recordNotification(notification);
+        }];
+    [first noteFileSystemChanged];
+    [first noteFileSystemChanged:@"/fixture/item"];
+    if (notificationCount != 0) {
+        [first.notificationCenter removeObserver:observer];
+        return 5;
+    }
+    [first noteUserDefaultsChanged];
+    [first.notificationCenter removeObserver:observer];
+    if (notificationCount != 0 || lastNotificationName != nil)
+        return 6;
     return 0;
 }

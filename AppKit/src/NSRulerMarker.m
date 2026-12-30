@@ -68,11 +68,32 @@
 
 - (signed char)trackMouse:(NSEvent *)event adding:(signed char)adding
 {
-    (void)event;
-    (void)adding;
-    // TODO: NSRulerView does not yet route complete marker drag and remove
-    // gestures through the server-backed event loop.
-    return 0;
+    NSRulerView *ruler = _ruler;
+    if (ruler == nil || event == nil || !_rFlags.movable)
+        return 0;
+
+    if (adding) {
+        _rFlags.dragging = 1;
+        return 1;
+    }
+    if (!_rFlags.dragging)
+        return 0;
+
+    NSEventType type = event.type;
+    if (type == NSEventTypeLeftMouseUp) {
+        _rFlags.dragging = 0;
+        return 1;
+    }
+    if (type != NSEventTypeLeftMouseDragged && type != NSEventTypeMouseMoved)
+        return 1;
+
+    NSPoint point = [ruler convertPoint:event.locationInWindow fromView:nil];
+    if (ruler.orientation == 0)
+        self.markerLocation = point.x + ruler.originOffset;
+    else
+        self.markerLocation = point.y + ruler.originOffset;
+    [ruler setNeedsDisplay:YES];
+    return 1;
 }
 
 - (id)copyWithZone:(NSZone *)zone

@@ -3,6 +3,7 @@
 #import <AppKit/NSImage.h>
 #import <AppKit/NSRulerMarker.h>
 #import <AppKit/NSRulerView.h>
+#import <AppKit/NSEvent.h>
 
 @interface MarkerFixtureValue : NSObject <NSCopying>
 @end
@@ -13,6 +14,27 @@
     (void)zone;
     return self;
 }
+@end
+
+@interface MarkerMouseEvent : NSEvent {
+    NSEventType _fixtureType;
+    NSPoint _fixtureLocation;
+}
+- (instancetype)initWithType:(NSEventType)type location:(NSPoint)location;
+@end
+
+@implementation MarkerMouseEvent
+- (instancetype)initWithType:(NSEventType)type location:(NSPoint)location
+{
+    self = [super init];
+    if (self != nil) {
+        _fixtureType = type;
+        _fixtureLocation = location;
+    }
+    return self;
+}
+- (NSEventType)type { return _fixtureType; }
+- (NSPoint)locationInWindow { return _fixtureLocation; }
 @end
 
 int main(void)
@@ -54,6 +76,20 @@ int main(void)
         copy.markerLocation != 50.0 || !copy.isMovable || !copy.isRemovable ||
         copy.image != image || copy.representedObject != represented)
         return 4;
+
+    NSEvent *begin = [[MarkerMouseEvent alloc]
+        initWithType:NSEventTypeLeftMouseDown location:NSMakePoint(13.0, 5.0)];
+    NSEvent *drag = [[MarkerMouseEvent alloc]
+        initWithType:NSEventTypeLeftMouseDragged location:NSMakePoint(31.0, 5.0)];
+    NSEvent *end = [[MarkerMouseEvent alloc]
+        initWithType:NSEventTypeLeftMouseUp location:NSMakePoint(31.0, 5.0)];
+    NSRulerMarker *dragged = [[NSRulerMarker alloc]
+        initWithRulerView:horizontal markerLocation:0.0 image:image
+        imageOrigin:origin];
+    if (![dragged trackMouse:begin adding:YES] || !dragged.isDragging ||
+        ![dragged trackMouse:drag adding:NO] || dragged.markerLocation != 31.0 ||
+        ![dragged trackMouse:end adding:NO] || dragged.isDragging)
+        return 5;
 
     return 0;
 }

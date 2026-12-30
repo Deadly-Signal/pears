@@ -49,5 +49,6 @@
 - (NSArray<NSURL *> *)URLsForApplicationsWithBundleIdentifier:(NSString *)identifier;
 - (void)activateFileViewerSelectingURLs:(NSArray<NSURL *> *)urls;
 - (void)noteFileSystemChanged;
+- (void)noteFileSystemChanged:(NSString *)path;
 - (void)noteUserDefaultsChanged;
 @end

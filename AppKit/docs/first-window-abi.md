@@ -1343,3 +1343,55 @@ cell remains out of line. That reference supports the selector and storage
 shape, not visual equivalence. Visual-provider delegation now selects separate
 standard, separator, old-style, and custom provider classes. Tahoe-specific
 visual equivalence remains open.
+
+### Current ten-slice follow-up (2026-12-30)
+
+The exact framework artifact is
+`AppKit/build/abi-pass-next-ten-c/AppKit.framework/Versions/C/AppKit`, SHA-256
+`18e50e9e2cad0b1a2f8159c5068b0e1bf15f49f0b9f0c5fadb10be08478569be`.
+The PureDarwin 26.5 cross-build completed with warnings only for the cached
+Tahoe 26.7 UIFoundation reexport input. Every registered fixture cross-linked,
+including the new drag-image-component fixture. No fixture was executed in a
+guest, and no VM was booted.
+
+Against this exact binary, the pinned first-window comparison is still 353/353
+selected raw method encodings in
+`temp/abi-pass-next-ten-c-final-3/comparison.json`. Tahoe's 25G229
+x86-64h reference is `temp/dyld-local/dyld_shared_cache_x86_64h`; Rizin
+inspection was against its extracted `temp/extracted/AppKit`. In the class
+layout check for `NSApplication`, `NSWindow`, `NSMenu`, `NSAlert`, `NSWorkspace`,
+`NSView`, `NSRulerMarker`, `NSDraggingItem`, `NSDraggingImageComponent`, and
+`NSStatusBar`, all 10 classes' measured ivar names/offsets matched. `NSScreen`
+retains its known opaque `_state` representation (`_state[38]` locally versus
+the omitted type/name spelling in ipsw's Tahoe dump); this is not newly claimed
+as exact type-encoding parity. A fresh dump of the 28 pinned first-window
+classes against this same binary matched ivar names, sizes, and offsets for
+27/28; the sole textual mismatch is that opaque `NSScreen` state declaration,
+whose measured extent and start offset still match Tahoe.
+
+The behavior additions are launch-finish delegate delivery guarded against
+reentrant duplicate delivery; `NSView.ignoresMouseEvents` backed by Tahoe's
+existing `ignoreHitTest` flag; scaled NSScreen backing-rectangle conversion;
+recursive nested submenu key-equivalent lookup with a depth limit; reentrant
+alert-sheet completion cleanup; workspace filesystem-change hooks; cached
+dragging image-component provider results; and ruler-marker drag state/location
+updates. Rizin evidence includes Tahoe
+`NSWorkspace -noteUserDefaultsChanged` at `0x7ff807c9d203`, a no-op that the
+local compatibility hook preserves, `NSDraggingItem -imageComponents` at
+`0x7ff807f5318c`, whose provider result is cached into `_components`, and
+`NSDraggingItem -setDraggingFrame:contents:` at `0x7ff807f5306e`, which creates
+a keyed component and supplies its contents and frame. Tahoe
+`NSDraggingImageComponent -animationKeyFrameBlock` at `0x7ff807f52cc8` returns
+nil; the local implementation matches that behavior. `NSRulerMarker
+-trackMouse:adding:` at `0x7ff8079f2ed5` has a substantial event-tracking
+implementation; the local marker currently has only a bounded move/up state
+slice and does not claim full drag, pin, remove, or ruler integration parity.
+
+The desktop import audit against this exact target is
+`temp/finder-desktop-imports-next-ten-c.tsv` with its provenance sidecar.
+Finder has 71 direct and 8 reexported names, 0 absent; Dock has 0 overlaps.
+This is static export-name evidence only. The host-window test command was
+attempted but did not link because its host test target omitted
+`ws_cursor_set_shape`, `ws_raw_header`, and `ws_raw_simple`; the cross-build
+itself succeeded. Runtime first-window, live desktop, accessibility bridge,
+native panels, and full event behavior remain unverified.

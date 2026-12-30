@@ -95,6 +95,21 @@ int main(void)
     [alert beginSheetModalForWindow:parent
                   completionHandler:^(long long value) { response = value; }];
     BOOL sheetWasCreated = parent.testSheet == alert.window;
+    __block BOOL reentrantSheetAttached = NO;
+    NSAlert *reentrantAlert = [[NSAlert alloc] init];
+    [reentrantAlert addButtonWithTitle:@"Continue"];
+    NSAlert *reentrantNextAlert = [[NSAlert alloc] init];
+    [reentrantNextAlert addButtonWithTitle:@"Done"];
+    [reentrantAlert beginSheetModalForWindow:parent completionHandler:^(long long value) {
+        (void)value;
+        [reentrantNextAlert beginSheetModalForWindow:parent
+                                   completionHandler:nil];
+        reentrantSheetAttached = parent.testSheet == reentrantNextAlert.window;
+    }];
+    [(NSButton *)reentrantAlert.buttons[0] performClick:nil];
+    BOOL reentrantSheetCanFinish = reentrantSheetAttached &&
+        parent.testSheet == reentrantNextAlert.window;
+    [(NSButton *)reentrantNextAlert.buttons[0] performClick:nil];
     BOOL iconWasLaidOut = NO;
     NSButton *helpButton = nil;
     BOOL suppressionRowWasSized = NO;
@@ -160,7 +175,7 @@ int main(void)
            [alert.helpAnchor isEqualToString:@"replace"] &&
            helpCallbackReceivedAlert && suppressionRowWasSized &&
            suppressionStateToggled && criticalDefaultUsesAvailableResources &&
-           textLayoutUsesMeasuredWrapping &&
+            textLayoutUsesMeasuredWrapping && reentrantSheetCanFinish &&
            factory.buttons.count == 1 &&
            [factory.informativeText isEqualToString:@"Count 3"]
         ? 0 : 1;

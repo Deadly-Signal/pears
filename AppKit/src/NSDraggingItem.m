@@ -28,10 +28,13 @@
 - (void)setDraggingFrame:(NSRect)frame { _frame = frame; }
 - (NSArray<NSDraggingImageComponent *> *)imageComponents
 {
-    if (_componentsProvider != nil) {
+    if (_components == nil && _componentsProvider != nil) {
         NSArray<NSDraggingImageComponent *> *(^provider)(void) =
             (NSArray<NSDraggingImageComponent *> *(^)(void))_componentsProvider;
-        return provider() ?: @[];
+        _components = [provider() copy];
+        if (_components == nil)
+            _components = @[];
+        return _components;
     }
     return _components ?: @[];
 }

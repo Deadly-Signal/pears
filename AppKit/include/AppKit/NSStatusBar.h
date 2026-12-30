@@ -2,13 +2,13 @@
 #pragma once
 
 #import <Foundation/NSObject.h>
-#import <Foundation/NSPointerArray.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSString.h>
 
 @class NSStatusItem;
 @class NSStatusItemHostListener;
 @class NSDiagnosticsHandler;
+@class NSPointerArray;
 
 // Public system status-bar surface. The current renderer is a single-screen,
 // app-owned window whose buttons use the normal NSWindow event path.

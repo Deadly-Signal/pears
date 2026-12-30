@@ -13,6 +13,7 @@
 }
 
 + (instancetype)draggingImageComponentWithKey:(NSString *)key;
+- (instancetype)initWithKey:(NSString *)key;
 @property (nonatomic, copy) NSString *key;
 @property (nonatomic, retain) id contents;
 @property (nonatomic) NSRect frame;

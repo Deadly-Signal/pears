@@ -403,6 +403,11 @@ grep -Fq '_NSRectFillUsingOperation' <<< "$symbols"
     -o "$out/pears-nsdraggingitem"
 "$objdump" --macho --dylibs-used "$out/pears-nsdraggingitem" |
     grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
+"$cc" "${compile[@]}" -c "$root/tests/nsdraggingimagecomponent.m" -o "$out/nsdraggingimagecomponent.o"
+"$ld" "${link[@]}" "$out/nsdraggingimagecomponent.o" "$binary" \
+    -o "$out/pears-nsdraggingimagecomponent"
+"$objdump" --macho --dylibs-used "$out/pears-nsdraggingimagecomponent" |
+    grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
 "$cc" "${compile[@]}" -c "$root/tests/nstext.m" -o "$out/nstext.o"
 "$ld" "${link[@]}" "$out/nstext.o" "$binary" -o "$out/pears-nstext"
 "$objdump" --macho --dylibs-used "$out/pears-nstext" |
@@ -514,6 +519,7 @@ printf 'Split-view controller fixture: %s/pears-nssplitviewcontroller\n' "$out"
 printf 'Split-view fixture: %s/pears-nssplitview\n' "$out"
 printf 'Tab-view controller fixture: %s/pears-nstabviewcontroller\n' "$out"
 printf 'Drag-item fixture: %s/pears-nsdraggingitem\n' "$out"
+printf 'Drag-image-component fixture: %s/pears-nsdraggingimagecomponent\n' "$out"
 printf 'Text fixture: %s/pears-nstext\n' "$out"
 printf 'Workspace fixture: %s/pears-nsworkspace\n' "$out"
 printf 'Browser fixture: %s/pears-nsbrowser\n' "$out"

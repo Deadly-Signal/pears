@@ -5,7 +5,6 @@
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSView.h>
 #import <AppKit/NSScreen.h>
-#import <Foundation/NSPointerArray.h>
 #import <Foundation/NSString.h>
 #import <objc/runtime.h>
 #import <math.h>
@@ -39,8 +38,11 @@ static char PearsStatusBarWindowKey;
 - (instancetype)init
 {
     self = [super init];
-    if (self != nil)
-        _items = [NSPointerArray strongObjectsPointerArray];
+    if (self != nil) {
+        // TODO: Replace this compatible strong array with Foundation's
+        // NSPointerArray when the target Foundation publishes that API.
+        _items = (NSPointerArray *)[[NSMutableArray alloc] init];
+    }
     return self;
 }
 
@@ -124,7 +126,7 @@ static char PearsStatusBarWindowKey;
     if (root == nil)
         return;
     double right = NSWidth(root.bounds);
-    for (NSStatusItem *item in [(NSPointerArray *)_items allObjects]) {
+    for (NSStatusItem *item in (NSArray *)_items) {
         NSStatusBarButton *button = item.button;
         if (button == nil || !item.isVisible)
             continue;
@@ -158,7 +160,7 @@ static char PearsStatusBarWindowKey;
     if (button == nil)
         return nil;
     [item pearsBindStatusBar:self window:window button:button];
-    [(NSPointerArray *)_items addPointer:(__bridge void *)item];
+    [(NSMutableArray *)_items addObject:item];
     [window.contentView addSubview:button];
     [self pearsLayoutItems];
     return item;
@@ -168,14 +170,13 @@ static char PearsStatusBarWindowKey;
 {
     if (item == nil)
         return;
-    NSPointerArray *items = (NSPointerArray *)_items;
+    NSMutableArray *items = (NSMutableArray *)_items;
     for (NSUInteger index = 0; index < items.count; index++) {
-        if ((__bridge id)[items pointerAtIndex:index] != item)
+        if (items[index] != item)
             continue;
         [item.button removeFromSuperview];
         [item pearsBindStatusBar:nil window:nil button:nil];
-        [items removePointerAtIndex:index];
-        [items compact];
+        [items removeObjectAtIndex:index];
         [self pearsLayoutItems];
         return;
     }

@@ -5,9 +5,7 @@
 
 + (instancetype)draggingImageComponentWithKey:(NSString *)key
 {
-    NSDraggingImageComponent *component = [[self alloc] init];
-    component.key = key;
-    return component;
+    return [[self alloc] initWithKey:key];
 }
 
 - (instancetype)initWithKey:(NSString *)key

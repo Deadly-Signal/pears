@@ -143,7 +143,20 @@ static NSWorkspace *NSSharedWorkspace;
     // TODO: Delegate selection to Finder once workspace service transport exists.
 }
 
-- (void)noteFileSystemChanged {}
-- (void)noteUserDefaultsChanged {}
+- (void)noteFileSystemChanged
+{
+    [self noteFileSystemChanged:nil];
+}
+
+- (void)noteFileSystemChanged:(NSString *)path
+{
+    (void)path;
+    // TODO: Forward path invalidation to the file notification service.
+}
+
+- (void)noteUserDefaultsChanged
+{
+    // Tahoe's implementation is a no-op; keep this compatibility hook inert.
+}
 
 @end

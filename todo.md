@@ -1165,3 +1165,21 @@
 - [x] Load matching @2x and @3x file-backed NSImage representations
 - [x] Select the smallest NSImage representation meeting the backing scale
 - [ ] Resolve named images from asset catalogs and symbol catalogs
+- [x] Deliver applicationDidFinishLaunching once across reentrant finish calls
+- [x] Honor NSView ignoresMouseEvents through Tahoe's existing hit-test flag
+- [x] Convert NSScreen rectangles to and from backing coordinates
+- [x] Search nested NSMenu submenus for key equivalents with cycle bounds
+- [x] Clear NSAlert sheet ownership before reentrant completion callbacks
+- [x] Keep NSWorkspace filesystem invalidation hooks callable
+- [x] Match Tahoe's no-op NSWorkspace defaults-change hook
+- [x] Cache NSDraggingItem image-component provider results
+- [x] Expose and implement NSDraggingImageComponent initWithKey:
+- [x] Add bounded NSRulerMarker drag state and location tracking
+- [x] Preserve NSStatusBar ivar type while building with available Foundation headers
+- [x] Add focused first-window and drag-state fixture coverage
+- [x] Cross-build the framework and all registered fixtures with PureDarwin
+- [x] Recheck all 353 selected raw method encodings against the exact build
+- [x] Recheck 28 first-window class layouts against the exact build
+- [x] Refresh Finder and Dock import classification against the exact build
+- [x] Document exact artifact SHA-256 and remaining runtime gaps
+- [x] Update AppKit source LOC to 30,050

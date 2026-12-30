@@ -560,10 +560,12 @@ static PearsAlertTextMetrics PearsAlertMeasureText(NSString *text,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     void (^completion)(long long) = _completionHandler;
     _completionHandler = nil;
-    if (_docWindow != nil && [_docWindow respondsToSelector:
+    NSWindow *docWindow = _docWindow;
+    _docWindow = nil;
+    if (docWindow != nil && [docWindow respondsToSelector:
         @selector(endSheet:returnCode:)]) {
         ((void (*)(id, SEL, id, long long))objc_msgSend)(
-            _docWindow, @selector(endSheet:returnCode:), _panel, response);
+            docWindow, @selector(endSheet:returnCode:), _panel, response);
     } else if ([objc_getAssociatedObject(self, &PearsAlertModalRunningKey) boolValue]) {
         NSApplication *application = [NSApplication sharedApplication];
         SEL stopModalSelector = @selector(stopModalWithCode:);
@@ -572,7 +574,6 @@ static PearsAlertTextMetrics PearsAlertMeasureText(NSString *text,
                 application, stopModalSelector, response);
         }
     }
-    _docWindow = nil;
     if (completion != nil)
         completion(response);
 }

@@ -30,6 +30,7 @@
 @property (nonatomic, weak) NSMenuItem *pendingSubmenuItem;
 @property (nonatomic, copy) NSString *typeAheadPrefix;
 @property (nonatomic, strong) NSTimer *typeAheadTimer;
+@property (nonatomic) NSUInteger keyEquivalentSearchDepth;
 @end
 
 @implementation PearsNSMenuState
@@ -966,6 +967,30 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
                     item.hidden && item.allowsKeyEquivalentWhenHidden))
                 return YES;
         }
+    }
+    // Tahoe's key-equivalent path searches menu items before falling through
+    // to the delegate. A submenu is part of that search surface, even when it
+    // is not currently tracking. Skip stale/disabled submenu entries here;
+    // the child performs the same live enabled/visibility checks itself.
+    for (NSUInteger index = 0; index < [_itemArray count]; index++) {
+        NSMenuItem *item = [_itemArray objectAtIndex:index];
+        NSMenu *submenu = item.submenu;
+        if (!item.enabled || item.hidden || submenu == nil || submenu == self)
+            continue;
+        PearsNSMenuState *submenuState = pears_menu_state(submenu, YES);
+        // Malformed submenu graphs can contain cycles. Bound the recursive
+        // search while still permitting realistically deep menu hierarchies.
+        if (submenuState.keyEquivalentSearchDepth >= 64)
+            continue;
+        submenuState.keyEquivalentSearchDepth++;
+        BOOL handled = NO;
+        @try {
+            handled = [submenu performKeyEquivalent:event];
+        } @finally {
+            submenuState.keyEquivalentSearchDepth--;
+        }
+        if (handled)
+            return YES;
     }
     id<NSMenuDelegate> delegate = self.delegate;
     SEL delegateSelector = @selector(menuHasKeyEquivalent:forEvent:target:action:);

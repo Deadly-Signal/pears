@@ -247,6 +247,7 @@ typedef NSInteger NSTrackingRectTag;
 - (NSRect)convertRect:(NSRect)rect toView:(NSView *)view;
 - (NSRect)convertRect:(NSRect)rect fromView:(NSView *)view;
 - (NSView *)hitTest:(NSPoint)point;
+@property (nonatomic) BOOL ignoresMouseEvents;
 - (NSView *)nextKeyView;
 - (void)setNextKeyView:(NSView *)view;
 - (NSView *)previousKeyView;

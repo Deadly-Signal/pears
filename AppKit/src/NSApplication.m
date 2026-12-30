@@ -180,6 +180,8 @@ static BOOL PearsApplicationHasModalWindow(NSApplication *application,
 }
 - (NSWindow *)keyWindow { return _keyWindow; }
 - (NSWindow *)mainWindow { return _mainWindow; }
+- (id)delegate { return _delegate; }
+- (void)setDelegate:(id)delegate { _delegate = delegate; }
 - (NSWindow *)modalWindow
 {
     @synchronized (self) {
@@ -288,9 +290,18 @@ static BOOL PearsApplicationHasModalWindow(NSApplication *application,
 }
 - (void)finishLaunching
 {
-    if (_appFlags._finishedLaunching)
-        return;
-    _appFlags._finishedLaunching = YES;
+    id delegate;
+    @synchronized (self) {
+        if (_appFlags._finishedLaunching)
+            return;
+        // Mark before dispatch so a delegate that re-enters finishLaunching
+        // cannot receive the launch-complete callback twice.
+        _appFlags._finishedLaunching = YES;
+        delegate = _delegate;
+    }
+    SEL callback = @selector(applicationDidFinishLaunching:);
+    if ([delegate respondsToSelector:callback])
+        ((void (*)(id, SEL, id))objc_msgSend)(delegate, callback, self);
 }
 - (BOOL)isRunning
 {

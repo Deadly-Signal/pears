@@ -540,7 +540,7 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
 
 - (NSView *)hitTest:(NSPoint)point
 {
-    if (self.isHiddenOrHasHiddenAncestor)
+    if (self.isHiddenOrHasHiddenAncestor || self.ignoresMouseEvents)
         return nil;
     PearsViewPoint local;
     NSView *parent = _superview;
@@ -560,6 +560,14 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
             return hit;
     }
     return self;
+}
+- (BOOL)ignoresMouseEvents
+{
+    return _vFlags.ignoreHitTest != 0;
+}
+- (void)setIgnoresMouseEvents:(BOOL)ignoresMouseEvents
+{
+    _vFlags.ignoreHitTest = ignoresMouseEvents != NO;
 }
 - (NSView *)superview { return _superview; }
 - (BOOL)isHidden

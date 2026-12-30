@@ -4,6 +4,13 @@
 #import <AppKit/NSColorSpace.h>
 #import <Foundation/NSArray.h>
 
+@interface ScaledTestScreen : NSScreen
+@end
+
+@implementation ScaledTestScreen
+- (double)backingScaleFactor { return 2.0; }
+@end
+
 int main(void)
 {
     NSScreen *screen = [NSScreen mainScreen];
@@ -24,5 +31,15 @@ int main(void)
     if (screen.colorSpace == nil ||
         screen.colorSpace.colorSpaceModel != NSColorSpaceModelRGB)
         return 3;
-    return screen.visibleFrame.size.width == screen.frame.size.width ? 0 : 4;
+    if (screen.visibleFrame.size.width != screen.frame.size.width)
+        return 4;
+
+    NSRect logical = NSMakeRect(3.0, 5.0, 11.0, 13.0);
+    NSScreen *scaledScreen = [[ScaledTestScreen alloc] init];
+    NSRect backing = [scaledScreen convertRectToBacking:logical];
+    if (backing.origin.x != 6.0 || backing.origin.y != 10.0 ||
+        backing.size.width != 22.0 || backing.size.height != 26.0)
+        return 7;
+    NSRect roundTrip = [scaledScreen convertRectFromBacking:backing];
+    return NSEqualRects(roundTrip, logical) ? 0 : 8;
 }
