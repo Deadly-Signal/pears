@@ -84,6 +84,8 @@
 @property (nonatomic) unsigned long long cacheMode;
 @property (nonatomic, getter=isTemplate) BOOL template;
 @property (nonatomic) long long resizingMode;
+@property (nonatomic) signed char matchesOnMultipleResolution;
+@property (nonatomic) signed char usesEPSOnResolutionMismatch;
 - (BOOL)setName:(NSString *)name;
 - (void)addRepresentation:(id)representation;
 - (void)removeRepresentation:(id)representation;

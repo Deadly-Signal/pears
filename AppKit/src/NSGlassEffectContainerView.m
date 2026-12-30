@@ -7,6 +7,17 @@
 #include <math.h>
 
 static char PearsGlassContainerBlendingStyleKey;
+static char PearsGlassContainerGenerationKey;
+
+static void PearsGlassInvalidateMembers(NSView *view)
+{
+    if ([view isKindOfClass:[NSGlassEffectView class]]) {
+        [view setNeedsDisplay:YES];
+        [view setNeedsLayout:YES];
+    }
+    for (NSView *child in view.subviews)
+        PearsGlassInvalidateMembers(child);
+}
 
 static void PearsGlassApplyBlendingStyle(NSView *view,
                                          unsigned long long style)
@@ -141,8 +152,12 @@ static NSRect PearsGlassMemberInvalidationBounds(NSView *container,
     if (_smoothness == resolvedSpacing)
         return;
     _smoothness = resolvedSpacing;
-    // TODO: Rebuild the shared CoreUI/window-server effects surface. Local
-    // member invalidation is safe here, but cannot create the native surface.
+    NSNumber *generation =
+        objc_getAssociatedObject(self, &PearsGlassContainerGenerationKey);
+    objc_setAssociatedObject(self, &PearsGlassContainerGenerationKey,
+                             @(generation.unsignedLongLongValue + 1),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    PearsGlassInvalidateMembers(self);
     PearsGlassRefreshMembers(self);
     [self setNeedsDisplay:YES];
 }
@@ -197,6 +212,7 @@ static NSRect PearsGlassMemberInvalidationBounds(NSView *container,
     objc_setAssociatedObject(self, &PearsGlassContainerBlendingStyleKey,
                              @(subtree), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     PearsGlassApplyBlendingToMembers(self);
+    PearsGlassInvalidateMembers(self);
     [self setNeedsDisplay:YES];
 }
 
@@ -222,16 +238,14 @@ static NSRect PearsGlassMemberInvalidationBounds(NSView *container,
     PearsGlassUpdateContentFrame(self);
     PearsGlassApplyBlendingToMembers(self);
     PearsGlassRefreshMembers(self);
-    // Invalidate only the region occupied by members. Surface rebuilding
-    // remains TODO until the CoreUI/window-server effects surface exists.
+    // Invalidate only the region occupied by members; each member's local
+    // fallback uses the same propagated blend style and group membership.
     NSRect memberBounds = PearsGlassMemberBounds(self);
     NSRect invalidationBounds =
         PearsGlassMemberInvalidationBounds(self, memberBounds, _smoothness);
     if (invalidationBounds.size.width > 0.0 &&
         invalidationBounds.size.height > 0.0)
         [self setNeedsDisplayInRect:invalidationBounds];
-    // TODO: Rebuild Tahoe's shared effects view and member constraints when
-    // CoreUI material and Auto Layout activation are available.
 }
 
 - (void)viewDidMoveToWindow

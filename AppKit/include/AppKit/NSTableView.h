@@ -53,6 +53,7 @@
 @property (nonatomic, readonly) long long numberOfColumns;
 @property (nonatomic, readonly) long long numberOfRows;
 @property (nonatomic, readonly) long long selectedRow;
+@property (nonatomic, copy) NSArray *sortDescriptors;
 @property (nonatomic) long long userInterfaceLayoutDirection;
 @property (nonatomic) double rowHeight;
 @property (nonatomic) BOOL allowsMultipleSelection;

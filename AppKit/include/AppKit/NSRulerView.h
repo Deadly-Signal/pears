@@ -9,6 +9,7 @@
 @class NSRulerMarker;
 @class NSScrollView;
 @class NSMutableArray;
+@class NSEvent;
 
 // Tahoe 26 x86-64 declaration: ivar order follows the ipsw class-dump
 // generated from the cached 25G229 AppKit header.
@@ -66,4 +67,9 @@
 - (void)removeMarker:(NSRulerMarker *)marker;
 - (double)_locationFromUnitsValue:(double)value;
 - (double)_unitsForRulerLocation:(double)location;
+- (void)drawHashMarksAndLabelsInRect:(NSRect)rect;
+- (void)drawMarkersInRect:(NSRect)rect;
+- (signed char)trackMarker:(NSRulerMarker *)marker withMouseEvent:(NSEvent *)event;
+- (void)_addMarker:(NSRulerMarker *)marker;
+- (void)_cancelAddMarker:(NSRulerMarker *)marker;
 @end

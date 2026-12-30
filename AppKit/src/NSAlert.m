@@ -34,6 +34,7 @@ static char PearsAlertReturnCodeKey;
 static char PearsAlertModalRunningKey;
 static char PearsAlertHasCustomIconKey;
 static char PearsAlertAccessoryOriginalFrameKey;
+static char PearsAlertSuppressionValueKey;
 
 enum { PearsAlertDefaultIconPixels = 64 };
 
@@ -411,7 +412,9 @@ static double PearsAlertButtonWidth(NSString *title)
             ((void (*)(id, SEL, id))objc_msgSend)(_suppressionButton,
                 @selector(setAccessibilityLabel:), _suppressionButton.title);
         _suppressionButton.bezelStyle = NSBezelStyleSmallSquare;
-        _suppressionButton.state = 0;
+        _suppressionButton.state =
+            [objc_getAssociatedObject(self, &PearsAlertSuppressionValueKey)
+                integerValue] != 0;
         _suppressionButton.target = self;
         _suppressionButton.action = @selector(alertButtonSelected:);
     }
@@ -491,6 +494,12 @@ static double PearsAlertButtonWidth(NSString *title)
         196.0 : 212.0;
     double maximumTextWidth = _alertStyle == NSCriticalAlertStyle ?
         520.0 : 472.0;
+    // Tahoe's long-form warning/critical dialogs favor a wider column, while
+    // informational alerts remain compact. Unknown enum values use warning
+    // geometry rather than accidentally selecting the critical presentation.
+    if (_alertStyle != NSInformationalAlertStyle &&
+        _alertStyle != NSCriticalAlertStyle)
+        _alertStyle = NSWarningAlertStyle;
     double textWidth = fmax(minimumTextWidth,
                             fmin(maximumTextWidth, naturalTextWidth));
     PearsAlertTextMetrics messageMetrics = PearsAlertMeasureText(message,
@@ -539,9 +548,10 @@ static double PearsAlertButtonWidth(NSString *title)
     double topInset = 22.0;
     double bottomInset = 20.0;
     double buttonHeight = 28.0;
+    double helpRowHeight = _showsHelp ? 28.0 : 0.0;
     double panelHeight = topInset + contentRowHeight +
-                         accessoryHeight + suppressionRowHeight + buttonHeight +
-                         bottomInset + 16.0;
+                         accessoryHeight + suppressionRowHeight + helpRowHeight +
+                         buttonHeight + bottomInset + 16.0;
     _defaultPanelSize = (typeof(_defaultPanelSize)){panelWidth, panelHeight};
     _minButtonSize = (typeof(_minButtonSize)){72.0, buttonHeight};
     _buttonSpacing = 10.0;
@@ -620,7 +630,8 @@ static double PearsAlertButtonWidth(NSString *title)
         [content addSubview:_suppressionButton];
     }
     if (_showsHelp && _helpButton != nil) {
-        _helpButton.frame = NSMakeRect(textInset, bottomInset, 24.0, 24.0);
+        _helpButton.frame = NSMakeRect(textInset, bottomInset + buttonHeight +
+            suppressionRowHeight, 24.0, 24.0);
         [content addSubview:_helpButton];
     }
     double buttonX = panelWidth - _buttonPadding;
@@ -655,6 +666,9 @@ static double PearsAlertButtonWidth(NSString *title)
     }
     if (button == _suppressionButton && _showsSuppressionButton) {
         button.state = button.state == 0 ? 1 : 0;
+        objc_setAssociatedObject(self, &PearsAlertSuppressionValueKey,
+                                 @(button.state != 0),
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         return;
     }
     if (button == nil)
@@ -692,9 +706,9 @@ static double PearsAlertButtonWidth(NSString *title)
     [self layout];
     NSApplication *application = [NSApplication sharedApplication];
     SEL runModalSelector = @selector(runModalForWindow:);
+    objc_setAssociatedObject(self, &PearsAlertReturnCodeKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if ([application respondsToSelector:runModalSelector]) {
-        objc_setAssociatedObject(self, &PearsAlertReturnCodeKey, nil,
-                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         objc_setAssociatedObject(self, &PearsAlertModalRunningKey, @YES,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         long long result = NSAlertFirstButtonReturn;

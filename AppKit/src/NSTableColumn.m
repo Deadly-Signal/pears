@@ -63,6 +63,16 @@ static char PearsTableColumnTitleKey;
             (void (*)(id, SEL, id, double))(void *)objc_msgSend;
         sendWillResize(tableView, willResize, self, value);
     }
+    SEL delegateWillResize = sel_registerName("tableView:column:willResizeToWidth:");
+    id delegate = tableView.delegate;
+    if ([delegate respondsToSelector:delegateWillResize]) {
+        double (*sendDelegate)(id, SEL, id, id, double) =
+            (double (*)(id, SEL, id, id, double))(void *)objc_msgSend;
+        double proposed = sendDelegate(delegate, delegateWillResize,
+                                       tableView, self, value);
+        if (isfinite(proposed))
+            value = fmax(_minWidth, fmin(_maxWidth, proposed));
+    }
     _width = value;
     _cachedPosition.length = value;
     SEL didResize = sel_registerName("_column:didResizeFromWidth:");

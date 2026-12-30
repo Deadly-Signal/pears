@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <objc/runtime.h>
+#include <objc/message.h>
 
 static const void *NSTableRowViewColumnCapacityKey =
     &NSTableRowViewColumnCapacityKey;
@@ -436,13 +437,23 @@ static BOOL NSTableRowViewEnsureColumnCapacity(NSTableRowView *row,
 
     NSColor *fillColor = _backgroundColor;
     if (fillColor == nil && _rowFlags.isFloating) {
-        fillColor = objc_getAssociatedObject(self,
-                                             NSTableRowViewMaterialColorKey);
-        if (fillColor == nil) {
-            fillColor = [NSColor windowBackgroundColor];
-            objc_setAssociatedObject(self, NSTableRowViewMaterialColorKey,
-                                     fillColor, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        id appearance = [self respondsToSelector:sel_registerName("effectiveAppearance")] ?
+            ((id (*)(id, SEL))[self methodForSelector:
+                sel_registerName("effectiveAppearance")])(self,
+                    sel_registerName("effectiveAppearance")) : nil;
+        SEL materialColor = sel_registerName("colorNamed:");
+        Class colorClass = NSClassFromString(@"NSColor");
+        if ([colorClass respondsToSelector:materialColor]) {
+            NSColor *(*lookup)(id, SEL, id) =
+                (NSColor *(*)(id, SEL, id))(void *)objc_msgSend;
+            fillColor = lookup(colorClass, materialColor,
+                               @"NSTableViewFloatingRowBackgroundColor");
         }
+        if (fillColor == nil)
+            fillColor = [NSColor windowBackgroundColor];
+        objc_setAssociatedObject(self, NSTableRowViewMaterialColorKey,
+                                 appearance ?: fillColor,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     if (fillColor == nil && _rowFlags.groupRowStyle != 0)
         fillColor = [NSColor controlBackgroundColor];
@@ -550,6 +561,6 @@ static BOOL NSTableRowViewEnsureColumnCapacity(NSTableRowView *row,
     [self setNeedsDisplay:YES];
 }
 
-// TODO: Replace the deterministic color fallback with Tahoe's CoreUI selection
-// material and its live window/appearance-backed background layer.
+// TODO: Resolve CoreUI material identifiers and update a dedicated backing
+// layer when the window's active/inactive appearance changes.
 @end

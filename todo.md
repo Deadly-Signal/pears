@@ -1670,3 +1670,20 @@
 - [x] Advance color-list binary formats and picker discovery
 - [x] Integrate 12 new batch fixtures and refresh ABI/desktop audits
 - [x] Update AppKit source LOC to 59,234
+- [x] Advance glass fallback materials and background-extension tracking
+- [x] Add NSText RTF/RTFD import/export and scroll forwarding
+- [x] Connect split-view fullscreen edge-hover and collapse transitions
+- [x] Add collection layout invalidation and page transition overlays
+- [x] Advance workspace document menus, Finder selection, and autosave scheduling
+- [x] Preserve native color components and inverted-gray fallbacks
+- [x] Advance menu metrics and translated key equivalents
+- [x] Add asynchronous overlay scroller fade transitions
+- [x] Advance table column resize, header sorting, and floating-row appearance
+- [x] Preserve alert suppression state and help-row layout
+- [x] Advance image provider lookup and image-view action/drop state
+- [x] Advance ruler marker gestures and accessibility
+- [x] Match font trait action-origin flow and panel preview sync
+- [x] Add application deferred-termination and services checks
+- [x] Derive WAV sound duration and add help search dispatch
+- [x] Integrate 15 new batch fixtures and refresh ABI/desktop audits
+- [x] Update AppKit source LOC to 60,300

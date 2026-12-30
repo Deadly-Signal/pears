@@ -11,6 +11,7 @@
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSLock.h>
 #import <Foundation/NSObjCRuntime.h>
+#import <Foundation/NSInvocation.h>
 #import <Foundation/NSAttributedString.h>
 #import <CoreText/CTFont.h>
 #import <CoreText/CTLine.h>
@@ -37,6 +38,7 @@ static char PearsRulerViewMarkerThicknessKey;
 static char PearsRulerViewAccessoryThicknessKey;
 static char PearsRulerViewOrientationKey;
 static char PearsRulerViewScrollViewKey;
+static char PearsRulerViewNumericIndicatorKey;
 static NSMutableDictionary *PearsRulerUnitRegistry;
 static NSLock *PearsRulerUnitRegistryLock;
 
@@ -313,6 +315,8 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
     if (index == NSNotFound)
         return;
     [_markers removeObjectAtIndex:index];
+    if (_draggingMarker == marker)
+        _draggingMarker = nil;
     _cachedHashDict = nil;
     [self.scrollView tile];
     [self setNeedsDisplay:YES];
@@ -559,12 +563,14 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
         CTLineRef line = PearsRulerCreateLabel(label);
         if (line == NULL)
             continue;
-        if (horizontal)
-            CGContextSetTextPosition(context, position + 1.5, baseline + labelInset);
-        else {
+        if (horizontal) {
+            CGContextSetTextPosition(context, position + 1.5,
+                self.isFlipped ? baseline + labelInset : baseline - labelInset);
+        } else {
             CGContextSaveGState(context);
-            CGContextTranslateCTM(context, baseline + labelInset, position + 1.5);
-            CGContextRotateCTM(context, -M_PI_2);
+            double labelSide = self.isFlipped ? 1.0 : -1.0;
+            CGContextTranslateCTM(context, baseline + labelSide * labelInset, position + 1.5);
+            CGContextRotateCTM(context, labelSide * M_PI_2);
             CGContextSetTextPosition(context, 0.0, 0.0);
         }
         CTLineDraw(line, context);
@@ -647,12 +653,43 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
 
 - (void)mouseDown:(NSEvent *)event
 {
-    NSRulerMarker *marker = [self _markerHitTest:
-        [self convertPoint:event.locationInWindow fromView:nil]];
-    if (marker == nil || !marker.isMovable || marker.isPinned) {
-        [super mouseDown:event];
-        return;
+    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    NSRulerMarker *marker = [self _markerHitTest:point];
+    if (marker == nil) {
+        NSView *client = self.clientView;
+        SEL addSelector = NSSelectorFromString(@"rulerView:willAddMarker:atPoint:");
+        if (client != nil && [client respondsToSelector:addSelector]) {
+            NSRulerMarker *candidate = [[NSRulerMarker alloc]
+                initWithRulerView:self markerLocation:(self.orientation == 0 ?
+                    point.x : point.y) image:nil imageOrigin:NSZeroPoint];
+            NSMethodSignature *signature = [client methodSignatureForSelector:addSelector];
+            if (signature != nil && signature.numberOfArguments == 5) {
+                NSInvocation *invocation = [NSInvocation invocationWithMethodSignature:signature];
+                invocation.target = client;
+                invocation.selector = addSelector;
+                NSRulerView *__unsafe_unretained rulerArgument = self;
+                NSRulerMarker *__unsafe_unretained markerArgument = candidate;
+                NSPoint pointArgument = point;
+                [invocation setArgument:&rulerArgument atIndex:2];
+                [invocation setArgument:&markerArgument atIndex:3];
+                [invocation setArgument:&pointArgument atIndex:4];
+                [invocation invoke];
+                BOOL accepted = YES;
+                if (signature.methodReturnLength == sizeof(BOOL))
+                    [invocation getReturnValue:&accepted];
+                if (accepted && candidate.ruler == self) {
+                    [self addMarker:candidate];
+                    marker = candidate;
+                }
+            }
+        }
+        if (marker == nil) {
+            [super mouseDown:event];
+            return;
+        }
     }
+    if (!marker.isMovable || marker.isPinned)
+        return;
     if (![self trackMarker:marker withMouseEvent:event]) {
         _draggingMarker = nil;
         return;
@@ -673,18 +710,36 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
 
 - (void)rightMouseDown:(NSEvent *)event
 {
+    if (event == nil) {
+        NSRulerMarker *marker = _draggingMarker;
+        if (marker != nil && marker.isRemovable)
+            [self removeMarker:marker];
+        return;
+    }
     NSRulerMarker *marker = [self _markerHitTest:
         [self convertPoint:event.locationInWindow fromView:nil]];
     if (marker != nil && marker.isRemovable) {
+        NSView *client = self.clientView;
+        SEL removeSelector = NSSelectorFromString(@"rulerView:didRemoveMarker:");
+        if (client != nil && [client respondsToSelector:removeSelector]) {
+            NSMethodSignature *signature = [client methodSignatureForSelector:removeSelector];
+            if (signature != nil && signature.numberOfArguments == 4) {
+                NSInvocation *invocation = [NSInvocation invocationWithMethodSignature:signature];
+                invocation.target = client;
+                invocation.selector = removeSelector;
+                NSRulerView *__unsafe_unretained rulerArgument = self;
+                NSRulerMarker *__unsafe_unretained markerArgument = marker;
+                [invocation setArgument:&rulerArgument atIndex:2];
+                [invocation setArgument:&markerArgument atIndex:3];
+                [invocation invoke];
+            }
+        }
         [self removeMarker:marker];
         return;
     }
     [super rightMouseDown:event];
 }
 
-// TODO: Complete native client-view add-marker gesture negotiation and its
-// accessibility-panel workflow; the public add/remove and routed drag paths
-// are supported here, while panel UI requires the window/accessibility stack.
 - (void)_addMarker:(NSRulerMarker *)marker
 {
     if (![marker isKindOfClass:[NSRulerMarker class]])
@@ -706,15 +761,94 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
         if (!marker.isMovable || marker.isPinned)
             return 0;
         _draggingMarker = marker;
+        objc_setAssociatedObject(self, &PearsRulerViewNumericIndicatorKey,
+                                 @(marker.markerLocation), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         return [marker trackMouse:event adding:1];
     }
     if (_draggingMarker != marker)
         return 0;
     signed char handled = [marker trackMouse:event adding:0];
+    objc_setAssociatedObject(self, &PearsRulerViewNumericIndicatorKey,
+                             @(marker.markerLocation), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (!marker.isDragging || event.type == NSEventTypeLeftMouseUp)
         _draggingMarker = nil;
     [self setNeedsDisplay:YES];
     return handled;
+}
+
+- (id)accessibilityRoleAttribute { return @"AXRuler"; }
+- (id)accessibilityAttributeNames
+{
+    return @[@"AXRole", @"AXChildren", @"AXOrientation", @"AXUnits",
+             @"AXUnitDescription", @"AXMarkerUIElements", @"AXValue",
+             @"AXHelp"];
+}
+- (id)accessibilityChildrenAttribute { return self.markers; }
+- (id)accessibilityMarkerUIElementsAttribute { return self.markers; }
+- (id)accessibilityOrientationAttribute
+{
+    return self.orientation == 0 ? @"AXHorizontalOrientation" : @"AXVerticalOrientation";
+}
+- (id)accessibilityUnitsAttribute { return self.measurementUnits; }
+- (id)accessibilityUnitDescriptionAttribute
+{
+    NSDictionary *registration = PearsRulerUnitRegistration(self.measurementUnits);
+    return registration[@"abbreviation"] ?: self.measurementUnits;
+}
+- (id)accessibilityMinValueAttribute { return @0.0; }
+- (id)accessibilityMaxValueAttribute
+{
+    NSRect bounds = self.clientView.bounds;
+    return @(self.orientation == 0 ? NSMaxX(bounds) : NSMaxY(bounds));
+}
+- (id)accessibilityActionNames { return @[@"AXShowMenu"]; }
+- (id)accessibilityActionDescription:(id)action
+{
+    return [action isEqual:@"AXShowMenu"] ? @"Show ruler marker actions" : nil;
+}
+- (id)accessibilityHitTest:(NSPoint)point
+{
+    NSRulerMarker *marker = [self _markerHitTest:[self convertPoint:point fromView:nil]];
+    return marker ?: self;
+}
+- (id)accessibilityPositionOfChild:(id)child
+{
+    if (![child isKindOfClass:[NSRulerMarker class]])
+        return nil;
+    NSRulerMarker *marker = child;
+    NSPoint point = self.orientation == 0 ?
+        NSMakePoint(marker.markerLocation, self.baselineLocation) :
+        NSMakePoint(self.baselineLocation, marker.markerLocation);
+    return [NSValue valueWithPoint:point];
+}
+- (id)accessibilitySizeOfChild:(id)child
+{
+    if (![child isKindOfClass:[NSRulerMarker class]])
+        return nil;
+    NSRect rect = [(NSRulerMarker *)child imageRectInRuler];
+    if (NSIsEmptyRect(rect))
+        rect = self.orientation == 0 ? NSMakeRect(0, self.baselineLocation, 1,
+            self.reservedThicknessForMarkers) : NSMakeRect(self.baselineLocation, 0,
+            self.reservedThicknessForMarkers, 1);
+    return [NSValue valueWithSize:rect.size];
+}
+- (BOOL)accessibilityIsIgnored { return NO; }
+- (BOOL)accessibilityIsChildrenAttributeSettable { return NO; }
+- (BOOL)accessibilityIsMarkerUIElementsAttributeSettable { return NO; }
+- (BOOL)accessibilityIsOrientationAttributeSettable { return NO; }
+- (BOOL)accessibilityIsUnitsAttributeSettable { return NO; }
+- (BOOL)accessibilityIsUnitDescriptionAttributeSettable { return NO; }
+- (BOOL)accessibilityIsChildFocusable:(id)child
+{
+    return [child isKindOfClass:[NSRulerMarker class]];
+}
+- (void)accessibilityPerformAction:(id)action
+{
+    if (![action isEqual:@"AXShowMenu"])
+        return;
+    NSRulerMarker *marker = _draggingMarker;
+    if (marker != nil && marker.isRemovable)
+        [self removeMarker:marker];
 }
 
 - (void)_markerGeometryDidChange

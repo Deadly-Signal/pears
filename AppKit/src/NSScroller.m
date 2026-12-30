@@ -3,6 +3,7 @@
 #import <AppKit/NSColor.h>
 #import <AppKit/NSGraphics.h>
 #import <Foundation/NSNumber.h>
+#import <dispatch/dispatch.h>
 #import <objc/runtime.h>
 #include <math.h>
 
@@ -12,6 +13,7 @@ static char PearsScrollerThumbingProportionKey;
 static char PearsScrollerKnobAlphaKey;
 static char PearsScrollerTrackAlphaKey;
 static char PearsScrollerOverlayStateKey;
+static char PearsScrollerOverlayAnimationGenerationKey;
 
 @interface NSScroller ()
 - (NSRect)_trackRect;
@@ -208,19 +210,38 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     double alpha = state == 0 ? 0.0 : 1.0;
     if (immediately) {
+        NSNumber *stored = objc_getAssociatedObject(
+            self, &PearsScrollerOverlayAnimationGenerationKey);
+        objc_setAssociatedObject(self, &PearsScrollerOverlayAnimationGenerationKey,
+                                 @(stored.unsignedLongLongValue + 1),
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [self setOverlayScrollerKnobAlpha:alpha];
         [self setOverlayScrollerTrackAlpha:alpha];
     } else {
-        // Preserve the layer-backed transition semantics with a short,
-        // generation-free interpolation for the non-layer fallback.
         double startKnob = self.overlayScrollerKnobAlpha;
         double startTrack = self.overlayScrollerTrackAlpha;
-        for (NSUInteger step = 1; step <= 4; step++) {
-            double fraction = (double)step / 4.0;
-            [self setOverlayScrollerKnobAlpha:
-                startKnob + (alpha - startKnob) * fraction];
-            [self setOverlayScrollerTrackAlpha:
-                startTrack + (alpha - startTrack) * fraction];
+        NSNumber *stored = objc_getAssociatedObject(
+            self, &PearsScrollerOverlayAnimationGenerationKey);
+        unsigned long long generation = stored.unsignedLongLongValue + 1;
+        objc_setAssociatedObject(self, &PearsScrollerOverlayAnimationGenerationKey,
+                                 @(generation), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        __weak NSScroller *weakScroller = self;
+        for (NSUInteger step = 1; step <= 8; step++) {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+                                         (int64_t)step * 16 * NSEC_PER_MSEC),
+                           dispatch_get_main_queue(), ^{
+                NSScroller *scroller = weakScroller;
+                NSNumber *current = scroller == nil ? nil :
+                    objc_getAssociatedObject(
+                        scroller, &PearsScrollerOverlayAnimationGenerationKey);
+                if (current.unsignedLongLongValue != generation)
+                    return;
+                double fraction = (double)step / 8.0;
+                [scroller setOverlayScrollerKnobAlpha:
+                    startKnob + (alpha - startKnob) * fraction];
+                [scroller setOverlayScrollerTrackAlpha:
+                    startTrack + (alpha - startTrack) * fraction];
+            });
         }
     }
 }

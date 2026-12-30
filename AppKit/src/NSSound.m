@@ -66,6 +66,39 @@ static BOOL PearsSoundValidData(NSData *data)
     return NO;
 }
 
+static double PearsSoundWaveDuration(NSData *data)
+{
+    const unsigned char *bytes = data.bytes;
+    NSUInteger length = data.length;
+    if (length < 12 || memcmp(bytes, "RIFF", 4) != 0 ||
+        memcmp(bytes + 8, "WAVE", 4) != 0)
+        return 0.0;
+    unsigned int byteRate = 0;
+    unsigned int dataSize = 0;
+    for (NSUInteger offset = 12; offset + 8 <= length;) {
+        unsigned int chunkSize = (unsigned int)bytes[offset + 4] |
+            ((unsigned int)bytes[offset + 5] << 8) |
+            ((unsigned int)bytes[offset + 6] << 16) |
+            ((unsigned int)bytes[offset + 7] << 24);
+        NSUInteger payload = offset + 8;
+        if (chunkSize > length - payload)
+            chunkSize = (unsigned int)(length - payload);
+        if (memcmp(bytes + offset, "fmt ", 4) == 0 && chunkSize >= 12) {
+            byteRate = (unsigned int)bytes[payload + 8] |
+                ((unsigned int)bytes[payload + 9] << 8) |
+                ((unsigned int)bytes[payload + 10] << 16) |
+                ((unsigned int)bytes[payload + 11] << 24);
+        } else if (memcmp(bytes + offset, "data", 4) == 0) {
+            dataSize = chunkSize;
+        }
+        NSUInteger next = payload + chunkSize + (chunkSize & 1u);
+        if (next <= offset || next > length)
+            break;
+        offset = next;
+    }
+    return byteRate == 0 ? 0.0 : (double)dataSize / (double)byteRate;
+}
+
 static NSData *PearsSoundDataAtURL(NSURL *url)
 {
     if (url == nil || !url.isFileURL)
@@ -192,7 +225,8 @@ static void PearsSoundSetPaused(NSSound *sound, BOOL paused)
     self = [self init];
     if (self != nil) {
         _data = [data copy];
-        objc_setAssociatedObject(self, &PearsSoundDurationKey, @0.0,
+        objc_setAssociatedObject(self, &PearsSoundDurationKey,
+                                 @(PearsSoundWaveDuration(data)),
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         objc_setAssociatedObject(self, &PearsSoundStateKey, @"loaded",
                                  OBJC_ASSOCIATION_COPY_NONATOMIC);
@@ -237,7 +271,9 @@ static void PearsSoundSetPaused(NSSound *sound, BOOL paused)
 
 - (void)setCurrentTime:(double)time
 {
-    if (isfinite(time) && time >= 0.0)
+    double duration = self.duration;
+    if (isfinite(time) && time >= 0.0 &&
+        (duration <= 0.0 || time <= duration))
         PearsSoundSetClock(self, time);
 }
 

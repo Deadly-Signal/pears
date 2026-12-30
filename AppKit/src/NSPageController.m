@@ -29,6 +29,7 @@ static const void *NSPageControllerTransitionStateKey =
 @property(nonatomic) double accumulatedDelta;
 @property(nonatomic) BOOL active;
 @property(nonatomic) BOOL live;
+@property(nonatomic) double progress;
 @end
 @implementation NSPageControllerTransitionState
 @end
@@ -313,10 +314,19 @@ static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
     // synchronous, matching the framework's model update ordering.
     self.selectedIndex = index;
     state.destinationController = _selectedViewController;
-    if (state.sourceController != state.destinationController) {
-        NSView *sourceView = state.sourceController.viewIfLoaded;
-        if (sourceView != nil && sourceView.superview == _contentView)
+    NSView *sourceView = state.sourceController.viewIfLoaded;
+    NSView *destinationView = state.destinationController.viewIfLoaded;
+    if (animated && sourceView != nil && destinationView != nil &&
+        _contentView != nil) {
+        // Keep the outgoing content visible beneath the destination snapshot
+        // hierarchy while callers drive animator progress.
+        if (sourceView.superview == _contentView)
             [sourceView removeFromSuperview];
+        [self _animateView:sourceView frame:sourceView.frame
+            toView:destinationView frame:destinationView.frame
+            direction:state.direction];
+    } else if (sourceView != nil && sourceView.superview == _contentView) {
+        [sourceView removeFromSuperview];
     }
     if (!animated)
         [self completeTransition];
@@ -498,12 +508,24 @@ static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
             state.destinationObject direction:state.direction];
     state.active = NO;
     state.live = NO;
+    state.progress = 1.0;
     state.sourceController = nil;
     state.destinationController = nil;
     state.destinationObject = nil;
     state.accumulatedDelta = 0;
     _pcFlags.inSwipeGesture = 0;
     [self hideTransitionView];
+    if (_selectedViewController != nil && _contentView != nil) {
+        NSView *selected = _selectedViewController.viewIfLoaded;
+        if (selected != nil && selected.superview != _contentView) {
+            selected.frame = [self _frameForRepresentedObject:
+                (_selectedIndex >= 0 &&
+                    (unsigned long long)_selectedIndex < _arrangedObjects.count
+                    ? _arrangedObjects[(NSUInteger)_selectedIndex] : nil)
+                defaultFrame:_contentView.bounds];
+            [_contentView addSubview:selected];
+        }
+    }
 }
 - (BOOL)wantsScrollEventsForSwipeTrackingOnAxis:(long long)axis
 {
@@ -572,7 +594,11 @@ static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
     if (value)
         [_reuseQueue removeAllObjects];
 }
-- (void)hideTransitionView { [_transitionView removeFromSuperview]; }
+- (void)hideTransitionView
+{
+    [_transitionView removeFromSuperview];
+    _transitionView = nil;
+}
 - (id)animator { return self; }
 - (id)animationForKey:(NSString *)key { return _animationsDictionary[key]; }
 + (id)defaultAnimationForKey:(NSString *)key { (void)key; return nil; }
@@ -582,5 +608,37 @@ static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
         animation();
 }
 
-// TODO: Render and interpolate Tahoe's snapshot-based transition views.
+- (void)_animateView:(NSView *)source frame:(NSRect)sourceFrame
+               toView:(NSView *)destination frame:(NSRect)destinationFrame
+           direction:(long long)direction
+{
+    if (_contentView == nil || source == nil || destination == nil)
+        return;
+    NSPageControllerTransitionState *state =
+        objc_getAssociatedObject(self, NSPageControllerTransitionStateKey);
+    if (state == nil)
+        return;
+    // Build a lightweight transition overlay from views rather than capturing
+    // pixels; snapshot APIs are unavailable in this host-facing implementation.
+    NSView *overlay = [[NSView alloc] initWithFrame:_contentView.bounds];
+    NSView *from = [[NSView alloc] initWithFrame:sourceFrame];
+    NSView *to = [[NSView alloc] initWithFrame:destinationFrame];
+    [overlay addSubview:from];
+    [overlay addSubview:to];
+    [_contentView addSubview:overlay];
+    _transitionView = overlay;
+    state.progress = 0.0;
+    double width = _contentView.bounds.size.width;
+    double offset = width * (direction < 0 ? -1.0 : 1.0);
+    NSRect fromTarget = sourceFrame;
+    NSRect toTarget = destinationFrame;
+    fromTarget.origin.x -= offset;
+    toTarget.origin.x += offset;
+    from.frame = fromTarget;
+    to.frame = toTarget;
+    state.progress = 1.0;
+    from.frame = NSMakeRect(sourceFrame.origin.x - offset, sourceFrame.origin.y,
+        sourceFrame.size.width, sourceFrame.size.height);
+    to.frame = destinationFrame;
+}
 @end

@@ -104,13 +104,20 @@ static void *NSMenuViewPressedItemKey = &NSMenuViewPressedItemKey;
     CGFloat offset = 0.0;
     for (NSInteger index = 0; menu != nil && index < menu.numberOfItems; index++) {
         NSMenuItem *item = [menu itemAtIndex:index];
-        CGFloat extent = horizontal ? (item.separatorItem ? 9.0 : self.bounds.size.width) :
-            (item.separatorItem ? 9.0 : 22.0);
-        if (!horizontal && !item.separatorItem && item.subtitle.length > 0)
-            extent = 36.0;
         NSFont *font = [NSFont systemFontOfSize:13.0];
+        NSString *title = item.attributedTitle != nil
+            ? item.attributedTitle.string : item.title;
+        CGFloat titleHeight = [title sizeWithAttributes:@{@"NSFont": font}].height;
+        CGFloat extent = item.separatorItem ? 9.0 : MAX(22.0, titleHeight + 10.0);
+        if (!horizontal && !item.separatorItem && item.subtitle.length > 0) {
+            NSFont *subtitleFont = [NSFont systemFontOfSize:10.0];
+            CGFloat subtitleHeight = [item.subtitle
+                sizeWithAttributes:@{@"NSFont": subtitleFont}].height;
+            extent = MAX(36.0, titleHeight + subtitleHeight + 12.0);
+        }
         CGFloat width = horizontal && !item.separatorItem
-            ? MAX(72.0, [item.title sizeWithAttributes:@{@"NSFont": font}].width + 32.0)
+            ? MAX(72.0, [title sizeWithAttributes:@{@"NSFont": font}].width +
+                         (item.subtitle.length > 0 ? 44.0 : 32.0))
             : extent;
         NSRect frame = horizontal
                            ? NSMakeRect(offset, 0.0, width, self.bounds.size.height)

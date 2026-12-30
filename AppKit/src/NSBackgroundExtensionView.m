@@ -3,7 +3,9 @@
 #import <Foundation/NSGeometry.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
+#import <AppKit/NSWindow.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 
 static const void *PearsBackgroundClipsToSafeAreaKey =
     &PearsBackgroundClipsToSafeAreaKey;
@@ -13,6 +15,8 @@ static const void *PearsBackgroundObservationSourceKey =
     &PearsBackgroundObservationSourceKey;
 static const void *PearsBackgroundObservationPathKey =
     &PearsBackgroundObservationPathKey;
+static const void *PearsBackgroundEdgesKey = &PearsBackgroundEdgesKey;
+static const void *PearsBackgroundGenerationKey = &PearsBackgroundGenerationKey;
 
 @protocol PearsBackgroundObservationTokenAccessors
 - (id)object;
@@ -169,11 +173,20 @@ static double PearsBackgroundAvailableSize(double value)
 
 - (void)updateEffectsView
 {
-    // TODO: Create the private effects view backing the extended background
-    // once the WindowServer background-extension surface is available. The
-    // Tahoe layout records it at 0x248 (`effectsView`).
-    // Keep any future private view out of the content-view layout path until
-    // the backing surface can be created and owned correctly.
+    NSNumber *generation =
+        objc_getAssociatedObject(self, PearsBackgroundGenerationKey);
+    objc_setAssociatedObject(self, PearsBackgroundGenerationKey,
+                             @(generation.unsignedLongLongValue + 1),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    id effects = effectsView;
+    if ([effects respondsToSelector:@selector(setHidden:)])
+        [effects setHidden:_disableBlurEffects != 0 || self.hidden];
+    if ([effects respondsToSelector:@selector(setNeedsDisplay:)])
+        [effects setNeedsDisplay:YES];
+    id window = self.window;
+    SEL updateSelector = NSSelectorFromString(@"_updateBackgroundExtensionView:");
+    if ([window respondsToSelector:updateSelector])
+        ((void (*)(id, SEL, id))objc_msgSend)(window, updateSelector, self);
     [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }
@@ -205,6 +218,11 @@ static double PearsBackgroundAvailableSize(double value)
     bounds.size.height = PearsBackgroundAvailableSize(bounds.size.height);
     NSRect extensionBounds = NSInsetRect(bounds, -bounds.size.width,
                                          -bounds.size.height);
+    if (!isfinite(extensionBounds.origin.x) ||
+        !isfinite(extensionBounds.origin.y) ||
+        !isfinite(extensionBounds.size.width) ||
+        !isfinite(extensionBounds.size.height))
+        extensionBounds = bounds;
     if ([self clipsToBoundsToSafeArea]) {
         // Safe-area geometry is not exposed by this NSView surface; constrain
         // extension to the local bounds rather than leaking beyond the host.
@@ -233,9 +251,24 @@ static double PearsBackgroundAvailableSize(double value)
             size.width, size.height);
     }
     if (effectsView != nil) {
+        NSRect previous = effectsView.frame;
         if (!NSEqualRects(effectsView.frame, extensionBounds))
             effectsView.frame = extensionBounds;
         effectsView.hidden = _disableBlurEffects != 0;
+        if (!NSEqualRects(previous, extensionBounds))
+            [effectsView setNeedsDisplay:YES];
+    }
+    NSRect edges = NSMakeRect(bounds.origin.x - extensionBounds.origin.x,
+                              bounds.origin.y - extensionBounds.origin.y,
+                              extensionBounds.size.width - bounds.size.width,
+                              extensionBounds.size.height - bounds.size.height);
+    NSRect oldEdges = [objc_getAssociatedObject(self, PearsBackgroundEdgesKey)
+                           rectValue];
+    if (!NSEqualRects(edges, oldEdges)) {
+        objc_setAssociatedObject(self, PearsBackgroundEdgesKey,
+            [NSValue valueWithRect:edges], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [self setNeedsDisplay:YES];
+        [self updateEffectsView];
     }
 }
 

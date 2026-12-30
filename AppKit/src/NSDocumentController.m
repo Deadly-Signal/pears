@@ -6,6 +6,11 @@
 #import <Foundation/NSString.h>
 #import <Foundation/NSUserDefaults.h>
 #import <AppKit/NSDocument.h>
+#import <AppKit/NSMenu.h>
+#import <AppKit/NSMenuItem.h>
+#import <Foundation/NSFileManager.h>
+#import <Foundation/NSDate.h>
+#import <Foundation/NSValue.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 #include <math.h>
@@ -14,6 +19,8 @@ static char PearsDocumentControllerDocumentsKey;
 static char PearsDocumentControllerRecentURLsKey;
 static char PearsDocumentControllerLockKey;
 static char PearsDocumentControllerAutosavingDelayKey;
+static char PearsDocumentControllerAutosaveTimersKey;
+static char PearsDocumentControllerClassNamesKey;
 static NSDocumentController *PearsSharedDocumentController;
 
 static NSRecursiveLock *PearsDocumentControllerLock(NSDocumentController *controller)
@@ -55,6 +62,19 @@ static NSMutableArray *PearsRecentURLsForController(NSDocumentController *contro
                                  urls, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     return urls;
+}
+
+static NSMutableDictionary *PearsAutosaveTimers(NSDocumentController *controller)
+{
+    NSMutableDictionary *timers = objc_getAssociatedObject(
+        controller, &PearsDocumentControllerAutosaveTimersKey);
+    if (timers == nil) {
+        timers = [[NSMutableDictionary alloc] init];
+        objc_setAssociatedObject(controller,
+            &PearsDocumentControllerAutosaveTimersKey, timers,
+            OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return timers;
 }
 
 @implementation NSDocumentController
@@ -142,6 +162,8 @@ static NSMutableArray *PearsRecentURLsForController(NSDocumentController *contro
         [documents addObject:document];
     }
     [lock unlock];
+    if ([document respondsToSelector:sel_registerName("isDocumentEdited")])
+        [self _scheduleAutosaveForDocument:document];
     [self noteNewRecentDocument:document];
 }
 
@@ -152,6 +174,8 @@ static NSMutableArray *PearsRecentURLsForController(NSDocumentController *contro
     NSRecursiveLock *lock = PearsDocumentControllerLock(self);
     [lock lock];
     [PearsDocumentsForController(self) removeObjectIdenticalTo:document];
+    [PearsAutosaveTimers(self) removeObjectForKey:
+        [NSValue valueWithPointer:(__bridge const void *)document]];
     [lock unlock];
 }
 
@@ -223,7 +247,48 @@ static NSMutableArray *PearsRecentURLsForController(NSDocumentController *contro
         return;
     objc_setAssociatedObject(self, &PearsDocumentControllerAutosavingDelayKey,
         [NSNumber numberWithDouble:delay], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    // Existing documents observe the controller delay when their next edit schedules autosave.
+    NSArray *documents = self.documents;
+    for (id document in documents)
+        if ([document respondsToSelector:sel_registerName("isDocumentEdited")])
+            [self _scheduleAutosaveForDocument:document];
+}
+
+- (void)_scheduleAutosaveForDocument:(id)document
+{
+    NSRecursiveLock *lock = PearsDocumentControllerLock(self);
+    [lock lock];
+    NSMutableDictionary *timers = PearsAutosaveTimers(self);
+    NSValue *key = [NSValue valueWithPointer:(__bridge const void *)document];
+    [timers removeObjectForKey:key];
+    if (self.autosavingDelay > 0.0) {
+        id timer = [NSTimer scheduledTimerWithTimeInterval:self.autosavingDelay
+            target:self selector:@selector(_autosaveDocumentTimer:)
+            userInfo:document repeats:NO];
+        if (timer != nil)
+            timers[key] = timer;
+    }
+    [lock unlock];
+}
+
+- (void)_autosaveDocumentTimer:(NSTimer *)timer
+{
+    id document = timer.userInfo;
+    if (document == nil || [self documentForURL:[document fileURL]] != document)
+        return;
+    NSRecursiveLock *lock = PearsDocumentControllerLock(self);
+    [lock lock];
+    [PearsAutosaveTimers(self) removeObjectForKey:
+        [NSValue valueWithPointer:(__bridge const void *)document]];
+    [lock unlock];
+    SEL selector = sel_registerName("autosaveDocumentWithDelegate:didAutosaveSelector:contextInfo:");
+    if ([document respondsToSelector:selector])
+        ((void (*)(id, SEL, id, SEL, void *))objc_msgSend)(document, selector,
+            nil, NULL, NULL);
+    else {
+        SEL saveSelector = sel_registerName("saveDocument:");
+        if ([document respondsToSelector:saveSelector])
+            ((void (*)(id, SEL, id))objc_msgSend)(document, saveSelector, self);
+    }
 }
 
 - (Class)documentClassForType:(NSString *)typeName
@@ -247,8 +312,13 @@ static NSMutableArray *PearsRecentURLsForController(NSDocumentController *contro
 
 - (NSArray *)documentClassNames
 {
-    return objc_getAssociatedObject(self, &PearsDocumentControllerDocumentsKey) != nil
-        ? [NSArray array] : [NSArray array];
+    NSArray *names = objc_getAssociatedObject(self,
+        &PearsDocumentControllerClassNamesKey);
+    if (names != nil)
+        return names;
+    NSMutableArray *discovered = [NSMutableArray array];
+    // TODO: Populate this registry from bundle document-type declarations.
+    return [discovered copy];
 }
 
 - (NSString *)typeFromFileExtension:(NSString *)extension
@@ -274,8 +344,26 @@ static NSMutableArray *PearsRecentURLsForController(NSDocumentController *contro
 
 - (NSArray *)fileExtensionsFromType:(NSString *)typeName
 {
-    (void)typeName;
-    return [NSArray array];
+    if (![typeName isKindOfClass:[NSString class]] || typeName.length == 0)
+        return @[];
+    for (NSString *className in self.documentClassNames) {
+        Class candidate = NSClassFromString(className);
+        SEL typesSelector = sel_registerName("writableTypes");
+        if (candidate == Nil || ![candidate respondsToSelector:typesSelector])
+            continue;
+        NSArray *types = ((id (*)(id, SEL))objc_msgSend)(candidate, typesSelector);
+        if (![types containsObject:typeName])
+            continue;
+        SEL extensionSelector = sel_registerName("fileExtensionsFromType:");
+        if ([candidate respondsToSelector:extensionSelector]) {
+            id extensions = ((id (*)(id, SEL, id))objc_msgSend)(
+                candidate, extensionSelector, typeName);
+            if ([extensions isKindOfClass:[NSArray class]])
+                return [extensions copy];
+        }
+        return @[];
+    }
+    return @[];
 }
 
 - (NSString *)displayNameForType:(NSString *)typeName
@@ -328,8 +416,6 @@ static NSMutableArray *PearsRecentURLsForController(NSDocumentController *contro
 - (NSDocument *)duplicateDocumentWithContentsOfURL:(NSURL *)url copying:(BOOL)copying
                                        displayName:(NSString *)name error:(id *)error
 {
-    (void)copying;
-    (void)name;
     NSDocument *source = [self openDocumentWithContentsOfURL:url display:NO error:error];
     if (source == nil)
         return nil;
@@ -337,8 +423,18 @@ static NSMutableArray *PearsRecentURLsForController(NSDocumentController *contro
     if (![source respondsToSelector:duplicateSelector])
         return nil;
     NSDocument *duplicate = ((id (*)(id, SEL))objc_msgSend)(source, duplicateSelector);
-    if (duplicate != nil)
+    if (duplicate != nil) {
+        if (name.length != 0 && [duplicate respondsToSelector:
+                sel_registerName("setDisplayName:")])
+            ((void (*)(id, SEL, id))objc_msgSend)(duplicate,
+                sel_registerName("setDisplayName:"), name);
+        if (copying) {
+            SEL copySelector = sel_registerName("copyFileURL");
+            if ([duplicate respondsToSelector:copySelector])
+                ((void (*)(id, SEL))objc_msgSend)(duplicate, copySelector);
+        }
         [self addDocument:duplicate];
+    }
     return duplicate;
 }
 
@@ -353,8 +449,24 @@ static NSMutableArray *PearsRecentURLsForController(NSDocumentController *contro
 
 - (void)populateOpenRecentMenu:(NSMenu *)menu
 {
-    (void)menu;
-    // TODO: Build recent menu items once NSMenuItem represented-object dispatch is available.
+    if (![menu isKindOfClass:[NSMenu class]])
+        return;
+    [menu removeAllItems];
+    for (NSURL *url in self.recentDocumentURLs) {
+        NSString *title = url.lastPathComponent ?: url.path;
+        NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title
+            action:@selector(_openRecentDocument:) keyEquivalent:@""];
+        item.target = self;
+        item.representedObject = url;
+        [menu addItem:item];
+    }
+}
+
+- (void)_openRecentDocument:(NSMenuItem *)item
+{
+    NSURL *url = item.representedObject;
+    if ([url isKindOfClass:[NSURL class]])
+        (void)[self openDocumentWithContentsOfURL:url display:YES error:NULL];
 }
 
 - (void)validateMenuItem:(id)item

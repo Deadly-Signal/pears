@@ -27,6 +27,8 @@ static char NSRulerMarkerDragOffsetKey;
     _image = image;
     _imageOrigin = origin;
     _rFlags.movable = 1;
+    if (!isfinite(_location))
+        _location = 0.0;
     return self;
 }
 
@@ -48,6 +50,7 @@ static char NSRulerMarkerDragOffsetKey;
             NSMakeRect(bounds.origin.x, fmin(oldLocation, location) - 12.0,
                 bounds.size.width, fabs(location - oldLocation) + 24.0);
         [ruler setNeedsDisplayInRect:dirty];
+        [ruler _markerGeometryDidChange];
     }
 }
 - (NSImage *)image { return _image; }
@@ -108,12 +111,15 @@ static char NSRulerMarkerDragOffsetKey;
 
 - (double)thicknessRequiredInRuler
 {
-    if (_ruler == nil || _image == nil)
-        return _imageOrigin.x;
+    if (_ruler == nil)
+        return 0.0;
+    BOOL horizontal = _ruler.orientation == 0;
+    if (_image == nil)
+        return horizontal ? 0.0 : _imageOrigin.x;
     if (_ruler.isFlipped)
-        return _imageOrigin.x;
+        return horizontal ? _imageOrigin.y : _imageOrigin.x;
     NSSize size = _image.size;
-    return size.height - _imageOrigin.y;
+    return horizontal ? size.height - _imageOrigin.y : size.width - _imageOrigin.x;
 }
 
 - (signed char)trackMouse:(NSEvent *)event adding:(signed char)adding
@@ -157,6 +163,22 @@ static char NSRulerMarkerDragOffsetKey;
             [objc_getAssociatedObject(self, &NSRulerMarkerDragOffsetKey) doubleValue];
     [ruler setNeedsDisplay:YES];
     return 1;
+}
+
+- (void)drawRect:(NSRect)rect
+{
+    if (_image == nil || _ruler == nil)
+        return;
+    NSRect imageRect = self.imageRectInRuler;
+    BOOL horizontal = _ruler.orientation == 0;
+    double delta = _location - (horizontal ? NSMidX(imageRect) : NSMidY(imageRect));
+    if (horizontal)
+        imageRect.origin.x += delta;
+    else
+        imageRect.origin.y += delta;
+    if (!NSIntersectsRect(imageRect, rect))
+        return;
+    [_image drawInRect:imageRect fromRect:NSZeroRect operation:2 fraction:1.0];
 }
 
 - (id)copyWithZone:(NSZone *)zone

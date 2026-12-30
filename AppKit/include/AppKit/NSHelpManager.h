@@ -41,4 +41,5 @@ FOUNDATION_EXPORT NSNotificationName const NSContextHelpModeDidDeactivateNotific
 - (void)_removeHelpKeyForObject:(id)object;
 - (void)_cleanupHelpForQuit;
 - (void)openHelpAnchor:(NSString *)anchor inBook:(NSString *)book;
+- (void)findString:(NSString *)string inBook:(NSString *)book;
 @end

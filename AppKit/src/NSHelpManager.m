@@ -409,4 +409,32 @@ NSNotificationName const NSContextHelpModeDidDeactivateNotification =
         ((BOOL (*)(id, SEL, id))objc_msgSend)(workspace, openSelector, resolvedURL);
 }
 
+- (void)findString:(NSString *)string inBook:(NSString *)book
+{
+    if (![string isKindOfClass:[NSString class]] || string.length == 0 ||
+        (book != nil && ![book isKindOfClass:[NSString class]]))
+        return;
+    NSString *query = [string stringByAddingPercentEncodingWithAllowedCharacters:
+        [NSCharacterSet URLQueryAllowedCharacterSet]];
+    if (query == nil)
+        return;
+    NSString *urlString = [@"x-apple-help://search?query=" stringByAppendingString:query];
+    if (book.length != 0) {
+        NSString *encodedBook = [book stringByAddingPercentEncodingWithAllowedCharacters:
+            [NSCharacterSet URLQueryAllowedCharacterSet]];
+        if (encodedBook == nil)
+            return;
+        urlString = [urlString stringByAppendingString:
+            [@"&book=" stringByAppendingString:encodedBook]];
+    }
+    NSURL *url = [NSURL URLWithString:urlString];
+    Class workspaceClass = objc_getClass("NSWorkspace");
+    SEL sharedSelector = NSSelectorFromString(@"sharedWorkspace");
+    id workspace = [workspaceClass respondsToSelector:sharedSelector]
+        ? ((id (*)(id, SEL))objc_msgSend)(workspaceClass, sharedSelector) : nil;
+    SEL openSelector = NSSelectorFromString(@"openURL:");
+    if (url != nil && [workspace respondsToSelector:openSelector])
+        ((BOOL (*)(id, SEL, id))objc_msgSend)(workspace, openSelector, url);
+}
+
 @end

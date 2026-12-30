@@ -43,5 +43,6 @@
 @property (nonatomic, readonly) NSRect imageRectInRuler;
 @property (nonatomic, readonly) double thicknessRequiredInRuler;
 
+- (void)drawRect:(NSRect)rect;
 - (signed char)trackMouse:(NSEvent *)event adding:(signed char)adding;
 @end

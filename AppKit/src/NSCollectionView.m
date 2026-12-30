@@ -311,15 +311,17 @@ static void PearsCollectionNotifySelectionChange(NSCollectionView *view,
 
 - (void)setCollectionViewLayout:(NSCollectionViewLayout *)value
 {
-    PearsCollectionState(self, YES)->layout = value;
-    PearsCollectionState(self, YES)->layoutInvalid = YES;
+    PearsCollectionViewState *state = PearsCollectionState(self, YES);
+    if (state->layout == value)
+        return;
+    state->layout = value;
+    state->layoutInvalid = YES;
     SEL invalidateSelector = sel_registerName("invalidateLayout");
     if ([(id)value respondsToSelector:invalidateSelector]) {
         void (*send)(id, SEL) = (void (*)(id, SEL))objc_msgSend;
         send(value, invalidateSelector);
     }
     [self setNeedsLayout:YES];
-    [self layout];
 }
 
 - (NSArray *)backgroundColors
@@ -464,6 +466,12 @@ static void PearsCollectionNotifySelectionChange(NSCollectionView *view,
     }
     [state->displayedByPath removeAllObjects];
     state->layoutInvalid = YES;
+    SEL invalidateSelector = sel_registerName("invalidateLayout");
+    if (state->layout != nil &&
+        [(id)state->layout respondsToSelector:invalidateSelector]) {
+        void (*invalidate)(id, SEL) = (void (*)(id, SEL))objc_msgSend;
+        invalidate(state->layout, invalidateSelector);
+    }
     [_displayedItems removeAllObjects];
     // Selection is stored as a flattened index set. Preserve its index-path
     // meaning across count changes by snapshotting paths against old counts.
@@ -911,6 +919,11 @@ static void PearsCollectionNotifySelectionChange(NSCollectionView *view,
                     send(candidate, highlight, selected ? 1 : 0);
                 }
             }
+            if (state->layoutInvalid) {
+                // A layout may invalidate itself while preparing visible
+                // attributes; defer that work to the next view layout pass.
+                [self setNeedsLayout:YES];
+            }
         }
     }
     state->layingOut = NO;
@@ -928,6 +941,18 @@ static void PearsCollectionNotifySelectionChange(NSCollectionView *view,
             send(self, needsLayout, YES);
         }
     }
+}
+
+- (void)invalidateCollectionViewLayout
+{
+    PearsCollectionViewState *state = PearsCollectionState(self, YES);
+    state->layoutInvalid = YES;
+    if (state->layout != nil &&
+        [(id)state->layout respondsToSelector:sel_registerName("invalidateLayout")]) {
+        void (*invalidate)(id, SEL) = (void (*)(id, SEL))objc_msgSend;
+        invalidate(state->layout, sel_registerName("invalidateLayout"));
+    }
+    [self setNeedsLayout:YES];
 }
 
 - (void)scrollWheel:(id)event

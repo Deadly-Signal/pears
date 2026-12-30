@@ -19,6 +19,7 @@
 #import <CoreFoundation/CFArray.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
+#import <math.h>
 
 static NSFontManager *NSFontManagerSharedInstance;
 static Class NSFontManagerFactoryClass;
@@ -62,6 +63,19 @@ static NSArray *NSFontManagerCopyFontNames(void)
     NSArray *result = [(__bridge NSArray *)names copy];
     CFRelease(names);
     return result;
+}
+
+static long long NSFontManagerWeightDistance(long long left, long long right)
+{
+    /* Compare without overflowing when callers pass extreme weight values. */
+    if (left >= right) {
+        unsigned long long distance = (unsigned long long)left -
+                                      (unsigned long long)right;
+        return distance > (unsigned long long)LLONG_MAX ? LLONG_MAX : (long long)distance;
+    }
+    unsigned long long distance = (unsigned long long)right -
+                                  (unsigned long long)left;
+    return distance > (unsigned long long)LLONG_MAX ? LLONG_MAX : (long long)distance;
 }
 
 @implementation NSFontManager
@@ -290,7 +304,7 @@ static NSArray *NSFontManagerCopyFontNames(void)
 
 - (void)addFontTrait:(unsigned long long)trait
 {
-    if (_fmFlags.disabled || trait == 0) return;
+    if (_fmFlags.disabled) return;
     _actionOrigin = @(trait);
     _fmFlags.senderTagMode = 1;
     [self sendAction];
@@ -300,7 +314,7 @@ static NSArray *NSFontManagerCopyFontNames(void)
 
 - (void)removeFontTrait:(unsigned long long)trait
 {
-    if (_fmFlags.disabled || trait == 0) return;
+    if (_fmFlags.disabled) return;
     _actionOrigin = @(trait);
     _fmFlags.senderTagMode = 2;
     [self sendAction];
@@ -463,7 +477,8 @@ static NSArray *NSFontManagerCopyFontNames(void)
 
 - (NSFont *)fontWithFamily:(NSString *)family traits:(unsigned long long)traits weight:(long long)weight size:(double)size
 {
-    if (family == nil || !(size > 0.0) || ![family isKindOfClass:[NSString class]]) {
+    if (family == nil || !isfinite(size) || !(size > 0.0) ||
+        ![family isKindOfClass:[NSString class]]) {
         return nil;
     }
     if (![NSFont instancesRespondToSelector:@selector(fontWithName:size:)]) {
@@ -494,10 +509,7 @@ static NSArray *NSFontManagerCopyFontNames(void)
         NSFont *candidateFont = ((id (*)(id, SEL, id, double))objc_msgSend)(
             NSFont.class, @selector(fontWithName:size:), candidate, size);
         long long candidateWeight = [self weightOfFont:candidateFont];
-        long long distance = candidateWeight - weight;
-        if (distance < 0) {
-            distance = -distance;
-        }
+        long long distance = NSFontManagerWeightDistance(candidateWeight, weight);
         if (bestName == nil || distance < bestScore) {
             bestName = candidate;
             bestScore = distance;

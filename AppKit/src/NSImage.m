@@ -16,6 +16,11 @@
 #import <objc/message.h>
 #import <math.h>
 
+@interface NSString (PearsImagePathExtension)
+- (NSString *)pathExtension;
+- (NSString *)stringByDeletingPathExtension;
+@end
+
 enum {
     PearsImageMaximumDimension = 16384,
     PearsImageMaximumPixels = 64 * 1024 * 1024,
@@ -69,7 +74,14 @@ static NSImage *PearsImageNamedInBundle(Class imageClass, NSString *name,
     NSImage *catalogImage = image_catalog_named(imageClass, name, bundle);
     if (catalogImage != nil)
         return catalogImage;
+    // Tahoe's named-image lookup accepts a resource name that already carries
+    // its extension. NSBundle's name/type split otherwise treats the suffix as
+    // part of the stem and misses that common spelling.
     NSString *path = [bundle pathForResource:name ofType:@""];
+    NSString *extension = [name pathExtension];
+    if (path == nil && extension.length > 0)
+        path = [bundle pathForResource:[name stringByDeletingPathExtension]
+                               ofType:extension];
     if (path != nil) {
         NSImage *image = [[imageClass alloc] initWithContentsOfFile:path];
         if (image != nil)
@@ -535,10 +547,17 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
     // available; this keeps private symbol APIs optional on pearOS.
     SEL selector = NSSelectorFromString(
         @"_imageWithSymbolName:bundle:variableValue:accessibilityDescription:");
-    if (![self respondsToSelector:selector])
-        return nil;
-    return ((id (*)(id, SEL, id, id, double, id))objc_msgSend)(
-        self, selector, name, sourceBundle, 0.0, nil);
+    if ([self respondsToSelector:selector]) {
+        NSImage *image = ((id (*)(id, SEL, id, id, double, id))objc_msgSend)(
+            self, selector, name, sourceBundle, 0.0, nil);
+        if (image != nil)
+            return image;
+    }
+    // Compatibility image names are resolved separately by Tahoe; this
+    // fallback also gives platforms with partial symbol providers a chance.
+    SEL compatibility = NSSelectorFromString(@"_symbolCompatibilityImageNamed:");
+    return [self respondsToSelector:compatibility] ?
+        ((id (*)(id, SEL, id))objc_msgSend)(self, compatibility, name) : nil;
 }
 
 + (instancetype)imageWithSystemSymbolName:(NSString *)name
@@ -588,6 +607,28 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
 
     NSBundle *mainBundle = [NSBundle mainBundle];
     NSBundle *classBundle = [NSBundle bundleForClass:self];
+    // AppKit's framework assets are not necessarily present in the app bundle.
+    // Consult Tahoe's framework/system providers before enumerating bundles.
+    for (NSString *providerName in @[@"_mainBundleImageNamed:",
+                                     @"_kitBundleImageNamed:",
+                                     @"_systemImageNamed:"]) {
+        SEL provider = NSSelectorFromString(providerName);
+        if (![self respondsToSelector:provider])
+            continue;
+        NSImage *provided = ((id (*)(id, SEL, id))objc_msgSend)(self, provider,
+                                                               name);
+        if (provided != nil) {
+            [provided setName:name];
+            @synchronized ([NSImage class]) {
+                NSImage *cached = [cache objectForKey:name];
+                if (cached == nil)
+                    [cache setObject:provided forKey:name];
+                else
+                    provided = cached;
+            }
+            return provided;
+        }
+    }
     NSMutableArray *searchedBundles = [[NSMutableArray alloc] init];
     NSImage *image = PearsImageNamedInBundle(self, name, mainBundle);
     if (mainBundle != nil)
@@ -1031,6 +1072,26 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
 {
     _flags.isTemplate = isTemplate ? 1U : 0U;
     _flags.dirtied = 1;
+}
+
+- (BOOL)matchesOnMultipleResolution
+{
+    return _flags.multipleResolutionMatching != 0;
+}
+
+- (void)setMatchesOnMultipleResolution:(signed char)matches
+{
+    _flags.multipleResolutionMatching = matches != 0;
+}
+
+- (BOOL)usesEPSOnResolutionMismatch
+{
+    return _flags.useEPSOnResolutionMismatch != 0;
+}
+
+- (void)setUsesEPSOnResolutionMismatch:(signed char)usesEPS
+{
+    _flags.useEPSOnResolutionMismatch = usesEPS != 0;
 }
 
 - (long long)resizingMode

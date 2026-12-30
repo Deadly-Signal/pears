@@ -471,6 +471,48 @@ static double PearsImageViewFrameInset(NSImageFrameStyle frameStyle)
     PearsImageViewForwardCellAnimation(self, enabled);
 }
 
+- (void)setTarget:(id)target
+{
+    _target = target;
+}
+
+- (id)target
+{
+    return _target;
+}
+
+- (void)setAction:(SEL)action
+{
+    _action = action;
+}
+
+- (SEL)action
+{
+    return _action;
+}
+
+- (signed char)_rejectsMultiFileDrops
+{
+    return _ivFlags._rejectsMultiFileDrops ? 1 : 0;
+}
+
+- (void)_setRejectsMultiFileDrops:(signed char)rejects
+{
+    _ivFlags._rejectsMultiFileDrops = rejects != 0;
+}
+
+- (BOOL)wantsUpdateLayer
+{
+    return NO;
+}
+
+- (void)updateLayer
+{
+    // Image content is drawn through drawRect: until the platform layer
+    // compositor and asynchronous image preparation are available.
+    [self setNeedsDisplay:YES];
+}
+
 - (void)_iconAppearanceConfigurationDidChange:(id)change
 {
     (void)change;

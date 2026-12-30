@@ -159,6 +159,8 @@ static BOOL PearsFontPanelFontsHaveSameSelection(id oldFont, id newFont)
      * panel action, so delegates observing either object see one state.
      */
     _selection = font;
+    objc_setAssociatedObject(self, "PearsFontPanelPreviewFont", font,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(self, &PearsFontPanelMultipleKey, @(isMultiple),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     NSFontManager *manager = _manager;

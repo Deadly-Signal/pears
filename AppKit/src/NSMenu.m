@@ -24,6 +24,7 @@
 #import <math.h>
 
 extern char PopupTrackingOwnerKey;
+char PearsPopupSelectionHandlerKey;
 
 @interface NSMenuItem (PearsMenuMembership)
 - (BOOL)pearsCanJoinMenu:(NSMenu *)menu;
@@ -215,7 +216,23 @@ static void pears_menu_open_submenu(NSMenu *menu, NSMenuItem *item);
 
 static CGFloat PearsMenuRowHeight(NSMenuItem *item)
 {
-    return item.separatorItem ? 9.0 : 25.0;
+    if (item.separatorItem)
+        return 9.0;
+    CTFontRef font = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 13.0, NULL);
+    CGFloat titleHeight = font == NULL ? 15.0 :
+        (CGFloat)CTFontGetAscent(font) + (CGFloat)CTFontGetDescent(font);
+    if (font != NULL)
+        CFRelease(font);
+    if (item.subtitle.length == 0)
+        return MAX(25.0, titleHeight + 10.0);
+    CTFontRef subtitleFont = CTFontCreateUIFontForLanguage(
+        kCTFontUIFontSystem, 10.0, NULL);
+    CGFloat subtitleHeight = subtitleFont == NULL ? 12.0 :
+        (CGFloat)CTFontGetAscent(subtitleFont) +
+        (CGFloat)CTFontGetDescent(subtitleFont);
+    if (subtitleFont != NULL)
+        CFRelease(subtitleFont);
+    return MAX(36.0, titleHeight + subtitleHeight + 12.0);
 }
 
 @implementation PearsNSMenuTrackingView
@@ -639,12 +656,17 @@ static void pears_menu_dispatch_tracking_item(NSMenu *menu, NSMenuItem *item)
     PearsNSMenuState *state = pears_menu_state(menu, NO);
     NSWindow *preferredWindow = state.previousKeyWindow;
     id popupOwner = state.popupOwner;
+    id selectionHandler = objc_getAssociatedObject(menu, &PearsPopupSelectionHandlerKey);
     if (preferredWindow != nil)
         pears_menu_state(root, YES).previousKeyWindow = preferredWindow;
     pears_menu_close_tracking(root);
     if (menu != root)
         pears_menu_close_tracking(menu);
-    if (popupOwner != nil && [popupOwner respondsToSelector:@selector(selectItem:)])
+    if (selectionHandler != nil) {
+        void (^handler)(NSMenuItem *) = selectionHandler;
+        handler(item);
+    } else if (popupOwner != nil &&
+               [popupOwner respondsToSelector:@selector(selectItem:)])
         ((void (*)(id, SEL, id))objc_msgSend)(popupOwner, @selector(selectItem:), item);
     id target = item.target ?: pears_menu_action_target(item.action, preferredWindow);
     if (target != nil && item.action != NULL && [target respondsToSelector:item.action])
@@ -761,30 +783,20 @@ static BOOL pears_menu_key_equivalent_input(id input, NSString **characters,
     if (getType(input, typeSelector) != NSEventTypeKeyDown)
         return NO;
     *characters = getCharacters(input, charactersSelector);
+    if ([*characters length] == 0 &&
+        [input respondsToSelector:@selector(characters)]) {
+        NSString *(*getTranslated)(id, SEL) =
+            (NSString *(*)(id, SEL))objc_msgSend;
+        *characters = getTranslated(input, @selector(characters));
+    }
     if ([*characters length] == 0) {
         SEL keyCodeSelector = @selector(keyCode);
         if ([input respondsToSelector:keyCodeSelector]) {
             unsigned short (*getKeyCode)(id, SEL) =
                 (unsigned short (*)(id, SEL))objc_msgSend;
-            // WindowServer currently provides hardware codes without text;
-            // use the standard US ANSI physical-key mapping as a deterministic
-            // fallback. A system input-source service is not exposed here.
-            static const struct { unsigned short code; unichar character; } keys[] = {
-                {0,'a'},{1,'s'},{2,'d'},{3,'f'},{4,'h'},{5,'g'},{6,'z'},
-                {7,'x'},{8,'c'},{9,'v'},{11,'b'},{12,'q'},{13,'w'},{14,'e'},
-                {15,'r'},{16,'y'},{17,'t'},{18,'1'},{19,'2'},{20,'3'},
-                {21,'4'},{22,'6'},{23,'5'},{25,'9'},{26,'7'},{28,'8'},
-                {29,'0'},{31,'o'},{32,'u'},{34,'i'},{35,'p'},{37,'l'},
-                {38,'j'},{40,'k'},{45,'n'},{46,'m'},{49,' '}
-            };
-            unsigned short code = getKeyCode(input, keyCodeSelector);
-            for (NSUInteger index = 0; index < sizeof(keys) / sizeof(keys[0]); index++) {
-                if (keys[index].code == code) {
-                    unichar character = keys[index].character;
-                    *characters = [[NSString alloc] initWithCharacters:&character length:1];
-                    break;
-                }
-            }
+            // TODO: Translate through the active input source when the
+            // WindowServer exposes that service to this framework.
+            (void)getKeyCode(input, keyCodeSelector);
         }
     }
     if ([*characters length] == 0)
@@ -925,10 +937,12 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
             continue;
         height += PearsMenuRowHeight(item);
         if (!item.separatorItem) {
-            // Measure actual system-font advances; retain the current columns
-            // and horizontal padding until menu-cell metrics are implemented.
-            CGFloat titleWidth = pears_menu_title_width(item.title) + 42.0;
-            width = MAX(width, MIN(420.0, titleWidth));
+            CGFloat titleWidth = pears_menu_title_width(
+                item.attributedTitle.string ?: item.title) + 42.0;
+            CGFloat subtitleWidth = pears_menu_title_width(item.subtitle);
+            CGFloat shortcutWidth = pears_menu_title_width(item.keyEquivalent);
+            width = MAX(width, MIN(560.0, titleWidth + subtitleWidth +
+                                   (shortcutWidth > 0.0 ? shortcutWidth + 24.0 : 0.0)));
         }
     }
     return NSMakeSize(MAX(width, (CGFloat)self.minimumWidth), height);

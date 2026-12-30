@@ -20,6 +20,7 @@
 @property (readonly, copy) NSString *currentDirectory;
 @property (nonatomic) double autosavingDelay;
 @property (readonly) BOOL hasEditedDocuments;
+@property (readonly, copy) NSArray *documentClassNames;
 - (void)addDocument:(NSDocument *)document;
 - (void)removeDocument:(NSDocument *)document;
 - (NSDocument *)documentForURL:(NSURL *)url;

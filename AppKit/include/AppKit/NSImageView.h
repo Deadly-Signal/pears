@@ -85,4 +85,8 @@ enum {
 // Called when the system's icon appearance configuration changes.
 - (void)_iconAppearanceConfigurationDidChange:(id)change;
 - (NSString *)accessibilityLabel;
+- (signed char)_rejectsMultiFileDrops;
+- (void)_setRejectsMultiFileDrops:(signed char)rejects;
+- (signed char)wantsUpdateLayer;
+- (void)updateLayer;
 @end

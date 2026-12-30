@@ -7,6 +7,10 @@
 #import <Foundation/NSAttributedString.h>
 #import <objc/runtime.h>
 
+@interface NSMenu (PearsMenuItemInvalidation)
+- (void)itemChanged:(NSMenuItem *)item;
+@end
+
 static char PearsMenuItemRepresentedObjectKey;
 static char PearsMenuItemAllowsHiddenKeyEquivalentKey;
 static char PearsMenuItemAttributedTitleKey;
@@ -64,7 +68,12 @@ static BOOL pears_menu_would_create_submenu_cycle(NSMenu *owningMenu,
 }
 
 - (NSString *)title { return _title; }
-- (void)setTitle:(NSString *)title { _title = [title copy] ?: @""; }
+- (void)setTitle:(NSString *)title
+{
+    _title = [title copy] ?: @"";
+    if (_menu != nil)
+        [_menu itemChanged:self];
+}
 - (NSAttributedString *)attributedTitle
 {
     return objc_getAssociatedObject(self, &PearsMenuItemAttributedTitleKey);
@@ -74,6 +83,8 @@ static BOOL pears_menu_would_create_submenu_cycle(NSMenu *owningMenu,
 {
     objc_setAssociatedObject(self, &PearsMenuItemAttributedTitleKey, [title copy],
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (_menu != nil)
+        [_menu itemChanged:self];
 }
 
 - (NSString *)subtitle
@@ -85,12 +96,16 @@ static BOOL pears_menu_would_create_submenu_cycle(NSMenu *owningMenu,
 {
     objc_setAssociatedObject(self, &PearsMenuItemSubtitleKey, [subtitle copy],
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (_menu != nil)
+        [_menu itemChanged:self];
 }
 
 - (NSString *)keyEquivalent { return _keyEquivalent; }
 - (void)setKeyEquivalent:(NSString *)keyEquivalent
 {
     _keyEquivalent = [keyEquivalent copy] ?: @"";
+    if (_menu != nil)
+        [_menu itemChanged:self];
 }
 - (unsigned long long)keyEquivalentModifierMask
 {
@@ -195,10 +210,17 @@ static BOOL pears_menu_would_create_submenu_cycle(NSMenu *owningMenu,
 - (void)setEnabled:(BOOL)enabled
 {
     _miFlags.disabled = !enabled;
+    if (_menu != nil)
+        [_menu itemChanged:self];
 }
 
 - (BOOL)isHidden { return _miFlags.hidden; }
-- (void)setHidden:(BOOL)hidden { _miFlags.hidden = hidden; }
+- (void)setHidden:(BOOL)hidden
+{
+    _miFlags.hidden = hidden;
+    if (_menu != nil)
+        [_menu itemChanged:self];
+}
 - (BOOL)isHiddenOrHasHiddenAncestor
 {
     if (_miFlags.hidden)
@@ -231,6 +253,8 @@ static BOOL pears_menu_would_create_submenu_cycle(NSMenu *owningMenu,
 {
     objc_setAssociatedObject(self, &PearsMenuItemImageKey, image,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (_menu != nil)
+        [_menu itemChanged:self];
 }
 
 - (NSImage *)onStateImage
@@ -242,6 +266,8 @@ static BOOL pears_menu_would_create_submenu_cycle(NSMenu *owningMenu,
 {
     objc_setAssociatedObject(self, &PearsMenuItemOnStateImageKey, image,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (_menu != nil)
+        [_menu itemChanged:self];
 }
 
 - (NSImage *)offStateImage
@@ -253,6 +279,8 @@ static BOOL pears_menu_would_create_submenu_cycle(NSMenu *owningMenu,
 {
     objc_setAssociatedObject(self, &PearsMenuItemOffStateImageKey, image,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (_menu != nil)
+        [_menu itemChanged:self];
 }
 
 - (NSImage *)mixedStateImage
@@ -264,6 +292,8 @@ static BOOL pears_menu_would_create_submenu_cycle(NSMenu *owningMenu,
 {
     objc_setAssociatedObject(self, &PearsMenuItemMixedStateImageKey, image,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (_menu != nil)
+        [_menu itemChanged:self];
 }
 
 - (NSInteger)indentationLevel
@@ -274,6 +304,8 @@ static BOOL pears_menu_would_create_submenu_cycle(NSMenu *owningMenu,
 {
     /* Tahoe's __miFlags.indent is an unsigned four-bit field. */
     _miFlags.indent = (unsigned int)(level < 0 ? 0 : level > 15 ? 15 : level);
+    if (_menu != nil)
+        [_menu itemChanged:self];
 }
 - (NSInteger)state { return (NSInteger)_miFlags.state; }
 - (void)setState:(NSInteger)state
@@ -281,6 +313,8 @@ static BOOL pears_menu_would_create_submenu_cycle(NSMenu *owningMenu,
     /* The two-bit signed state encoding is off=0, on=1, mixed=3 (-1). */
     NSInteger normalized = state < -1 ? -1 : state > 1 ? 1 : state;
     _miFlags.state = (unsigned int)(normalized < 0 ? 3 : normalized);
+    if (_menu != nil)
+        [_menu itemChanged:self];
 }
 - (BOOL)isHiddenInRepresentation { return _miFlags.isHiddenInRepresentation; }
 - (void)setHiddenInRepresentation:(BOOL)hidden

@@ -21,6 +21,7 @@ static char NSColorAlphaKey;
 static char NSColorSystemColorCacheKey;
 static char NSColorSpaceKey;
 static char NSColorPatternKey;
+static char NSColorNativeComponentsKey;
 
 static double NSColorComponent(NSColor *color, const void *key)
 {
@@ -148,6 +149,11 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
     }
     NSColorSetComponents(color, red, green, blue, alpha);
     objc_setAssociatedObject(color, &NSColorSpaceKey, space,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    NSMutableArray *native = [NSMutableArray arrayWithCapacity:(NSUInteger)count];
+    for (long index = 0; index < count; index++)
+        [native addObject:@(NSColorClamp(components[index]))];
+    objc_setAssociatedObject(color, &NSColorNativeComponentsKey, native,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     return color;
 }
@@ -294,6 +300,16 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
 }
 - (void)getCyan:(double *)cyan magenta:(double *)magenta yellow:(double *)yellow black:(double *)black alpha:(double *)alpha
 {
+    NSArray *native = objc_getAssociatedObject(self, &NSColorNativeComponentsKey);
+    if (self.colorSpace.colorSpaceModel == NSColorSpaceModelCMYK &&
+        native.count == 5) {
+        if (cyan) *cyan = [native[0] doubleValue];
+        if (magenta) *magenta = [native[1] doubleValue];
+        if (yellow) *yellow = [native[2] doubleValue];
+        if (black) *black = [native[3] doubleValue];
+        if (alpha) *alpha = [native[4] doubleValue];
+        return;
+    }
     double minimum = fmin(self.redComponent,
                           fmin(self.greenComponent, self.blueComponent));
     double k = 1.0 - minimum;
@@ -370,10 +386,21 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
 }
 - (void)getComponents:(double *)components
 {
-    if (components != NULL)
+    if (components == NULL)
+        return;
+    NSArray *native = objc_getAssociatedObject(self, &NSColorNativeComponentsKey);
+    if (native != nil) {
+        for (NSUInteger index = 0; index < native.count; index++)
+            components[index] = [native[index] doubleValue];
+    } else {
         [self getRed:&components[0] green:&components[1] blue:&components[2] alpha:&components[3]];
+    }
 }
-- (long)numberOfComponents { return 4; }
+- (long)numberOfComponents
+{
+    NSArray *native = objc_getAssociatedObject(self, &NSColorNativeComponentsKey);
+    return native == nil ? 4 : (long)native.count;
+}
 
 - (instancetype)colorWithAlphaComponent:(double)alpha
 {
@@ -395,8 +422,21 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
 - (instancetype)colorUsingColorSpace:(NSColorSpace *)space
 {
     if (space == nil || self.patternImage != nil) return nil;
-    CGColorRef source = CGColorCreateGenericRGB(self.redComponent,
-        self.greenComponent, self.blueComponent, self.alphaComponent);
+    NSColorSpace *sourceSpace = self.colorSpace;
+    NSArray *native = objc_getAssociatedObject(self, &NSColorNativeComponentsKey);
+    double sourceValues[16];
+    size_t sourceCount = 4;
+    if (native != nil && native.count <= 16) {
+        sourceCount = native.count;
+        for (size_t i = 0; i < sourceCount; i++)
+            sourceValues[i] = [native[i] doubleValue];
+    } else {
+        sourceValues[0] = self.redComponent;
+        sourceValues[1] = self.greenComponent;
+        sourceValues[2] = self.blueComponent;
+        sourceValues[3] = self.alphaComponent;
+    }
+    CGColorRef source = CGColorCreate(sourceSpace.CGColorSpace, sourceValues);
     CGColorRef result = source == NULL ? NULL :
         [space _newCGColorByConvertingCGColor:source];
     if (source != NULL)
@@ -522,28 +562,10 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
         rect.size.height <= 0.0)
         return;
 
-    // Tahoe's inspected implementation paints white, lays down a black
-    // diagonal triangle, and composites the color into that triangle. This
-    // checkerboard is an intentional approximation for visibly representing
-    // transparency; the exact Tahoe geometry and compositing remain TODO.
     CGContextSaveGState(context);
     CGContextClipToRect(context, rect);
     CGContextSetGrayFillColor(context, 1.0, 1.0);
     CGContextFillRect(context, rect);
-
-    double tile = fmax(1.0, fmin(rect.size.width, rect.size.height) / 4.0);
-    CGContextBeginPath(context);
-    CGContextSetGrayFillColor(context, 0.82, 1.0);
-    for (double y = rect.origin.y; y < rect.origin.y + rect.size.height; y += tile) {
-        for (double x = rect.origin.x; x < rect.origin.x + rect.size.width; x += tile) {
-            long column = (long)floor((x - rect.origin.x) / tile);
-            long row = (long)floor((y - rect.origin.y) / tile);
-            if (((column + row) & 1L) == 0)
-                CGContextAddRect(context, CGRectMake(x, y, tile, tile));
-        }
-    }
-    CGContextFillPath(context);
-
     CGColorRef color = CGColorCreateGenericRGB(self.redComponent,
         self.greenComponent, self.blueComponent, self.alphaComponent);
     if (color != NULL) {
@@ -551,6 +573,7 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
         CGContextFillRect(context, rect);
         CGColorRelease(color);
     }
+    // TODO: Match Tahoe's diagonal swatch silhouette and exact tile geometry.
     CGContextRestoreGState(context);
 }
 @end

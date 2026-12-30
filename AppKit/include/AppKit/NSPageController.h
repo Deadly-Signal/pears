@@ -95,6 +95,9 @@
 - (BOOL)dontCacheViewControllers;
 - (void)setDontCacheViewControllers:(BOOL)value;
 - (void)hideTransitionView;
+- (void)_animateView:(NSView *)source frame:(NSRect)sourceFrame
+               toView:(NSView *)destination frame:(NSRect)destinationFrame
+           direction:(long long)direction;
 - (id)animator;
 - (id)animationForKey:(NSString *)key;
 + (id)defaultAnimationForKey:(NSString *)key;

@@ -3,6 +3,7 @@
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSAttributedString.h>
+#import <Foundation/NSData.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 
@@ -28,6 +29,45 @@ static NSString * const NSTextMinSizeKey = @"minSize";
 static NSString * const NSTextHorizontallyResizableKey = @"horizontallyResizable";
 static NSString * const NSTextVerticallyResizableKey = @"verticallyResizable";
 static NSString * const NSTextFieldEditorHostKey = @"fieldEditorHost";
+static NSString * const NSTextVisibleRangeKey = @"visibleCharacterRange";
+
+static NSAttributedString *NSTextReadDocument(NSData *data, NSString *type)
+{
+    if (data == nil)
+        return nil;
+    SEL selector = sel_registerName(
+        "initWithData:options:documentAttributes:error:");
+    Class cls = [NSAttributedString class];
+    if (![cls instancesRespondToSelector:selector])
+        return nil;
+    NSDictionary *options = @{ @"NSDocumentTypeDocumentAttribute": type };
+    id allocated = [cls alloc];
+    NSError *error = nil;
+    id result = ((id (*)(id, SEL, id, id, id *, NSError **))objc_msgSend)(
+        allocated, selector, data, options, NULL, &error);
+    (void)error;
+    return [result isKindOfClass:cls] ? result : nil;
+}
+
+static NSData *NSTextWriteDocument(NSAttributedString *text, NSRange range,
+                                   NSString *type)
+{
+    SEL selector = sel_registerName(
+        "dataFromRange:documentAttributes:error:");
+    if (![text respondsToSelector:selector])
+        return nil;
+    NSDictionary *attributes = @{ @"NSDocumentTypeDocumentAttribute": type };
+    NSError *error = nil;
+    id result = ((id (*)(id, SEL, NSRange, id, NSError **))objc_msgSend)(
+        text, selector, range, attributes, &error);
+    (void)error;
+    return [result isKindOfClass:[NSData class]] ? result : nil;
+}
+
+static BOOL NSTextValidRange(NSRange range, NSUInteger length)
+{
+    return range.location <= length && range.length <= length - range.location;
+}
 
 @interface NSTextWeakReference : NSObject {
 @public
@@ -94,6 +134,8 @@ static NSString * const NSTextFieldEditorHostKey = @"fieldEditorHost";
 {
     NSAttributedString *replacement = value != nil
         ? [value copy] : [[NSAttributedString alloc] initWithString:@""];
+    if (!self.isRichText && replacement.length != 0)
+        replacement = [[NSAttributedString alloc] initWithString:replacement.string];
     ((NSMutableDictionary *)_ivars)[NSTextAttributedStringKey] = replacement;
     ((NSMutableDictionary *)_ivars)[NSTextStringKey] = replacement.string ?: @"";
     NSRange selected = self.selectedRange;
@@ -463,17 +505,17 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
 
 - (void)replaceCharactersInRange:(NSRange)range withRTF:(NSData *)rtf
 {
-    (void)range;
-    (void)rtf;
-    // TODO: RTF import requires Foundation's document-attribute APIs, not
-    // declared by the current SDK surface.
+    NSAttributedString *decoded = NSTextReadDocument(rtf, @"NSRTFTextDocumentType");
+    if (decoded != nil)
+        [self replaceCharactersInRange:range withAttributedString:decoded];
 }
 
 - (void)replaceCharactersInRange:(NSRange)range withRTFD:(NSData *)rtfd
 {
-    (void)range;
-    (void)rtfd;
-    // TODO: RTFD import additionally requires attachment decoding support.
+    NSAttributedString *decoded =
+        NSTextReadDocument(rtfd, @"NSRTFDTextDocumentType");
+    if (decoded != nil)
+        [self replaceCharactersInRange:range withAttributedString:decoded];
 }
 
 - (void)scrollRangeToVisible:(NSRange)range
@@ -484,10 +526,49 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
     if (range.length > length - range.location)
         range.length = length - range.location;
 
-    // TODO: Forward the validated character range to a text layout manager;
-    // NSText's Tahoe entry point delegates visibility to private layout state.
-    ((NSMutableDictionary *)_ivars)[@"visibleCharacterRange"] =
+    ((NSMutableDictionary *)_ivars)[NSTextVisibleRangeKey] =
         NSStringFromRange(range);
+    NSView *ancestor = self.superview;
+    while (ancestor != nil) {
+        if ([ancestor respondsToSelector:@selector(documentView)] &&
+            [ancestor respondsToSelector:@selector(bounds)] &&
+            [ancestor respondsToSelector:@selector(scrollToPoint:)]) {
+            NSRect bounds = ancestor.bounds;
+            NSRect visible = [self convertRect:bounds fromView:ancestor];
+            // Use Foundation's measured string geometry when available; this
+            // path remains a conservative line estimate without TextKit.
+            NSAttributedString *content = self.attributedString;
+            NSUInteger start = range.location;
+            NSUInteger end = NSMaxRange(range);
+            NSString *prefix = [content.string substringToIndex:start];
+            NSString *selected = [content.string substringWithRange:
+                NSMakeRange(start, end - start)];
+            SEL measure = sel_registerName("boundingRectWithSize:options:");
+            NSSize unconstrained = NSMakeSize(CGFLOAT_MAX, CGFLOAT_MAX);
+            NSRect target = NSZeroRect;
+            if ([prefix respondsToSelector:measure] &&
+                [selected respondsToSelector:measure]) {
+                NSRect before = ((NSRect (*)(id, SEL, NSSize, NSUInteger))
+                    objc_msgSend)(prefix, measure, unconstrained, 1);
+                NSRect fragment = ((NSRect (*)(id, SEL, NSSize, NSUInteger))
+                    objc_msgSend)(selected, measure, unconstrained, 1);
+                target = NSMakeRect(before.origin.x, before.origin.y,
+                    MAX(fragment.size.width, 1.0), MAX(fragment.size.height, 1.0));
+            }
+            if (target.origin.y < visible.origin.y)
+                bounds.origin.y = target.origin.y;
+            else if (NSMaxY(target) > NSMaxY(visible))
+                bounds.origin.y += NSMaxY(target) - NSMaxY(visible);
+            ((void (*)(id, SEL, NSPoint))objc_msgSend)(
+                ancestor, @selector(scrollToPoint:), bounds.origin);
+            SEL reflect = sel_registerName("reflectScrolledClipView:");
+            NSView *parent = ancestor.superview;
+            if ([parent respondsToSelector:reflect])
+                ((void (*)(id, SEL, id))objc_msgSend)(parent, reflect, ancestor);
+            break;
+        }
+        ancestor = ancestor.superview;
+    }
 }
 
 - (void)insertText:(id)value
@@ -520,24 +601,46 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
 {
     if (!self.isRichText)
         return nil;
-    if (!self.isRichText)
-        return nil;
     NSUInteger length = self.attributedString.length;
-    if (range.location > length || range.length > length - range.location)
+    if (!NSTextValidRange(range, length))
         return nil;
-    // TODO: Foundation document export is not exposed by the staged SDK.
-    return nil;
+    return (NSString *)NSTextWriteDocument(self.attributedString, range,
+                                            @"NSRTFTextDocumentType");
 }
 - (NSString *)RTFDFromRange:(NSRange)range
 {
     if (!self.isRichText)
         return nil;
     NSUInteger length = self.attributedString.length;
-    if (range.location > length || range.length > length - range.location)
+    if (!NSTextValidRange(range, length))
         return nil;
-    (void)range;
-    // TODO: Foundation RTFD export and attachment serialization are unavailable.
-    return nil;
+    return (NSString *)NSTextWriteDocument(self.attributedString, range,
+                                            @"NSRTFDTextDocumentType");
+}
+
+- (BOOL)readRTFDFromFile:(NSString *)path
+{
+    if (![path isKindOfClass:[NSString class]])
+        return NO;
+    NSData *data = [NSData dataWithContentsOfFile:path];
+    NSAttributedString *decoded = NSTextReadDocument(data, @"NSRTFDTextDocumentType");
+    if (decoded == nil)
+        decoded = NSTextReadDocument(data, @"NSRTFTextDocumentType");
+    if (decoded == nil)
+        return NO;
+    self.attributedString = decoded;
+    return YES;
+}
+
+- (BOOL)writeRTFDToFile:(NSString *)path atomically:(BOOL)atomically
+{
+    if (![path isKindOfClass:[NSString class]])
+        return NO;
+    NSData *data = NSTextWriteDocument(self.attributedString,
+        NSMakeRange(0, self.attributedString.length), @"NSRTFDTextDocumentType");
+    if (data == nil)
+        return NO;
+    return [data writeToFile:path atomically:atomically];
 }
 - (void)changeSpelling:(id)sender { (void)sender; }
 - (void)ignoreSpelling:(id)sender { (void)sender; }

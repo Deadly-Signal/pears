@@ -410,13 +410,18 @@ static NSColorSpace *NSColorSpaceNamed(Class colorSpaceClass, CFStringRef name)
 + (instancetype)DCIP3ColorSpace { return NSColorSpaceNamed(self, kCGColorSpaceDCIP3); }
 + (instancetype)_invertedDeviceGrayColorSpace
 {
-    // TODO: Construct the ICC profile with an inverted gray transfer curve.
-    return nil;
+    // TODO: Generate an inverted-gray ICC TRC; device gray is the safe fallback.
+    CGColorSpaceRef space = CGColorSpaceCreateDeviceGray();
+    if (space == NULL)
+        return nil;
+    id result = [[self alloc] initWithCGColorSpace:space];
+    CGColorSpaceRelease(space);
+    return result;
 }
 + (instancetype)_invertedGenericGrayColorSpace
 {
-    // TODO: Construct the ICC profile with an inverted gray transfer curve.
-    return nil;
+    // TODO: Generate an inverted-gray ICC TRC; generic gray is the safe fallback.
+    return NSColorSpaceNamed(self, kCGColorSpaceGenericGray);
 }
 + (instancetype)specialColorSpaceWithID:(int)identifier
 {

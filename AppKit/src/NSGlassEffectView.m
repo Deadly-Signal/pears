@@ -10,6 +10,7 @@
 #import <Foundation/NSHashTable.h>
 #import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 #import <CoreGraphics/CGPath.h>
 #import <math.h>
 
@@ -19,6 +20,7 @@ static char PearsGlassSubtreeBlendingStyleKey;
 static char PearsGlassResolvedTintKey;
 static char PearsGlassMaskGenerationKey;
 static char PearsGlassBackdropStateKey;
+static char PearsGlassContainerGenerationKey;
 
 static NSHashTable *PearsGlassMembersForGroup(
     NSGlassEffectContainerView *container, NSString *identifier, BOOL create)
@@ -146,16 +148,40 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
 - (void)drawRect:(NSRect)dirtyRect
 {
     [super drawRect:dirtyRect];
-    // Keep a deterministic local material fallback: the native WindowServer
-    // backdrop sampler is private, so actual pixels cannot be sampled here.
     NSRect bounds = NSIntersectionRect(self.bounds, dirtyRect);
     if (NSIsEmptyRect(bounds))
         return;
-    NSColor *tint = _tintColor;
-    if (tint == nil)
-        tint = [NSColor windowBackgroundColor];
-    [[tint colorWithAlphaComponent:0.20] setFill];
+    // A layered local approximation: material base, a state-sensitive veil,
+    // then the caller tint. Actual sibling/window pixels require private
+    // WindowServer sampling and are intentionally not fabricated.
+    BOOL dark = NO;
+    id appearance = ((id (*)(id, SEL))objc_msgSend)(
+        self, NSSelectorFromString(@"effectiveAppearance"));
+    if (appearance != nil &&
+        [appearance respondsToSelector:
+            NSSelectorFromString(@"bestMatchFromAppearancesWithNames:")]) {
+        id match = ((id (*)(id, SEL, id))objc_msgSend)(
+            appearance,
+            NSSelectorFromString(@"bestMatchFromAppearancesWithNames:"),
+            @[ @"NSAppearanceNameDarkAqua", @"NSAppearanceNameAqua" ]);
+        dark = [match isEqual:@"NSAppearanceNameDarkAqua"];
+    }
+    NSColor *base = dark ? [NSColor colorWithCalibratedWhite:0.20 alpha:1.0]
+                         : [NSColor colorWithCalibratedWhite:0.90 alpha:1.0];
+    double alpha = _interactionState == 0 ? 0.12 : 0.19;
+    if (_subduedState != 0)
+        alpha *= 0.65;
+    if (_scrimState != 0)
+        alpha = fmin(0.50, alpha + 0.12);
+    if (_adaptiveAppearance != 0)
+        alpha = fmin(0.45, alpha + 0.04);
+    [[base colorWithAlphaComponent:alpha] setFill];
     NSRectFill(bounds);
+    if (_tintColor != nil) {
+        double tintAlpha = _tintColor.alphaComponent * 0.18;
+        [[_tintColor colorWithAlphaComponent:tintAlpha] setFill];
+        NSRectFill(bounds);
+    }
     objc_setAssociatedObject(self, &PearsGlassBackdropStateKey,
                              @{ @"blendStyle": @([self _vibrantBlendingStyleForSubtree]),
                                 @"interaction": @(_interactionState),
@@ -314,6 +340,8 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
     NSNumber *generation = objc_getAssociatedObject(self, &PearsGlassMaskGenerationKey);
     objc_setAssociatedObject(self, &PearsGlassMaskGenerationKey,
                              @((generation.unsignedLongLongValue) + 1),
+                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsGlassBackdropStateKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];
 }
@@ -331,6 +359,8 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
     objc_setAssociatedObject(self, &PearsGlassSubtreeBlendingStyleKey,
                              @(subtree), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];
+    objc_setAssociatedObject(self, &PearsGlassBackdropStateKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self _updateEnclosingGlassEffectContainer];
 }
 
@@ -441,7 +471,16 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
 - (void)renewGState
 {
     [super renewGState];
-    // TODO: Renew the window-server glass state for the effects layer.
+    id effects = _effectsViewIfExists;
+    if ([effects respondsToSelector:@selector(renewGState)])
+        [effects renewGState];
+    id window = self.window;
+    SEL renewSelector = NSSelectorFromString(@"_renewGState");
+    if ([window respondsToSelector:renewSelector])
+        ((void (*)(id, SEL))objc_msgSend)(window, renewSelector);
+    objc_setAssociatedObject(self, &PearsGlassBackdropStateKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
 }
 
 - (void)viewDidChangeEffectiveAppearance
@@ -478,14 +517,18 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
 - (void)viewDidHide
 {
     [super viewDidHide];
-    // TODO: Suspend the effects layer when a window-server backing exists.
+    id effects = _effectsViewIfExists;
+    if ([effects respondsToSelector:@selector(setHidden:)])
+        [effects setHidden:YES];
     [self setNeedsDisplay:YES];
 }
 
 - (void)viewDidUnhide
 {
     [super viewDidUnhide];
-    // TODO: Resume the effects layer when a window-server backing exists.
+    id effects = _effectsViewIfExists;
+    if ([effects respondsToSelector:@selector(setHidden:)])
+        [effects setHidden:NO];
     [self setNeedsDisplay:YES];
 }
 
@@ -515,6 +558,14 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
     }
     if (container != nil)
         [container setNeedsLayout:YES];
+    NSNumber *generation =
+        objc_getAssociatedObject(container, &PearsGlassContainerGenerationKey);
+    if (container != nil)
+        objc_setAssociatedObject(container, &PearsGlassContainerGenerationKey,
+            @((generation.unsignedLongLongValue) + 1),
+            OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsGlassBackdropStateKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];
 }
 

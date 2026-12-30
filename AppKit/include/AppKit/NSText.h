@@ -51,6 +51,8 @@
 - (void)replaceCharactersInRange:(NSRange)range withAttributedString:(NSAttributedString *)string;
 - (void)replaceCharactersInRange:(NSRange)range withRTF:(NSData *)rtf;
 - (void)replaceCharactersInRange:(NSRange)range withRTFD:(NSData *)rtfd;
+- (BOOL)readRTFDFromFile:(NSString *)path;
+- (BOOL)writeRTFDToFile:(NSString *)path atomically:(BOOL)atomically;
 - (void)setFont:(NSFont *)font range:(NSRange)range;
 - (void)setTextColor:(NSColor *)color range:(NSRange)range;
 - (void)scrollRangeToVisible:(NSRange)range;

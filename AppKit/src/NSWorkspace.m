@@ -119,6 +119,8 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
 
 - (NSArray<NSRunningApplication *> *)runningApplications
 {
+    // TODO: Query LaunchServices' live process registry when pearOS publishes
+    // NSRunningApplication instances and process identity through that service.
     @synchronized (self) {
         NSArray<NSRunningApplication *> *applications =
             objc_getAssociatedObject(self, &NSWorkspaceRunningApplicationsKey);
@@ -404,8 +406,20 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
 
 - (void)activateFileViewerSelectingURLs:(NSArray<NSURL *> *)urls
 {
-    (void)urls;
-    // TODO: Delegate selection to Finder once workspace service transport exists.
+    if (![urls isKindOfClass:[NSArray class]] || urls.count == 0)
+        return;
+    PearsGetURLToFinderReplacementFn getFinderReplacement =
+        (PearsGetURLToFinderReplacementFn)dlsym(RTLD_DEFAULT,
+            "_getURLToFinderReplacement");
+    NSURL *finderURL = getFinderReplacement != NULL ? getFinderReplacement() : nil;
+    if (finderURL == nil) {
+        // TODO: Use the workspace service's reveal/select operation when it is
+        // available; LaunchServices cannot guarantee Finder selection.
+        return;
+    }
+    NSError *error = nil;
+    (void)[self openURLs:urls withApplicationAtURL:finderURL options:0
+        configuration:nil error:&error];
 }
 
 - (BOOL)selectFile:(NSString *)file inFileViewerRootedAtPath:(NSString *)path
@@ -479,9 +493,11 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
         (PearsFNNotifyByPathFn)dlsym(RTLD_DEFAULT, "FNNotifyByPath");
     if (notifyByPath == NULL)
         return;
-    // Tahoe forwards a nonempty path to the file notification service with
-    // the shared invalidation flag and no named notification.
+    // Notify both the platform file-notification service and local observers.
     notifyByPath((__bridge CFStringRef)path, true, NULL);
+    [[self notificationCenter] postNotificationName:
+        @"NSWorkspaceDidChangeFileSystemNotification" object:self
+        userInfo:@{@"path": [path copy]}];
 }
 
 - (void)noteUserDefaultsChanged

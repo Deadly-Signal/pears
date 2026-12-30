@@ -3,6 +3,8 @@
 #import <AppKit/NSSplitViewItem.h>
 #import <AppKit/NSSplitView.h>
 #import <AppKit/NSWindow.h>
+#import <AppKit/NSApplication.h>
+#import <AppKit/NSEvent.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSGeometry.h>
 #import <objc/runtime.h>
@@ -18,6 +20,18 @@ static char NSSplitViewOwnerKey;
 
 @interface NSSplitViewItem (NSSplitViewControllerInspector)
 - (signed char)isInspector;
+@end
+
+@interface NSApplication (NSSplitViewEventMonitors)
+- (id)addLocalMonitorForEventsMatchingMask:(NSEventMask)mask
+    handler:(NSEvent *(^)(NSEvent *))handler;
+- (id)addGlobalMonitorForEventsMatchingMask:(NSEventMask)mask
+    handler:(void (^)(NSEvent *))handler;
+- (void)removeMonitor:(id)monitor;
+@end
+
+@interface NSWindow (NSSplitViewFullscreenState)
+- (signed char)isFullscreen;
 @end
 
 @implementation NSSplitViewController
@@ -485,6 +499,12 @@ static char NSSplitViewOwnerKey;
         item.overlaid = NO;
     [self _updateOverlays];
     [_splitView adjustSubviews];
+    if (self.view.window != nil &&
+        [self.view.window respondsToSelector:
+            @selector(setFrame:display:animate:)]) {
+        NSWindow *window = self.view.window;
+        [window setFrame:window.frame display:YES animate:YES];
+    }
     [item _markAnimationEnd];
     if (handler != nil)
         handler();
@@ -514,13 +534,44 @@ static char NSSplitViewOwnerKey;
 - (void)_startObservingEdgeHover
 {
     [self _updateHasItemToRevealOnEdgeHover];
-    if (!_flags.hasItemToEdgeReveal)
+    if (!_flags.hasItemToEdgeReveal || _localEdgeHoverEventMonitor != nil ||
+        self.view.window == nil)
         return;
-    // TODO: Wire fullscreen edge tracking to the WindowServer tracking-area API.
+    __weak NSSplitViewController *weakSelf = self;
+    _localEdgeHoverEventMonitor = [[NSApplication sharedApplication]
+        addLocalMonitorForEventsMatchingMask:(1ULL << NSEventTypeMouseMoved)
+        handler:^NSEvent *(NSEvent *event) {
+            NSSplitViewController *strongSelf = weakSelf;
+            if (strongSelf == nil ||
+                ![strongSelf.view.window isFullscreen])
+                return event;
+            NSPoint point = [strongSelf.view convertPoint:event.locationInWindow
+                fromView:nil];
+            NSRect bounds = strongSelf.view.bounds;
+            double edge = strongSelf.splitView.isVertical ? point.x : point.y;
+            double extent = strongSelf.splitView.isVertical
+                ? bounds.size.width : bounds.size.height;
+            if (edge <= 4.0 || edge >= extent - 4.0)
+                for (NSSplitViewItem *item in strongSelf->_splitViewItems)
+                    if (item.revealsOnEdgeHoverInFullscreen &&
+                        item.canCollapse) {
+                        [strongSelf _uncollapseEdgeRevealItem:item];
+                        break;
+                    }
+            return event;
+        }];
+    _globalEdgeHoverEventMonitor = [[NSApplication sharedApplication]
+        addGlobalMonitorForEventsMatchingMask:(1ULL << NSEventTypeMouseMoved)
+        handler:^(NSEvent *event) { (void)event; }];
 }
 
 - (void)_stopObservingEdgeHover
 {
+    NSApplication *application = [NSApplication sharedApplication];
+    if (_localEdgeHoverEventMonitor != nil)
+        [application removeMonitor:_localEdgeHoverEventMonitor];
+    if (_globalEdgeHoverEventMonitor != nil)
+        [application removeMonitor:_globalEdgeHoverEventMonitor];
     _localEdgeHoverEventMonitor = nil;
     _globalEdgeHoverEventMonitor = nil;
 }

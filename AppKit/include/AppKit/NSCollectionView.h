@@ -133,4 +133,5 @@
                          withReuseIdentifier:(id)identifier
                                 forIndexPath:(id)indexPath;
 - (void)layout;
+- (void)invalidateCollectionViewLayout;
 @end

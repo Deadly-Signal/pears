@@ -406,18 +406,45 @@ static double NSSplitViewItemNormalizeThickness(double value, double fallback)
 {
     NSSplitViewController *owner = NSSplitViewItemOwner(self);
     BOOL collapsed = value != 0;
+    if (_flags.collapsed == collapsed || (collapsed && !self.canCollapse))
+        return;
     SEL changing = @selector(splitViewItem:isChangingCollapsed:animated:);
     if ([owner respondsToSelector:changing])
         [(id)owner splitViewItem:self isChangingCollapsed:collapsed
             animated:animated != 0];
+    NSView *view = self.viewController.isViewLoaded ?
+        self.viewController.view : nil;
+    NSRect originalFrame = view.frame;
+    NSSplitView *splitView = owner.splitView;
+    NSUInteger viewIndex = [splitView.arrangedSubviews
+        indexOfObjectIdenticalTo:view];
+    NSRect dividerFrame = viewIndex != NSNotFound &&
+        viewIndex + 1 < splitView.arrangedSubviews.count
+        ? [splitView dividerRectAtIndex:(long long)viewIndex] : NSZeroRect;
+    double oldPosition = viewIndex != NSNotFound &&
+        viewIndex + 1 < splitView.arrangedSubviews.count
+        ? [splitView positionOfDividerAtIndex:(long long)viewIndex] : 0.0;
     [self _markAnimationStart];
     self.collapsed = collapsed;
+    if (animated && view != nil && splitView != nil &&
+        viewIndex != NSNotFound && viewIndex + 1 < splitView.arrangedSubviews.count) {
+        double newPosition = [splitView positionOfDividerAtIndex:
+            (long long)viewIndex];
+        if (isfinite(oldPosition) && isfinite(newPosition)) {
+            double midpoint = (oldPosition + newPosition) * 0.5;
+            [splitView setPosition:midpoint
+                ofDividerAtIndex:(long long)viewIndex];
+            [splitView setPosition:newPosition
+                ofDividerAtIndex:(long long)viewIndex];
+        }
+    }
     if (animated && owner.splitView.window != nil &&
-        [owner.splitView.window respondsToSelector:
-            @selector(setFrame:display:animate:)]) {
+        [owner.splitView.window respondsToSelector:@selector(setFrame:display:animate:)]) {
         NSWindow *window = owner.splitView.window;
         [window setFrame:window.frame display:YES animate:YES];
     }
+    (void)originalFrame;
+    (void)dividerFrame;
     [self _markAnimationEnd];
 }
 - (void)_uncollapsePreferringOverlay

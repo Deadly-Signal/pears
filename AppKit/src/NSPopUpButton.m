@@ -11,6 +11,7 @@
 static char MenuKey, SelectedItemKey, PullsDownKey, AutoenablesKey;
 static char PreferredEdgeKey, UsesItemKey, AltersStateKey;
 char PopupTrackingOwnerKey;
+extern char PearsPopupSelectionHandlerKey;
 
 static BOOL NSPopUpButtonCanSelectItem(NSPopUpButton *button, NSInteger index)
 {
@@ -343,6 +344,15 @@ static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger directio
     NSPoint anchor = NSMakePoint(NSMinX(self.bounds), NSMaxY(self.bounds));
     objc_setAssociatedObject(self.menu, &PopupTrackingOwnerKey, self,
                              OBJC_ASSOCIATION_ASSIGN);
+    __weak NSPopUpButton *weakButton = self;
+    objc_setAssociatedObject(self.menu, &PearsPopupSelectionHandlerKey,
+        [^(NSMenuItem *chosenItem) {
+            NSPopUpButton *button = weakButton;
+            if (button == nil || chosenItem == nil ||
+                [button.menu indexOfItem:chosenItem] < 0)
+                return;
+            [button selectItem:chosenItem];
+        } copy], OBJC_ASSOCIATION_COPY_NONATOMIC);
     if (![self.menu popUpMenuPositioningItem:initialItem
                                  atLocation:anchor inView:self])
         return;

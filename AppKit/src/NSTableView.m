@@ -10,6 +10,7 @@
 #import <Foundation/NSIndexSet.h>
 #import <Foundation/NSMapTable.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSSortDescriptor.h>
 #import <objc/runtime.h>
 #include <math.h>
 
@@ -39,6 +40,7 @@ static char PearsTableDropOperationKey;
 static char PearsTableDragInfoKey;
 static char PearsTableMouseAnchorKey;
 static char PearsTableFeedbackStyleKey;
+static char PearsTableSortDescriptorsKey;
 static NSMapTable *PearsTableDataSources;
 static NSMapTable *PearsTableDelegates;
 
@@ -133,6 +135,18 @@ static void PearsTableInvalidateRowGeometry(NSTableView *table)
 - (NSArray<NSTableColumn *> *)tableColumns
 {
     return objc_getAssociatedObject(self, &PearsTableColumnsKey) ?: @[];
+}
+- (NSArray *)sortDescriptors
+{
+    return objc_getAssociatedObject(self, &PearsTableSortDescriptorsKey) ?: @[];
+}
+- (void)setSortDescriptors:(NSArray *)descriptors
+{
+    NSArray *copy = [descriptors isKindOfClass:[NSArray class]] ?
+        [descriptors copy] : @[];
+    objc_setAssociatedObject(self, &PearsTableSortDescriptorsKey, copy,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
 }
 - (long long)numberOfColumns
 {
@@ -647,11 +661,30 @@ static void PearsTableSetColumns(NSTableView *table,
     (void)column;
     (void)oldWidth;
     [self _invalidateTableGeometry];
+    NSMutableDictionary *cache = objc_getAssociatedObject(self,
+        &PearsTableViewCacheKey);
+    for (NSString *key in [cache.allKeys copy]) {
+        NSArray<NSString *> *parts = [key componentsSeparatedByString:@":"];
+        if (parts.count != 2)
+            continue;
+        NSInteger row = parts[0].integerValue;
+        NSInteger index = [self.tableColumns indexOfObjectIdenticalTo:column];
+        if (row >= 0 && index != NSNotFound)
+            [self _synchronizeCellView:cache[key] column:(NSInteger)index row:row];
+    }
+    id delegate = self.delegate;
+    SEL resized = sel_registerName("tableViewColumnDidResize:");
+    if ([delegate respondsToSelector:resized])
+        ((void (*)(id, SEL, id))[delegate methodForSelector:resized])
+            (delegate, resized, self);
 }
 - (void)_column:(NSTableColumn *)column willResizeToWidth:(double)width
 {
-    (void)column;
-    (void)width;
+    id delegate = self.delegate;
+    SEL resized = sel_registerName("tableView:column:willResizeToWidth:");
+    if ([delegate respondsToSelector:resized])
+        ((double (*)(id, SEL, id, id, double))[delegate methodForSelector:resized])
+            (delegate, resized, self, column, width);
 }
 - (void)setDraggingRowIndexes:(NSIndexSet *)indexes
 {
@@ -846,7 +879,42 @@ static unsigned long long PearsTableDragMask(id info)
 }
 - (void)mouseUp:(id)event
 {
-    (void)event;
+    NSPoint point = [self convertPoint:[event locationInWindow] fromView:nil];
+    NSInteger columnIndex = [self columnAtPoint:point];
+    if (columnIndex >= 0) {
+        id delegate = self.delegate;
+        NSTableColumn *column = self.tableColumns[(NSUInteger)columnIndex];
+        SEL clicked = sel_registerName("tableView:didClickTableColumn:");
+        if ([delegate respondsToSelector:clicked])
+            ((void (*)(id, SEL, id, id))[delegate methodForSelector:clicked])
+                (delegate, clicked, self, column);
+        NSSortDescriptor *prototype = column.sortDescriptorPrototype;
+        if (prototype != nil) {
+            NSMutableArray *descriptors = [self.sortDescriptors mutableCopy];
+            NSUInteger existing = NSNotFound;
+            for (NSUInteger index = 0; index < descriptors.count; index++) {
+                NSSortDescriptor *descriptor = descriptors[index];
+                if ([descriptor.key isEqual:prototype.key]) {
+                    existing = index;
+                    break;
+                }
+            }
+            BOOL ascending = existing == NSNotFound ||
+                ![(NSSortDescriptor *)descriptors[existing] ascending];
+            NSSortDescriptor *replacement = [NSSortDescriptor
+                sortDescriptorWithKey:prototype.key ascending:ascending
+                selector:prototype.selector];
+            if (existing == NSNotFound)
+                [descriptors insertObject:replacement atIndex:0];
+            else
+                descriptors[existing] = replacement;
+            [self setSortDescriptors:descriptors];
+            SEL sortChanged = sel_registerName("tableView:sortDescriptorsDidChange:");
+            if ([delegate respondsToSelector:sortChanged])
+                ((void (*)(id, SEL, id, id))[delegate methodForSelector:sortChanged])
+                    (delegate, sortChanged, self, descriptors);
+        }
+    }
     objc_setAssociatedObject(self, &PearsTableMouseAnchorKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
