@@ -1778,3 +1778,35 @@ attachment coordination.
 Remaining gaps include rendered-pixel parity for the new drawing paths, glass
 material rendering (CoreUI/vibrancy), font-exact menu title measurement, and
 live desktop/first-window acceptance.
+
+### Cell and toolbar-item behavior batch (2026-12-31)
+
+The latest exact artifact is
+`AppKit/build/abi-pass-cells-batch/AppKit.framework/Versions/C/AppKit`,
+SHA-256
+`cb05b4f33b31aaebb4644d535a6fc6709b3e1815c546482e3207188939118cc5`.
+The PureDarwin 26.5 cross-build completed for the framework and all fixtures
+with the cached UIFoundation version warnings only, all 13 host-window checks
+passed, and `AppKit/build-smoke.sh` passed.
+
+Against this exact target, the raw comparison remains 378/378 encodings and
+31/31 memory layouts (26 exact ivar types) in
+`temp/abi-pass-cells-raw/comparison.json`. Desktop import classification in
+`temp/abi-pass-cells-desktop.tsv` reports Finder 71 direct and 8 reexported
+names with 0 absent, and Dock 0 overlaps. Static evidence only; no VM was
+booted and fixtures were not guest-run.
+
+This pass added: NSActionCell weak-target storage; NSTextFieldCell
+editability/selectability with cached text-color invalidation;
+NSTableHeaderCell custom sort-indicator override; NSTableRowView
+previous/next-row selection and drop-emphasis invalidation; NSTableCellView
+backgroundStyle outlet redraw; NSMenuToolbarItem showsIndicator forwarding;
+NSSearchToolbarItem replacement-field synchronization; NSRulerMarker
+Tahoe-faithful markerLocation storage; NSDraggingImageComponent atomic
+key/contents accessors; NSGridView row/column move helpers;
+NSPageController delegate-callback selection consistency; and NSPopover
+detach lifecycle with delegate guards.
+
+Remaining gaps include rendered-pixel parity for the new drawing paths, glass
+material rendering (CoreUI/vibrancy), font-exact menu title measurement, and
+live desktop/first-window acceptance.

@@ -7,6 +7,7 @@
     NSUInteger transitioned;
     NSUInteger willSelect;
     NSUInteger didSelect;
+    BOOL replaceModelDuringWillSelect;
     id lastObject;
     NSViewController *lastController;
 }
@@ -15,9 +16,12 @@
 @implementation PageControllerDelegate
 - (void)pageController:(id)controller willSelectObject:(id)object
 {
-    (void)controller;
     (void)object;
     willSelect++;
+    if (replaceModelDuringWillSelect) {
+        replaceModelDuringWillSelect = NO;
+        [(NSPageController *)controller setArrangedObjects:@[@"replacement"]];
+    }
 }
 - (void)pageController:(id)controller didSelectObject:(id)object
 {
@@ -114,5 +118,12 @@ int main(void)
     pages.selectedIndex = 100;
     if (pages.selectedIndex != -1)
         return 6;
+    pages.arrangedObjects = @[@"stale", @"current"];
+    delegate->replaceModelDuringWillSelect = YES;
+    pages.selectedIndex = 0;
+    if (pages.selectedIndex != 0 ||
+        ![pages.arrangedObjects[0] isEqual:@"replacement"] ||
+        ![pages.currentIdentifier isEqual:@"replacement"])
+        return 14;
     return 0;
 }

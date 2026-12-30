@@ -51,6 +51,8 @@
 - (void)setTextColor:(NSColor *)color;
 - (unsigned long long)bezelStyle;
 - (void)setBezelStyle:(unsigned long long)style;
+- (void)setEditable:(BOOL)editable;
+- (void)setSelectable:(BOOL)selectable;
 - (struct CGRect)drawingRectForBounds:(struct CGRect)bounds;
 - (NSString *)placeholderString;
 - (void)setPlaceholderString:(NSString *)string;

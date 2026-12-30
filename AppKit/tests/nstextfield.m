@@ -117,6 +117,16 @@ static NSEvent *TextFieldKeyEvent(unsigned short keyCode, NSEventModifierFlags f
 int main(void)
 {
     NSTextFieldCell *cell = [[NSTextFieldCell alloc] initTextCell:@"cell"];
+    if (cell.isEditable || cell.isSelectable)
+        return 45;
+    [cell setEditable:YES];
+    [cell setSelectable:YES];
+    if (!cell.isEditable || !cell.isSelectable)
+        return 46;
+    [cell setEditable:NO];
+    [cell setSelectable:NO];
+    if (cell.isEditable || cell.isSelectable)
+        return 47;
     cell.placeholderString = @"plain";
     if (![cell.placeholderString isEqualToString:@"plain"] ||
         cell.placeholderAttributedString != nil)

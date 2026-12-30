@@ -43,16 +43,18 @@ int main(void)
 
     NSActionCellTarget *controlTarget = [[NSActionCellTarget alloc] init];
     NSActionCellTarget *cellTarget = [[NSActionCellTarget alloc] init];
+    [cell setTarget:cellTarget];
+    if ([cell target] != cellTarget) return 9;
     [control setTarget:controlTarget];
     [control setAction:@selector(activate:)];
     [cell setControlView:control];
     [cell setAction:@selector(activate:)];
-    if (![cell sendAction]) return 9;
-    if (controlTarget.calls != 1 || cellTarget.calls != 0) return 10;
+    if (![cell sendAction]) return 10;
+    if (controlTarget.calls != 1 || cellTarget.calls != 0) return 11;
     [cell setTarget:cellTarget];
-    if (![cell sendAction]) return 11;
-    if (cellTarget.calls != 1 || controlTarget.calls != 1) return 12;
+    if (![cell sendAction]) return 12;
+    if (cellTarget.calls != 1 || controlTarget.calls != 1) return 13;
     [cell setAction:NULL];
-    if ([cell sendAction]) return 13;
+    if ([cell sendAction]) return 14;
     return 0;
 }

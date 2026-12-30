@@ -50,6 +50,25 @@ int main(void)
     assert([shifting indexOfColumn:lastColumn] == 1);
     assert(shiftedColumnCell.xPlacement == 1);
 
+    NSGridView *moving = [NSGridView gridViewWithNumberOfColumns:3 rows:3];
+    NSGridRow *movingRow = [moving rowAtIndex:0];
+    NSGridColumn *movingColumn = [moving columnAtIndex:0];
+    NSGridCell *movingCell = [moving cellAtColumnIndex:0 rowIndex:0];
+    [moving moveRowAtIndex:0 toIndex:2];
+    assert([moving rowAtIndex:2] == movingRow);
+    assert([moving cellAtColumnIndex:0 rowIndex:2] == movingCell);
+    assert(movingCell.yPlacement == 2);
+    assert([moving indexOfRow:movingRow] == 2);
+    [moving moveColumnAtIndex:0 toIndex:2];
+    assert([moving columnAtIndex:2] == movingColumn);
+    assert([moving cellAtColumnIndex:2 rowIndex:2] == movingCell);
+    assert(movingCell.xPlacement == 2);
+    assert([moving indexOfColumn:movingColumn] == 2);
+    [moving moveRowAtIndex:-1 toIndex:0];
+    [moving moveColumnAtIndex:0 toIndex:3];
+    assert([moving rowAtIndex:2] == movingRow &&
+           [moving columnAtIndex:2] == movingColumn);
+
     NSView *wide = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 7, 20)];
     NSView *automatic = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 8, 10)];
     NSGridView *sized = [NSGridView gridViewWithViews:@[@[wide, automatic]]];

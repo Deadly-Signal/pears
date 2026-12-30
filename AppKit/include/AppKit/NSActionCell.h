@@ -7,7 +7,9 @@
 @protected
     long long _tag;
     SEL _action;
-    __weak id _target;
+    // Tahoe stores the target in an ordinary object slot and applies the
+    // weak-target compatibility policy in setTarget:/target:.
+    id _target;
     // NSCell already exposes an inherited _controlView; keep Tahoe's subclass
     // slot at the same offset under a distinct source-level name.
     id _actionControlView;

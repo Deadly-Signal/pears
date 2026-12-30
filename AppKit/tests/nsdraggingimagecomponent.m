@@ -27,6 +27,20 @@ int main(void)
         component.animationKeyFrameBlock != nil)
         return 3;
 
+    NSMutableString *mutableContentsKey =
+        [NSMutableString stringWithString:@"content-key"];
+    component.key = mutableContentsKey;
+    [mutableContentsKey appendString:@"-changed"];
+    if (![component.key isEqualToString:@"content-key"])
+        return 7;
+
+    NSObject *replacementContents = [[NSObject alloc] init];
+    component.contents = replacementContents;
+    if (component.contents != replacementContents ||
+        component.image != replacementContents)
+        return 8;
+
+    component.key = @"preview";
     NSString *description = component.description;
     if ([description rangeOfString:@"preview"].location == NSNotFound ||
         [description rangeOfString:NSStringFromRect(frame)].location ==

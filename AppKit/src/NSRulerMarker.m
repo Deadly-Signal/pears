@@ -5,8 +5,6 @@
 #import <Foundation/NSCoder.h>
 #import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
-#include <math.h>
-
 static char NSRulerMarkerDragOffsetKey;
 
 @implementation NSRulerMarker
@@ -20,7 +18,7 @@ static char NSRulerMarkerDragOffsetKey;
     if (self == nil)
         return nil;
     _ruler = ruler;
-    _location = isfinite(location) ? location : 0.0;
+    _location = location;
     _image = image;
     _imageOrigin = origin;
     _rFlags.movable = 1;
@@ -31,7 +29,7 @@ static char NSRulerMarkerDragOffsetKey;
 - (double)markerLocation { return _location; }
 - (void)setMarkerLocation:(double)location
 {
-    _location = isfinite(location) ? location : 0.0;
+    _location = location;
 }
 - (NSImage *)image { return _image; }
 - (void)setImage:(NSImage *)image { _image = image; }

@@ -17,8 +17,8 @@
 // Internal CoreDrag adapter entry points present in Tahoe's class metadata.
 + (instancetype)_imageComponentWithCoreDragComponent:(id)component;
 - (instancetype)_initWithCoreDragComponent:(id)component;
-@property (nonatomic, copy) NSString *key;
-@property (nonatomic, retain) id contents;
+@property (atomic, copy) NSString *key;
+@property (atomic, retain) id contents;
 @property (nonatomic) NSRect frame;
 @property (nonatomic, readonly) id image;
 - (id (^)(void))animationKeyFrameBlock;

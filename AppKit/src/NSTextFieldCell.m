@@ -49,6 +49,19 @@ static NSMutableDictionary *PearsTextFieldCellState(NSTextFieldCell *cell, BOOL 
 {
     _tfFlags.bezelStyle = (unsigned int)value & 7;
 }
+
+- (void)setEditable:(BOOL)value
+{
+    [super setEditable:value];
+    _tfFlags.invalidTextColor = 1;
+}
+
+- (void)setSelectable:(BOOL)value
+{
+    [super setSelectable:value];
+    _tfFlags.invalidTextColor = 1;
+}
+
 - (struct CGRect)drawingRectForBounds:(struct CGRect)bounds
 {
     // Baseline behavior: subclasses such as NSTableHeaderCell adjust this

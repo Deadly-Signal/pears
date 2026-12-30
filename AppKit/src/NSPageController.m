@@ -88,6 +88,15 @@
     if ([(id)_delegate respondsToSelector:
         @selector(pageController:willTransitionToObject:)])
         [(id)_delegate pageController:self willTransitionToObject:object];
+    // A delegate may replace the model while handling either preselection
+    // callback. Do not commit a stale index/object pair after that mutation.
+    if ((unsigned long long)index >= _arrangedObjects.count ||
+        _arrangedObjects[(NSUInteger)index] != object) {
+        NSUInteger replacementIndex = [_arrangedObjects indexOfObject:object];
+        if (replacementIndex == NSNotFound)
+            return;
+        index = (long long)replacementIndex;
+    }
 
     NSViewController *controller = nil;
     if (!self.dontCacheViewControllers && identifier != nil) {
@@ -210,8 +219,11 @@
 {
     if (_selectedIndex < 0)
         return;
-    while (_arrangedObjects.count > (NSUInteger)(_selectedIndex + 1))
+    NSUInteger retainedCount = (NSUInteger)_selectedIndex + 1;
+    while (_arrangedObjects.count > retainedCount)
         [_arrangedObjects removeLastObject];
+    while (_snapshots.count > retainedCount)
+        [_snapshots removeLastObject];
 }
 
 - (void)takeSelectedIndexFrom:(id)sender

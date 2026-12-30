@@ -1335,3 +1335,11 @@
 - [x] Add NSGraphics rect helpers and NSWindowController document coordination
 - [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the controller batch
 - [x] Update AppKit source LOC to 40,319
+- [x] Add NSActionCell weak targets and NSTextFieldCell state caching
+- [x] Add NSTableHeaderCell sort-indicator override and NSTableRowView selection state
+- [x] Add NSTableCellView backgroundStyle redraw and NSMenuToolbarItem indicator forwarding
+- [x] Add NSSearchToolbarItem field sync and NSRulerMarker location storage
+- [x] Add NSDraggingImageComponent atomic accessors and NSGridView row/column moves
+- [x] Add NSPageController selection consistency and NSPopover detach lifecycle
+- [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the cells batch
+- [x] Update AppKit source LOC to 40,588

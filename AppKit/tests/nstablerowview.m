@@ -30,6 +30,10 @@ int main(void)
         row.interiorBackgroundStyle != 1 ||
         row.draggingDestinationFeedbackStyle != 1)
         return 1;
+    row.emphasizedForDropOperation = YES;
+    row.floating = YES;
+    if (!row.emphasizedForDropOperation || !row.isFloating)
+        return 6;
     [row drawRect:row.bounds];
     row.selected = NO;
     if (row.selectionAlpha != 0.0 || row.interiorBackgroundStyle != 1)
@@ -44,5 +48,6 @@ int main(void)
     return !row.isSelected && !row.isTargetForDropOperation &&
            !row.isPreviousRowSelected && !row.isNextRowSelected &&
            !row.isEmphasized && !row.isHighlighted &&
-            row.selectionAlpha == 1.0 ? 0 : 5;
+           row.gridStyleMask == 0xf &&
+             row.selectionAlpha == 1.0 ? 0 : 5;
 }

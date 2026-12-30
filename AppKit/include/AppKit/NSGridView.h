@@ -43,6 +43,8 @@
 - (NSGridColumn *)insertColumnAtIndex:(long long)index withViews:(NSArray<NSView *> *)views;
 - (void)removeRowAtIndex:(long long)index;
 - (void)removeColumnAtIndex:(long long)index;
+- (void)moveRowAtIndex:(long long)index toIndex:(long long)newIndex;
+- (void)moveColumnAtIndex:(long long)index toIndex:(long long)newIndex;
 - (void)deleteRow:(NSGridRow *)row;
 - (void)deleteColumn:(NSGridColumn *)column;
 - (long long)indexOfRow:(NSGridRow *)row;

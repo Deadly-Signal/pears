@@ -7,6 +7,8 @@
 // Tahoe x86-64 schema 9 reports NSTextFieldCell as the superclass and no
 // NSTableHeaderCell-owned ivars (instance start/size: 241/241).
 @interface NSTableHeaderCell : NSTextFieldCell
+- (void)_setIndicatorImage:(id)image;
+- (id)_indicatorImage;
 - (void)_setSortable:(signed char)sortable;
 - (void)_setSortable:(signed char)sortable
    showSortIndicator:(signed char)show

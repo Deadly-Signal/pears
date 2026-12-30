@@ -53,10 +53,17 @@ static const double PearsTableCellImageGap = 6.0;
 - (long long)backgroundStyle { return _backgroundStyle; }
 - (void)setBackgroundStyle:(long long)value
 {
-    if (_backgroundStyle == value)
-        return;
+    BOOL changed = _backgroundStyle != value;
     _backgroundStyle = value;
-    [self setNeedsDisplay:YES];
+    // NSTableCellView's Tahoe setter always forwards the style through NSView;
+    // changed values additionally refresh the row-specific subtree styling.
+    [super setNeedsDisplay:YES];
+    if (changed) {
+        if (_textField != nil)
+            [_textField setNeedsDisplay:YES];
+        if (_imageView != nil)
+            [_imageView setNeedsDisplay:YES];
+    }
 }
 - (long long)rowSizeStyle { return _rowSizeStyle; }
 - (void)setRowSizeStyle:(long long)value { _rowSizeStyle = value; }

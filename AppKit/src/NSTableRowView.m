@@ -58,12 +58,20 @@
 - (signed char)isPreviousRowSelected { return _rowFlags.previousRowSelected; }
 - (void)setPreviousRowSelected:(signed char)value
 {
-    _rowFlags.previousRowSelected = value != 0;
+    unsigned int selected = value != 0;
+    if (_rowFlags.previousRowSelected == selected)
+        return;
+    _rowFlags.previousRowSelected = selected;
+    [self setNeedsDisplay:YES];
 }
 - (signed char)isNextRowSelected { return _rowFlags.nextRowSelected; }
 - (void)setNextRowSelected:(signed char)value
 {
-    _rowFlags.nextRowSelected = value != 0;
+    unsigned int selected = value != 0;
+    if (_rowFlags.nextRowSelected == selected)
+        return;
+    _rowFlags.nextRowSelected = selected;
+    [self setNeedsDisplay:YES];
 }
 - (signed char)isFloating { return _rowFlags.isFloating; }
 - (void)setFloating:(signed char)value { _rowFlags.isFloating = value != 0; }
@@ -86,7 +94,11 @@
 }
 - (void)setEmphasizedForDropOperation:(signed char)value
 {
-    _rowFlags.emphasizedForDropOperation = value != 0;
+    unsigned int emphasized = value != 0;
+    if (_rowFlags.emphasizedForDropOperation == emphasized)
+        return;
+    _rowFlags.emphasizedForDropOperation = emphasized;
+    [self setNeedsDisplay:YES];
 }
 - (signed char)isStatic { return _rowFlags.isStatic; }
 - (void)setIsStatic:(signed char)value { _rowFlags.isStatic = value != 0; }

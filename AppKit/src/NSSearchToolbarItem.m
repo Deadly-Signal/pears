@@ -10,6 +10,20 @@ static char PearsSearchLabelKey;
 
 @implementation NSSearchToolbarItem
 @dynamic view;
+- (void)setView:(NSView *)view
+{
+    [super setView:view];
+    // Keep values written before a search field was installed in sync with
+    // the newly attached field. The associated copies remain the fallback
+    // for toolbar representations that are not text fields.
+    id field = view;
+    NSString *string = objc_getAssociatedObject(self, &PearsSearchStringKey);
+    if (string && [field respondsToSelector:@selector(setStringValue:)])
+        [field setStringValue:string];
+    NSString *placeholder = objc_getAssociatedObject(self, &PearsSearchPlaceholderKey);
+    if (placeholder && [field respondsToSelector:@selector(setPlaceholderString:)])
+        [field setPlaceholderString:placeholder];
+}
 - (id)delegate { return _delegate; }
 - (void)setDelegate:(id)value { _delegate = value; }
 - (id)_view { return self.view; }
@@ -85,9 +99,23 @@ static char PearsSearchLabelKey;
     if ([field respondsToSelector:@selector(resignFirstResponder)])
         [field resignFirstResponder];
 }
-- (void)beginSearchInteraction { [self beginEditing]; }
+- (void)beginSearchInteraction
+{
+    id view = self.view;
+    if ([view respondsToSelector:@selector(beginSearchInteraction)])
+        [view beginSearchInteraction];
+    else
+        [self beginEditing];
+}
 - (void)beginSearchSession { [self beginEditing]; }
-- (void)endSearchInteraction { [self endEditing]; }
+- (void)endSearchInteraction
+{
+    id view = self.view;
+    if ([view respondsToSelector:@selector(endSearchInteraction)])
+        [view endSearchInteraction];
+    else
+        [self endEditing];
+}
 - (void)endSearchSession { [self endEditing]; }
 - (void)cancel
 {

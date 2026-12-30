@@ -2,6 +2,8 @@
 #import <AppKit/NSTableHeaderCell.h>
 #import <AppKit/NSBezierPath.h>
 #import <AppKit/NSColor.h>
+#import <AppKit/NSGraphics.h>
+#import <AppKit/NSImage.h>
 #import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
 
@@ -10,8 +12,22 @@ static char PearsHeaderShowsIndicatorKey;
 static char PearsHeaderAscendingKey;
 static char PearsHeaderPriorityKey;
 static char PearsHeaderHighlightKey;
+static char PearsHeaderIndicatorImageKey;
 
 @implementation NSTableHeaderCell
+
+- (void)_setIndicatorImage:(id)image
+{
+    // Tahoe stores this private override as a retained associated object; the
+    // cell itself has no additional ivars in the measured x86-64 layout.
+    objc_setAssociatedObject(self, &PearsHeaderIndicatorImageKey, image,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (id)_indicatorImage
+{
+    return objc_getAssociatedObject(self, &PearsHeaderIndicatorImageKey);
+}
 
 - (void)_setSortable:(signed char)sortable
 {
@@ -91,10 +107,20 @@ static char PearsHeaderHighlightKey;
                          ascending:(signed char)ascending
                           priority:(long long)priority
 {
-    (void)view;
-    (void)priority;
     if (frame.size.width <= 0.0 || frame.size.height <= 0.0)
         return;
+
+    id indicatorImage = [self _indicatorImage];
+    if (indicatorImage != nil) {
+        [indicatorImage drawInRect:frame
+                         fromRect:NSZeroRect
+                        operation:NSCompositeSourceOver
+                         fraction:1.0];
+        (void)view;
+        (void)ascending;
+        (void)priority;
+        return;
+    }
 
     double inset = frame.size.width < frame.size.height
         ? frame.size.width * 0.2 : frame.size.height * 0.2;

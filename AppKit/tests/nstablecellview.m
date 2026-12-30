@@ -32,7 +32,20 @@ int main(void)
     cell.objectValue = nil;
     BOOL clearsDisplayedValue = title.objectValue == nil;
     cell.objectValue = replacement;
+    [title setNeedsDisplay:NO];
+    [icon setNeedsDisplay:NO];
+    cell.backgroundStyle = 2;
+    BOOL unchangedStyleLeavesOutletsClean =
+        !title.needsDisplay && !icon.needsDisplay;
+    cell.backgroundStyle = 3;
+    BOOL changedStyleRedrawsOutlets =
+        title.needsDisplay && icon.needsDisplay;
     cell.textField = replacementTitle;
+    [replacementTitle setNeedsDisplay:NO];
+    cell.backgroundStyle = 3;
+    BOOL unchangedStyleKeepsReplacementClean = !replacementTitle.needsDisplay;
+    cell.backgroundStyle = 4;
+    BOOL changedStyleRedrawsReplacement = replacementTitle.needsDisplay;
     [cell setFrameSize:NSMakeSize(220, 40)];
     return cell.frame.origin.x == 4.0 && cell.frame.origin.y == 6.0 &&
            cell.frame.size.width == 220.0 && cell.frame.size.height == 40.0 &&
@@ -40,7 +53,9 @@ int main(void)
            title.objectValue == replacement &&
            replacementTitle.objectValue == replacement &&
            clearsDisplayedValue && staleTitle.superview == nil &&
-           title.superview == nil && cell.backgroundStyle == 2 &&
+            title.superview == nil && cell.backgroundStyle == 4 &&
+            unchangedStyleLeavesOutletsClean && changedStyleRedrawsOutlets &&
+            unchangedStyleKeepsReplacementClean && changedStyleRedrawsReplacement &&
            cell.rowSizeStyle == 1 &&
            replacementTitle.frame.origin.x > icon.frame.size.width &&
            replacementTitle.frame.size.width > 0 &&

@@ -12,6 +12,9 @@
 
 @protocol NSPopoverDelegate <NSObject>
 @optional
+- (BOOL)popoverShouldDetach:(NSPopover *)popover;
+- (void)popoverDidDetach:(NSPopover *)popover;
+- (NSWindow *)detachableWindowForPopover:(NSPopover *)popover;
 - (void)popoverWillShow:(NSPopover *)popover;
 - (void)popoverDidShow:(NSPopover *)popover;
 - (BOOL)popoverShouldClose:(NSPopover *)popover;
@@ -63,5 +66,6 @@ enum {
 - (void)showRelativeToRect:(NSRect)rect
                     ofView:(NSView *)view
              preferredEdge:(NSPopoverAnchorEdge)edge;
+- (void)detach;
 - (void)close;
 @end

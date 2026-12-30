@@ -37,13 +37,37 @@
     return self;
 }
 
-- (NSString *)key { return _key; }
-- (void)setKey:(NSString *)key { _key = [key copy]; }
-- (id)contents { return _contents; }
-- (void)setContents:(id)contents { _contents = contents; }
+- (NSString *)key
+{
+    @synchronized (self) {
+        return _key;
+    }
+}
+
+- (void)setKey:(NSString *)key
+{
+    NSString *copiedKey = [key copy];
+    @synchronized (self) {
+        _key = copiedKey;
+    }
+}
+
+- (id)contents
+{
+    @synchronized (self) {
+        return _contents;
+    }
+}
+
+- (void)setContents:(id)contents
+{
+    @synchronized (self) {
+        _contents = contents;
+    }
+}
 - (NSRect)frame { return _frame; }
 - (void)setFrame:(NSRect)frame { _frame = frame; }
-- (id)image { return _contents; }
+- (id)image { return self.contents; }
 - (id (^)(void))animationKeyFrameBlock { return nil; }
 - (NSString *)description
 {

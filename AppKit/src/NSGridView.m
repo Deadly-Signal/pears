@@ -447,6 +447,65 @@ static BOOL PearsGridCellBelongsToMerge(NSGridCell *cell, NSGridCell *head)
     _currentConstraintGeneration++;
     [self _layoutGrid];
 }
+- (void)moveRowAtIndex:(long long)index toIndex:(long long)newIndex
+{
+    long long count = self.numberOfRows;
+    if (index < 0 || index >= count || newIndex < 0 || newIndex >= count ||
+        index == newIndex)
+        return;
+
+    NSGridRow *row = _rows[(NSUInteger)index];
+    [_rows removeObjectAtIndex:(NSUInteger)index];
+    [_rows insertObject:row atIndex:(NSUInteger)newIndex];
+    for (long long rowIndex = 0; rowIndex < count; rowIndex++) {
+        NSGridRow *current = _rows[(NSUInteger)rowIndex];
+        current->_yPlacement = rowIndex;
+        for (long long columnIndex = 0; columnIndex < self.numberOfColumns;
+             columnIndex++) {
+            NSGridCell *cell = [current cellAtIndex:columnIndex];
+            if ([cell isKindOfClass:[NSGridCell class]])
+                cell->_yPlacement = rowIndex;
+            NSGridColumn *column = _columns[(NSUInteger)columnIndex];
+            if (rowIndex < (long long)column->_cells.count)
+                column->_cells[(NSUInteger)rowIndex] = cell ?: PearsGridEmptyCellValue();
+        }
+    }
+    _currentConstraintGeneration++;
+    [self _layoutGrid];
+}
+- (void)moveColumnAtIndex:(long long)index toIndex:(long long)newIndex
+{
+    long long count = self.numberOfColumns;
+    if (index < 0 || index >= count || newIndex < 0 || newIndex >= count ||
+        index == newIndex)
+        return;
+
+    NSGridColumn *column = _columns[(NSUInteger)index];
+    [_columns removeObjectAtIndex:(NSUInteger)index];
+    [_columns insertObject:column atIndex:(NSUInteger)newIndex];
+    for (long long rowIndex = 0; rowIndex < self.numberOfRows; rowIndex++) {
+        NSGridRow *row = _rows[(NSUInteger)rowIndex];
+        NSGridCell *movedCell = [row->_cells objectAtIndex:(NSUInteger)index];
+        [row->_cells removeObjectAtIndex:(NSUInteger)index];
+        [row->_cells insertObject:movedCell atIndex:(NSUInteger)newIndex];
+        for (long long columnIndex = 0; columnIndex < count; columnIndex++) {
+            NSGridCell *cell = row->_cells[(NSUInteger)columnIndex];
+            if ([cell isKindOfClass:[NSGridCell class]])
+                cell->_xPlacement = columnIndex;
+        }
+    }
+    for (long long columnIndex = 0; columnIndex < count; columnIndex++) {
+        NSGridColumn *current = _columns[(NSUInteger)columnIndex];
+        current->_xPlacement = columnIndex;
+        for (long long rowIndex = 0; rowIndex < self.numberOfRows; rowIndex++) {
+            current->_cells[(NSUInteger)rowIndex] =
+                [_rows[(NSUInteger)rowIndex] cellAtIndex:columnIndex] ?:
+                PearsGridEmptyCellValue();
+        }
+    }
+    _currentConstraintGeneration++;
+    [self _layoutGrid];
+}
 - (void)_unmergeCellsInRect:(NSRect)rect
 {
     long long firstColumn = (long long)rect.origin.x;

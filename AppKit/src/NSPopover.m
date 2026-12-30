@@ -84,17 +84,52 @@ enum {
 - (BOOL)isShown { return (_flags & NSPopoverShownFlag) != 0; }
 - (BOOL)isDetached { return (_flags & NSPopoverDetachedFlag) != 0; }
 
+- (void)detach
+{
+    if (!self.isShown || self.isDetached || (_flags & NSPopoverClosingFlag) != 0)
+        return;
+
+    id<NSPopoverDelegate> delegate = _delegate;
+    SEL shouldDetachSelector = @selector(popoverShouldDetach:);
+    if ([delegate respondsToSelector:shouldDetachSelector] &&
+        ![delegate popoverShouldDetach:self])
+        return;
+
+    // Tahoe delegates the actual window conversion to the delegate-provided
+    // detachableWindowForPopover: object; without one, detachment is refused.
+    SEL detachableWindowSelector = @selector(detachableWindowForPopover:);
+    if (![delegate respondsToSelector:detachableWindowSelector] ||
+        [delegate detachableWindowForPopover:self] == nil)
+        return;
+
+    _flags |= NSPopoverDetachedFlag;
+    SEL didDetachSelector = @selector(popoverDidDetach:);
+    if ([delegate respondsToSelector:didDetachSelector])
+        [delegate popoverDidDetach:self];
+}
+
 - (void)showRelativeToRect:(NSRect)rect
                     ofView:(NSView *)view
              preferredEdge:(NSPopoverAnchorEdge)edge
 {
-    if (view == nil || self.isShown || (_flags & NSPopoverClosingFlag) != 0)
+    if (view == nil || (_flags & NSPopoverClosingFlag) != 0)
         return;
 
+    BOOL wasShown = self.isShown;
     _positioningRect = rect;
     _positioningView = view;
     _positioningWindow = view.window;
     _preferredEdge = edge;
+    if (wasShown && !self.isDetached) {
+        // A second show request for a visible, attached popover updates only
+        // its anchor and content configuration; it is not another lifecycle.
+        return;
+    }
+    if (self.isDetached) {
+        // Re-presenting a detached popover returns it to anchored presentation.
+        _flags &= ~NSPopoverDetachedFlag;
+        _flags &= ~NSPopoverShownFlag;
+    }
     // Keep appearance consistent before the delegate observes presentation.
     NSView *contentView = _contentViewController.viewIfLoaded;
     if (_appearance != nil && contentView != nil)

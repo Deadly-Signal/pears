@@ -4,6 +4,7 @@
 #import <AppKit/NSRulerMarker.h>
 #import <AppKit/NSRulerView.h>
 #import <AppKit/NSEvent.h>
+#include <math.h>
 
 @interface MarkerFixtureValue : NSObject <NSCopying>
 @end
@@ -52,6 +53,16 @@ int main(void)
         marker.isRemovable || marker.isDragging || marker.markerLocation != 42.5 ||
         !NSEqualPoints(marker.imageOrigin, origin))
         return 1;
+    marker.markerLocation = NAN;
+    if (!isnan(marker.markerLocation))
+        return 12;
+    marker.markerLocation = INFINITY;
+    if (!isinf(marker.markerLocation) || marker.markerLocation < 0.0)
+        return 13;
+    marker.markerLocation = -INFINITY;
+    if (!isinf(marker.markerLocation) || marker.markerLocation > 0.0)
+        return 14;
+    marker.markerLocation = 42.5;
     marker.movable = -1;
     marker.removable = 2;
     marker.pinned = -3;

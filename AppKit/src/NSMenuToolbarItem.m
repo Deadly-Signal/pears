@@ -24,9 +24,14 @@
 - (signed char)showsIndicator { return _showsIndicator; }
 - (void)setShowsIndicator:(signed char)value
 {
-    _showsIndicator = value != 0;
+    // Tahoe preserves the caller's signed-char value and only notifies the
+    // control when that byte actually changes.
+    if (_showsIndicator == value)
+        return;
+
+    _showsIndicator = value;
     if ([_control respondsToSelector:@selector(setShowsIndicator:)])
-        [(id)_control setShowsIndicator:_showsIndicator];
+        [(id)_control setShowsIndicator:value];
 }
 - (id)target { return _target; }
 - (void)setTarget:(id)value { _target = value; }

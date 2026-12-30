@@ -3,6 +3,7 @@
 #import <AppKit/NSPopover.h>
 #import <AppKit/NSView.h>
 #import <AppKit/NSViewController.h>
+#import <AppKit/NSWindow.h>
 
 @interface PopoverDelegateFixture : NSObject <NSPopoverDelegate>
 @property (nonatomic) BOOL permitsClose;
@@ -11,6 +12,10 @@
 @property (nonatomic) unsigned int shouldCloseCount;
 @property (nonatomic) unsigned int willCloseCount;
 @property (nonatomic) unsigned int didCloseCount;
+@property (nonatomic) BOOL permitsDetach;
+@property (nonatomic) unsigned int shouldDetachCount;
+@property (nonatomic) unsigned int didDetachCount;
+@property (nonatomic, strong) NSWindow *detachedWindow;
 @end
 
 @implementation PopoverDelegateFixture
@@ -39,6 +44,22 @@
 {
     (void)popover;
     self.didCloseCount++;
+}
+- (BOOL)popoverShouldDetach:(NSPopover *)popover
+{
+    (void)popover;
+    self.shouldDetachCount++;
+    return self.permitsDetach;
+}
+- (void)popoverDidDetach:(NSPopover *)popover
+{
+    (void)popover;
+    self.didDetachCount++;
+}
+- (NSWindow *)detachableWindowForPopover:(NSPopover *)popover
+{
+    (void)popover;
+    return self.detachedWindow;
 }
 @end
 
@@ -90,8 +111,31 @@ int main(void)
         delegate.willCloseCount != 1 || delegate.didCloseCount != 1)
         return 1;
     [popover showRelativeToRect:rect ofView:anchor preferredEdge:2];
+    [popover showRelativeToRect:NSMakeRect(5, 6, 7, 8)
+                          ofView:anchor
+                   preferredEdge:3];
+    if (delegate.willShowCount != 2 || delegate.didShowCount != 2 ||
+        popover.positioningRect.origin.x != 5 || popover.anchorEdge != 3)
+        return 1;
     if (!popover.isShown || delegate.willShowCount != 2 ||
         delegate.didShowCount != 2)
+        return 1;
+    delegate.permitsDetach = YES;
+    [popover detach];
+    if (popover.isDetached || delegate.shouldDetachCount != 1 ||
+        delegate.didDetachCount != 0)
+        return 1;
+    delegate.detachedWindow = [[NSWindow alloc] init];
+    [popover detach];
+    if (!popover.isDetached || !popover.isShown ||
+        delegate.shouldDetachCount != 2 || delegate.didDetachCount != 1)
+        return 1;
+    [popover detach];
+    if (delegate.shouldDetachCount != 2 || delegate.didDetachCount != 1)
+        return 1;
+    [popover showRelativeToRect:rect ofView:anchor preferredEdge:2];
+    if (popover.isDetached || !popover.isShown ||
+        delegate.willShowCount != 4 || delegate.didShowCount != 4)
         return 1;
     [popover close];
     [popover close];

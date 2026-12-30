@@ -32,7 +32,7 @@ int main(void)
     if (item.showsIndicator)
         return 4;
     item.showsIndicator = -1;
-    if (!item.showsIndicator)
+    if (item.showsIndicator != -1)
         return 5;
 
     item.menu = menu;

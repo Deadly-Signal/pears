@@ -32,5 +32,13 @@ int main(void)
     if (!item.isEditing) return 4;
     [item _bridgedSearchFieldDidEndEditing];
     if (item.isEditing) return 5;
+    NSSearchField *replacement = [[NSSearchField alloc]
+        initWithFrame:NSMakeRect(0, 0, 180, 28)];
+    item.stringValue = @"cached";
+    item.placeholderString = @"Replace";
+    item.searchField = replacement;
+    if (item.view != replacement || item.searchField != replacement ||
+        ![replacement.stringValue isEqualToString:@"cached"] ||
+        ![replacement.placeholderString isEqualToString:@"Replace"]) return 6;
     return 0;
 }

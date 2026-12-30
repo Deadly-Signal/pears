@@ -1,10 +1,48 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSActionCell.h>
 #import <AppKit/NSControl.h>
+#import <objc/runtime.h>
+
+static char NSActionCellWeakTargetKey;
+
+@interface NSActionCellWeakTarget : NSObject
+@property (nonatomic, weak) id value;
+@end
+
+@implementation NSActionCellWeakTarget
+@end
+
+static BOOL NSActionCellUsesWeakTargets(void)
+{
+    // Tahoe's default policy is weak targets. Keep that policy explicit here;
+    // the reference's linked-on-or-after configuration switch is unavailable
+    // to this clean-room implementation.
+    return YES;
+}
 
 @implementation NSActionCell
-- (id)target { return _target; }
-- (void)setTarget:(id)value { _target = value; }
+- (id)target
+{
+    if (NSActionCellUsesWeakTargets()) {
+        NSActionCellWeakTarget *storage =
+            objc_getAssociatedObject(self, &NSActionCellWeakTargetKey);
+        return storage.value;
+    }
+    return _target;
+}
+
+- (void)setTarget:(id)value
+{
+    if (NSActionCellUsesWeakTargets()) {
+        NSActionCellWeakTarget *storage = value == nil ? nil : [[NSActionCellWeakTarget alloc] init];
+        storage.value = value;
+        objc_setAssociatedObject(self, &NSActionCellWeakTargetKey, storage,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        _target = nil;
+        return;
+    }
+    _target = value;
+}
 - (SEL)action { return _action; }
 - (void)setAction:(SEL)value { _action = value; }
 - (long long)tag { return _tag; }
