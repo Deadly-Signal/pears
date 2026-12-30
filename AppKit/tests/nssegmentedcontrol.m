@@ -27,8 +27,14 @@ int main(void)
         control.trackingMode != 1 || control.segmentStyle != 2 ||
         !control.isSpringLoaded)
         return 1;
+    control.selectedSegment = -1;
+    if (control.selectedTag != 0)
+        return 5;
+    control.selectedSegment = 0;
+    if (![control selectSegmentWithTag:42] || control.selectedSegment != 1)
+        return 6;
     [control setEnabled:NO forSegment:1];
-    if ([control selectSegmentWithTag:42])
+    if (![control selectSegmentWithTag:42] || control.selectedSegment != 1)
         return 2;
     return [control isEnabledForSegment:0] ? 0 : 3;
 }

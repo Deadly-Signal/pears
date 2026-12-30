@@ -42,6 +42,13 @@ int main(void)
     [indicator startAnimation:nil];
     if (!indicator.isIndeterminate || indicator.isDisplayedWhenStopped)
         return 5;
+    /* Hiding-on-stop changes apply immediately, even while animation runs. */
+    indicator.displayedWhenStopped = YES;
+    if (!indicator.isDisplayedWhenStopped)
+        return 22;
+    indicator.displayedWhenStopped = NO;
+    if (indicator.isDisplayedWhenStopped)
+        return 23;
     indicator.usesThreadedAnimation = YES;
     if (!indicator.usesThreadedAnimation || !indicator.isIndeterminate)
         return 20;

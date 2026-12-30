@@ -57,6 +57,7 @@ enum { NSPopoverShownFlag = 1u << 4, NSPopoverAnimatesFlag = 1u << 0 };
     _preferredEdge = edge;
     if (_contentSize.width <= 0.0 || _contentSize.height <= 0.0)
         _contentSize = NSMakeSize(300.0, 200.0);
+    _flags |= NSPopoverShownFlag;
     // TODO: Create/position the transient popover window and animate presentation.
 }
 

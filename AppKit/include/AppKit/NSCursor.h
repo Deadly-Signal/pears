@@ -36,6 +36,7 @@
 - (void)setOnMouseEntered:(signed char)entered;
 - (void)setOnMouseExited:(signed char)exited;
 - (void)set;
+- (NSCursor *)forceSet;
 - (void)push;
 - (void)pop;
 @end

@@ -20,6 +20,7 @@ static char PearsTableEmptySelectionKey;
 static char PearsTableBackgroundColorKey;
 static char PearsTableLayoutDirectionKey;
 static char PearsTableSelectionAnchorKey;
+static char PearsTableKeyboardActiveRowKey;
 static NSMapTable *PearsTableDataSources;
 static NSMapTable *PearsTableDelegates;
 
@@ -182,6 +183,11 @@ static void PearsTableSetColumns(NSTableView *table,
             [valid addIndex:row];
     }];
     [self selectRowIndexes:valid byExtendingSelection:NO];
+    NSNumber *active = objc_getAssociatedObject(self,
+        &PearsTableKeyboardActiveRowKey);
+    if (active != nil && active.longLongValue >= self.numberOfRows)
+        objc_setAssociatedObject(self, &PearsTableKeyboardActiveRowKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 - (NSIndexSet *)selectedRowIndexes
 {
@@ -208,6 +214,9 @@ static void PearsTableSetColumns(NSTableView *table,
         objc_setAssociatedObject(self, &PearsTableSelectionAnchorKey,
             firstIndex == NSNotFound ? nil : @(firstIndex),
             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(self, &PearsTableKeyboardActiveRowKey,
+            firstIndex == NSNotFound ? nil : @(firstIndex),
+            OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
 }
 - (void)keyDown:(NSEvent *)event
@@ -223,7 +232,10 @@ static void PearsTableSetColumns(NSTableView *table,
         return;
     }
 
-    long long target = self.selectedRow;
+    NSNumber *activeRow = objc_getAssociatedObject(self,
+        &PearsTableKeyboardActiveRowKey);
+    long long target = activeRow == nil ? self.selectedRow :
+        activeRow.longLongValue;
     long long rowCount = self.numberOfRows;
     BOOL extend = (modifiers & NSEventModifierFlagShift) != 0 &&
                   self.allowsMultipleSelection;
@@ -260,6 +272,8 @@ static void PearsTableSetColumns(NSTableView *table,
         [self selectRowIndexes:range byExtendingSelection:NO];
         objc_setAssociatedObject(self, &PearsTableSelectionAnchorKey, @(anchor),
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(self, &PearsTableKeyboardActiveRowKey,
+            @(destination), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     } else {
         [self selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)target]
             byExtendingSelection:NO];

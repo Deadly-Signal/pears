@@ -59,6 +59,19 @@ int main(void)
     button.bezelStyle = 99;
     if (button.bezelStyle != NSBezelStyleAutomatic)
         return 6;
+    button.imagePosition = NSImageAbove;
+    if (button.imagePosition != NSImageAbove)
+        return 16;
+    button.imagePosition = NSImageBelow;
+    if (button.imagePosition != NSImageBelow)
+        return 17;
+    button.imagePosition = NSImageOverlaps;
+    if (button.imagePosition != NSImageOverlaps)
+        return 18;
+    button.imagePosition = NSNoImage;
+    if (button.imagePosition != NSNoImage)
+        return 19;
+    button.imagePosition = NSImageLeft;
     [button performClick:nil];
     if (target.calls != 1)
         return 7;

@@ -283,6 +283,10 @@ grep -Fq '_NSRectFillUsingOperation' <<< "$symbols"
     "$stage/usr/lib/libCoreGraphics.dylib" -o "$out/pears-image-surface"
 "$objdump" --macho --dylibs-used "$out/pears-image-surface" |
     grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
+"$cc" "${compile[@]}" -c "$root/tests/nsimageview.m" -o "$out/nsimageview.o"
+"$ld" "${link[@]}" "$out/nsimageview.o" "$binary" -o "$out/pears-nsimageview"
+"$objdump" --macho --dylibs-used "$out/pears-nsimageview" |
+    grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
 "$cc" "${compile[@]}" -c "$root/tests/nsbox.m" -o "$out/nsbox.o"
 "$ld" "${link[@]}" "$out/nsbox.o" "$binary" -o "$out/pears-nsbox"
 "$objdump" --macho --dylibs-used "$out/pears-nsbox" |
@@ -503,6 +507,7 @@ printf 'Desktop constants fixture: %s/pears-desktop-constants\n' "$out"
 printf 'Control fixture: %s/pears-controls\n' "$out"
 printf 'Menu fixture: %s/pears-menu\n' "$out"
 printf 'Image fixture: %s/pears-image-surface\n' "$out"
+printf 'Image-view fixture: %s/pears-nsimageview\n' "$out"
 printf 'Box fixture: %s/pears-nsbox\n' "$out"
 printf 'Color-space fixture: %s/pears-nscolorspace\n' "$out"
 printf 'Color-list fixture: %s/pears-nscolorlist\n' "$out"

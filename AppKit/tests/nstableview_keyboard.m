@@ -76,8 +76,18 @@ int main(void)
         ![table.selectedRowIndexes containsIndex:3] ||
         ![table.selectedRowIndexes containsIndex:4])
         return 9;
+    SendTableKey(table, 126, NSEventModifierFlagShift);
+    if (table.selectedRowIndexes.count != 3 ||
+        ![table.selectedRowIndexes containsIndex:2] ||
+        ![table.selectedRowIndexes containsIndex:4])
+        return 10;
+    SendTableKey(table, 125, NSEventModifierFlagShift);
+    if (table.selectedRowIndexes.count != 2 ||
+        ![table.selectedRowIndexes containsIndex:3] ||
+        ![table.selectedRowIndexes containsIndex:4])
+        return 11;
     SendTableKey(table, 115, 0); // Home
     if (table.selectedRow != 0 || table.selectedRowIndexes.count != 1)
-        return 10;
+        return 12;
     return 0;
 }

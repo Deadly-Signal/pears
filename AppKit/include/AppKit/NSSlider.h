@@ -16,7 +16,13 @@
 @property (nonatomic) double minimumValue;
 @property (nonatomic) double maximumValue;
 @property (nonatomic) double incrementValue;
+@property (nonatomic) double altIncrementValue;
+@property (nonatomic) double minValue;
+@property (nonatomic) double maxValue;
 @property (nonatomic, getter=isVertical) BOOL vertical;
 @property (nonatomic) unsigned long long sliderType;
+
+- (BOOL)accessibilityPerformIncrement;
+- (BOOL)accessibilityPerformDecrement;
 
 @end

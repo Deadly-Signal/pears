@@ -21,8 +21,8 @@ int main(void)
     [clip scrollToPoint:NSMakePoint(500, 500)];
     NSRect visible = clip.documentVisibleRect;
     if (clip.documentView != document || clip.documentRect.size.width != 300 ||
-        clip.contentInsets.left != 5 || visible.origin.x != 205 ||
-        visible.origin.y != 126 || visible.size.width != 88 ||
+        clip.contentInsets.left != 5 || visible.origin.x != 212 ||
+        visible.origin.y != 130 || visible.size.width != 88 ||
         visible.size.height != 70)
         return 1;
 
@@ -30,7 +30,7 @@ int main(void)
     [clip scrollToPoint:NSMakePoint(500, 500)];
     NSPoint origin = clip.bounds.origin;
     [clip scrollToPoint:NSMakePoint(NAN, INFINITY)];
-    if (origin.x != 220 || origin.y != 100 || clip.bounds.origin.x != origin.x ||
+    if (origin.x != 227 || origin.y != 104 || clip.bounds.origin.x != origin.x ||
         clip.bounds.origin.y != origin.y)
         return 2;
 

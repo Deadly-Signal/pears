@@ -45,6 +45,7 @@ typedef NS_ENUM(NSInteger, NSProgressIndicatorStyle) {
 @property (nonatomic) double doubleValue;
 @property (nonatomic, getter=isIndeterminate) BOOL indeterminate;
 @property (nonatomic) NSProgressIndicatorStyle style;
+/* Controls stopped-state visibility; changes also take effect while running. */
 @property (nonatomic, getter=isDisplayedWhenStopped) BOOL displayedWhenStopped;
 @property (nonatomic) double animationDelay;
 @property (nonatomic, getter=isBezeled) BOOL bezeled;

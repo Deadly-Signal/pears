@@ -7,6 +7,9 @@
 
 @class NSArray, NSMutableArray, NSDictionary, NSSet, NSNotification, NSImage, NSColor, NSMenuItem, NSToolbar, NSToolbarItem, NSToolbarItemGroup, NSView, NSWindow, NSToolbarConfigPanel, NSToolbarView, NSToolbarItemViewer, _NSToolbarItemAuxiliary, _NSToolbarAuxiliary;
 
+extern NSString * const NSToolbarWillAddItemNotification;
+extern NSString * const NSToolbarDidRemoveItemNotification;
+
 @protocol NSToolbarDelegate <NSObject>
 @optional
 - (NSToolbarItem *)toolbar:(NSToolbar *)toolbar

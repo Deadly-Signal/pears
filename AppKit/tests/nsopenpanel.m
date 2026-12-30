@@ -3,6 +3,22 @@
 #import <AppKit/NSOpenPanel.h>
 #import <Foundation/NSURL.h>
 
+@interface TestOpenPanelDelegate : NSObject <NSOpenSavePanelDelegate>
+@property BOOL acceptsURL;
+@property NSUInteger validationCount;
+@end
+
+@implementation TestOpenPanelDelegate
+- (BOOL)panel:(NSSavePanel *)panel validateURL:(NSURL *)url error:(NSError **)error
+{
+    (void)panel;
+    (void)url;
+    (void)error;
+    self.validationCount++;
+    return self.acceptsURL;
+}
+@end
+
 int main(void)
 {
     NSOpenPanel *panel = [NSOpenPanel openPanel];
@@ -30,6 +46,16 @@ int main(void)
     if (panel.URLs.count != 1 || panel.filenames.count != 1 ||
         ![[[panel.URLs objectAtIndex:0] path] isEqualToString:@"/Users/example/one.txt"])
         return 3;
+
+    TestOpenPanelDelegate *delegate = [[TestOpenPanelDelegate alloc] init];
+    panel.delegate = delegate;
+    panel.finalURLs = @[[NSURL fileURLWithPath:@"/Users/example/one.txt"],
+                        [NSURL fileURLWithPath:@"/Users/example/two.txt"]];
+    if (panel.URLs.count != 0 || delegate.validationCount != 2)
+        return 8;
+    delegate.acceptsURL = YES;
+    if (panel.URLs.count != 1 || delegate.validationCount != 3)
+        return 9;
 
     panel.allowsMultipleSelection = YES;
     panel.finalURLs = @[[NSURL fileURLWithPath:@"/Users/example/one.txt"],

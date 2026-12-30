@@ -271,6 +271,8 @@ static void NSProgressIndicatorUpdateObservedProgress(
         NSProgressIndicatorCancelScheduler(self);
         _progressIndicatorFlags.isSpinning = 0;
         _progressIndicatorFlags.isHidden = _progressIndicatorFlags.hideWhenStopped;
+        objc_setAssociatedObject(self, &NSProgressIndicatorPhaseKey, @0.0,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     [self setNeedsDisplay:YES];
 }
@@ -283,7 +285,7 @@ static void NSProgressIndicatorUpdateObservedProgress(
 - (void)setDisplayedWhenStopped:(BOOL)displayed
 {
     _progressIndicatorFlags.hideWhenStopped = !displayed;
-    if (!NSProgressIndicatorTimer(self))
+    if (!_progressIndicatorFlags.isSpinning)
         _progressIndicatorFlags.isHidden = !displayed;
     [self setNeedsDisplay:YES];
 }
@@ -295,6 +297,8 @@ static void NSProgressIndicatorUpdateObservedProgress(
         return;
     _progressIndicatorFlags.isSpinning = 1;
     _progressIndicatorFlags.isHidden = 0;
+    objc_setAssociatedObject(self, &NSProgressIndicatorPhaseKey, @0.0,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (NSProgressIndicatorTimer(self) == nil &&
         NSProgressIndicatorDispatchTimer(self) == nil)
         NSProgressIndicatorScheduleAnimation(self);
@@ -307,6 +311,8 @@ static void NSProgressIndicatorUpdateObservedProgress(
     NSProgressIndicatorCancelScheduler(self);
     _progressIndicatorFlags.isSpinning = 0;
     _progressIndicatorFlags.isHidden = _progressIndicatorFlags.hideWhenStopped;
+    objc_setAssociatedObject(self, &NSProgressIndicatorPhaseKey, @0.0,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];
 }
 

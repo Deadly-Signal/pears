@@ -10,6 +10,7 @@
 #import <AppKit/NSAccessibility.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSDictionary.h>
+#import <Foundation/NSNotification.h>
 #import <Foundation/NSUserDefaults.h>
 
 @interface NSToolbar (LayoutFixture)
@@ -45,9 +46,30 @@
 @end
 
 @interface ToolbarDelegate : NSObject <NSToolbarDelegate>
+@property (nonatomic) NSUInteger willAddCount;
+@property (nonatomic) NSUInteger didRemoveCount;
+@property (nonatomic) BOOL notificationsDescribeExpectedItem;
 @end
 
 @implementation ToolbarDelegate
+- (void)toolbarWillAddItem:(NSNotification *)notification
+{
+    NSToolbarItem *item = notification.userInfo[@"item"];
+    self.willAddCount++;
+    self.notificationsDescribeExpectedItem =
+        [notification.name isEqualToString:NSToolbarWillAddItemNotification] &&
+        notification.object != nil && item != nil &&
+        item.toolbar == nil;
+}
+- (void)toolbarDidRemoveItem:(NSNotification *)notification
+{
+    NSToolbarItem *item = notification.userInfo[@"item"];
+    self.didRemoveCount++;
+    self.notificationsDescribeExpectedItem =
+        [notification.name isEqualToString:NSToolbarDidRemoveItemNotification] &&
+        notification.object != nil && item != nil &&
+        item.toolbar == nil;
+}
 - (NSArray *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar
 {
     (void)toolbar;
@@ -119,6 +141,9 @@ int main(void)
     [toolbar insertItemWithItemIdentifier:@"not-allowed" atIndex:2];
     if (toolbar.items.count != 2)
         return 6;
+    if (delegate.willAddCount != 2 || delegate.didRemoveCount != 0 ||
+        !delegate.notificationsDescribeExpectedItem)
+        return 27;
     toolbar.selectedItemIdentifier = @"search";
     NSDictionary *saved = [defaults dictionaryForKey:
         @"NSToolbar.Configuration.main"];
@@ -302,9 +327,13 @@ int main(void)
         group.selectionMode != 1)
         return 2;
     [toolbar removeItemWithItemIdentifier:@"back"];
+    if (delegate.didRemoveCount != 1 ||
+        !delegate.notificationsDescribeExpectedItem)
+        return 28;
     if (toolbar.items.count != 1 ||
         ![[toolbar.itemIdentifiers objectAtIndex:0] isEqualToString:@"search"])
         return 3;
     [toolbar removeItemAtIndex:0];
-    return toolbar.items.count == 0 ? 0 : 4;
+    return toolbar.items.count == 0 && delegate.didRemoveCount == 2 &&
+        delegate.notificationsDescribeExpectedItem ? 0 : 4;
 }

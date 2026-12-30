@@ -4,12 +4,13 @@
 
 # General Rules
 - Read `README.md` and others docs.
+- There are no time constraints.
 - You MUST NEVER used scripted Python/sed commands to edit source files. Use your edit tool properly.
 - Never hardcode user home dirs anywhere in the code.
 - Keep your responses concise by default.
 - Be systematic.
 - Ensure you code is best suited for long-term usage.
-- Add `// TODO: ...` type comments when that piece of code is not 100% implemented.
+- Add `// TODO: ...` type comments when that piece of code is not 100% implemented, so you can grep for them later if needed.
 - Ensure your code is complete.
 - Fix compiler warnings whenever you can.
 - All risky implementations are accepted.

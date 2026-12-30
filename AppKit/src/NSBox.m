@@ -237,11 +237,18 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
         CTLineRef line = PearsBoxCreateTitleLine(titleText, font);
         if (context != NULL && font != NULL && line != NULL) {
             double ascent = 0.0, descent = 0.0, leading = 0.0;
-            (void)CTLineGetTypographicBounds(line, &ascent, &descent, &leading);
+            double lineWidth = CTLineGetTypographicBounds(line, &ascent,
+                                                           &descent, &leading);
+            double textX = title.origin.x + 4.0;
+            double availableWidth = MAX(0.0, title.size.width - 8.0);
+            if (box.titleCell.alignment == 1)
+                textX += MAX(0.0, availableWidth - lineWidth);
+            else if (box.titleCell.alignment == 2)
+                textX += MAX(0.0, (availableWidth - lineWidth) * 0.5);
             CGContextSaveGState(context);
             CGContextClipToRect(context, title);
             [[NSColor textColor] setFill];
-            CGContextSetTextPosition(context, title.origin.x + 4.0,
+            CGContextSetTextPosition(context, textX,
                 title.origin.y + (title.size.height - ascent - descent - leading) * 0.5 + descent);
             CTLineDraw(line, context);
             CGContextRestoreGState(context);
@@ -267,10 +274,33 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
     double maxY = frame.origin.y + frame.size.height - width * 0.5;
     NSBezierPath *edge = [NSBezierPath bezierPath];
     edge.lineWidth = width;
-    [edge moveToPoint:NSMakePoint(minX, minY)];
-    [edge lineToPoint:NSMakePoint(maxX, minY)];
-    [edge moveToPoint:NSMakePoint(maxX, minY)];
-    [edge lineToPoint:NSMakePoint(maxX, maxY)];
+    double radius = MIN(box.cornerRadius, MIN(maxX - minX, maxY - minY) * 0.5);
+    if (radius > 0.0 && !topTitle && !bottomTitle) {
+        // Cubic approximation of a quarter circle (kappa = 4*(sqrt(2)-1)/3).
+        double k = radius * 0.5522847498307936;
+        [edge moveToPoint:NSMakePoint(minX + radius, minY)];
+        [edge lineToPoint:NSMakePoint(maxX - radius, minY)];
+        [edge curveToPoint:NSMakePoint(maxX, minY + radius)
+            controlPoint1:NSMakePoint(maxX - radius + k, minY)
+            controlPoint2:NSMakePoint(maxX, minY + radius - k)];
+        [edge lineToPoint:NSMakePoint(maxX, maxY - radius)];
+        [edge curveToPoint:NSMakePoint(maxX - radius, maxY)
+            controlPoint1:NSMakePoint(maxX, maxY - radius + k)
+            controlPoint2:NSMakePoint(maxX - radius + k, maxY)];
+        [edge lineToPoint:NSMakePoint(minX + radius, maxY)];
+        [edge curveToPoint:NSMakePoint(minX, maxY - radius)
+            controlPoint1:NSMakePoint(minX + radius - k, maxY)
+            controlPoint2:NSMakePoint(minX, maxY - radius + k)];
+        [edge lineToPoint:NSMakePoint(minX, minY + radius)];
+        [edge curveToPoint:NSMakePoint(minX + radius, minY)
+            controlPoint1:NSMakePoint(minX, minY + radius - k)
+            controlPoint2:NSMakePoint(minX + radius - k, minY)];
+    } else {
+        [edge moveToPoint:NSMakePoint(minX, minY)];
+        [edge lineToPoint:NSMakePoint(maxX, minY)];
+        [edge moveToPoint:NSMakePoint(maxX, minY)];
+        [edge lineToPoint:NSMakePoint(maxX, maxY)];
+    }
     [edge moveToPoint:NSMakePoint(maxX, maxY)];
     if (topTitle && title.size.width > 0.0) {
         [edge lineToPoint:NSMakePoint(title.origin.x + title.size.width + 3.0, maxY)];
@@ -296,6 +326,10 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
         if (inner.size.width > 0.0 && inner.size.height > 0.0) {
             NSBezierPath *innerPath = [NSBezierPath bezierPathWithRect:inner];
             innerPath.lineWidth = 1.0;
+            if (box.borderType == PearsBoxBezelBorder)
+                [[NSColor darkGrayColor] setStroke];
+            else
+                [[NSColor lightGrayColor] setStroke];
             [innerPath stroke];
         }
     }

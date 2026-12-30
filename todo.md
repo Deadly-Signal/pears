@@ -1183,3 +1183,28 @@
 - [x] Refresh Finder and Dock import classification against the exact build
 - [x] Document exact artifact SHA-256 and remaining runtime gaps
 - [x] Update AppKit source LOC to 30,050
+- [x] Add NSToolbar item add/remove notifications and delegate callbacks
+- [x] Clear stale NSTextField selection anchors after forward delete
+- [x] Clamp NSClipView scrolling against content-inset viewport bounds
+- [x] Implement NSCursor forceSet without changing logical cursor state
+- [x] Track logical NSPopover shown state across show and close
+- [x] Add NSSlider value aliases, alt increment, and accessibility stepping
+- [x] Fix NSSegmentedControl no-selection tag and disabled-tag lookup
+- [x] Reset NSProgressIndicator animation phase and honor stopped visibility
+- [x] Accept enabled NSPathControl file drops and reject unsupported payloads
+- [x] Add NSCollectionView class registration, reuse queues, and index-path validation
+- [x] Draw NSBox rounded corners and cell-aligned titles
+- [x] Validate NSImageView geometry and draw frames without an image
+- [x] Track NSPrintOperation running/cancelled state and restore current operation
+- [x] Validate NSOpenPanel URLs through the delegate validator
+- [x] Harden NSStepper wrap, accessibility, and invalid-state behavior
+- [x] Validate finite NSLevelIndicator thresholds and supported styles
+- [x] Lay out NSButton vertical and overlapping image positions
+- [x] Synchronize NSColorWell alpha capability with the shared panel
+- [x] Track active NSTableView keyboard selection independently of selectedRow
+- [x] Add NSColor darkGrayColor and lightGrayColor methods
+- [x] Fix host-window test stubs and verify cursor/tracking requests
+- [x] Cross-build the post-a8908e5 framework and all fixtures with PureDarwin
+- [x] Recheck 353 raw method encodings and 28 class layouts on the exact artifact
+- [x] Refresh Finder/Dock import classification and host-window test results
+- [x] Update AppKit source LOC to 30,464

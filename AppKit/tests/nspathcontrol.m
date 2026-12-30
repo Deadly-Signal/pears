@@ -119,12 +119,24 @@
 
 @interface PathControlPasteboardProbe : NSPasteboard
 @property (nonatomic, copy) NSString *availableType;
+@property (nonatomic, strong) id propertyList;
+@property (nonatomic, copy) NSString *string;
 - (NSString *)availableTypeFromArray:(NSArray *)types;
+- (id)propertyListForType:(NSString *)type;
+- (NSString *)stringForType:(NSString *)type;
 @end
 @implementation PathControlPasteboardProbe
 - (NSString *)availableTypeFromArray:(NSArray *)types
 {
     return [types containsObject:self.availableType] ? self.availableType : nil;
+}
+- (id)propertyListForType:(NSString *)type
+{
+    return [type isEqualToString:self.availableType] ? self.propertyList : nil;
+}
+- (NSString *)stringForType:(NSString *)type
+{
+    return [type isEqualToString:self.availableType] ? self.string : nil;
 }
 @end
 
@@ -320,6 +332,23 @@ int main(void)
     assert([control draggingSourceOperationMaskForLocal:NO] == 1);
     assert([control draggingEntered:drag] == 1);
     assert([control draggingUpdated:drag] == 1);
+    pasteboard.availableType = @"public.file-url";
+    pasteboard.string = @"file:///tmp/dropped-item";
+    assert([control performDragOperation:drag]);
+    assert([control.URL isEqual:[NSURL URLWithString:@"file:///tmp/dropped-item"]]);
+    assert([[[control.pathItems objectAtIndex:control.pathItems.count - 1] title]
+        isEqualToString:@"dropped-item"]);
+    control.allowedTypes = nil;
+    pasteboard.availableType = @"NSFilenamesPboardType";
+    pasteboard.propertyList = @[@"/tmp/from-filenames"];
+    assert([control performDragOperation:drag]);
+    assert([control.URL isEqual:[NSURL fileURLWithPath:@"/tmp/from-filenames"]]);
+    NSURL *lastDroppedURL = control.URL;
+    pasteboard.availableType = @"public.file-url";
+    pasteboard.propertyList = @[@"not-a-url-object"];
+    pasteboard.string = nil;
+    assert(![control performDragOperation:drag]);
+    assert([control.URL isEqual:lastDroppedURL]);
     drag.draggingLocation = NSMakePoint(230, 12);
     assert([control draggingUpdated:drag] == 1);
     pasteboard.availableType = @"public.unknown";
@@ -328,6 +357,9 @@ int main(void)
     [control draggingExited:drag];
 
     control.enabled = NO;
+    pasteboard.string = @"file:///tmp/disabled-drop";
+    assert(![control performDragOperation:drag]);
+    assert([control.URL isEqual:lastDroppedURL]);
     [control mouseDown:[[PathControlTestEvent alloc]
         initWithLocation:NSMakePoint(12, 12) clickCount:1]];
     [control mouseUp:[[PathControlTestEvent alloc]

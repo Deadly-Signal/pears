@@ -347,29 +347,50 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
         self.alternateImage : self.image;
     BOOL imagePositionSupported = imagePosition == NSImageOnly ||
         imagePosition == NSImageLeft || imagePosition == NSImageRight ||
-        imagePosition == NSImageLeading || imagePosition == NSImageTrailing;
+        imagePosition == NSImageBelow || imagePosition == NSImageAbove ||
+        imagePosition == NSImageOverlaps || imagePosition == NSImageLeading ||
+        imagePosition == NSImageTrailing;
     if (!imagePositionSupported)
         image = nil;
-    BOOL titleVisible = imagePosition != NSImageOnly;
+    BOOL titleVisible = imagePosition != NSImageOnly && imagePosition != NSNoImage;
     BOOL imageOnRight = imagePosition == NSImageRight ||
                         imagePosition == NSImageTrailing;
-    // TODO: Lay out vertical and overlapping image positions in the renderer.
+    BOOL imageAbove = imagePosition == NSImageAbove;
+    BOOL imageBelow = imagePosition == NSImageBelow;
+    BOOL imageOverlaps = imagePosition == NSImageOverlaps;
     double inset = self.isBordered ? 5.0 : 2.0;
     double textLeft = bounds.origin.x + inset;
+    NSRect contentBounds = NSInsetRect(bounds, inset, inset);
     if (image != nil && image.isValid && image.size.width > 0.0 &&
         image.size.height > 0.0) {
         double side = fmin(16.0, fmin(image.size.width, image.size.height));
-        double imageX = imageOnRight ? NSMaxX(bounds) - inset - side :
-                                       bounds.origin.x + inset;
-        double imageY = bounds.origin.y + (bounds.size.height - side) / 2.0;
-        [image drawInRect:NSMakeRect(imageX, imageY, side, side)
+        double imageX = imageOnRight ? NSMaxX(contentBounds) - side :
+            contentBounds.origin.x;
+        double imageY = contentBounds.origin.y + (contentBounds.size.height - side) / 2.0;
+        if (imageAbove || imageBelow || imageOverlaps) {
+            imageX = contentBounds.origin.x + (contentBounds.size.width - side) / 2.0;
+            imageY = imageBelow ? contentBounds.origin.y :
+                NSMaxY(contentBounds) - side;
+        }
+        NSRect imageRect = NSMakeRect(imageX, imageY, side, side);
+        [image drawInRect:imageRect
                  fromRect:NSZeroRect
                 operation:NSCompositeSourceOver
-                 fraction:1.0];
-        if (imageOnRight)
-            textLeft = bounds.origin.x + inset;
-        else
+                  fraction:1.0];
+        if (imageAbove || imageBelow) {
+            contentBounds.size.height = fmax(0.0, contentBounds.size.height - side - 4.0);
+            if (imageAbove)
+                contentBounds.origin.y += side + 4.0;
+            textLeft = contentBounds.origin.x;
+        } else if (imageOverlaps) {
+            textLeft = contentBounds.origin.x;
+        } else if (!imageOnRight) {
             textLeft = imageX + side + 5.0;
+            contentBounds.origin.x = textLeft;
+            contentBounds.size.width = fmax(0.0, NSMaxX(bounds) - inset - textLeft);
+        } else {
+            contentBounds.size.width = fmax(0.0, imageX - inset - contentBounds.origin.x - 5.0);
+        }
     }
 
     NSString *alternateTitle = self.alternateTitle;
@@ -394,11 +415,13 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
         double descent = 0.0;
         double leading = 0.0;
         double textWidth = CTLineGetTypographicBounds(line, &ascent, &descent, &leading);
-        double availableWidth = fmax(0.0, NSMaxX(bounds) - textLeft - inset);
+        double availableWidth = fmax(0.0, contentBounds.size.width);
         double textX = image == nil ?
-            bounds.origin.x + fmax(inset, (bounds.size.width - textWidth) / 2.0) : textLeft;
-        double baseline = bounds.origin.y +
-            (bounds.size.height - (ascent + descent + leading)) / 2.0 + descent;
+            bounds.origin.x + fmax(inset, (bounds.size.width - textWidth) / 2.0) :
+            (imageOverlaps ? contentBounds.origin.x +
+                fmax(0.0, (contentBounds.size.width - textWidth) / 2.0) : textLeft);
+        double baseline = contentBounds.origin.y +
+            (contentBounds.size.height - (ascent + descent + leading)) / 2.0 + descent;
         if (textWidth > availableWidth && availableWidth > 0.0) {
             CGContextSaveGState(context);
             CGContextClipToRect(context, CGRectMake(textLeft, bounds.origin.y,

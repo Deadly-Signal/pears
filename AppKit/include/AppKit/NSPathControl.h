@@ -60,6 +60,7 @@ typedef NS_ENUM(NSInteger, NSPathStyle) {
 - (unsigned long long)draggingEntered:(id)draggingInfo;
 - (unsigned long long)draggingUpdated:(id)draggingInfo;
 - (void)draggingExited:(id)draggingInfo;
+- (BOOL)performDragOperation:(id)draggingInfo;
 - (void)pathCell:(id)cell willPopUpMenu:(NSMenu *)menu;
 @end
 

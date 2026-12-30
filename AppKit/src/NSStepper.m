@@ -105,14 +105,30 @@ static NSStepperState *PearsStepperState(NSStepper *stepper)
     double value = self.doubleValue + (step > 0 ? state->increment : -state->increment);
     if (state->wraps) {
         double range = state->maximum - state->minimum;
-        if (range > 0.0 && value > state->maximum) value = state->minimum;
-        else if (range > 0.0 && value < state->minimum) value = state->maximum;
+        if (range > 0.0 && value > state->maximum)
+            value = state->minimum;
+        else if (range > 0.0 && value < state->minimum)
+            value = state->maximum;
     }
     [self setDoubleValue:value];
 }
 
 - (void)moveUp:(id)sender { (void)sender; [self _doSingleStep:1]; }
 - (void)moveDown:(id)sender { (void)sender; [self _doSingleStep:-1]; }
+- (NSString *)accessibilityLabel { return @"Stepper"; }
+- (id)accessibilityValue { return self.objectValue ?: @([self minValue]); }
+- (signed char)accessibilityPerformIncrement
+{
+    if (!self.isEnabled) return 0;
+    [self moveUp:nil];
+    return 1;
+}
+- (signed char)accessibilityPerformDecrement
+{
+    if (!self.isEnabled) return 0;
+    [self moveDown:nil];
+    return 1;
+}
 
 // TODO: cell/model delegation, tracking, autorepeat timing and rendering remain incomplete.
 @end

@@ -24,6 +24,10 @@ int main(void)
 
     NSCursor *base = [NSCursor arrowCursor];
     [base set];
+    if ([cursor forceSet] != cursor || NSCursor.currentCursor != base)
+        return 10;
+    if ([base forceSet] != base || NSCursor.currentCursor != base)
+        return 11;
     [cursor push];
     if (NSCursor.currentCursor != cursor)
         return 5;

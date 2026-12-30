@@ -93,6 +93,15 @@ static int NSCursorWindowServerShapeForType(unsigned int cursorType)
     }
 }
 
+- (NSCursor *)forceSet
+{
+    @synchronized([NSCursor class]) {
+        (void)pears_ws_set_cursor_shape(NSCursorWindowServerShapeForType(
+            NSCursorCurrent ? NSCursorCurrent->_flags.cursorType : 0));
+    }
+    return self;
+}
+
 - (void)push
 {
     @synchronized([NSCursor class]) {

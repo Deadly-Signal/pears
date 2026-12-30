@@ -13,6 +13,8 @@
 + (instancetype)blackColor;
 + (instancetype)whiteColor;
 + (instancetype)grayColor;
++ (instancetype)darkGrayColor;
++ (instancetype)lightGrayColor;
 + (instancetype)redColor;
 + (instancetype)greenColor;
 + (instancetype)blueColor;

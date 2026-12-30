@@ -87,6 +87,7 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
         panel.target = self;
         panel.action = @selector(_colorPanelDidChange:);
         panel.color = _color;
+        [NSColorWell _updateSharedPanelShowsAlpha];
         if (_orderColorPanelOnActivate)
             [panel makeKeyAndOrderFront:self];
     } else {
@@ -105,6 +106,7 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
             panel.target = nextActive;
             panel.action = nextActive == nil ? NULL : @selector(_colorPanelDidChange:);
         }
+        [NSColorWell _updateSharedPanelShowsAlpha];
         if (changed && !self.isContinuous)
             (void)[self sendAction:self.action to:self.target];
         objc_setAssociatedObject(self, &NSColorWellActivationColorKey, nil,
@@ -157,6 +159,8 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
     _supportsAlpha = supportsAlpha != 0;
     if (!_supportsAlpha && _color.alphaComponent != 1.0)
         self.color = _color;
+    if (self.isActive)
+        [NSColorWell _updateSharedPanelShowsAlpha];
 }
 
 - (signed char)showsMixedState { return _showsMixedState != 0; }
@@ -216,6 +220,21 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
         if (well.isActive)
             [well deactivate];
     }
+}
+
++ (void)_updateSharedPanelShowsAlpha
+{
+    BOOL supportsAlpha = NO;
+    for (NSColorWell *well in NSColorWellInstances()) {
+        if (!well.isActive)
+            continue;
+        if (!well.supportsAlpha) {
+            supportsAlpha = NO;
+            break;
+        }
+        supportsAlpha = YES;
+    }
+    [NSColorPanel sharedColorPanel].showsAlpha = supportsAlpha;
 }
 
 - (void)performClick:(id)sender

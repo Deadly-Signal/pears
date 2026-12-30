@@ -155,13 +155,22 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
         origin.x = visible.origin.x;
     if (!isfinite(origin.y))
         origin.y = visible.origin.y;
-    double maxX = fmax(documentBounds.origin.x,
-                       NSMaxX(documentBounds) - visible.size.width);
-    double maxY = fmax(documentBounds.origin.y,
-                       NSMaxY(documentBounds) - visible.size.height);
+    // Bounds origin is the clip's un-inset origin. Keep the usable viewport
+    // (after contentInsets) inside the document while allowing its trailing
+    // edge to reach the document edge.
+    double leftInset = NSClipViewFiniteNonnegative(_contentInsets.left);
+    double rightInset = NSClipViewFiniteNonnegative(_contentInsets.right);
+    double bottomInset = NSClipViewFiniteNonnegative(_contentInsets.bottom);
+    double topInset = NSClipViewFiniteNonnegative(_contentInsets.top);
+    double minX = documentBounds.origin.x - leftInset;
+    double minY = documentBounds.origin.y - bottomInset;
+    double maxX = fmax(minX, NSMaxX(documentBounds) -
+                              visible.size.width + rightInset);
+    double maxY = fmax(minY, NSMaxY(documentBounds) -
+                              visible.size.height + topInset);
     if (!_cvFlags.dontConstrainScroll) {
-        origin.x = fmin(maxX, fmax(documentBounds.origin.x, origin.x));
-        origin.y = fmin(maxY, fmax(documentBounds.origin.y, origin.y));
+        origin.x = fmin(maxX, fmax(minX, origin.x));
+        origin.y = fmin(maxY, fmax(minY, origin.y));
     }
     if (origin.x == visible.origin.x && origin.y == visible.origin.y)
         return;

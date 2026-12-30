@@ -64,18 +64,20 @@ static NSLevelIndicatorState *PearsLevelState(NSLevelIndicator *indicator)
 
 - (void)setWarningValue:(double)value
 {
-    if (isfinite(value)) {
-        PearsLevelState(self)->warning = value;
-        [self setNeedsDisplay:YES];
-    }
+    if (!isfinite(value)) return;
+    NSLevelIndicatorState *state = PearsLevelState(self);
+    if (state->warning == value) return;
+    state->warning = value;
+    [self setNeedsDisplay:YES];
 }
 
 - (void)setCriticalValue:(double)value
 {
-    if (isfinite(value)) {
-        PearsLevelState(self)->critical = value;
-        [self setNeedsDisplay:YES];
-    }
+    if (!isfinite(value)) return;
+    NSLevelIndicatorState *state = PearsLevelState(self);
+    if (state->critical == value) return;
+    state->critical = value;
+    [self setNeedsDisplay:YES];
 }
 
 - (void)setDoubleValue:(double)value
@@ -91,7 +93,10 @@ static NSLevelIndicatorState *PearsLevelState(NSLevelIndicator *indicator)
 
 - (void)setLevelIndicatorStyle:(NSLevelIndicatorStyle)style
 {
-    PearsLevelState(self)->style = style;
+    if (style > NSRatingLevelIndicatorStyleVibrant) return;
+    NSLevelIndicatorState *state = PearsLevelState(self);
+    if (state->style == style) return;
+    state->style = style;
     [self setNeedsDisplay:YES];
 }
 

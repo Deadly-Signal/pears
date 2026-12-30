@@ -6,4 +6,5 @@
 @interface NSColorWell (PearsPanelSynchronization)
 + (void)colorPanelColorChanged:(id)sender;
 + (void)_deactivateAllColorWells;
++ (void)_updateSharedPanelShowsAlpha;
 @end

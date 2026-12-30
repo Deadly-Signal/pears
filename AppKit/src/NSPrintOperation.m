@@ -18,6 +18,8 @@
     BOOL showsProgressPanel;
     BOOL canSpawnSeparateThread;
     BOOL copyingOperation;
+    BOOL running;
+    BOOL cancelled;
 }
 @end
 @implementation NSPrintOperationState
@@ -85,8 +87,30 @@ static NSPrintOperationState *PearsPrintState(NSPrintOperation *operation,
 - (NSInteger)pageOrder { return PearsPrintState(self, YES)->pageOrder; }
 - (void)setPageOrder:(NSInteger)value { PearsPrintState(self, YES)->pageOrder = value; }
 - (BOOL)isCopyingOperation { return PearsPrintState(self, YES)->copyingOperation; }
+- (void)cancelOperation {
+    NSPrintOperationState *state = PearsPrintState(self, YES);
+    if (state->running)
+        state->cancelled = YES;
+}
 - (BOOL)runOperation {
-    // TODO: Pagination, rendering, panel interaction, and print delivery are not implemented.
-    return NO;
+    NSPrintOperationState *state = PearsPrintState(self, YES);
+    if (state->running)
+        return NO;
+
+    state->running = YES;
+    state->cancelled = NO;
+    NSPrintOperation *previousOperation = NSCurrentPrintOperation;
+    NSCurrentPrintOperation = self;
+    @try {
+        // TODO: Pagination, rendering, panel interaction, and print delivery are not implemented.
+        // Refuse a missing view rather than report a successful empty print job.
+        if (state->view == nil)
+            return NO;
+        return !state->cancelled;
+    } @finally {
+        if (NSCurrentPrintOperation == self)
+            NSCurrentPrintOperation = previousOperation;
+        state->running = NO;
+    }
 }
 @end

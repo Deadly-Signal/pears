@@ -55,6 +55,8 @@ static double NSColorClamp(double component)
 + (instancetype)blackColor { return [self colorWithCalibratedWhite:0 alpha:1]; }
 + (instancetype)whiteColor { return [self colorWithCalibratedWhite:1 alpha:1]; }
 + (instancetype)grayColor { return [self colorWithCalibratedWhite:0.5 alpha:1]; }
++ (instancetype)darkGrayColor { return [self colorWithCalibratedWhite:1.0 / 3.0 alpha:1]; }
++ (instancetype)lightGrayColor { return [self colorWithCalibratedWhite:2.0 / 3.0 alpha:1]; }
 + (instancetype)redColor
 {
     return [self colorWithCalibratedRed:1 green:0 blue:0 alpha:1];

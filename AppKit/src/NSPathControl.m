@@ -46,6 +46,11 @@ typedef NSInteger PearsTrackingRectTag;
 - (unsigned long long)draggingSourceOperationMask;
 @end
 
+@interface NSPasteboard (PearsPathDropReading)
+- (id)propertyListForType:(NSString *)type;
+- (NSString *)stringForType:(NSString *)type;
+@end
+
 enum {
     PearsDragOperationNone = 0,
     PearsDragOperationCopy = 1,
@@ -825,6 +830,46 @@ static void NSPathUpdateHoveredItem(NSPathControl *control, NSUInteger index)
     (void)draggingInfo;
     NSSetPathValue(self, @"draggedPathItemIndex", nil);
     NSPathUpdateHoveredItem(self, NSNotFound);
+}
+
+- (BOOL)performDragOperation:(id)draggingInfo
+{
+    if (!self.isEnabled || draggingInfo == nil ||
+        ![draggingInfo respondsToSelector:@selector(draggingPasteboard)])
+        return NO;
+
+    NSPasteboard *pasteboard =
+        [(id<PearsPathDraggingInfo>)draggingInfo draggingPasteboard];
+    NSString *type = [pasteboard
+        availableTypeFromArray:NSPathAcceptedPasteboardTypes(self)];
+    if (type == nil)
+        return NO;
+
+    NSURL *droppedURL = nil;
+    id value = [pasteboard propertyListForType:type];
+    if ([value isKindOfClass:[NSURL class]]) {
+        droppedURL = value;
+    } else if ([value isKindOfClass:[NSString class]]) {
+        NSString *string = value;
+        droppedURL = [type isEqualToString:@"NSFilenamesPboardType"] ?
+            [NSURL fileURLWithPath:string] : [NSURL URLWithString:string];
+    } else if ([value isKindOfClass:[NSArray class]] &&
+               [type isEqualToString:@"NSFilenamesPboardType"] &&
+               [value count] > 0 && [[value objectAtIndex:0]
+                   isKindOfClass:[NSString class]]) {
+        droppedURL = [NSURL fileURLWithPath:[value objectAtIndex:0]];
+    }
+    if (droppedURL == nil && [type isEqualToString:@"public.file-url"]) {
+        NSString *string = [pasteboard stringForType:type];
+        if (string.length > 0)
+            droppedURL = [NSURL URLWithString:string];
+    }
+    if (droppedURL == nil)
+        return NO;
+
+    self.URL = droppedURL;
+    [self draggingExited:draggingInfo];
+    return YES;
 }
 
 - (void)pathCell:(id)cell willPopUpMenu:(NSMenu *)menu

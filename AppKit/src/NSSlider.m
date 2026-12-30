@@ -80,6 +80,26 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
         self.value = value;
 }
 
+- (double)minValue
+{
+    return self.minimumValue;
+}
+
+- (void)setMinValue:(double)value
+{
+    self.minimumValue = value;
+}
+
+- (double)maxValue
+{
+    return self.maximumValue;
+}
+
+- (void)setMaxValue:(double)value
+{
+    self.maximumValue = value;
+}
+
 - (double)incrementValue
 {
     id value = PearsSliderStorage(self, NO)[@"incrementValue"];
@@ -89,6 +109,41 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
 - (void)setIncrementValue:(double)value
 {
     PearsSliderStorage(self, YES)[@"incrementValue"] = @(value);
+}
+
+- (double)altIncrementValue
+{
+    id value = PearsSliderStorage(self, NO)[@"altIncrementValue"];
+    return value == nil ? 0.0 : [value doubleValue];
+}
+
+- (void)setAltIncrementValue:(double)value
+{
+    PearsSliderStorage(self, YES)[@"altIncrementValue"] = @(value);
+}
+
+- (BOOL)accessibilityPerformIncrement
+{
+    double increment = self.incrementValue;
+    if (!isfinite(increment) || increment <= 0.0)
+        return NO;
+    double oldValue = self.value;
+    self.value = oldValue + increment;
+    if (self.value != oldValue && self.action != NULL)
+        [self sendAction:self.action to:self.target];
+    return self.value != oldValue;
+}
+
+- (BOOL)accessibilityPerformDecrement
+{
+    double increment = self.incrementValue;
+    if (!isfinite(increment) || increment <= 0.0)
+        return NO;
+    double oldValue = self.value;
+    self.value = oldValue - increment;
+    if (self.value != oldValue && self.action != NULL)
+        [self sendAction:self.action to:self.target];
+    return self.value != oldValue;
 }
 
 - (BOOL)isVertical

@@ -378,6 +378,8 @@ void PearsTextFieldInputSelectText(NSTextField *field, id sender)
     [updated deleteCharactersInRange:range];
     self.stringValue = updated;
     self.selectedRange = NSMakeRange(range.location, 0);
+    [PearsTextFieldInputState(self, NO) removeObjectForKey:PearsTextFieldSelectionAnchorKey];
+    [PearsTextFieldInputState(self, NO) removeObjectForKey:PearsTextFieldSelectionCaretKey];
     PearsTextFieldInputNotifyChange(self);
 }
 

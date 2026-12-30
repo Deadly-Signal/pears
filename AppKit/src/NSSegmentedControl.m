@@ -143,7 +143,8 @@ static void PearsSegmentSet(NSSegmentedControl *control, long long index,
 }
 - (long long)selectedTag
 {
-    return [self tagForSegment:self.selectedSegment];
+    long long selected = self.selectedSegment;
+    return selected < 0 ? 0 : [self tagForSegment:selected];
 }
 
 - (NSString *)labelForSegment:(long long)segment
@@ -228,7 +229,7 @@ static void PearsSegmentSet(NSSegmentedControl *control, long long index,
 - (signed char)selectSegmentWithTag:(long long)tag
 {
     for (long long index = 0; index < self.segmentCount; ++index) {
-        if ([self isEnabledForSegment:index] && [self tagForSegment:index] == tag) {
+        if ([self tagForSegment:index] == tag) {
             self.selectedSegment = index;
             return 1;
         }

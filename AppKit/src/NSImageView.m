@@ -101,13 +101,18 @@ static NSRect PearsImageViewDestinationRect(NSRect bounds, NSSize imageSize,
                                             NSImageAlignment alignment,
                                             BOOL flipped)
 {
+    if (!isfinite(bounds.origin.x) || !isfinite(bounds.origin.y) ||
+        !isfinite(bounds.size.width) || !isfinite(bounds.size.height) ||
+        !isfinite(imageSize.width) || !isfinite(imageSize.height) ||
+        bounds.size.width <= 0.0 || bounds.size.height <= 0.0 ||
+        imageSize.width <= 0.0 || imageSize.height <= 0.0)
+        return NSZeroRect;
+
     NSRect destination = bounds;
     if (scaling == NSImageScaleNone) {
         destination.size = imageSize;
     } else if (scaling == NSImageScaleProportionallyDown ||
                scaling == NSImageScaleProportionallyUpOrDown) {
-        if (bounds.size.width <= 0.0 || bounds.size.height <= 0.0)
-            return NSZeroRect;
         double scale = fmin(bounds.size.width / imageSize.width,
                             bounds.size.height / imageSize.height);
         if (scaling == NSImageScaleProportionallyDown)
@@ -116,6 +121,8 @@ static NSRect PearsImageViewDestinationRect(NSRect bounds, NSSize imageSize,
                                       imageSize.height * scale);
     }
 
+    if (alignment > NSImageAlignRight)
+        alignment = NSImageAlignCenter;
     switch (alignment) {
         case NSImageAlignTopLeft:
         case NSImageAlignLeft:
@@ -217,14 +224,8 @@ static NSRect PearsImageViewDestinationRect(NSRect bounds, NSSize imageSize,
 - (void)drawRect:(NSRect)dirtyRect
 {
     NSImage *image = self.image;
-    if (image == nil)
-        return;
-
     NSRect bounds = self.bounds;
-    NSSize imageSize = image.size;
-    if (!isfinite(imageSize.width) || !isfinite(imageSize.height) ||
-        imageSize.width <= 0.0 || imageSize.height <= 0.0 ||
-        !PearsImageViewRectsIntersect(bounds, dirtyRect))
+    if (!PearsImageViewRectsIntersect(bounds, dirtyRect))
         return;
 
     NSImageFrameStyle frameStyle = self.imageFrameStyle;
@@ -232,6 +233,13 @@ static NSRect PearsImageViewDestinationRect(NSRect bounds, NSSize imageSize,
                         frameStyle == NSImageFrameNone ? 0.0 : 2.0;
     if (frameStyle != NSImageFrameNone)
         PearsDrawImageViewFrame(bounds, frameStyle, frameWidth);
+
+    if (image == nil)
+        return;
+    NSSize imageSize = image.size;
+    if (!isfinite(imageSize.width) || !isfinite(imageSize.height) ||
+        imageSize.width <= 0.0 || imageSize.height <= 0.0)
+        return;
 
     NSRect imageBounds = PearsImageViewInsetRect(bounds, frameWidth);
     NSRect destination = PearsImageViewDestinationRect(

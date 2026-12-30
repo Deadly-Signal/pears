@@ -16,12 +16,18 @@
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSUserDefaults.h>
 #import <Foundation/NSMapTable.h>
+#import <Foundation/NSNotification.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSValue.h>
 #import <limits.h>
 #import <math.h>
 #import <objc/runtime.h>
+
+NSString * const NSToolbarWillAddItemNotification =
+    @"NSToolbarWillAddItemNotification";
+NSString * const NSToolbarDidRemoveItemNotification =
+    @"NSToolbarDidRemoveItemNotification";
 
 static NSMapTable *PearsToolbarItemTargets;
 static char PearsToolbarItemActionKey;
@@ -231,6 +237,23 @@ static NSToolbarItem *PearsToolbarExistingItem(NSToolbar *toolbar,
     if (index == NSNotFound || index >= items.count)
         return nil;
     return [items objectAtIndex:index];
+}
+
+static void PearsToolbarNotifyDelegate(NSToolbar *toolbar, SEL selector,
+                                       NSString *name, NSToolbarItem *item)
+{
+    id delegate = toolbar.delegate;
+    if (delegate == nil || ![delegate respondsToSelector:selector])
+        return;
+    NSNotification *notification = [NSNotification
+        notificationWithName:name
+                      object:toolbar
+                    userInfo:@{ @"item": item }];
+    [[NSNotificationCenter defaultCenter] postNotification:notification];
+    if (selector == @selector(toolbarWillAddItem:))
+        [(id<NSToolbarDelegate>)delegate toolbarWillAddItem:notification];
+    else if (selector == @selector(toolbarDidRemoveItem:))
+        [(id<NSToolbarDelegate>)delegate toolbarDidRemoveItem:notification];
 }
 
 static NSMenuItem *PearsToolbarCopyMenuItem(NSMenuItem *source,
@@ -897,6 +920,8 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
     if (!PearsToolbarDelegateAllows(self, identifier, index))
         return;
     NSToolbarItem *item = PearsToolbarItemForIdentifier(self, identifier, YES);
+    PearsToolbarNotifyDelegate(self, @selector(toolbarWillAddItem:),
+                               NSToolbarWillAddItemNotification, item);
     [item _setToolbar:self];
     [_currentItems insertObject:item atIndex:(NSUInteger)index];
     [_currentItemIdentifiers insertObject:[identifier copy] atIndex:(NSUInteger)index];
@@ -928,6 +953,8 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
     [item _setToolbar:nil];
     [_currentItems removeObjectAtIndex:(NSUInteger)index];
     [_currentItemIdentifiers removeObjectAtIndex:(NSUInteger)index];
+    PearsToolbarNotifyDelegate(self, @selector(toolbarDidRemoveItem:),
+                               NSToolbarDidRemoveItemNotification, item);
     if ([_selectedItemIdentifier isEqualToString:item.itemIdentifier])
         _selectedItemIdentifier = nil;
     [self pearsToolbarItemsDidChange];

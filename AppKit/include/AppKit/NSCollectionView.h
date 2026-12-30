@@ -104,5 +104,9 @@
 - (void)deselectItemsAtIndexPaths:(id)indexPaths;
 - (void)deselectAll:(id)sender;
 - (id)itemAtIndexPath:(id)indexPath;
+- (void)registerClass:(Class)itemClass forItemWithIdentifier:(id)identifier;
+- (void)registerClass:(Class)itemClass forItemWithReuseIdentifier:(id)identifier;
+- (void)reuseItem:(id)item withIdentifier:(id)identifier;
+- (id)makeItemWithIdentifier:(id)identifier forIndexPath:(id)indexPath;
 - (void)layout;
 @end

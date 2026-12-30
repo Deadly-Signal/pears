@@ -1395,3 +1395,47 @@ attempted but did not link because its host test target omitted
 `ws_cursor_set_shape`, `ws_raw_header`, and `ws_raw_simple`; the cross-build
 itself succeeded. Runtime first-window, live desktop, accessibility bridge,
 native panels, and full event behavior remain unverified.
+
+### Post-a8908e5 multi-slice follow-up (2026-12-30)
+
+The latest exact framework artifact is
+`AppKit/build/abi-pass-post-a8908e5/AppKit.framework/Versions/C/AppKit`, SHA-256
+`66dfa5fa206ccd66c1bcf99278b4aa3edc9d4ed52dd86143e9aeaa45b59b5e3e`.
+The PureDarwin 26.5 cross-build succeeded, including the new
+`pears-nsimageview` fixture, with only the known cached Tahoe 26.7
+UIFoundation version-warning diagnostics. `AppKit/build-smoke.sh` passed.
+
+Against this exact binary, the pinned first-window raw comparison remains
+353/353 encodings in `temp/abi-pass-post-a8908e5-final/comparison.json`. A
+fresh 28-class `ipsw class-dump` layout comparison against the pinned Tahoe
+dump matched measured ivar names, sizes, and offsets for 27/28 classes; the
+sole textual difference is the previously known opaque `NSScreen` state field
+with matching extent/start offset. The desktop import audit is
+`temp/finder-desktop-imports-post-a8908e5.tsv` and its provenance sidecar:
+Finder has 71 direct and 8 reexported AppKit names with 0 absent, while Dock has
+0 overlaps. This remains static export-name evidence, not dyld binding or
+runtime behavior.
+
+The host-window target now supplies fake WindowServer cursor/raw-request
+symbols and asserts shape/tracking request fields. All 13 host tests pass via
+`PEAROS_ROOT=/home/creitin/pearOS-XNU-Edition bash AppKit/scripts/test-window-host.sh`.
+No VM was booted and fixtures were not guest-run.
+
+Implementation additions in this pass are: NSToolbar will/did add/remove
+notifications and delegate hooks; NSTextField stale selection-anchor cleanup
+after forward delete; NSClipView content-inset scroll clamping; NSCursor
+`forceSet`; logical NSPopover `isShown`; NSSlider `minValue`/`maxValue`,
+`altIncrementValue`, and accessibility increment/decrement; NSSegmentedControl
+empty-tag and disabled-segment selection fixes; NSProgressIndicator phase reset
+and live stopped-visibility updates; NSPathControl drag/drop URL and filename
+handling; NSCollectionView class registration, reuse, and index-path-checked
+item creation; NSBox rounded borders and aligned titles; NSImageView finite
+geometry validation and frame drawing; NSPrintOperation running/cancelled
+state and current-operation restoration; NSOpenPanel delegate URL validation;
+NSStepper wrap and accessibility behavior; NSLevelIndicator validation;
+NSButton vertical/overlapping image layouts; NSColorWell shared-panel alpha
+synchronization; independent NSTableView keyboard selection focus; and
+NSColor `darkGrayColor`/`lightGrayColor`. These are partial behavior slices:
+Tahoe visual parity, cell delegation, pagination/delivery, native panel
+presentation, live animation timing, accessibility bridge, and runtime
+first-window acceptance remain unverified.

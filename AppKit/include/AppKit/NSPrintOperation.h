@@ -30,5 +30,6 @@
 @property (nonatomic) BOOL canSpawnSeparateThread;
 @property (nonatomic) NSInteger pageOrder;
 @property (nonatomic, readonly, getter=isCopyingOperation) BOOL copyingOperation;
+- (void)cancelOperation;
 - (BOOL)runOperation;
 @end

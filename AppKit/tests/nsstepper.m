@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSStepper.h>
+#import <Foundation/NSNumber.h>
 
 int main(void)
 {
@@ -17,5 +18,17 @@ int main(void)
     stepper.valueWraps = NO;
     [stepper moveDown:nil];
     if (stepper.doubleValue != 2.0) return 3;
+    stepper.valueWraps = YES;
+    stepper.increment = 5.0;
+    stepper.doubleValue = 2.0;
+    [stepper moveUp:nil];
+    if (stepper.doubleValue != 2.0) return 4;
+    [stepper moveDown:nil];
+    if (stepper.doubleValue != 4.0) return 5;
+    stepper.increment = 0.5;
+    stepper.doubleValue = 3.0;
+    if (![stepper.accessibilityValue isEqual:@(3.0)]) return 6;
+    if (![stepper accessibilityPerformIncrement] || stepper.doubleValue != 3.5) return 7;
+    if (![stepper accessibilityPerformDecrement] || stepper.doubleValue != 3.0) return 8;
     return 0;
 }

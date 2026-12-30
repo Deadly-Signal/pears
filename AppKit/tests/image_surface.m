@@ -133,6 +133,14 @@ int main(void)
         view.imageScaling != NSImageScaleProportionallyUpOrDown ||
         view.imageFrameStyle != NSImageFrameGroove)
         return 5;
+    // Reassigning identical presentation properties remains stable.
+    view.imageAlignment = NSImageAlignBottomRight;
+    view.imageScaling = NSImageScaleProportionallyUpOrDown;
+    view.imageFrameStyle = NSImageFrameGroove;
+    if (view.imageAlignment != NSImageAlignBottomRight ||
+        view.imageScaling != NSImageScaleProportionallyUpOrDown ||
+        view.imageFrameStyle != NSImageFrameGroove)
+        return 6;
 
     view.imageAlignment = ~0ULL;
     view.imageScaling = ~0ULL;
@@ -140,6 +148,6 @@ int main(void)
     return view.imageAlignment == NSImageAlignCenter &&
                    view.imageScaling == NSImageScaleProportionallyDown &&
                    view.imageFrameStyle == NSImageFrameNone
-               ? 0
-               : 6;
+                ? 0
+                : 7;
 }

@@ -30,6 +30,7 @@ int main(void)
     well.color = color;
     if (well.color != color && well.color.redComponent != color.redComponent)
         return 2;
+    well.supportsAlpha = YES;
     well.bordered = NO;
     [well activate:YES];
     if (well.isBordered || !well.isActive || well.objectValue == nil)
@@ -41,6 +42,8 @@ int main(void)
     NSColorPanel *panel = [NSColorPanel sharedColorPanel];
     if (panel.target != well || panel.action == NULL || panel.contentView == nil)
         return 4;
+    if (!panel.showsAlpha)
+        return 18;
     NSColor *continuousColor =
         [NSColor colorWithCalibratedRed:0.7 green:0.1 blue:0.3 alpha:1.0];
     panel.color = continuousColor;
@@ -92,10 +95,18 @@ int main(void)
     NSColor *secondInitial = [NSColor colorWithCalibratedRed:0.8 green:0.2
                                                          blue:0.1 alpha:1.0];
     secondWell.color = secondInitial;
+    secondWell.supportsAlpha = YES;
     [secondWell activate:YES];
     if (!well.isActive || !secondWell.isActive ||
-        well.color.redComponent != secondInitial.redComponent)
+        well.color.redComponent != secondInitial.redComponent ||
+        !panel.showsAlpha)
         return 13;
+    secondWell.supportsAlpha = NO;
+    if (panel.showsAlpha)
+        return 19;
+    secondWell.supportsAlpha = YES;
+    if (!panel.showsAlpha)
+        return 20;
     NSColor *sharedColor = [NSColor colorWithCalibratedRed:0.15 green:0.35
                                                        blue:0.85 alpha:1.0];
     panel.color = sharedColor;
@@ -103,11 +114,12 @@ int main(void)
         secondWell.color.blueComponent != sharedColor.blueComponent)
         return 14;
     [secondWell deactivate];
-    if (!well.isActive || panel.target != well)
+    if (!well.isActive || panel.target != well || !panel.showsAlpha)
         return 15;
 
     [NSColorWell _deactivateAllColorWells];
-    if (well.isActive || secondWell.isActive || panel.target != nil)
+    if (well.isActive || secondWell.isActive || panel.target != nil ||
+        panel.showsAlpha)
         return 16;
     well.enabled = NO;
     return well.isActive ? 17 : 0;

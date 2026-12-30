@@ -2,6 +2,7 @@
 #import <AppKit/NSCollectionView.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSSet.h>
+#import <Foundation/NSMutableDictionary.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 
@@ -15,6 +16,8 @@
     __weak id<NSCollectionViewDataSource> dataSource;
     NSCollectionViewLayout *layout;
     NSMutableArray<NSNumber *> *sectionCounts;
+    NSMutableDictionary *registeredItemClasses;
+    NSMutableDictionary *reuseQueues;
     NSUInteger totalItems;
 }
 @end
@@ -31,6 +34,8 @@ static PearsCollectionViewState *PearsCollectionState(NSCollectionView *view,
     if (state == nil && create) {
         state = [[PearsCollectionViewState alloc] init];
         state->sectionCounts = [[NSMutableArray alloc] init];
+        state->registeredItemClasses = [[NSMutableDictionary alloc] init];
+        state->reuseQueues = [[NSMutableDictionary alloc] init];
         objc_setAssociatedObject(view, &PearsCollectionViewStateKey, state,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
@@ -390,6 +395,73 @@ static void PearsCollectionNormalizeSelection(NSMutableIndexSet *selection,
     if (section != 0 || _content == nil || item >= _content.count)
         return nil;
     return _content[item];
+}
+
+- (void)registerClass:(Class)itemClass forItemWithReuseIdentifier:(id)identifier
+{
+    if (identifier == nil)
+        return;
+    PearsCollectionViewState *state = PearsCollectionState(self, YES);
+    if (itemClass != Nil)
+        state->registeredItemClasses[identifier] = itemClass;
+    else
+        [state->registeredItemClasses removeObjectForKey:identifier];
+    // Changing a registration invalidates objects made under the old class.
+    [state->reuseQueues removeObjectForKey:identifier];
+}
+
+- (void)registerClass:(Class)itemClass forItemWithIdentifier:(id)identifier
+{
+    [self registerClass:itemClass forItemWithReuseIdentifier:identifier];
+}
+
+- (id)makeItemWithIdentifier:(id)identifier forIndexPath:(id)path
+{
+    NSUInteger section = 0;
+    NSUInteger item = 0;
+    if (identifier == nil ||
+        !PearsCollectionReadIndexPath(path, &section, &item) ||
+        section >= PearsCollectionState(self, YES)->sectionCounts.count ||
+        item >= PearsCollectionState(self, YES)->sectionCounts[section].unsignedIntegerValue)
+        return nil;
+
+    PearsCollectionViewState *state = PearsCollectionState(self, YES);
+    Class itemClass = state->registeredItemClasses[identifier];
+    if (itemClass == Nil)
+        return nil;
+    NSMutableArray *queue = state->reuseQueues[identifier];
+    id result = queue.lastObject;
+    if (result != nil)
+        [queue removeLastObject];
+    else
+        result = [[itemClass alloc] init];
+    if ([result respondsToSelector:@selector(setRepresentedObject:)]) {
+        id representedObject = [self itemAtIndexPath:path];
+        void (*send)(id, SEL, id) =
+            (void (*)(id, SEL, id))objc_msgSend;
+        send(result, sel_registerName("setRepresentedObject:"), representedObject);
+    }
+    return result;
+}
+
+- (void)reuseItem:(id)item withIdentifier:(id)identifier
+{
+    if (item == nil || identifier == nil)
+        return;
+    PearsCollectionViewState *state = PearsCollectionState(self, YES);
+    if (state->registeredItemClasses[identifier] != object_getClass(item))
+        return;
+    SEL prepareSelector = sel_registerName("prepareForReuse");
+    if ([item respondsToSelector:prepareSelector]) {
+        void (*send)(id, SEL) = (void (*)(id, SEL))objc_msgSend;
+        send(item, prepareSelector);
+    }
+    NSMutableArray *queue = state->reuseQueues[identifier];
+    if (queue == nil) {
+        queue = [[NSMutableArray alloc] init];
+        state->reuseQueues[identifier] = queue;
+    }
+    [queue addObject:item];
 }
 
 - (void)layout

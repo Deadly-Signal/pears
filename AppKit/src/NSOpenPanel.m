@@ -87,6 +87,19 @@ static BOOL PearsOpenPanelAllowsURL(NSOpenPanel *panel, NSURL *candidate,
     return YES;
 }
 
+static BOOL PearsOpenPanelDelegateAllowsURL(NSOpenPanel *panel, NSURL *url)
+{
+    id delegate = panel.openSaveDelegate;
+    SEL selector = sel_registerName("panel:validateURL:error:");
+    if (delegate == nil || ![delegate respondsToSelector:selector])
+        return YES;
+
+    NSError *error = nil;
+    BOOL (*validateURL)(id, SEL, id, id, NSError **) =
+        (BOOL (*)(id, SEL, id, id, NSError **))objc_msgSend;
+    return validateURL(delegate, selector, panel, url, &error);
+}
+
 @implementation NSOpenPanel
 
 + (instancetype)openPanel
@@ -125,6 +138,7 @@ static BOOL PearsOpenPanelAllowsURL(NSOpenPanel *panel, NSURL *candidate,
     for (id candidate in candidates) {
         NSURL *url = nil;
         if (!PearsOpenPanelAllowsURL(self, candidate, &url) ||
+            !PearsOpenPanelDelegateAllowsURL(self, url) ||
             [accepted containsObject:url])
             continue;
         [accepted addObject:url];

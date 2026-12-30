@@ -39,6 +39,22 @@
 { (void)view; (void)path; return @"single-section-item"; }
 @end
 
+@interface PearsReusableCollectionItem : NSObject {
+    id _representedObject;
+    NSUInteger _reuseCount;
+}
+- (void)setRepresentedObject:(id)object;
+- (id)representedObject;
+- (void)prepareForReuse;
+- (NSUInteger)reuseCount;
+@end
+@implementation PearsReusableCollectionItem
+- (void)setRepresentedObject:(id)object { _representedObject = object; }
+- (id)representedObject { return _representedObject; }
+- (void)prepareForReuse { ++_reuseCount; _representedObject = nil; }
+- (NSUInteger)reuseCount { return _reuseCount; }
+@end
+
 int main(void)
 {
     NSCollectionView *view = [[NSCollectionView alloc] initWithFrame:NSMakeRect(0, 0, 300, 200)];
@@ -94,5 +110,22 @@ int main(void)
     if (![[singleSectionView itemAtIndexPath:singlePath]
             isEqual:@"single-section-item"])
         return 10;
+    [singleSectionView registerClass:[PearsReusableCollectionItem class]
+            forItemWithReuseIdentifier:@"fixture-item"];
+    id reusable = [singleSectionView makeItemWithIdentifier:@"fixture-item"
+                                                forIndexPath:singlePath];
+    if (reusable == nil ||
+        ![[reusable representedObject] isEqual:@"single-section-item"])
+        return 11;
+    [singleSectionView reuseItem:reusable withIdentifier:@"fixture-item"];
+    if ([reusable reuseCount] != 1 ||
+        [singleSectionView makeItemWithIdentifier:@"fixture-item"
+                                      forIndexPath:singlePath] != reusable)
+        return 12;
+    NSUInteger invalidIndexes[2] = {1, 8};
+    NSIndexPath *invalidPath = [NSIndexPath indexPathWithIndexes:invalidIndexes length:2];
+    if ([singleSectionView makeItemWithIdentifier:@"fixture-item"
+                                      forIndexPath:invalidPath] != nil)
+        return 13;
     return 0;
 }

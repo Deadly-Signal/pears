@@ -31,4 +31,8 @@
 - (void)moveUp:(id)sender;
 - (void)moveDown:(id)sender;
 - (void)_doSingleStep:(signed char)step;
+- (NSString *)accessibilityLabel;
+- (id)accessibilityValue;
+- (signed char)accessibilityPerformIncrement;
+- (signed char)accessibilityPerformDecrement;
 @end

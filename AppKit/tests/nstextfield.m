@@ -200,6 +200,14 @@ int main(void)
     if (![field.stringValue isEqualToString:@""])
         return 15;
 
+    field.stringValue = @"abcd";
+    field.selectedRange = NSMakeRange(1, 2);
+    [field deleteForward:nil];
+    [field keyDown:TextFieldKeyEvent(124, NSEventModifierFlagShift)];
+    if (![field.stringValue isEqualToString:@"ad"] ||
+        field.selectedRange.location != 2 || field.selectedRange.length != 0)
+        return 30;
+
     field.stringValue = @"abc";
     field.selectedRange = NSMakeRange(1, 0);
     [field keyDown:TextFieldKeyEvent(124, NSEventModifierFlagShift)];

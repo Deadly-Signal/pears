@@ -62,7 +62,11 @@ enum {
 
 + (instancetype)imageViewWithImage:(NSImage *)image;
 @property (nonatomic, retain) NSImage *image;
+// The image destination is aligned within the frame's content area after the
+// selected scaling rule is applied. Invalid enum values use the documented
+// centered/default behavior implemented by this slice.
 @property (nonatomic) NSImageAlignment imageAlignment;
 @property (nonatomic) NSImageScaling imageScaling;
+// Frames consume an inset from bounds before image scaling and alignment.
 @property (nonatomic) NSImageFrameStyle imageFrameStyle;
 @end

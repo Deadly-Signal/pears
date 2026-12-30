@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Bounded anchor and configuration state fixture; presentation is intentionally untested.
+// Bounded anchor, configuration, and logical presentation-state fixture.
 #import <AppKit/NSPopover.h>
 #import <AppKit/NSView.h>
 
@@ -21,7 +21,12 @@ int main(void)
               actual.size.height == rect.size.height &&
               size.width == 240 && size.height == 160 &&
               popover.anchorEdge == 2 && popover.behavior == 1 &&
-              !popover.animates && !popover.isShown;
+              !popover.animates && popover.isShown;
     [popover close];
-    return ok ? 0 : 1;
+    if (!ok || popover.isShown) return 1;
+    [popover showRelativeToRect:rect ofView:anchor preferredEdge:2];
+    if (!popover.isShown) return 1;
+    [popover close];
+    [popover close];
+    return popover.isShown ? 1 : 0;
 }
