@@ -5,12 +5,17 @@
 #import <AppKit/NSEvent.h>
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSWindow.h>
+#import <AppKit/NSView.h>
 #import <Foundation/NSRunLoop.h>
 #import <Foundation/NSDate.h>
 
 @interface NSEvent (PearsMenuPointerFixture)
 - (instancetype)initPearsWithType:(NSEventType)type keyCode:(unsigned short)keyCode
                          location:(NSPoint)location button:(NSInteger)button;
+@end
+
+@interface NSView (PearsMenuPointerExitFixture)
+- (void)mouseExited:(NSEvent *)event;
 @end
 
 static void sendMenuKey(NSWindow *window, unsigned short keyCode)
@@ -431,6 +436,46 @@ int main(void)
     if (typeAheadMenu.highlightedItem != pineItem)
         return 54;
     [typeAheadMenu cancelTracking];
+
+    NSMenu *exitMenu = [[NSMenu alloc] initWithTitle:@"Pointer exit"];
+    [exitMenu addItemWithTitle:@"Dismiss" action:NULL keyEquivalent:@""];
+    if (![exitMenu popUpMenuPositioningItem:nil
+                                atLocation:NSMakePoint(20, 30) inView:nil])
+        return 57;
+    NSWindow *exitWindow = menuApplication.keyWindow;
+    [exitWindow.contentView mouseExited:nil];
+    [[NSRunLoop currentRunLoop] runUntilDate:
+        [NSDate dateWithTimeIntervalSinceNow:0.25]];
+    if (exitWindow.isVisible || menuApplication.keyWindow != previousApplication.keyWindow)
+        return 58;
+
+    NSMenu *exitParent = [[NSMenu alloc] initWithTitle:@"Parent exit"];
+    NSMenu *exitChild = [[NSMenu alloc] initWithTitle:@"Child exit"];
+    [exitChild addItemWithTitle:@"Child item" action:NULL keyEquivalent:@""];
+    NSMenuItem *exitSubmenuItem = [exitParent addItemWithTitle:@"Child"
+        action:NULL keyEquivalent:@""];
+    exitSubmenuItem.submenu = exitChild;
+    if (![exitParent popUpMenuPositioningItem:nil
+                                  atLocation:NSMakePoint(20, 30) inView:nil])
+        return 59;
+    NSWindow *exitParentWindow = menuApplication.keyWindow;
+    sendMenuKey(exitParentWindow, 125);
+    sendMenuKey(exitParentWindow, 124);
+    NSWindow *exitChildWindow = menuApplication.keyWindow;
+    if (exitChildWindow == exitParentWindow || !exitChildWindow.isVisible)
+        return 60;
+    [exitParentWindow.contentView mouseExited:nil];
+    [[NSRunLoop currentRunLoop] runUntilDate:
+        [NSDate dateWithTimeIntervalSinceNow:0.25]];
+    if (!exitParentWindow.isVisible || !exitChildWindow.isVisible)
+        return 61;
+    [exitChildWindow.contentView mouseExited:nil];
+    [[NSRunLoop currentRunLoop] runUntilDate:
+        [NSDate dateWithTimeIntervalSinceNow:0.45]];
+    if (exitParentWindow.isVisible || exitChildWindow.isVisible ||
+        menuApplication.keyWindow != previousApplication.keyWindow)
+        return 62;
+
     NSApp = previousApplication;
 
     [menu removeItem:close];

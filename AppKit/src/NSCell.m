@@ -31,6 +31,8 @@
 - (void)setEditable:(BOOL)value { _cFlags.editable = value != NO; }
 - (BOOL)isSelectable { return _cFlags.selectable; }
 - (void)setSelectable:(BOOL)value { _cFlags.selectable = value != NO; }
+- (NSFont *)font { return _font; }
+- (void)setFont:(NSFont *)font { _font = font; }
 - (long long)alignment { return _cFlags.alignment; }
 - (void)setAlignment:(long long)value { _cFlags.alignment = (unsigned int)value & 7; }
 - (BOOL)isBezeled { return _cFlags.bezeled; }

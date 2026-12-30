@@ -5,7 +5,7 @@
 #import <Foundation/NSString.h>
 #import <AppKit/NSColor.h>
 
-@class NSFont;
+@class NSCell, NSFont;
 
 typedef unsigned long long NSBoxType;
 typedef unsigned long long NSBorderType;
@@ -18,6 +18,7 @@ typedef unsigned long long NSTitlePosition;
 @property (nonatomic) NSTitlePosition titlePosition;
 @property (nonatomic, copy) NSString *title;
 @property (nonatomic, retain) NSFont *titleFont;
+@property (nonatomic, readonly) NSCell *titleCell;
 @property (nonatomic, readonly) NSRect borderRect;
 @property (nonatomic, readonly) NSRect titleRect;
 @property (nonatomic, copy) NSColor *borderColor;

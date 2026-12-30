@@ -276,7 +276,8 @@
 - [ ] Run menu and NSBox behavior fixtures in a pearOS guest
 - [x] Add NSBox border and title geometry with ABI-preserving storage
 - [x] Measure and render NSBox titles with clipped CoreText lines
-- [ ] Match NSBox title-cell font traits, alignment, and visual-provider styling
+- [x] Expose NSBox titleCell with named-font and left/center/right alignment support
+- [ ] Match NSBox visual-provider styling and provider-derived title metrics
 - [x] Reduce Finder's remaining import gap from 35 to 32 symbols
 - [ ] Run controls, menu, and image fixtures in pearOS
 - [x] Implement menu modifier matching and delegate-driven validation
@@ -292,7 +293,7 @@
 - [x] Show NSMenu in a borderless window with visible item rows
 - [x] Track menu pointer movement, drag highlighting, and click selection
 - [x] Restore the prior key window when menu tracking ends
-- [ ] Dismiss a visible menu when the pointer leaves its window
+- [x] Dismiss a visible menu when the pointer leaves its window
 - [x] Add delayed pointer-driven submenu opening with timer cancellation
 - [x] Navigate visible NSMenu items with keyboard arrows and activation keys
 - [x] Open submenus with Right and restore parent selection with Left
@@ -979,7 +980,7 @@
 - [x] Return Tahoe continue, stop, and abort responses from modal sessions
 - [x] Route key input to the active sheet and reject covered-parent pointer events
 - [x] Record and reject conflicting Tahoe `sendEvent:` address evidence
-- [x] Add Tahoe-typed NSBox, NSImage, NSWindow, and NSMenu methods to the 308-selector manifest
+- [x] Add Tahoe-typed NSBox, NSImage, NSWindow, NSMenu, and accessibility methods to the 315-selector manifest
 - [ ] Rebuild AppKit and run the active-sheet event fixture with a complete SDK
 - [ ] Run the modal-session fixture in a valid SDK build
 - [ ] Run the modal response and key-restoration fixture in a valid SDK build
@@ -1015,6 +1016,7 @@
 - [x] Store NSWindow titlebar state without changing the measured ivar layout
 - [x] Add Tahoe title-visibility constants and first-window round-trip coverage
 - [x] Draw titlebar background and divider into titled window surfaces
+- [x] Refresh title chrome when title, visibility, or transparency changes
 - [x] Draw clipped window title and three traffic-light indicators
 - [x] Route titlebar close, miniaturize, and zoom button hit targets
 - [x] Draw NSWindow titlebar hover and pressed feedback for traffic-light buttons
@@ -1023,6 +1025,7 @@
 - [ ] Match appearance-specific Tahoe titlebar colors and toolbar placement
 - [x] Add NSAccessibilityElement children and navigation-order attributes
 - [x] Add NSAccessibilityElement help, role-description, and value attributes
+- [x] Add element state, parent-space frame, and activation-point attributes
 - [x] Preserve the zero-ivar accessibility element layout with associated values
 - [x] Guard NSWindowController lazy loading against recursive entry and retry failed allocation
 - [x] Keep windowIfLoaded and isWindowLoaded passive and test windowDidLoad once-only behavior

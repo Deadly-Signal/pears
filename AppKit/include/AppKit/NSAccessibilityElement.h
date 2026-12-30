@@ -15,6 +15,9 @@
 
 @property (nonatomic, copy) NSAccessibilityRole accessibilityRole;
 @property (nonatomic) NSRect accessibilityFrame;
+@property (nonatomic) NSRect accessibilityFrameInParentSpace;
+@property (nonatomic, getter=isAccessibilityElement) signed char accessibilityElement;
+@property (nonatomic) NSPoint accessibilityActivationPoint;
 @property (nonatomic, copy) NSString *accessibilityLabel;
 @property (nonatomic, copy) NSString *accessibilityTitle;
 @property (nonatomic, weak) id accessibilityParent;

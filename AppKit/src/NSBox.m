@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSBox.h>
+#import <AppKit/NSCell.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
 #import <AppKit/NSColor.h>
@@ -25,6 +26,7 @@ static char PearsBoxTransparentKey;
 static char PearsBoxBorderColorKey;
 static char PearsBoxFillColorKey;
 static char PearsBoxTitleFontKey;
+static char PearsBoxTitleCellKey;
 
 enum { PearsBoxNoBorder = 0, PearsBoxLineBorder = 1, PearsBoxBezelBorder = 2,
        PearsBoxGrooveBorder = 3 };
@@ -59,6 +61,16 @@ static CTFontRef PearsBoxCreateTitleFont(NSBox *box)
         ((double (*)(id, SEL))objc_msgSend)(font, @selector(pointSize)) : 13.0;
     if (!isfinite(size) || size <= 0.0)
         size = 13.0;
+    if ([font respondsToSelector:@selector(fontName)]) {
+        NSString *fontName = ((id (*)(id, SEL))objc_msgSend)(font,
+                                                             @selector(fontName));
+        if ([fontName isKindOfClass:[NSString class]] && fontName.length > 0) {
+            CTFontRef namedFont = CTFontCreateWithName(
+                (__bridge CFStringRef)fontName, size, NULL);
+            if (namedFont != NULL)
+                return namedFont;
+        }
+    }
     return CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, size, NULL);
 }
 
@@ -84,17 +96,39 @@ static CTLineRef PearsBoxCreateTitleLine(NSString *title, CTFontRef font)
 - (NSTitlePosition)titlePosition { return (NSTitlePosition)PearsBoxInteger(self, &PearsBoxTitlePositionKey); }
 - (void)setTitlePosition:(NSTitlePosition)value { PearsBoxSetInteger(self, &PearsBoxTitlePositionKey, value); [self setNeedsDisplay:YES]; }
 - (NSString *)title { return objc_getAssociatedObject(self, &PearsBoxTitleKey); }
+- (NSCell *)titleCell
+{
+    NSCell *cell = objc_getAssociatedObject(self, &PearsBoxTitleCellKey);
+    if (cell == nil) {
+        cell = [[NSCell alloc] initTextCell:[self title] ?: @""];
+        cell.font = objc_getAssociatedObject(self, &PearsBoxTitleFontKey);
+        objc_setAssociatedObject(self, &PearsBoxTitleCellKey, cell,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return cell;
+}
 - (void)setTitle:(NSString *)title
 {
     objc_setAssociatedObject(self, &PearsBoxTitleKey, [title copy],
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    NSCell *cell = objc_getAssociatedObject(self, &PearsBoxTitleCellKey);
+    if (cell != nil)
+        cell.title = title ?: @"";
     [self setNeedsDisplay:YES];
 }
-- (id)titleFont { return objc_getAssociatedObject(self, &PearsBoxTitleFontKey); }
+- (id)titleFont
+{
+    NSCell *cell = objc_getAssociatedObject(self, &PearsBoxTitleCellKey);
+    return cell != nil ? cell.font :
+        objc_getAssociatedObject(self, &PearsBoxTitleFontKey);
+}
 - (void)setTitleFont:(id)font
 {
     objc_setAssociatedObject(self, &PearsBoxTitleFontKey, font,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    NSCell *cell = objc_getAssociatedObject(self, &PearsBoxTitleCellKey);
+    if (cell != nil)
+        cell.font = font;
     [self setNeedsDisplay:YES];
 }
 - (double)borderWidth { return PearsBoxDouble(self, &PearsBoxBorderWidthKey); }
@@ -155,9 +189,23 @@ static CTLineRef PearsBoxCreateTitleLine(NSString *title, CTFontRef font)
     else if (position == PearsBoxAtBottom) y = bounds.origin.y - titleHeight * 0.25;
     else if (position == PearsBoxBelowBottom) y = bounds.origin.y - titleHeight;
     y = MAX(bounds.origin.y, MIN(y, top - titleHeight));
-    double x = MIN(bounds.origin.x + 8.0,
-                   bounds.origin.x + MAX(0.0, bounds.size.width - titleWidth));
-    titleWidth = MIN(titleWidth, MAX(0.0, bounds.origin.x + bounds.size.width - x));
+    double left = bounds.origin.x + 8.0;
+    double right = bounds.origin.x + bounds.size.width - 8.0 - titleWidth;
+    double x = left;
+    switch ([self titleCell].alignment) {
+    case 1: // NSRightTextAlignment
+        x = right;
+        break;
+    case 2: // NSCenterTextAlignment
+        x = bounds.origin.x + (bounds.size.width - titleWidth) * 0.5;
+        break;
+    default:
+        break;
+    }
+    x = MAX(bounds.origin.x, MIN(x,
+        bounds.origin.x + MAX(0.0, bounds.size.width - titleWidth)));
+    titleWidth = MIN(titleWidth,
+        MAX(0.0, bounds.origin.x + bounds.size.width - x));
     return NSMakeRect(x, y, titleWidth, titleHeight);
 }
 

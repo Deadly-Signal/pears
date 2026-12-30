@@ -8,10 +8,13 @@ frame drawing, and display invalidation
 when visual properties change. Non-finite and negative border widths normalize
 to zero. Transparent boxes skip fill drawing.
 
-Title geometry is a stable estimate based on the current title string length.
-Text shaping and actual title glyph drawing remain TODO until this framework's
-string drawing surface is available. Border color defaults to gray and fill
-color to the control background color.
+Title width and height use CoreText line metrics. Glyphs are drawn with clipping
+to `titleRect`, preserving the configured font's PostScript name and point size
+when supplied. The read-only `titleCell` is stored out of line, tracks title
+and font updates, and exposes `NSCell.alignment` for left, center, and right
+title placement. Border color defaults to gray and fill color to the control
+background color. Tahoe visual-provider delegation, style-specific typography,
+and provider border metrics remain unimplemented.
 
 ## Tahoe evidence
 
@@ -26,6 +29,10 @@ extracted AppKit SHA-256 is
 The cache declares `drawRect:` at `0x7ff807043ea8`, `borderRect` at
 `0x7ff80704f833`, and `titleRect` at `0x7ff8070dcd3b`. Rizin shows `drawRect:`
 dispatching to the visual provider with the dirty rectangle. `borderRect`
-likewise delegates to its provider and returns zero when unavailable. These
-addresses and hashes identify reference behavior only; they do not claim full
-runtime compatibility for this reimplementation.
+likewise delegates to its provider and returns zero when unavailable. `titleCell`
+at `0x7ff807e4d987` loads the `_titleCell` ivar at offset `0x268` and returns
+it autoreleased. `setTitleFont:` is at `0x7ff807e4d8c6`; both addresses were
+cross-checked with `ipsw dyld a2s`. The repository keeps its compatibility
+title cell in an associated object to avoid changing the local view layout.
+These addresses and hashes identify reference behavior only; they do not claim
+full runtime compatibility for this reimplementation.

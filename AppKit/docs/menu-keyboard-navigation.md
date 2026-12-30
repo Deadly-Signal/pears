@@ -16,6 +16,13 @@ Space extends a nonempty prefix for titles with internal spaces; with an empty
 prefix it activates the current selection. Command, Control, Option, and
 Function-modified keys do not enter the prefix.
 
+The menu tracking view dismisses its popup after the pointer leaves its
+window. It waits while a highlighted submenu is tracking outside the parent
+window; pointer re-entry cancels that pending dismissal. If the child popup
+later exits without re-entering the parent, the repeating exit check closes
+the abandoned parent too. This avoids tearing down the menu chain while the
+pointer crosses from a parent popup into its child.
+
 Tahoe static evidence uses `temp/dyld-local/dyld_shared_cache_x86_64h` (SHA-256
 `9683fb41ee1890a0b57abe1d3c15ed1fd54a983e13f7d48f5031457e6906b8b3`) and
 `temp/extracted/AppKit` (SHA-256
@@ -27,6 +34,10 @@ rejected. The schema 9 method record points `performKeyEquivalent:` at
 `0x7ff807090003`, and both `ipsw dyld a2s` and Rizin resolve that exact address
 to `-[NSMenu performKeyEquivalent:]`. Its disassembly shows event-type and
 modifier checks, command-key item matching, and delegate fallback.
+`ipsw class-dump` and `ipsw dyld a2s` resolve `-[NSMenu cancelTracking]` to
+`0x7ff806fef48b`; Rizin shows the public method tail-calls the private menu
+tracking cancellation implementation. This confirms the cancellation entry
+used here, not Tahoe's pointer-exit policy for repository popup windows.
 `NSMenu.setSupermenu:` is at `0x7ff806da4ea0`; Rizin confirms its direct
 hierarchy-slot write. Schema 9 records `supermenu` as `@16@0:8` and
 `setSupermenu:` as `v24@0:8@16`. These findings support the existing menu and hierarchy
@@ -35,6 +46,7 @@ implementation behavior; no Tahoe guest comparison is claimed.
 
 The menu fixture covers wraparound selection, disabled/separator skipping,
 submenu entry and Left return, Escape cancellation, Return/Space action
-dispatch, multi-character prefix search, and idle-time prefix reset. It remains
-uncompiled because the available PureDarwin stage lacks a complete SDK. The
-type-ahead path has no guest comparison.
+dispatch, multi-character prefix search, idle-time prefix reset, and pointer
+exit dismissal for both a standalone popup and a parent/child popup chain. It
+remains uncompiled because the available PureDarwin stage lacks a complete SDK. The
+popup behaviors have no guest comparison.

@@ -26,6 +26,7 @@
 @property (nonatomic, weak) NSWindow *previousKeyWindow;
 @property (nonatomic, weak) id trackingView;
 @property (nonatomic, strong) NSTimer *submenuTimer;
+@property (nonatomic, strong) NSTimer *pointerExitTimer;
 @property (nonatomic, weak) NSMenuItem *pendingSubmenuItem;
 @property (nonatomic, copy) NSString *typeAheadPrefix;
 @property (nonatomic, strong) NSTimer *typeAheadTimer;
@@ -45,6 +46,43 @@ static void pears_menu_reset_type_ahead(NSMenu *menu)
     [state.typeAheadTimer invalidate];
     state.typeAheadTimer = nil;
     state.typeAheadPrefix = @"";
+}
+
+static BOOL pears_menu_has_tracking_submenu(NSMenu *menu)
+{
+    NSMenuItem *item = pears_menu_state(menu, NO).highlightedItem;
+    NSMenu *submenu = item.submenu;
+    return submenu != nil && pears_menu_state(submenu, NO).tracking;
+}
+
+static void pears_menu_schedule_pointer_exit(NSMenu *menu)
+{
+    PearsNSMenuState *state = pears_menu_state(menu, YES);
+    [state.pointerExitTimer invalidate];
+    __weak NSMenu *weakMenu = menu;
+    NSTimer *timer = [NSTimer timerWithTimeInterval:0.12 repeats:YES
+        block:^(NSTimer *firedTimer) {
+            NSMenu *strongMenu = weakMenu;
+            if (strongMenu == nil) {
+                [firedTimer invalidate];
+                return;
+            }
+            PearsNSMenuState *current = pears_menu_state(strongMenu, NO);
+            if (current.pointerExitTimer != firedTimer || !current.tracking) {
+                [firedTimer invalidate];
+                return;
+            }
+            // A child popup can sit outside its parent window. Keep the parent
+            // alive while that child is tracking; its exit will let this timer
+            // dismiss the abandoned menu chain unless the pointer re-enters.
+            if (pears_menu_has_tracking_submenu(strongMenu))
+                return;
+            current.pointerExitTimer = nil;
+            [firedTimer invalidate];
+            [strongMenu cancelTracking];
+        }];
+    state.pointerExitTimer = timer;
+    [[NSRunLoop currentRunLoop] addTimer:timer forMode:NSRunLoopCommonModes];
 }
 
 static void pears_menu_schedule_type_ahead_reset(NSMenu *menu)
@@ -109,6 +147,8 @@ static void pears_menu_close_tracking(NSMenu *menu)
         return;
     [state.submenuTimer invalidate];
     state.submenuTimer = nil;
+    [state.pointerExitTimer invalidate];
+    state.pointerExitTimer = nil;
     state.pendingSubmenuItem = nil;
     pears_menu_reset_type_ahead(menu);
     NSWindow *window = state.trackingWindow;
@@ -408,7 +448,13 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
     NSFrameRect(self.bounds);
 }
 - (void)mouseMoved:(NSEvent *)event { [self updateHighlightAtEvent:event]; }
-- (void)mouseEntered:(NSEvent *)event { [self updateHighlightAtEvent:event]; }
+- (void)mouseEntered:(NSEvent *)event
+{
+    PearsNSMenuState *state = pears_menu_state(_menu, NO);
+    [state.pointerExitTimer invalidate];
+    state.pointerExitTimer = nil;
+    [self updateHighlightAtEvent:event];
+}
 - (void)mouseExited:(NSEvent *)event
 {
     (void)event;
@@ -416,10 +462,11 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
     [state.submenuTimer invalidate];
     state.submenuTimer = nil;
     state.pendingSubmenuItem = nil;
-    if (_menu.highlightedItem != nil) {
+    if (!pears_menu_has_tracking_submenu(_menu) && _menu.highlightedItem != nil) {
         [_menu highlightItem:nil];
         [self setNeedsDisplay:YES];
     }
+    pears_menu_schedule_pointer_exit(_menu);
 }
 - (void)mouseDown:(NSEvent *)event { [self updateHighlightAtEvent:event]; }
 - (void)mouseDragged:(NSEvent *)event { [self updateHighlightAtEvent:event]; }

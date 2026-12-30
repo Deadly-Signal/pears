@@ -530,7 +530,11 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 - (NSString *)title { return _title; }
 - (void)setTitle:(NSString *)title
 {
-    _title = [title copy] ?: @"";
+    NSString *replacement = [title copy] ?: @"";
+    if ([_title isEqualToString:replacement])
+        return;
+    _title = replacement;
+    [self display];
 }
 - (NSWindowTitleVisibility)titleVisibility
 {
@@ -538,8 +542,10 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 }
 - (void)setTitleVisibility:(NSWindowTitleVisibility)value
 {
-    // TODO: Ask the titlebar/border renderer to relayout when it is available.
+    if (window_state(self)->titleVisibility == value)
+        return;
     window_state(self)->titleVisibility = value;
+    [self display];
 }
 - (BOOL)titlebarAppearsTransparent
 {
@@ -547,9 +553,11 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 }
 - (void)setTitlebarAppearsTransparent:(BOOL)value
 {
-    // TODO: Invalidate the border view and KVO dependencies after titlebar
-    // presentation is connected to the WindowServer surface.
+    value = value != NO;
+    if (window_state(self)->titlebarAppearsTransparent == value)
+        return;
     window_state(self)->titlebarAppearsTransparent = value;
+    [self display];
 }
 - (id)delegate { return _delegate; }
 - (void)setDelegate:(id)delegate { _delegate = delegate; }

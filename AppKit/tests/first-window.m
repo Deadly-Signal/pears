@@ -240,6 +240,12 @@ int main(void)
         return 1;
     }
     window.titleVisibility = PearsWindowTitleVisible;
+    window.title = @"Initial chrome title";
+    window.title = @"Updated chrome title";
+    if (![window.title isEqualToString:@"Updated chrome title"]) {
+        fprintf(stderr, "PearsFirstWindow: FAIL title update\n");
+        return 1;
+    }
     CGRect contentRect = MakeRect(3, 4, 200, 100);
     CGRect frameRect = [NSWindow frameRectForContentRect:contentRect
         styleMask:PearsWindowStyleTitled];

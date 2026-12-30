@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSAccessibilityElement.h>
 #import <Foundation/NSMapTable.h>
+#import <Foundation/NSNumber.h>
 #import <Foundation/NSValue.h>
 #import <objc/runtime.h>
 
@@ -8,6 +9,9 @@
 // this selected API slice from changing its eight-byte instance layout.
 static char PearsAccessibilityRoleKey;
 static char PearsAccessibilityFrameKey;
+static char PearsAccessibilityFrameInParentSpaceKey;
+static char PearsAccessibilityElementKey;
+static char PearsAccessibilityActivationPointKey;
 static char PearsAccessibilityLabelKey;
 static char PearsAccessibilityTitleKey;
 static char PearsAccessibilityChildrenKey;
@@ -78,6 +82,56 @@ static void PearsSetAccessibilityParent(id element, id parent)
     NSValue *value = [NSValue valueWithBytes:&frame objCType:@encode(NSRect)];
     objc_setAssociatedObject(self, &PearsAccessibilityFrameKey, value,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (NSRect)accessibilityFrameInParentSpace
+{
+    NSRect frame = self.accessibilityFrame;
+    NSValue *value = objc_getAssociatedObject(
+        self, &PearsAccessibilityFrameInParentSpaceKey);
+    if (value != nil)
+        [value getValue:&frame];
+    return frame;
+}
+
+- (void)setAccessibilityFrameInParentSpace:(NSRect)frame
+{
+    NSValue *value = [NSValue valueWithBytes:&frame objCType:@encode(NSRect)];
+    objc_setAssociatedObject(self, &PearsAccessibilityFrameInParentSpaceKey,
+                             value, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (signed char)isAccessibilityElement
+{
+    NSNumber *value = objc_getAssociatedObject(self, &PearsAccessibilityElementKey);
+    return value == nil ? 1 : (signed char)value.boolValue;
+}
+
+- (void)setAccessibilityElement:(signed char)element
+{
+    objc_setAssociatedObject(self, &PearsAccessibilityElementKey,
+                             @(element != 0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (NSPoint)accessibilityActivationPoint
+{
+    NSValue *value = objc_getAssociatedObject(
+        self, &PearsAccessibilityActivationPointKey);
+    if (value != nil) {
+        NSPoint point = NSZeroPoint;
+        [value getValue:&point];
+        return point;
+    }
+    NSRect frame = self.accessibilityFrame;
+    return NSMakePoint(frame.origin.x + frame.size.width * 0.5,
+                       frame.origin.y + frame.size.height * 0.5);
+}
+
+- (void)setAccessibilityActivationPoint:(NSPoint)point
+{
+    NSValue *value = [NSValue valueWithBytes:&point objCType:@encode(NSPoint)];
+    objc_setAssociatedObject(self, &PearsAccessibilityActivationPointKey,
+                             value, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 - (NSString *)accessibilityLabel

@@ -1247,11 +1247,18 @@ reference-side declaration and does not compare the unbuilt repository source.
 
 NSBox title widths now come from CoreText line metrics instead of a fixed
 characters-times-seven estimate. `drawRect:` draws the title clipped to
-`titleRect`, using the system font at the optional title font's point size;
-the NSBox title font property and state remain out of line so Tahoe's inherited
-ivar layout is unchanged. The focused fixture checks that a longer heading
-gets a wider measured title gap. Tahoe evidence: the cache and extracted
-AppKit hashes above; `ipsw class-dump` reports the `titleFont`, `titleRect`,
-and `setTitle:` surface, and Rizin disassembly of `setTitle:` at
-`0x7ff807e4d7e8` shows the title-cell update path. This is static guidance;
-the focused fixture has not run against a complete SDK or guest.
+`titleRect`, using the optional font's PostScript name and point size when
+available; title state remains out of line so Tahoe's inherited ivar layout is
+unchanged. The focused fixture checks that a longer heading
+gets a wider measured title gap, custom font name and size, and left/center/
+right alignment through the lazy title cell. Tahoe evidence: the cache and
+extracted AppKit hashes above; `ipsw class-dump` reports the `titleFont`,
+`titleRect`, `titleCell`, and `setTitle:` surface. Rizin disassembly of
+`setTitle:` at `0x7ff807e4d7e8` shows the title-cell update path; `titleCell`
+at `0x7ff807e4d987` loads the reference ivar at offset `0x268`. The local cell
+is stored out of line. These are static shape and implementation references;
+the focused fixture has not run against a complete SDK or guest. Tahoe's
+`titleCell` at `0x7ff807e4d987` loads `_titleCell` from `self+0x268`; the local
+cell remains out of line. That reference supports the selector and storage
+shape, not visual equivalence. Visual-provider delegation and Tahoe-specific
+provider styles remain TODO.

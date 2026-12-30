@@ -18,8 +18,27 @@ int main(void)
     if (element.accessibilityFrame.origin.x != frame.origin.x ||
         element.accessibilityFrame.origin.y != frame.origin.y ||
         element.accessibilityFrame.size.width != frame.size.width ||
-        element.accessibilityFrame.size.height != frame.size.height)
+        element.accessibilityFrame.size.height != frame.size.height ||
+        !element.isAccessibilityElement)
         return 2;
+    NSPoint defaultActivationPoint = element.accessibilityActivationPoint;
+    if (defaultActivationPoint.x != 27.5 || defaultActivationPoint.y != 32.5)
+        return 3;
+    NSRect parentSpaceFrame = NSMakeRect(4, 6, 20, 22);
+    element.accessibilityFrameInParentSpace = parentSpaceFrame;
+    element.accessibilityActivationPoint = NSMakePoint(18, 19);
+    element.accessibilityElement = NO;
+    if (element.accessibilityFrameInParentSpace.origin.x != 4 ||
+        element.accessibilityFrameInParentSpace.origin.y != 6 ||
+        element.accessibilityFrameInParentSpace.size.width != 20 ||
+        element.accessibilityFrameInParentSpace.size.height != 22 ||
+        element.accessibilityActivationPoint.x != 18 ||
+        element.accessibilityActivationPoint.y != 19 ||
+        element.isAccessibilityElement)
+        return 4;
+    element.accessibilityElement = YES;
+    if (!element.isAccessibilityElement)
+        return 5;
     element.accessibilityTitle = @"Selected item";
     element.accessibilityChildren = @[parent];
     element.accessibilityChildrenInNavigationOrder = @[parent];
@@ -32,6 +51,6 @@ int main(void)
         ![element.accessibilityHelp isEqualToString:@"Opens the selected desktop item"] ||
         ![element.accessibilityRoleDescription isEqualToString:@"Image"] ||
         ![element.accessibilityValue isEqual:@"Selected item"])
-        return 3;
+        return 6;
     return 0;
 }

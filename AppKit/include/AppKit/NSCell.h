@@ -99,6 +99,7 @@
 - (void)setEditable:(BOOL)editable;
 - (BOOL)isSelectable;
 - (void)setSelectable:(BOOL)selectable;
+@property (nonatomic, retain) NSFont *font;
 - (long long)alignment;
 - (void)setAlignment:(long long)alignment;
 - (BOOL)isBezeled;

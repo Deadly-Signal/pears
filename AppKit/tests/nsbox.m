@@ -1,5 +1,13 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSBox.h>
+#import <AppKit/NSCell.h>
+
+@interface NSBoxFontFixture : NSObject
+@property (nonatomic) double pointSize;
+@property (nonatomic, copy) NSString *fontName;
+@end
+@implementation NSBoxFontFixture
+@end
 
 int main(void)
 {
@@ -8,6 +16,16 @@ int main(void)
     box.borderType = 2;
     box.titlePosition = 3;
     box.title = @"Finder";
+    NSCell *titleCell = box.titleCell;
+    NSBoxFontFixture *titleFont = [[NSBoxFontFixture alloc] init];
+    titleFont.pointSize = 18.0;
+    titleFont.fontName = @"Helvetica-Bold";
+    box.titleFont = (id)titleFont;
+    NSRect leftTitle = box.titleRect;
+    titleCell.alignment = 2;
+    NSRect centeredTitle = box.titleRect;
+    titleCell.alignment = 1;
+    NSRect rightTitle = box.titleRect;
     box.borderWidth = 1.5;
     box.cornerRadius = 4.0;
     box.transparent = YES;
@@ -22,5 +40,9 @@ int main(void)
            box.isTransparent && border.origin.x == 1.5 &&
            border.origin.y == 1.5 && border.size.width == 117.0 &&
            border.size.height == 37.0 && title.size.width > 0.0 &&
-           title.size.height > 0.0 && longerTitle.size.width > title.size.width ? 0 : 1;
+           title.size.height > 0.0 && longerTitle.size.width > title.size.width &&
+           titleCell == box.titleCell && titleCell.font == (id)titleFont &&
+           [titleCell.title isEqualToString:@"Finder"] &&
+           leftTitle.origin.x < centeredTitle.origin.x &&
+           centeredTitle.origin.x < rightTitle.origin.x ? 0 : 1;
 }
