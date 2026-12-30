@@ -333,6 +333,10 @@ static NSInteger PearsModalSessionResponse(NSApplication *application,
 {
     if (self.activationPolicy == NSApplicationActivationPolicyProhibited)
         return;
+    // Activation can unhide an application; keep that transition observable to
+    // delegates instead of silently clearing _hidden below.
+    if (self.isHidden)
+        [self unhide:nil];
     id delegate;
     @synchronized (self) {
         if (_appFlags._active)

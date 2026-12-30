@@ -46,6 +46,19 @@ int main(void)
         menu.numberOfItems != 0)
         return 2;
 
+    menu.minimumWidth = 180.0;
+    if (menu.minimumWidth != 180.0)
+        return 4;
+    menu.minimumWidth = -10.0;
+    if (menu.minimumWidth != 0.0)
+        return 5;
+    menu.minimumWidth = __builtin_inf();
+    if (menu.minimumWidth != 0.0)
+        return 6;
+    menu.minimumWidth = __builtin_nan("");
+    if (menu.minimumWidth != 0.0)
+        return 7;
+
     NSMenu *shortcutMenu = [[NSMenu alloc] initWithTitle:@"Shortcuts"];
     NSMenuItem *disabled = [[NSMenuItem alloc] initWithTitle:@"Unavailable"
         action:@selector(runMenuAction:) keyEquivalent:@"k"];

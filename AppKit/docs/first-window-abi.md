@@ -2374,8 +2374,8 @@ selectFile:inFileViewerRootedAtPath: with Finder-replacement delegation.
 ### Current first-window ABI recheck (2026-12-31)
 
 The exact target is
-`AppKit/build/abi-pass-after-ten-final/AppKit.framework/Versions/C/AppKit`,
-SHA-256 `f8fabc755944ba6a5c55b26261c59694b4b21b7fe751eae4f0a3b80be05d063b`.
+`AppKit/build/abi-pass-input-lifecycle/AppKit.framework/Versions/C/AppKit`,
+SHA-256 `c8705aa55330a3b6498477ca3775c485fd9ca302dd42c0a95c7ef3e102a33de8`.
 It was rebuilt from this checkout with the PureDarwin 26.5 SDK. Cached Tahoe
 26.7 UIFoundation was used only as the link-time reexport input.
 
@@ -2385,7 +2385,7 @@ memory layout for all 31 inventoried classes; 26 also match ivar type
 encodings. The five remaining opaque/reserved type surfaces are
 `NSBackgroundExtensionView`, `NSGlassEffectContainerView`, `NSGlassEffectView`,
 `NSScreen`, and `NSScrollView`. Reports are in
-`temp/abi-pass-after-ten-final-raw/comparison.json`. Newly pinned signatures cover
+`temp/abi-pass-input-lifecycle-raw/comparison.json`. Pinned signatures cover
 the preceding event-routing batch plus NSPanel initialization, NSViewController
 view loading, NSScreen auxiliary regions, NSPathControl path items, and nested
 NSMenuItem parent lookup.
@@ -2393,6 +2393,6 @@ NSMenuItem parent lookup.
 Against this same binary, the export-trie import audit reports Finder 72 direct
 exports and 7 through the inspected UIFoundation reexport, with zero absent;
 Dock has zero AppKit name overlaps. Exact artifact hashes are in
-`temp/abi-pass-after-ten-final-desktop.tsv.provenance.tsv`. This is static ABI and
+`temp/abi-pass-input-lifecycle-desktop.tsv.provenance.tsv`. This is static ABI and
 name evidence only: fixtures cross-link but were not executed, and the
 framework has not been loaded in a guest. The first-window gate remains open.

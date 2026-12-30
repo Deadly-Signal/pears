@@ -1249,6 +1249,9 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 }
 - (void)performClose:(id)sender
 {
+    // A delegate can synchronously close, replace, or detach this window while
+    // answering windowShouldClose:. Keep the request strictly ordered: ask
+    // once, and only close if the delegate approved the same still-live window.
     SEL shouldCloseSelector = @selector(windowShouldClose:);
     id delegate = self.delegate;
     if (delegate != nil && [delegate respondsToSelector:shouldCloseSelector]) {
@@ -1257,6 +1260,8 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
             return;
     }
     (void)sender;
+    if (!_window.window || window_is_closing(self))
+        return;
     [self close];
 }
 - (BOOL)isMiniaturized { return window_state(self)->miniaturized; }

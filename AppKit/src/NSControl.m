@@ -121,6 +121,7 @@ static NSMutableDictionary *PearsControlStorage(NSControl *control, BOOL create)
         [storage removeObjectForKey:@"objectValue"];
     else
         storage[@"objectValue"] = [value copy];
+    [self setNeedsDisplay:YES];
 }
 
 - (NSString *)stringValue
@@ -142,6 +143,7 @@ static NSMutableDictionary *PearsControlStorage(NSControl *control, BOOL create)
         [storage removeObjectForKey:@"stringValue"];
     else
         storage[@"stringValue"] = [value copy];
+    [self setNeedsDisplay:YES];
 }
 
 - (double)doubleValue

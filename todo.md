@@ -302,6 +302,12 @@
 - [x] Expand the exact-binary first-window comparison to 394 selectors
 - [x] Refresh Finder/Dock import classification against the same framework
 - [x] Strict-compile changed Objective-C sources and fixtures with PureDarwin
+- [x] Expose stored NSEvent mouse and tracking event numbers
+- [x] Route hidden application activation through unhide callbacks
+- [x] Continue key traversal through the automatic loop at dead ends
+- [x] Invalidate control values and cancel disabled button tracking
+- [x] Reject submenu cycles before moving a menu item
+- [x] Guard reentrant window closure
 - [ ] Match NSBox visual-provider styling and provider-derived title metrics
 - [x] Reduce Finder's remaining import gap from 35 to 32 symbols
 - [ ] Run controls, menu, and image fixtures in pearOS

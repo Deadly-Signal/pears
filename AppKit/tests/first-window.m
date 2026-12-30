@@ -115,15 +115,29 @@ __attribute__((objc_root_class))
 
 @interface WindowCloseDelegate : NSObject {
     BOOL _allowClose;
+    BOOL _closeDuringRequest;
+    unsigned _closeRequests;
 }
 - (void)setAllowClose:(BOOL)allowClose;
+- (void)setCloseDuringRequest:(BOOL)closeDuringRequest;
+- (unsigned)closeRequests;
+- (void)resetCloseRequests;
 - (BOOL)windowShouldClose:(NSWindow *)window;
 @end
 @implementation WindowCloseDelegate
 - (void)setAllowClose:(BOOL)allowClose { _allowClose = allowClose; }
+- (void)setCloseDuringRequest:(BOOL)closeDuringRequest
+{
+    _closeDuringRequest = closeDuringRequest;
+}
+- (unsigned)closeRequests { return _closeRequests; }
+- (void)resetCloseRequests { _closeRequests = 0; }
 - (BOOL)windowShouldClose:(NSWindow *)window
 {
     (void)window;
+    _closeRequests++;
+    if (_closeDuringRequest)
+        [(id)window close];
     return _allowClose;
 }
 @end
@@ -457,15 +471,32 @@ int main(void)
     [transferWindow makeKeyAndOrderFront:nil];
     [transferWindow performClose:nil];
     if (![transferWindow isVisible] || ![transferWindow isKeyWindow] ||
+        [closeDelegate closeRequests] != 1 ||
         [app keyWindow] != transferWindow) {
         fprintf(stderr, "PearsFirstWindow: FAIL close veto preserves key window\n");
         return 1;
     }
     [closeDelegate setAllowClose:YES];
+    [closeDelegate resetCloseRequests];
     [transferWindow performClose:nil];
     if ([transferWindow isVisible] || [transferWindow isKeyWindow] ||
+        [closeDelegate closeRequests] != 2 ||
         [app keyWindow] != nil || [app mainWindow] != nil) {
         fprintf(stderr, "PearsFirstWindow: FAIL accepted close clears window state\n");
+        return 1;
+    }
+    WindowCloseDelegate *reentrantCloseDelegate = [[WindowCloseDelegate alloc] init];
+    [reentrantCloseDelegate setAllowClose:YES];
+    [reentrantCloseDelegate setCloseDuringRequest:YES];
+    NSWindow *reentrantCloseWindow = [[NSWindow alloc]
+        initWithContentRect:NSMakeRect(120, 130, 180, 100)
+                  styleMask:0 backing:PearsBackingStoreBuffered defer:NO];
+    [reentrantCloseWindow setDelegate:reentrantCloseDelegate];
+    [reentrantCloseWindow makeKeyAndOrderFront:nil];
+    [reentrantCloseWindow performClose:nil];
+    if ([reentrantCloseWindow isVisible] ||
+        [reentrantCloseDelegate closeRequests] != 1) {
+        fprintf(stderr, "PearsFirstWindow: FAIL reentrant close is requested once\n");
         return 1;
     }
     fprintf(stderr, "PearsFirstWindow: PASS key-main transitions and close delegate\n");

@@ -320,6 +320,17 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
     [self setNeedsDisplay:YES];
 }
 
+- (void)setEnabled:(BOOL)enabled
+{
+    [super setEnabled:enabled];
+    if (!enabled) {
+        objc_setAssociatedObject(self, &PearsButtonKeyboardTrackingKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        PearsButtonUpdateTracking(self, NO, NO);
+        [self setNeedsDisplay:YES];
+    }
+}
+
 - (NSButtonType)buttonType
 {
     NSNumber *value = objc_getAssociatedObject(self, &PearsButtonTypeKey);

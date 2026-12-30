@@ -355,6 +355,17 @@ grep -Fq '_NSRectFillUsingOperation' <<< "$symbols"
     grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
 "$cc" "${compile[@]}" -c "$root/tests/nsapplication_events.m" -o "$out/nsapplication_events.o"
 "$ld" "${link[@]}" "$out/nsapplication_events.o" "$binary" -o "$out/pears-nsapplication-events"
+"$cc" "${compile[@]}" -c "$root/tests/nsapplication.m" -o "$out/nsapplication.o"
+"$ld" "${link[@]}" "$out/nsapplication.o" "$binary" -o "$out/pears-nsapplication"
+"$cc" "${compile[@]}" -c "$root/tests/nsevent.m" -o "$out/nsevent.o"
+"$ld" "${link[@]}" "$out/nsevent.o" "$binary" -o "$out/pears-nsevent"
+for fixture in nsmenuitem nscontrol_value_display nsbutton_disable_key_tracking; do
+    "$cc" "${compile[@]}" -c "$root/tests/$fixture.m" -o "$out/$fixture.o"
+    "$ld" "${link[@]}" "$out/$fixture.o" "$binary" -o "$out/pears-$fixture"
+done
+"$cc" "${compile[@]}" -c "$root/tests/responder-no-beep.m" -o "$out/responder-no-beep.o"
+"$ld" "${link[@]}" -export_dynamic "$out/responder-no-beep.o" "$binary" \
+    -o "$out/pears-responder-no-beep"
 "$cc" "${compile[@]}" -c "$root/tests/toolbar.m" -o "$out/toolbar.o"
 "$ld" "${link[@]}" "$out/toolbar.o" "$binary" -o "$out/pears-toolbar"
 "$objdump" --macho --dylibs-used "$out/pears-toolbar" |

@@ -95,6 +95,25 @@ static char NSEventUnmodifiedCharactersKey;
 {
     return _windowNumber;
 }
+- (long long)eventNumber
+{
+    switch ((NSEventType)_type) {
+        case NSEventTypeLeftMouseDown:
+        case NSEventTypeLeftMouseUp:
+        case NSEventTypeLeftMouseDragged:
+        case NSEventTypeRightMouseDown:
+        case NSEventTypeRightMouseUp:
+        case NSEventTypeRightMouseDragged:
+        case NSEventTypeOtherMouseDown:
+        case NSEventTypeOtherMouseUp:
+        case NSEventTypeOtherMouseDragged:
+        case NSEventTypeMouseEntered:
+        case NSEventTypeMouseExited:
+            return _data.tracking.eventNumber;
+        default:
+            return 0;
+    }
+}
 - (void)pearsSetWindow:(NSWindow *)window
 {
     _window = window;

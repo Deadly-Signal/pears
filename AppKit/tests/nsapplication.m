@@ -140,5 +140,9 @@ int main(void)
     [application unhide:nil];
     if (application.isHidden || delegate.unhideCount != 1)
         return 7;
+    [application hide:nil];
+    [application activate];
+    if (application.isHidden || !application.isActive || delegate.unhideCount != 2)
+        return 9;
     return 0;
 }

@@ -3,6 +3,8 @@
 #import <Foundation/NSPointerArray.h>
 #import <Foundation/NSMutableSet.h>
 
+#include <dlfcn.h>
+
 @implementation NSResponder
 
 // The reverse list is deliberately weak: responder chains must not extend the
@@ -94,6 +96,27 @@
     return NO;
 }
 
+- (id)targetForAction:(SEL)action to:(id)target from:(id)sender
+{
+    if (action == NULL)
+        return nil;
+    if (target != nil)
+        return [target respondsToSelector:action] ? target : nil;
+
+    NSMutableSet *visited = [NSMutableSet set];
+    NSResponder *responder = self;
+    while (responder != nil && ![visited containsObject:responder]) {
+        [visited addObject:responder];
+        if ([responder respondsToSelector:action])
+            return responder;
+        id supplemental = [responder supplementalTargetForAction:action sender:sender];
+        if (supplemental != nil && [supplemental respondsToSelector:action])
+            return supplemental;
+        responder = responder.nextResponder;
+    }
+    return nil;
+}
+
 // Tahoe's NSResponder implementation returns nil here. Subclasses may override
 // this hook to supply an action target without changing the responder chain.
 - (id)supplementalTargetForAction:(SEL)action sender:(id)sender
@@ -132,8 +155,13 @@ FORWARD_EVENT(scrollWheel)
 
 - (void)noResponderFor:(SEL)selector
 {
-    // The standalone slice has no audio backend for the unhandled key beep.
-    (void)selector;
+    // Tahoe beeps for an unhandled key-down, but not for other selectors.
+    if (selector == @selector(keyDown:)) {
+        // TODO: Provide NSBeep through the target's sound backend.
+        void (*beep)(void) = (void (*)(void))dlsym(RTLD_DEFAULT, "NSBeep");
+        if (beep != NULL)
+            beep();
+    }
 }
 
 @end

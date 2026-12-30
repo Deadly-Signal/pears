@@ -145,6 +145,14 @@ int main(void)
     if (firstField.nextValidKeyView != thirdField ||
         thirdField.previousValidKeyView != firstField)
         return 20;
+    // Tahoe valid-key-view lookup continues through the automatic loop if an
+    // explicit path ends on an ineligible view.
+    [firstField setNextKeyView:secondField];
+    secondField.hidden = YES;
+    window.autorecalculatesKeyViewLoop = YES;
+    if (firstField.nextValidKeyView != thirdField)
+        return 21;
+    [firstField setNextKeyView:thirdField];
     secondField.hidden = NO;
     [window sendEvent:tab];
     if (window.firstResponder != thirdField)

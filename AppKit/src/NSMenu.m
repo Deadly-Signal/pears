@@ -22,6 +22,10 @@
 #import <objc/runtime.h>
 #import <math.h>
 
+@interface NSMenuItem (PearsMenuMembership)
+- (BOOL)pearsCanJoinMenu:(NSMenu *)menu;
+@end
+
 @interface PearsNSMenuState : NSObject
 @property (nonatomic, weak) id<NSMenuDelegate> delegate;
 @property (nonatomic) signed char autoenablesItems;
@@ -844,7 +848,10 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
 }
 - (void)setMinimumWidth:(double)minimumWidth
 {
-    pears_menu_state(self, YES).minimumWidth = minimumWidth;
+    // A non-finite or negative width cannot produce a useful popup geometry.
+    // Keep the constraint normalized so size remains finite and growable.
+    pears_menu_state(self, YES).minimumWidth =
+        isfinite(minimumWidth) && minimumWidth > 0.0 ? minimumWidth : 0.0;
 }
 
 - (NSInteger)indexOfItem:(NSMenuItem *)item
@@ -922,7 +929,7 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
 {
     // Tahoe rejects indexes outside the current insertion range. Do this
     // before detaching the item, so an invalid move leaves its owner intact.
-    if (item == nil || index < 0 || index > self.numberOfItems)
+    if (index < 0 || index > self.numberOfItems || ![item pearsCanJoinMenu:self])
         return;
 
     NSMenu *previousMenu = item.menu;

@@ -761,7 +761,14 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
         if (candidate.window == window && !candidate.isHiddenOrHasHiddenAncestor &&
             [candidate acceptsFirstResponder] && enabled)
             return candidate;
-        candidate = backwards ? candidate.previousKeyView : candidate.nextKeyView;
+        NSView *nextCandidate =
+            backwards ? candidate.previousKeyView : candidate.nextKeyView;
+        // Tahoe's valid-key-view lookup continues through the window's
+        // automatic loop when no explicit link is available.
+        if (nextCandidate == nil && window.autorecalculatesKeyViewLoop)
+            nextCandidate = [window pearsAutomaticKeyViewFollowingView:candidate
+                                                              backwards:backwards];
+        candidate = nextCandidate;
     }
     return nil;
 }

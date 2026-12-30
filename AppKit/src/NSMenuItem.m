@@ -16,6 +16,25 @@ static char PearsMenuItemOnStateImageKey;
 static char PearsMenuItemOffStateImageKey;
 static char PearsMenuItemMixedStateImageKey;
 
+static BOOL pears_menu_would_create_submenu_cycle(NSMenu *owningMenu,
+                                                   NSMenu *submenu)
+{
+    if (owningMenu == nil || submenu == nil)
+        return NO;
+
+    // Reject ancestor relationships and already-cyclic supermenu chains.
+    NSMenu *fastAncestor = owningMenu;
+    for (NSMenu *ancestor = owningMenu; ancestor != nil;
+         ancestor = ancestor.supermenu) {
+        if (ancestor == submenu)
+            return YES;
+        fastAncestor = fastAncestor.supermenu.supermenu;
+        if (fastAncestor != nil && fastAncestor == ancestor.supermenu)
+            return YES;
+    }
+    return NO;
+}
+
 @implementation NSMenuItem
 
 + (instancetype)separatorItem
@@ -98,9 +117,15 @@ static char PearsMenuItemMixedStateImageKey;
     }
     return nil;
 }
+- (BOOL)pearsCanJoinMenu:(NSMenu *)menu
+{
+    return !pears_menu_would_create_submenu_cycle(menu, _submenu);
+}
 - (void)setMenu:(NSMenu *)menu
 {
     if (_menu == menu)
+        return;
+    if (![self pearsCanJoinMenu:menu])
         return;
     if (_submenu.supermenu == _menu)
         _submenu.supermenu = nil;
@@ -112,6 +137,8 @@ static char PearsMenuItemMixedStateImageKey;
 - (void)setSubmenu:(NSMenu *)submenu
 {
     if (_submenu == submenu)
+        return;
+    if (pears_menu_would_create_submenu_cycle(_menu, submenu))
         return;
     if (_submenu.supermenu == _menu)
         _submenu.supermenu = nil;
