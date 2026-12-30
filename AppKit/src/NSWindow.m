@@ -3,11 +3,16 @@
 #import <AppKit/NSView.h>
 #import <AppKit/NSEvent.h>
 #import <AppKit/NSGraphicsContext.h>
+#import <AppKit/NSScreen.h>
+#import <AppKit/NSApplication.h>
 #import <Foundation/NSString.h>
+#import <Foundation/NSArray.h>
 #import <CoreGraphics/CGBitmapContext.h>
 #import <CoreGraphics/CGColorSpace.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 #include <limits.h>
+#include <float.h>
 #include <math.h>
 #include "window/window_backend.h"
 #include "window/ws_window_backend.h"
@@ -23,6 +28,14 @@
 @interface NSWindow (PearsDrawing)
 - (int)pearsFlushSurface;
 - (NSPoint)pearsLocationFromServer:(NSPoint)point;
+@end
+
+@interface NSApplication (PearsWindowLifecycle)
+- (void)pearsWindowDidBecomeKey:(NSWindow *)window;
+- (void)pearsWindowDidResignKey:(NSWindow *)window;
+- (void)pearsWindowDidBecomeMain:(NSWindow *)window;
+- (void)pearsWindowDidResignMain:(NSWindow *)window;
+- (void)pearsWindowDidClose:(NSWindow *)window;
 @end
 
 typedef struct {
@@ -184,7 +197,57 @@ static int become_responder(void *context, void *responder)
     return [(__bridge NSResponder *)responder becomeFirstResponder];
 }
 
+static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
+{
+    NSArray *screens = [NSScreen screens];
+    if (screens.count == 0)
+        return nil;
+
+    NSPoint center = NSMakePoint(frame.origin.x + frame.size.width / 2.0,
+                                 frame.origin.y + frame.size.height / 2.0);
+    NSScreen *bestIntersectionScreen = nil;
+    NSScreen *nearestScreen = screens[0];
+    double greatestIntersection = 0.0;
+    double nearestDistance = DBL_MAX;
+    for (NSScreen *candidate in screens) {
+        NSRect candidateFrame = candidate.frame;
+        double left = fmax(frame.origin.x, candidateFrame.origin.x);
+        double bottom = fmax(frame.origin.y, candidateFrame.origin.y);
+        double right = fmin(NSMaxX(frame), NSMaxX(candidateFrame));
+        double top = fmin(NSMaxY(frame), NSMaxY(candidateFrame));
+        double intersection = fmax(0.0, right - left) * fmax(0.0, top - bottom);
+        if (intersection > greatestIntersection) {
+            bestIntersectionScreen = candidate;
+            greatestIntersection = intersection;
+        }
+        NSPoint screenCenter = NSMakePoint(
+            candidateFrame.origin.x + candidateFrame.size.width / 2.0,
+            candidateFrame.origin.y + candidateFrame.size.height / 2.0);
+        double dx = center.x - screenCenter.x;
+        double dy = center.y - screenCenter.y;
+        double distance = dx * dx + dy * dy;
+        if (distance < nearestDistance) {
+            nearestScreen = candidate;
+            nearestDistance = distance;
+        }
+    }
+    return bestIntersectionScreen ?: (nearestWhenOutside ? nearestScreen : nil);
+}
+
 @implementation NSWindow
+
++ (NSRect)frameRectForContentRect:(NSRect)rect styleMask:(NSWindowStyleMask)styleMask
+{
+    // The active WindowServer bridge creates undecorated windows only.
+    return styleMask == 0 || styleMask == NSWindowStyleMaskTitled ? rect : NSZeroRect;
+}
+
++ (NSRect)contentRectForFrameRect:(NSRect)rect styleMask:(NSWindowStyleMask)styleMask
+{
+    // Keep unsupported decorated-style conversion explicit instead of guessing
+    // titlebar and border metrics that the current server bridge does not use.
+    return styleMask == 0 || styleMask == NSWindowStyleMaskTitled ? rect : NSZeroRect;
+}
 
 - (instancetype)initWithContentRect:(NSRect)rect
                           styleMask:(NSWindowStyleMask)style
@@ -194,9 +257,12 @@ static int become_responder(void *context, void *responder)
     self = [super init];
     if (self == nil)
         return nil;
-    // Decoration, backing modes and deferred creation are not yet implemented.
-    if (style != 0 || backing != 2 || defer)
+    // Titled windows are accepted as an API style, but the current server
+    // provider still draws no title chrome. Other style bits need compositor
+    // semantics before they can be accepted safely.
+    if ((style & ~NSWindowStyleMaskTitled) != 0 || backing != 2 || defer)
         return nil;
+    _styleMask = (unsigned char)style;
     int screenWidth = 0, screenHeight = 0;
     ws_conn *connection = pears_ws_shared_connection();
     if (!connection || ws_conn_screen(connection, &screenWidth, &screenHeight) != 0 ||
@@ -225,7 +291,10 @@ static int become_responder(void *context, void *responder)
 }
 
 - (NSView *)contentView { return _contentView; }
+- (NSWindowStyleMask)styleMask { return _styleMask; }
 - (NSRect)frame { return _frame; }
+- (NSScreen *)screen { return screen_for_window_frame(_frame, YES); }
+- (NSScreen *)deepestScreen { return screen_for_window_frame(_frame, NO); }
 - (void)setFrame:(NSRect)frame display:(BOOL)display
 {
     if (!_window.window || frame.size.width <= 0 || frame.size.height <= 0 ||
@@ -317,6 +386,8 @@ static int become_responder(void *context, void *responder)
 {
     _title = [title copy] ?: @"";
 }
+- (id)delegate { return _delegate; }
+- (void)setDelegate:(id)delegate { _delegate = delegate; }
 - (void)setContentView:(NSView *)view
 {
     if (_contentView == view)
@@ -351,6 +422,50 @@ static int become_responder(void *context, void *responder)
     view.nextResponder = view ? self : nil;
 }
 - (BOOL)isVisible { return _window.visible != 0; }
+- (BOOL)isKeyWindow { return _wFlags.isKeyWindow != 0; }
+- (BOOL)isMainWindow { return _wFlags.isMainWindow != 0; }
+- (BOOL)canBecomeKeyWindow { return _window.window != 0; }
+- (BOOL)canBecomeMainWindow { return _window.window != 0; }
+- (void)pearsSetKeyWindowFlag:(BOOL)key { _wFlags.isKeyWindow = key ? 1 : 0; }
+- (void)pearsSetMainWindowFlag:(BOOL)main { _wFlags.isMainWindow = main ? 1 : 0; }
+- (void)makeKeyWindow
+{
+    if (!self.isVisible || ![self canBecomeKeyWindow] ||
+        pears_transport_set_key(pears_ws_transport_ops(), &_transport,
+                                _window.connection, _window.window) != 0)
+        return;
+    if (NSApp != nil)
+        [NSApp pearsWindowDidBecomeKey:self];
+    else
+        _wFlags.isKeyWindow = 1;
+}
+- (void)resignKeyWindow
+{
+    if (!self.isKeyWindow)
+        return;
+    if (NSApp != nil)
+        [NSApp pearsWindowDidResignKey:self];
+    else
+        _wFlags.isKeyWindow = 0;
+}
+- (void)makeMainWindow
+{
+    if (![self canBecomeMainWindow])
+        return;
+    if (NSApp != nil)
+        [NSApp pearsWindowDidBecomeMain:self];
+    else
+        _wFlags.isMainWindow = 1;
+}
+- (void)resignMainWindow
+{
+    if (!self.isMainWindow)
+        return;
+    if (NSApp != nil)
+        [NSApp pearsWindowDidResignMain:self];
+    else
+        _wFlags.isMainWindow = 0;
+}
 - (NSPoint)pearsLocationFromServer:(NSPoint)point
 {
     return NSMakePoint(point.x, pears_event_window_y(_frame.size.height, (int)point.y));
@@ -419,16 +534,33 @@ static int become_responder(void *context, void *responder)
 - (void)makeKeyAndOrderFront:(id)sender
 {
     (void)sender;
+    if (!_window.window || pears_window_order((PearsWindow *)&_window, 1) != 0)
+        return;
+    _wFlags.visible = _window.visible ? 1 : 0;
+    [self makeKeyWindow];
+    [self makeMainWindow];
     [self display];
-    if (_window.window && pears_window_order((PearsWindow *)&_window, 1) == 0)
-        (void)pears_transport_set_key(pears_ws_transport_ops(), &_transport,
-                                      _window.connection, _window.window);
 }
 - (void)orderOut:(id)sender
 {
     (void)sender;
-    if (_window.window)
-        (void)pears_window_order((PearsWindow *)&_window, 0);
+    if (!_window.window || pears_window_order((PearsWindow *)&_window, 0) != 0)
+        return;
+    _wFlags.visible = _window.visible ? 1 : 0;
+    [self resignKeyWindow];
+    [self resignMainWindow];
+}
+- (void)performClose:(id)sender
+{
+    SEL shouldCloseSelector = @selector(windowShouldClose:);
+    id delegate = self.delegate;
+    if (delegate != nil && [delegate respondsToSelector:shouldCloseSelector]) {
+        BOOL (*shouldClose)(id, SEL, id) = (BOOL (*)(id, SEL, id))objc_msgSend;
+        if (!shouldClose(delegate, shouldCloseSelector, self))
+            return;
+    }
+    (void)sender;
+    [self close];
 }
 - (int)pearsFlushSurface
 {
@@ -463,12 +595,24 @@ static int become_responder(void *context, void *responder)
         _closePending = YES;
         return;
     }
+    BOOL hadWindow = _window.window != 0;
+    if (hadWindow && _window.visible &&
+        pears_window_order((PearsWindow *)&_window, 0) != 0)
+        return;
+    _wFlags.visible = _window.visible ? 1 : 0;
+    [self resignKeyWindow];
+    [self resignMainWindow];
     if (_surface.ops && pears_surface_destroy((PearsSurface *)&_surface) != 0)
         return;
-    if (_window.window && pears_window_destroy((PearsWindow *)&_window) == 0) {
+    if (hadWindow && pears_window_destroy((PearsWindow *)&_window) != 0)
+        return;
+    _wFlags.visible = 0;
+    if (hadWindow) {
         pears_window_unregister_events(_eventToken);
         _eventToken = 0;
     }
+    if (NSApp != nil)
+        [NSApp pearsWindowDidClose:self];
 }
 - (void)dealloc
 {

@@ -196,7 +196,7 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
         representation->pixelWidth != (size_t)width ||
         representation->pixelHeight != (size_t)height)
         return nil;
-    _reps = representation;
+    _reps = (id<NSImageRepProvider>)representation;
     _size = NSMakeSize((double)width, (double)height);
     return self;
 }
@@ -211,7 +211,8 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
     self = [super init];
     if (self == nil)
         return nil;
-    _reps = [[PearsCGImageRepresentation alloc] initWithCGImage:image];
+    _reps = (id<NSImageRepProvider>)[[PearsCGImageRepresentation alloc]
+        initWithCGImage:image];
     if (_reps == nil)
         return nil;
     _size = size;
@@ -280,7 +281,8 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
         NSRectFillUsingOperation(rect, operation);
     }
 
-    PearsCGImageRepresentation *representation = _reps;
+    PearsCGImageRepresentation *representation =
+        (PearsCGImageRepresentation *)_reps;
     if (representation != nil && representation->image != NULL &&
         _size.width > 0.0 && _size.height > 0.0) {
         CGRect pixelCrop;

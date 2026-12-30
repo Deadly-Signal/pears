@@ -1,6 +1,23 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSColorWell.h>
 #import <AppKit/NSColor.h>
+#import <AppKit/NSColorPanel.h>
+#import <AppKit/NSImage.h>
+#import <AppKit/NSGraphics.h>
+#import <objc/runtime.h>
+
+static char NSColorWellActivationColorKey;
+
+static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
+{
+    if (left == right)
+        return YES;
+    return left != nil && right != nil &&
+           left.redComponent == right.redComponent &&
+           left.greenComponent == right.greenComponent &&
+           left.blueComponent == right.blueComponent &&
+           left.alphaComponent == right.alphaComponent;
+}
 
 @implementation NSColorWell
 
@@ -26,7 +43,13 @@
 
 - (void)setColor:(NSColor *)color
 {
-    if (_color == color)
+    if (color != nil && !_supportsAlpha && color.alphaComponent != 1.0) {
+        color = [NSColor colorWithCalibratedRed:color.redComponent
+                                          green:color.greenComponent
+                                           blue:color.blueComponent
+                                          alpha:1.0];
+    }
+    if (NSColorWellColorsMatch(_color, color))
         return;
     _color = [color copy];
     [self setNeedsDisplay:YES];
@@ -41,7 +64,37 @@
 {
     if (!self.isEnabled)
         activate = NO;
-    _cwFlags.isActive = activate ? 1 : 0;
+    if (_cwFlags.isActive == (activate ? 1 : 0))
+        return;
+
+    NSColorPanel *panel = [NSColorPanel sharedColorPanel];
+    if (activate) {
+        id previousTarget = panel.target;
+        if (previousTarget != nil && previousTarget != self &&
+            [previousTarget isKindOfClass:[NSColorWell class]])
+            [(NSColorWell *)previousTarget deactivate];
+
+        objc_setAssociatedObject(self, &NSColorWellActivationColorKey,
+                                 [_color copy], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        panel.color = _color;
+        panel.continuous = self.isContinuous;
+        panel.target = self;
+        panel.action = @selector(_colorPanelDidChange:);
+        _cwFlags.isActive = 1;
+    } else {
+        NSColor *initialColor = objc_getAssociatedObject(
+            self, &NSColorWellActivationColorKey);
+        BOOL changed = !NSColorWellColorsMatch(initialColor, _color);
+        _cwFlags.isActive = 0;
+        if (panel.target == self) {
+            panel.target = nil;
+            panel.action = NULL;
+        }
+        if (changed && !self.isContinuous)
+            (void)[self sendAction:self.action to:self.target];
+        objc_setAssociatedObject(self, &NSColorWellActivationColorKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
     [self setNeedsDisplay:YES];
 }
 
@@ -79,6 +132,50 @@
 - (void)setContinuous:(BOOL)continuous
 {
     _cwFlags.isNotContinuous = continuous ? 0 : 1;
+    if (self.isActive)
+        [NSColorPanel sharedColorPanel].continuous = continuous;
+}
+
+- (signed char)supportsAlpha { return _supportsAlpha != 0; }
+- (void)setSupportsAlpha:(signed char)supportsAlpha
+{
+    _supportsAlpha = supportsAlpha != 0;
+    if (!_supportsAlpha && _color.alphaComponent != 1.0)
+        self.color = _color;
+}
+
+- (signed char)showsMixedState { return _showsMixedState != 0; }
+- (void)setShowsMixedState:(signed char)showsMixedState
+{
+    _showsMixedState = showsMixedState != 0;
+    [self setNeedsDisplay:YES];
+}
+
+- (signed char)orderColorPanelOnActivate
+{
+    return _orderColorPanelOnActivate != 0;
+}
+- (void)setOrderColorPanelOnActivate:(signed char)value
+{
+    _orderColorPanelOnActivate = value != 0;
+    // TODO: honor this once the color panel has a presentable picker surface.
+}
+
+- (void)acceptColor:(NSColor *)color atPoint:(NSPoint)point
+{
+    (void)point;
+    if (!self.isEnabled || color == nil || NSColorWellColorsMatch(_color, color))
+        return;
+    self.color = color;
+    if (self.isContinuous)
+        (void)[self sendAction:self.action to:self.target];
+}
+
+- (void)_colorPanelDidChange:(NSColorPanel *)panel
+{
+    if (panel != [NSColorPanel sharedColorPanel] || !self.isActive)
+        return;
+    [self acceptColor:panel.color atPoint:NSZeroPoint];
 }
 
 - (void)performClick:(id)sender
@@ -87,15 +184,47 @@
     if (!self.isEnabled)
         return;
     [self activate:YES];
-    (void)[self sendAction:self.action to:self.target];
+}
+
+- (void)mouseDown:(id)event
+{
+    (void)event;
+    if (self.isEnabled)
+        [self activate:YES];
 }
 
 - (void)drawRect:(NSRect)rect
 {
     (void)rect;
-    if (_color != nil)
+    if (_showsMixedState) {
+        NSRect left = self.bounds;
+        left.size.width *= 0.5;
+        NSRect right = self.bounds;
+        right.origin.x += right.size.width * 0.5;
+        right.size.width *= 0.5;
+        NSColor *mixedColor = _color ?: [NSColor whiteColor];
+        [mixedColor setFill];
+        NSRectFill(left);
+        [[NSColor grayColor] setFill];
+        NSRectFill(right);
+    } else if (_color != nil) {
         [_color setFill];
-    NSRectFill(self.bounds);
+        NSRectFill(self.bounds);
+    }
+    if (_cwFlags.isBordered) {
+        NSColor *border = self.isActive ? [NSColor selectedControlColor]
+                                       : [NSColor grayColor];
+        [border setStroke];
+        NSFrameRect(self.bounds);
+    }
+    if (_image != nil) {
+        NSRect imageRect = NSMakeRect(self.bounds.origin.x + self.bounds.size.width * 0.25,
+                                      self.bounds.origin.y + self.bounds.size.height * 0.25,
+                                      self.bounds.size.width * 0.5,
+                                      self.bounds.size.height * 0.5);
+        [_image drawInRect:imageRect fromRect:NSZeroRect
+                 operation:NSCompositeSourceOver fraction:1.0];
+    }
 }
 
 @end

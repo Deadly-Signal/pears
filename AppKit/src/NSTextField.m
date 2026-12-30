@@ -3,17 +3,28 @@
 #import <AppKit/NSColor.h>
 #import <AppKit/NSGraphics.h>
 #import <AppKit/NSGraphicsContext.h>
+#import <AppKit/NSWindow.h>
+#import "NSTextFieldInput.h"
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSAttributedString.h>
 #import <CoreText/CTFont.h>
 #import <CoreText/CTLine.h>
+#import <CoreText/CTTypesetter.h>
 #import <CoreText/CTStringAttributes.h>
 #import <CoreGraphics/CGContext.h>
 #import <objc/runtime.h>
 #import <math.h>
+#import <stdlib.h>
 
 static char PearsTextFieldPropertiesKey;
+static NSString * const PearsTextFieldAttributedPlaceholderKey = @"placeholderAttributedString";
+static NSRange PearsTextFieldClampRange(NSRange range, NSUInteger length)
+{
+    NSUInteger location = MIN(range.location, length);
+    NSUInteger remaining = length - location;
+    return NSMakeRange(location, MIN(range.length, remaining));
+}
 
 static NSMutableDictionary *PearsTextFieldProperties(NSTextField *field, BOOL create)
 {
@@ -91,12 +102,38 @@ FIELD_BOOL_PROPERTY(Bordered, "bordered", YES)
     [self setNeedsDisplay:YES];
 }
 
-- (NSString *)placeholderString { return PearsTextFieldProperties(self, NO)[@"placeholderString"]; }
+- (NSString *)placeholderString
+{
+    NSMutableDictionary *properties = PearsTextFieldProperties(self, NO);
+    NSString *plain = properties[@"placeholderString"];
+    if (plain != nil)
+        return plain;
+    return [properties[PearsTextFieldAttributedPlaceholderKey] string];
+}
 - (void)setPlaceholderString:(NSString *)value
 {
     NSMutableDictionary *properties = PearsTextFieldProperties(self, YES);
-    if (value == nil) [properties removeObjectForKey:@"placeholderString"];
-    else properties[@"placeholderString"] = [value copy];
+    [properties removeObjectForKey:PearsTextFieldAttributedPlaceholderKey];
+    if (value == nil)
+        [properties removeObjectForKey:@"placeholderString"];
+    else
+        properties[@"placeholderString"] = [value copy];
+    [self setNeedsDisplay:YES];
+}
+- (NSAttributedString *)placeholderAttributedString
+{
+    return PearsTextFieldProperties(self, NO)[PearsTextFieldAttributedPlaceholderKey];
+}
+- (void)setPlaceholderAttributedString:(NSAttributedString *)value
+{
+    NSMutableDictionary *properties = PearsTextFieldProperties(self, YES);
+    if (value == nil) {
+        [properties removeObjectForKey:PearsTextFieldAttributedPlaceholderKey];
+        [properties removeObjectForKey:@"placeholderString"];
+    } else {
+        properties[PearsTextFieldAttributedPlaceholderKey] = [value copy];
+        properties[@"placeholderString"] = [value.string copy];
+    }
     [self setNeedsDisplay:YES];
 }
 - (NSColor *)backgroundColor { return PearsTextFieldProperties(self, NO)[@"backgroundColor"]; }
@@ -119,6 +156,17 @@ FIELD_BOOL_PROPERTY(Bordered, "bordered", YES)
 - (void)setTextAlignment:(long long)value { PearsTextFieldProperties(self, YES)[@"textAlignment"] = @(value); [self setNeedsDisplay:YES]; }
 - (unsigned long long)lineBreakStrategy { return [PearsTextFieldProperties(self, NO)[@"lineBreakStrategy"] unsignedLongLongValue]; }
 - (void)setLineBreakStrategy:(unsigned long long)value { PearsTextFieldProperties(self, YES)[@"lineBreakStrategy"] = @(value); [self setNeedsDisplay:YES]; }
+- (long long)maximumNumberOfLines { return _maximumNumberOfLines; }
+- (void)setMaximumNumberOfLines:(long long)value
+{
+    _maximumNumberOfLines = MAX(0, value);
+    [self setNeedsDisplay:YES];
+}
+
+- (void)selectText:(id)sender
+{
+    PearsTextFieldInputSelectText(self, sender);
+}
 
 - (void)drawRect:(NSRect)dirtyRect
 {
@@ -140,53 +188,204 @@ FIELD_BOOL_PROPERTY(Bordered, "bordered", YES)
 
     NSString *text = self.stringValue;
     BOOL placeholder = text.length == 0;
-    if (placeholder)
-        text = self.placeholderString;
-    if (text.length == 0)
-        return;
-
-    // TODO: Add multiline layout and honor lineBreakStrategy in text fitting.
-    CTFontRef font = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 13.0, NULL);
-    if (font == NULL)
-        return;
-    NSDictionary *attributes = @{
-        (__bridge id)kCTFontAttributeName: (__bridge id)font
-    };
-    NSAttributedString *attributed = [[NSAttributedString alloc]
-        initWithString:text attributes:attributes];
-    CTLineRef line = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)attributed);
-    if (line == NULL) {
-        CFRelease(font);
-        return;
+    NSAttributedString *attributedPlaceholder = nil;
+    if (placeholder) {
+        attributedPlaceholder = self.placeholderAttributedString;
+        text = attributedPlaceholder == nil ? self.placeholderString :
+            attributedPlaceholder.string;
     }
+    BOOL focused = self.window.firstResponder == self &&
+        (self.isSelectable || self.isEditable);
+    if (text.length == 0 && !focused)
+        return;
+    if (text == nil)
+        text = @"";
 
-    double ascent = 0.0;
-    double descent = 0.0;
-    double leading = 0.0;
-    double width = CTLineGetTypographicBounds(line, &ascent, &descent, &leading);
     double inset = (self.isBordered || self.isBezeled) ? 5.0 : 2.0;
     double left = bounds.origin.x + inset;
     double right = NSMaxX(bounds) - inset;
     double availableWidth = fmax(0.0, right - left);
     long long alignment = self.textAlignment;
-    double x = left;
-    if (width <= availableWidth && alignment == 1)
-        x = right - width;
-    else if (width <= availableWidth && alignment == 2)
-        x = left + (availableWidth - width) / 2.0;
+    NSRange selected = placeholder ? NSMakeRange(0, 0) :
+        PearsTextFieldClampRange(self.selectedRange, text.length);
+    NSColor *color = self.textColor ?: (placeholder ? [NSColor grayColor] : [NSColor textColor]);
+    CTLineRef emptyLine = NULL;
+    NSMutableAttributedString *attributed = nil;
+    if (placeholder && attributedPlaceholder != nil)
+        attributed = [attributedPlaceholder mutableCopy];
+    else {
+        attributed = [[NSMutableAttributedString alloc] initWithString:text];
+    }
+    NSRange defaultFontRange = NSMakeRange(0, 0);
+    if (attributed.length == 0 ||
+        [attributed attribute:(__bridge NSString *)kCTFontAttributeName
+                      atIndex:0 effectiveRange:&defaultFontRange] == nil) {
+        CTFontRef font = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 13.0, NULL);
+        if (font == NULL)
+            return;
+        if (attributed.length != 0)
+            [attributed addAttribute:(__bridge NSString *)kCTFontAttributeName
+                               value:(__bridge id)font
+                               range:NSMakeRange(0, attributed.length)];
+        NSDictionary *emptyAttributes = @{
+            (__bridge id)kCTFontAttributeName: (__bridge id)font
+        };
+        if (attributed.length == 0) {
+            NSAttributedString *empty = [[NSAttributedString alloc]
+                initWithString:@"" attributes:emptyAttributes];
+            emptyLine = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)empty);
+        }
+        CFRelease(font);
+    }
 
+    CTTypesetterRef typesetter = CTTypesetterCreateWithAttributedString(
+        (__bridge CFAttributedStringRef)attributed);
+    if (typesetter == NULL) {
+        if (emptyLine != NULL)
+            CFRelease(emptyLine);
+        return;
+    }
+    double lineHeight = 16.0;
+    double visibleEstimate = ceil(
+        fmax(0.0, bounds.size.height - inset * 2.0) / lineHeight) + 1.0;
+    NSUInteger textLineLimit = MAX((NSUInteger)1, attributed.length);
+    NSUInteger visibleLimit = !isfinite(visibleEstimate) ||
+        visibleEstimate >= (double)textLineLimit ? textLineLimit :
+        MAX((NSUInteger)1, (NSUInteger)visibleEstimate);
+    NSUInteger lineLimit = self.maximumNumberOfLines > 0 ?
+        MIN((NSUInteger)self.maximumNumberOfLines, visibleLimit) : visibleLimit;
+    if (lineLimit > SIZE_MAX / sizeof(CTLineRef)) {
+        CFRelease(typesetter);
+        if (emptyLine != NULL)
+            CFRelease(emptyLine);
+        return;
+    }
+    CTLineRef *lines = calloc(lineLimit, sizeof(*lines));
+    CFRange *ranges = calloc(lineLimit, sizeof(*ranges));
+    double *ascents = calloc(lineLimit, sizeof(*ascents));
+    double *descents = calloc(lineLimit, sizeof(*descents));
+    double *leadings = calloc(lineLimit, sizeof(*leadings));
+    double *widths = calloc(lineLimit, sizeof(*widths));
+    if (lines == NULL || ranges == NULL || ascents == NULL || descents == NULL ||
+        leadings == NULL || widths == NULL) {
+        free(lines); free(ranges); free(ascents); free(descents); free(leadings); free(widths);
+        CFRelease(typesetter);
+        if (emptyLine != NULL)
+            CFRelease(emptyLine);
+        return;
+    }
+
+    NSUInteger lineCount = 0;
+    CFIndex textIndex = 0;
+    NSUInteger textLength = attributed.length;
+    BOOL wrapLines = self.maximumNumberOfLines != 1;
+    while (lineCount < lineLimit && textIndex < (CFIndex)textLength) {
+        CFIndex lineLength = wrapLines ?
+            CTTypesetterSuggestLineBreak(typesetter, textIndex, availableWidth) :
+            (CFIndex)textLength - textIndex;
+        if (lineLength <= 0)
+            lineLength = 1;
+        lines[lineCount] = CTTypesetterCreateLine(typesetter,
+            CFRangeMake(textIndex, lineLength));
+        if (lines[lineCount] == NULL)
+            break;
+        ranges[lineCount] = CTLineGetStringRange(lines[lineCount]);
+        if (ranges[lineCount].length <= 0) {
+            CFRelease(lines[lineCount]);
+            lines[lineCount] = NULL;
+            break;
+        }
+        widths[lineCount] = CTLineGetTypographicBounds(lines[lineCount],
+            &ascents[lineCount], &descents[lineCount], &leadings[lineCount]);
+        textIndex = ranges[lineCount].location + ranges[lineCount].length;
+        lineCount++;
+    }
+    if (lineCount == 0 && emptyLine != NULL) {
+        lines[0] = emptyLine;
+        emptyLine = NULL;
+        (void)CTLineGetTypographicBounds(lines[0], &ascents[0], &descents[0],
+                                         &leadings[0]);
+        ranges[0] = CFRangeMake(0, 0);
+        widths[0] = 0.0;
+        lineCount = 1;
+    }
+    if (emptyLine != NULL)
+        CFRelease(emptyLine);
+
+    double totalHeight = 0.0;
+    for (NSUInteger index = 0; index < lineCount; index++)
+        totalHeight += ascents[index] + descents[index] + leadings[index];
+    double textBottom = bounds.origin.y + (bounds.size.height - totalHeight) / 2.0;
+    double cursorTop = textBottom + totalHeight;
     CGContextSaveGState(context);
     CGContextClipToRect(context, CGRectMake(left, bounds.origin.y,
                                             availableWidth, bounds.size.height));
-    NSColor *color = self.textColor ?: (placeholder ? [NSColor grayColor] : [NSColor textColor]);
-    [color setFill];
-    double baseline = bounds.origin.y +
-        (bounds.size.height - (ascent + descent + leading)) / 2.0 + descent;
-    CGContextSetTextPosition(context, x, baseline);
-    CTLineDraw(line, context);
+    // TODO: map lineBreakStrategy to the corresponding CoreText typesetter options.
+    BOOL caretDrawn = NO;
+    for (NSUInteger index = 0; index < lineCount; index++) {
+        CTLineRef line = lines[index];
+        CFRange lineRange = ranges[index];
+        double width = widths[index];
+        double ascent = ascents[index];
+        double descent = descents[index];
+        double leading = leadings[index];
+        double x = left;
+        if (width <= availableWidth && alignment == 1)
+            x = right - width;
+        else if (width <= availableWidth && alignment == 2)
+            x = left + (availableWidth - width) / 2.0;
+        cursorTop -= ascent;
+        double baseline = cursorTop;
+        cursorTop -= descent + leading;
+
+        NSUInteger lineStart = (NSUInteger)lineRange.location;
+        NSUInteger lineEnd = lineStart + (NSUInteger)lineRange.length;
+        NSUInteger selectionStart = MAX(selected.location, lineStart);
+        NSUInteger selectionEnd = MIN(NSMaxRange(selected), lineEnd);
+        BOOL lineSelected = focused && selectionStart < selectionEnd;
+        double selectedStart = 0.0;
+        double selectedEnd = 0.0;
+        if (lineSelected) {
+            selectedStart = CTLineGetOffsetForStringIndex(line,
+                (CFIndex)selectionStart, NULL);
+            selectedEnd = CTLineGetOffsetForStringIndex(line,
+                (CFIndex)selectionEnd, NULL);
+            [[NSColor selectedControlColor] setFill];
+            NSRectFill(NSMakeRect(x + selectedStart, baseline - descent,
+                                  fmax(1.0, selectedEnd - selectedStart),
+                                  ascent + descent));
+        }
+
+        [color setFill];
+        CGContextSetTextPosition(context, x, baseline);
+        CTLineDraw(line, context);
+        if (lineSelected) {
+            CGContextSaveGState(context);
+            CGContextClipToRect(context, CGRectMake(x + selectedStart,
+                baseline - descent, fmax(1.0, selectedEnd - selectedStart),
+                ascent + descent));
+            [[NSColor selectedControlTextColor] setFill];
+            CGContextSetTextPosition(context, x, baseline);
+            CTLineDraw(line, context);
+            CGContextRestoreGState(context);
+        }
+        NSUInteger caret = selected.location;
+        if (focused && selected.length == 0 && !caretDrawn &&
+            caret >= lineStart && caret <= lineEnd) {
+            double caretOffset = CTLineGetOffsetForStringIndex(line,
+                (CFIndex)caret, NULL);
+            [[NSColor textColor] setFill];
+            NSRectFill(NSMakeRect(x + caretOffset, baseline - descent, 1.0,
+                                  ascent + descent));
+            caretDrawn = YES;
+        }
+    }
     CGContextRestoreGState(context);
-    CFRelease(line);
-    CFRelease(font);
+    for (NSUInteger index = 0; index < lineCount; index++)
+        if (lines[index] != NULL)
+            CFRelease(lines[index]);
+    free(lines); free(ranges); free(ascents); free(descents); free(leadings); free(widths);
+    CFRelease(typesetter);
 }
 
 @end

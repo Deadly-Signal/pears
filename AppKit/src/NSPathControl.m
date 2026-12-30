@@ -109,7 +109,20 @@ static void NSSetPathValue(NSPathControl *control, NSString *key, id value)
 - (void)setURL:(NSURL *)value
 {
     NSSetPathValue(self, @"URL", [value copy]);
-    // TODO: Build hierarchical path items using the file-system URL semantics.
+    NSMutableArray *items = [[NSMutableArray alloc] init];
+    NSURL *cursor = value;
+    while (cursor != nil) {
+        NSString *component = [cursor lastPathComponent];
+        NSPathControlItem *item = [[NSPathControlItem alloc] init];
+        item.URL = cursor;
+        item.title = ([component length] > 0) ? component : [cursor path];
+        [items insertObject:item atIndex:0];
+        NSURL *parent = [cursor URLByDeletingLastPathComponent];
+        if (parent == nil || [parent isEqual:cursor])
+            break;
+        cursor = parent;
+    }
+    NSSetPathValue(self, @"pathItems", [items copy]);
 }
 - (SEL)doubleAction { return (SEL)[NSPathValue(self, @"doubleAction") pointerValue]; }
 - (void)setDoubleAction:(SEL)value { NSSetPathValue(self, @"doubleAction", [NSValue valueWithPointer:value]); }
@@ -117,7 +130,18 @@ static void NSSetPathValue(NSPathControl *control, NSString *key, id value)
 - (void)setPathStyle:(long long)value { NSSetPathValue(self, @"pathStyle", @(value)); }
 - (NSPathControlItem *)clickedPathItem { return NSPathValue(self, @"clickedPathItem"); }
 - (NSArray *)pathItems { return NSPathValue(self, @"pathItems"); }
-- (void)setPathItems:(NSArray *)value { NSSetPathValue(self, @"pathItems", [value copy] ?: @[]); }
+- (void)setPathItems:(NSArray *)value
+{
+    NSArray *items = [value copy] ?: @[];
+    NSSetPathValue(self, @"pathItems", items);
+    NSURL *lastURL = nil;
+    if ([items count] > 0) {
+        id lastItem = [items objectAtIndex:[items count] - 1];
+        if ([lastItem respondsToSelector:@selector(URL)])
+            lastURL = [lastItem URL];
+    }
+    NSSetPathValue(self, @"URL", [lastURL copy]);
+}
 - (NSColor *)backgroundColor { return NSPathValue(self, @"backgroundColor"); }
 - (void)setBackgroundColor:(NSColor *)value { NSSetPathValue(self, @"backgroundColor", [value copy]); }
 - (id)delegate { return _delegate; }

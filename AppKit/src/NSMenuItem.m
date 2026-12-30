@@ -5,8 +5,38 @@
 #import <objc/runtime.h>
 
 static char PearsMenuItemRepresentedObjectKey;
+static char PearsMenuItemPresentationStateKey;
+
+@interface PearsMenuItemPresentationState : NSObject
+@property (nonatomic) NSInteger indentationLevel;
+@property (nonatomic) NSInteger state;
+@end
+@implementation PearsMenuItemPresentationState
+@end
+
+static PearsMenuItemPresentationState *presentation_state(NSMenuItem *item,
+                                                           BOOL create)
+{
+    PearsMenuItemPresentationState *state = objc_getAssociatedObject(
+        item, &PearsMenuItemPresentationStateKey);
+    if (state == nil && create) {
+        state = [[PearsMenuItemPresentationState alloc] init];
+        objc_setAssociatedObject(item, &PearsMenuItemPresentationStateKey, state,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return state;
+}
 
 @implementation NSMenuItem
+
++ (instancetype)separatorItem
+{
+    NSMenuItem *item = [[self alloc] initWithTitle:@"" action:NULL
+                                     keyEquivalent:@""];
+    item->_miFlags.isSeparator = 1;
+    [item setEnabled:NO];
+    return item;
+}
 
 - (instancetype)initWithTitle:(NSString *)title
                         action:(SEL)action
@@ -19,7 +49,7 @@ static char PearsMenuItemRepresentedObjectKey;
         _action = action;
         // Tahoe stores the public command modifier as bit 0x10 in this byte.
         _keyEquivalentModifierMask = 0x10;
-        _miFlags.words[0] &= ~(1U << 8); // The Tahoe bit marks disabled items.
+        _miFlags.disabled = 0;
     }
     return self;
 }
@@ -64,15 +94,36 @@ static char PearsMenuItemRepresentedObjectKey;
 
 - (BOOL)isEnabled
 {
-    return (_miFlags.words[0] & (1U << 8)) == 0;
+    return !_miFlags.disabled;
 }
 
 - (void)setEnabled:(BOOL)enabled
 {
-    if (enabled)
-        _miFlags.words[0] &= ~(1U << 8);
-    else
-        _miFlags.words[0] |= 1U << 8;
+    _miFlags.disabled = !enabled;
 }
+
+- (BOOL)isHidden { return _miFlags.hidden; }
+- (void)setHidden:(BOOL)hidden { _miFlags.hidden = hidden; }
+- (BOOL)isAlternate { return _miFlags.alternate; }
+- (void)setAlternate:(BOOL)alternate { _miFlags.alternate = alternate; }
+- (NSInteger)indentationLevel
+{
+    return presentation_state(self, YES).indentationLevel;
+}
+- (void)setIndentationLevel:(NSInteger)level
+{
+    presentation_state(self, YES).indentationLevel = level < 0 ? 0 : level;
+}
+- (NSInteger)state { return presentation_state(self, YES).state; }
+- (void)setState:(NSInteger)state
+{
+    presentation_state(self, YES).state = state < -1 ? -1 : state > 1 ? 1 : state;
+}
+- (BOOL)isHiddenInRepresentation { return _miFlags.isHiddenInRepresentation; }
+- (void)setHiddenInRepresentation:(BOOL)hidden
+{
+    _miFlags.isHiddenInRepresentation = hidden;
+}
+- (BOOL)isSeparatorItem { return _miFlags.isSeparator; }
 
 @end

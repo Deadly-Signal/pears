@@ -99,6 +99,8 @@ extern NSApplication *NSApp;
     signed char _shieldsDisplaySafeAreas;
 }
 + (NSApplication *)sharedApplication;
+@property (nonatomic, readonly) NSWindow *keyWindow;
+@property (nonatomic, readonly) NSWindow *mainWindow;
 - (void)finishLaunching;
 - (void)run;
 - (NSEvent *)nextEventMatchingMask:(NSEventMask)mask untilDate:(NSDate *)expiration

@@ -13,3 +13,9 @@ NSString * const NSPasteboardURLReadingFileURLsOnlyKey =
 NSString * const NSToolbarFlexibleSpaceItemIdentifier =
     @"NSToolbarFlexibleSpaceItem";
 NSString * const NSToolbarSpaceItemIdentifier = @"NSToolbarSpaceItem";
+NSString * const NSScrollViewWillStartLiveScrollNotification =
+    @"NSScrollViewWillStartLiveScrollNotification";
+NSString * const NSScrollViewDidLiveScrollNotification =
+    @"NSScrollViewDidLiveScrollNotification";
+NSString * const NSScrollViewDidEndLiveScrollNotification =
+    @"NSScrollViewDidEndLiveScrollNotification";

@@ -1,7 +1,24 @@
 // SPDX-License-Identifier: MIT
 // Cross-link and exercise NSColorWell state alongside the NSControl slice.
 #import <AppKit/NSColorWell.h>
+#import <AppKit/NSColorPanel.h>
 #import <AppKit/NSColor.h>
+#import <AppKit/NSImage.h>
+
+@interface NSColorWellActionProbe : NSObject {
+@public
+    NSUInteger actionCount;
+}
+- (void)colorChanged:(id)sender;
+@end
+
+@implementation NSColorWellActionProbe
+- (void)colorChanged:(id)sender
+{
+    (void)sender;
+    actionCount++;
+}
+@end
 
 int main(void)
 {
@@ -16,6 +33,42 @@ int main(void)
     [well activate:YES];
     if (well.isBordered || !well.isActive || well.objectValue == nil)
         return 3;
+
+    NSColorWellActionProbe *probe = [[NSColorWellActionProbe alloc] init];
+    well.target = probe;
+    well.action = @selector(colorChanged:);
+    NSColorPanel *panel = [NSColorPanel sharedColorPanel];
+    if (panel.target != well || panel.action == NULL)
+        return 4;
+    NSColor *continuousColor =
+        [NSColor colorWithCalibratedRed:0.7 green:0.1 blue:0.3 alpha:1.0];
+    panel.color = continuousColor;
+    if (probe->actionCount != 1 ||
+        well.color.redComponent != continuousColor.redComponent)
+        return 5;
+
+    well.continuous = NO;
+    NSColor *deferredColor =
+        [NSColor colorWithCalibratedRed:0.1 green:0.7 blue:0.3 alpha:1.0];
+    panel.color = deferredColor;
+    if (probe->actionCount != 1 ||
+        well.color.greenComponent != deferredColor.greenComponent)
+        return 6;
+    [well deactivate];
+    if (probe->actionCount != 2 || panel.target != nil)
+        return 7;
+
+    well.supportsAlpha = NO;
+    well.color = [NSColor colorWithCalibratedRed:0.1 green:0.2 blue:0.3 alpha:0.25];
+    if (well.color.alphaComponent != 1.0)
+        return 8;
+    well.showsMixedState = YES;
+    well.orderColorPanelOnActivate = YES;
+    well.image = [[NSImage alloc] initWithSize:NSMakeSize(8, 8)];
+    if (!well.showsMixedState || !well.orderColorPanelOnActivate ||
+        well.image == nil)
+        return 9;
+
     well.enabled = NO;
-    return well.isActive ? 4 : 0;
+    return well.isActive ? 10 : 0;
 }

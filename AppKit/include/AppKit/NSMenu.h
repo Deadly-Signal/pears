@@ -5,7 +5,19 @@
 #import <Foundation/NSString.h>
 
 @class NSArray;
+@class NSMenu;
 @class NSMenuItem;
+
+@protocol NSMenuDelegate <NSObject>
+@optional
+- (void)menuNeedsUpdate:(NSMenu *)menu;
+- (signed char)menu:(NSMenu *)menu updateItem:(NSMenuItem *)item
+           atIndex:(NSInteger)index shouldCancel:(signed char)shouldCancel;
+- (signed char)menuHasKeyEquivalent:(NSString *)keyEquivalent
+                           forEvent:(id)event
+                             target:(id *)target
+                             action:(SEL *)action;
+@end
 
 // A compact item-list slice with Tahoe's measured six-ivar object layout.
 @interface NSMenu : NSObject {
@@ -14,13 +26,41 @@
     NSString *_title;
     id _itemArray;
     id _extra;
-    unsigned int _mFlags;
+    struct __mFlags {
+        unsigned int noAutoenable:1;
+        unsigned int inMain:1;
+        unsigned int internalPerformAction:1;
+        unsigned int actionInvocationType:3;
+        unsigned int condenseSeparators:1;
+        unsigned int disabled:1;
+        unsigned int ownedByPopUp:1;
+        unsigned int delegateNeedsUpdate:1;
+        unsigned int delegateUpdateItem:1;
+        unsigned int delegateHasKeyEquiv:1;
+        unsigned int delegateHasAltKeyEquiv:1;
+        unsigned int excludeMarkColumn:1;
+        unsigned int isContextualMenu:1;
+        unsigned int cmPluginMode:2;
+        unsigned int invertedCMPluginTypes:2;
+        unsigned int allowsDifferentSelection:1;
+        unsigned int noTopPadding:1;
+        unsigned int noBottomPadding:1;
+        unsigned int hasNCStyle:1;
+        unsigned int usesUserKeyEquivalents:1;
+        unsigned int shouldSuppressNextPopulateCall:1;
+        unsigned int shouldSuppressSimulatedOpenClose:1;
+        unsigned int shouldSuppressSelectedChildrenChanged:1;
+        unsigned int automaticallyInsertsWritingToolsItems:1;
+        unsigned int RESERVED:4;
+    } _mFlags;
     NSString *_uiid;
 }
 - (instancetype)initWithTitle:(NSString *)title;
 @property (nonatomic, copy) NSString *title;
 @property (nonatomic, readonly) NSArray *itemArray;
 @property (nonatomic, readonly) NSInteger numberOfItems;
+@property (nonatomic, weak) id<NSMenuDelegate> delegate;
+@property (nonatomic) signed char autoenablesItems;
 - (NSMenuItem *)itemAtIndex:(NSInteger)index;
 - (NSInteger)indexOfItem:(NSMenuItem *)item;
 - (NSInteger)indexOfItemWithRepresentedObject:(id)object;

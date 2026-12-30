@@ -1144,8 +1144,8 @@ image or as verified desktop runtime bindings.
 ### Current ABI and desktop snapshot (2026-12-30)
 
 The current cross-built framework is
-`AppKit/build/abi-pass-current-layout/AppKit.framework/Versions/C/AppKit`,
-SHA-256 `0b32a916b5e7a08d78f57c5dbb53942e851e71f8c351909c2f43c06f02f25528`.
+`AppKit/build/abi-pass-current-integrated/AppKit.framework/Versions/C/AppKit`,
+SHA-256 `10a422d143fe7ff3e127823056959616c20508fa17d532dd52e6c69769e3a4b7`.
 It is built from the current repository sources with the PureDarwin 26.5 SDK
 and the cached Tahoe 26.7 UIFoundation reexport input. The version warning
 remains a local build caveat; no guest runtime claim is made.
@@ -1153,22 +1153,20 @@ remains a local build caveat; no guest runtime claim is made.
 The exact Tahoe comparison was regenerated from
 `temp/dyld-local/dyld_shared_cache_x86_64h` and
 `temp/extracted/AppKit` into
-`temp/abi-pass-current-layout-verified-raw/`. All 180 selected method
-encodings match. Of 19 compared classes, 12 match instance size, superclass,
-ivar names, offsets, sizes, alignments, and type encodings; 18 match the
-memory layout fields. `NSEvent`, `NSClipView`, and `NSScrollView` now match
-their complete declared layouts. `NSScreen` is the sole memory-layout
-mismatch: its `_state` extent and offset match, but the target field alignment
-is 0 while Tahoe's opaque field alignment is 3. `NSImage`, `NSMenu`,
-`NSMenuItem`, `NSTextField`, and `NSViewController` have matching memory
-layouts but remaining ivar type-encoding differences.
+`temp/abi-pass-current-integrated-final-raw/`. All 210 selected method encodings
+match. Of 19 compared classes, 16 match instance size, superclass, ivar names,
+offsets, sizes, alignments, and type encodings; all 19 match memory layout.
+`NSView`, `NSEvent`, `NSClipView`, `NSImage`, `NSMenu`, `NSMenuItem`, and
+`NSViewController` match their complete declared layouts. `NSScreen`,
+`NSScrollView`, and `NSTextField` have matching names, offsets, sizes, and
+alignments with remaining ivar type-encoding differences.
 
 The all-method inventory for this exact target is
-`temp/abi-pass-current-layout-verified-inventory.json`: 313 exact unique
-signatures and 28 target-only signatures; Tahoe has 8,260 AppKit-only, 3,576
+`temp/abi-pass-current-integrated-final-inventory.json`: 365 exact unique
+signatures and 44 target-only signatures; Tahoe has 8,209 AppKit-only, 3,575
 external-only, 14 mixed-provenance, and 325 unknown-provenance reference-only
 signatures. The desktop import classification was refreshed against this same
-binary at `temp/abi-pass-current-layout-verified-desktop.tsv`; its provenance
+binary at `temp/abi-pass-current-integrated-final-desktop.tsv`; its provenance
 sidecar binds the target SHA above. Finder has 79 names overlapping staged
 AppKit exports: 71 direct, 8 through the inspected UIFoundation reexport, and
 0 absent from the repository framework closure. Dock has no direct-name

@@ -7,9 +7,47 @@
 static NSInteger actionCount;
 @interface MenuActionTarget : NSObject
 - (void)openDocument:(id)sender;
+- (BOOL)validateMenuItem:(NSMenuItem *)item;
 @end
 @implementation MenuActionTarget
 - (void)openDocument:(id)sender { (void)sender; actionCount++; }
+- (BOOL)validateMenuItem:(NSMenuItem *)item { return item.tag != 99; }
+@end
+
+@interface MenuDelegateFixture : NSObject <NSMenuDelegate> {
+@public
+    NSInteger needsUpdateCount;
+    NSInteger updateItemCount;
+    MenuActionTarget *keyTarget;
+}
+@end
+@implementation MenuDelegateFixture
+- (void)menuNeedsUpdate:(NSMenu *)menu
+{
+    (void)menu;
+    needsUpdateCount++;
+}
+- (signed char)menu:(NSMenu *)menu updateItem:(NSMenuItem *)item
+            atIndex:(NSInteger)index shouldCancel:(signed char)shouldCancel
+{
+    (void)menu;
+    (void)item;
+    (void)index;
+    updateItemCount++;
+    return shouldCancel;
+}
+- (signed char)menuHasKeyEquivalent:(NSString *)keyEquivalent
+                           forEvent:(id)event
+                             target:(id *)target
+                             action:(SEL *)action
+{
+    (void)event;
+    if (![keyEquivalent isEqualToString:@"x"] || keyTarget == nil)
+        return 0;
+    *target = keyTarget;
+    *action = @selector(openDocument:);
+    return 1;
+}
 @end
 
 @interface MenuKeyEvent : NSObject
@@ -22,8 +60,33 @@ static NSInteger actionCount;
 
 int main(void)
 {
+    NSMenuItem *separator = [NSMenuItem separatorItem];
+    NSMenu *separatorSource = [[NSMenu alloc] initWithTitle:@"Source"];
+    NSMenu *separatorDestination = [[NSMenu alloc] initWithTitle:@"Destination"];
+    if (!separator.separatorItem || separator.enabled || separator.action != NULL ||
+        [separator.title length] != 0)
+        return 20;
+    [separatorSource addItem:separator];
+    [separatorSource addItem:separator];
+    if (separatorSource.numberOfItems != 1 || separator.menu != separatorSource)
+        return 21;
+    [separatorDestination insertItem:separator atIndex:0];
+    if (separatorSource.numberOfItems != 0 ||
+        separatorDestination.numberOfItems != 1 ||
+        separator.menu != separatorDestination)
+        return 22;
+    [separatorSource removeItem:separator];
+    if (separatorDestination.numberOfItems != 1 ||
+        separator.menu != separatorDestination)
+        return 23;
+    [separatorDestination removeItem:separator];
+    if (separatorDestination.numberOfItems != 0 || separator.menu != nil)
+        return 24;
+
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@"File"];
     MenuActionTarget *target = [[MenuActionTarget alloc] init];
+    MenuDelegateFixture *delegate = [[MenuDelegateFixture alloc] init];
+    menu.delegate = delegate;
     NSMenuItem *open = [menu addItemWithTitle:@"Open"
                                         action:@selector(openDocument:)
                                  keyEquivalent:@"o"];
@@ -54,6 +117,29 @@ int main(void)
         ![open.keyEquivalent isEqualToString:@"o"] ||
         open.action != @selector(openDocument:) || !open.enabled)
         return 1;
+    if (delegate->needsUpdateCount != 1 || delegate->updateItemCount != 2 ||
+        menu.delegate != delegate || !menu.autoenablesItems)
+        return 12;
+
+    open.hidden = YES;
+    if ([menu indexOfItemWithTitle:@"Open"] != -1 ||
+        [menu performKeyEquivalent:@"o"])
+        return 16;
+    [menu performActionForItemAtIndex:1];
+    if (actionCount != 0)
+        return 17;
+    open.hidden = NO;
+    open.alternate = YES;
+    open.indentationLevel = 3;
+    open.state = -1;
+    open.hiddenInRepresentation = YES;
+    if (!open.alternate || open.indentationLevel != 3 || open.state != -1 ||
+        !open.hiddenInRepresentation)
+        return 18;
+    open.alternate = NO;
+    open.state = 1;
+    if (open.state != 1)
+        return 19;
 
     [menu performActionForItemAtIndex:1];
     if (actionCount != 1 || ![menu performKeyEquivalent:@"o"] ||
@@ -78,6 +164,22 @@ int main(void)
     if ([menu performKeyEquivalent:keyEvent] || actionCount != 3)
         return 11;
 
+    keyEvent.type = NSEventTypeKeyDown;
+    keyEvent.charactersIgnoringModifiers = @"x";
+    delegate->keyTarget = target;
+    if (![menu performKeyEquivalent:keyEvent] || actionCount != 4)
+        return 13;
+    open.tag = 99;
+    [menu update];
+    if (open.enabled || delegate->needsUpdateCount != 2 ||
+        delegate->updateItemCount != 4)
+        return 14;
+    menu.autoenablesItems = 0;
+    open.enabled = YES;
+    [menu update];
+    if (!open.enabled)
+        return 15;
+
     open.enabled = NO;
     open.title = @"Open…";
     open.keyEquivalent = @"O";
@@ -85,7 +187,7 @@ int main(void)
         ![open.keyEquivalent isEqualToString:@"O"])
         return 2;
     [menu performActionForItemAtIndex:1];
-    if (actionCount != 3)
+    if (actionCount != 4)
         return 7;
 
     [menu removeItem:close];

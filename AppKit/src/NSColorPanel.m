@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSColorPanel.h>
 #import <Foundation/NSNumber.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 
 // TODO: Implement the picker views, color-space switching, persistence, and
@@ -56,9 +57,24 @@ static char NSColorPanelModeKey;
 }
 - (void)setColor:(NSColor *)color
 {
-    if (color != nil && color != self.color)
-        objc_setAssociatedObject(self, &NSColorPanelColorKey, [color copy],
-                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (color == nil)
+        return;
+    NSColor *previous = self.color;
+    if (previous != nil &&
+        previous.redComponent == color.redComponent &&
+        previous.greenComponent == color.greenComponent &&
+        previous.blueComponent == color.blueComponent &&
+        previous.alphaComponent == color.alphaComponent)
+        return;
+
+    objc_setAssociatedObject(self, &NSColorPanelColorKey, [color copy],
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    id target = _target;
+    SEL action = _action;
+    if (target != nil && action != NULL) {
+        void (*sendAction)(id, SEL, id) = (void (*)(id, SEL, id))objc_msgSend;
+        sendAction(target, action, self);
+    }
 }
 - (NSInteger)mode
 {

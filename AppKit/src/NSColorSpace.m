@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSColorSpace.h>
+#import "color/icc_profile.h"
 
 static void NSColorSpaceAppend(NSMutableArray *spaces, NSColorSpace *space)
 {
@@ -34,8 +35,26 @@ static NSColorSpace *NSColorSpaceNamed(Class colorSpaceClass, CFStringRef name)
 
 - (instancetype)initWithICCProfileData:(NSData *)data
 {
-    (void)data;
-    return nil;
+    size_t profileSize = 0;
+    PearsICCProfileModel model;
+    if (data == nil || !pears_icc_profile_inspect(data.bytes, data.length,
+                                                  &profileSize, &model))
+        return nil;
+    (void)model;
+
+    // ICC data can be carried in larger containers. CoreGraphics receives only
+    // the exact profile extent declared by the validated header.
+    NSData *profile = [data subdataWithRange:NSMakeRange(0, profileSize)];
+
+    CGColorSpaceRef space =
+        CGColorSpaceCreateWithICCData((__bridge CFDataRef)profile);
+    if (space == NULL)
+        return nil;
+    self = [self initWithCGColorSpace:space];
+    CGColorSpaceRelease(space);
+    if (self != nil)
+        _profile = profile;
+    return self;
 }
 
 - (void)dealloc
@@ -88,7 +107,11 @@ static NSColorSpace *NSColorSpaceNamed(Class colorSpaceClass, CFStringRef name)
 
 - (NSData *)ICCProfileData
 {
-    return nil;
+    if ([_profile isKindOfClass:[NSData class]])
+        return _profile;
+    CGColorSpaceRef space = [self CGColorSpace];
+    CFDataRef data = space == NULL ? NULL : CGColorSpaceCopyICCData(space);
+    return data == NULL ? nil : CFBridgingRelease(data);
 }
 
 - (void)encodeWithCoder:(NSCoder *)coder
@@ -119,7 +142,16 @@ static NSColorSpace *NSColorSpaceNamed(Class colorSpaceClass, CFStringRef name)
     return self;
 }
 
-- (NSUInteger)hash { return [[self colorSpaceName] hash]; }
+- (NSUInteger)hash
+{
+    NSString *name = [self colorSpaceName];
+    if (name != nil)
+        return name.hash;
+    NSData *profile = [self ICCProfileData];
+    if (profile != nil)
+        return profile.hash;
+    return (NSUInteger)(uintptr_t)[self CGColorSpace];
+}
 
 - (BOOL)isEqual:(id)object
 {
@@ -127,9 +159,17 @@ static NSColorSpace *NSColorSpaceNamed(Class colorSpaceClass, CFStringRef name)
         return YES;
     if (![object isKindOfClass:[NSColorSpace class]])
         return NO;
-    NSString *left = [self colorSpaceName];
-    NSString *right = [object colorSpaceName];
-    return left == right || [left isEqualToString:right];
+    NSString *leftName = [self colorSpaceName];
+    NSString *rightName = [object colorSpaceName];
+    if (leftName != nil || rightName != nil)
+        return leftName != nil && rightName != nil &&
+               [leftName isEqualToString:rightName];
+    NSData *leftProfile = [self ICCProfileData];
+    NSData *rightProfile = [object ICCProfileData];
+    if (leftProfile != nil || rightProfile != nil)
+        return leftProfile != nil && rightProfile != nil &&
+               [leftProfile isEqualToData:rightProfile];
+    return [self CGColorSpace] == [object CGColorSpace];
 }
 
 + (instancetype)colorSpaceForCGColorSpace:(CGColorSpaceRef)space
@@ -189,7 +229,7 @@ static NSColorSpace *NSColorSpaceNamed(Class colorSpaceClass, CFStringRef name)
 + (instancetype)extendedSRGBColorSpace { return NSColorSpaceNamed(self, kCGColorSpaceExtendedSRGB); }
 + (instancetype)linearSRGBColorSpace { return NSColorSpaceNamed(self, kCGColorSpaceLinearSRGB); }
 + (instancetype)extendedLinearSRGBColorSpace { return NSColorSpaceNamed(self, kCGColorSpaceExtendedLinearSRGB); }
-+ (instancetype)genericGrayColorSpace { return NSColorSpaceNamed(self, kCGColorSpaceGenericGrayGamma2_2); }
++ (instancetype)genericGrayColorSpace { return NSColorSpaceNamed(self, kCGColorSpaceGenericGray); }
 + (instancetype)deviceGrayColorSpace
 {
     CGColorSpaceRef space = CGColorSpaceCreateDeviceGray();
@@ -211,7 +251,7 @@ static NSColorSpace *NSColorSpaceNamed(Class colorSpaceClass, CFStringRef name)
     CGColorSpaceRelease(space);
     return result;
 }
-+ (instancetype)adobeRGB1998ColorSpace { return [self genericRGBColorSpace]; }
-+ (instancetype)DCIP3ColorSpace { return [self displayP3ColorSpace]; }
++ (instancetype)adobeRGB1998ColorSpace { return NSColorSpaceNamed(self, kCGColorSpaceAdobeRGB1998); }
++ (instancetype)DCIP3ColorSpace { return NSColorSpaceNamed(self, kCGColorSpaceDCIP3); }
 
 @end

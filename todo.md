@@ -163,6 +163,16 @@
 - [ ] Provide open UIFoundation in the pearOS target and runtime-test font lookup
 - [ ] Add target-compatible CollectionViewCore reexport
 - [ ] Implement multi-display screen-coordinate conversion and title chrome
+- [x] Add NSWindow title, style, screen, and deepest-screen query behavior
+- [x] Track the NSApplication key and main windows across window transitions
+- [x] Gate NSWindow key promotion on visibility and backend focus success
+- [x] Route application keyboard events to the current key window
+- [x] Clear key/main state when NSWindow orders out or closes
+- [x] Honor NSWindow delegate vetoes in performClose:
+- [x] Add key/main transition and close-veto checks to the first-window fixture
+- [ ] Reimplement NSPanel's Tahoe-specific resignKeyWindow conditions
+- [ ] Restore a prior key window when the active key window closes
+- [x] Implement frame/content rectangle mapping for accepted window styles
 - [ ] Host-test Objective-C NSView point-conversion hierarchy
 - [ ] Verify bitmap presentation on the live server
 - [x] Inventory staged Dock and Finder AppKit-name overlap
@@ -187,8 +197,13 @@
 - [x] Refresh Finder import report after accessibility additions
 - [x] Implement server-backed single-display NSScreen geometry
 - [x] Preserve NSScreen Tahoe instance size and `_state` offset
+- [x] Match NSScreen opaque state alignment and byte extent
+- [x] Expose NSScreen's sRGB backing color space
 - [x] Implement NSPanel selected state properties with no added ivars
 - [x] Implement NSViewController title, represented object, and lazy view slice
+- [x] Match NSViewController NSArray and NSPointerArray ivar encodings
+- [x] Add overridable and idempotent NSViewController view loading
+- [x] Test view-controller load override, reset, and lazy reload
 - [x] Export selected Finder font, pasteboard, and toolbar constants
 - [x] Implement NSRectFillUsingOperation over the current graphics context
 - [x] Cross-build and link screen, panel, controller, and constants fixtures
@@ -238,7 +253,7 @@
 - [x] Add NSMenu lookup by object, represented object, submenu, tag, target/action, and title
 - [x] Add NSMenu item title lookup and indexed removal
 - [x] Add NSMenu direct action and key-equivalent dispatch slices
-- [x] Add NSMenu update placeholder pending delegate and event-loop support
+- [x] Add NSMenu update item traversal and delegate validation
 - [x] Add NSMenuItem mutable target, action, and tag accessors
 - [x] Add ABI-neutral NSMenuItem represented-object storage
 - [x] Add NSMenuItem submenu ownership and hasSubmenu
@@ -252,7 +267,15 @@
 - [ ] Run menu and NSBox behavior fixtures in a pearOS guest
 - [x] Reduce Finder's remaining import gap from 35 to 32 symbols
 - [ ] Run controls, menu, and image fixtures in pearOS
-- [ ] Implement menu modifier matching and delegate-driven validation
+- [x] Implement menu modifier matching and delegate-driven validation
+- [x] Match NSMenu and NSMenuItem Tahoe flag-struct type encodings
+- [x] Add NSMenu weak delegate update and target validation flow
+- [x] Dispatch delegate-provided menu key equivalents
+- [x] Cross-build menu update, validation, and delegate key routing
+- [x] Add Tahoe NSMenuItem separator factory and readonly query
+- [x] Transfer menu items safely between owners without duplicates
+- [x] Keep stale-menu removal from clearing a different owner's item
+- [x] Fixture separator state, duplicate insertion, transfer, and removal
 - [x] Use ipsw to inspect Tahoe NSColorSpace, NSColorWell, and NSBezierPath
 - [x] Record Tahoe schema-9 class sizes, ivar offsets, and method surfaces
 - [x] Implement NSColorSpace named/device CoreGraphics wrappers
@@ -664,6 +687,10 @@
 - [x] Update AppKit source LOC to 12,790
 - [x] Add NSClipView document geometry and bounded scrolling model
 - [x] Add NSProgressIndicator range, value, and animation-state model
+- [x] Keep indeterminate style independent from stopped visibility
+- [x] Schedule and invalidate indeterminate animation timers
+- [x] Render determinate progress and indeterminate spinner states
+- [x] Honor progress indicator bezel, spinning tint, and control-size state
 - [x] Add NSPathControl property and path-item state model
 - [x] Add NSTabView item ownership and selection model
 - [x] Add NSCursor hotspot, flags, and push/pop state
@@ -795,6 +822,10 @@
 - [x] Expose Tahoe scroll delta and modifier properties on NSEvent
 - [x] Route scroll-wheel events through NSResponder
 - [x] Apply scroll deltas to the NSScrollView clip bounds
+- [x] Emit live-scroll notifications around precise scrolling and updates
+- [x] End continuous scrolling after a generation-checked idle interval
+- [x] Keep discrete legacy wheel updates outside gesture start/end bracketing
+- [ ] Add explicit gesture and momentum phases to the WindowServer event ABI
 - [x] Cross-build scroll event and responder sources with warnings as errors
 - [x] Host-check scroll transport and event dispatch mapping
 - [x] Add associated NSApplication event queue storage
@@ -807,7 +838,10 @@
 - [x] Draw NSTextField values and placeholders with clipped CoreText lines
 - [x] Invalidate text fields after value and presentation-property changes
 - [x] Preserve NSTextField ivar layout while adding visual state
-- [ ] Implement NSTextField editing, selection, and multiline layout
+- [x] Preserve and draw the Tahoe attributed placeholder string property
+- [x] Add NSTextField UTF-16 click/drag selection, caret movement, replacement, and deletion
+- [x] Add CoreText multiline wrapping and maximum line count to NSTextField
+- [ ] Complete NSTextField keyboard layout and input method delivery
 - [x] Add NSView bounds rectangle mutation with geometry validation
 - [x] Add NSView bounds-origin and bounds-size mutation
 - [x] Store NSView hidden state without changing Tahoe ivar offsets
@@ -822,7 +856,14 @@
 - [x] Dispatch target/action only for enabled inside releases
 - [x] Highlight the pressed button while the pointer is inside
 - [x] Cover pointer cancel, re-entry, and disabled behavior
-- [x] Match all 180 selected raw encodings against the final built artifact
+- [x] Make enabled NSButton instances accept first-responder focus
+- [x] Draw a focus ring and keyboard pressed state for NSButton
+- [x] Activate focused NSButton on Space or Return key release exactly once
+- [x] Ignore keyboard activation when a button is disabled
+- [x] Expose the Tahoe NSBezelStyle property and legacy aliases
+- [x] Draw rounded, textured, square, recessed, and inline NSButton bezels
+- [x] Check NSButton bezel-style values in the control fixture
+- [x] Match all 210 selected raw encodings against the final built artifact
 - [x] Audit Finder and Dock imports against the same exact artifact
 - [x] Cross-link the complete framework and first-window fixture set
 - [ ] Run the full first-window acceptance suite in a guest
@@ -846,6 +887,26 @@
 - [x] Match NSClipView callback and helper ivar encodings
 - [x] Preserve the full 64-bit NSScrollView flag storage extent
 - [x] Refresh raw-method and desktop import reports against the same binary
+- [x] Implement Tahoe NSPanel resignKeyWindow override and match all 210 selected encodings
 - [x] Record current framework SHA-256 and comparison artifact paths
 - [x] Match NSView and NSEvent class layouts exactly
-- [ ] Match remaining NSScreen, NSImage, NSMenu, and controller ivar encodings
+- [x] Match all Tahoe NSImage ivar names, offsets, sizes, and type encodings
+- [x] Match all five NSImageView ivars and the 632-byte instance extent
+- [x] Implement all four NSImageView scaling policies
+- [x] Implement nine-way NSImageView alignment with flipped coordinates
+- [x] Draw NSImageView photo, bezel, groove, and button frame styles
+- [x] Clamp invalid NSImageView scaling, alignment, and frame-style values
+- [x] Cross-build the image surface fixture with the full AppKit framework
+- [ ] Finish remaining NSScreen, NSScrollView, and NSTextField ivar type encodings
+- [x] Validate ICC profile extent, signature, model, and PCS before CoreGraphics
+- [x] Preserve declared ICC bytes through NSColorSpace profile access and coding
+- [x] Use distinct Tahoe named gray, Adobe RGB, and DCI-P3 color spaces
+- [x] Synchronize NSColorWell selection and actions with the shared panel
+- [x] Support continuous and deferred NSColorWell color changes
+- [x] Enforce NSColorWell alpha and mixed-state presentation
+- [ ] Present picker contents and coordinate multiple active wells in NSColorPanel
+- [x] Build NSPathControl root-to-leaf items from URL paths
+- [x] Synchronize NSPathControl URL and pathItems assignments
+- [x] Preserve NSPathControl ivar layout while adding URL model behavior
+- [x] Compile the focused NSPathControl URL round-trip fixture
+- [ ] Implement NSPathControl drawing, tracking, and double-action delivery

@@ -5,6 +5,30 @@
 #import <Foundation/NSArray.h>
 #import <Foundation/NSMutableArray.h>
 #import <objc/message.h>
+#import <objc/runtime.h>
+
+@interface PearsNSMenuState : NSObject
+@property (nonatomic, weak) id<NSMenuDelegate> delegate;
+@property (nonatomic) signed char autoenablesItems;
+@end
+
+@implementation PearsNSMenuState
+@end
+
+static char PearsNSMenuStateAssociationKey;
+
+static PearsNSMenuState *pears_menu_state(NSMenu *menu, BOOL create)
+{
+    PearsNSMenuState *state = objc_getAssociatedObject(
+        menu, &PearsNSMenuStateAssociationKey);
+    if (state == nil && create) {
+        state = [[PearsNSMenuState alloc] init];
+        state.autoenablesItems = 1;
+        objc_setAssociatedObject(menu, &PearsNSMenuStateAssociationKey, state,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return state;
+}
 
 static BOOL pears_menu_key_equivalent_input(id input, NSString **characters,
                                             unsigned long long *modifierFlags,
@@ -47,6 +71,7 @@ static BOOL pears_menu_key_equivalent_input(id input, NSString **characters,
     if (self != nil) {
         _title = [title copy] ?: @"";
         _itemArray = [[NSMutableArray alloc] init];
+        (void)pears_menu_state(self, YES);
     }
     return self;
 }
@@ -60,6 +85,20 @@ static BOOL pears_menu_key_equivalent_input(id input, NSString **characters,
 
 - (NSArray *)itemArray { return _itemArray; }
 - (NSInteger)numberOfItems { return (NSInteger)[_itemArray count]; }
+
+- (id<NSMenuDelegate>)delegate { return pears_menu_state(self, YES).delegate; }
+- (void)setDelegate:(id<NSMenuDelegate>)delegate
+{
+    pears_menu_state(self, YES).delegate = delegate;
+}
+- (signed char)autoenablesItems
+{
+    return pears_menu_state(self, YES).autoenablesItems;
+}
+- (void)setAutoenablesItems:(signed char)autoenablesItems
+{
+    pears_menu_state(self, YES).autoenablesItems = autoenablesItems != 0;
+}
 
 - (NSInteger)indexOfItem:(NSMenuItem *)item
 {
@@ -107,7 +146,8 @@ static BOOL pears_menu_key_equivalent_input(id input, NSString **characters,
 - (NSInteger)indexOfItemWithTitle:(NSString *)title
 {
     for (NSUInteger index = 0; index < [_itemArray count]; index++) {
-        if ([[[_itemArray objectAtIndex:index] title] isEqualToString:title])
+        NSMenuItem *item = [_itemArray objectAtIndex:index];
+        if (!item.hidden && [item.title isEqualToString:title])
             return (NSInteger)index;
     }
     return -1;
@@ -137,7 +177,11 @@ static BOOL pears_menu_key_equivalent_input(id input, NSString **characters,
         return;
 
     NSMenu *previousMenu = item.menu;
-    if (previousMenu != nil && previousMenu != self)
+    NSInteger previousIndex = previousMenu == nil ? -1 :
+        [previousMenu indexOfItem:item];
+    if (previousIndex < 0 && previousMenu != nil)
+        [item setMenu:nil];
+    else if (previousMenu != nil && previousMenu != self)
         [previousMenu removeItem:item];
     else if (previousMenu == self)
         [_itemArray removeObjectIdenticalTo:item];
@@ -176,8 +220,10 @@ static BOOL pears_menu_key_equivalent_input(id input, NSString **characters,
 {
     if (item == nil)
         return;
-    [_itemArray removeObjectIdenticalTo:item];
-    if (item.menu == self)
+    NSUInteger index = [_itemArray indexOfObjectIdenticalTo:item];
+    if (index != NSNotFound)
+        [_itemArray removeObjectAtIndex:index];
+    if (index != NSNotFound && item.menu == self)
         [item setMenu:nil];
 }
 
@@ -191,7 +237,7 @@ static BOOL pears_menu_key_equivalent_input(id input, NSString **characters,
 - (void)performActionForItemAtIndex:(NSInteger)index
 {
     NSMenuItem *item = [self itemAtIndex:index];
-    if (item.enabled && item.action != NULL && item.target != nil)
+    if (item.enabled && !item.hidden && item.action != NULL && item.target != nil)
         ((void (*)(id, SEL, id))objc_msgSend)(item.target, item.action, item);
 }
 
@@ -207,10 +253,26 @@ static BOOL pears_menu_key_equivalent_input(id input, NSString **characters,
         NSMenuItem *item = [_itemArray objectAtIndex:index];
         unsigned long long required = item.keyEquivalentModifierMask & 0x00ff0000ULL;
         unsigned long long actual = modifiers & 0x00ff0000ULL;
-        if (item.enabled && [item.keyEquivalent isEqualToString:characters] &&
+        if (item.enabled && !item.hidden &&
+            (!item.alternate || (required & actual) != 0) &&
+            [item.keyEquivalent isEqualToString:characters] &&
             (!requiresModifierMatch || required == actual) &&
             item.action != NULL && item.target != nil) {
             [self performActionForItemAtIndex:(NSInteger)index];
+            return YES;
+        }
+    }
+    id<NSMenuDelegate> delegate = self.delegate;
+    SEL delegateSelector = @selector(menuHasKeyEquivalent:forEvent:target:action:);
+    if ([delegate respondsToSelector:delegateSelector]) {
+        id target = nil;
+        SEL action = NULL;
+        signed char handled = ((signed char (*)(id, SEL, id, id, id *, SEL *))
+                               objc_msgSend)(delegate, delegateSelector,
+                                             characters, event, &target, &action);
+        if (handled && target != nil && action != NULL &&
+            [target respondsToSelector:action]) {
+            ((void (*)(id, SEL, id))objc_msgSend)(target, action, event);
             return YES;
         }
     }
@@ -219,8 +281,40 @@ static BOOL pears_menu_key_equivalent_input(id input, NSString **characters,
 
 - (void)update
 {
-    // NSMenu's full delegate-driven validation requires the event/menu loop.
-    // This storage-only slice intentionally leaves item state unchanged.
+    id<NSMenuDelegate> delegate = self.delegate;
+    SEL needsUpdateSelector = @selector(menuNeedsUpdate:);
+    if ([delegate respondsToSelector:needsUpdateSelector])
+        ((void (*)(id, SEL, id))objc_msgSend)(delegate, needsUpdateSelector, self);
+
+    NSArray *items = [_itemArray copy];
+    SEL updateItemSelector =
+        @selector(menu:updateItem:atIndex:shouldCancel:);
+    SEL validateItemSelector = @selector(validateMenuItem:);
+    for (NSUInteger snapshotIndex = 0; snapshotIndex < [items count];
+         snapshotIndex++) {
+        NSMenuItem *item = [items objectAtIndex:snapshotIndex];
+        NSInteger index = [self indexOfItem:item];
+        if (index < 0 || item.hidden)
+            continue;
+        if ([delegate respondsToSelector:updateItemSelector]) {
+            signed char shouldCancel = ((signed char (*)(id, SEL, id, id,
+                                                          NSInteger,
+                                                          signed char))
+                objc_msgSend)(delegate, updateItemSelector, self, item, index, 0);
+            if (shouldCancel)
+                break;
+        }
+        if (self.autoenablesItems && item.action != NULL && item.target != nil) {
+            id target = item.target;
+            if ([target respondsToSelector:validateItemSelector]) {
+                BOOL enabled = ((BOOL (*)(id, SEL, id))objc_msgSend)(
+                    target, validateItemSelector, item);
+                [item setEnabled:enabled];
+            } else {
+                [item setEnabled:[target respondsToSelector:item.action]];
+            }
+        }
+    }
 }
 
 - (void)removeAllItems

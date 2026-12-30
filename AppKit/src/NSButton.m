@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSButton.h>
 #import <AppKit/NSImage.h>
+#import <AppKit/NSColor.h>
+#import <AppKit/NSWindow.h>
 #import <AppKit/NSGraphicsContext.h>
 #import <AppKit/NSEvent.h>
 #import <Foundation/NSNumber.h>
@@ -20,8 +22,10 @@ static char PearsButtonBorderedKey;
 static char PearsButtonImageKey;
 static char PearsButtonAlternateImageKey;
 static char PearsButtonImagePositionKey;
+static char PearsButtonBezelStyleKey;
 static char PearsButtonTrackingKey;
 static char PearsButtonPressedInsideKey;
+static char PearsButtonKeyboardTrackingKey;
 
 static BOOL PearsButtonPointerIsInside(NSButton *button, NSEvent *event)
 {
@@ -47,6 +51,157 @@ static void PearsButtonUpdateTracking(NSButton *button, BOOL active, BOOL inside
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (oldActive != active || oldInside != inside)
         [button setNeedsDisplay:YES];
+}
+
+static BOOL PearsButtonKnownBezelStyle(NSBezelStyle style)
+{
+    switch (style) {
+        case NSBezelStyleAutomatic:
+        case NSRoundedBezelStyle:
+        case NSRegularSquareBezelStyle:
+        case NSThickSquareBezelStyle:
+        case NSThickerSquareBezelStyle:
+        case NSDisclosureBezelStyle:
+        case NSShadowlessSquareBezelStyle:
+        case NSCircularBezelStyle:
+        case NSTexturedSquareBezelStyle:
+        case NSHelpButtonBezelStyle:
+        case NSSmallSquareBezelStyle:
+        case NSTexturedRoundedBezelStyle:
+        case NSRoundRectBezelStyle:
+        case NSRecessedBezelStyle:
+        case NSRoundedDisclosureBezelStyle:
+        case NSInlineBezelStyle:
+            return YES;
+        default:
+            return NO;
+    }
+}
+
+static void PearsButtonAddRoundedPath(CGContextRef context, NSRect rect, double radius)
+{
+    double r = fmin(radius, fmin(rect.size.width, rect.size.height) / 2.0);
+    double minX = rect.origin.x;
+    double maxX = NSMaxX(rect);
+    double minY = rect.origin.y;
+    double maxY = NSMaxY(rect);
+    CGContextBeginPath(context);
+    CGContextMoveToPoint(context, minX + r, minY);
+    CGContextAddLineToPoint(context, maxX - r, minY);
+    CGContextAddArcToPoint(context, maxX, minY, maxX, minY + r, r);
+    CGContextAddLineToPoint(context, maxX, maxY - r);
+    CGContextAddArcToPoint(context, maxX, maxY, maxX - r, maxY, r);
+    CGContextAddLineToPoint(context, minX + r, maxY);
+    CGContextAddArcToPoint(context, minX, maxY, minX, maxY - r, r);
+    CGContextAddLineToPoint(context, minX, minY + r);
+    CGContextAddArcToPoint(context, minX, minY, minX + r, minY, r);
+    CGContextClosePath(context);
+}
+
+static void PearsButtonFillRoundedRect(CGContextRef context, NSRect rect,
+                                       double radius, NSColor *color)
+{
+    [color setFill];
+    PearsButtonAddRoundedPath(context, rect, radius);
+    CGContextFillPath(context);
+}
+
+static void PearsButtonStrokeRoundedRect(CGContextRef context, NSRect rect,
+                                         double radius, CGFloat gray, CGFloat width)
+{
+    CGContextSetRGBStrokeColor(context, gray, gray, gray, 1.0);
+    CGContextSetLineWidth(context, width);
+    PearsButtonAddRoundedPath(context, rect, radius);
+    CGContextStrokePath(context);
+}
+
+static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect bounds)
+{
+    if (!button.isBordered || bounds.size.width <= 0.0 || bounds.size.height <= 0.0)
+        return;
+
+    [[NSColor controlBackgroundColor] setFill];
+    NSRectFill(bounds);
+
+    NSBezelStyle style = button.bezelStyle;
+    if (style == NSBezelStyleAutomatic || style == NSBezelStylePush ||
+        style == NSBezelStyleFlexiblePush)
+        style = NSRoundedBezelStyle;
+
+    NSRect bezel = NSInsetRect(bounds, 1.0, 1.0);
+    BOOL pressed = [objc_getAssociatedObject(button, &PearsButtonPressedInsideKey) boolValue] ||
+        objc_getAssociatedObject(button, &PearsButtonKeyboardTrackingKey) != nil;
+    NSColor *fill = button.isEnabled ? [NSColor controlBackgroundColor] :
+                                      [NSColor grayColor];
+    if (button.state != 0)
+        fill = [NSColor selectedControlColor];
+    if (pressed && button.state == 0)
+        fill = [NSColor grayColor];
+
+    if (style == NSCircularBezelStyle || style == NSHelpButtonBezelStyle) {
+        [fill setFill];
+        CGContextFillEllipseInRect(context, bezel);
+        CGContextSetRGBStrokeColor(context, 0.32, 0.32, 0.34, 1.0);
+        CGContextSetLineWidth(context, 1.0);
+        CGContextStrokeEllipseInRect(context, bezel);
+        return;
+    }
+
+    BOOL rounded = style == NSRoundedBezelStyle || style == NSRoundRectBezelStyle ||
+        style == NSTexturedRoundedBezelStyle || style == NSRoundedDisclosureBezelStyle;
+    BOOL textured = style == NSTexturedSquareBezelStyle ||
+        style == NSTexturedRoundedBezelStyle || style == NSBezelStyleToolbar ||
+        style == NSBezelStyleAccessoryBarAction || style == NSBezelStyleAccessoryBar;
+    double radius = style == NSRoundedBezelStyle || style == NSRoundedDisclosureBezelStyle
+        ? fmin(7.0, bezel.size.height / 2.0) : 3.0;
+    BOOL inlineStyle = style == NSInlineBezelStyle;
+    BOOL recessed = style == NSRecessedBezelStyle;
+    if (recessed && button.state == 0)
+        fill = [NSColor colorWithCalibratedWhite:0.80 alpha:1.0];
+    if (textured && button.state == 0)
+        fill = [NSColor colorWithCalibratedWhite:0.86 alpha:1.0];
+
+    if (rounded) {
+        PearsButtonFillRoundedRect(context, bezel, radius, fill);
+        if (textured) {
+            CGContextSaveGState(context);
+            PearsButtonAddRoundedPath(context, bezel, radius);
+            CGContextClip(context);
+            for (double y = bezel.origin.y + 2.0; y < NSMaxY(bezel); y += 4.0) {
+                CGContextSetRGBFillColor(context, 1.0, 1.0, 1.0, 0.20);
+                CGContextFillRect(context, CGRectMake(bezel.origin.x, y,
+                    bezel.size.width, 1.0));
+            }
+            CGContextRestoreGState(context);
+        }
+        PearsButtonStrokeRoundedRect(context, bezel, radius,
+            recessed ? 0.28 : 0.38, recessed ? 1.5 : 1.0);
+    } else if (inlineStyle) {
+        [[NSColor controlBackgroundColor] setFill];
+        NSRectFill(bounds);
+        CGContextSetRGBStrokeColor(context, 0.40, 0.40, 0.42, 1.0);
+        CGContextSetLineWidth(context, 1.0);
+        CGContextMoveToPoint(context, bezel.origin.x, bezel.origin.y + 0.5);
+        CGContextAddLineToPoint(context, NSMaxX(bezel), bezel.origin.y + 0.5);
+        CGContextStrokePath(context);
+    } else {
+        [fill setFill];
+        CGContextFillRect(context, bezel);
+        if (textured) {
+            for (double x = bezel.origin.x + 2.0; x < NSMaxX(bezel); x += 4.0) {
+                CGContextSetRGBFillColor(context, 1.0, 1.0, 1.0, 0.16);
+                CGContextFillRect(context, CGRectMake(x, bezel.origin.y, 1.0,
+                                                       bezel.size.height));
+            }
+        }
+        CGFloat borderWidth = style == NSThickerSquareBezelStyle ? 2.0 :
+            style == NSThickSquareBezelStyle || style == NSRecessedBezelStyle ? 1.5 : 1.0;
+        CGContextSetRGBStrokeColor(context, recessed ? 0.28 : 0.38,
+                                   recessed ? 0.28 : 0.38,
+                                   recessed ? 0.30 : 0.40, 1.0);
+        CGContextSetLineWidth(context, borderWidth);
+        CGContextStrokeRect(context, bezel);
+    }
 }
 
 @implementation NSButton
@@ -142,6 +297,21 @@ static void PearsButtonUpdateTracking(NSButton *button, BOOL active, BOOL inside
     return value == nil ? NSImageLeft : (NSCellImagePosition)value.unsignedIntegerValue;
 }
 
+- (NSBezelStyle)bezelStyle
+{
+    NSNumber *value = objc_getAssociatedObject(self, &PearsButtonBezelStyleKey);
+    return value == nil ? NSBezelStyleAutomatic : value.unsignedLongLongValue;
+}
+
+- (void)setBezelStyle:(NSBezelStyle)style
+{
+    if (!PearsButtonKnownBezelStyle(style))
+        style = NSBezelStyleAutomatic;
+    objc_setAssociatedObject(self, &PearsButtonBezelStyleKey, @(style),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
+}
+
 - (void)setImagePosition:(NSCellImagePosition)position
 {
     if (position > NSImageTrailing)
@@ -160,11 +330,17 @@ static void PearsButtonUpdateTracking(NSButton *button, BOOL active, BOOL inside
         return;
 
     NSRect bounds = self.bounds;
-    if ([objc_getAssociatedObject(self, &PearsButtonPressedInsideKey) boolValue]) {
+    PearsButtonDrawBezel(self, context, bounds);
+    if ([objc_getAssociatedObject(self, &PearsButtonPressedInsideKey) boolValue] ||
+        objc_getAssociatedObject(self, &PearsButtonKeyboardTrackingKey) != nil) {
         CGContextSaveGState(context);
         CGContextSetRGBFillColor(context, 0.0, 0.0, 0.0, 0.12);
         NSRectFill(bounds);
         CGContextRestoreGState(context);
+    }
+    if (self.isEnabled && self.window.firstResponder == self) {
+        [[NSColor selectedControlColor] setStroke];
+        NSFrameRect(NSInsetRect(bounds, 1.0, 1.0));
     }
     NSCellImagePosition imagePosition = self.imagePosition;
     NSImage *image = self.state != 0 && self.alternateImage != nil ?
@@ -241,9 +417,65 @@ static void PearsButtonUpdateTracking(NSButton *button, BOOL active, BOOL inside
     CFRelease(font);
 }
 
+- (BOOL)acceptsFirstResponder
+{
+    return self.isEnabled;
+}
+
+- (BOOL)becomeFirstResponder
+{
+    if (![self acceptsFirstResponder] || ![super becomeFirstResponder])
+        return NO;
+    [self setNeedsDisplay:YES];
+    return YES;
+}
+
+- (BOOL)resignFirstResponder
+{
+    objc_setAssociatedObject(self, &PearsButtonKeyboardTrackingKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
+    return [super resignFirstResponder];
+}
+
+- (void)keyDown:(NSEvent *)event
+{
+    if (![self isEnabled] || event.type != NSEventTypeKeyDown) {
+        [super keyDown:event];
+        return;
+    }
+    unsigned short keyCode = event.keyCode;
+    if (keyCode != 49 && keyCode != 36 && keyCode != 76) {
+        [super keyDown:event];
+        return;
+    }
+    if ([objc_getAssociatedObject(self, &PearsButtonKeyboardTrackingKey) boolValue])
+        return;
+    objc_setAssociatedObject(self, &PearsButtonKeyboardTrackingKey, @(keyCode),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
+}
+
+- (void)keyUp:(NSEvent *)event
+{
+    NSNumber *trackedKey = objc_getAssociatedObject(self, &PearsButtonKeyboardTrackingKey);
+    if (trackedKey == nil || event.type != NSEventTypeKeyUp ||
+        trackedKey.unsignedShortValue != event.keyCode) {
+        [super keyUp:event];
+        return;
+    }
+    objc_setAssociatedObject(self, &PearsButtonKeyboardTrackingKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
+    if (self.isEnabled)
+        [self performClick:event];
+}
+
 - (void)mouseDown:(NSEvent *)event
 {
     if (!self.isEnabled || event == nil)
+        return;
+    if (self.window != nil && ![self.window makeFirstResponder:self])
         return;
     PearsButtonUpdateTracking(self, YES, PearsButtonPointerIsInside(self, event));
 }

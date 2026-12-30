@@ -120,6 +120,7 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/NSBezierPath.m" -o "$out/NSBezierPath.o"
 "$cc" "${compile[@]}" -c "$root/src/NSSlider.m" -o "$out/NSSlider.o"
 "$cc" "${compile[@]}" -c "$root/src/NSTextField.m" -o "$out/NSTextField.o"
+"$cc" "${compile[@]}" -c "$root/src/NSTextFieldInput.m" -o "$out/NSTextFieldInput.o"
 "$cc" "${compile[@]}" -c "$root/src/NSScrollView.m" -o "$out/NSScrollView.o"
 "$cc" "${compile[@]}" -c "$root/src/NSToolbar.m" -o "$out/NSToolbar.o"
 "$cc" "${compile[@]}" -c "$root/src/window/window_events.m" -o "$out/window_events.o"
@@ -154,10 +155,38 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
     -Wall -Wextra -Werror -I"$skylight/Headers" \
     -c "$root/src/window/skylight_backend.c" -o "$out/skylight_backend.o"
+framework_objects=(
+    "$out/NSResponder.o" "$out/NSEvent.o" "$out/NSView.o" "$out/NSWindow.o"
+    "$out/NSGraphicsContext.o" "$out/NSGraphics.o" "$out/NSColor.o"
+    "$out/NSApplication.o" "$out/NSScreen.o" "$out/NSPanel.o"
+    "$out/NSSavePanel.o" "$out/NSOpenPanel.o" "$out/NSClipView.o"
+    "$out/NSProgressIndicator.o" "$out/NSPathControl.o" "$out/NSTabView.o"
+    "$out/NSCursor.o" "$out/NSWindowController.o" "$out/NSPopover.o"
+    "$out/NSStepper.o" "$out/NSLevelIndicator.o" "$out/NSStatusItem.o"
+    "$out/NSGridView.o" "$out/NSStackView.o" "$out/NSRulerView.o"
+    "$out/NSAnimation.o" "$out/NSColorPanel.o" "$out/NSFontPanel.o"
+    "$out/NSPageLayout.o" "$out/NSPrintOperation.o" "$out/NSCollectionView.o"
+    "$out/NSPageController.o" "$out/NSViewController.o" "$out/NSDesktopConstants.o"
+    "$out/NSAccessibility.o" "$out/NSAccessibilityElement.o" "$out/NSControl.o"
+    "$out/NSTableView.o" "$out/NSOutlineView.o" "$out/NSSegmentedControl.o"
+    "$out/NSVisualEffectView.o" "$out/NSTableCellView.o" "$out/NSTableRowView.o"
+    "$out/NSPopUpButton.o" "$out/NSCell.o" "$out/NSActionCell.o"
+    "$out/NSTextFieldCell.o" "$out/NSTableHeaderCell.o" "$out/NSPasteboard.o"
+    "$out/NSSplitViewItem.o" "$out/NSSplitViewController.o" "$out/NSSplitView.o"
+    "$out/NSTabViewController.o" "$out/NSDraggingImageComponent.o"
+    "$out/NSDraggingItem.o" "$out/NSText.o" "$out/NSWorkspace.o"
+    "$out/NSBrowser.o" "$out/NSButton.o" "$out/NSMenu.o" "$out/NSMenuItem.o"
+    "$out/NSAlert.o" "$out/NSMenuToolbarItem.o" "$out/NSSearchToolbarItem.o"
+    "$out/NSTableColumn.o" "$out/NSTabViewItem.o" "$out/NSImage.o"
+    "$out/NSImageView.o" "$out/NSBox.o" "$out/NSColorSpace.o" "$out/NSColorWell.o"
+    "$out/NSBezierPath.o" "$out/NSSlider.o" "$out/NSTextField.o"
+    "$out/NSTextFieldInput.o" "$out/NSScrollView.o" "$out/NSToolbar.o"
+    "$out/window_events.o"
+)
 "$ld" "${link[@]}" -dylib -install_name /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit \
     -compatibility_version 45.0.0 -current_version 2685.70.102 \
     -reexport_framework UIFoundation \
-        "$out/NSResponder.o" "$out/NSEvent.o" "$out/NSView.o" "$out/NSWindow.o" "$out/NSGraphicsContext.o" "$out/NSGraphics.o" "$out/NSColor.o" "$out/NSApplication.o" "$out/NSScreen.o" "$out/NSPanel.o" "$out/NSSavePanel.o" "$out/NSOpenPanel.o" "$out/NSClipView.o" "$out/NSProgressIndicator.o" "$out/NSPathControl.o" "$out/NSTabView.o" "$out/NSCursor.o" "$out/NSWindowController.o" "$out/NSPopover.o" "$out/NSStepper.o" "$out/NSLevelIndicator.o" "$out/NSStatusItem.o" "$out/NSGridView.o" "$out/NSStackView.o" "$out/NSRulerView.o" "$out/NSAnimation.o" "$out/NSColorPanel.o" "$out/NSFontPanel.o" "$out/NSPageLayout.o" "$out/NSPrintOperation.o" "$out/NSCollectionView.o" "$out/NSPageController.o" "$out/NSViewController.o" "$out/NSDesktopConstants.o" "$out/NSAccessibility.o" "$out/NSAccessibilityElement.o" "$out/NSControl.o" "$out/NSTableView.o" "$out/NSOutlineView.o" "$out/NSSegmentedControl.o" "$out/NSVisualEffectView.o" "$out/NSTableCellView.o" "$out/NSTableRowView.o" "$out/NSPopUpButton.o" "$out/NSCell.o" "$out/NSActionCell.o" "$out/NSTextFieldCell.o" "$out/NSTableHeaderCell.o" "$out/NSPasteboard.o" "$out/NSSplitViewItem.o" "$out/NSSplitViewController.o" "$out/NSSplitView.o" "$out/NSTabViewController.o" "$out/NSDraggingImageComponent.o" "$out/NSDraggingItem.o" "$out/NSText.o" "$out/NSWorkspace.o" "$out/NSBrowser.o" "$out/NSButton.o" "$out/NSMenu.o" "$out/NSMenuItem.o" "$out/NSAlert.o" "$out/NSMenuToolbarItem.o" "$out/NSSearchToolbarItem.o" "$out/NSTableColumn.o" "$out/NSTabViewItem.o" "$out/NSImage.o" "$out/NSImageView.o" "$out/NSBox.o" "$out/NSColorSpace.o" "$out/NSColorWell.o" "$out/NSBezierPath.o" "$out/NSSlider.o" "$out/NSTextField.o" "$out/NSScrollView.o" "$out/NSToolbar.o" "$out/window_events.o" \
+        "${framework_objects[@]}" \
     "$out/window_backend.o" "$out/responder_transition.o" "$out/key_dispatch.o" "$out/event_router.o" "$out/window_transport.o" "$out/ws_window_backend.o" "$out/ws_transport.o" \
     "$out/event_geometry.o" "$out/window_geometry.o" "$out/bitmap_draw.o" "$out/view_draw.o" "$out/view_coordinates.o" "$out/view_render.o" "$out/skylight_backend.o" "$skylight/SkyLight" "$stage/usr/lib/libCoreGraphics.dylib" "$stage/usr/lib/libCoreText.dylib" "$stage/usr/lib/libCoreFoundation.dylib" -o "$binary"
 "$host_cc" -std=c11 -O2 -Wall -Wextra -Werror \

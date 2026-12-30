@@ -2,8 +2,10 @@
 #import <AppKit/NSImageView.h>
 #import <AppKit/NSGraphics.h>
 #import <AppKit/NSImage.h>
+#import <AppKit/NSColor.h>
 #import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
+#import <math.h>
 
 static char PearsImageViewImageKey;
 static char PearsImageViewAlignmentKey;
@@ -20,6 +22,136 @@ static void PearsSetImageViewValue(id view, const void *key,
                                    unsigned long long value)
 {
     objc_setAssociatedObject(view, key, @(value), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static BOOL PearsImageViewRectsIntersect(NSRect first, NSRect second)
+{
+    if (!isfinite(first.origin.x) || !isfinite(first.origin.y) ||
+        !isfinite(first.size.width) || !isfinite(first.size.height) ||
+        !isfinite(second.origin.x) || !isfinite(second.origin.y) ||
+        !isfinite(second.size.width) || !isfinite(second.size.height) ||
+        first.size.width <= 0.0 || first.size.height <= 0.0 ||
+        second.size.width <= 0.0 || second.size.height <= 0.0)
+        return NO;
+    return first.origin.x < second.origin.x + second.size.width &&
+           second.origin.x < first.origin.x + first.size.width &&
+           first.origin.y < second.origin.y + second.size.height &&
+           second.origin.y < first.origin.y + first.size.height;
+}
+
+static NSRect PearsImageViewInsetRect(NSRect rect, double amount)
+{
+    if (amount <= 0.0)
+        return rect;
+    rect.origin.x += amount;
+    rect.origin.y += amount;
+    rect.size.width = fmax(0.0, rect.size.width - amount * 2.0);
+    rect.size.height = fmax(0.0, rect.size.height - amount * 2.0);
+    return rect;
+}
+
+static void PearsImageViewFillBorder(NSRect rect, double width, NSColor *color)
+{
+    width = fmin(width, fmin(rect.size.width, rect.size.height) / 2.0);
+    if (color == nil || width <= 0.0)
+        return;
+    [color setFill];
+    NSRectFill(NSMakeRect(rect.origin.x, rect.origin.y,
+                          rect.size.width, width));
+    NSRectFill(NSMakeRect(rect.origin.x, rect.origin.y + rect.size.height - width,
+                          rect.size.width, width));
+    NSRectFill(NSMakeRect(rect.origin.x, rect.origin.y + width,
+                          width, fmax(0.0, rect.size.height - width * 2.0)));
+    NSRectFill(NSMakeRect(rect.origin.x + rect.size.width - width,
+                          rect.origin.y + width, width,
+                          fmax(0.0, rect.size.height - width * 2.0)));
+}
+
+static void PearsDrawImageViewFrame(NSRect bounds, NSImageFrameStyle style,
+                                    double width)
+{
+    // TODO: resolve frame colors through the active appearance when appearance
+    // adaptation is implemented for NSColor and NSImageView.
+    switch (style) {
+        case NSImageFramePhoto:
+            PearsImageViewFillBorder(bounds, 2.0, [NSColor grayColor]);
+            PearsImageViewFillBorder(PearsImageViewInsetRect(bounds, 2.0),
+                                     2.0, [NSColor whiteColor]);
+            break;
+        case NSImageFrameGrayBezel:
+            PearsImageViewFillBorder(bounds, width, [NSColor grayColor]);
+            break;
+        case NSImageFrameGroove:
+            PearsImageViewFillBorder(bounds, 1.0, [NSColor grayColor]);
+            PearsImageViewFillBorder(PearsImageViewInsetRect(bounds, 1.0),
+                                     1.0, [NSColor whiteColor]);
+            break;
+        case NSImageFrameButton:
+            PearsImageViewFillBorder(bounds, 1.0, [NSColor grayColor]);
+            PearsImageViewFillBorder(PearsImageViewInsetRect(bounds, 1.0),
+                                     1.0, [NSColor controlBackgroundColor]);
+            break;
+        case NSImageFrameNone:
+            break;
+    }
+}
+
+static NSRect PearsImageViewDestinationRect(NSRect bounds, NSSize imageSize,
+                                            NSImageScaling scaling,
+                                            NSImageAlignment alignment,
+                                            BOOL flipped)
+{
+    NSRect destination = bounds;
+    if (scaling == NSImageScaleNone) {
+        destination.size = imageSize;
+    } else if (scaling == NSImageScaleProportionallyDown ||
+               scaling == NSImageScaleProportionallyUpOrDown) {
+        if (bounds.size.width <= 0.0 || bounds.size.height <= 0.0)
+            return NSZeroRect;
+        double scale = fmin(bounds.size.width / imageSize.width,
+                            bounds.size.height / imageSize.height);
+        if (scaling == NSImageScaleProportionallyDown)
+            scale = fmin(scale, 1.0);
+        destination.size = NSMakeSize(imageSize.width * scale,
+                                      imageSize.height * scale);
+    }
+
+    switch (alignment) {
+        case NSImageAlignTopLeft:
+        case NSImageAlignLeft:
+        case NSImageAlignBottomLeft:
+            destination.origin.x = bounds.origin.x;
+            break;
+        case NSImageAlignTopRight:
+        case NSImageAlignRight:
+        case NSImageAlignBottomRight:
+            destination.origin.x = bounds.origin.x + bounds.size.width -
+                                   destination.size.width;
+            break;
+        default:
+            destination.origin.x = bounds.origin.x +
+                                   (bounds.size.width - destination.size.width) / 2.0;
+            break;
+    }
+
+    BOOL top = alignment == NSImageAlignTop ||
+               alignment == NSImageAlignTopLeft ||
+               alignment == NSImageAlignTopRight;
+    BOOL bottom = alignment == NSImageAlignBottom ||
+                  alignment == NSImageAlignBottomLeft ||
+                  alignment == NSImageAlignBottomRight;
+    if (top)
+        destination.origin.y = flipped
+            ? bounds.origin.y
+            : bounds.origin.y + bounds.size.height - destination.size.height;
+    else if (bottom)
+        destination.origin.y = flipped
+            ? bounds.origin.y + bounds.size.height - destination.size.height
+            : bounds.origin.y;
+    else
+        destination.origin.y = bounds.origin.y +
+                               (bounds.size.height - destination.size.height) / 2.0;
+    return destination;
 }
 
 @implementation NSImageView
@@ -50,6 +182,8 @@ static void PearsSetImageViewValue(id view, const void *key,
 
 - (void)setImageAlignment:(unsigned long long)alignment
 {
+    if (alignment > NSImageAlignRight)
+        alignment = NSImageAlignCenter;
     PearsSetImageViewValue(self, &PearsImageViewAlignmentKey, alignment);
     [self setNeedsDisplay:YES];
 }
@@ -61,6 +195,8 @@ static void PearsSetImageViewValue(id view, const void *key,
 
 - (void)setImageScaling:(unsigned long long)scaling
 {
+    if (scaling > NSImageScaleProportionallyUpOrDown)
+        scaling = NSImageScaleProportionallyDown;
     PearsSetImageViewValue(self, &PearsImageViewScalingKey, scaling);
     [self setNeedsDisplay:YES];
 }
@@ -72,22 +208,37 @@ static void PearsSetImageViewValue(id view, const void *key,
 
 - (void)setImageFrameStyle:(unsigned long long)frameStyle
 {
+    if (frameStyle > NSImageFrameButton)
+        frameStyle = NSImageFrameNone;
     PearsSetImageViewValue(self, &PearsImageViewFrameStyleKey, frameStyle);
     [self setNeedsDisplay:YES];
 }
 
 - (void)drawRect:(NSRect)dirtyRect
 {
-    (void)dirtyRect;
     NSImage *image = self.image;
     if (image == nil)
         return;
 
-    NSRect source = NSMakeRect(0.0, 0.0, image.size.width, image.size.height);
-    [image drawInRect:self.bounds
-             fromRect:source
-            operation:NSCompositeSourceOver
-             fraction:1.0];
+    NSRect bounds = self.bounds;
+    NSSize imageSize = image.size;
+    if (!isfinite(imageSize.width) || !isfinite(imageSize.height) ||
+        imageSize.width <= 0.0 || imageSize.height <= 0.0 ||
+        !PearsImageViewRectsIntersect(bounds, dirtyRect))
+        return;
+
+    NSImageFrameStyle frameStyle = self.imageFrameStyle;
+    double frameWidth = frameStyle == NSImageFramePhoto ? 4.0 :
+                        frameStyle == NSImageFrameNone ? 0.0 : 2.0;
+    if (frameStyle != NSImageFrameNone)
+        PearsDrawImageViewFrame(bounds, frameStyle, frameWidth);
+
+    NSRect imageBounds = PearsImageViewInsetRect(bounds, frameWidth);
+    NSRect destination = PearsImageViewDestinationRect(
+        imageBounds, imageSize, self.imageScaling, self.imageAlignment,
+        self.isFlipped);
+    [image drawInRect:destination fromRect:NSZeroRect
+            operation:NSCompositeSourceOver fraction:1.0];
 }
 
 @end

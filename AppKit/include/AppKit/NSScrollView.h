@@ -3,6 +3,7 @@
 
 #import <AppKit/NSClipView.h>
 #import <AppKit/NSEvent.h>
+#import <Foundation/NSString.h>
 
 @class NSClipView;
 @class NSScroller;
@@ -32,6 +33,10 @@ typedef NS_ENUM(NSUInteger, NSBorderType) {
     NSBezelBorder = 2,
     NSGrooveBorder = 3
 };
+
+FOUNDATION_EXPORT NSString * const NSScrollViewWillStartLiveScrollNotification;
+FOUNDATION_EXPORT NSString * const NSScrollViewDidLiveScrollNotification;
+FOUNDATION_EXPORT NSString * const NSScrollViewDidEndLiveScrollNotification;
 
 // Tahoe 26.7 instance storage. Keep declarations in schema order: clients
 // depend on the inherited NSView layout and these offsets.

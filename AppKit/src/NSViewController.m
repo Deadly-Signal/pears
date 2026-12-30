@@ -31,11 +31,27 @@
 - (NSView *)view
 {
     if (view == nil)
-        view = [[NSView alloc] initWithFrame:NSZeroRect];
+        [self loadViewIfNeeded];
     return view;
 }
 
 - (void)setView:(NSView *)newView { view = newView; }
+- (void)loadView
+{
+    if (view != nil)
+        return;
+    // TODO: Load _nibName from _nibBundle once NSNib is available in the
+    // open target. A programmatic empty view keeps the no-nib controller path
+    // useful and matches this framework's initial window slice.
+    view = [[NSView alloc] initWithFrame:NSZeroRect];
+}
+
+- (void)loadViewIfNeeded
+{
+    if (view == nil)
+        [self loadView];
+}
+
 - (NSView *)viewIfLoaded { return view; }
 - (BOOL)isViewLoaded { return view != nil; }
 

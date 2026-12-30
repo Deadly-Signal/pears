@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Basic NSTextField construction, inherited value storage, and presentation state.
 #import <AppKit/NSTextField.h>
+#import <AppKit/NSEvent.h>
+#import <Foundation/NSAttributedString.h>
+#import "../src/NSTextFieldInput.h"
+
+@interface NSEvent (PearsTextFieldFixtureCreation)
+- (instancetype)initPearsWithType:(NSEventType)type keyCode:(unsigned short)keyCode;
+@end
 
 int main(void)
 {
@@ -10,15 +17,78 @@ int main(void)
         return 1;
 
     field.placeholderString = @"name";
+    field.placeholderAttributedString = [[NSAttributedString alloc]
+        initWithString:@"email"];
     field.editable = YES;
     field.selectable = NO;
     field.bordered = NO;
     field.drawsBackground = NO;
     field.textAlignment = 2;
     field.lineBreakStrategy = 3;
-    if (![field.placeholderString isEqualToString:@"name"] || !field.isEditable ||
+    field.maximumNumberOfLines = 3;
+    if (![field.placeholderString isEqualToString:@"email"] ||
+        ![field.placeholderAttributedString.string isEqualToString:@"email"] ||
+        !field.isEditable ||
         field.isSelectable || field.isBordered || field.drawsBackground ||
-        field.textAlignment != 2 || field.lineBreakStrategy != 3)
+        field.textAlignment != 2 || field.lineBreakStrategy != 3 ||
+        field.maximumNumberOfLines != 3)
         return 2;
+    field.maximumNumberOfLines = -1;
+    if (field.maximumNumberOfLines != 0)
+        return 3;
+    field.maximumNumberOfLines = 1;
+    field.placeholderString = @"name";
+    if (![field.placeholderString isEqualToString:@"name"] ||
+        field.placeholderAttributedString != nil)
+        return 4;
+
+    field.selectable = YES;
+    [field selectText:nil];
+    if (field.selectedRange.location != 0 || field.selectedRange.length != 5)
+        return 5;
+    [field insertText:@"pear"];
+    if (![field.stringValue isEqualToString:@"pear"] ||
+        field.selectedRange.location != 4 || field.selectedRange.length != 0)
+        return 6;
+
+    field.stringValue = @"A\U0001F600B";
+    field.selectedRange = NSMakeRange(3, 0);
+    [field deleteBackward:nil];
+    if (![field.stringValue isEqualToString:@"AB"] ||
+        field.selectedRange.location != 1)
+        return 7;
+    [field deleteForward:nil];
+    if (![field.stringValue isEqualToString:@"A"])
+        return 8;
+
+    field.stringValue = @"Ae\u0301B";
+    field.selectedRange = NSMakeRange(3, 0);
+    [field deleteBackward:nil];
+    if (![field.stringValue isEqualToString:@"AB"] ||
+        field.selectedRange.location != 1)
+        return 9;
+
+    field.stringValue = @"abc";
+    field.selectedRange = NSMakeRange(2, 0);
+    NSEvent *leftArrow = [[NSEvent alloc]
+        initPearsWithType:NSEventTypeKeyDown keyCode:123];
+    [field keyDown:leftArrow];
+    if (field.selectedRange.location != 1 || field.selectedRange.length != 0)
+        return 10;
+
+    field.selectedRange = NSMakeRange(1, 1);
+    [field insertText:@""];
+    if (![field.stringValue isEqualToString:@"ac"] ||
+        field.selectedRange.location != 1)
+        return 11;
+
+    field.editable = NO;
+    field.selectedRange = NSMakeRange(1, 0);
+    [field insertText:@"ignored"];
+    if (![field.stringValue isEqualToString:@"ac"])
+        return 12;
+    field.enabled = NO;
+    if ([field acceptsFirstResponder])
+        return 13;
     return 0;
 }

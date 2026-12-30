@@ -22,6 +22,11 @@ static void PearsSetPanelState(id panel, const void *key, BOOL enabled)
 
 @implementation NSPanel
 
+- (void)resignKeyWindow
+{
+    [super resignKeyWindow];
+}
+
 - (BOOL)isFloatingPanel
 {
     return PearsPanelState(self, &PearsFloatingPanelKey);

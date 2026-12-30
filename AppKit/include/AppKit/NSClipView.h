@@ -6,18 +6,12 @@
 // this declaration context while retaining its own runtime ivar name elsewhere.
 #define PEARS_NSView_BACKGROUND_COLOR_SHADOWED 1
 #import <AppKit/NSView.h>
+#import <AppKit/NSEdgeInsets.h>
 #undef PEARS_NSView_BACKGROUND_COLOR_SHADOWED
 
 @class NSColor;
 @class NSCursor;
 @class NSScrollAnimationHelper;
-
-typedef struct NSEdgeInsets {
-    double top;
-    double left;
-    double bottom;
-    double right;
-} NSEdgeInsets;
 
 // Tahoe 26.7 x86-64 storage order. The first subclass field starts at 0x218,
 // immediately after NSView's complete 536-byte instance layout.

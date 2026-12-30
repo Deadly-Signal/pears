@@ -4,6 +4,37 @@
 #import <AppKit/NSControl.h>
 
 @class NSImage;
+@class _NSImageBezelView;
+
+typedef unsigned long long NSImageScaling;
+enum {
+    NSImageScaleProportionallyDown = 0,
+    NSImageScaleAxesIndependently = 1,
+    NSImageScaleNone = 2,
+    NSImageScaleProportionallyUpOrDown = 3,
+};
+
+typedef unsigned long long NSImageAlignment;
+enum {
+    NSImageAlignCenter = 0,
+    NSImageAlignTop = 1,
+    NSImageAlignTopLeft = 2,
+    NSImageAlignTopRight = 3,
+    NSImageAlignLeft = 4,
+    NSImageAlignBottom = 5,
+    NSImageAlignBottomLeft = 6,
+    NSImageAlignBottomRight = 7,
+    NSImageAlignRight = 8,
+};
+
+typedef unsigned long long NSImageFrameStyle;
+enum {
+    NSImageFrameNone = 0,
+    NSImageFramePhoto = 1,
+    NSImageFrameGrayBezel = 2,
+    NSImageFrameGroove = 3,
+    NSImageFrameButton = 4,
+};
 
 // The selected display surface retains Tahoe's NSControl superclass and its
 // measured NSImageView tail layout. Non-layout properties use associated data.
@@ -26,12 +57,12 @@
     id _target;
     SEL _action;
     long long _preferredImageDynamicRange;
-    id __bezelView;
+    _NSImageBezelView *__bezelView;
 }
 
 + (instancetype)imageViewWithImage:(NSImage *)image;
 @property (nonatomic, retain) NSImage *image;
-@property (nonatomic) unsigned long long imageAlignment;
-@property (nonatomic) unsigned long long imageScaling;
-@property (nonatomic) unsigned long long imageFrameStyle;
+@property (nonatomic) NSImageAlignment imageAlignment;
+@property (nonatomic) NSImageScaling imageScaling;
+@property (nonatomic) NSImageFrameStyle imageFrameStyle;
 @end

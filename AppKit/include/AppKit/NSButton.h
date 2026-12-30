@@ -20,6 +20,45 @@ enum {
     NSImageTrailing = 8,
 };
 
+typedef unsigned long long NSBezelStyle;
+enum {
+    NSBezelStyleAutomatic = 0,
+    NSRoundedBezelStyle = 1,
+    NSRegularSquareBezelStyle = 2,
+    NSThickSquareBezelStyle = 3,
+    NSThickerSquareBezelStyle = 4,
+    NSDisclosureBezelStyle = 5,
+    NSShadowlessSquareBezelStyle = 6,
+    NSCircularBezelStyle = 7,
+    NSTexturedSquareBezelStyle = 8,
+    NSHelpButtonBezelStyle = 9,
+    NSSmallSquareBezelStyle = 10,
+    NSTexturedRoundedBezelStyle = 11,
+    NSRoundRectBezelStyle = 12,
+    NSRecessedBezelStyle = 13,
+    NSRoundedDisclosureBezelStyle = 14,
+    NSInlineBezelStyle = 15,
+    NSBezelStyleRounded = NSRoundedBezelStyle,
+    NSBezelStyleRegularSquare = NSRegularSquareBezelStyle,
+    NSBezelStyleDisclosure = NSDisclosureBezelStyle,
+    NSBezelStyleShadowlessSquare = NSShadowlessSquareBezelStyle,
+    NSBezelStyleCircular = NSCircularBezelStyle,
+    NSBezelStyleTexturedSquare = NSTexturedSquareBezelStyle,
+    NSBezelStyleHelpButton = NSHelpButtonBezelStyle,
+    NSBezelStyleSmallSquare = NSSmallSquareBezelStyle,
+    NSBezelStyleTexturedRounded = NSTexturedRoundedBezelStyle,
+    NSBezelStyleRoundRect = NSRoundRectBezelStyle,
+    NSBezelStyleRecessed = NSRecessedBezelStyle,
+    NSBezelStyleRoundedDisclosure = NSRoundedDisclosureBezelStyle,
+    NSBezelStyleInline = NSInlineBezelStyle,
+    NSBezelStylePush = 1,
+    NSBezelStyleFlexiblePush = 2,
+    NSBezelStyleToolbar = 11,
+    NSBezelStyleAccessoryBarAction = 12,
+    NSBezelStyleAccessoryBar = 13,
+    NSBezelStyleBadge = 12,
+};
+
 // Button state is stored out of line; Tahoe's NSButton ivars stay at the same
 // offsets and its instance size remains 640 bytes.
 @interface NSButton : NSControl {
@@ -38,6 +77,7 @@ enum {
 @property (nonatomic, copy) NSString *alternateTitle;
 @property (nonatomic) NSInteger state;
 @property (nonatomic, getter=isBordered) BOOL bordered;
+@property (nonatomic) NSBezelStyle bezelStyle;
 @property (nonatomic, strong) NSImage *image;
 @property (nonatomic, strong) NSImage *alternateImage;
 @property (nonatomic) NSCellImagePosition imagePosition;

@@ -25,6 +25,7 @@ static CGPoint MakePoint(double x, double y) { return (CGPoint){x, y}; }
 #define NSMakeRect MakeRect
 #define NSMakePoint MakePoint
 typedef unsigned long NSUInteger;
+typedef unsigned long NSWindowStyleMask;
 enum {
     PearsWindowStyleTitled = 1,
     PearsBackingStoreBuffered = 2
@@ -42,6 +43,8 @@ __attribute__((objc_root_class))
 @end
 @interface NSApplication : NSObject
 + (id)sharedApplication;
+- (id)keyWindow;
+- (id)mainWindow;
 - (void)finishLaunching;
 - (void)run;
 - (BOOL)isRunning;
@@ -61,9 +64,15 @@ __attribute__((objc_root_class))
 - (CGContextRef)CGContext;
 @end
 @interface NSWindow : NSObject
++ (CGRect)frameRectForContentRect:(CGRect)rect styleMask:(NSWindowStyleMask)styleMask;
++ (CGRect)contentRectForFrameRect:(CGRect)rect styleMask:(NSWindowStyleMask)styleMask;
 - (id)initWithContentRect:(CGRect)rect styleMask:(NSUInteger)mask
     backing:(NSUInteger)backing defer:(BOOL)defer;
 @property (readonly) CGRect frame;
+@property (readonly) NSWindowStyleMask styleMask;
+- (id)title;
+- (id)screen;
+- (id)deepestScreen;
 - (void)setTitle:(id)title;
 - (id)contentView;
 - (void)setContentView:(id)view;
@@ -76,6 +85,10 @@ __attribute__((objc_root_class))
 - (BOOL)makeFirstResponder:(id)responder;
 - (void)makeKeyAndOrderFront:(id)sender;
 - (BOOL)isVisible;
+- (BOOL)isKeyWindow;
+- (BOOL)isMainWindow;
+- (void)setDelegate:(id)delegate;
+- (void)performClose:(id)sender;
 - (void)close;
 @end
 @interface NSTimer : NSObject
@@ -84,6 +97,25 @@ __attribute__((objc_root_class))
 @end
 @interface NSString : NSObject
 + (id)stringWithUTF8String:(const char *)text;
+- (BOOL)isEqualToString:(id)text;
+@end
+
+@interface WindowCloseDelegate : NSObject {
+    BOOL _allowClose;
+}
+- (void)setAllowClose:(BOOL)allowClose;
+- (BOOL)windowShouldClose:(NSWindow *)window;
+@end
+@implementation WindowCloseDelegate
+- (void)setAllowClose:(BOOL)allowClose { _allowClose = allowClose; }
+- (BOOL)windowShouldClose:(NSWindow *)window
+{
+    (void)window;
+    return _allowClose;
+}
+@end
+@interface NSScreen : NSObject
++ (id)mainScreen;
 @end
 
 @interface FirstWindowView : NSView {
@@ -134,7 +166,8 @@ __attribute__((objc_root_class))
 - (void)finish:(NSTimer *)timer
 {
     (void)timer;
-    if (![[NSApplication sharedApplication] isRunning]) {
+    NSApplication *application = [NSApplication sharedApplication];
+    if (![application isRunning]) {
         fprintf(stderr, "PearsFirstWindow: FAIL application loop state\n");
         exit(1);
     }
@@ -145,7 +178,8 @@ __attribute__((objc_root_class))
     BOOL before = [_window isVisible];
     [_window close];
     BOOL after = [_window isVisible];
-    if (!before || after) {
+    if (!before || after || application.keyWindow != nil ||
+        application.mainWindow != nil) {
         fprintf(stderr, "PearsFirstWindow: FAIL close visible=%d->%d\n",
             (int)before, (int)after);
         exit(1);
@@ -179,8 +213,25 @@ int main(void)
         styleMask:PearsWindowStyleTitled
         backing:PearsBackingStoreBuffered defer:NO];
     if (window.frame.origin.x != 140 || window.frame.origin.y != 120 ||
-        window.frame.size.width != 360 || window.frame.size.height != 220) {
+        window.frame.size.width != 360 || window.frame.size.height != 220 ||
+        window.styleMask != PearsWindowStyleTitled) {
         fprintf(stderr, "PearsFirstWindow: FAIL initial frame\n");
+        return 1;
+    }
+    CGRect contentRect = MakeRect(3, 4, 200, 100);
+    CGRect frameRect = [NSWindow frameRectForContentRect:contentRect
+        styleMask:PearsWindowStyleTitled];
+    CGRect restoredRect = [NSWindow contentRectForFrameRect:frameRect
+        styleMask:PearsWindowStyleTitled];
+    if (frameRect.origin.x != contentRect.origin.x ||
+        frameRect.origin.y != contentRect.origin.y ||
+        frameRect.size.width != contentRect.size.width ||
+        frameRect.size.height != contentRect.size.height ||
+        restoredRect.origin.x != contentRect.origin.x ||
+        restoredRect.origin.y != contentRect.origin.y ||
+        restoredRect.size.width != contentRect.size.width ||
+        restoredRect.size.height != contentRect.size.height) {
+        fprintf(stderr, "PearsFirstWindow: FAIL undecorated frame conversion\n");
         return 1;
     }
     [window setFrameOrigin:NSMakePoint(160, 140)];
@@ -199,7 +250,13 @@ int main(void)
         fprintf(stderr, "PearsFirstWindow: FAIL window screen conversion\n");
         return 1;
     }
-    [window setTitle:[NSString stringWithUTF8String:"pears first window"]];
+    id title = [NSString stringWithUTF8String:"pears first window"];
+    [window setTitle:title];
+    if (![[window title] isEqualToString:title] || [window screen] == nil ||
+        [window screen] != [window deepestScreen]) {
+        fprintf(stderr, "PearsFirstWindow: FAIL title or screen mapping\n");
+        return 1;
+    }
     [window setContentView:view];
     NSView *nestedView = [[NSView alloc] initWithFrame:MakeRect(12, 14, 40, 30)];
     [view addSubview:nestedView];
@@ -246,7 +303,37 @@ int main(void)
         fprintf(stderr, "PearsFirstWindow: FAIL content-view replacement restore\n");
         return 1;
     }
-    [transferWindow close];
+    [transferWindow makeKeyAndOrderFront:nil];
+    if (![transferWindow isVisible] || ![transferWindow isKeyWindow] ||
+        ![transferWindow isMainWindow] || [window isKeyWindow] ||
+        [app keyWindow] != transferWindow || [app mainWindow] != transferWindow) {
+        fprintf(stderr, "PearsFirstWindow: FAIL key/main transition to second window\n");
+        return 1;
+    }
+    [window makeKeyAndOrderFront:nil];
+    if (![window isKeyWindow] || ![window isMainWindow] ||
+        [transferWindow isKeyWindow] || [transferWindow isMainWindow] ||
+        [app keyWindow] != window || [app mainWindow] != window) {
+        fprintf(stderr, "PearsFirstWindow: FAIL key/main transition back to first window\n");
+        return 1;
+    }
+    WindowCloseDelegate *closeDelegate = [[WindowCloseDelegate alloc] init];
+    [transferWindow setDelegate:closeDelegate];
+    [transferWindow makeKeyAndOrderFront:nil];
+    [transferWindow performClose:nil];
+    if (![transferWindow isVisible] || ![transferWindow isKeyWindow] ||
+        [app keyWindow] != transferWindow) {
+        fprintf(stderr, "PearsFirstWindow: FAIL close veto preserves key window\n");
+        return 1;
+    }
+    [closeDelegate setAllowClose:YES];
+    [transferWindow performClose:nil];
+    if ([transferWindow isVisible] || [transferWindow isKeyWindow] ||
+        [app keyWindow] != nil || [app mainWindow] != nil) {
+        fprintf(stderr, "PearsFirstWindow: FAIL accepted close clears window state\n");
+        return 1;
+    }
+    fprintf(stderr, "PearsFirstWindow: PASS key-main transitions and close delegate\n");
     [window makeFirstResponder:view];
     [window makeKeyAndOrderFront:nil];
     if (![window isVisible]) {

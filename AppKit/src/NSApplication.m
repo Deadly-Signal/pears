@@ -6,6 +6,7 @@
 #import <Foundation/NSMapTable.h>
 #import <Foundation/NSLock.h>
 #import <Foundation/NSRunLoop.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 #include "window/window_events.h"
 
@@ -67,6 +68,11 @@ static BOOL PearsEventMatchesMask(NSEvent *event, NSEventMask mask)
     return type < 64 && (mask & (1ULL << type)) != 0;
 }
 
+@interface NSWindow (PearsApplicationWindowState)
+- (void)pearsSetKeyWindowFlag:(BOOL)key;
+- (void)pearsSetMainWindowFlag:(BOOL)main;
+@end
+
 @implementation NSApplication
 + (NSApplication *)sharedApplication
 {
@@ -75,6 +81,53 @@ static BOOL PearsEventMatchesMask(NSEvent *event, NSEventMask mask)
             NSApp = [[self alloc] init];
         return NSApp;
     }
+}
+- (NSWindow *)keyWindow { return _keyWindow; }
+- (NSWindow *)mainWindow { return _mainWindow; }
+
+- (void)pearsWindowDidBecomeKey:(NSWindow *)window
+{
+    if (window == nil || _keyWindow == window)
+        return;
+    NSWindow *previous = _keyWindow;
+    [previous pearsSetKeyWindowFlag:NO];
+    _previousKeyWindowX = previous;
+    _keyWindow = window;
+    [window pearsSetKeyWindowFlag:YES];
+}
+
+- (void)pearsWindowDidResignKey:(NSWindow *)window
+{
+    if (_keyWindow != window)
+        return;
+    [window pearsSetKeyWindowFlag:NO];
+    _previousKeyWindowX = window;
+    _keyWindow = nil;
+}
+
+- (void)pearsWindowDidBecomeMain:(NSWindow *)window
+{
+    if (window == nil || _mainWindow == window)
+        return;
+    [_mainWindow pearsSetMainWindowFlag:NO];
+    _mainWindow = window;
+    [window pearsSetMainWindowFlag:YES];
+}
+
+- (void)pearsWindowDidResignMain:(NSWindow *)window
+{
+    if (_mainWindow != window)
+        return;
+    [window pearsSetMainWindowFlag:NO];
+    _mainWindow = nil;
+}
+
+- (void)pearsWindowDidClose:(NSWindow *)window
+{
+    [self pearsWindowDidResignKey:window];
+    [self pearsWindowDidResignMain:window];
+    if (_previousKeyWindowX == window)
+        _previousKeyWindowX = nil;
 }
 - (void)run
 {
@@ -200,6 +253,12 @@ static BOOL PearsEventMatchesMask(NSEvent *event, NSEventMask mask)
     [condition unlock];
     if (window == nil)
         window = event.window;
+    if (event.type == NSEventTypeKeyDown || event.type == NSEventTypeKeyUp ||
+        event.type == NSEventTypeFlagsChanged) {
+        NSWindow *keyWindow = self.keyWindow;
+        if (keyWindow != nil)
+            window = keyWindow;
+    }
     [window sendEvent:event];
 }
 - (void)stop:(id)sender

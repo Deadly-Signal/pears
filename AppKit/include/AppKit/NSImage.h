@@ -2,6 +2,7 @@
 #pragma once
 
 #import <AppKit/NSColor.h>
+#import <AppKit/NSEdgeInsets.h>
 #import <AppKit/NSGraphics.h>
 #import <Foundation/NSGeometry.h>
 #import <Foundation/NSObject.h>
@@ -9,6 +10,9 @@
 #import <CoreGraphics/CGImage.h>
 
 @class NSURL;
+@class NSDictionary;
+@protocol NSImageDelegate;
+@protocol NSImageRepProvider;
 
 // Tahoe-compatible image state subset. Keep the private storage order and
 // bitfield width in sync with the 25G229 x86-64 class metadata.
@@ -16,14 +20,14 @@
 @private
     NSString *_name;
     NSSize _size;
-    id _reps;
+    id<NSImageRepProvider> _reps;
     NSColor *_backgroundColor;
-    __weak id _imageDelegate;
+    __weak id<NSImageDelegate> _imageDelegate;
     NSRect _alignmentRectInNormalizedCoordinates;
     NSString *_accessibilityDescriptionBacking;
-    struct { double top, left, bottom, right; } _capInsets;
+    NSEdgeInsets _capInsets;
     long long _resizingMode;
-    id _configuration;
+    NSDictionary *_configuration;
     NSColor *_tintColor;
     struct {
         unsigned int scalable : 1;
@@ -47,7 +51,7 @@
         unsigned int resMatchPreferred : 1;
         unsigned int isTemplate : 1;
         unsigned int hasTrivialEdges : 1;
-        unsigned int x21 : 8;
+        unsigned int : 8;
     } _flags;
 }
 

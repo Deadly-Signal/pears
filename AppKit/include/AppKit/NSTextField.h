@@ -6,6 +6,7 @@
 @class NSNumber;
 @class NSColor;
 @class NSArray;
+@class NSAttributedString;
 @class NSTextEncapsulation;
 @class NSTextPhraseAnimationController;
 @class NSToolbarItem;
@@ -50,6 +51,8 @@
 + (instancetype)textFieldWithString:(NSString *)string;
 - (instancetype)initWithFrame:(NSRect)frame;
 @property (nonatomic, copy) NSString *placeholderString;
+@property (nonatomic, copy) NSAttributedString *placeholderAttributedString;
+@property (nonatomic) long long maximumNumberOfLines;
 @property (nonatomic, getter=isEditable) BOOL editable;
 @property (nonatomic, getter=isSelectable) BOOL selectable;
 @property (nonatomic, getter=isBezeled) BOOL bezeled;
@@ -59,4 +62,5 @@
 @property (nonatomic, copy) NSColor *textColor;
 @property (nonatomic) long long textAlignment;
 @property (nonatomic) unsigned long long lineBreakStrategy;
+- (void)selectText:(id)sender;
 @end

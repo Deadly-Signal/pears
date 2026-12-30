@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Cross-link the first single-display NSScreen surface.
 #import <AppKit/NSScreen.h>
+#import <AppKit/NSColorSpace.h>
 #import <Foundation/NSArray.h>
 
 int main(void)
@@ -12,5 +13,8 @@ int main(void)
     if (screen.backingScaleFactor != 1.0 || screen.depth != 32 ||
         screen.screenNumber != 0)
         return 2;
-    return screen.visibleFrame.size.width == screen.frame.size.width ? 0 : 3;
+    if (screen.colorSpace == nil ||
+        screen.colorSpace.colorSpaceModel != NSColorSpaceModelRGB)
+        return 3;
+    return screen.visibleFrame.size.width == screen.frame.size.width ? 0 : 4;
 }

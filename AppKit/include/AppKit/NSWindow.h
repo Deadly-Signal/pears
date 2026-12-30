@@ -23,6 +23,7 @@
 @class NSHostedViewScene;
 typedef unsigned long NSWindowStyleMask;
 typedef unsigned long NSBackingStoreType;
+enum { NSWindowStyleMaskTitled = 1UL << 0 };
 
 // Partial implementation with Tahoe's measured NSWindow instance layout.
 @interface NSWindow : NSResponder {
@@ -51,7 +52,7 @@ typedef unsigned long NSBackingStoreType;
     _NSTrackingAreaManager *_trackingAreaManager;
     NSEvent *_lastWindowMovedEvent;
     NSView *_contentView;
-    id _delegate;
+    __weak id _delegate;
     unsigned char _styleMask;
     struct __wFlags {
         unsigned int backing:2; unsigned int visible:1; unsigned int isMainWindow:1;
@@ -110,15 +111,23 @@ typedef unsigned long NSBackingStoreType;
     NSHostedViewScene *_hostedViewScene;
     signed char _dontPassResponderSearchBackToApp;
 }
++ (NSRect)frameRectForContentRect:(NSRect)rect styleMask:(NSWindowStyleMask)styleMask;
++ (NSRect)contentRectForFrameRect:(NSRect)rect styleMask:(NSWindowStyleMask)styleMask;
 - (instancetype)initWithContentRect:(NSRect)rect
                           styleMask:(NSWindowStyleMask)style
                             backing:(NSBackingStoreType)backing
                               defer:(BOOL)defer;
 @property (nonatomic, strong) NSView *contentView;
+@property (nonatomic, weak) id delegate;
 @property (nonatomic, copy) NSString *title;
+@property (nonatomic, readonly) NSWindowStyleMask styleMask;
 @property (nonatomic, readonly, getter=isVisible) BOOL visible;
+@property (nonatomic, readonly, getter=isKeyWindow) BOOL keyWindow;
+@property (nonatomic, readonly, getter=isMainWindow) BOOL mainWindow;
 @property (nonatomic, readonly) NSRect frame;
 @property (nonatomic, readonly) NSResponder *firstResponder;
+@property (nonatomic, readonly) NSScreen *screen;
+@property (nonatomic, readonly) NSScreen *deepestScreen;
 - (void)setFrameOrigin:(NSPoint)origin;
 - (void)setFrame:(NSRect)frame display:(BOOL)display;
 - (void)setContentSize:(NSSize)size;
@@ -130,6 +139,15 @@ typedef unsigned long NSBackingStoreType;
 - (void)sendEvent:(NSEvent *)event;
 - (void)display;
 - (void)makeKeyAndOrderFront:(id)sender;
+- (BOOL)canBecomeKeyWindow;
+- (BOOL)canBecomeMainWindow;
+- (void)makeKeyWindow;
+- (void)resignKeyWindow;
+- (void)makeMainWindow;
+- (void)resignMainWindow;
+- (void)performClose:(id)sender;
+- (id)delegate;
+- (void)setDelegate:(id)delegate;
 - (void)orderOut:(id)sender;
 - (void)close;
 @end

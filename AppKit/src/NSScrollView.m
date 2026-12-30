@@ -2,6 +2,27 @@
 #import <AppKit/NSClipView.h>
 #import <AppKit/NSScrollView.h>
 #import <math.h>
+#import <dispatch/dispatch.h>
+#import <Foundation/NSNotification.h>
+#import <Foundation/NSNumber.h>
+#import <objc/runtime.h>
+
+static char NSScrollViewLiveScrollGenerationKey;
+static const int64_t NSScrollViewLiveScrollIdleNanoseconds = 150 * NSEC_PER_MSEC;
+
+static unsigned long long NSScrollViewAdvanceLiveScrollGeneration(NSScrollView *scrollView)
+{
+    @synchronized (scrollView) {
+        NSNumber *stored = objc_getAssociatedObject(scrollView,
+                                                     &NSScrollViewLiveScrollGenerationKey);
+        unsigned long long generation = stored.unsignedLongLongValue + 1;
+        if (generation == 0)
+            generation = 1;
+        objc_setAssociatedObject(scrollView, &NSScrollViewLiveScrollGenerationKey,
+                                 @(generation), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        return generation;
+    }
+}
 
 @implementation NSScrollView
 
@@ -70,8 +91,48 @@
     if (!isfinite(deltaX) || !isfinite(deltaY) ||
         !isfinite(origin.x + deltaX) || !isfinite(origin.y + deltaY))
         return;
+
+    BOOL continuous = event.hasPreciseScrollingDeltas != 0;
+    BOOL notifyStart = NO;
+    if (continuous) {
+        @synchronized (self) {
+            notifyStart = !_inScrollGesture;
+            _inScrollGesture = 1;
+            _hasScrollOccurred = 1;
+        }
+        unsigned long long generation = NSScrollViewAdvanceLiveScrollGeneration(self);
+        __weak NSScrollView *weakScrollView = self;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+                                     NSScrollViewLiveScrollIdleNanoseconds),
+                       dispatch_get_main_queue(), ^{
+            NSScrollView *scrollView = weakScrollView;
+            if (scrollView == nil)
+                return;
+            BOOL didEnd = NO;
+            @synchronized (scrollView) {
+                NSNumber *stored = objc_getAssociatedObject(
+                    scrollView, &NSScrollViewLiveScrollGenerationKey);
+                if (scrollView->_inScrollGesture &&
+                    stored.unsignedLongLongValue == generation) {
+                    scrollView->_inScrollGesture = 0;
+                    didEnd = YES;
+                }
+            }
+            if (didEnd) {
+                [[NSNotificationCenter defaultCenter]
+                    postNotificationName:NSScrollViewDidEndLiveScrollNotification
+                                  object:scrollView];
+            }
+        });
+        if (notifyStart) {
+            [[NSNotificationCenter defaultCenter]
+                postNotificationName:NSScrollViewWillStartLiveScrollNotification object:self];
+        }
+    }
     [self scrollClipView:_contentView
                  toPoint:NSMakePoint(origin.x + deltaX, origin.y + deltaY)];
+    [[NSNotificationCenter defaultCenter]
+        postNotificationName:NSScrollViewDidLiveScrollNotification object:self];
 }
 
 - (void)setFrameSize:(NSSize)size

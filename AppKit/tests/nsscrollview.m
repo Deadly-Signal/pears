@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSScrollView.h>
 #import <AppKit/NSClipView.h>
+#import <Foundation/NSNotification.h>
 #import <objc/runtime.h>
 
 @interface NSEvent (PearsScrollFixture)
@@ -35,12 +36,35 @@ int main(void)
         initPearsWithType:NSEventTypeScrollWheel keyCode:0
         location:NSMakePoint(10, 12) button:0 deltaX:6 deltaY:-3 precise:YES
         modifierFlags:NSEventModifierFlagShift];
-    [scrollView.contentView scrollWheel:wheel];
-    return scrollView.documentView == document &&
+    __block NSUInteger liveScrollStarts = 0;
+    __block NSUInteger liveScrollUpdates = 0;
+    id startObserver = [[NSNotificationCenter defaultCenter]
+        addObserverForName:NSScrollViewWillStartLiveScrollNotification
+                    object:scrollView queue:nil usingBlock:^(NSNotification *notification) {
+            (void)notification;
+            liveScrollStarts++;
+        }];
+    id updateObserver = [[NSNotificationCenter defaultCenter]
+        addObserverForName:NSScrollViewDidLiveScrollNotification
+                    object:scrollView queue:nil usingBlock:^(NSNotification *notification) {
+            (void)notification;
+            liveScrollUpdates++;
+        }];
+    [scrollView scrollWheel:wheel];
+    [scrollView scrollWheel:wheel];
+    NSEvent *discreteWheel = [[NSEvent alloc]
+        initPearsWithType:NSEventTypeScrollWheel keyCode:0
+        location:NSMakePoint(10, 12) button:0 deltaX:0 deltaY:1 precise:NO
+        modifierFlags:0];
+    [scrollView scrollWheel:discreteWheel];
+    [[NSNotificationCenter defaultCenter] removeObserver:startObserver];
+    [[NSNotificationCenter defaultCenter] removeObserver:updateObserver];
+    return liveScrollStarts == 1 && liveScrollUpdates == 3 &&
+           scrollView.documentView == document &&
            scrollView.contentView != nil &&
            scrollView.contentView.superview == scrollView &&
-           scrollView.contentView.bounds.origin.x == 10 &&
-           scrollView.contentView.bounds.origin.y == 5 &&
+           scrollView.contentView.bounds.origin.x == 16 &&
+           scrollView.contentView.bounds.origin.y == 3 &&
            wheel.modifierFlags == NSEventModifierFlagShift &&
            wheel.scrollingDeltaX == 6 && wheel.scrollingDeltaY == -3 &&
            wheel.hasPreciseScrollingDeltas &&

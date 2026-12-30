@@ -9,4 +9,5 @@
 @property (nonatomic, getter=isFloatingPanel) BOOL floatingPanel;
 @property (nonatomic) BOOL becomesKeyOnlyIfNeeded;
 @property (nonatomic) BOOL worksWhenModal;
+- (void)resignKeyWindow;
 @end

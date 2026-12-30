@@ -5,12 +5,13 @@
 #import <Foundation/NSObject.h>
 
 @class NSArray;
+@class NSColorSpace;
 
 // Single-display screen geometry supplied by the pearOS window connection.
 // The opaque state preserves Tahoe's measured instance size and ivar offset.
 @interface NSScreen : NSObject {
 @private
-    unsigned char _state[304];
+    unsigned long long _state[38];
 }
 + (NSArray *)screens;
 + (instancetype)mainScreen;
@@ -18,5 +19,6 @@
 @property (nonatomic, readonly) NSRect frame;
 @property (nonatomic, readonly) NSRect visibleFrame;
 @property (nonatomic, readonly) double backingScaleFactor;
+@property (nonatomic, readonly, strong) NSColorSpace *colorSpace;
 - (NSInteger)screenNumber;
 @end

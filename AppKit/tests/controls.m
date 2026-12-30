@@ -4,6 +4,7 @@
 #import <AppKit/NSEvent.h>
 
 @interface NSEvent (PearsControlFixture)
+- (instancetype)initPearsWithType:(NSEventType)type keyCode:(unsigned short)keyCode;
 - (instancetype)initPearsWithType:(NSEventType)type keyCode:(unsigned short)keyCode
                          location:(NSPoint)location button:(NSInteger)button;
 @end
@@ -42,14 +43,25 @@ int main(void)
     button.alternateTitle = @"Opening";
     button.state = 1;
     button.imagePosition = NSImageRight;
+    button.bezelStyle = NSRoundedBezelStyle;
     if (button == nil || !button.isBordered || button.state != 1 ||
         ![button.title isEqualToString:@"Open"] ||
         ![button.alternateTitle isEqualToString:@"Opening"] ||
-        button.imagePosition != NSImageRight)
+        button.imagePosition != NSImageRight ||
+        button.bezelStyle != NSBezelStyleRounded)
         return 3;
+    button.bezelStyle = NSTexturedRoundedBezelStyle;
+    if (button.bezelStyle != NSBezelStyleTexturedRounded)
+        return 4;
+    button.bezelStyle = NSBezelStyleRecessed;
+    if (button.bezelStyle != NSRecessedBezelStyle)
+        return 5;
+    button.bezelStyle = 99;
+    if (button.bezelStyle != NSBezelStyleAutomatic)
+        return 6;
     [button performClick:nil];
     if (target.calls != 1)
-        return 4;
+        return 7;
 
     NSEvent *down = [[NSEvent alloc] initPearsWithType:NSEventTypeLeftMouseDown
         keyCode:0 location:NSMakePoint(10, 10) button:0];
@@ -61,7 +73,7 @@ int main(void)
     [button mouseDragged:outside];
     [button mouseUp:upOutside];
     if (target.calls != 1)
-        return 5;
+        return 8;
 
     NSEvent *upInside = [[NSEvent alloc] initPearsWithType:NSEventTypeLeftMouseUp
         keyCode:0 location:NSMakePoint(10, 10) button:0];
@@ -70,11 +82,27 @@ int main(void)
     [button mouseDragged:down];
     [button mouseUp:upInside];
     if (target.calls != 2)
-        return 6;
+        return 9;
+
+    NSEvent *spaceDown = [[NSEvent alloc]
+        initPearsWithType:NSEventTypeKeyDown keyCode:49];
+    NSEvent *spaceUp = [[NSEvent alloc]
+        initPearsWithType:NSEventTypeKeyUp keyCode:49];
+    if (![button acceptsFirstResponder] || ![button becomeFirstResponder])
+        return 10;
+    [button keyDown:spaceDown];
+    [button keyDown:spaceDown];
+    if (target.calls != 2)
+        return 11;
+    [button keyUp:spaceUp];
+    if (target.calls != 3)
+        return 12;
 
     button.enabled = NO;
     [button performClick:nil];
     [button mouseDown:down];
     [button mouseUp:upInside];
-    return target.calls == 2 ? 0 : 7;
+    [button keyDown:spaceDown];
+    [button keyUp:spaceUp];
+    return target.calls == 3 && ![button acceptsFirstResponder] ? 0 : 13;
 }

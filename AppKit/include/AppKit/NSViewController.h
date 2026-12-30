@@ -6,6 +6,9 @@
 #import <Foundation/NSBundle.h>
 #import <Foundation/NSString.h>
 
+@class NSArray;
+@class NSPointerArray;
+
 // First useful view-controller slice. Nib loading and containment are not yet
 // part of this implementation.
 @interface NSViewController : NSResponder {
@@ -15,8 +18,8 @@
     id _representedObject;
     NSString *_title;
     NSView *view;
-    id _topLevelObjects;
-    id _editors;
+    NSArray *_topLevelObjects;
+    NSPointerArray *_editors;
     id _autounbinder;
     NSString *_designNibBundleIdentifier;
     id __privateData;
@@ -36,4 +39,6 @@
 @property (nonatomic, retain) NSView *view;
 @property (nonatomic, readonly) NSView *viewIfLoaded;
 @property (nonatomic, readonly, getter=isViewLoaded) BOOL viewLoaded;
+- (void)loadView;
+- (void)loadViewIfNeeded;
 @end

@@ -32,11 +32,20 @@ int main(void)
     NSImageView *view = [NSImageView imageViewWithImage:image];
     if (view == nil || view.image != image)
         return 4;
-    view.imageAlignment = 1;
-    view.imageScaling = 2;
-    view.imageFrameStyle = 1;
-    return view.imageAlignment == 1 && view.imageScaling == 2 &&
-                   view.imageFrameStyle == 1
+    view.imageAlignment = NSImageAlignBottomRight;
+    view.imageScaling = NSImageScaleProportionallyUpOrDown;
+    view.imageFrameStyle = NSImageFrameGroove;
+    if (view.imageAlignment != NSImageAlignBottomRight ||
+        view.imageScaling != NSImageScaleProportionallyUpOrDown ||
+        view.imageFrameStyle != NSImageFrameGroove)
+        return 5;
+
+    view.imageAlignment = ~0ULL;
+    view.imageScaling = ~0ULL;
+    view.imageFrameStyle = ~0ULL;
+    return view.imageAlignment == NSImageAlignCenter &&
+                   view.imageScaling == NSImageScaleProportionallyDown &&
+                   view.imageFrameStyle == NSImageFrameNone
                ? 0
-               : 5;
+               : 6;
 }
