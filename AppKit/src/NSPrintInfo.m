@@ -13,6 +13,10 @@ static NSString *const PearsVerticalPaginationKey = @"NSPrintVerticalPagination"
 static NSString *const PearsHorizontalCenteredKey = @"NSPrintHorizontallyCentered";
 static NSString *const PearsVerticalCenteredKey = @"NSPrintVerticallyCentered";
 static NSString *const PearsJobDispositionKey = @"NSPrintJobDisposition";
+static NSString *const PearsPaperNameKey = @"NSPaperName";
+static NSString *const PearsPaperSizeKey = @"NSPaperSize";
+static NSString *const PearsOrientationKey = @"NSPrintOrientation";
+static NSString *const PearsScalingKey = @"NSPrintScalingFactor";
 static NSString *const PearsSaveJobDisposition = @"NSPrintSaveJob";
 static NSString *const PearsPreviewJobDisposition = @"NSPrintPreviewJob";
 static NSString *const PearsSpoolJobDisposition = @"NSPrintSpoolJob";
@@ -73,6 +77,7 @@ static double PearsPrintInfoNumber(NSDictionary *attributes, NSString *key,
     if (self != nil) {
         _attributes = dictionary != nil ? [dictionary mutableCopy] : [[NSMutableDictionary alloc] init];
         [self _validatePaginationAttributes];
+        [self _validatePaperAttributes];
     }
     return self;
 }
@@ -95,6 +100,31 @@ static double PearsPrintInfoNumber(NSDictionary *attributes, NSString *key,
         [_attributes setObject:@(NSFitPagination) forKey:PearsHorizontalPaginationKey];
     if (vertical == nil)
         [_attributes setObject:@(NSAutoPagination) forKey:PearsVerticalPaginationKey];
+}
+- (void)_validatePaperAttributes
+{
+    id name = [_attributes objectForKey:PearsPaperNameKey];
+    id size = [_attributes objectForKey:PearsPaperSizeKey];
+    if (![name isKindOfClass:[NSString class]])
+        [_attributes removeObjectForKey:PearsPaperNameKey];
+    if (![size respondsToSelector:@selector(sizeValue)])
+        [_attributes removeObjectForKey:PearsPaperSizeKey];
+    id orientation = [_attributes objectForKey:PearsOrientationKey];
+    if ([orientation respondsToSelector:@selector(integerValue)]) {
+        NSInteger value = [orientation integerValue];
+        if (value != NSPortraitOrientation && value != NSLandscapeOrientation)
+            [_attributes setObject:@(NSPortraitOrientation) forKey:PearsOrientationKey];
+    } else if (orientation != nil) {
+        [_attributes setObject:@(NSPortraitOrientation) forKey:PearsOrientationKey];
+    }
+    id scaling = [_attributes objectForKey:PearsScalingKey];
+    if ([scaling respondsToSelector:@selector(doubleValue)]) {
+        double value = [scaling doubleValue];
+        if (!(value > 0.0) || value != value)
+            [_attributes setObject:@1.0 forKey:PearsScalingKey];
+    } else if (scaling != nil) {
+        [_attributes setObject:@1.0 forKey:PearsScalingKey];
+    }
 }
 - (double)leftMargin { return PearsPrintInfoNumber(_attributes, PearsLeftMarginKey, 72.0); }
 - (void)setLeftMargin:(double)value { [_attributes setObject:@(value) forKey:PearsLeftMarginKey]; }
@@ -144,25 +174,52 @@ static double PearsPrintInfoNumber(NSDictionary *attributes, NSString *key,
 }
 
 // TODO: Complete the printer/page-format bridge and remaining Tahoe settings.
-- (NSString *)paperName { return [_attributes objectForKey:@"NSPaperName"]; }
-- (void)setPaperName:(NSString *)name { [self _setObject:[name copy] forAttributeKey:@"NSPaperName"]; }
+- (NSString *)paperName
+{
+    id name = [_attributes objectForKey:PearsPaperNameKey];
+    return [name isKindOfClass:[NSString class]] ? name : nil;
+}
+- (void)setPaperName:(NSString *)name
+{
+    NSString *copy = [name isKindOfClass:[NSString class]] ? [name copy] : nil;
+    [self _setObject:copy forAttributeKey:PearsPaperNameKey];
+    NSSize namedSize = [[self class] sizeForPaperName:copy];
+    if (namedSize.width > 0.0 && namedSize.height > 0.0)
+        [self setPaperSize:namedSize];
+}
 - (NSSize)paperSize
 {
-    id value = [_attributes objectForKey:@"NSPaperSize"];
-    return [value respondsToSelector:@selector(sizeValue)] ? [value sizeValue] : NSMakeSize(612.0, 792.0);
+    id value = [_attributes objectForKey:PearsPaperSizeKey];
+    if ([value respondsToSelector:@selector(sizeValue)])
+        return [value sizeValue];
+    NSSize namedSize = [[self class] sizeForPaperName:self.paperName];
+    return namedSize.width > 0.0 ? namedSize : NSMakeSize(612.0, 792.0);
 }
-- (void)setPaperSize:(NSSize)size { [_attributes setObject:[NSValue valueWithSize:size] forKey:@"NSPaperSize"]; }
+- (void)setPaperSize:(NSSize)size
+{
+    if (!(size.width > 0.0) || !(size.height > 0.0))
+        return;
+    [_attributes setObject:[NSValue valueWithSize:size] forKey:PearsPaperSizeKey];
+}
 - (NSPrintingOrientation)orientation
 {
-    return (NSPrintingOrientation)PearsPrintInfoNumber(_attributes, @"NSPrintOrientation", NSPortraitOrientation);
+    return (NSPrintingOrientation)PearsPrintInfoNumber(_attributes, PearsOrientationKey, NSPortraitOrientation);
 }
 - (void)setOrientation:(NSPrintingOrientation)value
 {
     [_attributes setObject:@(value == NSLandscapeOrientation ? value : NSPortraitOrientation)
-                    forKey:@"NSPrintOrientation"];
+                    forKey:PearsOrientationKey];
 }
-- (double)scalingFactor { return PearsPrintInfoNumber(_attributes, @"NSPrintScalingFactor", 1.0); }
-- (void)setScalingFactor:(double)value { [_attributes setObject:@(value) forKey:@"NSPrintScalingFactor"]; }
+- (double)scalingFactor
+{
+    double value = PearsPrintInfoNumber(_attributes, PearsScalingKey, 1.0);
+    return value > 0.0 && value == value ? value : 1.0;
+}
+- (void)setScalingFactor:(double)value
+{
+    if (value > 0.0 && value == value)
+        [_attributes setObject:@(value) forKey:PearsScalingKey];
+}
 - (NSString *)jobDisposition
 {
     id value = [_attributes objectForKey:PearsJobDispositionKey];

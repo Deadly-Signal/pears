@@ -10,10 +10,12 @@
 @class NSFont;
 @class NSAttributedString;
 @class NSText;
+@class NSNotification;
 @protocol NSTextDelegate <NSObject>
 @optional
 - (BOOL)textView:(NSText *)textView shouldChangeTextInRange:(NSRange)affectedCharRange
   replacementString:(NSString *)replacementString;
+- (void)textDidChange:(NSNotification *)notification;
 @end
 
 @interface NSText : NSView {

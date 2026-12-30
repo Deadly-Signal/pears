@@ -1431,3 +1431,11 @@
 - [x] Add NSGraphics rect helpers and wire NSFontManager.o into the build
 - [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the controllers batch
 - [x] Update AppKit source LOC to 45,073
+- [x] Add NSText delegate notifications and NSImageView cell editability
+- [x] Add NSSegmentedControl selection consistency and NSTabView type setter
+- [x] Add NSClipView scrollRectToVisible and NSGraphicsContext native state
+- [x] Add NSRulerView unit registration and NSLevelIndicator cell sync
+- [x] Add NSBrowserCell set state, NSBrowser reload repair, NSWindowController close
+- [x] Add NSPrintInfo page-format validation
+- [x] Re-check raw encodings, layouts, imports, host tests, and smoke build for the chrome batch
+- [x] Update AppKit source LOC to 45,402

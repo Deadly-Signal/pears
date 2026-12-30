@@ -229,6 +229,8 @@ TEXT_BOOL_ACCESSORS(isVerticallyResizable, setVerticallyResizable,
     [updated replaceCharactersInRange:range withString:inserted];
     [self setAttributedString:updated];
     self.selectedRange = NSMakeRange(range.location + inserted.length, 0);
+    if ([delegate respondsToSelector:@selector(textDidChange:)])
+        [delegate textDidChange:nil];
 }
 
 - (void)scrollRangeToVisible:(NSRange)range

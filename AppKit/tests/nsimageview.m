@@ -63,6 +63,9 @@ int main(void)
     view.animates = -3;
     if (!view.isEditable || !view.allowsCutCopyPaste || !view.animates)
         return 4;
+    view.editable = 1;
+    if (!view.isEditable)
+        return 13;
 
     NSMenuItem *copyItem = [[NSMenuItem alloc] initWithTitle:@"Copy"
         action:@selector(copy:) keyEquivalent:@""];

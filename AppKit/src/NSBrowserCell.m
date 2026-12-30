@@ -127,6 +127,11 @@ static char PearsBrowserHighlightedBranchImageKey;
 
 - (void)set
 {
+    // Tahoe's implementation sets the cell's on-state and highlighted bit.
+    // Use NSCell's public setters so the value remains visible to inherited
+    // drawing and accessibility behavior without depending on private flags.
+    [self setState:1];
+    [self setHighlighted:YES];
 }
 
 - (signed char)_branchImageEnabled

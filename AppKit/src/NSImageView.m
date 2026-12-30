@@ -4,6 +4,7 @@
 #import <AppKit/NSImage.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSMenuItem.h>
+#import <AppKit/NSCell.h>
 #import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
 #import <math.h>
@@ -242,9 +243,17 @@ static NSRect PearsImageViewDestinationRect(NSRect bounds, NSSize imageSize,
 
 - (void)setEditable:(signed char)editable
 {
-    // TODO: forward editability to the active NSCell when cell-backed controls
-    // are integrated with NSImageView.
-    _ivFlags._editable = editable != 0;
+    BOOL newValue = editable != 0;
+    if (_ivFlags._editable == newValue)
+        return;
+    _ivFlags._editable = newValue;
+    // Tahoe forwards this state to its cell. NSControl owns the cell storage;
+    // keep that relationship dynamic so cell-less controls remain supported.
+    Ivar cellIvar = class_getInstanceVariable([NSControl class], "_cell");
+    id cell = cellIvar == NULL ? nil : object_getIvar(self, cellIvar);
+    if ([cell respondsToSelector:@selector(setEditable:)])
+        [(NSCell *)cell setEditable:newValue];
+    [self setNeedsDisplay:YES];
 }
 
 - (signed char)allowsCutCopyPaste

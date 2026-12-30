@@ -560,24 +560,48 @@ static NSString * const NSBrowserAutohidesScrollerKey = @"autohidesScroller";
     }
     columnState[@"items"] = items;
 
-    long long selectedRow = [self selectedRowInColumn:column];
-    if (selectedRow >= (long long)items.count) {
-        NSMutableArray *selection = [self.selectionIndexPath mutableCopy] ?: [[NSMutableArray alloc] init];
-        while (selection.count > (NSUInteger)column)
-            [selection removeLastObject];
-        self.selectionIndexPath = selection.count == 0 ? nil : selection;
+    NSArray *oldPaths = self.selectionIndexPaths;
+    NSMutableArray *validPaths = [[NSMutableArray alloc] init];
+    BOOL invalidatedSelectedBranch = NO;
+    for (NSArray *path in oldPaths) {
+        if (path.count <= (NSUInteger)column) {
+            [validPaths addObject:path];
+            continue;
+        }
+        long long selectedRow = [path[(NSUInteger)column] longLongValue];
+        if (selectedRow < 0 || selectedRow >= (long long)items.count) {
+            invalidatedSelectedBranch = YES;
+            continue;
+        }
+        [validPaths addObject:path];
+    }
+    self.selectionIndexPaths = validPaths;
+
+    // Selections below the reloaded column refer to the previous branch; do
+    // not leave those stale paths pointing into a now-unloaded descendant.
+    if (invalidatedSelectedBranch) {
+        NSMutableArray *remainingPaths = [[NSMutableArray alloc] init];
+        for (NSArray *path in self.selectionIndexPaths) {
+            if (path.count <= (NSUInteger)column + 1)
+                [remainingPaths addObject:path];
+        }
+        self.selectionIndexPaths = remainingPaths;
         while (_columns.count > (NSUInteger)column + 1)
             [_columns removeLastObject];
         [self setLastColumn:(long long)_columns.count - 1];
-        [(NSMutableDictionary *)_brAuxiliaryStorage
-            removeObjectForKey:NSBrowserSelectedCellKey];
-        ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserSelectedCellsKey] = @[];
-    } else if (selectedRow >= 0) {
-        id selected = [self itemAtRow:selectedRow inColumn:column];
-        ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserSelectedCellKey] = selected;
-        ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserSelectedCellsKey] =
-            selected == nil ? @[] : @[selected];
     }
+
+    NSMutableArray *selectedCells = [[NSMutableArray alloc] init];
+    for (NSArray *path in self.selectionIndexPaths) {
+        long long selectedColumn = (long long)path.count - 1;
+        id selected = [self itemAtRow:[path.lastObject longLongValue]
+                            inColumn:selectedColumn];
+        if (selected != nil)
+            [selectedCells addObject:selected];
+    }
+    NSMutableDictionary *state = (NSMutableDictionary *)_brAuxiliaryStorage;
+    state[NSBrowserSelectedCellsKey] = [selectedCells copy];
+    state[NSBrowserSelectedCellKey] = selectedCells.firstObject;
 }
 
 - (void)setWidth:(double)width ofColumn:(long long)column

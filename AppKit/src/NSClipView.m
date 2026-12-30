@@ -334,6 +334,37 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
     _cvFlags.reflectScroll = 1;
 }
 
+- (BOOL)scrollRectToVisible:(NSRect)rect
+{
+    if (!_docView || !isfinite(rect.origin.x) || !isfinite(rect.origin.y) ||
+        !isfinite(rect.size.width) || !isfinite(rect.size.height) ||
+        rect.size.width < 0.0 || rect.size.height < 0.0)
+        return NO;
+
+    NSRect target = rect;
+    if (target.origin.x < _docView.bounds.origin.x ||
+        target.origin.y < _docView.bounds.origin.y ||
+        NSMaxX(target) > NSMaxX(_docView.bounds) ||
+        NSMaxY(target) > NSMaxY(_docView.bounds))
+        target = [_docView convertRect:target toView:self];
+
+    NSRect visible = NSClipViewRectFromEdges(self.bounds, _contentInsets);
+    NSPoint origin = self.bounds.origin;
+    if (target.origin.x < visible.origin.x)
+        origin.x = target.origin.x - _contentInsets.left;
+    else if (NSMaxX(target) > NSMaxX(visible))
+        origin.x += NSMaxX(target) - NSMaxX(visible);
+    if (target.origin.y < visible.origin.y)
+        origin.y = target.origin.y - _contentInsets.bottom;
+    else if (NSMaxY(target) > NSMaxY(visible))
+        origin.y += NSMaxY(target) - NSMaxY(visible);
+
+    if (origin.x == self.bounds.origin.x && origin.y == self.bounds.origin.y)
+        return NO;
+    [self scrollToPoint:origin];
+    return YES;
+}
+
 - (void)_pinDocRect
 {
     if (!_docView)

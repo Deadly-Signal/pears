@@ -2121,6 +2121,41 @@ desktop/first-window acceptance, dynamic appearance-aware NSColor system
 colors, and the broader NSMatrix/NSDrawer/NSMenuView behavior surfaces beyond
 their initial slices.
 
+### Twelve-slice chrome batch (2026-12-31)
+
+The latest exact artifact is
+`AppKit/build/abi-pass-chrome-batch/AppKit.framework/Versions/C/AppKit`,
+SHA-256
+`3475c27f4dc3ad4fdbe176f951a0af720aca3c62b65041b9fc274cbaca9e38d7`.
+The PureDarwin 26.5 cross-build completed for the framework and all fixtures
+with the cached UIFoundation version warnings only, all 13 host-window checks
+passed, and `AppKit/build-smoke.sh` passed.
+
+Against this exact target, the raw comparison remains 378/378 encodings and
+31/31 memory layouts (26 exact ivar types) in
+`temp/abi-pass-chrome-raw/comparison.json`. Desktop import classification in
+`temp/abi-pass-chrome-desktop.tsv` reports Finder 72 direct and 7 reexported
+names with 0 absent, and Dock 0 overlaps. Static evidence only; no VM was
+booted and fixtures were not guest-run.
+
+This pass addressed tracked TODOs across twelve classes: NSText delegate
+change notifications; NSImageView cell-aware editability;
+NSSegmentedControl selection/redraw consistency with disabled-segment
+clearing; NSTabView tabViewType setter hardening; NSClipView
+scrollRectToVisible with inset-adjusted range math; NSGraphicsContext
+native CGContext synchronization for property setters and save/restore;
+NSRulerView custom measurement-unit registration; NSLevelIndicator
+view-to-cell synchronization via updateCell; NSBrowserCell -set state;
+NSBrowser reloadColumn selection-cache repair; NSWindowController
+shouldCloseDocument delegation; and NSPrintInfo page-format validation with
+paper sizes.
+
+Remaining gaps include rendered-pixel parity for the new drawing paths, glass
+material rendering (CoreUI/vibrancy), font-exact menu title measurement, live
+desktop/first-window acceptance, dynamic appearance-aware NSColor system
+colors, and the broader NSMatrix/NSDrawer/NSMenuView behavior surfaces beyond
+their initial slices.
+
 ### Twelve-slice controllers batch (2026-12-31)
 
 The latest exact artifact is

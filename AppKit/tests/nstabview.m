@@ -101,6 +101,17 @@ int main(void)
     tabs.tabViewType = 6;
     if (tabs.tabViewType != 6 || tabs.tabViewBorderType != 6)
         return 15;
+    [tabs setNeedsDisplay:NO];
+    tabs.needsLayout = NO;
+    tabs.tabViewType = 0x100;
+    if (tabs.tabViewType != 7 || tabs.tabViewBorderType != 7 ||
+        !tabs.needsDisplay || !tabs.needsLayout)
+        return 16;
+    [tabs setNeedsDisplay:NO];
+    tabs.needsLayout = NO;
+    tabs.tabViewType = 7;
+    if (tabs.needsDisplay || tabs.needsLayout)
+        return 17;
     NSView *replacementView = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 40, 40)];
     one.view = replacementView;
     if (oneView.superview != nil || replacementView.superview != tabs)

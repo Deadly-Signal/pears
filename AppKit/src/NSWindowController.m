@@ -140,6 +140,14 @@ static char PearsWindowControllerContentViewControllerKey;
 - (void)close
 {
     NSWindow *window = _window;
+    id document = _document;
+    if (_wcFlags.shouldCloseDocument && document != nil) {
+        SEL closeSelector = sel_registerName("close");
+        if ([document respondsToSelector:closeSelector]) {
+            ((void (*)(id, SEL))objc_msgSend)(document, closeSelector);
+            return;
+        }
+    }
     if (window != nil) {
         [window close];
         return;

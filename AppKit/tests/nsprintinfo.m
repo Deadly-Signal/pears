@@ -48,6 +48,21 @@ int main(void)
     assert(info.leftMargin == 10.0 && copy.leftMargin == 50.0);
     assert(NSEqualSizes([NSPrintInfo sizeForPaperName:@"Letter"], NSMakeSize(612.0, 792.0)));
     assert([NSPrintInfo sizeForPaperName:@"unknown"].width == 0.0);
+    NSPrintInfo *named = [[NSPrintInfo alloc] initWithDictionary:
+                          @{ @"NSPaperName": @"A4", @"NSPrintOrientation": @7,
+                             @"NSPrintScalingFactor": @0.0 }];
+    assert(NSEqualSizes(named.paperSize, [NSPrintInfo sizeForPaperName:@"A4"]));
+    assert(named.orientation == NSPortraitOrientation && named.scalingFactor == 1.0);
+    named.paperName = @"Letter";
+    assert(NSEqualSizes(named.paperSize, NSMakeSize(612.0, 792.0)));
+    named.paperSize = NSMakeSize(700.0, 900.0);
+    named.scalingFactor = 1.5;
+    NSDictionary *roundTrip = named.dictionary;
+    NSPrintInfo *restored = [[NSPrintInfo alloc] initWithDictionary:roundTrip];
+    assert(NSEqualSizes(restored.paperSize, NSMakeSize(700.0, 900.0)));
+    assert(restored.scalingFactor == 1.5);
+    restored.scalingFactor = -1.0;
+    assert(restored.scalingFactor == 1.5);
 
     info.jobDisposition = @"NSPrintSaveJob";
     assert([info.jobDisposition isEqualToString:@"NSPrintSaveJob"]);

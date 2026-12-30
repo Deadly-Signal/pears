@@ -41,5 +41,6 @@ enum {
 @property (nonatomic) NSLevelIndicatorPlaceholderVisibility placeholderVisibility;
 - (double)tickMarkValueAtIndex:(long long)index;
 - (NSRect)rectOfTickMarkAtIndex:(long long)index;
+- (void)updateCell:(id)cell;
 - (void)setDoubleValue:(double)value;
 @end

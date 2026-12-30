@@ -2,6 +2,7 @@
 // Model-state fixture for NSRulerView.
 #import <AppKit/NSRulerView.h>
 #import <AppKit/NSScrollView.h>
+#import <Foundation/NSNumber.h>
 
 @interface NSRulerView (PearsRulerDrawingFixture)
 - (void)drawHashMarksAndLabelsInRect:(NSRect)rect;
@@ -118,6 +119,19 @@ int main(void)
     ruler.measurementUnits = @"Furlongs";
     [ruler drawHashMarksAndLabelsInRect:ruler.bounds];
     ruler.measurementUnits = @"Inches";
+    [ruler drawHashMarksAndLabelsInRect:ruler.bounds];
+    [NSRulerView registerUnitWithName:@"Parsecs" abbreviation:@"pc"
+        unitToPointsConversionFactor:1000.0
+        stepUpCycle:@[@1.0, @3.0, @9.0]
+        stepDownCycle:@[@1.0, @3.0, @9.0]];
+    ruler.measurementUnits = @"Parsecs";
+    [ruler drawHashMarksAndLabelsInRect:ruler.bounds];
+    if (![ruler.measurementUnits isEqual:@"Parsecs"])
+        return 21;
+    [NSRulerView registerUnitWithName:@"Invalid" abbreviation:@""
+        unitToPointsConversionFactor:1000.0
+        stepUpCycle:@[@1.0] stepDownCycle:@[@1.0]];
+    ruler.measurementUnits = @"Invalid";
     [ruler drawHashMarksAndLabelsInRect:ruler.bounds];
     // Setters affecting the scale or coordinate origin invalidate ruler state;
     // assigning equal values remains safe and keeps model updates deterministic.

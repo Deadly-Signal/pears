@@ -40,6 +40,12 @@
     } _rvFlags;
 }
 
++ (void)registerUnitWithName:(NSString *)name
+                abbreviation:(NSString *)abbreviation
+  unitToPointsConversionFactor:(double)factor
+                  stepUpCycle:(NSArray *)stepUpCycle
+                stepDownCycle:(NSArray *)stepDownCycle;
+
 - (instancetype)initWithScrollView:(NSScrollView *)scrollView
                        orientation:(unsigned long long)orientation;
 

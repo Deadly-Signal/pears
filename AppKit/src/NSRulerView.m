@@ -30,6 +30,7 @@ static char PearsRulerViewMarkerThicknessKey;
 static char PearsRulerViewAccessoryThicknessKey;
 static char PearsRulerViewOrientationKey;
 static char PearsRulerViewScrollViewKey;
+static NSMutableDictionary *PearsRulerUnitRegistry;
 
 static double PearsRulerUnitToPoints(NSString *unitName)
 {
@@ -44,20 +45,35 @@ static double PearsRulerUnitToPoints(NSString *unitName)
     return 0.0;
 }
 
-static double PearsRulerNiceMajorUnitStep(double unitToPoints)
+static NSDictionary *PearsRulerUnitRegistration(NSString *name)
 {
-    if (!isfinite(unitToPoints) || unitToPoints <= 0.0)
-        return 0.0;
-    double desired = 64.0 / unitToPoints;
+    if (name == nil)
+        return nil;
+    NSDictionary *registration = PearsRulerUnitRegistry[name];
+    if (registration != nil)
+        return registration;
+    double factor = PearsRulerUnitToPoints(name);
+    if (factor <= 0.0)
+        return nil;
+    return @{
+        @"abbreviation": name,
+        @"factor": @(factor),
+        @"stepUp": @[@1.0, @2.0, @5.0, @10.0],
+        @"stepDown": @[@1.0, @2.0, @5.0, @10.0]
+    };
+}
+
+static double PearsRulerRegisteredMajorUnitStep(NSDictionary *registration)
+{
+    double factor = [registration[@"factor"] doubleValue];
+    double desired = 64.0 / factor;
+    NSArray *cycle = registration[@"stepUp"];
     double power = pow(10.0, floor(log10(desired)));
-    if (!isfinite(power) || power <= 0.0)
-        return 1.0;
-    const double multipliers[] = {1.0, 2.0, 5.0, 10.0};
-    double best = multipliers[0] * power;
-    double bestDistance = fabs(log((best * unitToPoints) / 64.0));
-    for (NSUInteger index = 1; index < sizeof(multipliers) / sizeof(multipliers[0]); index++) {
-        double candidate = multipliers[index] * power;
-        double distance = fabs(log((candidate * unitToPoints) / 64.0));
+    double best = [cycle.firstObject doubleValue] * power;
+    double bestDistance = fabs(log(best * factor / 64.0));
+    for (NSNumber *multiplier in cycle) {
+        double candidate = multiplier.doubleValue * power;
+        double distance = fabs(log(candidate * factor / 64.0));
         if (distance < bestDistance) {
             best = candidate;
             bestDistance = distance;
@@ -100,6 +116,32 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
 }
 
 @implementation NSRulerView
+
++ (void)registerUnitWithName:(NSString *)name
+                abbreviation:(NSString *)abbreviation
+  unitToPointsConversionFactor:(double)factor
+                  stepUpCycle:(NSArray *)stepUpCycle
+                stepDownCycle:(NSArray *)stepDownCycle
+{
+    if (name.length == 0 || abbreviation.length == 0 || !isfinite(factor) ||
+        factor <= 0.0 || ![stepUpCycle isKindOfClass:[NSArray class]] ||
+        ![stepDownCycle isKindOfClass:[NSArray class]] ||
+        stepUpCycle.count == 0 || stepDownCycle.count == 0)
+        return;
+    for (id value in [stepUpCycle arrayByAddingObjectsFromArray:stepDownCycle]) {
+        if (![value isKindOfClass:[NSNumber class]] ||
+            !isfinite([value doubleValue]) || [value doubleValue] <= 0.0)
+            return;
+    }
+    if (PearsRulerUnitRegistry == nil)
+        PearsRulerUnitRegistry = [[NSMutableDictionary alloc] init];
+    PearsRulerUnitRegistry[[name copy]] = @{
+        @"abbreviation": [abbreviation copy],
+        @"factor": @(factor),
+        @"stepUp": [stepUpCycle copy],
+        @"stepDown": [stepDownCycle copy]
+    };
+}
 
 - (instancetype)initWithScrollView:(NSScrollView *)scrollView
                         orientation:(unsigned long long)orientation
@@ -155,7 +197,10 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
 - (NSString *)measurementUnits { return _units; }
 - (void)setMeasurementUnits:(NSString *)units
 {
-    _units = [units copy] ?: @"";
+    NSString *candidate = [units copy] ?: @"";
+    if (_units == candidate || [_units isEqualToString:candidate])
+        return;
+    _units = candidate;
     _cachedHashDict = nil;
     [self setNeedsDisplay:YES];
 }
@@ -374,7 +419,8 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
         return;
 
     CGContextRef context = [NSGraphicsContext currentContext].CGContext;
-    double unitToPoints = PearsRulerUnitToPoints(self.measurementUnits);
+    NSDictionary *unitRegistration = PearsRulerUnitRegistration(self.measurementUnits);
+    double unitToPoints = [unitRegistration[@"factor"] doubleValue];
     if (context == NULL || unitToPoints <= 0.0)
         return;
 
@@ -384,7 +430,7 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
     double axisEnd = horizontal ? CGRectGetMaxX(bounds) : CGRectGetMaxY(bounds);
     double axisLength = axisEnd - axisStart;
     double origin = axisStart + self.originOffset;
-    double unitStep = PearsRulerNiceMajorUnitStep(unitToPoints);
+    double unitStep = PearsRulerRegisteredMajorUnitStep(unitRegistration);
     double majorStep = unitToPoints * unitStep * clientScale;
     double minorStep = majorStep * 0.25;
     if (!isfinite(axisLength) || axisLength <= 0.0 ||
@@ -431,7 +477,9 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
         if (!major)
             continue;
         double unitValue = (tickIndex / 4.0) * unitStep * clientScale;
-        NSString *label = [NSString stringWithFormat:@"%.4g", unitValue];
+        NSString *abbreviation = unitRegistration[@"abbreviation"];
+        NSString *label = [NSString stringWithFormat:@"%.4g %@",
+                           unitValue, abbreviation ?: @""];
         CTLineRef line = PearsRulerCreateLabel(label);
         if (line == NULL)
             continue;

@@ -66,6 +66,7 @@
 @property (nonatomic) signed char copiesOnScroll;
 @property (nonatomic, retain) NSCursor *documentCursor;
 - (void)scrollToPoint:(NSPoint)point;
+- (BOOL)scrollRectToVisible:(NSRect)rect;
 - (NSPoint)constrainScrollPoint:(NSPoint)point;
 - (void)_pinDocRect;
 - (void)_reflectDocumentViewBoundsChange;

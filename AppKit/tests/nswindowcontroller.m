@@ -61,6 +61,18 @@
 - (void)setDocumentEdited:(BOOL)edited;
 @end
 
+@interface DocumentCloseProbe : NSObject {
+    unsigned int _closeCalls;
+}
+@property (readonly) unsigned int closeCalls;
+- (void)close;
+@end
+
+@implementation DocumentCloseProbe
+- (unsigned int)closeCalls { return _closeCalls; }
+- (void)close { _closeCalls++; }
+@end
+
 @implementation DocumentEditedProbe
 - (BOOL)documentEdited { return _documentEdited; }
 - (unsigned int)setCalls { return _setCalls; }
@@ -242,6 +254,20 @@ int main(void)
     [controller close];
     if (closeProbe.closeCalls != 1)
         return 9;
+
+    DocumentCloseProbe *documentCloseProbe =
+        [[DocumentCloseProbe alloc] init];
+    NSWindowController *documentCloseController =
+        [[NSWindowController alloc] initWithWindow:closeProbe];
+    documentCloseController.document = (NSDocument *)documentCloseProbe;
+    documentCloseController.shouldCloseDocument = YES;
+    [documentCloseController close];
+    if (documentCloseProbe.closeCalls != 1 || closeProbe.closeCalls != 1)
+        return 24;
+    documentCloseController.shouldCloseDocument = NO;
+    [documentCloseController close];
+    if (documentCloseProbe.closeCalls != 1 || closeProbe.closeCalls != 2)
+        return 25;
 
     controller.windowFrameAutosaveName = @"Main";
     controller.shouldCascadeWindows = NO;

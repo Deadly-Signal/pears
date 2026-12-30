@@ -87,6 +87,17 @@ int main(void)
     if (constrained.bounds.origin.x != 320 ||
         constrained.bounds.origin.y != 230)
         return 11;
+    NSClipView *rectClip = [[NSClipView alloc]
+        initWithFrame:NSMakeRect(0, 0, 100, 80)];
+    rectClip.documentView = [[NSView alloc]
+        initWithFrame:NSMakeRect(0, 0, 300, 200)];
+    rectClip.contentInsets = (NSEdgeInsets){ 5, 6, 7, 8 };
+    if ([rectClip scrollRectToVisible:NSMakeRect(20, 20, 10, 10)] ||
+        ![rectClip scrollRectToVisible:NSMakeRect(120, 90, 10, 10)] ||
+        rectClip.bounds.origin.x != 38 || rectClip.bounds.origin.y != 25 ||
+        [rectClip scrollRectToVisible:NSMakeRect(125, 95, 5, 5)] ||
+        [rectClip scrollRectToVisible:NSMakeRect(NAN, 0, 1, 1)])
+        return 20;
     NSClipView *pinned = [[NSClipView alloc]
         initWithFrame:NSMakeRect(0, 0, 400, 300)];
     pinned.documentView = [[NSView alloc]

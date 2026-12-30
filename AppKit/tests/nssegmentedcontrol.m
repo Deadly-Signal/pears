@@ -43,6 +43,11 @@ int main(void)
     if (![control selectSegmentWithTag:42] || control.selectedSegment != 1)
         return 6;
     [control setEnabled:NO forSegment:1];
+    if (control.selectedSegment != -1)
+        return 17;
+    control.selectedSegment = 1;
+    if (control.selectedSegment != -1)
+        return 18;
     if (![control selectSegmentWithTag:42] || control.selectedSegment != 1)
         return 2;
     [control setSelected:YES forSegment:0];

@@ -45,10 +45,14 @@ static void PearsSegmentSet(NSSegmentedControl *control, long long index,
     NSMutableDictionary *segment = PearsSegmentAt(control, index);
     if (segment == nil)
         return;
+    id oldValue = segment[key];
+    if (oldValue == value || [oldValue isEqual:value])
+        return;
     if (value == nil)
         [segment removeObjectForKey:key];
     else
         segment[key] = value;
+    [control setNeedsDisplay:YES];
 }
 
 // Copy textual values so mutable input strings cannot alter segment state.
@@ -72,12 +76,15 @@ static void PearsSegmentSetCopied(NSSegmentedControl *control, long long index,
     NSMutableArray *segments = PearsSegments(self, count != 0);
     if (segments == nil)
         return;
+    long long oldCount = (long long)segments.count;
     while ((long long)segments.count < count)
         [segments addObject:[NSMutableDictionary dictionary]];
     while ((long long)segments.count > count)
         [segments removeLastObject];
     if (self.selectedSegment >= count)
         self.selectedSegment = -1;
+    if ((long long)segments.count != oldCount)
+        [self setNeedsDisplay:YES];
 }
 
 - (long long)selectedSegment
@@ -90,6 +97,11 @@ static void PearsSegmentSetCopied(NSSegmentedControl *control, long long index,
 {
     if (segment < -1 || segment >= self.segmentCount)
         segment = -1;
+    if (segment >= 0 && ![self isEnabledForSegment:segment])
+        segment = -1;
+    long long previous = self.selectedSegment;
+    if (previous == segment)
+        return;
     objc_setAssociatedObject(self, &PearsSegmentSelectedIndexKey, @(segment),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     for (long long index = 0; index < self.segmentCount; ++index) {
@@ -97,6 +109,7 @@ static void PearsSegmentSetCopied(NSSegmentedControl *control, long long index,
             [PearsSegments(self, NO) objectAtIndex:(NSUInteger)index];
         [state setObject:@(index == segment) forKey:@"selected"];
     }
+    [self setNeedsDisplay:YES];
 }
 
 - (long long)segmentStyle
@@ -154,6 +167,7 @@ static void PearsSegmentSetCopied(NSSegmentedControl *control, long long index,
 {
     objc_setAssociatedObject(self, &PearsSegmentBezelColorKey, color,
                              OBJC_ASSOCIATION_COPY_NONATOMIC);
+    [self setNeedsDisplay:YES];
 }
 - (long long)indexOfSelectedItem { return self.selectedSegment; }
 - (double)doubleValueForSelectedSegment
@@ -256,7 +270,12 @@ static void PearsSegmentSetCopied(NSSegmentedControl *control, long long index,
 }
 - (void)setEnabled:(signed char)enabled forSegment:(long long)segment
 {
-    PearsSegmentSet(self, segment, @"enabled", @(enabled != 0));
+    if (segment < 0 || segment >= self.segmentCount)
+        return;
+    BOOL isEnabled = enabled != 0;
+    PearsSegmentSet(self, segment, @"enabled", @(isEnabled));
+    if (!isEnabled && self.selectedSegment == segment)
+        self.selectedSegment = -1;
 }
 - (long long)tagForSegment:(long long)segment
 {
@@ -311,6 +330,7 @@ static void PearsSegmentSetCopied(NSSegmentedControl *control, long long index,
 {
     objc_setAssociatedObject(self, &PearsSegmentBorderedKey, @(value != 0),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
 }
 
 + (instancetype)segmentedControlWithLabels:(NSArray *)labels

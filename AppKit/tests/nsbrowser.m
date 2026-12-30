@@ -136,6 +136,14 @@ int main(void)
     if ([browser widthOfColumn:1] != 127.0 ||
         [browser widthOfColumn:99] != 0.0)
         return 13;
+    delegate.rowCount = 2;
+    browser.selectionIndexPaths = @[@[@1], @[@0]];
+    [browser reloadColumn:0];
+    if (browser.selectionIndexPaths.count != 2 ||
+        browser.selectedCells.count != 2 ||
+        ![browser.selectedCells[0] isEqual:@"item-1"] ||
+        ![browser.selectedCells[1] isEqual:@"item-0"])
+        return 22;
     delegate.rowCount = 1;
     [browser reloadColumn:1];
     if ([browser numberOfRowsInColumn:1] != 1 ||

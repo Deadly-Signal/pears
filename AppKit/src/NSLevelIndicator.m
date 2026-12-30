@@ -40,6 +40,58 @@ static NSLevelIndicatorState *PearsLevelState(NSLevelIndicator *indicator)
     return state;
 }
 
+static void PearsSetCellValue(id cell, SEL selector, double value)
+{
+    if ([cell respondsToSelector:selector]) {
+        ((void (*)(id, SEL, double))objc_msgSend)(cell, selector, value);
+    }
+}
+
+static void PearsSetCellInteger(id cell, SEL selector, long long value)
+{
+    if ([cell respondsToSelector:selector]) {
+        ((void (*)(id, SEL, long long))objc_msgSend)(cell, selector, value);
+    }
+}
+
+static void PearsSetCellUnsigned(id cell, SEL selector, unsigned long long value)
+{
+    if ([cell respondsToSelector:selector]) {
+        ((void (*)(id, SEL, unsigned long long))objc_msgSend)(cell, selector, value);
+    }
+}
+
+static void PearsSetCellFlag(id cell, SEL selector, signed char value)
+{
+    if ([cell respondsToSelector:selector]) {
+        ((void (*)(id, SEL, signed char))objc_msgSend)(cell, selector, value);
+    }
+}
+
+static void PearsSyncLevelIndicatorCell(NSLevelIndicator *indicator, id cell)
+{
+    NSLevelIndicatorState *state = PearsLevelState(indicator);
+    PearsSetCellUnsigned(cell, sel_registerName("setLevelIndicatorStyle:"),
+                         state->style);
+    PearsSetCellValue(cell, sel_registerName("setMinValue:"), state->minimum);
+    PearsSetCellValue(cell, sel_registerName("setMaxValue:"), state->maximum);
+    PearsSetCellValue(cell, sel_registerName("setWarningValue:"), state->warning);
+    PearsSetCellValue(cell, sel_registerName("setCriticalValue:"), state->critical);
+    PearsSetCellUnsigned(cell, sel_registerName("setTickMarkPosition:"),
+                         state->tickMarkPosition);
+    PearsSetCellInteger(cell, sel_registerName("setNumberOfTickMarks:"),
+                        state->numberOfTickMarks);
+    PearsSetCellInteger(cell, sel_registerName("setNumberOfMajorTickMarks:"),
+                        state->numberOfMajorTickMarks);
+    PearsSetCellFlag(cell, sel_registerName("setSelectable:"), state->editable);
+    PearsSetCellInteger(cell, sel_registerName("setPlaceholderVisibility:"),
+                        (long long)state->placeholderVisibility);
+    if ([cell respondsToSelector:sel_registerName("setDoubleValue:")]) {
+        ((void (*)(id, SEL, double))objc_msgSend)(
+            cell, sel_registerName("setDoubleValue:"), state->current);
+    }
+}
+
 @implementation NSLevelIndicator
 
 - (double)minValue { return PearsLevelState(self)->minimum; }
@@ -76,6 +128,8 @@ static NSLevelIndicatorState *PearsLevelState(NSLevelIndicator *indicator)
     NSLevelIndicatorState *state = PearsLevelState(self);
     if (state->placeholderVisibility == visibility) return;
     state->placeholderVisibility = visibility;
+    [self updateCell:((id (*)(id, SEL))objc_msgSend)(
+        self, sel_registerName("cell"))];
     [self setNeedsDisplay:YES];
 }
 
@@ -95,6 +149,8 @@ static NSLevelIndicatorState *PearsLevelState(NSLevelIndicator *indicator)
     NSLevelIndicatorState *state = PearsLevelState(self);
     if (state->tickMarkPosition == position) return;
     state->tickMarkPosition = position;
+    [self updateCell:((id (*)(id, SEL))objc_msgSend)(
+        self, sel_registerName("cell"))];
     [self setNeedsDisplay:YES];
 }
 
@@ -105,6 +161,8 @@ static NSLevelIndicatorState *PearsLevelState(NSLevelIndicator *indicator)
     if (state->numberOfTickMarks == bounded) return;
     state->numberOfTickMarks = bounded;
     if (state->numberOfMajorTickMarks > bounded) state->numberOfMajorTickMarks = bounded;
+    [self updateCell:((id (*)(id, SEL))objc_msgSend)(
+        self, sel_registerName("cell"))];
     [self setNeedsDisplay:YES];
 }
 
@@ -115,6 +173,8 @@ static NSLevelIndicatorState *PearsLevelState(NSLevelIndicator *indicator)
     if (bounded > state->numberOfTickMarks) bounded = state->numberOfTickMarks;
     if (state->numberOfMajorTickMarks == bounded) return;
     state->numberOfMajorTickMarks = bounded;
+    [self updateCell:((id (*)(id, SEL))objc_msgSend)(
+        self, sel_registerName("cell"))];
     [self setNeedsDisplay:YES];
 }
 
@@ -152,6 +212,8 @@ static NSLevelIndicatorState *PearsLevelState(NSLevelIndicator *indicator)
     NSLevelIndicatorState *state = PearsLevelState(self);
     if (state->minimum == value) return;
     state->minimum = value;
+    [self updateCell:((id (*)(id, SEL))objc_msgSend)(
+        self, sel_registerName("cell"))];
     [self setNeedsDisplay:YES];
 }
 
@@ -160,6 +222,8 @@ static NSLevelIndicatorState *PearsLevelState(NSLevelIndicator *indicator)
     NSLevelIndicatorState *state = PearsLevelState(self);
     if (state->maximum == value) return;
     state->maximum = value;
+    [self updateCell:((id (*)(id, SEL))objc_msgSend)(
+        self, sel_registerName("cell"))];
     [self setNeedsDisplay:YES];
 }
 
@@ -168,6 +232,8 @@ static NSLevelIndicatorState *PearsLevelState(NSLevelIndicator *indicator)
     NSLevelIndicatorState *state = PearsLevelState(self);
     if (state->warning == value) return;
     state->warning = value;
+    [self updateCell:((id (*)(id, SEL))objc_msgSend)(
+        self, sel_registerName("cell"))];
     [self setNeedsDisplay:YES];
 }
 
@@ -176,6 +242,8 @@ static NSLevelIndicatorState *PearsLevelState(NSLevelIndicator *indicator)
     NSLevelIndicatorState *state = PearsLevelState(self);
     if (state->critical == value) return;
     state->critical = value;
+    [self updateCell:((id (*)(id, SEL))objc_msgSend)(
+        self, sel_registerName("cell"))];
     [self setNeedsDisplay:YES];
 }
 
@@ -184,6 +252,8 @@ static NSLevelIndicatorState *PearsLevelState(NSLevelIndicator *indicator)
     NSLevelIndicatorState *state = PearsLevelState(self);
     if (state->current != value) {
         state->current = value;
+        [self updateCell:((id (*)(id, SEL))objc_msgSend)(
+            self, sel_registerName("cell"))];
         [self setNeedsDisplay:YES];
     }
 }
@@ -194,14 +264,24 @@ static NSLevelIndicatorState *PearsLevelState(NSLevelIndicator *indicator)
     NSLevelIndicatorState *state = PearsLevelState(self);
     if (state->style == style) return;
     state->style = style;
+    [self updateCell:((id (*)(id, SEL))objc_msgSend)(
+        self, sel_registerName("cell"))];
     [self setNeedsDisplay:YES];
 }
 
 - (void)setEditable:(signed char)editable
 {
     PearsLevelState(self)->editable = editable != 0;
+    [self updateCell:((id (*)(id, SEL))objc_msgSend)(
+        self, sel_registerName("cell"))];
     [self setNeedsDisplay:YES];
 }
 
-// TODO: Implement Tahoe level-indicator rendering, hit testing, and cell delegation.
+- (void)updateCell:(id)cell
+{
+    if (cell == nil) return;
+    PearsSyncLevelIndicatorCell(self, cell);
+}
+
+// TODO: Add Tahoe visual-provider drawing, tick hit-testing, and tracking.
 @end

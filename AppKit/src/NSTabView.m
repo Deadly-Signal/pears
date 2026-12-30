@@ -269,7 +269,16 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
     [self setNeedsDisplay:YES];
 }
 - (unsigned long long)tabViewType { return _typeFlags.tabViewBorderType; }
-- (void)setTabViewType:(unsigned long long)value { self.tabViewBorderType = value; }
+- (void)setTabViewType:(unsigned long long)value
+{
+    // Tahoe stores the tab-view type in the three-bit border-type field.
+    // Clamp invalid public values rather than allowing high bits to alias.
+    unsigned int normalized = (unsigned int)MIN(value, 7);
+    if (_typeFlags.tabViewBorderType == normalized) return;
+    _typeFlags.tabViewBorderType = normalized;
+    _flags.needsLayout = 1;
+    [self setNeedsDisplay:YES];
+}
 - (unsigned long long)tabPosition { return _typeFlags.tabPosition; }
 - (void)setTabPosition:(unsigned long long)value
 {

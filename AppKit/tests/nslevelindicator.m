@@ -22,6 +22,17 @@
 
 @interface NSLevelIndicatorCellForTieredTest : NSCell
 @property signed char drawsTieredCapacityLevels;
+@property unsigned long long levelIndicatorStyle;
+@property double minValue;
+@property double maxValue;
+@property double warningValue;
+@property double criticalValue;
+@property unsigned long long tickMarkPosition;
+@property long long numberOfTickMarks;
+@property long long numberOfMajorTickMarks;
+@property signed char selectable;
+@property long long placeholderVisibility;
+@property double doubleValue;
 @end
 
 @implementation NSLevelIndicatorCellForTieredTest
@@ -56,6 +67,31 @@ int main(void)
     assert(!indicator.drawsTieredCapacityLevels);
     indicator.minValue = -2.0;
     indicator.maxValue = 8.0;
+    indicator.warningValue = 6.0;
+    indicator.criticalValue = 7.0;
+    indicator.doubleValue = 6.5;
+    indicator.levelIndicatorStyle = NSDiscreteCapacityLevelIndicatorStyle;
+    indicator.tickMarkPosition = NSTickMarkPositionAbove;
+    indicator.numberOfTickMarks = 5;
+    indicator.numberOfMajorTickMarks = 3;
+    indicator.editable = 1;
+    indicator.placeholderVisibility = NSLevelIndicatorPlaceholderVisibilityAlways;
+    [indicator updateCell:tieredCell];
+    assert(tieredCell.minValue == -2.0);
+    assert(tieredCell.maxValue == 8.0);
+    assert(tieredCell.warningValue == 6.0);
+    assert(tieredCell.criticalValue == 7.0);
+    assert(tieredCell.doubleValue == 6.5);
+    assert(tieredCell.levelIndicatorStyle == NSDiscreteCapacityLevelIndicatorStyle);
+    assert(tieredCell.tickMarkPosition == NSTickMarkPositionAbove);
+    assert(tieredCell.numberOfTickMarks == 5);
+    assert(tieredCell.numberOfMajorTickMarks == 3);
+    assert(tieredCell.selectable);
+    assert(tieredCell.placeholderVisibility ==
+           NSLevelIndicatorPlaceholderVisibilityAlways);
+    indicator.warningValue = 5.5;
+    assert(tieredCell.warningValue == 5.5);
+
     indicator.warningValue = 5.0;
     indicator.criticalValue = 7.0;
     assert(indicator.warningValue == 5.0);

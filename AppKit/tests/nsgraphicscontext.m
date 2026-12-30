@@ -13,6 +13,10 @@ int main(void)
         return 7;
 
     NSGraphicsContext *context = [[NSGraphicsContext alloc] initWithCGContext:NULL];
+    // Restoring an empty stack is a no-op and must not manufacture state.
+    [context restoreGraphicsState];
+    if (context.shouldAntialias != 1 || context.imageInterpolation != 0)
+        return 8;
     CGPoint phase = {2.5, -3.0};
     context.shouldAntialias = 1;
     context.imageInterpolation = 3;
@@ -50,6 +54,10 @@ int main(void)
     [context restoreGraphicsState];
     if (context.patternPhase.x != 0.0 || context.patternPhase.y != 0.0)
         return 2;
+    // A restore with no matching save is also a no-op.
+    [context restoreGraphicsState];
+    if (context.patternPhase.x != 0.0 || context.patternPhase.y != 0.0)
+        return 9;
     [NSGraphicsContext restoreGraphicsState];
     if ([NSGraphicsContext currentContext] != context || !context.isFlipped ||
         context.shouldAntialias != 1 ||

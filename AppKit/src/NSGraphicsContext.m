@@ -94,6 +94,9 @@ static void NSGraphicsContextCreateThreadKey(void)
     NSGraphicsContextRenderingState state = NSGraphicsContextGetRenderingState(self);
     state.shouldAntialias = antialias;
     NSGraphicsContextSetRenderingState(self, state);
+    CGContextRef context = self.CGContext;
+    if (context != NULL)
+        CGContextSetShouldAntialias(context, antialias != 0);
 }
 
 - (unsigned long long)imageInterpolation
@@ -106,6 +109,9 @@ static void NSGraphicsContextCreateThreadKey(void)
     NSGraphicsContextRenderingState state = NSGraphicsContextGetRenderingState(self);
     state.imageInterpolation = interpolation;
     NSGraphicsContextSetRenderingState(self, state);
+    CGContextRef context = self.CGContext;
+    if (context != NULL)
+        CGContextSetInterpolationQuality(context, (CGInterpolationQuality)interpolation);
 }
 
 - (CGPoint)patternPhase
@@ -118,6 +124,9 @@ static void NSGraphicsContextCreateThreadKey(void)
     NSGraphicsContextRenderingState state = NSGraphicsContextGetRenderingState(self);
     state.patternPhase = phase;
     NSGraphicsContextSetRenderingState(self, state);
+    CGContextRef context = self.CGContext;
+    if (context != NULL)
+        CGContextSetPatternPhase(context, CGSizeMake(phase.x, phase.y));
 }
 
 - (unsigned long long)compositingOperation
@@ -130,6 +139,9 @@ static void NSGraphicsContextCreateThreadKey(void)
     NSGraphicsContextRenderingState state = NSGraphicsContextGetRenderingState(self);
     state.compositingOperation = operation;
     NSGraphicsContextSetRenderingState(self, state);
+    CGContextRef context = self.CGContext;
+    if (context != NULL)
+        CGContextSetBlendMode(context, (CGBlendMode)operation);
 }
 
 - (long long)colorRenderingIntent
@@ -154,12 +166,13 @@ static void NSGraphicsContextCreateThreadKey(void)
     NSGraphicsContextRenderingState state = NSGraphicsContextGetRenderingState(self);
     state.colorRenderingIntent = intent;
     NSGraphicsContextSetRenderingState(self, state);
+    CGContextRef context = self.CGContext;
+    if (context != NULL)
+        CGContextSetRenderingIntent(context, (CGColorRenderingIntent)intent);
 }
 
 - (void)saveGraphicsState
 {
-    // TODO: Mirror these snapshots into CGContextSaveGState when the staged
-    // CoreGraphics headers expose the complete context-state API.
     NSMutableArray *savedStates = objc_getAssociatedObject(self, &NSGraphicsContextSavedStatesKey);
     if (savedStates == nil) {
         savedStates = [[NSMutableArray alloc] init];
@@ -169,6 +182,9 @@ static void NSGraphicsContextCreateThreadKey(void)
     NSGraphicsContextRenderingState state = NSGraphicsContextGetRenderingState(self);
     [savedStates addObject:[NSValue valueWithBytes:&state
                                           objCType:@encode(NSGraphicsContextRenderingState)]];
+    CGContextRef context = self.CGContext;
+    if (context != NULL)
+        CGContextSaveGState(context);
 }
 
 - (void)restoreGraphicsState
@@ -176,11 +192,21 @@ static void NSGraphicsContextCreateThreadKey(void)
     NSMutableArray *savedStates = objc_getAssociatedObject(self, &NSGraphicsContextSavedStatesKey);
     if (savedStates == nil || [savedStates count] == 0)
         return;
+    CGContextRef context = self.CGContext;
+    if (context != NULL)
+        CGContextRestoreGState(context);
     NSValue *boxedState = [savedStates lastObject];
     NSGraphicsContextRenderingState state = {0};
     [boxedState getValue:&state];
     [savedStates removeLastObject];
     NSGraphicsContextSetRenderingState(self, state);
+    if (context != NULL) {
+        CGContextSetShouldAntialias(context, state.shouldAntialias != 0);
+        CGContextSetInterpolationQuality(context, (CGInterpolationQuality)state.imageInterpolation);
+        CGContextSetPatternPhase(context, CGSizeMake(state.patternPhase.x, state.patternPhase.y));
+        CGContextSetBlendMode(context, (CGBlendMode)state.compositingOperation);
+        CGContextSetRenderingIntent(context, (CGColorRenderingIntent)state.colorRenderingIntent);
+    }
 }
 
 + (NSGraphicsContext *)currentContext

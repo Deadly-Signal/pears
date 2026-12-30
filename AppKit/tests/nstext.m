@@ -6,6 +6,7 @@
 @interface NSTextFixtureDelegate : NSObject <NSTextDelegate>
 @property (nonatomic) BOOL allowsChange;
 @property (nonatomic) NSUInteger callbackCount;
+@property (nonatomic) NSUInteger changeNotificationCount;
 @property (nonatomic) NSRange lastRange;
 @property (nonatomic, copy) NSString *lastReplacement;
 @end
@@ -19,6 +20,11 @@ replacementString:(NSString *)replacement
     self.lastRange = range;
     self.lastReplacement = replacement;
     return self.allowsChange;
+}
+- (void)textDidChange:(NSNotification *)notification
+{
+    (void)notification;
+    self.changeNotificationCount++;
 }
 @end
 
@@ -72,12 +78,14 @@ int main(void)
     delegate.allowsChange = NO;
     [text insertText:@"blocked"];
     if (![text.string isEqualToString:@"h"] || delegate.callbackCount != 1 ||
+        delegate.changeNotificationCount != 0 ||
         !NSEqualRanges(delegate.lastRange, NSMakeRange(1, 0)) ||
         ![delegate.lastReplacement isEqualToString:@"blocked"])
         return 9;
     delegate.allowsChange = YES;
     [text insertText:@"i"];
     if (![text.string isEqualToString:@"hi"] ||
+        delegate.changeNotificationCount != 1 ||
         !NSEqualRanges(text.selectedRange, NSMakeRange(2, 0)))
         return 10;
     text.editable = NO;
@@ -98,5 +106,6 @@ int main(void)
     NSUInteger notificationsBeforeInvalidRange = delegate.callbackCount;
     [text replaceCharactersInRange:NSMakeRange(4, 3) withString:@"x"];
     return [text.string isEqualToString:@"plain"] &&
-        delegate.callbackCount == notificationsBeforeInvalidRange ? 0 : 14;
+        delegate.callbackCount == notificationsBeforeInvalidRange &&
+        delegate.changeNotificationCount == 1 ? 0 : 14;
 }
