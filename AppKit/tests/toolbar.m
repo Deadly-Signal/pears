@@ -2,6 +2,8 @@
 // Cross-check toolbar ownership, item state, and group selection behavior.
 #import <AppKit/NSToolbar.h>
 #import <Foundation/NSArray.h>
+#import <Foundation/NSDictionary.h>
+#import <Foundation/NSUserDefaults.h>
 
 @interface ToolbarDelegate : NSObject <NSToolbarDelegate>
 @end
@@ -50,9 +52,19 @@
 
 int main(void)
 {
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    [defaults removeObjectForKey:@"NSToolbar.Configuration.main"];
+    [defaults removeObjectForKey:@"NSToolbar.Configuration.fixture"];
     NSToolbar *toolbar = [[NSToolbar alloc] initWithIdentifier:@"main"];
     ToolbarDelegate *delegate = [[ToolbarDelegate alloc] init];
     toolbar.delegate = delegate;
+    toolbar.allowsUserCustomization = 1;
+    toolbar.allowsDisplayModeCustomization = 1;
+    toolbar.autosavesConfiguration = 1;
+    if (!toolbar.allowsUserCustomization ||
+        !toolbar.allowsDisplayModeCustomization ||
+        !toolbar.autosavesConfiguration)
+        return 9;
     if (toolbar._allowedItemIdentifiers.count != 2 ||
         toolbar._defaultItems.count != 2 ||
         ![[[toolbar._defaultItems objectAtIndex:0] title] isEqualToString:@"SEARCH"])
@@ -63,6 +75,23 @@ int main(void)
     [toolbar insertItemWithItemIdentifier:@"not-allowed" atIndex:2];
     if (toolbar.items.count != 2)
         return 6;
+    toolbar.selectedItemIdentifier = @"search";
+    NSDictionary *saved = [defaults dictionaryForKey:
+        @"NSToolbar.Configuration.main"];
+    if (![saved[@"itemIdentifiers"] isEqual:@[@"back", @"search"]] ||
+        ![saved[@"selectedItemIdentifier"] isEqual:@"search"])
+        return 10;
+
+    NSToolbar *restored = [[NSToolbar alloc] initWithIdentifier:@"restore"];
+    restored.delegate = delegate;
+    [toolbar saveConfigurationUsingName:@"fixture"];
+    if (![restored setConfigurationUsingName:@"fixture"] ||
+        ![restored.itemIdentifiers isEqual:@[@"back", @"search"]] ||
+        ![restored.selectedItemIdentifier isEqual:@"search"] ||
+        ![restored.configurationDictionary[@"itemIdentifiers"]
+            isEqual:@[@"back", @"search"]])
+        return 11;
+    [defaults removeObjectForKey:@"NSToolbar.Configuration.fixture"];
     NSToolbarItem *item = [toolbar.items objectAtIndex:0];
     item.title = @"Back";
     item.label = @"Go back";

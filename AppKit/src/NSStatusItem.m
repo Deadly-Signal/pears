@@ -34,7 +34,16 @@ static NSMapTable *PearsStatusItemTargetMap(void)
 }
 
 - (NSMenu *)menu { return _statusItemMenu; }
-- (void)setMenu:(NSMenu *)menu { _statusItemMenu = menu; }
+- (void)setMenu:(NSMenu *)menu
+{
+    if (_statusItemMenu == menu)
+        return;
+    _statusItemMenu = menu;
+    id button = _fView;
+    SEL selector = @selector(setMenu:);
+    if ([button respondsToSelector:selector])
+        ((void (*)(id, SEL, id))objc_msgSend)(button, selector, menu);
+}
 - (signed char)isVisible { return _flags.visible; }
 - (void)setVisible:(signed char)value { _flags.visible = value != 0; }
 - (NSStatusBar *)statusBar { return _fStatusBar; }
@@ -73,6 +82,10 @@ static NSMapTable *PearsStatusItemTargetMap(void)
         else
             [targets setObject:value forKey:self];
     }
+    id button = _fView;
+    SEL selector = @selector(setTarget:);
+    if ([button respondsToSelector:selector])
+        ((void (*)(id, SEL, id))objc_msgSend)(button, selector, value);
 }
 - (SEL)action
 {
@@ -84,6 +97,10 @@ static NSMapTable *PearsStatusItemTargetMap(void)
     NSValue *wrapped = value == NULL ? nil : [NSValue valueWithPointer:value];
     objc_setAssociatedObject(self, &PearsStatusItemActionKey, wrapped,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    id button = _fView;
+    SEL selector = @selector(setAction:);
+    if ([button respondsToSelector:selector])
+        ((void (*)(id, SEL, SEL))objc_msgSend)(button, selector, value);
 }
 
 - (void)popUpStatusItemMenu:(NSMenu *)menu

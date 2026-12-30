@@ -3,10 +3,41 @@
 #import <AppKit/NSTextField.h>
 #import <AppKit/NSEvent.h>
 #import <Foundation/NSAttributedString.h>
+#import <Foundation/NSDictionary.h>
+#import <Foundation/NSNotification.h>
 #import "../src/NSTextFieldInput.h"
 
 @interface NSEvent (PearsTextFieldFixtureCreation)
 - (instancetype)initPearsWithType:(NSEventType)type keyCode:(unsigned short)keyCode;
+@end
+
+@interface TextFieldEditingProbe : NSObject <NSTextFieldDelegate>
+@property (nonatomic) NSUInteger delegateEndCount;
+@property (nonatomic) NSUInteger notificationCount;
+@property (nonatomic) BOOL allowsEndEditing;
+@property (nonatomic, strong) NSNotification *lastNotification;
+- (BOOL)control:(id)control textShouldEndEditing:(id)editor;
+- (void)controlTextDidEndEditing:(NSNotification *)notification;
+- (void)recordEndNotification:(NSNotification *)notification;
+@end
+
+@implementation TextFieldEditingProbe
+- (BOOL)control:(id)control textShouldEndEditing:(id)editor
+{
+    (void)control;
+    (void)editor;
+    return self.allowsEndEditing;
+}
+- (void)controlTextDidEndEditing:(NSNotification *)notification
+{
+    self.delegateEndCount++;
+    self.lastNotification = notification;
+}
+- (void)recordEndNotification:(NSNotification *)notification
+{
+    self.notificationCount++;
+    self.lastNotification = notification;
+}
 @end
 
 int main(void)
@@ -90,5 +121,33 @@ int main(void)
     field.enabled = NO;
     if ([field acceptsFirstResponder])
         return 13;
+
+    TextFieldEditingProbe *probe = [[TextFieldEditingProbe alloc] init];
+    field.delegate = probe;
+    if (field.delegate != probe)
+        return 14;
+    if ([field resignFirstResponder])
+        return 15;
+    probe.allowsEndEditing = YES;
+    if (![field resignFirstResponder])
+        return 16;
+    NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+    [center addObserver:probe
+               selector:@selector(recordEndNotification:)
+                   name:NSControlTextDidEndEditingNotification
+                 object:field];
+    NSDictionary *userInfo = @{@"reason": @"fixture"};
+    NSNotification *editingNotification = [NSNotification
+        notificationWithName:@"NSTextFieldFixtureDidEndEditing"
+                      object:field
+                    userInfo:userInfo];
+    [field textDidEndEditing:editingNotification];
+    [center removeObserver:probe
+                      name:NSControlTextDidEndEditingNotification
+                    object:field];
+    if (probe.delegateEndCount != 1 || probe.notificationCount != 1 ||
+        probe.lastNotification.object != field ||
+        ![probe.lastNotification.userInfo isEqual:userInfo])
+        return 17;
     return 0;
 }

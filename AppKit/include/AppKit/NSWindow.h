@@ -154,6 +154,13 @@ enum {
 - (void)makeMainWindow;
 - (void)resignMainWindow;
 - (void)performClose:(id)sender;
+- (void)miniaturize:(id)sender;
+- (void)deminiaturize:(id)sender;
+- (void)performMiniaturize:(id)sender;
+- (void)zoom:(id)sender;
+- (void)performZoom:(id)sender;
+@property (nonatomic, readonly, getter=isMiniaturized) BOOL miniaturized;
+- (void)endEditingFor:(id)object;
 - (id)delegate;
 - (void)setDelegate:(id)delegate;
 - (void)orderOut:(id)sender;

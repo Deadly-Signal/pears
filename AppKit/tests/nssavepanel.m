@@ -23,6 +23,19 @@ int main(void)
         ![panel.currentExtension isEqualToString:@"txt"])
         return 1;
 
+    const unichar invalidNameCharacters[] = {
+        'b', 'a', 'd', 2, 'f', 'i', 'l', 'e', '\r', 'n', 'a', 'm', 'e', '\n',
+        0x85, '.', 'p', 'd', 'f'
+    };
+    NSString *invalidName = [NSString
+        stringWithCharacters:invalidNameCharacters
+                      length:sizeof(invalidNameCharacters) /
+                            sizeof(invalidNameCharacters[0])];
+    panel.nameFieldStringValue = invalidName;
+    if (![panel.nameFieldStringValue isEqualToString:@"bad file name  .pdf"] ||
+        panel.currentContentType != pdf)
+        return 6;
+
     panel.nameFieldStringValue = @"notes.PDF";
     if (panel.currentContentType != pdf ||
         ![panel.nameFieldStringValue isEqualToString:@"notes.PDF"])

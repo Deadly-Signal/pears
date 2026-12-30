@@ -3,6 +3,8 @@
 #import <AppKit/NSMenu.h>
 #import <AppKit/NSMenuItem.h>
 #import <AppKit/NSEvent.h>
+#import <AppKit/NSApplication.h>
+#import <AppKit/NSWindow.h>
 
 static NSInteger actionCount;
 @interface MenuActionTarget : NSObject
@@ -12,6 +14,30 @@ static NSInteger actionCount;
 @implementation MenuActionTarget
 - (void)openDocument:(id)sender { (void)sender; actionCount++; }
 - (BOOL)validateMenuItem:(NSMenuItem *)item { return item.tag != 99; }
+@end
+
+@interface MenuResponderTarget : NSResponder
+- (void)openDocument:(id)sender;
+@end
+@implementation MenuResponderTarget
+- (void)openDocument:(id)sender { (void)sender; actionCount++; }
+@end
+
+@interface MenuWindowFixture : NSWindow
+@property (nonatomic, strong) NSResponder *fixtureFirstResponder;
+@end
+@implementation MenuWindowFixture
+- (NSResponder *)firstResponder
+{
+    return self.fixtureFirstResponder ?: [super firstResponder];
+}
+@end
+
+@interface MenuApplicationFixture : NSApplication
+@property (nonatomic, strong) NSWindow *fixtureKeyWindow;
+@end
+@implementation MenuApplicationFixture
+- (NSWindow *)keyWindow { return self.fixtureKeyWindow; }
 @end
 
 @interface MenuDelegateFixture : NSObject <NSMenuDelegate> {
@@ -203,9 +229,37 @@ int main(void)
     if (![menu popUpMenuPositioningItem:open atLocation:NSMakePoint(12, 24)
                                  inView:nil] || menu.highlightedItem != open)
         return 25;
+    [menu highlightItem:open];
+    if (menu.highlightedItem != open)
+        return 29;
+    NSMenu *foreignMenu = [[NSMenu alloc] initWithTitle:@"Foreign"];
+    NSMenuItem *foreignItem = [foreignMenu addItemWithTitle:@"Other"
+                                                      action:NULL
+                                               keyEquivalent:@""];
+    [menu highlightItem:foreignItem];
+    if (menu.highlightedItem != open)
+        return 30;
     [menu cancelTracking];
     if (menu.highlightedItem != nil)
         return 26;
+
+    NSApplication *previousApplication = NSApp;
+    MenuApplicationFixture *application = [[MenuApplicationFixture alloc] init];
+    MenuWindowFixture *window = [[MenuWindowFixture alloc] init];
+    MenuResponderTarget *responder = [[MenuResponderTarget alloc] init];
+    application.fixtureKeyWindow = window;
+    window.fixtureFirstResponder = responder;
+    responder.nextResponder = window;
+    window.nextResponder = application;
+    NSApp = application;
+    id explicitTarget = open.target;
+    open.target = nil;
+    [menu performActionForItemAtIndex:1];
+    BOOL resolvedThroughResponderChain = actionCount == 6;
+    open.target = explicitTarget;
+    NSApp = previousApplication;
+    if (!resolvedThroughResponderChain)
+        return 31;
 
     [menu removeItem:close];
     if (menu.numberOfItems != 1 || close.menu != nil)

@@ -55,6 +55,11 @@ typedef struct {
     BOOL changingFirstResponder;
     BOOL displaying;
     BOOL closePending;
+    int pressedChromeButton;
+    BOOL miniaturized;
+    BOOL zoomed;
+    NSRect frameBeforeMiniaturize;
+    NSRect frameBeforeZoom;
     double screenHeight;
     NSString *title;
     NSWindowTitleVisibility titleVisibility;
@@ -101,6 +106,7 @@ static PearsNSWindowState *window_state(NSWindow *window)
     if (!state) {
         state = [[PearsNSWindowState alloc] init];
         state->title = @"";
+        state->pressedChromeButton = -1;
         objc_setAssociatedObject(window, &pearsNSWindowStateKey, state,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
@@ -529,6 +535,32 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 {
     if (event == nil)
         return;
+    PearsNSWindowState *state = window_state(self);
+    if (event.type == NSEventTypeLeftMouseDown) {
+        int button = pears_window_chrome_button_at_point(self,
+                                                         event.locationInWindow);
+        if (button >= 0) {
+            state->pressedChromeButton = button;
+            return;
+        }
+    } else if (event.type == NSEventTypeLeftMouseDragged &&
+               state->pressedChromeButton >= 0) {
+        return;
+    } else if (event.type == NSEventTypeLeftMouseUp &&
+               state->pressedChromeButton >= 0) {
+        int pressed = state->pressedChromeButton;
+        state->pressedChromeButton = -1;
+        if (pears_window_chrome_button_at_point(self, event.locationInWindow) ==
+            pressed) {
+            if (pressed == 0)
+                [self performClose:nil];
+            else if (pressed == 1)
+                [self performMiniaturize:nil];
+            else
+                [self performZoom:nil];
+        }
+        return;
+    }
     const PearsKeyCallbacks callbacks = {
         .key_down = send_key_down, .key_up = send_key_up,
         .flags_changed = send_flags_changed
@@ -658,6 +690,91 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
     }
     (void)sender;
     [self close];
+}
+- (BOOL)isMiniaturized { return window_state(self)->miniaturized; }
+- (void)miniaturize:(id)sender
+{
+    PearsNSWindowState *state = window_state(self);
+    if (state->miniaturized || !self.isVisible)
+        return;
+    state->frameBeforeMiniaturize = _frame;
+    state->miniaturized = YES;
+    [self orderOut:sender];
+}
+- (void)deminiaturize:(id)sender
+{
+    PearsNSWindowState *state = window_state(self);
+    if (!state->miniaturized)
+        return;
+    state->miniaturized = NO;
+    if (state->frameBeforeMiniaturize.size.width > 0.0 &&
+        state->frameBeforeMiniaturize.size.height > 0.0)
+        [self setFrame:state->frameBeforeMiniaturize display:NO];
+    [self makeKeyAndOrderFront:sender];
+}
+- (void)performMiniaturize:(id)sender
+{
+    id delegate = self.delegate;
+    SEL selector = @selector(windowShouldMiniaturize:);
+    if (delegate != nil && [delegate respondsToSelector:selector] &&
+        !((BOOL (*)(id, SEL, id))objc_msgSend)(delegate, selector, self))
+        return;
+    [self miniaturize:sender];
+}
+- (void)zoom:(id)sender
+{
+    (void)sender;
+    PearsNSWindowState *state = window_state(self);
+    NSRect target = self.screen.visibleFrame;
+    if (NSWidth(target) <= 0.0 || NSHeight(target) <= 0.0)
+        target = self.screen.frame;
+    if (NSWidth(target) <= 0.0 || NSHeight(target) <= 0.0)
+        return;
+
+    NSRect current = _frame;
+    BOOL alreadyZoomed = state->zoomed &&
+        fabs(current.origin.x - target.origin.x) < 0.5 &&
+        fabs(current.origin.y - target.origin.y) < 0.5 &&
+        fabs(current.size.width - target.size.width) < 0.5 &&
+        fabs(current.size.height - target.size.height) < 0.5;
+    if (alreadyZoomed) {
+        NSRect restore = state->frameBeforeZoom;
+        state->zoomed = NO;
+        [self setFrame:restore display:YES];
+        return;
+    }
+
+    state->frameBeforeZoom = current;
+    state->zoomed = YES;
+    [self setFrame:target display:YES];
+}
+- (void)performZoom:(id)sender
+{
+    id delegate = self.delegate;
+    NSRect target = self.screen.visibleFrame;
+    SEL selector = @selector(windowShouldZoom:toFrame:);
+    if (delegate != nil && [delegate respondsToSelector:selector] &&
+        !((BOOL (*)(id, SEL, id, NSRect))objc_msgSend)(delegate, selector,
+                                                       self, target))
+        return;
+    [self zoom:sender];
+}
+- (void)endEditingFor:(id)object
+{
+    id fieldEditor = _fieldEditor;
+    if (fieldEditor == nil)
+        return;
+
+    id editorDelegate = nil;
+    SEL delegateSelector = @selector(delegate);
+    if ([fieldEditor respondsToSelector:delegateSelector])
+        editorDelegate = ((id (*)(id, SEL))objc_msgSend)(fieldEditor,
+                                                          delegateSelector);
+    if (object != nil && object != self && object != fieldEditor &&
+        object != editorDelegate)
+        return;
+
+    (void)[self makeFirstResponder:nil];
 }
 - (int)pearsFlushSurface
 {

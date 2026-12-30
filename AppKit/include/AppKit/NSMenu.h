@@ -63,6 +63,7 @@
 @property (nonatomic, weak) id<NSMenuDelegate> delegate;
 @property (nonatomic) signed char autoenablesItems;
 @property (nonatomic, readonly, weak) NSMenuItem *highlightedItem;
+- (void)highlightItem:(NSMenuItem *)item;
 - (NSMenuItem *)itemAtIndex:(NSInteger)index;
 - (NSInteger)indexOfItem:(NSMenuItem *)item;
 - (NSInteger)indexOfItemWithRepresentedObject:(id)object;

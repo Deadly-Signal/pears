@@ -101,8 +101,14 @@ static BOOL PearsEventMatchesMask(NSEvent *event, NSEventMask mask)
     if (_keyWindow != window)
         return;
     [window pearsSetKeyWindowFlag:NO];
-    _previousKeyWindowX = window;
     _keyWindow = nil;
+
+    NSWindow *previous = _previousKeyWindowX;
+    if (previous != nil && previous != window && previous.isVisible &&
+        [previous canBecomeKeyWindow]) {
+        _previousKeyWindowX = nil;
+        [previous makeKeyWindow];
+    }
 }
 
 - (void)pearsWindowDidBecomeMain:(NSWindow *)window

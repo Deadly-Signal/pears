@@ -1144,8 +1144,8 @@ image or as verified desktop runtime bindings.
 ### Current ABI and desktop snapshot (2026-12-30)
 
 The current cross-built framework is
-`AppKit/build/abi-pass-post-97f0614-final/AppKit.framework/Versions/C/AppKit`,
-SHA-256 `0491a5794a686a89fb1287ca7849964c7a5ea926d1f910575b2d99b559e41f61`.
+`AppKit/build/abi-pass-post-df2c5fe-final/AppKit.framework/Versions/C/AppKit`,
+SHA-256 `44c5d00ac8aa98bdb99b1802d3c3d7b87d51f5275d292047d36ebb6d4c4973f5`.
 It was built from the current repository sources with the PureDarwin 26.5 SDK
 and cached Tahoe 26.7 UIFoundation reexport input. The linker warns that the
 reexport is newer than the target minimum; the build completes and cross-links
@@ -1154,17 +1154,17 @@ all fixtures. No guest runtime claim is made.
 The exact Tahoe comparison was regenerated from
 `temp/dyld-local/dyld_shared_cache_x86_64h` and
 `temp/extracted/AppKit` into
-`temp/abi-pass-post-97f0614-final2-raw/`. All 245 selected method encodings
+`temp/abi-pass-post-df2c5fe-final-raw/`. All 253 selected method encodings
 match. Of 19 compared classes, 16 match instance size, superclass, ivar names,
 offsets, sizes, alignments, and type encodings; all 19 match memory layout.
 The all-method inventory at
-`temp/abi-pass-post-97f0614-final2-inventory.json` records 399 exact unique
-signatures and 44 target-only signatures; Tahoe has 8,187 AppKit-only, 3,575
+`temp/abi-pass-post-df2c5fe-final-inventory.json` records 410 exact unique
+signatures and 44 target-only signatures; Tahoe has 8,176 AppKit-only, 3,575
 external-only, 12 mixed-provenance, and 315 unknown-provenance reference-only
 signatures.
 
 The desktop import classification was refreshed against this same binary at
-`temp/abi-pass-post-97f0614-final2-desktop.tsv`; its provenance sidecar binds
+`temp/abi-pass-post-df2c5fe-final-desktop.tsv`; its provenance sidecar binds
 the target SHA above. Finder has 79 names overlapping staged AppKit exports:
 71 direct, 8 through the inspected UIFoundation reexport, and 0 absent from the
 repository framework closure. Dock has no direct-name overlap. These

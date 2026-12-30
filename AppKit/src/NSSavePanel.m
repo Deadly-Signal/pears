@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSSavePanel.h>
+#import <AppKit/NSOpenPanel.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSString.h>
 #import <Foundation/NSURL.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
@@ -44,6 +46,27 @@ static id PearsSaveTypeForExtension(NSArray *types, NSString *extension)
             return type;
     }
     return nil;
+}
+
+static NSString *PearsSaveSanitizeFilename(NSString *filename)
+{
+    if (filename == nil || filename.length == 0)
+        return filename ?: @"";
+
+    NSMutableString *sanitized = [NSMutableString stringWithCapacity:filename.length];
+    BOOL changed = NO;
+    for (NSUInteger index = 0; index < filename.length; index++) {
+        unichar character = [filename characterAtIndex:index];
+        BOOL invalid = character == 2 || character == 3 ||
+            (character >= 10 && character <= 13) || character == 0x85;
+        if (invalid) {
+            [sanitized appendString:@" "];
+            changed = YES;
+        } else {
+            [sanitized appendString:[filename substringWithRange:NSMakeRange(index, 1)]];
+        }
+    }
+    return changed ? sanitized : filename;
 }
 
 static NSURL *PearsSaveURLByApplyingCurrentExtension(NSSavePanel *panel,
@@ -209,7 +232,9 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
 - (NSString *)nameFieldStringValue { return PearsSaveGet(self, &PearsSaveNameFieldStringKey); }
 - (void)setNameFieldStringValue:(NSString *)value
 {
-    NSString *name = [value copy] ?: @"";
+    if ([self isKindOfClass:[NSOpenPanel class]])
+        return;
+    NSString *name = [PearsSaveSanitizeFilename(value) copy];
     NSString *extension = [[NSURL fileURLWithPath:name] pathExtension];
     id matchingType = PearsSaveTypeForExtension(_allowedContentTypes, extension);
     if (matchingType != nil)

@@ -7,6 +7,8 @@
 #import "NSTextFieldInput.h"
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSMapTable.h>
+#import <Foundation/NSNotification.h>
 #import <Foundation/NSAttributedString.h>
 #import <CoreText/CTFont.h>
 #import <CoreText/CTLine.h>
@@ -18,7 +20,19 @@
 #import <stdlib.h>
 
 static char PearsTextFieldPropertiesKey;
+static NSMapTable *PearsTextFieldDelegates;
 static NSString * const PearsTextFieldAttributedPlaceholderKey = @"placeholderAttributedString";
+NSString * const NSControlTextDidEndEditingNotification =
+    @"NSControlTextDidEndEditingNotification";
+
+static NSMapTable *PearsTextFieldDelegateMap(void)
+{
+    @synchronized ([NSTextField class]) {
+        if (PearsTextFieldDelegates == nil)
+            PearsTextFieldDelegates = [NSMapTable weakToWeakObjectsMapTable];
+        return PearsTextFieldDelegates;
+    }
+}
 static NSRange PearsTextFieldClampRange(NSRange range, NSUInteger length)
 {
     NSUInteger location = MIN(range.location, length);
@@ -163,9 +177,40 @@ FIELD_BOOL_PROPERTY(Bordered, "bordered", YES)
     [self setNeedsDisplay:YES];
 }
 
+- (id<NSTextFieldDelegate>)delegate
+{
+    @synchronized ([NSTextField class]) {
+        return [PearsTextFieldDelegateMap() objectForKey:self];
+    }
+}
+
+- (void)setDelegate:(id<NSTextFieldDelegate>)delegate
+{
+    @synchronized ([NSTextField class]) {
+        NSMapTable *delegates = PearsTextFieldDelegateMap();
+        if (delegate == nil)
+            [delegates removeObjectForKey:self];
+        else
+            [delegates setObject:delegate forKey:self];
+    }
+}
+
 - (void)selectText:(id)sender
 {
     PearsTextFieldInputSelectText(self, sender);
+}
+
+- (void)textDidEndEditing:(NSNotification *)notification
+{
+    id delegate = self.delegate;
+    if ([delegate respondsToSelector:@selector(controlTextDidEndEditing:)])
+        [delegate controlTextDidEndEditing:notification];
+
+    [[NSNotificationCenter defaultCenter]
+        postNotificationName:NSControlTextDidEndEditingNotification
+                      object:self
+                    userInfo:notification.userInfo];
+    [self setNeedsDisplay:YES];
 }
 
 - (void)drawRect:(NSRect)dirtyRect

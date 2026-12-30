@@ -5,9 +5,11 @@ Titled windows now paint a top titlebar band after their content view. The
 surface draws active/inactive neutral fills, a bottom divider, three traffic
 light indicators, and a clipped centered title. `titleVisibility` controls
 whether the title appears, and transparent-titlebar state reduces the fill
-alpha. Borderless windows skip this pass. The dedicated implementation lives
-in `src/window/window_chrome.m` and does not add Objective-C methods or ivars
-to NSWindow.
+alpha. Borderless windows skip this pass. The dedicated renderer in
+`src/window/window_chrome.m` adds no Objective-C methods or ivars. NSWindow
+tracks traffic-light press/release inside the drawn circles and dispatches the
+matching close, miniaturize, or zoom action. Miniaturize/restoration and zoom
+toggle state live in the existing associated window state.
 
 Tahoe declarations came from `ipsw class-dump` against
 `temp/dyld-local/dyld_shared_cache_x86_64h`. The exact Rizin input was
@@ -19,6 +21,14 @@ asks its border view to refresh; `setTitlebarAppearsTransparent:` at
 an update through the border view. The local renderer is an independent
 surface implementation; those disassemblies do not establish visual parity.
 
-Traffic light click targets/actions, appearance-specific colors, toolbar
-integration, and exact Tahoe titlebar layout remain open. No guest screenshot
-has been taken for this change.
+`ipsw class-dump` confirms `miniaturize:`, `deminiaturize:`,
+`performMiniaturize:`, `zoom:`, `performZoom:`, and `isMiniaturized:`. Rizin
+inspected Tahoe `performMiniaturize:` at `0x7ff807c78bcc` and `performZoom:` at
+`0x7ff80709d8b5` in the exact extracted artifact above. The miniaturize path
+checks the window's permission before invoking the action; the zoom path checks
+its delegate before toggling the frame. The local implementation uses the same
+delegate hooks and the screen's visible frame.
+
+Appearance-specific colors, hover/pressed indicator states, toolbar integration,
+and exact Tahoe titlebar layout remain open. No guest screenshot has been taken
+for this change.

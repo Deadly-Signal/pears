@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSPanel.h>
 #import <Foundation/NSNumber.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 
 // Keep the selected panel state out of the instance layout, matching Tahoe's
@@ -24,6 +25,18 @@ static void PearsSetPanelState(id panel, const void *key, BOOL enabled)
 
 - (void)resignKeyWindow
 {
+    // Tahoe finishes an active editing session for panels that are allowed to
+    // become key only when needed, before NSWindow processes the resignation.
+    // The compact local NSWindow does not yet implement this inherited hook;
+    // keep subclass-provided implementations functional without sending an
+    // unrecognized selector to the base class.
+    if (self.becomesKeyOnlyIfNeeded) {
+        SEL endEditingSelector = sel_registerName("endEditingFor:");
+        if ([self respondsToSelector:endEditingSelector]) {
+            ((void (*)(id, SEL, id))objc_msgSend)(self, endEditingSelector,
+                                                  self);
+        }
+    }
     [super resignKeyWindow];
 }
 

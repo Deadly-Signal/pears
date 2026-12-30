@@ -6,10 +6,38 @@
 @class NSNumber;
 @class NSColor;
 @class NSArray;
+@class NSNotification;
+@class NSView;
 @class NSAttributedString;
 @class NSTextEncapsulation;
 @class NSTextPhraseAnimationController;
 @class NSToolbarItem;
+
+@protocol NSControlTextEditingDelegate <NSObject>
+@optional
+- (signed char)control:(id)control textShouldBeginEditing:(id)editor;
+- (signed char)control:(id)control didFailToFormatString:(id)string errorDescription:(id)description;
+- (void)control:(id)control didFailToValidatePartialString:(id)string errorDescription:(id)description;
+- (signed char)control:(id)control isValidObject:(id)object;
+- (signed char)control:(id)control textShouldEndEditing:(id)editor;
+- (id)control:(id)control textView:(id)view completions:(id)completions
+    forPartialWordRange:(NSRange)range indexOfSelectedItem:(NSInteger *)index;
+- (signed char)control:(id)control textView:(id)view doCommandBySelector:(SEL)selector;
+- (void)controlTextDidBeginEditing:(NSNotification *)notification;
+- (void)controlTextDidChange:(NSNotification *)notification;
+- (void)controlTextDidEndEditing:(NSNotification *)notification;
+@end
+
+@protocol NSTextFieldDelegate <NSControlTextEditingDelegate>
+@optional
+- (id)textField:(id)field textView:(id)view candidates:(id)candidates
+    forSelectedRange:(NSRange)range;
+- (id)textField:(id)field textView:(id)view candidatesForSelectedRange:(NSRange)range;
+- (signed char)textField:(id)field textView:(id)view
+    shouldSelectCandidateAtIndex:(NSUInteger)index;
+@end
+
+FOUNDATION_EXPORT NSString * const NSControlTextDidEndEditingNotification;
 
 // Tahoe 26.7 x86-64 layout: 31 declared ivars, instance size 800 bytes.
 // User-visible control state is inherited from NSControl or stored out of line.
@@ -62,5 +90,7 @@
 @property (nonatomic, copy) NSColor *textColor;
 @property (nonatomic) long long textAlignment;
 @property (nonatomic) unsigned long long lineBreakStrategy;
+@property (nonatomic, weak) id<NSTextFieldDelegate> delegate;
 - (void)selectText:(id)sender;
+- (void)textDidEndEditing:(NSNotification *)notification;
 @end

@@ -2,6 +2,7 @@
 // Exercise attached sheet bookkeeping without requiring a WindowServer.
 #import <AppKit/NSWindow.h>
 #import <Foundation/NSArray.h>
+#import <objc/runtime.h>
 
 @interface SheetFixtureWindow : NSWindow
 @property BOOL orderedFront;
@@ -11,6 +12,19 @@
 @implementation SheetFixtureWindow
 - (void)makeKeyAndOrderFront:(id)sender { (void)sender; self.orderedFront = YES; }
 - (void)orderOut:(id)sender { (void)sender; self.orderedOut = YES; }
+@end
+
+@interface EditingFixtureWindow : NSWindow
+@property BOOL endedEditing;
+@end
+
+@implementation EditingFixtureWindow
+- (BOOL)makeFirstResponder:(NSResponder *)responder
+{
+    if (responder == nil)
+        self.endedEditing = YES;
+    return YES;
+}
 @end
 
 int main(void)
@@ -30,5 +44,16 @@ int main(void)
     BOOL completed = response == 42 && completions == 1 && sheet.orderedOut &&
                      parent.attachedSheet == nil && parent.sheets.count == 0 &&
                      sheet.sheetParent == nil && !sheet.isSheet;
-    return attached && completed ? 0 : 1;
+
+    EditingFixtureWindow *editingWindow = [[EditingFixtureWindow alloc] init];
+    Ivar editorSlot = class_getInstanceVariable([NSWindow class], "_fieldEditor");
+    if (editorSlot == NULL)
+        return 2;
+    object_setIvar(editingWindow, editorSlot, [[NSObject alloc] init]);
+    [editingWindow endEditingFor:editingWindow];
+    BOOL editingEnded = editingWindow.endedEditing;
+    editingWindow.endedEditing = NO;
+    [editingWindow endEditingFor:[[NSObject alloc] init]];
+    BOOL unrelatedEditorPreserved = !editingWindow.endedEditing;
+    return attached && completed && editingEnded && unrelatedEditorPreserved ? 0 : 1;
 }

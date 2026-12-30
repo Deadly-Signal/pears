@@ -24,7 +24,9 @@ closing. `close` at `0x7ff8070afc4f` enters a separate internal close path.
 NSPanel's `resignKeyWindow` at `0x7ff8070975fc` contains a conditional call
 before its superclass path. These are reference control-flow observations,
 not claims that the local WindowServer client reproduces all Tahoe behavior.
-This slice does not restore a prior key window or reproduce NSPanel's special
-condition. Local `NSPanel -resignKeyWindow` now preserves Tahoe's override
-surface and forwards to the NSWindow transition; the conditional application
-notification remains a TODO. No guest runtime result is claimed.
+This slice does not restore a prior key window. Local `NSPanel -resignKeyWindow`
+now checks `becomesKeyOnlyIfNeeded`, conditionally dispatches
+`endEditingFor:self`, then forwards to the NSWindow transition. The base
+`NSWindow` does not yet implement the field-editor end-editing hook; details and
+exact artifact evidence are recorded in [ns-panel-resign-condition.md](ns-panel-resign-condition.md).
+No guest runtime result is claimed.

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSPathControl.h>
 #import <AppKit/NSEvent.h>
+#import <AppKit/NSMenu.h>
 #import <Foundation/NSURL.h>
 #include <assert.h>
 
@@ -35,6 +36,38 @@
 @implementation PathControlActionProbe
 - (void)selectPath:(id)sender { (void)sender; self.singleActions++; }
 - (void)openPath:(id)sender { (void)sender; self.doubleActions++; }
+@end
+
+@interface PathControlMenuProbe : NSMenu
+@property (nonatomic) NSUInteger popupCount;
+@property (nonatomic) NSPoint popupLocation;
+@end
+
+@implementation PathControlMenuProbe
+- (BOOL)popUpMenuPositioningItem:(NSMenuItem *)item
+                      atLocation:(NSPoint)location
+                          inView:(id)view
+{
+    (void)item;
+    (void)view;
+    self.popupCount++;
+    self.popupLocation = location;
+    return YES;
+}
+@end
+
+@interface PathControlDelegateProbe : NSObject <NSPathControlDelegate>
+@property (nonatomic) NSUInteger popupNotifications;
+@property (nonatomic, strong) NSMenu *notifiedMenu;
+@end
+
+@implementation PathControlDelegateProbe
+- (void)pathControl:(NSPathControl *)pathControl willPopUpMenu:(NSMenu *)menu
+{
+    (void)pathControl;
+    self.popupNotifications++;
+    self.notifiedMenu = menu;
+}
 @end
 
 int main(void)
@@ -78,15 +111,52 @@ int main(void)
     control.doubleAction = @selector(openPath:);
     [control mouseDown:[[PathControlTestEvent alloc]
         initWithLocation:NSMakePoint(12, 12) clickCount:1]];
+    assert(probe.singleActions == 0);
+    [control mouseDragged:[[PathControlTestEvent alloc]
+        initWithLocation:NSMakePoint(230, 12) clickCount:1]];
+    [control mouseUp:[[PathControlTestEvent alloc]
+        initWithLocation:NSMakePoint(230, 12) clickCount:1]];
+    assert(probe.singleActions == 0);
+    [control mouseDown:[[PathControlTestEvent alloc]
+        initWithLocation:NSMakePoint(12, 12) clickCount:1]];
+    [control mouseUp:[[PathControlTestEvent alloc]
+        initWithLocation:NSMakePoint(12, 12) clickCount:1]];
     assert(probe.singleActions == 1);
     assert(probe.doubleActions == 0);
     assert(control.clickedPathItem == custom);
     [control mouseDown:[[PathControlTestEvent alloc]
         initWithLocation:NSMakePoint(12, 12) clickCount:2]];
+    [control mouseUp:[[PathControlTestEvent alloc]
+        initWithLocation:NSMakePoint(12, 12) clickCount:2]];
     assert(probe.singleActions == 1);
     assert(probe.doubleActions == 1);
+
+    PathControlMenuProbe *menu = [[PathControlMenuProbe alloc]
+        initWithTitle:@"Path actions"];
+    control.menu = menu;
+    control.pathStyle = NSPathStylePopUp;
+    [control mouseDown:[[PathControlTestEvent alloc]
+        initWithLocation:NSMakePoint(12, 12) clickCount:1]];
+    [control mouseUp:[[PathControlTestEvent alloc]
+        initWithLocation:NSMakePoint(12, 12) clickCount:1]];
+    assert(menu.popupCount == 1);
+    assert(menu.popupLocation.x == 12 && menu.popupLocation.y == 12);
+    assert(probe.singleActions == 1 && probe.doubleActions == 1);
+    PathControlDelegateProbe *delegate = [[PathControlDelegateProbe alloc] init];
+    control.delegate = delegate;
+    [control mouseEntered:[[PathControlTestEvent alloc]
+        initWithLocation:NSMakePoint(12, 12) clickCount:1]];
+    [control mouseExited:nil];
+    [control mouseDown:[[PathControlTestEvent alloc]
+        initWithLocation:NSMakePoint(12, 12) clickCount:1]];
+    [control mouseUp:[[PathControlTestEvent alloc]
+        initWithLocation:NSMakePoint(12, 12) clickCount:1]];
+    assert(delegate.popupNotifications == 1 && delegate.notifiedMenu == menu);
+
     control.enabled = NO;
     [control mouseDown:[[PathControlTestEvent alloc]
+        initWithLocation:NSMakePoint(12, 12) clickCount:1]];
+    [control mouseUp:[[PathControlTestEvent alloc]
         initWithLocation:NSMakePoint(12, 12) clickCount:1]];
     assert(probe.singleActions == 1);
 

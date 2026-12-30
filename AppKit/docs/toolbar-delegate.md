@@ -24,5 +24,7 @@ validation.
 
 The focused fixture covers delegate defaults, allowed insertions, custom item
 creation, disabled-but-visible items, and validation that enables or disables
-an item. Customization UI, persistence, visible-item overflow layout, and
-sheet-aware validation remain TODOs.
+an item. Basic item ordering and selection persistence are now implemented;
+the format and remaining gaps are documented in
+`AppKit/docs/toolbar-customization.md`. Customization UI, visible-item overflow
+layout, and sheet-aware validation remain TODOs.

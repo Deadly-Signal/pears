@@ -117,6 +117,10 @@ static NSUInteger PearsTextFieldInputIndexAtEvent(NSTextField *field, NSEvent *e
 
 - (BOOL)resignFirstResponder
 {
+    id<NSTextFieldDelegate> delegate = self.delegate;
+    if ([delegate respondsToSelector:@selector(control:textShouldEndEditing:)] &&
+        ![delegate control:self textShouldEndEditing:self])
+        return NO;
     [PearsTextFieldInputState(self, NO) removeObjectForKey:PearsTextFieldSelectionAnchorKey];
     [PearsTextFieldInputState(self, NO) removeObjectForKey:PearsTextFieldSelectionCaretKey];
     [self setNeedsDisplay:YES];

@@ -4,7 +4,7 @@
 #import <Foundation/NSObject.h>
 #import <Foundation/NSString.h>
 
-@class NSArray, NSMutableArray, NSSet, NSNotification, NSImage, NSColor, NSMenuItem, NSToolbar, NSToolbarItem, NSToolbarItemGroup, NSView, NSWindow, NSToolbarConfigPanel, NSToolbarView, NSToolbarItemViewer, _NSToolbarItemAuxiliary;
+@class NSArray, NSMutableArray, NSDictionary, NSSet, NSNotification, NSImage, NSColor, NSMenuItem, NSToolbar, NSToolbarItem, NSToolbarItemGroup, NSView, NSWindow, NSToolbarConfigPanel, NSToolbarView, NSToolbarItemViewer, _NSToolbarItemAuxiliary;
 
 @protocol NSToolbarDelegate <NSObject>
 @optional
@@ -80,8 +80,12 @@
 @property (nonatomic, readonly, copy) NSString *identifier;
 @property (nonatomic, weak) id delegate;
 @property (nonatomic, readonly, copy) NSArray *items;
+@property (nonatomic) signed char allowsUserCustomization;
+@property (nonatomic) signed char allowsDisplayModeCustomization;
+@property (nonatomic) signed char autosavesConfiguration;
 @property (nonatomic, copy) NSArray *itemIdentifiers;
 @property (nonatomic, copy) NSString *selectedItemIdentifier;
+@property (nonatomic, readonly, copy) NSDictionary *configurationDictionary;
 - (NSArray *)visibleItems;
 - (NSArray *)_allowedItemIdentifiers;
 - (NSArray *)_defaultItems;
@@ -90,6 +94,8 @@
 - (void)insertItemWithItemIdentifier:(NSString *)identifier atIndex:(long long)index;
 - (void)removeItemAtIndex:(long long)index;
 - (void)removeItemWithItemIdentifier:(NSString *)identifier;
+- (void)saveConfigurationUsingName:(NSString *)name;
+- (signed char)setConfigurationUsingName:(NSString *)name;
 @end
 
 @interface NSToolbarItem : NSObject {

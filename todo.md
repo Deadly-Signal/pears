@@ -175,8 +175,10 @@
 - [x] Clear key/main state when NSWindow orders out or closes
 - [x] Honor NSWindow delegate vetoes in performClose:
 - [x] Add key/main transition and close-veto checks to the first-window fixture
-- [ ] Reimplement NSPanel's Tahoe-specific resignKeyWindow conditions
-- [ ] Restore a prior key window when the active key window closes
+- [x] Check NSPanel's Tahoe resign condition before superclass transition
+- [x] Route NSWindow endEditingFor: to the matching field editor
+- [ ] Complete marked-text cleanup and control commit callbacks on endEditingFor:
+- [x] Restore a visible prior key window after resignation or close
 - [x] Implement frame/content rectangle mapping for accepted window styles
 - [ ] Host-test Objective-C NSView point-conversion hierarchy
 - [ ] Verify bitmap presentation on the live server
@@ -279,8 +281,10 @@
 - [x] Cross-build menu update, validation, and delegate key routing
 - [x] Reject invalid and stale targets before NSMenu action dispatch
 - [x] Add associated NSMenu popup highlight and cancellation state
+- [x] Add NSMenu highlightItem: logical selection changes
 - [x] Cover menu popup state and cancellation in the focused fixture
-- [ ] Add responder-chain target resolution and visible popup input tracking
+- [x] Resolve nil NSMenu targets through the key-window responder chain
+- [ ] Add visible menu window and pointer input tracking
 - [x] Add Tahoe NSMenuItem separator factory and readonly query
 - [x] Transfer menu items safely between owners without duplicates
 - [x] Keep stale-menu removal from clearing a different owner's item
@@ -660,7 +664,8 @@
 - [x] Synchronize NSSavePanel currentContentType with typed filename extensions
 - [x] Append or replace finalURL extensions under allowsOtherFileTypes policy
 - [x] Add a focused NSSavePanel extension and final-URL fixture
-- [ ] Match Tahoe invalid filename-character sanitization and save-service validation
+- [x] Replace Tahoe invalid save-name code units with spaces
+- [ ] Match save-service validation and modal presentation
 - [x] Implement open-panel file, directory, alias, and multi-selection state
 - [x] Implement open-panel URL and filename result access
 - [x] Normalize selected file URLs and enforce file/directory selection flags
@@ -866,6 +871,10 @@
 - [x] Preserve and draw the Tahoe attributed placeholder string property
 - [x] Add NSTextField UTF-16 click/drag selection, caret movement, replacement, and deletion
 - [x] Add CoreText multiline wrapping and maximum line count to NSTextField
+- [x] Keep NSTextFieldDelegate weak and deliver field-end callbacks
+- [x] Allow NSTextFieldDelegate to veto first-responder resignation
+- [x] Post NSControlTextDidEndEditingNotification with the field as object
+- [ ] Match Tahoe field-editor ownership, marked-text, and validation handshake
 - [ ] Complete NSTextField keyboard layout and input method delivery
 - [x] Add NSView bounds rectangle mutation with geometry validation
 - [x] Add NSView bounds-origin and bounds-size mutation
@@ -898,7 +907,8 @@
 - [x] Build delegate-created toolbar items and reject disallowed insertions
 - [x] Validate toolbar item enabled state without hiding disabled items
 - [x] Cover toolbar delegate fallback, custom factories, and validation
-- [ ] Implement toolbar customization persistence and overflow layout
+- [x] Save and restore NSToolbar item order and selection by autosave name
+- [ ] Calculate visible and clipped toolbar items for overflow layout
 - [x] Audit Finder and Dock imports against the same exact artifact
 - [x] Cross-link the complete framework and first-window fixture set
 - [ ] Run the full first-window acceptance suite in a guest
@@ -922,7 +932,7 @@
 - [x] Match NSClipView callback and helper ivar encodings
 - [x] Preserve the full 64-bit NSScrollView flag storage extent
 - [x] Refresh raw-method and desktop import reports against the same binary
-- [x] Implement Tahoe NSPanel resignKeyWindow override and match all 236 selected encodings
+- [x] Match NSPanel's conditional resign call and all 253 selected encodings
 - [x] Record current framework SHA-256 and comparison artifact paths
 - [x] Match NSView and NSEvent class layouts exactly
 - [x] Match all Tahoe NSImage ivar names, offsets, sizes, and type encodings
@@ -951,7 +961,8 @@
 - [x] Add Tahoe title-visibility constants and first-window round-trip coverage
 - [x] Draw titlebar background and divider into titled window surfaces
 - [x] Draw clipped window title and three traffic-light indicators
-- [ ] Connect titlebar button hit targets to close, miniaturize, and zoom
+- [x] Route titlebar close, miniaturize, and zoom button hit targets
+- [ ] Match titlebar button hover state and full Tahoe frame behavior
 - [ ] Match appearance-specific Tahoe titlebar colors and toolbar placement
 - [x] Add NSAccessibilityElement children and navigation-order attributes
 - [x] Add NSAccessibilityElement help, role-description, and value attributes
@@ -963,7 +974,7 @@
 - [x] Synchronize NSPathControl URL and pathItems assignments
 - [x] Preserve NSPathControl ivar layout while adding URL model behavior
 - [x] Compile the focused NSPathControl URL round-trip fixture
-- [ ] Implement NSPathControl drawing, tracking, and double-action delivery
+- [x] Implement NSPathControl drawing and double-action delivery
 - [x] Expose Tahoe NSViewController parent and child relationship selectors
 - [x] Reparent child controllers with ordered will/did movement callbacks
 - [x] Reject NSViewController self-parent and ancestor-cycle insertions
@@ -971,9 +982,11 @@
 - [x] Draw bounded NSPathControl components, separators, and placeholders
 - [x] Route NSPathControl component clicks and Tahoe doubleAction
 - [x] Expose NSEvent clickCount from the Tahoe mouse-event field without ivars
-- [ ] Complete NSPathControl hover, mouse-up, drag/drop, and pop-up menu tracking
+- [x] Add NSPathControl hover, safe mouse-up activation, and menu callback routing
+- [ ] Add NSPathControl tracking-area lifecycle, drag/drop, and event-driven menu selection
 - [x] Add weak NSStatusItem targets and logical popup/action dispatch
-- [ ] Connect status-item button tracking to the event loop and status bar
+- [x] Forward NSStatusItem target, action, and menu to an existing button view
+- [ ] Create status-bar buttons and route WindowServer events to them
 - [x] Schedule NSAnimation ticks in common run-loop modes
 - [x] Add NSAnimation start approval, stop, and natural completion callbacks
 - [x] Preserve NSAnimation delegate and timer state without changing its ivar layout

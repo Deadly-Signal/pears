@@ -2,6 +2,8 @@
 #import <AppKit/NSMenu.h>
 #import <AppKit/NSMenuItem.h>
 #import <AppKit/NSEvent.h>
+#import <AppKit/NSApplication.h>
+#import <AppKit/NSWindow.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSMutableArray.h>
 #import <objc/message.h>
@@ -66,20 +68,47 @@ static BOOL pears_menu_key_equivalent_input(id input, NSString **characters,
     return [*characters length] != 0;
 }
 
-static void pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
+static id pears_menu_action_target(SEL action)
+{
+    if (action == NULL || NSApp == nil)
+        return nil;
+
+    NSResponder *responder = NSApp.keyWindow.firstResponder;
+    id __strong visited[128] = { nil };
+    NSUInteger count = 0;
+    while (responder != nil && count < sizeof(visited) / sizeof(visited[0])) {
+        BOOL alreadyVisited = NO;
+        for (NSUInteger index = 0; index < count; index++) {
+            if (visited[index] == responder) {
+                alreadyVisited = YES;
+                break;
+            }
+        }
+        if (alreadyVisited)
+            break;
+        visited[count++] = responder;
+        if ([responder respondsToSelector:action])
+            return responder;
+        responder = responder.nextResponder;
+    }
+    return [NSApp respondsToSelector:action] ? NSApp : nil;
+}
+
+static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
                                       BOOL allowHidden)
 {
     if (item == nil || !item.enabled || (item.hidden && !allowHidden) ||
         item.separatorItem || item.action == NULL)
-        return;
-    id target = item.target;
+        return NO;
+    id target = item.target ?: pears_menu_action_target(item.action);
     if (target == nil || ![target respondsToSelector:item.action])
-        return;
+        return NO;
 
     PearsNSMenuState *state = pears_menu_state(menu, YES);
     state.tracking = NO;
     state.highlightedItem = nil;
     ((void (*)(id, SEL, id))objc_msgSend)(target, item.action, item);
+    return YES;
 }
 
 @implementation NSMenu
@@ -256,12 +285,20 @@ static void pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
 - (void)performActionForItemAtIndex:(NSInteger)index
 {
     NSMenuItem *item = [self itemAtIndex:index];
-    pears_menu_perform_action(self, item, NO);
+    (void)pears_menu_perform_action(self, item, NO);
 }
 
 - (NSMenuItem *)highlightedItem
 {
     return pears_menu_state(self, NO).highlightedItem;
+}
+
+- (void)highlightItem:(NSMenuItem *)item
+{
+    if (item != nil && ([self indexOfItem:item] < 0 || item.hidden ||
+                        item.separatorItem))
+        return;
+    pears_menu_state(self, YES).highlightedItem = item;
 }
 
 - (BOOL)popUpMenuPositioningItem:(NSMenuItem *)item
@@ -303,10 +340,11 @@ static void pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
             (!item.alternate || (required & actual) != 0) &&
             [item.keyEquivalent isEqualToString:characters] &&
             (!requiresModifierMatch || required == actual) &&
-            item.action != NULL && item.target != nil) {
-            pears_menu_perform_action(self, item, item.hidden &&
-                                      item.allowsKeyEquivalentWhenHidden);
-            return YES;
+            item.action != NULL) {
+            if (pears_menu_perform_action(
+                    self, item,
+                    item.hidden && item.allowsKeyEquivalentWhenHidden))
+                return YES;
         }
     }
     id<NSMenuDelegate> delegate = self.delegate;
@@ -351,8 +389,8 @@ static void pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
             if (shouldCancel)
                 break;
         }
-        if (self.autoenablesItems && item.action != NULL && item.target != nil) {
-            id target = item.target;
+        if (self.autoenablesItems && item.action != NULL) {
+            id target = item.target ?: pears_menu_action_target(item.action);
             if ([target respondsToSelector:validateItemSelector]) {
                 BOOL enabled = ((BOOL (*)(id, SEL, id))objc_msgSend)(
                     target, validateItemSelector, item);

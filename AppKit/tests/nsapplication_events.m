@@ -9,6 +9,28 @@
 @end
 @interface NSApplication (PearsQueueFixture)
 - (void)pearsQueueEvent:(NSEvent *)event forWindow:(NSWindow *)window;
+- (void)pearsWindowDidBecomeKey:(NSWindow *)window;
+- (void)pearsWindowDidResignKey:(NSWindow *)window;
+@end
+
+@interface KeyWindowProbe : NSObject
+@property (nonatomic, weak) NSApplication *application;
+@property (nonatomic) BOOL key;
+@property (nonatomic) BOOL visible;
+- (void)pearsSetKeyWindowFlag:(BOOL)key;
+- (BOOL)isVisible;
+- (BOOL)canBecomeKeyWindow;
+- (void)makeKeyWindow;
+@end
+
+@implementation KeyWindowProbe
+- (void)pearsSetKeyWindowFlag:(BOOL)key { self.key = key; }
+- (BOOL)isVisible { return self.visible; }
+- (BOOL)canBecomeKeyWindow { return YES; }
+- (void)makeKeyWindow
+{
+    [self.application pearsWindowDidBecomeKey:(NSWindow *)self];
+}
 @end
 
 static NSEventMask maskFor(NSEventType type)
@@ -42,5 +64,20 @@ int main(void)
         return 5;
     NSObject *window = [[NSObject alloc] init];
     [application pearsQueueEvent:key forWindow:(NSWindow *)window];
-    return key.window == window ? 0 : 6;
+    if (key.window != window)
+        return 6;
+
+    KeyWindowProbe *first = [[KeyWindowProbe alloc] init];
+    KeyWindowProbe *second = [[KeyWindowProbe alloc] init];
+    first.application = application;
+    second.application = application;
+    first.visible = YES;
+    second.visible = YES;
+    [application pearsWindowDidBecomeKey:(NSWindow *)first];
+    [application pearsWindowDidBecomeKey:(NSWindow *)second];
+    if (application.keyWindow != (NSWindow *)second || first.key || !second.key)
+        return 7;
+    [application pearsWindowDidResignKey:(NSWindow *)second];
+    return application.keyWindow == (NSWindow *)first && first.key && !second.key
+        ? 0 : 8;
 }

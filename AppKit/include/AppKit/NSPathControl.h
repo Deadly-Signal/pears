@@ -9,9 +9,15 @@
 @class NSAttributedString;
 @class NSColor;
 @class NSMenu;
+@class NSEvent;
 @class NSURL;
 @class NSPathControlItem;
-@protocol NSPathControlDelegate;
+@class NSPathControl;
+
+@protocol NSPathControlDelegate <NSObject>
+@optional
+- (void)pathControl:(NSPathControl *)pathControl willPopUpMenu:(NSMenu *)menu;
+@end
 
 typedef NS_ENUM(NSInteger, NSPathStyle) {
     NSPathStyleStandard = 0,
@@ -44,6 +50,9 @@ typedef NS_ENUM(NSInteger, NSPathStyle) {
 
 - (NSArray *)pathComponentCells;
 - (void)setPathComponentCells:(NSArray *)cells;
+- (void)mouseEntered:(NSEvent *)event;
+- (void)mouseExited:(NSEvent *)event;
+- (void)pathCell:(id)cell willPopUpMenu:(NSMenu *)menu;
 @end
 
 @interface NSPathControlItem : NSObject

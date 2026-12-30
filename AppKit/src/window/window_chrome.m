@@ -56,6 +56,30 @@ static void PearsDrawWindowTitle(NSWindow *window, CGContextRef context,
     CFRelease(font);
 }
 
+int pears_window_chrome_button_at_point(NSWindow *window, NSPoint point)
+{
+    if (window == nil ||
+        (window.styleMask & NSWindowStyleMaskTitled) == 0 ||
+        !isfinite(point.x) || !isfinite(point.y))
+        return -1;
+
+    NSRect frame = window.frame;
+    double titlebarHeight = fmin(30.0, NSHeight(frame));
+    if (NSWidth(frame) < 58.0 || point.y < NSHeight(frame) - titlebarHeight ||
+        point.y > NSHeight(frame))
+        return -1;
+
+    double centerY = NSHeight(frame) - titlebarHeight * 0.5;
+    static const double centers[] = {14.0, 31.0, 48.0};
+    for (int button = 0; button < 3; button++) {
+        double dx = point.x - centers[button];
+        double dy = point.y - centerY;
+        if (dx * dx + dy * dy <= 8.5 * 8.5)
+            return button;
+    }
+    return -1;
+}
+
 int pears_draw_window_chrome(NSWindow *window, CGContextRef context,
                              double width, double height)
 {
@@ -79,8 +103,6 @@ int pears_draw_window_chrome(NSWindow *window, CGContextRef context,
     CGContextFillRect(context, titlebar);
 
     double centerY = titlebar.origin.y + titlebar.size.height * 0.5;
-    // TODO: Route these three affordances to close, miniaturize, and zoom
-    // actions after the window-button hit targets are connected.
     PearsFillTrafficLight(context, 14.0, centerY, 0.98, 0.27, 0.24);
     PearsFillTrafficLight(context, 31.0, centerY, 1.0, 0.74, 0.19);
     PearsFillTrafficLight(context, 48.0, centerY, 0.16, 0.78, 0.34);

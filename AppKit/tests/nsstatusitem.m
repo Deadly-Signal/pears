@@ -3,6 +3,8 @@
 #import <AppKit/NSStatusItem.h>
 #import <AppKit/NSMenu.h>
 #import <AppKit/NSMenuItem.h>
+#import <objc/message.h>
+#import <objc/runtime.h>
 
 @interface StatusItemActionTarget : NSObject
 @property (nonatomic) NSUInteger activationCount;
@@ -17,9 +19,31 @@
 }
 @end
 
+@interface StatusItemButtonProbe : NSObject
+@property (nonatomic, weak) id target;
+@property (nonatomic) SEL action;
+@property (nonatomic, strong) NSMenu *menu;
+- (void)dispatchAction;
+@end
+
+@implementation StatusItemButtonProbe
+- (void)dispatchAction
+{
+    id target = self.target;
+    SEL action = self.action;
+    if (target != nil && action != NULL && [target respondsToSelector:action])
+        ((void (*)(id, SEL, id))objc_msgSend)(target, action, self);
+}
+@end
+
 int main(void)
 {
     NSStatusItem *item = [[NSStatusItem alloc] init];
+    StatusItemButtonProbe *button = [[StatusItemButtonProbe alloc] init];
+    Ivar buttonSlot = class_getInstanceVariable([NSStatusItem class], "_fView");
+    if (buttonSlot == NULL)
+        return 8;
+    object_setIvar(item, buttonSlot, button);
     item.length = 24.0;
     item.visible = NO;
     item.enabled = NO;
@@ -38,8 +62,13 @@ int main(void)
     StatusItemActionTarget *target = [[StatusItemActionTarget alloc] init];
     item.target = target;
     item.action = @selector(activate:);
-    [item performClick:nil];
+    if (button.target != item.target || button.action != item.action)
+        return 9;
+    [button dispatchAction];
     if (target.activationCount != 1)
+        return 10;
+    [item performClick:nil];
+    if (target.activationCount != 2)
         return 3;
 
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Status item"];
@@ -49,8 +78,10 @@ int main(void)
     [menu addItem:entry];
     entry.target = target;
     [item setMenu:menu];
+    if (button.menu != menu)
+        return 11;
     [item performClick:nil];
-    if (target.activationCount != 1 || menu.highlightedItem != entry)
+    if (target.activationCount != 2 || menu.highlightedItem != entry)
         return 4;
 
     [item setMenu:nil];
@@ -60,7 +91,7 @@ int main(void)
 
     item.enabled = NO;
     [item performClick:nil];
-    if (target.activationCount != 1)
+    if (target.activationCount != 2)
         return 6;
 
     item.action = NULL;

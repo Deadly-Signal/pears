@@ -6,7 +6,7 @@
 @class NSArray;
 @class NSMenu;
 
-@protocol NSSearchFieldDelegate <NSObject>
+@protocol NSSearchFieldDelegate <NSTextFieldDelegate>
 @optional
 - (signed char)searchField:(id)searchField shouldChangeCancelButtonVisibility:(signed char)visibility;
 @end
