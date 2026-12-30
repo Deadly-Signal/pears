@@ -3,6 +3,7 @@
 #import <AppKit/NSTableColumn.h>
 #import <AppKit/NSCell.h>
 #import <AppKit/NSView.h>
+#import <AppKit/NSTableCellView.h>
 #import <AppKit/NSEvent.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSMutableDictionary.h>
@@ -31,6 +32,8 @@ static char PearsTableAlternatingRowsKey;
 static char PearsTableRowGeometryCacheKey;
 static char PearsTableViewReusePoolsKey;
 static char PearsTableViewReuseIdentifierKey;
+static char PearsTableViewRowViewCacheKey;
+static char PearsTableViewDragRowsKey;
 static NSMapTable *PearsTableDataSources;
 static NSMapTable *PearsTableDelegates;
 
@@ -454,7 +457,11 @@ static void PearsTableSetColumns(NSTableView *table,
     NSString *cacheKey = [NSString stringWithFormat:@"%ld:%p", (long)row,
         tableColumn];
     NSView *cached = [cache objectForKey:cacheKey];
-    if (cached != nil || !makeIfNecessary)
+    if (cached != nil) {
+        [self _synchronizeCellView:cached column:column row:row];
+        return cached;
+    }
+    if (!makeIfNecessary)
         return cached;
 
     NSView *view = [self makeViewForTableColumn:tableColumn row:row];
@@ -465,8 +472,78 @@ static void PearsTableSetColumns(NSTableView *table,
                                      OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
         [cache setObject:view forKey:cacheKey];
+        [self _synchronizeCellView:view column:column row:row];
     }
     return view;
+}
+- (void)_synchronizeCellView:(NSView *)view column:(NSInteger)column
+                         row:(NSInteger)row
+{
+    if (view == nil || column < 0 || row < 0 ||
+        (NSUInteger)column >= self.tableColumns.count)
+        return;
+    NSRect rowRect = [self rectOfRow:row];
+    NSRect columnRect = [self rectOfColumn:column];
+    NSRect frame = NSMakeRect(columnRect.origin.x, rowRect.origin.y,
+                              columnRect.size.width, rowRect.size.height);
+    [view setFrame:frame];
+    if ([view isKindOfClass:[NSTableCellView class]])
+        [(NSTableCellView *)view setObjectValue:
+            [self objectValueForTableColumn:self.tableColumns[(NSUInteger)column]
+                                       row:row]];
+}
+- (NSTableRowView *)rowViewAtRow:(NSInteger)row makeIfNecessary:(BOOL)make
+{
+    if (row < 0 || row >= self.numberOfRows)
+        return nil;
+    NSMutableDictionary *cache = objc_getAssociatedObject(self,
+        &PearsTableViewRowViewCacheKey);
+    NSRange visibleRows = [self rowsInRect:self.bounds];
+    if (cache != nil) {
+        for (NSNumber *cachedRow in [cache.allKeys copy]) {
+            NSUInteger index = cachedRow.unsignedIntegerValue;
+            if (visibleRows.location == NSNotFound ||
+                index < visibleRows.location ||
+                index - visibleRows.location >= visibleRows.length) {
+                NSView *staleView = cache[cachedRow];
+                SEL prepareSelector = sel_registerName("prepareForReuse");
+                if ([staleView respondsToSelector:prepareSelector])
+                    ((void (*)(id, SEL))[staleView
+                        methodForSelector:prepareSelector])(staleView,
+                                                            prepareSelector);
+                [cache removeObjectForKey:cachedRow];
+            }
+        }
+    }
+    NSNumber *key = @(row);
+    NSView *cachedView = cache[key];
+    if (cachedView != nil || !make)
+        return (NSTableRowView *)cachedView;
+
+    id delegate = self.delegate;
+    SEL selector = sel_registerName("_tableView:rowViewForRow:");
+    if (![delegate respondsToSelector:selector])
+        selector = sel_registerName("tableView:rowViewForRow:");
+    if (![delegate respondsToSelector:selector])
+        return nil;
+    NSView *candidate = ((id (*)(id, SEL, id, NSInteger))
+        [delegate methodForSelector:selector])(delegate, selector, self, row);
+    if (![candidate isKindOfClass:NSClassFromString(@"NSTableRowView")])
+        return nil;
+    NSView *view = candidate;
+    if (cache == nil) {
+        cache = [[NSMutableDictionary alloc] init];
+        objc_setAssociatedObject(self, &PearsTableViewRowViewCacheKey, cache,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    cache[key] = view;
+    [view setFrame:[self rectOfRow:row]];
+    SEL selectedSelector = sel_registerName("setSelected:");
+    if ([view respondsToSelector:selectedSelector])
+        ((void (*)(id, SEL, signed char))[view methodForSelector:selectedSelector])
+            (view, selectedSelector,
+             [self.selectedRowIndexes containsIndex:(NSUInteger)row]);
+    return (NSTableRowView *)view;
 }
 - (NSView *)makeViewForTableColumn:(NSTableColumn *)column row:(NSInteger)row
 {
@@ -538,6 +615,8 @@ static void PearsTableSetColumns(NSTableView *table,
     objc_setAssociatedObject(self, &PearsTableViewCacheKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     PearsTableInvalidateRowGeometry(self);
+    objc_setAssociatedObject(self, &PearsTableViewRowViewCacheKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     id dataSource = self.dataSource;
     long long count = 0;
     if ([dataSource respondsToSelector:@selector(numberOfRowsInTableView:)])
@@ -558,10 +637,34 @@ static void PearsTableSetColumns(NSTableView *table,
         objc_setAssociatedObject(self, &PearsTableKeyboardActiveRowKey, nil,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
+- (void)_column:(NSTableColumn *)column didResizeFromWidth:(double)oldWidth
+{
+    (void)column;
+    (void)oldWidth;
+    [self _invalidateTableGeometry];
+}
+- (void)_column:(NSTableColumn *)column willResizeToWidth:(double)width
+{
+    (void)column;
+    (void)width;
+}
+- (void)setDraggingRowIndexes:(NSIndexSet *)indexes
+{
+    NSMutableIndexSet *bounded = [[NSMutableIndexSet alloc] init];
+    [indexes enumerateIndexesUsingBlock:^(NSUInteger row, BOOL *stop) {
+        (void)stop;
+        if ((long long)row < self.numberOfRows)
+            [bounded addIndex:row];
+    }];
+    objc_setAssociatedObject(self, &PearsTableViewDragRowsKey, [bounded copy],
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
 - (void)_invalidateTableGeometry
 {
     PearsTableInvalidateRowGeometry(self);
     objc_setAssociatedObject(self, &PearsTableViewCacheKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsTableViewRowViewCacheKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];
 }

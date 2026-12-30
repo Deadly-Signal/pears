@@ -15,6 +15,7 @@
 static NSColorPanel *NSColorPanelShared;
 static NSInteger NSColorPanelDefaultMode;
 static unsigned long long NSColorPanelDefaultPickerMask = 0xff;
+static BOOL NSColorPanelLoadsExternalPickers = YES;
 static char NSColorPanelColorKey;
 static char NSColorPanelModeKey;
 static char NSColorPanelColorMaskKey;
@@ -45,6 +46,10 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
 }
 
 @interface PearsColorPanelPickerView : NSView
+@end
+
+@interface NSColorPanel (PearsColorPickerState)
+- (NSArray *)pearsAttachedColorLists;
 @end
 
 @implementation PearsColorPanelPickerView
@@ -79,6 +84,16 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
                                                    green:(1.0 - magenta) * (1.0 - black)
                                                     blue:(1.0 - yellow) * (1.0 - black)
                                                    alpha:1.0];
+            } else if ((mode == NSColorPanelModeColorList ||
+                        mode == NSColorPanelModeCustomPalette ||
+                        mode == NSColorPanelModeCrayon) &&
+                       [NSColorPanel sharedColorPanel].pearsAttachedColorLists.count > 0) {
+                NSArray *lists = [NSColorPanel sharedColorPanel].pearsAttachedColorLists;
+                NSColorList *list = lists.firstObject;
+                NSArray *keys = list.allKeys;
+                NSUInteger index = row * columns + column;
+                color = keys.count == 0 ? [NSColor grayColor] :
+                    [list colorWithKey:keys[index % keys.count]];
             } else {
                 color = NSColorPanelPickerColor(hue, 1.0 - vertical * 0.75,
                                                 0.25 + vertical * 0.75, 1.0);
@@ -154,6 +169,23 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
     if (panel == nil)
         return;
     (void)[panel setColorMask:(long long)NSColorPanelDefaultPickerMask];
+}
+
++ (BOOL)loadsExternalColorPickers
+{
+    return NSColorPanelLoadsExternalPickers;
+}
+
++ (void)setLoadsExternalColorPickers:(BOOL)loads
+{
+    NSColorPanelLoadsExternalPickers = loads != NO;
+}
+
++ (void)warmupExternalColorPickersIfNecessary
+{
+    // External NSColorPicking plug-ins require bundle loading and lifecycle
+    // integration not present in this framework slice.
+    // TODO: Discover and instantiate NSColorPicking bundles when bundle loading is available.
 }
 
 - (instancetype)init
@@ -361,8 +393,14 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
         return;
     if (_customPickerList == nil)
         _customPickerList = [[NSMutableArray alloc] init];
-    [(NSMutableArray *)_customPickerList addObject:colorList];
+    if (![(NSMutableArray *)_customPickerList containsObject:colorList])
+        [(NSMutableArray *)_customPickerList addObject:colorList];
     [_pickerView setNeedsDisplay:YES];
+}
+
+- (NSArray *)pearsAttachedColorLists
+{
+    return [_customPickerList copy] ?: @[];
 }
 
 - (void)detachColorList:(NSColorList *)colorList

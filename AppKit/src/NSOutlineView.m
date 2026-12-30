@@ -5,9 +5,12 @@
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSDictionary.h>
+#import <Foundation/NSNull.h>
 #import <Foundation/NSNotification.h>
 #import <objc/runtime.h>
 #include <limits.h>
+
+static char PearsOutlineChildrenCacheKey;
 
 @interface NSOutlineView (PearsVisibleRows)
 - (long long)_visibleItemCount;
@@ -78,6 +81,8 @@ NSNotificationName const NSOutlineViewItemDidCollapseNotification =
 - (long long)numberOfRows { return _numberOfRows; }
 - (void)reloadData
 {
+    objc_setAssociatedObject(self, &PearsOutlineChildrenCacheKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     NSArray *previouslyExpanded = [_expandSet allObjects];
     [super reloadData];
     _numberOfRows = super.numberOfRows;
@@ -259,13 +264,35 @@ NSNotificationName const NSOutlineViewItemDidCollapseNotification =
 }
 - (id)child:(long long)index ofItem:(id)item
 {
+    if (index < 0 || index >= [self numberOfChildrenOfItem:item])
+        return nil;
+    NSMutableDictionary *cache = objc_getAssociatedObject(self,
+        &PearsOutlineChildrenCacheKey);
+    id key = item ?: [NSNull null];
+    NSMutableDictionary *children = cache[key];
+    NSNumber *childKey = @(index);
+    id cachedChild = children[childKey];
+    if (cachedChild != nil)
+        return cachedChild == [NSNull null] ? nil : cachedChild;
+
     id source = self.dataSource;
     SEL selector = @selector(outlineView:child:ofItem:);
-    if (index < 0 || index >= [self numberOfChildrenOfItem:item] ||
-        source == nil || ![source respondsToSelector:selector])
+    if (source == nil || ![source respondsToSelector:selector])
         return nil;
-    return ((id (*)(id, SEL, id, long long, id))[source methodForSelector:selector])
-        (source, selector, self, index, item);
+    if (cache == nil) {
+        cache = [[NSMutableDictionary alloc] init];
+        objc_setAssociatedObject(self, &PearsOutlineChildrenCacheKey, cache,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    if (children == nil) {
+        children = [[NSMutableDictionary alloc] init];
+        cache[key] = children;
+    }
+    id child = ((id (*)(id, SEL, id, long long, id))
+        [source methodForSelector:selector])(source, selector, self, index, item);
+    children[childKey] = child ?: [NSNull null];
+    id result = children[childKey];
+    return result == [NSNull null] ? nil : result;
 }
 - (long long)childIndexForItem:(id)item
 {

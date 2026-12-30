@@ -3,6 +3,7 @@
 #import <AppKit/NSViewController.h>
 #import <AppKit/NSSplitViewController.h>
 #import <AppKit/NSSplitView.h>
+#import <AppKit/NSWindow.h>
 #import <objc/runtime.h>
 #import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
@@ -15,6 +16,15 @@ static char PearsAnimationStateKey;
 @interface NSSplitViewItem (NSSplitViewPrivate)
 - (void)_setWrapperView:(id)view;
 - (id)_splitViewController;
+@end
+
+@interface NSObject (NSSplitViewItemCollapseCallbacks)
+- (void)splitViewItem:(NSSplitViewItem *)item
+    willChangeCollapsed:(signed char)collapsed animated:(signed char)animated;
+- (void)splitViewItem:(NSSplitViewItem *)item
+    didChangeCollapsed:(signed char)collapsed animated:(signed char)animated;
+- (void)splitViewItem:(NSSplitViewItem *)item
+    isChangingCollapsed:(signed char)collapsed animated:(signed char)animated;
 @end
 
 static NSSplitViewController *NSSplitViewItemOwner(NSSplitViewItem *item)
@@ -90,8 +100,17 @@ static double NSSplitViewItemNormalizeThickness(double value, double fallback)
         return;
     if (_flags.collapsed == collapsed)
         return;
+    NSSplitViewController *owner = NSSplitViewItemOwner(self);
+    SEL willChange = @selector(splitViewItem:willChangeCollapsed:animated:);
+    if ([owner respondsToSelector:willChange])
+        [(id)owner splitViewItem:self willChangeCollapsed:collapsed
+            animated:NO];
     _flags.collapsed = collapsed;
     [self _didChangeCollapsed];
+    SEL didChange = @selector(splitViewItem:didChangeCollapsed:animated:);
+    if ([owner respondsToSelector:didChange])
+        [(id)owner splitViewItem:self didChangeCollapsed:collapsed
+            animated:NO];
 }
 - (signed char)canCollapse { return _flags.canCollapse; }
 - (void)setCanCollapse:(signed char)value
@@ -137,8 +156,11 @@ static double NSSplitViewItemNormalizeThickness(double value, double fallback)
 - (float)holdingPriority { return _holdingPriority; }
 - (void)setHoldingPriority:(float)value
 {
-    if (isfinite(value))
+    if (isfinite(value) && value > 0.0f) {
         _holdingPriority = value;
+        NSSplitViewController *owner = NSSplitViewItemOwner(self);
+        [owner.splitView adjustSubviews];
+    }
 }
 - (NSNumber *)_overrideHoldingPriority
 {
@@ -242,6 +264,9 @@ static double NSSplitViewItemNormalizeThickness(double value, double fallback)
 - (void)setRevealsOnEdgeHoverInFullscreen:(signed char)value
 {
     _flags.revealsOnEdgeHoverInFullscreen = value != 0;
+    NSSplitViewController *owner = NSSplitViewItemOwner(self);
+    if ([owner respondsToSelector:@selector(_updateHasItemToRevealOnEdgeHover)])
+        [owner performSelector:@selector(_updateHasItemToRevealOnEdgeHover)];
 }
 - (signed char)prefersPreservingSiblingSizesOnCollapse
 {
@@ -377,6 +402,24 @@ static double NSSplitViewItemNormalizeThickness(double value, double fallback)
         self.viewController.view.superview != nil;
 }
 - (void)_setCollapsed:(signed char)value { self.collapsed = value; }
+- (void)setCollapsed:(signed char)value animated:(signed char)animated
+{
+    NSSplitViewController *owner = NSSplitViewItemOwner(self);
+    BOOL collapsed = value != 0;
+    SEL changing = @selector(splitViewItem:isChangingCollapsed:animated:);
+    if ([owner respondsToSelector:changing])
+        [(id)owner splitViewItem:self isChangingCollapsed:collapsed
+            animated:animated != 0];
+    [self _markAnimationStart];
+    self.collapsed = collapsed;
+    if (animated && owner.splitView.window != nil &&
+        [owner.splitView.window respondsToSelector:
+            @selector(setFrame:display:animate:)]) {
+        NSWindow *window = owner.splitView.window;
+        [window setFrame:window.frame display:YES animate:YES];
+    }
+    [self _markAnimationEnd];
+}
 - (void)_uncollapsePreferringOverlay
 {
     if (self.canCollapse)

@@ -283,6 +283,8 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
             [replacement addObject:marker];
     }
     _markers = replacement;
+    _cachedHashDict = nil;
+    [self.scrollView tile];
     [self setNeedsDisplay:YES];
 }
 
@@ -298,6 +300,8 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
     if ([_markers indexOfObjectIdenticalTo:marker] != NSNotFound)
         return;
     [_markers addObject:marker];
+    _cachedHashDict = nil;
+    [self.scrollView tile];
     [self setNeedsDisplay:YES];
 }
 
@@ -309,6 +313,8 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
     if (index == NSNotFound)
         return;
     [_markers removeObjectAtIndex:index];
+    _cachedHashDict = nil;
+    [self.scrollView tile];
     [self setNeedsDisplay:YES];
 }
 
@@ -647,8 +653,7 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
         [super mouseDown:event];
         return;
     }
-    _draggingMarker = marker;
-    if (![marker trackMouse:event adding:1]) {
+    if (![self trackMarker:marker withMouseEvent:event]) {
         _draggingMarker = nil;
         return;
     }
@@ -658,13 +663,70 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
             inMode:@"NSEventTracking" dequeue:YES];
         if (next == nil)
             break;
-        [marker trackMouse:next adding:0];
+        [self trackMarker:marker withMouseEvent:next];
         if (next.type == NSEventTypeLeftMouseUp)
             break;
     }
-    [marker trackMouse:event adding:0];
     _draggingMarker = nil;
     [self setNeedsDisplay:YES];
+}
+
+- (void)rightMouseDown:(NSEvent *)event
+{
+    NSRulerMarker *marker = [self _markerHitTest:
+        [self convertPoint:event.locationInWindow fromView:nil]];
+    if (marker != nil && marker.isRemovable) {
+        [self removeMarker:marker];
+        return;
+    }
+    [super rightMouseDown:event];
+}
+
+// TODO: Complete native client-view add-marker gesture negotiation and its
+// accessibility-panel workflow; the public add/remove and routed drag paths
+// are supported here, while panel UI requires the window/accessibility stack.
+- (void)_addMarker:(NSRulerMarker *)marker
+{
+    if (![marker isKindOfClass:[NSRulerMarker class]])
+        return;
+    [self addMarker:marker];
+}
+
+- (void)_cancelAddMarker:(NSRulerMarker *)marker
+{
+    [self removeMarker:marker];
+}
+
+- (signed char)trackMarker:(NSRulerMarker *)marker withMouseEvent:(NSEvent *)event
+{
+    if (marker == nil || event == nil ||
+        [self.markers indexOfObjectIdenticalTo:marker] == NSNotFound)
+        return 0;
+    if (event.type == NSEventTypeLeftMouseDown) {
+        if (!marker.isMovable || marker.isPinned)
+            return 0;
+        _draggingMarker = marker;
+        return [marker trackMouse:event adding:1];
+    }
+    if (_draggingMarker != marker)
+        return 0;
+    signed char handled = [marker trackMouse:event adding:0];
+    if (!marker.isDragging || event.type == NSEventTypeLeftMouseUp)
+        _draggingMarker = nil;
+    [self setNeedsDisplay:YES];
+    return handled;
+}
+
+- (void)_markerGeometryDidChange
+{
+    _cachedHashDict = nil;
+    [self.scrollView tile];
+    [self setNeedsDisplay:YES];
+}
+
+- (void)setNeedsDisplayInRect:(NSRect)rect
+{
+    [super setNeedsDisplayInRect:rect];
 }
 
 - (void)invalidateHashMarks

@@ -3,12 +3,17 @@
 
 #import <AppKit/NSTextField.h>
 
+@class NSText;
+
 void PearsTextFieldInputSelectText(NSTextField *field, id sender);
 
 // Private first-window input surface. Keep these methods out of NSTextField's
 // public compatibility header until the Tahoe field-editor bridge is present.
 @interface NSTextField (PearsInput)
 @property (nonatomic) NSRange selectedRange;
+- (void)setFieldEditor:(NSText *)editor;
+- (NSText *)fieldEditor;
+- (void)setInputSourceCharacters:(NSString *)characters;
 - (void)setMarkedText:(id)text selectedRange:(NSRange)range replacementRange:(NSRange)replacementRange;
 - (void)unmarkText;
 - (BOOL)hasMarkedText;

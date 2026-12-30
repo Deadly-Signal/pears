@@ -24,6 +24,9 @@
 - (void)setShowsMixedState:(signed char)showsMixedState;
 - (void)setSupportsAlpha:(signed char)supportsAlpha;
 - (void)setStyle:(long long)style;
+- (void)setMouseInside:(signed char)inside;
+- (void)setMaxGain:(double)gain;
+- (void)setHasPullDownBehavior:(signed char)behavior;
 - (void)setNeedsDisplay:(BOOL)needsDisplay;
 @end
 
@@ -131,6 +134,12 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
             [provider setSupportsAlpha:self.supportsAlpha];
         if ([provider respondsToSelector:@selector(setStyle:)])
             [provider setStyle:self.colorWellStyle];
+        if ([provider respondsToSelector:@selector(setMouseInside:)])
+            [provider setMouseInside:_mouseInside];
+        if ([provider respondsToSelector:@selector(setMaxGain:)])
+            [provider setMaxGain:_maxGain];
+        if ([provider respondsToSelector:@selector(setHasPullDownBehavior:)])
+            [provider setHasPullDownBehavior:_pulldownAction != NULL];
         if (!needsDisplay)
             return;
         if ([provider respondsToSelector:@selector(setNeedsDisplay:)]) {

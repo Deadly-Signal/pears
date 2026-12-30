@@ -16,12 +16,17 @@
 @property (readonly) NSDocument *currentDocument;
 @property (readonly, copy) NSArray *recentDocumentURLs;
 @property (readonly) NSUInteger maximumRecentDocumentCount;
+@property (readonly, copy) NSString *currentDirectory;
+@property (nonatomic) double autosavingDelay;
+@property (readonly) BOOL hasEditedDocuments;
 - (void)addDocument:(NSDocument *)document;
 - (void)removeDocument:(NSDocument *)document;
 - (NSDocument *)documentForURL:(NSURL *)url;
 - (void)noteNewRecentDocument:(NSDocument *)document;
 - (void)noteNewRecentDocumentURL:(NSURL *)url;
 - (void)clearRecentDocuments:(id)sender;
+- (BOOL)closeAllDocuments;
+- (void)saveAllDocuments:(id)sender;
 @end
 
 #endif

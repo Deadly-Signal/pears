@@ -500,6 +500,8 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
             width = minimumWidth + sharedFlexibleWidth;
             if (item.maxSize.width > 0.0 && isfinite(item.maxSize.width))
                 width = fmax(minimumWidth, fmin(width, item.maxSize.width));
+        } else if (PearsToolbarIdentifierIsFixedSpace(identifier)) {
+            width = fmax(24.0, item.minSize.width) * controlScale;
         }
         NSView *view = PearsToolbarViewForItem(item);
         if (view != nil) {
@@ -918,8 +920,12 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
         double controlScale = PearsToolbarControlScale(self);
         while (visible.count > 0) {
             double usedWidth = 0.0;
-            for (NSToolbarItem *item in visible)
-                usedWidth += PearsToolbarItemWidth(item) * controlScale;
+            for (NSToolbarItem *item in visible) {
+                double itemWidth = PearsToolbarItemWidth(item);
+                if (PearsToolbarIdentifierIsFlexibleSpace(item.itemIdentifier))
+                    itemWidth = fmax(itemWidth, 24.0);
+                usedWidth += itemWidth * controlScale;
+            }
             double targetWidth = clipped.count == 0 ? availableWidth :
                 fmax(0.0, availableWidth - 30.0);
             if (usedWidth <= targetWidth)

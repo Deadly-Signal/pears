@@ -203,6 +203,13 @@ static double PearsBackgroundAvailableSize(double value)
     NSRect bounds = self.bounds;
     bounds.size.width = PearsBackgroundAvailableSize(bounds.size.width);
     bounds.size.height = PearsBackgroundAvailableSize(bounds.size.height);
+    NSRect extensionBounds = NSInsetRect(bounds, -bounds.size.width,
+                                         -bounds.size.height);
+    if ([self clipsToBoundsToSafeArea]) {
+        // Safe-area geometry is not exposed by this NSView surface; constrain
+        // extension to the local bounds rather than leaking beyond the host.
+        extensionBounds = bounds;
+    }
     if (contentView != nil) {
         NSSize size = bounds.size;
         if (!automaticallyPlacesContentView) {
@@ -226,9 +233,8 @@ static double PearsBackgroundAvailableSize(double value)
             size.width, size.height);
     }
     if (effectsView != nil) {
-        NSRect extended = NSInsetRect(bounds, -bounds.size.width,
-                                      -bounds.size.height);
-        effectsView.frame = extended;
+        if (!NSEqualRects(effectsView.frame, extensionBounds))
+            effectsView.frame = extensionBounds;
         effectsView.hidden = _disableBlurEffects != 0;
     }
 }

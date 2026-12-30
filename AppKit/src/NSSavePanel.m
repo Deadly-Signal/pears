@@ -33,6 +33,7 @@ static char PearsSaveSheetParentKey;
 static char PearsSaveModalRunningKey;
 static char PearsSaveReturnCodeKey;
 static char PearsSaveNewFolderCountKey;
+static char PearsSaveShowsContentTypesExclusiveKey;
 
 enum { PearsSavePanelCancel = 0, PearsSavePanelOK = 1 };
 
@@ -287,8 +288,13 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
             if (![item isKindOfClass:[NSURL class]])
                 continue;
             NSURL *url = item;
-            if (url.isFileURL && PearsSavePanelDelegateValidatesURL(self, url))
-                [accepted addObject:url];
+            if (url.isFileURL && PearsSavePanelDelegateValidatesURL(self, url)) {
+                NSURL *selectedURL = url;
+                if ([self isKindOfClass:[NSOpenPanel class]] &&
+                    [(NSOpenPanel *)self resolvesAliases])
+                    selectedURL = [url URLByResolvingSymlinksInPath] ?: url;
+                [accepted addObject:selectedURL];
+            }
         }
     }
     _finalURLs = [accepted copy];
@@ -440,6 +446,12 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
     // content when changed. Keep ownership independent of any transient panel
     // presentation state; a nil assignment explicitly releases the old view.
     PearsSaveSet(self, &PearsSaveAccessoryViewKey, value, NO);
+    if (value != nil) {
+        NSSize size = value.frame.size;
+        self.lastReportedAccessorySize = size;
+    } else {
+        self.lastReportedAccessorySize = NSMakeSize(0.0, 0.0);
+    }
 }
 - (id<NSOpenSavePanelDelegate>)delegate { return _openSaveDelegate; }
 - (void)setDelegate:(id<NSOpenSavePanelDelegate>)value { _openSaveDelegate = value; }
@@ -494,6 +506,31 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
 - (void)setTagNames:(NSArray *)value { PearsSaveSet(self, &PearsSaveTagNamesKey, value ?: @[], YES); }
 - (BOOL)showsContentTypes { return _showsContentTypes; }
 - (void)setShowsContentTypes:(BOOL)value { _showsContentTypes = value; }
+
+- (BOOL)_isAllowedExtension:(NSString *)extension
+{
+    if (extension.length == 0 || _allowedContentTypes.count == 0)
+        return self.allowsOtherFileTypes || _allowedContentTypes.count == 0;
+    return PearsSaveTypeForExtension(_allowedContentTypes, extension) != nil;
+}
+
+- (void)_updateCurrentContentType
+{
+    NSString *extension =
+        [[NSURL fileURLWithPath:self.nameFieldStringValue ?: @""] pathExtension];
+    id type = PearsSaveTypeForExtension(_allowedContentTypes, extension);
+    if (type != nil)
+        _currentContentType = type;
+    else if (!self.allowsOtherFileTypes && _allowedContentTypes.count != 0)
+        _currentContentType = nil;
+    else if (_currentContentType == nil && _allowedContentTypes.count != 0)
+        _currentContentType = _allowedContentTypes.firstObject;
+}
+
+- (void)_setShowsContentTypesExclusive:(BOOL)value
+{
+    PearsSaveSetFlag(self, &PearsSaveShowsContentTypesExclusiveKey, value);
+}
 
 - (NSArray *)URLs
 {
@@ -607,7 +644,18 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
         self.finalURL = candidate;
         candidate = self.finalURL;
     }
-    if (candidate == nil || !PearsSavePanelDelegateValidatesURL(self, candidate))
+    if (candidate == nil || !candidate.isFileURL)
+        return;
+    if (![self isKindOfClass:[NSOpenPanel class]] &&
+        ![self _isAllowedExtension:candidate.pathExtension])
+        return;
+    if ([self isKindOfClass:[NSOpenPanel class]] &&
+        [(NSOpenPanel *)self resolvesAliases]) {
+        NSURL *resolved = [candidate URLByResolvingSymlinksInPath];
+        if (resolved != nil)
+            candidate = resolved;
+    }
+    if (!PearsSavePanelDelegateValidatesURL(self, candidate))
         return;
     PearsSaveComplete(self, PearsSavePanelOK);
 }

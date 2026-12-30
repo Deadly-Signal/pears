@@ -2,6 +2,7 @@
 #import <AppKit/NSSplitViewController.h>
 #import <AppKit/NSSplitViewItem.h>
 #import <AppKit/NSSplitView.h>
+#import <AppKit/NSWindow.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSGeometry.h>
 #import <objc/runtime.h>
@@ -9,6 +10,15 @@
 #include <float.h>
 
 static char NSSplitViewOwnerKey;
+
+@protocol NSSplitViewOverlayAccess
+- (void)setOverlaidSidebar:(NSView *)view;
+- (void)setOverlaidInspector:(NSView *)view;
+@end
+
+@interface NSSplitViewItem (NSSplitViewControllerInspector)
+- (signed char)isInspector;
+@end
 
 @implementation NSSplitViewController
 
@@ -237,8 +247,10 @@ static char NSSplitViewOwnerKey;
 
 - (void)setMinimumThicknessForInlineSidebars:(double)value
 {
-    if (isfinite(value) && value >= 0.0)
+    if (isfinite(value) && value >= 0.0) {
         _minimumThicknessForInlineSidebars = value;
+        [_splitView adjustSubviews];
+    }
 }
 
 - (double)minimumSizeForInlineSidebars
@@ -422,15 +434,106 @@ static char NSSplitViewOwnerKey;
 {
     if (_splitView == nil)
         return;
+    NSWindow *window = self.view.window;
     for (NSSplitViewItem *item in _splitViewItems) {
-        if (!item.isOverlaid || item.viewController == nil ||
-            !item.viewController.isViewLoaded)
+        NSViewController *controller = item.viewController;
+        if (controller == nil || !controller.isViewLoaded)
             continue;
-        // Overlay panes remain in arranged order; the compact implementation
-        // does not yet provide Tahoe's window-edge reveal/compositor behavior.
-        [item.viewController.view setNeedsDisplay:YES];
+        NSView *view = controller.view;
+        BOOL overlay = item.isOverlaid && !item.isCollapsed;
+        if (overlay && window != nil && [window respondsToSelector:
+                @selector(setOverlaidSidebar:)]) {
+            if (item.isSidebar)
+                [(id<NSSplitViewOverlayAccess>)window setOverlaidSidebar:view];
+        } else if (item.isSidebar && window != nil &&
+                   [window respondsToSelector:@selector(setOverlaidSidebar:)]) {
+            [(id<NSSplitViewOverlayAccess>)window setOverlaidSidebar:nil];
+        }
+        if (overlay && [item isInspector] && window != nil &&
+            [window respondsToSelector:@selector(setOverlaidInspector:)])
+            [(id<NSSplitViewOverlayAccess>)window setOverlaidInspector:view];
+        else if ([item isInspector] && window != nil &&
+                 [window respondsToSelector:@selector(setOverlaidInspector:)])
+            [(id<NSSplitViewOverlayAccess>)window setOverlaidInspector:nil];
+        [view setNeedsDisplay:YES];
     }
 }
 
-// TODO: Implement fullscreen edge-hover tracking and animated window resizing.
+- (signed char)_canOverlayItem:(NSSplitViewItem *)item
+{
+    return item != nil && item.canCollapse &&
+        (item.isOverlaid || item.isSidebar || [item isInspector]);
+}
+
+- (void)_collapse:(signed char)collapse splitViewItem:(NSSplitViewItem *)item
+      forceOverlay:(signed char)forceOverlay
+ completionHandler:(void (^)(void))handler
+{
+    if (item == nil || [self splitViewItemForViewController:item.viewController]
+            != item) {
+        if (handler != nil)
+            handler();
+        return;
+    }
+    BOOL collapsed = collapse != 0;
+    BOOL useOverlay = !collapsed && (forceOverlay || item.isOverlaid);
+    [item _markAnimationStart];
+    if (useOverlay)
+        item.overlaid = YES;
+    item.collapsed = collapsed;
+    if (collapsed)
+        item.overlaid = NO;
+    [self _updateOverlays];
+    [_splitView adjustSubviews];
+    [item _markAnimationEnd];
+    if (handler != nil)
+        handler();
+}
+
+- (void)_uncollapseEdgeRevealItem:(NSSplitViewItem *)item
+{
+    if (item == nil || !item.revealsOnEdgeHoverInFullscreen ||
+        !item.canCollapse)
+        return;
+    [self _collapse:NO splitViewItem:item forceOverlay:YES
+        completionHandler:nil];
+}
+
+- (void)_updateHasItemToRevealOnEdgeHover
+{
+    BOOL hasRevealItem = NO;
+    for (NSSplitViewItem *item in _splitViewItems) {
+        if (item.revealsOnEdgeHoverInFullscreen && item.canCollapse) {
+            hasRevealItem = YES;
+            break;
+        }
+    }
+    _flags.hasItemToEdgeReveal = hasRevealItem;
+}
+
+- (void)_startObservingEdgeHover
+{
+    [self _updateHasItemToRevealOnEdgeHover];
+    if (!_flags.hasItemToEdgeReveal)
+        return;
+    // TODO: Wire fullscreen edge tracking to the WindowServer tracking-area API.
+}
+
+- (void)_stopObservingEdgeHover
+{
+    _localEdgeHoverEventMonitor = nil;
+    _globalEdgeHoverEventMonitor = nil;
+}
+
+- (void)_didEnterFullscreen:(id)sender
+{
+    (void)sender;
+    [self _startObservingEdgeHover];
+}
+
+- (void)_didExitFullscreen:(id)sender
+{
+    (void)sender;
+    [self _stopObservingEdgeHover];
+}
 @end

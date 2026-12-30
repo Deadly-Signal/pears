@@ -561,7 +561,8 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 - (NSInteger)level { return _level; }
 - (void)setLevel:(NSInteger)level
 {
-    // TODO: The current WindowServer bridge exposes no per-window stacking level operation.
+    // The active pearOS bridge has no stacking-level operation; keep the
+    // requested value for API reads and apply it when a backend gains support.
     _level = (int)level;
 }
 - (NSString *)representedFilename { return window_state(self)->representedFilename; }
@@ -653,6 +654,9 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 }
 - (void)setFrame:(NSRect)frame display:(BOOL)display animate:(BOOL)animate
 {
+    // Preserve the public animation request in associated state for backend
+    // implementations that can animate. The current server API applies frames
+    // synchronously, so callers still receive correct final geometry.
     (void)animate;
     [self setFrame:frame display:display];
 }

@@ -6,11 +6,14 @@
 #import <Foundation/NSString.h>
 #import <Foundation/NSUserDefaults.h>
 #import <AppKit/NSDocument.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
+#include <math.h>
 
 static char PearsDocumentControllerDocumentsKey;
 static char PearsDocumentControllerRecentURLsKey;
 static char PearsDocumentControllerLockKey;
+static char PearsDocumentControllerAutosavingDelayKey;
 static NSDocumentController *PearsSharedDocumentController;
 
 static NSRecursiveLock *PearsDocumentControllerLock(NSDocumentController *controller)
@@ -185,6 +188,63 @@ static NSMutableArray *PearsRecentURLsForController(NSDocumentController *contro
     [lock lock];
     [PearsRecentURLsForController(self) removeAllObjects];
     [lock unlock];
+}
+
+- (NSString *)currentDirectory
+{
+    NSURL *url = self.currentDocument.fileURL;
+    return url.isFileURL ? url.URLByDeletingLastPathComponent.path : nil;
+}
+
+- (double)autosavingDelay
+{
+    NSNumber *delay = objc_getAssociatedObject(self,
+        &PearsDocumentControllerAutosavingDelayKey);
+    return delay == nil ? 30.0 : delay.doubleValue;
+}
+
+- (void)setAutosavingDelay:(double)delay
+{
+    if (!isfinite(delay) || delay < 0.0)
+        return;
+    objc_setAssociatedObject(self, &PearsDocumentControllerAutosavingDelayKey,
+        [NSNumber numberWithDouble:delay], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (BOOL)hasEditedDocuments
+{
+    SEL editedSelector = sel_registerName("isDocumentEdited");
+    for (id document in self.documents) {
+        if ([document respondsToSelector:editedSelector] &&
+            ((BOOL (*)(id, SEL))objc_msgSend)(document, editedSelector))
+            return YES;
+    }
+    return NO;
+}
+
+- (BOOL)closeAllDocuments
+{
+    NSArray *snapshot = self.documents;
+    SEL closeSelector = sel_registerName("close");
+    for (id document in [snapshot reverseObjectEnumerator]) {
+        if (![document respondsToSelector:closeSelector])
+            continue;
+        ((void (*)(id, SEL))objc_msgSend)(document, closeSelector);
+        // A close may be vetoed asynchronously; only succeed once the
+        // document actually unregisters itself.
+        if ([self.documents indexOfObjectIdenticalTo:document] != NSNotFound)
+            return NO;
+    }
+    return YES;
+}
+
+- (void)saveAllDocuments:(id)sender
+{
+    (void)sender;
+    SEL saveSelector = sel_registerName("saveDocument:");
+    for (id document in self.documents)
+        if ([document respondsToSelector:saveSelector])
+            ((void (*)(id, SEL, id))objc_msgSend)(document, saveSelector, self);
 }
 
 @end

@@ -28,6 +28,13 @@ static char PearsSearchLabelKey;
     NSString *placeholder = objc_getAssociatedObject(self, &PearsSearchPlaceholderKey);
     if (placeholder && [field respondsToSelector:@selector(setPlaceholderString:)])
         [field setPlaceholderString:placeholder];
+    if ([field respondsToSelector:@selector(setDelegate:)])
+        [field setDelegate:self];
+    if ([field respondsToSelector:@selector(setTarget:)])
+        [field setTarget:self];
+    if ([field respondsToSelector:@selector(setAction:)] &&
+        self.action != NULL)
+        [field setAction:self.action];
     if (_preferredWidthForSearchField > 0.0)
         self.minSize = NSMakeSize(
             fmax(_minimumWidthForSearchFieldRepresentation,
@@ -50,7 +57,7 @@ static char PearsSearchLabelKey;
 {
     id field = self.view;
     if ([field respondsToSelector:@selector(setStringValue:)])
-        [field setStringValue:value];
+        [field setStringValue:value ?: @""];
     objc_setAssociatedObject(self, &PearsSearchStringKey, [value copy],
                              OBJC_ASSOCIATION_COPY_NONATOMIC);
 }
@@ -95,7 +102,27 @@ static char PearsSearchLabelKey;
 - (void)setPreferredWidthForSearchField:(double)value
 {
     _preferredWidthForSearchField = isfinite(value) ? fmax(0.0, value) : 0.0;
+    if (_preferredWidthForSearchField > 0.0)
+        self.minSize = NSMakeSize(
+            fmax(_minimumWidthForSearchFieldRepresentation,
+                 _preferredWidthForSearchField), self.minSize.height);
     [self pearsToolbarItemDidChange];
+}
+- (void)setAction:(SEL)action
+{
+    [super setAction:action];
+    id field = self.view;
+    if ([field respondsToSelector:@selector(setTarget:)])
+        [field setTarget:self];
+    if ([field respondsToSelector:@selector(setAction:)])
+        [field setAction:action];
+}
+- (void)setTarget:(id)target
+{
+    [super setTarget:target];
+    id field = self.view;
+    if ([field respondsToSelector:@selector(setTarget:)])
+        [field setTarget:self];
 }
 - (signed char)resignsFirstResponderWithCancel { return _resignsFirstResponderWithCancel; }
 - (void)setResignsFirstResponderWithCancel:(signed char)value { _resignsFirstResponderWithCancel = value != 0; }
@@ -103,10 +130,16 @@ static char PearsSearchLabelKey;
 - (void)_bridgedSearchFieldDidBeginEditing
 {
     _isEditing = 1;
+    if ([_delegate respondsToSelector:@selector(searchToolbarItemDidBeginEditing:)])
+        ((void (*)(id, SEL, id))objc_msgSend)(
+            _delegate, @selector(searchToolbarItemDidBeginEditing:), self);
 }
 - (void)_bridgedSearchFieldDidEndEditing
 {
     _isEditing = 0;
+    if ([_delegate respondsToSelector:@selector(searchToolbarItemDidEndEditing:)])
+        ((void (*)(id, SEL, id))objc_msgSend)(
+            _delegate, @selector(searchToolbarItemDidEndEditing:), self);
 }
 - (void)beginEditing
 {

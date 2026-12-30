@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSPageLayout.h>
 #import <AppKit/NSPrintInfo.h>
+#import <AppKit/NSWindow.h>
+#import <AppKit/NSApplication.h>
+#import <Foundation/NSInvocation.h>
 #import <dispatch/dispatch.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
@@ -48,7 +51,14 @@ static id PearsPageLayoutCopyPrintInfo(id info)
 {
     [self _setOriginalPrintInfo:info];
     [self readPrintInfo];
-    // TODO: Present the page-layout dialog and return its actual modal response.
+    NSWindow *window = [self accessoryView];
+    if (window != nil && [window respondsToSelector:@selector(makeKeyAndOrderFront:)])
+        [window makeKeyAndOrderFront:nil];
+    NSApplication *application = [NSApplication sharedApplication];
+    SEL runSelector = @selector(runModalForWindow:);
+    if (window != nil && [application respondsToSelector:runSelector])
+        return ((long long (*)(id, SEL, id))objc_msgSend)(application, runSelector, window);
+    // TODO: Build the native page-layout panel when the print-panel backend exists.
     return 0;
 }
 
@@ -104,20 +114,43 @@ static id PearsPageLayoutCopyPrintInfo(id info)
 
 - (void)beginSheetUsingPrintInfo:(NSPrintInfo *)info onWindow:(id)window completionHandler:(id)handler
 {
-    _presentedPrintInfo = info;
-    // TODO: Render a sheet and invoke completionHandler after its real response.
-    (void)window;
-    (void)handler;
+    [self _setOriginalPrintInfo:info];
+    [self readPrintInfo];
+    id panel = [self accessoryView];
+    if (window != nil && panel != nil &&
+        [window respondsToSelector:@selector(beginSheet:completionHandler:)]) {
+        void (^finished)(NSInteger) = ^(NSInteger response) {
+            if (response == 1)
+                [self writePrintInfo];
+            _presentedPrintInfo = nil;
+            if (handler != nil)
+                ((void (^)(NSInteger))handler)(response);
+        };
+        ((void (*)(id, SEL, id, id))objc_msgSend)(
+            window, @selector(beginSheet:completionHandler:), panel, finished);
+    } else if (panel != nil && [panel respondsToSelector:@selector(makeKeyAndOrderFront:)]) {
+        [panel makeKeyAndOrderFront:nil];
+    }
 }
 
 - (void)beginSheetWithPrintInfo:(NSPrintInfo *)info modalForWindow:(id)window delegate:(id)delegate didEndSelector:(SEL)selector contextInfo:(void *)contextInfo
 {
-    _presentedPrintInfo = info;
-    // TODO: Render a sheet and send the delegate's completion callback.
-    (void)window;
-    (void)delegate;
-    (void)selector;
-    (void)contextInfo;
+    [self beginSheetUsingPrintInfo:info onWindow:window completionHandler:
+        ^(NSInteger response) {
+            if (delegate != nil && selector != NULL &&
+                [delegate respondsToSelector:selector]) {
+                NSMethodSignature *signature = [delegate methodSignatureForSelector:selector];
+                if (signature != nil && [signature numberOfArguments] == 4) {
+                    NSInvocation *invocation = [NSInvocation invocationWithMethodSignature:signature];
+                    [invocation setTarget:delegate];
+                    [invocation setSelector:selector];
+                    [invocation setArgument:&response atIndex:2];
+                    void *callbackContext = contextInfo;
+                    [invocation setArgument:&callbackContext atIndex:3];
+                    [invocation invoke];
+                }
+            }
+        }];
 }
 
 - (void)readPrintInfo
@@ -139,8 +172,19 @@ static id PearsPageLayoutCopyPrintInfo(id info)
         return;
 
     SEL selector = @selector(writePrintInfo);
-    if ([original respondsToSelector:selector])
+    if ([presented respondsToSelector:selector])
+        ((void (*)(id, SEL))objc_msgSend)(presented, selector);
+    SEL dictionarySelector = @selector(dictionary);
+    SEL setDictionarySelector = @selector(setDictionary:);
+    if ([original respondsToSelector:setDictionarySelector] &&
+        [presented respondsToSelector:dictionarySelector]) {
+        id values = ((id (*)(id, SEL))objc_msgSend)(presented, dictionarySelector);
+        ((void (*)(id, SEL, id))objc_msgSend)(original, setDictionarySelector, values);
+    } else if ([original respondsToSelector:selector]) {
         ((void (*)(id, SEL))objc_msgSend)(original, selector);
+    } else {
+        // TODO: Reconcile native PM page-format data once the platform bridge exists.
+    }
 }
 
 - (void)convertOldFactor:(float *)oldFactor newFactor:(float *)newFactor

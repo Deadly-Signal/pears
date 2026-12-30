@@ -1633,3 +1633,14 @@
 - [x] Recheck 394 raw encodings and 31 class layouts on artifact 6b9d10c0
 - [x] Refresh desktop import, selector, and lookup audits for the new artifact
 - [x] Update AppKit source LOC to 55,488
+- [x] Advance glass/background view rendering and layout
+- [x] Complete text storage and field-input delivery hooks
+- [x] Advance text-field cell geometry, placeholders, and editing callbacks
+- [x] Advance color-profile conversion and color-panel/catalog behavior
+- [x] Complete window document reassociation and segue lifecycle
+- [x] Advance view layer/layout-direction and corner hit testing
+- [x] Advance save/open panel validation and screen coordinate APIs
+- [x] Advance scroll overlay state, table virtualization, and outline caches
+- [x] Advance stack/grid layout, ruler gestures, alert/print, toolbar, animation, app/workspace, menu/popup, split-view behavior
+- [x] Integrate 18 new batch fixtures and refresh ABI/desktop audits
+- [x] Update AppKit source LOC to 56,837

@@ -17,6 +17,8 @@ static char PearsGlassGroupMembersKey;
 static char PearsGlassLastResolvedRadiusKey;
 static char PearsGlassSubtreeBlendingStyleKey;
 static char PearsGlassResolvedTintKey;
+static char PearsGlassMaskGenerationKey;
+static char PearsGlassBackdropStateKey;
 
 static NSHashTable *PearsGlassMembersForGroup(
     NSGlassEffectContainerView *container, NSString *identifier, BOOL create)
@@ -118,6 +120,10 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
     if (_actualCornerRadius == radius)
         return;
     _actualCornerRadius = radius;
+    NSNumber *generation = objc_getAssociatedObject(self, &PearsGlassMaskGenerationKey);
+    objc_setAssociatedObject(self, &PearsGlassMaskGenerationKey,
+                             @((generation.unsignedLongLongValue) + 1),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self _invalidateResolvedCornerRadius];
     [self setNeedsDisplay:YES];
 }
@@ -132,7 +138,31 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
     objc_setAssociatedObject(self, &PearsGlassResolvedTintKey, color,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self _viewDidChangeEffectiveCornerRadii];
+    objc_setAssociatedObject(self, &PearsGlassBackdropStateKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];
+}
+
+- (void)drawRect:(NSRect)dirtyRect
+{
+    [super drawRect:dirtyRect];
+    // Keep a deterministic local material fallback: the native WindowServer
+    // backdrop sampler is private, so actual pixels cannot be sampled here.
+    NSRect bounds = NSIntersectionRect(self.bounds, dirtyRect);
+    if (NSIsEmptyRect(bounds))
+        return;
+    NSColor *tint = _tintColor;
+    if (tint == nil)
+        tint = [NSColor windowBackgroundColor];
+    [[tint colorWithAlphaComponent:0.20] setFill];
+    NSRectFill(bounds);
+    objc_setAssociatedObject(self, &PearsGlassBackdropStateKey,
+                             @{ @"blendStyle": @([self _vibrantBlendingStyleForSubtree]),
+                                @"interaction": @(_interactionState),
+                                @"maskGeneration": @((
+                                    [objc_getAssociatedObject(self, &PearsGlassMaskGenerationKey)
+                                        unsignedLongLongValue])) },
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 - (NSView *)contentView { return _contentView; }
@@ -281,6 +311,10 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
     if (__path != NULL)
         CGPathRelease((CGPathRef)__path);
     __path = (void *)replacement;
+    NSNumber *generation = objc_getAssociatedObject(self, &PearsGlassMaskGenerationKey);
+    objc_setAssociatedObject(self, &PearsGlassMaskGenerationKey,
+                             @((generation.unsignedLongLongValue) + 1),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];
 }
 
@@ -413,6 +447,8 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
 - (void)viewDidChangeEffectiveAppearance
 {
     [super viewDidChangeEffectiveAppearance];
+    objc_setAssociatedObject(self, &PearsGlassBackdropStateKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }

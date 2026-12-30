@@ -133,9 +133,37 @@ static BOOL PearsColorListParseCatalog(NSString *contents,
         NSString *line = [rawLine stringByTrimmingCharactersInSet:whitespace];
         if (line.length == 0 || [line hasPrefix:@"#"])
             continue;
-        NSArray *fields = [line componentsSeparatedByString:@","];
-        if (fields.count < 4 || fields.count > 5)
-            continue; // catalog metadata/header row
+        // Catalogs shipped by color tools commonly use comma, tab, or
+        // whitespace-delimited records.  Keep the first field as the key and
+        // accept either RGB or RGBA numeric tails.
+        NSArray *fields;
+        if ([line containsString:@","])
+            fields = [line componentsSeparatedByString:@","];
+        else if ([line containsString:@"\t"])
+            fields = [line componentsSeparatedByString:@"\t"];
+        else
+            fields = [line componentsSeparatedByCharactersInSet:whitespace];
+        NSMutableArray *normalizedFields = [[NSMutableArray alloc] init];
+        for (NSString *field in fields) {
+            NSString *trimmed = [field stringByTrimmingCharactersInSet:whitespace];
+            if (trimmed.length > 0)
+                [normalizedFields addObject:trimmed];
+        }
+        fields = normalizedFields;
+        if (fields.count == 0)
+            continue;
+        if (fields.count < 4 || fields.count > 5) {
+            // A textual header is allowed, but a numeric-looking malformed
+            // record must not silently disappear from an otherwise valid file.
+            if (fields.count > 1) {
+                NSScanner *firstNumber =
+                    [NSScanner scannerWithString:fields[1]];
+                double ignored = 0.0;
+                if ([firstNumber scanDouble:&ignored])
+                    return NO;
+            }
+            continue;
+        }
         NSString *key = [fields[0] stringByTrimmingCharactersInSet:whitespace];
         if (key.length == 0 || [keys containsObject:key])
             return NO;
@@ -289,7 +317,7 @@ static void PearsRegisterColorList(NSColorList *list)
         NSColorList *specific = PearsDeviceColorLists[specificKey];
         NSColorList *defaultList = PearsDeviceColorLists[
             [name stringByAppendingString:@"\n"]];
-        return specific ?: PearsColorListsByName[name] ?: defaultList;
+        return specific ?: defaultList ?: PearsColorListsByName[name];
     }
 }
 
@@ -300,12 +328,25 @@ static void PearsRegisterColorList(NSColorList *list)
 
 + (void)_setColorList:(NSColorList *)list forDeviceType:(NSString *)type
 {
-    if (list == nil || type.length == 0)
+    if (list == nil)
         return;
     @synchronized([NSColorList class]) {
-        PearsDeviceColorLists[[NSString stringWithFormat:@"%@\n%@", list.name,
-            type]] = list;
+        NSString *deviceKey = [NSString stringWithFormat:@"%@\n%@",
+            list.name, type ?: @""];
+        PearsDeviceColorLists[deviceKey] = list;
+        list->_flags.hasDeviceSpecificLists = type.length > 0;
     }
+}
+
++ (NSColorList *)_newWithName:(NSString *)name fromPath:(NSString *)path
+                forDeviceType:(NSString *)type
+{
+    if (name.length == 0 || path.length == 0)
+        return nil;
+    NSColorList *list = [[self alloc] initWithName:name fromFile:path];
+    if (list != nil && type.length > 0)
+        [self _setColorList:list forDeviceType:type];
+    return list;
 }
 
 - (instancetype)init
@@ -415,6 +456,17 @@ static void PearsRegisterColorList(NSColorList *list)
             PearsColorListsByName[newName] = self;
         }
         _name = [newName copy];
+        NSString *oldPrefix = [name stringByAppendingString:@"\n"];
+        NSString *newPrefix = [newName stringByAppendingString:@"\n"];
+        for (NSString *deviceKey in [PearsDeviceColorLists.allKeys copy]) {
+            if (![deviceKey hasPrefix:oldPrefix] ||
+                PearsDeviceColorLists[deviceKey] != self)
+                continue;
+            NSString *suffix = [deviceKey substringFromIndex:oldPrefix.length];
+            NSString *replacement = [newPrefix stringByAppendingString:suffix];
+            PearsDeviceColorLists[replacement] = self;
+            [PearsDeviceColorLists removeObjectForKey:deviceKey];
+        }
     }
     _flags.dirty = 1;
     [self pearsDidChange];

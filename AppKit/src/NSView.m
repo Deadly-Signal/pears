@@ -94,6 +94,35 @@ static BOOL PearsRectContainsPoint(NSRect rect, NSPoint point)
         point.y < rect.origin.y + rect.size.height;
 }
 
+static BOOL PearsPointInsideRoundedBounds(NSPoint point, NSRect bounds,
+                                          NSViewCornerRadii *radii)
+{
+    double values[4] = {radii.topLeft, radii.topRight,
+                        radii.bottomLeft, radii.bottomRight};
+    NSPoint centers[4] = {
+        NSMakePoint(NSMinX(bounds) + values[0], NSMaxY(bounds) - values[0]),
+        NSMakePoint(NSMaxX(bounds) - values[1], NSMaxY(bounds) - values[1]),
+        NSMakePoint(NSMinX(bounds) + values[2], NSMinY(bounds) + values[2]),
+        NSMakePoint(NSMaxX(bounds) - values[3], NSMinY(bounds) + values[3])
+    };
+    BOOL corners[4] = {
+        point.x < centers[0].x && point.y > centers[0].y,
+        point.x > centers[1].x && point.y > centers[1].y,
+        point.x < centers[2].x && point.y < centers[2].y,
+        point.x > centers[3].x && point.y < centers[3].y
+    };
+    for (NSUInteger index = 0; index < 4; index++) {
+        double radius = values[index];
+        if (!corners[index] || radius <= 0.0)
+            continue;
+        double dx = (point.x - centers[index].x) / radius;
+        double dy = (point.y - centers[index].y) / radius;
+        if (dx * dx + dy * dy > 1.0)
+            return NO;
+    }
+    return YES;
+}
+
 static void PearsDispatchTrackingTransition(NSView *view,
                                             PearsViewTrackingRect *trackingRect,
                                             BOOL inside, NSPoint location,
@@ -570,7 +599,9 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
             parent ? parent.isFlipped : NO, self.isFlipped, &local) != 0)
         return nil;
     NSPoint localPoint = NSMakePoint(local.x, local.y);
-    if (!NSPointInRect(localPoint, _bounds))
+    if (!NSPointInRect(localPoint, _bounds) ||
+        !PearsPointInsideRoundedBounds(localPoint, _bounds,
+                                       self._effectiveCornerRadii))
         return nil;
 
     NSArray<NSView *> *children = self.subviews;
@@ -1010,8 +1041,8 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     [self pearsUpdateLayerGeometry];
     [self pearsUpdateLayerCorners];
     [self setNeedsDisplay:YES];
-    // TODO: Attach/detach layers to WindowServer hosting when its backend
-    // exposes a layer-tree hosting primitive.
+    // There is currently no layer-tree transport primitive in the public
+    // WindowServer client. Keep the backing layer synchronized locally.
 }
 
 - (void)pearsUpdateLayerGeometry
@@ -1189,12 +1220,23 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
 
 - (void)renewGState
 {
-    if (self.layer == nil)
+    CALayer *layer = self.layer;
+    if (layer != nil) {
+        [self pearsUpdateLayerGeometry];
+        [self pearsUpdateLayerCorners];
+        // Layer-backed descendants track their host geometry even when the
+        // root's graphics state is renewed independently.
+        for (NSView *child in [self.subviews copy])
+            if (child.layer != nil)
+                [child renewGState];
         return;
-    [self pearsUpdateLayerGeometry];
-    [self pearsUpdateLayerCorners];
-    // TODO: Renew native WindowServer graphics state when the backend exposes
-    // a layer-backed graphics-state renewal operation.
+    }
+    SEL renewSelector = NSSelectorFromString(@"_renewGStateForView:");
+    NSWindow *window = self.window;
+    if (window != nil && [window respondsToSelector:renewSelector]) {
+        void (*renew)(id, SEL, id) = (void (*)(id, SEL, id))objc_msgSend;
+        renew(window, renewSelector, self);
+    }
 }
 
 - (void)viewDidChangeEffectiveAppearance
@@ -1330,6 +1372,18 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     [self pearsUpdateLayerCorners];
 }
 
+- (void)pearsPropagateLayoutDirection:(unsigned int)direction
+{
+    for (NSView *child in [self.subviews copy]) {
+        if (child->_userInterfaceLayoutDirectionPropagatesToDescendants) {
+            child->_userInterfaceLayoutDirection = direction;
+            [child setNeedsLayout:YES];
+            [child setNeedsDisplay:YES];
+            [child pearsPropagateLayoutDirection:direction];
+        }
+    }
+}
+
 - (long long)userInterfaceLayoutDirection
 {
     return (long long)_userInterfaceLayoutDirection;
@@ -1340,8 +1394,8 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     unsigned int normalized = direction == 1 ? 1U : 0U;
     if (_userInterfaceLayoutDirection == normalized) return;
     _userInterfaceLayoutDirection = normalized;
-    // TODO: Propagate effective layout direction to descendants when
-    // _userInterfaceLayoutDirectionPropagatesToDescendants is enabled.
+    if (_userInterfaceLayoutDirectionPropagatesToDescendants)
+        [self pearsPropagateLayoutDirection:normalized];
     [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }

@@ -86,14 +86,10 @@ static char PearsWindowControllerContentViewControllerKey;
             setWindowControllerSelector, self);
     if (document != nil) {
         SEL setDocumentWindowSelector = sel_registerName("setWindow:");
-        BOOL documentCanSetWindow =
-            ((BOOL (*)(id, SEL, SEL))objc_msgSend)(
-                document, @selector(respondsToSelector:),
-                setDocumentWindowSelector);
-        if (documentCanSetWindow)
+        if ([document respondsToSelector:setDocumentWindowSelector])
             ((void (*)(id, SEL, id))objc_msgSend)(document,
                 setDocumentWindowSelector, window);
-        if (previousWindow != nil && window == nil) {
+        if (window == nil) {
             SEL removeControllerSelector =
                 sel_registerName("removeWindowController:");
             if ([document respondsToSelector:removeControllerSelector])
@@ -109,7 +105,6 @@ static char PearsWindowControllerContentViewControllerKey;
     }
     if (_window != nil && self.contentViewController != nil)
         _window.contentView = self.contentViewController.view;
-    // TODO: Match Tahoe's remaining window/document reassociation and load-time flags.
 }
 
 - (NSViewController *)contentViewController
@@ -314,9 +309,27 @@ static char PearsWindowControllerContentViewControllerKey;
 
 - (void)performSegueWithIdentifier:(NSString *)identifier sender:(id)sender
 {
-    (void)identifier;
-    (void)sender;
-    // TODO: Execute storyboard segue templates once NSStoryboard is implemented.
+    if (identifier.length == 0)
+        return;
+    SEL storyboardSelector = sel_registerName("storyboard");
+    id storyboard = [self respondsToSelector:storyboardSelector] ?
+        ((id (*)(id, SEL))objc_msgSend)(self, storyboardSelector) : nil;
+    SEL segueSelector = sel_registerName("segueWithIdentifier:sender:");
+    if (storyboard == nil || ![storyboard respondsToSelector:segueSelector])
+        return;
+    id segue = ((id (*)(id, SEL, id, id))objc_msgSend)(
+        storyboard, segueSelector, identifier, sender);
+    if (segue == nil)
+        return;
+    SEL shouldPerformSelector =
+        @selector(shouldPerformSegueWithIdentifier:sender:);
+    if ([self respondsToSelector:shouldPerformSelector] &&
+        ![self shouldPerformSegueWithIdentifier:identifier sender:sender])
+        return;
+    [self prepareForSegue:segue sender:sender];
+    SEL performSelector = sel_registerName("perform");
+    if ([segue respondsToSelector:performSelector])
+        ((void (*)(id, SEL))objc_msgSend)(segue, performSelector);
 }
 
 - (void)setDocumentEdited:(BOOL)edited

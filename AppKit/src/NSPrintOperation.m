@@ -3,6 +3,8 @@
 #import <AppKit/NSView.h>
 #import <Foundation/NSThread.h>
 #import <Foundation/NSInvocation.h>
+#import <AppKit/NSWindow.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 #include <string.h>
 
@@ -143,12 +145,22 @@ static NSPrintOperationState *PearsPrintState(NSPrintOperation *operation,
     NSPrintOperation *previousOperation = PearsCurrentPrintOperation();
     PearsSetCurrentPrintOperation(self);
     @try {
-        // Tahoe's base implementation requests a concrete implementation and
-        // returns NO; the framework's print subclasses own rendering/delivery.
-        // Keep this lifecycle boundary deterministic without pretending the
-        // base class has completed a print job.
         if (state->view == nil || state->cancelled)
             return NO;
+        if (state->showsPrintPanel && state->printPanel != nil) {
+            SEL setInfo = @selector(setPrintInfo:);
+            if ([(id)state->printPanel respondsToSelector:setInfo])
+                ((void (*)(id, SEL, id))objc_msgSend)(state->printPanel, setInfo, state->printInfo);
+            SEL runModal = @selector(runModal);
+            if ([(id)state->printPanel respondsToSelector:runModal] &&
+                ((NSInteger (*)(id, SEL))objc_msgSend)(state->printPanel, runModal) != 1)
+                return NO;
+            if (state->cancelled)
+                return NO;
+        }
+        // TODO: Add the concrete renderer, progress panel, and delivery backend.
+        // The base implementation has no renderer or delivery backend. Panels
+        // can configure a job, but only a concrete operation can complete it.
         return NO;
     } @finally {
         if (PearsCurrentPrintOperation() == self)

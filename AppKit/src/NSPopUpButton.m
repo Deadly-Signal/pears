@@ -10,6 +10,7 @@
 
 static char MenuKey, SelectedItemKey, PullsDownKey, AutoenablesKey;
 static char PreferredEdgeKey, UsesItemKey, AltersStateKey;
+char PopupTrackingOwnerKey;
 
 static BOOL NSPopUpButtonCanSelectItem(NSPopUpButton *button, NSInteger index)
 {
@@ -63,8 +64,14 @@ static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger directio
     if (oldMenu != menu && oldSelection != nil && self.altersStateOfSelectedItem)
         oldSelection.state = 0;
     objc_setAssociatedObject(self, &MenuKey, menu, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    if (menu != nil)
+    if (menu != nil) {
         menu.autoenablesItems = self.autoenablesItems;
+        for (NSInteger index = 0; index < menu.numberOfItems; index++) {
+            NSMenuItem *candidate = [menu itemAtIndex:index];
+            if (candidate.state > 0)
+                candidate.state = 0;
+        }
+    }
     NSMenuItem *selected = self.selectedItem;
     if (selected == nil && !self.pullsDown) {
         for (NSInteger index = 0; index < menu.numberOfItems; index++) {
@@ -204,11 +211,14 @@ static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger directio
     NSInteger index = [self.menu indexOfItem:item];
     if (index < 0) return;
     NSMenuItem *previous = self.selectedItem;
-    if (self.altersStateOfSelectedItem && previous != item)
-        previous.state = 0;
+    if (previous != item) {
+        if (self.altersStateOfSelectedItem && previous != nil &&
+            previous.state > 0)
+            previous.state = 0;
+        if (self.altersStateOfSelectedItem && item.state <= 0)
+            item.state = 1;
+    }
     objc_setAssociatedObject(self, &SelectedItemKey, item, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    if (self.altersStateOfSelectedItem)
-        item.state = 1;
     [self synchronizeTitleAndSelectedItem];
 }
 - (void)selectItemAtIndex:(NSInteger)index
@@ -239,6 +249,14 @@ static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger directio
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     // A pull-down menu does not present its first item as the button value.
     // Retain the menu's current selection so switching styles is reversible.
+    if (!pullsDown && self.selectedItem == nil) {
+        for (NSInteger index = 0; index < self.numberOfItems; index++) {
+            if (NSPopUpButtonCanSelectItem(self, index)) {
+                [self selectItemAtIndex:index];
+                break;
+            }
+        }
+    }
     [self setNeedsDisplay:YES];
 }
 - (signed char)autoenablesItems
@@ -323,7 +341,13 @@ static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger directio
     if (initialItem == nil)
         return;
     NSPoint anchor = NSMakePoint(NSMinX(self.bounds), NSMaxY(self.bounds));
-    (void)[self.menu popUpMenuPositioningItem:initialItem
-                                  atLocation:anchor inView:self];
+    objc_setAssociatedObject(self.menu, &PopupTrackingOwnerKey, self,
+                             OBJC_ASSOCIATION_ASSIGN);
+    if (![self.menu popUpMenuPositioningItem:initialItem
+                                 atLocation:anchor inView:self])
+        return;
+    // Menu tracking is hosted in a non-modal window on pearOS. The menu owns
+    // final pointer dispatch; this weak callback updates the control selection
+    // only after that dispatch has resolved a live, actionable menu item.
 }
 @end

@@ -4,6 +4,8 @@
 #import <AppKit/NSGraphics.h>
 #import <AppKit/NSGraphicsContext.h>
 #import <AppKit/NSWindow.h>
+#import <AppKit/NSCell.h>
+#import <AppKit/NSText.h>
 #import "NSTextFieldInput.h"
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSNumber.h>
@@ -299,7 +301,14 @@ FIELD_BOOL_PROPERTY(Bordered, "bordered", YES)
 
 - (void)textDidEndEditing:(NSNotification *)notification
 {
-    id delegate = self.delegate;
+    id<NSTextFieldDelegate> delegate = self.delegate;
+    if ([delegate respondsToSelector:@selector(control:isValidObject:)]) {
+        BOOL valid = [delegate control:self isValidObject:self.objectValue];
+        if (!valid && [delegate respondsToSelector:
+                @selector(control:didFailToFormatString:errorDescription:)])
+            [delegate control:self didFailToFormatString:self.stringValue
+                errorDescription:@"The field value is invalid."];
+    }
     if ([delegate respondsToSelector:@selector(controlTextDidEndEditing:)])
         [delegate controlTextDidEndEditing:notification];
 
@@ -308,6 +317,32 @@ FIELD_BOOL_PROPERTY(Bordered, "bordered", YES)
                       object:self
                     userInfo:notification.userInfo];
     [self setNeedsDisplay:YES];
+    if (self.action != NULL)
+        [self sendAction:self.action to:self.target];
+}
+
+- (void)textView:(id)view doCommandBySelector:(SEL)selector
+{
+    id<NSTextFieldDelegate> delegate = self.delegate;
+    if ([delegate respondsToSelector:
+            @selector(control:textView:doCommandBySelector:)])
+        (void)[delegate control:self textView:view doCommandBySelector:selector];
+}
+
+- (struct CGRect)drawingRectForBounds:(struct CGRect)bounds
+{
+    id cell = self.cell;
+    if ([cell respondsToSelector:@selector(drawingRectForBounds:)])
+        return [cell drawingRectForBounds:bounds];
+    return bounds;
+}
+
+- (struct CGRect)titleRectForBounds:(struct CGRect)bounds
+{
+    id cell = self.cell;
+    if ([cell respondsToSelector:@selector(titleRectForBounds:)])
+        return [cell titleRectForBounds:bounds];
+    return [self drawingRectForBounds:bounds];
 }
 
 - (BOOL)textShouldBeginEditing:(id)editor
@@ -365,7 +400,9 @@ replacementString:(NSString *)string
         [background setFill];
         NSRectFill(bounds);
     }
-    if (self.isBordered || self.isBezeled) {
+    if (self.cell != nil) {
+        [(NSCell *)self.cell drawWithFrame:bounds inView:self];
+    } else if (self.isBordered || self.isBezeled) {
         [[NSColor grayColor] setStroke];
         NSFrameRect(bounds);
     }
@@ -389,37 +426,9 @@ replacementString:(NSString *)string
     // Unknown values retain regular metrics rather than narrowing the layout.
     double fontSize = self.controlSize == 1 ? 11.0 :
         self.controlSize == 2 ? 9.0 : self.controlSize == 3 ? 15.0 : 13.0;
-    double horizontalInset = 2.0;
-    double verticalInset = 0.0;
-    if (self.isBordered || self.isBezeled) {
-        // The legacy square and toolbar styles reserve less horizontal room
-        // than rounded, recessed, and textured fields. Unknown styles use the
-        // conservative standard-field inset rather than clipping text.
-        switch (self.bezelStyle) {
-            case 2: // NSRegularSquareBezelStyle
-            case 3: // NSThickSquareBezelStyle
-            case 4: // NSThickerSquareBezelStyle
-            case 6: // NSShadowlessSquareBezelStyle
-            case 10: // NSSmallSquareBezelStyle
-                horizontalInset = 4.0;
-                verticalInset = 2.0;
-                break;
-            case 11: // NSTexturedRoundedBezelStyle / toolbar field
-                horizontalInset = 3.0;
-                verticalInset = 2.0;
-                break;
-            case 15: // NSInlineBezelStyle
-                horizontalInset = 2.0;
-                verticalInset = 1.0;
-                break;
-            default:
-                horizontalInset = 5.0;
-                verticalInset = 3.0;
-                break;
-        }
-    }
-    double left = bounds.origin.x + horizontalInset;
-    double right = NSMaxX(bounds) - horizontalInset;
+    NSRect textBounds = [self drawingRectForBounds:bounds];
+    double left = textBounds.origin.x;
+    double right = NSMaxX(textBounds);
     double availableWidth = fmax(0.0, right - left);
     long long alignment = self.textAlignment;
     NSRange selected = placeholder ? NSMakeRange(0, 0) :
@@ -462,8 +471,7 @@ replacementString:(NSString *)string
         return;
     }
     double lineHeight = 16.0;
-    double visibleEstimate = ceil(
-        fmax(0.0, bounds.size.height - verticalInset * 2.0) / lineHeight) + 1.0;
+    double visibleEstimate = ceil(fmax(0.0, textBounds.size.height) / lineHeight) + 1.0;
     NSUInteger textLineLimit = MAX((NSUInteger)1, attributed.length);
     NSUInteger visibleLimit = !isfinite(visibleEstimate) ||
         visibleEstimate >= (double)textLineLimit ? textLineLimit :

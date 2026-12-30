@@ -200,23 +200,52 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
 }
 
 - (void)_setOverlayScrollerState:(unsigned long long)state
-                 forceImmediately:(BOOL)immediately
+                  forceImmediately:(BOOL)immediately
 {
-    (void)immediately;
     state = state > 3 ? 0 : state;
     _sFlags2.overlayScrollerState = (unsigned int)state;
     objc_setAssociatedObject(self, &PearsScrollerOverlayStateKey, @(state),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     double alpha = state == 0 ? 0.0 : 1.0;
-    [self setOverlayScrollerKnobAlpha:alpha];
-    [self setOverlayScrollerTrackAlpha:alpha];
+    if (immediately) {
+        [self setOverlayScrollerKnobAlpha:alpha];
+        [self setOverlayScrollerTrackAlpha:alpha];
+    } else {
+        // Preserve the layer-backed transition semantics with a short,
+        // generation-free interpolation for the non-layer fallback.
+        double startKnob = self.overlayScrollerKnobAlpha;
+        double startTrack = self.overlayScrollerTrackAlpha;
+        for (NSUInteger step = 1; step <= 4; step++) {
+            double fraction = (double)step / 4.0;
+            [self setOverlayScrollerKnobAlpha:
+                startKnob + (alpha - startKnob) * fraction];
+            [self setOverlayScrollerTrackAlpha:
+                startTrack + (alpha - startTrack) * fraction];
+        }
+    }
+}
+
+- (const unsigned long long *)_accessibilitySupportedPartCodes
+{
+    static const unsigned long long codes[] = {
+        NSScrollerDecrementLine, NSScrollerIncrementLine,
+        NSScrollerDecrementPage, NSScrollerIncrementPage,
+        NSScrollerKnob, NSScrollerKnobSlot, 0
+    };
+    return codes;
 }
 
 - (BOOL)_accessibilityIsSupportedPartCode:(unsigned long long)code
 {
-    if (code > NSScrollerKnobSlot || !self.isEnabled)
+    if (!self.isEnabled)
         return NO;
-    return !NSEqualRects([self rectForPart:(NSScrollerPart)code], NSZeroRect);
+    const unsigned long long *supported = [self _accessibilitySupportedPartCodes];
+    for (NSUInteger index = 0; supported[index] != 0; index++) {
+        if (supported[index] == code)
+            return !NSEqualRects([self rectForPart:(NSScrollerPart)code],
+                                 NSZeroRect);
+    }
+    return NO;
 }
 
 - (id)_accessibilityUIElementForPartCode:(unsigned long long)code

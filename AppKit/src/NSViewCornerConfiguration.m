@@ -110,14 +110,25 @@
 - (double)_resolvedRadiusForView:(NSView *)view
                           corner:(unsigned long long)corner
 {
-    // Fixed radii resolve directly; concentric resolution needs the
-    // enclosing container's geometry, which the local surface reports as
-    // the fixed value.
-    // TODO: Intersect with the enclosing container's concentric radii once
-    // the container corner surface is wired into NSView.
-    (void)view;
-    (void)corner;
-    return _fixedValue;
+    if (_capsule)
+        return [self _resolvedRadiusForHeight:view.bounds.size.height];
+    if (_fixedValue != 0.0 || _concentricMinimum < 0.0)
+        return _fixedValue;
+    NSView *container = view.superview;
+    if (container == nil)
+        return fmax(0.0, _concentricMinimum);
+    NSViewCornerRadii *radii = container._effectiveCornerRadii;
+    double parentRadius = 0.0;
+    switch (corner) {
+    case 1: parentRadius = radii.topLeft; break;
+    case 2: parentRadius = radii.topRight; break;
+    case 4: parentRadius = radii.bottomLeft; break;
+    case 8: parentRadius = radii.bottomRight; break;
+    default: return 0.0;
+    }
+    return [self _resolvedRadiusForCorner:corner subviewRect:view.frame
+        containerRect:container.bounds containerCornerRadius:parentRadius
+        isFlipped:container.isFlipped];
 }
 @end
 
@@ -282,7 +293,7 @@
     if (_topLeftRadius == radius)
         return;
     _topLeftRadius = radius;
-    // TODO: Reuniformity classification and redraw invalidation.
+    _cornerUniformity = 0;
 }
 - (_NSCornerRadius *)topRightRadius { return _topRightRadius; }
 - (void)setTopRightRadius:(_NSCornerRadius *)radius
@@ -290,6 +301,7 @@
     if (_topRightRadius == radius)
         return;
     _topRightRadius = radius;
+    _cornerUniformity = 0;
 }
 - (_NSCornerRadius *)bottomLeftRadius { return _bottomLeftRadius; }
 - (void)setBottomLeftRadius:(_NSCornerRadius *)radius
@@ -297,6 +309,7 @@
     if (_bottomLeftRadius == radius)
         return;
     _bottomLeftRadius = radius;
+    _cornerUniformity = 0;
 }
 - (_NSCornerRadius *)bottomRightRadius { return _bottomRightRadius; }
 - (void)setBottomRightRadius:(_NSCornerRadius *)radius
@@ -304,5 +317,6 @@
     if (_bottomRightRadius == radius)
         return;
     _bottomRightRadius = radius;
+    _cornerUniformity = 0;
 }
 @end

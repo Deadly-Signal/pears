@@ -8,6 +8,7 @@
 #import <AppKit/NSTextField.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSScreen.h>
+#import <AppKit/NSImage.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSValue.h>
@@ -21,6 +22,8 @@
 #import <objc/message.h>
 #import <objc/runtime.h>
 #import <math.h>
+
+extern char PopupTrackingOwnerKey;
 
 @interface NSMenuItem (PearsMenuMembership)
 - (BOOL)pearsCanJoinMenu:(NSMenu *)menu;
@@ -38,6 +41,7 @@
 @property (nonatomic, strong) NSTimer *submenuTimer;
 @property (nonatomic, strong) NSTimer *pointerExitTimer;
 @property (nonatomic, weak) NSMenuItem *pendingSubmenuItem;
+@property (nonatomic, weak) id popupOwner;
 @property (nonatomic, copy) NSString *typeAheadPrefix;
 @property (nonatomic, strong) NSTimer *typeAheadTimer;
 @property (nonatomic) NSUInteger keyEquivalentSearchDepth;
@@ -120,6 +124,8 @@ static void pears_menu_schedule_type_ahead_reset(NSMenu *menu)
 }
 
 static void pears_menu_close_tracking(NSMenu *menu);
+static void pears_menu_dispatch_tracking_item(NSMenu *menu, NSMenuItem *item);
+static id pears_menu_action_target(SEL action, NSWindow *preferredWindow);
 
 static unichar pears_menu_type_ahead_character(NSEvent *event)
 {
@@ -593,7 +599,7 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
         // Submenus open from a stable hover timer, not from button release.
         // Keep the parent popup alive so the pointer can move into the child.
     } else {
-        [_trackedMenu performActionForItemAtIndex:[_trackedMenu indexOfItem:item]];
+        pears_menu_dispatch_tracking_item(_trackedMenu, item);
     }
 }
 @end
@@ -605,6 +611,44 @@ static void pears_menu_refresh_tracking_rows(NSMenu *menu)
     SEL reloadSelector = @selector(reloadRows);
     if (state.tracking && [view respondsToSelector:reloadSelector])
         ((void (*)(id, SEL))objc_msgSend)(view, reloadSelector);
+}
+
+static void pears_menu_dispatch_tracking_item(NSMenu *menu, NSMenuItem *item)
+{
+    NSInteger index = [menu indexOfItem:item];
+    if (index < 0 || [menu itemAtIndex:index] != item || !item.enabled ||
+        item.hidden || item.separatorItem)
+        return;
+
+    NSMenu *root = menu;
+    NSMenu *visited[64] = { nil };
+    NSUInteger depth = 0;
+    while (root.supermenu != nil && depth < 64) {
+        BOOL seen = NO;
+        for (NSUInteger i = 0; i < depth; i++)
+            seen |= visited[i] == root;
+        if (seen)
+            break;
+        visited[depth++] = root;
+        root = root.supermenu;
+    }
+
+    // Popups are non-modal in this backend. Finish the entire open menu chain
+    // before invoking the command, while retaining the original responder for
+    // target resolution.
+    PearsNSMenuState *state = pears_menu_state(menu, NO);
+    NSWindow *preferredWindow = state.previousKeyWindow;
+    id popupOwner = state.popupOwner;
+    if (preferredWindow != nil)
+        pears_menu_state(root, YES).previousKeyWindow = preferredWindow;
+    pears_menu_close_tracking(root);
+    if (menu != root)
+        pears_menu_close_tracking(menu);
+    if (popupOwner != nil && [popupOwner respondsToSelector:@selector(selectItem:)])
+        ((void (*)(id, SEL, id))objc_msgSend)(popupOwner, @selector(selectItem:), item);
+    id target = item.target ?: pears_menu_action_target(item.action, preferredWindow);
+    if (target != nil && item.action != NULL && [target respondsToSelector:item.action])
+        ((void (*)(id, SEL, id))objc_msgSend)(target, item.action, item);
 }
 
 static void pears_menu_open_submenu(NSMenu *menu, NSMenuItem *item)
@@ -869,6 +913,8 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
 - (void)setAutoenablesItems:(signed char)autoenablesItems
 {
     pears_menu_state(self, YES).autoenablesItems = autoenablesItems != 0;
+    if (autoenablesItems)
+        [self update];
 }
 - (NSSize)size
 {
@@ -1048,7 +1094,10 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
 - (void)performActionForItemAtIndex:(NSInteger)index
 {
     NSMenuItem *item = [self itemAtIndex:index];
-    (void)pears_menu_perform_action(self, item, NO);
+    if (pears_menu_state(self, NO).tracking)
+        pears_menu_dispatch_tracking_item(self, item);
+    else
+        (void)pears_menu_perform_action(self, item, NO);
 }
 
 - (NSMenuItem *)highlightedItem
@@ -1144,6 +1193,7 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
     state.trackingWindow = window;
     state.trackingView = trackingView;
     state.previousKeyWindow = NSApp.keyWindow;
+    state.popupOwner = objc_getAssociatedObject(self, &PopupTrackingOwnerKey);
     state.trackingLocation = location;
     state.highlightedItem = item;
     state.tracking = YES;
@@ -1315,6 +1365,13 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
     } @finally {
         state.updateRecursionDepth = 0;
     }
+    // Validation can change whether the active row is actionable. Reconcile
+    // the highlight only after delegate mutations and enablement have settled.
+    NSMenuItem *highlighted = state.highlightedItem;
+    if (highlighted != nil && ([self indexOfItem:highlighted] < 0 ||
+        !highlighted.enabled || highlighted.hidden || highlighted.separatorItem))
+        [self highlightItem:nil];
+    pears_menu_refresh_tracking_rows(self);
 }
 
 - (void)removeAllItems

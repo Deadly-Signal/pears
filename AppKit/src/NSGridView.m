@@ -659,8 +659,8 @@ static BOOL PearsGridCellBelongsToMerge(NSGridCell *cell, NSGridCell *head)
 - (void)_layoutGrid
 {
     NSUInteger columnCount = _columns.count, rowCount = _rows.count;
-    if (columnCount == 0 || rowCount == 0 ||
-        self.bounds.size.width <= 0 || self.bounds.size.height <= 0) return;
+    if (columnCount == 0 || rowCount == 0)
+        return;
     double *widths = calloc(columnCount, sizeof(double));
     double *heights = calloc(rowCount, sizeof(double));
     double *columnContentX = calloc(columnCount, sizeof(double));
@@ -748,14 +748,17 @@ static BOOL PearsGridCellBelongsToMerge(NSGridCell *cell, NSGridCell *head)
                 lastRow >= (long long)rowCount)
                 continue;
 
-            NSGridColumn *lastGridColumn = _columns[(NSUInteger)lastColumn];
             double right = columnContentX[(NSUInteger)lastColumn] +
                 columnContentWidth[(NSUInteger)lastColumn];
             double bottom = rowContentY[(NSUInteger)lastRow];
             double upper = rowContentY[(NSUInteger)firstRow] +
                 rowContentHeight[(NSUInteger)firstRow];
             double left = columnContentX[(NSUInteger)firstColumn];
-            if (!lastGridColumn.isHidden && isfinite(left) && isfinite(right) &&
+            for (long long column = firstColumn; column < lastColumn; column++)
+                right += _colSpacing;
+            for (long long rowIndex = firstRow; rowIndex < lastRow; rowIndex++)
+                bottom -= _rowSpacing;
+            if (isfinite(left) && isfinite(right) &&
                 isfinite(bottom) && isfinite(upper))
                 [cell.contentView setFrame:NSMakeRect(left, bottom,
                     fmax(0.0, right - left), fmax(0.0, upper - bottom))];

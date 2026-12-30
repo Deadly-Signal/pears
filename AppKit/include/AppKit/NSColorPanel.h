@@ -72,6 +72,9 @@ typedef enum NSColorPanelModeValue {
 + (BOOL)sharedColorPanelExists;
 + (void)setPickerMode:(NSInteger)mode;
 + (void)setPickerMask:(unsigned long)mask;
++ (BOOL)loadsExternalColorPickers;
++ (void)setLoadsExternalColorPickers:(BOOL)loads;
++ (void)warmupExternalColorPickersIfNecessary;
 @property (nonatomic, copy) NSColor *color;
 // NSColorPanelModeNone is reported when colorMask has no enabled picker.
 @property (nonatomic) NSInteger mode;

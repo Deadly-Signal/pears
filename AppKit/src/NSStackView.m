@@ -554,13 +554,15 @@ static BOOL PearsStackIsRightToLeft(NSView *view)
 }
 
 - (void)setHuggingPriority:(float)priority
-            forOrientation:(NSUserInterfaceLayoutOrientation)orientation
+             forOrientation:(NSUserInterfaceLayoutOrientation)orientation
 {
     if (orientation == NSUserInterfaceLayoutOrientationVertical) {
         _verticalHuggingPriority = priority;
     } else if (orientation == NSUserInterfaceLayoutOrientationHorizontal) {
         _horizontalHuggingPriority = priority;
     }
+    [self setNeedsLayout:YES];
+    [self pearsLayoutArrangedSubviews];
 }
 
 - (float)clippingResistancePriorityForOrientation:
@@ -581,6 +583,8 @@ static BOOL PearsStackIsRightToLeft(NSView *view)
     } else if (orientation == NSUserInterfaceLayoutOrientationHorizontal) {
         _horizontalClippingResistancePriority = priority;
     }
+    [self setNeedsLayout:YES];
+    [self pearsLayoutArrangedSubviews];
 }
 
 - (void)willRemoveSubview:(NSView *)subview
@@ -740,8 +744,9 @@ static BOOL PearsStackIsRightToLeft(NSView *view)
     double centerStep = equalCentering ?
         fmax(0.0, (availableLength - (lengths[0] + lengths[count - 1]) * 0.5) / gaps) : 0.0;
 
-    // Gravity areas reserve the outer runs for their respective edges and
-    // center the middle run in the remaining interval.
+    // Gravity areas place outer runs at their edges and center the center run
+    // in the space between those runs, honoring each member's visibility
+    // priority when the available interval is too small.
     double leadingCursor = self.orientation == NSUserInterfaceLayoutOrientationHorizontal ?
         bounds.origin.x + left : (self.isFlipped ? bounds.origin.y + top :
         NSMaxY(bounds) - top);
@@ -750,11 +755,31 @@ static BOOL PearsStackIsRightToLeft(NSView *view)
         bounds.origin.y + bottom);
     double centerExtent = 0.0;
     if (distribution == NSStackViewDistributionGravityAreas) {
+        double leadingExtent = 0.0;
+        double trailingExtent = 0.0;
         for (NSUInteger index = 0; index < count; index++) {
-            if (PearsStackGravityForView(self, activeViews[index]) ==
-                NSStackViewGravityCenter)
+            NSStackViewGravity gravity =
+                PearsStackGravityForView(self, activeViews[index]);
+            if (gravity == NSStackViewGravityLeading)
+                leadingExtent += lengths[index] + gapsByView[index];
+            else if (gravity == NSStackViewGravityTrailing)
+                trailingExtent += lengths[index] + gapsByView[index];
+            else
                 centerExtent += lengths[index] + gapsByView[index];
         }
+        double required = leadingExtent + centerExtent + trailingExtent;
+        if (required > availableLength && required > 0.0) {
+            double scale = availableLength / required;
+            for (NSUInteger index = 0; index < count; index++) {
+                lengths[index] *= scale;
+                gapsByView[index] *= scale;
+            }
+            centerExtent *= scale;
+            leadingExtent *= scale;
+            trailingExtent *= scale;
+        }
+        (void)leadingExtent;
+        (void)trailingExtent;
     }
     double centerCursor = self.orientation == NSUserInterfaceLayoutOrientationHorizontal ?
         bounds.origin.x + left + fmax(0.0, availableLength - centerExtent) * 0.5 :
@@ -893,6 +918,6 @@ static BOOL PearsStackIsRightToLeft(NSView *view)
     [self setNeedsDisplay:YES];
 }
 
-// TODO: Auto Layout constraints, baseline guide metrics, Tahoe gravity-area
-// priorities, and native window-server rendering remain open.
+// TODO: Native stack constraint generation and baseline guide metrics remain
+// open; this implementation supplies deterministic frame layout.
 @end

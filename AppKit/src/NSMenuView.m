@@ -8,6 +8,10 @@
 #import <Foundation/NSValue.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSEvent.h>
+#import <AppKit/NSImage.h>
+#import <AppKit/NSFont.h>
+#import <Foundation/NSDictionary.h>
+#import <Foundation/NSAttributedString.h>
 #import <Foundation/NSString.h>
 #import <objc/runtime.h>
 
@@ -20,6 +24,11 @@ static void *NSMenuViewHighlightedItemKey = &NSMenuViewHighlightedItemKey;
 static void *NSMenuViewItemFramesKey = &NSMenuViewItemFramesKey;
 static void *NSMenuViewHorizontalKey = &NSMenuViewHorizontalKey;
 static void *NSMenuViewPressedItemKey = &NSMenuViewPressedItemKey;
+
+@interface NSString (PearsMenuTextDrawing)
+- (NSSize)sizeWithAttributes:(NSDictionary *)attributes;
+- (void)drawAtPoint:(NSPoint)point withAttributes:(NSDictionary *)attributes;
+@end
 
 @implementation NSMenuView
 
@@ -95,12 +104,19 @@ static void *NSMenuViewPressedItemKey = &NSMenuViewPressedItemKey;
     CGFloat offset = 0.0;
     for (NSInteger index = 0; menu != nil && index < menu.numberOfItems; index++) {
         NSMenuItem *item = [menu itemAtIndex:index];
-        CGFloat extent = item.separatorItem ? 9.0 : 22.0;
+        CGFloat extent = horizontal ? (item.separatorItem ? 9.0 : self.bounds.size.width) :
+            (item.separatorItem ? 9.0 : 22.0);
+        if (!horizontal && !item.separatorItem && item.subtitle.length > 0)
+            extent = 36.0;
+        NSFont *font = [NSFont systemFontOfSize:13.0];
+        CGFloat width = horizontal && !item.separatorItem
+            ? MAX(72.0, [item.title sizeWithAttributes:@{@"NSFont": font}].width + 32.0)
+            : extent;
         NSRect frame = horizontal
-                           ? NSMakeRect(offset, 0.0, extent, self.bounds.size.height)
+                           ? NSMakeRect(offset, 0.0, width, self.bounds.size.height)
                            : NSMakeRect(0.0, offset, self.bounds.size.width, extent);
         [frames addObject:[NSValue valueWithRect:frame]];
-        offset += extent;
+        offset += horizontal ? width : extent;
     }
     objc_setAssociatedObject(self, NSMenuViewItemFramesKey, frames,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -138,18 +154,17 @@ static void *NSMenuViewPressedItemKey = &NSMenuViewPressedItemKey;
 }
 
 - (void)drawRect:(NSRect)dirtyRect {
-    (void)dirtyRect;
-    NSMenu *menu = self.menu;
     NSArray<NSValue *> *frames =
         objc_getAssociatedObject(self, NSMenuViewItemFramesKey);
     [[NSColor windowBackgroundColor] set];
     NSRectFill(self.bounds);
-    (void)menu;
     for (NSUInteger index = 0; index < frames.count; index++) {
         NSMenuItem *item = [self itemAtIndex:(NSInteger)index];
         if (item == nil || item.hidden)
             continue;
         NSRect row = frames[index].rectValue;
+        if (!NSIntersectsRect(row, dirtyRect))
+            continue;
         if (item.separatorItem) {
             [[NSColor grayColor] set];
             NSRectFill(NSMakeRect(NSMinX(row) + 6.0, NSMidY(row),
@@ -163,8 +178,60 @@ static void *NSMenuViewPressedItemKey = &NSMenuViewPressedItemKey;
         NSColor *color = item.enabled ? [NSColor controlTextColor] :
                                          [NSColor disabledControlTextColor];
         [color set];
-        // TODO: Render item titles, state images, and submenu indicators with
-        // Tahoe's menu-cell metrics once the menu-cell drawing slice is present.
+        NSImage *stateImage = item.state > 0 ? item.onStateImage :
+            (item.state < 0 ? item.mixedStateImage : item.offStateImage);
+        NSImage *leadingImage = stateImage ?: item.image;
+        CGFloat leadingX = NSMinX(row) + 7.0 + MAX(0, item.indentationLevel) * 12.0;
+        if (leadingImage != nil) {
+            NSSize imageSize = leadingImage.size;
+            CGFloat scale = MIN(16.0 / MAX(1.0, imageSize.width),
+                                16.0 / MAX(1.0, imageSize.height));
+            NSRect imageRect = NSMakeRect(leadingX, NSMidY(row) - MIN(16.0,
+                imageSize.height * scale) * 0.5, MIN(16.0, imageSize.width * scale),
+                MIN(16.0, imageSize.height * scale));
+            [leadingImage drawInRect:imageRect fromRect:NSZeroRect
+                           operation:2 fraction:1.0];
+        } else if (item.state != 0) {
+            NSRect mark = NSMakeRect(leadingX + 4.0, NSMidY(row) - 1.0, 8.0, 2.0);
+            NSRectFill(mark);
+        }
+        NSFont *font = [NSFont systemFontOfSize:13.0];
+        NSString *title = item.attributedTitle != nil
+            ? item.attributedTitle.string : item.title;
+        title = title ?: @"";
+        NSSize titleSize = [title sizeWithAttributes:@{
+            @"NSFont": font, @"NSColor": color
+        }];
+        CGFloat titleX = MAX(NSMinX(row) + 28.0, leadingX + 22.0);
+        CGFloat available = MAX(0.0, NSMaxX(row) - titleX - (item.hasSubmenu ? 20.0 : 8.0));
+        NSString *visibleTitle = title;
+        if (titleSize.width > available && available > 12.0) {
+            while (visibleTitle.length > 1 &&
+                   [[visibleTitle stringByAppendingString:@"…"] sizeWithAttributes:@{
+                       @"NSFont": font
+                   }].width > available)
+                visibleTitle = [visibleTitle substringToIndex:visibleTitle.length - 1];
+            visibleTitle = [visibleTitle stringByAppendingString:@"…"];
+        }
+        [visibleTitle drawAtPoint:NSMakePoint(titleX,
+            NSMidY(row) - titleSize.height * 0.5) withAttributes:@{
+                @"NSFont": font, @"NSColor": color
+            }];
+        if (item.subtitle.length > 0) {
+            NSFont *subtitleFont = [NSFont systemFontOfSize:10.0];
+            [item.subtitle drawAtPoint:NSMakePoint(titleX, NSMaxY(row) - 14.0)
+                withAttributes:@{ @"NSFont": subtitleFont, @"NSColor": color }];
+        }
+        if (item.hasSubmenu) {
+            NSString *arrow = self.userInterfaceLayoutDirection == 1 ? @"‹" : @"›";
+            NSSize arrowSize = [arrow sizeWithAttributes:@{
+                @"NSFont": font, @"NSColor": color
+            }];
+            [arrow drawAtPoint:NSMakePoint(NSMaxX(row) - arrowSize.width - 8.0,
+                NSMidY(row) - arrowSize.height * 0.5) withAttributes:@{
+                    @"NSFont": font, @"NSColor": color
+                }];
+        }
     }
 }
 

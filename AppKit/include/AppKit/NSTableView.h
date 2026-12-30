@@ -11,6 +11,7 @@
 @class NSTableColumn;
 @class NSCell;
 @class NSView;
+@class NSTableRowView;
 
 @protocol NSTableViewDataSource
 - (NSInteger)numberOfRowsInTableView:(id)tableView;
@@ -71,6 +72,7 @@
           makeIfNecessary:(BOOL)makeIfNecessary;
 - (NSView *)makeViewForTableColumn:(NSTableColumn *)column row:(NSInteger)row;
 - (NSView *)makeViewWithIdentifier:(id)identifier owner:(id)owner;
+- (NSTableRowView *)rowViewAtRow:(NSInteger)row makeIfNecessary:(BOOL)make;
 - (NSIndexSet *)selectedRowIndexes;
 - (void)selectRow:(NSInteger)row byExtendingSelection:(BOOL)extend;
 - (void)deselectRow:(NSInteger)row;

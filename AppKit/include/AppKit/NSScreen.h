@@ -24,6 +24,8 @@
 @property (nonatomic, readonly, copy) NSDictionary *deviceDescription;
 - (NSRect)convertRectToBacking:(NSRect)rect;
 - (NSRect)convertRectFromBacking:(NSRect)rect;
+- (NSRect)convertRectToScreen:(NSRect)rect;
+- (NSRect)convertRectFromScreen:(NSRect)rect;
 - (NSRect)backingAlignedRect:(NSRect)rect options:(NSUInteger)options;
 - (NSRect)auxiliaryTopLeftArea;
 - (NSRect)auxiliaryTopRightArea;

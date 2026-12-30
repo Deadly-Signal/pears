@@ -16,6 +16,8 @@
 @interface NSObject (NSSplitViewOwnerAccess)
 - (NSArray *)splitViewItems;
 - (double)minimumThicknessForInlineSidebars;
+- (float)splitView:(NSSplitView *)view
+    holdingPriorityForViewAtIndex:(long long)index;
 - (signed char)splitView:(NSSplitView *)view
     shouldHideDividerAtIndex:(long long)index;
 - (signed char)splitView:(NSSplitView *)view
@@ -443,7 +445,16 @@ static BOOL NSSplitViewDividerPositionBounds(NSSplitView *splitView,
         return 250.0f;
     NSNumber *priority = [_holdingPrioritiesByViewIndex objectForKey:
         [NSNumber numberWithLongLong:index]];
-    return priority != nil ? priority.floatValue : 250.0f;
+    float value = priority != nil ? priority.floatValue : 250.0f;
+    id<NSSplitViewDelegate> delegate = self.delegate;
+    SEL selector = @selector(splitView:holdingPriorityForViewAtIndex:);
+    if (priority == nil && [delegate respondsToSelector:selector]) {
+        float proposed = [(id)delegate splitView:self
+            holdingPriorityForViewAtIndex:index];
+        if (isfinite(proposed) && proposed > 0.0f)
+            value = proposed;
+    }
+    return value;
 }
 
 - (void)setHoldingPriority:(float)priority forSubviewAtIndex:(long long)index
@@ -488,8 +499,35 @@ static BOOL NSSplitViewDividerPositionBounds(NSSplitView *splitView,
     double delta = position - current;
     double trailingLength = vertical ? trailingFrame.size.width
                                      : trailingFrame.size.height;
+    NSSplitViewItem *leadingItem = NSSplitViewItemForSubview(self, leading);
+    NSSplitViewItem *trailingItem = NSSplitViewItemForSubview(self, trailing);
+    double leadingMinimum = leadingItem != nil &&
+        ![leadingItem _isEffectivelyCollapsed] ? leadingItem.minimumThickness : 0.0;
+    double trailingMinimum = trailingItem != nil &&
+        ![trailingItem _isEffectivelyCollapsed] ?
+        trailingItem.minimumThickness : 0.0;
+    id owner = objc_getAssociatedObject(self, &NSSplitViewOwnerKey);
+    if ([owner respondsToSelector:
+            @selector(minimumThicknessForInlineSidebars)]) {
+        double inlineMinimum = fmax(0.0,
+            [owner minimumThicknessForInlineSidebars]);
+        if (leadingItem.isSidebar)
+            leadingMinimum = fmax(leadingMinimum, inlineMinimum);
+        if (trailingItem.isSidebar)
+            trailingMinimum = fmax(trailingMinimum, inlineMinimum);
+    }
+    double minDelta = leadingMinimum -
+        (vertical ? leadingFrame.size.width : leadingFrame.size.height);
+    double maxDelta = trailingLength - trailingMinimum;
+    if (leadingItem != nil && isfinite(leadingItem.maximumThickness))
+        maxDelta = fmin(maxDelta, leadingItem.maximumThickness -
+            (vertical ? leadingFrame.size.width : leadingFrame.size.height));
+    if (trailingItem != nil && isfinite(trailingItem.maximumThickness))
+        minDelta = fmax(minDelta, (vertical ? trailingFrame.size.width :
+            trailingFrame.size.height) - trailingItem.maximumThickness);
     delta = fmax(-((vertical ? leadingFrame.size.width : leadingFrame.size.height)),
         fmin(trailingLength, delta));
+    delta = fmax(minDelta, fmin(maxDelta, delta));
     double actualPosition = current + delta;
     leadingFrame = NSSplitViewSubviewFrame(leadingFrame, vertical,
         vertical ? leadingFrame.origin.x : leadingFrame.origin.y,
@@ -614,5 +652,7 @@ static BOOL NSSplitViewDividerPositionBounds(NSSplitView *splitView,
             [self setPosition:position ofDividerAtIndex:dividerIndex];
     }
 }
+
+- (signed char)mouseDownCanMoveWindow { return NO; }
 
 @end

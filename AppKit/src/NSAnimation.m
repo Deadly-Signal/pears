@@ -364,6 +364,8 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
 {
     if (runLoop == nil || !_aFlags.animating)
         return;
+    /* TODO: Use a native CADisplayLink when the target runtime exports one;
+       this NSTimer remains the compatible frame-rate-limited fallback. */
     [NSAnimationTimer(self) invalidate];
     __weak NSAnimation *weakAnimation = self;
     NSTimer *timer = [NSTimer timerWithTimeInterval:NSAnimationTimerInterval(self)

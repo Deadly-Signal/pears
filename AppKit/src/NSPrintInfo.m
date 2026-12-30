@@ -93,7 +93,10 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
         }
         return YES;
     }
-    return [value respondsToSelector:@selector(name)];
+    // Printer objects are the one intentional non-property-list entry used by
+    // AppKit's flattened print settings; arbitrary named objects are not safe.
+    Class printerClass = NSClassFromString(@"NSPrinter");
+    return printerClass != Nil && [value isKindOfClass:printerClass];
 }
 
 @implementation NSPrintInfo
@@ -270,25 +273,25 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
 - (void)setLeftMargin:(double)value
 {
     if (isfinite(value) && value >= 0.0)
-        [_attributes setObject:@(value) forKey:PearsLeftMarginKey];
+        [self _setObject:@(value) forAttributeKey:PearsLeftMarginKey];
 }
 - (double)rightMargin { return PearsPrintInfoNumber(_attributes, PearsRightMarginKey, 72.0); }
 - (void)setRightMargin:(double)value
 {
     if (isfinite(value) && value >= 0.0)
-        [_attributes setObject:@(value) forKey:PearsRightMarginKey];
+        [self _setObject:@(value) forAttributeKey:PearsRightMarginKey];
 }
 - (double)topMargin { return PearsPrintInfoNumber(_attributes, PearsTopMarginKey, 72.0); }
 - (void)setTopMargin:(double)value
 {
     if (isfinite(value) && value >= 0.0)
-        [_attributes setObject:@(value) forKey:PearsTopMarginKey];
+        [self _setObject:@(value) forAttributeKey:PearsTopMarginKey];
 }
 - (double)bottomMargin { return PearsPrintInfoNumber(_attributes, PearsBottomMarginKey, 72.0); }
 - (void)setBottomMargin:(double)value
 {
     if (isfinite(value) && value >= 0.0)
-        [_attributes setObject:@(value) forKey:PearsBottomMarginKey];
+        [self _setObject:@(value) forAttributeKey:PearsBottomMarginKey];
 }
 - (NSUInteger)horizontalPagination
 {
@@ -296,8 +299,8 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
 }
 - (void)setHorizontalPagination:(NSUInteger)value
 {
-    [_attributes setObject:@(value <= NSClipPagination ? value : NSFitPagination)
-                    forKey:PearsHorizontalPaginationKey];
+    [self _setObject:@(value <= NSClipPagination ? value : NSFitPagination)
+      forAttributeKey:PearsHorizontalPaginationKey];
 }
 - (NSUInteger)verticalPagination
 {
@@ -305,19 +308,19 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
 }
 - (void)setVerticalPagination:(NSUInteger)value
 {
-    [_attributes setObject:@(value <= NSClipPagination ? value : NSAutoPagination)
-                    forKey:PearsVerticalPaginationKey];
+    [self _setObject:@(value <= NSClipPagination ? value : NSAutoPagination)
+      forAttributeKey:PearsVerticalPaginationKey];
 }
 - (BOOL)isHorizontallyCentered
 {
     return PearsPrintInfoNumber(_attributes, PearsHorizontalCenteredKey, 1.0) != 0.0;
 }
-- (void)setHorizontallyCentered:(BOOL)value { [_attributes setObject:@(value) forKey:PearsHorizontalCenteredKey]; }
+- (void)setHorizontallyCentered:(BOOL)value { [self _setObject:@(value) forAttributeKey:PearsHorizontalCenteredKey]; }
 - (BOOL)isVerticallyCentered
 {
     return PearsPrintInfoNumber(_attributes, PearsVerticalCenteredKey, 1.0) != 0.0;
 }
-- (void)setVerticallyCentered:(BOOL)value { [_attributes setObject:@(value) forKey:PearsVerticalCenteredKey]; }
+- (void)setVerticallyCentered:(BOOL)value { [self _setObject:@(value) forAttributeKey:PearsVerticalCenteredKey]; }
 - (id)copyWithZone:(NSZone *)zone
 {
     (void)zone;

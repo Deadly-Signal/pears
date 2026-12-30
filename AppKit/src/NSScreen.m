@@ -19,7 +19,7 @@ static BOOL PearsReadScreenFrame(NSInteger screenNumber, NSRect *frame)
     if (frame == NULL)
         return NO;
     *frame = NSZeroRect;
-    if (screenNumber != 0)
+    if (screenNumber < 0 || screenNumber != 0)
         return NO;
 
     ws_conn *connection = pears_ws_shared_connection();
@@ -79,6 +79,16 @@ static BOOL PearsReadScreenFrame(NSInteger screenNumber, NSRect *frame)
      * menu bar, Dock, or safe-area insets; retain a safe full-frame fallback.
      */
     return frame;
+}
+
+- (NSRect)convertRectToScreen:(NSRect)rect
+{
+    return rect;
+}
+
+- (NSRect)convertRectFromScreen:(NSRect)rect
+{
+    return rect;
 }
 
 - (NSRect)auxiliaryTopLeftArea

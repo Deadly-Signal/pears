@@ -8,6 +8,10 @@
 #import <objc/runtime.h>
 static char NSRulerMarkerDragOffsetKey;
 
+@interface NSRulerView (PearsRulerMarkerGeometry)
+- (void)_markerGeometryDidChange;
+@end
+
 @implementation NSRulerMarker
 
 - (instancetype)initWithRulerView:(NSRulerView *)ruler
@@ -49,14 +53,18 @@ static char NSRulerMarkerDragOffsetKey;
 - (NSImage *)image { return _image; }
 - (void)setImage:(NSImage *)image
 {
+    if (_image == image)
+        return;
     _image = image;
-    [_ruler setNeedsDisplay:YES];
+    [_ruler _markerGeometryDidChange];
 }
 - (NSPoint)imageOrigin { return _imageOrigin; }
 - (void)setImageOrigin:(NSPoint)origin
 {
+    if (NSEqualPoints(_imageOrigin, origin))
+        return;
     _imageOrigin = origin;
-    [_ruler setNeedsDisplay:YES];
+    [_ruler _markerGeometryDidChange];
 }
 - (signed char)isMovable { return (signed char)(_rFlags.movable != 0); }
 - (void)setMovable:(signed char)value

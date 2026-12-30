@@ -33,6 +33,7 @@ static char PearsApplicationActivationPolicyKey;
 static char PearsApplicationPresentationOptionsKey;
 static char PearsApplicationOrderedWindowsKey;
 static char PearsApplicationTerminationPendingKey;
+static char PearsApplicationHiddenWindowsKey;
 
 static BOOL PearsPresentationOptionsAreValid(NSApplicationPresentationOptions options)
 {
@@ -418,6 +419,15 @@ static NSInteger PearsModalSessionResponse(NSApplication *application,
     }
     @try {
         [self deactivate];
+        NSMutableArray *hiddenWindows = [[NSMutableArray alloc] init];
+        for (NSWindow *window in self.orderedWindows) {
+            if (window.isVisible) {
+                [hiddenWindows addObject:window];
+                [window orderOut:nil];
+            }
+        }
+        objc_setAssociatedObject(self, &PearsApplicationHiddenWindowsKey,
+            hiddenWindows, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         SEL callback = @selector(applicationDidHide:);
         if ([delegate respondsToSelector:callback])
             ((void (*)(id, SEL, id))objc_msgSend)(delegate, callback, self);
@@ -439,6 +449,13 @@ static NSInteger PearsModalSessionResponse(NSApplication *application,
         delegate = _delegate;
     }
     @try {
+        NSArray *hiddenWindows = objc_getAssociatedObject(self,
+            &PearsApplicationHiddenWindowsKey);
+        objc_setAssociatedObject(self, &PearsApplicationHiddenWindowsKey, nil,
+            OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        for (NSWindow *window in [hiddenWindows reverseObjectEnumerator])
+            if (!window.isVisible)
+                [window orderFront:nil];
         SEL callback = @selector(applicationDidUnhide:);
         if ([delegate respondsToSelector:callback])
             ((void (*)(id, SEL, id))objc_msgSend)(delegate, callback, self);

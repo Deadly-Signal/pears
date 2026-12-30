@@ -109,4 +109,7 @@ FOUNDATION_EXPORT NSString * const NSControlTextDidBeginEditingNotification;
 - (BOOL)textShouldEndEditing:(id)editor;
 - (BOOL)textView:(id)view shouldChangeTextInRange:(NSRange)range replacementString:(NSString *)string;
 - (void)markedTextDidChange:(NSNotification *)notification;
+- (void)textView:(id)view doCommandBySelector:(SEL)selector;
+- (struct CGRect)drawingRectForBounds:(struct CGRect)bounds;
+- (struct CGRect)titleRectForBounds:(struct CGRect)bounds;
 @end

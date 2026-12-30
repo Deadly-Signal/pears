@@ -410,12 +410,12 @@ static NSColorSpace *NSColorSpaceNamed(Class colorSpaceClass, CFStringRef name)
 + (instancetype)DCIP3ColorSpace { return NSColorSpaceNamed(self, kCGColorSpaceDCIP3); }
 + (instancetype)_invertedDeviceGrayColorSpace
 {
-    // TODO: Build the inverted device profile used by AppKit's private ID.
+    // TODO: Construct the ICC profile with an inverted gray transfer curve.
     return nil;
 }
 + (instancetype)_invertedGenericGrayColorSpace
 {
-    // TODO: Build the inverted generic profile used by AppKit's private ID.
+    // TODO: Construct the ICC profile with an inverted gray transfer curve.
     return nil;
 }
 + (instancetype)specialColorSpaceWithID:(int)identifier

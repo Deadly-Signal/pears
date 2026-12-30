@@ -37,6 +37,7 @@
     _showsIndicator = value;
     if ([_control respondsToSelector:@selector(setShowsIndicator:)])
         [(id)_control setShowsIndicator:value];
+    [self pearsToolbarItemDidChange];
 }
 - (id)target { return _target; }
 - (void)setTarget:(id)value
@@ -111,7 +112,15 @@
         [(id)_control setAction:@selector(_performAction:)];
     if ([_control respondsToSelector:@selector(setImage:)])
         [(id)_control setImage:_menuItemImage];
+    if ([_control respondsToSelector:@selector(setEnabled:)])
+        [(id)_control setEnabled:self.isEnabled];
     [self pearsToolbarItemDidChange];
+}
+- (void)setEnabled:(signed char)value
+{
+    [super setEnabled:value];
+    if ([_control respondsToSelector:@selector(setEnabled:)])
+        [(id)_control setEnabled:value != 0];
 }
 - (void)_setControlSizeAndFontForDisplayMode:(unsigned long long)mode sizeMode:(unsigned long long)sizeMode
 {

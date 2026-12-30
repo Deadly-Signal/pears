@@ -2,6 +2,7 @@
 #import <AppKit/NSProgressIndicator.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSGraphicsContext.h>
+#import <AppKit/NSAccessibility.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSProgress.h>
@@ -232,6 +233,50 @@ static void NSProgressIndicatorUpdateObservedProgress(
         [self setNeedsDisplay:YES];
     }
 }
+
+- (id)accessibilityRoleAttribute
+{
+    return self.isIndeterminate ? @"NSAccessibilityBusyIndicatorRole" :
+                                  NSAccessibilityProgressIndicatorRole;
+}
+
+- (id)accessibilityValueAttribute
+{
+    double span = self.maxValue - self.minValue;
+    return self.isIndeterminate || span <= 0.0 ? nil :
+        @((self.doubleValue - self.minValue) / span);
+}
+
+- (id)accessibilityValue
+{
+    return [self accessibilityValueAttribute];
+}
+
+- (id)accessibilityMinValueAttribute
+{
+    return @0.0;
+}
+
+- (id)accessibilityMaxValueAttribute
+{
+    return @1.0;
+}
+
+- (id)accessibilityOrientationAttribute
+{
+    return @"NSAccessibilityHorizontalOrientationValue";
+}
+
+- (id)accessibilityAttributeNames
+{
+    return @[@"AXRole", @"AXValue", @"AXMinValue", @"AXMaxValue",
+             @"AXOrientation"];
+}
+
+- (BOOL)accessibilityIsValueAttributeSettable { return NO; }
+- (BOOL)accessibilityIsMinValueAttributeSettable { return NO; }
+- (BOOL)accessibilityIsMaxValueAttributeSettable { return NO; }
+- (BOOL)accessibilityIsOrientationAttributeSettable { return NO; }
 
 - (void)incrementBy:(double)delta
 {

@@ -2375,7 +2375,7 @@ selectFile:inFileViewerRootedAtPath: with Finder-replacement delegation.
 
 The exact target is
 `AppKit/build/responder/AppKit.framework/Versions/C/AppKit`, SHA-256
-`6b9d10c06e4adb95f92e52f496d9427feb0608a725dfb89d00c14cb0848f0a9f`.
+`646475e0612d2324e887104d8f73e98e3358a97fdbcaf1eb1545fee334630312`.
 It was rebuilt from this checkout with the PureDarwin 26.5 SDK. Cached Tahoe
 26.7 UIFoundation was used only as the link-time reexport input.
 
@@ -2385,23 +2385,24 @@ memory layout for all 31 inventoried classes; 26 also match ivar type
 encodings. The five remaining opaque/reserved type surfaces are
 `NSBackgroundExtensionView`, `NSGlassEffectContainerView`, `NSGlassEffectView`,
 `NSScreen`, and `NSScrollView`. Reports are in
-`temp/abi-pass-batch-1211f4e-raw/comparison.json`. This integrated batch adds
-the NSForm/NSMatrix entry layout and selection work, NSCell drawing hooks and
-NSView layout-direction state, NSColor/NSColorSpace/NSColorList/NSBezierPath
-conversion and geometry slices, control/panel/toolbar/table/browser/glass/view
-behavior, and wires NSComboBox and NSPrintInfo into the framework link. All 55
-newly added desktop/control fixtures cross-link against this exact binary.
+`temp/abi-pass-batch2-raw/comparison.json`. This batch advances glass and
+background views, text/field input, text-field drawing, color profiles and
+panels, window/document flows, view layer and corner behavior, save/open panels
+and screens, scroll views and scrollers, tables and outline views, stack/grid
+layout, ruler interaction, alert/print flows, toolbars, animation/progress,
+application/workspace/document behavior, menus/popups, and split-view
+transitions. All 18 new batch fixtures cross-link against this exact binary.
 
 Against this same binary, the export-trie import audit reports Finder 72 direct
 exports and 7 through the inspected UIFoundation reexport, with zero absent;
 Dock has zero AppKit name overlaps. Exact artifact hashes are in
-`temp/abi-pass-batch-1211f4e-imports.tsv.provenance.tsv`. Two additional static
-audits separate unverified candidate signals: the method-name audit finds 506
-shared `__objc_methname` strings in Finder and 136 in Dock
-(`temp/abi-pass-batch-1211f4e-selector-names.tsv`), while the dynamic-lookup
-inventory records Finder 3 lookup-API import candidates and 6 literal
-candidates, Dock 2 and 4 (`temp/abi-pass-batch-1211f4e-lookups/evidence.tsv`).
-Shared names do not prove selector references or calls, and lookup
-imports/literals do not prove dynamic resolution. This is static ABI and name
-evidence only: fixtures cross-link but were not executed, and the framework has
-not been loaded in a guest. The first-window gate remains open.
+`temp/abi-pass-batch2-imports.tsv.provenance.tsv`. Two additional static audits
+separate unverified candidate signals: the method-name audit finds 508 shared
+`__objc_methname` strings in Finder and 136 in Dock
+(`temp/abi-pass-batch2-selector-names.tsv`), while the dynamic-lookup inventory
+records Finder 3 lookup-API import candidates and 6 literal candidates, Dock 2
+and 4 (`temp/abi-pass-batch2-lookups/evidence.tsv`). Shared names do not prove
+selector references or calls, and lookup imports/literals do not prove dynamic
+resolution. This is static ABI and name evidence only: fixtures cross-link but
+were not executed, and the framework has not been loaded in a guest. The
+first-window gate remains open.

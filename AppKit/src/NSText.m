@@ -27,6 +27,7 @@ static NSString * const NSTextMaxSizeKey = @"maxSize";
 static NSString * const NSTextMinSizeKey = @"minSize";
 static NSString * const NSTextHorizontallyResizableKey = @"horizontallyResizable";
 static NSString * const NSTextVerticallyResizableKey = @"verticallyResizable";
+static NSString * const NSTextFieldEditorHostKey = @"fieldEditorHost";
 
 @interface NSTextWeakReference : NSObject {
 @public
@@ -70,7 +71,8 @@ static NSString * const NSTextVerticallyResizableKey = @"verticallyResizable";
 {
     NSString *replacement = [string copy] ?: @"";
     ((NSMutableDictionary *)_ivars)[NSTextStringKey] = replacement;
-    [(NSMutableDictionary *)_ivars removeObjectForKey:NSTextAttributedStringKey];
+    ((NSMutableDictionary *)_ivars)[NSTextAttributedStringKey] =
+        [[NSAttributedString alloc] initWithString:replacement];
     NSRange selected = self.selectedRange;
     NSUInteger length = replacement.length;
     if (selected.location > length)
@@ -391,7 +393,7 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
         return;
     NSString *inserted = replacement ?: @"";
     if (self.isFieldEditor) {
-        id host = ((NSMutableDictionary *)_ivars)[@"fieldEditorHost"];
+        id host = ((NSMutableDictionary *)_ivars)[NSTextFieldEditorHostKey];
         SEL selector = sel_registerName(
             "textView:shouldChangeTextInRange:replacementString:");
         if (host != nil && [host respondsToSelector:selector] &&
@@ -410,13 +412,13 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
     [self setAttributedString:updated];
     self.selectedRange = NSMakeRange(range.location + inserted.length, 0);
     [self setNeedsDisplay:YES];
-    if ([delegate respondsToSelector:@selector(textDidChange:)])
+    SEL changed = @selector(textDidChange:);
+    if ([delegate respondsToSelector:changed])
         [delegate textDidChange:nil];
     if (self.isFieldEditor) {
-        id host = ((NSMutableDictionary *)_ivars)[@"fieldEditorHost"];
-        SEL selector = sel_registerName("textDidChange:");
-        if ([host respondsToSelector:selector])
-            ((void (*)(id, SEL, id))objc_msgSend)(host, selector, nil);
+        id host = ((NSMutableDictionary *)_ivars)[NSTextFieldEditorHostKey];
+        if ([host respondsToSelector:changed])
+            ((void (*)(id, SEL, id))objc_msgSend)(host, changed, nil);
     }
 }
 
@@ -432,7 +434,7 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
     if (!self.isRichText)
         replacement = [[NSAttributedString alloc] initWithString:plain];
     if (self.isFieldEditor) {
-        id host = ((NSMutableDictionary *)_ivars)[@"fieldEditorHost"];
+        id host = ((NSMutableDictionary *)_ivars)[NSTextFieldEditorHostKey];
         SEL selector = sel_registerName(
             "textView:shouldChangeTextInRange:replacementString:");
         if (host != nil && [host respondsToSelector:selector] &&
@@ -449,13 +451,13 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
     [self setAttributedString:updated];
     self.selectedRange = NSMakeRange(range.location + replacement.length, 0);
     [self setNeedsDisplay:YES];
-    if ([delegate respondsToSelector:@selector(textDidChange:)])
+    SEL changed = @selector(textDidChange:);
+    if ([delegate respondsToSelector:changed])
         [delegate textDidChange:nil];
     if (self.isFieldEditor) {
-        id host = ((NSMutableDictionary *)_ivars)[@"fieldEditorHost"];
-        SEL selector = sel_registerName("textDidChange:");
-        if ([host respondsToSelector:selector])
-            ((void (*)(id, SEL, id))objc_msgSend)(host, selector, nil);
+        id host = ((NSMutableDictionary *)_ivars)[NSTextFieldEditorHostKey];
+        if ([host respondsToSelector:changed])
+            ((void (*)(id, SEL, id))objc_msgSend)(host, changed, nil);
     }
 }
 

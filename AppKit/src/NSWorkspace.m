@@ -251,21 +251,34 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
         }
     }
 
-    SEL openSelector = sel_registerName(
-        "_openURLs:withApplicationAtURL:options:configuration:error:");
-    if (![self respondsToSelector:openSelector]) {
-        // TODO: Implement the workspace launch-service transport for batch
-        // opens; keep validated inputs from reaching an absent private helper.
+    if (validatedURLs.count == 0) {
         if (error != NULL)
             *error = NSWorkspaceErrorFromStatus(paramErr);
         return nil;
     }
 
-    typedef id (*PearsOpenURLsWithOptionsFn)(id, SEL, NSArray<NSURL *> *,
-        NSURL *, unsigned long long, id, NSError **);
-    PearsOpenURLsWithOptionsFn invoke = (PearsOpenURLsWithOptionsFn)objc_msgSend;
-    return invoke(self, openSelector, validatedURLs, validatedApplicationURL,
-        options, configuration, error);
+    CFMutableArrayRef targets = CFArrayCreateMutable(kCFAllocatorDefault,
+        (CFIndex)validatedURLs.count, &kCFTypeArrayCallBacks);
+    if (targets == NULL) {
+        if (error != NULL)
+            *error = NSWorkspaceErrorFromStatus(memFullErr);
+        return nil;
+    }
+    for (NSURL *targetURL in validatedURLs)
+        CFArrayAppendValue(targets, (__bridge CFURLRef)targetURL);
+    LSLaunchURLSpec spec = {0};
+    spec.appURL = validatedApplicationURL != nil ?
+        (__bridge CFURLRef)validatedApplicationURL : NULL;
+    spec.itemURLs = targets;
+    spec.launchFlags = (LSLaunchFlags)options;
+    OSStatus status = LSOpenFromURLSpec(&spec, NULL);
+    CFRelease(targets);
+    if (status != noErr && error != NULL)
+        *error = NSWorkspaceErrorFromStatus(status);
+    // LaunchServices does not expose a process handle from this synchronous
+    // API. The operation result is therefore represented by its error output.
+    (void)configuration;
+    return nil;
 }
 
 - (NSImage *)iconForFile:(NSString *)file

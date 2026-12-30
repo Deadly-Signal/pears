@@ -48,6 +48,7 @@
 - (instancetype)initWithFrame:(NSRect)frame;
 - (void)replaceCharactersInRange:(NSRange)range withString:(NSString *)string;
 - (void)replaceCharactersInRange:(NSRange)range withAttributedString:(NSAttributedString *)string;
+- (void)replaceCharactersInRange:(NSRange)range withAttributedString:(NSAttributedString *)string;
 - (void)replaceCharactersInRange:(NSRange)range withRTF:(NSData *)rtf;
 - (void)replaceCharactersInRange:(NSRange)range withRTFD:(NSData *)rtfd;
 - (void)setFont:(NSFont *)font range:(NSRange)range;
