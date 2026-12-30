@@ -7,6 +7,12 @@
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSNotification.h>
 #import <objc/runtime.h>
+#include <limits.h>
+
+@interface NSOutlineView (PearsVisibleRows)
+- (long long)_visibleItemCount;
+- (void)_invalidateTableGeometry;
+@end
 
 NSNotificationName const NSOutlineViewItemWillExpandNotification =
     @"NSOutlineViewItemWillExpandNotification";
@@ -107,6 +113,42 @@ NSNotificationName const NSOutlineViewItemDidCollapseNotification =
         if ([existingItems containsObject:item] && [self isExpandable:item])
             [_expandSet addObject:item];
     }
+    // The table data-source row count is not the outline's visible row count:
+    // expanded descendants are materialized from the tree and must participate.
+    _numberOfRows = [self _visibleItemCount];
+    [self _invalidateTableGeometry];
+}
+
+- (long long)_visibleItemCount
+{
+    long long count = 0;
+    NSMutableArray *pending = [[NSMutableArray alloc] init];
+    long long roots = [self numberOfChildrenOfItem:nil];
+    for (long long index = 0; index < roots; ++index) {
+        id child = [self child:index ofItem:nil];
+        if (child != nil)
+            [pending addObject:child];
+    }
+    NSMutableSet *visited = [[NSMutableSet alloc] init];
+    while (pending.count != 0) {
+        id item = pending.lastObject;
+        [pending removeLastObject];
+        if ([visited containsObject:item])
+            continue;
+        [visited addObject:item];
+        if (count == LLONG_MAX)
+            return count;
+        ++count;
+        if ([self isItemExpanded:item]) {
+            long long children = [self numberOfChildrenOfItem:item];
+            for (long long index = children; index > 0; --index) {
+                id child = [self child:index - 1 ofItem:item];
+                if (child != nil && ![visited containsObject:child])
+                    [pending addObject:child];
+            }
+        }
+    }
+    return count;
 }
 - (long long)rowForItem:(id)item
 {
@@ -115,8 +157,8 @@ NSNotificationName const NSOutlineViewItemDidCollapseNotification =
     long long row = 0;
     NSMutableArray *pending = [[NSMutableArray alloc] init];
     long long roots = [self numberOfChildrenOfItem:nil];
-    for (long long index = roots; index > 0; --index) {
-        id child = [self child:index - 1 ofItem:nil];
+    for (long long index = 0; index < roots; ++index) {
+        id child = [self child:index ofItem:nil];
         if (child != nil)
             [pending addObject:child];
     }
@@ -267,6 +309,7 @@ NSNotificationName const NSOutlineViewItemDidCollapseNotification =
     if (_expandSet == nil)
         _expandSet = [[NSMutableSet alloc] init];
     [_expandSet addObject:item];
+    _numberOfRows = [self _visibleItemCount];
 
     SEL didExpand = @selector(outlineViewItemDidExpand:);
     if (delegate != nil && [delegate respondsToSelector:didExpand])
@@ -282,6 +325,8 @@ NSNotificationName const NSOutlineViewItemDidCollapseNotification =
         for (long long index = 0; index < count; ++index)
             [self expandItem:[self child:index ofItem:item] expandChildren:YES];
     }
+    _numberOfRows = [self _visibleItemCount];
+    [self _invalidateTableGeometry];
 }
 - (void)collapseItem:(id)item collapseChildren:(BOOL)collapseChildren
 {
@@ -309,6 +354,7 @@ NSNotificationName const NSOutlineViewItemDidCollapseNotification =
             [self collapseItem:[self child:index ofItem:item] collapseChildren:YES];
     }
     [_expandSet removeObject:item];
+    _numberOfRows = [self _visibleItemCount];
 
     SEL didCollapse = @selector(outlineViewItemDidCollapse:);
     if (delegate != nil && [delegate respondsToSelector:didCollapse])
@@ -318,6 +364,7 @@ NSNotificationName const NSOutlineViewItemDidCollapseNotification =
         postNotificationName:NSOutlineViewItemDidCollapseNotification
                       object:self
                     userInfo:[NSDictionary dictionaryWithObject:item forKey:@"NSObject"]];
+    [self _invalidateTableGeometry];
 }
 - (long long)levelForItem:(id)item
 {

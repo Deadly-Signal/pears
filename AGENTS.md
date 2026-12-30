@@ -15,6 +15,7 @@
 - **Ensure to always add `// TODO: ...` type comments when that piece of code is not 100% implemented, so you can grep for them later and see the remaining work to do.**
 - Ensure your code is complete.
 - Fix compiler warnings whenever you can.
+- Always commit README and AGENTS.
 - Always grep `[ ]` in `todo.md` to ensure nothing is stale/outdated.
 - All risky implementations are accepted.
 - Never hardcode `/tmp/opencode`.
@@ -24,15 +25,15 @@
 - Use `QEMU MCP` to boot VMs and always take desktop ppms to `/tmp/opencode/`, keeping only the last three ppm screenshots.
 - Our code must work anywhere, so generalize whenever possible.
 - Always keep source files organized into smaller, auditable files.
-- Always keep `todo.md` and `README.md` updated, you can remove/add items.
-- Keep your code documented.
+- Always keep `todo.md` and `README.md` updated.
+- Prefer updating existing docs/todo sections over appending new content.
 - Measure your code performance and optimize it if it is unexpectedly too slow.
 - Always clean-up all old stale temp files/folders from `temp/`.
 - Always update total AppKit source lines of code in README (including .c, .h and .m files, excluding all tests files). Use the dedicated python script for counting LoC.
 - Always keep your code well commented.
 - AppKit rewrite goes to `AppKit/`.
 - Peek at `~/pearOS-XNU-Edition`.
-- Make every doc `md` concise. Prefer updating over appending new content.
+- Make every doc `md` concise. Prefer updating over appending new content or making huge files.
 - Always document any important info you find along the way.
 - Always document the approach you are going to take.
 - For ABI and first-window work, separate static export/type evidence from
@@ -65,7 +66,6 @@
 
 ## Git Usage Rules
 - You can commit and push without user confirmation.
-- Always commit `README.md` and `AGENTS.md`
 - Never change local git identity, never use another identity when committing on this repo. Use local identity for every commit.
 - You must never commit/push or include Apple or any other closed source binary/file. Keep them in cached root dir like `temp/`
 - Git commit always must use `-s` argument. Commit style:

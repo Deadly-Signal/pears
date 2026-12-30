@@ -10,6 +10,7 @@
 static char PearsMenuItemRepresentedObjectKey;
 static char PearsMenuItemAllowsHiddenKeyEquivalentKey;
 static char PearsMenuItemAttributedTitleKey;
+static char PearsMenuItemSubtitleKey;
 static char PearsMenuItemViewKey;
 static char PearsMenuItemImageKey;
 static char PearsMenuItemOnStateImageKey;
@@ -72,6 +73,17 @@ static BOOL pears_menu_would_create_submenu_cycle(NSMenu *owningMenu,
 - (void)setAttributedTitle:(NSAttributedString *)title
 {
     objc_setAssociatedObject(self, &PearsMenuItemAttributedTitleKey, [title copy],
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (NSString *)subtitle
+{
+    return objc_getAssociatedObject(self, &PearsMenuItemSubtitleKey);
+}
+
+- (void)setSubtitle:(NSString *)subtitle
+{
+    objc_setAssociatedObject(self, &PearsMenuItemSubtitleKey, [subtitle copy],
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 

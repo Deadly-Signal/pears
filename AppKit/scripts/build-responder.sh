@@ -359,7 +359,7 @@ grep -Fq '_NSRectFillUsingOperation' <<< "$symbols"
 "$ld" "${link[@]}" "$out/nsapplication.o" "$binary" -o "$out/pears-nsapplication"
 "$cc" "${compile[@]}" -c "$root/tests/nsevent.m" -o "$out/nsevent.o"
 "$ld" "${link[@]}" "$out/nsevent.o" "$binary" -o "$out/pears-nsevent"
-for fixture in nsmenuitem nscontrol_value_display nsbutton_disable_key_tracking; do
+for fixture in nsmenuitem nsmenu-desktop-properties nscontrol_value_display nsbutton_disable_key_tracking; do
     "$cc" "${compile[@]}" -c "$root/tests/$fixture.m" -o "$out/$fixture.o"
     "$ld" "${link[@]}" "$out/$fixture.o" "$binary" -o "$out/pears-$fixture"
 done

@@ -209,6 +209,11 @@ int main(void)
         return 5;
 
     table.allowsMultipleSelection = YES;
+    [table selectAll:nil];
+    if (table.selectedRowIndexes.count != 2 ||
+        ![table.selectedRowIndexes containsIndex:0] ||
+        ![table.selectedRowIndexes containsIndex:1])
+        return 22;
     [table selectRowIndexes:[NSIndexSet indexSetWithIndexesInRange:NSMakeRange(0, 4)]
         byExtendingSelection:NO];
     if (table.selectedRowIndexes.count != 2 ||

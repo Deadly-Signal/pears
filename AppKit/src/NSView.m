@@ -579,6 +579,17 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     }
     return self.ignoresMouseEvents ? nil : self;
 }
+
+- (BOOL)isDescendantOf:(NSView *)view
+{
+    if (view == nil)
+        return NO;
+    for (NSView *ancestor = self; ancestor != nil; ancestor = ancestor.superview) {
+        if (ancestor == view)
+            return YES;
+    }
+    return NO;
+}
 - (BOOL)ignoresMouseEvents
 {
     return _vFlags.ignoreHitTest != 0;

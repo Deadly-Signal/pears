@@ -221,6 +221,10 @@ static NSInteger PearsModalSessionResponse(NSApplication *application,
     return response;
 }
 
+@interface NSResponder (PearsApplicationActionRouting)
+- (id)targetForAction:(SEL)action to:(id)target from:(id)sender;
+@end
+
 @interface NSWindow (PearsApplicationWindowState)
 - (void)pearsSetKeyWindowFlag:(BOOL)key;
 - (void)pearsSetMainWindowFlag:(BOOL)main;
@@ -275,6 +279,39 @@ static NSInteger PearsModalSessionResponse(NSApplication *application,
             [results addObject:window];
     }
     return [results copy];
+}
+- (id)targetForAction:(SEL)action
+{
+    return [self targetForAction:action to:nil from:nil];
+}
+- (id)targetForAction:(SEL)action to:(id)target from:(id)sender
+{
+    if (action == NULL)
+        return nil;
+    if (target != nil)
+        return [target respondsToSelector:action] ? target : nil;
+
+    // AppKit starts nil-target action lookup at the key window's first
+    // responder, then considers the application and its delegate.
+    NSResponder *firstResponder = self.keyWindow.firstResponder;
+    id resolved = [firstResponder targetForAction:action to:nil from:sender];
+    if (resolved != nil)
+        return resolved;
+    if ([self respondsToSelector:action])
+        return self;
+    id delegate = self.delegate;
+    return [delegate respondsToSelector:action] ? delegate : nil;
+}
+- (BOOL)sendAction:(SEL)action to:(id)target from:(id)sender
+{
+    id resolved = [self targetForAction:action to:target from:sender];
+    if (resolved == nil)
+        return NO;
+    IMP implementation = [resolved methodForSelector:action];
+    if (implementation == NULL)
+        return NO;
+    ((void (*)(id, SEL, id))implementation)(resolved, action, sender);
+    return YES;
 }
 - (id)delegate { return _delegate; }
 - (void)setDelegate:(id)delegate { _delegate = delegate; }

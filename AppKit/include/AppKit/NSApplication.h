@@ -148,6 +148,9 @@ extern NSApplication *NSApp;
 - (void)hide:(id)sender;
 - (void)unhide:(id)sender;
 - (NSArray *)makeWindowsPerform:(SEL)selector inOrder:(BOOL)order;
+- (id)targetForAction:(SEL)action;
+- (id)targetForAction:(SEL)action to:(id)target from:(id)sender;
+- (BOOL)sendAction:(SEL)action to:(id)target from:(id)sender;
 - (void)finishLaunching;
 - (void)run;
 - (NSEvent *)nextEventMatchingMask:(NSEventMask)mask untilDate:(NSDate *)expiration

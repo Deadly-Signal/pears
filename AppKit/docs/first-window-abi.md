@@ -2374,8 +2374,8 @@ selectFile:inFileViewerRootedAtPath: with Finder-replacement delegation.
 ### Current first-window ABI recheck (2026-12-31)
 
 The exact target is
-`AppKit/build/abi-pass-input-lifecycle/AppKit.framework/Versions/C/AppKit`,
-SHA-256 `c8705aa55330a3b6498477ca3775c485fd9ca302dd42c0a95c7ef3e102a33de8`.
+`AppKit/build/abi-pass-desktop-selectors/AppKit.framework/Versions/C/AppKit`,
+SHA-256 `fc9ff26276eb589a2eb5fc4b7124d19aa5b72e7f66dff13f37f10716d1a4a903`.
 It was rebuilt from this checkout with the PureDarwin 26.5 SDK. Cached Tahoe
 26.7 UIFoundation was used only as the link-time reexport input.
 
@@ -2385,14 +2385,23 @@ memory layout for all 31 inventoried classes; 26 also match ivar type
 encodings. The five remaining opaque/reserved type surfaces are
 `NSBackgroundExtensionView`, `NSGlassEffectContainerView`, `NSGlassEffectView`,
 `NSScreen`, and `NSScrollView`. Reports are in
-`temp/abi-pass-input-lifecycle-raw/comparison.json`. Pinned signatures cover
-the preceding event-routing batch plus NSPanel initialization, NSViewController
-view loading, NSScreen auxiliary regions, NSPathControl path items, and nested
-NSMenuItem parent lookup.
+`temp/abi-pass-desktop-selectors-final-raw/comparison.json`. This batch adds
+NSApplication action-target lookup and dispatch, NSWindowController
+document/window reassociation, NSViewController appearance transitions, NSView
+descendant checks, NSTableView selectAll:, NSOutlineView visible-row and
+geometry synchronization, transactional NSMenu itemArray replacement, and
+NSMenuItem subtitle storage.
 
 Against this same binary, the export-trie import audit reports Finder 72 direct
 exports and 7 through the inspected UIFoundation reexport, with zero absent;
 Dock has zero AppKit name overlaps. Exact artifact hashes are in
-`temp/abi-pass-input-lifecycle-desktop.tsv.provenance.tsv`. This is static ABI and
-name evidence only: fixtures cross-link but were not executed, and the
-framework has not been loaded in a guest. The first-window gate remains open.
+`temp/abi-pass-desktop-selectors-imports.tsv.provenance.tsv`. Two additional
+static audits separate unverified candidate signals: the method-name audit
+finds 490 shared `__objc_methname` strings in Finder and 134 in Dock
+(`temp/abi-pass-desktop-selector-names.tsv`), while the dynamic-lookup inventory
+records Finder 3 lookup-API import candidates and 6 literal candidates, Dock 2
+and 4 (`temp/abi-pass-desktop-lookups.dRgn4GAL/evidence.tsv`). Shared names do
+not prove selector references or calls, and lookup imports/literals do not
+prove dynamic resolution. This is static ABI and name evidence only: fixtures
+cross-link but were not executed, and the framework has not been loaded in a
+guest. The first-window gate remains open.

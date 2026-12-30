@@ -44,6 +44,18 @@
 @property (nonatomic, readonly) NSUInteger presentedSizeChangeCount;
 @end
 
+@interface AppearanceViewController : NSViewController {
+    NSUInteger _appearanceCount;
+}
+@property (nonatomic, readonly) NSUInteger appearanceCount;
+- (void)viewWillAppear;
+@end
+
+@implementation AppearanceViewController
+- (void)viewWillAppear { ++_appearanceCount; }
+- (NSUInteger)appearanceCount { return _appearanceCount; }
+@end
+
 @implementation SizeObservingViewController
 - (void)presentedViewControllerDidChangePreferredContentSize:(NSViewController *)controller
 {
@@ -79,6 +91,11 @@
 
 int main(void)
 {
+    AppearanceViewController *appearing = [[AppearanceViewController alloc] init];
+    [appearing beginAppearanceTransition:YES];
+    if (appearing.appearanceCount != 1)
+        return 1;
+
     NSViewController *controller =
         [[NSViewController alloc] initWithNibName:nil bundle:nil];
     if (controller == nil || controller.nibName != nil ||

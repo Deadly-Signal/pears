@@ -800,6 +800,25 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
 }
 
 - (NSArray *)itemArray { return _itemArray; }
+- (void)setItemArray:(NSArray *)items
+{
+    if (items == _itemArray)
+        return;
+    NSArray *snapshot = [items copy] ?: @[];
+    NSMutableArray *uniqueItems = [[NSMutableArray alloc] initWithCapacity:
+        snapshot.count];
+    for (id candidate in snapshot) {
+        if (![candidate isKindOfClass:[NSMenuItem class]] ||
+            ![candidate pearsCanJoinMenu:self] ||
+            [uniqueItems indexOfObjectIdenticalTo:candidate] != NSNotFound)
+            return;
+        [uniqueItems addObject:candidate];
+    }
+
+    [self removeAllItems];
+    for (NSMenuItem *item in uniqueItems)
+        [self addItem:item];
+}
 - (NSInteger)numberOfItems { return (NSInteger)[_itemArray count]; }
 - (NSMenu *)supermenu { return _supermenu; }
 - (void)setSupermenu:(NSMenu *)supermenu

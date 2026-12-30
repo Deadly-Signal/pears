@@ -558,6 +558,13 @@ static void PearsTableSetColumns(NSTableView *table,
         objc_setAssociatedObject(self, &PearsTableKeyboardActiveRowKey, nil,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
+- (void)_invalidateTableGeometry
+{
+    PearsTableInvalidateRowGeometry(self);
+    objc_setAssociatedObject(self, &PearsTableViewCacheKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
+}
 - (NSIndexSet *)selectedRowIndexes
 {
     return objc_getAssociatedObject(self, &PearsTableSelectionKey) ?:
@@ -701,6 +708,17 @@ static void PearsTableSetColumns(NSTableView *table,
     (void)sender;
     if (self.allowsEmptySelection)
         [self selectRowIndexes:[NSIndexSet indexSet] byExtendingSelection:NO];
+}
+
+- (void)selectAll:(id)sender
+{
+    (void)sender;
+    if (self.numberOfRows <= 0)
+        return;
+
+    [self selectRowIndexes:[NSIndexSet indexSetWithIndexesInRange:
+        NSMakeRange(0, (NSUInteger)self.numberOfRows)]
+        byExtendingSelection:NO];
 }
 
 @end

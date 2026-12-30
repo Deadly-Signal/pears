@@ -75,6 +75,7 @@ static char PearsWindowControllerContentViewControllerKey;
     if (_window == window)
         return;
     NSWindow *previousWindow = _window;
+    id document = _document;
     _window = window;
     SEL setWindowControllerSelector = sel_registerName("setWindowController:");
     if ([previousWindow respondsToSelector:setWindowControllerSelector])
@@ -83,15 +84,22 @@ static char PearsWindowControllerContentViewControllerKey;
     if (window != nil && [window respondsToSelector:setWindowControllerSelector])
         ((void (*)(id, SEL, id))objc_msgSend)(window,
             setWindowControllerSelector, self);
-    if (_document != nil) {
+    if (document != nil) {
         SEL setDocumentWindowSelector = sel_registerName("setWindow:");
         BOOL documentCanSetWindow =
             ((BOOL (*)(id, SEL, SEL))objc_msgSend)(
-                _document, @selector(respondsToSelector:),
+                document, @selector(respondsToSelector:),
                 setDocumentWindowSelector);
         if (documentCanSetWindow)
-            ((void (*)(id, SEL, id))objc_msgSend)(_document,
+            ((void (*)(id, SEL, id))objc_msgSend)(document,
                 setDocumentWindowSelector, window);
+        if (previousWindow != nil && window == nil) {
+            SEL removeControllerSelector =
+                sel_registerName("removeWindowController:");
+            if ([document respondsToSelector:removeControllerSelector])
+                ((void (*)(id, SEL, id))objc_msgSend)(
+                    document, removeControllerSelector, self);
+        }
     }
     if (_window != nil && _frameAutosaveName != nil) {
         SEL setter = sel_registerName("setFrameAutosaveName:");
@@ -202,8 +210,21 @@ static char PearsWindowControllerContentViewControllerKey;
     if (_document == document)
         return;
 
-    _document = document;
     NSWindow *window = _window;
+    id previousDocument = _document;
+    _document = document;
+    if (previousDocument != nil) {
+        SEL setWindowSelector = sel_registerName("setWindow:");
+        if ([previousDocument respondsToSelector:setWindowSelector])
+            ((void (*)(id, SEL, id))objc_msgSend)(previousDocument,
+                                                   setWindowSelector, nil);
+        SEL removeControllerSelector =
+            sel_registerName("removeWindowController:");
+        if ([previousDocument respondsToSelector:removeControllerSelector])
+            ((void (*)(id, SEL, id))objc_msgSend)(previousDocument,
+                                                   removeControllerSelector,
+                                                   self);
+    }
     if (document == nil) {
         // Tahoe clears the window's edited state when it detaches a document.
         SEL setEditedSelector = sel_registerName("setDocumentEdited:");

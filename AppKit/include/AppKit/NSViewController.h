@@ -51,6 +51,7 @@
 - (void)loadView;
 - (void)loadViewIfNeeded;
 - (void)viewDidLoad;
+- (void)beginAppearanceTransition:(BOOL)isAppearing;
 - (void)preferredContentSizeDidChangeForViewController:(NSViewController *)controller;
 - (void)childViewControllerDidChangePreferredContentSize:(NSViewController *)childController;
 - (void)presentedViewControllerDidChangePreferredContentSize:(NSViewController *)controller;

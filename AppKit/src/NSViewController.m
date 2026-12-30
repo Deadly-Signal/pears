@@ -3,7 +3,13 @@
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSMapTable.h>
 #import <Foundation/NSGeometry.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
+
+@interface NSViewController (PearsAppearanceCallbacks)
+- (void)viewWillAppear;
+- (void)viewWillDisappear;
+@end
 
 static char PearsViewControllerChildrenKey;
 static char PearsViewControllerPreferredContentSizeKey;
@@ -222,6 +228,16 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
 
 - (void)viewDidLoad
 {
+}
+
+- (void)beginAppearanceTransition:(BOOL)isAppearing
+{
+    _viewIsAppearing = isAppearing != NO;
+    SEL callback = isAppearing ? @selector(viewWillAppear) : @selector(viewWillDisappear);
+    if ([self respondsToSelector:callback]) {
+        void (*invoke)(id, SEL) = (void (*)(id, SEL))objc_msgSend;
+        invoke(self, callback);
+    }
 }
 
 - (void)loadViewIfNeeded

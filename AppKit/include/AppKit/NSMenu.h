@@ -60,7 +60,7 @@
 - (instancetype)initWithTitle:(NSString *)title;
 @property (nonatomic, copy) NSString *title;
 @property (nonatomic, assign) NSMenu *supermenu;
-@property (nonatomic, readonly) NSArray *itemArray;
+@property (nonatomic, copy) NSArray *itemArray;
 @property (nonatomic, readonly) NSInteger numberOfItems;
 @property (nonatomic, readonly) NSSize size;
 @property (nonatomic, weak) id<NSMenuDelegate> delegate;

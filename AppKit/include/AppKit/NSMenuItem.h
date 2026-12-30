@@ -69,6 +69,7 @@
                  keyEquivalent:(NSString *)keyEquivalent;
 @property (nonatomic, copy) NSString *title;
 @property (nonatomic, copy) NSAttributedString *attributedTitle;
+@property (nonatomic, copy) NSString *subtitle;
 @property (nonatomic, copy) NSString *keyEquivalent;
 @property (nonatomic) unsigned long long keyEquivalentModifierMask;
 @property (nonatomic) signed char allowsKeyEquivalentWhenHidden;

@@ -53,8 +53,16 @@ int main(void)
         [[PearsConstraintView alloc] initWithFrame:NSMakeRect(0, 0, 50, 40)];
     PearsConstraintView *constraintChild =
         [[PearsConstraintView alloc] initWithFrame:NSMakeRect(0, 0, 10, 10)];
+    NSView *unrelatedView = [[NSView alloc] initWithFrame:NSZeroRect];
+    if (![constraintChild isDescendantOf:constraintChild] ||
+        [constraintRoot isDescendantOf:constraintChild] ||
+        [constraintChild isDescendantOf:unrelatedView] ||
+        [constraintChild isDescendantOf:nil])
+        return 1;
     constraintChild.testIntrinsicSize = NSMakeSize(23, 17);
     [constraintRoot addSubview:constraintChild];
+    if (![constraintChild isDescendantOf:constraintRoot])
+        return 1;
     if (constraintRoot.needsUpdateConstraints ||
         constraintChild.needsUpdateConstraints ||
         constraintChild.fittingSize.width != 23 ||

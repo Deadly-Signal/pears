@@ -76,4 +76,5 @@
 - (void)deselectRow:(NSInteger)row;
 - (void)selectRowIndexes:(NSIndexSet *)indexes byExtendingSelection:(BOOL)extend;
 - (void)deselectAll:(id)sender;
+- (void)selectAll:(id)sender;
 @end

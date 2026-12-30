@@ -1616,4 +1616,11 @@
 - [x] Add NSApplication termination notifications and occlusion-state reporting
 - [x] Add NSSplitViewItem thickness bounds and NSCell coding/hit testing
 - [x] Re-check strict compile, host tests, and smoke build for the fourth batch
-- [x] Update AppKit source LOC to 49,443
+- [x] Add NSApplication action-target lookup and sendAction: dispatch
+- [x] Reassociate NSWindowController documents on window/document replacement
+- [x] Add NSView isDescendantOf: and NSViewController appearance transitions
+- [x] Add NSTableView selectAll: and sync NSOutlineView visible-row geometry
+- [x] Add transactional NSMenu itemArray setter and NSMenuItem subtitle
+- [x] Add static desktop method-name and dynamic-lookup audit scripts
+- [x] Re-check strict compile, host tests, and smoke build for the desktop-selector batch
+- [x] Update AppKit source LOC to 49,932

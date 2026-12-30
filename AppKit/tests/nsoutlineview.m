@@ -82,7 +82,7 @@ int main(void)
     outline.delegate = delegate;
     [outline addTableColumn:column];
     [outline reloadData];
-    if (outline.numberOfRows != 4 || outline.tableColumns.count != 1)
+    if (outline.numberOfRows != 1 || outline.tableColumns.count != 1)
         return 1;
     outline.outlineTableColumn = column;
     outline.indentationPerLevel = 22.0;
@@ -110,7 +110,8 @@ int main(void)
         ![outline isExpandable:@"root"] || [outline isExpandable:@"leaf"] ||
         [outline child:2 ofItem:nil] != nil)
         return 2;
-    if (delegate.willExpandCount != 1 || delegate.didExpandCount != 1)
+    if (outline.numberOfRows != 2 ||
+        delegate.willExpandCount != 1 || delegate.didExpandCount != 1)
         return 5;
     [outline expandItem:@"leaf"];
     if (delegate.willExpandCount != 1 || delegate.didExpandCount != 1)
@@ -126,9 +127,11 @@ int main(void)
         return 8;
     [outline expandItem:@"root" expandChildren:YES];
     [outline reloadData];
-    if (![outline isItemExpanded:@"root"] || ![outline isItemExpanded:@"leaf"] ||
+    if (outline.numberOfRows != 2 || ![outline isItemExpanded:@"root"] ||
+        ![outline isItemExpanded:@"leaf"] ||
         [outline rowForItem:@"leaf"] != 1)
         return 3;
     [outline collapseItem:@"root" collapseChildren:YES];
-    return [outline isItemExpanded:@"root"] || [outline isItemExpanded:@"leaf"] ? 4 : 0;
+    return outline.numberOfRows != 1 || [outline isItemExpanded:@"root"] ||
+        [outline isItemExpanded:@"leaf"] ? 4 : 0;
 }
