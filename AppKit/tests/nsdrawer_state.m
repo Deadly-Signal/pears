@@ -66,6 +66,15 @@ int main(void) {
     drawer.contentView = replacement;
     if (drawer.contentView != replacement || drawer.contentSize.width != 70 ||
         drawer.contentSize.height != 60) return 6;
+    drawer.minContentSize = NSMakeSize(90, 75);
+    drawer.maxContentSize = NSMakeSize(110, 85);
+    drawer.contentSize = NSMakeSize(500, 10);
+    if (drawer.contentSize.width != 110 || drawer.contentSize.height != 75 ||
+        replacement.frame.size.width != 110 ||
+        replacement.frame.size.height != 75) return 10;
+    drawer.contentSize = NSMakeSize(70, 90);
+    if (drawer.contentSize.width != 90 || drawer.contentSize.height != 85)
+        return 11;
     drawer.parentWindow = nil;
     if (drawer.parentWindow != nil) return 7;
     return 0;

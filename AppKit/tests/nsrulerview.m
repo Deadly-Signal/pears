@@ -44,6 +44,11 @@ int main(void)
         ruler.markers.count != 0 || ruler.originOffset != 3.5 ||
         ruler.requiredThickness != 16.0 || accessory.superview != ruler)
         return 2;
+    ruler.ruleThickness = NAN;
+    ruler.reservedThicknessForMarkers = -1.0;
+    if (ruler.ruleThickness != 18.0 ||
+        ruler.reservedThicknessForMarkers != 12.0)
+        return 24;
     if (ruler.baselineLocation != 5.0 || ruler.isFlipped)
         return 3;
     if (ruler.accessoryView.frame.size.width != 8.0)

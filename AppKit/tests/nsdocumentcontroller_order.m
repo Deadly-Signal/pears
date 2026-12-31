@@ -19,6 +19,7 @@ int main(void)
     PearsDocumentFixture *second = [[PearsDocumentFixture alloc] init];
     NSURL *url = [NSURL fileURLWithPath:@"/documents/first.txt"];
     NSURL *remoteURL = [NSURL URLWithString:@"https://example.invalid/file"];
+    id openError = nil;
 
     first.fileURL = url;
     second.fileURL = remoteURL;
@@ -38,6 +39,9 @@ int main(void)
     if (controller.recentDocumentURLs.count != 1 ||
         ![controller.recentDocumentURLs[0] isEqual:url])
         return 3;
+    if ([controller openDocumentWithContentsOfURL:remoteURL display:NO
+        error:&openError] != nil || openError == nil)
+        return 6;
     [controller removeDocument:(NSDocument *)first];
     if ([controller documentForURL:url] != nil ||
         controller.currentDocument != (NSDocument *)second)

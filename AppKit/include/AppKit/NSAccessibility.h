@@ -51,6 +51,7 @@ FOUNDATION_EXPORT NSString *NSAccessibilityRoleDescription(
 
 FOUNDATION_EXPORT NSString * const NSAccessibilityFocusedUIElementChangedNotification;
 FOUNDATION_EXPORT NSString * const NSAccessibilitySelectedChildrenChangedNotification;
+FOUNDATION_EXPORT NSString * const NSAccessibilityChildrenChangedNotification;
 FOUNDATION_EXPORT void NSAccessibilityPostNotification(id element,
                                                        NSString *notification);
 

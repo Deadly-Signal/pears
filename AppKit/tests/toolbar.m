@@ -25,6 +25,10 @@
 - (NSMenuItem *)_menuFormRepresentationForOverflowMenu;
 @end
 
+@interface NSToolbarItemGroup (ToolbarGroupActionFixture)
+- (void)_performToolbarGroupAction:(id)sender;
+@end
+
 @interface NSView (ToolbarAccessibilityFixture)
 - (id)accessibilityRoleAttribute;
 - (id)accessibilityLabelAttribute;
@@ -405,6 +409,13 @@ int main(void)
         group.selectionMode != 1 || group.controlRepresentation != 1 ||
         groupFirst.itemGroup != group || groupSecond.itemGroup != group)
         return 2;
+    group.selectionMode = 0;
+    group.selectedIndex = -1;
+    NSButton *groupButton = [[NSButton alloc] initWithFrame:NSZeroRect];
+    groupButton.tag = 1;
+    [group _performToolbarGroupAction:groupButton];
+    if (group.selectedIndex != 1)
+        return 41;
     group.subitems = @[groupSecond];
     if (groupFirst.itemGroup != nil || groupSecond.itemGroup != group ||
         group.selectedIndex != -1)

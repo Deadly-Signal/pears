@@ -10,6 +10,7 @@ static char NSRulerMarkerDragOffsetKey;
 
 @interface NSRulerView (PearsRulerMarkerGeometry)
 - (void)_markerGeometryDidChange;
+- (void)_showAccessibilityMenuForMarker:(NSRulerMarker *)marker;
 - (void)accessibilityPerformAction:(id)action;
 @end
 
@@ -148,7 +149,7 @@ static char NSRulerMarkerDragOffsetKey;
     if ([action isEqual:@"AXRemove"] && _rFlags.removable)
         [_ruler removeMarker:self];
     else if ([action isEqual:@"AXShowMenu"])
-        [_ruler accessibilityPerformAction:action];
+        [_ruler _showAccessibilityMenuForMarker:self];
 }
 
 - (signed char)trackMouse:(NSEvent *)event adding:(signed char)adding

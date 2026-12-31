@@ -58,5 +58,17 @@ int main(void)
     id attributes = [view layoutAttributesForItemAtIndexPath:
         [NSIndexPath indexPathWithIndexes:indexes length:1]];
     NSRect frame = [attributes frame];
-    return layout.prepared == 0 || frame.origin.x != 48.0 || frame.size.width != 20.0 ? 1 : 0;
+    if (layout.prepared == 0 || frame.origin.x != 48.0 ||
+        frame.size.width != 20.0)
+        return 1;
+
+    // With no custom layout, the built-in flow geometry remains queryable and
+    // layout() must still run its visible-item pass.
+    NSCollectionView *flowView =
+        [[NSCollectionView alloc] initWithFrame:NSMakeRect(0, 0, 100, 40)];
+    flowView.dataSource = source;
+    NSRect flowFrame = [flowView frameForItemAtIndex:0];
+    [flowView layout];
+    return flowFrame.size.width != 100.0 ||
+        flowFrame.size.height != 100.0 ? 2 : 0;
 }

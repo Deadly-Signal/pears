@@ -68,6 +68,10 @@ int main(void)
         element.accessibilityChildren.lastObject != child ||
         child.accessibilityParent != element)
         return 11;
+    element.accessibilityChildren = @[parent];
+    if (child.accessibilityParent != nil ||
+        parent.accessibilityParent != element)
+        return 12;
     if (element.accessibilityPerformCancel ||
         element.accessibilityPerformConfirm ||
         element.accessibilityPerformDecrement ||

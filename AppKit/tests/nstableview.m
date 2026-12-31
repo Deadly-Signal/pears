@@ -4,6 +4,7 @@
 #import <AppKit/NSTableColumn.h>
 #import <AppKit/NSCell.h>
 #import <AppKit/NSView.h>
+#import <AppKit/NSTableCellView.h>
 #import <objc/runtime.h>
 #include <math.h>
 
@@ -117,7 +118,8 @@ int main(void)
         initWithFrame:NSMakeRect(0.0, 0.0, 240.0, 120.0)];
     NSTableColumn *column = [[NSTableColumn alloc] initWithIdentifier:@"value"];
     NSCell *cell = [[NSCell alloc] initTextCell:@""];
-    NSView *view = [[NSView alloc] initWithFrame:NSMakeRect(0.0, 0.0, 20.0, 20.0)];
+    NSTableCellView *view = [[NSTableCellView alloc]
+        initWithFrame:NSMakeRect(0.0, 0.0, 20.0, 20.0)];
     PearsTableFixture *fixture = [[PearsTableFixture alloc] initWithCell:cell
         view:view];
     [table addTableColumn:column];
@@ -231,6 +233,15 @@ int main(void)
         return 5;
 
     table.allowsMultipleSelection = YES;
+    // A cached cell view must track selection even though no row view was
+    // requested for that row.
+    [table viewAtColumn:0 row:0 makeIfNecessary:YES];
+    [table selectRow:0 byExtendingSelection:NO];
+    if (view.backgroundStyle == 0)
+        return 25;
+    [table deselectRow:0];
+    if (view.backgroundStyle != 0)
+        return 26;
     [table selectAll:nil];
     if (table.selectedRowIndexes.count != 2 ||
         ![table.selectedRowIndexes containsIndex:0] ||

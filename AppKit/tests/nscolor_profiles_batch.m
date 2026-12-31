@@ -20,6 +20,19 @@ int main(void)
     if (cyan < 0.19 || cyan > 0.21 || magenta < 0.39 || magenta > 0.41 ||
         yellow < 0.09 || yellow > 0.11 || black < 0.29 || black > 0.31)
         return 3;
+    NSColor *translucentInk = [ink colorWithAlphaComponent:0.4];
+    double translucentComponents[5] = {0.0};
+    if (translucentInk.colorSpace != cmyk ||
+        translucentInk.numberOfComponents != 5 ||
+        translucentInk.alphaComponent != 0.4)
+        return 7;
+    [translucentInk getComponents:translucentComponents];
+    if (translucentComponents[0] != inks[0] ||
+        translucentComponents[1] != inks[1] ||
+        translucentComponents[2] != inks[2] ||
+        translucentComponents[3] != inks[3] ||
+        translucentComponents[4] != 0.4)
+        return 8;
 
     NSColor *converted = [ink colorUsingColorSpace:rgb];
     if (converted == nil || converted.colorSpace != rgb)

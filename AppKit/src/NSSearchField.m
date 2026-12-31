@@ -83,6 +83,7 @@ static NSArray *PearsSearchFieldNormalizedRecents(NSArray *searches,
     NSMutableDictionary *state = PearsSearchFieldState(self, YES);
     if (name == nil) [state removeObjectForKey:@"recentsAutosaveName"];
     else state[@"recentsAutosaveName"] = [name copy];
+    // TODO: Persist and restore recent searches using the autosave name.
 }
 - (id)searchMenuTemplate { return PearsSearchFieldState(self, NO)[@"searchMenuTemplate"]; }
 - (void)setSearchMenuTemplate:(id)menu
@@ -99,12 +100,17 @@ static NSArray *PearsSearchFieldNormalizedRecents(NSArray *searches,
 }
 - (void)setScopeButtonTitles:(NSArray *)titles
 {
-    PearsSearchFieldState(self, YES)[@"scopeButtonTitles"] =
-        [titles isKindOfClass:[NSArray class]] ? [titles copy] : @[];
+    NSArray *safeTitles = [titles isKindOfClass:[NSArray class]] ? [titles copy] : @[];
+    PearsSearchFieldState(self, YES)[@"scopeButtonTitles"] = safeTitles;
+    if (self.selectedScopeButtonIndex >= (NSInteger)safeTitles.count)
+        [self setSelectedScopeButtonIndex:-1];
+    [self updateCell:self.cell];
+    [self setNeedsDisplay:YES];
 }
 - (NSInteger)selectedScopeButtonIndex
 {
-    return [PearsSearchFieldState(self, NO)[@"selectedScopeButtonIndex"] integerValue];
+    NSNumber *value = PearsSearchFieldState(self, NO)[@"selectedScopeButtonIndex"];
+    return value == nil ? -1 : value.integerValue;
 }
 - (void)setSelectedScopeButtonIndex:(NSInteger)index
 {
@@ -332,6 +338,12 @@ static NSArray *PearsSearchFieldNormalizedRecents(NSArray *searches,
     SEL autosaveSetter = @selector(setRecentsAutosaveName:);
     if ([cell respondsToSelector:autosaveSetter])
         [cell setRecentsAutosaveName:self.recentsAutosaveName];
+    SEL scopeTitlesSetter = @selector(setScopeButtonTitles:);
+    if ([cell respondsToSelector:scopeTitlesSetter])
+        [cell setScopeButtonTitles:self.scopeButtonTitles];
+    SEL selectedScopeSetter = @selector(setSelectedScopeButtonIndex:);
+    if ([cell respondsToSelector:selectedScopeSetter])
+        [cell setSelectedScopeButtonIndex:self.selectedScopeButtonIndex];
 }
 
 - (signed char)sendAction:(SEL)action to:(id)target

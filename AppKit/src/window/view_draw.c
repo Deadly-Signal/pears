@@ -53,20 +53,25 @@ static int draw_view(void *context, void *view, PearsViewRect frame,
         }
         ops->set_alpha(context, alpha);
     }
+    // Always constrain this view's own drawing to its local bounds.
+    ops->save(context);
     ops->clip(context, bounds);
     if (ops->visible_rect) {
         PearsViewRect visible = ops->visible_rect(context, view);
         if (!valid_rect(visible)) {
             ops->restore(context);
+            ops->restore(context);
             return -1;
         }
         ops->clip(context, pears_view_rect_intersection(bounds, visible));
     }
-    // A view's own graphics-state changes must not affect its descendants.
-    ops->save(context);
     int result = ops->draw(context, view);
     ops->restore(context);
 
+    // Ancestor bounds only constrain descendants when clipsToBounds is set.
+    if (result == 0 && ops->clips_to_bounds &&
+        ops->clips_to_bounds(context, view))
+        ops->clip(context, bounds);
     for (void *child = ops->first_child(context, view);
          result == 0 && child;
          child = ops->next_sibling(context, child)) {

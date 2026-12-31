@@ -115,6 +115,8 @@ NSString * const NSAccessibilityFocusedUIElementChangedNotification =
     @"NSFocusedUIElementChanged";
 NSString * const NSAccessibilitySelectedChildrenChangedNotification =
     @"NSSelectedChildrenChanged";
+NSString * const NSAccessibilityChildrenChangedNotification =
+    @"NSChildrenChanged";
 
 void NSAccessibilityPostNotification(id element, NSString *notification)
 {

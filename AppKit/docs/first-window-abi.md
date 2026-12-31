@@ -2703,3 +2703,35 @@ compile and cross-link against this exact binary.
 
 No VM was booted; runtime framework loading and first-window acceptance gates
 remain open.
+
+### Seventh polish and audit batch (2026-12-31)
+
+The exact target is
+`AppKit/build/responder/AppKit.framework/Versions/C/AppKit`, SHA-256
+`8cf9557bbafbf6a60d12b9c225ea3ff7d315b655b31fd731c3852b10cd4f156f`.
+It was rebuilt with the PureDarwin 26.5 SDK; all 13 host-window C checks,
+build smoke test, and ABI baseline regression pass. The 403-method raw
+comparison remains 403/403 matching Tahoe encodings with 31/31 matching memory
+layouts and 27 exact ivar-type matches
+(`temp/abi-pass-batch16-raw/comparison.json`). The desktop import audit reports
+Finder 72 direct exports and 7 via the inspected UIFoundation reexport, zero
+absent, and Dock zero AppKit name overlaps
+(`temp/abi-pass-batch16-desktop.tsv`). The method-name audit finds 549 shared
+`__objc_methname` strings in Finder and 152 in Dock
+(`temp/abi-pass-batch16-selector-names.tsv`); lookup inventories remain Finder
+3 import/6 literal candidates and Dock 2/4
+(`temp/abi-pass-batch16-lookups/evidence.tsv`). These remain static checks.
+
+This polish/audit batch hardened alerts, toolbars, accessibility children/hit
+ordering, grid duplicate-view insertion, table cell highlighting, menu
+shortcut glyphs/separator copies, animation frame-rate/thread state, search
+scope consistency, document presentation/error reporting, workspace nil
+selection, print dictionary sanitization, layer clipping via `clipsToBounds`,
+native color-space fill/stroke/alpha preservation, graphics compositing
+mapping, ruler thickness validation and per-marker accessibility menu,
+status-item custom-view restoration, drawer/split cleanup, event finite/range
+validation, and collection/browser selection/layout fallbacks. New tests
+cross-link against this exact binary.
+
+No VM was booted; runtime framework loading and first-window acceptance gates
+remain open.

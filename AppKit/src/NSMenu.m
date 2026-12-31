@@ -671,8 +671,17 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
         }
         CGFloat titleX = MAX(markColumn, leadingX + 21.0);
         NSString *equivalent = item.keyEquivalent ?: @"";
+        NSString *shownKey = equivalent;
+        if (item.keyEquivalentModifierMask & NSEventModifierFlagCommand)
+            shownKey = [NSString stringWithFormat:@"⌘%@", shownKey];
+        if (item.keyEquivalentModifierMask & NSEventModifierFlagOption)
+            shownKey = [NSString stringWithFormat:@"⌥%@", shownKey];
+        if (item.keyEquivalentModifierMask & NSEventModifierFlagShift)
+            shownKey = [NSString stringWithFormat:@"⇧%@", shownKey];
+        if (item.keyEquivalentModifierMask & NSEventModifierFlagControl)
+            shownKey = [NSString stringWithFormat:@"⌃%@", shownKey];
         CGFloat shortcutWidth = equivalent.length == 0 ? 0.0 :
-            [equivalent sizeWithAttributes:@{ @"NSFont": font }].width + 10.0;
+            [shownKey sizeWithAttributes:@{ @"NSFont": font }].width + 10.0;
         NSString *title = item.attributedTitle.string ?: item.title ?: @"";
         if (item.subtitle.length == 0) {
             [title drawAtPoint:NSMakePoint(titleX, NSMidY(row) - 8.0)
@@ -684,15 +693,6 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
                 withAttributes:@{ @"NSFont": subtitleFont, @"NSColor": textColor }];
         }
         if (shortcutWidth > 0.0) {
-            NSString *shownKey = equivalent;
-            if (item.keyEquivalentModifierMask & NSEventModifierFlagCommand)
-                shownKey = [NSString stringWithFormat:@"⌘%@", shownKey];
-            if (item.keyEquivalentModifierMask & NSEventModifierFlagOption)
-                shownKey = [NSString stringWithFormat:@"⌥%@", shownKey];
-            if (item.keyEquivalentModifierMask & NSEventModifierFlagShift)
-                shownKey = [NSString stringWithFormat:@"⇧%@", shownKey];
-            if (item.keyEquivalentModifierMask & NSEventModifierFlagControl)
-                shownKey = [NSString stringWithFormat:@"⌃%@", shownKey];
             [shownKey drawAtPoint:NSMakePoint(NSMaxX(row) - trailingColumn -
                 shortcutWidth + 10.0, NSMidY(row) - 8.0)
                 withAttributes:@{ @"NSFont": font, @"NSColor": textColor }];
@@ -1122,7 +1122,16 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
                 item.attributedTitle.string ?: item.title) + 48.0 +
                 MAX(0, item.indentationLevel) * 12.0;
             CGFloat subtitleWidth = pears_menu_title_width(item.subtitle);
-            CGFloat shortcutWidth = pears_menu_title_width(item.keyEquivalent);
+            NSString *shownKey = item.keyEquivalent ?: @"";
+            if (item.keyEquivalentModifierMask & NSEventModifierFlagCommand)
+                shownKey = [NSString stringWithFormat:@"⌘%@", shownKey];
+            if (item.keyEquivalentModifierMask & NSEventModifierFlagOption)
+                shownKey = [NSString stringWithFormat:@"⌥%@", shownKey];
+            if (item.keyEquivalentModifierMask & NSEventModifierFlagShift)
+                shownKey = [NSString stringWithFormat:@"⇧%@", shownKey];
+            if (item.keyEquivalentModifierMask & NSEventModifierFlagControl)
+                shownKey = [NSString stringWithFormat:@"⌃%@", shownKey];
+            CGFloat shortcutWidth = pears_menu_title_width(shownKey);
             // Menu columns reserve independent space for subtitles and the
             // shortcut rather than letting long labels overlap either one.
             width = MAX(width, titleWidth + subtitleWidth +

@@ -37,6 +37,11 @@ int main(void)
     NSAnimation *animation = [[NSAnimation alloc] initWithDuration:0.04
         animationCurve:NSAnimationLinear];
     animation.animationBlockingMode = NSAnimationNonblocking;
+    animation.frameRate = 1000.0f;
+    assert(animation.frameRate == 240.0f);
+    animation.frameRate = NAN;
+    assert(animation.frameRate == 240.0f);
+    animation.frameRate = 60.0f;
     TimingAnimationProbe *probe = [[TimingAnimationProbe alloc] init];
     animation.delegate = probe;
     animation.progressMarks = @[@0.25f, @0.5f, @0.75f];

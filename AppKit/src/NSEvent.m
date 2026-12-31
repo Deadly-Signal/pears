@@ -42,6 +42,30 @@ static int NSEventIntValue(long long value)
     return (int)value;
 }
 
+static short NSEventShortValue(long long value)
+{
+    if (value > SHRT_MAX)
+        return SHRT_MAX;
+    if (value < SHRT_MIN)
+        return SHRT_MIN;
+    return (short)value;
+}
+
+static double NSEventFiniteValue(double value)
+{
+    return isfinite(value) ? value : 0.0;
+}
+
+static int NSEventRoundedIntValue(double value, double scale)
+{
+    double scaled = NSEventFiniteValue(value) * scale;
+    if (!isfinite(scaled) || scaled >= (double)INT_MAX)
+        return scaled < 0.0 ? INT_MIN : INT_MAX;
+    if (scaled <= (double)INT_MIN)
+        return INT_MIN;
+    return (int)llround(scaled);
+}
+
 static NSEventType NSEventTypeForCGEvent(CGEventType type)
 {
     switch (type) {
@@ -143,7 +167,7 @@ static BOOL NSEventIsOtherFactoryType(NSEventType type)
     self = [self initPearsWithType:type keyCode:keyCode];
     if (self != nil) {
         _location = location;
-        _data.mouse.buttonNumber = (short)button;
+        _data.mouse.buttonNumber = NSEventShortValue(button);
     }
     return self;
 }
@@ -533,23 +557,23 @@ static BOOL NSEventIsOtherFactoryType(NSEventType type)
         [self pearsSetCharacters:string charactersIgnoringModifiers:string
                        isARepeat:_data.key.isARepeat != 0];
     } else if (NSEventIsMouseType(type)) {
-        _data.mouse.eventNumber = (int)CGEventGetIntegerValueField(
-            copy, kCGMouseEventNumber);
-        _data.mouse.clickCount = (int)CGEventGetIntegerValueField(
-            copy, kCGMouseEventClickState);
-        _data.mouse.buttonNumber = (short)CGEventGetIntegerValueField(
-            copy, kCGMouseEventButtonNumber);
-        _data.mouse.pressure = (float)CGEventGetDoubleValueField(
-            copy, kCGMouseEventPressure);
+        _data.mouse.eventNumber = NSEventIntValue(CGEventGetIntegerValueField(
+            copy, kCGMouseEventNumber));
+        _data.mouse.clickCount = NSEventIntValue(CGEventGetIntegerValueField(
+            copy, kCGMouseEventClickState));
+        _data.mouse.buttonNumber = NSEventShortValue(CGEventGetIntegerValueField(
+            copy, kCGMouseEventButtonNumber));
+        _data.mouse.pressure = (float)fmin(1.0, fmax(0.0,
+            NSEventFiniteValue(CGEventGetDoubleValueField(copy, kCGMouseEventPressure))));
         objc_setAssociatedObject(self, &NSEventPressureKey,
             @(_data.mouse.pressure), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     } else if (type == NSEventTypeScrollWheel) {
-        _data.scrollWheel.deltaX = CGEventGetDoubleValueField(
-            copy, kCGScrollWheelEventPointDeltaAxis2);
-        _data.scrollWheel.deltaY = CGEventGetDoubleValueField(
-            copy, kCGScrollWheelEventPointDeltaAxis1);
-        _data.scrollWheel.deltaZ = CGEventGetDoubleValueField(
-            copy, kCGScrollWheelEventPointDeltaAxis3);
+        _data.scrollWheel.deltaX = NSEventFiniteValue(CGEventGetDoubleValueField(
+            copy, kCGScrollWheelEventPointDeltaAxis2));
+        _data.scrollWheel.deltaY = NSEventFiniteValue(CGEventGetDoubleValueField(
+            copy, kCGScrollWheelEventPointDeltaAxis1));
+        _data.scrollWheel.deltaZ = NSEventFiniteValue(CGEventGetDoubleValueField(
+            copy, kCGScrollWheelEventPointDeltaAxis3));
         int64_t continuous = CGEventGetIntegerValueField(
             copy, kCGScrollWheelEventIsContinuous);
         objc_setAssociatedObject(self, &NSEventPreciseScrollingKey,
@@ -568,22 +592,30 @@ static BOOL NSEventIsOtherFactoryType(NSEventType type)
         int *tabletPayload = type == NSEventTypeTabletPoint ?
             _data.tabletPointData : _data.tabletProximityData;
         if (type == NSEventTypeTabletPoint) {
-            tabletPayload[0] = (int)CGEventGetIntegerValueField(copy, kCGMouseEventSubtype);
-            tabletPayload[1] = (int)CGEventGetIntegerValueField(copy, kCGMouseEventButtonNumber);
-            tabletPayload[2] = (int)llround(_location.x);
-            tabletPayload[3] = (int)llround(_location.y);
-            tabletPayload[4] = (int)CGEventGetIntegerValueField(copy, kCGTabletEventPointZ);
-            tabletPayload[5] = (int)CGEventGetIntegerValueField(copy, kCGTabletEventPointButtons);
+            tabletPayload[0] = NSEventIntValue(CGEventGetIntegerValueField(
+                copy, kCGMouseEventSubtype));
+            tabletPayload[1] = NSEventIntValue(CGEventGetIntegerValueField(
+                copy, kCGMouseEventButtonNumber));
+            tabletPayload[2] = NSEventRoundedIntValue(_location.x, 1.0);
+            tabletPayload[3] = NSEventRoundedIntValue(_location.y, 1.0);
+            tabletPayload[4] = NSEventIntValue(CGEventGetIntegerValueField(
+                copy, kCGTabletEventPointZ));
+            tabletPayload[5] = NSEventIntValue(CGEventGetIntegerValueField(
+                copy, kCGTabletEventPointButtons));
             double pressure = CGEventGetDoubleValueField(copy, kCGTabletEventPointPressure);
             double tiltX = CGEventGetDoubleValueField(copy, kCGTabletEventTiltX);
             double tiltY = CGEventGetDoubleValueField(copy, kCGTabletEventTiltY);
-            tabletPayload[6] = (int)llround(isfinite(pressure) ? pressure * 65535.0 : 0.0);
-            tabletPayload[7] = (int)llround(isfinite(tiltX) ? tiltX * 100.0 : 0.0);
-            tabletPayload[8] = (int)llround(isfinite(tiltY) ? tiltY * 100.0 : 0.0);
-            tabletPayload[9] = (int)CGEventGetIntegerValueField(copy, kCGTabletEventDeviceID);
-            tabletPayload[10] = (int)CGEventGetIntegerValueField(copy, kCGTabletEventVendor1);
-            tabletPayload[11] = (int)CGEventGetIntegerValueField(copy, kCGTabletEventVendor2);
-            tabletPayload[12] = (int)CGEventGetIntegerValueField(copy, kCGTabletEventVendor3);
+            tabletPayload[6] = NSEventRoundedIntValue(pressure, 65535.0);
+            tabletPayload[7] = NSEventRoundedIntValue(tiltX, 100.0);
+            tabletPayload[8] = NSEventRoundedIntValue(tiltY, 100.0);
+            tabletPayload[9] = NSEventIntValue(CGEventGetIntegerValueField(
+                copy, kCGTabletEventDeviceID));
+            tabletPayload[10] = NSEventIntValue(CGEventGetIntegerValueField(
+                copy, kCGTabletEventVendor1));
+            tabletPayload[11] = NSEventIntValue(CGEventGetIntegerValueField(
+                copy, kCGTabletEventVendor2));
+            tabletPayload[12] = NSEventIntValue(CGEventGetIntegerValueField(
+                copy, kCGTabletEventVendor3));
             objc_setAssociatedObject(self, &NSEventPressureKey,
                 @(fmin(1.0, fmax(0.0, isfinite(pressure) ? pressure : 0.0))),
                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);

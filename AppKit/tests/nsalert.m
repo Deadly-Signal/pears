@@ -105,6 +105,9 @@ int main(void)
                                      alternateButton:nil
                                          otherButton:nil
                         informativeTextWithFormat:@"Count %d", 3];
+    NSAlert *unknownError = [NSAlert alertWithError:nil];
+    NSAlert *invalidStyleAlert = [[NSAlert alloc] init];
+    invalidStyleAlert.alertStyle = 99;
     NSAlert *shortTextAlert = [[NSAlert alloc] init];
     shortTextAlert.messageText = @"Short";
     shortTextAlert.informativeText = @"One line";
@@ -326,7 +329,9 @@ int main(void)
                accessoryHasDedicatedCenteredRow &&
                accessoryCallerSizeSurvivesReflow &&
              reusedAlertWasPresented &&
-           factory.buttons.count == 1 &&
-           [factory.informativeText isEqualToString:@"Count 3"]
-        ? 0 : 1;
+            factory.buttons.count == 1 &&
+            [factory.informativeText isEqualToString:@"Count 3"] &&
+            [unknownError.messageText isEqualToString:@"An unknown error occurred."] &&
+            invalidStyleAlert.alertStyle == NSWarningAlertStyle
+         ? 0 : 1;
 }

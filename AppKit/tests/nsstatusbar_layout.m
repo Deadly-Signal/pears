@@ -24,6 +24,12 @@ int main(void)
     second.length = -2.0;
     if (fabs(NSWidth(second.button.frame) - bar.thickness) > 0.01)
         return 4;
+    second.length = 3000.0;
+    if (second.length != 3000.0 ||
+        NSWidth(second.button.frame) <= 0.0 ||
+        NSWidth(second.button.frame) > 2048.0)
+        return 12;
+    second.length = 42.0;
     double firstOrigin = NSMinX(first.button.frame);
     second.visible = NO;
     if (!second.button.hidden ||
@@ -42,10 +48,13 @@ int main(void)
     NSView *custom = [[NSView alloc]
         initWithFrame:NSMakeRect(0.0, 0.0, 53.0, 17.0)];
     second.view = custom;
-    if (second.view != custom || second.button.superview != nil)
+    NSStatusBarButton *nativeButton = second.button;
+    if (second.view != custom || nativeButton == nil ||
+        nativeButton.superview != nil || custom.superview == nil)
         return 8;
     second.view = nil;
-    if (second.view != nil || second.button.superview == nil)
+    if (second.view != nil || second.button != nativeButton ||
+        nativeButton.superview == nil)
         return 9;
 
     second.autosaveName = @"test.status.item";

@@ -18,6 +18,11 @@ int main(void)
         elementPoints[2].x != 8 || elementPoints[2].y != 2 ||
         path.bounds.origin.x > 1 || path.bounds.size.width < 7)
         return 5;
+    NSBezierPath *closedPath = [NSBezierPath bezierPath];
+    [closedPath moveToPoint:NSMakePoint(0, 0)];
+    [closedPath closePath];
+    if ([closedPath elementAtIndex:1] != NSClosePathBezierPathElement)
+        return 7;
     [path lineToPoint:NSMakePoint(INFINITY, 4)];
     if (path.elementCount != 2)
         return 6;

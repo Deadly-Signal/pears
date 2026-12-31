@@ -330,6 +330,10 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
     self = [super init];
     if (self != nil) {
         _attributes = dictionary != nil ? [dictionary mutableCopy] : [[NSMutableDictionary alloc] init];
+        [self _validateDictionaryValues];
+        [self _validatePaperAttributes];
+        [self _validateMarginAttributes];
+        [self _validatePaginationAttributes];
         if ([_attributes objectForKey:PearsPaperNameKey] == nil)
             [_attributes setObject:@"Letter" forKey:PearsPaperNameKey];
         if ([_attributes objectForKey:PearsPaperSizeKey] == nil) {
@@ -376,6 +380,12 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
     if (![dictionary isKindOfClass:[NSDictionary class]])
         return;
     [_attributes setDictionary:dictionary];
+    // Validate first so malformed values cannot influence defaults or survive
+    // as apparently valid settings after normalization.
+    [self _validateDictionaryValues];
+    [self _validatePaperAttributes];
+    [self _validateMarginAttributes];
+    [self _validatePaginationAttributes];
     if ([_attributes objectForKey:PearsPaperNameKey] == nil)
         [_attributes setObject:@"Letter" forKey:PearsPaperNameKey];
     if ([_attributes objectForKey:PearsPaperSizeKey] == nil) {
@@ -395,9 +405,9 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
         [[self class] defaultPrinter] != nil)
         [_attributes setObject:[[self class] defaultPrinter]
                         forKey:@"NSPrintPrinter"];
-    [self _validatePaginationAttributes];
     [self _validatePaperAttributes];
     [self _validateMarginAttributes];
+    [self _validatePaginationAttributes];
     [self _validateDictionaryValues];
     PearsPrintInfoBridge *bridge = PearsBridge(self, YES);
     bridge.pageFormatDirty = YES;

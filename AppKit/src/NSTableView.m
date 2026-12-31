@@ -1092,16 +1092,28 @@ static unsigned long long PearsTableDragMask(id info)
             ((void (*)(id, SEL, signed char))[rowView
                 methodForSelector:selectedSelector])(rowView, selectedSelector,
                 [selection containsIndex:(NSUInteger)row]);
-        NSMutableDictionary *cells = objc_getAssociatedObject(self,
-            &PearsTableViewCacheKey);
-        for (NSTableColumn *column in self.tableColumns) {
-            NSString *key = [NSString stringWithFormat:@"%ld:%p",
-                (long)row, column];
-            NSView *cell = cells[key];
-            if (cell != nil)
-                [self _synchronizeCellView:cell
-                    column:(NSInteger)[self.tableColumns
-                        indexOfObjectIdenticalTo:column] row:row];
+    }
+    // Cell views may exist without a cached row view (for example when callers
+    // request a cell directly). Refresh every cached cell so highlighting does
+    // not depend on the order in which viewAtColumn: and rowViewAtRow: ran.
+    NSMutableDictionary *cells = objc_getAssociatedObject(self,
+        &PearsTableViewCacheKey);
+    for (NSString *key in [cells.allKeys copy]) {
+        NSArray<NSString *> *parts = [key componentsSeparatedByString:@":"];
+        if (parts.count != 2)
+            continue;
+        NSInteger row = parts[0].integerValue;
+        uintptr_t columnPointer = (uintptr_t)strtoull(
+            parts[1].UTF8String, NULL, 16);
+        if (row < 0 || row >= self.numberOfRows)
+            continue;
+        for (NSUInteger column = 0; column < self.tableColumns.count; column++) {
+            if ((uintptr_t)(__bridge void *)self.tableColumns[column] ==
+                columnPointer) {
+                [self _synchronizeCellView:cells[key]
+                    column:(NSInteger)column row:row];
+                break;
+            }
         }
     }
     [self setNeedsDisplay:YES];

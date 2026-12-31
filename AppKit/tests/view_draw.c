@@ -27,6 +27,8 @@ static PearsViewRect frame(void *ctx, void *view) { (void)ctx; return ((View *)v
 static PearsViewRect bounds(void *ctx, void *view) { (void)ctx; return ((View *)view)->bounds; }
 static int is_flipped(void *ctx, void *view) { (void)ctx; return ((View *)view)->flipped; }
 static int is_hidden(void *ctx, void *view) { (void)ctx; return ((View *)view)->hidden; }
+static int clips_to_bounds(void *ctx, void *view)
+{ (void)ctx; return ((View *)view)->name[0] == 'p'; }
 static void save(void *ctx) { Fake *f = ctx; f->stack[f->depth++] = f->state; }
 static void restore(void *ctx) { Fake *f = ctx; f->state = f->stack[--f->depth]; }
 static void clip(void *ctx, PearsViewRect rect)
@@ -98,8 +100,17 @@ int main(void)
     // The nested view extends outside its parent's bounds; the sibling does not
     // inherit that clip or transform.
     assert(fake.drawn[2].left == 64 && fake.drawn[2].bottom == 68);
-    assert(fake.drawn[2].right == 70 && fake.drawn[2].top == 80);
+    assert(fake.drawn[2].right == 88 && fake.drawn[2].top == 92);
     assert(fake.drawn[3].left == 70 && fake.drawn[3].right == 80);
+    // A clipping parent constrains descendants, while a non-clipping parent
+    // allows them to extend beyond its bounds.
+    ops.clips_to_bounds = clips_to_bounds;
+    fake = (Fake){0};
+    fake.state = (State){0, 0, 1, 1, -1000, -1000, 1000, 1000};
+    assert(pears_view_draw(&fake, &root, &ops) == 0);
+    assert(fake.drawn[2].left == 64 && fake.drawn[2].bottom == 68);
+    assert(fake.drawn[2].right == 70 && fake.drawn[2].top == 80);
+    ops.clips_to_bounds = 0;
     parent.frame.width = 0;
     fake = (Fake){0};
     fake.state = (State){0, 0, 1, 1, -1000, -1000, 1000, 1000};

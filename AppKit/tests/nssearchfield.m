@@ -64,6 +64,10 @@ int main(void)
     field.selectedScopeButtonIndex = 1;
     if (probe.scopeChanges != 1 || probe.selectedScope != 1 ||
         field.selectedScopeButtonIndex != 1) return 14;
+    field.scopeButtonTitles = @[@"All"];
+    if (field.selectedScopeButtonIndex != -1 || probe.scopeChanges != 2 ||
+        probe.selectedScope != -1) return 15;
+    field.scopeButtonTitles = @[@"All", @"Recent"];
 
     field.stringValue = @"  pears  ";
     if (probe.visibilityCalls != 1) return 8;

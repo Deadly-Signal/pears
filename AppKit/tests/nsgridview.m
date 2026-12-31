@@ -44,6 +44,11 @@ int main(void)
     NSGridView *ownership = [NSGridView gridViewWithViews:@[@[ownedView, ownedView]]];
     assert([ownership cellForView:ownedView] ==
            [ownership cellAtColumnIndex:0 rowIndex:0]);
+    NSGridCell *originalOwnedCell = [ownership cellForView:ownedView];
+    [ownership insertRowAtIndex:1 withViews:@[ownedView]];
+    assert([ownership cellForView:ownedView] == originalOwnedCell);
+    assert(originalOwnedCell.contentView == ownedView &&
+           ownedView.superview == ownership);
     [ownedView removeFromSuperview];
     assert([ownership cellForView:ownedView] == nil);
     assert([ownership cellAtColumnIndex:0 rowIndex:0].contentView == nil);

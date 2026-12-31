@@ -23,8 +23,6 @@
     holdingPriorityForViewAtIndex:(long long)index;
 - (signed char)splitView:(NSSplitView *)view
     shouldHideDividerAtIndex:(long long)index;
-- (signed char)splitView:(NSSplitView *)view
-    shouldHideDividerAtIndex:(long long)index;
 @end
 
 @interface NSSplitView (NSSplitViewAutosavePrivate)

@@ -393,11 +393,14 @@ static BOOL PearsGridConstraintEngineAvailable(Class constraintClass)
         cell->_row = row; cell->_column = _columns[(NSUInteger)c];
         if (c < (long long)views.count &&
             views[(NSUInteger)c] != PearsGridEmptyCellValue()) {
-            cell->_contentView = views[(NSUInteger)c]; [self addSubview:cell->_contentView];
-            if ([self cellForView:cell->_contentView] == nil)
-                [self _setCell:cell forContentView:cell->_contentView];
-            else {
-                cell->_contentView = nil;
+            NSView *view = views[(NSUInteger)c];
+            // Never reparent a view that already belongs to a cell in this
+            // grid. Adding it first would trigger willRemoveSubview: and
+            // invalidate the original cell's weak-to-strong lookup entry.
+            if ([self cellForView:view] == nil) {
+                cell->_contentView = view;
+                [self addSubview:view];
+                [self _setCell:cell forContentView:view];
             }
         }
         [row->_cells addObject:cell];
@@ -423,11 +426,13 @@ static BOOL PearsGridConstraintEngineAvailable(Class constraintClass)
         cell->_row = _rows[(NSUInteger)r]; cell->_column = column;
         if (r < (long long)views.count &&
             views[(NSUInteger)r] != PearsGridEmptyCellValue()) {
-            cell->_contentView = views[(NSUInteger)r]; [self addSubview:cell->_contentView];
-            if ([self cellForView:cell->_contentView] == nil)
-                [self _setCell:cell forContentView:cell->_contentView];
-            else {
-                cell->_contentView = nil;
+            NSView *view = views[(NSUInteger)r];
+            // Keep an existing cell's view in place; duplicate insertion
+            // leaves the new cell empty, matching gridViewWithViews:.
+            if ([self cellForView:view] == nil) {
+                cell->_contentView = view;
+                [self addSubview:view];
+                [self _setCell:cell forContentView:view];
             }
         }
         NSGridRow *row = _rows[(NSUInteger)r];

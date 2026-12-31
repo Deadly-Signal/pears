@@ -8,6 +8,8 @@ int main(void)
 {
     NSGraphicsContext *context = [[NSGraphicsContext alloc] initWithCGContext:NULL];
     [NSGraphicsContext setCurrentContext:context];
+    if (context.compositingOperation != NSCompositeSourceOver)
+        return 5;
     context.shouldAntialias = 0;
     context.imageInterpolation = 2;
     context.patternPhase = CGPointMake(3.0, -4.0);

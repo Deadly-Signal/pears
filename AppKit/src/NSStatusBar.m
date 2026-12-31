@@ -111,6 +111,8 @@ static char PearsStatusBarNotificationObserverKey;
 
 - (void)pearsSynchronizeWindowGeometry:(NSWindow *)window
 {
+    // TODO: Select the configured menu-bar display and edge instead of
+    // assuming the current main screen's top edge.
     NSScreen *screen = [NSScreen mainScreen];
     if (screen == nil || window == nil)
         return;
@@ -186,6 +188,8 @@ static char PearsStatusBarNotificationObserverKey;
     if (length == -2.0)
         return self.thickness;
     if (length == -1.0) {
+        // TODO: Measure the resolved button cell instead of estimating text
+        // width until the text/layout provider is wired into status items.
         double titleWidth = (double)item.title.length * 8.0 + 16.0;
         return fmin(512.0, fmax(self.thickness, titleWidth));
     }

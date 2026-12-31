@@ -126,6 +126,7 @@ int main(void)
     if ([first selectFile:@"relative/file" inFileViewerRootedAtPath:@"/"] ||
         [first selectFile:@"/fixture/item"
             inFileViewerRootedAtPath:@"relative/root"] ||
+        [first selectFile:nil inFileViewerRootedAtPath:nil] ||
         [first selectFile:(NSString *)(id)@42
             inFileViewerRootedAtPath:@"/"] ||
         [first selectFile:nil inFileViewerRootedAtPath:(NSString *)(id)@42])

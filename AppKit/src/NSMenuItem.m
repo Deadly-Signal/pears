@@ -344,6 +344,9 @@ static BOOL pears_menu_would_create_submenu_cycle(NSMenu *owningMenu,
     NSMenuItem *copy = [[[self class] allocWithZone:zone]
         initWithTitle:self.title action:self.action
         keyEquivalent:self.keyEquivalent];
+    // `separatorItem` is encoded in the measured flags rather than exposed by
+    // an initializer, so preserve it explicitly when copying the item.
+    copy->_miFlags.isSeparator = _miFlags.isSeparator;
     copy.target = self.target;
     copy.tag = self.tag;
     copy.keyEquivalentModifierMask = self.keyEquivalentModifierMask;

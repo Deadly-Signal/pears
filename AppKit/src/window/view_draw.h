@@ -26,6 +26,7 @@ typedef struct {
     PearsViewRect (*visible_rect)(void *context, void *view);
     double (*alpha)(void *context, void *view);
     void (*set_alpha)(void *context, double alpha);
+    int (*clips_to_bounds)(void *context, void *view);
 } PearsViewDrawOps;
 
 /*

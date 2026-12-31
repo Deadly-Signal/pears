@@ -230,7 +230,8 @@ static void PearsSetAccessibilityParent(id element, id parent)
                              @(selected != 0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (changed)
         NSAccessibilityPostNotification(
-            self, NSAccessibilitySelectedChildrenChangedNotification);
+            self.accessibilityParent ?: self,
+            NSAccessibilitySelectedChildrenChangedNotification);
 }
 
 - (signed char (^)(NSString *))accessibilityActionHandler
@@ -305,17 +306,21 @@ static void PearsSetAccessibilityParent(id element, id parent)
 - (void)setAccessibilityChildren:(NSArray *)children
 {
     NSArray *safeChildren = [children isKindOfClass:[NSArray class]] ? children : @[];
-    objc_setAssociatedObject(self, &PearsAccessibilityChildrenKey, children,
+    NSArray *oldChildren = self.accessibilityChildren;
+    for (id child in oldChildren) {
+        if (![safeChildren containsObject:child] &&
+            [child isKindOfClass:[NSAccessibilityElement class]] &&
+            PearsAccessibilityParent(child) == self)
+            PearsSetAccessibilityParent(child, nil);
+    }
+    objc_setAssociatedObject(self, &PearsAccessibilityChildrenKey, safeChildren,
                              OBJC_ASSOCIATION_COPY_NONATOMIC);
     for (id child in safeChildren) {
         if ([child isKindOfClass:[NSAccessibilityElement class]])
             PearsSetAccessibilityParent(child, self);
     }
-    if (children != nil && safeChildren != children)
-        objc_setAssociatedObject(self, &PearsAccessibilityChildrenKey, safeChildren,
-                                 OBJC_ASSOCIATION_COPY_NONATOMIC);
     NSAccessibilityPostNotification(
-        self, NSAccessibilitySelectedChildrenChangedNotification);
+        self, NSAccessibilityChildrenChangedNotification);
 }
 
 - (NSArray *)accessibilityChildrenInNavigationOrder
@@ -343,9 +348,8 @@ static void PearsSetAccessibilityParent(id element, id parent)
 
 - (id)accessibilityHitTest:(NSPoint)point
 {
-    NSArray *children = self.accessibilityChildrenInNavigationOrder;
-    if (![children isKindOfClass:[NSArray class]] || children.count == 0)
-        children = self.accessibilityChildren;
+    // Navigation order is for sequential traversal, not visual stacking.
+    NSArray *children = self.accessibilityChildren;
     for (id child in [children reverseObjectEnumerator]) {
         if (![child respondsToSelector:@selector(accessibilityHitTest:)])
             continue;

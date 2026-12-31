@@ -15,8 +15,6 @@ typedef CFTypeRef (*PearsLSCopyASNForPIDFn)(int);
 typedef CFTypeRef (*PearsLSCopyApplicationInformationItemFn)(int, CFTypeRef,
     CFStringRef);
 typedef int (*PearsKillFn)(pid_t, int);
-typedef CFTypeRef (*PearsLSCopyApplicationInformationItemFn)(int, CFTypeRef,
-    CFStringRef);
 
 static int PearsRunningApplicationSignal(pid_t pid, int signalNumber)
 {

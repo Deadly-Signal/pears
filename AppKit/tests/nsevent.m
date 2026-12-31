@@ -17,6 +17,17 @@
 
 int main(void)
 {
+    NSEvent *boundedMouse = [NSEvent mouseEventWithType:NSEventTypeLeftMouseDown
+        location:NSMakePoint(0, 0) modifierFlags:0 timestamp:0 windowNumber:0
+        context:nil eventNumber:0 clickCount:0 pressure:2.0f];
+    if (boundedMouse == nil || boundedMouse.pressure != 1.0f)
+        return 1;
+    NSEvent *invalidPressure = [NSEvent mouseEventWithType:NSEventTypeLeftMouseDown
+        location:NSMakePoint(0, 0) modifierFlags:0 timestamp:0 windowNumber:0
+        context:nil eventNumber:0 clickCount:0 pressure:__builtin_nanf("")];
+    if (invalidPressure == nil || invalidPressure.pressure != 0.0f)
+        return 1;
+
     NSEvent *event = [NSEvent enterExitEventWithType:NSEventTypeMouseEntered
         location:NSMakePoint(12.0, 34.0) modifierFlags:0 timestamp:1.0
         windowNumber:73 context:nil eventNumber:4 trackingNumber:5 userData:NULL];

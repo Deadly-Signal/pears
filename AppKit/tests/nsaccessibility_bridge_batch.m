@@ -50,6 +50,11 @@ int main(void)
     if ([parent accessibilityHitTest:NSMakePoint(3, 5)] != first ||
         [parent accessibilityHitTest:NSMakePoint(100, 100)] != nil)
         return 6;
+    second.accessibilityFrame = NSMakeRect(2, 4, 10, 12);
+    parent.accessibilityChildrenInNavigationOrder = @[second, first];
+    if ([parent accessibilityHitTest:NSMakePoint(3, 5)] != second)
+        return 11;
+    parent.accessibilityChildrenInNavigationOrder = @[];
     first.accessibilityFrameInParentSpace = NSMakeRect(20, 30, 10, 12);
     parent.accessibilityFrame = NSMakeRect(100, 200, 40, 50);
     if ([parent accessibilityHitTest:NSMakePoint(121, 231)] != first ||

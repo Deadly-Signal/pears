@@ -747,9 +747,16 @@ static NSString * const NSBrowserPreviewColumnKey = @"previewColumn";
         self.selectionIndexPaths = paths;
     else
         self.selectionIndexPath = paths.firstObject;
-    long long selected = [self selectedRowInColumn:column];
-    if (selected >= 0)
-        [self selectRow:selected inColumn:column];
+    id<NSBrowserDelegate> delegate = self.delegate;
+    if ([delegate respondsToSelector:@selector(browser:selectRow:inColumn:)]) {
+        for (NSArray *path in self.selectionIndexPaths) {
+            if ((NSUInteger)column < path.count)
+                [delegate browser:self
+                        selectRow:[path[(NSUInteger)column] longLongValue]
+                         inColumn:column];
+        }
+    }
+    [self setNeedsDisplay:YES];
 }
 
 - (id)selectedCellInColumn:(long long)column

@@ -509,6 +509,19 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
 
 - (instancetype)colorWithAlphaComponent:(double)alpha
 {
+    NSArray *native = objc_getAssociatedObject(self, &NSColorNativeComponentsKey);
+    NSColorSpace *space = self.colorSpace;
+    if (native != nil && native.count > 0) {
+        NSUInteger count = native.count;
+        double components[16];
+        if (count > sizeof(components) / sizeof(components[0]))
+            return nil;
+        for (NSUInteger index = 0; index < count; index++)
+            components[index] = [native[index] doubleValue];
+        components[count - 1] = NSColorClamp(alpha);
+        return [[self class] colorWithColorSpace:space components:components
+                                           count:(long)count];
+    }
     return [[self class] colorWithCalibratedRed:self.redComponent green:self.greenComponent
         blue:self.blueComponent alpha:NSColorClamp(alpha)];
 }
@@ -655,8 +668,20 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
         }
         return;
     }
-    CGColorRef color = CGColorCreateGenericRGB(self.redComponent, self.greenComponent,
-                                               self.blueComponent, self.alphaComponent);
+    NSArray *native = objc_getAssociatedObject(self, &NSColorNativeComponentsKey);
+    double components[16];
+    size_t componentCount = 4;
+    if (native != nil && native.count <= 16) {
+        componentCount = native.count;
+        for (size_t index = 0; index < componentCount; index++)
+            components[index] = [native[index] doubleValue];
+    } else {
+        components[0] = self.redComponent;
+        components[1] = self.greenComponent;
+        components[2] = self.blueComponent;
+        components[3] = self.alphaComponent;
+    }
+    CGColorRef color = CGColorCreate(self.colorSpace.CGColorSpace, components);
     if (color != NULL) {
         CGContextSetFillColorWithColor(context, color);
         CGColorRelease(color);
@@ -674,8 +699,20 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
         // TODO: bridge pattern strokes once a stroke-space pattern API is available.
         return;
     }
-    CGColorRef color = CGColorCreateGenericRGB(self.redComponent, self.greenComponent,
-                                               self.blueComponent, self.alphaComponent);
+    NSArray *native = objc_getAssociatedObject(self, &NSColorNativeComponentsKey);
+    double components[16];
+    size_t componentCount = 4;
+    if (native != nil && native.count <= 16) {
+        componentCount = native.count;
+        for (size_t index = 0; index < componentCount; index++)
+            components[index] = [native[index] doubleValue];
+    } else {
+        components[0] = self.redComponent;
+        components[1] = self.greenComponent;
+        components[2] = self.blueComponent;
+        components[3] = self.alphaComponent;
+    }
+    CGColorRef color = CGColorCreate(self.colorSpace.CGColorSpace, components);
     if (color != NULL) {
         CGContextSetStrokeColorWithColor(context, color);
         CGColorRelease(color);

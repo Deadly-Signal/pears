@@ -717,10 +717,20 @@ static BOOL PearsCollectionDictionaryContainsIdenticalValue(NSDictionary *dictio
         if (columns == 0)
             columns = 1;
     }
+    PearsCollectionViewState *state = PearsCollectionState(self, YES);
+    NSUInteger sectionCount = state->sectionCounts[section].unsignedIntegerValue;
+    if (_maxGridRows != 0) {
+        NSUInteger rowLimit = (NSUInteger)_maxGridRows;
+        NSUInteger neededColumns = sectionCount / rowLimit +
+            (sectionCount % rowLimit != 0);
+        NSUInteger maximumColumns = _maxGridColumns == 0
+            ? NSUIntegerMax : (NSUInteger)_maxGridColumns;
+        if (neededColumns > columns)
+            columns = MIN(neededColumns, maximumColumns);
+    }
     NSUInteger row = item / columns;
     NSUInteger column = item % columns;
     NSUInteger rowsBefore = 0;
-    PearsCollectionViewState *state = PearsCollectionState(self, YES);
     for (NSUInteger prior = 0; prior < section; ++prior) {
         NSUInteger count = state->sectionCounts[prior].unsignedIntegerValue;
         NSUInteger rows = count / columns + (count % columns != 0);
@@ -1256,18 +1266,18 @@ static BOOL PearsCollectionDictionaryContainsIdenticalValue(NSDictionary *dictio
 {
     NSCollectionViewLayout *layout = [self collectionViewLayout];
     PearsCollectionViewState *state = PearsCollectionState(self, YES);
-    if (layout == nil || state->layingOut)
+    if (state->layingOut)
         return;
     state->layingOut = YES;
 
     if (state->layoutInvalid) {
         SEL invalidateSelector = sel_registerName("invalidateLayout");
-        if ([(id)layout respondsToSelector:invalidateSelector]) {
+        if (layout != nil && [(id)layout respondsToSelector:invalidateSelector]) {
             void (*invalidate)(id, SEL) = (void (*)(id, SEL))objc_msgSend;
             invalidate(layout, invalidateSelector);
         }
         SEL prepareSelector = sel_registerName("prepareLayout");
-        if ([(id)layout respondsToSelector:prepareSelector]) {
+        if (layout != nil && [(id)layout respondsToSelector:prepareSelector]) {
             void (*prepare)(id, SEL) = (void (*)(id, SEL))objc_msgSend;
             prepare(layout, prepareSelector);
         }
@@ -1302,7 +1312,7 @@ static BOOL PearsCollectionDictionaryContainsIdenticalValue(NSDictionary *dictio
     BOOL hasVisibleElementsQuery = NO;
     SEL visibleElementsSelector =
         sel_registerName("layoutAttributesForElementsInRect:");
-    if ([(id)layout respondsToSelector:visibleElementsSelector]) {
+    if (layout != nil && [(id)layout respondsToSelector:visibleElementsSelector]) {
         NSArray *attributes = ((id (*)(id, SEL, NSRect))objc_msgSend)(
             layout, visibleElementsSelector, visible);
         if ([attributes isKindOfClass:[NSArray class]]) {

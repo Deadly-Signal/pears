@@ -80,6 +80,10 @@ static char PearsToolbarDefaultsObserverKey;
 - (NSMenuItem *)_menuFormRepresentationForOverflowMenu;
 @end
 
+@interface NSToolbarItemGroup (PearsToolbarGroupAction)
+- (void)_performToolbarGroupAction:(id)sender;
+@end
+
 @interface NSToolbar (PearsToolbarLayout)
 - (void)pearsSetAvailableWidth:(double)width;
 - (NSArray *)pearsClippedItems;
@@ -443,6 +447,9 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
             // button representation that enters the search interaction.
             button.target = item;
             button.action = @selector(beginSearchInteraction);
+        } else if ([item isKindOfClass:[NSToolbarItemGroup class]]) {
+            button.target = item;
+            button.action = @selector(_performToolbarGroupAction:);
         } else {
             button.target = item.target;
             button.action = item.action;
@@ -457,6 +464,9 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
         button.target = item;
         button.action = @selector(beginSearchInteraction);
         button.image = nil;
+    } else if ([item isKindOfClass:[NSToolbarItemGroup class]]) {
+        button.target = item;
+        button.action = @selector(_performToolbarGroupAction:);
     } else {
         button.target = item.target;
         button.action = item.action;
@@ -555,6 +565,8 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
                     if (group.selectedIndex >= 0 &&
                         (NSUInteger)group.selectedIndex < group.subitems.count)
                         displayItem = group.subitems[(NSUInteger)group.selectedIndex];
+                    button.tag = group.selectedIndex >= 0 ?
+                        group.selectedIndex : 0;
                 }
                 NSString *fullTitle = displayItem.label.length > 0 ?
                     displayItem.label : (displayItem.title ?: item.title ?: @"");
@@ -1603,6 +1615,22 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
     SEL _action;
     unsigned long long _itemPosition;
     struct { unsigned int dirtiedLayout:1; } _giFlags;
+}
+- (void)_performToolbarGroupAction:(id)sender
+{
+    if (_groupItems.count == 0 || !self.isEnabled)
+        return;
+    long long index = [sender respondsToSelector:@selector(tag)] ?
+        (long long)[sender tag] : self.selectedIndex;
+    if (index < 0 || (NSUInteger)index >= _groupItems.count)
+        index = self.selectedIndex >= 0 &&
+            (NSUInteger)self.selectedIndex < _groupItems.count ?
+                self.selectedIndex : 0;
+    if (_selectionMode != 2 || self.selectedIndex != index)
+        self.selectedIndex = index;
+    if (_target != nil && _action != NULL &&
+        [_target respondsToSelector:_action])
+        ((void (*)(id, SEL, id))objc_msgSend)(_target, _action, sender);
 }
 - (NSArray *)subitems { return [_groupItems copy] ?: @[]; }
 - (void)setSubitems:(NSArray *)items

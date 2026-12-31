@@ -7,8 +7,6 @@
 #import <objc/runtime.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSTimer.h>
-#import <Foundation/NSTimer.h>
-#import <objc/runtime.h>
 #include <float.h>
 #include <math.h>
 
@@ -439,6 +437,14 @@ static double NSSplitViewItemNormalizeThickness(double value, double fallback)
     NSView *view = self.viewController.isViewLoaded ?
         self.viewController.view : nil;
     NSSplitView *splitView = owner.splitView;
+    if (view == nil || splitView == nil) {
+        self.collapsed = collapsed;
+        SEL didChange = @selector(splitViewItem:didChangeCollapsed:animated:);
+        if ([owner respondsToSelector:didChange])
+            [(id)owner splitViewItem:self didChangeCollapsed:collapsed
+                animated:animated != 0];
+        return;
+    }
     NSUInteger viewIndex = [splitView.arrangedSubviews
         indexOfObjectIdenticalTo:view];
     NSRect originalFrame = view != nil ? view.frame : NSZeroRect;
@@ -455,15 +461,15 @@ static double NSSplitViewItemNormalizeThickness(double value, double fallback)
         objc_setAssociatedObject(self, &PearsCollapseAnimationKey, nil,
             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
-    if (animated && view != nil && splitView != nil &&
-        viewIndex != NSNotFound && viewIndex + 1 < splitView.arrangedSubviews.count)
+    if (animated && viewIndex != NSNotFound &&
+        viewIndex + 1 < splitView.arrangedSubviews.count)
         [view setFrame:originalFrame];
     self.collapsed = collapsed;
     double newPosition = viewIndex != NSNotFound &&
         viewIndex + 1 < splitView.arrangedSubviews.count
         ? [splitView positionOfDividerAtIndex:(long long)viewIndex] : 0.0;
-    if (animated && view != nil && splitView != nil &&
-        viewIndex != NSNotFound && viewIndex + 1 < splitView.arrangedSubviews.count) {
+    if (animated && viewIndex != NSNotFound &&
+        viewIndex + 1 < splitView.arrangedSubviews.count) {
         if (isfinite(oldPosition) && isfinite(newPosition)) {
             [splitView setPosition:oldPosition ofDividerAtIndex:(long long)viewIndex];
             NSSplitCollapseAnimationState *state =

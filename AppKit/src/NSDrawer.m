@@ -98,6 +98,10 @@ static void NSDrawerApplyContentGeometry(NSDrawer *drawer) {
         }
     }
     [view setFrameSize:size];
+    NSDrawerResizeHandle *handle =
+        objc_getAssociatedObject(drawer, &NSDrawerResizeHandleKey);
+    if (handle != nil)
+        [handle setFrame:view.bounds];
 }
 
 static NSRect NSDrawerFrame(NSDrawer *drawer, float progress) {
@@ -175,6 +179,8 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
 - (instancetype)initWithContentSize:(NSSize)size preferredEdge:(NSDrawerEdge)edge {
     self = [super init];
     if (self != nil) {
+        if (!NSDrawerIsValidEdge(edge))
+            edge = NSDrawerMinX;
         _drawerState = NSDrawerClosedState;
         _drawerNextState = NSDrawerClosedState;
         _drawerEdge = edge;

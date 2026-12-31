@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSBezierPath.h>
+#import <AppKit/NSGraphics.h>
 #import <AppKit/NSGraphicsContext.h>
 #import <CoreGraphics/CGContext.h>
 #include <stdlib.h>
@@ -41,6 +42,26 @@ static size_t NSBezierPathPointCount(CGPathElementType type)
         return 0;
     }
     return 0;
+}
+
+static CGBlendMode NSBezierPathBlendMode(unsigned long long operation)
+{
+    switch (operation) {
+    case NSCompositeClear: return kCGBlendModeClear;
+    case NSCompositeCopy: return kCGBlendModeCopy;
+    case NSCompositeSourceOver: return kCGBlendModeNormal;
+    case NSCompositeSourceIn: return kCGBlendModeSourceIn;
+    case NSCompositeSourceOut: return kCGBlendModeSourceOut;
+    case NSCompositeSourceAtop: return kCGBlendModeSourceAtop;
+    case NSCompositeDestinationOver: return kCGBlendModeDestinationOver;
+    case NSCompositeDestinationIn: return kCGBlendModeDestinationIn;
+    case NSCompositeDestinationOut: return kCGBlendModeDestinationOut;
+    case NSCompositeDestinationAtop: return kCGBlendModeDestinationAtop;
+    case NSCompositeXOR: return kCGBlendModeXOR;
+    case NSCompositePlusDarker: return kCGBlendModePlusDarker;
+    case NSCompositePlusLighter: return kCGBlendModePlusLighter;
+    default: return kCGBlendModeNormal;
+    }
 }
 
 static void NSBezierPathAppendArchiveElement(void *info,
@@ -760,7 +781,23 @@ static NSBezierPathCachedElement *NSBezierPathBuildElementCache(
         for (size_t point = 0; point < pointCount; ++point)
             points[point] = element->points[point];
     }
-    NSBezierPathElement result = (NSBezierPathElement)element->type;
+    NSBezierPathElement result;
+    switch ((CGPathElementType)element->type) {
+    case kCGPathElementMoveToPoint:
+        result = NSMoveToBezierPathElement;
+        break;
+    case kCGPathElementAddLineToPoint:
+        result = NSLineToBezierPathElement;
+        break;
+    case kCGPathElementAddCurveToPoint:
+    case kCGPathElementAddQuadCurveToPoint:
+        result = NSCurveToBezierPathElement;
+        break;
+    case kCGPathElementCloseSubpath:
+    default:
+        result = NSClosePathBezierPathElement;
+        break;
+    }
     free(elements);
     return result;
 }
@@ -857,7 +894,8 @@ static NSBezierPathCachedElement *NSBezierPathBuildElementCache(
         _flatness >= 0.0) {
         CGContextSaveGState(context);
         CGContextSetFlatness(context, _flatness);
-        CGContextSetBlendMode(context, (CGBlendMode)graphicsContext.compositingOperation);
+        CGContextSetBlendMode(context,
+                              NSBezierPathBlendMode(graphicsContext.compositingOperation));
         CGPoint phase = graphicsContext.patternPhase;
         CGContextSetPatternPhase(context, CGSizeMake(phase.x, phase.y));
         CGContextAddPath(context, (CGPathRef)_cgPath);
@@ -903,7 +941,8 @@ static NSBezierPathCachedElement *NSBezierPathBuildElementCache(
         _lineWidth >= 0.0 && isfinite(_flatness) && _flatness >= 0.0 &&
         isfinite(_miterLimit) && _miterLimit >= 0.0) {
         CGContextSaveGState(context);
-        CGContextSetBlendMode(context, (CGBlendMode)graphicsContext.compositingOperation);
+        CGContextSetBlendMode(context,
+                              NSBezierPathBlendMode(graphicsContext.compositingOperation));
         CGPoint phase = graphicsContext.patternPhase;
         CGContextSetPatternPhase(context, CGSizeMake(phase.x, phase.y));
         CGContextSetLineWidth(context, _lineWidth);

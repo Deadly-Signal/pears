@@ -786,9 +786,13 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
         if (parent.isHiddenOrHasHiddenAncestor)
             return NSZeroRect;
         visible = [child convertRect:visible toView:parent];
-        visible = NSIntersectionRect(visible, parent.bounds);
-        if (NSIsEmptyRect(visible))
-            return NSZeroRect;
+        // A view's own drawing is bounded by its bounds, but descendants may
+        // extend beyond them unless the ancestor explicitly clips its subtree.
+        if (parent->_clipsToBounds) {
+            visible = NSIntersectionRect(visible, parent.bounds);
+            if (NSIsEmptyRect(visible))
+                return NSZeroRect;
+        }
         child = parent;
     }
     return child == self ? visible : [self convertRect:visible fromView:child];
@@ -863,6 +867,18 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
 - (BOOL)ignoresMouseEvents
 {
     return _vFlags.ignoreHitTest != 0;
+}
+- (BOOL)clipsToBounds
+{
+    return _clipsToBounds != 0;
+}
+- (void)setClipsToBounds:(BOOL)clipsToBounds
+{
+    BOOL clips = clipsToBounds != NO;
+    if (_clipsToBounds == clips)
+        return;
+    _clipsToBounds = clips;
+    [self setNeedsDisplay:YES];
 }
 - (void)setIgnoresMouseEvents:(BOOL)ignoresMouseEvents
 {

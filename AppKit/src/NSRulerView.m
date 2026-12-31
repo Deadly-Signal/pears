@@ -34,6 +34,10 @@
 + (BOOL)isMainThread;
 @end
 
+@interface NSRulerView (PearsRulerViewAccessibilityPrivate)
+- (void)_showAccessibilityMenuForMarker:(NSRulerMarker *)marker;
+@end
+
 static char PearsRulerViewClientKey;
 static char PearsRulerViewMarkersKey;
 static char PearsRulerViewAccessoryKey;
@@ -484,6 +488,8 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
 
 - (void)setRuleThickness:(double)value
 {
+    if (!isfinite(value) || value < 0.0)
+        return;
     if (_ruleThickness == value)
         return;
     _ruleThickness = value;
@@ -501,6 +507,8 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
 
 - (void)setReservedThicknessForMarkers:(double)value
 {
+    if (!isfinite(value) || value < 0.0)
+        return;
     if (_thicknessForMarkers == value)
         return;
     _thicknessForMarkers = value;
@@ -1031,6 +1039,13 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
         marker = _draggingMarker;
     if (marker == nil && self.markers.count > 0)
         marker = self.markers.firstObject;
+    [self _showAccessibilityMenuForMarker:marker];
+}
+
+- (void)_showAccessibilityMenuForMarker:(NSRulerMarker *)marker
+{
+    if ([self.markers indexOfObjectIdenticalTo:marker] == NSNotFound)
+        marker = nil;
     PearsRulerViewAccessibilityPanelController *controller =
         (PearsRulerViewAccessibilityPanelController *)_accessibilityPanelController;
     if (![controller isKindOfClass:

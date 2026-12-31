@@ -14,6 +14,7 @@
 #import <Foundation/NSValue.h>
 #import <Foundation/NSBundle.h>
 #import <Foundation/NSSet.h>
+#import <Foundation/NSError.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 #include <math.h>
@@ -27,6 +28,30 @@ static char PearsDocumentControllerClassNamesKey;
 static char PearsDocumentControllerTypeMapKey;
 static char PearsDocumentControllerReviewStateKey;
 static NSDocumentController *PearsSharedDocumentController;
+
+static void PearsShowDocument(NSDocument *document, id sender)
+{
+    if (document == nil)
+        return;
+    SEL showWindowsSelector = sel_registerName("showWindows");
+    if ([document respondsToSelector:showWindowsSelector]) {
+        ((void (*)(id, SEL))objc_msgSend)(document, showWindowsSelector);
+        return;
+    }
+    SEL controllersSelector = sel_registerName("windowControllers");
+    if (![document respondsToSelector:controllersSelector])
+        return;
+    id controllers = ((id (*)(id, SEL))objc_msgSend)(document,
+                                                      controllersSelector);
+    if (![controllers respondsToSelector:@selector(objectEnumerator)])
+        return;
+    for (id controller in controllers) {
+        SEL showSelector = sel_registerName("showWindow:");
+        if ([controller respondsToSelector:showSelector])
+            ((void (*)(id, SEL, id))objc_msgSend)(controller, showSelector,
+                                                   sender);
+    }
+}
 
 @interface NSDocumentController (PearsDocumentReview)
 - (void)_reviewNextDocument;
@@ -148,8 +173,9 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
 - (instancetype)init
 {
     self = [super init];
-    if (self != nil)
-        (void)PearsDocumentsForController(self);
+    if (self == nil)
+        return nil;
+    (void)PearsDocumentsForController(self);
     NSArray *savedURLs = [[NSUserDefaults standardUserDefaults]
         objectForKey:@"NSRecentDocumentURLs"];
     if ([savedURLs isKindOfClass:[NSArray class]]) {
@@ -528,6 +554,10 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
     }
     Class documentClass = [self documentClassForType:typeName];
     if (documentClass == Nil) {
+        if (error != NULL)
+            *error = [NSError errorWithDomain:@"NSCocoaErrorDomain" code:259
+                userInfo:@{ NSLocalizedDescriptionKey:
+                    @"No writable document type is registered." }];
         return nil;
     }
     SEL selector = sel_registerName("init");
@@ -540,21 +570,8 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
 - (NSDocument *)openUntitledDocumentAndDisplay:(BOOL)display error:(id *)error
 {
     NSDocument *document = [self makeUntitledDocumentOfType:nil error:error];
-    if (document != nil && display) {
-        SEL showWindowsSelector = sel_registerName("showWindows");
-        if ([document respondsToSelector:showWindowsSelector])
-            ((void (*)(id, SEL))objc_msgSend)(document, showWindowsSelector);
-        else {
-            NSArray *controllers = [document respondsToSelector:
-                sel_registerName("windowControllers")] ?
-                ((id (*)(id, SEL))objc_msgSend)(document,
-                    sel_registerName("windowControllers")) : nil;
-            for (id controller in controllers)
-                if ([controller respondsToSelector:sel_registerName("showWindow:")])
-                    ((void (*)(id, SEL, id))objc_msgSend)(controller,
-                        sel_registerName("showWindow:"), self);
-        }
-    }
+    if (document != nil && display)
+        PearsShowDocument(document, self);
     return document;
 }
 
@@ -562,22 +579,26 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
 {
     if (error != NULL)
         *error = nil;
-    if (url == nil || ![url isFileURL])
+    if (url == nil || ![url isFileURL]) {
+        if (error != NULL)
+            *error = [NSError errorWithDomain:@"NSCocoaErrorDomain" code:260
+                userInfo:@{ NSLocalizedDescriptionKey:
+                    @"A file URL is required to open a document." }];
         return nil;
+    }
     NSDocument *existing = [self documentForURL:url];
     if (existing != nil) {
-        if (display) {
-            SEL showWindowsSelector = sel_registerName("showWindows");
-            if ([existing respondsToSelector:showWindowsSelector])
-                ((void (*)(id, SEL))objc_msgSend)(existing, showWindowsSelector);
-        }
+        if (display)
+            PearsShowDocument(existing, self);
         return existing;
     }
     NSString *type = [self typeFromFileExtension:url.pathExtension];
     Class documentClass = [self documentClassForType:type];
     if (documentClass == Nil) {
         if (error != NULL)
-            *error = nil;
+            *error = [NSError errorWithDomain:@"NSCocoaErrorDomain" code:259
+                userInfo:@{ NSLocalizedDescriptionKey:
+                    @"No document class is registered for this file type." }];
         return nil;
     }
     SEL selector = sel_registerName("initWithContentsOfURL:ofType:error:");
@@ -585,11 +606,8 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
         [documentClass alloc], selector, url, type, error);
     if (document != nil)
         [self addDocument:document];
-    if (document != nil && display) {
-        SEL showWindowsSelector = sel_registerName("showWindows");
-        if ([document respondsToSelector:showWindowsSelector])
-            ((void (*)(id, SEL))objc_msgSend)(document, showWindowsSelector);
-    }
+    if (document != nil && display)
+        PearsShowDocument(document, self);
     return document;
 }
 
@@ -776,7 +794,7 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
                     ((void (*)(id, SEL, id, SEL, void *))objc_msgSend)(
                         current, asyncSaveSelector, self,
                         sel_registerName("_reviewDocumentDidSave:didSave:contextInfo:"),
-                        NULL);
+                        (__bridge void *)current);
                     return;
                 }
                 SEL saveSelector = sel_registerName("saveDocument:");
@@ -806,8 +824,12 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
 - (void)_reviewDocumentDidSave:(id)document didSave:(BOOL)didSave
                    contextInfo:(void *)contextInfo
 {
-    (void)document;
-    (void)contextInfo;
+    NSDictionary *state = objc_getAssociatedObject(
+        self, &PearsDocumentControllerReviewStateKey);
+    id current = state[@"current"];
+    if (state == nil || current != document ||
+        (__bridge void *)current != contextInfo)
+        return;
     if (!didSave) {
         [self _finishDocumentReview:NO];
         return;

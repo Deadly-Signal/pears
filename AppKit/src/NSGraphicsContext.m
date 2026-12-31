@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSGraphicsContext.h>
+#import <AppKit/NSGraphics.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSValue.h>
 #import <Foundation/NSThread.h>
@@ -19,6 +20,26 @@ static char NSGraphicsContextRenderingStateKey;
 static char NSGraphicsContextSavedStatesKey;
 static char NSGraphicsContextContextStackKey;
 
+static CGBlendMode NSGraphicsContextBlendMode(unsigned long long operation)
+{
+    switch (operation) {
+    case NSCompositeClear: return kCGBlendModeClear;
+    case NSCompositeCopy: return kCGBlendModeCopy;
+    case NSCompositeSourceOver: return kCGBlendModeNormal;
+    case NSCompositeSourceIn: return kCGBlendModeSourceIn;
+    case NSCompositeSourceOut: return kCGBlendModeSourceOut;
+    case NSCompositeSourceAtop: return kCGBlendModeSourceAtop;
+    case NSCompositeDestinationOver: return kCGBlendModeDestinationOver;
+    case NSCompositeDestinationIn: return kCGBlendModeDestinationIn;
+    case NSCompositeDestinationOut: return kCGBlendModeDestinationOut;
+    case NSCompositeDestinationAtop: return kCGBlendModeDestinationAtop;
+    case NSCompositeXOR: return kCGBlendModeXOR;
+    case NSCompositePlusDarker: return kCGBlendModePlusDarker;
+    case NSCompositePlusLighter: return kCGBlendModePlusLighter;
+    default: return kCGBlendModeNormal;
+    }
+}
+
 typedef struct {
     signed char shouldAntialias;
     unsigned long long imageInterpolation;
@@ -32,6 +53,7 @@ static NSGraphicsContextRenderingState NSGraphicsContextGetRenderingState(NSGrap
 {
     NSGraphicsContextRenderingState state = {0};
     state.shouldAntialias = 1;
+    state.compositingOperation = NSCompositeSourceOver;
     NSValue *boxedState = objc_getAssociatedObject(context, &NSGraphicsContextRenderingStateKey);
     if (boxedState != nil)
         [boxedState getValue:&state];
@@ -74,6 +96,7 @@ static void NSGraphicsContextCreateThreadKey(void)
         if (context != NULL) {
             NSGraphicsContextRenderingState state = {0};
             state.shouldAntialias = 1;
+            state.compositingOperation = NSCompositeSourceOver;
             state.imageInterpolation = (unsigned long long)CGContextGetInterpolationQuality(context);
             NSGraphicsContextSetRenderingState(self, state);
         }
@@ -172,7 +195,7 @@ static void NSGraphicsContextCreateThreadKey(void)
     NSGraphicsContextSetRenderingState(self, state);
     CGContextRef context = self.CGContext;
     if (context != NULL)
-        CGContextSetBlendMode(context, (CGBlendMode)operation);
+        CGContextSetBlendMode(context, NSGraphicsContextBlendMode(operation));
 }
 
 - (long long)colorRenderingIntent
@@ -235,7 +258,8 @@ static void NSGraphicsContextCreateThreadKey(void)
         CGContextSetShouldAntialias(context, state.shouldAntialias != 0);
         CGContextSetInterpolationQuality(context, (CGInterpolationQuality)state.imageInterpolation);
         CGContextSetPatternPhase(context, CGSizeMake(state.patternPhase.x, state.patternPhase.y));
-        CGContextSetBlendMode(context, (CGBlendMode)state.compositingOperation);
+        CGContextSetBlendMode(context,
+                              NSGraphicsContextBlendMode(state.compositingOperation));
         CGContextSetRenderingIntent(context, (CGColorRenderingIntent)state.colorRenderingIntent);
     }
 }

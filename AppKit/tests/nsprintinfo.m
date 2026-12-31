@@ -2,6 +2,7 @@
 #import <AppKit/NSPrintInfo.h>
 #import <AppKit/NSGraphics.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSNull.h>
 #import <Foundation/NSValue.h>
 #import <assert.h>
 #include <math.h>
@@ -108,5 +109,39 @@ int main(void)
     [attributes setObject:@42 forKey:@"NSPrintJobDisposition"];
     NSPrintInfo *invalidDisposition = [[NSPrintInfo alloc] initWithDictionary:attributes];
     assert(invalidDisposition.jobDisposition == nil);
+
+    NSPrintInfo *normalized = [[NSPrintInfo alloc] initWithDictionary:
+        @{ @"NSPaperName": [NSNull null],
+           @"NSPaperSize": [NSValue valueWithSize:NSMakeSize(NAN, 0.0)],
+           @"NSPrintOrientation": @"sideways",
+           @"NSPrintScalingFactor": @"invalid",
+           @"NSPrintLeftMargin": @(-1.0),
+           @"NSPrintJobDisposition": [NSNull null] }];
+    assert([normalized.paperName isEqualToString:@"Letter"]);
+    assert(NSEqualSizes(normalized.paperSize, NSMakeSize(612.0, 792.0)));
+    assert(normalized.orientation == NSPortraitOrientation);
+    assert(normalized.scalingFactor == 1.0);
+    assert(normalized.leftMargin == 72.0);
+    assert(normalized.jobDisposition == nil);
+
+    [normalized setDictionary:@{
+        @"NSPaperName": @"A4",
+        @"NSPaperSize": [NSValue valueWithSize:NSMakeSize(700.0, 900.0)],
+        @"NSPrintOrientation": @(NSLandscapeOrientation),
+        @"NSPrintScalingFactor": @1.25,
+        @"NSPrintTopMargin": @24.0,
+        @"NSPrintJobDisposition": @"NSPrintSaveJob",
+        @"unsafe": [NSNull null]
+    }];
+    NSDictionary *normalizedSnapshot = normalized.dictionary;
+    assert([normalized.paperName isEqualToString:@"A4"]);
+    assert(NSEqualSizes(normalized.paperSize, NSMakeSize(700.0, 900.0)));
+    assert(normalized.orientation == NSLandscapeOrientation);
+    assert(normalized.scalingFactor == 1.25);
+    assert(normalized.topMargin == 24.0);
+    assert(normalized.jobDisposition != nil);
+    assert([normalizedSnapshot objectForKey:@"unsafe"] == nil);
+    NSPrintInfo *normalizedCopy = [[NSPrintInfo alloc] initWithDictionary:normalizedSnapshot];
+    assert([normalizedCopy.dictionary isEqualToDictionary:normalizedSnapshot]);
     return 0;
 }

@@ -24,6 +24,7 @@ static char PearsStatusItemAlternateImageKey;
 static char PearsStatusItemToolTipKey;
 static char PearsStatusItemAutosaveNameKey;
 static char PearsStatusItemDefaultAutosaveNameKey;
+static char PearsStatusItemButtonKey;
 static NSMapTable *PearsStatusItemTargets;
 
 @interface NSStatusBar (PearsStatusItemChange)
@@ -53,7 +54,7 @@ static NSMapTable *PearsStatusItemTargetMap(void)
 {
     // Tahoe accepts any finite requested length. Negative lengths select a
     // content-sized mode; the status bar/button decide its rendered width.
-    if (!isfinite(value) || value > 2048.0)
+    if (!isfinite(value))
         return;
     if (_fLength == value)
         return;
@@ -71,7 +72,7 @@ static NSMapTable *PearsStatusItemTargetMap(void)
     if (_statusItemMenu == menu)
         return;
     _statusItemMenu = menu;
-    id button = _fView;
+    id button = self.button;
     SEL selector = @selector(setMenu:);
     if ([button respondsToSelector:selector])
         ((void (*)(id, SEL, id))objc_msgSend)(button, selector, menu);
@@ -85,10 +86,18 @@ static NSMapTable *PearsStatusItemTargetMap(void)
     _flags.visible = visible;
     if (_fView != nil)
         [(NSView *)_fView setHidden:!visible];
+    [self.button setState:(_flags.highlightMode && self.isEnabled &&
+                          visible) ? 1 : 0];
     [_fStatusBar pearsStatusItemDidChange:self];
 }
 - (NSStatusBar *)statusBar { return _fStatusBar; }
-- (NSStatusBarButton *)button { return (NSStatusBarButton *)_fView; }
+- (NSStatusBarButton *)button
+{
+    NSStatusBarButton *button =
+        objc_getAssociatedObject(self, &PearsStatusItemButtonKey);
+    return button ?: ([_fView isKindOfClass:[NSStatusBarButton class]]
+        ? (NSStatusBarButton *)_fView : nil);
+}
 - (NSView *)view
 {
     return _flags.customView ? _fView : nil;
@@ -98,26 +107,42 @@ static NSMapTable *PearsStatusItemTargetMap(void)
     if (_fView == view && _flags.customView == (view != nil))
         return;
 
-    NSView *oldView = _fView;
+    NSView *oldView = self.view;
+    NSStatusBarButton *button = self.button;
     if (oldView != nil && oldView != view && oldView.superview != nil)
         [oldView removeFromSuperview];
-    _fView = view;
+    if (button == nil && [_fView isKindOfClass:[NSStatusBarButton class]])
+        button = (NSStatusBarButton *)_fView;
+    if (view != nil && button.superview != nil)
+        [button removeFromSuperview];
+    if (button != nil)
+        objc_setAssociatedObject(self, &PearsStatusItemButtonKey, button,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    _fView = view ?: button;
     _flags.customView = view != nil;
-    if (view != nil && _fStatusBar != nil)
-        [_fStatusBar pearsAttachStatusItemView:view];
+    NSView *activeView = view ?: (NSView *)button;
+    if (view == nil && button != nil) {
+        button.title = self.title ?: @"";
+        button.toolTip = self.toolTip;
+        button.image = self.image;
+        button.alternateImage = self.alternateImage;
+        [button setMenu:self.menu];
+        button.appearsDisabled = !self.isEnabled;
+        [button setState:(_flags.highlightMode && self.isEnabled &&
+                          self.isVisible) ? 1 : 0];
+    }
+    if (activeView != nil && _fStatusBar != nil)
+        [_fStatusBar pearsAttachStatusItemView:activeView];
     if (view != nil) {
         SEL targetSelector = @selector(setTarget:);
         SEL actionSelector = @selector(setAction:);
         if ([view respondsToSelector:targetSelector])
-            ((void (*)(id, SEL, id))objc_msgSend)(view, targetSelector,
-                                                  self.target);
+            ((void (*)(id, SEL, id))objc_msgSend)(view, targetSelector, self.target);
         if ([view respondsToSelector:actionSelector])
-            ((void (*)(id, SEL, SEL))objc_msgSend)(view, actionSelector,
-                                                    self.action);
+            ((void (*)(id, SEL, SEL))objc_msgSend)(view, actionSelector, self.action);
     }
     [_fStatusBar pearsStatusItemDidChange:self];
-    if (view != nil)
-        view.hidden = !_flags.visible;
+    activeView.hidden = !_flags.visible;
 }
 - (NSString *)title
 {
@@ -127,7 +152,7 @@ static NSMapTable *PearsStatusItemTargetMap(void)
 {
     objc_setAssociatedObject(self, &PearsStatusItemTitleKey, [title copy],
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    id button = _fView;
+    id button = self.button;
     SEL selector = @selector(setTitle:);
     if ([button respondsToSelector:selector])
         ((void (*)(id, SEL, id))objc_msgSend)(button, selector, title ?: @"");
@@ -145,7 +170,7 @@ static NSMapTable *PearsStatusItemTargetMap(void)
         return;
     objc_setAssociatedObject(self, &PearsStatusItemToolTipKey, copiedToolTip,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    id button = _fView;
+    id button = self.button;
     SEL selector = @selector(setToolTip:);
     if ([button respondsToSelector:selector])
         ((void (*)(id, SEL, id))objc_msgSend)(button, selector, copiedToolTip);
@@ -160,7 +185,7 @@ static NSMapTable *PearsStatusItemTargetMap(void)
         return;
     objc_setAssociatedObject(self, &PearsStatusItemImageKey, image,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    id button = _fView;
+    id button = self.button;
     SEL selector = @selector(setImage:);
     if ([button respondsToSelector:selector])
         ((void (*)(id, SEL, id))objc_msgSend)(button, selector, image);
@@ -176,7 +201,7 @@ static NSMapTable *PearsStatusItemTargetMap(void)
         return;
     objc_setAssociatedObject(self, &PearsStatusItemAlternateImageKey, image,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    id button = _fView;
+    id button = self.button;
     SEL selector = @selector(setAlternateImage:);
     if ([button respondsToSelector:selector])
         ((void (*)(id, SEL, id))objc_msgSend)(button, selector, image);
@@ -203,8 +228,9 @@ static NSMapTable *PearsStatusItemTargetMap(void)
         return;
     objc_setAssociatedObject(self, &PearsStatusItemEnabledKey, @(value != 0),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    if ([_fView isKindOfClass:[NSStatusBarButton class]])
-        ((NSStatusBarButton *)_fView).appearsDisabled = value == 0;
+    self.button.appearsDisabled = value == 0;
+    [self.button setState:(_flags.highlightMode && value != 0 &&
+                          self.isVisible) ? 1 : 0];
     [_fStatusBar pearsStatusItemDidChange:self];
 }
 - (NSString *)autosaveName
@@ -349,6 +375,8 @@ static NSMapTable *PearsStatusItemTargetMap(void)
     _fStatusBar = statusBar;
     _fWindow = (NSStatusBarWindow *)window;
     _fView = button;
+    objc_setAssociatedObject(self, &PearsStatusItemButtonKey, button,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     _flags.visible = button != nil;
     if (button != nil) {
         [button pearsBindStatusItem:self];
@@ -364,6 +392,9 @@ static NSMapTable *PearsStatusItemTargetMap(void)
         button.hidden = !_flags.visible;
         [button setState:(_flags.highlightMode && self.isEnabled &&
                           self.isVisible) ? 1 : 0];
+    } else {
+        objc_setAssociatedObject(self, &PearsStatusItemButtonKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
 }
 

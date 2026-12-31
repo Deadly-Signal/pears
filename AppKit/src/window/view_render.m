@@ -114,6 +114,8 @@ static int is_flipped(void *ctx, void *value)
 { (void)ctx; return node(value)->flipped; }
 static int is_hidden(void *ctx, void *value)
 { (void)ctx; return node(value)->hidden; }
+static int clips_to_bounds(void *ctx, void *value)
+{ (void)ctx; return node(value)->view.clipsToBounds; }
 static double alpha(void *ctx, void *value)
 { (void)ctx; return node(value)->alpha; }
 static void set_alpha(void *ctx, double value)
@@ -194,7 +196,8 @@ int pears_render_view_tree(NSView *root, CGContextRef context)
         .draw = draw, .save = save, .restore = restore,
         .clip = clip, .transform = transform,
         .is_hidden = is_hidden, .visible_rect = visible_rect,
-        .alpha = alpha, .set_alpha = set_alpha
+        .alpha = alpha, .set_alpha = set_alpha,
+        .clips_to_bounds = clips_to_bounds
     };
     PearsRenderContext render = { context, 1.0, {0.0}, 0 };
     return pears_view_draw(&render, (__bridge void *)tree, &ops);

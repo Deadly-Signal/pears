@@ -31,5 +31,11 @@ int main(void)
     [childLink setSubmenu:nil];
     if (child.supermenu != nil)
         return 4;
+
+    NSMenuItem *separator = [NSMenuItem separatorItem];
+    NSMenuItem *separatorCopy = [separator copy];
+    if (!separatorCopy.separatorItem || separatorCopy.enabled ||
+        separatorCopy.menu != nil)
+        return 5;
     return 0;
 }

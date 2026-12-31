@@ -225,8 +225,17 @@ static CGFloat NSMenuViewTextWidth(NSString *text, NSFont *font)
             @"NSFont": font, @"NSColor": color
         }];
         CGFloat titleX = MAX(NSMinX(row) + 28.0, leadingX + 22.0);
+        NSString *shownKey = item.keyEquivalent ?: @"";
+        if (item.keyEquivalentModifierMask & NSEventModifierFlagCommand)
+            shownKey = [NSString stringWithFormat:@"⌘%@", shownKey];
+        if (item.keyEquivalentModifierMask & NSEventModifierFlagOption)
+            shownKey = [NSString stringWithFormat:@"⌥%@", shownKey];
+        if (item.keyEquivalentModifierMask & NSEventModifierFlagShift)
+            shownKey = [NSString stringWithFormat:@"⇧%@", shownKey];
+        if (item.keyEquivalentModifierMask & NSEventModifierFlagControl)
+            shownKey = [NSString stringWithFormat:@"⌃%@", shownKey];
         CGFloat shortcutWidth = item.keyEquivalent.length > 0 ?
-            [item.keyEquivalent sizeWithAttributes:@{ @"NSFont": font }].width + 34.0 : 0.0;
+            [shownKey sizeWithAttributes:@{ @"NSFont": font }].width + 34.0 : 0.0;
         CGFloat available = MAX(0.0, NSMaxX(row) - titleX -
             (item.hasSubmenu ? 20.0 : 8.0) - shortcutWidth);
         NSString *visibleTitle = title;
@@ -248,7 +257,7 @@ static CGFloat NSMenuViewTextWidth(NSString *text, NSFont *font)
                 withAttributes:@{ @"NSFont": subtitleFont, @"NSColor": color }];
         }
         if (item.keyEquivalent.length > 0) {
-            [item.keyEquivalent drawAtPoint:NSMakePoint(NSMaxX(row) -
+            [shownKey drawAtPoint:NSMakePoint(NSMaxX(row) -
                 shortcutWidth + 8.0, NSMidY(row) - 8.0) withAttributes:@{
                     @"NSFont": font, @"NSColor": color
                 }];

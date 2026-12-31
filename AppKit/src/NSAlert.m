@@ -398,11 +398,38 @@ static BOOL PearsAlertTitleIsCancelAction(NSString *title)
 + (instancetype)alertWithError:(id)error
 {
     NSAlert *alert = [[self alloc] init];
+    if (error == nil) {
+        alert.messageText = @"An unknown error occurred.";
+        return alert;
+    }
     SEL descriptionSelector = @selector(localizedDescription);
     if ([error respondsToSelector:descriptionSelector]) {
         NSString *(*getDescription)(id, SEL) =
             (NSString *(*)(id, SEL))objc_msgSend;
-        alert.messageText = getDescription(error, descriptionSelector);
+        id description = getDescription(error, descriptionSelector);
+        if ([description isKindOfClass:[NSString class]])
+            alert.messageText = description;
+    }
+    SEL failureSelector = @selector(localizedFailureReason);
+    if ([error respondsToSelector:failureSelector]) {
+        NSString *(*getFailureReason)(id, SEL) =
+            (NSString *(*)(id, SEL))objc_msgSend;
+        id reason = getFailureReason(error, failureSelector);
+        if ([reason isKindOfClass:[NSString class]] && [reason length] > 0)
+            alert.informativeText = reason;
+    }
+    SEL suggestionSelector = @selector(localizedRecoverySuggestion);
+    if ([error respondsToSelector:suggestionSelector]) {
+        NSString *(*getSuggestion)(id, SEL) =
+            (NSString *(*)(id, SEL))objc_msgSend;
+        id suggestion = getSuggestion(error, suggestionSelector);
+        if ([suggestion isKindOfClass:[NSString class]] &&
+            [suggestion length] > 0) {
+            NSString *existing = alert.informativeText;
+            alert.informativeText = existing.length > 0 ?
+                [NSString stringWithFormat:@"%@\n%@", existing, suggestion] :
+                suggestion;
+        }
     }
     return alert;
 }
@@ -540,9 +567,11 @@ static BOOL PearsAlertTitleIsCancelAction(NSString *title)
 - (unsigned long long)alertStyle { return _alertStyle; }
 - (void)setAlertStyle:(unsigned long long)value
 {
-    _alertStyle = value;
+    // Keep the public enum stable; unknown values use warning presentation.
+    _alertStyle = value <= NSCriticalAlertStyle ? value : NSWarningAlertStyle;
     if (![objc_getAssociatedObject(self, &PearsAlertHasCustomIconKey) boolValue]) {
-        _imageView = PearsAlertAssignIcon(_imageView, PearsAlertStyleImage(value));
+        _imageView = PearsAlertAssignIcon(_imageView,
+                                          PearsAlertStyleImage(_alertStyle));
     }
     _layoutDone = 0;
 }
@@ -685,9 +714,6 @@ static BOOL PearsAlertTitleIsCancelAction(NSString *title)
     // Tahoe's long-form warning/critical dialogs favor a wider column, while
     // informational alerts remain compact. Unknown enum values use warning
     // geometry rather than accidentally selecting the critical presentation.
-    if (_alertStyle != NSInformationalAlertStyle &&
-        _alertStyle != NSCriticalAlertStyle)
-        _alertStyle = NSWarningAlertStyle;
     double textWidth = fmax(minimumTextWidth,
                             fmin(maximumTextWidth, naturalTextWidth));
     PearsAlertTextMetrics messageMetrics = PearsAlertMeasureText(message,

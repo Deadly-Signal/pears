@@ -1918,3 +1918,24 @@
 - [x] Refresh batch 15 exact-binary ABI, desktop, selector, and lookup audits
 - [x] Wire form editing fixture into the PureDarwin build
 - [x] Update AppKit source LOC to 74,048
+- [x] Normalize NSAlert styles and include localized error recovery details
+- [x] Add toolbar group selection action and display-mode sizing
+- [x] Add accessibility parent cleanup, children notification, and stacking hit tests
+- [x] Reject duplicate NSGridCell view placement without losing original cell
+- [x] Refresh selected NSTableCellView highlighting without row views
+- [x] Render menu shortcut modifier glyphs and preserve separator copies
+- [x] Validate animation frame rate and synchronize threaded state
+- [x] Keep search scope selection consistent on title changes
+- [x] Harden document presentation, error reporting, and async review callbacks
+- [x] Guard nil workspace file selection and clean duplicate typedefs
+- [x] Sanitize NSPrintInfo dictionary settings before defaults
+- [x] Add NSView clipsToBounds-aware clipping and visibleRect behavior
+- [x] Preserve native color-space fill/stroke and alpha components
+- [x] Map AppKit compositing operations to CoreGraphics blend modes
+- [x] Validate ruler thickness and route marker accessibility menus
+- [x] Restore NSStatusItem native button state after custom-view swaps
+- [x] Normalize drawer edges and split animated-collapse guards
+- [x] Add bounded event pressure/scroll/integer decoding
+- [x] Fix collection flow materialization and browser multi-selection
+- [x] Refresh batch 16 exact-binary ABI, desktop, selector, and lookup audits
+- [x] Update AppKit source LOC to 74,444

@@ -784,6 +784,8 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
 
 - (BOOL)selectFile:(NSString *)file inFileViewerRootedAtPath:(NSString *)path
 {
+    if (file == nil && path == nil)
+        return NO;
     if (file != nil && (![file isKindOfClass:[NSString class]] ||
         file.length == 0 || ![file hasPrefix:@"/"]))
         return NO;

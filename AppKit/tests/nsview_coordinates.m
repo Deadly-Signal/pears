@@ -60,6 +60,18 @@ int main(void)
     NSRect visible = deep.visibleRect;
     if (visible.size.width <= 0 || visible.size.height <= 0)
         return 10;
+    NSView *overflowParent = [[NSView alloc]
+        initWithFrame:NSMakeRect(0, 0, 20, 20)];
+    NSView *overflowChild = [[NSView alloc]
+        initWithFrame:NSMakeRect(15, 15, 20, 20)];
+    [overflowParent addSubview:overflowChild];
+    if (overflowChild.visibleRect.size.width != 20 ||
+        overflowChild.visibleRect.size.height != 20)
+        return 14;
+    overflowParent.clipsToBounds = YES;
+    if (overflowChild.visibleRect.size.width != 5 ||
+        overflowChild.visibleRect.size.height != 5)
+        return 15;
     NSRect scan = [deep centerScanRect:NSMakeRect(0.7, 0.7, 2, 2)];
     if (scan.origin.x != 1 || scan.origin.y != 1)
         return 11;

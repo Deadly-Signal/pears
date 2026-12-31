@@ -429,11 +429,17 @@ static float NSAnimationApplyTimingFunction(id timingFunction, float progress)
 {
     if (!isfinite(value) || value <= 0.0f)
         return;
+    /* Display links and timers both become unreliable at extreme rates. */
+    value = fminf(value, 240.0f);
     @synchronized (self) {
         _framesPerSecond = value;
-        if (_aFlags.animating) {
+        if (_aFlags.animating && !NSAnimationIsThreaded(self)) {
             NSRunLoop *runLoop = _scheduledRunLoop ?: [NSRunLoop currentRunLoop];
             [self _scheduleTimerOnRunLoop:runLoop];
+        } else if (_aFlags.animating) {
+            CADisplayLink *link = NSAnimationDisplayLink(self);
+            if (link != nil)
+                link.preferredFramesPerSecond = (NSInteger)lrintf(value);
         }
     }
 }
@@ -446,7 +452,12 @@ static float NSAnimationApplyTimingFunction(id timingFunction, float progress)
         _aFlags.animationCurve = (unsigned int)value;
 }
 
-- (float)currentProgress { return _currentProgress; }
+- (float)currentProgress
+{
+    @synchronized (self) {
+        return _currentProgress;
+    }
+}
 - (void)setCurrentProgress:(float)value
 {
     if (!isfinite(value))
@@ -518,7 +529,7 @@ static float NSAnimationApplyTimingFunction(id timingFunction, float progress)
 
 - (float)currentValue
 {
-    float progress = _currentProgress;
+    float progress = self.currentProgress;
     id timingFunction = objc_getAssociatedObject(self,
         &NSAnimationAppliedTimingFunctionKey);
     if (timingFunction != nil)
@@ -556,7 +567,12 @@ static float NSAnimationApplyTimingFunction(id timingFunction, float progress)
     return progress;
 }
 
-- (signed char)isAnimating { return _aFlags.animating ? 1 : 0; }
+- (signed char)isAnimating
+{
+    @synchronized (self) {
+        return _aFlags.animating ? 1 : 0;
+    }
+}
 
 - (id<NSAnimationDelegate>)delegate
 {
@@ -776,8 +792,10 @@ static float NSAnimationApplyTimingFunction(id timingFunction, float progress)
 - (void)stopAnimation
 {
     BOOL stopped = NO;
+    float progress = 0.0f;
     @synchronized (self) {
         if (_aFlags.animating) {
+            progress = _currentProgress;
             _aFlags.animating = 0;
             [NSAnimationTimer(self) invalidate];
             NSAnimationSetTimer(self, nil);
@@ -789,7 +807,6 @@ static float NSAnimationApplyTimingFunction(id timingFunction, float progress)
     }
     id<NSAnimationDelegate> delegate = self.delegate;
     if (stopped) {
-        float progress = _currentProgress;
         NSAnimationDeliverCallback(self, ^{
             if ([delegate respondsToSelector:@selector(animationDidStop:)])
                 [delegate animationDidStop:self];
