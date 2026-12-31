@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSImage.h>
+#import <AppKit/NSImageRep.h>
 #import <AppKit/NSGraphicsContext.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSURL.h>
@@ -1198,6 +1199,13 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
         return nil;
     NSSize logicalSize = NSZeroSize;
     NSArray *representations = image_pdf_representations(data, &logicalSize);
+    if (representations.count == 0) {
+        representations = [NSBitmapImageRep imageRepsWithData:data];
+        NSBitmapImageRep *first = representations.count > 0 ?
+            representations[0] : nil;
+        if (first != nil)
+            logicalSize = first.size;
+    }
     if (representations.count == 0)
         representations = image_representations_from_data(data, &logicalSize);
     if (representations.count == 0)
@@ -1257,8 +1265,7 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
     self = [super init];
     if (self == nil)
         return nil;
-    _reps = (id<NSImageRepProvider>)[[PearsCGImageRepresentation alloc]
-        initWithCGImage:image];
+    _reps = (id<NSImageRepProvider>)[[NSCGImageRep alloc] initWithCGImage:image];
     if (_reps == nil)
         return nil;
     _size = size;
@@ -1282,7 +1289,8 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
     // lazy so callers that assign a size later are not overridden by metadata.
     if (!_flags.sizeWasExplicitlySet &&
         (_size.width <= 0.0 || _size.height <= 0.0)) {
-        NSSize derived = image_default_size_from_provider((id)_reps);
+        NSSize derived = [(id)_reps isKindOfClass:[NSImageRep class]] ?
+            [(NSImageRep *)_reps size] : image_default_size_from_provider((id)_reps);
         _size = isfinite(derived.width) && isfinite(derived.height) &&
                 derived.width > 0.0 && derived.height > 0.0 ?
             derived : NSZeroSize;
@@ -1342,14 +1350,20 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
     if ([provider isKindOfClass:[NSArray class]]) {
         for (id representation in (NSArray *)provider)
             if (([representation isKindOfClass:
-                    [PearsCGImageRepresentation class]] &&
+                 [PearsCGImageRepresentation class]] &&
                  ((PearsCGImageRepresentation *)representation)->image != NULL) ||
+                ([representation isKindOfClass:[NSImageRep class]] &&
+                 (((NSImageRep *)representation).pixelsWide > 0 ||
+                  ((NSImageRep *)representation).size.width > 0.0)) ||
                 [representation isKindOfClass:
                     [PearsImageRepresentationModel class]])
                 return YES;
         return NO;
     }
-    return ([provider isKindOfClass:[PearsCGImageRepresentation class]] &&
+    return ([provider isKindOfClass:[NSImageRep class]] &&
+            (((NSImageRep *)provider).pixelsWide > 0 ||
+             ((NSImageRep *)provider).size.width > 0.0)) ||
+        ([provider isKindOfClass:[PearsCGImageRepresentation class]] &&
             ((PearsCGImageRepresentation *)provider)->image != NULL) ||
         [provider isKindOfClass:[PearsImageRepresentationModel class]];
 }
@@ -1610,6 +1624,28 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
         return;
 
     double alpha = fraction > 1.0 ? 1.0 : fraction;
+    id publicRepresentation = nil;
+    id storedRepresentations = (id)_reps;
+    if ([storedRepresentations isKindOfClass:[NSImageRep class]]) {
+        publicRepresentation = storedRepresentations;
+    } else if ([storedRepresentations isKindOfClass:[NSArray class]]) {
+        for (id candidate in (NSArray *)storedRepresentations) {
+            if ([candidate isKindOfClass:[NSImageRep class]]) {
+                publicRepresentation = candidate;
+                break;
+            }
+        }
+    }
+    if (publicRepresentation != nil) {
+        CGContextSaveGState(context);
+        CGContextSetAlpha(context, alpha);
+        BOOL drawn = [(NSImageRep *)publicRepresentation
+            drawInRect:rect fromRect:fromRect operation:operation
+            fraction:alpha respectFlipped:NO hints:nil];
+        CGContextRestoreGState(context);
+        if (drawn)
+            return;
+    }
     CGContextSaveGState(context);
     CGContextSetAlpha(context, alpha);
     CGContextSetBlendMode(context, blendMode);

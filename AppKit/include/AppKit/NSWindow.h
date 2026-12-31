@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 #import <AppKit/NSResponder.h>
+#import <AppKit/NSAppearance.h>
 #import <Foundation/NSGeometry.h>
 #include <stdint.h>
 
@@ -65,7 +66,7 @@ enum {
 };
 
 // Partial implementation with Tahoe's measured NSWindow instance layout.
-@interface NSWindow : NSResponder {
+@interface NSWindow : NSResponder <NSAppearanceCustomization> {
 @private
     __weak NSResponder *_firstResponder;
     int _level;
@@ -160,6 +161,8 @@ enum {
 @property (nonatomic, strong) NSViewController *contentViewController;
 @property (nonatomic, strong) NSToolbar *toolbar;
 @property (nonatomic, weak) id delegate;
+@property (nonatomic, strong) NSAppearance *appearance;
+@property (nonatomic, readonly, strong) NSAppearance *effectiveAppearance;
 @property (nonatomic, copy) NSString *title;
 @property (nonatomic, copy) NSString *representedFilename;
 @property (nonatomic, getter=isDocumentEdited) BOOL documentEdited;
@@ -235,4 +238,7 @@ enum {
 @property (nonatomic, readonly) NSArray *sheets;
 @property (nonatomic, weak) NSView *initialFirstResponder;
 - (void)close;
+- (void)effectiveAppearanceDidChange;
 @end
+
+FOUNDATION_EXPORT NSString * const NSWindowDidChangeEffectiveAppearanceNotification;

@@ -115,6 +115,12 @@ int main(void)
     NSImageViewDrawProbe *probe = [[NSImageViewDrawProbe alloc] init];
     view.image = probe;
     view.image = probe;
+    view.allowsCutCopyPaste = 1;
+    if ([view draggingSourceOperationMaskForLocal:YES] != 1ULL)
+        return 24;
+    view.allowsCutCopyPaste = 0;
+    if ([view draggingSourceOperationMaskForLocal:NO] != 0ULL)
+        return 25;
     view.imageAlignment = NSImageAlignTopLeft;
     view.imageScaling = NSImageScaleAxesIndependently;
     view.imageFrameStyle = NSImageFramePhoto;

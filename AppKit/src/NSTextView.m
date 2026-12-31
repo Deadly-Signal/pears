@@ -7,9 +7,13 @@
 #import <Foundation/NSValue.h>
 #import <Foundation/NSAttributedString.h>
 #import <Foundation/NSNull.h>
+#import <CoreText/CTFramesetter.h>
+#import <CoreText/CTLine.h>
+#import <CoreGraphics/CGPath.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 #import <math.h>
+#import <stdlib.h>
 
 static NSString * const NSTextViewContainerKey = @"NSTextViewContainer";
 static NSString * const NSTextViewTypingAttributesKey = @"NSTextViewTypingAttributes";
@@ -162,6 +166,38 @@ static NSMutableDictionary *NSTextViewState(NSTextView *view)
 {
     if (!self.isSelectable)
         return;
+    SEL keyCodeSelector = sel_registerName("keyCode");
+    if ([event respondsToSelector:keyCodeSelector]) {
+        unsigned short keyCode = ((unsigned short (*)(id, SEL))objc_msgSend)(
+            event, keyCodeSelector);
+        NSRange range = self.selectedRange;
+        NSUInteger length = self.string.length;
+        if (keyCode == 123 || keyCode == 124 || keyCode == 115 || keyCode == 119) {
+            NSUInteger caret = range.length == 0 ? range.location :
+                (keyCode == 123 || keyCode == 115 ? range.location : NSMaxRange(range));
+            if (keyCode == 123 && caret > 0)
+                caret--;
+            else if (keyCode == 124 && caret < length)
+                caret++;
+            else if (keyCode == 115)
+                caret = 0;
+            else if (keyCode == 119)
+                caret = length;
+            self.selectedRange = NSMakeRange(caret, 0);
+            [self scrollRangeToVisible:self.selectedRange];
+            return;
+        }
+        if (keyCode == 51 || keyCode == 117) {
+            if (self.isEditable) {
+                if (range.length == 0 && range.location > 0) {
+                    range.location--;
+                    range.length = 1;
+                }
+                [self replaceCharactersInRange:range withString:@""];
+            }
+            return;
+        }
+    }
     SEL charactersSelector = sel_registerName("characters");
     NSString *characters = [event respondsToSelector:charactersSelector]
         ? ((id (*)(id, SEL))objc_msgSend)(event, charactersSelector) : nil;
@@ -183,28 +219,73 @@ static NSMutableDictionary *NSTextViewState(NSTextView *view)
         [self respondsToSelector:@selector(convertPoint:fromView:)]) {
         NSPoint point = ((NSPoint (*)(id, SEL))objc_msgSend)(event, locationSelector);
         point = [self convertPoint:point fromView:nil];
-        CGFloat fraction = self.bounds.size.width > 0.0
-            ? point.x / self.bounds.size.width : 0.0;
-        NSUInteger length = self.string.length;
-        NSUInteger index = (NSUInteger)llround(
-            MAX(0.0, MIN(1.0, fraction)) * (double)length);
+        NSSize inset = self.textContainerInset;
+        NSRect bounds = self.bounds;
+        NSAttributedString *content = self.attributedString;
+        NSUInteger index = 0;
+        CTFramesetterRef framesetter = CTFramesetterCreateWithAttributedString(
+            (__bridge CFAttributedStringRef)content);
+        if (framesetter != NULL) {
+            CGMutablePathRef path = CGPathCreateMutable();
+            if (path != NULL) {
+                CGRect textRect = CGRectMake(bounds.origin.x + inset.width,
+                    bounds.origin.y + inset.height,
+                    MAX(0.0, bounds.size.width - 2.0 * inset.width),
+                    MAX(0.0, bounds.size.height - 2.0 * inset.height));
+                CGPathAddRect(path, NULL, textRect);
+                CTFrameRef frame = CTFramesetterCreateFrame(framesetter,
+                    CFRangeMake(0, (CFIndex)content.length), path, NULL);
+                if (frame != NULL) {
+                    CFArrayRef lines = CTFrameGetLines(frame);
+                    CFIndex count = CFArrayGetCount(lines);
+                    CGPoint *origins = count > 0
+                        ? calloc((size_t)count, sizeof(*origins)) : NULL;
+                    if (origins != NULL) {
+                        CTFrameGetLineOrigins(frame, CFRangeMake(0, count), origins);
+                        CGFloat bestDistance = CGFLOAT_MAX;
+                        for (CFIndex i = 0; i < count; i++) {
+                            CTLineRef line = (CTLineRef)CFArrayGetValueAtIndex(lines, i);
+                            CGFloat ascent = 0.0, descent = 0.0;
+                            (void)CTLineGetTypographicBounds(line, &ascent, &descent, NULL);
+                            CGFloat baseline = textRect.origin.y + origins[i].y;
+                            CGFloat distance = point.y < baseline - descent
+                                ? baseline - descent - point.y
+                                : (point.y > baseline + ascent
+                                    ? point.y - baseline - ascent : 0.0);
+                            if (distance < bestDistance) {
+                                bestDistance = distance;
+                                CGFloat x = point.x - textRect.origin.x - origins[i].x;
+                                CFIndex candidate = CTLineGetStringIndexForPosition(
+                                    line, CGPointMake(x, 0.0));
+                                CFRange chars = CTLineGetStringRange(line);
+                                if (candidate >= chars.location &&
+                                    candidate <= chars.location + chars.length)
+                                    index = (NSUInteger)candidate;
+                            }
+                        }
+                        free(origins);
+                    }
+                    CFRelease(frame);
+                }
+                CGPathRelease(path);
+            }
+            CFRelease(framesetter);
+        }
         self.selectedRange = NSMakeRange(index, 0);
     } else {
         [super mouseDown:event];
     }
 }
 
+- (void)pasteAsPlainText:(id)sender
+{
+    (void)sender;
+    if (self.isEditable)
+        [super paste:nil];
+}
+
 - (void)drawRect:(NSRect)dirtyRect
 {
-    NSSize inset = self.textContainerInset;
-    NSRect bounds = self.bounds;
-    NSRect content = NSMakeRect(bounds.origin.x + inset.width,
-        bounds.origin.y + inset.height,
-        MAX(0.0, bounds.size.width - inset.width * 2.0),
-        MAX(0.0, bounds.size.height - inset.height * 2.0));
-    if (!NSEqualRects(content, bounds)) {
-        // TODO: Draw into an inset CoreText frame rather than the NSText frame.
-    }
     [super drawRect:dirtyRect];
 }
 

@@ -116,7 +116,7 @@ def class_inventory(appkit):
                 text = header.read_text(encoding="utf-8", errors="ignore")
             except OSError:
                 continue
-                declared.update(re.findall(r"@interface\s+(_?NS[A-Za-z0-9_]+)", text))
+            declared.update(re.findall(r"@interface\s+(_?NS[A-Za-z0-9_]+)", text))
     return exports, declared
 
 

@@ -48,5 +48,9 @@ int main(void)
     [panel setPanelFont:font isMultiple:NO];
     assert(manager.selectedFont == font);
     assert(!manager.isMultiple);
+    panel.target = nil;
+    panel.action = NULL;
+    [panel setPanelFont:[NSFont systemFontOfSize:13.0] isMultiple:NO];
+    assert(target.calls == 2);
     return 0;
 }

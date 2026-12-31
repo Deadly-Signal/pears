@@ -6,6 +6,7 @@
 #import <Foundation/NSString.h>
 
 @class NSClipView;
+@class NSScrollView;
 @class NSScroller;
 @class NSRulerView;
 @class _NSScrollViewLayoutHelper;
@@ -25,7 +26,11 @@
 @class NSMutableDictionary;
 @class NSAppearance;
 @class NSColor;
-@protocol NSScrollViewDelegate;
+@protocol NSScrollViewDelegate <NSObject>
+@optional
+- (void)scrollView:(NSScrollView *)scrollView willMagnifyTo:(double)magnification;
+- (void)scrollView:(NSScrollView *)scrollView didMagnifyTo:(double)magnification;
+@end
 
 typedef NS_ENUM(NSUInteger, NSBorderType) {
     NSNoBorder = 0,
@@ -188,6 +193,7 @@ FOUNDATION_EXPORT NSString * const NSScrollViewDidEndLiveScrollNotification;
 - (void)flashScrollers;
 - (void)scrollClipView:(NSClipView *)clipView toPoint:(NSPoint)point;
 - (void)reflectScrolledClipView:(NSClipView *)clipView;
+- (void)_scrollScroller:(id)sender;
 - (void)scrollPoint:(NSPoint)point;
 - (BOOL)scrollRectToVisible:(NSRect)rect;
 - (BOOL)allowsMagnification;
@@ -199,6 +205,19 @@ FOUNDATION_EXPORT NSString * const NSScrollViewDidEndLiveScrollNotification;
 - (void)setMinMagnification:(double)magnification;
 - (double)maxMagnification;
 - (void)setMaxMagnification:(double)magnification;
+- (id<NSScrollViewDelegate>)delegate;
+- (void)setDelegate:(id<NSScrollViewDelegate>)delegate;
+- (BOOL)hasHorizontalRuler;
+- (void)setHasHorizontalRuler:(BOOL)flag;
+- (BOOL)hasVerticalRuler;
+- (void)setHasVerticalRuler:(BOOL)flag;
+- (BOOL)isRulersVisible;
+- (BOOL)rulersVisible;
+- (void)setRulersVisible:(BOOL)flag;
+- (NSRulerView *)horizontalRulerView;
+- (void)setHorizontalRulerView:(NSRulerView *)rulerView;
+- (NSRulerView *)verticalRulerView;
+- (void)setVerticalRulerView:(NSRulerView *)rulerView;
 - (void)_handleBoundsChangeForSubview:(NSView *)subview;
 - (void)scrollWheel:(NSEvent *)event;
 - (void)keyDown:(NSEvent *)event;

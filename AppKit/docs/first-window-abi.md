@@ -2882,3 +2882,36 @@ cursor integration, full compiled storyboard decode, and graphics geometry.
 
 No VM was booted; runtime framework loading and first-window acceptance gates
 remain open.
+
+### Twelfth implementation batch (2026-12-31)
+
+The exact target is
+`AppKit/build/responder/AppKit.framework/Versions/C/AppKit`, SHA-256
+`19ca5826d25cce54f54204d56d02f3cfd3e972bb350a8444664af9678228a742`.
+It rebuilds with the PureDarwin 26.5 SDK, UIFoundation reexport, and cached
+Tahoe CollectionViewCore reexport; reexport verifiers, host-window checks,
+smoke test, ABI baseline, full Python tests (197, 57 skipped), and progress
+checks pass. The raw comparison remains 403/403 encodings, 31/31 memory
+layouts, and 28 exact ivar-type matches
+(`temp/abi-pass-batch21-raw/comparison.json`). Desktop imports remain Finder
+71 direct + 8 reexport, zero absent, Dock zero overlaps
+(`temp/abi-pass-batch21-desktop.tsv`); selector audits find 576 Finder and 164
+Dock shared strings (`temp/abi-pass-batch21-selector-names.tsv`). The lookup
+audit resolves 54 Finder and 14 Dock records; against this repository binary
+the 25 distinct names classify as 8 direct and 17 absent, with
+`NSImageSymbolConfiguration`, `NSWorkspaceOpenConfiguration`, and `_NSSolarium`
+among missing classes (`temp/abi-pass-batch21-lookups/`).
+
+This batch adds measured-layout NSAppearance, image-rep/bitmap-context,
+gesture-recognizer, collection-layout/flow/grid/item, bindings-controller,
+Touch Bar, token/secure/search-field-cell, rule/predicate-editor, OpenGL,
+haptic/alignment-feedback, text-checking/input-context, color-picker/sampler,
+and view-animation classes; deepens NSTextView inset drawing and key handling,
+save/open panels, font manager/panel, cursor/image-view drag support, scroll
+magnification/rulers/actions, table delegate drag validation, and application
+window-menu/event flow; and adds repository-aware desktop resolution coverage
+reporting. Remaining TODO markers cover native rendering/service backends,
+thresholds/geometry, and full editor implementations.
+
+No VM was booted; runtime framework loading and first-window acceptance gates
+remain open.

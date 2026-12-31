@@ -24,6 +24,19 @@
 + (instancetype)pointingHandCursor;
 + (instancetype)openHandCursor;
 + (instancetype)closedHandCursor;
++ (instancetype)contextualMenuCursor;
++ (instancetype)disappearingItemCursor;
++ (instancetype)dragCopyCursor;
++ (instancetype)dragLinkCursor;
++ (instancetype)operationNotAllowedCursor;
++ (instancetype)resizeDownCursor;
++ (instancetype)resizeLeftCursor;
++ (instancetype)resizeLeftRightCursor;
++ (instancetype)resizeRightCursor;
++ (instancetype)resizeUpCursor;
++ (instancetype)resizeUpDownCursor;
++ (instancetype)IBeamForVerticalLayout;
++ (instancetype)currentSystemCursor;
 + (instancetype)currentCursor;
 + (void)hide;
 + (void)unhide;
@@ -34,6 +47,8 @@
 @property (class, nonatomic, readonly) NSCursor *currentCursor;
 
 - (instancetype)initWithImage:(NSImage *)image hotSpot:(NSPoint)spot;
+- (instancetype)initWithCGImage:(CGImageRef)image
+                         hotSpot:(NSPoint)spot;
 @property (nonatomic, readonly) NSImage *image;
 @property (nonatomic, readonly) NSPoint hotSpot;
 @property (nonatomic, readonly, getter=isSetOnMouseEntered) signed char setOnMouseEntered;

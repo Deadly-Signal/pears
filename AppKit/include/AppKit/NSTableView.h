@@ -39,6 +39,11 @@
 - (NSIndexSet *)tableView:(id)tableView
     selectionIndexesForProposedSelection:(NSIndexSet *)proposedSelection;
 - (void)tableViewSelectionDidChange:(id)notification;
+- (BOOL)tableView:(id)tableView validateDrop:(id)info
+     proposedRow:(NSInteger)row
+    proposedDropOperation:(unsigned long long *)operation;
+- (BOOL)tableView:(id)tableView acceptDrop:(id)info
+              row:(NSInteger)row dropOperation:(unsigned long long)operation;
 @end
 
 @interface NSTableView : NSControl {

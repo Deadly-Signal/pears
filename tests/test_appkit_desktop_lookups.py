@@ -11,9 +11,24 @@ SCRIPT = pathlib.Path(__file__).parents[1] / "AppKit/scripts/desktop-lookup-site
 SPEC = importlib.util.spec_from_file_location("desktop_lookup_sites", SCRIPT)
 LOOKUPS = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(LOOKUPS)
+RESOLUTION_SCRIPT = pathlib.Path(__file__).parents[1] / "AppKit/scripts/audit-desktop-resolution.py"
+RESOLUTION_SPEC = importlib.util.spec_from_file_location(
+    "audit_desktop_resolution", RESOLUTION_SCRIPT)
+RESOLUTION = importlib.util.module_from_spec(RESOLUTION_SPEC)
+RESOLUTION_SPEC.loader.exec_module(RESOLUTION)
 
 
 class CallSiteParserTests(unittest.TestCase):
+    def test_repository_surface_classification(self):
+        self.assertEqual(
+            RESOLUTION.classify("NSView", {"NSView"}, set(), set()), "direct")
+        self.assertEqual(
+            RESOLUTION.classify("NSWindow", set(), {"NSWindow"}, set()), "reexport")
+        self.assertEqual(
+            RESOLUTION.classify("openPanel:", set(), set(), {"openPanel:"}), "direct")
+        self.assertEqual(
+            RESOLUTION.classify("NSPrivateThing", set(), set(), set()), "absent")
+
     def test_extracts_lookup_calls_deterministically(self):
         text = """
 method.foo 0x100001020 [CALL] call sym.imp.NSClassFromString

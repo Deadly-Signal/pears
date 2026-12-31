@@ -141,6 +141,22 @@ static BOOL PearsFontPanelFontsHaveSameSelection(id oldFont, id newFont)
     }
     id target = self.target ?: _targetObject;
     SEL action = self.action;
+    if (target == nil && action == NULL) {
+        NSFontManager *manager = _manager;
+        if (manager == nil) {
+            Class managerClass = objc_getClass("NSFontManager");
+            SEL sharedManager = sel_registerName("sharedFontManager");
+            if (managerClass != Nil && [managerClass respondsToSelector:sharedManager])
+                manager = ((id (*)(id, SEL))objc_msgSend)(managerClass, sharedManager);
+            _manager = manager;
+        }
+        SEL modifyFont = sel_registerName("modifyFont:");
+        if (manager != nil && [manager respondsToSelector:modifyFont]) {
+            ((void (*)(id, SEL, id))objc_msgSend)(manager, modifyFont, self);
+            return YES;
+        }
+        return NO;
+    }
     if (target == nil || action == NULL || ![target respondsToSelector:action])
         return NO;
     ((void (*)(id, SEL, id))objc_msgSend)(target, action, self);

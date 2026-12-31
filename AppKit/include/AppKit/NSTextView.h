@@ -62,4 +62,5 @@
 - (void)keyDown:(id)event;
 - (void)mouseDown:(id)event;
 - (void)replaceCharactersInRange:(NSRange)range withString:(NSString *)string;
+- (void)pasteAsPlainText:(id)sender;
 @end

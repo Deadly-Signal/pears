@@ -936,10 +936,16 @@ static unsigned long long PearsTableDragMask(id info)
 }
 - (unsigned long long)draggingUpdated:(id)info
 {
+    // Drag destination methods are traditionally supplied by the data source.
+    // Permit delegate-based table wrappers as a fallback without shadowing an
+    // implemented data-source callback.
     id source = self.dataSource;
+    id destination = self.delegate;
     SEL validate = sel_registerName(
         "tableView:validateDrop:proposedRow:proposedDropOperation:");
-    if (info == nil || source == nil || ![source respondsToSelector:validate]) {
+    id receiver = [source respondsToSelector:validate] ? source :
+        ([destination respondsToSelector:validate] ? destination : nil);
+    if (info == nil || receiver == nil) {
         [self setDropRow:-1 dropOperation:0];
         return 0;
     }
@@ -953,8 +959,8 @@ static unsigned long long PearsTableDragMask(id info)
     NSInteger proposedRow = row < 0 ? self.numberOfRows : row;
     BOOL accepted = ((BOOL (*)(id, SEL, id, id, NSInteger,
                                unsigned long long *))
-        [source methodForSelector:validate])(source, validate, self, info,
-                                              proposedRow, &operation);
+        [receiver methodForSelector:validate])(receiver, validate, self, info,
+                                                proposedRow, &operation);
     if (!accepted) {
         [self setDropRow:-1 dropOperation:0];
         return 0;
@@ -979,11 +985,14 @@ static unsigned long long PearsTableDragMask(id info)
     if (info == nil || row < 0)
         return NO;
     id source = self.dataSource;
+    id destination = self.delegate;
     SEL accept = sel_registerName("tableView:acceptDrop:row:dropOperation:");
-    BOOL result = [source respondsToSelector:accept] &&
+    id receiver = [source respondsToSelector:accept] ? source :
+        ([destination respondsToSelector:accept] ? destination : nil);
+    BOOL result = receiver != nil &&
         ((BOOL (*)(id, SEL, id, id, NSInteger, unsigned long long))
-         [source methodForSelector:accept])(source, accept, self, info, row,
-                                             self.dropOperation);
+         [receiver methodForSelector:accept])(receiver, accept, self, info, row,
+                                               self.dropOperation);
     [self draggingExited:info];
     return result;
 }

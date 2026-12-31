@@ -92,6 +92,15 @@ static void PearsOpenSetFlag(id object, const void *key, BOOL value)
         (id (*)(struct objc_super *, SEL))objc_msgSendSuper2;
     return sendSuper(&superInfo, @selector(filenames));
 }
+- (id)popUpButton
+{
+    SEL proxySelector = sel_registerName("serviceProxy");
+    id proxy = [self respondsToSelector:proxySelector] ?
+        ((id (*)(id, SEL))objc_msgSend)(self, proxySelector) : nil;
+    SEL buttonSelector = sel_registerName("popUpButton");
+    return [proxy respondsToSelector:buttonSelector] ?
+        ((id (*)(id, SEL))objc_msgSend)(proxy, buttonSelector) : nil;
+}
 
 - (void)beginForDirectory:(NSString *)directory
                      file:(NSString *)file

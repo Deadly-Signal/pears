@@ -52,6 +52,7 @@ int main(void)
     id font = [[NSObject alloc] init];
     [manager setSelectedFont:font isMultiple:YES];
     assert(manager.selectedFont == font);
+    assert(manager.currentFont == font);
     assert(manager.isMultiple);
 
     NSFontManagerFixtureTarget *target = [[NSFontManagerFixtureTarget alloc] init];

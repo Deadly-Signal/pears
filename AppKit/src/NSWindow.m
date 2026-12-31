@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSWindow.h>
+#import <AppKit/NSAppearance.h>
 #import <AppKit/NSAnimation.h>
 #import <Foundation/NSTimer.h>
 #import <Foundation/NSDate.h>
@@ -47,6 +48,9 @@
 #include "window/window_chrome.h"
 #include "window/event_geometry.h"
 #include "window/window_geometry.h"
+
+NSString * const NSWindowDidChangeEffectiveAppearanceNotification =
+    @"NSWindowDidChangeEffectiveAppearanceNotification";
 
 @interface NSWindow (PearsDrawing)
 - (int)pearsFlushSurface;
@@ -132,6 +136,7 @@ typedef struct {
 @end
 
 static char pearsNSWindowStateKey;
+static char pearsNSWindowAppearanceKey;
 static char pearsNSWindowSheetsKey;
 static char pearsNSWindowSheetParentKey;
 static char pearsNSWindowSheetCompletionKey;
@@ -210,6 +215,33 @@ static void notify_window_delegate(NSWindow *window, NSString *notification,
     id delegate = window.delegate;
     if (delegate != nil && [delegate respondsToSelector:selector])
         ((void (*)(id, SEL, id))objc_msgSend)(delegate, selector, event);
+}
+
+static NSAppearance *appearance_for_view_ancestry(NSView *view)
+{
+    SEL selector = @selector(effectiveAppearance);
+    NSUInteger traversed = 0;
+    while (view != nil && traversed++ < 4096) {
+        if ([view respondsToSelector:selector]) {
+            NSAppearance *(*getAppearance)(id, SEL) =
+                (NSAppearance *(*)(id, SEL))objc_msgSend;
+            NSAppearance *appearance = getAppearance(view, selector);
+            if (appearance != nil)
+                return appearance;
+        }
+        view = view.superview;
+    }
+    return nil;
+}
+
+static void notify_view_appearance_change(NSView *view, NSMutableArray *visited)
+{
+    if (view == nil || [visited indexOfObjectIdenticalTo:view] != NSNotFound)
+        return;
+    [visited addObject:view];
+    [view viewDidChangeEffectiveAppearance];
+    for (NSView *child in view.subviews)
+        notify_view_appearance_change(child, visited);
 }
 
 static int current_server_screen_height(void)
@@ -524,6 +556,46 @@ static NSRect constrain_window_frame(NSWindow *window, NSRect frame)
 }
 
 @implementation NSWindow
+
+- (NSAppearance *)appearance
+{
+    return objc_getAssociatedObject(self, &pearsNSWindowAppearanceKey);
+}
+
+- (NSAppearance *)effectiveAppearance
+{
+    NSAppearance *explicitAppearance = self.appearance;
+    if (explicitAppearance != nil)
+        return explicitAppearance;
+    NSAppearance *resolved = appearance_for_view_ancestry(self.contentView);
+    if (resolved != nil)
+        return resolved;
+    return [NSAppearance currentAppearance];
+}
+
+- (void)setAppearance:(NSAppearance *)appearance
+{
+    if (appearance != nil && ![appearance isKindOfClass:[NSAppearance class]])
+        return;
+    if (self.appearance == appearance)
+        return;
+    NSAppearance *oldEffective = self.effectiveAppearance;
+    objc_setAssociatedObject(self, &pearsNSWindowAppearanceKey, appearance,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    NSAppearance *newEffective = self.effectiveAppearance;
+    if (oldEffective != newEffective)
+        [self effectiveAppearanceDidChange];
+}
+
+- (void)effectiveAppearanceDidChange
+{
+    NSView *root = self.contentView;
+    if (root != nil)
+        notify_view_appearance_change(root, [[NSMutableArray alloc] init]);
+    NSString *notificationName = @"NSWindowDidChangeEffectiveAppearanceNotification";
+    notify_window_delegate(self, notificationName,
+                           sel_registerName("windowDidChangeEffectiveAppearance:"));
+}
 
 + (NSRect)frameRectForContentRect:(NSRect)rect styleMask:(NSWindowStyleMask)styleMask
 {

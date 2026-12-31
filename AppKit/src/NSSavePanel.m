@@ -44,6 +44,7 @@ static char PearsSaveNewFolderCountKey;
 static char PearsSaveShowsContentTypesExclusiveKey;
 static char PearsSaveScopedURLsKey;
 static char PearsSaveServiceErrorKey;
+static char PearsSaveRequiredFileTypeKey;
 
 // Private service implementations have varied across macOS releases. Bind the
 // callback contract locally and use it only after runtime selector probing.
@@ -427,6 +428,10 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
 - (void)setContentTypeNames:(NSDictionary *)value { PearsSaveSet(self, &PearsSaveContentTypeNamesKey, value, YES); }
 - (NSString *)currentExtension
 {
+    NSString *required = self.requiredFileType;
+    if (required.length != 0)
+        return [required hasPrefix:@"."] ? [required substringFromIndex:1] :
+                                          required;
     NSString *preferred = PearsSavePreferredExtension(self.currentContentType);
     if (preferred != nil)
         return preferred;
@@ -563,6 +568,23 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
     }
     return extensions;
 }
+- (NSString *)requiredFileType
+{
+    return PearsSaveGet(self, &PearsSaveRequiredFileTypeKey);
+}
+- (void)setRequiredFileType:(NSString *)value
+{
+    if (value != nil && ![value isKindOfClass:[NSString class]])
+        return;
+    NSString *type = [value hasPrefix:@"."] ? [value substringFromIndex:1] :
+                                              value;
+    PearsSaveSet(self, &PearsSaveRequiredFileTypeKey, type, YES);
+    if (type.length != 0) {
+        id contentType = PearsSaveTypeForExtension(_allowedContentTypes, type);
+        if (contentType != nil)
+            _currentContentType = contentType;
+    }
+}
 - (void)setAllowedFileTypes:(NSArray *)value
 {
     if (value == nil) {
@@ -658,6 +680,7 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
     // presentation state; a nil assignment explicitly releases the old view.
     PearsSaveSet(self, &PearsSaveAccessoryViewKey, value, NO);
     if (value != nil) {
+        value.hidden = !self.isAccessoryViewDisclosed;
         NSSize size = value.frame.size;
         self.lastReportedAccessorySize = size;
     } else {
@@ -673,8 +696,15 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
 }
 - (void)setAccessoryViewDisclosed:(BOOL)value
 {
-    // TODO: Connect disclosure state to the native service adapter's layout.
     PearsSaveSetFlag(self, &PearsSaveAccessoryViewDisclosedKey, value);
+    NSView *view = self.accessoryView;
+    if (view == nil)
+        return;
+    view.hidden = !value;
+    [view setNeedsLayout:YES];
+    [view invalidateIntrinsicContentSize];
+    self.lastReportedAccessorySize = value ? view.fittingSize :
+        NSMakeSize(0.0, 0.0);
 }
 - (BOOL)canCreateDirectories { return PearsSaveFlag(self, &PearsSaveCanCreateDirectoriesKey); }
 - (void)setCanCreateDirectories:(BOOL)value { PearsSaveSetFlag(self, &PearsSaveCanCreateDirectoriesKey, value); }
@@ -735,6 +765,9 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
 
 - (BOOL)_isAllowedExtension:(NSString *)extension
 {
+    NSString *required = self.requiredFileType;
+    if (required.length != 0)
+        return [extension caseInsensitiveCompare:required] == NSOrderedSame;
     if (extension.length == 0 || _allowedContentTypes.count == 0)
         return self.allowsOtherFileTypes || _allowedContentTypes.count == 0;
     return PearsSaveTypeForExtension(_allowedContentTypes, extension) != nil;

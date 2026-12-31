@@ -28,6 +28,7 @@
 + (void)setFontManagerFactory:(Class)factory;
 @property (readonly, getter=isMultiple) BOOL multiple;
 @property (readonly) NSFont *selectedFont;
+@property (readonly) NSFont *currentFont;
 @property (readonly, copy) NSArray *availableFonts;
 @property (readonly, copy) NSArray *availableFontFamilies;
 @property (readonly, copy) NSArray *collectionNames;
@@ -38,6 +39,7 @@
 - (void)setSelectedFont:(NSFont *)font isMultiple:(BOOL)multiple;
 - (NSFont *)convertFont:(NSFont *)font;
 - (NSFont *)convertFont:(NSFont *)font toSize:(double)size;
+- (NSFont *)convertWeight:(BOOL)upFlag ofFont:(NSFont *)font;
 - (NSFont *)convertFont:(NSFont *)font toHaveTrait:(unsigned long long)trait;
 - (NSFont *)convertFont:(NSFont *)font toNotHaveTrait:(unsigned long long)trait;
 - (NSFont *)convertFont:(NSFont *)font toFamily:(NSString *)family;

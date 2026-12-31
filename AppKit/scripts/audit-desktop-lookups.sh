@@ -4,13 +4,15 @@
 set -euo pipefail
 export LC_ALL=C
 
-if [[ $# -gt 2 ]]; then
-    echo "usage: $0 [stage-root] [output-dir]" >&2
+if [[ $# -gt 4 ]]; then
+    echo "usage: $0 [stage-root] [output-dir] [repository-AppKit-dylib] [include-root]" >&2
     exit 2
 fi
 
 stage=${1:-${PEAROS_DARWIN_STAGE:-${PEAROS_ROOT:-}/build/darwin/stage}}
 out=${2:-${APPKIT_DESKTOP_LOOKUP_OUTPUT:-}}
+repo_appkit=${3:-${APPKIT_REPOSITORY_DYLIB:-}}
+include_root=${4:-${APPKIT_INCLUDE_ROOT:-}}
 if [[ -z $out ]]; then
     echo "set output-dir or APPKIT_DESKTOP_LOOKUP_OUTPUT (use a fresh directory)" >&2
     exit 2
@@ -93,6 +95,17 @@ for app in Finder Dock; do
         >> "$out/evidence.tsv"
 done
 
+if [[ -n $repo_appkit || -n $include_root ]]; then
+    if [[ -z $repo_appkit || ! -f $repo_appkit ]]; then
+        echo "repository AppKit dylib not found (pass argument 3 or APPKIT_REPOSITORY_DYLIB)" >&2
+        exit 1
+    fi
+    python3 "$(dirname "$0")/audit-desktop-resolution.py" \
+        "$out/evidence.tsv" "$repo_appkit" "${include_root:-}" "$out/resolution-summary.txt"
+    printf 'Repository AppKit\t%s\t%s\n' "$repo_appkit" \
+        "$(hash_file "$repo_appkit")" > "$out/repository-appkit-provenance.tsv"
+fi
+
 cat > "$out/README.txt" <<'EOF'
 Static Finder/Dock dynamic-lookup evidence
 
@@ -105,6 +118,13 @@ completeness. Inspect the saved ipsw/Rizin outputs before making any stronger
 claim. provenance.tsv and appkit-provenance.tsv pin analyzed binaries by path
 and SHA-256.
 EOF
+if [[ -f $out/resolution-summary.txt ]]; then
+    cat >> "$out/README.txt" <<'EOF'
+
+resolution-summary.txt classifies distinct resolved names against the supplied
+repository AppKit dylib and include root. evidence.tsv is unchanged.
+EOF
+fi
 
 printf 'Wrote static evidence to %s\n' "$out"
 printf '%s\n' 'This audit does not establish confirmed literal calls or runtime completeness.'

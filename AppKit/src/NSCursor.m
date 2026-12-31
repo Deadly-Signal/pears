@@ -19,6 +19,8 @@ static signed char NSCursorHiddenUntilMouseMoves;
 
 static int NSCursorWindowServerShapeForType(unsigned int cursorType)
 {
+    // TODO: supply Tahoe artwork for cursor types the WindowServer backend
+    // cannot represent as one of its built-in shapes.
     switch (cursorType) {
     case 1: return 1; // I-beam
     case 2: return 3; // Crosshair
@@ -74,6 +76,8 @@ static int NSCursorApply(NSCursor *cursor)
         hotSpot.x * (double)width / size.width : 0.0;
     double hotY = isfinite(hotSpot.y) && hotSpot.y >= 0.0 ?
         hotSpot.y * (double)height / size.height : 0.0;
+    hotX = fmin(hotX, (double)(width - 1));
+    hotY = fmin(hotY, (double)(height - 1));
     int result = context == NULL ? -1 :
         pears_ws_upload_cursor_image(pixels, (unsigned)width, (unsigned)height,
             size.width, size.height, hotX, hotY);
@@ -100,7 +104,7 @@ static int NSCursorApply(NSCursor *cursor)
 
 + (instancetype)_cursorWithType:(unsigned int)type
 {
-    static NSCursor *cursors[6];
+    static NSCursor *cursors[18];
     if (type >= sizeof(cursors) / sizeof(cursors[0]))
         return [self arrowCursor];
     @synchronized(self) {
@@ -118,6 +122,19 @@ static int NSCursorApply(NSCursor *cursor)
 + (instancetype)pointingHandCursor { return [self _cursorWithType:3]; }
 + (instancetype)openHandCursor { return [self _cursorWithType:4]; }
 + (instancetype)closedHandCursor { return [self _cursorWithType:5]; }
++ (instancetype)contextualMenuCursor { return [self _cursorWithType:6]; }
++ (instancetype)disappearingItemCursor { return [self _cursorWithType:7]; }
++ (instancetype)dragCopyCursor { return [self _cursorWithType:8]; }
++ (instancetype)dragLinkCursor { return [self _cursorWithType:9]; }
++ (instancetype)operationNotAllowedCursor { return [self _cursorWithType:10]; }
++ (instancetype)resizeDownCursor { return [self _cursorWithType:11]; }
++ (instancetype)resizeLeftCursor { return [self _cursorWithType:12]; }
++ (instancetype)resizeLeftRightCursor { return [self _cursorWithType:13]; }
++ (instancetype)resizeRightCursor { return [self _cursorWithType:14]; }
++ (instancetype)resizeUpCursor { return [self _cursorWithType:15]; }
++ (instancetype)resizeUpDownCursor { return [self _cursorWithType:16]; }
++ (instancetype)IBeamForVerticalLayout { return [self _cursorWithType:17]; }
++ (instancetype)currentSystemCursor { return [self currentCursor]; }
 + (instancetype)currentCursor
 {
     @synchronized([NSCursor class]) {
@@ -180,6 +197,18 @@ static int NSCursorApply(NSCursor *cursor)
         _hotSpot = spot;
     }
     return self;
+}
+
+- (instancetype)initWithCGImage:(CGImageRef)image hotSpot:(NSPoint)spot
+{
+    if (image == NULL)
+        return nil;
+    NSSize size = NSMakeSize((double)CGImageGetWidth(image),
+                             (double)CGImageGetHeight(image));
+    NSImage *cursorImage = [[NSImage alloc] initWithCGImage:image size:size];
+    if (cursorImage == nil)
+        return nil;
+    return [self initWithImage:cursorImage hotSpot:spot];
 }
 
 - (NSImage *)image { return _imageToDisplay ?: _image; }

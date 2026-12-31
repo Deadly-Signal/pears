@@ -608,6 +608,14 @@ static double PearsImageViewFrameInset(NSImageFrameStyle frameStyle)
     return YES;
 }
 
+- (unsigned long long)draggingSourceOperationMaskForLocal:(BOOL)local
+{
+    (void)local;
+    // NSDragOperationCopy is bit zero. A view with no image or with cut/copy
+    // disabled must not advertise itself as a drag source.
+    return self.image != nil && self.allowsCutCopyPaste ? 1ULL : 0ULL;
+}
+
 - (void)registerForDrags
 {
     SEL selector = NSSelectorFromString(@"registerForDraggedTypes:");

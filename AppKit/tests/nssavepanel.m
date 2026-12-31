@@ -111,6 +111,14 @@ int main(void)
         return 31;
 
     panel.allowedContentTypes = @[text, pdf];
+    panel.requiredFileType = @".pdf";
+    if (![panel.requiredFileType isEqualToString:@"pdf"] ||
+        ![panel.currentExtension isEqualToString:@"pdf"])
+        return 34;
+    panel.finalURL = [NSURL fileURLWithPath:@"/tmp/item.txt"];
+    if (![panel.finalURL.pathExtension isEqualToString:@"pdf"])
+        return 35;
+    panel.requiredFileType = nil;
     if (panel.currentContentType != text ||
         ![panel.currentExtension isEqualToString:@"txt"])
         return 1;

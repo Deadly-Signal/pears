@@ -28,6 +28,7 @@
 @class NSViewCornerConfiguration;
 @class NSViewCornerRadii;
 @class NSTrackingArea;
+@class NSGestureRecognizer;
 @protocol NSViewRoot;
 @protocol NSContentStyle;
 
@@ -263,6 +264,9 @@ typedef NSInteger NSTrackingRectTag;
 - (NSSize)convertSize:(NSSize)size fromView:(NSView *)view;
 - (NSRect)centerScanRect:(NSRect)rect;
 - (NSView *)hitTest:(NSPoint)point;
+- (void)addGestureRecognizer:(NSGestureRecognizer *)gestureRecognizer;
+- (void)removeGestureRecognizer:(NSGestureRecognizer *)gestureRecognizer;
+@property (nonatomic, readonly, copy) NSArray<NSGestureRecognizer *> *gestureRecognizers;
 - (BOOL)isDescendantOf:(NSView *)view;
 @property (nonatomic) BOOL ignoresMouseEvents;
 - (NSView *)nextKeyView;

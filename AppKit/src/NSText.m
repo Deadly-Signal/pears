@@ -333,11 +333,20 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
     CGContextRef context = [NSGraphicsContext currentContext].CGContext;
     if (context == NULL)
         return;
-    NSRect bounds = self.bounds;
+    NSRect viewBounds = self.bounds;
+    NSRect bounds = viewBounds;
+    NSSize inset = NSZeroSize;
+    SEL insetSelector = sel_registerName("textContainerInset");
+    if ([self respondsToSelector:insetSelector])
+        inset = ((NSSize (*)(id, SEL))objc_msgSend)(self, insetSelector);
+    bounds.origin.x += MAX(0.0, inset.width);
+    bounds.origin.y += MAX(0.0, inset.height);
+    bounds.size.width = MAX(0.0, bounds.size.width - 2.0 * MAX(0.0, inset.width));
+    bounds.size.height = MAX(0.0, bounds.size.height - 2.0 * MAX(0.0, inset.height));
     if (self.drawsBackground) {
         NSColor *background = self.backgroundColor ?: [NSColor textBackgroundColor];
         [background setFill];
-        NSRectFill(bounds);
+        NSRectFill(viewBounds);
     }
     NSAttributedString *content = self.attributedString;
     if (content.length == 0)
@@ -489,6 +498,14 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
         return NSZeroRect;
     }
     NSRect bounds = self.bounds;
+    NSSize inset = NSZeroSize;
+    SEL insetSelector = sel_registerName("textContainerInset");
+    if ([self respondsToSelector:insetSelector])
+        inset = ((NSSize (*)(id, SEL))objc_msgSend)(self, insetSelector);
+    bounds.origin.x += MAX(0.0, inset.width);
+    bounds.origin.y += MAX(0.0, inset.height);
+    bounds.size.width = MAX(0.0, bounds.size.width - 2.0 * MAX(0.0, inset.width));
+    bounds.size.height = MAX(0.0, bounds.size.height - 2.0 * MAX(0.0, inset.height));
     CGPathAddRect(path, NULL, CGRectMake(bounds.origin.x, bounds.origin.y,
         MAX(0.0, bounds.size.width), MAX(0.0, bounds.size.height)));
     CTFrameRef frame = CTFramesetterCreateFrame(framesetter,

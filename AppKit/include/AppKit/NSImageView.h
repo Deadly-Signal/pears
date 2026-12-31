@@ -93,6 +93,7 @@ enum {
     prepareResultUsingParameters:(id)parameters;
 - (void)asynchronousPreparationDidChangePreparedResult:(id)result;
 - (unsigned long long)draggingEntered:(id)sender;
+- (unsigned long long)draggingSourceOperationMaskForLocal:(BOOL)local;
 - (BOOL)performDragOperation:(id)sender;
 - (void)registerForDrags;
 @end

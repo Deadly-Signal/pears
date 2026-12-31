@@ -212,6 +212,38 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
     -Wall -Wextra -Werror -I"$skylight/Headers" \
     -c "$root/src/window/skylight_backend.c" -o "$out/skylight_backend.o"
+batch21_sources=(
+    NSAppearance NSImageRep NSCIImageRep NSBitmapGraphicsContext
+    NSGestureRecognizer
+    NSCollectionViewLayout NSCollectionViewGridLayout NSCollectionViewItem
+    NSCollectionViewUpdateItem
+    NSController NSObjectController NSArrayController NSDictionaryController
+    NSDictionaryControllerKeyValuePair NSUserDefaultsController
+    NSTouchBar NSTouchBarItem NSButtonTouchBarItem NSButtonGroupTouchBarItem
+    NSCandidateListTouchBarItem NSCustomTouchBarItem NSGroupTouchBarItem
+    NSPickerTouchBarItem NSPopoverTouchBarItem NSSliderTouchBarItem
+    NSColorPickerTouchBarItem NSSharingServicePickerTouchBarItem
+    NSOtherItemsProxyTouchBarItem
+    NSTokenField NSTokenFieldCell NSTokenTextView NSTokenAttachment
+    NSTokenAttachmentCell NSSecureTextField NSSecureTextFieldCell
+    NSSearchFieldCell
+    NSRuleEditor NSRuleEditorButtonCell NSRuleEditorPopupButton
+    NSRuleEditorViewSliceRow NSPredicateEditor NSPredicateEditorRowTemplate
+    NSOpenGLView NSOpenGLContext NSOpenGLPixelFormat NSOpenGLPixelBuffer
+    NSOpenGLLayer
+    NSHapticFeedbackManager NSAlignmentFeedbackFilter
+    NSInputAlignmentController NSInputAlignmentFilter NSInputAlignmentGuide
+    NSInputAlignmentItem NSInputAlignmentMatch
+    NSTextCheckingController NSTextInputContext
+    NSColorPicker NSColorPickerSliders NSColorPopoverController
+    NSColorSampler NSColorSwatchScrubberItemView NSColorScaleSlider
+    NSColorScaleSliderCell
+)
+batch21_objects=()
+for source in "${batch21_sources[@]}"; do
+    "$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/$source.m" -o "$out/$source.o"
+    batch21_objects+=("$out/$source.o")
+done
 framework_objects=(
     "$out/NSResponder.o" "$out/NSEvent.o" "$out/NSView.o" "$out/NSWindow.o"
     "$out/NSGraphicsContext.o" "$out/NSGraphics.o" "$out/NSColor.o"
@@ -257,6 +289,7 @@ framework_objects=(
     "$out/NSComboBox.o" "$out/NSSearchField.o" "$out/NSPrintInfo.o"
     "$out/NSTextFieldInput.o" "$out/NSScrollView.o" "$out/NSScroller.o"
     "$out/NSToolbar.o"
+    "${batch21_objects[@]}"
     "$out/window_events.o" "$out/window_chrome.o"
 )
 "$ld" "${link[@]}" -dylib -install_name /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit \
@@ -758,8 +791,14 @@ for fixture in \
     nsdocument nstextview nsbuttoncell \
     nsnib_connectors nspersistentdocument nssharing_crosslink \
     nsspellchecker nsstoryboard nstable_rowstate nstrackingarea \
-    nsviewanimation; do
-    "$cc" "${compile[@]}" -c "$root/tests/$fixture.m" -o "$out/$fixture.o"
+    nsviewanimation nsalignment_geometry nsappearance nsarraycontroller \
+    nsbitmapimagerep nscolorpicker nscolorsampler nscontroller \
+    nsdictionarycontroller nsgesture_state nshaptic_alignment nsimagerep \
+    nsobjectcontroller nsopengl_basics nspredicateeditor nsruleeditor \
+    nssearchfieldcell nssecuretextfield nstextcheckingcontroller \
+    nstextinputcontext nstokenfield nstouchbar nsuserdefaultscontroller \
+    nswindow_appearance; do
+    "$cc" "${compile[@]}" -Wno-literal-range -c "$root/tests/$fixture.m" -o "$out/$fixture.o"
     "$ld" "${link[@]}" "$out/$fixture.o" "$binary" \
         "$stage/usr/lib/libCoreGraphics.dylib" \
         "$stage/usr/lib/libCoreFoundation.dylib" -o "$out/pears-$fixture"

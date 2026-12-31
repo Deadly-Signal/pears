@@ -11,6 +11,7 @@
 #import <Foundation/NSString.h>
 #import <AppKit/NSViewCornerConfiguration.h>
 #import <AppKit/NSTrackingArea.h>
+#import <AppKit/NSGestureRecognizer.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 #include "window/view_coordinates.h"
@@ -28,6 +29,7 @@ static char PearsViewHiddenKey;
 static char PearsViewAutoresizingMaskKey;
 static char PearsViewTrackingRectsKey;
 static char PearsViewTrackingAreasKey;
+static char PearsViewGestureRecognizersKey;
 static char PearsTrackingAreaTagKey;
 static char PearsTrackingAreaWindowKey;
 static char PearsViewToolTipKey;
@@ -127,6 +129,15 @@ static NSMutableArray *PearsViewTrackingAreas(NSView *view, BOOL create)
 @interface NSView (PearsTrackingAreaDispatch)
 - (void)pearsDispatchTrackingAreasForEvent:(NSEvent *)event;
 @end
+
+static void PearsViewDispatchGestureEvent(NSView *view, NSEvent *event, SEL selector)
+{
+    for (NSGestureRecognizer *recognizer in view.gestureRecognizers) {
+        if (!recognizer.isEnabled || ![recognizer respondsToSelector:selector])
+            continue;
+        ((void (*)(id, SEL, id))objc_msgSend)(recognizer, selector, event);
+    }
+}
 
 static BOOL PearsRectContainsPoint(NSRect rect, NSPoint point)
 {
@@ -616,6 +627,46 @@ static void distribute_axis(double oldOrigin, double oldLength,
     [self pearsRefreshTrackingRects];
 }
 
+- (NSArray<NSGestureRecognizer *> *)gestureRecognizers
+{
+    NSMutableArray *gestures = objc_getAssociatedObject(self, &PearsViewGestureRecognizersKey);
+    if (gestures == nil)
+        return @[];
+    @synchronized (self) { return [gestures copy]; }
+}
+
+- (void)addGestureRecognizer:(NSGestureRecognizer *)gestureRecognizer
+{
+    if (gestureRecognizer == nil || ![gestureRecognizer isKindOfClass:[NSGestureRecognizer class]])
+        return;
+    NSMutableArray *gestures = objc_getAssociatedObject(self, &PearsViewGestureRecognizersKey);
+    @synchronized (self) {
+        if (gestures == nil) {
+            gestures = [[NSMutableArray alloc] init];
+            objc_setAssociatedObject(self, &PearsViewGestureRecognizersKey, gestures,
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        if ([gestures indexOfObjectIdenticalTo:gestureRecognizer] != NSNotFound)
+            return;
+        [gestures addObject:gestureRecognizer];
+    }
+    [gestureRecognizer setView:self];
+}
+
+- (void)removeGestureRecognizer:(NSGestureRecognizer *)gestureRecognizer
+{
+    NSMutableArray *gestures = objc_getAssociatedObject(self, &PearsViewGestureRecognizersKey);
+    if (gestures == nil || gestureRecognizer == nil)
+        return;
+    @synchronized (self) {
+        NSUInteger index = [gestures indexOfObjectIdenticalTo:gestureRecognizer];
+        if (index == NSNotFound)
+            return;
+        [gestures removeObjectAtIndex:index];
+    }
+    [gestureRecognizer setView:nil];
+}
+
 - (void)updateTrackingAreas
 {
     // Subclasses update their tracking area registrations here.
@@ -634,8 +685,27 @@ static void distribute_axis(double oldOrigin, double oldLength,
 
 - (void)mouseMoved:(NSEvent *)event
 {
-    (void)event;
+    PearsViewDispatchGestureEvent(self, event, @selector(mouseMoved:));
 }
+
+- (void)mouseDown:(NSEvent *)event { PearsViewDispatchGestureEvent(self, event, @selector(mouseDown:)); }
+- (void)mouseDragged:(NSEvent *)event { PearsViewDispatchGestureEvent(self, event, @selector(mouseDragged:)); }
+- (void)mouseUp:(NSEvent *)event { PearsViewDispatchGestureEvent(self, event, @selector(mouseUp:)); }
+- (void)rightMouseDown:(NSEvent *)event { PearsViewDispatchGestureEvent(self, event, @selector(rightMouseDown:)); }
+- (void)rightMouseDragged:(NSEvent *)event { PearsViewDispatchGestureEvent(self, event, @selector(rightMouseDragged:)); }
+- (void)rightMouseUp:(NSEvent *)event { PearsViewDispatchGestureEvent(self, event, @selector(rightMouseUp:)); }
+- (void)otherMouseDown:(NSEvent *)event { PearsViewDispatchGestureEvent(self, event, @selector(otherMouseDown:)); }
+- (void)otherMouseDragged:(NSEvent *)event { PearsViewDispatchGestureEvent(self, event, @selector(otherMouseDragged:)); }
+- (void)otherMouseUp:(NSEvent *)event { PearsViewDispatchGestureEvent(self, event, @selector(otherMouseUp:)); }
+- (void)scrollWheel:(NSEvent *)event { PearsViewDispatchGestureEvent(self, event, @selector(scrollWheel:)); }
+- (void)magnifyWithEvent:(NSEvent *)event { PearsViewDispatchGestureEvent(self, event, @selector(magnifyWithEvent:)); }
+- (void)rotateWithEvent:(NSEvent *)event { PearsViewDispatchGestureEvent(self, event, @selector(rotateWithEvent:)); }
+- (void)swipeWithEvent:(NSEvent *)event { PearsViewDispatchGestureEvent(self, event, @selector(swipeWithEvent:)); }
+- (void)pressureChangeWithEvent:(NSEvent *)event { PearsViewDispatchGestureEvent(self, event, @selector(pressureChangeWithEvent:)); }
+- (void)touchesBeganWithEvent:(NSEvent *)event { PearsViewDispatchGestureEvent(self, event, @selector(touchesBeganWithEvent:)); }
+- (void)touchesMovedWithEvent:(NSEvent *)event { PearsViewDispatchGestureEvent(self, event, @selector(touchesMovedWithEvent:)); }
+- (void)touchesEndedWithEvent:(NSEvent *)event { PearsViewDispatchGestureEvent(self, event, @selector(touchesEndedWithEvent:)); }
+- (void)touchesCancelledWithEvent:(NSEvent *)event { PearsViewDispatchGestureEvent(self, event, @selector(touchesCancelledWithEvent:)); }
 
 - (void)pearsDispatchTrackingAreasForEvent:(NSEvent *)event
 {

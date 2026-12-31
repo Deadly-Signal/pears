@@ -3,8 +3,14 @@
 Run from the repository root (the output directory must be new):
 
 ```sh
+# Staged reference inventory only:
 AppKit/scripts/audit-desktop-lookups.sh \
   /home/creitin/pearOS-XNU-Edition/build/darwin/stage /tmp/opencode/desktop-audit
+
+# Add repository implementation comparison when a built dylib is available:
+AppKit/scripts/audit-desktop-lookups.sh \
+  /home/creitin/pearOS-XNU-Edition/build/darwin/stage /tmp/opencode/desktop-audit \
+  /path/to/repository/AppKit.framework/Versions/A/AppKit /path/to/repository/include
 python3 -m unittest discover -s tests -p test_appkit_desktop_lookups.py
 ```
 
@@ -12,7 +18,11 @@ The audit requires `ipsw`, `rizin`, `python3`, and a SHA-256 utility. The
 four-column `evidence.tsv` schema and the existing `import-candidate` and
 `literal-candidate` records are unchanged. Additional `call-site-resolved`
 records include a `resolved-name` and `AppKit-classification` in their detail
-column; unresolved call sites remain explicit.
+column; unresolved call sites remain explicit. Optional final arguments are
+the repository AppKit dylib and include root, also accepted as
+`APPKIT_REPOSITORY_DYLIB` and `APPKIT_INCLUDE_ROOT`. They create
+`resolution-summary.txt` and `repository-appkit-provenance.tsv` without
+changing evidence.tsv.
 
 ## Resolution and classification
 
@@ -25,6 +35,12 @@ Invalid layouts, pointers, lengths, or encodings are left unresolved. Rizin
 `is` class records provide the staged AppKit export set; `@interface` names in
 staged AppKit `Headers/*.h` provide the declaration set. Classification is
 `exported`, `declared`, or `unknown` (exported takes precedence).
+
+Repository resolution classifies matching `_OBJC_CLASS_$_...` exports as
+`direct`, header-backed names lacking an export as `reexport` candidates, and
+other names as `absent`. Header-backed is not proof of a Mach-O re-export.
+Selector declarations are reported as direct declaration evidence. The summary
+lists each distinct resolved name and missing class/selector names.
 
 ## Evidence from the staged artifacts
 
@@ -62,6 +78,31 @@ Finder `NSAppearance`, `NSImage`, `NSImageSymbolConfiguration`, `NSPopUpButton`,
 `NSScrollView`, `NSSecureTextField`, `NSSharingServicePicker`, `NSWorkspace`,
 and `NSWorkspaceOpenConfiguration` (exported); other resolved Finder/Dock names
 are in `evidence.tsv`. The artifact hashes above match the run's provenance.
+
+The exact staged inventory command run for this pass was:
+
+```sh
+AppKit/scripts/audit-desktop-lookups.sh \
+  /home/creitin/pearOS-XNU-Edition/build/darwin/stage \
+  /tmp/opencode/desktop-lookups-subagent
+```
+
+It produced 54 Finder and 14 Dock resolved records (68 total). Its staged
+AppKit SHA-256 was
+`03a194b16d1a81c1020bbc658507b91054dbb176098b26618e407a5b8c9c048f`;
+Finder and Dock hashes were
+`f8215672173427aa3054c9052cd30604e322084ac8c5ebd6ed94c5f0fbfa09c7` and
+`09ecadafd859eff7de7a2a6291db0937ed080f26865e703a8e40858a9a988ab5`.
+
+Running the same inventory against the repository binary
+`AppKit/build/responder/AppKit.framework/Versions/C/AppKit`
+(SHA-256 `19ca5826d25cce54f54204d56d02f3cfd3e972bb350a8444664af9678228a742`)
+with `AppKit/include` produced `resolution-summary.txt`: the 25 distinct
+resolved names classify as 8 direct, 0 header-only reexport candidates, and 17
+absent (missing classes include `NSImageSymbolConfiguration`,
+`NSWorkspaceOpenConfiguration`, and `_NSSolarium`). Rizin prints
+repository-built classes as `class NSFoo`, so the resolver accepts both that
+form and `_OBJC_CLASS_$_NSFoo` symbol lines.
 
 ## Limitations
 

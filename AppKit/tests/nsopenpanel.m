@@ -75,11 +75,15 @@ int main(void)
         !panel.canDownloadUbiquitousContents || !panel.isAccessoryViewDisclosed ||
         panel.accessoryView != accessory)
         return 2;
+    if (accessory.isHidden)
+        return 16;
     panel.accessoryViewDisclosed = NO;
-    if (panel.isAccessoryViewDisclosed || panel.accessoryView != accessory)
+    if (panel.isAccessoryViewDisclosed || panel.accessoryView != accessory ||
+        !accessory.isHidden)
         return 14;
     panel.accessoryViewDisclosed = YES;
-    if (!panel.isAccessoryViewDisclosed || panel.accessoryView != accessory)
+    if (!panel.isAccessoryViewDisclosed || panel.accessoryView != accessory ||
+        accessory.isHidden)
         return 15;
 
     panel.canChooseFiles = YES;

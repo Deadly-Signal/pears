@@ -2023,3 +2023,25 @@
 - [x] Harden responder cyclic forwarding and application menu updates
 - [x] Refresh batch 20 exact-binary ABI, desktop, selector, and lookup audits
 - [x] Update AppKit source LOC to 80,723
+- [x] Implement NSAppearance and NSWindow appearance resolution
+- [x] Implement image rep family and NSBitmapGraphicsContext integration
+- [x] Implement gesture recognizers and NSView gesture routing
+- [x] Add collection layout/flow/grid/item/update classes
+- [x] Implement binding controller family with measured layouts
+- [x] Implement Touch Bar item family with measured layouts
+- [x] Implement token field, secure field, and search-field-cell classes
+- [x] Implement rule editor and predicate editor classes
+- [x] Implement OpenGL view/context/pixel-format/buffer/layer classes
+- [x] Implement haptic/alignment feedback classes
+- [x] Implement text checking controller and text input context classes
+- [x] Deepen NSTextView inset drawing, selection hit testing, and key handling
+- [x] Implement color picker/sampler classes and panel picker switching
+- [x] Complete save/open panel required type and accessory layout behavior
+- [x] Deepen font manager/panel conversions, collections, and targeting
+- [x] Complete cursor factories, hotspot clamping, and image-view drag mask
+- [x] Add scroll magnification delegates, ruler tiling, and scroller actions
+- [x] Add table delegate drag-destination validation fallback
+- [x] Refresh windows-menu titles/key markers and event-flow hardening
+- [x] Add repository desktop-resolution coverage audit and findings
+- [x] Refresh batch 21 exact-binary ABI, desktop, selector, and lookup audits
+- [x] Update AppKit source LOC to 89,234

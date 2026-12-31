@@ -79,6 +79,7 @@
 @property (nonatomic, copy) NSURL *directoryURL;
 @property (nonatomic, copy) NSArray *allowedContentTypes;
 @property (nonatomic, copy) NSArray *allowedFileTypes;
+@property (nonatomic, copy) NSString *requiredFileType;
 @property (nonatomic) BOOL allowsOtherFileTypes;
 @property (nonatomic, copy) id currentContentType;
 @property (nonatomic, retain) NSView *accessoryView;

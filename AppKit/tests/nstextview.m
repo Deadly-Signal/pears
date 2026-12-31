@@ -23,6 +23,9 @@ int main(void)
     view.typingAttributes = @{ @"fixture": @"value" };
     if (![view.typingAttributes[@"fixture"] isEqual:@"value"])
         return 3;
+    view.textContainerInset = NSMakeSize(7.0, 9.0);
+    if (!NSEqualSizes(view.textContainerInset, NSMakeSize(7.0, 9.0)))
+        return 5;
     view.editable = NO;
     [view insertText:@"ignored"];
     if (![view.string isEqualToString:@"tXt"])

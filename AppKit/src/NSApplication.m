@@ -345,12 +345,33 @@ static void PearsApplicationNotifyWindow(NSWindow *window, SEL callback,
     objc_setAssociatedObject(self, &PearsApplicationUpdatingWindowsMenuKey,
                              @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     @try {
+        NSArray *itemsBeforeUpdate = [menu.itemArray copy];
         [menu update];
+        // NSMenu owns insertion/removal of its generated window rows. Refresh
+        // only rows it just inserted, leaving application-owned items intact.
+        for (NSInteger index = 0; index < menu.numberOfItems; index++) {
+            NSMenuItem *item = [menu itemAtIndex:index];
+            if ([itemsBeforeUpdate containsObject:item])
+                continue;
+            id representedWindow = item.representedObject;
+            if (representedWindow == nil ||
+                item.action != @selector(makeKeyAndOrderFront:) ||
+                ![representedWindow respondsToSelector:@selector(title)] ||
+                ![representedWindow respondsToSelector:@selector(isKeyWindow)])
+                continue;
+            NSString *title = ((id (*)(id, SEL))objc_msgSend)(
+                representedWindow, @selector(title));
+            if (![title isKindOfClass:[NSString class]] || title.length == 0)
+                title = @"Untitled";
+            item.title = title;
+            BOOL isKeyWindow = ((BOOL (*)(id, SEL))objc_msgSend)(
+                representedWindow, @selector(isKeyWindow));
+            item.state = isKeyWindow ? 1 : 0;
+        }
     } @finally {
         objc_setAssociatedObject(self, &PearsApplicationUpdatingWindowsMenuKey,
                                  nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
-    // TODO: Populate standard window entries without replacing application-owned items.
 }
 - (NSMenu *)dockMenu
 {

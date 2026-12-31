@@ -16,6 +16,7 @@ int main(void)
     assert([manager availableMembersOfFontFamily:font.familyName].count > 0);
     assert([manager fontNamed:font.fontName hasTraits:[manager traitsOfFont:font]]);
     assert([manager convertFont:font toSize:17.0].pointSize == 17.0);
+    assert([manager convertWeight:YES ofFont:font] != nil);
     assert([manager fontNameWithFamily:font.familyName
                                 traits:[manager traitsOfFont:font]
                                 weight:[manager weightOfFont:font]] != nil);

@@ -48,6 +48,17 @@ static NSString *NSFontManagerCollectionKey(id name)
         ? [name lowercaseString] : nil;
 }
 
+static NSString *NSFontManagerExistingCollectionKey(NSDictionary *collections,
+                                                     NSString *name)
+{
+    NSString *normalized = NSFontManagerCollectionKey(name);
+    if ([collections objectForKey:normalized] != nil) return normalized;
+    for (NSString *candidate in collections)
+        if ([candidate caseInsensitiveCompare:name] == NSOrderedSame)
+            return candidate;
+    return nil;
+}
+
 static NSArray *NSFontManagerPropertyListDescriptors(NSArray *descriptors)
 {
     NSMutableArray *result = [NSMutableArray array];
@@ -149,6 +160,7 @@ static long long NSFontManagerWeightDistance(long long left, long long right)
 
 - (BOOL)isMultiple { return _fmFlags.multipleFont != 0; }
 - (NSFont *)selectedFont { return _selFont; }
+- (NSFont *)currentFont { return _selFont; }
 - (BOOL)isEnabled { return _fmFlags.disabled == 0; }
 
 - (void)setEnabled:(BOOL)enabled
@@ -184,6 +196,23 @@ static long long NSFontManagerWeightDistance(long long left, long long right)
         return nil;
     }
     return ((id (*)(id, SEL, id, double))objc_msgSend)(NSFont.class, @selector(fontWithName:size:), name, size);
+}
+
+- (NSFont *)convertWeight:(BOOL)upFlag ofFont:(NSFont *)font
+{
+    if (font == nil) return nil;
+    long long weight = [self weightOfFont:font];
+    if (upFlag) {
+        if (weight < 14) weight++;
+    } else if (weight > 0) {
+        weight--;
+    }
+    SEL familySelector = sel_registerName("familyName");
+    NSString *family = [font respondsToSelector:familySelector]
+        ? ((id (*)(id, SEL))objc_msgSend)(font, familySelector) : nil;
+    NSFont *converted = [self fontWithFamily:family
+        traits:[self traitsOfFont:font] weight:weight size:[font pointSize]];
+    return converted ?: font;
 }
 
 - (NSFont *)convertFont:(NSFont *)font toHaveTrait:(unsigned long long)trait
@@ -397,8 +426,9 @@ static long long NSFontManagerWeightDistance(long long left, long long right)
 - (NSArray *)fontDescriptorsInCollection:(id)collection
 {
     if (![collection isKindOfClass:[NSString class]]) return @[];
-    NSArray *descriptors = [[self _mutableFontCollections]
-        objectForKey:NSFontManagerCollectionKey(collection)];
+    NSMutableDictionary *collections = [self _mutableFontCollections];
+    NSString *key = NSFontManagerExistingCollectionKey(collections, collection);
+    NSArray *descriptors = key == nil ? nil : [collections objectForKey:key];
     if (descriptors == nil) {
         for (NSString *family in self.availableFontFamilies)
             if ([family caseInsensitiveCompare:collection] == NSOrderedSame)
@@ -411,8 +441,9 @@ static long long NSFontManagerWeightDistance(long long left, long long right)
 {
     (void)options;
     if (![collection isKindOfClass:[NSString class]] || [collection length] == 0 ||
-        [[self _mutableFontCollections] objectForKey:NSFontManagerCollectionKey(collection)] != nil) return NO;
-    [[self _mutableFontCollections] setObject:[NSMutableArray array] forKey:collection];
+        NSFontManagerExistingCollectionKey([self _mutableFontCollections], collection) != nil) return NO;
+    [[self _mutableFontCollections] setObject:[NSMutableArray array]
+                                       forKey:NSFontManagerCollectionKey(collection)];
     [self _persistFontCollections];
     return YES;
 }
@@ -433,9 +464,8 @@ static long long NSFontManagerWeightDistance(long long left, long long right)
 {
     if (![collection isKindOfClass:[NSString class]] || ![descriptors isKindOfClass:[NSArray class]]) return;
     NSMutableDictionary *collections = [self _mutableFontCollections];
-    NSString *key = collection;
-    for (NSString *candidate in collections)
-        if ([candidate caseInsensitiveCompare:collection] == NSOrderedSame) { key = candidate; break; }
+    NSString *key = NSFontManagerExistingCollectionKey(collections, collection)
+        ?: NSFontManagerCollectionKey(collection);
     NSMutableArray *entries = [collections objectForKey:key];
     if (entries == nil) {
         entries = [NSMutableArray array];
@@ -482,7 +512,7 @@ static long long NSFontManagerWeightDistance(long long left, long long right)
         NSString *existing = nil;
         for (NSString *candidate in collections)
             if ([candidate caseInsensitiveCompare:name] == NSOrderedSame) { existing = candidate; break; }
-        collections[existing ?: name] = [descriptors mutableCopy];
+        collections[existing ?: NSFontManagerCollectionKey(name)] = [descriptors mutableCopy];
         [self _persistFontCollections];
     }
 }

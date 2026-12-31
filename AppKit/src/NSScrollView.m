@@ -4,6 +4,7 @@
 #import <AppKit/NSColor.h>
 #import <AppKit/NSGraphics.h>
 #import <AppKit/NSScroller.h>
+#import <AppKit/NSRulerView.h>
 #import <math.h>
 #import <dispatch/dispatch.h>
 #import <Foundation/NSNotification.h>
@@ -434,6 +435,8 @@ static void NSScrollViewScheduleElasticitySpring(NSScrollView *scrollView)
     if (scroller != nil) {
         scroller.frame = NSMakeRect(0.0, 0.0, 0.0, 1.0);
         [scroller setScrollerStyle:self.scrollerStyle];
+        scroller.target = self;
+        scroller.action = @selector(_scrollScroller:);
         [self addSubview:scroller];
     }
     _sFlags.vScrollerRequired = scroller != nil;
@@ -449,6 +452,8 @@ static void NSScrollViewScheduleElasticitySpring(NSScrollView *scrollView)
     if (scroller != nil) {
         scroller.frame = NSMakeRect(0.0, 0.0, 1.0, 0.0);
         [scroller setScrollerStyle:self.scrollerStyle];
+        scroller.target = self;
+        scroller.action = @selector(_scrollScroller:);
         [self addSubview:scroller];
     }
     _sFlags.hScrollerRequired = scroller != nil;
@@ -463,6 +468,59 @@ static void NSScrollViewScheduleElasticitySpring(NSScrollView *scrollView)
 - (BOOL)autoforwardsScrollWheelEvents
 {
     return _sFlags.autoforwardsScrollWheelEvents != 0;
+}
+- (id<NSScrollViewDelegate>)delegate { return _delegate; }
+- (void)setDelegate:(id<NSScrollViewDelegate>)delegate { _delegate = delegate; }
+- (BOOL)hasHorizontalRuler { return _sFlags.hasHorizontalRuler != 0; }
+- (BOOL)hasVerticalRuler { return _sFlags.hasVerticalRuler != 0; }
+- (BOOL)isRulersVisible { return _sFlags.showRulers != 0; }
+- (BOOL)rulersVisible { return _sFlags.showRulers != 0; }
+- (void)setHasHorizontalRuler:(BOOL)flag
+{
+    _sFlags.hasHorizontalRuler = flag != NO;
+    [self tile];
+}
+- (void)setHasVerticalRuler:(BOOL)flag
+{
+    _sFlags.hasVerticalRuler = flag != NO;
+    [self tile];
+}
+- (void)setRulersVisible:(BOOL)flag
+{
+    _sFlags.showRulers = flag != NO;
+    [self tile];
+}
+- (NSRulerView *)horizontalRulerView { return _horizontalRuler; }
+- (void)setHorizontalRulerView:(NSRulerView *)rulerView
+{
+    if (_horizontalRuler == rulerView)
+        return;
+    [_horizontalRuler removeFromSuperview];
+    _horizontalRuler = rulerView;
+    if (rulerView != nil) {
+        rulerView.scrollView = self;
+        rulerView.orientation = 0;
+        rulerView.clientView = self.documentView;
+        [self addSubview:rulerView];
+    }
+    _sFlags.hasHorizontalRuler = rulerView != nil;
+    [self tile];
+}
+- (NSRulerView *)verticalRulerView { return _verticalRuler; }
+- (void)setVerticalRulerView:(NSRulerView *)rulerView
+{
+    if (_verticalRuler == rulerView)
+        return;
+    [_verticalRuler removeFromSuperview];
+    _verticalRuler = rulerView;
+    if (rulerView != nil) {
+        rulerView.scrollView = self;
+        rulerView.orientation = 1;
+        rulerView.clientView = self.documentView;
+        [self addSubview:rulerView];
+    }
+    _sFlags.hasVerticalRuler = rulerView != nil;
+    [self tile];
 }
 - (void)setAutoforwardsScrollWheelEvents:(BOOL)flag
 {
@@ -704,6 +762,84 @@ static void NSScrollViewScheduleElasticitySpring(NSScrollView *scrollView)
     [NSScrollViewIndicator(self, NO, NO) setNeedsDisplay:YES];
 }
 
+- (void)_scrollScroller:(id)sender
+{
+    if (_contentView == nil || ![sender isKindOfClass:[NSScroller class]])
+        return;
+    BOOL notifyStart = NO;
+    @synchronized (self) {
+        notifyStart = !_inScrollGesture;
+        _inScrollGesture = 1;
+        _hasScrollOccurred = 1;
+    }
+    if (notifyStart)
+        [[NSNotificationCenter defaultCenter]
+            postNotificationName:NSScrollViewWillStartLiveScrollNotification
+                          object:self];
+    NSScroller *scroller = sender;
+    NSRect visible = _contentView.documentVisibleRect;
+    NSRect document = _contentView.documentRect;
+    NSPoint origin = _contentView.bounds.origin;
+    BOOL vertical = scroller == _vScroller;
+    double extent = vertical ? NSHeight(document) : NSWidth(document);
+    double viewport = vertical ? NSHeight(visible) : NSWidth(visible);
+    double start = vertical ? NSMinY(document) : NSMinX(document);
+    double range = fmax(0.0, extent - viewport);
+    double value = fmin(1.0, fmax(0.0, scroller.doubleValue));
+    NSScrollerPart part = scroller.hitPart;
+    double next = vertical ? origin.y : origin.x;
+    switch (part) {
+    case NSScrollerDecrementLine:
+        next -= fmax(1.0, vertical ? _vLineAmt : _hLineAmt);
+        break;
+    case NSScrollerIncrementLine:
+        next += fmax(1.0, vertical ? _vLineAmt : _hLineAmt);
+        break;
+    case NSScrollerDecrementPage:
+        next -= fmax(1.0, viewport * 0.9);
+        break;
+    case NSScrollerIncrementPage:
+        next += fmax(1.0, viewport * 0.9);
+        break;
+    case NSScrollerKnob:
+    default:
+        next = start + value * range;
+        break;
+    }
+    if (vertical)
+        origin.y = next;
+    else
+        origin.x = next;
+    [self scrollClipView:_contentView toPoint:origin];
+    [[NSNotificationCenter defaultCenter]
+        postNotificationName:NSScrollViewDidLiveScrollNotification object:self];
+    unsigned long long generation = NSScrollViewAdvanceLiveScrollGeneration(self);
+    __weak NSScrollView *weakScrollView = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+                                 NSScrollViewLiveScrollIdleNanoseconds),
+                   dispatch_get_main_queue(), ^{
+        NSScrollView *scrollView = weakScrollView;
+        if (scrollView == nil)
+            return;
+        BOOL didEnd = NO;
+        @synchronized (scrollView) {
+            NSNumber *stored = objc_getAssociatedObject(
+                scrollView, &NSScrollViewLiveScrollGenerationKey);
+            if (scrollView->_inScrollGesture &&
+                stored.unsignedLongLongValue == generation) {
+                scrollView->_inScrollGesture = 0;
+                didEnd = YES;
+            }
+        }
+        if (didEnd) {
+            NSScrollViewScheduleElasticitySpring(scrollView);
+            [[NSNotificationCenter defaultCenter]
+                postNotificationName:NSScrollViewDidEndLiveScrollNotification
+                              object:scrollView];
+        }
+    });
+}
+
 - (void)scrollPoint:(NSPoint)point
 {
     if (_contentView == nil)
@@ -785,10 +921,14 @@ static void NSScrollViewScheduleElasticitySpring(NSScrollView *scrollView)
     if (fabs(next - oldMagnification) < 0.000001)
         return;
 
+    id<NSScrollViewDelegate> delegate = _delegate;
+    if ([delegate respondsToSelector:@selector(scrollView:willMagnifyTo:)])
+        [delegate scrollView:self willMagnifyTo:next];
     NSView *documentView = _contentView.documentView;
     NSRect frame = documentView.frame;
     double ratio = next / oldMagnification;
-    NSPoint anchorInClip = [_contentView convertPoint:point fromView:documentView];
+    NSPoint anchorInClip = [_contentView convertPoint:point
+                                                fromView:documentView];
     frame.origin.x = anchorInClip.x +
                      (frame.origin.x - anchorInClip.x) * ratio;
     frame.origin.y = anchorInClip.y +
@@ -801,9 +941,12 @@ static void NSScrollViewScheduleElasticitySpring(NSScrollView *scrollView)
     documentView.frame = frame;
     _suppressMagnificationUpdateFromBoundsChange = 0;
     [_contentView setBoundsOrigin:NSMakePoint(
-        anchorInClip.x + (_contentView.bounds.origin.x - anchorInClip.x) * ratio,
-        anchorInClip.y + (_contentView.bounds.origin.y - anchorInClip.y) * ratio)];
+        point.x + (_contentView.bounds.origin.x - point.x) * ratio,
+        point.y + (_contentView.bounds.origin.y - point.y) * ratio)];
+    [self tile];
     [self reflectScrolledClipView:_contentView];
+    if ([delegate respondsToSelector:@selector(scrollView:didMagnifyTo:)])
+        [delegate scrollView:self didMagnifyTo:next];
 }
 
 - (void)_handleBoundsChangeForSubview:(NSView *)subview
@@ -869,8 +1012,8 @@ static void NSScrollViewScheduleElasticitySpring(NSScrollView *scrollView)
         _contentInsets.left - _contentInsets.right);
     double availableHeight = fmax(0.0, NSHeight(bounds) -
         _contentInsets.top - _contentInsets.bottom);
-    double contentOriginX = NSMinX(bounds) + _contentInsets.left;
-    double contentOriginY = NSMinY(bounds) + _contentInsets.bottom;
+    double contentOriginX = NSMinX(bounds);
+    double contentOriginY = NSMinY(bounds);
     BOOL overlays = self.scrollerStyle == NSScrollerStyleOverlay;
     BOOL showVertical = _sFlags.vScrollerRequired != 0;
     BOOL showHorizontal = _sFlags.hScrollerRequired != 0;
@@ -897,32 +1040,63 @@ static void NSScrollViewScheduleElasticitySpring(NSScrollView *scrollView)
         }
     }
 
-    double contentWidth = fmax(0.0, NSWidth(bounds) -
+    BOOL rulersVisible = _sFlags.showRulers != 0;
+    double horizontalRulerHeight = rulersVisible && _sFlags.hasHorizontalRuler &&
+        _horizontalRuler != nil ? _horizontalRuler.requiredThickness : 0.0;
+    double verticalRulerWidth = rulersVisible && _sFlags.hasVerticalRuler &&
+        _verticalRuler != nil ? _verticalRuler.requiredThickness : 0.0;
+    if (!isfinite(horizontalRulerHeight) || horizontalRulerHeight < 0.0)
+        horizontalRulerHeight = 0.0;
+    if (!isfinite(verticalRulerWidth) || verticalRulerWidth < 0.0)
+        verticalRulerWidth = 0.0;
+    double contentWidth = fmax(0.0, NSWidth(bounds) - verticalRulerWidth -
         (!overlays && showVertical ? NSScrollViewIndicatorThickness : 0.0));
-    double contentHeight = fmax(0.0, NSHeight(bounds) -
+    double contentHeight = fmax(0.0, NSHeight(bounds) - horizontalRulerHeight -
         (!overlays && showHorizontal ? NSScrollViewIndicatorThickness : 0.0));
     _sFlags.hScrollerStatus = showHorizontal;
     _sFlags.vScrollerStatus = showVertical;
     _sFlags.needsTile = 0;
     // Insets are represented by the clip view's visible rect; applying them
     // to the clip frame as well would reduce the document viewport twice.
-    [_contentView setFrame:NSMakeRect(NSMinX(bounds), NSMinY(bounds),
+    [_contentView setFrame:NSMakeRect(contentOriginX + verticalRulerWidth,
+                                      NSMinY(bounds) + horizontalRulerHeight,
                                       contentWidth, contentHeight)];
     [_contentView setContentInsets:_contentInsets];
+    if (_horizontalRuler != nil)
+        _horizontalRuler.clientView = _contentView.documentView;
+    if (_verticalRuler != nil)
+        _verticalRuler.clientView = _contentView.documentView;
+    if (rulersVisible && _horizontalRuler != nil) {
+        [_horizontalRuler setFrame:NSMakeRect(contentOriginX + verticalRulerWidth,
+            contentOriginY + NSHeight(bounds) - horizontalRulerHeight,
+            fmax(0.0, NSWidth(bounds) - verticalRulerWidth), horizontalRulerHeight)];
+        [_horizontalRuler setHidden:!_sFlags.hasHorizontalRuler];
+    } else {
+        [_horizontalRuler setHidden:YES];
+    }
+    if (rulersVisible && _verticalRuler != nil) {
+        [_verticalRuler setFrame:NSMakeRect(contentOriginX, contentOriginY,
+            verticalRulerWidth, fmax(0.0, NSHeight(bounds) - horizontalRulerHeight))];
+        [_verticalRuler setHidden:!_sFlags.hasVerticalRuler];
+    } else {
+        [_verticalRuler setHidden:YES];
+    }
 
     if (_vScroller != nil && showVertical) {
-        [_vScroller setFrame:NSMakeRect(contentOriginX + availableWidth - NSScrollViewIndicatorThickness,
-            contentOriginY + (!overlays && showHorizontal ?
+        [_vScroller setFrame:NSMakeRect(contentOriginX + NSWidth(bounds) -
+            NSScrollViewIndicatorThickness,
+            contentOriginY + horizontalRulerHeight + (!overlays && showHorizontal ?
                               NSScrollViewIndicatorThickness : 0.0),
             overlays ? 8.0 : NSScrollViewIndicatorThickness,
-            overlays ? availableHeight : contentHeight)];
+            overlays ? NSHeight(bounds) - horizontalRulerHeight : contentHeight)];
         [_vScroller setHidden:NO];
     } else {
         [_vScroller setHidden:YES];
     }
     if (_hScroller != nil && showHorizontal) {
-        [_hScroller setFrame:NSMakeRect(contentOriginX, contentOriginY,
-            overlays ? availableWidth : contentWidth,
+        [_hScroller setFrame:NSMakeRect(contentOriginX,
+            contentOriginY + horizontalRulerHeight,
+            overlays ? NSWidth(bounds) - verticalRulerWidth : contentWidth,
             overlays ? 8.0 : NSScrollViewIndicatorThickness)];
         [_hScroller setHidden:NO];
     } else {
@@ -933,9 +1107,11 @@ static void NSScrollViewScheduleElasticitySpring(NSScrollView *scrollView)
                                                                 showVertical);
     if (showVertical) {
         double indicatorWidth = overlays ? 8.0 : NSScrollViewIndicatorThickness;
-        double indicatorHeight = overlays ? availableHeight : contentHeight;
-        [vertical setFrame:NSMakeRect(contentOriginX + availableWidth - indicatorWidth,
-            contentOriginY + (!overlays && showHorizontal ? NSScrollViewIndicatorThickness : 0.0),
+        double indicatorHeight = overlays ? NSHeight(bounds) - horizontalRulerHeight : contentHeight;
+        [vertical setFrame:NSMakeRect(contentOriginX + NSWidth(bounds) -
+            indicatorWidth,
+            contentOriginY + horizontalRulerHeight +
+                (!overlays && showHorizontal ? NSScrollViewIndicatorThickness : 0.0),
             indicatorWidth, indicatorHeight)];
         if (vertical.superview != self)
             [self addSubview:vertical];
@@ -950,8 +1126,10 @@ static void NSScrollViewScheduleElasticitySpring(NSScrollView *scrollView)
                                                                   showHorizontal);
     if (showHorizontal) {
         double indicatorHeight = overlays ? 8.0 : NSScrollViewIndicatorThickness;
-        [horizontal setFrame:NSMakeRect(contentOriginX, contentOriginY,
-            overlays ? availableWidth : contentWidth, indicatorHeight)];
+        [horizontal setFrame:NSMakeRect(contentOriginX,
+            contentOriginY + horizontalRulerHeight,
+            overlays ? NSWidth(bounds) - verticalRulerWidth : contentWidth,
+            indicatorHeight)];
         if (horizontal.superview != self)
             [self addSubview:horizontal];
         if (!overlays)

@@ -385,7 +385,17 @@ static void PearsCollectionMoveSelection(NSCollectionView *view,
     PearsCollectionViewState *state = PearsCollectionState(self, YES);
     if (state->layout == value)
         return;
+    if (state->layout != nil &&
+        [(id)state->layout respondsToSelector:sel_registerName("setCollectionView:")]) {
+        ((void (*)(id, SEL, id))objc_msgSend)(
+            state->layout, sel_registerName("setCollectionView:"), nil);
+    }
     state->layout = value;
+    if (value != nil &&
+        [(id)value respondsToSelector:sel_registerName("setCollectionView:")]) {
+        ((void (*)(id, SEL, id))objc_msgSend)(
+            value, sel_registerName("setCollectionView:"), self);
+    }
     PearsCollectionInvalidateLayout(self, state);
 }
 

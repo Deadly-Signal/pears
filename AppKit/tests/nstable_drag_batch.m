@@ -41,6 +41,43 @@
 @implementation PearsDragInfo
 @end
 
+@interface PearsDragDestination : NSObject <NSTableViewDelegate> {
+    NSInteger _validations;
+    NSInteger _acceptances;
+}
+@property (nonatomic, readonly) NSInteger validations;
+@property (nonatomic, readonly) NSInteger acceptances;
+@end
+@implementation PearsDragDestination
+- (BOOL)tableView:(id)table validateDrop:(id)info
+     proposedRow:(NSInteger)row
+    proposedDropOperation:(unsigned long long *)operation
+{
+    (void)table;
+    (void)info;
+    _validations++;
+    if (operation != NULL)
+        *operation = 2;
+    return row == 2;
+}
+- (BOOL)tableView:(id)table acceptDrop:(id)info row:(NSInteger)row
+    dropOperation:(unsigned long long)operation
+{
+    (void)table;
+    (void)info;
+    _acceptances++;
+    return row == 2 && operation == 2;
+}
+- (NSInteger)validations { return _validations; }
+- (NSInteger)acceptances { return _acceptances; }
+@end
+
+@interface PearsDragRowsOnly : NSObject <NSTableViewDataSource>
+@end
+@implementation PearsDragRowsOnly
+- (NSInteger)numberOfRowsInTableView:(id)table { (void)table; return 5; }
+@end
+
 int main(void)
 {
     NSTableView *table = [[NSTableView alloc]
@@ -68,6 +105,14 @@ int main(void)
     [table draggingExited:info];
     if (table.dropRow != -1)
         return 3;
+    PearsDragDestination *destination = [[PearsDragDestination alloc] init];
+    PearsDragRowsOnly *rowsOnly = [[PearsDragRowsOnly alloc] init];
+    table.dataSource = rowsOnly;
+    table.delegate = destination;
+    if ([table draggingEntered:info] != 2 || table.dropRow != 2 ||
+        destination.validations != 1 ||
+        ![table performDragOperation:info] || destination.acceptances != 1)
+        return 5;
 
     NSOutlineView *outline = [[NSOutlineView alloc]
         initWithFrame:NSMakeRect(0, 0, 120, 100)];

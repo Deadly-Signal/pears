@@ -12,6 +12,7 @@
 @property (nonatomic) BOOL canDownloadUbiquitousContents;
 @property (nonatomic, getter=isAccessoryViewDisclosed) BOOL accessoryViewDisclosed;
 @property (nonatomic, readonly, copy) NSArray *URLs;
+@property (nonatomic, readonly) id popUpButton;
 
 + (instancetype)openPanel;
 - (NSArray *)filenames;

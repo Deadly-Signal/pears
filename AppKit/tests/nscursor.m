@@ -4,6 +4,11 @@
 
 int main(void)
 {
+    if ([NSCursor contextualMenuCursor] != [NSCursor contextualMenuCursor] ||
+        [NSCursor resizeUpDownCursor] != [NSCursor resizeUpDownCursor] ||
+        [NSCursor currentSystemCursor] != [NSCursor currentCursor])
+        return 22;
+
     NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(16, 16)];
     NSCursor *cursor = [[NSCursor alloc] initWithImage:image
                                                 hotSpot:NSMakePoint(3, 5)];
