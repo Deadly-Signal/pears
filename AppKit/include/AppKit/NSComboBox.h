@@ -65,4 +65,8 @@ FOUNDATION_EXPORT NSNotificationName const NSComboBoxSelectionIsChangingNotifica
 - (void)comboBoxCellSelectionIsChanging:(id)change;
 - (void)comboBoxCellWillPopUp:(id)notification;
 - (void)comboBoxCellWillDismiss:(id)notification;
+- (void)mouseDown:(id)event;
+- (NSInteger)numberOfRowsInTableView:(id)tableView;
+- (id)tableView:(id)tableView objectValueForTableColumn:(id)column row:(NSInteger)row;
+- (void)tableViewSelectionDidChange:(id)change;
 @end

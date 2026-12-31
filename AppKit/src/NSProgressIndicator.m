@@ -240,6 +240,8 @@ static void NSProgressIndicatorUpdateObservedProgress(
                                   NSAccessibilityProgressIndicatorRole;
 }
 
+- (BOOL)accessibilityIsIgnored { return NO; }
+
 - (id)accessibilityValueAttribute
 {
     double span = self.maxValue - self.minValue;

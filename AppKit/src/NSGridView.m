@@ -633,8 +633,16 @@ static BOOL PearsGridCellBelongsToMerge(NSGridCell *cell, NSGridCell *head)
 - (void)_dimensionDidChange
 {
     _currentConstraintGeneration++;
+    [self setNeedsUpdateConstraints:YES];
     [self _layoutGrid];
     [self setNeedsDisplay:YES];
+}
+
+- (void)updateConstraints
+{
+    // Grid track geometry remains frame-driven until NSLayoutConstraint
+    // construction and activation are part of the local AppKit surface.
+    [super updateConstraints];
 }
 - (double)_automaticWidthForColumn:(NSGridColumn *)column
 {

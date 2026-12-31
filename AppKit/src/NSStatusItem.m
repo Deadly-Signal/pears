@@ -6,6 +6,8 @@
 #import <AppKit/NSView.h>
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSStatusBarButton.h>
+#import <AppKit/NSApplication.h>
+#import <AppKit/NSResponder.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSMapTable.h>
 #import <Foundation/NSValue.h>
@@ -103,6 +105,16 @@ static NSMapTable *PearsStatusItemTargetMap(void)
     _flags.customView = view != nil;
     if (view != nil && _fStatusBar != nil)
         [_fStatusBar pearsAttachStatusItemView:view];
+    if (view != nil) {
+        SEL targetSelector = @selector(setTarget:);
+        SEL actionSelector = @selector(setAction:);
+        if ([view respondsToSelector:targetSelector])
+            ((void (*)(id, SEL, id))objc_msgSend)(view, targetSelector,
+                                                  self.target);
+        if ([view respondsToSelector:actionSelector])
+            ((void (*)(id, SEL, SEL))objc_msgSend)(view, actionSelector,
+                                                    self.action);
+    }
     [_fStatusBar pearsStatusItemDidChange:self];
     if (view != nil)
         view.hidden = !_flags.visible;
@@ -298,7 +310,24 @@ static NSMapTable *PearsStatusItemTargetMap(void)
                                                sender ?: (id)self);
         return;
     }
-    // TODO: Resolve nil targets through NSApplication's responder chain.
+    if (action == NULL)
+        return;
+    NSApplication *application = [NSApplication sharedApplication];
+    id responder = application.keyWindow.firstResponder;
+    if (responder == nil)
+        responder = application;
+    for (id candidate = responder; candidate != nil; ) {
+        if ([candidate respondsToSelector:action]) {
+            ((void (*)(id, SEL, id))objc_msgSend)(candidate, action,
+                                                   sender ?: (id)self);
+            return;
+        }
+        candidate = [candidate respondsToSelector:@selector(nextResponder)]
+            ? ((id (*)(id, SEL))objc_msgSend)(candidate,
+                                              @selector(nextResponder)) : nil;
+    }
+    if ([application respondsToSelector:@selector(sendAction:to:from:)])
+        (void)[application sendAction:action to:nil from:sender ?: (id)self];
 }
 
 - (void)pearsBindStatusBar:(NSStatusBar *)statusBar window:(NSWindow *)window

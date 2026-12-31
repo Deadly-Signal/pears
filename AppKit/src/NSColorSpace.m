@@ -127,9 +127,46 @@ static NSColorSpace *NSColorSpaceNamed(Class colorSpaceClass, CFStringRef name)
     if (space == NULL)
         return nil;
     self = [super init];
-    if (self != nil)
+    if (self != nil) {
         atomic_store_explicit(&_cgColorSpace, CGColorSpaceRetain(space),
                               memory_order_release);
+        CFStringRef name = CGColorSpaceGetName(space);
+        if (name != NULL && CFStringCompare(name, kCGColorSpaceSRGB, 0) == 0)
+            _flags.colorSpaceID = 1;
+        else if (name != NULL &&
+                 CFStringCompare(name, kCGColorSpaceGenericRGB, 0) == 0)
+            _flags.colorSpaceID = 2;
+        else if (name != NULL &&
+                 CFStringCompare(name, kCGColorSpaceGenericGray, 0) == 0)
+            _flags.colorSpaceID = 3;
+        else if (name != NULL &&
+                 CFStringCompare(name, kCGColorSpaceGenericCMYK, 0) == 0)
+            _flags.colorSpaceID = 7;
+        else if (name != NULL &&
+                 CFStringCompare(name, kCGColorSpaceLinearSRGB, 0) == 0)
+            _flags.colorSpaceID = 8;
+        else if (name != NULL &&
+                 CFStringCompare(name, kCGColorSpaceExtendedSRGB, 0) == 0)
+            _flags.colorSpaceID = 9;
+        else if (name != NULL &&
+                 CFStringCompare(name, kCGColorSpaceExtendedGray, 0) == 0)
+            _flags.colorSpaceID = 10;
+        else if (name != NULL &&
+                 CFStringCompare(name, kCGColorSpaceDisplayP3, 0) == 0)
+            _flags.colorSpaceID = 13;
+        else if (name != NULL &&
+                 CFStringCompare(name, kCGColorSpaceAdobeRGB1998, 0) == 0)
+            _flags.colorSpaceID = 14;
+        else if (name != NULL &&
+                 CFStringCompare(name, kCGColorSpaceDCIP3, 0) == 0)
+            _flags.colorSpaceID = 15;
+        else if (name != NULL &&
+                 CFStringCompare(name, kCGColorSpaceExtendedLinearSRGB, 0) == 0)
+            _flags.colorSpaceID = 16;
+        else if (name != NULL &&
+                 CFStringCompare(name, kCGColorSpaceExtendedLinearDisplayP3, 0) == 0)
+            _flags.colorSpaceID = 17;
+    }
     return self;
 }
 
@@ -490,28 +527,56 @@ static NSColorSpace *NSColorSpaceNamed(Class colorSpaceClass, CFStringRef name)
 }
 + (instancetype)specialColorSpaceWithID:(int)identifier
 {
-    // Tahoe's IDs are one-based; IDs 11 and 12 are inverted gray spaces.
+    // The private catalog uses a one-based identifier in the 8-bit flags field.
     if (identifier < 1 || identifier > 17)
         return nil;
     switch (identifier) {
-    case 1: return [self sRGBColorSpace];
-    case 2: return [self genericRGBColorSpace];
-    case 3: return [self genericGrayColorSpace];
-    case 4: return [self deviceRGBColorSpace];
-    case 5: return [self deviceGrayColorSpace];
-    case 6: return [self deviceCMYKColorSpace];
-    case 7: return [self genericCMYKColorSpace];
-    case 8: return [self linearSRGBColorSpace];
-    case 9: return [self extendedSRGBColorSpace];
-    case 10: return [self extendedGenericGamma22GrayColorSpace];
-    case 11: return [self _invertedGenericGrayColorSpace];
-    case 12: return [self _invertedDeviceGrayColorSpace];
-    case 13: return [self displayP3ColorSpace];
-    case 14: return [self adobeRGB1998ColorSpace];
-    case 15: return [self DCIP3ColorSpace];
-    case 16: return [self extendedLinearSRGBColorSpace];
-    case 17:
-        return NSColorSpaceNamed(self, kCGColorSpaceExtendedLinearDisplayP3);
+    case 1: return NSColorSpaceNamed(self, kCGColorSpaceSRGB);
+    case 2: return NSColorSpaceNamed(self, kCGColorSpaceGenericRGB);
+    case 3: return NSColorSpaceNamed(self, kCGColorSpaceGenericGray);
+    case 4: {
+        CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+        if (space == NULL) return nil;
+        id result = [[self alloc] initWithCGColorSpace:space];
+        CGColorSpaceRelease(space);
+        if (result != nil) ((NSColorSpace *)result)->_flags.colorSpaceID = 4;
+        return result;
+    }
+    case 5: {
+        CGColorSpaceRef space = CGColorSpaceCreateDeviceGray();
+        if (space == NULL) return nil;
+        id result = [[self alloc] initWithCGColorSpace:space];
+        CGColorSpaceRelease(space);
+        if (result != nil) ((NSColorSpace *)result)->_flags.colorSpaceID = 5;
+        return result;
+    }
+    case 6: {
+        CGColorSpaceRef space = CGColorSpaceCreateDeviceCMYK();
+        if (space == NULL) return nil;
+        id result = [[self alloc] initWithCGColorSpace:space];
+        CGColorSpaceRelease(space);
+        if (result != nil) ((NSColorSpace *)result)->_flags.colorSpaceID = 6;
+        return result;
+    }
+    case 7: return NSColorSpaceNamed(self, kCGColorSpaceGenericCMYK);
+    case 8: return NSColorSpaceNamed(self, kCGColorSpaceLinearSRGB);
+    case 9: return NSColorSpaceNamed(self, kCGColorSpaceExtendedSRGB);
+    case 10: return NSColorSpaceNamed(self, kCGColorSpaceExtendedGray);
+    case 11: {
+        NSColorSpace *result = [self _invertedGenericGrayColorSpace];
+        if (result != nil) result->_flags.colorSpaceID = 11;
+        return result;
+    }
+    case 12: {
+        NSColorSpace *result = [self _invertedDeviceGrayColorSpace];
+        if (result != nil) result->_flags.colorSpaceID = 12;
+        return result;
+    }
+    case 13: return NSColorSpaceNamed(self, kCGColorSpaceDisplayP3);
+    case 14: return NSColorSpaceNamed(self, kCGColorSpaceAdobeRGB1998);
+    case 15: return NSColorSpaceNamed(self, kCGColorSpaceDCIP3);
+    case 16: return NSColorSpaceNamed(self, kCGColorSpaceExtendedLinearSRGB);
+    case 17: return NSColorSpaceNamed(self, kCGColorSpaceExtendedLinearDisplayP3);
     default: return nil;
     }
 }

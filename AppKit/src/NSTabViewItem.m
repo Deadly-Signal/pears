@@ -94,6 +94,8 @@ static char PearsTabViewItemToolTipExplicitKey;
 
 - (void)setImage:(NSImage *)image
 {
+    if (self.image == image)
+        return;
     objc_setAssociatedObject(self, &PearsTabViewItemImageKey, image,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [_tabView setNeedsLayout:YES];
@@ -120,7 +122,8 @@ static char PearsTabViewItemToolTipExplicitKey;
     // Keep explicit nil distinct from an unset tooltip: the latter may be
     // supplied by a future item-level default, while nil means suppress it.
     objc_setAssociatedObject(self, &PearsTabViewItemToolTipKey, [toolTip copy],
-                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [_tabView setNeedsDisplay:YES];
     objc_setAssociatedObject(self, &PearsTabViewItemToolTipExplicitKey,
                              toolTip != nil ? @YES : @NO,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -137,6 +140,7 @@ static char PearsTabViewItemToolTipExplicitKey;
     NSTabView *tabView = self.tabView;
     if (tabView == nil)
         return;
+    [tabView setNeedsDisplay:YES];
 
     // Tahoe asks the owning tab view to re-evaluate its current selection when
     // a selected item's enabled state changes. The tab view owns fallback policy.

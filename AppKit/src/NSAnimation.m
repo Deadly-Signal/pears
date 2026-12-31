@@ -13,7 +13,15 @@
 #import <objc/runtime.h>
 #include <math.h>
 
+@interface CADisplayLink : NSObject
++ (instancetype)displayLinkWithTarget:(id)target selector:(SEL)selector;
+- (void)addToRunLoop:(NSRunLoop *)runLoop forMode:(NSString *)mode;
+- (void)invalidate;
+@property (nonatomic) NSInteger preferredFramesPerSecond;
+@end
+
 static char NSAnimationTimerKey;
+static char NSAnimationDisplayLinkKey;
 static char NSAnimationTargetTriggersKey;
 static char NSAnimationScheduledBlockingKey;
 static char NSAnimationProgressHandlerKey;
@@ -47,6 +55,18 @@ static NSTimer *NSAnimationTimer(NSAnimation *animation)
 static void NSAnimationSetTimer(NSAnimation *animation, NSTimer *timer)
 {
     objc_setAssociatedObject(animation, &NSAnimationTimerKey, timer,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static CADisplayLink *NSAnimationDisplayLink(NSAnimation *animation)
+{
+    return objc_getAssociatedObject(animation, &NSAnimationDisplayLinkKey);
+}
+
+static void NSAnimationSetDisplayLink(NSAnimation *animation,
+                                      CADisplayLink *link)
+{
+    objc_setAssociatedObject(animation, &NSAnimationDisplayLinkKey, link,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
@@ -102,6 +122,7 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
 
 @interface NSAnimation ()
 - (void)_animationTimerFired:(NSTimer *)timer;
+- (void)_animationDisplayLinkFired:(CADisplayLink *)link;
 - (void)_runInNewThread;
 - (void)_scheduleTimerOnRunLoop:(NSRunLoop *)runLoop;
 - (void)_addTargetAnimation:(NSAnimation *)animation
@@ -134,6 +155,7 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
 - (void)dealloc
 {
     [NSAnimationTimer(self) invalidate];
+    [NSAnimationDisplayLink(self) invalidate];
 }
 
 - (double)duration { return _duration; }
@@ -212,6 +234,8 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
             _aFlags.animating = 0;
             [NSAnimationTimer(self) invalidate];
             NSAnimationSetTimer(self, nil);
+            [NSAnimationDisplayLink(self) invalidate];
+            NSAnimationSetDisplayLink(self, nil);
             _scheduledRunLoop = nil;
             finished = YES;
         }
@@ -364,9 +388,24 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
 {
     if (runLoop == nil || !_aFlags.animating)
         return;
-    /* TODO: Use a native CADisplayLink when the target runtime exports one;
-       this NSTimer remains the compatible frame-rate-limited fallback. */
     [NSAnimationTimer(self) invalidate];
+    [NSAnimationDisplayLink(self) invalidate];
+    NSAnimationSetDisplayLink(self, nil);
+    Class displayLinkClass = NSClassFromString(@"CADisplayLink");
+    CADisplayLink *link = displayLinkClass == Nil ? nil :
+        [displayLinkClass displayLinkWithTarget:self
+                                       selector:@selector(_animationDisplayLinkFired:)];
+    if (link != nil) {
+        NSInteger rate = (NSInteger)lrintf(self.frameRate);
+        link.preferredFramesPerSecond = rate > 0 ? rate : 60;
+        NSArray *modes = NSAnimationUsesBlockingRunLoopMode(self) ?
+            @[NSAnimationBlockingRunLoopMode] : self.runLoopModesForAnimating;
+        NSAnimationSetDisplayLink(self, link);
+        _scheduledRunLoop = runLoop;
+        for (id mode in modes)
+            [link addToRunLoop:runLoop forMode:mode];
+        return;
+    }
     __weak NSAnimation *weakAnimation = self;
     NSTimer *timer = [NSTimer timerWithTimeInterval:NSAnimationTimerInterval(self)
                                             repeats:YES
@@ -386,6 +425,19 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
         if ([mode isKindOfClass:[NSString class]] && [mode length] > 0)
             [runLoop addTimer:timer forMode:mode];
     }
+}
+
+- (void)_animationDisplayLinkFired:(CADisplayLink *)link
+{
+    if (link != NSAnimationDisplayLink(self))
+        return;
+    [self _advanceTimeWithDisplayLink:link];
+}
+
+- (void)_advanceTimeWithDisplayLink:(CADisplayLink *)link
+{
+    (void)link;
+    [self _animationTimerFired:NSAnimationTimer(self)];
 }
 
 - (void)startAnimation
@@ -465,6 +517,8 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
             _aFlags.animating = 0;
             [NSAnimationTimer(self) invalidate];
             NSAnimationSetTimer(self, nil);
+            [NSAnimationDisplayLink(self) invalidate];
+            NSAnimationSetDisplayLink(self, nil);
             _scheduledRunLoop = nil;
             stopped = YES;
         }
@@ -539,7 +593,10 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
         [NSMutableArray array];
     BOOL finished = NO;
     @synchronized (self) {
-        if (!_aFlags.animating || timer != NSAnimationTimer(self))
+        BOOL displayLinkTick = timer == nil &&
+            NSAnimationDisplayLink(self) != nil;
+        if (!_aFlags.animating ||
+            (!displayLinkTick && timer != NSAnimationTimer(self)))
             return;
         float previous = _currentProgress;
         double duration = _duration > 0.0 ? _duration : 1.0;
@@ -570,6 +627,8 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
             _aFlags.animating = 0;
             [timer invalidate];
             NSAnimationSetTimer(self, nil);
+            [NSAnimationDisplayLink(self) invalidate];
+            NSAnimationSetDisplayLink(self, nil);
             _scheduledRunLoop = nil;
             finished = YES;
         }

@@ -51,10 +51,11 @@ static BOOL PearsSoundValidData(NSData *data)
     if (data.length >= 12 &&
         ((memcmp(bytes, "RIFF", 4) == 0 && memcmp(bytes + 8, "WAVE", 4) == 0) ||
          (memcmp(bytes, "FORM", 4) == 0 &&
-          (memcmp(bytes + 8, "AIFF", 4) == 0 || memcmp(bytes + 8, "AIFC", 4) == 0)))) {
+          (memcmp(bytes + 8, "AIFF", 4) == 0 || memcmp(bytes + 8, "AIFC", 4) == 0)) ||
+         (memcmp(bytes, "caff", 4) == 0))
+       ) {
         if (data.length < 16)
             return NO;
-        // TODO: Parse codec-specific frame counts for exact duration metadata.
         return YES;
     }
     if (data.length >= 4 && memcmp(bytes, "OggS", 4) == 0)
@@ -64,6 +65,132 @@ static BOOL PearsSoundValidData(NSData *data)
     if (data.length >= 2 && bytes[0] == 0xff && (bytes[1] & 0xe0) == 0xe0)
         return YES;
     return NO;
+}
+
+static unsigned int PearsSoundBE32(const unsigned char *bytes)
+{
+    return ((unsigned int)bytes[0] << 24) |
+           ((unsigned int)bytes[1] << 16) |
+           ((unsigned int)bytes[2] << 8) | (unsigned int)bytes[3];
+}
+
+static unsigned long long PearsSoundBE64(const unsigned char *bytes)
+{
+    return ((unsigned long long)PearsSoundBE32(bytes) << 32) |
+           PearsSoundBE32(bytes + 4);
+}
+
+static double PearsSoundExtended80(const unsigned char *bytes)
+{
+    unsigned int exponent = ((unsigned int)(bytes[0] & 0x7f) << 8) | bytes[1];
+    unsigned long long mantissa = PearsSoundBE64(bytes + 2);
+    if (exponent == 0 || exponent == 0x7fff || mantissa == 0)
+        return 0.0;
+    double value = ldexp((double)mantissa, (int)exponent - 16383 - 63);
+    return (bytes[0] & 0x80) ? -value : value;
+}
+
+static double PearsSoundAIFFDuration(NSData *data)
+{
+    const unsigned char *bytes = data.bytes;
+    NSUInteger length = data.length;
+    if (length < 12 || memcmp(bytes, "FORM", 4) != 0)
+        return 0.0;
+    unsigned long long frames = 0;
+    double rate = 0.0;
+    for (NSUInteger offset = 12; offset + 8 <= length;) {
+        unsigned int size = PearsSoundBE32(bytes + offset + 4);
+        NSUInteger payload = offset + 8;
+        if ((NSUInteger)size > length - payload)
+            break;
+        if (memcmp(bytes + offset, "COMM", 4) == 0 && size >= 18) {
+            frames = PearsSoundBE32(bytes + payload + 2);
+            rate = PearsSoundExtended80(bytes + payload + 8);
+        }
+        NSUInteger next = payload + (NSUInteger)size + (size & 1u);
+        if (next <= offset || next > length)
+            break;
+        offset = next;
+    }
+    return rate > 0.0 && isfinite(rate) ? (double)frames / rate : 0.0;
+}
+
+static double PearsSoundCAFDuration(NSData *data)
+{
+    const unsigned char *bytes = data.bytes;
+    NSUInteger length = data.length;
+    if (length < 8 || memcmp(bytes, "caff", 4) != 0)
+        return 0.0;
+    double rate = 0.0;
+    unsigned long long dataBytes = 0;
+    unsigned int bytesPerPacket = 0;
+    unsigned int framesPerPacket = 0;
+    for (NSUInteger offset = 8; offset + 12 <= length;) {
+        unsigned long long chunkSize = PearsSoundBE64(bytes + offset + 4);
+        NSUInteger payload = offset + 12;
+        if (chunkSize > (unsigned long long)(length - payload))
+            break;
+        if (memcmp(bytes + offset, "desc", 4) == 0 && chunkSize >= 32) {
+            unsigned long long bits = PearsSoundBE64(bytes + payload);
+            memcpy(&rate, &bits, sizeof(rate));
+            bytesPerPacket = PearsSoundBE32(bytes + payload + 16);
+            framesPerPacket = PearsSoundBE32(bytes + payload + 20);
+        } else if (memcmp(bytes + offset, "data", 4) == 0 && chunkSize >= 4) {
+            dataBytes = chunkSize - 4;
+        }
+        if (chunkSize > (unsigned long long)(NSUInteger)-1 - payload)
+            break;
+        NSUInteger next = payload + (NSUInteger)chunkSize;
+        if (next <= offset || next > length)
+            break;
+        offset = next;
+    }
+    if (rate <= 0.0 || !isfinite(rate) || bytesPerPacket == 0 ||
+        framesPerPacket == 0)
+        return 0.0;
+    return ((double)dataBytes / bytesPerPacket * framesPerPacket) / rate;
+}
+
+static double PearsSoundMP3Duration(NSData *data)
+{
+    const unsigned char *bytes = data.bytes;
+    NSUInteger length = data.length;
+    NSUInteger offset = 0;
+    if (length >= 10 && memcmp(bytes, "ID3", 3) == 0) {
+        offset = 10 + (((NSUInteger)bytes[6] & 0x7f) << 21) +
+            (((NSUInteger)bytes[7] & 0x7f) << 14) +
+            (((NSUInteger)bytes[8] & 0x7f) << 7) +
+            ((NSUInteger)bytes[9] & 0x7f);
+        if (offset > length)
+            return 0.0;
+    }
+    unsigned long long samples = 0;
+    double firstRate = 0.0;
+    for (; offset + 4 <= length; ++offset) {
+        unsigned int header = ((unsigned int)bytes[offset] << 24) |
+            ((unsigned int)bytes[offset + 1] << 16) |
+            ((unsigned int)bytes[offset + 2] << 8) | bytes[offset + 3];
+        if ((header & UINT32_C(0xffe00000)) != UINT32_C(0xffe00000))
+            continue;
+        unsigned int version = (header >> 19) & 3u;
+        unsigned int layer = (header >> 17) & 3u;
+        unsigned int rateIndex = (header >> 10) & 3u;
+        unsigned int bitrateIndex = (header >> 12) & 15u;
+        if (version == 1 || layer == 0 || rateIndex == 3 ||
+            bitrateIndex == 0 || bitrateIndex == 15)
+            continue;
+        static const unsigned int rates[3] = { 44100, 48000, 32000 };
+        double rate = rates[rateIndex];
+        if (version == 2)
+            rate /= 2.0;
+        else if (version == 0)
+            rate /= 4.0;
+        if (firstRate == 0.0)
+            firstRate = rate;
+        samples += version == 3 ? 1152u : 576u;
+        offset += 3;
+    }
+    return firstRate > 0.0 ? (double)samples / firstRate : 0.0;
 }
 
 static double PearsSoundWaveDuration(NSData *data)
@@ -97,6 +224,24 @@ static double PearsSoundWaveDuration(NSData *data)
         offset = next;
     }
     return byteRate == 0 ? 0.0 : (double)dataSize / (double)byteRate;
+}
+
+static double PearsSoundDuration(NSData *data)
+{
+    if (data == nil || data.length < 4)
+        return 0.0;
+    const unsigned char *bytes = data.bytes;
+    if (data.length >= 12 && memcmp(bytes, "RIFF", 4) == 0)
+        return PearsSoundWaveDuration(data);
+    if (data.length >= 12 && memcmp(bytes, "FORM", 4) == 0)
+        return PearsSoundAIFFDuration(data);
+    if (data.length >= 4 && memcmp(bytes, "caff", 4) == 0)
+        return PearsSoundCAFDuration(data);
+    if ((data.length >= 3 && memcmp(bytes, "ID3", 3) == 0) ||
+        (data.length >= 2 && bytes[0] == 0xff && (bytes[1] & 0xe0) == 0xe0))
+        return PearsSoundMP3Duration(data);
+    // TODO: Derive duration from Ogg granule positions and codec headers.
+    return 0.0;
 }
 
 static NSData *PearsSoundDataAtURL(NSURL *url)
@@ -225,8 +370,8 @@ static void PearsSoundSetPaused(NSSound *sound, BOOL paused)
     self = [self init];
     if (self != nil) {
         _data = [data copy];
-        objc_setAssociatedObject(self, &PearsSoundDurationKey,
-                                 @(PearsSoundWaveDuration(data)),
+         objc_setAssociatedObject(self, &PearsSoundDurationKey,
+                                  @(PearsSoundDuration(data)),
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         objc_setAssociatedObject(self, &PearsSoundStateKey, @"loaded",
                                  OBJC_ASSOCIATION_COPY_NONATOMIC);

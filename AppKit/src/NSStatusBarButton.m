@@ -47,6 +47,11 @@ static char PearsStatusBarButtonAlternateImageKey;
         self.statusMenu = item.menu;
 }
 
+- (id)_statusItem
+{
+    return objc_getAssociatedObject(self, &PearsStatusBarButtonItemKey);
+}
+
 // Keep the public status-item title and the button's actual cell content in
 // sync regardless of which side is mutated. NSStatusItem also forwards title
 // changes to its button; the equality check makes that two-way path terminate.

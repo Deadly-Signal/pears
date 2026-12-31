@@ -4,9 +4,17 @@
 #import <Foundation/NSNumber.h>
 #import <AppKit/NSFont.h>
 #import <AppKit/NSColor.h>
+#import <AppKit/NSBezierPath.h>
+#import <Foundation/NSDictionary.h>
+#import <Foundation/NSAttributedString.h>
 #import <AppKit/NSEvent.h>
+#import <CoreText/CTFont.h>
+#import <CoreText/CTLine.h>
+#import <CoreText/CTStringAttributes.h>
+#import <dispatch/dispatch.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
+#import <math.h>
 
 @interface NSString (PearsNSTabViewDrawing)
 - (NSSize)sizeWithAttributes:(NSDictionary *)attributes;
@@ -18,6 +26,9 @@ static char PearsTabViewSelectedKey;
 static char PearsTabViewSelectionGenerationKey;
 static char PearsTabViewUsesSegmentedControlKey;
 static char PearsTabViewRectCacheKey;
+static char PearsTabViewPendingKeyboardItemKey;
+static char PearsTabViewKeyboardGenerationKey;
+static char PearsTabViewAnimatedSelectionKey;
 static NSRect PearsTabRectForItem(NSTabView *tabView, NSTabViewItem *item)
 {
     (void)tabView;
@@ -29,6 +40,33 @@ static void PearsTabSetRectForItem(NSTabViewItem *item, NSRect rect)
 {
     objc_setAssociatedObject(item, &PearsTabViewRectCacheKey,
         [NSValue valueWithRect:rect], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static NSSize PearsTabMeasureLabel(NSTabView *tabView, NSTabViewItem *item)
+{
+    NSFont *font = tabView.font ?: [NSFont systemFontOfSize:
+        tabView.controlSize == 1 ? 11.0 : tabView.controlSize == 2 ? 9.0 :
+        tabView.controlSize == 3 ? 15.0 : 13.0];
+    CTFontRef coreTextFont = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem,
+        font.pointSize > 0.0 ? font.pointSize : 13.0, NULL);
+    if (coreTextFont == NULL)
+        return NSMakeSize((CGFloat)item.label.length * 7.0, 15.0);
+    NSDictionary *attributes = @{
+        (__bridge NSString *)kCTFontAttributeName: (__bridge id)coreTextFont
+    };
+    NSAttributedString *attributed = [[NSAttributedString alloc]
+        initWithString:item.label ?: @"" attributes:attributes];
+    CTLineRef line = CTLineCreateWithAttributedString(
+        (__bridge CFAttributedStringRef)attributed);
+    CGFloat ascent = 0.0;
+    CGFloat descent = 0.0;
+    CGFloat leading = 0.0;
+    double width = line != NULL
+        ? CTLineGetTypographicBounds(line, &ascent, &descent, &leading) : 0.0;
+    if (line != NULL)
+        CFRelease(line);
+    CFRelease(coreTextFont);
+    return NSMakeSize((CGFloat)width, ascent + descent + leading);
 }
 
 static unsigned long long PearsTabViewSelectionGeneration(NSTabView *tabView)
@@ -46,6 +84,12 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
 }
 
 @implementation NSTabView
+
+- (void)_setAnimatedSelection:(BOOL)animated
+{
+    objc_setAssociatedObject(self, &PearsTabViewAnimatedSelectionKey, @(animated),
+        OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
 
 - (instancetype)initWithFrame:(NSRect)frame
 {
@@ -216,6 +260,13 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
     if (item != nil && !item.isTabEnabled) return;
     NSTabViewItem *old = _selectedTabViewItem;
     if (old == item) return;
+    objc_setAssociatedObject(self, &PearsTabViewPendingKeyboardItemKey, nil,
+        OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    NSNumber *keyboardGeneration = objc_getAssociatedObject(self,
+        &PearsTabViewKeyboardGenerationKey);
+    objc_setAssociatedObject(self, &PearsTabViewKeyboardGenerationKey,
+        @(keyboardGeneration.unsignedLongLongValue + 1),
+        OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     PearsTabViewAdvanceSelectionGeneration(self);
     unsigned long long generation = PearsTabViewSelectionGeneration(self);
     id<NSTabViewDelegate> delegate = _delegate;
@@ -230,7 +281,27 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
         (item != nil && [self indexOfTabViewItem:item] < 0) ||
         (item != nil && !item.isTabEnabled))
         return;
-    if (old.view.superview == self) [old.view removeFromSuperview];
+    if (old.view.superview == self) {
+        NSNumber *animate = objc_getAssociatedObject(self,
+            &PearsTabViewAnimatedSelectionKey);
+        if (animate.boolValue && item.view != nil) {
+            NSView *outgoing = old.view;
+            unsigned long long generation = PearsTabViewSelectionGeneration(self);
+            __weak NSTabView *weakSelf = self;
+            __weak NSView *weakOutgoing = outgoing;
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 150 * NSEC_PER_MSEC),
+                dispatch_get_main_queue(), ^{
+                    NSTabView *strongSelf = weakSelf;
+                    NSView *view = weakOutgoing;
+                    if (strongSelf != nil &&
+                        PearsTabViewSelectionGeneration(strongSelf) == generation &&
+                        view.superview == strongSelf)
+                        [view removeFromSuperview];
+                });
+        } else {
+            [old.view removeFromSuperview];
+        }
+    }
     _selectedTabViewItem = item;
     objc_setAssociatedObject(self, &PearsTabViewSelectedKey, item,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -318,6 +389,26 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
     if (_focusedTabViewItem == item) return;
     _focusedTabViewItem = item;
     [self setNeedsDisplay:YES];
+    NSNumber *generation = objc_getAssociatedObject(self,
+        &PearsTabViewKeyboardGenerationKey);
+    unsigned long long next = generation.unsignedLongLongValue + 1;
+    objc_setAssociatedObject(self, &PearsTabViewKeyboardGenerationKey, @(next),
+        OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsTabViewPendingKeyboardItemKey, item,
+        OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    __weak NSTabView *weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 500 * NSEC_PER_MSEC),
+        dispatch_get_main_queue(), ^{
+            NSTabView *strongSelf = weakSelf;
+            if (strongSelf == nil) return;
+            NSNumber *current = objc_getAssociatedObject(strongSelf,
+                &PearsTabViewKeyboardGenerationKey);
+            NSTabViewItem *pending = objc_getAssociatedObject(strongSelf,
+                &PearsTabViewPendingKeyboardItemKey);
+            if (current.unsignedLongLongValue == next && pending == item &&
+                [strongSelf indexOfTabViewItem:item] >= 0 && item.isTabEnabled)
+                [strongSelf selectTabViewItem:item];
+        });
 }
 
 - (void)_keyboardNavigateToTabByDelta:(long long)delta
@@ -342,6 +433,12 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
 
 - (void)_keyboardNavigateDoSelectOfFocusItem:(NSTabViewItem *)item
 {
+    objc_setAssociatedObject(self, &PearsTabViewPendingKeyboardItemKey, nil,
+        OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    NSNumber *generation = objc_getAssociatedObject(self,
+        &PearsTabViewKeyboardGenerationKey);
+    objc_setAssociatedObject(self, &PearsTabViewKeyboardGenerationKey,
+        @(generation.unsignedLongLongValue + 1), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     NSTabViewItem *focusItem = item ?: _focusedTabViewItem;
     if (focusItem != nil && [self indexOfTabViewItem:focusItem] >= 0 &&
         focusItem.isTabEnabled)
@@ -360,7 +457,9 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
     CGFloat cursor = horizontal ? NSMinX(bounds) + 2 : NSMinY(bounds) + 2;
     CGFloat limit = horizontal ? NSMaxX(bounds) - 2 : NSMaxY(bounds) - 2;
     for (NSTabViewItem *item in items) {
-        CGFloat extent = MAX(28.0, (CGFloat)item.label.length * 7.0 + 22.0);
+        NSSize labelSize = PearsTabMeasureLabel(self, item);
+        CGFloat imageExtent = item.image != nil ? MIN(16.0, item.image.size.width) + 4.0 : 0.0;
+        CGFloat extent = MAX(28.0, labelSize.width + imageExtent + 16.0);
         extent = MIN(extent, MAX(0, limit - cursor));
         NSRect rect = horizontal
             ? NSMakeRect(cursor, self.isFlipped ? NSMinY(bounds) :
@@ -390,6 +489,7 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
     // Tab rectangles are laid out in view coordinates. Draw the selected item
     // last so its edge visually joins the content pane.
     [self layout];
+    BOOL horizontal = self.tabPosition != 3 && self.tabPosition != 4;
     for (NSUInteger pass = 0; pass < 2; pass++) {
         for (NSTabViewItem *item in items) {
             BOOL selected = item == self.selectedTabViewItem;
@@ -401,13 +501,43 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
             NSColor *fill = item.color ?: (selected
                 ? [NSColor windowBackgroundColor] : [NSColor controlBackgroundColor]);
             [fill setFill];
-            NSRectFill(rect);
+            NSBezierPath *shape = [NSBezierPath bezierPath];
+            CGFloat radius = MIN(5.0, MIN(rect.size.width, rect.size.height) / 3.0);
+            if (horizontal) {
+                CGFloat top = self.isFlipped ? NSMinY(rect) : NSMaxY(rect);
+                CGFloat bottom = self.isFlipped ? NSMaxY(rect) : NSMinY(rect);
+                [shape moveToPoint:NSMakePoint(NSMinX(rect), bottom)];
+                [shape lineToPoint:NSMakePoint(NSMinX(rect), top + radius)];
+                [shape curveToPoint:NSMakePoint(NSMinX(rect) + radius, top)
+                    controlPoint1:NSMakePoint(NSMinX(rect), top)
+                    controlPoint2:NSMakePoint(NSMinX(rect), top)];
+                [shape lineToPoint:NSMakePoint(NSMaxX(rect) - radius, top)];
+                [shape curveToPoint:NSMakePoint(NSMaxX(rect), top + radius)
+                    controlPoint1:NSMakePoint(NSMaxX(rect), top)
+                    controlPoint2:NSMakePoint(NSMaxX(rect), top)];
+                [shape lineToPoint:NSMakePoint(NSMaxX(rect), bottom)];
+            } else {
+                CGFloat left = self.tabPosition == 3 ? NSMinX(rect) : NSMaxX(rect);
+                CGFloat inner = self.tabPosition == 3 ? NSMaxX(rect) : NSMinX(rect);
+                [shape moveToPoint:NSMakePoint(inner, NSMinY(rect))];
+                [shape lineToPoint:NSMakePoint(left + (left < inner ? radius : -radius),
+                    NSMinY(rect))];
+                [shape lineToPoint:NSMakePoint(left, NSMinY(rect) + radius)];
+                [shape lineToPoint:NSMakePoint(left, NSMaxY(rect) - radius)];
+                [shape lineToPoint:NSMakePoint(left + (left < inner ? radius : -radius),
+                    NSMaxY(rect))];
+                [shape lineToPoint:NSMakePoint(inner, NSMaxY(rect))];
+            }
+            [shape closePath];
+            [shape fill];
             [[NSColor grayColor] setStroke];
-            NSFrameRect(rect);
+            [shape stroke];
 
+            NSSize labelSize = PearsTabMeasureLabel(self, item);
             NSImage *image = item.image;
             CGFloat imageWidth = image != nil ? MIN(16.0, image.size.width) : 0.0;
-            CGFloat textLeft = NSMinX(rect) + 8.0;
+            CGFloat textLeft = horizontal ? NSMinX(rect) + 8.0 :
+                NSMinX(rect) + (rect.size.width - labelSize.width) / 2.0;
             if (image != nil && imageWidth > 0.0) {
                 NSRect imageRect = NSMakeRect(textLeft,
                     NSMinY(rect) + (rect.size.height - MIN(16.0, image.size.height)) / 2.0,
@@ -420,13 +550,21 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
             NSColor *textColor = item.isTabEnabled ? [NSColor controlTextColor]
                                                    : [NSColor disabledControlTextColor];
             [textColor set];
-            NSSize labelSize = [item.label sizeWithAttributes:nil];
-            CGFloat available = MAX(0.0, NSMaxX(rect) - textLeft - 6.0);
-            NSPoint labelOrigin = NSMakePoint(textLeft,
-                NSMinY(rect) + (rect.size.height - labelSize.height) / 2.0);
-            if (self.allowsTruncatedLabels && labelSize.width > available)
+            CGFloat available = horizontal
+                ? MAX(0.0, NSMaxX(rect) - textLeft - 6.0)
+                : MAX(0.0, rect.size.height - 10.0);
+            NSPoint labelOrigin = horizontal
+                ? NSMakePoint(textLeft, NSMinY(rect) +
+                    (rect.size.height - labelSize.height) / 2.0)
+                : NSMakePoint(NSMinX(rect) + (rect.size.width - labelSize.width) / 2.0,
+                    NSMinY(rect) + (rect.size.height - labelSize.height) / 2.0);
+            if (horizontal && self.allowsTruncatedLabels && labelSize.width > available)
                 labelOrigin.x = MAX(textLeft, NSMaxX(rect) - labelSize.width - 6.0);
-            [item.label drawAtPoint:labelOrigin withAttributes:nil];
+            [item.label drawAtPoint:labelOrigin withAttributes:@{
+                @"NSFont": self.font ?: [NSFont systemFontOfSize:
+                    self.controlSize == 1 ? 11.0 : self.controlSize == 2 ? 9.0 :
+                    self.controlSize == 3 ? 15.0 : 13.0]
+            }];
 
             if (item == _focusedTabViewItem) {
                 [[NSColor selectedControlColor] setStroke];
@@ -604,8 +742,8 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
         NSArray *items = self.tabViewItems;
         for (NSTabViewItem *item in items) {
             NSUInteger characters = item.label.length;
-            double labelWidth = (double)characters * fontHeight *
-                controlScale * 0.5;
+            (void)characters;
+            double labelWidth = PearsTabMeasureLabel(self, item).width;
             tabWidth += MAX(24, labelWidth + 20);
         }
         if (items.count > 1)
@@ -619,7 +757,6 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
                       2 + tabHeight);
 }
 
-// TODO: Replace approximate label widths and plain rectangles with CoreUI tab
-// metrics, orientation-specific shapes, and native segmented-control rendering.
-// TODO: Add delayed keyboard activation and animated content-view transitions.
+// TODO: Replace the portable orientation-aware chrome with Tahoe CoreUI assets
+// and native segmented-control integration when those providers are available.
 @end

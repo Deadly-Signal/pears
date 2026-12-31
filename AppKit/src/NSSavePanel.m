@@ -6,6 +6,7 @@
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSURL.h>
+#import <Foundation/NSFileManager.h>
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wnullability-completeness"
 #import <UniformTypeIdentifiers/UTType.h>
@@ -288,13 +289,24 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
             if (![item isKindOfClass:[NSURL class]])
                 continue;
             NSURL *url = item;
-            if (url.isFileURL && PearsSavePanelDelegateValidatesURL(self, url)) {
-                NSURL *selectedURL = url;
-                if ([self isKindOfClass:[NSOpenPanel class]] &&
-                    [(NSOpenPanel *)self resolvesAliases])
-                    selectedURL = [url URLByResolvingSymlinksInPath] ?: url;
+            if (!url.isFileURL)
+                continue;
+            BOOL isOpenPanel = [self isKindOfClass:[NSOpenPanel class]];
+            NSURL *selectedURL = url;
+            if (isOpenPanel && [(NSOpenPanel *)self resolvesAliases])
+                selectedURL = [url URLByResolvingSymlinksInPath] ?: url;
+            BOOL isDirectory = selectedURL.hasDirectoryPath;
+            if (isOpenPanel && !isDirectory &&
+                ![(NSOpenPanel *)self canChooseFiles])
+                continue;
+            if (isOpenPanel && isDirectory &&
+                ![(NSOpenPanel *)self canChooseDirectories])
+                continue;
+            if (isOpenPanel && !isDirectory &&
+                ![self _isAllowedExtension:selectedURL.pathExtension])
+                continue;
+            if (PearsSavePanelDelegateValidatesURL(self, selectedURL))
                 [accepted addObject:selectedURL];
-            }
         }
     }
     _finalURLs = [accepted copy];
@@ -606,9 +618,16 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
                 self.retainedSelf = nil;
             });
     } else {
-        // TODO: Route presentation through the unavailable remote open/save
-        // panel service; local panel actions remain usable as a fallback.
-        [self makeKeyAndOrderFront:nil];
+        // Tahoe presents through the open/save panel service when available.
+        // The service protocol is private, so only invoke compatible runtime
+        // hooks and retain the local window path as a fallback.
+        // TODO: Bind the concrete service proxy protocol and relay its result.
+        SEL beginService = sel_registerName("beginServicePanel");
+        if ([self respondsToSelector:beginService]) {
+            ((void (*)(id, SEL))objc_msgSend)(self, beginService);
+        } else {
+            [self makeKeyAndOrderFront:nil];
+        }
     }
 }
 
@@ -671,12 +690,48 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
 - (void)newFolder:(id)sender
 {
     (void)sender;
+    if (!self.canCreateDirectories)
+        return;
+
+    NSURL *directory = self.directoryURL;
+    if (directory == nil)
+        directory = [NSURL fileURLWithPath:@"." isDirectory:YES];
+    if (!directory.isFileURL)
+        return;
+
+    NSFileManager *fileManager = [NSFileManager defaultManager];
+    BOOL isDirectory = NO;
+    if (![fileManager fileExistsAtPath:directory.path isDirectory:&isDirectory] ||
+        !isDirectory)
+        return;
+
     NSUInteger count = [objc_getAssociatedObject(self,
         &PearsSaveNewFolderCountKey) unsignedIntegerValue];
-    objc_setAssociatedObject(self, &PearsSaveNewFolderCountKey, @(count + 1),
+    NSString *baseName = @"New Folder";
+    NSString *folderName = baseName;
+    NSURL *folderURL = [directory URLByAppendingPathComponent:folderName
+                                                  isDirectory:YES];
+    while ([fileManager fileExistsAtPath:folderURL.path]) {
+        count++;
+        folderName = [NSString stringWithFormat:@"%@ %lu", baseName,
+                      (unsigned long)count];
+        folderURL = [directory URLByAppendingPathComponent:folderName
+                                               isDirectory:YES];
+    }
+    NSError *error = nil;
+    if (![fileManager createDirectoryAtURL:folderURL
+               withIntermediateDirectories:NO
+                                attributes:@{}
+                                     error:&error])
+        return;
+    objc_setAssociatedObject(self, &PearsSaveNewFolderCountKey, @(count),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    // TODO: Create and navigate to a folder through the unavailable remote
-    // file-picker service; preserve the action lifecycle locally.
+    if ([self isKindOfClass:[NSOpenPanel class]]) {
+        self.directoryURL = folderURL;
+        self.nameFieldStringValue = @"";
+    } else {
+        self.nameFieldStringValue = folderName;
+    }
 }
 
 @end

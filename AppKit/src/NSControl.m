@@ -67,6 +67,8 @@ static NSMutableDictionary *PearsControlStorage(NSControl *control, BOOL create)
         else
             [targets setObject:target forKey:self];
     }
+    if ([_cell respondsToSelector:@selector(setTarget:)])
+        [_cell setTarget:target];
 }
 
 - (SEL)action
@@ -81,6 +83,8 @@ static NSMutableDictionary *PearsControlStorage(NSControl *control, BOOL create)
         [NSValue valueWithPointer:(const void *)action];
     objc_setAssociatedObject(self, &PearsControlActionKey, value,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if ([_cell respondsToSelector:@selector(setAction:)])
+        [_cell setAction:action];
 }
 
 - (NSInteger)tag
@@ -131,6 +135,13 @@ static NSMutableDictionary *PearsControlStorage(NSControl *control, BOOL create)
     if ([_cell respondsToSelector:@selector(setStringValue:)] &&
         [PearsControlStorage(self, NO) objectForKey:@"stringValue"] != nil)
         [_cell setStringValue:[PearsControlStorage(self, NO) objectForKey:@"stringValue"]];
+    if ([_cell respondsToSelector:@selector(setObjectValue:)] &&
+        [PearsControlStorage(self, NO) objectForKey:@"objectValue"] != nil)
+        [_cell setObjectValue:[PearsControlStorage(self, NO) objectForKey:@"objectValue"]];
+    if ([_cell respondsToSelector:@selector(setTarget:)])
+        [_cell setTarget:self.target];
+    if ([_cell respondsToSelector:@selector(setAction:)])
+        [_cell setAction:self.action];
     [self setNeedsDisplay:YES];
     [self invalidateIntrinsicContentSize];
 }
@@ -159,6 +170,8 @@ static NSMutableDictionary *PearsControlStorage(NSControl *control, BOOL create)
         [storage removeObjectForKey:@"objectValue"];
     else
         storage[@"objectValue"] = [value copy];
+    if ([_cell respondsToSelector:@selector(setObjectValue:)])
+        [_cell setObjectValue:value];
     [self setNeedsDisplay:YES];
 }
 

@@ -2375,7 +2375,7 @@ selectFile:inFileViewerRootedAtPath: with Finder-replacement delegation.
 
 The exact target is
 `AppKit/build/responder/AppKit.framework/Versions/C/AppKit`, SHA-256
-`032eae819e1983d8607f9fa2b46b1918bcbacfe201198fe23c082264c934cf9d`.
+`6c14bac37d0ab4572bf073613204162ed9065d01b2a172c17d0e404bd16452cc`.
 It was rebuilt from this checkout with the PureDarwin 26.5 SDK. Cached Tahoe
 26.7 UIFoundation was used only as the link-time reexport input.
 
@@ -2384,25 +2384,26 @@ comparison reports 394 matching Tahoe encodings, zero mismatches, and matching
 memory layout for all 31 inventoried classes; 27 also match ivar type
 encodings. The four remaining opaque/reserved type surfaces are
 `NSBackgroundExtensionView`, `NSGlassEffectContainerView`, `NSGlassEffectView`,
-and `NSScreen`. Reports are in `temp/abi-pass-batch7-raw/comparison.json`. This
-batch advances CoreGraphics multi-display screen discovery, inverted-gray ICC
-profiles, external color pickers, font collections/panel routing,
-Finder/document services, Services/Dock eligibility, layer/titlebar
-propagation, live table selection/materials, dedicated scroll overhang views,
-page-layout panel writeback, field-editor marked-text/input hooks, image
-providers/frames/drop behavior, custom menu-cell drawing, ruler numeric
-feedback/accessibility, and accessibility action/focus handling. All 15 new
-batch fixtures cross-link against this exact binary.
+and `NSScreen`. Reports are in `temp/abi-pass-batch8-raw/comparison.json`. This
+batch advances EventRef translation, screen visible-frame/menu-bar exclusions,
+status-item responder-chain routing, save/open filtering and folder creation,
+graphics pattern/swatch drawing, stack/grid baseline hooks, responder touch and
+NSNib loading, CADisplayLink animation timing and drag snapshots, glass
+constraints/clipping, form/combo popup behavior, popover/drawer presentation,
+CoreText tab labels and transitions, cell tracking/drawing/sizing,
+small-control visuals, and AIFF/CAF/MP3 sound metadata plus special
+color-space IDs. All 15 new batch fixtures cross-link against this exact
+binary.
 
 Against this same binary, the export-trie import audit reports Finder 72 direct
 exports and 7 through the inspected UIFoundation reexport, with zero absent;
 Dock has zero AppKit name overlaps. Exact artifact hashes are in
-`temp/abi-pass-batch7-imports.tsv.provenance.tsv`. Two additional static audits
-separate unverified candidate signals: the method-name audit finds 529 shared
+`temp/abi-pass-batch8-imports.tsv.provenance.tsv`. Two additional static audits
+separate unverified candidate signals: the method-name audit finds 530 shared
 `__objc_methname` strings in Finder and 148 in Dock
-(`temp/abi-pass-batch7-selector-names.tsv`), while the dynamic-lookup inventory
+(`temp/abi-pass-batch8-selector-names.tsv`), while the dynamic-lookup inventory
 records Finder 3 lookup-API import candidates and 6 literal candidates, Dock 2
-and 4 (`temp/abi-pass-batch7-lookups/evidence.tsv`). Shared names do not prove
+and 4 (`temp/abi-pass-batch8-lookups/evidence.tsv`). Shared names do not prove
 selector references or calls, and lookup imports/literals do not prove dynamic
 resolution. This is static ABI and name evidence only: fixtures cross-link but
 were not executed, and the framework has not been loaded in a guest. The

@@ -5,13 +5,16 @@
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSView.h>
 #import <AppKit/NSScreen.h>
+#import <AppKit/NSApplication.h>
 #import <Foundation/NSString.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 #import <dispatch/dispatch.h>
 #import <math.h>
 
 static char PearsStatusBarWindowKey;
 static char PearsSystemStatusBarIdentityKey;
+static char PearsStatusBarNotificationObserverKey;
 
 @interface NSStatusItem (PearsStatusBarBinding)
 - (void)pearsBindStatusBar:(NSStatusBar *)statusBar window:(NSWindow *)window
@@ -133,7 +136,6 @@ static char PearsSystemStatusBarIdentityKey;
     NSRect frame = [self pearsFrameForScreen:screen];
     if (NSWidth(frame) <= 0.0 || NSHeight(frame) <= 0.0)
         return nil;
-    // TODO: Follow per-display menu-bar placement and active-space changes.
     double height = NSHeight(frame);
     NSWindow *candidate = [[PearsStatusBarWindow alloc]
         initWithContentRect:frame styleMask:0 backing:2 defer:NO];
@@ -147,8 +149,35 @@ static char PearsSystemStatusBarIdentityKey;
     candidate.contentView = root;
     objc_setAssociatedObject(self, &PearsStatusBarWindowKey, candidate,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    // Keep the status window attached to current display geometry and spaces.
+    // NSWorkspace notifications are optional on reduced Foundation builds.
+    Class workspaceClass = NSClassFromString(@"NSWorkspace");
+    id workspace = workspaceClass != Nil &&
+        [workspaceClass respondsToSelector:@selector(sharedWorkspace)]
+        ? ((id (*)(id, SEL))objc_msgSend)(workspaceClass,
+                                         @selector(sharedWorkspace)) : nil;
+    id center = [workspace respondsToSelector:@selector(notificationCenter)]
+        ? ((id (*)(id, SEL))objc_msgSend)(workspace,
+                                         @selector(notificationCenter)) : nil;
+    SEL addObserver = @selector(addObserver:selector:name:object:);
+    if (center != nil && [center respondsToSelector:addObserver]) {
+        id observer = ((id (*)(id, SEL, id, SEL, id, id))objc_msgSend)(
+            center, addObserver, self, @selector(pearsActiveSpaceDidChange:),
+            @"NSWorkspaceActiveSpaceDidChangeNotification", nil);
+        objc_setAssociatedObject(self, &PearsStatusBarNotificationObserverKey,
+                                 observer, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
     [candidate makeKeyAndOrderFront:nil];
     return candidate;
+}
+
+- (void)pearsActiveSpaceDidChange:(id)notification
+{
+    (void)notification;
+    NSWindow *window = objc_getAssociatedObject(self, &PearsStatusBarWindowKey);
+    [self pearsSynchronizeWindowGeometry:window];
+    [window orderFront:nil];
+    [self pearsLayoutItems];
 }
 
 - (double)pearsWidthForItem:(NSStatusItem *)item
@@ -181,7 +210,7 @@ static char PearsSystemStatusBarIdentityKey;
         NSStatusBarButton *button = item.button;
         if (button == nil)
             continue;
-        BOOL visible = item.isVisible && item.isEnabled;
+        BOOL visible = item.isVisible;
         NSView *view = item.view ?: (NSView *)button;
         NSRect frame = view.frame;
         double itemLength = item.view != nil
@@ -192,10 +221,9 @@ static char PearsSystemStatusBarIdentityKey;
         itemLength = fmin(itemLength, cursor);
         cursor -= itemLength;
         button.hidden = !visible || itemLength <= 0.0 || crossAxis <= 0.0;
-        if (item.view == nil)
-            [button setFrame:[self pearsItemFrameAtOffset:cursor
-                                                    width:itemLength
-                                                   height:crossAxis]];
+        [view setFrame:[self pearsItemFrameAtOffset:cursor
+                                              width:itemLength
+                                             height:crossAxis]];
     }
 }
 
@@ -229,8 +257,8 @@ static char PearsSystemStatusBarIdentityKey;
         // A deallocating item cannot be kept alive merely to complete normal
         // unbinding. Remove its owning slot first, then detach the button.
         [items removeObjectAtIndex:index];
-        NSStatusBarButton *button = item.button;
-        [button removeFromSuperview];
+        [item.button removeFromSuperview];
+        [item.view removeFromSuperview];
         [item pearsBindStatusBar:nil window:nil button:nil];
         [self pearsLayoutItems];
         return;
@@ -277,8 +305,8 @@ static char PearsSystemStatusBarIdentityKey;
         // observe or remove this item a second time. The method argument keeps
         // the item alive until it is fully unbound.
         [items removeObjectAtIndex:index];
-        NSStatusBarButton *button = item.button;
-        [button removeFromSuperview];
+        [item.button removeFromSuperview];
+        [item.view removeFromSuperview];
         [item pearsBindStatusBar:nil window:nil button:nil];
         [self pearsLayoutItems];
         return;

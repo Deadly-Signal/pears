@@ -4,6 +4,8 @@
 #import <AppKit/NSCell.h>
 #import <AppKit/NSEvent.h>
 #import <AppKit/NSApplication.h>
+#import <AppKit/NSColor.h>
+#import <AppKit/NSGraphicsContext.h>
 #import <objc/runtime.h>
 #import <math.h>
 
@@ -24,6 +26,7 @@
 @interface NSDate : NSObject
 + (instancetype)dateWithTimeIntervalSinceNow:(double)interval;
 + (NSDate *)distantFuture;
++ (double)timeIntervalSinceReferenceDate;
 @end
 
 @interface NSStepperState : NSObject {
@@ -267,7 +270,37 @@ static NSRect PearsStepperUpperPartRect(NSRect rect)
         [cell drawWithFrame:self.bounds inView:self];
         return;
     }
-    // TODO: Provide the Tahoe visual-provider rendering path when appearance drawing is available.
+    // TODO: Route this generic fallback through the private Tahoe stepper visual provider.
+    NSGraphicsContext *graphics = [NSGraphicsContext currentContext];
+    CGContextRef context = graphics.CGContext;
+    if (context == NULL) return;
+    NSRect bounds = self.bounds;
+    CGContextSaveGState(context);
+    CGContextClipToRect(context, CGRectMake(dirtyRect.origin.x, dirtyRect.origin.y,
+        dirtyRect.size.width, dirtyRect.size.height));
+    [[NSColor controlBackgroundColor] setFill];
+    NSRectFill(bounds);
+    CGFloat midY = bounds.origin.y + bounds.size.height * 0.5;
+    CGFloat midX = bounds.origin.x + bounds.size.width * 0.5;
+    CGContextSetRGBStrokeColor(context, 0.45, 0.45, 0.45, 1.0);
+    CGContextSetLineWidth(context, 1.0);
+    CGContextMoveToPoint(context, bounds.origin.x, midY);
+    CGContextAddLineToPoint(context, bounds.origin.x + bounds.size.width, midY);
+    CGContextStrokePath(context);
+    [[NSColor controlTextColor] setFill];
+    CGFloat arrowWidth = fmin(6.0, fmax(2.0, bounds.size.width * 0.32));
+    CGFloat arrowHeight = fmin(3.5, fmax(1.5, bounds.size.height * 0.12));
+    CGContextMoveToPoint(context, midX - arrowWidth, midY + bounds.size.height * 0.25);
+    CGContextAddLineToPoint(context, midX + arrowWidth, midY + bounds.size.height * 0.25);
+    CGContextAddLineToPoint(context, midX, midY + bounds.size.height * 0.25 + arrowHeight);
+    CGContextClosePath(context);
+    CGContextFillPath(context);
+    CGContextMoveToPoint(context, midX - arrowWidth, midY - bounds.size.height * 0.25);
+    CGContextAddLineToPoint(context, midX + arrowWidth, midY - bounds.size.height * 0.25);
+    CGContextAddLineToPoint(context, midX, midY - bounds.size.height * 0.25 - arrowHeight);
+    CGContextClosePath(context);
+    CGContextFillPath(context);
+    CGContextRestoreGState(context);
 }
 
 - (void)mouseDown:(NSEvent *)event
@@ -285,22 +318,33 @@ static NSRect PearsStepperUpperPartRect(NSRect rect)
     [self setHighlighted:YES];
     [self _doSingleStep:(signed char)direction];
     if (state->autorepeat) {
+        double nextRepeatTimestamp = event.timestamp + 0.5;
+        signed char repeatActive = 1;
         for (;;) {
             NSEvent *next = [NSApp nextEventMatchingMask:
                 ((1ULL << NSEventTypeLeftMouseDragged) | (1ULL << NSEventTypeLeftMouseUp))
                 untilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]
                 inMode:@"NSDefaultRunLoopMode" dequeue:YES];
-            if (next == nil || next.type == NSEventTypeLeftMouseUp) break;
-            NSPoint dragPoint = [self convertPoint:next.locationInWindow fromView:nil];
-            long long dragDirection = [self hitTestForPoint:dragPoint
-                                             inTrackingRect:trackingRect
-                                            inReferenceView:nil];
-            if (dragDirection != direction) continue;
-            double now = next.timestamp;
-            double elapsed = now - self->_trackingState.lastActionTimestamp;
-            if (elapsed >= 0.5) {
+            double now = next == nil ? [NSDate timeIntervalSinceReferenceDate] :
+                                        next.timestamp;
+            if (next != nil && next.type == NSEventTypeLeftMouseUp) break;
+            if (next != nil) {
+                NSPoint dragPoint = [self convertPoint:next.locationInWindow fromView:nil];
+                long long dragDirection = [self hitTestForPoint:dragPoint
+                                                 inTrackingRect:trackingRect
+                                                inReferenceView:nil];
+                repeatActive = dragDirection == direction;
+                if (!repeatActive) {
+                    nextRepeatTimestamp = now + 0.05;
+                    continue;
+                }
+            }
+            if (repeatActive && now >= nextRepeatTimestamp) {
                 [self _doSingleStep:(signed char)direction];
                 self->_trackingState.lastActionTimestamp = now;
+                nextRepeatTimestamp += 0.05;
+                if (nextRepeatTimestamp <= now)
+                    nextRepeatTimestamp = now + 0.05;
             }
         }
     } else {
@@ -342,5 +386,4 @@ static NSRect PearsStepperUpperPartRect(NSRect rect)
     return 1;
 }
 
-// TODO: Use event timestamps and the native periodic-event delay/interval contract for precise autorepeat.
 @end

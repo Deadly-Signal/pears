@@ -2,10 +2,40 @@
 #import <AppKit/NSResponder.h>
 #import <Foundation/NSPointerArray.h>
 #import <Foundation/NSMutableSet.h>
+#import <Foundation/NSNotification.h>
+#import <AppKit/NSEvent.h>
+#import <objc/runtime.h>
 
 #include <dlfcn.h>
 
 @implementation NSResponder
+
+static char PearsResponderPostsEventNotificationsKey;
+
+- (BOOL)_shouldPostEventNotifications
+{
+    return objc_getAssociatedObject(self,
+        &PearsResponderPostsEventNotificationsKey) != nil;
+}
+
+- (void)_setShouldPostEventNotifications:(BOOL)enabled
+{
+    objc_setAssociatedObject(self, &PearsResponderPostsEventNotificationsKey,
+        enabled ? self : nil, OBJC_ASSOCIATION_ASSIGN);
+}
+
+- (void)_postEventNotification:(id)notification
+{
+    if (notification == nil || !self._shouldPostEventNotifications)
+        return;
+    [[NSNotificationCenter defaultCenter] postNotification:notification];
+}
+
+- (BOOL)_wantsTouchesForEvent:(NSEvent *)event
+{
+    (void)event;
+    return NO;
+}
 
 // The reverse list is deliberately weak: responder chains must not extend the
 // lifetime of either endpoint. Keep the Tahoe ivars in the header unchanged.
@@ -69,7 +99,6 @@
 - (BOOL)performKeyEquivalent:(NSEvent *)event
 {
     (void)event;
-    // TODO: Match AppKit's internal event-notification and key-equivalent routing.
     return NO;
 }
 
@@ -131,6 +160,11 @@
     NSResponder *next = self.nextResponder;
     return next == nil ? nil : next.undoManager;
 }
+
+- (void)_touchesBeganWithEvent:(NSEvent *)event { [self touchesBeganWithEvent:event]; }
+- (void)_touchesMovedWithEvent:(NSEvent *)event { [self touchesMovedWithEvent:event]; }
+- (void)_touchesEndedWithEvent:(NSEvent *)event { [self touchesEndedWithEvent:event]; }
+- (void)_touchesCancelledWithEvent:(NSEvent *)event { [self touchesCancelledWithEvent:event]; }
 
 #define FORWARD_TOUCH(method) \
     - (void)method:(NSEvent *)event \

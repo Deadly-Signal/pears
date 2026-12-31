@@ -21,6 +21,7 @@ static char PearsGlassResolvedTintKey;
 static char PearsGlassMaskGenerationKey;
 static char PearsGlassBackdropStateKey;
 static char PearsGlassContainerGenerationKey;
+static char PearsGlassClipsToBoundsKey;
 
 static NSHashTable *PearsGlassMembersForGroup(
     NSGlassEffectContainerView *container, NSString *identifier, BOOL create)
@@ -77,6 +78,7 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
 - (void)_viewDidChangeEffectiveCornerRadii;
 - (void)_invalidateResolvedCornerRadius;
 - (void)_updateEnclosingGlassEffectContainer;
+- (void)_updateGlassClipping;
 @end
 
 @implementation NSGlassEffectView
@@ -142,6 +144,7 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
     [self _viewDidChangeEffectiveCornerRadii];
     objc_setAssociatedObject(self, &PearsGlassBackdropStateKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self pearsUpdateLayerCorners];
     [self setNeedsDisplay:YES];
 }
 
@@ -196,30 +199,60 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
 {
     if (_contentView == view)
         return;
+    NSArray *oldConstraints = _contentViewConstraints;
+    SEL deactivate = NSSelectorFromString(@"deactivateConstraints:");
+    Class constraintClass = NSClassFromString(@"NSLayoutConstraint");
+    if (oldConstraints != nil && constraintClass != Nil &&
+        [constraintClass respondsToSelector:deactivate])
+        ((void (*)(id, SEL, id))objc_msgSend)(constraintClass, deactivate,
+                                               oldConstraints);
+    _contentViewConstraints = nil;
     // NSView's addSubview contract reparents explicitly assigned content.
     [_contentView removeFromSuperview];
     _contentView = view;
     if (view != nil) {
-        // The content view always fills the glass surface.
-        NSRect bounds = self.bounds;
-        view.frame = NSMakeRect(bounds.origin.x, bounds.origin.y,
-                                bounds.size.width, bounds.size.height);
         if (view.superview != self)
             [self addSubview:view];
-        // TODO: Install the Tahoe content-view constraints instead of frame
-        // pinning once the layout constraint surface exists.
+        SEL make = NSSelectorFromString(@"constraintWithItem:attribute:relatedBy:toItem:attribute:multiplier:constant:");
+        SEL activate = NSSelectorFromString(@"activateConstraints:");
+        if (constraintClass != Nil && [constraintClass respondsToSelector:make] &&
+            [constraintClass respondsToSelector:activate]) {
+            NSMutableArray *constraints = [NSMutableArray arrayWithCapacity:4];
+            for (NSNumber *attribute in @[@3, @4, @5, @6]) {
+                id constraint = ((id (*)(id, SEL, id, NSInteger, NSInteger,
+                    id, NSInteger, double, double))objc_msgSend)(
+                    constraintClass, make, view, attribute.integerValue, 0,
+                    self, attribute.integerValue, 1.0, 0.0);
+                if (constraint != nil)
+                    [constraints addObject:constraint];
+            }
+            if (constraints.count == 4) {
+                _contentViewConstraints = constraints;
+                ((void (*)(id, SEL, id))objc_msgSend)(constraintClass,
+                                                       activate, constraints);
+            }
+        }
+        if (_contentViewConstraints == nil) {
+            // TODO: Replace frame fallback when NSLayoutConstraint activation
+            // is available in the host runtime.
+            [self _sizeContentViewToBounds];
+        }
     }
+    [self setNeedsLayout:YES];
 }
 
 - (BOOL)clipsToBounds
 {
-    // TODO: Route through the layer-backed clipping surface when available.
-    return NO;
+    return [objc_getAssociatedObject(self, &PearsGlassClipsToBoundsKey)
+        boolValue];
 }
 - (void)setClipsToBounds:(BOOL)bounds
 {
-    // TODO: Route through the layer-backed clipping surface when available.
-    (void)bounds;
+    if (self.clipsToBounds == bounds)
+        return;
+    objc_setAssociatedObject(self, &PearsGlassClipsToBoundsKey, @(bounds),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self _updateGlassClipping];
     [self setNeedsDisplay:YES];
 }
 
@@ -345,6 +378,7 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
                               OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(self, &PearsGlassBackdropStateKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self pearsUpdateLayerCorners];
     [self setNeedsDisplay:YES];
 }
 
@@ -407,11 +441,26 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
 - (void)_sizeContentViewToBounds
 {
     if (_contentView != nil) {
+        NSArray *constraints = _contentViewConstraints;
+        if (constraints != nil && [constraints count] != 0)
+            return;
         NSRect bounds = self.bounds;
         ((NSView *)_contentView).frame =
             NSMakeRect(bounds.origin.x, bounds.origin.y,
                        bounds.size.width, bounds.size.height);
     }
+}
+
+- (void)_updateGlassClipping
+{
+    if (!self.wantsLayer)
+        return;
+    id layer = self.layer;
+    SEL selector = NSSelectorFromString(@"setMasksToBounds:");
+    if ([layer respondsToSelector:selector])
+        ((void (*)(id, SEL, BOOL))objc_msgSend)(layer, selector,
+                                                self.clipsToBounds);
+    [self pearsUpdateLayerCorners];
 }
 
 - (double)_resolvedCornerRadius
@@ -467,6 +516,8 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
             ? (NSVisualEffectView *)self : nil;
     if (materialView != nil)
         materialView.materialCornerRadius = radius;
+    [self pearsUpdateLayerCorners];
+    [self _updateGlassClipping];
     [self setNeedsDisplay:YES];
 }
 

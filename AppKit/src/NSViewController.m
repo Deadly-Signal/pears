@@ -3,6 +3,7 @@
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSMapTable.h>
 #import <Foundation/NSGeometry.h>
+#import <Foundation/NSArray.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 
@@ -223,9 +224,40 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
 {
     if (view != nil)
         return;
-    // TODO: Load _nibName from _nibBundle once NSNib is available in the
-    // open target. A programmatic empty view keeps the no-nib controller path
-    // useful and matches this framework's initial window slice.
+    NSString *name = _nibName;
+    if (name == nil) {
+        name = NSStringFromClass([self class]);
+        if ([name hasSuffix:@"Controller"])
+            name = [name substringToIndex:name.length - 10];
+    }
+    Class nibClass = NSClassFromString(@"NSNib");
+    if (name.length != 0 && nibClass != Nil) {
+        id allocatedNib = ((id (*)(id, SEL))objc_msgSend)(
+            nibClass, sel_registerName("alloc"));
+        SEL initSelector = sel_registerName("initWithNibNamed:bundle:");
+        id nib = [allocatedNib respondsToSelector:initSelector] ?
+            ((id (*)(id, SEL, id, id))objc_msgSend)(allocatedNib, initSelector,
+                name, _nibBundle) : nil;
+        SEL instantiateSelector =
+            sel_registerName("instantiateWithOwner:topLevelObjects:");
+        if ([nib respondsToSelector:instantiateSelector]) {
+            NSArray *objects = nil;
+            BOOL loaded = ((BOOL (*)(id, SEL, id, id *))objc_msgSend)(
+                nib, instantiateSelector, self, &objects);
+            if (loaded && [objects isKindOfClass:[NSArray class]]) {
+                _topLevelObjects = [objects copy];
+                if (view != nil)
+                    return;
+                for (id object in objects) {
+                    if ([object isKindOfClass:[NSView class]]) {
+                        view = object;
+                        return;
+                    }
+                }
+            }
+        }
+    }
+    // TODO: Implement Tahoe's bundle name resolution and nib failure reporting.
     view = [[NSView alloc] initWithFrame:NSZeroRect];
 }
 
@@ -235,6 +267,8 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
 
 - (void)beginAppearanceTransition:(BOOL)isAppearing
 {
+    if (isAppearing)
+        [self loadViewIfNeeded];
     BOOL previous = _viewIsAppearing;
     if (previous == (isAppearing != NO))
         return;
@@ -244,6 +278,8 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
         void (*invoke)(id, SEL) = (void (*)(id, SEL))objc_msgSend;
         invoke(self, callback);
     }
+    for (NSViewController *child in self.childViewControllers)
+        [child beginAppearanceTransition:isAppearing];
 }
 
 - (void)endAppearanceTransition
@@ -254,6 +290,8 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
         void (*invoke)(id, SEL) = (void (*)(id, SEL))objc_msgSend;
         invoke(self, callback);
     }
+    for (NSViewController *child in self.childViewControllers)
+        [child endAppearanceTransition];
 }
 
 - (void)viewWillAppear {}
@@ -364,12 +402,17 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
     objc_setAssociatedObject(controller, &PearsViewControllerPresentingControllerKey,
                              self, OBJC_ASSOCIATION_ASSIGN);
     objc_setAssociatedObject(controller, &PearsViewControllerPresentationAnimatorKey,
-                             animator, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                              animator, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [controller loadViewIfNeeded];
+    [controller beginAppearanceTransition:YES];
+    [self beginAppearanceTransition:NO];
     if ([animator respondsToSelector:@selector(animatePresentationOfViewController:fromViewController:)]) {
         void (*invoke)(id, SEL, id, id) = (void (*)(id, SEL, id, id))objc_msgSend;
         invoke(animator, @selector(animatePresentationOfViewController:fromViewController:),
-               controller, self);
+                controller, self);
     }
+    [self endAppearanceTransition];
+    [controller endAppearanceTransition];
 }
 
 - (NSArray<NSViewController *> *)presentedViewControllers
@@ -403,6 +446,8 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
                                  &PearsViewControllerPresentingControllerKey) == self)
         objc_setAssociatedObject(controller, &PearsViewControllerPresentingControllerKey,
                                  nil, OBJC_ASSOCIATION_ASSIGN);
+    objc_setAssociatedObject(controller, &PearsViewControllerPresentationAnimatorKey,
+                             nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 - (void)dismissViewController:(NSViewController *)controller
@@ -412,6 +457,8 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
     NSViewController *presenter = objc_getAssociatedObject(
         controller, &PearsViewControllerPresentingControllerKey);
     if (presenter != nil) {
+        [controller beginAppearanceTransition:NO];
+        [presenter beginAppearanceTransition:YES];
         id animator = objc_getAssociatedObject(controller,
                                                &PearsViewControllerPresentationAnimatorKey);
         if ([animator respondsToSelector:@selector(animateDismissalOfViewController:fromViewController:)]) {
@@ -420,6 +467,8 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
                    controller, presenter);
         }
         [presenter _removePresentedViewController:controller];
+        [presenter endAppearanceTransition];
+        [controller endAppearanceTransition];
         objc_setAssociatedObject(controller, &PearsViewControllerPresentationAnimatorKey,
                                  nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }

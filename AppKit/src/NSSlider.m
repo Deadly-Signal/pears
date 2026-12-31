@@ -418,6 +418,7 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
 
 - (BOOL)accessibilityPerformIncrement
 {
+    if (!self.isEnabled) return NO;
     double increment = self.incrementValue;
     if (!isfinite(increment) || increment <= 0.0)
         increment = self.altIncrementValue;
@@ -432,6 +433,7 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
 
 - (BOOL)accessibilityPerformDecrement
 {
+    if (!self.isEnabled) return NO;
     double increment = self.incrementValue;
     if (!isfinite(increment) || increment <= 0.0)
         increment = self.altIncrementValue;
@@ -520,9 +522,22 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
                           knobDiameter, knobDiameter);
     }
 
-    [[NSColor grayColor] setFill];
+    [[NSColor controlBackgroundColor] setFill];
     CGContextFillRect(context, CGRectMake(track.origin.x, track.origin.y,
         track.size.width, track.size.height));
+    NSRect activeTrack = track;
+    double activeFraction = fraction;
+    if (self.isVertical) {
+        activeTrack.origin.y = knob.origin.y + knob.size.height * 0.5;
+        activeTrack.size.height = fmax(0.0, track.origin.y + track.size.height -
+                                            activeTrack.origin.y);
+        activeTrack.origin.y = knob.origin.y + knob.size.height * 0.5;
+    } else {
+        activeTrack.size.width *= activeFraction;
+    }
+    [[NSColor selectedControlColor] setFill];
+    CGContextFillRect(context, CGRectMake(activeTrack.origin.x, activeTrack.origin.y,
+        activeTrack.size.width, activeTrack.size.height));
     for (long long index = 0; index < self.numberOfTickMarks; index++) {
         NSRect mark = [self rectOfTickMarkAtIndex:index];
         if (mark.size.width > 0.0 && mark.size.height > 0.0)
@@ -534,5 +549,8 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
         knob.size.width, knob.size.height));
     CGContextRestoreGState(context);
 }
+
+- (NSString *)accessibilityLabel { return @"Slider"; }
+- (id)accessibilityValue { return @(self.value); }
 
 @end

@@ -532,6 +532,13 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
     CGContextRef context = NSGraphicsContext.currentContext.CGContext;
     if (context == NULL)
         return;
+    NSImage *patternImage = self.patternImage;
+    if (patternImage != nil) {
+        (void)patternImage;
+        // TODO: Install an image-backed CGPattern when the CoreGraphics
+        // pattern-color API is present in the target SDK.
+        return;
+    }
     CGColorRef color = CGColorCreateGenericRGB(self.redComponent, self.greenComponent,
                                                self.blueComponent, self.alphaComponent);
     if (color != NULL) {
@@ -545,6 +552,11 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
     CGContextRef context = NSGraphicsContext.currentContext.CGContext;
     if (context == NULL)
         return;
+    if (self.patternImage != nil) {
+        // CoreGraphics has no portable pattern-stroke bridge in this slice.
+        // Keep the current stroke untouched rather than substituting black.
+        return;
+    }
     CGColorRef color = CGColorCreateGenericRGB(self.redComponent, self.greenComponent,
                                                self.blueComponent, self.alphaComponent);
     if (color != NULL) {
@@ -566,14 +578,26 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
     CGContextClipToRect(context, rect);
     CGContextSetGrayFillColor(context, 1.0, 1.0);
     CGContextFillRect(context, rect);
-    CGColorRef color = CGColorCreateGenericRGB(self.redComponent,
-        self.greenComponent, self.blueComponent, self.alphaComponent);
-    if (color != NULL) {
-        CGContextSetFillColorWithColor(context, color);
-        CGContextFillRect(context, rect);
-        CGColorRelease(color);
+    CGContextMoveToPoint(context, rect.origin.x, rect.origin.y);
+    CGContextAddLineToPoint(context, rect.origin.x + rect.size.width,
+                            rect.origin.y + rect.size.height);
+    CGContextAddLineToPoint(context, rect.origin.x, rect.origin.y + rect.size.height);
+    CGContextClosePath(context);
+    CGContextClip(context);
+    if (self.patternImage != nil) {
+        NSSize tileSize = self.patternImage.size;
+        if (isfinite(tileSize.width) && isfinite(tileSize.height) &&
+            tileSize.width > 0.0 && tileSize.height > 0.0)
+            [self.patternImage drawInRect:rect fromRect:NSZeroRect operation:2 fraction:1.0];
+    } else {
+        CGColorRef color = CGColorCreateGenericRGB(self.redComponent,
+            self.greenComponent, self.blueComponent, self.alphaComponent);
+        if (color != NULL) {
+            CGContextSetFillColorWithColor(context, color);
+            CGContextFillRect(context, rect);
+            CGColorRelease(color);
+        }
     }
-    // TODO: Match Tahoe's diagonal swatch silhouette and exact tile geometry.
     CGContextRestoreGState(context);
 }
 @end

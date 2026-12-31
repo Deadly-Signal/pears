@@ -7,10 +7,21 @@
 #import <Foundation/NSFormatter.h>
 #import <AppKit/NSEvent.h>
 #import <AppKit/NSGraphics.h>
+#import <AppKit/NSGraphicsContext.h>
 #import <AppKit/NSAccessibility.h>
+#import <AppKit/NSApplication.h>
+#import <AppKit/NSColor.h>
+#import <Foundation/NSDate.h>
+#import <Foundation/NSDictionary.h>
+#import <CoreText/CoreText.h>
+#import <math.h>
 
 @protocol PearsNSCellPointConversion
 - (NSPoint)convertPoint:(NSPoint)point fromView:(id)view;
+@end
+
+@protocol PearsNSCellActionDispatch
+- (BOOL)sendAction;
 @end
 
 @implementation NSCell
@@ -259,11 +270,22 @@
 
 - (NSSize)cellSize
 {
+    NSAttributedString *attributed = self.attributedStringValue;
+    CTLineRef line = CTLineCreateWithAttributedString(
+        (__bridge CFAttributedStringRef)attributed);
+    CGFloat ascent = 0.0, descent = 0.0, leading = 0.0;
+    CGFloat width = line == NULL ? 0.0 :
+        (CGFloat)CTLineGetTypographicBounds(line, &ascent, &descent, &leading);
+    if (line != NULL) CFRelease(line);
     NSSize size = _image != nil ? _image.size : NSZeroSize;
-    // Text metrics depend on the active font backend; use the portable string
-    // width approximation until AppKit's text layout engine is available.
-    size.width += (CGFloat)[self.stringValue length] * 7.0;
-    size.height = size.height > 16.0 ? size.height : 16.0;
+    if (_image != nil && self.stringValue.length != 0) size.width += 4.0;
+    size.width += width;
+    size.height = fmax(size.height, ascent + descent + leading);
+    if (size.height <= 0.0) size.height = 16.0;
+    if (_cFlags.bezeled || _cFlags.bordered) {
+        size.width += 2.0;
+        size.height += 2.0;
+    }
     return size;
 }
 - (NSSize)cellSizeForBounds:(NSRect)bounds
@@ -299,11 +321,62 @@
 - (BOOL)trackMouse:(NSEvent *)event inRect:(NSRect)rect
             ofView:(id)view untilMouseUp:(BOOL)untilMouseUp
 {
-    if (event == nil || ![self startTrackingAt:event.locationInWindow inView:view])
-        return NO;
-    (void)rect;
-    (void)untilMouseUp;
-    return YES;
+    if (event == nil || view == nil || _cFlags.disabled) return NO;
+    NSPoint (^localPoint)(NSEvent *) = ^NSPoint(NSEvent *current) {
+        NSPoint point = current.locationInWindow;
+        if ([view respondsToSelector:@selector(convertPoint:fromView:)])
+            point = [(id<PearsNSCellPointConversion>)view convertPoint:point
+                                                              fromView:nil];
+        return point;
+    };
+    NSPoint previous = localPoint(event);
+    if (!NSMouseInRect(previous, rect, NO) ||
+        ![self startTrackingAt:previous inView:view]) return NO;
+    _okToTrack = 1;
+    _cFlags.highlighted = 1;
+    [self drawWithFrame:rect inView:view];
+    NSEvent *current = event;
+    BOOL mouseIsUp = NO;
+    BOOL accepted = YES;
+    NSApplication *application = NSApp;
+    NSEventMask mask = (1ULL << NSEventTypeLeftMouseUp) |
+        (1ULL << NSEventTypeLeftMouseDragged) |
+        (1ULL << NSEventTypeRightMouseUp) |
+        (1ULL << NSEventTypeRightMouseDragged) |
+        (1ULL << NSEventTypeOtherMouseUp) |
+        (1ULL << NSEventTypeOtherMouseDragged);
+    while (application != nil && !mouseIsUp) {
+        current = [application nextEventMatchingMask:mask
+            untilDate:[NSDate distantFuture] inMode:@"NSDefaultRunLoopMode"
+            dequeue:YES];
+        if (current == nil) break;
+        NSEventType type = current.type;
+        mouseIsUp = type == NSEventTypeLeftMouseUp ||
+            type == NSEventTypeRightMouseUp || type == NSEventTypeOtherMouseUp;
+        NSPoint point = localPoint(current);
+        BOOL inside = NSMouseInRect(point, rect, NO);
+        if (inside != (_cFlags.highlighted != 0)) {
+            _cFlags.highlighted = inside;
+            [self drawWithFrame:rect inView:view];
+        }
+        if (!mouseIsUp && ![self continueTracking:previous at:point inView:view]) {
+            accepted = NO;
+            break;
+        }
+        previous = point;
+        if (mouseIsUp && !inside) accepted = NO;
+        if (mouseIsUp || !accepted) break;
+        if (!untilMouseUp && !_cFlags.actOnMouseDragged) break;
+    }
+    [self stopTracking:previous at:previous inView:view mouseIsUp:mouseIsUp];
+    [self drawWithFrame:rect inView:view];
+    if (accepted && mouseIsUp && !_cFlags.dontActOnMouseUp) {
+        if ([self respondsToSelector:@selector(sendAction)])
+            (void)[(id<PearsNSCellActionDispatch>)self sendAction];
+        else if ([_controlView respondsToSelector:@selector(performClick:)])
+            [_controlView performClick:self];
+    }
+    return accepted;
 }
 - (BOOL)keyDown:(NSEvent *)event inRect:(NSRect)rect ofView:(id)view
 {
@@ -384,18 +457,58 @@
 
 - (void)drawWithFrame:(NSRect)frame inView:(id)view
 {
-    // TODO: Share background/bezel rendering with NSControl once the cell
-    // drawing contract is extracted from the individual control subclasses.
-    [self drawInteriorWithFrame:frame inView:view];
+    if ([NSGraphicsContext currentContext].CGContext == NULL) return;
+    if (_cFlags.bezeled || _cFlags.bordered) {
+        [([self isEnabled] ? [NSColor controlBackgroundColor] :
+            [NSColor windowBackgroundColor]) setFill];
+        NSRectFill(frame);
+        [([self isEnabled] ? [NSColor grayColor] :
+            [NSColor disabledControlTextColor]) setStroke];
+        NSFrameRect(frame);
+    }
+    [self drawInteriorWithFrame:[self drawingRectForBounds:frame] inView:view];
 }
 
 - (void)drawInteriorWithFrame:(NSRect)frame inView:(id)view
 {
-    // TODO: Draw the cell title and image through the shared text layout and
-    // image composition paths rather than leaving this base implementation
-    // empty for custom cell subclasses.
-    (void)frame;
     (void)view;
+    CGContextRef context = [NSGraphicsContext currentContext].CGContext;
+    if (context == NULL) return;
+    if (_image != nil) {
+        NSRect imageRect = [self imageRectForBounds:frame];
+        [_image drawInRect:imageRect fromRect:NSZeroRect
+                 operation:NSCompositeSourceOver fraction:1.0];
+    }
+    NSString *title = self.stringValue ?: @"";
+    if (title.length == 0) return;
+    CTFontRef font = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 13.0, NULL);
+    if (font == NULL) return;
+    NSDictionary *attributes = @{(__bridge NSString *)kCTFontAttributeName:
+                                     (__bridge id)font};
+    NSAttributedString *string = [[NSAttributedString alloc]
+        initWithString:title attributes:attributes];
+    CTLineRef line = CTLineCreateWithAttributedString(
+        (__bridge CFAttributedStringRef)string);
+    if (line != NULL) {
+        CGFloat ascent = 0.0, descent = 0.0, leading = 0.0;
+        CGFloat width = (CGFloat)CTLineGetTypographicBounds(line, &ascent,
+                                                             &descent, &leading);
+        NSRect titleRect = [self titleRectForBounds:frame];
+        CGContextSaveGState(context);
+        CGContextClipToRect(context, titleRect);
+        CGFloat x = titleRect.origin.x;
+        if (_cFlags.alignment == 1) x = NSMaxX(titleRect) - width;
+        else if (_cFlags.alignment == 2) x += (titleRect.size.width - width) / 2.0;
+        CGFloat y = titleRect.origin.y +
+            (titleRect.size.height - ascent - descent - leading) / 2.0 + descent;
+        [([self isEnabled] ? [NSColor controlTextColor] :
+            [NSColor disabledControlTextColor]) setFill];
+        CGContextSetTextPosition(context, x, y);
+        CTLineDraw(line, context);
+        CGContextRestoreGState(context);
+        CFRelease(line);
+    }
+    CFRelease(font);
 }
 
 - (instancetype)initWithCoder:(NSCoder *)coder
@@ -435,6 +548,4 @@
     [coder encodeInteger:(NSInteger)_cFlags.alignment forKey:@"NSAlignment"];
 }
 
-// TODO: Implement full pointer-event iteration and control action dispatch in trackMouse:.
-// TODO: Replace estimated text sizing with the shared AppKit text layout engine.
 @end

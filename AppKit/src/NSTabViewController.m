@@ -6,6 +6,7 @@
 #import <Foundation/NSString.h>
 #import <AppKit/NSTabView.h>
 #import <AppKit/NSToolbar.h>
+#import <dispatch/dispatch.h>
 #import <objc/runtime.h>
 
 static char NSTabViewControllerForItemKey;
@@ -14,6 +15,11 @@ static NSString * const NSTabStyleKey = @"tabStyle";
 static NSString * const NSTabTransitionOptionsKey = @"transitionOptions";
 static NSString * const NSTabPropagatesTitleKey = @"propagatesTitle";
 static NSString * const NSTabToolbarItemPrefix = @"NSTabViewControllerTab.";
+static NSString * const NSTabTransitionGenerationKey = @"transitionGeneration";
+
+@interface NSTabView (NSTabViewControllerTransition)
+- (void)_setAnimatedSelection:(BOOL)animated;
+@end
 
 static NSString *NSTabToolbarIdentifierForItem(NSTabViewItem *item)
 {
@@ -229,6 +235,12 @@ static NSString *NSTabTitleForItem(NSTabViewItem *item)
         NSView *itemView = oldItem.view;
         if (itemView.superview == rootView)
             [itemView removeFromSuperview];
+        if ([replacement indexOfObjectIdenticalTo:oldItem] == NSNotFound) {
+            NSViewController *oldController = NSTabControllerForItem(oldItem);
+            if (oldController.parentViewController == self)
+                [oldController removeFromParentViewController];
+            NSTabSetControllerForItem(oldItem, nil);
+        }
     }
     ((NSMutableDictionary *)_tabViewControllerPrivateData)[@"tabViewItems"] =
         replacement;
@@ -270,18 +282,55 @@ static NSString *NSTabTitleForItem(NSTabViewItem *item)
         return;
     _tabViewControllerFlags._changingSelection = 1;
     NSView *rootView = self.viewIfLoaded;
+    NSView *newView = index >= 0 ? [items[(NSUInteger)index] view] : nil;
+    NSView *container = _tabView ?: rootView;
     if (oldIndex >= 0 && (unsigned long long)oldIndex < items.count) {
         NSView *oldView = [items[(NSUInteger)oldIndex] view];
-        if (oldView.superview == rootView)
-            [oldView removeFromSuperview];
+        if (oldView != newView && oldView.superview == container) {
+            if (newView != nil && self.transitionOptions != 0) {
+                [container addSubview:newView];
+                newView.frame = _tabView != nil ? _tabView.contentRect : container.bounds;
+                [_tabView _setAnimatedSelection:YES];
+                NSMutableDictionary *state = (NSMutableDictionary *)_tabViewControllerPrivateData;
+                unsigned long long generation =
+                    [state[NSTabTransitionGenerationKey] unsignedLongLongValue] + 1;
+                state[NSTabTransitionGenerationKey] = @(generation);
+                __weak NSTabViewController *weakSelf = self;
+                __weak NSView *weakOldView = oldView;
+                __weak NSView *weakNewView = newView;
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 150 * NSEC_PER_MSEC),
+                    dispatch_get_main_queue(), ^{
+                        NSTabViewController *strongSelf = weakSelf;
+                        NSView *outgoing = weakOldView;
+                        NSView *incoming = weakNewView;
+                        if (strongSelf == nil || outgoing == nil || incoming == nil)
+                            return;
+                        NSMutableDictionary *state =
+                            (NSMutableDictionary *)strongSelf->_tabViewControllerPrivateData;
+                        if ([state[NSTabTransitionGenerationKey] unsignedLongLongValue] != generation)
+                            return;
+                        [outgoing removeFromSuperview];
+                        [incoming setNeedsDisplay:YES];
+                    });
+            } else {
+                [oldView removeFromSuperview];
+            }
+        }
     }
     ((NSMutableDictionary *)_tabViewControllerPrivateData)
         [@"selectedTabViewItemIndex"] = @(index);
     if (_tabView != nil && _tabView.selectedTabViewItem !=
-        (index >= 0 ? items[(NSUInteger)index] : nil))
+        (index >= 0 ? items[(NSUInteger)index] : nil)) {
+        if (self.transitionOptions != 0 && oldIndex >= 0)
+            [_tabView _setAnimatedSelection:YES];
         [_tabView selectTabViewItemAtIndex:index];
-    if (index >= 0 && _tabView == nil && rootView != nil)
-        [rootView addSubview:[items[(NSUInteger)index] view]];
+        [_tabView _setAnimatedSelection:NO];
+    }
+    if (index >= 0 && _tabView == nil && rootView != nil) {
+        if (newView.superview != rootView)
+            [rootView addSubview:newView];
+        newView.frame = rootView.bounds;
+    }
     _tabViewControllerFlags._changingSelection = 0;
     [self _updateSelectedTabTitle];
 }
@@ -515,5 +564,6 @@ static NSString *NSTabTitleForItem(NSTabViewItem *item)
     self.selectedTabViewItemIndex = items.count == 0 ? -1 : 0;
 }
 
-// TODO: Add Core Animation-backed transitions and Tahoe's style-specific tab UI providers.
+// TODO: Match Tahoe's UI-provider variants and Core Animation timing/options;
+// transitionOptions currently enables a bounded crossfade only.
 @end

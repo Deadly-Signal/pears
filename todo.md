@@ -1718,3 +1718,20 @@
 - [x] Add accessibility action handlers and exclusive focus state
 - [x] Integrate 15 new batch fixtures and refresh ABI/desktop audits
 - [x] Update AppKit source LOC to 62,631
+- [x] Translate valid EventRefs to key/mouse/scroll phases
+- [x] Add screen visible-frame/menu-bar exclusion and notifications
+- [x] Defer status-item target resolution to responder chain and relayout spaces
+- [x] Add save/open selection filters, folder creation, and service hook
+- [x] Track pattern phase and draw triangular color swatches
+- [x] Add stack/grid baseline offsets and constraint-update hooks
+- [x] Add responder touch/event hooks and NSNib controller loading
+- [x] Add CADisplayLink animation timing and drag session snapshots
+- [x] Retain glass content constraints and layer clipping
+- [x] Build in-view combo popup table and form title metrics
+- [x] Add popover transient event monitor and drawer slide frames
+- [x] Use CoreText tab labels and delayed keyboard transitions
+- [x] Add cell pointer tracking, action dispatch, drawing, and CoreText sizing
+- [x] Add small-control arrows, tick/rating rendering, and accessibility
+- [x] Parse AIFF/CAF/MP3 sound durations and map special color-space IDs
+- [x] Integrate 15 new batch fixtures and refresh ABI/desktop audits
+- [x] Update AppKit source LOC to 64,079

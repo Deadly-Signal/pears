@@ -49,6 +49,7 @@ typedef NS_ENUM(NSInteger, NSProgressIndicatorStyle) {
 - (NSRect)_barRect;
 - (NSPoint)_baselineOffsetsAtSize:(NSSize)size;
 - (id)accessibilityRoleAttribute;
+- (BOOL)accessibilityIsIgnored;
 - (id)accessibilityValue;
 - (id)accessibilityValueAttribute;
 - (id)accessibilityMinValueAttribute;

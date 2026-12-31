@@ -6,7 +6,12 @@
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSNull.h>
 #import <Foundation/NSNotification.h>
+#import <AppKit/NSTableView.h>
 #import <objc/runtime.h>
+
+@interface NSTableView (PearsComboBoxScroll)
+- (void)scrollRowToVisible:(NSInteger)row;
+@end
 
 NSNotificationName const NSComboBoxSelectionDidChangeNotification =
     @"_NSComboBoxSelectionDidChangeNotification";
@@ -79,6 +84,7 @@ static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
 - (void)setNumberOfVisibleItems:(NSInteger)value
 {
     PearsComboBoxState(self, YES)[@"numberOfVisibleItems"] = @(MAX(0, value));
+    [self noteNumberOfItemsChanged];
     [self setNeedsDisplay:YES];
 }
 
@@ -90,6 +96,7 @@ static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
 - (void)setHasVerticalScroller:(signed char)value
 {
     PearsComboBoxState(self, YES)[@"hasVerticalScroller"] = @(value != 0);
+    [self setNeedsDisplay:YES];
 }
 
 - (id<NSComboBoxDataSource>)dataSource { return _dataSource; }
@@ -221,6 +228,11 @@ static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
         state[@"selectedIndex"] = @(-1);
     // Keep the popup's cached row model in sync with both local and external data.
     state[@"popupItems"] = [self objectValues];
+    id table = state[@"popupTable"];
+    if ([table respondsToSelector:@selector(reloadData)]) [table reloadData];
+    NSInteger selectedIndex = [state[@"selectedIndex"] integerValue];
+    if (selectedIndex >= 0 && [table respondsToSelector:@selector(selectRow:byExtendingSelection:)])
+        [table selectRow:selectedIndex byExtendingSelection:NO];
     [self setNeedsDisplay:YES];
 }
 
@@ -242,6 +254,9 @@ static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
     id value = [self itemObjectValueAtIndex:index];
     if (value != nil)
         self.objectValue = value;
+    id table = PearsComboBoxState(self, NO)[@"popupTable"];
+    if ([table respondsToSelector:@selector(selectRow:byExtendingSelection:)])
+        [table selectRow:index byExtendingSelection:NO];
     [self comboBoxCellSelectionDidChange:nil];
 }
 
@@ -264,14 +279,20 @@ static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
 
 - (void)scrollItemAtIndexToTop:(NSInteger)index
 {
-    (void)index;
-    // TODO: Connect scrolling to the native popup table once popup presentation exists.
+    if (index < 0 || index >= self.numberOfItems) return;
+    PearsComboBoxState(self, YES)[@"popupScrollTop"] = @(index);
+    id table = PearsComboBoxState(self, NO)[@"popupTable"];
+    if ([table respondsToSelector:@selector(scrollRowToVisible:)])
+        [(id)table scrollRowToVisible:index];
 }
 
 - (void)scrollItemAtIndexToVisible:(NSInteger)index
 {
-    (void)index;
-    // TODO: Connect scrolling to the native popup table once popup presentation exists.
+    if (index < 0 || index >= self.numberOfItems) return;
+    PearsComboBoxState(self, YES)[@"popupScrollVisible"] = @(index);
+    id table = PearsComboBoxState(self, NO)[@"popupTable"];
+    if ([table respondsToSelector:@selector(scrollRowToVisible:)])
+        [(id)table scrollRowToVisible:index];
 }
 
 - (NSUInteger)comboBoxCell:(id)cell indexOfItemWithStringValue:(NSString *)value
@@ -296,9 +317,79 @@ static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
     return NSNotFound;
 }
 
+- (void)setFrameSize:(NSSize)size
+{
+    [super setFrameSize:size];
+    [self setNeedsDisplay:YES];
+}
+
+- (void)mouseDown:(id)event
+{
+    (void)event;
+    NSMutableDictionary *state = PearsComboBoxState(self, YES);
+    NSInteger count = self.numberOfItems;
+    NSInteger visible = self.numberOfVisibleItems;
+    NSInteger rows = visible > 0 ? MIN(count, visible) : count;
+    if (rows <= 0) {
+        [self comboBoxCellWillPopUp:nil];
+        [self comboBoxCellWillDismiss:nil];
+        return;
+    }
+
+    NSTableView *table = state[@"popupTable"];
+    if (table == nil) {
+        table = [[NSTableView alloc] initWithFrame:NSZeroRect];
+        table.dataSource = (id<NSTableViewDataSource>)self;
+        table.allowsEmptySelection = NO;
+        table.rowHeight = 20.0;
+        state[@"popupTable"] = table;
+    }
+    CGFloat rowHeight = table.rowHeight > 0.0 ? table.rowHeight : 20.0;
+    CGFloat popupHeight = rows * rowHeight;
+    NSRect popupFrame = NSMakeRect(0.0, -popupHeight,
+                                   MAX(self.bounds.size.width, 80.0), popupHeight);
+    [table setFrame:NSMakeRect(0.0, 0.0, popupFrame.size.width, popupHeight)];
+    if (table.superview != self) [self addSubview:table];
+    [table reloadData];
+    NSInteger selected = self.indexOfSelectedItem;
+    if (selected >= 0) [table selectRow:selected byExtendingSelection:NO];
+    state[@"popupVisible"] = @YES;
+    [self comboBoxCellWillPopUp:nil];
+}
+
+- (NSInteger)numberOfRowsInTableView:(id)tableView
+{
+    (void)tableView;
+    return self.numberOfItems;
+}
+
+- (id)tableView:(id)tableView objectValueForTableColumn:(id)column row:(NSInteger)row
+{
+    (void)tableView;
+    (void)column;
+    return [self itemObjectValueAtIndex:row];
+}
+
+- (void)tableViewSelectionDidChange:(id)change
+{
+    (void)change;
+    id table = PearsComboBoxState(self, NO)[@"popupTable"];
+    NSInteger row = [table respondsToSelector:@selector(selectedRow)] ?
+        (NSInteger)[table selectedRow] : -1;
+    if (row >= 0 && row < self.numberOfItems) {
+        PearsComboBoxState(self, YES)[@"selectedIndex"] = @(row);
+        id value = [self itemObjectValueAtIndex:row];
+        if (value != nil) self.objectValue = value;
+        [self comboBoxCellSelectionIsChanging:nil];
+    }
+}
+
 - (NSString *)comboBox:(id)cell completedString:(NSString *)string
 {
     (void)cell;
+    id delegate = self.delegate;
+    if ([delegate respondsToSelector:@selector(comboBox:completedString:)])
+        return [delegate comboBox:self completedString:string] ?: string;
     id source = self.dataSource;
     if (self.usesDataSource &&
         [source respondsToSelector:@selector(comboBox:completedString:)])

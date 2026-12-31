@@ -270,11 +270,13 @@ static BOOL PearsStackIsRightToLeft(NSView *view)
         if ([view respondsToSelector:selector]) {
             double (*implementation)(id, SEL) =
                 (double (*)(id, SEL))[view methodForSelector:selector];
-            return fmax(0.0, view.frame.origin.y - self.bounds.origin.y +
-                implementation(view, selector));
+            double baseline = view.frame.origin.y + implementation(view, selector);
+            return fmax(0.0, self.isFlipped ?
+                baseline - self.bounds.origin.y : NSMaxY(self.bounds) - baseline);
         }
-        return fmax(0.0, view.frame.origin.y - self.bounds.origin.y +
-            view.frame.size.height);
+        return fmax(0.0, self.isFlipped ?
+            NSMaxY(view.frame) - self.bounds.origin.y :
+            NSMaxY(self.bounds) - view.frame.origin.y);
     }
     return 0.0;
 }
@@ -289,10 +291,14 @@ static BOOL PearsStackIsRightToLeft(NSView *view)
         if ([view respondsToSelector:selector]) {
             double (*implementation)(id, SEL) =
                 (double (*)(id, SEL))[view methodForSelector:selector];
-            return fmax(0.0, NSMaxY(self.bounds) - NSMaxY(view.frame) +
-                implementation(view, selector));
+            double baseline = NSMaxY(view.frame) -
+                implementation(view, selector);
+            return fmax(0.0, self.isFlipped ?
+                NSMaxY(self.bounds) - baseline : baseline - self.bounds.origin.y);
         }
-        return fmax(0.0, NSMaxY(self.bounds) - NSMaxY(view.frame));
+        return fmax(0.0, self.isFlipped ?
+            self.bounds.origin.y - view.frame.origin.y :
+            view.frame.origin.y - self.bounds.origin.y);
     }
     return 0.0;
 }
@@ -625,7 +631,15 @@ static BOOL PearsStackIsRightToLeft(NSView *view)
 - (void)setFrameSize:(NSSize)size
 {
     [super setFrameSize:size];
+    [self setNeedsUpdateConstraints:YES];
     [self pearsLayoutArrangedSubviews];
+}
+
+- (void)updateConstraints
+{
+    // Constraint-backed installation is intentionally deferred until this
+    // framework exposes NSLayoutConstraint construction and activation APIs.
+    [super updateConstraints];
 }
 
 - (void)pearsLayoutArrangedSubviews
@@ -918,6 +932,6 @@ static BOOL PearsStackIsRightToLeft(NSView *view)
     [self setNeedsDisplay:YES];
 }
 
-// TODO: Native stack constraint generation and baseline guide metrics remain
-// open; this implementation supplies deterministic frame layout.
+// TODO: Generate and replace native stack constraints when NSLayoutConstraint
+// construction and activation are available in the local runtime.
 @end

@@ -4,9 +4,12 @@
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSScreen.h>
 #import <AppKit/NSViewController.h>
+#import <AppKit/NSApplication.h>
+#import <AppKit/NSEvent.h>
 #include <math.h>
 #include <float.h>
 #include <objc/message.h>
+#include <objc/runtime.h>
 
 @interface NSWindow (NSPopoverLifecycle)
 - (void)setFrame:(NSRect)frame display:(BOOL)display;
@@ -15,6 +18,14 @@
 - (void)orderOut:(id)sender;
 - (void)close;
 @end
+
+@interface NSApplication (NSPopoverEventRouting)
+- (id)addLocalMonitorForEventsMatchingMask:(NSEventMask)mask
+    handler:(NSEvent *(^)(NSEvent *))handler;
+- (void)removeMonitor:(id)monitor;
+@end
+
+static char NSPopoverMonitorKey;
 
 @interface NSView (NSPopoverAppearanceForwarding)
 - (void)setAppearance:(NSAppearance *)appearance;
@@ -124,6 +135,16 @@ enum {
     NSRect anchor = [_positioningView convertRect:[self positioningRect] toView:nil];
     anchor = [parent convertRectToScreen:anchor];
     NSRect frame = [self _frameForPositioningRect:anchor];
+    if (self.animates && !popoverWindow.isVisible) {
+        NSRect initialFrame = frame;
+        switch (_preferredEdge) {
+            case 1: initialFrame.origin.x -= 8.0; break;
+            case 2: initialFrame.origin.y -= 8.0; break;
+            case 3: initialFrame.origin.x += 8.0; break;
+            default: initialFrame.origin.y += 8.0; break;
+        }
+        [popoverWindow setFrame:initialFrame display:NO];
+    }
     [popoverWindow setFrame:frame display:YES];
     [popoverWindow makeKeyAndOrderFront:nil];
 }
@@ -198,12 +219,7 @@ enum {
     // Keep the registration state separate from behavior: Tahoe's transient
     // UI protocol reports registration only after an explicit registration.
     if (self.isShown) {
-        _flags &= ~(NSPopoverRegisteredTransientFlag |
-                    NSPopoverRegisteredSemitransientFlag);
-        if (value == NSPopoverBehaviorTransient)
-            _flags |= NSPopoverRegisteredTransientFlag;
-        else if (value == NSPopoverBehaviorSemitransient)
-            _flags |= NSPopoverRegisteredSemitransientFlag;
+        [self _setRegisteredTransientBehavior:(long long)value];
     }
 }
 
@@ -218,12 +234,44 @@ enum {
 
 - (void)_setRegisteredTransientBehavior:(long long)value
 {
+    id monitor = objc_getAssociatedObject(self, &NSPopoverMonitorKey);
+    if (monitor != nil) {
+        [[NSApplication sharedApplication] removeMonitor:monitor];
+        objc_setAssociatedObject(self, &NSPopoverMonitorKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
     _flags &= ~(NSPopoverRegisteredTransientFlag |
                 NSPopoverRegisteredSemitransientFlag);
     if (value == NSPopoverBehaviorTransient)
         _flags |= NSPopoverRegisteredTransientFlag;
     else if (value == NSPopoverBehaviorSemitransient)
         _flags |= NSPopoverRegisteredSemitransientFlag;
+    else
+        return;
+
+    __weak NSPopover *weakPopover = self;
+    NSEventMask mask = (1ULL << NSEventTypeLeftMouseDown) |
+        (1ULL << NSEventTypeRightMouseDown) |
+        (1ULL << NSEventTypeOtherMouseDown) |
+        (1ULL << NSEventTypeKeyDown);
+    id newMonitor = [[NSApplication sharedApplication]
+        addLocalMonitorForEventsMatchingMask:mask
+        handler:^NSEvent *(NSEvent *event) {
+            NSPopover *popover = weakPopover;
+            if (popover == nil || !popover.isShown || popover.isDetached)
+                return event;
+            NSWindow *eventWindow = event.window;
+            if (eventWindow == [popover _popoverWindow])
+                return event;
+            BOOL transient = [popover _registeredTransientBehavior] ==
+                NSPopoverBehaviorTransient;
+            if (transient || eventWindow != popover.positioningWindow)
+                [popover close];
+            return event;
+        }];
+    if (newMonitor != nil)
+        objc_setAssociatedObject(self, &NSPopoverMonitorKey, newMonitor,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 - (long long)_transientBehavior
@@ -391,7 +439,6 @@ enum {
     _flags &= ~NSPopoverPositioningRectIsBoundsFlag;
     if ([delegate respondsToSelector:@selector(popoverDidShow:)])
         [delegate popoverDidShow:self];
-    // TODO: Register transient dismissal with the application event router.
 }
 
 - (void)close
@@ -405,6 +452,7 @@ enum {
         return;
 
     _flags |= NSPopoverClosingFlag;
+    [self _setRegisteredTransientBehavior:NSPopoverBehaviorApplicationDefined];
     NSWindow *popoverWindow = [self _popoverWindow];
     if (popoverWindow != nil)
         [popoverWindow orderOut:nil];
@@ -415,7 +463,6 @@ enum {
     if ((_flags & NSPopoverClosingFlag) == 0)
         return;
     _flags &= ~(NSPopoverShownFlag | NSPopoverDetachedFlag);
-    [self _setRegisteredTransientBehavior:NSPopoverBehaviorApplicationDefined];
     _positioningView = nil;
     _positioningWindow = nil;
     _positioningRect = NSZeroRect;

@@ -4,11 +4,14 @@
 #import <AppKit/NSView.h>
 #import <AppKit/NSImage.h>
 #import <Foundation/NSDictionary.h>
+#import <Foundation/NSNull.h>
+#import <Foundation/NSValue.h>
 #include <math.h>
 #include <objc/runtime.h>
 
 static char NSDraggingItemPasteboardKey;
 static char NSDraggingItemPasteboardSnapshotKey;
+static char NSDraggingItemSessionSnapshotKey;
 
 @implementation NSDraggingItem
 
@@ -23,6 +26,8 @@ static char NSDraggingItemPasteboardSnapshotKey;
     objc_setAssociatedObject(self, &NSDraggingItemPasteboardKey, nil,
         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(self, &NSDraggingItemPasteboardSnapshotKey, nil,
+        OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &NSDraggingItemSessionSnapshotKey, nil,
         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
@@ -102,6 +107,36 @@ static char NSDraggingItemPasteboardSnapshotKey;
         NSDictionary *snapshot = objc_getAssociatedObject(
             self, &NSDraggingItemPasteboardSnapshotKey);
         return snapshot ?: [NSDictionary dictionary];
+    }
+}
+
+- (NSDictionary *)_snapshotForDraggingSession
+{
+    @synchronized (self) {
+        NSDictionary *snapshot = objc_getAssociatedObject(
+            self, &NSDraggingItemSessionSnapshotKey);
+        if (snapshot != nil)
+            return snapshot;
+        NSDictionary *pasteboard = [self draggingPasteboardSnapshot];
+        NSArray *components = [[self imageComponents] copy];
+        snapshot = @{
+            @"item": _item ?: [NSNull null],
+            @"localObject": _localObject ?: [NSNull null],
+            @"frame": [NSValue valueWithRect:_frame],
+            @"pasteboard": pasteboard,
+            @"imageComponents": components
+        };
+        objc_setAssociatedObject(self, &NSDraggingItemSessionSnapshotKey,
+                                 snapshot, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        return snapshot;
+    }
+}
+
+- (void)_endDraggingSession
+{
+    @synchronized (self) {
+        objc_setAssociatedObject(self, &NSDraggingItemSessionSnapshotKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
 }
 
@@ -214,6 +249,4 @@ static char NSDraggingItemPasteboardSnapshotKey;
         _item, NSStringFromRect(_frame)];
 }
 
-// TODO: Connect pasteboard snapshots and component images to the live
-// drag-session transport/rendering pipeline; no session renderer exists here.
 @end

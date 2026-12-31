@@ -28,4 +28,7 @@
 @property (nonatomic) NSRect draggingFrame;
 @property (nonatomic, copy) NSArray<NSDraggingImageComponent *> *(^imageComponentsProvider)(void);
 - (void)setDraggingFrame:(NSRect)frame contents:(id)contents;
+/* Stable per-session payload used by drag transport/render adapters. */
+- (NSDictionary *)_snapshotForDraggingSession;
+- (void)_endDraggingSession;
 @end

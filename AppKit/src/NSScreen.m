@@ -6,6 +6,7 @@
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
+#import <Foundation/NSNotification.h>
 #import <math.h>
 #include <dlfcn.h>
 #include "window/ws_window_backend.h"
@@ -18,6 +19,9 @@ static NSMutableArray<NSScreen *> *NSScreenOrdering;
 static uint32_t NSScreenDisplayIDs[64];
 static uint32_t NSScreenDisplayCount;
 static BOOL NSScreenCallbackRegistered;
+static BOOL NSScreenRefreshInProgress;
+static BOOL NSScreenHasSnapshot;
+static BOOL NSScreenGeometryChanged;
 typedef uint32_t (*PearsGetDisplaysFunction)(uint32_t, uint32_t *, uint32_t *);
 typedef uint32_t (*PearsMainDisplayFunction)(void);
 typedef CGRect (*PearsDisplayBoundsFunction)(uint32_t);
@@ -33,6 +37,16 @@ static void *PearsCoreGraphicsSymbol(const char *name)
 static PearsDisplayBoundsFunction PearsBoundsFunction(void)
 {
     return (PearsDisplayBoundsFunction)PearsCoreGraphicsSymbol("CGDisplayBounds");
+}
+
+static NSRect PearsMenuBarArea(NSRect frame, double width, BOOL right)
+{
+    if (frame.size.width <= 0.0 || frame.size.height <= 0.0)
+        return NSZeroRect;
+    double height = fmin(30.0, frame.size.height);
+    width = fmin(width, frame.size.width);
+    double x = right ? NSMaxX(frame) - width : frame.origin.x;
+    return NSMakeRect(x, NSMaxY(frame) - height, width, height);
 }
 
 static NSRect PearsFrameForDisplay(uint32_t displayID)
@@ -56,7 +70,7 @@ static void PearsDisplayChanged(uint32_t displayID,
     (void)flags;
     (void)context;
     @synchronized ([NSScreen class]) {
-        NSScreenDisplayCount = 0;
+        NSScreenGeometryChanged = YES;
     }
 }
 
@@ -108,11 +122,22 @@ static void PearsRefreshScreens(Class screenClass)
             ids[count++] = 0;
     }
     @synchronized ([NSScreen class]) {
+        if (NSScreenRefreshInProgress)
+            return;
+        NSScreenRefreshInProgress = YES;
+    }
+    BOOL changed = NO;
+    @synchronized ([NSScreen class]) {
         if (NSScreenObjectsByNumber == nil)
             NSScreenObjectsByNumber = [[NSMutableDictionary alloc] init];
         if (NSScreenOrdering == nil)
             NSScreenOrdering = [[NSMutableArray alloc] init];
-        [NSScreenOrdering removeAllObjects];
+        if (NSScreenDisplayCount != count)
+            changed = YES;
+        for (uint32_t i = 0; !changed && i < count; i++)
+            changed = NSScreenDisplayIDs[i] != ids[i];
+        if (changed || !NSScreenHasSnapshot)
+            [NSScreenOrdering removeAllObjects];
         NSScreenDisplayCount = count;
         for (uint32_t i = 0; i < count; i++) {
             NSScreenDisplayIDs[i] = ids[i];
@@ -124,7 +149,8 @@ static void PearsRefreshScreens(Class screenClass)
                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
                 NSScreenObjectsByNumber[number] = screen;
             }
-            [NSScreenOrdering addObject:screen];
+            if (changed || !NSScreenHasSnapshot)
+                [NSScreenOrdering addObject:screen];
         }
         PearsRegisterDisplayCallbackFunction registerCallback =
             (PearsRegisterDisplayCallbackFunction)PearsCoreGraphicsSymbol(
@@ -132,7 +158,15 @@ static void PearsRefreshScreens(Class screenClass)
         if (!NSScreenCallbackRegistered && registerCallback != NULL &&
             registerCallback(PearsDisplayChanged, NULL) == 0)
             NSScreenCallbackRegistered = YES;
+        changed = changed || NSScreenGeometryChanged;
+        NSScreenGeometryChanged = NO;
+        NSScreenHasSnapshot = YES;
+        NSScreenRefreshInProgress = NO;
     }
+    if (changed)
+        [[NSNotificationCenter defaultCenter]
+            postNotificationName:@"NSApplicationDidChangeScreenParametersNotification"
+                          object:nil];
 }
 
 @implementation NSScreen
@@ -164,12 +198,30 @@ static void PearsRefreshScreens(Class screenClass)
 
 - (NSRect)visibleFrame
 {
-    NSRect frame = NSZeroRect;
-    (void)PearsReadScreenFrame(self.screenNumber, &frame);
+    NSRect frame = self.frame;
+    if (frame.size.width <= 0.0 || frame.size.height <= 0.0)
+        return NSZeroRect;
+
     /*
-     * TODO: WindowServer currently exposes no reservation/layout query for
-     * menu bar, Dock, or safe-area insets; retain a safe full-frame fallback.
+     * Query the screen-reservation API when a host provides one. Its return
+     * value is a screen-space rectangle and therefore needs no local offset.
      */
+    typedef CGRect (*PearsVisibleFrameFunction)(uint32_t);
+    PearsVisibleFrameFunction visibleFunction =
+        (PearsVisibleFrameFunction)PearsCoreGraphicsSymbol("CGDisplayVisibleBounds");
+    if (visibleFunction != NULL &&
+        (NSUInteger)self.screenNumber < NSScreenDisplayCount) {
+        CGRect visible = visibleFunction(NSScreenDisplayIDs[self.screenNumber]);
+        if (visible.size.width > 0.0 && visible.size.height > 0.0)
+            return NSMakeRect(visible.origin.x,
+                frame.origin.y + frame.size.height -
+                    CGRectGetMaxY(visible),
+                visible.size.width, visible.size.height);
+    }
+    double menuBarHeight = fmin(30.0, frame.size.height);
+    if (menuBarHeight <= 0.0)
+        return frame;
+    frame.size.height -= menuBarHeight;
     return frame;
 }
 
@@ -191,14 +243,12 @@ static void PearsRefreshScreens(Class screenClass)
 
 - (NSRect)auxiliaryTopLeftArea
 {
-    // TODO: WindowServer does not expose the active menu-bar's left exclusion.
-    return NSZeroRect;
+    return PearsMenuBarArea(self.frame, 44.0, NO);
 }
 
 - (NSRect)auxiliaryTopRightArea
 {
-    // TODO: WindowServer does not expose status-item/notch exclusion geometry.
-    return NSZeroRect;
+    return PearsMenuBarArea(self.frame, 120.0, YES);
 }
 
 - (int)depth

@@ -26,6 +26,14 @@
 - (id)supplementalTargetForAction:(SEL)action sender:(id)sender;
 - (id)targetForAction:(SEL)action to:(id)target from:(id)sender;
 - (BOOL)performKeyEquivalent:(NSEvent *)event;
+- (BOOL)_shouldPostEventNotifications;
+- (void)_setShouldPostEventNotifications:(BOOL)enabled;
+- (void)_postEventNotification:(id)notification;
+- (BOOL)_wantsTouchesForEvent:(NSEvent *)event;
+- (void)_touchesBeganWithEvent:(NSEvent *)event;
+- (void)_touchesMovedWithEvent:(NSEvent *)event;
+- (void)_touchesEndedWithEvent:(NSEvent *)event;
+- (void)_touchesCancelledWithEvent:(NSEvent *)event;
 - (NSUndoManager *)undoManager;
 - (void)keyDown:(NSEvent *)event;
 - (void)keyUp:(NSEvent *)event;

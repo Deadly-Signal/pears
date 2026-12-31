@@ -4,6 +4,8 @@
 #import <objc/runtime.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSGraphicsContext.h>
+#import <AppKit/NSImage.h>
+#import <Foundation/NSNumber.h>
 
 #import <math.h>
 
@@ -386,6 +388,10 @@ static void PearsSyncLevelIndicatorCell(NSLevelIndicator *indicator, id cell)
         dirtyRect.size.width, dirtyRect.size.height));
     [[NSColor controlBackgroundColor] setFill];
     NSRectFill(bounds);
+    if (bounds.size.width <= 0.0 || bounds.size.height <= 0.0) {
+        CGContextRestoreGState(context);
+        return;
+    }
     NSRect fill = bounds;
     if (state->tickMarkPosition == NSTickMarkPositionAbove)
         fill.origin.y += bounds.size.height * 0.2;
@@ -401,6 +407,53 @@ static void PearsSyncLevelIndicatorCell(NSLevelIndicator *indicator, id cell)
     NSColor *color = critical ? state->criticalFillColor :
                      warning ? state->warningFillColor : state->fillColor;
     if (color == nil) color = [NSColor selectedControlColor];
+    if (state->style == NSRatingLevelIndicatorStyle ||
+        state->style == NSRatingLevelIndicatorStyleVibrant) {
+        NSImage *symbol = state->ratingImage;
+        NSImage *placeholder = state->ratingPlaceholderImage;
+        long long slots = state->numberOfTickMarks > 0 ?
+            state->numberOfTickMarks : 5;
+        CGFloat slotWidth = bounds.size.width / (CGFloat)slots;
+        double rating = PearsLevelFraction(state) * (double)slots;
+        for (long long index = 0; index < slots; index++) {
+            NSRect slot = NSMakeRect(bounds.origin.x + (CGFloat)index * slotWidth,
+                bounds.origin.y, slotWidth, bounds.size.height);
+            NSImage *image = (double)(index + 1) <= rating ? symbol : placeholder;
+            SEL imageDraw = sel_registerName("drawInRect:");
+            if (image != nil && [image respondsToSelector:imageDraw]) {
+                ((void (*)(id, SEL, NSRect))objc_msgSend)(image, imageDraw, slot);
+            } else {
+                CGFloat radius = fmin(slotWidth, bounds.size.height) * 0.44;
+                CGFloat centerX = slot.origin.x + slot.size.width * 0.5;
+                CGFloat centerY = slot.origin.y + slot.size.height * 0.5;
+                CGContextBeginPath(context);
+                for (int point = 0; point < 10; point++) {
+                    double angle = -M_PI_2 + (double)point * M_PI / 5.0;
+                    CGFloat pointRadius = (point & 1) ? radius * 0.42 : radius;
+                    CGFloat px = centerX + cos(angle) * pointRadius;
+                    CGFloat py = centerY + sin(angle) * pointRadius;
+                    if (point == 0) CGContextMoveToPoint(context, px, py);
+                    else CGContextAddLineToPoint(context, px, py);
+                }
+                CGContextClosePath(context);
+                if ((double)(index + 1) <= rating) {
+                    [color setFill];
+                    CGContextFillPath(context);
+                } else {
+                    CGContextSetRGBStrokeColor(context, 0.45, 0.45, 0.45, 1.0);
+                    CGContextSetLineWidth(context, 1.0);
+                    CGContextStrokePath(context);
+                }
+            }
+        }
+        CGContextRestoreGState(context);
+        return;
+    }
+    if (state->style == NSContinuousCapacityLevelIndicatorStyle &&
+        state->critical > state->warning &&
+        state->current >= state->warning && state->current < state->critical &&
+        state->warningFillColor == nil && state->fillColor != nil)
+        color = state->fillColor;
     [color setFill];
     NSRectFill(fill);
     if (state->numberOfTickMarks > 0 && bounds.size.width > 0.0) {
@@ -463,6 +516,19 @@ static void PearsSyncLevelIndicatorCell(NSLevelIndicator *indicator, id cell)
     [self updateCell:((id (*)(id, SEL))objc_msgSend)(
         self, sel_registerName("cell"))];
     [self setNeedsDisplay:YES];
+}
+
+- (NSString *)accessibilityLabel { return @"Level Indicator"; }
+- (id)accessibilityValue { return @(PearsLevelState(self)->current); }
+- (id)accessibilityMinValue { return @(self.minValue); }
+- (id)accessibilityMaxValue { return @(self.maxValue); }
+- (id)accessibilityWarningValue { return @(self.warningValue); }
+- (id)accessibilityCriticalValue { return @(self.criticalValue); }
+- (signed char)accessibilityIsValueAttributeSettable { return self.isEditable; }
+- (void)accessibilitySetValueAttribute:(id)value
+{
+    if (!self.isEditable || ![value respondsToSelector:@selector(doubleValue)]) return;
+    [self setDoubleValue:[value doubleValue]];
 }
 
 - (void)updateCell:(id)cell

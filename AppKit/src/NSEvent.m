@@ -2,6 +2,7 @@
 #import <AppKit/NSEvent.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
+#import <CoreGraphics/CGEvent.h>
 #import <objc/runtime.h>
 
 static char NSEventPreciseScrollingKey;
@@ -21,6 +22,33 @@ static BOOL NSEventIsMouseType(NSEventType type)
         type == NSEventTypeRightMouseUp || type == NSEventTypeRightMouseDragged ||
         type == NSEventTypeOtherMouseDown || type == NSEventTypeOtherMouseUp ||
         type == NSEventTypeOtherMouseDragged || type == NSEventTypeMouseMoved;
+}
+
+static NSEventType NSEventTypeForCGEvent(CGEventType type)
+{
+    switch (type) {
+        case kCGEventLeftMouseDown: return NSEventTypeLeftMouseDown;
+        case kCGEventLeftMouseUp: return NSEventTypeLeftMouseUp;
+        case kCGEventRightMouseDown: return NSEventTypeRightMouseDown;
+        case kCGEventRightMouseUp: return NSEventTypeRightMouseUp;
+        case kCGEventMouseMoved: return NSEventTypeMouseMoved;
+        case kCGEventLeftMouseDragged: return NSEventTypeLeftMouseDragged;
+        case kCGEventRightMouseDragged: return NSEventTypeRightMouseDragged;
+        case kCGEventKeyDown: return NSEventTypeKeyDown;
+        case kCGEventKeyUp: return NSEventTypeKeyUp;
+        case kCGEventFlagsChanged: return NSEventTypeFlagsChanged;
+        case kCGEventScrollWheel: return NSEventTypeScrollWheel;
+        case kCGEventOtherMouseDown: return NSEventTypeOtherMouseDown;
+        case kCGEventOtherMouseUp: return NSEventTypeOtherMouseUp;
+        case kCGEventOtherMouseDragged: return NSEventTypeOtherMouseDragged;
+        default: return (NSEventType)NSUIntegerMax;
+    }
+}
+
+static NSEventPhase NSEventPhaseFromCGField(int64_t value)
+{
+    // CoreGraphics and AppKit use the same low-bit phase representation.
+    return (NSEventPhase)(uint64_t)value;
 }
 
 static BOOL NSEventIsValidType(NSEventType type)
@@ -296,9 +324,76 @@ static BOOL NSEventIsValidType(NSEventType type)
 {
     if (eventRef == NULL)
         return nil;
-    // TODO: translate the opaque CoreGraphics EventRef once the SDK exposes
-    // its field accessors; interpreting the pointer as PearOS wire bytes is unsafe.
-    return nil;
+    CGEventRef source = (CGEventRef)eventRef;
+    NSEventType type = NSEventTypeForCGEvent(CGEventGetType(source));
+    if (!NSEventIsValidType(type))
+        return nil;
+    CGEventRef copy = CGEventCreateCopy(source);
+    if (copy == NULL)
+        return nil;
+    self = [super init];
+    if (self == nil) {
+        CFRelease(copy);
+        return nil;
+    }
+    _type = type;
+    _location = (NSPoint)CGEventGetLocation(copy);
+    _modifierFlags = (unsigned int)CGEventGetFlags(copy);
+    _timestamp = (double)CGEventGetTimestamp(copy) / 1000000000.0;
+    _eventRef = (void *)eventRef;
+    _cgEventRef = (struct __CGEvent *)copy;
+
+    if (type == NSEventTypeKeyDown || type == NSEventTypeKeyUp ||
+        type == NSEventTypeFlagsChanged) {
+        _data.key.keyCode = (unsigned short)CGEventGetIntegerValueField(
+            copy, kCGKeyboardEventKeycode);
+        _data.key.isARepeat = CGEventGetIntegerValueField(
+            copy, kCGKeyboardEventAutorepeat) != 0;
+        UniChar characters[64];
+        UniCharCount length = 0;
+        CGEventKeyboardGetUnicodeString(copy, 64, &length, characters);
+        if (length > 64)
+            length = 64;
+        NSString *string = [[NSString alloc] initWithCharacters:characters
+                                                         length:(NSUInteger)length];
+        _data.key.keys = string;
+        _data.key.unmodKeys = string;
+    } else if (NSEventIsMouseType(type)) {
+        _data.mouse.eventNumber = (int)CGEventGetIntegerValueField(
+            copy, kCGMouseEventNumber);
+        _data.mouse.clickCount = (int)CGEventGetIntegerValueField(
+            copy, kCGMouseEventClickState);
+        _data.mouse.buttonNumber = (short)CGEventGetIntegerValueField(
+            copy, kCGMouseEventButtonNumber);
+        _data.mouse.pressure = (float)CGEventGetDoubleValueField(
+            copy, kCGMouseEventPressure);
+        objc_setAssociatedObject(self, &NSEventPressureKey,
+            @(_data.mouse.pressure), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    } else if (type == NSEventTypeScrollWheel) {
+        _data.scrollWheel.deltaX = CGEventGetDoubleValueField(
+            copy, kCGScrollWheelEventPointDeltaAxis2);
+        _data.scrollWheel.deltaY = CGEventGetDoubleValueField(
+            copy, kCGScrollWheelEventPointDeltaAxis1);
+        _data.scrollWheel.deltaZ = CGEventGetDoubleValueField(
+            copy, kCGScrollWheelEventPointDeltaAxis3);
+        int64_t continuous = CGEventGetIntegerValueField(
+            copy, kCGScrollWheelEventIsContinuous);
+        objc_setAssociatedObject(self, &NSEventPreciseScrollingKey,
+            @(continuous != 0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        NSEventPhase phase = NSEventPhaseFromCGField(CGEventGetIntegerValueField(
+            copy, kCGScrollWheelEventScrollPhase));
+        NSEventPhase momentum = NSEventPhaseFromCGField(CGEventGetIntegerValueField(
+            copy, kCGScrollWheelEventMomentumPhase));
+        [self pearsSetPhase:phase momentumPhase:momentum];
+    } else {
+        // TODO: derive magnify/rotate/swipe events from the platform's
+        // gesture event source; CGEventType has no corresponding event kinds.
+        CFRelease(copy);
+        _cgEventRef = NULL;
+        _eventRef = NULL;
+        return nil;
+    }
+    return self;
 }
 
 + (NSEvent *)eventWithEventRef:(const void *)eventRef

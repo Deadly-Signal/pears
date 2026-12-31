@@ -66,10 +66,17 @@ static void NSGraphicsContextCreateThreadKey(void)
 - (instancetype)initWithCGContext:(CGContextRef)context
 {
     self = [super init];
-    if (self != nil)
+    if (self != nil) {
         objc_setAssociatedObject(self, &NSGraphicsContextCGContextKey,
                                  context == NULL ? nil : [NSValue valueWithPointer:context],
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if (context != NULL) {
+            NSGraphicsContextRenderingState state = {0};
+            state.shouldAntialias = 1;
+            state.imageInterpolation = (unsigned long long)CGContextGetInterpolationQuality(context);
+            NSGraphicsContextSetRenderingState(self, state);
+        }
+    }
     return self;
 }
 

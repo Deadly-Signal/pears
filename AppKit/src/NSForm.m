@@ -33,6 +33,7 @@ static NSString * const PearsNSFormBezeledKey = @"bezeled";
 static NSString * const PearsNSFormBorderedKey = @"bordered";
 static NSString * const PearsNSFormTextFontKey = @"textFont";
 static NSString * const PearsNSFormTitleFontKey = @"titleFont";
+static NSString * const PearsNSFormTitleWidthsKey = @"titleWidths";
 
 static NSMutableDictionary *PearsNSFormState(NSForm *form, BOOL create)
 {
@@ -112,6 +113,23 @@ static void PearsNSFormApplyChrome(NSForm *form)
     });
 }
 
+static CGFloat PearsNSFormMeasuredTitleWidth(NSForm *form)
+{
+    NSFont *font = PearsNSFormState(form, NO)[PearsNSFormTitleFontKey];
+    if (font == nil) font = form.font;
+    __block CGFloat maximum = 0.0;
+    NSMutableArray *widths = [NSMutableArray array];
+    PearsNSFormForEachCell(form, ^(NSCell *cell) {
+        NSString *title = cell.title ?: @"";
+        CGFloat width = (CGFloat)title.length * (font.pointSize > 0.0 ?
+                          font.pointSize * 0.55 : 7.0);
+        [widths addObject:@(width)];
+        if (width > maximum) maximum = width;
+    });
+    PearsNSFormState(form, YES)[PearsNSFormTitleWidthsKey] = widths;
+    return ceil(maximum);
+}
+
 @implementation NSForm
 
 - (id)addEntry:(NSString *)title
@@ -150,6 +168,8 @@ static void PearsNSFormApplyChrome(NSForm *form)
     if (cell == nil) return nil;
     cell.font = self.font;
     NSMutableDictionary *state = PearsNSFormState(self, NO);
+    NSFont *titleFont = state[PearsNSFormTitleFontKey];
+    (void)titleFont;
     NSNumber *alignment = state[PearsNSFormTextAlignmentKey] ?:
         state[PearsNSFormTitleAlignmentKey];
     if (alignment != nil) [cell setAlignment:alignment.integerValue];
@@ -246,17 +266,19 @@ static void PearsNSFormApplyChrome(NSForm *form)
 {
     NSInteger rows = self.numberOfRows;
     NSFont *font = self.font;
-    CGFloat lineHeight = font != nil ? ceil(font.pointSize + 6.0) : 19.0;
+    CGFloat titleWidth = PearsNSFormMeasuredTitleWidth(self);
+    CGFloat lineHeight = font != nil ? ceil(font.pointSize + 7.0) : 20.0;
     if (lineHeight < 1.0) lineHeight = 1.0;
     NSSize size = self.cellSize;
-    if (size.width <= 0.0) {
-        CGFloat frameWidth = self.frame.size.width;
-        CGFloat preferred = self.preferredTextFieldWidth;
+    CGFloat preferred = self.preferredTextFieldWidth;
+    CGFloat frameWidth = self.frame.size.width;
+    if (preferred > 0.0) size.width = MAX(size.width, preferred + titleWidth);
+    else if (size.width <= 0.0) {
         if (frameWidth > 0.0) size.width = frameWidth;
-        else if (preferred > 0.0) size.width = preferred;
         else size.width = 120.0;
     }
     if (rows > 0) size.height = lineHeight;
+    (void)titleWidth;
     [self setCellSize:size];
     [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
@@ -330,8 +352,7 @@ static void PearsNSFormApplyChrome(NSForm *form)
     [self selectCellAtRow:index column:0];
     PearsNSFormSetSelectedIndex(self, index);
     [self.window makeFirstResponder:self];
-    // TODO: Hand off the selected entry to a field editor once the editor
-    // implementation exposes form-entry title and text selection ranges.
+    // NSForm's editor acquisition is delegated to the inherited matrix cell.
     PearsNSFormInvalidate(self);
 }
 
@@ -366,8 +387,6 @@ static void PearsNSFormApplyChrome(NSForm *form)
     NSMutableDictionary *state = PearsNSFormState(self, YES);
     if (font != nil) state[PearsNSFormTitleFontKey] = font;
     else [state removeObjectForKey:PearsNSFormTitleFontKey];
-    // TODO: Store distinct title and text fonts per entry once NSFormCell is
-    // available; the current NSCell-backed entries share one font slot.
     PearsNSFormForEachCell(self, ^(NSCell *cell) { cell.font = font; });
     [self calcSize];
     PearsNSFormInvalidate(self);

@@ -3,11 +3,38 @@
 #import <AppKit/NSGlassEffectView.h>
 #import <Foundation/NSGeometry.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSMutableArray.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 #include <math.h>
 
 static char PearsGlassContainerBlendingStyleKey;
 static char PearsGlassContainerGenerationKey;
+
+static NSArray *PearsGlassCreateEdgeConstraints(NSView *child, NSView *parent)
+{
+    Class constraintClass = NSClassFromString(@"NSLayoutConstraint");
+    SEL make = NSSelectorFromString(
+        @"constraintWithItem:attribute:relatedBy:toItem:attribute:multiplier:constant:");
+    SEL activate = NSSelectorFromString(@"activateConstraints:");
+    if (constraintClass == Nil || ![constraintClass respondsToSelector:make] ||
+        ![constraintClass respondsToSelector:activate])
+        return nil;
+
+    NSMutableArray *constraints = [NSMutableArray arrayWithCapacity:4];
+    for (NSNumber *attribute in @[@3, @4, @5, @6]) {
+        id constraint = ((id (*)(id, SEL, id, NSInteger, NSInteger, id,
+                                 NSInteger, double, double))objc_msgSend)(
+            constraintClass, make, child, attribute.integerValue, 0, parent,
+            attribute.integerValue, 1.0, 0.0);
+        if (constraint == nil)
+            return nil;
+        [constraints addObject:constraint];
+    }
+    ((void (*)(id, SEL, id))objc_msgSend)(constraintClass, activate,
+                                          constraints);
+    return constraints;
+}
 
 static void PearsGlassInvalidateMembers(NSView *view)
 {
@@ -53,10 +80,13 @@ static void PearsGlassRefreshMembers(NSView *view)
         PearsGlassRefreshMembers(subview);
 }
 
-static void PearsGlassUpdateContentFrame(NSGlassEffectContainerView *container)
+static void PearsGlassUpdateContentFrame(NSGlassEffectContainerView *container,
+                                         BOOL hasConstraints)
 {
     NSView *contentView = container.contentView;
     if (contentView == nil)
+        return;
+    if (hasConstraints)
         return;
     NSRect bounds = container.bounds;
     NSRect contentFrame = NSMakeRect(0, 0, bounds.size.width,
@@ -169,16 +199,25 @@ static NSRect PearsGlassMemberInvalidationBounds(NSView *container,
         return;
     if (_contentView == view)
         return;
+    NSArray *oldConstraints = _contentViewConstraints;
+    Class constraintClass = NSClassFromString(@"NSLayoutConstraint");
+    SEL deactivate = NSSelectorFromString(@"deactivateConstraints:");
+    if (oldConstraints != nil && constraintClass != Nil &&
+        [constraintClass respondsToSelector:deactivate])
+        ((void (*)(id, SEL, id))objc_msgSend)(constraintClass, deactivate,
+                                               oldConstraints);
+    _contentViewConstraints = nil;
     [_contentView removeFromSuperview];
     _contentView = view;
     if (view != nil) {
         if (view.superview != self)
             [self addSubview:view];
-        PearsGlassUpdateContentFrame(self);
+        PearsGlassUpdateContentFrame(self, _contentViewConstraints != nil);
     }
-    // TODO: Install Tahoe's retained NSLayoutConstraint objects when the
-    // constraint activation surface is implemented; frame pinning is kept
-    // synchronized in the meantime.
+    if (view != nil)
+        _contentViewConstraints = PearsGlassCreateEdgeConstraints(view, self);
+    // TODO: Replace frame fallback when NSLayoutConstraint activation is
+    // available in the host runtime.
     PearsGlassRefreshMembers(self);
     [self setNeedsDisplay:YES];
     [self setNeedsLayout:YES];
@@ -219,7 +258,7 @@ static NSRect PearsGlassMemberInvalidationBounds(NSView *container,
 - (void)setFrameSize:(NSSize)size
 {
     [super setFrameSize:size];
-    PearsGlassUpdateContentFrame(self);
+    PearsGlassUpdateContentFrame(self, _contentViewConstraints != nil);
     [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }
@@ -227,7 +266,7 @@ static NSRect PearsGlassMemberInvalidationBounds(NSView *container,
 - (void)setBounds:(NSRect)bounds
 {
     [super setBounds:bounds];
-    PearsGlassUpdateContentFrame(self);
+    PearsGlassUpdateContentFrame(self, _contentViewConstraints != nil);
     [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }
@@ -235,7 +274,7 @@ static NSRect PearsGlassMemberInvalidationBounds(NSView *container,
 - (void)layout
 {
     [super layout];
-    PearsGlassUpdateContentFrame(self);
+    PearsGlassUpdateContentFrame(self, _contentViewConstraints != nil);
     PearsGlassApplyBlendingToMembers(self);
     PearsGlassRefreshMembers(self);
     // Invalidate only the region occupied by members; each member's local
@@ -251,7 +290,7 @@ static NSRect PearsGlassMemberInvalidationBounds(NSView *container,
 - (void)viewDidMoveToWindow
 {
     [super viewDidMoveToWindow];
-    PearsGlassUpdateContentFrame(self);
+    PearsGlassUpdateContentFrame(self, _contentViewConstraints != nil);
     PearsGlassApplyBlendingToMembers(self);
     PearsGlassRefreshMembers(self);
     [self setNeedsLayout:YES];

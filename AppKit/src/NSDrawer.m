@@ -11,6 +11,16 @@ static char NSDrawerContentViewKey;
 static char NSDrawerContentSizeKey;
 static char NSDrawerMinimumSizeKey;
 static char NSDrawerMaximumSizeKey;
+@interface NSWindow (NSDrawerPresentationHooks)
+- (void)setFrame:(NSRect)frame display:(BOOL)display;
+- (void)setContentSize:(NSSize)size;
+- (void)makeKeyAndOrderFront:(id)sender;
+- (void)orderOut:(id)sender;
+@end
+
+@interface NSView (NSDrawerAutoresizingHooks)
+- (void)setAutoresizingMask:(NSUInteger)mask;
+@end
 
 static BOOL NSDrawerIsValidEdge(NSDrawerEdge edge) {
     return edge >= NSDrawerMinX && edge <= NSDrawerMaxY;
@@ -41,6 +51,38 @@ static void NSDrawerApplyContentGeometry(NSDrawer *drawer) {
         }
     }
     [view setFrameSize:size];
+}
+
+static NSRect NSDrawerFrame(NSDrawer *drawer, float progress) {
+    NSRect parent = drawer.parentWindow.frame;
+    NSSize size = drawer.contentSize;
+    NSRect frame = NSMakeRect(parent.origin.x, parent.origin.y,
+                              size.width, size.height);
+    switch (drawer.edge) {
+        case NSDrawerMinX:
+            frame.origin.x = parent.origin.x - size.width * (1.0 - progress);
+            frame.origin.y = parent.origin.y +
+                (parent.size.height - size.height) / 2.0;
+            break;
+        case NSDrawerMaxX:
+            frame.origin.x = parent.origin.x + parent.size.width -
+                size.width * progress;
+            frame.origin.y = parent.origin.y +
+                (parent.size.height - size.height) / 2.0;
+            break;
+        case NSDrawerMinY:
+            frame.origin.x = parent.origin.x +
+                (parent.size.width - size.width) / 2.0;
+            frame.origin.y = parent.origin.y - size.height * (1.0-progress);
+            break;
+        case NSDrawerMaxY:
+            frame.origin.x = parent.origin.x +
+                (parent.size.width - size.width) / 2.0;
+            frame.origin.y = parent.origin.y + parent.size.height -
+                size.height * progress;
+            break;
+    }
+    return frame;
 }
 
 static NSSize NSDrawerSizeFromValue(NSValue *value, NSSize fallback) {
@@ -245,33 +287,9 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
     }
     _drawerState = NSDrawerOpenState;
     _drawerNextState = NSDrawerOpenState;
-    _drawerPercent = 1.0F;
+    _drawerPercent = 0.0F;
     NSDrawerApplyContentGeometry(self);
-    NSRect parentFrame = self.parentWindow.frame;
-    NSRect drawerFrame = NSMakeRect(parentFrame.origin.x, parentFrame.origin.y,
-                                    self.contentSize.width, self.contentSize.height);
-    switch (edge) {
-        case NSDrawerMinX:
-            drawerFrame.origin.x = parentFrame.origin.x - drawerFrame.size.width;
-            drawerFrame.origin.y = parentFrame.origin.y +
-                (parentFrame.size.height - drawerFrame.size.height) / 2.0;
-            break;
-        case NSDrawerMaxX:
-            drawerFrame.origin.x = parentFrame.origin.x + parentFrame.size.width;
-            drawerFrame.origin.y = parentFrame.origin.y +
-                (parentFrame.size.height - drawerFrame.size.height) / 2.0;
-            break;
-        case NSDrawerMinY:
-            drawerFrame.origin.x = parentFrame.origin.x +
-                (parentFrame.size.width - drawerFrame.size.width) / 2.0;
-            drawerFrame.origin.y = parentFrame.origin.y - drawerFrame.size.height;
-            break;
-        case NSDrawerMaxY:
-            drawerFrame.origin.x = parentFrame.origin.x +
-                (parentFrame.size.width - drawerFrame.size.width) / 2.0;
-            drawerFrame.origin.y = parentFrame.origin.y + parentFrame.size.height;
-            break;
-    }
+    NSRect drawerFrame = NSDrawerFrame(self, 1.0F);
     if (_drawerWindow == nil) {
         _drawerWindow = [[NSWindow alloc] initWithContentRect:drawerFrame
                                                    styleMask:0
@@ -280,7 +298,21 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
     }
     if (_drawerWindow != nil) {
         _drawerWindow.contentView = self.contentView;
-        [_drawerWindow setFrame:drawerFrame display:YES];
+        NSView *content = self.contentView;
+        if ([content respondsToSelector:@selector(setAutoresizingMask:)])
+            [content setAutoresizingMask:0];
+        if (self->_drawerPercent < 1.0F) {
+            NSRect startFrame = NSDrawerFrame(self, 0.0F);
+            [_drawerWindow setFrame:startFrame display:NO];
+            for (NSUInteger step = 1; step <= 8; step++) {
+                float progress = (float)step / 8.0F;
+                NSRect frame = NSDrawerFrame(self, progress);
+                [_drawerWindow setFrame:frame display:YES];
+                self->_drawerPercent = progress;
+            }
+        } else {
+            [_drawerWindow setFrame:drawerFrame display:YES];
+        }
         [_drawerWindow makeKeyAndOrderFront:nil];
     }
     if (delegate != nil && [delegate respondsToSelector:@selector(drawerDidOpen:)]) {
@@ -311,8 +343,17 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
     }
     _drawerState = NSDrawerClosedState;
     _drawerNextState = NSDrawerClosedState;
-    _drawerPercent = 0.0F;
-    [_drawerWindow orderOut:nil];
+    NSRect startFrame = NSDrawerFrame(self, 0.0F);
+    if (_drawerWindow != nil) {
+        for (NSUInteger step = 1; step <= 8; step++) {
+            float progress = 1.0F - (float)step / 8.0F;
+            NSRect frame = NSDrawerFrame(self, progress);
+            [_drawerWindow setFrame:frame display:YES];
+            _drawerPercent = progress;
+        }
+        [_drawerWindow setFrame:startFrame display:YES];
+        [_drawerWindow orderOut:nil];
+    }
     if (_drawerWindow.contentView == self.contentView)
         _drawerWindow.contentView = nil;
     _drawerParentWindow = _drawerNextParentWindow;
@@ -330,6 +371,6 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
     }
 }
 
-// TODO: Private NSDrawerWindow/NSDrawerFrame chrome, interactive resizing, and
-// timed slide animation are unavailable; presentation uses a plain NSWindow.
+// TODO: Implement Tahoe's NSDrawerFrame resize handle and drag interaction;
+// current presentation supplies edge-aligned content and stepped slide frames.
 @end
