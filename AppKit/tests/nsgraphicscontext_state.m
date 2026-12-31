@@ -2,6 +2,7 @@
 // Exercise nested context state and the geometry/clip helper entry points.
 #import <AppKit/NSGraphics.h>
 #import <AppKit/NSGraphicsContext.h>
+#include <math.h>
 
 int main(void)
 {
@@ -48,6 +49,12 @@ int main(void)
     NSRectClip(NSZeroRect);
     NSRect clips[] = { NSZeroRect, rect };
     NSRectClipList(clips, 2);
+    NSRect invalid = NSMakeRect(INFINITY, 0.0, 1.0, 1.0);
+    NSDrawRoundedRect(invalid, 2.0, NSCompositeCopy);
+    NSFrameRoundedRect(invalid, 2.0, 1.0, NSCompositeCopy);
+    NSRectClip(invalid);
+    NSRect invalidClips[] = { invalid, rect };
+    NSRectClipList(invalidClips, 2);
     [NSGraphicsContext setCurrentContext:nil];
     return 0;
 }

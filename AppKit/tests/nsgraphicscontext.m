@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Focused fixture for per-context rendering options and saved-state nesting.
 #import <AppKit/NSGraphicsContext.h>
+#include <math.h>
 
 int main(void)
 {
@@ -17,6 +18,9 @@ int main(void)
     [context restoreGraphicsState];
     if (context.shouldAntialias != 1 || context.imageInterpolation != 0)
         return 8;
+    context.patternPhase = CGPointMake(INFINITY, 1.0);
+    if (context.patternPhase.x != 0.0 || context.patternPhase.y != 0.0)
+        return 11;
     CGPoint phase = {2.5, -3.0};
     context.shouldAntialias = 1;
     context.imageInterpolation = 3;
@@ -77,5 +81,6 @@ int main(void)
     [NSGraphicsContext setCurrentContext:nil];
     if ([NSGraphicsContext currentContext] != nil)
         return 4;
+    [context flushGraphics];
     return 0;
 }

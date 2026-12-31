@@ -39,6 +39,9 @@ int main(void)
     ControlActionTarget *target = [ControlActionTarget new];
     control.action = @selector(activate:);
     control.target = target;
+    control.continuous = NO;
+    if (control.isContinuous)
+        return 5;
     if (![control sendAction:control.action to:control.target] ||
         target.receivedSender != control)
         return 1;

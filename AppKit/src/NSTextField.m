@@ -278,6 +278,14 @@ FIELD_BOOL_PROPERTY(Bordered, "bordered", YES)
 
 - (void)textDidChange:(NSNotification *)notification
 {
+    NSText *editor = [self respondsToSelector:@selector(fieldEditor)] ?
+        ((id (*)(id, SEL))objc_msgSend)(self, @selector(fieldEditor)) : nil;
+    if (editor != nil && (id)editor != (id)self &&
+        ![editor.string isEqualToString:self.stringValue]) {
+        [super setStringValue:editor.string ?: @""];
+        [self setNeedsDisplay:YES];
+    }
+
     id<NSTextFieldDelegate> delegate = self.delegate;
     if ([delegate respondsToSelector:@selector(controlTextDidChange:)])
         [delegate controlTextDidChange:notification];
@@ -386,10 +394,6 @@ replacementString:(NSString *)string
                 errorDescription:@"Text input composition must be committed first."];
         return NO;
     }
-    if ([editor respondsToSelector:sel_registerName("hasMarkedText")] &&
-        ((BOOL (*)(id, SEL))objc_msgSend)(editor,
-            sel_registerName("hasMarkedText")))
-        return NO;
     if ([delegate respondsToSelector:@selector(control:textShouldEndEditing:)])
         if (![delegate control:self textShouldEndEditing:editor])
             return NO;

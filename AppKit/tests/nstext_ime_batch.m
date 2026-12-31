@@ -49,8 +49,21 @@ int main(void)
     [field keyDown:event];
     if (![field.stringValue isEqualToString:@"a漢éb"])
         return 5;
+    [field setInputSourceCharactersForKeyCode:0 characters:@"x"];
+    [field setInputSourceCharactersForKeyCode:1 characters:@"y"];
+    field.selectedRange = NSMakeRange(4, 0);
+    NSEvent *untranslated = [[NSEvent alloc] initPearsWithType:NSEventTypeKeyDown
+        keyCode:2 location:NSZeroPoint button:0 deltaX:0 deltaY:0 precise:NO
+        modifierFlags:0];
+    [field keyDown:untranslated];
+    if (![field.stringValue isEqualToString:@"a漢éb"])
+        return 6;
+    [field setInputSourceCharactersForKeyCode:2 characters:@"界"];
+    [field keyDown:untranslated];
+    if (![field.stringValue isEqualToString:@"a漢é界b"])
+        return 7;
     [field setFieldEditor:nil];
     if (field.fieldEditor != nil)
-        return 6;
+        return 8;
     return 0;
 }

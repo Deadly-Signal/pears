@@ -41,6 +41,17 @@ int main(void)
     if (converted == nil || converted.redComponent != 0.1 ||
         converted.greenComponent != 0.3 || converted.blueComponent != 0.5)
         return 7;
+    NSColorSpace *cmykSpace = [NSColorSpace genericCMYKColorSpace];
+    NSColor *nativeCMYK = [NSColor colorWithColorSpace:cmykSpace
+        components:(double[]){0.2, 0.3, 0.4, 0.1, 0.9} count:5];
+    double roundTrip[5] = {0.0};
+    if (nativeCMYK == nil || nativeCMYK.numberOfComponents != 5)
+        return 11;
+    [nativeCMYK getComponents:roundTrip];
+    if (roundTrip[0] != 0.2 || roundTrip[1] != 0.3 ||
+        roundTrip[2] != 0.4 || roundTrip[3] != 0.1 ||
+        roundTrip[4] != 0.9)
+        return 12;
 
     NSColor *altered = [device colorWithAlphaComponent:0.25];
     NSColor *blended = [device blendedColorWithFraction:0.5

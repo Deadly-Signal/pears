@@ -14,6 +14,11 @@ static char NSEventWindowNumberKey;
 static char NSEventEventRefKey;
 static char NSEventPressureKey;
 static char NSEventDirectionInvertedKey;
+static char NSEventGestureDeltaXKey;
+static char NSEventGestureDeltaYKey;
+static char NSEventGestureDeltaZKey;
+static char NSEventEventData1Key;
+static char NSEventEventData2Key;
 
 static BOOL NSEventIsMouseType(NSEventType type)
 {
@@ -68,6 +73,9 @@ static BOOL NSEventIsValidType(NSEventType type)
         case NSEventTypeOtherMouseDown: case NSEventTypeOtherMouseUp:
         case NSEventTypeOtherMouseDragged: case NSEventTypeMagnify:
         case NSEventTypeSwipe:
+        case NSEventTypePressure:
+        case NSEventTypeTabletPoint:
+        case NSEventTypeTabletProximity:
             return YES;
         default:
             return NO;
@@ -83,8 +91,18 @@ static BOOL NSEventIsOtherFactoryType(NSEventType type)
         case NSEventTypePeriodic:
         case NSEventTypeCursorUpdate:
             return YES;
+        case NSEventTypeMagnify:
+        case NSEventTypeRotate:
+        case NSEventTypeSwipe:
+        case NSEventTypeBeginGesture:
+        case NSEventTypeEndGesture:
+        case NSEventTypePressure:
+        case NSEventTypeTabletPoint:
+        case NSEventTypeTabletProximity:
+            return YES;
         default:
-            // TODO: Implement gesture-specific storage before accepting gesture types.
+            // Unsupported event families must not be constructed without a
+            // payload representation.
             return NO;
     }
 }
@@ -220,8 +238,7 @@ static BOOL NSEventIsOtherFactoryType(NSEventType type)
         return _data.mouse.deltaX;
     if ((NSEventType)_type == NSEventTypeScrollWheel)
         return _data.scrollWheel.deltaX;
-    // TODO: Decode gesture-specific union members before exposing their deltas.
-    return 0.0;
+    return [objc_getAssociatedObject(self, &NSEventGestureDeltaXKey) doubleValue];
 }
 - (double)deltaY
 {
@@ -229,12 +246,13 @@ static BOOL NSEventIsOtherFactoryType(NSEventType type)
         return _data.mouse.deltaY;
     if ((NSEventType)_type == NSEventTypeScrollWheel)
         return _data.scrollWheel.deltaY;
-    return 0.0;
+    return [objc_getAssociatedObject(self, &NSEventGestureDeltaYKey) doubleValue];
 }
 - (double)deltaZ
 {
-    return (NSEventType)_type == NSEventTypeScrollWheel ?
-        _data.scrollWheel.deltaZ : 0.0;
+    if ((NSEventType)_type == NSEventTypeScrollWheel)
+        return _data.scrollWheel.deltaZ;
+    return [objc_getAssociatedObject(self, &NSEventGestureDeltaZKey) doubleValue];
 }
 - (float)pressure
 {
@@ -349,6 +367,30 @@ static BOOL NSEventIsOtherFactoryType(NSEventType type)
     event->_data.misc.subtype = subtype;
     event->_data.misc.data1 = data1;
     event->_data.misc.data2 = data2;
+    if (type == NSEventTypeMagnify)
+        objc_setAssociatedObject(event, &NSEventGestureDeltaXKey,
+            @((double)data1 / 100.0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (type == NSEventTypeRotate)
+        objc_setAssociatedObject(event, &NSEventGestureDeltaXKey,
+            @((double)data1 / 10.0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (type == NSEventTypeSwipe) {
+        objc_setAssociatedObject(event, &NSEventGestureDeltaXKey,
+            @((double)(int32_t)(uint32_t)data1 / 65536.0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(event, &NSEventGestureDeltaYKey,
+            @((double)(int32_t)(uint32_t)data2 / 65536.0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    if (type == NSEventTypeMagnify || type == NSEventTypeRotate ||
+        type == NSEventTypeSwipe || type == NSEventTypeBeginGesture ||
+        type == NSEventTypeEndGesture || type == NSEventTypePressure ||
+        type == NSEventTypeTabletPoint || type == NSEventTypeTabletProximity) {
+        objc_setAssociatedObject(event, &NSEventEventData1Key, @(data1),
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(event, &NSEventEventData2Key, @(data2),
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    if (type == NSEventTypePressure)
+        objc_setAssociatedObject(event, &NSEventPressureKey,
+            @((float)data1 / 65535.0f), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     return event;
 }
 - (short)subtype
@@ -357,10 +399,33 @@ static BOOL NSEventIsOtherFactoryType(NSEventType type)
         return (short)_data.mouse.subtype;
     if ((NSEventType)_type == NSEventTypeScrollWheel)
         return _data.scrollWheel.subtype;
+    if ((NSEventType)_type == NSEventTypeMagnify ||
+        (NSEventType)_type == NSEventTypeRotate ||
+        (NSEventType)_type == NSEventTypeSwipe ||
+        (NSEventType)_type == NSEventTypePressure)
+        return (short)_data.miscGesture.subtype;
     return (short)_data.misc.subtype;
 }
-- (long long)data1 { return _data.misc.data1; }
-- (long long)data2 { return _data.misc.data2; }
+- (long long)data1
+{
+    NSEventType type = (NSEventType)_type;
+    if (type == NSEventTypeMagnify || type == NSEventTypeRotate ||
+        type == NSEventTypeSwipe || type == NSEventTypeBeginGesture ||
+        type == NSEventTypeEndGesture || type == NSEventTypePressure ||
+        type == NSEventTypeTabletPoint || type == NSEventTypeTabletProximity)
+        return [objc_getAssociatedObject(self, &NSEventEventData1Key) longLongValue];
+    return _data.misc.data1;
+}
+- (long long)data2
+{
+    NSEventType type = (NSEventType)_type;
+    if (type == NSEventTypeMagnify || type == NSEventTypeRotate ||
+        type == NSEventTypeSwipe || type == NSEventTypeBeginGesture ||
+        type == NSEventTypeEndGesture || type == NSEventTypePressure ||
+        type == NSEventTypeTabletPoint || type == NSEventTypeTabletProximity)
+        return [objc_getAssociatedObject(self, &NSEventEventData2Key) longLongValue];
+    return _data.misc.data2;
+}
 - (void)pearsSetPhase:(NSEventPhase)phase momentumPhase:(NSEventPhase)momentumPhase
 {
     objc_setAssociatedObject(self, &NSEventScrollPhaseKey, @(phase),
@@ -438,6 +503,11 @@ static BOOL NSEventIsOtherFactoryType(NSEventType type)
         NSEventPhase momentum = NSEventPhaseFromCGField(CGEventGetIntegerValueField(
             copy, kCGScrollWheelEventMomentumPhase));
         [self pearsSetPhase:phase momentumPhase:momentum];
+    } else if (type == NSEventTypeTabletPoint || type == NSEventTypeTabletProximity) {
+        // TODO: Populate the tablet payload once the local CoreGraphics headers
+        // expose the Tahoe tablet field identifiers and layouts.
+        _data.tabletPointData[0] = (int)CGEventGetIntegerValueField(
+            copy, kCGMouseEventSubtype);
     } else {
         // TODO: derive magnify/rotate/swipe events from the platform's
         // gesture event source; CGEventType has no corresponding event kinds.

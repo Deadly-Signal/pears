@@ -25,6 +25,20 @@
 - (NSView *)reuseView;
 @end
 
+@interface PearsTableFixtureNib : NSObject
+@property (nonatomic, retain) NSView *view;
+- (BOOL)instantiateWithOwner:(id)owner topLevelObjects:(NSArray **)objects;
+@end
+@implementation PearsTableFixtureNib
+- (BOOL)instantiateWithOwner:(id)owner topLevelObjects:(NSArray **)objects
+{
+    (void)owner;
+    if (objects != NULL)
+        *objects = self.view == nil ? @[] : @[self.view];
+    return self.view != nil;
+}
+@end
+
 @implementation PearsTableFixture
 - (instancetype)initWithCell:(NSCell *)cell
 {
@@ -182,6 +196,14 @@ int main(void)
         [table makeViewForTableColumn:column row:4] != nil ||
         [table makeViewWithIdentifier:@"unused" owner:fixture] != nil)
         return 4;
+    PearsTableFixtureNib *nib = [[PearsTableFixtureNib alloc] init];
+    nib.view = [[NSView alloc] initWithFrame:NSZeroRect];
+    [table registerNib:nib forIdentifier:@"nib-cell"];
+    if ([table makeViewWithIdentifier:@"nib-cell" owner:fixture] != nib.view)
+        return 23;
+    [table registerNib:nil forIdentifier:@"nib-cell"];
+    if ([table makeViewWithIdentifier:@"nib-cell" owner:fixture] != nil)
+        return 24;
     objc_setAssociatedObject(fixture.reuseView, @selector(identifier),
         @"row-cell", OBJC_ASSOCIATION_COPY_NONATOMIC);
     [table recycleView:fixture.reuseView];

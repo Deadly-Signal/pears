@@ -9,10 +9,9 @@
 @class NSDictionary;
 
 // Display geometry supplied by CoreGraphics, with a WindowServer fallback.
-// The opaque state preserves Tahoe's measured instance size and ivar offset.
-// TODO: Tahoe records the 304-byte private state with unknown encoding "?".
-// Clang cannot express that runtime encoding as a typed ivar; retain the
-// measured 38-pointer storage to preserve the 312-byte instance and 0x8 offset.
+// Tahoe's private _state is 304 bytes at instance offset 0x8 (runtime encoding
+// "?"). Keep this opaque 38-pointer storage: changing its type or size would
+// lose the measured encoding/instance layout contract.
 @interface NSScreen : NSObject {
 @private
     void *_state[38];

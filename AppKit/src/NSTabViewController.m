@@ -137,6 +137,8 @@ static NSString *NSTabTitleForItem(NSTabViewItem *item)
 }
 - (void)setTabStyle:(long long)value
 {
+    if (value < 0 || value > 7)
+        return;
     long long oldValue = self.tabStyle;
     if (oldValue == value)
         return;
@@ -155,8 +157,10 @@ static NSString *NSTabTitleForItem(NSTabViewItem *item)
 }
 - (unsigned long long)transitionOptions
 {
-    return [((NSMutableDictionary *)_tabViewControllerPrivateData)[NSTabTransitionOptionsKey]
-        unsignedLongLongValue];
+    id value = ((NSMutableDictionary *)_tabViewControllerPrivateData)
+        [NSTabTransitionOptionsKey];
+    return value == nil ? self.class.defaultTransitionOptions :
+        [value unsignedLongLongValue];
 }
 - (void)setTransitionOptions:(unsigned long long)value
 {

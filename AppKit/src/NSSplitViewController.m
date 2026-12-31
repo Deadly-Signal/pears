@@ -349,7 +349,8 @@ static char NSSplitViewOwnerKey;
     NSView *view = splitView.arrangedSubviews[(NSUInteger)index];
     NSRect frame = view.frame;
     double origin = splitView.isVertical ? frame.origin.x : frame.origin.y;
-    double minimum = fmax(0.0, item.minimumThickness);
+    double minimum = isfinite(item.minimumThickness)
+        ? fmax(0.0, item.minimumThickness) : 0.0;
     if (item.isSidebar)
         minimum = fmax(minimum, _minimumThicknessForInlineSidebars);
     return fmax(proposedMinimum, origin + minimum);
@@ -392,7 +393,7 @@ static char NSSplitViewOwnerKey;
 {
     (void)splitView;
     NSSplitViewItem *item = [self _itemForArrangedViewAtIndex:index];
-    return item != nil ? item.holdingPriority : 250.0f;
+    return item != nil ? item._effectiveHoldingPriority : 250.0f;
 }
 
 - (signed char)splitView:(NSSplitView *)splitView

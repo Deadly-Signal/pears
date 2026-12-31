@@ -4,11 +4,13 @@
 #import <AppKit/NSMenu.h>
 #import <AppKit/NSMenuItem.h>
 #import <AppKit/NSHelpManager.h>
+#import <AppKit/NSSound.h>
 #import <AppKit/NSDesktopConstants.h>
 #import <Foundation/NSDate.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSMapTable.h>
 #import <Foundation/NSMutableDictionary.h>
+#import <Foundation/NSMutableSet.h>
 #import <Foundation/NSValue.h>
 #import <Foundation/NSLock.h>
 #import <Foundation/NSRunLoop.h>
@@ -202,6 +204,22 @@ static BOOL PearsEventMatchesMask(NSEvent *event, NSEventMask mask)
         return YES;
     NSUInteger type = (NSUInteger)event.type;
     return type < 64 && (mask & (1ULL << type)) != 0;
+}
+
+// Key equivalents are offered to each responder after the main menu declines.
+// The set also makes a malformed dynamic nextResponder chain finite.
+static BOOL PearsApplicationPerformResponderKeyEquivalent(NSWindow *window,
+                                                           NSEvent *event)
+{
+    NSMutableSet *visited = [NSMutableSet set];
+    NSResponder *responder = window.firstResponder;
+    while (responder != nil && ![visited containsObject:responder]) {
+        [visited addObject:responder];
+        if ([responder performKeyEquivalent:event])
+            return YES;
+        responder = responder.nextResponder;
+    }
+    return NO;
 }
 
 static NSMutableArray *PearsApplicationModalStack(NSApplication *application, BOOL create)
@@ -1041,6 +1059,8 @@ static void PearsApplicationNotifyWindow(NSWindow *window, SEL callback,
         if (keyboardEvent && event.type == NSEventTypeKeyDown &&
             activeSheet == nil && self.modalWindow == nil)
             handled = [self.mainMenu performKeyEquivalent:event];
+        if (!handled && event.type == NSEventTypeKeyDown)
+            handled = PearsApplicationPerformResponderKeyEquivalent(window, event);
         if (!handled)
             [window sendEvent:event];
     } @finally {

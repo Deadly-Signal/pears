@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSPrintOperation.h>
 #import <AppKit/NSView.h>
+#import <AppKit/NSPrintInfo.h>
 #import <assert.h>
 
 int main(void) {
@@ -14,6 +15,10 @@ int main(void) {
     assert(operation.showsPrintPanel == YES);
     assert(operation.showsProgressPanel == YES);
     assert(operation.showPanels == YES);
+    NSPrintInfo *configuredInfo = [[NSPrintInfo alloc] init];
+    operation.printInfo = configuredInfo;
+    assert(operation.printInfo != configuredInfo);
+    assert(operation.printInfo.jobDisposition != nil);
     operation.showPanels = NO;
     assert(operation.showsPrintPanel == NO);
     assert(operation.showsProgressPanel == NO);

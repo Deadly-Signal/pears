@@ -18,9 +18,9 @@
 - (double)splitView:(NSSplitView *)splitView
     constrainSplitPosition:(double)proposedPosition ofSubviewAt:(long long)index;
 - (void)splitViewWillResizeSubviews:(NSSplitView *)splitView;
-    - (void)splitViewDidResizeSubviews:(NSSplitView *)splitView;
-    - (signed char)splitView:(NSSplitView *)splitView
-        shouldHideDividerAtIndex:(long long)index;
+- (void)splitViewDidResizeSubviews:(NSSplitView *)splitView;
+- (signed char)splitView:(NSSplitView *)splitView
+    shouldHideDividerAtIndex:(long long)index;
 - (NSRect)splitView:(NSSplitView *)splitView effectiveRect:(NSRect)rect
     forDrawnRect:(NSRect)drawnRect ofDividerAtIndex:(long long)index;
 @end

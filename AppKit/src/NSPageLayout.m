@@ -5,6 +5,7 @@
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSPanel.h>
 #import <AppKit/NSView.h>
+#import <AppKit/NSButton.h>
 #import <Foundation/NSInvocation.h>
 #import <dispatch/dispatch.h>
 #import <objc/message.h>
@@ -13,6 +14,14 @@
 static char PearsPagePrintInfoKey;
 static char PearsPageAccessoryViewKey;
 static char PearsPageLayoutPanelKey;
+static char PearsPageLayoutPaperButtonKey;
+static char PearsPageLayoutOrientationButtonKey;
+
+@interface NSPageLayout (PearsControls)
+- (void)_cyclePaper:(id)sender;
+- (void)_toggleOrientation:(id)sender;
+- (void)_refreshPageControls;
+@end
 
 static NSWindow *PearsPageLayoutPanel(NSPageLayout *layout)
 {
@@ -27,6 +36,22 @@ static NSWindow *PearsPageLayoutPanel(NSPageLayout *layout)
         return nil;
     created.title = @"Page Setup";
     NSView *content = [[NSView alloc] initWithFrame:NSMakeRect(0.0, 0.0, 560.0, 420.0)];
+    NSButton *paperButton = [[NSButton alloc]
+        initWithFrame:NSMakeRect(20.0, 20.0, 150.0, 30.0)];
+    paperButton.title = @"Paper: Letter";
+    paperButton.target = layout;
+    paperButton.action = @selector(_cyclePaper:);
+    [content addSubview:paperButton];
+    NSButton *orientationButton = [[NSButton alloc]
+        initWithFrame:NSMakeRect(180.0, 20.0, 150.0, 30.0)];
+    orientationButton.title = @"Portrait";
+    orientationButton.target = layout;
+    orientationButton.action = @selector(_toggleOrientation:);
+    [content addSubview:orientationButton];
+    objc_setAssociatedObject(layout, &PearsPageLayoutPaperButtonKey, paperButton,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(layout, &PearsPageLayoutOrientationButtonKey,
+                             orientationButton, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     id accessory = objc_getAssociatedObject(layout, &PearsPageAccessoryViewKey);
     if ([accessory isKindOfClass:[NSView class]]) {
         NSRect frame = [(NSView *)accessory frame];
@@ -82,6 +107,7 @@ static id PearsPageLayoutCopyPrintInfo(id info)
     [self _setOriginalPrintInfo:info];
     [self readPrintInfo];
     NSWindow *window = PearsPageLayoutPanel(self);
+    [self _refreshPageControls];
     if (window != nil && [window respondsToSelector:@selector(makeKeyAndOrderFront:)])
         [window makeKeyAndOrderFront:nil];
     NSApplication *application = [NSApplication sharedApplication];
@@ -104,6 +130,8 @@ static id PearsPageLayoutCopyPrintInfo(id info)
     _presentedPrintInfo = nil;
     objc_setAssociatedObject(self, &PearsPageAccessoryViewKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(self, &PearsPageLayoutPanelKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsPageLayoutPaperButtonKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsPageLayoutOrientationButtonKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 - (long long)runModalWithPrintInfo:(NSPrintInfo *)info
@@ -148,6 +176,7 @@ static id PearsPageLayoutCopyPrintInfo(id info)
     [self _setOriginalPrintInfo:info];
     [self readPrintInfo];
     id panel = PearsPageLayoutPanel(self);
+    [self _refreshPageControls];
     if (window != nil && panel != nil &&
         [window respondsToSelector:@selector(beginSheet:completionHandler:)]) {
         void (^finished)(NSInteger) = ^(NSInteger response) {
@@ -214,6 +243,7 @@ static id PearsPageLayoutCopyPrintInfo(id info)
     SEL settingsSelector = @selector(updateFromPMPrintSettings);
     if ([_presentedPrintInfo respondsToSelector:settingsSelector])
         ((void (*)(id, SEL))objc_msgSend)(_presentedPrintInfo, settingsSelector);
+    [self _refreshPageControls];
 }
 
 - (void)writePrintInfo
@@ -251,5 +281,53 @@ static id PearsPageLayoutCopyPrintInfo(id info)
         *oldFactor = 1.0f;
     if (newFactor != NULL)
         *newFactor = 1.0f;
+}
+
+- (void)_refreshPageControls
+{
+    id info = self.printInfo;
+    if (info == nil)
+        return;
+    id paperButton = objc_getAssociatedObject(self, &PearsPageLayoutPaperButtonKey);
+    id orientationButton =
+        objc_getAssociatedObject(self, &PearsPageLayoutOrientationButtonKey);
+    NSString *paper = [info respondsToSelector:@selector(paperName)]
+        ? ((id (*)(id, SEL))objc_msgSend)(info, @selector(paperName)) : nil;
+    NSInteger orientation = [info respondsToSelector:@selector(orientation)]
+        ? ((NSInteger (*)(id, SEL))objc_msgSend)(info, @selector(orientation)) : 0;
+    if (paperButton != nil && [paperButton respondsToSelector:@selector(setTitle:)])
+        ((void (*)(id, SEL, id))objc_msgSend)(paperButton, @selector(setTitle:),
+            [NSString stringWithFormat:@"Paper: %@", paper ?: @"Custom"]);
+    if (orientationButton != nil &&
+        [orientationButton respondsToSelector:@selector(setTitle:)])
+        ((void (*)(id, SEL, id))objc_msgSend)(orientationButton, @selector(setTitle:),
+            orientation == 1 ? @"Landscape" : @"Portrait");
+}
+
+- (void)_cyclePaper:(id)sender
+{
+    (void)sender;
+    id info = self.printInfo;
+    if (![info respondsToSelector:@selector(setPaperName:)])
+        return;
+    NSString *name = [info respondsToSelector:@selector(paperName)]
+        ? ((id (*)(id, SEL))objc_msgSend)(info, @selector(paperName)) : nil;
+    NSString *next = [name isEqualToString:@"Letter"] ? @"A4" :
+                     ([name isEqualToString:@"A4"] ? @"Legal" : @"Letter");
+    ((void (*)(id, SEL, id))objc_msgSend)(info, @selector(setPaperName:), next);
+    [self _refreshPageControls];
+}
+
+- (void)_toggleOrientation:(id)sender
+{
+    (void)sender;
+    id info = self.printInfo;
+    if (![info respondsToSelector:@selector(setOrientation:)])
+        return;
+    NSInteger orientation = [info respondsToSelector:@selector(orientation)]
+        ? ((NSInteger (*)(id, SEL))objc_msgSend)(info, @selector(orientation)) : 0;
+    ((void (*)(id, SEL, NSInteger))objc_msgSend)(
+        info, @selector(setOrientation:), orientation == 0 ? 1 : 0);
+    [self _refreshPageControls];
 }
 @end

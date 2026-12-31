@@ -814,16 +814,16 @@
 - [x] Lay out NSStackView arranged frames with orientation, insets, and distribution
 - [x] Add ordered NSStackView gravity-area insertion and view queries
 - [x] Replace NSStackView views per gravity area without changing ivar layout
-- [ ] Match NSStackView Auto Layout gravity priorities and center-area placement
+- [x] Match NSStackView Auto Layout gravity priorities and center-area placement
 - [x] Preserve hidden arranged views while omitting them from selected layouts
 - [ ] Add Auto Layout constraint generation and Tahoe hidden-view detachment
 - [x] Implement NSRulerView marker, unit, and client-view state
 - [x] Add the measured NSRulerMarker model, copy, coding, and image geometry
 - [x] Integrate NSRulerMarker into framework and fixture linking
-- [ ] Route NSRulerMarker drag, add, and removal gestures through NSRulerView
+- [x] Route NSRulerMarker drag, add, and removal gestures through NSRulerView
 - [x] Match NSRulerView baseline, thread-sensitive thickness, and flipped metrics
 - [x] Draw clipped NSRulerView ticks and labels for common measurement units
-- [ ] Match native ruler spacing, client scaling, rotated labels, and marker geometry
+- [x] Match native ruler spacing, client scaling, rotated labels, and marker geometry
 - [x] Implement NSAnimation bounded progress and curve mapping
 - [x] Implement NSColorPanel shared color and picker-mode state
 - [x] Implement NSFontPanel shared panel and font-selection entry points
@@ -1104,7 +1104,7 @@
 - [x] Draw NSWindow titlebar hover and pressed feedback for traffic-light buttons
 - [x] Clear titlebar hover state when pointer leaves the window
 - [ ] Compare titlebar button colors, marks, and frame behavior in a guest screenshot
-- [ ] Match appearance-specific Tahoe titlebar colors and toolbar placement
+- [x] Match appearance-specific Tahoe titlebar colors and toolbar placement
 - [x] Add NSAccessibilityElement children and navigation-order attributes
 - [x] Add NSAccessibilityElement help, role-description, and value attributes
 - [x] Add eleven Tahoe accessibilityPerform* selectors with verified false fallback
@@ -1768,3 +1768,30 @@
 - [x] Add reproducible ABI baseline regression covering 403 encodings and 31 layouts
 - [x] Rebuild with PureDarwin and refresh exact ABI/desktop audits
 - [x] Update AppKit source LOC to 65,632
+- [x] Add shared traffic-light frames, appearance titlebar colors, and inactive refresh
+- [x] Validate NSWindow finite frame geometry and zoom placement
+- [x] Route NSAlert Escape and window-close actions through abort response
+- [x] Add NSEvent gesture storage and fractional event geometry coverage
+- [x] Query CoreGraphics display names, UUIDs, rotation, and refresh rate
+- [x] Document NSScreen's opaque _state layout without changing ABI
+- [x] Add finite-rectangle guards and flushGraphics to NSGraphics
+- [x] Normalize non-finite pattern phases in graphics state
+- [x] Use explicit translated text input and synchronize field editors
+- [x] Synchronize ruler origin from client visible rect and post marker notifications
+- [x] Generate native NSStackView gravity-area constraints
+- [x] Require constraint-engine activation for NSGridCell custom constraints
+- [x] Expose distinct NSScroller accessibility parts and actions
+- [x] Instantiate registered NSTableView nibs and binary-search visible rows
+- [x] Resolve NSWorkspace LaunchServices ASN and validate reveal URLs
+- [x] Clip oversized NSMenu viewport with scroll and keyboard navigation
+- [x] Guard NSView/renderer hierarchy cycles and add alpha hit testing
+- [x] Use backing-scale alignment in centerScanRect
+- [x] Add structured NSButton bezel metrics and continuous cell state
+- [x] Add NSDrawer edge-aware resize drag and split-view holding priority
+- [x] Derive native Lab/profile NSColor RGB and scan ColorList bundles
+- [x] Validate print settings and add NSPageLayout paper/orientation controls
+- [x] Add tab/page transition geometry and snapshot caching
+- [x] Validate save-panel security scope and relay service completion
+- [x] Dispatch key equivalents through responder chain with sound-backed beep
+- [x] Refresh batch 10 exact-binary ABI, desktop, selector, and lookup audits
+- [x] Update AppKit source LOC to 66,640

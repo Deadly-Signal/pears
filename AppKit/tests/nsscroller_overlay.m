@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Verify Tahoe-style overlay scroller geometry, visibility and accessibility parts.
 #import <AppKit/NSScroller.h>
+#import <AppKit/NSAccessibilityElement.h>
 #import <math.h>
 
 int main(void)
@@ -44,11 +45,21 @@ int main(void)
     if (![scroller _accessibilityIsSupportedPartCode:NSScrollerKnob] ||
         ![scroller _accessibilityIsSupportedPartCode:NSScrollerKnobSlot] ||
         [scroller _accessibilityIsSupportedPartCode:99] ||
-        [scroller _accessibilityUIElementForPartCode:NSScrollerKnob] != scroller ||
+        [scroller _accessibilityUIElementForPartCode:NSScrollerKnob] == scroller ||
+        [scroller _accessibilityUIElementForPartCode:NSScrollerKnob] ==
+            [scroller _accessibilityUIElementForPartCode:NSScrollerKnobSlot] ||
+        [[scroller accessibilityChildrenAttribute] count] < 2 ||
         ![[scroller accessibilityRoleAttribute]
             isEqual:@"NSAccessibilityScrollBarRole"] ||
         [[scroller accessibilityValueAttribute] doubleValue] != 0.5)
         return 6;
+    NSAccessibilityElement *thumb =
+        [scroller _accessibilityUIElementForPartCode:NSScrollerKnob];
+    if (thumb.accessibilityRole != NSAccessibilityButtonRole ||
+        ![thumb.accessibilityLabel isEqual:@"Scroll thumb"] ||
+        ![thumb accessibilityPerformIncrement] ||
+        fabs(scroller.doubleValue - 0.55) > 0.0001)
+        return 9;
     scroller.enabled = NO;
     if ([scroller _accessibilityIsSupportedPartCode:NSScrollerKnob] ||
         [scroller _accessibilityUIElementForPartCode:NSScrollerKnob] != nil)

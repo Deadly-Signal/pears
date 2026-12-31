@@ -53,12 +53,22 @@ static BOOL PearsGridCellBelongsToMerge(NSGridCell *cell, NSGridCell *head)
     return cell == head || PearsGridMergeHead(cell) == head;
 }
 
+static BOOL PearsGridConstraintEngineAvailable(Class constraintClass)
+{
+    return constraintClass != Nil &&
+        [constraintClass respondsToSelector:NSSelectorFromString(
+            @"activateConstraints:")] &&
+        [constraintClass respondsToSelector:NSSelectorFromString(
+            @"deactivateConstraints:")];
+}
+
 @implementation NSGridCell
 - (void)dealloc
 {
     Class constraintClass = NSClassFromString(@"NSLayoutConstraint");
     SEL deactivate = NSSelectorFromString(@"deactivateConstraints:");
-    if (_customPlacementConstraints.count != 0 && constraintClass != Nil &&
+    if (_customPlacementConstraints.count != 0 &&
+        PearsGridConstraintEngineAvailable(constraintClass) &&
         [constraintClass respondsToSelector:deactivate])
         ((void (*)(id, SEL, id))objc_msgSend)(constraintClass, deactivate,
                                                _customPlacementConstraints);
@@ -82,12 +92,13 @@ static BOOL PearsGridCellBelongsToMerge(NSGridCell *cell, NSGridCell *head)
     Class constraintClass = NSClassFromString(@"NSLayoutConstraint");
     SEL deactivate = NSSelectorFromString(@"deactivateConstraints:");
     SEL activate = NSSelectorFromString(@"activateConstraints:");
-    if (_customPlacementConstraints.count != 0 && constraintClass != Nil &&
+    if (_customPlacementConstraints.count != 0 &&
+        PearsGridConstraintEngineAvailable(constraintClass) &&
         [constraintClass respondsToSelector:deactivate])
         ((void (*)(id, SEL, id))objc_msgSend)(constraintClass, deactivate,
                                                _customPlacementConstraints);
     _customPlacementConstraints = copy;
-    if (copy.count != 0 && constraintClass != Nil &&
+    if (copy.count != 0 && PearsGridConstraintEngineAvailable(constraintClass) &&
         [constraintClass respondsToSelector:activate])
         ((void (*)(id, SEL, id))objc_msgSend)(constraintClass, activate, copy);
     [_row.gridView _dimensionDidChange];
@@ -661,8 +672,11 @@ static BOOL PearsGridCellBelongsToMerge(NSGridCell *cell, NSGridCell *head)
 
 - (void)updateConstraints
 {
-    // NSGridCell custom placement constraints are activated by their setter;
-    // automatic track constraints remain frame-backed when the engine is absent.
+    // Cell-authored placement constraints are caller-owned and were activated
+    // by the setter only when both engine operations are present. Track
+    // geometry remains frame-backed until native anchor construction is
+    // available in this runtime.
+    // TODO: Generate row/column track constraints and intrinsic size equations.
     [super updateConstraints];
 }
 - (double)_automaticWidthForColumn:(NSGridColumn *)column

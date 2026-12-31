@@ -3,6 +3,7 @@
 #import <AppKit/NSSplitViewController.h>
 #import <AppKit/NSSplitView.h>
 #import <AppKit/NSSplitViewItem.h>
+#import <Foundation/NSNumber.h>
 
 int main(void)
 {
@@ -82,6 +83,7 @@ int main(void)
     remaining.minimumThickness = 75.0;
     remaining.maximumThickness = 240.0;
     remaining.holdingPriority = 315.0f;
+    [remaining _setOverrideHoldingPriority:@(425.0f)];
     controller.minimumThicknessForInlineSidebars = 90.0;
     remaining.sidebar = YES;
     if (![controller splitView:splitView canCollapseSubview:
@@ -99,7 +101,7 @@ int main(void)
         [controller splitView:splitView doubleClickedOnDividerAtIndex:-1] ||
         [controller splitView:splitView doubleClickedOnDividerAtIndex:1] ||
         [controller splitView:splitView holdingPriorityForViewAtIndex:0] !=
-            315.0f ||
+            425.0f ||
         [controller splitView:splitView
             constrainMinCoordinate:0.0 ofSubviewAt:0] < 90.0 ||
         [controller splitView:splitView

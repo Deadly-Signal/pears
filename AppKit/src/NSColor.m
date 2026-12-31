@@ -144,8 +144,37 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
         blue = (1.0 - y) * (1.0 - k);
         break;
     }
-    default:
-        return nil;
+    default: {
+        /*
+         * Preserve native components below, but derive scalar RGB accessors
+         * through CoreGraphics for Lab and profile-defined spaces.
+         */
+        double nativeValues[16];
+        if (count > (long)(sizeof(nativeValues) / sizeof(nativeValues[0])))
+            return nil;
+        for (long index = 0; index < count; index++)
+            nativeValues[index] = components[index];
+        CGColorRef nativeColor = CGColorCreate(space.CGColorSpace, nativeValues);
+        NSColorSpace *rgbSpace = [NSColorSpace genericRGBColorSpace];
+        CGColorRef rgbColor = nativeColor == NULL || rgbSpace == nil ? NULL :
+            [rgbSpace _newCGColorByConvertingCGColor:nativeColor];
+        if (nativeColor != NULL)
+            CGColorRelease(nativeColor);
+        if (rgbColor == NULL)
+            return nil;
+        const CGFloat *rgbComponents = CGColorGetComponents(rgbColor);
+        size_t rgbCount = CGColorGetNumberOfComponents(rgbColor);
+        if (rgbComponents == NULL || rgbCount != 4) {
+            CGColorRelease(rgbColor);
+            return nil;
+        }
+        red = rgbComponents[0];
+        green = rgbComponents[1];
+        blue = rgbComponents[2];
+        alpha = rgbComponents[3];
+        CGColorRelease(rgbColor);
+        break;
+    }
     }
     NSColorSetComponents(color, red, green, blue, alpha);
     objc_setAssociatedObject(color, &NSColorSpaceKey, space,

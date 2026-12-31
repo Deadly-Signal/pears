@@ -23,7 +23,10 @@
 - (instancetype)initPearsWithType:(NSEventType)type keyCode:(unsigned short)keyCode
                          location:(NSPoint)location button:(NSInteger)button
                            deltaX:(double)deltaX deltaY:(double)deltaY
-                          precise:(BOOL)precise modifierFlags:(NSEventModifierFlags)flags;
+                           precise:(BOOL)precise modifierFlags:(NSEventModifierFlags)flags;
+- (void)pearsSetTransport:(NSPoint)location flags:(NSEventModifierFlags)flags
+                 timestamp:(double)timestamp windowNumber:(long long)windowNumber
+                   context:(NSGraphicsContext *)context;
 @end
 @interface NSWindow (PearsEventCoordinates)
 - (NSPoint)pearsLocationFromServer:(NSPoint)point;
@@ -68,10 +71,23 @@ static void deliver(void *owner, const PearsRoutedEvent *event)
         [window.contentView pearsDispatchTrackingEvent:trackingEvent];
         return;
     }
-    NSEvent *nativeEvent = [[NSEvent alloc] initPearsWithType:(NSEventType)event->type
-        keyCode:event->key_code location:location button:event->button
-        deltaX:event->delta_x deltaY:event->delta_y
-        precise:event->precise_scrolling != 0 modifierFlags:event->modifier_flags];
+    NSEventType type = (NSEventType)event->type;
+    NSEvent *nativeEvent;
+    if (type == NSEventTypeScrollWheel) {
+        nativeEvent = [[NSEvent alloc] initPearsWithType:type keyCode:event->key_code
+            location:location button:event->button deltaX:event->delta_x
+            deltaY:event->delta_y precise:event->precise_scrolling != 0
+            modifierFlags:event->modifier_flags];
+        // TODO: Carry scroll and momentum phases through PearsTransportEvent.
+    } else {
+        nativeEvent = [[NSEvent alloc] initPearsWithType:type keyCode:event->key_code
+            location:location button:event->button];
+    }
+    if (nativeEvent == nil)
+        return;
+    [nativeEvent pearsSetTransport:location flags:event->modifier_flags timestamp:0.0
+                      windowNumber:0 context:nil];
+    [nativeEvent pearsSetWindow:window];
     if (NSApp != nil)
         [NSApp pearsQueueEvent:nativeEvent forWindow:window];
     else

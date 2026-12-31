@@ -26,6 +26,18 @@
 }
 @end
 
+@interface CallbackServicePanel : NSSavePanel
+@property (nonatomic, copy) void (^serviceCompletion)(NSInteger);
+- (void)beginServicePanelWithCompletionHandler:(void (^)(NSInteger))handler;
+@end
+
+@implementation CallbackServicePanel
+- (void)beginServicePanelWithCompletionHandler:(void (^)(NSInteger))handler
+{
+    self.serviceCompletion = handler;
+}
+@end
+
 int main(void)
 {
     NSSavePanel *panel = [NSSavePanel savePanel];
@@ -66,5 +78,18 @@ int main(void)
     if (open.URLs.count != 1 ||
         ![open.filenames.firstObject isEqualToString:@"hosts"])
         return 5;
+
+    CallbackServicePanel *service = [[CallbackServicePanel alloc] init];
+    __block NSInteger serviceResult = -1;
+    [service beginSheetModalForWindow:nil
+                    completionHandler:^(NSInteger code) {
+                        serviceResult = code;
+                    }];
+    if (service.serviceCompletion == nil || service.panelCompleted ||
+        service.runMode != 2)
+        return 6;
+    service.serviceCompletion(1);
+    if (!service.panelCompleted || serviceResult != 1 || service.runMode != 0)
+        return 7;
     return 0;
 }

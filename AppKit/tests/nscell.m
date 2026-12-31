@@ -136,6 +136,14 @@ int main(void)
     if (cell.state != 0 || cell.isHighlighted || cell.controlView != nil) {
         return 1;
     }
+    cell.editable = YES;
+    cell.selectable = NO;
+    cell.continuous = YES;
+    if (!cell.isEditable || cell.isSelectable || !cell.isContinuous)
+        return 1;
+    cell.continuous = NO;
+    if (cell.isContinuous)
+        return 1;
     if (hitEvent == nil) return 1;
     NSRect hitRect = { { 0.0, 0.0 }, { 20.0, 20.0 } };
     cell.cellType = 0;

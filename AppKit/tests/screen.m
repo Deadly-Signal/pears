@@ -5,6 +5,8 @@
 #import <Foundation/NSArray.h>
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSString.h>
+#import <math.h>
 
 @interface ScaledTestScreen : NSScreen
 @end
@@ -66,6 +68,20 @@ int main(void)
         ![deviceColorSpaceName isEqual:screen.colorSpace.localizedName] ||
         [deviceScreenNumber integerValue] != screen.screenNumber)
         return 9;
+    id displayID = [device objectForKey:@"NSDeviceDisplayID"];
+    id displayName = [device objectForKey:@"NSDeviceName"];
+    id displayUUID = [device objectForKey:@"NSDeviceUUID"];
+    id refreshRate = [device objectForKey:@"NSDeviceRefreshRate"];
+    id rotation = [device objectForKey:@"NSDeviceRotation"];
+    if ((displayID != nil && [displayID unsignedIntValue] == 0) ||
+        (displayName != nil &&
+         (![displayName isKindOfClass:[NSString class]] ||
+          [(NSString *)displayName length] == 0)) ||
+        (displayUUID != nil &&
+         ![displayUUID isKindOfClass:[NSString class]]) ||
+        (refreshRate != nil && [refreshRate doubleValue] <= 0.0) ||
+        (rotation != nil && !isfinite([rotation doubleValue])))
+        return 18;
     if ([[(NSArray *)deviceSize objectAtIndex:0] doubleValue] !=
             screen.frame.size.width * screen.backingScaleFactor ||
         [[(NSArray *)deviceResolution objectAtIndex:0] doubleValue] != 72.0)

@@ -50,10 +50,22 @@ int main(void)
 
     NSMenuInputBatchEvent *event = [[NSMenuInputBatchEvent alloc] init];
     event.type = NSEventTypeKeyDown;
-    event.modifierFlags = NSEventModifierFlagCommand;
+    event.modifierFlags = NSEventModifierFlagCommand | NSEventModifierFlagShift;
     event.charactersIgnoringModifiers = @"A";
-    if (![menu performKeyEquivalent:event] || target.actions != 1)
+    if ([menu performKeyEquivalent:event] || target.actions != 0)
         return 2;
+    event.modifierFlags = NSEventModifierFlagCommand;
+    if (![menu performKeyEquivalent:event] || target.actions != 1)
+        return 6;
+
+    available.hidden = YES;
+    if ([menu performKeyEquivalent:event] || target.actions != 1)
+        return 7;
+    available.allowsKeyEquivalentWhenHidden = 1;
+    if (![menu performKeyEquivalent:event] || target.actions != 2)
+        return 8;
+    available.hidden = NO;
+    available.allowsKeyEquivalentWhenHidden = 0;
 
     NSSize originalSize = menu.size;
     available.subtitle = @"A deliberately wide secondary description";

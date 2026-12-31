@@ -81,6 +81,7 @@
           makeIfNecessary:(BOOL)makeIfNecessary;
 - (NSView *)makeViewForTableColumn:(NSTableColumn *)column row:(NSInteger)row;
 - (NSView *)makeViewWithIdentifier:(id)identifier owner:(id)owner;
+- (void)registerNib:(id)nib forIdentifier:(id)identifier;
 - (NSTableRowView *)rowViewAtRow:(NSInteger)row makeIfNecessary:(BOOL)make;
 - (NSIndexSet *)selectedRowIndexes;
 - (void)selectRow:(NSInteger)row byExtendingSelection:(BOOL)extend;

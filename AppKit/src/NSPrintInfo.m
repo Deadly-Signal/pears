@@ -183,9 +183,14 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
         _attributes = dictionary != nil ? [dictionary mutableCopy] : [[NSMutableDictionary alloc] init];
         if ([_attributes objectForKey:PearsPaperNameKey] == nil)
             [_attributes setObject:@"Letter" forKey:PearsPaperNameKey];
-        if ([_attributes objectForKey:PearsPaperSizeKey] == nil)
-            [_attributes setObject:[NSValue valueWithSize:NSMakeSize(612.0, 792.0)]
+        if ([_attributes objectForKey:PearsPaperSizeKey] == nil) {
+            NSSize defaultSize = [[self class] sizeForPaperName:
+                                  [_attributes objectForKey:PearsPaperNameKey]];
+            if (!(defaultSize.width > 0.0) || !(defaultSize.height > 0.0))
+                defaultSize = NSMakeSize(612.0, 792.0);
+            [_attributes setObject:[NSValue valueWithSize:defaultSize]
                             forKey:PearsPaperSizeKey];
+        }
         if ([_attributes objectForKey:PearsOrientationKey] == nil)
             [_attributes setObject:@(NSPortraitOrientation) forKey:PearsOrientationKey];
         if ([_attributes objectForKey:PearsScalingKey] == nil)
@@ -217,6 +222,19 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
 }
 
 - (NSDictionary *)dictionary { return [_attributes copy]; }
+- (void)setDictionary:(NSDictionary *)dictionary
+{
+    if (![dictionary isKindOfClass:[NSDictionary class]])
+        return;
+    [_attributes setDictionary:dictionary];
+    [self _validatePaginationAttributes];
+    [self _validatePaperAttributes];
+    [self _validateMarginAttributes];
+    [self _validateDictionaryValues];
+    PearsPrintInfoBridge *bridge = PearsBridge(self, YES);
+    bridge.pageFormatDirty = YES;
+    bridge.printSettingsDirty = YES;
+}
 
 - (id)_objectForAttributeKey:(NSString *)key { return [_attributes objectForKey:key]; }
 - (void)_setObject:(id)object forAttributeKey:(NSString *)key
@@ -344,8 +362,10 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
     [self _setObject:copy forAttributeKey:PearsPaperNameKey];
     NSSize namedSize = [[self class] sizeForPaperName:copy];
     if (namedSize.width > 0.0 && namedSize.height > 0.0)
-        [self setPaperSize:namedSize];
-    PearsBridge(self, YES).pageFormatDirty = YES;
+        [_attributes setObject:[NSValue valueWithSize:namedSize]
+                        forKey:PearsPaperSizeKey];
+    PearsPrintInfoBridge *bridge = PearsBridge(self, YES);
+    bridge.pageFormatDirty = YES;
 }
 - (NSSize)paperSize
 {
@@ -363,7 +383,6 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
     [_attributes setObject:[NSValue valueWithSize:size] forKey:PearsPaperSizeKey];
     PearsPrintInfoBridge *bridge = PearsBridge(self, YES);
     bridge.pageFormatDirty = YES;
-    bridge.pageFormatSnapshot = [_attributes copy];
 }
 - (NSPrintingOrientation)orientation
 {
@@ -375,7 +394,6 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
                     forKey:PearsOrientationKey];
     PearsPrintInfoBridge *bridge = PearsBridge(self, YES);
     bridge.pageFormatDirty = YES;
-    bridge.pageFormatSnapshot = [_attributes copy];
 }
 - (double)scalingFactor
 {
@@ -388,7 +406,6 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
         [_attributes setObject:@(value) forKey:PearsScalingKey];
         PearsPrintInfoBridge *bridge = PearsBridge(self, YES);
         bridge.printSettingsDirty = YES;
-        bridge.printSettingsSnapshot = [_attributes copy];
     }
 }
 - (NSString *)jobDisposition
@@ -423,7 +440,7 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
     [self _setObject:value forAttributeKey:@"NSPrintPrinter"];
 }
 - (BOOL)isSelectionOnly { return PearsPrintInfoNumber(_attributes, @"NSPrintSelectionOnly", 0.0) != 0.0; }
-- (void)setSelectionOnly:(BOOL)value { [_attributes setObject:@(value) forKey:@"NSPrintSelectionOnly"]; }
+- (void)setSelectionOnly:(BOOL)value { [self _setObject:@(value) forAttributeKey:@"NSPrintSelectionOnly"]; }
 - (NSString *)localizedPaperName { return self.paperName; }
 - (NSMutableDictionary *)printSettings
 {
@@ -459,6 +476,8 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
         bridge.pageFormatDirty = NO;
     } else {
         [_attributes addEntriesFromDictionary:bridge.pageFormatSnapshot];
+        // TODO: Replace this snapshot fallback with native PMPageFormat
+        // extraction when the platform print bridge is available.
         [self _validatePaperAttributes];
         [self _validateMarginAttributes];
     }
@@ -471,6 +490,8 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
         bridge.printSettingsDirty = NO;
     } else {
         [_attributes addEntriesFromDictionary:bridge.printSettingsSnapshot];
+        // TODO: Replace this snapshot fallback with native PMPrintSettings
+        // extraction when the platform print bridge is available.
         [self _validateDictionaryValues];
     }
 }

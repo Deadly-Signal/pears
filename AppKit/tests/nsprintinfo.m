@@ -60,6 +60,10 @@ int main(void)
                              @"NSPrintScalingFactor": @0.0 }];
     assert(NSEqualSizes(named.paperSize, [NSPrintInfo sizeForPaperName:@"A4"]));
     assert(named.orientation == NSPortraitOrientation && named.scalingFactor == 1.0);
+    NSPrintInfo *paperDefault = [[NSPrintInfo alloc] initWithDictionary:
+                                 @{@"NSPaperName": @"A4"}];
+    assert(NSEqualSizes(paperDefault.paperSize,
+                        [NSPrintInfo sizeForPaperName:@"A4"]));
     named.paperName = @"Letter";
     assert(NSEqualSizes(named.paperSize, NSMakeSize(612.0, 792.0)));
     named.paperSize = NSMakeSize(700.0, 900.0);

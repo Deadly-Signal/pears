@@ -4,6 +4,7 @@
 #import <Foundation/NSMutableSet.h>
 #import <Foundation/NSNotification.h>
 #import <AppKit/NSEvent.h>
+#import <AppKit/NSSound.h>
 #import <objc/runtime.h>
 
 #include <dlfcn.h>
@@ -210,7 +211,11 @@ FORWARD_EVENT(scrollWheel)
 {
     // Tahoe beeps for an unhandled key-down, but not for other selectors.
     if (selector == @selector(keyDown:)) {
-        // TODO: Provide NSBeep through the target's sound backend.
+        // Prefer the in-process sound backend so the beep follows AppKit's
+        // configured output device and volume. Keep NSBeep as a host fallback.
+        NSSound *sound = [NSSound soundNamed:@"Beep"];
+        if (sound != nil && [sound play])
+            return;
         void (*beep)(void) = (void (*)(void))dlsym(RTLD_DEFAULT, "NSBeep");
         if (beep != NULL)
             beep();

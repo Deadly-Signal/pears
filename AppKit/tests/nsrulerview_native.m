@@ -38,6 +38,10 @@ int main(void)
         [ruler _markerHitTest:NSMakePoint(71.0, 8.0)] != marker)
         return 3;
     [ruler drawMarkersInRect:ruler.bounds];
+    marker.markerLocation = NAN;
+    if (marker.markerLocation != 71.0)
+        return 5;
+    marker.markerLocation = 71.0;
     [ruler removeMarker:marker];
     if (ruler.markers.count != 0 ||
         [ruler _markerHitTest:NSMakePoint(71.0, 8.0)] != nil)

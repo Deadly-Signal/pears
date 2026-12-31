@@ -15,13 +15,22 @@
     NSRect bounds;
     BOOL flipped;
     BOOL hidden;
+    double alpha;
 }
 @end
 @implementation PearsViewDrawNode
 @end
 
-static PearsViewDrawNode *snapshot(NSView *view, BOOL ancestorHidden)
+static PearsViewDrawNode *snapshot(NSView *view, BOOL ancestorHidden,
+                                  NSView *__unsafe_unretained *path,
+                                  unsigned int depth)
 {
+    if (depth == PEARS_VIEW_DRAW_MAX_DEPTH)
+        return nil;
+    for (unsigned int index = 0; index < depth; ++index)
+        if (path[index] == view)
+            return nil;
+    path[depth] = view;
     PearsViewDrawNode *node = [PearsViewDrawNode new];
     if (!node)
         return nil;
@@ -29,10 +38,11 @@ static PearsViewDrawNode *snapshot(NSView *view, BOOL ancestorHidden)
     node->frame = view.frame;
     node->bounds = view.bounds;
     node->flipped = view.isFlipped;
-    node->hidden = ancestorHidden || view.isHidden;
+    node->alpha = view.alphaValue;
+    node->hidden = ancestorHidden || view.isHidden || node->alpha <= 0.0;
     PearsViewDrawNode *last = nil;
     for (NSView *child in view.subviews) {
-        PearsViewDrawNode *entry = snapshot(child, node->hidden);
+        PearsViewDrawNode *entry = snapshot(child, node->hidden, path, depth + 1);
         if (!entry)
             return nil;
         if (last)
@@ -62,9 +72,7 @@ static int is_hidden(void *ctx, void *value)
 static PearsViewRect visible_rect(void *ctx, void *value)
 {
     (void)ctx;
-    // NSView's visibleRect is not exposed by this provisional ABI surface.
-    // Bounds plus the accumulated ancestor clips provide the safe visible area.
-    return rect(node(value)->bounds);
+    return rect(node(value)->view.visibleRect);
 }
 static int draw(void *ctx, void *value)
 {
@@ -99,7 +107,9 @@ int pears_render_view_tree(NSView *root, CGContextRef context)
 {
     if (!root || !context)
         return -1;
-    __attribute__((objc_precise_lifetime)) PearsViewDrawNode *tree = snapshot(root, NO);
+    NSView *__unsafe_unretained path[PEARS_VIEW_DRAW_MAX_DEPTH];
+    __attribute__((objc_precise_lifetime)) PearsViewDrawNode *tree =
+        snapshot(root, NO, path, 0);
     if (!tree)
         return -1;
     const PearsViewDrawOps ops = {

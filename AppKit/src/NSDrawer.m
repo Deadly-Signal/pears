@@ -2,6 +2,8 @@
 #import <AppKit/NSDrawer.h>
 #import <AppKit/NSView.h>
 #import <AppKit/NSWindow.h>
+#import <AppKit/NSEvent.h>
+#import <AppKit/NSApplication.h>
 #import <Foundation/NSValue.h>
 #import <objc/runtime.h>
 #import <float.h>
@@ -16,6 +18,8 @@ static char NSDrawerMaximumSizeKey;
 - (void)setContentSize:(NSSize)size;
 - (void)makeKeyAndOrderFront:(id)sender;
 - (void)orderOut:(id)sender;
+- (void)addChildWindow:(NSWindow *)child ordered:(long long)order;
+- (void)removeChildWindow:(NSWindow *)child;
 @end
 
 @interface NSView (NSDrawerAutoresizingHooks)
@@ -314,6 +318,8 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
             [_drawerWindow setFrame:drawerFrame display:YES];
         }
         [_drawerWindow makeKeyAndOrderFront:nil];
+        if ([self.parentWindow respondsToSelector:@selector(addChildWindow:ordered:)])
+            [self.parentWindow addChildWindow:_drawerWindow ordered:1];
     }
     if (delegate != nil && [delegate respondsToSelector:@selector(drawerDidOpen:)]) {
         [delegate drawerDidOpen:self];
@@ -353,6 +359,8 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
         }
         [_drawerWindow setFrame:startFrame display:YES];
         [_drawerWindow orderOut:nil];
+        if ([self.parentWindow respondsToSelector:@selector(removeChildWindow:)])
+            [self.parentWindow removeChildWindow:_drawerWindow];
     }
     if (_drawerWindow.contentView == self.contentView)
         _drawerWindow.contentView = nil;
@@ -371,6 +379,48 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
     }
 }
 
-// TODO: Implement Tahoe's NSDrawerFrame resize handle and drag interaction;
-// current presentation supplies edge-aligned content and stepped slide frames.
+- (void)mouseDown:(NSEvent *)event
+{
+    // TODO: Connect this resize path to an actual frame-handle hit target.
+    NSWindow *window = _drawerWindow;
+    if (window == nil || _drawerState != NSDrawerOpenState)
+        return;
+    NSPoint down = [self.contentView convertPoint:event.locationInWindow
+                                         fromView:nil];
+    NSRect frame = self.contentView.frame;
+    double grip = 9.0;
+    BOOL onGrip = NO;
+    switch (self.edge) {
+        case NSDrawerMinX: onGrip = down.x >= NSMaxX(frame) - grip; break;
+        case NSDrawerMaxX: onGrip = down.x <= frame.origin.x + grip; break;
+        case NSDrawerMinY: onGrip = down.y >= NSMaxY(frame) - grip; break;
+        case NSDrawerMaxY: onGrip = down.y <= frame.origin.y + grip; break;
+        default: return;
+    }
+    if (!onGrip)
+        return;
+    NSPoint previous = event.locationInWindow;
+    for (;;) {
+        NSEvent *next = [[NSApplication sharedApplication]
+            nextEventMatchingMask:NSEventMaskAny untilDate:nil
+            inMode:@"NSDefaultRunLoopMode" dequeue:YES];
+        if (next == nil || next.type == NSEventTypeLeftMouseUp)
+            break;
+        if (next.type != NSEventTypeLeftMouseDragged)
+            continue;
+        double delta = NSDrawerUsesHorizontalExtent(self.edge)
+            ? next.locationInWindow.x - previous.x
+            : next.locationInWindow.y - previous.y;
+        if (self.edge == NSDrawerMinX || self.edge == NSDrawerMinY)
+            delta = -delta;
+        NSSize size = self.contentSize;
+        if (NSDrawerUsesHorizontalExtent(self.edge))
+            size.width += delta;
+        else
+            size.height += delta;
+        [self setContentSize:size];
+        [window setFrame:NSDrawerFrame(self, 1.0F) display:YES];
+        previous = next.locationInWindow;
+    }
+}
 @end

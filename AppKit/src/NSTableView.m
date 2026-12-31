@@ -4,6 +4,7 @@
 #import <AppKit/NSCell.h>
 #import <AppKit/NSView.h>
 #import <AppKit/NSTableCellView.h>
+#import <AppKit/NSTableHeaderCell.h>
 #import <AppKit/NSEvent.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSMutableDictionary.h>
@@ -14,6 +15,7 @@
 #import <AppKit/NSColor.h>
 #import <Foundation/NSObject.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 #include <math.h>
 #include <stdlib.h>
 
@@ -35,6 +37,7 @@ static char PearsTableIntercellSpacingKey;
 static char PearsTableAlternatingRowsKey;
 static char PearsTableRowGeometryCacheKey;
 static char PearsTableViewReusePoolsKey;
+static char PearsTableViewRegisteredNibsKey;
 static char PearsTableViewReuseIdentifierKey;
 static char PearsTableViewRowViewCacheKey;
 static char PearsTableViewDragRowsKey;
@@ -149,6 +152,26 @@ static void PearsTableInvalidateRowGeometry(NSTableView *table)
         [descriptors copy] : @[];
     objc_setAssociatedObject(self, &PearsTableSortDescriptorsKey, copy,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    for (NSTableColumn *column in self.tableColumns) {
+        NSTableHeaderCell *header = column.headerCell;
+        NSSortDescriptor *match = nil;
+        NSUInteger priority = 0;
+        for (NSSortDescriptor *descriptor in copy) {
+            if ([descriptor.key isEqual:column.sortDescriptorPrototype.key]) {
+                match = descriptor;
+                break;
+            }
+            priority++;
+        }
+        SEL update = sel_registerName(
+            "_setSortable:showSortIndicator:ascending:priority:highlightForSort:");
+        if ([header respondsToSelector:update])
+            ((void (*)(id, SEL, signed char, signed char, signed char,
+                       long long, signed char))objc_msgSend)(
+                header, update, column.sortDescriptorPrototype != nil,
+                match != nil, match == nil || match.ascending,
+                (long long)priority, match != nil);
+    }
     [self setNeedsDisplay:YES];
 }
 - (long long)numberOfColumns
@@ -259,11 +282,25 @@ static void PearsTableSetColumns(NSTableView *table,
     double rectMaxY = rectMinY + rect.size.height;
     if (!isfinite(rectMaxY))
         return NSMakeRange(NSNotFound, 0);
+    NSArray<NSValue *> *frames = PearsTableRowGeometry(self);
+    // Locate the first row whose lower edge is at or beyond the query start.
+    // Prefix geometry is monotonic, so this avoids scanning off-screen rows.
+    NSUInteger low = 0;
+    NSUInteger high = frames.count;
+    while (low < high) {
+        NSUInteger middle = low + (high - low) / 2;
+        NSRect frame = frames[middle].rectValue;
+        if (NSMaxY(frame) <= rectMinY)
+            low = middle + 1;
+        else
+            high = middle;
+    }
     NSUInteger first = NSNotFound;
     NSUInteger last = NSNotFound;
-    NSArray<NSValue *> *frames = PearsTableRowGeometry(self);
-    for (NSUInteger row = 0; row < frames.count; row++) {
+    for (NSUInteger row = low; row < frames.count; row++) {
         NSRect frame = frames[row].rectValue;
+        if (frame.origin.y >= rectMaxY)
+            break;
         double rowMaxY = NSMaxY(frame);
         if (frame.size.height > 0.0 && rowMaxY > rectMinY &&
             frame.origin.y < rectMaxY) {
@@ -599,7 +636,6 @@ static void PearsTableSetColumns(NSTableView *table,
 }
 - (NSView *)makeViewWithIdentifier:(id)identifier owner:(id)owner
 {
-    (void)owner;
     if (identifier == nil)
         return nil;
     NSMutableDictionary *pools = objc_getAssociatedObject(self,
@@ -622,8 +658,49 @@ static void PearsTableSetColumns(NSTableView *table,
         return view;
     }
 
-    // TODO: Instantiate a registered NSNib when no reusable view is available.
-    return nil;
+    NSDictionary *registered = objc_getAssociatedObject(self,
+        &PearsTableViewRegisteredNibsKey);
+    id nib = registered[identifier];
+    SEL instantiate = sel_registerName("instantiateWithOwner:topLevelObjects:");
+    if (![nib respondsToSelector:instantiate])
+        return nil;
+    NSArray *objects = nil;
+    BOOL loaded = ((BOOL (*)(id, SEL, id, id *))objc_msgSend)(
+        nib, instantiate, owner, &objects);
+    if (!loaded || ![objects isKindOfClass:[NSArray class]])
+        return nil;
+    for (id candidate in objects) {
+        if (![candidate isKindOfClass:[NSView class]])
+            continue;
+        SEL identifierSelector = sel_registerName("identifier");
+        id candidateIdentifier = [candidate respondsToSelector:identifierSelector] ?
+            ((id (*)(id, SEL))objc_msgSend)(candidate, identifierSelector) : nil;
+        if (candidateIdentifier != nil &&
+            ![candidateIdentifier isEqual:identifier])
+            continue;
+        view = candidate;
+        break;
+    }
+    if (view != nil)
+        objc_setAssociatedObject(view, &PearsTableViewReuseIdentifierKey,
+            identifier, OBJC_ASSOCIATION_COPY_NONATOMIC);
+    return view;
+}
+- (void)registerNib:(id)nib forIdentifier:(id)identifier
+{
+    if (identifier == nil)
+        return;
+    NSMutableDictionary *registered = objc_getAssociatedObject(self,
+        &PearsTableViewRegisteredNibsKey);
+    if (registered == nil) {
+        registered = [[NSMutableDictionary alloc] init];
+        objc_setAssociatedObject(self, &PearsTableViewRegisteredNibsKey,
+            registered, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    if (nib == nil)
+        [registered removeObjectForKey:identifier];
+    else
+        registered[identifier] = nib;
 }
 - (void)recycleView:(NSView *)view
 {
@@ -1003,6 +1080,8 @@ static unsigned long long PearsTableDragMask(id info)
         selection = [previous mutableCopy];
     objc_setAssociatedObject(self, &PearsTableSelectionKey, [selection copy],
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    // Keep row/cell presentation state in sync even when the cached view was
+    // created before the selection changed.
     NSMutableDictionary *rowViews = objc_getAssociatedObject(self,
         &PearsTableViewRowViewCacheKey);
     for (NSNumber *rowKey in rowViews.allKeys) {

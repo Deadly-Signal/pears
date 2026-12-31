@@ -147,11 +147,9 @@ static void *NSMenuViewPressedItemKey = &NSMenuViewPressedItemKey;
         [self menuDidChange];
         return;
     }
-    NSArray<NSValue *> *frames =
-        objc_getAssociatedObject(self, NSMenuViewItemFramesKey);
-    if ((NSUInteger)index < frames.count) {
-        [self setNeedsDisplayInRect:frames[(NSUInteger)index].rectValue];
-    }
+    // Item changes can alter row height, title truncation, shortcut columns,
+    // or whether the row participates in hit testing; rebuild the layout.
+    [self menuDidChange];
 }
 
 - (BOOL)isFlipped {

@@ -83,10 +83,9 @@ static void PearsSetPanelState(id panel, const void *key, BOOL enabled)
 
 - (void)setFloatingPanel:(BOOL)floatingPanel
 {
-    // Keep the panel policy in associated storage; Tahoe's panel object adds
-    // no ivars, and floating state is independent of the current style mask.
+    // Keep floating policy separate from modal participation. Tahoe's panel
+    // object adds no ivars, and these two public properties are independent.
     PearsSetPanelState(self, &PearsFloatingPanelKey, floatingPanel);
-    [self setWorksWhenModal:floatingPanel];
 }
 
 - (BOOL)becomesKeyOnlyIfNeeded

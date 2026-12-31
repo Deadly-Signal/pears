@@ -103,6 +103,11 @@
 @property (nonatomic) NSInteger deliveredEventCount;
 @property (nonatomic) NSEventType lastDeliveredEventType;
 @property (nonatomic) BOOL observedCurrentEvent;
+@property (nonatomic) BOOL handlesKeyEquivalent;
+@property (nonatomic) NSInteger keyEquivalentCount;
+- (id)firstResponder;
+- (id)nextResponder;
+- (BOOL)performKeyEquivalent:(NSEvent *)event;
 - (id)windowProbeResult;
 - (BOOL)isVisible;
 - (BOOL)isSheet;
@@ -121,6 +126,15 @@
 - (BOOL)isSheet { return self.sheet; }
 - (BOOL)canBecomeKeyWindow { return YES; }
 - (id)windowProbeResult { return self.key ? self : nil; }
+- (id)firstResponder { return self; }
+- (id)nextResponder { return nil; }
+- (BOOL)performKeyEquivalent:(NSEvent *)event
+{
+    if (event.type != NSEventTypeKeyDown)
+        return NO;
+    self.keyEquivalentCount++;
+    return self.handlesKeyEquivalent;
+}
 - (void)makeKeyWindow
 {
     [self.application pearsWindowDidBecomeKey:(NSWindow *)self];
@@ -515,6 +529,17 @@ int main(void)
     [application sendEvent:keyEvent];
     if (activeSheet.lastDeliveredEventType != NSEventTypeKeyDown)
         return 19;
+    activeSheet.handlesKeyEquivalent = YES;
+    NSEvent *equivalentEvent =
+        [[NSEvent alloc] initPearsWithType:NSEventTypeKeyDown keyCode:12];
+    [application pearsQueueEvent:equivalentEvent forWindow:(NSWindow *)first];
+    NSInteger deliveredBeforeEquivalent = activeSheet.deliveredEventCount;
+    NSInteger equivalentsBefore = activeSheet.keyEquivalentCount;
+    [application sendEvent:equivalentEvent];
+    if (activeSheet.keyEquivalentCount != equivalentsBefore + 1 ||
+        activeSheet.deliveredEventCount != deliveredBeforeEquivalent)
+        return 56;
+    activeSheet.handlesKeyEquivalent = NO;
     NSEvent *keyUpEvent = [[NSEvent alloc] initPearsWithType:NSEventTypeKeyUp keyCode:0];
     [application pearsQueueEvent:keyUpEvent forWindow:(NSWindow *)first];
     [application sendEvent:keyUpEvent];

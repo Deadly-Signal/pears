@@ -212,8 +212,8 @@ static void PearsRegisterColorList(NSColorList *list)
 
 static void PearsLoadColorListCatalogs(void)
 {
-    // TODO: Discover bundled ColorList.bundle catalogs and refresh this cache
-    // after filesystem or ColorSync repository changes.
+    // Catalogs can live beside user lists or inside the framework's bundle.
+    // TODO: Refresh this one-time cache after ColorSync repository changes.
     @synchronized([NSColorList class]) {
         if (PearsColorListCatalogsLoaded)
             return;
@@ -223,8 +223,18 @@ static void PearsLoadColorListCatalogs(void)
     NSFileManager *manager = [NSFileManager defaultManager];
     NSArray<NSURL *> *libraries = [manager URLsForDirectory:NSLibraryDirectory
         inDomains:NSUserDomainMask | NSLocalDomainMask | NSSystemDomainMask];
+    NSMutableArray<NSString *> *directories = [[NSMutableArray alloc] init];
     for (NSURL *library in libraries) {
         NSString *directory = [library.path stringByAppendingPathComponent:@"Colors"];
+        [directories addObject:directory];
+        [directories addObject:[directory
+            stringByAppendingPathComponent:@"ColorList.bundle/Contents/Resources"]];
+        [directories addObject:[directory
+            stringByAppendingPathComponent:@"ColorList.bundle"]];
+        [directories addObject:[library.path
+            stringByAppendingPathComponent:@"ColorList.bundle/Contents/Resources"]];
+    }
+    for (NSString *directory in directories) {
         NSError *error = nil;
         NSArray<NSString *> *entries =
             [manager contentsOfDirectoryAtPath:directory error:&error];

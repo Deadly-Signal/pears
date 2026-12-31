@@ -27,6 +27,7 @@
 
 - (void)saveGraphicsState;
 - (void)restoreGraphicsState;
+- (void)flushGraphics;
 
 // Internal construction entry point used by AppKit drawing backends.
 - (instancetype)initWithCGContext:(CGContextRef)context;

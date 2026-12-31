@@ -36,6 +36,30 @@ typedef CFTypeRef (*PearsLSCopyApplicationInformationItemFn)(int session,
     CFTypeRef asn, CFStringRef key);
 typedef CFStringRef *PearsLSApplicationPIDKeyAddress;
 typedef void (*PearsNSPerformServiceFn)(CFStringRef service, CFTypeRef pasteboard);
+typedef Boolean (*PearsWorkspaceRevealURLsFn)(CFArrayRef urls,
+    CFURLRef rootURL);
+
+static NSRunningApplication *NSWorkspaceApplicationForASN(CFTypeRef asn)
+{
+    if (asn == NULL)
+        return nil;
+    PearsLSCopyApplicationInformationItemFn copyItem =
+        (PearsLSCopyApplicationInformationItemFn)dlsym(RTLD_DEFAULT,
+            "_LSCopyApplicationInformationItem");
+    PearsLSApplicationPIDKeyAddress pidKeyAddress =
+        (PearsLSApplicationPIDKeyAddress)dlsym(RTLD_DEFAULT, "_kLSPIDKey");
+    Class runningClass = NSClassFromString(@"NSRunningApplication");
+    SEL factory = sel_registerName("runningApplicationWithProcessIdentifier:");
+    if (copyItem == NULL || pidKeyAddress == NULL || *pidKeyAddress == NULL ||
+        runningClass == Nil || ![runningClass respondsToSelector:factory])
+        return nil;
+    CFTypeRef pidValue = copyItem(0, asn, *pidKeyAddress);
+    int pid = pidValue != NULL ? [(__bridge id)pidValue intValue] : 0;
+    if (pidValue != NULL)
+        CFRelease(pidValue);
+    return pid > 0 ?
+        ((id (*)(id, SEL, int))objc_msgSend)(runningClass, factory, pid) : nil;
+}
 
 static NSURL *NSWorkspaceValidatedURL(id url)
 {
@@ -149,30 +173,12 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
 {
     if (asns == NULL)
         return @[];
-    PearsLSCopyApplicationInformationItemFn copyItem =
-        (PearsLSCopyApplicationInformationItemFn)dlsym(RTLD_DEFAULT,
-            "_LSCopyApplicationInformationItem");
-    PearsLSApplicationPIDKeyAddress pidKeyAddress =
-        (PearsLSApplicationPIDKeyAddress)dlsym(RTLD_DEFAULT, "_kLSPIDKey");
-    Class runningClass = NSClassFromString(@"NSRunningApplication");
-    SEL factory = sel_registerName("runningApplicationWithProcessIdentifier:");
-    if (copyItem == NULL || pidKeyAddress == NULL || runningClass == Nil ||
-        ![runningClass respondsToSelector:factory])
-        return @[];
     NSMutableArray *result = [NSMutableArray array];
     for (CFIndex index = 0; index < CFArrayGetCount(asns); index++) {
         CFTypeRef asn = CFArrayGetValueAtIndex(asns, index);
-        CFTypeRef pidValue = copyItem != NULL ?
-            copyItem(0, asn, *pidKeyAddress) : NULL;
-        int pid = pidValue != NULL ? [(__bridge id)pidValue intValue] : 0;
-        if (pidValue != NULL)
-            CFRelease(pidValue);
-        if (pid > 0) {
-            id app = ((id (*)(id, SEL, int))objc_msgSend)(runningClass,
-                factory, pid);
-            if (app != nil)
-                [result addObject:app];
-        }
+        NSRunningApplication *app = NSWorkspaceApplicationForASN(asn);
+        if (app != nil)
+            [result addObject:app];
     }
     return [result copy];
 }
@@ -182,28 +188,14 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
     PearsLSCopyFrontApplicationFn front =
         (PearsLSCopyFrontApplicationFn)dlsym(RTLD_DEFAULT,
             "_LSCopyFrontApplication");
-    PearsLSCopyApplicationInformationItemFn copyItem =
-        (PearsLSCopyApplicationInformationItemFn)dlsym(RTLD_DEFAULT,
-            "_LSCopyApplicationInformationItem");
-    PearsLSApplicationPIDKeyAddress pidKeyAddress =
-        (PearsLSApplicationPIDKeyAddress)dlsym(RTLD_DEFAULT, "_kLSPIDKey");
-    Class runningClass = NSClassFromString(@"NSRunningApplication");
-    SEL factory = sel_registerName("runningApplicationWithProcessIdentifier:");
-    if (front == NULL || copyItem == NULL || pidKeyAddress == NULL ||
-        runningClass == Nil ||
-        ![runningClass respondsToSelector:factory])
+    if (front == NULL)
         return nil;
     CFTypeRef asn = front(0);
     if (asn == NULL)
         return nil;
-    CFTypeRef value = copyItem != NULL ?
-        copyItem(0, asn, *pidKeyAddress) : NULL;
+    NSRunningApplication *application = NSWorkspaceApplicationForASN(asn);
     CFRelease(asn);
-    int pid = value != NULL ? [(__bridge id)value intValue] : 0;
-    if (value != NULL)
-        CFRelease(value);
-    return pid > 0 ? ((id (*)(id, SEL, int))objc_msgSend)(runningClass, factory,
-        pid) : nil;
+    return application;
 }
 
 - (NSArray<NSRunningApplication *> *)runningApplications
@@ -267,8 +259,6 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
     id pasteboard = ((id (*)(id, SEL))objc_msgSend)(pasteboardClass, general);
     if (pasteboard == nil)
         return NO;
-    if ([pasteboard respondsToSelector:clear])
-        ((void (*)(id, SEL))objc_msgSend)(pasteboard, clear);
     NSMutableArray *paths = [NSMutableArray arrayWithCapacity:files.count];
     for (id file in files) {
         if (![file isKindOfClass:[NSString class]] ||
@@ -277,6 +267,8 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
             return NO;
         [paths addObject:file];
     }
+    if ([pasteboard respondsToSelector:clear])
+        ((void (*)(id, SEL))objc_msgSend)(pasteboard, clear);
     SEL declareTypes = sel_registerName("declareTypes:owner:");
     if ([pasteboard respondsToSelector:declareTypes]) {
         NSArray *types = @[@"NSFilenamesPboardType"];
@@ -290,9 +282,13 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
     if ([pasteboard respondsToSelector:write])
         (void)((BOOL (*)(id, SEL, id))objc_msgSend)(pasteboard, write, paths);
     SEL performService = sel_registerName("performService:withPasteboard:");
-    if ([pasteboard respondsToSelector:performService])
-        return ((BOOL (*)(id, SEL, id, id))objc_msgSend)(pasteboard,
+    if ([pasteboard respondsToSelector:performService]) {
+        BOOL succeeded = ((BOOL (*)(id, SEL, id, id))objc_msgSend)(pasteboard,
             performService, serviceName, pasteboard);
+        if (succeeded && tag != NULL)
+            *tag = 1;
+        return succeeded;
+    }
     PearsNSPerformServiceFn perform =
         (PearsNSPerformServiceFn)dlsym(RTLD_DEFAULT, "_NSPerformService");
     if (perform == NULL)
@@ -358,14 +354,23 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
     if (openWithCompletion != NULL) {
         openWithCompletion((__bridge CFURLRef)absoluteURL, NULL,
             ^(CFTypeRef application, CFErrorRef error) {
-                (void)application;
                 if (handler != nil) {
                     NSError *openError = error != NULL ?
                         CFBridgingRelease(CFRetain(error)) : nil;
-                    // TODO: Resolve the LaunchServices ASN to
-                    // NSRunningApplication once the workspace app registry
-                    // is implemented.
-                    handler(nil, openError);
+                    NSRunningApplication *runningApplication =
+                        NSWorkspaceApplicationForASN(application);
+                    if (openError == nil && runningApplication == nil)
+                        openError = NSWorkspaceErrorFromStatus(
+                            kLSApplicationNotFoundErr);
+                    if (openError == nil) {
+                        [[self notificationCenter] postNotificationName:
+                            @"NSWorkspaceDidLaunchApplicationNotification"
+                            object:self userInfo:@{
+                                @"NSWorkspaceApplicationKey":
+                                    runningApplication
+                            }];
+                    }
+                    handler(runningApplication, openError);
                 }
             });
         return;
@@ -384,8 +389,10 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
     spec.launchFlags = kLSLaunchDefaults;
     OSStatus status = LSOpenFromURLSpec(&spec, NULL);
     CFRelease(targets);
+    NSError *openError = status == noErr ? nil :
+        NSWorkspaceErrorFromStatus(status);
     if (handler != nil)
-        handler(nil, status == noErr ? nil : NSWorkspaceErrorFromStatus(status));
+        handler(nil, openError);
 }
 
 - (id)openURLs:(NSArray<NSURL *> *)urls
@@ -578,18 +585,35 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
 {
     if (![urls isKindOfClass:[NSArray class]] || urls.count == 0)
         return;
+    NSMutableArray *validatedURLs = [NSMutableArray arrayWithCapacity:urls.count];
+    for (id url in urls) {
+        NSURL *absoluteURL = NSWorkspaceValidatedURL(url);
+        if (absoluteURL == nil)
+            return;
+        [validatedURLs addObject:absoluteURL];
+    }
+    PearsWorkspaceRevealURLsFn reveal =
+        (PearsWorkspaceRevealURLsFn)dlsym(RTLD_DEFAULT,
+            "_NSWorkspaceRevealURLsInFileViewer");
+    if (reveal != NULL) {
+        CFArrayRef targets = (__bridge CFArrayRef)validatedURLs;
+        (void)reveal(targets, NULL);
+        return;
+    }
     PearsGetURLToFinderReplacementFn getFinderReplacement =
         (PearsGetURLToFinderReplacementFn)dlsym(RTLD_DEFAULT,
             "_getURLToFinderReplacement");
     NSURL *finderURL = getFinderReplacement != NULL ? getFinderReplacement() : nil;
     if (finderURL == nil) {
-        // TODO: Use the workspace service's reveal/select operation when it is
-        // available; LaunchServices cannot guarantee Finder selection.
+        // TODO: Add a supported Finder fallback for hosts without the
+        // pearOS workspace-service reveal export.
         return;
     }
+    // Launching the Finder replacement is safer than passing unvalidated input,
+    // but cannot guarantee selection. The service IPC above is authoritative.
     NSError *error = nil;
-    (void)[self openURLs:urls withApplicationAtURL:finderURL options:0
-        configuration:nil error:&error];
+    (void)[self openURLs:validatedURLs withApplicationAtURL:finderURL
+        options:0 configuration:nil error:&error];
 }
 
 - (BOOL)selectFile:(NSString *)file inFileViewerRootedAtPath:(NSString *)path
@@ -637,6 +661,14 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
         return NO;
 
     NSArray<NSURL *> *selection = fileURL != nil ? @[fileURL] : @[];
+    PearsWorkspaceRevealURLsFn reveal =
+        (PearsWorkspaceRevealURLsFn)dlsym(RTLD_DEFAULT,
+            "_NSWorkspaceRevealURLsInFileViewer");
+    if (reveal != NULL) {
+        CFArrayRef targets = (__bridge CFArrayRef)selection;
+        return reveal(targets, rootURL != nil ?
+            (__bridge CFURLRef)rootURL : NULL) != false;
+    }
     // The supported service boundary accepts a root path and selection paths;
     // use it when available rather than silently discarding the root.
     SEL serviceSelector = sel_registerName(
@@ -651,7 +683,8 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
         return YES;
     }
     // Finder replacement launch does not guarantee selection or root conveyance.
-    // TODO: Wire the workspace-service Finder reveal IPC when exported by pearOS.
+    // TODO: Support the pearOS workspace-service protocol if it is exported
+    // under a symbol other than _NSWorkspaceRevealURLsInFileViewer.
     return NO;
 }
 

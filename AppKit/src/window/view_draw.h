@@ -2,6 +2,7 @@
 #pragma once
 
 /* Framework-neutral geometry and depth-first view drawing traversal. */
+#define PEARS_VIEW_DRAW_MAX_DEPTH 256
 typedef struct {
     double x;
     double y;

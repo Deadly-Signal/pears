@@ -17,6 +17,10 @@ int main(void)
     assert([info.paperName isEqualToString:@"A4"]);
     assert(NSEqualSizes(info.paperSize, [NSPrintInfo sizeForPaperName:@"A4"]));
     assert([info.printSettings objectForKey:@"NSPrintScalingFactor"] != nil);
+    [info updateFromPMPageFormat];
+    [info updateFromPMPrintSettings];
+    assert(info.orientation == NSLandscapeOrientation);
+    assert(info.scalingFactor == 1.25);
 
     NSDictionary *snapshot = info.dictionary;
     NSPrintInfo *roundTrip = [[NSPrintInfo alloc] initWithDictionary:snapshot];
@@ -26,6 +30,8 @@ int main(void)
     roundTrip.paperSize = NSMakeSize(700.0, 900.0);
     assert(NSEqualSizes(roundTrip.paperSize, NSMakeSize(700.0, 900.0)));
     assert(!NSEqualSizes(info.paperSize, roundTrip.paperSize));
+    [roundTrip updateFromPMPageFormat];
+    assert(NSEqualSizes(roundTrip.paperSize, NSMakeSize(700.0, 900.0)));
 
     NSPrintInfo *invalid = [[NSPrintInfo alloc] initWithDictionary:
                             @{@"NSPaperSize": [NSValue valueWithSize:NSZeroSize],

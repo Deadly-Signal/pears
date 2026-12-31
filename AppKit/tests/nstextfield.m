@@ -300,13 +300,21 @@ int main(void)
     field.action = @selector(commitTextField:);
     field.stringValue = @"";
     field.selectedRange = NSMakeRange(0, 0);
+    // The fixture supplies active-layout output explicitly; key positions are
+    // not interpreted as a hard-coded US ANSI keyboard layout.
+    [field setInputSourceCharactersForKeyCode:0 characters:@"a"];
+    [field setInputSourceCharactersForKeyCode:1 characters:@"S"];
+    [field setInputSourceCharactersForKeyCode:2 characters:@"D"];
+    [field setInputSourceCharactersForKeyCode:3 characters:@"f"];
+    [field setInputSourceCharactersForKeyCode:18 characters:@"1"];
+    [field setInputSourceCharactersForKeyCode:19 characters:@"!"];
     [field keyDown:TextFieldKeyEvent(0, 0)];
     [field keyDown:TextFieldKeyEvent(1, NSEventModifierFlagShift)];
     [field keyDown:TextFieldKeyEvent(2, NSEventModifierFlagCapsLock)];
     [field keyDown:TextFieldKeyEvent(3, NSEventModifierFlagShift |
-                                        NSEventModifierFlagCapsLock)];
+                                         NSEventModifierFlagCapsLock)];
     [field keyDown:TextFieldKeyEvent(18, 0)];
-    [field keyDown:TextFieldKeyEvent(18, NSEventModifierFlagShift)];
+    [field keyDown:TextFieldKeyEvent(19, NSEventModifierFlagShift)];
     if (![field.stringValue isEqualToString:@"aSDf1!"] ||
         field.selectedRange.location != field.stringValue.length)
         return 12;

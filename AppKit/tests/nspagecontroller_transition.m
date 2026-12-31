@@ -74,6 +74,12 @@ int main(void)
     [pages _navigateToIndex:2 animated:0];
     if (pages.selectedIndex != 2)
         return 5;
+    [pages navigateBack:nil];
+    if (pages.selectedIndex != 1)
+        return 7;
+    [pages navigateForward:nil];
+    if (pages.selectedIndex != 2)
+        return 8;
     [pages _navigateToIndex:LLONG_MAX animated:1];
     if (pages.selectedIndex != 2)
         return 6;

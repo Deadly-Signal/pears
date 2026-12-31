@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Check alert response delivery and reusable sheet presentation lifecycle.
 #import <AppKit/NSAlert.h>
+#import <AppKit/NSApplication.h>
 #import <AppKit/NSButton.h>
 #import <AppKit/NSWindow.h>
 #import <Foundation/NSArray.h>
@@ -9,6 +10,11 @@
 @property (nonatomic, readonly) NSWindow *activeSheet;
 - (void)beginSheet:(NSWindow *)sheet completionHandler:(void (^)(NSInteger))handler;
 - (void)endSheet:(NSWindow *)sheet returnCode:(NSInteger)returnCode;
+@end
+
+@interface NSAlert (AlertCancellationTesting)
+- (BOOL)windowShouldClose:(NSWindow *)window;
+- (void)cancelOperation:(id)sender;
 @end
 
 @implementation AlertLifecycleHost {
@@ -55,6 +61,21 @@ int main(void)
     BOOL reused = host.activeSheet == alert.window;
     [(NSButton *)[alert.buttons objectAtIndex:1] performClick:nil];
 
+    NSAlert *cancelledAlert = [[NSAlert alloc] init];
+    __block NSInteger cancelledResponse = -1;
+    [cancelledAlert beginSheetModalForWindow:host
+        completionHandler:^(long long response) { cancelledResponse = response; }];
+    BOOL closeWasRouted = ![cancelledAlert windowShouldClose:cancelledAlert.window] &&
+        cancelledResponse == NSRunAbortedResponse;
+
+    NSAlert *escapeAlert = [[NSAlert alloc] init];
+    __block NSInteger escapeResponse = -1;
+    [escapeAlert beginSheetModalForWindow:nil
+        completionHandler:^(long long response) { escapeResponse = response; }];
+    [escapeAlert cancelOperation:nil];
+    BOOL escapeWasRouted = escapeResponse == NSRunAbortedResponse;
+
     return attached && completedOnce && reused &&
-        delivered == NSAlertSecondButtonReturn ? 0 : 1;
+        delivered == NSAlertSecondButtonReturn && closeWasRouted &&
+        escapeWasRouted ? 0 : 1;
 }

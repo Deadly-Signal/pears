@@ -208,6 +208,8 @@ static void pears_menu_close_tracking(NSMenu *menu)
 @interface PearsNSMenuTrackingView : NSView
 {
     NSTrackingRectTag _trackingRectTag;
+    CGFloat _contentHeight;
+    CGFloat _scrollOffset;
 }
 @property (nonatomic, weak) NSMenu *trackedMenu;
 @property (nonatomic, copy) NSArray *rowItems;
@@ -215,8 +217,12 @@ static void pears_menu_close_tracking(NSMenu *menu)
 - (instancetype)initWithMenu:(NSMenu *)menu width:(CGFloat)width;
 - (NSMenuItem *)itemAtPoint:(NSPoint)point;
 - (void)reloadRows;
+- (void)setViewportHeight:(CGFloat)height;
+- (void)scrollBy:(CGFloat)delta;
+- (NSRect)visibleFrameForItem:(NSMenuItem *)item;
 - (void)drawRowsInRect:(NSRect)dirtyRect;
 - (void)keyDown:(NSEvent *)event;
+- (void)scrollWheel:(NSEvent *)event;
 @end
 
 static void pears_menu_schedule_submenu(NSMenu *menu, NSMenuItem *item);
@@ -265,6 +271,7 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
     _trackedMenu = menu;
     _rowItems = [items copy];
     _rowFrames = [frames copy];
+    _contentHeight = height;
     _trackingRectTag = [self addTrackingRect:self.bounds owner:self
                                     userData:NULL assumeInside:NO];
     return self;
@@ -282,6 +289,7 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
 }
 - (NSMenuItem *)itemAtPoint:(NSPoint)point
 {
+    point.y += _scrollOffset;
     for (NSUInteger index = 0; index < _rowItems.count; index++) {
         if (NSPointInRect(point, [_rowFrames[index] rectValue]))
             return _rowItems[index];
@@ -305,10 +313,14 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
             NSMakeRect(0.0, height - rowHeight, width, rowHeight)]];
     }
     height += 6.0;
-    self.frame = NSMakeRect(self.frame.origin.x, self.frame.origin.y, width, height);
+    _contentHeight = height;
+    CGFloat viewportHeight = MIN(height, self.frame.size.height);
+    _scrollOffset = MIN(_scrollOffset, MAX(0.0, height - viewportHeight));
+    self.frame = NSMakeRect(self.frame.origin.x, self.frame.origin.y, width,
+                            viewportHeight);
     NSWindow *window = self.window;
     if (window != nil)
-        [window setContentSize:NSMakeSize(width, height)];
+        [window setContentSize:NSMakeSize(width, viewportHeight)];
     _rowItems = [items copy];
     _rowFrames = [frames copy];
     NSMenuItem *selected = menu.highlightedItem;
@@ -316,12 +328,47 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
         [menu highlightItem:nil];
     [self setNeedsDisplay:YES];
 }
+- (void)setViewportHeight:(CGFloat)height
+{
+    CGFloat viewportHeight = MIN(_contentHeight, MAX(1.0, height));
+    self.frame = NSMakeRect(self.frame.origin.x, self.frame.origin.y,
+                            self.frame.size.width, viewportHeight);
+    _scrollOffset = MIN(_scrollOffset,
+                        MAX(0.0, _contentHeight - viewportHeight));
+    [self setNeedsDisplay:YES];
+}
+- (void)scrollBy:(CGFloat)delta
+{
+    CGFloat maximum = MAX(0.0, _contentHeight - self.bounds.size.height);
+    CGFloat nextOffset = MIN(maximum, MAX(0.0, _scrollOffset + delta));
+    if (nextOffset == _scrollOffset)
+        return;
+    _scrollOffset = nextOffset;
+    [self setNeedsDisplay:YES];
+}
+- (NSRect)visibleFrameForItem:(NSMenuItem *)item
+{
+    NSUInteger index = [_rowItems indexOfObjectIdenticalTo:item];
+    if (index == NSNotFound)
+        return NSZeroRect;
+    NSRect row = [_rowFrames[index] rectValue];
+    row.origin.y -= _scrollOffset;
+    return row;
+}
 - (void)setKeyboardHighlight:(NSMenuItem *)item
 {
     PearsNSMenuState *state = pears_menu_state(_trackedMenu, NO);
     [state.submenuTimer invalidate];
     state.submenuTimer = nil;
     state.pendingSubmenuItem = nil;
+    NSUInteger index = [_rowItems indexOfObjectIdenticalTo:item];
+    if (index != NSNotFound) {
+        NSRect row = [_rowFrames[index] rectValue];
+        if (NSMinY(row) < _scrollOffset)
+            [self scrollBy:NSMinY(row) - _scrollOffset];
+        else if (NSMaxY(row) > _scrollOffset + self.bounds.size.height)
+            [self scrollBy:NSMaxY(row) - (_scrollOffset + self.bounds.size.height)];
+    }
     [_trackedMenu highlightItem:item];
     [self setNeedsDisplay:YES];
 }
@@ -554,6 +601,7 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
     for (NSUInteger index = 0; index < _rowItems.count; index++) {
         NSMenuItem *item = _rowItems[index];
         NSRect row = [_rowFrames[index] rectValue];
+        row.origin.y -= _scrollOffset;
         if (!NSIntersectsRect(row, dirtyRect))
             continue;
         if (item.separatorItem) {
@@ -666,6 +714,14 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
             pears_menu_dispatch_tracking_item(_trackedMenu, item);
     }
 }
+- (void)scrollWheel:(NSEvent *)event
+{
+    // TODO: add visible top/bottom scroll affordances; wheel and keyboard
+    // navigation already expose every row in the constrained viewport.
+    CGFloat delta = event.scrollingDeltaY;
+    if (delta != 0.0)
+        [self scrollBy:-delta * 2.0];
+}
 @end
 
 static void pears_menu_refresh_tracking_rows(NSMenu *menu)
@@ -733,7 +789,7 @@ static void pears_menu_open_submenu(NSMenu *menu, NSMenuItem *item)
     NSWindow *window = state.trackingWindow;
     if (index == NSNotFound || window == nil || !window.isVisible)
         return;
-    NSRect row = [view.rowFrames[index] rectValue];
+    NSRect row = [view visibleFrameForItem:item];
     NSPoint anchor = NSMakePoint(view.bounds.size.width,
                                  row.origin.y + row.size.height * 0.5);
     NSPoint screenPoint = [window convertPointToScreen:
@@ -1302,19 +1358,23 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
     screen = screen ?: [NSScreen mainScreen];
     if (screen != nil) {
         NSRect visibleFrame = screen.visibleFrame;
-        // A popup taller than the usable display currently remains fully
-        // measured and grows above the visible frame. TODO: implement a
-        // scroll-arrow viewport so every row remains reachable on small screens.
+        CGFloat viewportHeight = MIN(menuRect.size.height, visibleFrame.size.height);
+        [trackingView setViewportHeight:viewportHeight];
+        menuRect.size.height = viewportHeight;
+        if (item != nil) {
+            NSRect selectedRow = [trackingView visibleFrameForItem:item];
+            if (NSMinY(selectedRow) < 0.0)
+                [trackingView scrollBy:NSMinY(selectedRow)];
+            else if (NSMaxY(selectedRow) > viewportHeight)
+                [trackingView scrollBy:NSMaxY(selectedRow) - viewportHeight];
+        }
         if (origin.x + menuRect.size.width > NSMaxX(visibleFrame))
             origin.x = NSMaxX(visibleFrame) - menuRect.size.width;
         if (origin.x < visibleFrame.origin.x)
             origin.x = visibleFrame.origin.x;
-        if (menuRect.size.height > visibleFrame.size.height)
-            origin.y = NSMinY(visibleFrame);
-        else if (origin.y < visibleFrame.origin.y)
+        if (origin.y < visibleFrame.origin.y)
             origin.y = screenLocation.y;
-        if (menuRect.size.height <= visibleFrame.size.height &&
-            origin.y + menuRect.size.height > NSMaxY(visibleFrame))
+        if (origin.y + menuRect.size.height > NSMaxY(visibleFrame))
             origin.y = NSMaxY(visibleFrame) - menuRect.size.height;
     }
     NSWindow *window = [[NSWindow alloc] initWithContentRect:

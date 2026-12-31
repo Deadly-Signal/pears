@@ -36,6 +36,10 @@ int main(void)
         return 6;
     if ([root hitTest:NSMakePoint(190, 90)] != root)
         return 7;
+    child.alphaValue = 0.0;
+    if ([root hitTest:NSMakePoint(15, 26)] == child)
+        return 7;
+    child.alphaValue = 1.0;
 
     NSView *middle = [[NSView alloc] initWithFrame:NSMakeRect(20, 10, 80, 60)];
     NSView *deep = [[NSView alloc] initWithFrame:NSMakeRect(5, 6, 40, 30)];

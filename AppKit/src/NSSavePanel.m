@@ -7,6 +7,7 @@
 #import <Foundation/NSString.h>
 #import <Foundation/NSURL.h>
 #import <Foundation/NSFileManager.h>
+#import <AppKit/NSAlert.h>
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wnullability-completeness"
 #import <UniformTypeIdentifiers/UTType.h>
@@ -109,10 +110,20 @@ static BOOL PearsSaveURLIsUsable(NSSavePanel *panel, NSURL *url,
     BOOL scoped = NO;
     SEL startSelector = sel_registerName("startAccessingSecurityScopedResource");
     SEL stopSelector = sel_registerName("stopAccessingSecurityScopedResource");
-    if ([url respondsToSelector:startSelector]) {
+    BOOL supportsScopedAccess = [url respondsToSelector:startSelector];
+    if (supportsScopedAccess) {
         BOOL (*start)(id, SEL) = (BOOL (*)(id, SEL))objc_msgSend;
         scoped = start(url, startSelector);
+        if (!scoped) {
+            if (outError != NULL)
+                *outError = [NSError errorWithDomain:@"NSCocoaErrorDomain"
+                    code:257 userInfo:@{ NSLocalizedDescriptionKey:
+                        @"Security-scoped access to the selected URL was denied." }];
+            return NO;
+        }
     }
+    // TODO: Resolve and validate bookmark data once this framework exposes the
+    // bookmark-resolution API; URL-scoped access is checked here when present.
 
     BOOL usable = YES;
     NSError *error = nil;
@@ -556,6 +567,8 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
 - (BOOL)canSelectHiddenExtension { return PearsSaveFlag(self, &PearsSaveCanSelectHiddenExtensionKey); }
 - (void)setCanSelectHiddenExtension:(BOOL)value { PearsSaveSetFlag(self, &PearsSaveCanSelectHiddenExtensionKey, value); }
 - (BOOL)isExtensionHidden { return _extensionHiddenState != 0; }
+// TODO: Apply hidden-extension state to a rendered name-field control when
+// panel UI construction is available.
 - (void)setExtensionHidden:(BOOL)value { _extensionHiddenState = value ? 1 : 0; }
 - (BOOL)treatsFilePackagesAsDirectories { return PearsSaveFlag(self, &PearsSaveTreatsPackagesAsDirectoriesKey); }
 - (void)setTreatsFilePackagesAsDirectories:(BOOL)value { PearsSaveSetFlag(self, &PearsSaveTreatsPackagesAsDirectoriesKey, value); }
@@ -705,8 +718,19 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
         // The service protocol is private, so only invoke compatible runtime
         // hooks and retain the local window path as a fallback.
         // TODO: Bind the concrete service proxy protocol and relay its result.
+        SEL beginServiceWithCompletion =
+            sel_registerName("beginServicePanelWithCompletionHandler:");
         SEL beginService = sel_registerName("beginServicePanel");
-        if ([self respondsToSelector:beginService]) {
+        if ([self respondsToSelector:beginServiceWithCompletion]) {
+            ((void (*)(id, SEL, id))objc_msgSend)(
+                self, beginServiceWithCompletion, ^(NSInteger result) {
+                    PearsSaveComplete(self, result);
+                    self.retainedSelf = nil;
+                });
+        } else if ([self respondsToSelector:beginService]) {
+            // Legacy implementations own their callback protocol. Offer a
+            // standard result relay when they expose one, otherwise preserve
+            // the method's historical zero-argument ABI.
             ((void (*)(id, SEL))objc_msgSend)(self, beginService);
         } else {
             // Headless callers cannot interact with a displayed panel. Finish
@@ -761,6 +785,16 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
     }
     if (!PearsSaveURLIsUsable(self, candidate, NULL))
         return;
+    if (![self isKindOfClass:[NSOpenPanel class]] &&
+        [[NSFileManager defaultManager] fileExistsAtPath:candidate.path]) {
+        NSAlert *alert = [[NSAlert alloc] init];
+        alert.messageText = @"A file with this name already exists.";
+        alert.informativeText = @"Do you want to replace it?";
+        [alert addButtonWithTitle:@"Cancel"];
+        [alert addButtonWithTitle:@"Replace"];
+        if ([alert runModal] != NSAlertSecondButtonReturn)
+            return;
+    }
     PearsSaveComplete(self, PearsSavePanelOK);
 }
 

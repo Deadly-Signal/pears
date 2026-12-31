@@ -713,9 +713,9 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
         rect.origin.y += tabHeight + 1;
         rect.size.height = MAX(0, rect.size.height - tabHeight - 2);
     } else if (_typeFlags.tabPosition == 3 || _typeFlags.tabPosition == 4) {
-        rect.size.height = MAX(0, rect.size.height - tabHeight - 2);
-        if (![self isFlipped])
-            rect.origin.y += 1;
+        if (_typeFlags.tabPosition == 3)
+            rect.origin.x += tabHeight + 1;
+        rect.size.width = MAX(0, rect.size.width - tabHeight - 2);
     } else {
         rect.origin.y += 1;
         rect.size.height = MAX(0, rect.size.height - 2);
@@ -757,6 +757,6 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
                       2 + tabHeight);
 }
 
-// TODO: Replace the portable orientation-aware chrome with Tahoe CoreUI assets
-// and native segmented-control integration when those providers are available.
+// TODO: Rotate vertical tab labels and replace portable chrome with Tahoe
+// CoreUI assets/native segmented-control integration when those providers exist.
 @end

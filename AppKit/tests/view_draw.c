@@ -135,6 +135,13 @@ int main(void)
     fake.state = (State){0, 0, 1, 1, -1000, -1000, 1000, 1000};
     assert(pears_view_draw(&fake, &root, &ops) == 0);
     assert(fake.draws == 1 && fake.order[0] == 'r' && fake.depth == 0);
+    parent.hidden = 0;
+    parent.first = &root; /* Malformed cycle must fail instead of recursing forever. */
+    fake = (Fake){0};
+    fake.state = (State){0, 0, 1, 1, -1000, -1000, 1000, 1000};
+    assert(pears_view_draw(&fake, &root, &ops) != 0);
+    assert(fake.depth == 0);
+    parent.first = &nested;
     PearsViewRect clipped = pears_view_rect_intersection(
         (PearsViewRect){-2, 3, 8, 6}, (PearsViewRect){1, 5, 10, 4});
     assert(clipped.x == 1 && clipped.y == 5 && clipped.width == 5 && clipped.height == 4);

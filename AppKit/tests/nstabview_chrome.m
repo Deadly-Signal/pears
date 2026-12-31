@@ -22,6 +22,17 @@ int main(void)
         tabPoint.y = 10;
     assert([tabs hitTest:tabPoint] == tabs);
     assert(tabs.minimumSize.width >= 28);
+    tabs.tabPosition = 3;
+    [tabs layout];
+    NSRect sideContent = tabs.contentRect;
+    assert(sideContent.size.width < tabs.bounds.size.width);
+    assert(sideContent.size.height == tabs.bounds.size.height - 2);
+    tabs.tabPosition = 0;
+    [tabs layout];
+    [tabs selectTabViewItem:first];
+    first.tabEnabled = NO;
+    assert(tabs.selectedTabViewItem == second);
+    first.tabEnabled = YES;
 
     NSTabViewController *controller = [[NSTabViewController alloc] init];
     controller.tabViewItems = @[first, second];

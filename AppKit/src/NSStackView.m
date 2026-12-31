@@ -102,6 +102,20 @@ static void PearsStackDeactivateGeneratedConstraints(NSStackView *stack)
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
+static void PearsStackAppendConstraint(NSMutableArray *constraints,
+                                       Class constraintClass, SEL make,
+                                       id first, NSInteger firstAttribute,
+                                       id second, NSInteger secondAttribute,
+                                       double constant)
+{
+    id constraint = ((id (*)(id, SEL, id, NSInteger, NSInteger, id,
+                             NSInteger, double, double))objc_msgSend)(
+        constraintClass, make, first, firstAttribute, 0, second,
+        secondAttribute, 1.0, constant);
+    if (constraint != nil)
+        [constraints addObject:constraint];
+}
+
 @implementation NSStackView
 
 - (instancetype)initWithFrame:(NSRect)frame
@@ -688,6 +702,74 @@ static void PearsStackDeactivateGeneratedConstraints(NSStackView *stack)
     double leadingInset = horizontal ? self.edgeInsets.left : self.edgeInsets.top;
     double trailingInset = horizontal ? self.edgeInsets.right : self.edgeInsets.bottom;
     NSStackViewDistribution distribution = self.distribution;
+    if (distribution == NSStackViewDistributionGravityAreas) {
+        for (NSInteger gravity = NSStackViewGravityLeading;
+             gravity <= NSStackViewGravityTrailing; gravity++) {
+            NSMutableArray<NSView *> *group = [[NSMutableArray alloc] init];
+            for (NSView *view in activeViews)
+                if (PearsStackGravityForView(self, view) == gravity)
+                    [group addObject:view];
+            if (group.count == 0)
+                continue;
+            BOOL reversed = gravity == NSStackViewGravityTrailing;
+            NSInteger nearAttribute = reversed ? trailing : leading;
+            NSInteger farAttribute = reversed ? leading : trailing;
+            NSView *first = reversed ? group.lastObject : group.firstObject;
+            PearsStackAppendConstraint(constraints, constraintClass, make,
+                first, nearAttribute, self, nearAttribute,
+                reversed ? -trailingInset : leadingInset);
+            for (NSUInteger item = 1; item < group.count; item++) {
+                NSView *previous = reversed ? group[group.count - item] :
+                                              group[item - 1];
+                NSView *current = reversed ? group[group.count - item - 1] :
+                                             group[item];
+                PearsStackAppendConstraint(constraints, constraintClass, make,
+                    current, nearAttribute, previous, farAttribute,
+                    horizontal ?
+                        (reversed ? -[self effectiveSpacingAfterView:current] :
+                                    [self effectiveSpacingAfterView:previous]) :
+                        -[self effectiveSpacingAfterView:previous]);
+            }
+            if (gravity == NSStackViewGravityCenter) {
+                NSInteger centerAttribute = horizontal ? NSLayoutAttributeCenterX :
+                                                        NSLayoutAttributeCenterY;
+                double groupExtent = 0.0;
+                for (NSUInteger item = 0; item < group.count; item++) {
+                    NSSize size = group[item].frame.size;
+                    groupExtent += horizontal ? size.width : size.height;
+                    if (item + 1 < group.count)
+                        groupExtent += [self effectiveSpacingAfterView:group[item]];
+                }
+                double firstSize = horizontal ? first.frame.size.width :
+                                                first.frame.size.height;
+                double offset = horizontal ? (firstSize - groupExtent) * 0.5 :
+                    (self.isFlipped ? -1.0 : 1.0) *
+                        (groupExtent - firstSize) * 0.5;
+                PearsStackAppendConstraint(constraints, constraintClass, make,
+                    first, centerAttribute, self, centerAttribute, offset);
+            }
+        }
+        for (NSView *view in activeViews) {
+            NSInteger align = self.alignment;
+            if ((horizontal && align != NSLayoutAttributeTop &&
+                 align != NSLayoutAttributeBottom) ||
+                (!horizontal && align != NSLayoutAttributeLeading &&
+                 align != NSLayoutAttributeTrailing))
+                align = crossAttribute;
+            PearsStackAppendConstraint(constraints, constraintClass, make,
+                view, align, self, align, 0.0);
+        }
+        if (constraints.count != 0)
+            ((void (*)(id, SEL, id))objc_msgSend)(constraintClass, activate,
+                                                  constraints);
+        objc_setAssociatedObject(self, &PearsStackGeneratedConstraintsKey,
+                                 constraints, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        return;
+    }
+    if (distribution == NSStackViewDistributionEqualCentering && activeViews.count > 1) {
+        // TODO: Replace the center chain with equal-distance equations once
+        // the local constraint API supports multi-item linear expressions.
+    }
     for (NSUInteger index = 0; index < activeViews.count; index++) {
         NSView *view = activeViews[index];
         NSView *other = index == 0 ? self : activeViews[index - 1];
@@ -735,8 +817,6 @@ static void PearsStackDeactivateGeneratedConstraints(NSStackView *stack)
                                               constraints);
     objc_setAssociatedObject(self, &PearsStackGeneratedConstraintsKey,
                              constraints, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    // TODO: Model gravity-area and equal-centering relationships with native
-    // constraints; frame layout remains the compatibility fallback for them.
 }
 
 - (void)pearsLayoutArrangedSubviews

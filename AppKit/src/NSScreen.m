@@ -8,6 +8,7 @@
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSNotification.h>
+#import <CoreFoundation/CoreFoundation.h>
 #import <dispatch/dispatch.h>
 #import <math.h>
 #include <dlfcn.h>
@@ -28,6 +29,12 @@ typedef uint32_t (*PearsGetDisplaysFunction)(uint32_t, uint32_t *, uint32_t *);
 typedef uint32_t (*PearsMainDisplayFunction)(void);
 typedef CGRect (*PearsDisplayBoundsFunction)(uint32_t);
 typedef size_t (*PearsDisplayPixelsFunction)(uint32_t);
+typedef CFStringRef (*PearsDisplayNameFunction)(uint32_t);
+typedef CFUUIDRef (*PearsDisplayUUIDFunction)(uint32_t);
+typedef double (*PearsDisplayRotationFunction)(uint32_t);
+typedef void *(*PearsCopyDisplayModeFunction)(uint32_t);
+typedef double (*PearsModeRefreshRateFunction)(void *);
+typedef void (*PearsReleaseDisplayModeFunction)(void *);
 typedef uint32_t (*PearsRegisterDisplayCallbackFunction)(void (*)(uint32_t,
     uint32_t, void *), void *);
 
@@ -413,10 +420,67 @@ static void PearsRefreshScreens(Class screenClass)
         @"NSColorSpaceName": colorSpaceName
     } mutableCopy];
     uint32_t displayID = 0;
-    if (PearsDisplayIDForScreen(self.screenNumber, &displayID))
+    if (PearsDisplayIDForScreen(self.screenNumber, &displayID)) {
         description[@"NSDeviceDisplayID"] = @(displayID);
-    // TODO: Resolve localized display names and UUIDs when WindowServer/
-    // CoreGraphics exposes a stable cross-platform name/UUID query.
+        PearsDisplayNameFunction nameFunction =
+            (PearsDisplayNameFunction)PearsCoreGraphicsSymbol("CGDisplayCopyName");
+        CFStringRef copiedName = nameFunction != NULL ?
+            nameFunction(displayID) : NULL;
+        NSString *displayName = copiedName != NULL ?
+            (__bridge NSString *)copiedName : nil;
+        BOOL hasDisplayName = displayName.length > 0;
+        if (hasDisplayName)
+            description[@"NSDeviceName"] = displayName;
+        if (copiedName != NULL)
+            CFRelease(copiedName);
+        if (!hasDisplayName)
+            description[@"NSDeviceName"] =
+                [NSString stringWithFormat:@"Display %u", displayID];
+
+        PearsDisplayUUIDFunction uuidFunction =
+            (PearsDisplayUUIDFunction)PearsCoreGraphicsSymbol(
+                "CGDisplayCreateUUIDFromDisplayID");
+        CFUUIDRef uuid = uuidFunction != NULL ? uuidFunction(displayID) : NULL;
+        if (uuid != NULL) {
+            CFStringRef uuidString = CFUUIDCreateString(kCFAllocatorDefault, uuid);
+            if (uuidString != NULL) {
+                description[@"NSDeviceUUID"] = (__bridge NSString *)uuidString;
+                CFRelease(uuidString);
+            }
+            CFRelease(uuid);
+        }
+
+        PearsDisplayRotationFunction rotationFunction =
+            (PearsDisplayRotationFunction)PearsCoreGraphicsSymbol(
+                "CGDisplayRotation");
+        if (rotationFunction != NULL) {
+            double rotation = rotationFunction(displayID);
+            if (isfinite(rotation))
+                description[@"NSDeviceRotation"] = @(rotation);
+        }
+        PearsCopyDisplayModeFunction copyMode =
+            (PearsCopyDisplayModeFunction)PearsCoreGraphicsSymbol(
+                "CGDisplayCopyDisplayMode");
+        PearsModeRefreshRateFunction modeRate =
+            (PearsModeRefreshRateFunction)PearsCoreGraphicsSymbol(
+                "CGDisplayModeGetRefreshRate");
+        PearsReleaseDisplayModeFunction releaseMode =
+            (PearsReleaseDisplayModeFunction)PearsCoreGraphicsSymbol(
+                "CGDisplayModeRelease");
+        void *mode = copyMode != NULL ? copyMode(displayID) : NULL;
+        if (mode != NULL) {
+            double rate = modeRate != NULL ? modeRate(mode) : 0.0;
+            if (isfinite(rate) && rate > 0.0)
+                description[@"NSDeviceRefreshRate"] = @(rate);
+            if (releaseMode != NULL)
+                releaseMode(mode);
+        }
+        // TODO: Keep sRGB until pearOS exposes a per-display color profile API.
+    } else {
+        // Deterministic fallback for disconnected or synthetic screens.
+        description[@"NSDeviceName"] =
+            [NSString stringWithFormat:@"Display %ld", (long)self.screenNumber];
+    }
     return description;
 }
 

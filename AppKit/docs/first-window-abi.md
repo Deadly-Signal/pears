@@ -2467,3 +2467,47 @@ No VM was booted. The framework has not been loaded in a pearOS guest and the
 first-window launch/draw/interact/close acceptance gates (`framework-load` and
 `first-window`) remain open. This section records static ABI, host-test, and
 cross-build evidence only.
+
+### Behavior fidelity batch (2026-12-31)
+
+The exact target is
+`AppKit/build/responder/AppKit.framework/Versions/C/AppKit`, SHA-256
+`07ee955912961d62945bf28797b094ccb4faeb818e108524430b073d3bf1e68c`.
+It was rebuilt with the PureDarwin 26.5 SDK; all 13 host C checks,
+`AppKit/build-smoke.sh`, the ICC-profile host check, the Mach-O load-command
+fixture, the ABI baseline regression, and `appkit-progress --check` pass.
+
+The 403-method raw comparison remains 403/403 matching Tahoe encodings with
+31/31 matching memory layouts and 27 exact ivar-type class matches
+(`temp/abi-pass-batch10-raw/comparison.json`). Against this exact binary the
+desktop import audit reports Finder 72 direct exports and 7 via the inspected
+UIFoundation reexport with zero absent, and Dock zero AppKit name overlaps
+(`temp/abi-pass-batch10-desktop.tsv`). The method-name audit finds 537 shared
+`__objc_methname` strings in Finder and 148 in Dock
+(`temp/abi-pass-batch10-selector-names.tsv`); dynamic lookup inventories remain
+Finder 3 import/6 literal candidates and Dock 2/4
+(`temp/abi-pass-batch10-lookups/evidence.tsv`). These remain static checks.
+
+This batch advances behavior fidelity across the framework: NSWindow shared
+traffic-light/titlebar metrics, appearance-specific titlebar colors, inactive
+visual refresh, and finite-frame validation; NSAlert Escape/window-close abort
+routing; NSEvent gesture storage and event geometry; NSScreen CoreGraphics
+display names/UUIDs/rotation/refresh metadata; NSGraphics finite-rect and
+pattern-phase guards; NSTextField explicit translated-input handling and
+editor synchronization; NSRulerView origin sync and marker notifications;
+NSStackView gravity-area constraints and guarded grid placement; NSScroller
+distinct accessibility elements; NSTableView registered-nib instantiation,
+sort-indicator sync, and binary-search row lookup; NSWorkspace LaunchServices
+ASN resolution and reveal validation; NSMenu clipped scrollable viewport;
+NSView/renderer hierarchy cycle guards, backing-scale alignment, alpha-aware
+hit testing, and visible-rect snapshots; NSButton structured bezel metrics and
+continuous cell state; NSDrawer edge-aware resize dragging and split-view
+priority/guards; NSColor native Lab/profile RGB derivation and broader catalog
+discovery; NSPrintInfo/NSPrintOperation/NSPageLayout validated settings and
+controls; tab/page transition geometry and snapshot caching; save/open panel
+security-scope checks and service completion relay; and responder-chain
+key-equivalent dispatch with a sound-backed beep fallback. New fixtures
+cross-link against this exact binary.
+
+No VM was booted; runtime framework loading and first-window acceptance gates
+remain open.

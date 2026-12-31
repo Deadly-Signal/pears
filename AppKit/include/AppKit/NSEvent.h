@@ -39,6 +39,9 @@ typedef NS_ENUM(NSUInteger, NSEventType) {
     NSEventTypeSwipe = 31,
     NSEventTypeBeginGesture = 19,
     NSEventTypeEndGesture = 20,
+    NSEventTypeTabletPoint = 23,
+    NSEventTypeTabletProximity = 24,
+    NSEventTypePressure = 34,
 };
 
 typedef NSUInteger NSEventModifierFlags;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSPageLayout.h>
+#import <AppKit/NSPrintInfo.h>
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSObject.h>
 #import <Foundation/NSNumber.h>
@@ -103,6 +104,17 @@ int main(void)
     assert(layout.printInfo == (id)printInfo);
     assert([layout runModalWithPrintInfo:(id)printInfo] == 0);
     assert(layout.printInfo == (id)printInfo);
+
+    NSPrintInfo *paperInfo = [[NSPrintInfo alloc] init];
+    paperInfo.paperName = @"A4";
+    paperInfo.orientation = NSLandscapeOrientation;
+    [layout runModalUsingPrintInfo:paperInfo];
+    assert(layout.printInfo != paperInfo);
+    assert([layout.printInfo.paperName isEqualToString:@"A4"]);
+    assert(layout.printInfo.orientation == NSLandscapeOrientation);
+    layout.printInfo.paperName = @"Legal";
+    [layout writePrintInfo];
+    assert([paperInfo.paperName isEqualToString:@"Legal"]);
 
     [layout setAccessoryView:printInfo];
     assert([layout accessoryView] == printInfo);

@@ -221,6 +221,43 @@ static double PearsAlertButtonWidth(NSString *title)
 
 @implementation NSAlert
 
+- (void)cancelOperation:(id)sender
+{
+    (void)sender;
+    // Escape and the standard cancel command use the same terminal path as a
+    // window close. NSAlert has no public cancel-button identity to infer.
+    objc_setAssociatedObject(self, &PearsAlertReturnCodeKey,
+                             @(NSRunAbortedResponse),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    void (^completion)(long long) = _completionHandler;
+    _completionHandler = nil;
+    NSWindow *docWindow = _docWindow;
+    _docWindow = nil;
+    if (docWindow != nil && [docWindow respondsToSelector:
+        @selector(endSheet:returnCode:)]) {
+        ((void (*)(id, SEL, id, long long))objc_msgSend)(
+            docWindow, @selector(endSheet:returnCode:), _panel,
+            NSRunAbortedResponse);
+    } else if ([objc_getAssociatedObject(self, &PearsAlertModalRunningKey)
+                boolValue]) {
+        NSApplication *application = [NSApplication sharedApplication];
+        SEL stopModalSelector = @selector(stopModalWithCode:);
+        if ([application respondsToSelector:stopModalSelector])
+            ((void (*)(id, SEL, long long))objc_msgSend)(
+                application, stopModalSelector, NSRunAbortedResponse);
+    }
+    if (completion != nil)
+        completion(NSRunAbortedResponse);
+}
+
+- (BOOL)windowShouldClose:(NSWindow *)window
+{
+    if (window != (NSWindow *)_panel)
+        return YES;
+    [self cancelOperation:nil];
+    return NO;
+}
+
 + (instancetype)alertWithError:(id)error
 {
     NSAlert *alert = [[self alloc] init];
@@ -570,6 +607,12 @@ static double PearsAlertButtonWidth(NSString *title)
             initWithContentRect:NSMakeRect(0.0, 0.0, panelWidth, panelHeight)
                       styleMask:NSWindowStyleMaskTitled
                         backing:2 defer:NO];
+        // NSWindow delegates window-close requests before dismissing a panel.
+        // The alert remains the response owner so close and Escape cannot
+        // bypass sheet/modal completion.
+        if ([panel respondsToSelector:@selector(setDelegate:)])
+            ((void (*)(id, SEL, id))objc_msgSend)(
+                panel, @selector(setDelegate:), self);
         _panel = (_NSAlertPanel *)panel;
     }
     NSPanel *panel = (NSPanel *)_panel;
@@ -674,8 +717,7 @@ static double PearsAlertButtonWidth(NSString *title)
         objc_setAssociatedObject(self, &PearsAlertSuppressionValueKey,
                                  @(button.state != 0),
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        // TODO: Tahoe persists suppression through the owning alert controller's
-        // identifier; NSAlert itself exposes no stable identifier to use here.
+        // TODO: Persist through a stable owning alert-controller identifier.
         return;
     }
     if (button == nil)
@@ -754,8 +796,6 @@ static double PearsAlertButtonWidth(NSString *title)
         return result;
     }
     // A host without modal-session support cannot safely block waiting for UI.
-    // TODO: Route Escape and window-close gestures through the alert response
-    // path once NSWindow cancellation callbacks are available on every host.
     [(NSPanel *)_panel makeKeyAndOrderFront:nil];
     return NSRunAbortedResponse;
 }

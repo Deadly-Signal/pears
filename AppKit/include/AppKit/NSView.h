@@ -273,6 +273,7 @@ typedef NSInteger NSTrackingRectTag;
 @property (nonatomic, readonly) NSRect frame;
 @property (nonatomic, readonly) NSRect bounds;
 @property (nonatomic, readonly) NSRect visibleRect;
+@property (nonatomic) double alphaValue;
 @property (nonatomic, getter=isHidden) BOOL hidden;
 @property (nonatomic, readonly, getter=isHiddenOrHasHiddenAncestor) BOOL hiddenOrHasHiddenAncestor;
 @property (nonatomic) NSUInteger autoresizingMask;

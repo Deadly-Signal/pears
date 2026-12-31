@@ -49,5 +49,16 @@ int main(void)
         !scroll.hasPreciseScrollingDeltas || scroll.phase != NSEventPhaseChanged ||
         scroll.momentumPhase != NSEventPhaseEnded)
         return 6;
+    NSEvent *magnify = [NSEvent otherEventWithType:NSEventTypeMagnify
+        location:NSZeroPoint modifierFlags:0 timestamp:1 windowNumber:0
+        context:nil subtype:2 data1:125 data2:7];
+    if (magnify == nil || magnify.subtype != 2 || magnify.data1 != 125 ||
+        magnify.data2 != 7 || magnify.deltaX != 1.25)
+        return 7;
+    NSEvent *swipe = [NSEvent otherEventWithType:NSEventTypeSwipe
+        location:NSZeroPoint modifierFlags:0 timestamp:1 windowNumber:0
+        context:nil subtype:0 data1:65536 data2:-131072];
+    if (swipe == nil || swipe.deltaX != 1.0 || swipe.deltaY != -2.0)
+        return 8;
     return 0;
 }

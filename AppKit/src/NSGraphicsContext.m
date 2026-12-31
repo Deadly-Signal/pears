@@ -7,6 +7,7 @@
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <objc/runtime.h>
+#import <math.h>
 
 #include <pthread.h>
 
@@ -37,8 +38,8 @@ static NSGraphicsContextRenderingState NSGraphicsContextGetRenderingState(NSGrap
     return state;
 }
 
-// TODO: CGContext has no getter for pattern phase, so adopt only values set
-// through NSGraphicsContext and use the zero phase as the initial default.
+// CGContext has no pattern-phase getter; retain the value set through this
+// wrapper and use the zero phase as the initial default.
 static void NSGraphicsContextSetRenderingState(NSGraphicsContext *context,
                                                NSGraphicsContextRenderingState state)
 {
@@ -142,12 +143,21 @@ static void NSGraphicsContextCreateThreadKey(void)
 
 - (void)setPatternPhase:(CGPoint)phase
 {
+    if (!isfinite(phase.x) || !isfinite(phase.y))
+        phase = CGPointZero;
     NSGraphicsContextRenderingState state = NSGraphicsContextGetRenderingState(self);
     state.patternPhase = phase;
     NSGraphicsContextSetRenderingState(self, state);
     CGContextRef context = self.CGContext;
     if (context != NULL)
         CGContextSetPatternPhase(context, CGSizeMake(phase.x, phase.y));
+}
+
+- (void)flushGraphics
+{
+    CGContextRef context = self.CGContext;
+    if (context != NULL)
+        CGContextFlush(context);
 }
 
 - (unsigned long long)compositingOperation

@@ -23,6 +23,11 @@ int main(void)
     NSGridCell *emptyCell = [grid cellAtColumnIndex:0 rowIndex:0];
     emptyCell.customPlacementConstraints = @[];
     assert(emptyCell.customPlacementConstraints.count == 0);
+    emptyCell.xPlacement = 1;
+    emptyCell.yPlacement = 1;
+    emptyCell.rowAlignment = 3;
+    assert(emptyCell.xPlacement == 1 && emptyCell.yPlacement == 1 &&
+           emptyCell.rowAlignment == 3);
     assert([grid cellAtColumnIndex:-1 rowIndex:0] == nil);
     assert([grid cellAtColumnIndex:0 rowIndex:-1] == nil);
     assert([grid cellAtColumnIndex:2 rowIndex:0] == nil);
@@ -99,6 +104,10 @@ int main(void)
     assert(fabs(automaticFrame.size.width - 8) < 0.001);
     assert(fabs(automaticFrame.size.height - 10) < 0.001);
     assert(fabs(automaticFrame.origin.x - wideFrame.origin.x - wideFrame.size.width - 9) < 0.001);
+    // Track sizing changes invalidate and immediately recompute merged and
+    // unmerged content placement without changing grid identity.
+    [sized columnAtIndex:1].width = 12;
+    assert(fabs(automatic.frame.size.width - 12) < 0.001);
     [sized columnAtIndex:0].hidden = YES;
     assert(NSEqualRects(wide.frame, NSZeroRect));
     [sized columnAtIndex:0].hidden = NO;

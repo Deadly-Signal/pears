@@ -5,9 +5,9 @@
 #import <AppKit/NSText.h>
 #import "NSTextFieldInput.h"
 #import <Foundation/NSMutableDictionary.h>
+#import <Foundation/NSCharacterSet.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSNull.h>
-#import <Foundation/NSCharacterSet.h>
 #import <Foundation/NSValue.h>
 #import <Foundation/NSNotification.h>
 #import <Foundation/NSNotification.h>
@@ -32,36 +32,9 @@ static NSString * const PearsTextFieldInputKeyCharactersKey = @"inputKeyCharacte
 static NSString * const PearsTextFieldEditorKey = @"fieldEditor";
 static NSString * const PearsTextFieldEditingKey = @"editing";
 
-typedef struct {
-    unsigned short keyCode;
-    unichar plain;
-    unichar shifted;
-    BOOL letter;
-} PearsTextFieldKeyCharacter;
-
-// The WindowServer event ABI supplies a macOS virtual key code and modifiers,
-// but not the active-layout text string. This first input path therefore maps
-// the ANSI keyboard positions below; IME and non-US layout text use a real
-// field-editor/text-input bridge when that client surface is available.
-// TODO: Replace the ANSI fallback with the active input-source translation bridge.
-static const PearsTextFieldKeyCharacter PearsTextFieldANSICharacters[] = {
-    {0, 'a', 'A', YES}, {1, 's', 'S', YES}, {2, 'd', 'D', YES},
-    {3, 'f', 'F', YES}, {4, 'h', 'H', YES}, {5, 'g', 'G', YES},
-    {6, 'z', 'Z', YES}, {7, 'x', 'X', YES}, {8, 'c', 'C', YES},
-    {9, 'v', 'V', YES}, {11, 'b', 'B', YES}, {12, 'q', 'Q', YES},
-    {13, 'w', 'W', YES}, {14, 'e', 'E', YES}, {15, 'r', 'R', YES},
-    {16, 'y', 'Y', YES}, {17, 't', 'T', YES}, {18, '1', '!', NO},
-    {19, '2', '@', NO}, {20, '3', '#', NO}, {21, '4', '$', NO},
-    {22, '6', '^', NO}, {23, '5', '%', NO}, {24, '=', '+', NO},
-    {25, '9', '(', NO}, {26, '7', '&', NO}, {27, '-', '_', NO},
-    {28, '8', '*', NO}, {29, '0', ')', NO}, {30, ']', '}', NO},
-    {31, 'o', 'O', YES}, {32, 'u', 'U', YES}, {33, '[', '{', NO},
-    {34, 'i', 'I', YES}, {35, 'p', 'P', YES}, {37, 'l', 'L', YES},
-    {38, 'j', 'J', YES}, {39, '\'', '"', NO}, {40, 'k', 'K', YES},
-    {41, ';', ':', NO}, {42, '\\', '|', NO}, {43, ',', '<', NO},
-    {44, '/', '?', NO}, {45, 'n', 'N', YES}, {46, 'm', 'M', YES},
-    {47, '.', '>', NO}, {49, ' ', ' ', NO}, {50, '`', '~', NO},
-};
+// TODO: The host does not expose TIS input-source handles or the complete
+// interpretKeyEvents/text-input-client protocol. Accept translated event text
+// and explicit source-provided per-key strings until that platform bridge exists.
 
 static NSMutableDictionary *PearsTextFieldInputState(NSTextField *field, BOOL create)
 {
@@ -149,34 +122,29 @@ static NSUInteger PearsTextFieldInputNextWordBoundary(NSString *string,
 }
 
 static NSString *PearsTextFieldInputCharactersForEvent(NSTextField *field,
-                                                        NSEvent *event)
+                                                         NSEvent *event)
 {
     NSDictionary *state = PearsTextFieldInputState(field, NO);
     NSString *translated = state[PearsTextFieldInputKeyCharactersKey][@(event.keyCode)];
     if (translated == nil)
         translated = state[PearsTextFieldInputCharactersKey];
+    if (translated == nil)
+        translated = event.characters;
     if ([translated isKindOfClass:[NSString class]])
         return translated.length == 0 ? nil : translated;
-    NSEventModifierFlags modifiers = event.modifierFlags;
-    if ((modifiers & (NSEventModifierFlagCommand | NSEventModifierFlagControl |
-                      NSEventModifierFlagOption | NSEventModifierFlagFunction)) != 0)
-        return nil;
-
-    BOOL shift = (modifiers & NSEventModifierFlagShift) != 0;
-    BOOL capsLock = (modifiers & NSEventModifierFlagCapsLock) != 0;
-    for (NSUInteger index = 0;
-         index < sizeof(PearsTextFieldANSICharacters) /
-                     sizeof(PearsTextFieldANSICharacters[0]); index++) {
-        const PearsTextFieldKeyCharacter *entry =
-            &PearsTextFieldANSICharacters[index];
-        if (entry->keyCode != event.keyCode)
-            continue;
-        unichar character = entry->letter ?
-            ((shift != capsLock) ? entry->shifted : entry->plain) :
-            (shift ? entry->shifted : entry->plain);
-        return [[NSString alloc] initWithCharacters:&character length:1];
-    }
+    // A missing translation is not a license to infer a US keyboard layout.
     return nil;
+}
+
+static void PearsTextFieldInputSyncEditor(NSTextField *field)
+{
+    NSText *editor = field.fieldEditor;
+    if (editor == nil)
+        return;
+    // Keep the real editor's selection and contents in lockstep without
+    // recursively asking it to re-apply the already-accepted field edit.
+    editor.string = field.stringValue ?: @"";
+    editor.selectedRange = field.selectedRange;
 }
 
 static void PearsTextFieldInputCommit(NSTextField *field)
@@ -284,24 +252,13 @@ static BOOL PearsTextFieldInputSelectorIs(SEL selector, const char *name)
     if (editor != nil && ![editor isKindOfClass:[NSText class]])
         return;
     NSMutableDictionary *state = PearsTextFieldInputState(self, YES);
-    NSText *oldEditor = self.fieldEditor;
-    if (oldEditor != nil && oldEditor != editor) {
-        NSMutableDictionary *oldState = objc_getAssociatedObject(oldEditor,
-            &PearsTextFieldInputStateKey);
-        [oldState removeObjectForKey:@"fieldEditorOwner"];
-    }
+    NSText *previous = self.fieldEditor;
+    if (previous != nil && previous != editor)
+        previous.fieldEditor = NO;
     if (editor == nil)
         [state removeObjectForKey:PearsTextFieldEditorKey];
     else {
         state[PearsTextFieldEditorKey] = editor;
-        NSMutableDictionary *editorState = objc_getAssociatedObject(editor,
-            &PearsTextFieldInputStateKey);
-        if (editorState == nil) {
-            editorState = [NSMutableDictionary dictionary];
-            objc_setAssociatedObject(editor, &PearsTextFieldInputStateKey,
-                editorState, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        }
-        editorState[@"fieldEditorOwner"] = self;
         editor.fieldEditor = YES;
         editor.editable = self.isEditable;
         editor.selectable = self.isSelectable;
@@ -358,7 +315,7 @@ static BOOL PearsTextFieldInputSelectorIs(SEL selector, const char *name)
 
 - (BOOL)becomeFirstResponder
 {
-    if (![self acceptsFirstResponder])
+    if (![self acceptsFirstResponder] || ![self textShouldBeginEditing:self])
         return NO;
     NSMutableDictionary *state = PearsTextFieldInputState(self, YES);
     if (![state[PearsTextFieldEditingKey] boolValue]) {
@@ -420,13 +377,14 @@ void PearsTextFieldInputSelectText(NSTextField *field, id sender)
         return;
     if (range.length == 0 && replacement.length == 0)
         return;
+    // TODO: Register inverse replacements with NSUndoManager when the target
+    // responder's undo registration surface is available in this SDK.
     NSMutableString *updated = [current mutableCopy];
     [updated replaceCharactersInRange:range withString:replacement];
     self.stringValue = updated;
-    if (self.fieldEditor != nil)
-        [self.fieldEditor replaceCharactersInRange:range withString:replacement];
     [PearsTextFieldInputState(self, NO) removeObjectForKey:PearsTextFieldMarkedRangeKey];
     self.selectedRange = NSMakeRange(range.location + replacement.length, 0);
+    PearsTextFieldInputSyncEditor(self);
     [PearsTextFieldInputState(self, NO) removeObjectForKey:PearsTextFieldSelectionAnchorKey];
     [PearsTextFieldInputState(self, NO) removeObjectForKey:PearsTextFieldSelectionCaretKey];
     PearsTextFieldInputNotifyChange(self);
@@ -489,13 +447,12 @@ replacementRange:(NSRange)replacement
     NSMutableString *updated = [current mutableCopy];
     [updated replaceCharactersInRange:target withString:string];
     self.stringValue = updated;
-    if (self.fieldEditor != nil)
-        [self.fieldEditor replaceCharactersInRange:target withString:string];
     NSRange marked = NSMakeRange(target.location, string.length);
     PearsTextFieldInputState(self, YES)[PearsTextFieldMarkedRangeKey] =
         [NSValue valueWithRange:marked];
     NSRange inner = PearsTextFieldInputClampRange(selection, string.length);
     self.selectedRange = NSMakeRange(marked.location + inner.location, inner.length);
+    PearsTextFieldInputSyncEditor(self);
     [self markedTextDidChange:nil];
 }
 
@@ -527,9 +484,9 @@ replacementRange:(NSRange)replacement
     NSMutableString *updated = [current mutableCopy];
     [updated deleteCharactersInRange:range];
     self.stringValue = updated;
-    if (self.fieldEditor != nil)
-        [self.fieldEditor replaceCharactersInRange:range withString:@""];
     self.selectedRange = NSMakeRange(range.location, 0);
+    [PearsTextFieldInputState(self, NO) removeObjectForKey:PearsTextFieldMarkedRangeKey];
+    PearsTextFieldInputSyncEditor(self);
     [PearsTextFieldInputState(self, NO) removeObjectForKey:PearsTextFieldSelectionAnchorKey];
     [PearsTextFieldInputState(self, NO) removeObjectForKey:PearsTextFieldSelectionCaretKey];
     PearsTextFieldInputNotifyChange(self);
@@ -555,9 +512,9 @@ replacementRange:(NSRange)replacement
     NSMutableString *updated = [current mutableCopy];
     [updated deleteCharactersInRange:range];
     self.stringValue = updated;
-    if (self.fieldEditor != nil)
-        [self.fieldEditor replaceCharactersInRange:range withString:@""];
     self.selectedRange = NSMakeRange(range.location, 0);
+    [PearsTextFieldInputState(self, NO) removeObjectForKey:PearsTextFieldMarkedRangeKey];
+    PearsTextFieldInputSyncEditor(self);
     [PearsTextFieldInputState(self, NO) removeObjectForKey:PearsTextFieldSelectionAnchorKey];
     [PearsTextFieldInputState(self, NO) removeObjectForKey:PearsTextFieldSelectionCaretKey];
     PearsTextFieldInputNotifyChange(self);

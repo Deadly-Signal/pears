@@ -141,11 +141,20 @@ static char PearsTabViewItemToolTipExplicitKey;
     if (tabView == nil)
         return;
     [tabView setNeedsDisplay:YES];
-
-    // Tahoe asks the owning tab view to re-evaluate its current selection when
-    // a selected item's enabled state changes. The tab view owns fallback policy.
-    if ([tabView selectedTabViewItem] == self)
+    [tabView setNeedsLayout:YES];
+    if (!isEnabled && [tabView selectedTabViewItem] == self) {
+        long long selectedIndex = [tabView indexOfTabViewItem:self];
         [tabView selectTabViewItem:nil];
+        long long count = tabView.numberOfTabViewItems;
+        for (long long offset = 1; offset <= count; offset++) {
+            long long candidateIndex = (selectedIndex + offset) % count;
+            NSTabViewItem *candidate = [tabView tabViewItemAtIndex:candidateIndex];
+            if (candidate.isTabEnabled) {
+                [tabView selectTabViewItem:candidate];
+                break;
+            }
+        }
+    }
 }
 - (BOOL)isTabEnabled { return !_tviFlags.isTabDisabled; }
 - (void)setTabEnabled:(BOOL)enabled { [self _setTabEnabled:enabled]; }

@@ -12,6 +12,7 @@
 #import <objc/runtime.h>
 #include <math.h>
 #include <stdlib.h>
+#include <float.h>
 
 @interface NSObject (NSSplitViewOwnerAccess)
 - (NSArray *)splitViewItems;
@@ -73,6 +74,8 @@ static BOOL NSSplitViewDividerPositionBounds(NSSplitView *splitView,
     NSRect bounds = splitView.bounds;
     double start = vertical ? bounds.origin.x : bounds.origin.y;
     double length = NSSplitViewAxisLength(bounds, vertical);
+    if (!isfinite(start) || !isfinite(length) || length < 0.0)
+        return NO;
     double low = start;
     double high = fmax(start, start + length - splitView.dividerThickness);
     NSView *leadingView = arrangedSubviews[(NSUInteger)index];
@@ -164,7 +167,11 @@ static BOOL NSSplitViewDividerPositionBounds(NSSplitView *splitView,
 }
 
 - (NSString *)autosaveName { return _autosaveName; }
-- (void)setAutosaveName:(NSString *)name { _autosaveName = [name copy]; }
+- (void)setAutosaveName:(NSString *)name
+{
+    _autosaveName = [name copy];
+    // TODO: Persist and restore divider positions through user defaults.
+}
 - (id)delegate { return _delegateValue; }
 - (void)setDelegate:(id)delegate { _delegateValue = delegate; }
 - (NSColor *)dividerColor
@@ -350,17 +357,34 @@ static BOOL NSSplitViewDividerPositionBounds(NSSplitView *splitView,
         if (item != nil && [item _isEffectivelyCollapsed])
             lengths[index] = 0.0;
         else if (item != nil) {
-            double minimum = fmax(0.0, item.minimumThickness);
-            double maximum = fmax(minimum, item.maximumThickness);
+            double minimum = isfinite(item.minimumThickness)
+                ? fmax(0.0, item.minimumThickness) : 0.0;
+            double maximum = isfinite(item.maximumThickness)
+                ? fmax(minimum, item.maximumThickness) : DBL_MAX;
             id owner = objc_getAssociatedObject(self, &NSSplitViewOwnerKey);
             if (item.isSidebar && [owner respondsToSelector:
                     @selector(minimumThicknessForInlineSidebars)]) {
                 double sidebarMinimum =
                     [owner minimumThicknessForInlineSidebars];
-                minimum = fmax(minimum, fmax(0.0, sidebarMinimum));
+                if (isfinite(sidebarMinimum))
+                    minimum = fmax(minimum, fmax(0.0, sidebarMinimum));
             }
             lengths[index] = fmin(maximum, fmax(minimum, lengths[index]));
         }
+    }
+
+    /*
+     * Item limits are best-effort when the container cannot satisfy all
+     * minima. Scale constrained lengths in that impossible case so frames
+     * remain finite, non-negative, and inside the split view.
+     */
+    double constrainedTotal = 0.0;
+    for (NSUInteger index = 0; index < count; index++)
+        constrainedTotal += lengths[index];
+    if (constrainedTotal > availableLength && constrainedTotal > 0.0) {
+        double scale = availableLength / constrainedTotal;
+        for (NSUInteger index = 0; index < count; index++)
+            lengths[index] *= scale;
     }
 
     double origin = vertical ? bounds.origin.x : bounds.origin.y;
@@ -454,7 +478,7 @@ static BOOL NSSplitViewDividerPositionBounds(NSSplitView *splitView,
         if (isfinite(proposed) && proposed > 0.0f)
             value = proposed;
     }
-    return value;
+    return isfinite(value) && value > 0.0f ? value : 250.0f;
 }
 
 - (void)setHoldingPriority:(float)priority forSubviewAtIndex:(long long)index

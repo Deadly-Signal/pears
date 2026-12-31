@@ -133,6 +133,7 @@ enum {
 - (id)accessibilityValueAttribute;
 - (id)accessibilityRoleAttribute;
 - (void)accessibilitySetValueAttribute:(id)value;
+- (id)accessibilityChildrenAttribute;
 - (BOOL)_accessibilityIsSupportedPartCode:(unsigned long long)code;
 - (const unsigned long long *)_accessibilitySupportedPartCodes;
 - (id)_accessibilityUIElementForPartCode:(unsigned long long)code;

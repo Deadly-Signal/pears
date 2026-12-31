@@ -80,7 +80,7 @@ static NSPrintOperationState *PearsPrintState(NSPrintOperation *operation,
     NSPrintOperation *operation = [[self alloc] init];
     NSPrintOperationState *state = PearsPrintState(operation, YES);
     state->view = view;
-    state->printInfo = [(id)info copy];
+    [operation setPrintInfo:info];
     return operation;
 }
 - (NSView *)view { return PearsPrintState(self, YES)->view; }
@@ -176,6 +176,10 @@ static NSPrintOperationState *PearsPrintState(NSPrintOperation *operation,
         // TODO: Add the concrete renderer, progress panel, and delivery backend.
         // The base implementation has no renderer or delivery backend. Panels
         // can configure a job, but only a concrete operation can complete it.
+        return NO;
+    } @catch (id exception) {
+        (void)exception;
+        // Panel/backend exceptions must not strand the thread-local operation.
         return NO;
     } @finally {
         if (PearsCurrentPrintOperation() == self)

@@ -80,6 +80,9 @@ static BOOL NSTextValidRange(NSRange range, NSUInteger length)
 
 @implementation NSText
 
+// TODO: Add TextKit-equivalent line layout, wrapping, and baseline rendering;
+// the standalone NSText storage/editing surface currently has no layout manager.
+
 - (instancetype)initWithFrame:(NSRect)frame
 {
     self = [super initWithFrame:frame];

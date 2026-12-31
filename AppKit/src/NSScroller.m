@@ -3,8 +3,10 @@
 #import <AppKit/NSColor.h>
 #import <AppKit/NSGraphics.h>
 #import <AppKit/NSAccessibility.h>
+#import <AppKit/NSAccessibilityElement.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
+#import <Foundation/NSArray.h>
 #import <dispatch/dispatch.h>
 #import <objc/runtime.h>
 #include <math.h>
@@ -283,8 +285,62 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
 
 - (id)_accessibilityUIElementForPartCode:(unsigned long long)code
 {
-    // TODO: Return distinct accessibility children for the individual parts.
-    return [self _accessibilityIsSupportedPartCode:code] ? self : nil;
+    if (![self _accessibilityIsSupportedPartCode:code])
+        return nil;
+    NSString *label = nil;
+    switch (code) {
+    case NSScrollerDecrementLine: label = @"Decrease"; break;
+    case NSScrollerIncrementLine: label = @"Increase"; break;
+    case NSScrollerDecrementPage: label = @"Page backward"; break;
+    case NSScrollerIncrementPage: label = @"Page forward"; break;
+    case NSScrollerKnob: label = @"Scroll thumb"; break;
+    case NSScrollerKnobSlot: label = @"Scroll track"; break;
+    default: return nil;
+    }
+    NSRect frame = [self rectForPart:(NSScrollerPart)code];
+    NSAccessibilityElement *element =
+        [NSAccessibilityElement accessibilityElementWithRole:
+            NSAccessibilityButtonRole frame:frame label:label parent:self];
+    element.accessibilityValue = @(self.doubleValue);
+    __weak NSScroller *weakScroller = self;
+    element.accessibilityActionHandler = ^signed char(NSString *action) {
+        NSScroller *scroller = weakScroller;
+        if (scroller == nil)
+            return NO;
+        if (code == NSScrollerKnob) {
+            if ([action isEqual:@"accessibilityPerformIncrement"])
+                [scroller _incrementLine:scroller];
+            else if ([action isEqual:@"accessibilityPerformDecrement"])
+                [scroller _decrementLine:scroller];
+            else
+                return NO;
+            return YES;
+        }
+        if ([action isEqual:@"accessibilityPerformPress"]) {
+            switch (code) {
+            case NSScrollerDecrementLine: [scroller _decrementLine:scroller]; break;
+            case NSScrollerIncrementLine: [scroller _incrementLine:scroller]; break;
+            case NSScrollerDecrementPage: [scroller _decrementPage:scroller]; break;
+            case NSScrollerIncrementPage: [scroller _incrementPage:scroller]; break;
+            default: return NO;
+            }
+            return YES;
+        }
+        return NO;
+    };
+    return element;
+}
+
+- (id)accessibilityChildrenAttribute
+{
+    NSMutableArray *children = [NSMutableArray array];
+    const unsigned long long *codes = [self _accessibilitySupportedPartCodes];
+    for (NSUInteger index = 0; codes[index] != 0; index++) {
+        id child = [self _accessibilityUIElementForPartCode:codes[index]];
+        if (child != nil)
+            [children addObject:child];
+    }
+    return children;
 }
 
 - (double)_thumbingDoubleValue

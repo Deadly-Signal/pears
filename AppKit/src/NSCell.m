@@ -162,6 +162,8 @@
 - (void)setEditable:(BOOL)value { _cFlags.editable = value != NO; }
 - (BOOL)isSelectable { return _cFlags.selectable; }
 - (void)setSelectable:(BOOL)value { _cFlags.selectable = value != NO; }
+- (BOOL)isContinuous { return _cFlags.continuous; }
+- (void)setContinuous:(BOOL)value { _cFlags.continuous = value != NO; }
 - (long long)state
 {
     if (_cFlags.inMixedState) return -1;
@@ -365,6 +367,9 @@
         }
         previous = point;
         if (mouseIsUp && !inside) accepted = NO;
+        if (!mouseIsUp && inside && _cFlags.continuous &&
+            [self respondsToSelector:@selector(sendAction)])
+            (void)[(id<PearsNSCellActionDispatch>)self sendAction];
         if (mouseIsUp || !accepted) break;
         if (!untilMouseUp && !_cFlags.actOnMouseDragged) break;
     }

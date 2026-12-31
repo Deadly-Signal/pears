@@ -574,8 +574,8 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
     if (toolbarView.superview != host)
         [host addSubview:toolbarView];
 
-    double titlebarHeight = (_styleMask & NSWindowStyleMaskTitled) != 0 ?
-        fmin(30.0, _frame.size.height) : 0.0;
+    double titlebarHeight =
+        pears_window_chrome_titlebar_height(self, _frame.size.height);
     double availableHeight = fmax(0.0, _frame.size.height - titlebarHeight);
     double toolbarHeight = fmin(availableHeight, [_toolbar pearsToolbarHeight]);
     double documentHeight = fmax(0.0, availableHeight - toolbarHeight);
@@ -674,6 +674,9 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 - (void)setFrame:(NSRect)frame display:(BOOL)display
 {
     PearsNSWindowState *state = window_state(self);
+    if (!isfinite(frame.origin.x) || !isfinite(frame.origin.y) ||
+        !isfinite(frame.size.width) || !isfinite(frame.size.height))
+        return;
     frame.size.width = fmin(state->maximumSize.width,
                             fmax(state->minimumSize.width, frame.size.width));
     frame.size.height = fmin(state->maximumSize.height,
@@ -1146,6 +1149,7 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
             [NSApp pearsWindowDidBecomeKey:self];
         else
             _wFlags.isKeyWindow = 1;
+        [self display];
     } @finally {
         state->changingKeyWindow = NO;
     }
@@ -1161,6 +1165,7 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
             [NSApp pearsWindowDidResignKey:self];
         else
             _wFlags.isKeyWindow = 0;
+        [self display];
     } @finally {
         state->changingKeyWindow = NO;
     }
@@ -1178,6 +1183,7 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
             [NSApp pearsWindowDidBecomeKey:self];
         else
             _wFlags.isKeyWindow = 1;
+        [self display];
     } @finally {
         state->changingKeyWindow = NO;
     }
@@ -1205,6 +1211,7 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
         state->changingKeyWindow = NO;
     }
     _wFlags.isKeyWindow = 0;
+    [self display];
 }
 - (void)makeMainWindow
 {
@@ -1256,9 +1263,8 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
         return;
     }
     PearsNSWindowState *state = window_state(self);
-    BOOL inTitlebar = (_styleMask & NSWindowStyleMaskTitled) != 0 &&
-        event.locationInWindow.y >= _frame.size.height -
-            fmin(30.0, _frame.size.height);
+    BOOL inTitlebar = event.locationInWindow.y >= _frame.size.height -
+        pears_window_chrome_titlebar_height(self, _frame.size.height);
     if (event.type == NSEventTypeLeftMouseDown && inTitlebar &&
         pears_window_chrome_button_at_point(self, event.locationInWindow) < 0) {
         if (event.clickCount == 2) {
@@ -1681,7 +1687,16 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
         double scale = fmin(target.size.width / ratio.width,
                             target.size.height / ratio.height);
         target.size = NSMakeSize(ratio.width * scale, ratio.height * scale);
+        target.size.width = fmin(state->maximumSize.width,
+            fmax(state->minimumSize.width, target.size.width));
+        target.size.height = fmin(state->maximumSize.height,
+            fmax(state->minimumSize.height, target.size.height));
     }
+    NSRect visible = self.screen.visibleFrame;
+    target.origin.x = fmax(visible.origin.x,
+        fmin(target.origin.x, NSMaxX(visible) - target.size.width));
+    target.origin.y = fmax(visible.origin.y,
+        fmin(target.origin.y, NSMaxY(visible) - target.size.height));
 
     NSRect current = _frame;
     BOOL alreadyZoomed = state->zoomed &&
@@ -1691,14 +1706,16 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
         fabs(current.size.height - target.size.height) < 0.5;
     if (alreadyZoomed) {
         NSRect restore = state->frameBeforeZoom;
-        state->zoomed = NO;
         [self setFrame:restore display:YES];
+        state->zoomed = NSEqualRects(_frame, restore) ? NO : YES;
         return;
     }
 
-    state->frameBeforeZoom = current;
-    state->zoomed = YES;
     [self setFrame:target display:YES];
+    if (!NSEqualRects(_frame, current)) {
+        state->frameBeforeZoom = current;
+        state->zoomed = YES;
+    }
 }
 - (void)performZoom:(id)sender
 {

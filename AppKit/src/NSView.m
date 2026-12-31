@@ -304,6 +304,7 @@ static void distribute_axis(double oldOrigin, double oldLength,
     if (self != nil) {
         _frame = frame;
         _bounds = NSMakeRect(0, 0, frame.size.width, frame.size.height);
+        _alphaValue = 1.0;
         // AppKit containers resize their children by default.
         _vFlags.autoresizeSubviews = 1;
     }
@@ -312,6 +313,17 @@ static void distribute_axis(double oldOrigin, double oldLength,
 
 - (NSRect)frame { return _frame; }
 - (NSRect)bounds { return _bounds; }
+- (double)alphaValue { return _alphaValue; }
+- (void)setAlphaValue:(double)value
+{
+    if (!isfinite(value))
+        return;
+    value = fmin(1.0, fmax(0.0, value));
+    if (_alphaValue == value)
+        return;
+    _alphaValue = value;
+    [self setNeedsDisplay:YES];
+}
 - (void)setBounds:(NSRect)bounds
 {
     if (!isfinite(bounds.origin.x) || !isfinite(bounds.origin.y) ||
@@ -397,14 +409,23 @@ static void distribute_axis(double oldOrigin, double oldLength,
 - (NSView *)pearsRootView
 {
     NSView *root = self;
+    NSView *visited[PEARS_VIEW_COORDINATE_MAX_DEPTH];
+    unsigned int count = 0;
     for (unsigned int depth = 0; depth < PEARS_VIEW_COORDINATE_MAX_DEPTH; ++depth) {
+        for (unsigned int index = 0; index < count; ++index) {
+            if (visited[index] == root) {
+                // TODO: Route malformed hierarchy diagnostics through AppKit's logger.
+                return nil;
+            }
+        }
+        visited[count++] = root;
         NSView *parent = root.superview;
         if (!parent)
             return root;
         root = parent;
     }
-    // TODO: Surface malformed cyclic hierarchies through an internal diagnostic.
-    return root;
+    // TODO: Route over-depth hierarchy diagnostics through AppKit's logger.
+    return nil;
 }
 
 - (NSTrackingRectTag)addTrackingRect:(NSRect)rect owner:(id)owner
@@ -729,11 +750,17 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
         !isfinite(rect.size.width) || !isfinite(rect.size.height) ||
         rect.size.width < 0.0 || rect.size.height < 0.0)
         return rect;
-    // TODO: Match backing-scale-specific Tahoe pixel alignment when screen
-    // backing scale is available to this view geometry layer.
-    // Snap the rectangle's center to the nearest integral point, preserving size.
-    double centerX = round(rect.origin.x + rect.size.width * 0.5);
-    double centerY = round(rect.origin.y + rect.size.height * 0.5);
+    double scale = 1.0;
+    NSWindow *window = self.window;
+    SEL scaleSelector = NSSelectorFromString(@"backingScaleFactor");
+    if ([window respondsToSelector:scaleSelector]) {
+        double (*getScale)(id, SEL) = (double (*)(id, SEL))objc_msgSend;
+        double candidate = getScale(window, scaleSelector);
+        if (isfinite(candidate) && candidate > 0.0)
+            scale = candidate;
+    }
+    double centerX = round((rect.origin.x + rect.size.width * 0.5) * scale) / scale;
+    double centerY = round((rect.origin.y + rect.size.height * 0.5) * scale) / scale;
     rect.origin.x = centerX - rect.size.width * 0.5;
     rect.origin.y = centerY - rect.size.height * 0.5;
     return rect;
@@ -741,7 +768,7 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
 
 - (NSView *)hitTest:(NSPoint)point
 {
-    if (self.isHiddenOrHasHiddenAncestor)
+    if (self.isHiddenOrHasHiddenAncestor || _alphaValue <= 0.0)
         return nil;
     PearsViewPoint local;
     NSView *parent = _superview;
@@ -751,9 +778,9 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
             parent ? parent.isFlipped : NO, self.isFlipped, &local) != 0)
         return nil;
     NSPoint localPoint = NSMakePoint(local.x, local.y);
-    if (!NSPointInRect(localPoint, _bounds) ||
-        !PearsPointInsideRoundedBounds(localPoint, _bounds,
-                                       self._effectiveCornerRadii))
+    BOOL insideBounds = NSPointInRect(localPoint, _bounds) &&
+        PearsPointInsideRoundedBounds(localPoint, _bounds, self._effectiveCornerRadii);
+    if (!insideBounds && _clipsToBounds)
         return nil;
 
     NSArray<NSView *> *children = self.subviews;
@@ -762,14 +789,22 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
         if (hit)
             return hit;
     }
-    return self.ignoresMouseEvents ? nil : self;
+    return insideBounds && !self.ignoresMouseEvents ? self : nil;
 }
 
 - (BOOL)isDescendantOf:(NSView *)view
 {
     if (view == nil)
         return NO;
+    NSView *visited[PEARS_VIEW_COORDINATE_MAX_DEPTH];
+    unsigned int count = 0;
     for (NSView *ancestor = self; ancestor != nil; ancestor = ancestor.superview) {
+        if (count == PEARS_VIEW_COORDINATE_MAX_DEPTH)
+            return NO;
+        for (unsigned int index = 0; index < count; ++index)
+            if (visited[index] == ancestor)
+                return NO;
+        visited[count++] = ancestor;
         if (ancestor == view)
             return YES;
     }
@@ -1270,9 +1305,18 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
 
 - (void)displayIfNeeded
 {
-    if (!self.needsDisplay || self.isHiddenOrHasHiddenAncestor)
+    if (self.isHiddenOrHasHiddenAncestor)
         return;
-    [self display];
+    // Flush layout before drawing so dirty geometry is reflected in the
+    // renderer's immutable hierarchy snapshot.
+    if (self.needsLayout) {
+        [self layout];
+        [self setNeedsLayout:NO];
+    }
+    for (NSView *child in self.subviews)
+        [child displayIfNeeded];
+    if (self.needsDisplay)
+        [self display];
 }
 
 // A window redraws the entire content tree; detached views draw their bounds.

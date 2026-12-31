@@ -54,13 +54,13 @@ int main(void)
         !NSEqualPoints(marker.imageOrigin, origin))
         return 1;
     marker.markerLocation = NAN;
-    if (!isnan(marker.markerLocation))
+    if (marker.markerLocation != 42.5)
         return 12;
     marker.markerLocation = INFINITY;
-    if (!isinf(marker.markerLocation) || marker.markerLocation < 0.0)
+    if (marker.markerLocation != 42.5)
         return 13;
     marker.markerLocation = -INFINITY;
-    if (!isinf(marker.markerLocation) || marker.markerLocation > 0.0)
+    if (marker.markerLocation != 42.5)
         return 14;
     marker.markerLocation = 42.5;
     marker.movable = -1;

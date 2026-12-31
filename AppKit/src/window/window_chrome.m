@@ -5,7 +5,38 @@
 #import <CoreText/CTFont.h>
 #import <CoreText/CTLine.h>
 #import <CoreText/CTStringAttributes.h>
+#import <objc/message.h>
+#import <objc/runtime.h>
 #include <math.h>
+
+double pears_window_chrome_titlebar_height(NSWindow *window, double height)
+{
+    if (window == nil || !isfinite(height) || height <= 0.0 ||
+        (window.styleMask & NSWindowStyleMaskTitled) == 0)
+        return 0.0;
+    return fmin(30.0, height);
+}
+
+static BOOL PearsWindowUsesDarkAppearance(NSWindow *window)
+{
+    // TODO: Resolve semantic colors through NSColor once appearance color
+    // resolution is available in this framework slice.
+    SEL selector = sel_registerName("effectiveAppearance");
+    if (![window respondsToSelector:selector])
+        return NO;
+    id appearance = ((id (*)(id, SEL))objc_msgSend)(window, selector);
+    SEL nameSelector = sel_registerName("name");
+    if (![appearance respondsToSelector:nameSelector])
+        return NO;
+    id name = ((id (*)(id, SEL))objc_msgSend)(appearance, nameSelector);
+    SEL equalitySelector = @selector(isEqualToString:);
+    if (![name respondsToSelector:equalitySelector])
+        return NO;
+    return ((BOOL (*)(id, SEL, id))objc_msgSend)(name, equalitySelector,
+        @"NSAppearanceNameDarkAqua") ||
+        ((BOOL (*)(id, SEL, id))objc_msgSend)(name, equalitySelector,
+        @"NSAppearanceNameVibrantDark");
+}
 
 static void PearsFillTrafficLight(CGContextRef context, double centerX,
                                   double centerY, double red, double green,
@@ -70,7 +101,10 @@ static void PearsDrawWindowTitle(NSWindow *window, CGContextRef context,
     CTLineRef line = CTLineCreateWithAttributedString(
         (__bridge CFAttributedStringRef)attributed);
     if (line != NULL) {
-        CGContextSetRGBFillColor(context, 0.12, 0.12, 0.13, 0.92);
+        if (PearsWindowUsesDarkAppearance(window))
+            CGContextSetRGBFillColor(context, 0.94, 0.94, 0.95, 0.94);
+        else
+            CGContextSetRGBFillColor(context, 0.12, 0.12, 0.13, 0.92);
         double textWidth = CTLineGetTypographicBounds(line, NULL, NULL, NULL);
         double x = fmax(58.0, (titlebar.size.width - textWidth) * 0.5);
         double right = titlebar.size.width - 8.0;
@@ -83,6 +117,21 @@ static void PearsDrawWindowTitle(NSWindow *window, CGContextRef context,
     CFRelease(font);
 }
 
+NSRect pears_window_chrome_button_frame(NSWindow *window, int button)
+{
+    if (window == nil || button < 0 || button > 2 ||
+        (window.styleMask & NSWindowStyleMaskTitled) == 0)
+        return NSZeroRect;
+    NSRect frame = window.frame;
+    double titlebarHeight =
+        pears_window_chrome_titlebar_height(window, NSHeight(frame));
+    // TODO: Replace these measured first-window metrics with per-style metrics
+    // when full titled/toolbar style masks are supported.
+    static const double centers[] = {14.0, 31.0, 48.0};
+    return NSMakeRect(centers[button] - 8.5,
+        NSHeight(frame) - titlebarHeight * 0.5 - 8.5, 17.0, 17.0);
+}
+
 int pears_window_chrome_button_at_point(NSWindow *window, NSPoint point)
 {
     if (window == nil ||
@@ -91,17 +140,16 @@ int pears_window_chrome_button_at_point(NSWindow *window, NSPoint point)
         return -1;
 
     NSRect frame = window.frame;
-    double titlebarHeight = fmin(30.0, NSHeight(frame));
+    double titlebarHeight =
+        pears_window_chrome_titlebar_height(window, NSHeight(frame));
     if (NSWidth(frame) < 58.0 || point.y < NSHeight(frame) - titlebarHeight ||
-        point.y > NSHeight(frame))
+        point.y >= NSHeight(frame))
         return -1;
 
-    double centerY = NSHeight(frame) - titlebarHeight * 0.5;
-    static const double centers[] = {14.0, 31.0, 48.0};
     for (int button = 0; button < 3; button++) {
-        double dx = point.x - centers[button];
-        double dy = point.y - centerY;
-        if (dx * dx + dy * dy <= 8.5 * 8.5)
+        NSRect buttonFrame = pears_window_chrome_button_frame(window, button);
+        if (point.x >= NSMinX(buttonFrame) && point.x < NSMaxX(buttonFrame) &&
+            point.y >= NSMinY(buttonFrame) && point.y < NSMaxY(buttonFrame))
             return button;
     }
     return -1;
@@ -117,13 +165,18 @@ int pears_draw_window_chrome(NSWindow *window, CGContextRef context,
     if ((window.styleMask & NSWindowStyleMaskTitled) == 0)
         return 0;
 
-    double titlebarHeight = fmin(30.0, height);
+    double titlebarHeight = pears_window_chrome_titlebar_height(window, height);
     CGRect titlebar = CGRectMake(0.0, height - titlebarHeight,
                                  width, titlebarHeight);
     CGContextSaveGState(context);
     CGContextClipToRect(context, titlebar);
+    BOOL dark = PearsWindowUsesDarkAppearance(window);
     double alpha = window.titlebarAppearsTransparent ? 0.22 : 0.96;
-    if (window.isKeyWindow) {
+    if (dark && window.isKeyWindow) {
+        CGContextSetRGBFillColor(context, 0.17, 0.18, 0.20, alpha);
+    } else if (dark) {
+        CGContextSetRGBFillColor(context, 0.20, 0.21, 0.23, alpha);
+    } else if (window.isKeyWindow) {
         CGContextSetRGBFillColor(context, 0.91, 0.92, 0.94, alpha);
     } else {
         CGContextSetRGBFillColor(context, 0.88, 0.89, 0.91, alpha);
@@ -143,7 +196,8 @@ int pears_draw_window_chrome(NSWindow *window, CGContextRef context,
                           active && pressedButton == 2 && hoveredButton == 2, 2);
     PearsDrawWindowTitle(window, context, titlebar);
 
-    CGContextSetRGBFillColor(context, 0.25, 0.26, 0.28, 0.20);
+    CGContextSetRGBFillColor(context, dark ? 0.04 : 0.25,
+                             dark ? 0.04 : 0.26, dark ? 0.05 : 0.28, 0.20);
     CGContextFillRect(context, CGRectMake(0.0, titlebar.origin.y, width, 0.5));
     CGContextRestoreGState(context);
     return 0;

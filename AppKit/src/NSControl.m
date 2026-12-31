@@ -126,6 +126,8 @@ static NSMutableDictionary *PearsControlStorage(NSControl *control, BOOL create)
 {
     objc_setAssociatedObject(self, &PearsControlContinuousKey, @(continuous),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if ([_cell respondsToSelector:@selector(setContinuous:)])
+        [_cell setContinuous:continuous];
 }
 
 - (id)cell
@@ -145,6 +147,8 @@ static NSMutableDictionary *PearsControlStorage(NSControl *control, BOOL create)
         [_cell setControlView:self];
     if ([_cell respondsToSelector:@selector(setEnabled:)])
         [_cell setEnabled:self.isEnabled];
+    if ([_cell respondsToSelector:@selector(setContinuous:)])
+        [_cell setContinuous:self.isContinuous];
     if ([_cell respondsToSelector:@selector(setStringValue:)] &&
         [PearsControlStorage(self, NO) objectForKey:@"stringValue"] != nil)
         [_cell setStringValue:[PearsControlStorage(self, NO) objectForKey:@"stringValue"]];

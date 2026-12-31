@@ -115,6 +115,8 @@
 - (void)setEditable:(BOOL)editable;
 - (BOOL)isSelectable;
 - (void)setSelectable:(BOOL)selectable;
+- (BOOL)isContinuous;
+- (void)setContinuous:(BOOL)continuous;
 - (long long)state;
 - (void)setState:(long long)state;
 - (BOOL)isHighlighted;

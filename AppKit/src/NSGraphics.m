@@ -236,8 +236,9 @@ void NSDrawFocusRingWithWidth(NSRect rect, CGFloat width, double fraction)
 {
     NSGraphicsContext *graphicsContext = NSGraphicsContext.currentContext;
     CGContextRef context = graphicsContext.CGContext;
-    if (context == NULL || !isfinite(width) || width <= 0.0 ||
-        !isfinite(fraction) || fraction <= 0.0 || NSIsEmptyRect(rect))
+    if (context == NULL || !NSGraphicsRectIsFinite(rect) ||
+        !isfinite(width) || width <= 0.0 || !isfinite(fraction) ||
+        fraction <= 0.0 || NSIsEmptyRect(rect))
         return;
     CGContextSaveGState(context);
     CGContextSetBlendMode(context, kCGBlendModeNormal);
@@ -253,7 +254,8 @@ void NSDrawRoundedRect(NSRect rect, CGFloat radius, NSCompositingOperation opera
 {
     NSGraphicsContext *graphicsContext = NSGraphicsContext.currentContext;
     CGContextRef context = graphicsContext.CGContext;
-    if (context == NULL || !isfinite(radius) || NSIsEmptyRect(rect))
+    if (context == NULL || !NSGraphicsRectIsFinite(rect) || !isfinite(radius) ||
+        NSIsEmptyRect(rect))
         return;
     CGFloat limit = fmin(fabs(rect.size.width), fabs(rect.size.height)) * 0.5;
     radius = fmin(fmax(radius, 0.0), limit);
@@ -272,7 +274,8 @@ void NSDrawRoundedRect(NSRect rect, CGFloat radius, NSCompositingOperation opera
 void NSRectClipRounded(NSRect rect, CGFloat radius)
 {
     CGContextRef context = NSGraphicsContext.currentContext.CGContext;
-    if (context == NULL || !isfinite(radius) || NSIsEmptyRect(rect))
+    if (context == NULL || !NSGraphicsRectIsFinite(rect) || !isfinite(radius) ||
+        NSIsEmptyRect(rect))
         return;
     rect = NSStandardizeRect(rect);
     CGFloat limit = fmin(rect.size.width, rect.size.height) * 0.5;
@@ -288,7 +291,8 @@ void NSFrameRoundedRect(NSRect rect, CGFloat radius, CGFloat width,
 {
     NSGraphicsContext *graphicsContext = NSGraphicsContext.currentContext;
     CGContextRef context = graphicsContext.CGContext;
-    if (context == NULL || !isfinite(radius) || !isfinite(width) ||
+    if (context == NULL || !NSGraphicsRectIsFinite(rect) ||
+        !isfinite(radius) || !isfinite(width) ||
         width <= 0.0 || NSIsEmptyRect(rect))
         return;
     rect = NSStandardizeRect(rect);
@@ -313,7 +317,8 @@ void NSDrawImage(NSRect rect, CGImageRef image, NSCompositingOperation operation
 {
     NSGraphicsContext *graphicsContext = NSGraphicsContext.currentContext;
     CGContextRef context = graphicsContext.CGContext;
-    if (context == NULL || image == NULL || !isfinite(fraction) || fraction <= 0.0)
+    if (context == NULL || image == NULL || !NSGraphicsRectIsFinite(rect) ||
+        NSIsEmptyRect(rect) || !isfinite(fraction) || fraction <= 0.0)
         return;
     CGContextSaveGState(context);
     CGContextSetBlendMode(context, NSBlendModeForCompositingOperation(operation));
@@ -327,7 +332,8 @@ void NSDrawNinePartImage(NSRect rect, CGImageRef image, CGFloat left,
                          CGFloat right, CGFloat top, CGFloat bottom,
                          NSCompositingOperation operation, double fraction)
 {
-    if (image == NULL || !isfinite(left) || !isfinite(right) ||
+    if (image == NULL || !NSGraphicsRectIsFinite(rect) ||
+        !isfinite(left) || !isfinite(right) ||
         !isfinite(top) || !isfinite(bottom) || left < 0.0 || right < 0.0 ||
         top < 0.0 || bottom < 0.0 || !isfinite(fraction) || fraction <= 0.0)
         return;
@@ -379,7 +385,7 @@ void NSDrawNinePartImage(NSRect rect, CGImageRef image, CGFloat left,
 void NSRectClip(NSRect rect)
 {
     CGContextRef context = NSGraphicsContext.currentContext.CGContext;
-    if (context != NULL)
+    if (context != NULL && NSGraphicsRectIsFinite(rect))
         CGContextClipToRect(context, rect);
 }
 
@@ -390,7 +396,10 @@ void NSRectClipList(const NSRect *rects, NSInteger count)
         return;
 
     CGContextBeginPath(context);
-    for (NSInteger index = 0; index < count; index++)
-        CGContextAddRect(context, rects[index]);
+    for (NSInteger index = 0; index < count; index++) {
+        if (NSGraphicsRectIsFinite(rects[index]) &&
+            rects[index].size.width > 0.0 && rects[index].size.height > 0.0)
+            CGContextAddRect(context, rects[index]);
+    }
     CGContextClip(context);
 }

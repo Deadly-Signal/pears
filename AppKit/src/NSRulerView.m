@@ -215,7 +215,24 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
 
 - (void)setScrollView:(NSScrollView *)scrollView
 {
+    if (_scrollView == scrollView)
+        return;
     _scrollView = scrollView;
+    [self _syncOriginFromClientView];
+    [self _layoutAccessoryView];
+    [self setNeedsDisplay:YES];
+}
+
+- (void)_syncOriginFromClientView
+{
+    NSView *client = self.clientView;
+    if (client == nil)
+        return;
+    NSRect visible = client.visibleRect;
+    double origin = self.orientation == 0 ? visible.origin.x : visible.origin.y;
+    double scale = PearsRulerClientAxisScale(client, self.orientation == 0);
+    if (isfinite(origin) && isfinite(scale) && scale > 0.0)
+        [self setOriginOffset:origin * scale];
 }
 
 - (unsigned long long)orientation
@@ -229,6 +246,7 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
     if (_orientation == orientation)
         return;
     _orientation = orientation;
+    [self _syncOriginFromClientView];
     [self _layoutAccessoryView];
     [self setNeedsDisplay:YES];
 }
@@ -269,6 +287,7 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
     _clientView = view;
     _cachedHashDict = nil;
     [self.scrollView tile];
+    [self _syncOriginFromClientView];
     [self _layoutAccessoryView];
     [self setNeedsDisplay:YES];
 }
@@ -309,6 +328,9 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
     _cachedHashDict = nil;
     [self.scrollView tile];
     [self setNeedsDisplay:YES];
+    [[NSNotificationCenter defaultCenter]
+        postNotificationName:@"NSRulerViewDidAddMarkerNotification"
+                      object:self userInfo:@{ @"marker": marker }];
 }
 
 - (void)removeMarker:(id)marker
@@ -329,6 +351,9 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
     _cachedHashDict = nil;
     [self.scrollView tile];
     [self setNeedsDisplay:YES];
+    [[NSNotificationCenter defaultCenter]
+        postNotificationName:@"NSRulerViewDidRemoveMarkerNotification"
+                      object:self userInfo:@{ @"marker": marker }];
 }
 
 - (NSView *)accessoryView

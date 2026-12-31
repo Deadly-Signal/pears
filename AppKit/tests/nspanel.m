@@ -51,11 +51,16 @@ int main(void)
     if (utilityPanel == nil)
         return 14;
     utilityPanel.floatingPanel = YES;
-    if (!utilityPanel.isFloatingPanel || !utilityPanel.worksWhenModal)
+    if (!utilityPanel.isFloatingPanel || utilityPanel.worksWhenModal)
         return 15;
     utilityPanel.floatingPanel = NO;
     if (utilityPanel.isFloatingPanel || utilityPanel.worksWhenModal)
         return 16;
+    utilityPanel.worksWhenModal = YES;
+    utilityPanel.floatingPanel = YES;
+    utilityPanel.floatingPanel = NO;
+    if (utilityPanel.isFloatingPanel || !utilityPanel.worksWhenModal)
+        return 19;
 
     panel.floatingPanel = NO;
     panel.becomesKeyOnlyIfNeeded = NO;

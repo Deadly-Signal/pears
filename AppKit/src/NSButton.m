@@ -134,8 +134,59 @@ static void PearsButtonStrokeRoundedRect(CGContextRef context, NSRect rect,
 
 static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect bounds)
 {
-    // TODO: Replace these deterministic bezel approximations with Tahoe's
-    // appearance-backed visual provider when that provider is available.
+    // Keep bezel policy data-driven so style geometry and interaction state
+    // remain independent.
+    // TODO: Replace these metrics and colors with Tahoe's appearance provider.
+    typedef struct {
+        BOOL rounded;
+        BOOL circular;
+        BOOL recessed;
+        BOOL textured;
+        CGFloat radius;
+        CGFloat borderWidth;
+    } PearsBezelMetrics;
+
+    NSBezelStyle style = button.bezelStyle;
+    if (style == NSBezelStyleAutomatic || style == NSBezelStylePush ||
+        style == NSBezelStyleFlexiblePush)
+        style = NSRoundedBezelStyle;
+    PearsBezelMetrics metrics = {
+        .rounded = NO, .circular = NO, .recessed = NO, .textured = NO,
+        .radius = 0.0, .borderWidth = 1.0
+    };
+    switch (style) {
+        case NSRoundedBezelStyle:
+        case NSRoundedDisclosureBezelStyle:
+            metrics.rounded = YES;
+            metrics.radius = 7.0;
+            break;
+        case NSRoundRectBezelStyle:
+        case NSTexturedRoundedBezelStyle:
+            metrics.rounded = YES;
+            metrics.radius = 3.0;
+            break;
+        case NSCircularBezelStyle:
+        case NSHelpButtonBezelStyle:
+            metrics.circular = YES;
+            break;
+        case NSThickSquareBezelStyle:
+            metrics.borderWidth = 1.5;
+            break;
+        case NSThickerSquareBezelStyle:
+            metrics.borderWidth = 2.0;
+            break;
+        case NSRecessedBezelStyle:
+            metrics.recessed = YES;
+            metrics.borderWidth = 1.5;
+            break;
+        case NSTexturedSquareBezelStyle:
+            metrics.textured = YES;
+            break;
+        default:
+            break;
+    }
+    metrics.textured = metrics.textured || style == NSTexturedRoundedBezelStyle ||
+        style == NSBezelStyleToolbar;
     BOOL pointerInside =
         [objc_getAssociatedObject(button, &PearsButtonPressedInsideKey) boolValue];
     if (!button.isBordered || button.isTransparent ||
@@ -143,53 +194,39 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
         bounds.size.width <= 0.0 || bounds.size.height <= 0.0)
         return;
 
-    [[NSColor controlBackgroundColor] setFill];
-    NSRectFill(bounds);
-
-    NSBezelStyle style = button.bezelStyle;
-    if (style == NSBezelStyleAutomatic || style == NSBezelStylePush ||
-        style == NSBezelStyleFlexiblePush)
-        style = NSRoundedBezelStyle;
-
     NSRect bezel = NSInsetRect(bounds, 1.0, 1.0);
-    BOOL pressed = pointerInside ||
+    BOOL pressed = (pointerInside &&
+        [objc_getAssociatedObject(button, &PearsButtonTrackingKey) boolValue]) ||
         [objc_getAssociatedObject(button, &PearsButtonHighlightedKey) boolValue] ||
         objc_getAssociatedObject(button, &PearsButtonKeyboardTrackingKey) != nil;
     NSColor *fill = button.isEnabled ? [NSColor controlBackgroundColor] :
-                                      [NSColor grayColor];
-    if (button.state != 0)
+        [NSColor colorWithCalibratedWhite:0.90 alpha:1.0];
+    if (button.state != 0 || pressed)
         fill = [NSColor selectedControlColor];
-    if (pressed && button.state == 0)
-        fill = [NSColor grayColor];
-
-    if (style == NSCircularBezelStyle || style == NSHelpButtonBezelStyle) {
+    if (metrics.circular) {
+        if (button.state == 0 && !pressed && metrics.recessed)
+            fill = [NSColor colorWithCalibratedWhite:0.80 alpha:1.0];
         [fill setFill];
         CGContextFillEllipseInRect(context, bezel);
         CGContextSetRGBStrokeColor(context, 0.32, 0.32, 0.34, 1.0);
-        CGContextSetLineWidth(context, 1.0);
+        CGContextSetLineWidth(context, metrics.borderWidth);
         CGContextStrokeEllipseInRect(context, bezel);
         return;
     }
 
-    BOOL rounded = style == NSRoundedBezelStyle || style == NSRoundRectBezelStyle ||
-        style == NSTexturedRoundedBezelStyle || style == NSRoundedDisclosureBezelStyle;
-    BOOL textured = style == NSTexturedSquareBezelStyle ||
-        style == NSTexturedRoundedBezelStyle || style == NSBezelStyleToolbar ||
-        style == NSBezelStyleAccessoryBarAction || style == NSBezelStyleAccessoryBar;
-    double radius = style == NSRoundedBezelStyle || style == NSRoundedDisclosureBezelStyle
-        ? fmin(7.0, bezel.size.height / 2.0) : 3.0;
     BOOL inlineStyle = style == NSInlineBezelStyle;
-    BOOL recessed = style == NSRecessedBezelStyle;
-    if (recessed && button.state == 0)
+    if (metrics.recessed && button.state == 0 && !pressed)
         fill = [NSColor colorWithCalibratedWhite:0.80 alpha:1.0];
-    if (textured && button.state == 0)
+    if (metrics.textured && button.state == 0 && !pressed)
         fill = [NSColor colorWithCalibratedWhite:0.86 alpha:1.0];
 
-    if (rounded) {
-        PearsButtonFillRoundedRect(context, bezel, radius, fill);
-        if (textured) {
+    if (metrics.rounded) {
+        PearsButtonFillRoundedRect(context, bezel,
+            fmin(metrics.radius, bezel.size.height / 2.0), fill);
+        if (metrics.textured) {
             CGContextSaveGState(context);
-            PearsButtonAddRoundedPath(context, bezel, radius);
+            PearsButtonAddRoundedPath(context, bezel,
+                fmin(metrics.radius, bezel.size.height / 2.0));
             CGContextClip(context);
             for (double y = bezel.origin.y + 2.0; y < NSMaxY(bezel); y += 4.0) {
                 CGContextSetRGBFillColor(context, 1.0, 1.0, 1.0, 0.20);
@@ -198,8 +235,8 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
             }
             CGContextRestoreGState(context);
         }
-        PearsButtonStrokeRoundedRect(context, bezel, radius,
-            recessed ? 0.28 : 0.38, recessed ? 1.5 : 1.0);
+        PearsButtonStrokeRoundedRect(context, bezel, metrics.radius,
+            metrics.recessed ? 0.28 : 0.38, metrics.borderWidth);
     } else if (inlineStyle) {
         [[NSColor controlBackgroundColor] setFill];
         NSRectFill(bounds);
@@ -211,19 +248,17 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
     } else {
         [fill setFill];
         CGContextFillRect(context, bezel);
-        if (textured) {
+        if (metrics.textured) {
             for (double x = bezel.origin.x + 2.0; x < NSMaxX(bezel); x += 4.0) {
                 CGContextSetRGBFillColor(context, 1.0, 1.0, 1.0, 0.16);
                 CGContextFillRect(context, CGRectMake(x, bezel.origin.y, 1.0,
                                                        bezel.size.height));
             }
         }
-        CGFloat borderWidth = style == NSThickerSquareBezelStyle ? 2.0 :
-            style == NSThickSquareBezelStyle || style == NSRecessedBezelStyle ? 1.5 : 1.0;
-        CGContextSetRGBStrokeColor(context, recessed ? 0.28 : 0.38,
-                                   recessed ? 0.28 : 0.38,
-                                   recessed ? 0.30 : 0.40, 1.0);
-        CGContextSetLineWidth(context, borderWidth);
+        CGContextSetRGBStrokeColor(context, metrics.recessed ? 0.28 : 0.38,
+                                   metrics.recessed ? 0.28 : 0.38,
+                                   metrics.recessed ? 0.30 : 0.40, 1.0);
+        CGContextSetLineWidth(context, metrics.borderWidth);
         CGContextStrokeRect(context, bezel);
     }
 }

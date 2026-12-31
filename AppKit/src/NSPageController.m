@@ -27,6 +27,7 @@ static const void *NSPageControllerTransitionStateKey =
 @property(nonatomic, strong) NSViewController *sourceController;
 @property(nonatomic, strong) NSViewController *destinationController;
 @property(nonatomic, strong) id destinationObject;
+@property(nonatomic) long long sourceIndex;
 @property(nonatomic) long long destinationIndex;
 @property(nonatomic) long long direction;
 @property(nonatomic) double accumulatedDelta;
@@ -314,6 +315,7 @@ static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
     if (state.active)
         [self completeTransition];
     state.sourceController = _selectedViewController;
+    state.sourceIndex = _selectedIndex;
     state.destinationIndex = index;
     state.destinationObject = _arrangedObjects[(NSUInteger)index];
     state.direction = index > _selectedIndex ? 1 : -1;
@@ -450,7 +452,7 @@ static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
 {
     (void)sender;
     if (_selectedIndex > 0)
-        self.selectedIndex = _selectedIndex - 1;
+        [self _navigateToIndex:_selectedIndex - 1 animated:1];
 }
 
 - (void)navigateForward:(id)sender
@@ -458,7 +460,7 @@ static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
     (void)sender;
     if (NSPageControllerHasForwardObject(_selectedIndex,
         _arrangedObjects.count))
-        self.selectedIndex = _selectedIndex + 1;
+        [self _navigateToIndex:_selectedIndex + 1 animated:1];
 }
 
 - (void)navigateForwardToObject:(id)object
@@ -471,7 +473,7 @@ static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
         [_arrangedObjects addObject:object];
         index = _arrangedObjects.count - 1;
     }
-    self.selectedIndex = (long long)index;
+    [self _navigateToIndex:(long long)index animated:1];
 }
 
 - (void)removeForwardNavigableObjects
@@ -560,6 +562,7 @@ static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
         if (state.active)
             [self completeTransition];
         state.sourceController = _selectedViewController;
+        state.sourceIndex = _selectedIndex;
         state.destinationController = nil;
         state.destinationObject = nil;
         state.destinationIndex = -1;
@@ -637,6 +640,11 @@ static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
         ? ((id (*)(id, SEL, id))objc_msgSend)(self, snapshotSelector, source) : nil;
     id destinationImage = [self respondsToSelector:snapshotSelector]
         ? ((id (*)(id, SEL, id))objc_msgSend)(self, snapshotSelector, destination) : nil;
+    if (sourceImage != nil && state.sourceIndex >= 0)
+        [self _cacheSnapshot:sourceImage forIndex:(NSUInteger)state.sourceIndex];
+    if (destinationImage != nil && state.destinationIndex >= 0)
+        [self _cacheSnapshot:destinationImage
+            forIndex:(NSUInteger)state.destinationIndex];
     Class imageViewClass = objc_getClass("_NSPageControllerImageView");
     SEL imageSetter = sel_registerName("setImage:");
     NSView *overlay = [[NSView alloc] initWithFrame:_contentView.bounds];
@@ -664,6 +672,8 @@ static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
     state.destinationImageView = to;
     state.sourceFrame = sourceFrame;
     state.destinationFrame = destinationFrame;
+    // TODO: Resolve duration/easing from Tahoe's transition style and animation
+    // dictionary; this fallback uses a bounded fixed-duration smoothstep.
     state.duration = 0.25;
     double width = _contentView.bounds.size.width;
     double offset = width * (direction < 0 ? -1.0 : 1.0);
