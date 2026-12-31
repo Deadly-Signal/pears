@@ -22,7 +22,7 @@
 - (NSArray *)touchBars { return _touchBars; }
 - (void)setTouchBars:(NSArray *)bars {
     NSArray *replacement = [bars copy] ?: @[];
-    // TODO: Connect item-array KVO once NSTouchBar exposes the repository's KVO surface.
+    // TODO: Observe each bar's items after NSTouchBar's KVO-compatible mutation surface exists.
     for (NSTouchBar *bar in _touchBars) {
         if (![replacement containsObject:bar]) {
             [_observedBars removeObject:bar];

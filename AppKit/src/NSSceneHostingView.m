@@ -61,12 +61,15 @@ static char PearsSceneHostingViewHorizontalChildrenKey;
 }
 - (id)accessibilityChildrenInNavigationOrderAttribute { return self.accessibilityChildrenInNavigationOrder; }
 - (void)activate {
-    // TODO: Forward input and activation to the hosted scene service.
+    if ([scene respondsToSelector:@selector(activate)])
+        [scene performSelector:@selector(activate)];
+    else if ([self.controller respondsToSelector:@selector(activate)])
+        [self.controller activate];
 }
 - (void)sceneDidInvalidate:(id)value withContext:(id)context {
-    (void)value;
     (void)context;
-    scene = nil;
+    if (value == nil || value == scene)
+        scene = nil;
 }
 - (void)scene:(id)value didUpdateClientSettings:(id)settings {
     (void)value;

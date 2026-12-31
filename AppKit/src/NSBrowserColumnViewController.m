@@ -195,8 +195,38 @@ static NSMutableDictionary *NSBrowserColumnState(NSBrowserColumnViewController *
 }
 - (id)currentTypeSelectSearchString
 {
-    // TODO: Implement incremental search state and matching against browser rows.
-    return @"";
+    id value = NSBrowserColumnState(self, NO)[@"typeSelectSearch"];
+    return [value isKindOfClass:[NSString class]] ? value : @"";
+}
+- (void)_appendTypeSelectCharacter:(NSString *)characters
+{
+    if (![characters isKindOfClass:[NSString class]] || characters.length == 0)
+        return;
+    NSBrowserColumnState(self, YES)[@"typeSelectSearch"] =
+        [[self.currentTypeSelectSearchString stringByAppendingString:characters] copy];
+}
+- (void)_clearTypeSelectSearch
+{
+    [NSBrowserColumnState(self, YES) removeObjectForKey:@"typeSelectSearch"];
+}
+- (BOOL)_selectRowMatchingTypeSelectSearch
+{
+    NSString *search = self.currentTypeSelectSearchString;
+    if (search.length == 0 || self.numberOfRows == 0)
+        return NO;
+    NSUInteger count = (NSUInteger)self.numberOfRows;
+    long long selected = self.selectedRow;
+    NSUInteger start = selected < 0 ? 0 : ((NSUInteger)selected + 1) % count;
+    for (NSUInteger offset = 0; offset < count; offset++) {
+        NSUInteger row = (start + offset) % count;
+        id value = [self objectValueForItem:[self childItemAtIndex:(long long)row]];
+        if ([value isKindOfClass:[NSString class]] &&
+            [value rangeOfString:search options:NSCaseInsensitiveSearch].location == 0) {
+            [self setSelectionIndexes:[NSIndexSet indexSetWithIndex:row]];
+            return YES;
+        }
+    }
+    return NO;
 }
 - (id)titleOfSelectedRow { return [self objectValueForItem:[self childItemAtIndex:self.selectedRow]]; }
 - (signed char)shouldAddColumnForSelection { return self.selectedRow >= 0 && ![self isLeafRow:self.selectedRow]; }

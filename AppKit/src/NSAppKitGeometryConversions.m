@@ -39,12 +39,12 @@ static NSWindow *PearsContextWindow(void)
 }
 - (NSPoint)convertPoint:(NSPoint)p fromViewToScreen:(NSScreen *)s {
     (void)s;
-    // TODO: The Tahoe selector omits its source view; the application-window
-    // fallback below can only interpret p as a window-local point.
-    NSWindow *window = PearsContextWindow();
+    // Tahoe's private selector has no source-view argument. Its implementation
+    // uses the main window's content view as the source coordinate space.
+    NSWindow *window = [NSApplication sharedApplication].mainWindow;
     if (window == nil)
         return p;
-    return [window convertPointToScreen:p];
+    return [window convertPointToScreen:[window.contentView convertPoint:p toView:nil]];
 }
 - (NSPoint)convertPoint:(NSPoint)p fromScreenToWindow:(NSWindow *)w { return [w convertPointFromScreen:p]; }
 - (NSPoint)convertPoint:(NSPoint)p fromScreenToView:(NSView *)v {
@@ -81,12 +81,12 @@ static NSWindow *PearsContextWindow(void)
 - (NSRect)convertRect:(NSRect)r fromScreenToWindow:(NSWindow *)w { return [w convertRectFromScreen:r]; }
 - (NSRect)convertRect:(NSRect)r fromViewToScreen:(NSScreen *)s {
     (void)s;
-    // TODO: The Tahoe selector omits its source view; the application-window
-    // fallback below can only interpret r as a window-local rectangle.
-    NSWindow *window = PearsContextWindow();
+    // Match the point overload: Tahoe uses the main window's content view as
+    // the source coordinate space because this selector omits the source view.
+    NSWindow *window = [NSApplication sharedApplication].mainWindow;
     if (window == nil)
         return r;
-    return [window convertRectToScreen:r];
+    return [window convertRectToScreen:[window.contentView convertRect:r toView:nil]];
 }
 - (NSRect)convertRect:(NSRect)r fromScreenToView:(NSView *)v {
     NSWindow *window = v.window;

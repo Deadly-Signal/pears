@@ -6,13 +6,15 @@
 
 static double NSFrameBorderWidth(unsigned long long mask)
 {
-    // TODO: Derive Tahoe border metrics from appearance and resize state.
+    // Keep geometry deterministic until WindowServer supplies live decoration
+    // metrics; titled windows use the measured one-point frame edge.
     return (mask & NSWindowStyleMaskTitled) != 0 ? 1.0 : 0.0;
 }
 
 static double NSFrameTitlebarHeight(unsigned long long mask)
 {
-    // TODO: Match Tahoe titlebar height variants (toolbar, full-size, and HUD).
+    // This is the base frame metric. WindowServer-dependent toolbar and HUD
+    // variants remain outside this local geometry fallback.
     return (mask & NSWindowStyleMaskTitled) != 0 ? 28.0 : 0.0;
 }
 

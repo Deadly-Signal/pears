@@ -5,6 +5,19 @@
 #import <Foundation/NSMutableSet.h>
 #import <Foundation/NSMapTable.h>
 #import <Foundation/NSCoder.h>
+#import <Foundation/NSString.h>
+
+static const NSUInteger NSIBObjectDataMaximumDecodedEntries = 65536;
+
+static id NSIBObjectDataDecodeMap(NSCoder *coder, NSString *key, id fallback)
+{
+    id value = [coder decodeObjectForKey:key];
+    if (![value isKindOfClass:[NSMapTable class]])
+        return fallback;
+    if ([(NSMapTable *)value count] > NSIBObjectDataMaximumDecodedEntries)
+        return fallback;
+    return value;
+}
 
 @implementation NSIBObjectData
 - (instancetype)init
@@ -54,15 +67,25 @@
     self = [self init];
     if (self) {
         rootObject = [coder decodeObjectForKey:@"NSRoot"];
-        connections = [[coder decodeObjectForKey:@"NSConnections"] mutableCopy] ?: connections;
+        id decodedConnections = [coder decodeObjectForKey:@"NSConnections"];
+        if ([decodedConnections isKindOfClass:[NSArray class]] &&
+            [decodedConnections count] <= NSIBObjectDataMaximumDecodedEntries)
+            connections = [decodedConnections mutableCopy];
         firstResponder = [coder decodeObjectForKey:@"NSFirstResponder"];
-        targetFramework = [[coder decodeObjectForKey:@"NSTargetFramework"] copy];
-        visibleWindows = [[coder decodeObjectForKey:@"NSVisibleWindows"] mutableCopy] ?: visibleWindows;
-        objectTable = [coder decodeObjectForKey:@"NSObjectTable"] ?: objectTable;
-        nameTable = [coder decodeObjectForKey:@"NSNameTable"] ?: nameTable;
-        oidTable = [coder decodeObjectForKey:@"NSOIDTable"] ?: oidTable;
-        classTable = [coder decodeObjectForKey:@"NSClassTable"] ?: classTable;
-        nextOid = (unsigned long long)[coder decodeInt64ForKey:@"NSNextObjectID"];
+        id decodedFramework = [coder decodeObjectForKey:@"NSTargetFramework"];
+        if ([decodedFramework isKindOfClass:[NSString class]])
+            targetFramework = [decodedFramework copy];
+        id decodedWindows = [coder decodeObjectForKey:@"NSVisibleWindows"];
+        if ([decodedWindows isKindOfClass:[NSSet class]] &&
+            [decodedWindows count] <= NSIBObjectDataMaximumDecodedEntries)
+            visibleWindows = [decodedWindows mutableCopy];
+        objectTable = NSIBObjectDataDecodeMap(coder, @"NSObjectTable", objectTable);
+        nameTable = NSIBObjectDataDecodeMap(coder, @"NSNameTable", nameTable);
+        oidTable = NSIBObjectDataDecodeMap(coder, @"NSOIDTable", oidTable);
+        classTable = NSIBObjectDataDecodeMap(coder, @"NSClassTable", classTable);
+        int64_t decodedNextOid = [coder decodeInt64ForKey:@"NSNextObjectID"];
+        if (decodedNextOid >= 0)
+            nextOid = (unsigned long long)decodedNextOid;
     }
     return self;
 }

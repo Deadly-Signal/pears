@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSMenuItemBadge.h>
+#import <AppKit/NSColor.h>
+#import <AppKit/NSFont.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSDictionary.h>
+
+@interface NSString (NSMenuItemBadgeDrawing)
+- (NSSize)sizeWithAttributes:(NSDictionary *)attributes;
+- (void)drawAtPoint:(NSPoint)point withAttributes:(NSDictionary *)attributes;
+@end
 
 @implementation NSMenuItemBadge
 + (instancetype)alertsWithCount:(long long)count { return [[self alloc] initWithCount:count type:1]; }
@@ -61,8 +69,25 @@
 - (NSUInteger)hash { return self.stringValue.hash ^ (NSUInteger)_type ^ (NSUInteger)_itemCount; }
 - (void)drawInRect:(NSRect)rect
 {
-    (void)rect;
-    // TODO: Draw Tahoe menu badge capsule with the active appearance palette.
+    NSString *label = self.stringValue;
+    if (label.length == 0 || NSIsEmptyRect(rect))
+        return;
+
+    NSFont *font = [NSFont systemFontOfSize:11.0];
+    NSDictionary *attributes = @{
+        @"NSFont": font, @"NSColor": [NSColor whiteColor]
+    };
+    NSSize textSize = [label sizeWithAttributes:attributes];
+    CGFloat height = MIN(NSHeight(rect), MAX(16.0, textSize.height + 4.0));
+    CGFloat width = MIN(NSWidth(rect), MAX(height, textSize.width + 10.0));
+    NSRect badge = NSMakeRect(NSMinX(rect), NSMidY(rect) - height * 0.5,
+                              width, height);
+    // Conservative filled badge fallback; native Tahoe capsule geometry and
+    // appearance-sensitive colors still depend on the host drawing backend.
+    [[NSColor redColor] set];
+    NSRectFill(badge);
+    [label drawAtPoint:NSMakePoint(NSMidX(badge) - textSize.width * 0.5,
+        NSMidY(badge) - textSize.height * 0.5) withAttributes:attributes];
 }
 - (id)accessibilityLabel { return self.stringValue; }
 @end

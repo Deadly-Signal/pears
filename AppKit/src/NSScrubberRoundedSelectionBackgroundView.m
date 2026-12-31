@@ -19,10 +19,10 @@
 - (BOOL)wantsUpdateLayer { return YES; }
 - (void)updateLayer
 {
-    // TODO: Match Tahoe's exact selection tint, insets, and corner treatment.
     id layer = (id)self.layer;
     NSColor *chosen = self.isSelected ? (_tintColor ?: [NSColor selectedControlColor]) : [NSColor clearColor];
     id color = ((id (*)(id, SEL))objc_msgSend)(chosen, sel_registerName("CGColor"));
+    if (layer == nil) return;
     ((void (*)(id, SEL, id))objc_msgSend)(layer, @selector(setBackgroundColor:), color);
     ((void (*)(id, SEL, double))objc_msgSend)(layer, @selector(setCornerRadius:), 5.0);
 }

@@ -7,6 +7,16 @@ static BOOL NSSubRangeValid(NSRange range, NSUInteger length)
     return range.location <= length && range.length <= length - range.location;
 }
 
+static NSUInteger NSSubApplyDelta(NSUInteger value, NSInteger delta)
+{
+    if (delta < 0) {
+        NSUInteger amount = (NSUInteger)(-(delta + 1)) + 1;
+        return amount > value ? 0 : value - amount;
+    }
+    NSUInteger amount = (NSUInteger)delta;
+    return amount > NSUIntegerMax - value ? NSUIntegerMax : value + amount;
+}
+
 @implementation NSSubTextStorage
 - (instancetype)initWithTextStorage:(NSTextStorage *)storage range:(NSRange)range
 {
@@ -76,6 +86,7 @@ static BOOL NSSubRangeValid(NSRange range, NSUInteger length)
 - (void)processEditingForTextStorage:(id)storage edited:(NSUInteger)edited range:(NSRange)range changeInLength:(NSInteger)length invalidatedRange:(NSRange)invalidatedRange
 {
     if (!_parent || storage != _parent || !NSSubRangeValid(_range, _parent.length)) return;
+    if (!NSSubRangeValid(range, _parent.length)) return;
     NSUInteger oldStart = _range.location;
     NSUInteger oldEnd = NSMaxRange(_range);
     NSUInteger editStart = range.location;
@@ -85,14 +96,11 @@ static BOOL NSSubRangeValid(NSRange range, NSUInteger length)
     NSUInteger newEnd = oldEnd;
 
     if (editEnd <= oldStart) {
-        if (length < 0 && (NSUInteger)(-length) > newStart) newStart = 0;
-        else newStart = (NSUInteger)((NSInteger)newStart + length);
-        if (length < 0 && (NSUInteger)(-length) > newEnd) newEnd = 0;
-        else newEnd = (NSUInteger)((NSInteger)newEnd + length);
+        newStart = NSSubApplyDelta(newStart, length);
+        newEnd = NSSubApplyDelta(newEnd, length);
     } else if (editStart < oldEnd) {
         if (editStart < oldStart) newStart = editStart;
-        if (length < 0 && (NSUInteger)(-length) > newEnd) newEnd = 0;
-        else newEnd = (NSUInteger)((NSInteger)newEnd + length);
+        newEnd = NSSubApplyDelta(newEnd, length);
         if (newEnd < newStart) newEnd = newStart;
     }
     newStart = MIN(newStart, newLength);
@@ -104,7 +112,9 @@ static BOOL NSSubRangeValid(NSRange range, NSUInteger length)
     if (boundedStart < boundedEnd || (length != 0 && editStart >= oldStart && editStart <= oldEnd)) {
         NSUInteger localStart = boundedStart > oldStart ? boundedStart - oldStart : 0;
         NSUInteger localEnd = boundedEnd > oldStart ? boundedEnd - oldStart : 0;
-        NSInteger localDelta = (NSInteger)(_range.length) - (NSInteger)(oldEnd - oldStart);
+        NSInteger localDelta = _range.length >= oldEnd - oldStart
+            ? (NSInteger)MIN(_range.length - (oldEnd - oldStart), (NSUInteger)NSIntegerMax)
+            : -(NSInteger)MIN((oldEnd - oldStart) - _range.length, (NSUInteger)NSIntegerMax);
         NSRange localRange = NSMakeRange(MIN(localStart, _range.length), MIN(localEnd - localStart, _range.length - MIN(localStart, _range.length)));
         [self textStorage:self edited:edited range:localRange changeInLength:localDelta invalidatedRange:invalidatedRange];
     }

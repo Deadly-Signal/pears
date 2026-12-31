@@ -3,8 +3,8 @@
 
 @implementation _NSThemeFullScreenButtonCell
 - (void)drawWithFrame:(NSRect)cellFrame inView:(NSView *)controlView {
-    (void)cellFrame;
-    (void)controlView;
-    // TODO: Use the theme's fullscreen glyph and state-specific bezel metrics.
+    // The inherited button rendering provides a visible, state-aware fallback.
+    // TODO: Add the WindowServer-provided fullscreen glyph and bezel metrics.
+    [super drawWithFrame:cellFrame inView:controlView];
 }
 @end

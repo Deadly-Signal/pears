@@ -2,6 +2,8 @@
 
 #import <AppKit/NSMenuItemViewer.h>
 #import <AppKit/NSMenuItem.h>
+#import <AppKit/NSMenu.h>
+#import <AppKit/NSWindow.h>
 #import <AppKit/NSColor.h>
 
 @implementation NSMenuItemViewer
@@ -49,8 +51,21 @@
     (void)event;
     NSMenu *menu = _menuItem.menu;
     NSInteger index = [menu indexOfItem:_menuItem];
-    if (_menuItem.enabled && index != NSNotFound)
+    if (menu == nil || index < 0 || [menu itemAtIndex:index] != _menuItem ||
+        !_menuItem.enabled || _menuItem.hidden || _menuItem.separatorItem)
+        return;
+    if (_menuItem.hasSubmenu) {
+        NSWindow *window = self.window;
+        if (window == nil)
+            return;
+        NSPoint anchor = NSMakePoint(NSMaxX(self.bounds), NSMidY(self.bounds));
+        NSPoint screenPoint = [window convertPointToScreen:
+            [self convertPoint:anchor toView:nil]];
+        [_menuItem.submenu popUpMenuPositioningItem:nil
+            atLocation:screenPoint inView:nil];
+    } else {
         [menu performActionForItemAtIndex:index];
+    }
 }
 - (void)setFrameSize:(NSSize)size {
     [super setFrameSize:size];
@@ -63,5 +78,4 @@
         NSRectFill(self.bounds);
     }
 }
-// TODO: Implement menu-tracking mouse dispatch and first-responder restoration.
 @end

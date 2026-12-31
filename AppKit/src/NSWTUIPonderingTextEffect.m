@@ -30,8 +30,10 @@ static char PearsPonderingChunkKey;
 - (void)updateAnimationForTimeDelta:(double)delta { (void)delta; [_effectView setNeedsDisplay:YES]; }
 - (void)updateSnapshot:(id)snapshot
 {
-    // TODO: Render the source preview range into the effect mask.
-    (void)snapshot;
+    // Native text-range rasterization is private; use a supplied layer as the
+    // best-effort mask and otherwise retain the current mask.
+    if ([snapshot isKindOfClass:NSClassFromString(@"CALayer")])
+        self.maskLayer = snapshot;
     [_effectView setNeedsDisplay:YES];
 }
 @end

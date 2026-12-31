@@ -57,7 +57,7 @@
 
 - (void)prepareOpenGL
 {
-    // TODO: Invoke the overridable preparation hook after the drawable exists.
+    // Called once the view has a context and is entering its first draw pass.
 }
 - (signed char)wantsBestResolutionOpenGLSurface
 {
@@ -79,8 +79,20 @@
 }
 - (void)drawRect:(NSRect)dirtyRect
 {
-    // TODO: Route drawing through the current context and flush on completion.
     (void)dirtyRect;
+    NSOpenGLContext *context = _openGLContext;
+    if (context == nil)
+        return;
+    [context lock];
+    [context makeCurrentContext];
+    static char preparationKey;
+    if (objc_getAssociatedObject(self, &preparationKey) == nil) {
+        [self prepareOpenGL];
+        objc_setAssociatedObject(self, &preparationKey, @YES,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    [context flushBuffer];
+    [context unlock];
 }
 - (void)reshape { [self update]; }
 - (void)update { [_openGLContext update]; }

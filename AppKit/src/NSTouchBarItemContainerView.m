@@ -34,13 +34,17 @@ static char PBCompressionItem;
     return fit;
 }
 - (void)layout {
-    // TODO: Observe item-view changes and defer delegate notifications during layout.
+    // TODO: Refresh automatically when NSTouchBarItem.view becomes KVO-observable.
+    if (_isMeasuringView) return;
+    _isMeasuringView = 1;
     _itemView = _touchBarItem.view;
     _preferredSize = _itemView ? [_itemView fittingSize] : NSZeroSize;
     _minSize = _preferredSize;
-    _maxSize = _preferredSize;
+    _maxSize = _preferredSize.width == 0.0 && _preferredSize.height == 0.0
+        ? NSMakeSize(CGFLOAT_MAX, CGFLOAT_MAX) : _preferredSize;
     if (_itemView != nil && _itemView.superview != self) [self addSubview:_itemView];
     if (_itemView != nil) _itemView.frame = self.bounds;
     [super layout];
+    _isMeasuringView = 0;
 }
 @end

@@ -6,6 +6,10 @@
 #import <objc/message.h>
 #import <objc/runtime.h>
 
+@interface NSSceneHostingView (PearsSceneLifecycle)
+- (void)sceneDidInvalidate:(id)value withContext:(id)context;
+@end
+
 static char PearsSceneHostingIdentifierKey;
 static char PearsSceneHostingDelegateKey;
 
@@ -44,11 +48,20 @@ static char PearsSceneHostingDelegateKey;
     objc_setAssociatedObject(self, &PearsSceneHostingDelegateKey, value, OBJC_ASSOCIATION_ASSIGN);
 }
 - (void)activate {
-    // TODO: Connect and activate through FrontBoard when the service is available.
+    if (scene == nil)
+        return;
+    if ([scene respondsToSelector:@selector(activate)])
+        [scene performSelector:@selector(activate)];
+    // TODO: Request a FrontBoard connection when its workspace service is available.
 }
 - (void)invalidate {
-    if ([scene respondsToSelector:@selector(invalidate)]) [scene invalidate];
+    id oldScene = scene;
+    [hostingView sceneDidInvalidate:oldScene withContext:nil];
     scene = nil;
+    if ([oldScene isKindOfClass:[NSScene class]])
+        [NSScene disconnectScene:oldScene];
+    else if ([oldScene respondsToSelector:@selector(invalidate)])
+        [oldScene performSelector:@selector(invalidate)];
     hostingView = nil;
 }
 @end

@@ -28,9 +28,15 @@
 - (CGSize)maxDrawableSize { return _session.maxDrawableSize; }
 - (NSArray *)supportedDrawablePixelFormats { return _session.supportedDrawablePixelFormats; }
 - (unsigned long long)preferredDrawablePixelFormat { return _session.preferredDrawablePixelFormat; }
-- (id)metalDevice { return nil; /* TODO: Provide an MTLDevice when the Metal backend is available. */ }
+- (id)metalDevice {
+    // TODO: Return an MTLDevice after the private SLSHMD-to-Metal bridge is available.
+    return nil;
+}
 - (signed char)isDrawableAvailable { return 0; }
-- (id)nextDrawable { return nil; }
+- (id)nextDrawable {
+    // TODO: Provide a Metal drawable after the private Metal backend is available.
+    return nil;
+}
 - (id)displayLinkWithHandler:(id)handler { return [_session displayLinkWithHandler:handler]; }
 - (void)dealloc { [self invalidate]; }
 @end

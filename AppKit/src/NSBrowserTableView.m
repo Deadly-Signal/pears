@@ -11,6 +11,12 @@
 static char NSBrowserTableClickedRowKey;
 static char NSBrowserTableClickedColumnKey;
 
+@interface NSBrowserColumnViewController (NSBrowserTypeSelectionPrivate)
+- (void)_appendTypeSelectCharacter:(NSString *)characters;
+- (void)_clearTypeSelectSearch;
+- (BOOL)_selectRowMatchingTypeSelectSearch;
+@end
+
 @implementation NSBrowserTableView
 - (NSBrowserColumnViewController *)columnController { return _columnController; }
 - (void)setColumnController:(NSBrowserColumnViewController *)controller
@@ -30,9 +36,15 @@ static char NSBrowserTableClickedColumnKey;
 - (signed char)_onlyDragOnContent { return YES; }
 - (signed char)_performTypeSelect:(id)select
 {
-    (void)select;
-    // TODO: Forward incremental type selection to the column controller.
-    return NO;
+    if (!_columnController.allowsTypeSelect || ![_columnController.browser allowsTypeSelect] ||
+        ![select isKindOfClass:[NSString class]] || [select length] == 0)
+        return NO;
+    [_columnController _appendTypeSelectCharacter:select];
+    if ([_columnController _selectRowMatchingTypeSelectSearch])
+        return YES;
+    [_columnController _clearTypeSelectSearch];
+    [_columnController _appendTypeSelectCharacter:select];
+    return [_columnController _selectRowMatchingTypeSelectSearch];
 }
 - (signed char)_sendShouldTrackCell:(id)cell forTableColumn:(id)column row:(long long)row
 {

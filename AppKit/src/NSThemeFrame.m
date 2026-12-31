@@ -28,7 +28,8 @@
 }
 - (void)drawRect:(NSRect)rect
 {
-    // TODO: Match Tahoe titlebar materials, traffic-light assets, and corner path.
+    // TODO: WindowServer-owned titlebar materials, traffic-light assets, and
+    // rounded decoration paths are not available to this clean-room fallback.
     [super drawRect:rect];
 }
 @end

@@ -8,7 +8,7 @@
 @implementation NSSliderCell
 - (void)drawBarInside:(NSRect)rect flipped:(BOOL)flipped
 {
-    // TODO: Replace fallback fill with the Tahoe slider visual provider.
+    // TODO: Use Tahoe's slider provider track rendering when that provider is available.
     (void)flipped;
     [[NSColor grayColor] setFill];
     NSRectFill(rect);

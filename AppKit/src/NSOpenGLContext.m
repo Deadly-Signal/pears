@@ -76,14 +76,16 @@ typedef NSOpenGLCGLResult (*NSOpenGLLockContextFn)(struct _CGLContextObject *);
 - (NSView *)view { return _view; }
 - (void)setView:(NSView *)view
 {
-    // TODO: Bind the backing NSView surface using CGLSetSurface when the
-    // WindowServer surface adapter is available.
+    if (_view == view)
+        return;
     _view = view;
+    [self update];
 }
 - (void)clearDrawable { _view = nil; }
 - (void)update
 {
-    // TODO: Refresh the drawable and backing scale after surface changes.
+    // TODO: CGLSetSurface requires the WindowServer surface identifier, which
+    // this build cannot obtain from NSView's current public adapter.
 }
 
 - (void)makeCurrentContext

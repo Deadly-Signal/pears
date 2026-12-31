@@ -6,9 +6,13 @@
 
 static id NSUndoCaptureText(id storage, NSRange range)
 {
+    SEL lengthSelector = sel_registerName("length");
     SEL selector = sel_registerName("attributedSubstringFromRange:");
-    if (storage && [storage respondsToSelector:selector])
+    if (storage && [storage respondsToSelector:selector] && [storage respondsToSelector:lengthSelector]) {
+        NSUInteger length = ((NSUInteger (*)(id, SEL))objc_msgSend)(storage, lengthSelector);
+        if (range.location > length || range.length > length - range.location) return nil;
         return ((id (*)(id, SEL, NSRange))objc_msgSend)(storage, selector, range);
+    }
     return nil;
 }
 
@@ -45,6 +49,11 @@ static void NSUndoTypingRegisterInverse(id manager, id operation, id redo)
 {
     id storage = _textStorage;
     if (!storage) return;
+    SEL lengthSelector = sel_registerName("length");
+    if (![storage respondsToSelector:lengthSelector]) return;
+    NSUInteger storageLength = ((NSUInteger (*)(id, SEL))objc_msgSend)(storage, lengthSelector);
+    if (_replacementRange.location > storageLength ||
+        _replacementRange.length > storageLength - _replacementRange.location) return;
     NSUndoTypingRegisterInverse(_undoManager, self, redo);
     SEL stringSelector = sel_registerName("attributedSubstringFromRange:");
     id saved = [storage respondsToSelector:stringSelector] ? ((id (*)(id, SEL, NSRange))objc_msgSend)(storage, stringSelector, _replacementRange) : nil;
@@ -67,6 +76,8 @@ static void NSUndoTypingRegisterInverse(id manager, id operation, id redo)
     (void)text;
     if (range.location > NSUIntegerMax - range.length || replacementRange.location > NSUIntegerMax - replacementRange.length) return NO;
     if (NSMaxRange(_replacementRange) != replacementRange.location || NSMaxRange(_affectedRange) != range.location) return NO;
+    if (range.length > NSUIntegerMax - _affectedRange.length ||
+        replacementRange.length > NSUIntegerMax - _replacementRange.length) return NO;
     _affectedRange.length += range.length;
     _replacementRange.length += replacementRange.length;
     return selectedRange.location == NSMaxRange(_replacementRange) || selectedRange.location == replacementRange.location;

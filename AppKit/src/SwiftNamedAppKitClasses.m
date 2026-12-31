@@ -11,10 +11,13 @@
 #import <Foundation/NSNull.h>
 #import <Foundation/NSSet.h>
 
+@interface NSView (SwiftNamedAppKitCoderSupport)
+- (instancetype)initWithCoder:(NSCoder *)coder;
+@end
+
 @implementation _TtC6AppKit17NSLivingColorView
 - (instancetype)initWithCoder:(NSCoder *)coder {
-    (void)coder;
-    return [super initWithFrame:NSZeroRect];
+    return [super initWithCoder:coder];
 }
 - (instancetype)initWithFrame:(NSRect)frame {
     return [super initWithFrame:frame];
@@ -42,9 +45,18 @@
         NSSet *settingClasses = [NSSet setWithObjects:[NSArray class], [NSDictionary class],
                                  [NSString class], [NSNumber class], [NSData class],
                                  [NSDate class], [NSNull class], nil];
-        _perMenuBarSettings = [coder decodeObjectOfClasses:settingClasses forKey:@"perMenuBarSettings"] ?: @[];
-        _globalSettings = [coder decodeObjectOfClasses:settingClasses forKey:@"globalSettings"] ?: @{};
-        _applicationTitle = [coder decodeObjectOfClass:[NSString class] forKey:@"applicationTitle"] ?: @"";
+        id perMenuBarSettings = [coder decodeObjectOfClasses:settingClasses
+                                                      forKey:@"perMenuBarSettings"];
+        id globalSettings = [coder decodeObjectOfClasses:settingClasses
+                                                   forKey:@"globalSettings"];
+        id applicationTitle = [coder decodeObjectOfClass:[NSString class]
+                                                   forKey:@"applicationTitle"];
+        _perMenuBarSettings = [perMenuBarSettings isKindOfClass:[NSArray class]]
+            ? perMenuBarSettings : @[];
+        _globalSettings = [globalSettings isKindOfClass:[NSDictionary class]]
+            ? globalSettings : @{};
+        _applicationTitle = [applicationTitle isKindOfClass:[NSString class]]
+            ? applicationTitle : @"";
     }
     return self;
 }
@@ -117,12 +129,11 @@
 
 @implementation _TtCO6AppKit14IntelligenceUI15PromptEntryView
 - (instancetype)initWithCoder:(NSCoder *)coder {
-    (void)coder;
-    return [super initWithFrame:NSZeroRect];
+    return [super initWithCoder:coder];
 }
 - (instancetype)initWithFrame:(NSRect)frame {
     return [super initWithFrame:frame];
 }
 // TODO: Implement prompt text, suggestion/ambiguity delegates, and Tahoe's
-// measured entry layout; this initializer currently only preserves view creation.
+// measured entry layout; the Swift-owned state and layout are not reconstructed.
 @end

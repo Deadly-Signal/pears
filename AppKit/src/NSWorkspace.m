@@ -437,7 +437,10 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
     for (id argument in arguments)
         if (![argument isKindOfClass:[NSString class]])
             return NO;
-    // TODO: Pass arguments through the LaunchServices launch configuration.
+    // This compatibility path has no LaunchServices argument channel. Never
+    // claim success while dropping caller-supplied process arguments.
+    if (arguments.count != 0)
+        return NO;
     return [self openFile:file withApplication:application];
 }
 

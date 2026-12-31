@@ -44,17 +44,20 @@
 
 - (void)drawInCGLContext:(struct _CGLContextObject *)context pixelFormat:(struct _CGLPixelFormatObject *)pixelFormat forLayerTime:(double)time displayTime:(const void *)displayTime
 {
-    // TODO: Preserve the superclass drawable setup, then provide an app draw hook.
-    (void)context;
-    (void)pixelFormat;
-    (void)time;
-    (void)displayTime;
+    NSOpenGLContext *openGLContext =
+        [[NSOpenGLContext alloc] initWithCGLContextObj:context];
+    NSOpenGLPixelFormat *openGLPixelFormat =
+        [[NSOpenGLPixelFormat alloc] initWithCGLPixelFormatObj:pixelFormat];
+    [self drawInOpenGLContext:openGLContext
+                  pixelFormat:openGLPixelFormat
+                 forLayerTime:time
+                  displayTime:displayTime];
 }
 
 - (void)drawInOpenGLContext:(NSOpenGLContext *)context pixelFormat:(NSOpenGLPixelFormat *)pixelFormat forLayerTime:(double)time displayTime:(const void *)displayTime
 {
-    // TODO: Match the SDK CVTimeStamp signature once the staged CoreVideo
-    // headers are available to this framework slice.
+    // The CoreVideo timestamp is opaque here; subclasses can consume the pointer
+    // through this ABI-compatible callback without requiring CoreVideo headers.
     (void)context;
     (void)pixelFormat;
     (void)time;

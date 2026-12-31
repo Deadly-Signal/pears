@@ -2,8 +2,10 @@
 #import <AppKit/NSWTUIDirectionalLightEffectView.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSDictionary.h>
+#import <Foundation/NSNumber.h>
 #import <Foundation/NSTimer.h>
 #import <objc/message.h>
+#import <math.h>
 @implementation _NSWTUIDirectionalLightEffectView
 - (instancetype)initWithPalette:(NSArray *)palette { self = [super initWithFrame:NSZeroRect]; if (self) { self.palette = palette; [self _commonInit]; } return self; }
 - (id)_commonInit { self.wantsLayer = YES; if (!_gradientLayer) _gradientLayer = ((id (*)(id, SEL))objc_msgSend)(NSClassFromString(@"CAGradientLayer"), @selector(layer)); [self _commonLayout]; return self; }
@@ -27,7 +29,17 @@
 - (void)initiateLightingEffect { if (!_effectTimer) _effectTimer = [NSTimer scheduledTimerWithTimeInterval:0.08 target:self selector:@selector(_strobe) userInfo:@{} repeats:YES]; }
 - (void)_strobe
 {
-    // TODO: Drive gradient locations from Tahoe's phase/timing curve.
+    if (!_gradientLayer) return;
+    // A smooth, bounded sweep is a safe fallback for Tahoe's unavailable
+    // private lighting timing curve.
+    double phase = fmod([NSDate timeIntervalSinceReferenceDate] * 0.42, 1.0);
+    NSArray *locations = @[
+        @(fmax(0.0, phase - 0.28)),
+        @(phase),
+        @(fmin(1.0, phase + 0.28))
+    ];
+    ((void (*)(id, SEL, id))objc_msgSend)(_gradientLayer,
+        NSSelectorFromString(@"setLocations:"), locations);
     [self setNeedsDisplay:YES];
 }
 - (void)dealloc { [_effectTimer invalidate]; }

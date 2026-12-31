@@ -30,7 +30,11 @@
 - (void)setFadeBeginTime:(double)value { _fadeBeginTime = value; }
 - (signed char)_isSimpleRectangularPath:(NSBezierPath *)path
 {
-    return path != nil && [path respondsToSelector:@selector(isEmpty)] && !path.isEmpty;
+    if (path == nil || ![path respondsToSelector:@selector(isEmpty)] || path.isEmpty)
+        return 0;
+    // Without inspecting private path element storage, only treat a path with
+    // a non-empty bounds as a usable rectangular-mask candidate.
+    return !NSIsEmptyRect(path.bounds);
 }
 - (void)_getWritingToolsGradientColors:(id *)colors stops:(id *)stops
 {

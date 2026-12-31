@@ -18,6 +18,12 @@
 - (NSToolbarPoofAnimator *)selfRetainedPoof { return _selfRetainedPoof; }
 - (void)setSelfRetainedPoof:(NSToolbarPoofAnimator *)poof { _selfRetainedPoof = poof; }
 - (void)runPoof {
-    // TODO: Render the poof window animation and release self-retention on completion.
+    // Do not leave the public self-retention cycle behind when the rendering
+    // backend is unavailable. The callback payload is retained for ABI/API
+    // compatibility, but no completion callback is synthesized here.
+    _poofWindowImageView = nil;
+    _poofWindow = nil;
+    self.selfRetainedPoof = nil;
+    // TODO: Render the Tahoe poof window animation when NSPoofView is available.
 }
 @end

@@ -13,4 +13,12 @@
 - (void)setState:(long long)value { _state = value; [self setNeedsDisplay:YES]; }
 - (signed char)showingRollover { return _showingRollover; }
 - (void)setShowingRollover:(signed char)value { _showingRollover = value; [self setNeedsDisplay:YES]; }
+- (void)drawRect:(NSRect)dirtyRect
+{
+    (void)dirtyRect;
+    // NSControl's normal cell path owns text layout; keep the state/rollover
+    // surface safe even when a caller has not installed a cell yet.
+    if ([self cell] != nil)
+        [super drawRect:dirtyRect];
+}
 @end

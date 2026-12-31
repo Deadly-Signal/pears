@@ -58,7 +58,8 @@ static char PearsSecureCellModeKey;
 - (NSInteger)_textEntryMode { return self.isKernelSecureMode ? 1 : 0; }
 - (BOOL)validatePasswordSessionValue:(id)value
 {
-    // TODO: Validate session tokens with the secure input subsystem.
-    return value != nil;
+    (void)value;
+    // TODO: Validate opaque session tokens through the unavailable secure-input service.
+    return NO;
 }
 @end

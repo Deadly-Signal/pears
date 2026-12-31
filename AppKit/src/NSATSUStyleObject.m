@@ -4,6 +4,11 @@
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSData.h>
+#import <objc/runtime.h>
+#include <stdint.h>
+
+static char PearsATSUAttributesKey;
 
 @implementation NSATSUStyleObject
 - (instancetype)init { return [self initWithStyle:NULL]; }
@@ -27,8 +32,29 @@
 - (void)setAttributes:(unsigned int *)attributes Values:(void *)values
            ValueSizes:(unsigned long long *)sizes Count:(unsigned long long)count
 {
-    (void)attributes; (void)values; (void)sizes; (void)count;
-    // TODO: Map legacy ATSU attribute tags to CoreText attributes.
+    if (count == 0 || attributes == NULL || values == NULL || sizes == NULL ||
+        count > (unsigned long long)(SIZE_MAX / sizeof(unsigned int)))
+        return;
+    size_t totalSize = 0;
+    for (unsigned long long index = 0; index < count; index++) {
+        if (sizes[index] > (unsigned long long)NSUIntegerMax ||
+            sizes[index] > (unsigned long long)(SIZE_MAX - totalSize))
+            return;
+        totalSize += (size_t)sizes[index];
+    }
+    NSMutableDictionary *stored = objc_getAssociatedObject(self, &PearsATSUAttributesKey);
+    if (stored == nil) {
+        stored = [[NSMutableDictionary alloc] init];
+        objc_setAssociatedObject(self, &PearsATSUAttributesKey, stored,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    size_t offset = 0;
+    for (unsigned long long index = 0; index < count; index++) {
+        NSData *value = [NSData dataWithBytes:(const unsigned char *)values + offset
+                                       length:(NSUInteger)sizes[index]];
+        stored[[NSNumber numberWithUnsignedInt:attributes[index]]] = value;
+        offset += (size_t)sizes[index];
+    }
 }
 - (void)merge:(struct OpaqueATSUStyle *)other
 {
@@ -40,7 +66,11 @@
 - (void)mergeFontFeaturesInto:(id)features { (void)features; }
 - (void)mergeFontVariationsInto:(id)variations { (void)variations; }
 - (void)mergeInVariations:(struct OpaqueATSUStyle *)variations { (void)variations; }
-- (NSDictionary *)convertToDictionary { return @{}; }
+- (NSDictionary *)convertToDictionary
+{
+    NSDictionary *attributes = objc_getAssociatedObject(self, &PearsATSUAttributesKey);
+    return attributes == nil ? @{} : [attributes copy];
+}
 - (BOOL)isTypeNotExclusive:(unsigned short)type
 {
     return ![exclusives containsObject:[NSNumber numberWithUnsignedShort:type]];

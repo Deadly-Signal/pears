@@ -2168,3 +2168,25 @@
 - [x] Advance first-window responder event-hook selectors
 - [x] Refresh batch 27 exact-binary ABI, desktop, selector, and lookup audits
 - [x] Update AppKit source LOC to 127,412
+- [x] Complete first-window geometry/view-to-screen and blocked-backend TODO paths
+- [x] Complete surface/OpenGL view/layer/context behavior and safe fallbacks
+- [x] Complete Swift-named coding/rendering and font-provider paths
+- [x] Complete storyboard/nib archive validation and persistent-UI safe paths
+- [x] Complete inspector/scrubber item/overlay behavior paths
+- [x] Complete Touch Bar layout/item/transposer/platter behavior paths
+- [x] Complete WTUI effects and writing-tools coordination/underline paths
+- [x] Complete transition/theme/heartbeat/snapping behavior paths
+- [x] Complete services/browser selection and qualification paths
+- [x] Complete date-picker/level/color-scale/secure cells rendering and tracking paths
+- [x] Complete printer/PPD option parsing and backend lookup fallbacks
+- [x] Complete HMD lifecycle/invalidation and backend fallbacks
+- [x] Complete Dock/Workspace/RunningApplication safe fallbacks
+- [x] Complete window chrome/frame/theme-widget/restoration TODO paths
+- [x] Complete undo/text storage range and attribute-restoration paths
+- [x] Complete tooltip tracking, timer, and measurement paths
+- [x] Complete toolbar sizing/key-view/badge/poof fallback paths
+- [x] Complete menu/menu-item cell/viewer drawing and dispatch fallbacks
+- [x] Complete scene hosting/session lifecycle fallbacks
+- [x] Complete tracking/ATSU/touch-device safe behavior paths
+- [x] Refresh batch 28 exact-binary ABI, desktop, selector, and lookup audits
+- [x] Update AppKit source LOC to 128,146

@@ -32,6 +32,17 @@ static char NSServicesReturnTypesKey;
 {
     (void)requestor; (void)type;
     if (entry == nil || pasteboard == nil) return 0;
+    id descriptor = entry;
+    if ([entry respondsToSelector:@selector(representedObject)])
+        descriptor = [entry representedObject];
+    if (![descriptor isKindOfClass:[NSDictionary class]])
+        return 0;
+    id message = [descriptor objectForKey:@"NSMessage"];
+    id sendTypes = [descriptor objectForKey:@"NSSendTypes"];
+    if (![message isKindOfClass:[NSString class]] || [message length] == 0 ||
+        ![sendTypes isKindOfClass:[NSArray class]] || [sendTypes count] == 0 ||
+        [pasteboard availableTypeFromArray:sendTypes] == nil)
+        return 0;
     // TODO: Launch and IPC to the owning service application is unavailable.
     return 0;
 }

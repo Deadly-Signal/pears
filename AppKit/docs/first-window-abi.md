@@ -3134,3 +3134,36 @@ integrations still unavailable in this workspace remain marked with TODOs.
 
 No VM was booted; runtime framework loading and first-window acceptance gates
 remain open.
+
+### Nineteenth implementation batch (2026-12-31)
+
+The exact target is
+`AppKit/build/responder/AppKit.framework/Versions/C/AppKit`, SHA-256
+`4b0c1dea40c9f41b0bf1d9f48f618fed6b36b6f47bf5ba41211a3cf0ef255882`.
+It rebuilds with the PureDarwin 26.5 SDK, UIFoundation reexport, and cached
+Tahoe CollectionViewCore reexport; reexport verifiers, host-window checks,
+smoke test, ABI baseline, full Python tests (197, 57 skipped), Rust objc-list
+and ABI tests, and progress checks pass. The raw comparison remains 403/403
+encodings, 31/31 memory layouts, and 28 exact ivar-type matches
+(`temp/abi-pass-batch28-raw/comparison.json`). Desktop imports remain Finder
+71 direct + 8 reexport, zero absent, Dock zero overlaps
+(`temp/abi-pass-batch28-desktop.tsv`); selector audits find 622 Finder and 185
+Dock shared strings (`temp/abi-pass-batch28-selector-names.tsv`). The lookup
+audit resolves 54 Finder and 14 Dock records; against this repository binary
+the 25 distinct names classify as 11 direct and 14 absent, with no missing
+class names (`temp/abi-pass-batch28-lookups/`). All 667 exported reference
+AppKit class symbols remain present.
+
+This batch continues first-window geometry/view conversions, surface and
+OpenGL view/layer/context behavior, Swift-named archive handling and provider
+paths, storyboard/nib validation, inspector/scrubber extras, Touch Bar layout/
+item/transposer/platter behavior, WTUI/writing-tools coordination, transition/
+theme/heartbeat/snapping paths, services/browser selection, picker/indicator/
+secure cells, printer/PPD parsing, HMD lifecycle, Dock/Workspace fallbacks,
+window chrome/restoration, undo/text storage, tooltip tracking/measurement,
+toolbar sizing/key-view/badge/poof fallbacks, menu-item viewer/cell drawing,
+scene hosting/session lifecycle, and tracking/ATSU/touch-device behavior.
+Backend services unavailable in this workspace remain documented as TODOs.
+
+No VM was booted; runtime framework loading and first-window acceptance gates
+remain open.

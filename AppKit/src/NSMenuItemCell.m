@@ -3,6 +3,7 @@
 #import <AppKit/NSMenuItemCell.h>
 #import <Foundation/NSNumber.h>
 #import <AppKit/NSMenuItem.h>
+#import <AppKit/NSEvent.h>
 #import <AppKit/NSImage.h>
 #import <AppKit/NSFont.h>
 #import <AppKit/NSColor.h>
@@ -94,8 +95,30 @@ static char NSMenuItemCellTagKey;
     if (image != nil)
         [image drawInRect:NSMakeRect(NSMinX(frame) + 5.0, NSMidY(frame) - 8.0, 16.0, 16.0)
                  fromRect:NSZeroRect operation:2 fraction:1.0];
-    // TODO: Render key-equivalent glyphs and submenu indicators using the
-    // native menu-column metrics rather than the compact fallback layout.
+    NSString *shownKey = _item.keyEquivalent ?: @"";
+    unsigned long long modifiers = _item.keyEquivalentModifierMask;
+    if (modifiers & NSEventModifierFlagControl)
+        shownKey = [NSString stringWithFormat:@"⌃%@", shownKey];
+    if (modifiers & NSEventModifierFlagOption)
+        shownKey = [NSString stringWithFormat:@"⌥%@", shownKey];
+    if (modifiers & NSEventModifierFlagShift)
+        shownKey = [NSString stringWithFormat:@"⇧%@", shownKey];
+    if (modifiers & NSEventModifierFlagCommand)
+        shownKey = [NSString stringWithFormat:@"⌘%@", shownKey];
+    NSDictionary *attributes = @{
+        @"NSFont": [NSFont systemFontOfSize:12.0], @"NSColor": color
+    };
+    if (shownKey.length > 0) {
+        NSSize keySize = [shownKey sizeWithAttributes:attributes];
+        [shownKey drawAtPoint:NSMakePoint(NSMaxX(frame) - keySize.width - 24.0,
+            NSMidY(frame) - keySize.height * 0.5) withAttributes:attributes];
+    }
+    if (_item.hasSubmenu) {
+        NSString *arrow = @"›";
+        NSSize arrowSize = [arrow sizeWithAttributes:attributes];
+        [arrow drawAtPoint:NSMakePoint(NSMaxX(frame) - arrowSize.width - 7.0,
+            NSMidY(frame) - arrowSize.height * 0.5) withAttributes:attributes];
+    }
     _micFlags.needsDisplay = 0;
 }
 @end

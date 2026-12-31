@@ -21,8 +21,16 @@
         [_delegate touchBarTransposerDidBeginTransposing:self];
 }
 - (void)transposeTouch:(id)touch {
-    // TODO: Forward touch phase/coordinates when the local NSTouch event bridge is available.
-    (void)touch;
+    if (!_transposingTouches || touch == nil) return;
+    id identity = [touch respondsToSelector:@selector(identity)] ? [touch identity] : touch;
+    if (_trackingTouchID != identity && ![_trackingTouchID isEqual:identity]) return;
+    if ([touch respondsToSelector:@selector(phase)] &&
+        [touch phase] == NSTouchPhaseCancelled) {
+        [self touchCancelled:touch withEvent:nil];
+    } else if ([touch respondsToSelector:@selector(phase)] &&
+               [touch phase] == NSTouchPhaseEnded) {
+        (void)[self touchEnded:touch withEvent:nil];
+    }
 }
 - (signed char)transposeEvent:(id)event {
     if (event == nil) return NO;
@@ -31,8 +39,10 @@
     return YES;
 }
 - (signed char)touchEnded:(id)touch withEvent:(id)event {
-    (void)touch; (void)event;
+    (void)event;
     if (!_transposingTouches) return NO;
+    id identity = [touch respondsToSelector:@selector(identity)] ? [touch identity] : touch;
+    if (touch != nil && _trackingTouchID != identity && ![_trackingTouchID isEqual:identity]) return NO;
     _transposingTouches = 0; _trackingTouchID = nil;
     if ([_delegate respondsToSelector:@selector(touchBarTransposerDidEndTransposing:)])
         [_delegate touchBarTransposerDidEndTransposing:self];

@@ -41,8 +41,8 @@
 }
 - (id)viewForInspectorBarItem:(id)item
 {
-    // TODO: Resolve the requested item identifier to its loaded inspector view.
-    (void)item;
+    if ([item respondsToSelector:@selector(view)])
+        return [item view];
     return nil;
 }
 @end

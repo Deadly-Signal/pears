@@ -1636,8 +1636,8 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
         }
     }
 
-    // TODO: Populate/filter Services entries once the backend exposes the
-    // registered service catalog; delegate-provided menu contents remain live.
+    // TODO: Populate and filter Services entries after the backend exposes a
+    // registered service catalog and requestor qualification.
 
     // `numberOfItemsInMenu:` is a delegate-owned count contract: reconcile
     // the local item list to that count before updating its live entries.

@@ -136,7 +136,8 @@ static char PearsWritingCoordinatorSessionKey;
 - (void)_performReplaceWithSourceRange:(NSRange)range destinationColor:(id)color inContext:(id)context changeBlock:(id)changeBlock completionBlock:(id)completionBlock
 {
     (void)range; (void)color; (void)context;
-    // TODO: Apply the replacement through the text view's undo and animation transaction.
+    // TODO: Connect to NSTextView's private undo/animation transaction when
+    // that API is available; the public fallback executes both callbacks once.
     if (changeBlock != nil) ((void (^)(void))changeBlock)();
     if (completionBlock != nil) ((void (^)(void))completionBlock)();
 }

@@ -143,7 +143,7 @@ static NSUInteger NSDatePickerCellElementOrder(NSDatePickerCell *cell,
 {
     _dcFlags.controlMode = (mode == NSRangeDateMode)
         ? NSRangeDateMode : NSSingleDateMode;
-    // TODO: Model the Tahoe private date-range value type and range anchoring.
+    // TODO: Model Tahoe's private range object and its independent endpoints.
     [(NSView *)self.controlView setNeedsDisplay:YES];
 }
 
@@ -308,7 +308,7 @@ static NSUInteger NSDatePickerCellElementOrder(NSDatePickerCell *cell,
     [super drawWithFrame:frame inView:view];
     if (_textField != nil)
         _textField.textColor = savedTextColor;
-    // TODO: Apply textColor when the private backing text-field cell is absent.
+    // TODO: Apply textColor if the private backing text-field cell is unavailable.
     CGContextRestoreGState(context);
 }
 
@@ -342,11 +342,41 @@ static NSUInteger NSDatePickerCellElementOrder(NSDatePickerCell *cell,
 - (BOOL)trackMouse:(id)event inRect:(NSRect)rect ofView:(id)view
       untilMouseUp:(BOOL)untilMouseUp
 {
-    (void)event;
-    (void)rect;
-    (void)view;
-    (void)untilMouseUp;
-    return YES;
+    if (event == nil || view == nil)
+        return NO;
+    NSPoint point = [(NSEvent *)event locationInWindow];
+    if ([view respondsToSelector:@selector(convertPoint:fromView:)])
+        point = [view convertPoint:point fromView:nil];
+    if (!NSPointInRect(point, rect))
+        return NO;
+
+    static const int elements[] = {
+        0x0100, 0x0080, 0x0040, 0x0020, 0x0004, 0x0008, 0x0002, 0x0010
+    };
+    int ordered[sizeof(elements) / sizeof(elements[0])];
+    NSUInteger visibleCount = 0;
+    for (NSUInteger index = 0; index < sizeof(elements) / sizeof(elements[0]); index++) {
+        int element = elements[index];
+        if ((self.datePickerElements & (NSUInteger)element) == 0)
+            continue;
+        NSUInteger position = NSDatePickerCellElementOrder(self, element);
+        NSUInteger insertion = visibleCount;
+        while (insertion > 0 &&
+               NSDatePickerCellElementOrder(self, ordered[insertion - 1]) > position) {
+            ordered[insertion] = ordered[insertion - 1];
+            insertion--;
+        }
+        ordered[insertion] = element;
+        visibleCount++;
+    }
+    if (visibleCount != 0) {
+        CGFloat fraction = rect.size.width > 0.0
+            ? (point.x - rect.origin.x) / rect.size.width : 0.0;
+        NSUInteger selected = (NSUInteger)floor(fmax(0.0, fmin(0.999999, fraction)) *
+                                                 (CGFloat)visibleCount);
+        (void)[self _selectSubfieldWithElement:ordered[selected]];
+    }
+    return [super trackMouse:event inRect:rect ofView:view untilMouseUp:untilMouseUp];
 }
 
 - (id)accessibilityValue { return self.dateValue; }

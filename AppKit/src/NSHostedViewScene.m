@@ -11,9 +11,13 @@ static char PearsHostedSceneObserversKey;
 - (void)setOffscreenWindow:(NSWindow *)value { offscreenWindow = value; }
 - (signed char)invalid { return invalid; }
 - (void)setInvalid:(signed char)value {
+    if (invalid == (value != 0))
+        return;
     invalid = value != 0;
     if (invalid) {
         view = nil;
+        offscreenWindow = nil;
+        self.observers = nil;
         scheduledViewHierarchyUpdate = 0;
     }
 }
@@ -22,11 +26,8 @@ static char PearsHostedSceneObserversKey;
 - (signed char)scheduledViewHierarchyUpdate { return scheduledViewHierarchyUpdate; }
 - (void)setScheduledViewHierarchyUpdate:(signed char)value { scheduledViewHierarchyUpdate = value; }
 - (void)invalidate {
-    if (invalid)
-        return;
     self.invalid = 1;
-    self.offscreenWindow = nil;
-    self.observers = nil;
+    [NSScene disconnectScene:self];
 }
 - (void)_updateAccessibilityChildren {
     // Accessibility-token transport is owned by the unavailable scene client.

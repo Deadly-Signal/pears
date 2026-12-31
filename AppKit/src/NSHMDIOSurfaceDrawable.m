@@ -12,7 +12,10 @@ static char PearsHMDDrawableSignpostKey;
     return self;
 }
 - (NSHMDIOSurfaceSession *)session { return _session; }
-- (IOSurface *)IOSurface { return nil; /* TODO: Wrap the backend surface when SLSHMD is linked. */ }
+- (IOSurface *)IOSurface {
+    // TODO: Wrap the SLSHMD-owned surface once that private backend is linked.
+    return nil;
+}
 - (double)inputTimeStamp { return _inputTimestamp; }
 - (void)setInputTimeStamp:(double)value { _inputTimestamp = value; }
 - (unsigned long long)debugSignpost { return [objc_getAssociatedObject(self, &PearsHMDDrawableSignpostKey) unsignedLongLongValue]; }
@@ -22,6 +25,8 @@ static char PearsHMDDrawableSignpostKey;
 - (double)presentedTime { return _presentedTime; }
 - (void)presentAtTimestamp:(double)timestamp {
     (void)timestamp;
-    // TODO: Forward presentation to the private SLSHMD drawable backend.
+    // A drawable cannot be presented after its session is invalidated.
+    if (!_session.isValid) return;
+    // TODO: Forward presentation and read back its actual time from SLSHMD.
 }
 @end

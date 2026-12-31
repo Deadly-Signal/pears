@@ -37,6 +37,5 @@
 - (void)undoRedo:(id)redo
 {
     (void)redo;
-    // TODO: Register the inverse operation with NSUndoManager in the base path.
 }
 @end

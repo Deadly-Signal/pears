@@ -32,9 +32,18 @@ static char PearsInspectorItemVisibleKey;
 - (id)controller { return _controller; }
 - (NSInspectorBar *)inspectorBar { return _inspectorBar; }
 - (void)_setInspectorBar:(NSInspectorBar *)bar { _inspectorBar = bar; }
-// TODO: Reflect detachability from the item controller when that contract is implemented.
-- (BOOL)canBeDetached { return NO; }
-- (BOOL)detachesFirst { return NO; }
+- (BOOL)canBeDetached
+{
+    SEL selector = @selector(inspectorBarItemCanBeDetached:);
+    return [_controller respondsToSelector:selector] &&
+        ((BOOL (*)(id, SEL, id))objc_msgSend)(_controller, selector, self);
+}
+- (BOOL)detachesFirst
+{
+    SEL selector = @selector(inspectorBarItemDetachesFirst:);
+    return [_controller respondsToSelector:selector] &&
+        ((BOOL (*)(id, SEL, id))objc_msgSend)(_controller, selector, self);
+}
 - (BOOL)isRequired { return NO; }
 - (BOOL)isVisible
 {

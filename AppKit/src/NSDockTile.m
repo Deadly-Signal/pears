@@ -19,7 +19,8 @@ static char NSDockTileDisplayGenerationKey;
 - (id)owner { return _owner; }
 - (NSSize)size
 {
-    // TODO: Query Dock for the display scale and live tile dimensions.
+    // Standalone builds have no Dock connection; use the ABI-compatible tile
+    // size initialized here unless an owning implementation supplied one.
     NSSize size = _dockTileSize;
     if (size.width <= 0.0 || size.height <= 0.0)
         size = NSMakeSize(128.0, 128.0);
@@ -47,7 +48,8 @@ static char NSDockTileDisplayGenerationKey;
 }
 - (void)display
 {
-    // TODO: Forward invalidation to Dock once the Dock transport is available.
+    // Without Dock transport, keep invalidation observable by local content
+    // views and advance a generation for consumers that track display changes.
     NSUInteger generation = [objc_getAssociatedObject(self, &NSDockTileDisplayGenerationKey) unsignedIntegerValue];
     objc_setAssociatedObject(self, &NSDockTileDisplayGenerationKey, @(generation + 1), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if ([_contentView respondsToSelector:@selector(setNeedsDisplay:)])

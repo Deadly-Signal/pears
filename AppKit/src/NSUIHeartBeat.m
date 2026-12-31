@@ -5,10 +5,13 @@
 #import <Foundation/NSMutableSet.h>
 #import <Foundation/NSTimer.h>
 #import <Foundation/NSDate.h>
+#import <Foundation/NSThread.h>
 #import <limits.h>
+#import <math.h>
 
 static NSUIHeartBeat *PearsHeartBeat;
 static double PearsHeartBeatCycle = 1.0 / 60.0;
+static NSThread *PearsHeartBeatThread;
 
 @implementation NSUIHeartBeat
 + (instancetype)sharedHeartBeat
@@ -21,13 +24,15 @@ static double PearsHeartBeatCycle = 1.0 / 60.0;
 + (double)heartBeatCycle { @synchronized(self) { return PearsHeartBeatCycle; } }
 + (void)setHeartBeatCycle:(double)cycle
 {
-    if (cycle <= 0.0) return;
+    if (!isfinite(cycle) || cycle <= 0.0) return;
     @synchronized(self) { PearsHeartBeatCycle = cycle; [PearsHeartBeat updateHeartBeatState]; }
 }
 + (BOOL)isHeartBeatThread
 {
-    // TODO: Track the timer's dispatch thread when the run-loop scheduler is connected.
-    return NO;
+    @synchronized(self) {
+        return PearsHeartBeatThread != nil &&
+               PearsHeartBeatThread == NSThread.currentThread;
+    }
 }
 - (instancetype)init
 {
@@ -43,9 +48,14 @@ static double PearsHeartBeatCycle = 1.0 / 60.0;
 - (void)updateHeartBeatState
 {
     BOOL shouldRun = _clients.count != 0 && _disableCount == 0 && _hbFlags._sessionIsActive;
-    if (shouldRun && !_heartBeatTimer)
+    if (shouldRun && !_heartBeatTimer) {
+        @synchronized([self class]) { PearsHeartBeatThread = NSThread.currentThread; }
         _heartBeatTimer = [NSTimer scheduledTimerWithTimeInterval:[[self class] heartBeatCycle] target:self selector:@selector(_heartBeatViews) userInfo:@{} repeats:YES];
-    else if (!shouldRun && _heartBeatTimer) { [_heartBeatTimer invalidate]; _heartBeatTimer = nil; }
+    } else if (!shouldRun && _heartBeatTimer) {
+        [_heartBeatTimer invalidate];
+        _heartBeatTimer = nil;
+        @synchronized([self class]) { PearsHeartBeatThread = nil; }
+    }
 }
 - (void)_heartBeatViews
 {

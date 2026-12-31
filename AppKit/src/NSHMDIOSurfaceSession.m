@@ -18,6 +18,7 @@
     return _device.isAvailable && ![_configuration[@"invalidated"] boolValue];
 }
 - (void)invalidate {
+    if ([_configuration[@"invalidated"] boolValue]) return;
     _hmd = NULL;
     _configuration[@"invalidated"] = @YES;
 }
@@ -33,8 +34,18 @@
 - (NSArray *)supportedDrawablePixelFormats { return @[]; }
 - (unsigned int)preferredDrawablePixelFormat { return 0; }
 - (unsigned int)preferredAcceleratorPort { return 0; }
-- (signed char)isDrawableAvailable { return 0; }
-- (id)nextDrawable { return nil; }
-- (id)displayLinkWithHandler:(id)handler { (void)handler; return nil; }
+- (signed char)isDrawableAvailable {
+    // No drawable can be acquired without the private SLSHMD session backend.
+    return 0;
+}
+- (id)nextDrawable {
+    // TODO: Allocate an IOSurface drawable through the private SLSHMD backend.
+    return nil;
+}
+- (id)displayLinkWithHandler:(id)handler {
+    (void)handler;
+    // TODO: Create a callback-driven display link through the SLSHMD backend.
+    return nil;
+}
 - (void)dealloc { [self invalidate]; }
 @end

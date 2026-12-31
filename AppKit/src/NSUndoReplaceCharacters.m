@@ -6,9 +6,12 @@
 
 static id NSUndoReplaceCaptureText(id storage, NSRange range)
 {
+    SEL lengthSelector = sel_registerName("length");
     SEL selector = sel_registerName("attributedSubstringFromRange:");
-    return storage && [storage respondsToSelector:selector]
-        ? ((id (*)(id, SEL, NSRange))objc_msgSend)(storage, selector, range) : nil;
+    if (!storage || ![storage respondsToSelector:selector] || ![storage respondsToSelector:lengthSelector]) return nil;
+    NSUInteger length = ((NSUInteger (*)(id, SEL))objc_msgSend)(storage, lengthSelector);
+    if (range.location > length || range.length > length - range.location) return nil;
+    return ((id (*)(id, SEL, NSRange))objc_msgSend)(storage, selector, range);
 }
 
 static void NSUndoReplaceRegisterInverse(id manager, id operation, id redo)
@@ -38,6 +41,11 @@ static void NSUndoReplaceRegisterInverse(id manager, id operation, id redo)
 {
     (void)redo;
     id storage = _textStorage;
+    SEL lengthSelector = sel_registerName("length");
+    if (!storage || ![storage respondsToSelector:lengthSelector]) return;
+    NSUInteger storageLength = ((NSUInteger (*)(id, SEL))objc_msgSend)(storage, lengthSelector);
+    if (_replacementRange.location > storageLength ||
+        _replacementRange.length > storageLength - _replacementRange.location) return;
     NSUndoReplaceRegisterInverse(_undoManager, self, redo);
     SEL substring = sel_registerName("attributedSubstringFromRange:");
     id saved = storage && [storage respondsToSelector:substring]

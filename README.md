@@ -30,7 +30,7 @@ services for pearOS, targeting x86-64. Goal of reaching 100% completion of the A
 | Tahoe AppKit collection literals | `██████████` 100% of 336 observed array and dictionary pointer vectors decoded |
 | Tahoe AppKit number literals | `██████████` 100% of 550 observed integer, double and float records decoded |
 | AppKit framework | [Milestone status and implementation plan](AppKit/docs/plan.md) |
-| AppKit source | 127,412 lines across `.c`, `.h`, and `.m` files (tests and build output excluded; counted with `AppKit/scripts/count-loc.py`) |
+| AppKit source | 128,146 lines across `.c`, `.h`, and `.m` files (tests and build output excluded; counted with `AppKit/scripts/count-loc.py`) |
 | Rust objc-list port | `██████████` ~95% (schema 9 JSONL, Objective-C/Swift decoders and byte-preserving metadata verified; Python remains the reference) |
 
 <!-- appkit-progress:start -->
@@ -53,7 +53,7 @@ type differences are opaque/reserved ivars in `NSBackgroundExtensionView`,
 Swift-style empty/`?` encodings there). Against that same built binary,
 Finder has 71 direct AppKit exports, eight through the inspected UIFoundation
 reexport, and zero missing names; Dock has no AppKit name overlap. Static
-method-name audits find 620 shared strings in Finder and 184 in Dock, while
+method-name audits find 622 shared strings in Finder and 185 in Dock, while
 dynamic-lookup inventories record only unverified import/literal candidates.
 The call-site pass decodes bounded CFString literals near
 `NSClassFromString`/`sel_registerName` sites and classifies names statically

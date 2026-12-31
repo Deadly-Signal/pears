@@ -4,6 +4,7 @@
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
+#import <math.h>
 
 static char PearsSnappingPropertiesKey;
 static NSDictionary *PearsSnappingDefaults(void)
@@ -22,7 +23,7 @@ static NSDictionary *PearsSnappingDefaults(void)
     };
 }
 @implementation NSWindowSnappingPrefsViewController
-// TODO: Replace fallback values and key prefix with measured system preference keys.
+// TODO: Replace the compatibility key prefix/default values with measured Tahoe preference data.
 - (NSMutableDictionary *)_properties
 {
     NSMutableDictionary *dict = objc_getAssociatedObject(self, &PearsSnappingPropertiesKey);
@@ -36,10 +37,13 @@ static NSDictionary *PearsSnappingDefaults(void)
 - (void)resetToDefaults:(id)defaults
 {
     NSMutableDictionary *properties = [PearsSnappingDefaults() mutableCopy];
-    if ([defaults respondsToSelector:@selector(dictionaryRepresentation)])
+    // Keep defaults for absent keys and tolerate non-numeric/unavailable values.
+    if ([defaults respondsToSelector:@selector(objectForKey:)])
         for (id key in properties) {
             id value = [defaults objectForKey:[@"NSWindowSnapping." stringByAppendingString:key]];
-            if (value != nil) properties[key] = value;
+            if ([value respondsToSelector:@selector(boolValue)] ||
+                [value respondsToSelector:@selector(doubleValue)])
+                properties[key] = value;
         }
     objc_setAssociatedObject(self, &PearsSnappingPropertiesKey, properties, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
@@ -50,7 +54,7 @@ static NSDictionary *PearsSnappingDefaults(void)
 - (void)SETTER:(signed char)value { [self _properties][@#NAME] = @(value != 0); }
 #define PEARS_DOUBLE_PROPERTY(NAME, SETTER) \
 - (double)NAME { return [[self _properties][@#NAME] doubleValue]; } \
-- (void)SETTER:(double)value { [self _properties][@#NAME] = @(value); }
+- (void)SETTER:(double)value { if (isfinite(value)) [self _properties][@#NAME] = @(value); }
 PEARS_BOOL_PROPERTY(shouldLogSnapping, setShouldLogSnapping)
 PEARS_BOOL_PROPERTY(shouldLogSnapVelocity, setShouldLogSnapVelocity)
 PEARS_DOUBLE_PROPERTY(snapDistance, setSnapDistance)

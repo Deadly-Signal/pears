@@ -72,21 +72,23 @@ static char PearsActiveScenesKey;
 }
 + (void)requestSceneWithParameters:(NSDictionary *)parameters {
     (void)parameters;
-    // TODO: Ask the FrontBoard workspace to create a scene when its service exists.
+    // TODO: Submit a scene request through FrontBoard once its workspace service is available.
 }
 + (void)disconnectScene:(NSScene *)value {
-    if (value != nil) {
-        value->invalidated = YES;
-        value.state = @"disconnected";
-        @synchronized ([NSScene class]) {
-            NSMutableArray *active = objc_getAssociatedObject([NSScene class], &PearsActiveScenesKey);
-            [active removeObjectIdenticalTo:value];
-        }
-        if (value.session != nil)
-            objc_setAssociatedObject(value.session, &PearsSceneSessionSceneAssociationKey, nil, OBJC_ASSOCIATION_ASSIGN);
-        if (value._FBSScene != nil)
-            objc_setAssociatedObject(value._FBSScene, &PearsSceneSessionSceneAssociationKey, nil, OBJC_ASSOCIATION_ASSIGN);
+    if (value == nil || value->invalidated)
+        return;
+    value->invalidated = YES;
+    value.state = @"disconnected";
+    @synchronized ([NSScene class]) {
+        NSMutableArray *active = objc_getAssociatedObject([NSScene class], &PearsActiveScenesKey);
+        [active removeObjectIdenticalTo:value];
     }
-    // TODO: Ask the FrontBoard workspace to disconnect the scene when available.
+    if (value.session != nil &&
+        objc_getAssociatedObject(value.session, &PearsSceneSessionSceneAssociationKey) == value)
+        objc_setAssociatedObject(value.session, &PearsSceneSessionSceneAssociationKey, nil, OBJC_ASSOCIATION_ASSIGN);
+    if (value._FBSScene != nil &&
+        objc_getAssociatedObject(value._FBSScene, &PearsSceneSessionSceneAssociationKey) == value)
+        objc_setAssociatedObject(value._FBSScene, &PearsSceneSessionSceneAssociationKey, nil, OBJC_ASSOCIATION_ASSIGN);
+    // TODO: Forward teardown to FrontBoard when its workspace service is available.
 }
 @end

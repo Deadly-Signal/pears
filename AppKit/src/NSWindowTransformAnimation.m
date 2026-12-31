@@ -33,7 +33,11 @@
 - (signed char)_ignoresRequestsToSetCurrentProgress { return _ignoresRequestsToSetCurrentProgress != 0; }
 - (void)_setIgnoresRequestsToSetCurrentProgress:(signed char)value { _ignoresRequestsToSetCurrentProgress = value != 0; }
 - (void)setCompletionBlock:(void (^)(void))block { _completionBlock = [block copy]; }
-- (void)setAnimationAlphaValue:(double)value { _currentAnimationAlpha = value; }
+- (void)setAnimationAlphaValue:(double)value
+{
+    if (!isfinite(value)) return;
+    _currentAnimationAlpha = fmin(1.0, fmax(0.0, value));
+}
 - (void)setCurrentProgress:(float)progress {
     if (_ignoresRequestsToSetCurrentProgress) return;
     [super setCurrentProgress:progress];
@@ -45,7 +49,13 @@
     }
 }
 // TODO: Configure the Core Animation transform and WindowServer transaction.
-- (void)finishConfiguration {}
+- (void)finishConfiguration
+{
+    if (!isfinite(_scaleAmount) || _scaleAmount <= 0.0)
+        _scaleAmount = 1.0;
+    if (!isfinite(_currentAnimationAlpha))
+        _currentAnimationAlpha = 1.0;
+}
 - (void)reconfigureAnimationBlock {}
 - (signed char)isOrderFrontAnimation { return _type == 0; }
 - (signed char)isOrderOutAnimation { return _type == 1; }

@@ -32,5 +32,5 @@ static char NSTouchBarFinderInvalidatedKey;
     _rootProviderContainer = nil;
     _observer = nil;
 }
-// TODO: Add KVO observation/rebinding when the provider-container ABI is implemented.
+// TODO: Rebind provider-chain KVO when the local NSObject observation API is implemented.
 @end

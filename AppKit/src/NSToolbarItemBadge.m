@@ -18,9 +18,17 @@ static char PearsBadgeAccessibilityKey;
     return self;
 }
 - (NSString *)string { return objc_getAssociatedObject(self, &PearsBadgeStringKey); }
-- (void)setString:(NSString *)value { objc_setAssociatedObject(self, &PearsBadgeStringKey, [value copy], OBJC_ASSOCIATION_COPY_NONATOMIC); }
+- (void)setString:(NSString *)value
+{
+    objc_setAssociatedObject(self, &PearsBadgeStringKey, [value copy],
+                             OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
 - (NSImage *)image { return objc_getAssociatedObject(self, &PearsBadgeImageKey); }
 - (void)setImage:(NSImage *)value { objc_setAssociatedObject(self, &PearsBadgeImageKey, value, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 - (NSString *)accessibilityDescription { return objc_getAssociatedObject(self, &PearsBadgeAccessibilityKey) ?: self.string; }
-- (void)setAccessibilityDescription:(NSString *)value { objc_setAssociatedObject(self, &PearsBadgeAccessibilityKey, [value copy], OBJC_ASSOCIATION_COPY_NONATOMIC); }
+- (void)setAccessibilityDescription:(NSString *)value
+{
+    objc_setAssociatedObject(self, &PearsBadgeAccessibilityKey, [value copy],
+                             OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
 @end

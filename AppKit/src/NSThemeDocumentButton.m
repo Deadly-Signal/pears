@@ -17,7 +17,8 @@
 - (signed char)isPopupVisible { return [self isMenuVisible]; }
 - (void)showPopup
 {
-    // TODO: Present the document path menu when path-control support is available.
+    // TODO: Present the document path menu once the window's path-control and
+    // menu-tracking services are implemented.
 }
 - (void)rightMouseDown:(NSEvent *)event
 {

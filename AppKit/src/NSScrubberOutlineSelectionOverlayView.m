@@ -34,16 +34,19 @@ static char PearsOutlineShowHighlightKey;
     _previousDrawSelected = selected != NO; _previousDrawHighlight = highlighted != NO;
 }
 - (void)_outlineCommonInit { _allowsHighlight = 1; }
-- (id)_coreUIDrawOptions { /* TODO: Supply the private CoreUI option dictionary. */ return nil; }
+- (id)_coreUIDrawOptions { return nil; }
 - (void)updateLayer
 {
     BOOL draw = [self _shouldDraw];
-    // TODO: Draw the selected/highlight outline using the Tahoe CoreUI rendition.
     id layer = (id)self.layer;
-    NSColor *chosen = draw ? [NSColor clearColor] : nil;
-    id color = chosen != nil
-        ? ((id (*)(id, SEL))objc_msgSend)(chosen, sel_registerName("CGColor")) : nil;
-    ((void (*)(id, SEL, id))objc_msgSend)(layer, @selector(setBackgroundColor:), color);
+    if (layer == nil) return;
+    NSColor *chosen = draw ? [NSColor selectedControlColor] : [NSColor clearColor];
+    id color = ((id (*)(id, SEL))objc_msgSend)(chosen, sel_registerName("CGColor"));
+    id transparent = ((id (*)(id, SEL))objc_msgSend)([NSColor clearColor], sel_registerName("CGColor"));
+    ((void (*)(id, SEL, id))objc_msgSend)(layer, @selector(setBackgroundColor:), transparent);
+    ((void (*)(id, SEL, id))objc_msgSend)(layer, sel_registerName("setBorderColor:"), color);
+    ((void (*)(id, SEL, double))objc_msgSend)(layer, sel_registerName("setBorderWidth:"), draw ? 1.0 : 0.0);
+    ((void (*)(id, SEL, double))objc_msgSend)(layer, @selector(setCornerRadius:), self.itemCornerRadius);
     [self _setPreviousDrawStateSelected:self.isSelected highlighted:self.isHighlighted];
 }
 - (void)encodeWithCoder:(NSCoder *)coder { [coder encodeBool:self.showsHighlight forKey:@"showsHighlight"]; }

@@ -4,6 +4,13 @@
 #import <AppKit/NSGraphics.h>
 #import <objc/runtime.h>
 
+@interface NSObject (PearsScrubberLayoutAttributeAccess)
+- (NSRect)frame;
+- (double)alpha;
+- (BOOL)isSelected;
+- (BOOL)isHighlighted;
+@end
+
 static char NSColorSwatchColorKey;
 
 @implementation NSScrubberArrangedView
@@ -13,15 +20,27 @@ static char NSColorSwatchColorKey;
 - (void)setHighlighted:(BOOL)value { _highlighted = value != NO; }
 - (void)applyLayoutAttributes:(id)attributes
 {
-    // TODO: Apply the full NSScrubberLayoutAttributes selection state.
-    (void)attributes;
+    if ([attributes respondsToSelector:@selector(frame)])
+        [self setFrame:[attributes frame]];
+    if ([attributes respondsToSelector:@selector(alpha)])
+        [self setAlphaValue:[attributes alpha]];
+    if ([attributes respondsToSelector:@selector(isSelected)])
+        self.selected = [attributes isSelected];
+    if ([attributes respondsToSelector:@selector(isHighlighted)])
+        self.highlighted = [attributes isHighlighted];
 }
 @end
 
 @implementation NSScrubberItemView
 - (void)prepareForReuse
 {
-    // TODO: Reset inherited selection and mask-layer state.
+    self.selected = NO;
+    self.highlighted = NO;
+    _background = nil;
+    _foreground = nil;
+    _maskOne = nil;
+    _maskTwo = nil;
+    _edge = 0;
 }
 - (void)applyLayoutAttributes:(id)attributes
 {

@@ -2,6 +2,7 @@
 #import <AppKit/NSHMDDisplayLink.h>
 
 @implementation NSHMDDevice
+// TODO: Enumerate devices through SLSHMD when the private backend is available.
 + (NSArray *)devices { return @[]; }
 - (instancetype)initWithSLSHMD:(struct _SLSHMD *)hmd {
     self = [super init];

@@ -38,7 +38,6 @@ static void PBSetNumber(id object, NSUInteger index, double value) { objc_setAss
 - (signed char)overflowRequired { return (signed char)PBGetNumber(self, 11, 0); }
 - (void)setOverflowRequired:(signed char)value { PBSetNumber(self, 11, value); }
 - (NSArray *)attributesOfItems:(NSArray *)items centerItems:(NSArray *)centerItems givenSize:(NSSize)size {
-    // TODO: Delegate final placement to NSBarLayout to match Tahoe's private tie-breaking and clipping policy.
     NSArray *sideItems = items ?: @[], *middleItems = centerItems ?: @[];
     NSMutableArray *result = [NSMutableArray arrayWithCapacity:sideItems.count + middleItems.count];
     NSMutableArray *frames = [NSMutableArray arrayWithCapacity:sideItems.count + middleItems.count];
@@ -105,34 +104,51 @@ static void PBSetNumber(id object, NSUInteger index, double value) { objc_setAss
     return result;
 }
 - (void)items:(NSArray *)items centerItems:(NSArray *)centerItems minSize:(NSSize *)minSize maxSize:(NSSize *)maxSize {
-    // TODO: Mirror NSBarLayout's wrapper-level maximum and compression negotiation exactly.
-    double minimumWidth = 0.0, preferredWidth = 0.0, height = 0.0;
+    double minimumWidth = 0.0, preferredWidth = 0.0, maximumWidth = 0.0;
+    double minimumHeight = 0.0, maximumHeight = 0.0;
+    BOOL unboundedWidth = NO, unboundedHeight = NO;
     NSArray *allItems = [(items ?: @[]) arrayByAddingObjectsFromArray:centerItems ?: @[]];
     for (id item in allItems) {
         SEL selector = @selector(minSize);
         NSSize s = [item respondsToSelector:selector]
             ? ((NSSize (*)(id, SEL))objc_msgSend)(item, selector) : NSZeroSize;
-        minimumWidth += MAX(0.0, s.width); height = MAX(height, s.height);
+        minimumWidth += MAX(0.0, s.width);
+        minimumHeight = MAX(minimumHeight, MAX(0.0, s.height));
         selector = @selector(preferredSize);
         NSSize preferred = [item respondsToSelector:selector]
             ? ((NSSize (*)(id, SEL))objc_msgSend)(item, selector) : s;
         preferredWidth += MAX(s.width, preferred.width);
+        maximumWidth += MAX(s.width, preferred.width);
+        maximumHeight = MAX(maximumHeight, MAX(s.height, preferred.height));
+        selector = @selector(maxSize);
+        if ([item respondsToSelector:selector]) {
+            NSSize maximum = ((NSSize (*)(id, SEL))objc_msgSend)(item, selector);
+            if (maximum.width >= CGFLOAT_MAX / 2.0) unboundedWidth = YES;
+            else if (maximum.width > 0.0)
+                maximumWidth += MAX(0.0, maximum.width - MAX(s.width, preferred.width));
+            if (maximum.height >= CGFLOAT_MAX / 2.0) unboundedHeight = YES;
+            else if (maximum.height > 0.0) maximumHeight = MAX(maximumHeight, maximum.height);
+        }
     }
     NSUInteger count = allItems.count;
     double padding = count > 1 ? self.defaultItemPadding * (count - 1) : 0.0;
     minimumWidth += padding;
     preferredWidth += padding;
+    maximumWidth += padding;
     if (self.centerIsPrincipal && centerItems.count > 0) {
         minimumWidth = MAX(minimumWidth, self.standardCenterWidth);
         preferredWidth = MAX(preferredWidth, self.standardCenterWidth);
+        maximumWidth = MAX(maximumWidth, self.standardCenterWidth);
     }
     if (self.leadingWidgetWidth > 0.0) {
         minimumWidth += self.leadingWidgetWidth;
         preferredWidth += self.leadingWidgetWidth;
+        maximumWidth += self.leadingWidgetWidth;
     }
     if (self.allowsSingleItemClipping && count == 1) minimumWidth = 0.0;
-    if (minSize) *minSize = NSMakeSize(minimumWidth, height);
-    if (maxSize) *maxSize = NSMakeSize(preferredWidth, height);
+    if (minSize) *minSize = NSMakeSize(minimumWidth, minimumHeight);
+    if (maxSize) *maxSize = NSMakeSize(unboundedWidth ? CGFLOAT_MAX : MAX(preferredWidth, maximumWidth),
+                                       unboundedHeight ? CGFLOAT_MAX : maximumHeight);
 }
 - (double)layout:(id)layout visualCenterXForCenterItems:(NSArray *)items { (void)layout; (void)items; return _centerX; }
 @end

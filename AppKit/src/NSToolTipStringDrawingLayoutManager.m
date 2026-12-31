@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSToolTipStringDrawingLayoutManager.h>
 
+@interface NSAttributedString (NSToolTipMeasurement)
+- (CGRect)boundingRectWithSize:(CGSize)size options:(NSInteger)options;
+@end
+
+enum {
+    NSToolTipDrawingUsesLineFragmentOrigin = 1,
+    NSToolTipDrawingUsesFontLeading = 2
+};
+
 @implementation NSToolTipStringDrawingLayoutManager
 + (id)sharedToolTipStringDrawingLayoutManager {
     static NSToolTipStringDrawingLayoutManager *manager;
@@ -20,10 +29,12 @@
 - (NSDictionary *)_wrappingAttributes { return _wrappingAttributes; }
 - (CGSize)_sizeWithSize:(CGSize)size attributedString:(NSAttributedString **)string {
     if (!string || !*string) return CGSizeZero;
-    // TODO: Use NSLayoutManager line fragments for exact wrapped glyph metrics.
-    NSString *text = [*string string];
-    double width = MIN(size.width, (double)[text length] * 7.0);
-    double lines = MAX(1.0, ceil(((double)[text length] * 7.0) / MAX(size.width, 1.0)));
-    return CGSizeMake(ceil(width), ceil(lines * 16.0));
+    if (size.width <= 0.0 || size.height <= 0.0) return CGSizeZero;
+    CGRect measured = [*string boundingRectWithSize:size
+                                             options:NSToolTipDrawingUsesLineFragmentOrigin |
+                                                     NSToolTipDrawingUsesFontLeading];
+    if (!isfinite(measured.size.width) || !isfinite(measured.size.height)) return CGSizeZero;
+    return CGSizeMake(ceil(MAX(0.0, measured.size.width)),
+                      ceil(MAX(0.0, measured.size.height)));
 }
 @end
