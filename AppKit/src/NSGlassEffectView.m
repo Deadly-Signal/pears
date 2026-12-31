@@ -178,8 +178,8 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
     [[base colorWithAlphaComponent:alpha] setFill];
     NSRectFill(bounds);
     if (_tintColor != nil) {
-        double tintAlpha = _tintColor.alphaComponent * 0.18;
-        [[_tintColor colorWithAlphaComponent:tintAlpha] setFill];
+        double tintAlpha = [(NSColor *)_tintColor alphaComponent] * 0.18;
+        [[(NSColor *)_tintColor colorWithAlphaComponent:tintAlpha] setFill];
         NSRectFill(bounds);
     }
     objc_setAssociatedObject(self, &PearsGlassBackdropStateKey,
@@ -245,12 +245,14 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
     [self setNeedsDisplay:YES];
 }
 
-- (NSString *)_subvariant { return _subvariant; }
+- (NSString *)_subvariant { return (__bridge NSString *)_subvariant; }
 - (void)set_subvariant:(NSString *)subvariant
 {
-    if (_subvariant == subvariant)
+    if ((__bridge id)_subvariant == subvariant)
         return;
-    _subvariant = subvariant;
+    if (_subvariant != NULL)
+        CFBridgingRelease(_subvariant);
+    _subvariant = (__bridge_retained void *)subvariant;
     [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }
@@ -258,11 +260,11 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
 - (NSString *)_groupIdentifier { return _groupIdentifier.object; }
 - (void)set_groupIdentifier:(NSString *)identifier
 {
-    if (_groupIdentifier.object == identifier ||
-        [_groupIdentifier.object isEqual:identifier])
+    id oldIdentifier = _groupIdentifier.object;
+    if (oldIdentifier == identifier || [oldIdentifier isEqual:identifier])
         return;
     PearsGlassUnregisterGroupMember(self, _enclosingGlassEffectContainerView,
-                                    _groupIdentifier.object);
+                                    oldIdentifier);
     _groupIdentifier.object = identifier;
     [self _updateEnclosingGlassEffectContainer];
     [self setNeedsDisplay:YES];
@@ -406,9 +408,9 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
 {
     if (_contentView != nil) {
         NSRect bounds = self.bounds;
-        _contentView.frame = NSMakeRect(bounds.origin.x, bounds.origin.y,
-                                        bounds.size.width,
-                                        bounds.size.height);
+        ((NSView *)_contentView).frame =
+            NSMakeRect(bounds.origin.x, bounds.origin.y,
+                       bounds.size.width, bounds.size.height);
     }
 }
 

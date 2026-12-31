@@ -196,6 +196,31 @@ static BOOL PearsFontPanelFontsHaveSameSelection(id oldFont, id newFont)
     return font ?: self.panelFont;
 }
 
+- (void)_setPreviewFont:(NSFont *)font
+{
+    [self setPreviewFont:font];
+}
+
+- (void)_setFont:(NSFont *)font
+{
+    [self setPanelFont:font isMultiple:NO];
+}
+
+- (void)_reflectFont
+{
+    [self setPreviewFont:self.panelFont];
+}
+
+- (void)_updateFontPreview
+{
+    [self _reflectFont];
+}
+
+- (void)_updateFontPreviewFont
+{
+    [self _reflectFont];
+}
+
 - (BOOL)isMultiple
 {
     NSNumber *multiple = objc_getAssociatedObject(self, &PearsFontPanelMultipleKey);

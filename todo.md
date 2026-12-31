@@ -1687,3 +1687,17 @@
 - [x] Derive WAV sound duration and add help search dispatch
 - [x] Integrate 15 new batch fixtures and refresh ABI/desktop audits
 - [x] Update AppKit source LOC to 60,300
+- [x] Match NSScrollView ivar type encoding with unnamed bitfield padding
+- [x] Preserve 31/31 memory layouts after ABI type investigation
+- [x] Advance split-view animated collapse and edge-hover reveal
+- [x] Add table/cell layer-update appearance materials
+- [x] Add page snapshot transition capture and easing
+- [x] Add scroll elasticity and overhang querying
+- [x] Add rounded-rect, focus-ring, and nine-part graphics helpers
+- [x] Advance workspace running applications and document type discovery
+- [x] Add timed window frame interpolation and stacking levels
+- [x] Add font collection, descriptor, and preview operations
+- [x] Add input-source-aware menu key translation
+- [x] Add application activation policy and Dock menu hooks
+- [x] Integrate 12 new batch fixtures and refresh ABI/desktop audits
+- [x] Update AppKit source LOC to 61,541

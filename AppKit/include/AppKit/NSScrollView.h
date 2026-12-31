@@ -42,6 +42,12 @@ typedef NS_ENUM(long long, NSScrollerStyle) {
 };
 #endif
 
+typedef NS_ENUM(long long, NSScrollElasticity) {
+    NSScrollElasticityAutomatic = 0,
+    NSScrollElasticityNone = 1,
+    NSScrollElasticityAllowed = 2
+};
+
 FOUNDATION_EXPORT NSString * const NSScrollViewWillStartLiveScrollNotification;
 FOUNDATION_EXPORT NSString * const NSScrollViewDidLiveScrollNotification;
 FOUNDATION_EXPORT NSString * const NSScrollViewDidEndLiveScrollNotification;
@@ -52,24 +58,24 @@ FOUNDATION_EXPORT NSString * const NSScrollViewDidEndLiveScrollNotification;
 @private
     NSClipView *_contentView;
     NSClipView *_headerClipView;
-    struct __sFlags {
-        unsigned long long x0:5;
+    struct {
+        unsigned long long :5;
         unsigned long long findBarPosition:2;
         unsigned long long predominantAxisScrolling:1;
         unsigned long long hContentElasticity:2;
         unsigned long long vContentElasticity:2;
-        unsigned long long x5:1;
+        unsigned long long :1;
         unsigned long long findBarVisible:1;
         unsigned long long autoforwardsScrollWheelEvents:1;
         unsigned long long autohidesScrollers:1;
-        unsigned long long x9:2;
+        unsigned long long :2;
         unsigned long long skipRemoveSuperviewCheck:1;
-        unsigned long long x11:1;
+        unsigned long long :1;
         unsigned long long needsTile:1;
         unsigned long long hasVerticalRuler:1;
         unsigned long long hasHorizontalRuler:1;
         unsigned long long showRulers:1;
-        unsigned long long x16:1;
+        unsigned long long :1;
         unsigned long long borderType:2;
         unsigned long long noDynamicScrolling:1;
         unsigned long long hScrollerStatus:1;
@@ -165,6 +171,10 @@ FOUNDATION_EXPORT NSString * const NSScrollViewDidEndLiveScrollNotification;
 - (void)setAutoforwardsScrollWheelEvents:(BOOL)flag;
 - (NSScrollerStyle)scrollerStyle;
 - (void)setScrollerStyle:(NSScrollerStyle)style;
+- (NSScrollElasticity)horizontalScrollElasticity;
+- (void)setHorizontalScrollElasticity:(NSScrollElasticity)elasticity;
+- (NSScrollElasticity)verticalScrollElasticity;
+- (void)setVerticalScrollElasticity:(NSScrollElasticity)elasticity;
 - (NSBorderType)borderType;
 - (void)setBorderType:(NSBorderType)borderType;
 - (NSColor *)backgroundColor;

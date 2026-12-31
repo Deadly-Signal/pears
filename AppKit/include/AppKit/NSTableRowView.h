@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
-// Tahoe gives this subclass its own _backgroundColor ivar. Temporarily use a
-// private spelling for the same superclass slot so Clang can model both.
+// Tahoe gives this subclass its own _backgroundColor ivar; keep the superclass
+// spelling private while preserving the measured subclass layout.
 #define PEARS_NSView_BACKGROUND_COLOR_SHADOWED 1
 #import <AppKit/NSView.h>
 #undef PEARS_NSView_BACKGROUND_COLOR_SHADOWED
@@ -86,6 +86,9 @@
 - (void)drawBackgroundInRect:(NSRect)rect;
 - (void)drawSelectionInRect:(NSRect)rect;
 - (void)drawDraggingDestinationFeedbackInRect:(NSRect)rect;
+- (signed char)wantsUpdateLayer;
+- (void)updateLayer;
+- (void)viewDidChangeEffectiveAppearance;
 @property (nonatomic) unsigned long long rowViewType;
 @property (nonatomic, getter=isSelected) signed char selected;
 @property (nonatomic, getter=isEmphasized) signed char emphasized;

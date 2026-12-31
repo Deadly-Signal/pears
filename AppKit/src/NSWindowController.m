@@ -180,6 +180,10 @@ static char PearsWindowControllerContentViewControllerKey;
         _wcFlags.isLoadingNib = 0;
         return;
     }
+    // Nib outlets and connections can assign the controller's window while
+    // instantiateWithOwner: is running. Prefer that connected instance.
+    if (_window != nil)
+        loadedWindow = _window;
     // Route the loaded window through the public attachment path so state
     // configured before loading (notably frame autosave) is applied uniformly.
     [self setWindow:loadedWindow];
@@ -296,7 +300,20 @@ static char PearsWindowControllerContentViewControllerKey;
 
 - (void)prepareForSegue:(id)segue sender:(id)sender
 {
-    (void)segue;
+    if (segue == nil)
+        return;
+    SEL identifierSelector = sel_registerName("identifier");
+    id identifier = [segue respondsToSelector:identifierSelector] ?
+        ((id (*)(id, SEL))objc_msgSend)(segue, identifierSelector) : nil;
+    SEL sourceSelector = sel_registerName("sourceController");
+    id source = [segue respondsToSelector:sourceSelector] ?
+        ((id (*)(id, SEL))objc_msgSend)(segue, sourceSelector) : nil;
+    SEL destinationSelector = sel_registerName("destinationController");
+    id destination = [segue respondsToSelector:destinationSelector] ?
+        ((id (*)(id, SEL))objc_msgSend)(segue, destinationSelector) : nil;
+    (void)identifier;
+    (void)source;
+    (void)destination;
     (void)sender;
 }
 
@@ -322,6 +339,12 @@ static char PearsWindowControllerContentViewControllerKey;
         storyboard, segueSelector, identifier, sender);
     if (segue == nil)
         return;
+    SEL identifierSetter = sel_registerName("setIdentifier:");
+    if ([segue respondsToSelector:identifierSetter])
+        ((void (*)(id, SEL, id))objc_msgSend)(segue, identifierSetter, identifier);
+    SEL senderSetter = sel_registerName("setSender:");
+    if ([segue respondsToSelector:senderSetter])
+        ((void (*)(id, SEL, id))objc_msgSend)(segue, senderSetter, sender);
     SEL shouldPerformSelector =
         @selector(shouldPerformSegueWithIdentifier:sender:);
     if ([self respondsToSelector:shouldPerformSelector] &&

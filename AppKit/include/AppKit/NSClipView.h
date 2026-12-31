@@ -78,9 +78,11 @@
 - (void)_setAnimationCompletionHandler:(void (^)(void))handler;
 - (signed char)_isAnimatingScroll;
 - (void)_updateOverhangSubviewsIfNeeded;
+- (NSArray *)_overhangSubviews;
 - (void)_removeOverhangSubviewsIfNeeded;
 - (void)_finishAnimationGeneration:(unsigned long long)generation step:(NSUInteger)step;
 - (void)_setDocumentViewAlignment:(unsigned long long)alignment;
+- (void)_setDontConstrainScroll:(signed char)flag;
 - (NSRect)constrainBoundsRect:(NSRect)rect;
 - (void)_pinDocRect;
 - (void)_reflectDocumentViewBoundsChange;

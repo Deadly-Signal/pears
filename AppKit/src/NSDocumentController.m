@@ -11,6 +11,8 @@
 #import <Foundation/NSFileManager.h>
 #import <Foundation/NSDate.h>
 #import <Foundation/NSValue.h>
+#import <Foundation/NSBundle.h>
+#import <Foundation/NSSet.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 #include <math.h>
@@ -21,6 +23,7 @@ static char PearsDocumentControllerLockKey;
 static char PearsDocumentControllerAutosavingDelayKey;
 static char PearsDocumentControllerAutosaveTimersKey;
 static char PearsDocumentControllerClassNamesKey;
+static char PearsDocumentControllerTypeMapKey;
 static NSDocumentController *PearsSharedDocumentController;
 
 static NSRecursiveLock *PearsDocumentControllerLock(NSDocumentController *controller)
@@ -75,6 +78,38 @@ static NSMutableDictionary *PearsAutosaveTimers(NSDocumentController *controller
             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     return timers;
+}
+
+static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
+{
+    NSDictionary *cached = objc_getAssociatedObject(controller,
+        &PearsDocumentControllerTypeMapKey);
+    if (cached != nil)
+        return cached;
+    NSMutableDictionary *types = [NSMutableDictionary dictionary];
+    for (NSBundle *bundle in [NSBundle allBundles]) {
+        NSDictionary *info = bundle.infoDictionary;
+        id declarations = info[@"CFBundleDocumentTypes"];
+        if (![declarations isKindOfClass:[NSArray class]])
+            continue;
+        for (id declaration in declarations) {
+            if (![declaration isKindOfClass:[NSDictionary class]])
+                continue;
+            NSString *className = declaration[@"NSDocumentClass"];
+            NSArray *identifiers = declaration[@"LSItemContentTypes"];
+            if (![className isKindOfClass:[NSString class]] ||
+                ![identifiers isKindOfClass:[NSArray class]])
+                continue;
+            for (id identifier in identifiers) {
+                if ([identifier isKindOfClass:[NSString class]] &&
+                    types[identifier] == nil)
+                    types[identifier] = className;
+            }
+        }
+    }
+    objc_setAssociatedObject(controller, &PearsDocumentControllerTypeMapKey,
+        [types copy], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return objc_getAssociatedObject(controller, &PearsDocumentControllerTypeMapKey);
 }
 
 @implementation NSDocumentController
@@ -273,7 +308,12 @@ static NSMutableDictionary *PearsAutosaveTimers(NSDocumentController *controller
 - (void)_autosaveDocumentTimer:(NSTimer *)timer
 {
     id document = timer.userInfo;
-    if (document == nil || [self documentForURL:[document fileURL]] != document)
+    if (document == nil || [self.documents indexOfObjectIdenticalTo:document] ==
+        NSNotFound)
+        return;
+    if ([document respondsToSelector:sel_registerName("isDocumentEdited")] &&
+        !((BOOL (*)(id, SEL))objc_msgSend)(document,
+            sel_registerName("isDocumentEdited")))
         return;
     NSRecursiveLock *lock = PearsDocumentControllerLock(self);
     [lock lock];
@@ -307,6 +347,9 @@ static NSMutableDictionary *PearsAutosaveTimers(NSDocumentController *controller
                 return candidate;
         }
     }
+    Class declared = NSClassFromString(PearsDocumentTypeMap(self)[typeName]);
+    if (declared != Nil)
+        return declared;
     return Nil;
 }
 
@@ -317,7 +360,18 @@ static NSMutableDictionary *PearsAutosaveTimers(NSDocumentController *controller
     if (names != nil)
         return names;
     NSMutableArray *discovered = [NSMutableArray array];
-    // TODO: Populate this registry from bundle document-type declarations.
+    for (NSBundle *bundle in [NSBundle allBundles]) {
+        id declarations = bundle.infoDictionary[@"CFBundleDocumentTypes"];
+        if (![declarations isKindOfClass:[NSArray class]])
+            continue;
+        for (id declaration in declarations) {
+            NSString *className = [declaration isKindOfClass:[NSDictionary class]] ?
+                declaration[@"NSDocumentClass"] : nil;
+            if ([className isKindOfClass:[NSString class]] &&
+                ![discovered containsObject:className])
+                [discovered addObject:className];
+        }
+    }
     return [discovered copy];
 }
 
@@ -337,6 +391,24 @@ static NSMutableDictionary *PearsAutosaveTimers(NSDocumentController *controller
                         containsObject:normalized])
                     return type;
             }
+        }
+    }
+    for (NSBundle *bundle in [NSBundle allBundles]) {
+        id declarations = bundle.infoDictionary[@"CFBundleDocumentTypes"];
+        if (![declarations isKindOfClass:[NSArray class]])
+            continue;
+        for (id declaration in declarations) {
+            if (![declaration isKindOfClass:[NSDictionary class]])
+                continue;
+            id extensions = declaration[@"CFBundleTypeExtensions"];
+            id identifiers = declaration[@"LSItemContentTypes"];
+            if (![extensions isKindOfClass:[NSArray class]] ||
+                ![identifiers isKindOfClass:[NSArray class]])
+                continue;
+            for (id candidate in extensions)
+                if ([candidate isKindOfClass:[NSString class]] &&
+                    [candidate caseInsensitiveCompare:normalized] == NSOrderedSame)
+                    return [identifiers firstObject];
         }
     }
     return nil;
@@ -363,11 +435,35 @@ static NSMutableDictionary *PearsAutosaveTimers(NSDocumentController *controller
         }
         return @[];
     }
+    for (NSBundle *bundle in [NSBundle allBundles]) {
+        id declarations = bundle.infoDictionary[@"CFBundleDocumentTypes"];
+        if (![declarations isKindOfClass:[NSArray class]])
+            continue;
+        for (id declaration in declarations) {
+            if (![declaration isKindOfClass:[NSDictionary class]] ||
+                ![declaration[@"LSItemContentTypes"] containsObject:typeName])
+                continue;
+            id extensions = declaration[@"CFBundleTypeExtensions"];
+            if ([extensions isKindOfClass:[NSArray class]])
+                return [extensions copy];
+        }
+    }
     return @[];
 }
 
 - (NSString *)displayNameForType:(NSString *)typeName
 {
+    for (NSBundle *bundle in [NSBundle allBundles]) {
+        id declarations = bundle.infoDictionary[@"CFBundleDocumentTypes"];
+        if (![declarations isKindOfClass:[NSArray class]])
+            continue;
+        for (id declaration in declarations) {
+            if ([declaration isKindOfClass:[NSDictionary class]] &&
+                [declaration[@"LSItemContentTypes"] containsObject:typeName] &&
+                [declaration[@"CFBundleTypeName"] isKindOfClass:[NSString class]])
+                return declaration[@"CFBundleTypeName"];
+        }
+    }
     return typeName;
 }
 

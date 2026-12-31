@@ -18,6 +18,9 @@ static char NSScrollViewHorizontalIndicatorKey;
 static char NSScrollViewScrollerStyleKey;
 static char NSScrollViewOverlayGenerationKey;
 static char NSScrollViewOverlayVisibleKey;
+static char NSScrollViewHorizontalElasticityKey;
+static char NSScrollViewVerticalElasticityKey;
+static char NSScrollViewElasticityGenerationKey;
 static const int64_t NSScrollViewLiveScrollIdleNanoseconds = 150 * NSEC_PER_MSEC;
 static const int64_t NSScrollViewOverlayIdleNanoseconds = 900 * NSEC_PER_MSEC;
 static const int64_t NSScrollViewOverlayFadeIntervalNanoseconds = 50 * NSEC_PER_MSEC;
@@ -313,6 +316,40 @@ static unsigned long long NSScrollViewAdvanceLiveScrollGeneration(NSScrollView *
     }
 }
 
+static void NSScrollViewScheduleElasticitySpring(NSScrollView *scrollView)
+{
+    NSNumber *stored = objc_getAssociatedObject(scrollView, &NSScrollViewElasticityGenerationKey);
+    unsigned long long generation = stored.unsignedLongLongValue + 1;
+    objc_setAssociatedObject(scrollView, &NSScrollViewElasticityGenerationKey, @(generation),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    __weak NSScrollView *weakScrollView = scrollView;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 16 * NSEC_PER_MSEC),
+                   dispatch_get_main_queue(), ^{
+        NSScrollView *current = weakScrollView;
+        NSNumber *currentGeneration = current == nil ? nil :
+            objc_getAssociatedObject(current, &NSScrollViewElasticityGenerationKey);
+        if (current == nil || currentGeneration.unsignedLongLongValue != generation)
+            return;
+        NSClipView *clip = current.contentView;
+        NSRect document = clip.documentRect;
+        NSRect bounds = clip.bounds;
+        NSPoint target = bounds.origin;
+        double maxX = fmax(NSMinX(document), NSMaxX(document) - NSWidth(bounds));
+        double maxY = fmax(NSMinY(document), NSMaxY(document) - NSHeight(bounds));
+        target.x = fmin(maxX, fmax(NSMinX(document), target.x));
+        target.y = fmin(maxY, fmax(NSMinY(document), target.y));
+        NSPoint next = NSMakePoint(target.x + (bounds.origin.x - target.x) * 0.55,
+                                   target.y + (bounds.origin.y - target.y) * 0.55);
+        if (fabs(next.x - target.x) < 0.5 && fabs(next.y - target.y) < 0.5)
+            next = target;
+        [clip _setDontConstrainScroll:YES];
+        [clip setBoundsOrigin:next];
+        [clip _setDontConstrainScroll:NO];
+        if (next.x != target.x || next.y != target.y)
+            NSScrollViewScheduleElasticitySpring(current);
+    });
+}
+
 @implementation NSScrollView
 
 - (instancetype)initWithFrame:(NSRect)frame
@@ -406,6 +443,34 @@ static unsigned long long NSScrollViewAdvanceLiveScrollGeneration(NSScrollView *
 - (NSScrollerStyle)scrollerStyle
 {
     return NSScrollViewStyle(self);
+}
+
+- (NSScrollElasticity)horizontalScrollElasticity
+{
+    NSNumber *value = objc_getAssociatedObject(self, &NSScrollViewHorizontalElasticityKey);
+    return value == nil ? NSScrollElasticityAutomatic : (NSScrollElasticity)value.longLongValue;
+}
+
+- (void)setHorizontalScrollElasticity:(NSScrollElasticity)elasticity
+{
+    if (elasticity < NSScrollElasticityAutomatic || elasticity > NSScrollElasticityAllowed)
+        return;
+    objc_setAssociatedObject(self, &NSScrollViewHorizontalElasticityKey, @(elasticity),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (NSScrollElasticity)verticalScrollElasticity
+{
+    NSNumber *value = objc_getAssociatedObject(self, &NSScrollViewVerticalElasticityKey);
+    return value == nil ? NSScrollElasticityAutomatic : (NSScrollElasticity)value.longLongValue;
+}
+
+- (void)setVerticalScrollElasticity:(NSScrollElasticity)elasticity
+{
+    if (elasticity < NSScrollElasticityAutomatic || elasticity > NSScrollElasticityAllowed)
+        return;
+    objc_setAssociatedObject(self, &NSScrollViewVerticalElasticityKey, @(elasticity),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 - (void)setScrollerStyle:(NSScrollerStyle)style
 {
@@ -863,11 +928,36 @@ static unsigned long long NSScrollViewAdvanceLiveScrollGeneration(NSScrollView *
                 postNotificationName:NSScrollViewWillStartLiveScrollNotification object:self];
         }
     }
-    [self scrollClipView:_contentView
-                 toPoint:NSMakePoint(origin.x + deltaX, origin.y + deltaY)];
+    NSPoint destination = NSMakePoint(origin.x + deltaX, origin.y + deltaY);
+    NSRect document = [_contentView documentRect];
+    NSRect viewport = _contentView.bounds;
+    NSScrollElasticity horizontal = self.horizontalScrollElasticity;
+    NSScrollElasticity vertical = self.verticalScrollElasticity;
+    if (horizontal == NSScrollElasticityAutomatic)
+        horizontal = NSScrollElasticityAllowed;
+    if (vertical == NSScrollElasticityAutomatic)
+        vertical = NSScrollElasticityAllowed;
+    if (horizontal == NSScrollElasticityAllowed && NSWidth(document) > NSWidth(viewport)) {
+        double low = NSMinX(document), high = NSMaxX(document) - NSWidth(viewport);
+        if (destination.x < low || destination.x > high) {
+            double edge = destination.x < low ? low : high;
+            destination.x = edge + (destination.x - edge) * 0.35;
+        }
+    }
+    if (vertical == NSScrollElasticityAllowed && NSHeight(document) > NSHeight(viewport)) {
+        double low = NSMinY(document), high = NSMaxY(document) - NSHeight(viewport);
+        if (destination.y < low || destination.y > high) {
+            double edge = destination.y < low ? low : high;
+            destination.y = edge + (destination.y - edge) * 0.35;
+        }
+    }
+    [_contentView _setDontConstrainScroll:YES];
+    [self scrollClipView:_contentView toPoint:destination];
+    [_contentView _setDontConstrainScroll:NO];
     [[NSNotificationCenter defaultCenter]
         postNotificationName:NSScrollViewDidLiveScrollNotification object:self];
     if (phaseEndsGesture || momentumEndsGesture) {
+        NSScrollViewScheduleElasticitySpring(self);
         BOOL didEnd = NO;
         @synchronized (self) {
             if (_inScrollGesture) {

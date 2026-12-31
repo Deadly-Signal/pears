@@ -650,6 +650,20 @@ for fixture in \
     "$objdump" --macho --dylibs-used "$out/pears-$fixture" |
         grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
 done
+# Sixth batch fixtures: ABI type fixes, animation/material/elasticity, and
+# native service policy slices.
+for fixture in \
+    nsapplication_policy_batch nsfont_collection_batch nsglass_abi_types \
+    nsgraphics_batch2 nsmenu_input_batch nspage_animation_batch \
+    nsscreen_scroll_abi_types nsscroll_elastic_batch \
+    nssplit_animation_batch nstable_material_batch \
+    nswindow_animation_batch nsworkspace_running_batch; do
+    "$cc" "${compile[@]}" -c "$root/tests/$fixture.m" -o "$out/$fixture.o"
+    "$ld" "${link[@]}" "$out/$fixture.o" "$binary" \
+        "$stage/usr/lib/libCoreGraphics.dylib" -o "$out/pears-$fixture"
+    "$objdump" --macho --dylibs-used "$out/pears-$fixture" |
+        grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
+done
 printf 'Standalone responder fixture: %s/pears-responder\n' "$out"
 printf 'UIFoundation reexport fixture: %s/pears-uifoundation-font-lookup\n' "$out"
 printf 'Accessibility role ABI fixture: %s/pears-accessibility-roles\n' "$out"

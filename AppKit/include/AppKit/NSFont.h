@@ -26,6 +26,9 @@
 @property (nonatomic, readonly) CGFloat capHeight;
 @property (nonatomic, readonly) CGFloat xHeight;
 @property (nonatomic, readonly) CGFloat maximumAdvancement;
+@property (nonatomic, readonly) CGFloat underlinePosition;
+@property (nonatomic, readonly) CGFloat underlineThickness;
+@property (nonatomic, readonly) CGFloat italicAngle;
 
 - (instancetype)initWithName:(NSString *)fontName size:(CGFloat)fontSize;
 + (instancetype)fontWithDescriptor:(NSFontDescriptor *)descriptor size:(CGFloat)fontSize;

@@ -11,11 +11,11 @@
 @interface NSGlassEffectContainerView : NSView {
 @private
     double _smoothness;                    // 0x218
-    NSArray *_components;                  // 0x220
-    NSArray *_effectsViewConstraints;      // 0x228
-    NSView *_effectsView;                  // 0x230
-    NSArray *_contentViewConstraints;      // 0x238
-    NSView *_contentView;                  // 0x240
+    id _components;                        // 0x220
+    id _effectsViewConstraints;            // 0x228
+    id _effectsView;                       // 0x230
+    id _contentViewConstraints;            // 0x238
+    id _contentView;                       // 0x240
 }
 - (instancetype)initWithFrame:(NSRect)frame;
 

@@ -100,4 +100,8 @@
 - (void)mouseDown:(id)event;
 - (void)mouseDragged:(id)event;
 - (void)mouseUp:(id)event;
+- (signed char)wantsUpdateLayer;
+- (void)updateLayer;
+- (void)viewDidChangeEffectiveAppearance;
+- (id)_preferredAppearance;
 @end

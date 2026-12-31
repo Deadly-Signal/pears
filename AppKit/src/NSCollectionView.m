@@ -270,6 +270,18 @@ static void PearsCollectionNotifySelectionChange(NSCollectionView *view,
     }
 }
 
+static void PearsCollectionInvalidateLayout(NSCollectionView *view,
+                                            PearsCollectionViewState *state)
+{
+    state->layoutInvalid = YES;
+    if (state->layout != nil &&
+        [(id)state->layout respondsToSelector:sel_registerName("invalidateLayout")]) {
+        void (*invalidate)(id, SEL) = (void (*)(id, SEL))objc_msgSend;
+        invalidate(state->layout, sel_registerName("invalidateLayout"));
+    }
+    [view setNeedsLayout:YES];
+}
+
 @implementation NSCollectionView
 
 - (instancetype)initWithFrame:(NSRect)frame
@@ -315,13 +327,7 @@ static void PearsCollectionNotifySelectionChange(NSCollectionView *view,
     if (state->layout == value)
         return;
     state->layout = value;
-    state->layoutInvalid = YES;
-    SEL invalidateSelector = sel_registerName("invalidateLayout");
-    if ([(id)value respondsToSelector:invalidateSelector]) {
-        void (*send)(id, SEL) = (void (*)(id, SEL))objc_msgSend;
-        send(value, invalidateSelector);
-    }
-    [self setNeedsLayout:YES];
+    PearsCollectionInvalidateLayout(self, state);
 }
 
 - (NSArray *)backgroundColors
@@ -454,6 +460,7 @@ static void PearsCollectionNotifySelectionChange(NSCollectionView *view,
 - (void)reloadData
 {
     PearsCollectionViewState *state = PearsCollectionState(self, YES);
+    NSIndexSet *oldSelection = [_selectionIndexes copy];
     // Tahoe schedules its item cache to flush after a reload. This
     // implementation has no visible-item cache yet, but queued reusable
     // instances are also snapshots of the prior data source invocation and
@@ -465,13 +472,7 @@ static void PearsCollectionNotifySelectionChange(NSCollectionView *view,
         [item removeFromSuperview];
     }
     [state->displayedByPath removeAllObjects];
-    state->layoutInvalid = YES;
-    SEL invalidateSelector = sel_registerName("invalidateLayout");
-    if (state->layout != nil &&
-        [(id)state->layout respondsToSelector:invalidateSelector]) {
-        void (*invalidate)(id, SEL) = (void (*)(id, SEL))objc_msgSend;
-        invalidate(state->layout, invalidateSelector);
-    }
+    PearsCollectionInvalidateLayout(self, state);
     [_displayedItems removeAllObjects];
     // Selection is stored as a flattened index set. Preserve its index-path
     // meaning across count changes by snapshotting paths against old counts.
@@ -519,6 +520,8 @@ static void PearsCollectionNotifySelectionChange(NSCollectionView *view,
         _selectionIndexes, state->totalItems,
         _cvFlags.selectable, _cvFlags.allowsMultipleSelection,
         _cvFlags.avoidsEmptySelection);
+    PearsCollectionNotifySelectionChange(self, oldSelection, _selectionIndexes);
+    [self setNeedsLayout:YES];
 }
 
 - (NSInteger)numberOfItemsInSection:(NSInteger)section
@@ -934,25 +937,14 @@ static void PearsCollectionNotifySelectionChange(NSCollectionView *view,
     NSSize oldSize = self.frame.size;
     [super setFrameSize:newSize];
     if (oldSize.width != newSize.width || oldSize.height != newSize.height) {
-        PearsCollectionState(self, YES)->layoutInvalid = YES;
-        SEL needsLayout = sel_registerName("setNeedsLayout:");
-        if ([self respondsToSelector:needsLayout]) {
-            void (*send)(id, SEL, BOOL) = (void (*)(id, SEL, BOOL))objc_msgSend;
-            send(self, needsLayout, YES);
-        }
+        PearsCollectionInvalidateLayout(self, PearsCollectionState(self, YES));
     }
 }
 
 - (void)invalidateCollectionViewLayout
 {
     PearsCollectionViewState *state = PearsCollectionState(self, YES);
-    state->layoutInvalid = YES;
-    if (state->layout != nil &&
-        [(id)state->layout respondsToSelector:sel_registerName("invalidateLayout")]) {
-        void (*invalidate)(id, SEL) = (void (*)(id, SEL))objc_msgSend;
-        invalidate(state->layout, sel_registerName("invalidateLayout"));
-    }
-    [self setNeedsLayout:YES];
+    PearsCollectionInvalidateLayout(self, state);
 }
 
 - (void)scrollWheel:(id)event

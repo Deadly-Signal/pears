@@ -3,6 +3,7 @@
 #import <AppKit/NSColor.h>
 #import <AppKit/NSGraphics.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSString.h>
 #import <dispatch/dispatch.h>
 #import <objc/runtime.h>
 #include <math.h>
@@ -21,6 +22,11 @@ static char PearsScrollerOverlayAnimationGenerationKey;
 - (void)_setValue:(double)value sendAction:(BOOL)sendAction;
 - (void)_setOverlayScrollerState:(unsigned long long)state
                  forceImmediately:(BOOL)immediately;
+@end
+
+@interface NSObject (PearsScrollerAppearanceName)
+- (NSString *)name;
+- (id)effectiveAppearance;
 @end
 
 static double PearsScrollerClamp(double value, double minimum, double maximum,
@@ -533,8 +539,16 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
         self.overlayScrollerKnobAlpha <= 0.0)
         return;
     NSRect knob = [self _knobRect];
+    BOOL darkAppearance = NO;
+    id appearance = [self effectiveAppearance];
+    if ([appearance respondsToSelector:@selector(name)]) {
+        NSString *name = [appearance name];
+        darkAppearance = [name rangeOfString:@"Dark"].location != NSNotFound ||
+                         [name rangeOfString:@"VibrantDark"].location != NSNotFound;
+    }
     double white = self.knobStyle == NSScrollerKnobStyleLight ? 0.85 :
-                   self.knobStyle == NSScrollerKnobStyleDark ? 0.25 : 0.42;
+                   self.knobStyle == NSScrollerKnobStyleDark ? 0.25 :
+                   (darkAppearance ? 0.68 : 0.42);
     double alpha = self.scrollerStyle == NSScrollerStyleOverlay ?
                    self.overlayScrollerKnobAlpha : 0.85;
     [[NSColor colorWithCalibratedWhite:white alpha:alpha] setFill];
@@ -545,7 +559,12 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
 {
     NSRect track = [self _trackRect];
     if (self.scrollerStyle == NSScrollerStyleLegacy) {
-        [[NSColor colorWithCalibratedWhite:0.82 alpha:1.0] setFill];
+        BOOL darkAppearance = NO;
+        id appearance = [self effectiveAppearance];
+        if ([appearance respondsToSelector:@selector(name)])
+            darkAppearance = [[appearance name] rangeOfString:@"Dark"].location != NSNotFound;
+        [[NSColor colorWithCalibratedWhite:(darkAppearance ? 0.18 : 0.82)
+                                      alpha:1.0] setFill];
         NSRectFill(track);
     } else if (self.overlayScrollerTrackAlpha > 0.0) {
         [[NSColor colorWithCalibratedWhite:0.15

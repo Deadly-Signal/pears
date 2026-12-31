@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSTableCellView.h>
 #import <Foundation/NSArray.h>
+#import <AppKit/NSColor.h>
+#import <Foundation/NSObject.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
 #import <math.h>
@@ -99,6 +101,23 @@ static const double PearsTableCellImageGap = 6.0;
     }
     [stylingField setNeedsDisplay:YES];
     [_imageView setNeedsDisplay:YES];
+}
+- (signed char)wantsUpdateLayer { return YES; }
+- (void)updateLayer
+{
+    id layer = self.layer;
+    if (layer == nil)
+        return;
+    NSColor *color = self.backgroundStyle != 0 ?
+        [NSColor selectedControlColor] : [NSColor clearColor];
+    if ([color respondsToSelector:sel_registerName("CGColor")]) {
+        id cgColor = ((id (*)(id, SEL))[color methodForSelector:
+            sel_registerName("CGColor")])(color, sel_registerName("CGColor"));
+        SEL backgroundSelector = sel_registerName("setBackgroundColor:");
+        if ([layer respondsToSelector:backgroundSelector])
+            ((void (*)(id, SEL, id))[layer methodForSelector:
+                backgroundSelector])(layer, backgroundSelector, cgColor);
+    }
 }
 - (long long)rowSizeStyle { return _rowSizeStyle; }
 - (void)setRowSizeStyle:(long long)value { _rowSizeStyle = value; }

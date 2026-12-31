@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSWindow.h>
+#import <AppKit/NSAnimation.h>
+#import <Foundation/NSTimer.h>
+#import <Foundation/NSDate.h>
+#import <Foundation/NSRunLoop.h>
 #import <AppKit/NSView.h>
 #import <AppKit/NSViewController.h>
 #import <AppKit/NSEvent.h>
@@ -26,6 +30,7 @@
 #include <stdio.h>
 #include "window/window_backend.h"
 #include "window/ws_window_backend.h"
+#include "ws_client.h"
 #include "window/ws_transport.h"
 #include "window/responder_transition.h"
 #include "window/key_dispatch.h"
@@ -116,6 +121,12 @@ static char pearsNSWindowSheetsKey;
 static char pearsNSWindowSheetParentKey;
 static char pearsNSWindowSheetCompletionKey;
 static char pearsNSWindowClosingKey;
+static char pearsNSWindowAnimationKey;
+static char pearsNSWindowAnimationTimerKey;
+static char pearsNSWindowAnimationStartKey;
+static char pearsNSWindowAnimationTargetKey;
+static char pearsNSWindowAnimationDisplayKey;
+static char pearsNSWindowAnimationStartDateKey;
 static NSString *frame_defaults_key(NSString *name)
 {
     if (name.length == 0)
@@ -167,6 +178,17 @@ static void set_window_closing(NSWindow *window, BOOL closing)
 {
     objc_setAssociatedObject(window, &pearsNSWindowClosingKey,
                              closing ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static int set_server_window_level(uint32_t identifier, int level)
+{
+    if (identifier == 0)
+        return -1;
+    ws_conn *connection = pears_ws_shared_connection();
+    if (connection == NULL)
+        return -1;
+    ws_win handle = {.id = identifier};
+    return ws_win_set_level(connection, &handle, level);
 }
 
 static PearsNSWindowState *window_state(NSWindow *window)
@@ -561,9 +583,13 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 - (NSInteger)level { return _level; }
 - (void)setLevel:(NSInteger)level
 {
-    // TODO: Wire level through the WindowServer backend's private ws_win
-    // handle; NSWindow intentionally stores only its public numeric ID.
-    _level = (int)level;
+    NSInteger bounded = level < INT_MIN ? INT_MIN : level > INT_MAX ? INT_MAX : level;
+    if (_level == bounded)
+        return;
+    if (_window.window != 0 &&
+        set_server_window_level(_window.window, (int)bounded) != 0)
+        return;
+    _level = (int)bounded;
 }
 - (NSString *)representedFilename { return window_state(self)->representedFilename; }
 - (void)setRepresentedFilename:(NSString *)filename
@@ -654,14 +680,74 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 }
 - (void)setFrame:(NSRect)frame display:(BOOL)display animate:(BOOL)animate
 {
-    // Keep the full frame validation, backing-store resize, autosave and
-    // resize-notification path centralized. The current compositor bridge
-    // applies one atomic frame update; this animated entry point therefore
-    // guarantees the requested final geometry but cannot interpolate it.
-    // TODO: Drive intermediate frame values from NSAnimationContext once its
-    // animation manager is present in this AppKit slice.
-    (void)animate;
-    [self setFrame:frame display:display];
+    static const NSTimeInterval duration = 0.20;
+    NSTimer *oldTimer = objc_getAssociatedObject(self, &pearsNSWindowAnimationTimerKey);
+    [oldTimer invalidate];
+    objc_setAssociatedObject(self, &pearsNSWindowAnimationTimerKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (!animate || NSEqualRects(_frame, frame)) {
+        objc_setAssociatedObject(self, &pearsNSWindowAnimationKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [self setFrame:frame display:display];
+        return;
+    }
+    NSValue *start = [NSValue valueWithBytes:&_frame objCType:@encode(NSRect)];
+    NSValue *target = [NSValue valueWithBytes:&frame objCType:@encode(NSRect)];
+    objc_setAssociatedObject(self, &pearsNSWindowAnimationStartKey, start,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &pearsNSWindowAnimationTargetKey, target,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &pearsNSWindowAnimationDisplayKey, @(display),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &pearsNSWindowAnimationStartDateKey, [NSDate date],
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    NSAnimation *animation = [[NSAnimation alloc] initWithDuration:duration
+                                                    animationCurve:NSAnimationEaseInOut];
+    animation.animationBlockingMode = NSAnimationNonblocking;
+    animation.frameRate = 60.0;
+    [animation startAnimation];
+    objc_setAssociatedObject(self, &pearsNSWindowAnimationKey, animation,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    NSTimer *timer = [NSTimer timerWithTimeInterval:1.0 / 60.0 repeats:YES
+        block:^(NSTimer *firedTimer) {
+            (void)firedTimer;
+            NSDate *begin = objc_getAssociatedObject(self,
+                &pearsNSWindowAnimationStartDateKey);
+            NSValue *fromValue = objc_getAssociatedObject(self,
+                &pearsNSWindowAnimationStartKey);
+            NSValue *toValue = objc_getAssociatedObject(self,
+                &pearsNSWindowAnimationTargetKey);
+            if (begin == nil || fromValue == nil || toValue == nil)
+                return;
+            NSRect from = NSZeroRect, to = NSZeroRect;
+            [fromValue getValue:&from];
+            [toValue getValue:&to];
+            double progress = fmin(1.0, fmax(0.0,
+                -begin.timeIntervalSinceNow / duration));
+            double eased = progress * progress * (3.0 - 2.0 * progress);
+            NSRect current = NSMakeRect(
+                from.origin.x + (to.origin.x - from.origin.x) * eased,
+                from.origin.y + (to.origin.y - from.origin.y) * eased,
+                from.size.width + (to.size.width - from.size.width) * eased,
+                from.size.height + (to.size.height - from.size.height) * eased);
+            BOOL shouldDisplay = [objc_getAssociatedObject(self,
+                &pearsNSWindowAnimationDisplayKey) boolValue];
+            if (progress >= 1.0) {
+                NSTimer *active = objc_getAssociatedObject(self,
+                    &pearsNSWindowAnimationTimerKey);
+                [active invalidate];
+                objc_setAssociatedObject(self, &pearsNSWindowAnimationTimerKey, nil,
+                                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                objc_setAssociatedObject(self, &pearsNSWindowAnimationKey, nil,
+                                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                [self setFrame:to display:shouldDisplay];
+            } else {
+                [self setFrame:current display:shouldDisplay];
+            }
+        }];
+    objc_setAssociatedObject(self, &pearsNSWindowAnimationTimerKey, timer,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [[NSRunLoop currentRunLoop] addTimer:timer forMode:NSRunLoopCommonModes];
 }
 
 - (void)pearsPostDidResizeNotification

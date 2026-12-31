@@ -10,6 +10,8 @@
 
 // Single-display screen geometry supplied by the pearOS window connection.
 // The opaque state preserves Tahoe's measured instance size and ivar offset.
+// TODO: The Tahoe reference records no usable encoding for this 304-byte
+// private state; preserve its layout without claiming a reconstructed type.
 @interface NSScreen : NSObject {
 @private
     void *_state[38];

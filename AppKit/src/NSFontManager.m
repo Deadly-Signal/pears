@@ -7,6 +7,7 @@
 #import <Foundation/NSString.h>
 #import <Foundation/NSSet.h>
 #import <Foundation/NSMutableSet.h>
+#import <Foundation/NSMutableArray.h>
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSOrderedSet.h>
@@ -26,6 +27,7 @@ static Class NSFontManagerFactoryClass;
 static NSArray *NSFontManagerFontNames;
 static NSArray *NSFontManagerFamilyNames;
 static NSObject *NSFontManagerFontNamesLock = nil;
+static char NSFontManagerCollectionsKey;
 
 static NSArray *NSFontManagerCopyFamilyNames(void)
 {
@@ -302,6 +304,83 @@ static long long NSFontManagerWeightDistance(long long left, long long right)
     return matches;
 }
 
+- (NSMutableDictionary *)_mutableFontCollections
+{
+    NSMutableDictionary *collections = objc_getAssociatedObject(self, &NSFontManagerCollectionsKey);
+    if (collections == nil) {
+        collections = [NSMutableDictionary dictionary];
+        objc_setAssociatedObject(self, &NSFontManagerCollectionsKey, collections,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return collections;
+}
+
+- (NSArray *)collectionNames
+{
+    return [[[self _mutableFontCollections] allKeys]
+        sortedArrayUsingSelector:@selector(localizedCaseInsensitiveCompare:)];
+}
+
+- (NSArray *)fontDescriptorsInCollection:(id)collection
+{
+    if (![collection isKindOfClass:[NSString class]]) return @[];
+    NSArray *descriptors = [[self _mutableFontCollections] objectForKey:collection];
+    return descriptors ?: @[];
+}
+
+- (BOOL)addCollection:(id)collection options:(unsigned long long)options
+{
+    (void)options;
+    if (![collection isKindOfClass:[NSString class]] || [collection length] == 0 ||
+        [[self _mutableFontCollections] objectForKey:collection] != nil) return NO;
+    [[self _mutableFontCollections] setObject:[NSMutableArray array] forKey:collection];
+    return YES;
+}
+
+- (BOOL)removeCollection:(id)collection
+{
+    if (![collection isKindOfClass:[NSString class]] ||
+        [[self _mutableFontCollections] objectForKey:collection] == nil) return NO;
+    [[self _mutableFontCollections] removeObjectForKey:collection];
+    return YES;
+}
+
+- (void)addFontDescriptors:(NSArray *)descriptors toCollection:(id)collection
+{
+    if (![collection isKindOfClass:[NSString class]] || ![descriptors isKindOfClass:[NSArray class]]) return;
+    NSMutableDictionary *collections = [self _mutableFontCollections];
+    NSMutableArray *entries = [collections objectForKey:collection];
+    if (entries == nil) {
+        entries = [NSMutableArray array];
+        [collections setObject:entries forKey:collection];
+    }
+    for (id descriptor in descriptors) {
+        if (![entries containsObject:descriptor]) [entries addObject:descriptor];
+    }
+}
+
+- (void)removeFontDescriptors:(NSArray *)descriptors fromCollection:(id)collection
+{
+    if (![descriptors isKindOfClass:[NSArray class]]) return;
+    NSMutableArray *entries = [[self _mutableFontCollections] objectForKey:collection];
+    for (id descriptor in descriptors) [entries removeObject:descriptor];
+}
+
+- (void)removeFontDescriptor:(id)descriptor fromCollection:(id)collection
+{
+    if (descriptor != nil) [self removeFontDescriptors:@[descriptor] fromCollection:collection];
+}
+
+- (void)saveFontCollection:(id)collection { (void)collection; }
+- (void)saveFontCollection:(id)collection withName:(id)name
+{
+    NSArray *descriptors = [self fontDescriptorsInCollection:collection];
+    if ([name isKindOfClass:[NSString class]] && [name length] > 0 && ![name isEqual:collection]) {
+        [[self _mutableFontCollections] setObject:[descriptors mutableCopy] forKey:name];
+    }
+}
+- (void)noteFontCollectionsChanged { }
+
 - (void)addFontTrait:(unsigned long long)trait
 {
     if (_fmFlags.disabled) return;
@@ -503,7 +582,11 @@ static long long NSFontManagerWeightDistance(long long left, long long right)
         if (candidateFamily != NULL) {
             CFRelease(candidateFamily);
         }
-        if (!familyMatches || ((unsigned long long)candidateTraits & traits) != traits) {
+        unsigned long long styleMask = kCTFontBoldTrait | kCTFontItalicTrait |
+                                       kCTFontMonoSpaceTrait | kCTFontCondensedTrait |
+                                       kCTFontExpandedTrait | kCTFontVerticalTrait;
+        if (!familyMatches || (((unsigned long long)candidateTraits & styleMask & traits) !=
+                               (traits & styleMask))) {
             continue;
         }
         NSFont *candidateFont = ((id (*)(id, SEL, id, double))objc_msgSend)(

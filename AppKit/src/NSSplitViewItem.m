@@ -6,16 +6,34 @@
 #import <AppKit/NSWindow.h>
 #import <objc/runtime.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSTimer.h>
+#import <Foundation/NSTimer.h>
 #import <objc/runtime.h>
 #include <float.h>
 #include <math.h>
 
 static char PearsPreserveSiblingSizesKey;
 static char PearsAnimationStateKey;
+static char PearsCollapseAnimationKey;
+
+@interface NSSplitCollapseAnimationState : NSObject
+@property(nonatomic, strong) NSTimer *timer;
+@property(nonatomic, strong) NSSplitView *splitView;
+@property(nonatomic, weak) NSSplitViewItem *item;
+@property(nonatomic) long long dividerIndex;
+@property(nonatomic) double startPosition;
+@property(nonatomic) double endPosition;
+@property(nonatomic) double startLength;
+@property(nonatomic) double endLength;
+@property(nonatomic) double progress;
+@end
+@implementation NSSplitCollapseAnimationState
+@end
 
 @interface NSSplitViewItem (NSSplitViewPrivate)
 - (void)_setWrapperView:(id)view;
 - (id)_splitViewController;
+- (void)setCollapsed:(signed char)value animated:(signed char)animated;
 @end
 
 @interface NSObject (NSSplitViewItemCollapseCallbacks)
@@ -412,30 +430,92 @@ static double NSSplitViewItemNormalizeThickness(double value, double fallback)
     if ([owner respondsToSelector:changing])
         [(id)owner splitViewItem:self isChangingCollapsed:collapsed
             animated:animated != 0];
+    SEL willChange = @selector(splitViewItem:willChangeCollapsed:animated:);
+    if ([owner respondsToSelector:willChange])
+        [(id)owner splitViewItem:self willChangeCollapsed:collapsed
+            animated:animated != 0];
     NSView *view = self.viewController.isViewLoaded ?
         self.viewController.view : nil;
-    NSRect originalFrame = view.frame;
     NSSplitView *splitView = owner.splitView;
     NSUInteger viewIndex = [splitView.arrangedSubviews
         indexOfObjectIdenticalTo:view];
-    NSRect dividerFrame = viewIndex != NSNotFound &&
-        viewIndex + 1 < splitView.arrangedSubviews.count
-        ? [splitView dividerRectAtIndex:(long long)viewIndex] : NSZeroRect;
+    NSRect originalFrame = view != nil ? view.frame : NSZeroRect;
     double oldPosition = viewIndex != NSNotFound &&
         viewIndex + 1 < splitView.arrangedSubviews.count
         ? [splitView positionOfDividerAtIndex:(long long)viewIndex] : 0.0;
-    [self _markAnimationStart];
+    double originalLength = splitView.isVertical
+        ? originalFrame.size.width : originalFrame.size.height;
+    NSSplitCollapseAnimationState *previous =
+        objc_getAssociatedObject(self, &PearsCollapseAnimationKey);
+    [previous.timer invalidate];
+    if (previous != nil) {
+        [self _markAnimationEnd];
+        objc_setAssociatedObject(self, &PearsCollapseAnimationKey, nil,
+            OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    if (animated && view != nil && splitView != nil &&
+        viewIndex != NSNotFound && viewIndex + 1 < splitView.arrangedSubviews.count)
+        [view setFrame:originalFrame];
     self.collapsed = collapsed;
+    double newPosition = viewIndex != NSNotFound &&
+        viewIndex + 1 < splitView.arrangedSubviews.count
+        ? [splitView positionOfDividerAtIndex:(long long)viewIndex] : 0.0;
     if (animated && view != nil && splitView != nil &&
         viewIndex != NSNotFound && viewIndex + 1 < splitView.arrangedSubviews.count) {
-        double newPosition = [splitView positionOfDividerAtIndex:
-            (long long)viewIndex];
         if (isfinite(oldPosition) && isfinite(newPosition)) {
-            double midpoint = (oldPosition + newPosition) * 0.5;
-            [splitView setPosition:midpoint
-                ofDividerAtIndex:(long long)viewIndex];
-            [splitView setPosition:newPosition
-                ofDividerAtIndex:(long long)viewIndex];
+            [splitView setPosition:oldPosition ofDividerAtIndex:(long long)viewIndex];
+            NSSplitCollapseAnimationState *state =
+                [[NSSplitCollapseAnimationState alloc] init];
+            state.splitView = splitView;
+            state.item = self;
+            state.dividerIndex = (long long)viewIndex;
+            state.startPosition = oldPosition;
+            state.endPosition = newPosition;
+            state.startLength = originalLength;
+            state.endLength = splitView.isVertical
+                ? view.frame.size.width : view.frame.size.height;
+            state.progress = 0.0;
+            [self _markAnimationStart];
+            objc_setAssociatedObject(self, &PearsCollapseAnimationKey, state,
+                OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            __weak NSSplitCollapseAnimationState *weakState = state;
+            state.timer = [NSTimer scheduledTimerWithTimeInterval:1.0 / 60.0
+                repeats:YES block:^(NSTimer *timer) {
+                    NSSplitCollapseAnimationState *active = weakState;
+                    NSSplitViewItem *item = active.item;
+                    if (active == nil || item == nil ||
+                        objc_getAssociatedObject(item,
+                            &PearsCollapseAnimationKey) != active) {
+                        [timer invalidate];
+                        return;
+                    }
+                    active.progress = fmin(1.0, active.progress + 1.0 / 15.0);
+                    double eased = active.progress * active.progress *
+                        (3.0 - 2.0 * active.progress);
+                    double position = active.startPosition +
+                        (active.endPosition - active.startPosition) * eased;
+                    NSRect frame = item.viewController.view.frame;
+                    double length = active.startLength +
+                        (active.endLength - active.startLength) * eased;
+                    if (active.splitView.isVertical)
+                        frame.size.width = length;
+                    else
+                        frame.size.height = length;
+                    [item.viewController.view setFrame:frame];
+                    [active.splitView setPosition:position
+                        ofDividerAtIndex:active.dividerIndex];
+                    if (active.progress >= 1.0) {
+                        [timer invalidate];
+                        [item _markAnimationEnd];
+                        objc_setAssociatedObject(item, &PearsCollapseAnimationKey,
+                            nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                    }
+                }];
+            SEL didChange = @selector(splitViewItem:didChangeCollapsed:animated:);
+            if ([owner respondsToSelector:didChange])
+                [(id)owner splitViewItem:self didChangeCollapsed:collapsed
+                    animated:YES];
+            return;
         }
     }
     if (animated && owner.splitView.window != nil &&
@@ -443,9 +523,10 @@ static double NSSplitViewItemNormalizeThickness(double value, double fallback)
         NSWindow *window = owner.splitView.window;
         [window setFrame:window.frame display:YES animate:YES];
     }
-    (void)originalFrame;
-    (void)dividerFrame;
-    [self _markAnimationEnd];
+    SEL didChange = @selector(splitViewItem:didChangeCollapsed:animated:);
+    if ([owner respondsToSelector:didChange])
+        [(id)owner splitViewItem:self didChangeCollapsed:collapsed
+            animated:animated != 0];
 }
 - (void)_uncollapsePreferringOverlay
 {

@@ -30,6 +30,7 @@
 @property (readonly) NSFont *selectedFont;
 @property (readonly, copy) NSArray *availableFonts;
 @property (readonly, copy) NSArray *availableFontFamilies;
+@property (readonly, copy) NSArray *collectionNames;
 @property (getter=isEnabled) BOOL enabled;
 @property SEL action;
 @property id delegate;
@@ -48,6 +49,15 @@
 - (NSFont *)fontWithFamily:(NSString *)family traits:(unsigned long long)traits weight:(long long)weight size:(double)size;
 - (NSArray *)availableMembersOfFontFamily:(NSString *)family;
 - (NSArray *)availableFontNamesMatchingFontDescriptor:(id)descriptor;
+- (NSArray *)fontDescriptorsInCollection:(id)collection;
+- (BOOL)addCollection:(id)collection options:(unsigned long long)options;
+- (BOOL)removeCollection:(id)collection;
+- (void)addFontDescriptors:(NSArray *)descriptors toCollection:(id)collection;
+- (void)removeFontDescriptors:(NSArray *)descriptors fromCollection:(id)collection;
+- (void)removeFontDescriptor:(id)descriptor fromCollection:(id)collection;
+- (void)saveFontCollection:(id)collection;
+- (void)saveFontCollection:(id)collection withName:(id)name;
+- (void)noteFontCollectionsChanged;
 - (NSString *)fontNameWithFamily:(NSString *)family traits:(unsigned long long)traits weight:(long long)weight;
 - (BOOL)fontNamed:(NSString *)name hasTraits:(unsigned long long)traits;
 - (unsigned long long)convertFontTraits:(unsigned long long)traits;

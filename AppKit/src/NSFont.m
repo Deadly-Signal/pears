@@ -211,6 +211,23 @@ static CTFontRef NSFontCreateSystem(CGFloat size, BOOL bold, BOOL monospaced, CG
 {
     return CTFontGetBoundingBox(NSFontGetCoreTextFont(self)).size.width;
 }
+- (CGFloat)underlinePosition { return CTFontGetUnderlinePosition(NSFontGetCoreTextFont(self)); }
+- (CGFloat)underlineThickness { return CTFontGetUnderlineThickness(NSFontGetCoreTextFont(self)); }
+- (CGFloat)italicAngle
+{
+    CTFontRef font = NSFontGetCoreTextFont(self);
+    CTFontDescriptorRef descriptor = font == NULL ? NULL : CTFontCopyFontDescriptor(font);
+    if (descriptor == NULL) return 0.0;
+    CFNumberRef number = (CFNumberRef)CTFontDescriptorCopyAttribute(descriptor,
+        kCTFontSlantTrait);
+    CGFloat value = 0.0;
+    if (number != NULL) {
+        CFNumberGetValue(number, kCFNumberCGFloatType, &value);
+        CFRelease(number);
+    }
+    CFRelease(descriptor);
+    return value;
+}
 
 - (NSString *)fontName
 {

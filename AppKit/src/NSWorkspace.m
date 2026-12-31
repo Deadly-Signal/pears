@@ -6,6 +6,7 @@
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSURL.h>
+#import <Foundation/NSNumber.h>
 #import <CoreServices/LaunchServices.h>
 #import <CoreFoundation/CoreFoundation.h>
 #import <objc/message.h>
@@ -28,6 +29,13 @@ typedef CFTypeRef (*PearsLSBindingCreateWithURLFn)(CFAllocatorRef allocator,
 
 static NSWorkspace *NSSharedWorkspace;
 static char NSWorkspaceRunningApplicationsKey;
+typedef CFArrayRef (*PearsLSCopyMatchingApplicationsFn)(int session,
+    CFDictionaryRef options);
+typedef CFTypeRef (*PearsLSCopyFrontApplicationFn)(int session);
+typedef CFTypeRef (*PearsLSCopyApplicationInformationItemFn)(int session,
+    CFTypeRef asn, CFStringRef key);
+typedef CFStringRef *PearsLSApplicationPIDKeyAddress;
+typedef void (*PearsNSPerformServiceFn)(CFStringRef service, CFTypeRef pasteboard);
 
 static NSURL *NSWorkspaceValidatedURL(id url)
 {
@@ -114,23 +122,137 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
 - (BOOL)isVoiceOverEnabled { return NO; }
 - (BOOL)isSwitchControlEnabled { return NO; }
 - (NSImage *)_defaultDocumentIcon { return nil; }
-- (NSRunningApplication *)frontmostApplication { return nil; }
-- (NSRunningApplication *)menuBarOwningApplication { return nil; }
+- (NSRunningApplication *)menuBarOwningApplication
+{
+    // TODO: Map LaunchServices' menu-bar owner ASN to NSRunningApplication.
+    return nil;
+}
+
+- (NSArray<NSRunningApplication *> *)_applicationsForASNs:(CFArrayRef)asns
+{
+    if (asns == NULL)
+        return @[];
+    PearsLSCopyApplicationInformationItemFn copyItem =
+        (PearsLSCopyApplicationInformationItemFn)dlsym(RTLD_DEFAULT,
+            "_LSCopyApplicationInformationItem");
+    PearsLSApplicationPIDKeyAddress pidKeyAddress =
+        (PearsLSApplicationPIDKeyAddress)dlsym(RTLD_DEFAULT, "_kLSPIDKey");
+    Class runningClass = NSClassFromString(@"NSRunningApplication");
+    SEL factory = sel_registerName("runningApplicationWithProcessIdentifier:");
+    if (copyItem == NULL || pidKeyAddress == NULL || runningClass == Nil ||
+        ![runningClass respondsToSelector:factory])
+        return @[];
+    NSMutableArray *result = [NSMutableArray array];
+    for (CFIndex index = 0; index < CFArrayGetCount(asns); index++) {
+        CFTypeRef asn = CFArrayGetValueAtIndex(asns, index);
+        CFTypeRef pidValue = copyItem != NULL ?
+            copyItem(0, asn, *pidKeyAddress) : NULL;
+        int pid = pidValue != NULL ? [(__bridge id)pidValue intValue] : 0;
+        if (pidValue != NULL)
+            CFRelease(pidValue);
+        if (pid > 0) {
+            id app = ((id (*)(id, SEL, int))objc_msgSend)(runningClass,
+                factory, pid);
+            if (app != nil)
+                [result addObject:app];
+        }
+    }
+    return [result copy];
+}
+
+- (NSRunningApplication *)frontmostApplication
+{
+    PearsLSCopyFrontApplicationFn front =
+        (PearsLSCopyFrontApplicationFn)dlsym(RTLD_DEFAULT,
+            "_LSCopyFrontApplication");
+    PearsLSCopyApplicationInformationItemFn copyItem =
+        (PearsLSCopyApplicationInformationItemFn)dlsym(RTLD_DEFAULT,
+            "_LSCopyApplicationInformationItem");
+    PearsLSApplicationPIDKeyAddress pidKeyAddress =
+        (PearsLSApplicationPIDKeyAddress)dlsym(RTLD_DEFAULT, "_kLSPIDKey");
+    Class runningClass = NSClassFromString(@"NSRunningApplication");
+    SEL factory = sel_registerName("runningApplicationWithProcessIdentifier:");
+    if (front == NULL || copyItem == NULL || pidKeyAddress == NULL ||
+        runningClass == Nil ||
+        ![runningClass respondsToSelector:factory])
+        return nil;
+    CFTypeRef asn = front(0);
+    if (asn == NULL)
+        return nil;
+    CFTypeRef value = copyItem != NULL ?
+        copyItem(0, asn, *pidKeyAddress) : NULL;
+    CFRelease(asn);
+    int pid = value != NULL ? [(__bridge id)value intValue] : 0;
+    if (value != NULL)
+        CFRelease(value);
+    return pid > 0 ? ((id (*)(id, SEL, int))objc_msgSend)(runningClass, factory,
+        pid) : nil;
+}
 
 - (NSArray<NSRunningApplication *> *)runningApplications
 {
-    // TODO: Query LaunchServices' live process registry when pearOS publishes
-    // NSRunningApplication instances and process identity through that service.
-    @synchronized (self) {
-        NSArray<NSRunningApplication *> *applications =
-            objc_getAssociatedObject(self, &NSWorkspaceRunningApplicationsKey);
-        if (applications == nil) {
-            applications = @[];
-            objc_setAssociatedObject(self, &NSWorkspaceRunningApplicationsKey,
-                applications, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        }
-        return applications;
+    PearsLSCopyMatchingApplicationsFn matching =
+        (PearsLSCopyMatchingApplicationsFn)dlsym(RTLD_DEFAULT,
+            "_LSCopyMatchingApplications");
+    if (matching != NULL) {
+        CFArrayRef asns = matching(0, NULL);
+        NSArray *apps = [self _applicationsForASNs:asns];
+        if (asns != NULL)
+            CFRelease(asns);
+        return apps;
     }
+    NSArray *fallback = objc_getAssociatedObject(self,
+        &NSWorkspaceRunningApplicationsKey);
+    return fallback ?: @[];
+}
+
+- (BOOL)openFile:(NSString *)file withApplication:(NSString *)application
+{
+    if (![file isKindOfClass:[NSString class]] || ![file hasPrefix:@"/"])
+        return NO;
+    NSURL *applicationURL = [application isKindOfClass:[NSString class]] ?
+        [self URLForApplicationWithBundleIdentifier:application] : nil;
+    if (applicationURL == nil && [application isKindOfClass:[NSString class]])
+        applicationURL = [NSURL fileURLWithPath:application];
+    if (applicationURL == nil)
+        return [self openFile:file];
+    NSError *error = nil;
+    (void)[self openURLs:@[[NSURL fileURLWithPath:file]]
+        withApplicationAtURL:applicationURL options:0 configuration:nil
+        error:&error];
+    return error == nil;
+}
+
+- (BOOL)performFileOperation:(NSString *)operation source:(NSString *)source
+                destination:(NSString *)destination files:(NSArray<NSString *> *)files
+                        tag:(NSInteger *)tag
+{
+    if (tag != NULL)
+        *tag = 0;
+    if (![operation isKindOfClass:[NSString class]] ||
+        ![source isKindOfClass:[NSString class]] ||
+        ![destination isKindOfClass:[NSString class]] ||
+        ![files isKindOfClass:[NSArray class]])
+        return NO;
+    PearsNSPerformServiceFn perform =
+        (PearsNSPerformServiceFn)dlsym(RTLD_DEFAULT, "_NSPerformService");
+    if (perform == NULL)
+        return NO;
+    Class pasteboardClass = NSClassFromString(@"NSPasteboard");
+    SEL general = sel_registerName("generalPasteboard");
+    SEL clear = sel_registerName("clearContents");
+    SEL write = sel_registerName("writeObjects:");
+    if (pasteboardClass == Nil || ![pasteboardClass respondsToSelector:general])
+        return NO;
+    id pasteboard = ((id (*)(id, SEL))objc_msgSend)(pasteboardClass, general);
+    if ([pasteboard respondsToSelector:clear])
+        ((void (*)(id, SEL))objc_msgSend)(pasteboard, clear);
+    if ([pasteboard respondsToSelector:write])
+        ((BOOL (*)(id, SEL, id))objc_msgSend)(pasteboard, write, files);
+    perform((__bridge CFStringRef)operation, (__bridge CFTypeRef)pasteboard);
+    if (tag != NULL)
+        *tag = 1;
+    return YES;
 }
 
 - (BOOL)openURL:(NSURL *)url

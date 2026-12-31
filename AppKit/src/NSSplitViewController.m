@@ -20,6 +20,7 @@ static char NSSplitViewOwnerKey;
 
 @interface NSSplitViewItem (NSSplitViewControllerInspector)
 - (signed char)isInspector;
+- (void)setCollapsed:(signed char)value animated:(signed char)animated;
 @end
 
 @interface NSApplication (NSSplitViewEventMonitors)
@@ -491,10 +492,12 @@ static char NSSplitViewOwnerKey;
     }
     BOOL collapsed = collapse != 0;
     BOOL useOverlay = !collapsed && (forceOverlay || item.isOverlaid);
-    [item _markAnimationStart];
     if (useOverlay)
         item.overlaid = YES;
-    item.collapsed = collapsed;
+    if (item.viewController.isViewLoaded)
+        [item setCollapsed:collapsed animated:YES];
+    else
+        item.collapsed = collapsed;
     if (collapsed)
         item.overlaid = NO;
     [self _updateOverlays];
@@ -505,8 +508,7 @@ static char NSSplitViewOwnerKey;
         NSWindow *window = self.view.window;
         [window setFrame:window.frame display:YES animate:YES];
     }
-    [item _markAnimationEnd];
-    if (handler != nil)
+    if (handler != nil && !item.isAnimating)
         handler();
 }
 
@@ -555,14 +557,37 @@ static char NSSplitViewOwnerKey;
                 for (NSSplitViewItem *item in strongSelf->_splitViewItems)
                     if (item.revealsOnEdgeHoverInFullscreen &&
                         item.canCollapse) {
-                        [strongSelf _uncollapseEdgeRevealItem:item];
+                        [item setCollapsed:NO animated:YES];
+                        item.overlaid = YES;
+                        [strongSelf _updateOverlays];
                         break;
                     }
             return event;
         }];
     _globalEdgeHoverEventMonitor = [[NSApplication sharedApplication]
         addGlobalMonitorForEventsMatchingMask:(1ULL << NSEventTypeMouseMoved)
-        handler:^(NSEvent *event) { (void)event; }];
+        handler:^(NSEvent *event) {
+            NSSplitViewController *strongSelf = weakSelf;
+            if (strongSelf == nil ||
+                ![strongSelf.view.window isFullscreen])
+                return;
+            NSPoint point = event.locationInWindow;
+            NSWindow *window = strongSelf.view.window;
+            NSRect frame = window.frame;
+            if (point.x <= frame.origin.x + 4.0 ||
+                point.x >= NSMaxX(frame) - 4.0 ||
+                point.y <= frame.origin.y + 4.0 ||
+                point.y >= NSMaxY(frame) - 4.0) {
+                for (NSSplitViewItem *item in strongSelf->_splitViewItems)
+                    if (item.revealsOnEdgeHoverInFullscreen &&
+                        item.canCollapse) {
+                        [item setCollapsed:NO animated:YES];
+                        item.overlaid = YES;
+                        [strongSelf _updateOverlays];
+                        break;
+                    }
+            }
+        }];
 }
 
 - (void)_stopObservingEdgeHover

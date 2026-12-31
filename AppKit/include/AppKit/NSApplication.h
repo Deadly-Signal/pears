@@ -49,7 +49,7 @@ enum {
 @protocol NSApplicationEventDelegate;
 extern NSApplication *NSApp;
 
-// Minimal run loop; launch policy and application activation are pending.
+// Application state uses Tahoe's pinned ivars; integration state is associated.
 @interface NSApplication : NSResponder {
     // Tahoe 26 instance layout. Event queue and wake state live in associations.
     NSWindow *_keyWindow;
@@ -174,4 +174,9 @@ extern NSApplication *NSApp;
 - (void)abortModal;
 - (BOOL)isRunning;
 - (void)stop:(id)sender;
+- (void)orderFrontCharacterPalette:(id)sender;
+- (BOOL)validateMenuItem:(id)item;
+- (BOOL)validateUserInterfaceItem:(id)item;
+- (void)hideOtherApplications:(id)sender;
+- (NSMenu *)applicationDockMenu:(NSApplication *)sender;
 @end

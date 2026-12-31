@@ -11,8 +11,11 @@
 #import <Foundation/NSMapTable.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSSortDescriptor.h>
+#import <AppKit/NSColor.h>
+#import <Foundation/NSObject.h>
 #import <objc/runtime.h>
 #include <math.h>
+#include <stdlib.h>
 
 static char PearsTableColumnsKey;
 static char PearsTableRowCountKey;
@@ -507,9 +510,24 @@ static void PearsTableSetColumns(NSTableView *table,
                               columnRect.size.width, rowRect.size.height);
     [view setFrame:frame];
     if ([view isKindOfClass:[NSTableCellView class]])
-        [(NSTableCellView *)view setObjectValue:
+    {
+        NSTableCellView *cellView = (NSTableCellView *)view;
+        [cellView setObjectValue:
             [self objectValueForTableColumn:self.tableColumns[(NSUInteger)column]
                                        row:row]];
+        SEL styleSelector = sel_registerName("_setIsGroupRow:isSourceList:followsKeyState:");
+        if ([cellView respondsToSelector:styleSelector]) {
+            id rowView = [self rowViewAtRow:row makeIfNecessary:NO];
+            SEL groupSelector = sel_registerName("isGroupRowStyle");
+            signed char isGroup = [rowView respondsToSelector:groupSelector] ?
+                ((signed char (*)(id, SEL))[rowView
+                    methodForSelector:groupSelector])(rowView, groupSelector) :
+                NO;
+            ((void (*)(id, SEL, signed char, signed char, signed char))
+                [cellView methodForSelector:styleSelector])(cellView,
+                    styleSelector, isGroup, NO, NO);
+        }
+    }
 }
 - (NSTableRowView *)rowViewAtRow:(NSInteger)row makeIfNecessary:(BOOL)make
 {
@@ -1081,6 +1099,71 @@ static unsigned long long PearsTableDragMask(id info)
     [self selectRowIndexes:[NSIndexSet indexSetWithIndexesInRange:
         NSMakeRange(0, (NSUInteger)self.numberOfRows)]
         byExtendingSelection:NO];
+}
+
+- (signed char)wantsUpdateLayer
+{
+    return YES;
+}
+
+- (void)updateLayer
+{
+    id layer = self.layer;
+    if (layer == nil)
+        return;
+    NSColor *color = self.backgroundColor;
+    if (color == nil)
+        color = [NSColor clearColor];
+    if ([color respondsToSelector:sel_registerName("CGColor")]) {
+        id cgColor = ((id (*)(id, SEL))[color methodForSelector:
+            sel_registerName("CGColor")])(color, sel_registerName("CGColor"));
+        SEL backgroundSelector = sel_registerName("setBackgroundColor:");
+        if ([layer respondsToSelector:backgroundSelector])
+            ((void (*)(id, SEL, id))[layer methodForSelector:
+                backgroundSelector])(layer, backgroundSelector, cgColor);
+    }
+}
+
+- (id)_preferredAppearance
+{
+    SEL selector = sel_registerName("effectiveAppearance");
+    return [self respondsToSelector:selector] ?
+        ((id (*)(id, SEL))[self methodForSelector:selector])(self, selector) :
+        nil;
+}
+
+- (void)viewDidChangeEffectiveAppearance
+{
+    [super viewDidChangeEffectiveAppearance];
+    [self setNeedsDisplay:YES];
+    NSMutableDictionary *rows = objc_getAssociatedObject(self,
+        &PearsTableViewRowViewCacheKey);
+    for (id rowView in rows.allValues)
+        if ([rowView respondsToSelector:
+                @selector(viewDidChangeEffectiveAppearance)])
+            [rowView viewDidChangeEffectiveAppearance];
+    NSMutableDictionary *cells = objc_getAssociatedObject(self,
+        &PearsTableViewCacheKey);
+    for (NSString *key in [cells.allKeys copy]) {
+        NSView *cell = cells[key];
+        NSArray<NSString *> *parts = [key componentsSeparatedByString:@":"];
+        if (parts.count != 2)
+            continue;
+        NSInteger row = parts[0].integerValue;
+        uintptr_t columnPointer = (uintptr_t)strtoull(
+            parts[1].UTF8String, NULL, 16);
+        NSInteger column = -1;
+        for (NSUInteger index = 0; index < self.tableColumns.count; index++) {
+            if ((uintptr_t)(__bridge void *)self.tableColumns[index] ==
+                columnPointer) {
+                column = (NSInteger)index;
+                break;
+            }
+        }
+        if (column >= 0)
+            [self _synchronizeCellView:cell column:column row:row];
+        [cell viewDidChangeEffectiveAppearance];
+    }
 }
 
 @end

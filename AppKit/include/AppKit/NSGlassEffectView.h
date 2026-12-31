@@ -15,7 +15,7 @@
 @interface NSGlassEffectView : NSView {
 @private
     long long _variant;                    // 0x218
-    id _subvariant;                        // 0x220
+    void *_subvariant;                     // 0x220
     long long _interactionState;           // 0x228
     long long _subduedState;               // 0x230
     long long _scrimState;                 // 0x238
@@ -28,18 +28,18 @@
         id object;
         void *reserved;
     } _groupIdentifier;                    // 0x258
-    NSColor *_tintColor;                   // 0x268
+    id _tintColor;                         // 0x268
     double _actualCornerRadius;            // 0x270
     // Tahoe names this ivar `__path` (0x278); the `_-prefixed property
     // dispatches dynamically to keep autosynthesis off.
     void *__path;                          // 0x278
-    NSArray *_contentViewConstraints;      // 0x280
-    NSView *_contentView;                  // 0x288
-    NSView *_contentHolderView;            // 0x290
-    NSView *_effectsViewIfExists;          // 0x298
-    NSGlassEffectContainerView *_enclosingGlassEffectContainerView; // 0x2a0
+    id _contentViewConstraints;            // 0x280
+    id _contentView;                       // 0x288
+    id _contentHolderView;                 // 0x290
+    id _effectsViewIfExists;               // 0x298
+    id _enclosingGlassEffectContainerView; // 0x2a0
     long long _disableEmbeddingCount;      // 0x2a8
-    void *_swiftStorage;                   // 0x2b0
+    id _swiftStorage;                      // 0x2b0
 }
 - (instancetype)initWithFrame:(NSRect)frame;
 

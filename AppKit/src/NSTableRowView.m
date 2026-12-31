@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSTableRowView.h>
 #import <Foundation/NSNumber.h>
+#import <AppKit/NSColor.h>
+#import <Foundation/NSObject.h>
 #include <math.h>
 #include <limits.h>
 #include <stdlib.h>
@@ -12,6 +14,8 @@ static const void *NSTableRowViewColumnCapacityKey =
     &NSTableRowViewColumnCapacityKey;
 static const void *NSTableRowViewMaterialColorKey =
     &NSTableRowViewMaterialColorKey;
+static const void *NSTableRowViewAppearanceKey =
+    &NSTableRowViewAppearanceKey;
 
 static size_t NSTableRowViewColumnCapacity(NSTableRowView *row)
 {
@@ -436,25 +440,8 @@ static BOOL NSTableRowViewEnsureColumnCapacity(NSTableRowView *row,
         return;
 
     NSColor *fillColor = _backgroundColor;
-    if (fillColor == nil && _rowFlags.isFloating) {
-        id appearance = [self respondsToSelector:sel_registerName("effectiveAppearance")] ?
-            ((id (*)(id, SEL))[self methodForSelector:
-                sel_registerName("effectiveAppearance")])(self,
-                    sel_registerName("effectiveAppearance")) : nil;
-        SEL materialColor = sel_registerName("colorNamed:");
-        Class colorClass = NSClassFromString(@"NSColor");
-        if ([colorClass respondsToSelector:materialColor]) {
-            NSColor *(*lookup)(id, SEL, id) =
-                (NSColor *(*)(id, SEL, id))(void *)objc_msgSend;
-            fillColor = lookup(colorClass, materialColor,
-                               @"NSTableViewFloatingRowBackgroundColor");
-        }
-        if (fillColor == nil)
-            fillColor = [NSColor windowBackgroundColor];
-        objc_setAssociatedObject(self, NSTableRowViewMaterialColorKey,
-                                 appearance ?: fillColor,
-                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    }
+    if (fillColor == nil && _rowFlags.isFloating)
+        fillColor = [self _floatingMaterialColor];
     if (fillColor == nil && _rowFlags.groupRowStyle != 0)
         fillColor = [NSColor controlBackgroundColor];
     if (fillColor == nil && _rowFlags.highlighted)
@@ -464,6 +451,88 @@ static BOOL NSTableRowViewEnsureColumnCapacity(NSTableRowView *row,
 
     [fillColor setFill];
     NSRectFill(clippedRect);
+}
+
+- (signed char)wantsUpdateLayer
+{
+    // Native Tahoe uses layer updates for its built-in row drawing path only.
+    return [self selectionHighlightStyle] == 2;
+}
+
+- (void)updateLayer
+{
+    id layer = self.layer;
+    if (layer == nil)
+        return;
+    NSColor *color = _backgroundColor;
+    if (color == nil && _rowFlags.isFloating)
+        color = [self _floatingMaterialColor];
+    if (color == nil && _rowFlags.groupRowStyle != 0)
+        color = [NSColor controlBackgroundColor];
+    if (color == nil)
+        color = [NSColor clearColor];
+    if ([color respondsToSelector:sel_registerName("CGColor")]) {
+        id cgColor = ((id (*)(id, SEL))[color methodForSelector:
+            sel_registerName("CGColor")])(color, sel_registerName("CGColor"));
+        SEL backgroundSelector = sel_registerName("setBackgroundColor:");
+        if ([layer respondsToSelector:backgroundSelector])
+            ((void (*)(id, SEL, id))[layer methodForSelector:
+                backgroundSelector])(layer, backgroundSelector, cgColor);
+    }
+    objc_setAssociatedObject(self, NSTableRowViewMaterialColorKey, color,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (NSColor *)_floatingMaterialColor
+{
+    SEL appearanceSelector = sel_registerName("effectiveAppearance");
+    id appearance = [self respondsToSelector:appearanceSelector] ?
+        ((id (*)(id, SEL))[self methodForSelector:appearanceSelector])
+            (self, appearanceSelector) : nil;
+    id previous = objc_getAssociatedObject(self, NSTableRowViewAppearanceKey);
+    if (appearance != previous) {
+        objc_setAssociatedObject(self, NSTableRowViewAppearanceKey, appearance,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(self, NSTableRowViewMaterialColorKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    NSColor *cached = objc_getAssociatedObject(self,
+        NSTableRowViewMaterialColorKey);
+    if (cached != nil)
+        return cached;
+    SEL lookupSelector = sel_registerName("colorNamed:");
+    Class colorClass = NSClassFromString(@"NSColor");
+    NSColor *color = nil;
+    if ([colorClass respondsToSelector:lookupSelector]) {
+        NSColor *(*lookup)(id, SEL, id) =
+            (NSColor *(*)(id, SEL, id))(void *)objc_msgSend;
+        color = lookup(colorClass, lookupSelector,
+                       @"NSTableViewFloatingRowBackgroundColor");
+    }
+    color = color ?: [NSColor windowBackgroundColor];
+    objc_setAssociatedObject(self, NSTableRowViewMaterialColorKey, color,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return color;
+}
+
+- (id)_preferredAppearance
+{
+    SEL selector = sel_registerName("effectiveAppearance");
+    return [self respondsToSelector:selector] ?
+        ((id (*)(id, SEL))[self methodForSelector:selector])(self, selector) :
+        nil;
+}
+
+- (void)viewDidChangeEffectiveAppearance
+{
+    [super viewDidChangeEffectiveAppearance];
+    objc_setAssociatedObject(self, NSTableRowViewAppearanceKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, NSTableRowViewMaterialColorKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    _rowFlags.backgroundStylesDirty = 1;
+    [self updateLayer];
+    [self setNeedsDisplay:YES];
 }
 
 - (void)drawSelectionInRect:(NSRect)rect
@@ -554,6 +623,10 @@ static BOOL NSTableRowViewEnsureColumnCapacity(NSTableRowView *row,
     _rowFlags.emphasizedForDropOperation = 0;
     _rowFlags.backgroundStylesDirty = 1;
     _rowFlags.isFloating = 0;
+    objc_setAssociatedObject(self, NSTableRowViewMaterialColorKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, NSTableRowViewAppearanceKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     _rowFlags.groupRowStyle = 0;
     _draggingDestinationFeedbackStyle = 0;
     _dropOperationIndentation = 0.0;
@@ -561,6 +634,4 @@ static BOOL NSTableRowViewEnsureColumnCapacity(NSTableRowView *row,
     [self setNeedsDisplay:YES];
 }
 
-// TODO: Resolve CoreUI material identifiers and update a dedicated backing
-// layer when the window's active/inactive appearance changes.
 @end

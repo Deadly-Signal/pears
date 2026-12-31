@@ -38,6 +38,8 @@
 - (void)viewDidChangeEffectiveAppearance;
 - (NSTextField *)_textFieldForStyling;
 - (void)_updateViewsForTintConfiguration;
+- (signed char)wantsUpdateLayer;
+- (void)updateLayer;
 - (void)_setIsGroupRow:(signed char)isGroupRow
            isSourceList:(signed char)isSourceList
          followsKeyState:(signed char)followsKeyState;

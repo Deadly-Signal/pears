@@ -39,6 +39,10 @@
 
 - (BOOL)openURL:(NSURL *)url;
 - (BOOL)openFile:(NSString *)file;
+- (BOOL)openFile:(NSString *)file withApplication:(NSString *)application;
+- (BOOL)performFileOperation:(NSString *)operation source:(NSString *)source
+                destination:(NSString *)destination files:(NSArray<NSString *> *)files
+                        tag:(NSInteger *)tag;
 - (void)openURL:(NSURL *)url configuration:(id)configuration
     completionHandler:(void (^)(NSRunningApplication *application,
         NSError *error))handler;

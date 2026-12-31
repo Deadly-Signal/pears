@@ -19,6 +19,8 @@
 #import <CoreText/CTFont.h>
 #import <CoreText/CTLine.h>
 #import <CoreText/CTStringAttributes.h>
+#import <Carbon/Carbon.h>
+#import <dlfcn.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 #import <math.h>
@@ -782,6 +784,7 @@ static BOOL pears_menu_key_equivalent_input(id input, NSString **characters,
         (NSString *(*)(id, SEL))objc_msgSend;
     if (getType(input, typeSelector) != NSEventTypeKeyDown)
         return NO;
+    *modifierFlags = getModifiers(input, modifiersSelector);
     *characters = getCharacters(input, charactersSelector);
     if ([*characters length] == 0 &&
         [input respondsToSelector:@selector(characters)]) {
@@ -794,14 +797,53 @@ static BOOL pears_menu_key_equivalent_input(id input, NSString **characters,
         if ([input respondsToSelector:keyCodeSelector]) {
             unsigned short (*getKeyCode)(id, SEL) =
                 (unsigned short (*)(id, SEL))objc_msgSend;
-            // TODO: Translate through the active input source when the
-            // WindowServer exposes that service to this framework.
-            (void)getKeyCode(input, keyCodeSelector);
+            TISInputSourceRef (*copyLayoutSource)(void) =
+                (TISInputSourceRef (*)(void))dlsym(
+                    RTLD_DEFAULT, "TISCopyCurrentKeyboardLayoutInputSource");
+            void *(*layoutProperty)(TISInputSourceRef, CFStringRef) =
+                (void *(*)(TISInputSourceRef, CFStringRef))dlsym(
+                    RTLD_DEFAULT, "TISGetInputSourceProperty");
+            UInt8 (*keyboardType)(void) =
+                (UInt8 (*)(void))dlsym(RTLD_DEFAULT, "LMGetKbdType");
+            const CFStringRef *unicodeLayoutKey =
+                (const CFStringRef *)dlsym(RTLD_DEFAULT,
+                    "kTISPropertyUnicodeKeyLayoutData");
+            TISInputSourceRef source = copyLayoutSource != NULL ?
+                copyLayoutSource() : NULL;
+            CFDataRef layoutData = (source != NULL && layoutProperty != NULL &&
+                unicodeLayoutKey != NULL) ?
+                (CFDataRef)layoutProperty(source, *unicodeLayoutKey) : NULL;
+            if (layoutData != NULL && CFGetTypeID(layoutData) == CFDataGetTypeID() &&
+                CFDataGetLength(layoutData) > 0 && keyboardType != NULL) {
+                UInt32 deadKeyState = 0;
+                UniChar translated[8] = { 0 };
+                UniCharCount translatedLength = 0;
+                UInt32 keyModifiers = 0;
+                if (*modifierFlags & NSEventModifierFlagShift)
+                    keyModifiers |= shiftKey;
+                if (*modifierFlags & NSEventModifierFlagOption)
+                    keyModifiers |= optionKey;
+                if (*modifierFlags & NSEventModifierFlagControl)
+                    keyModifiers |= controlKey;
+                if (*modifierFlags & NSEventModifierFlagCommand)
+                    keyModifiers |= cmdKey;
+                OSStatus status = UCKeyTranslate(
+                    (const UCKeyboardLayout *)CFDataGetBytePtr(layoutData),
+                    getKeyCode(input, keyCodeSelector), kUCKeyActionDown,
+                    keyModifiers >> 8, keyboardType(),
+                    kUCKeyTranslateNoDeadKeysMask, &deadKeyState,
+                    (UniCharCount)(sizeof(translated) / sizeof(translated[0])),
+                    &translatedLength, translated);
+                if (status == noErr && translatedLength > 0)
+                    *characters = [[NSString alloc] initWithCharacters:translated
+                                                                 length:translatedLength];
+            }
+            if (source != NULL)
+                CFRelease(source);
         }
     }
     if ([*characters length] == 0)
         return NO;
-    *modifierFlags = getModifiers(input, modifiersSelector);
     *requiresModifierMatch = YES;
     return [*characters length] != 0;
 }
@@ -938,11 +980,16 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
         height += PearsMenuRowHeight(item);
         if (!item.separatorItem) {
             CGFloat titleWidth = pears_menu_title_width(
-                item.attributedTitle.string ?: item.title) + 42.0;
+                item.attributedTitle.string ?: item.title) + 48.0 +
+                MAX(0, item.indentationLevel) * 12.0;
             CGFloat subtitleWidth = pears_menu_title_width(item.subtitle);
             CGFloat shortcutWidth = pears_menu_title_width(item.keyEquivalent);
-            width = MAX(width, MIN(560.0, titleWidth + subtitleWidth +
-                                   (shortcutWidth > 0.0 ? shortcutWidth + 24.0 : 0.0)));
+            // Menu columns reserve independent space for subtitles and the
+            // shortcut rather than letting long labels overlap either one.
+            width = MAX(width, titleWidth + subtitleWidth +
+                (subtitleWidth > 0.0 ? 12.0 : 0.0) +
+                (shortcutWidth > 0.0 ? shortcutWidth + 34.0 : 0.0) +
+                (item.hasSubmenu ? 18.0 : 0.0));
         }
     }
     return NSMakeSize(MAX(width, (CGFloat)self.minimumWidth), height);

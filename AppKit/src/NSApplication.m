@@ -2,6 +2,7 @@
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSMenu.h>
+#import <AppKit/NSMenuItem.h>
 #import <AppKit/NSHelpManager.h>
 #import <Foundation/NSDate.h>
 #import <Foundation/NSMutableArray.h>
@@ -13,7 +14,9 @@
 #import <Foundation/NSNotification.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
+#include <dlfcn.h>
 #include <stdlib.h>
+#include <unistd.h>
 #include "window/window_events.h"
 
 NSApplication *NSApp;
@@ -82,6 +85,40 @@ static BOOL PearsPresentationOptionsAreValid(NSApplicationPresentationOptions op
     return (options & dockRequired) == 0 ||
         (options & (NSApplicationPresentationHideDock |
                     NSApplicationPresentationAutoHideDock)) != 0;
+}
+
+// Runtime lookup keeps AppKit usable on systems whose compatibility
+// WindowServer does not yet publish these optional interfaces.
+static BOOL PearsApplicationTransformProcessType(NSApplicationActivationPolicy policy)
+{
+    typedef int (*TransformFunction)(const void *, unsigned int);
+    TransformFunction transform = (TransformFunction)dlsym(RTLD_DEFAULT,
+                                                            "TransformProcessType");
+    if (transform == NULL)
+        return YES;
+    struct { unsigned int high; unsigned int low; } process = {0, (unsigned int)getpid()};
+    unsigned int type = policy == NSApplicationActivationPolicyRegular ? 1U :
+        policy == NSApplicationActivationPolicyAccessory ? 4U : 2U;
+    return transform(&process, type) == 0;
+}
+
+static void PearsApplicationNotifyPresentationOptions(NSApplicationPresentationOptions options)
+{
+    // SystemUIServer's public SetSystemUIMode is optional in pearOS. If present,
+    // pass the Tahoe mode bits without making an unsupported call mandatory.
+    typedef int (*SetModeFunction)(int, int, const void *);
+    SetModeFunction setMode = (SetModeFunction)dlsym(RTLD_DEFAULT, "SetSystemUIMode");
+    if (setMode == NULL)
+        return;
+    int mode = 0;
+    int modeOptions = (int)(options & 0x3ffU);
+    if ((options & (NSApplicationPresentationHideDock |
+                    NSApplicationPresentationAutoHideDock)) != 0)
+        mode |= 1;
+    if ((options & (NSApplicationPresentationHideMenuBar |
+                    NSApplicationPresentationAutoHideMenuBar)) != 0)
+        mode |= 2;
+    (void)setMode(mode, modeOptions, NULL);
 }
 
 struct _NSModalSession {
@@ -296,6 +333,44 @@ static NSInteger PearsModalSessionResponse(NSApplication *application,
     objc_setAssociatedObject(self, &PearsApplicationServiceReturnTypesKey,
                              [returnTypes copy] ?: @[], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
+- (void)orderFrontCharacterPalette:(id)sender
+{
+    (void)sender;
+    SEL selector = @selector(orderFrontCharacterPalette:);
+    id delegate = self.delegate;
+    if ([delegate respondsToSelector:selector])
+        ((void (*)(id, SEL, id))objc_msgSend)(delegate, selector, self);
+}
+- (NSMenu *)applicationDockMenu:(NSApplication *)sender
+{
+    id delegate = self.delegate;
+    SEL selector = @selector(applicationDockMenu:);
+    if ([delegate respondsToSelector:selector])
+        return ((id (*)(id, SEL, id))objc_msgSend)(delegate, selector, sender);
+    return self.dockMenu;
+}
+- (BOOL)validateMenuItem:(id)item
+{
+    SEL action = item == nil ? NULL : [item action];
+    id target = item == nil ? nil : [item target];
+    if (action == NULL)
+        return NO;
+    if (target == nil)
+        target = [self targetForAction:action to:nil from:item];
+    if (target == nil)
+        return NO;
+    SEL validation = @selector(validateMenuItem:);
+    if ([target respondsToSelector:validation])
+        return ((BOOL (*)(id, SEL, id))objc_msgSend)(target, validation, item);
+    validation = @selector(validateUserInterfaceItem:);
+    return ![target respondsToSelector:validation] ||
+        ((BOOL (*)(id, SEL, id))objc_msgSend)(target, validation, item);
+}
+- (BOOL)validateUserInterfaceItem:(id)item
+{
+    SEL action = item == nil ? NULL : [item action];
+    return action != NULL && [self targetForAction:action to:nil from:item] != nil;
+}
 - (id)validRequestorForSendType:(NSString *)sendType returnType:(NSString *)returnType
 {
     id provider = self.servicesProvider;
@@ -401,14 +476,19 @@ static NSInteger PearsModalSessionResponse(NSApplication *application,
     if (policy < NSApplicationActivationPolicyRegular ||
         policy > NSApplicationActivationPolicyProhibited)
         return NO;
+    NSApplicationActivationPolicy previous = self.activationPolicy;
+    if (previous == policy)
+        return YES;
+    if (!PearsApplicationTransformProcessType(policy))
+        return NO;
     @synchronized (self) {
         objc_setAssociatedObject(self, &PearsApplicationActivationPolicyKey,
             [NSNumber numberWithInteger:policy], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
-    // TODO: Coordinate policy changes with the window server's process type;
-    // this portable layer currently enforces only AppKit-visible state.
     if (policy == NSApplicationActivationPolicyProhibited)
         [self deactivate];
+    else if (previous == NSApplicationActivationPolicyProhibited && self.isRunning)
+        [self activate];
     return YES;
 }
 - (NSApplicationPresentationOptions)presentationOptions
@@ -427,7 +507,7 @@ static NSInteger PearsModalSessionResponse(NSApplication *application,
             [NSNumber numberWithUnsignedLongLong:options],
             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
-    // TODO: Apply the validated state to a platform window-server presentation API.
+    PearsApplicationNotifyPresentationOptions(options);
 }
 - (BOOL)isActive { @synchronized (self) { return _appFlags._active; } }
 - (BOOL)isHidden { @synchronized (self) { return _appFlags._hidden; } }
@@ -449,6 +529,28 @@ static NSInteger PearsModalSessionResponse(NSApplication *application,
     // delegates instead of silently clearing _hidden below.
     if (self.isHidden)
         [self unhide:nil];
+    // SetFrontProcess is exposed by some SkyLight builds, while LaunchServices
+    // provides the public fallback. Failure leaves local activation unchanged:
+    // a headless host still needs deterministic delegate semantics.
+    typedef int (*SetFrontProcessFunction)(const void *);
+    SetFrontProcessFunction setFront = (SetFrontProcessFunction)dlsym(
+        RTLD_DEFAULT, "SLSSetFrontProcess");
+    if (setFront != NULL) {
+        struct { unsigned int high; unsigned int low; } process = {
+            0, (unsigned int)getpid()
+        };
+        (void)setFront(&process);
+    } else {
+        typedef int (*SetFrontFunction)(const void *);
+        SetFrontFunction publicSetFront =
+            (SetFrontFunction)dlsym(RTLD_DEFAULT, "SetFrontProcess");
+        if (publicSetFront != NULL) {
+            struct { unsigned int high; unsigned int low; } process = {
+                0, (unsigned int)getpid()
+            };
+            (void)publicSetFront(&process);
+        }
+    }
     id delegate;
     @synchronized (self) {
         if (_appFlags._active)
@@ -701,6 +803,28 @@ static NSInteger PearsModalSessionResponse(NSApplication *application,
     } else {
         [self replyToApplicationShouldTerminate:NO];
     }
+}
+- (void)hideOtherApplications:(id)sender
+{
+    (void)sender;
+    typedef uint32_t (*NotifyRegisterCheck)(const char *, int *);
+    typedef uint32_t (*NotifySetState)(int, uint64_t);
+    typedef uint32_t (*NotifyPost)(const char *);
+    typedef uint32_t (*NotifyCancel)(int);
+    NotifyRegisterCheck registerCheck = (NotifyRegisterCheck)dlsym(
+        RTLD_DEFAULT, "notify_register_check");
+    NotifySetState setState = (NotifySetState)dlsym(RTLD_DEFAULT, "notify_set_state");
+    NotifyPost post = (NotifyPost)dlsym(RTLD_DEFAULT, "notify_post");
+    NotifyCancel cancel = (NotifyCancel)dlsym(RTLD_DEFAULT, "notify_cancel");
+    if (registerCheck == NULL || setState == NULL || post == NULL || cancel == NULL)
+        return;
+    int token = 0;
+    const char *name = "org.puredarwin.appkit.hide-others";
+    if (registerCheck(name, &token) != 0)
+        return;
+    (void)setState(token, (uint64_t)getpid());
+    (void)post(name);
+    (void)cancel(token);
 }
 - (void)replyToApplicationShouldTerminate:(BOOL)shouldTerminate
 {

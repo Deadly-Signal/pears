@@ -7,9 +7,12 @@
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSNull.h>
 #import <AppKit/NSEvent.h>
+#import <AppKit/NSAnimation.h>
+#import <Foundation/NSTimer.h>
 #import <limits.h>
 #import <math.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 
 static const NSUInteger NSPageControllerMaximumCachedControllersPerIdentifier = 4;
 static const NSUInteger NSPageControllerMaximumCachedSnapshots = 8;
@@ -30,6 +33,12 @@ static const void *NSPageControllerTransitionStateKey =
 @property(nonatomic) BOOL active;
 @property(nonatomic) BOOL live;
 @property(nonatomic) double progress;
+@property(nonatomic, strong) NSView *sourceImageView;
+@property(nonatomic, strong) NSView *destinationImageView;
+@property(nonatomic, strong) NSTimer *timer;
+@property(nonatomic) NSRect sourceFrame;
+@property(nonatomic) NSRect destinationFrame;
+@property(nonatomic) double duration;
 @end
 @implementation NSPageControllerTransitionState
 @end
@@ -507,11 +516,15 @@ static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
         [_delegate pageController:self didLiveTransitionToObject:
             state.destinationObject direction:state.direction];
     state.active = NO;
+    [state.timer invalidate];
+    state.timer = nil;
     state.live = NO;
     state.progress = 1.0;
     state.sourceController = nil;
     state.destinationController = nil;
     state.destinationObject = nil;
+    state.sourceImageView = nil;
+    state.destinationImageView = nil;
     state.accumulatedDelta = 0;
     _pcFlags.inSwipeGesture = 0;
     [self hideTransitionView];
@@ -618,27 +631,82 @@ static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
         objc_getAssociatedObject(self, NSPageControllerTransitionStateKey);
     if (state == nil)
         return;
-    // Build a lightweight transition overlay from views rather than capturing
-    // pixels; snapshot APIs are unavailable in this host-facing implementation.
+    // Capture both rendered view trees before removing/reparenting either page.
+    SEL snapshotSelector = sel_registerName("_cgSnapshotOfView:");
+    id sourceImage = [self respondsToSelector:snapshotSelector]
+        ? ((id (*)(id, SEL, id))objc_msgSend)(self, snapshotSelector, source) : nil;
+    id destinationImage = [self respondsToSelector:snapshotSelector]
+        ? ((id (*)(id, SEL, id))objc_msgSend)(self, snapshotSelector, destination) : nil;
+    Class imageViewClass = objc_getClass("_NSPageControllerImageView");
+    SEL imageSetter = sel_registerName("setImage:");
     NSView *overlay = [[NSView alloc] initWithFrame:_contentView.bounds];
     NSView *from = [[NSView alloc] initWithFrame:sourceFrame];
     NSView *to = [[NSView alloc] initWithFrame:destinationFrame];
+    if (imageViewClass != Nil && sourceImage != nil && destinationImage != nil) {
+        from = [[imageViewClass alloc] initWithFrame:sourceFrame];
+        to = [[imageViewClass alloc] initWithFrame:destinationFrame];
+        if ([from respondsToSelector:imageSetter])
+            ((void (*)(id, SEL, id))objc_msgSend)(from, imageSetter, sourceImage);
+        if ([to respondsToSelector:imageSetter])
+            ((void (*)(id, SEL, id))objc_msgSend)(to, imageSetter, destinationImage);
+    } else {
+        // Fallback preserves actual content on implementations without Tahoe's
+        // private snapshot hooks, though it is not an immutable pixel capture.
+        [from addSubview:source];
+        [to addSubview:destination];
+    }
     [overlay addSubview:from];
     [overlay addSubview:to];
     [_contentView addSubview:overlay];
     _transitionView = overlay;
     state.progress = 0.0;
+    state.sourceImageView = from;
+    state.destinationImageView = to;
+    state.sourceFrame = sourceFrame;
+    state.destinationFrame = destinationFrame;
+    state.duration = 0.25;
     double width = _contentView.bounds.size.width;
     double offset = width * (direction < 0 ? -1.0 : 1.0);
     NSRect fromTarget = sourceFrame;
     NSRect toTarget = destinationFrame;
     fromTarget.origin.x -= offset;
     toTarget.origin.x += offset;
-    from.frame = fromTarget;
     to.frame = toTarget;
-    state.progress = 1.0;
-    from.frame = NSMakeRect(sourceFrame.origin.x - offset, sourceFrame.origin.y,
-        sourceFrame.size.width, sourceFrame.size.height);
-    to.frame = destinationFrame;
+    from.frame = sourceFrame;
+    state.sourceFrame = fromTarget;
+    state.destinationFrame = destinationFrame;
+    state.timer = [NSTimer timerWithTimeInterval:1.0 / 60.0 repeats:YES
+        block:^(NSTimer *timer) {
+            (void)timer;
+            NSPageControllerTransitionState *current =
+                objc_getAssociatedObject(self, NSPageControllerTransitionStateKey);
+            if (!current.active || current.sourceImageView == nil ||
+                current.destinationImageView == nil) {
+                [self completeTransition];
+                return;
+            }
+            current.progress = fmin(1.0, current.progress +
+                (1.0 / 60.0) / current.duration);
+            double eased = current.progress * current.progress *
+                (3.0 - 2.0 * current.progress);
+            NSRect fromFrame = sourceFrame;
+            fromFrame.origin.x += (current.sourceFrame.origin.x -
+                sourceFrame.origin.x) * eased;
+            NSRect toFrame = toTarget;
+            toFrame.origin.x += (destinationFrame.origin.x -
+                toTarget.origin.x) * eased;
+            current.sourceImageView.frame = fromFrame;
+            current.destinationImageView.frame = toFrame;
+            if (current.progress >= 1.0)
+                [self completeTransition];
+        }];
+    Class runLoopClass = objc_getClass("NSRunLoop");
+    SEL currentRunLoop = sel_registerName("currentRunLoop");
+    SEL addTimer = sel_registerName("addTimer:forMode:");
+    if (runLoopClass != Nil && [runLoopClass respondsToSelector:currentRunLoop]) {
+        id runLoop = ((id (*)(id, SEL))objc_msgSend)((id)runLoopClass, currentRunLoop);
+        ((void (*)(id, SEL, id, id))objc_msgSend)(runLoop, addTimer,
+            state.timer, @"NSRunLoopCommonModes");
+    }
 }
 @end

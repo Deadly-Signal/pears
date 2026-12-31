@@ -455,6 +455,11 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
     [self setNeedsDisplay:YES];
 }
 
+- (NSArray *)_overhangSubviews
+{
+    return objc_getAssociatedObject(self, &NSClipViewOverhangViewsKey) ?: @[];
+}
+
 - (void)_removeOverhangSubviewsIfNeeded
 {
     objc_setAssociatedObject(self, &NSClipViewOverhangViewsKey, nil,
