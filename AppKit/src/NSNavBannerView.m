@@ -43,7 +43,8 @@
 {
     (void)dirtyRect;
     [super drawRect:dirtyRect];
-    // Banner internals are private; preserve a safe transparent fallback.
-    // TODO: Match Tahoe's private banner material and icon rendering.
+    // The transparent view is the standalone fallback.
+    // TODO: Add Tahoe's private banner material and icon resources when the
+    // navigation UI backend is available.
 }
 @end

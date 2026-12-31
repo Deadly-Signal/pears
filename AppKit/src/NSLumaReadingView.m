@@ -6,7 +6,7 @@
 static char PearsLumaGroupNameKey, PearsLumaWindowServerAwareKey;
 @implementation NSLumaReadingView
 - (NSString *)groupName { return objc_getAssociatedObject(self, &PearsLumaGroupNameKey); }
-- (void)setGroupName:(NSString *)value { objc_setAssociatedObject(self, &PearsLumaGroupNameKey, [value copy], OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+- (void)setGroupName:(NSString *)value { objc_setAssociatedObject(self, &PearsLumaGroupNameKey, [value isKindOfClass:[NSString class]] ? [value copy] : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 - (signed char)windowServerAware { return [objc_getAssociatedObject(self, &PearsLumaWindowServerAwareKey) boolValue]; }
 - (void)setWindowServerAware:(signed char)value { objc_setAssociatedObject(self, &PearsLumaWindowServerAwareKey, @(value != 0), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 - (double)_luma { return _luma; }
@@ -22,6 +22,6 @@ static char PearsLumaGroupNameKey, PearsLumaWindowServerAwareKey;
     [self setNeedsDisplay:YES];
 }
 - (void)backdropLayer:(id)layer didChangeLuma:(double)value { (void)layer; self._luma = value; }
-// TODO: Provide the window-server backdrop layer used for live luma readings.
+// TODO: Supply a WindowServer-backed backdrop layer for live luma readings.
 - (id)makeBackingLayer { return nil; }
 @end

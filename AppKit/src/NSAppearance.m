@@ -46,8 +46,8 @@ static BOOL appearance_name_is_known(NSString *name)
 
 @implementation NSAppearance
 
-// TODO: CoreUI catalog/renderer initialization and color/widget resolution
-// remain unavailable; this clean-room slice implements the public name API.
+// TODO: Resolve catalog-backed colors and widgets through a CoreUI-compatible
+// renderer when that backend is available.
 
 + (instancetype)appearanceNamed:(NSAppearanceName)name
 {
@@ -105,14 +105,20 @@ static BOOL appearance_name_is_known(NSString *name)
                 NSAppearanceNameAccessibilityHighContrastAqua) :
         (dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua);
     for (NSString *candidate in names) {
-        if ([candidate isEqualToString:preferred])
+        if ([candidate isKindOfClass:[NSString class]] &&
+            [candidate isEqualToString:preferred])
             return candidate;
     }
     for (NSString *candidate in names) {
-        if ([candidate isEqualToString:_name])
+        if ([candidate isKindOfClass:[NSString class]] &&
+            [candidate isEqualToString:_name])
             return candidate;
     }
-    return names.firstObject;
+    for (id candidate in names) {
+        if ([candidate isKindOfClass:[NSString class]])
+            return candidate;
+    }
+    return nil;
 }
 
 - (void)performAsCurrentDrawingAppearance:(void (^)(void))block

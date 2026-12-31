@@ -109,8 +109,6 @@ static NSMutableArray *PearsControllers(NSDocument *document)
 
 - (NSData *)dataOfType:(NSString *)typeName error:(NSError **)error
 {
-    // TODO: This abstract fallback cannot serialize a document without a
-    // subclass-provided dataOfType: or fileWrapperOfType: implementation.
     (void)typeName;
     if (error != NULL)
         *error = [NSError errorWithDomain:@"NSCocoaErrorDomain" code:259

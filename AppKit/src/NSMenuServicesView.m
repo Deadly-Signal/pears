@@ -3,6 +3,7 @@
 #import <AppKit/NSFont.h>
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSString.h>
+#import <math.h>
 
 @implementation _NSMenuServicesView
 @synthesize bundlePath = _bundlePath, categoryName = _categoryName, explicitMenuItem = _explicitMenuItem;
@@ -23,15 +24,15 @@
 - (BOOL)isFlipped { return YES; }
 - (NSSize)intrinsicContentSize { return self.frame.size; }
 - (void)sizeToFit {
+    [self computeMinimumWidthsIfNecessary];
     CGFloat width = _minimumWidths[0] + _minimumWidths[1] + _minimumWidths[2];
     [self setFrameSize:NSMakeSize(MAX(width, self.frame.size.width), self.frame.size.height)];
 }
 - (void)computeMinimumWidthsIfNecessary {
-    if (_minimumWidths[0] == 0.0) {
-        _minimumWidths[0] = 18.0;
-        _minimumWidths[1] = self.categoryName.length ? self.categoryName.length * 7.0 : 0.0;
-        _minimumWidths[2] = self.title.length * 7.0;
-    }
+    _minimumWidths[0] = 18.0;
+    _minimumWidths[1] = self.categoryName.length ?
+        (double)self.categoryName.length * 7.0 : 0.0;
+    _minimumWidths[2] = (double)self.title.length * 7.0;
 }
 - (void)getMinimumWidths:(double *)widths {
     if (widths == NULL) return;
@@ -40,10 +41,13 @@
 }
 - (void)setActualWidths:(const double *)widths {
     if (widths == NULL) return;
-    for (NSUInteger i = 0; i < 3; i++) _actualWidths[i] = MAX(0.0, widths[i]);
+    for (NSUInteger i = 0; i < 3; i++) {
+        double width = widths[i];
+        _actualWidths[i] = isfinite(width) && width > 0.0 ? width : 0.0;
+    }
 }
 - (void)loadedImage:(NSImage *)image { _image = image; _flags._imageIsLoaded = 1; [self setNeedsDisplay:YES]; }
 - (void)drawRect:(NSRect)rect { (void)rect; }
 // TODO: Draw Tahoe-specific row typography, icons, and selection material;
-// this class currently keeps layout state but has no Services row renderer.
+// this requires the Services row-rendering and material backends.
 @end

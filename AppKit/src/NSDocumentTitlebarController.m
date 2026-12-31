@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSDocumentTitlebarController.h>
 #import <Foundation/NSURL.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 
 static char NSDocumentTitlebarStateKey;
@@ -33,10 +34,34 @@ static char NSDocumentTitlebarStateKey;
 - (void)setFileURL:(NSURL *)value { [self _state].fileURL = value; }
 - (BOOL)newExtension:(NSString *)extension isAppropriateForUTType:(id)type withOldExtension:(NSString *)oldExtension
 {
-    // TODO: UTType-specific conformance and preferred-extension checks remain
-    // unavailable; keep the conservative string-only fallback below.
-    (void)type;
-    if (extension.length == 0) return NO;
-    return oldExtension.length == 0 || [extension caseInsensitiveCompare:oldExtension] != NSOrderedSame;
+    if (extension.length == 0 || [extension rangeOfString:@"/"].location != NSNotFound)
+        return NO;
+    if (oldExtension.length != 0 &&
+        [extension caseInsensitiveCompare:oldExtension] == NSOrderedSame)
+        return NO;
+
+    SEL preferredExtensionSelector = sel_registerName("preferredFilenameExtension");
+    if (type != nil && [type respondsToSelector:preferredExtensionSelector]) {
+        NSString *preferred = ((id (*)(id, SEL))objc_msgSend)(type,
+            preferredExtensionSelector);
+        if (preferred.length != 0)
+            return [extension caseInsensitiveCompare:preferred] == NSOrderedSame;
+    }
+
+    Class typeClass = objc_getClass("UTType");
+    SEL factory = sel_registerName("typeWithFilenameExtension:");
+    SEL conforms = sel_registerName("conformsToType:");
+    if (type != nil && typeClass != Nil && [typeClass respondsToSelector:factory] &&
+        [type respondsToSelector:conforms]) {
+        id candidateType = ((id (*)(id, SEL, id))objc_msgSend)(typeClass,
+            factory, extension);
+        if (candidateType != nil)
+            return ((BOOL (*)(id, SEL, id))objc_msgSend)(candidateType,
+                conforms, type);
+    }
+
+    // Foundation builds without UniformTypeIdentifiers retain a string-only
+    // fallback rather than rejecting otherwise usable document extensions.
+    return YES;
 }
 @end

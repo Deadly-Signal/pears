@@ -5,6 +5,7 @@
 #import <AppKit/NSSound.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
+#import <math.h>
 
 @implementation NSCustomResource
 - (instancetype)init { return [super init]; }
@@ -25,8 +26,7 @@
 - (id)loadCIImageWithName:(NSString *)name
 {
     (void)name;
-    // TODO: Load Core Image resources through the nib's active bundle once the
-    // resource-to-bundle ownership contract is available.
+    // TODO: Load CIImage only when resource ownership exposes its source bundle.
     return nil;
 }
 - (void)encodeWithCoder:(NSCoder *)coder
@@ -42,12 +42,19 @@
 {
     self = [self init];
     if (self) {
-        className = [[coder decodeObjectForKey:@"NSClassName"] copy];
-        resourceName = [[coder decodeObjectForKey:@"NSResourceName"] copy];
-        resourceCatalogName = [[coder decodeObjectForKey:@"NSResourceCatalogName"] copy];
-        imageIsTemplate = [[coder decodeObjectForKey:@"NSImageIsTemplate"] copy];
-        imageSymbolConfiguration = [[coder decodeObjectForKey:@"NSImageSymbolConfiguration"] copy];
-        variableValue = [coder decodeDoubleForKey:@"NSVariableValue"];
+        id value = [coder decodeObjectForKey:@"NSClassName"];
+        if ([value isKindOfClass:[NSString class]]) className = [value copy];
+        value = [coder decodeObjectForKey:@"NSResourceName"];
+        if ([value isKindOfClass:[NSString class]]) resourceName = [value copy];
+        value = [coder decodeObjectForKey:@"NSResourceCatalogName"];
+        if ([value isKindOfClass:[NSString class]]) resourceCatalogName = [value copy];
+        value = [coder decodeObjectForKey:@"NSImageIsTemplate"];
+        if ([value isKindOfClass:[NSNumber class]]) imageIsTemplate = [value copy];
+        value = [coder decodeObjectForKey:@"NSImageSymbolConfiguration"];
+        if ([value isKindOfClass:[NSImageSymbolConfiguration class]])
+            imageSymbolConfiguration = [value copy];
+        double decodedValue = [coder decodeDoubleForKey:@"NSVariableValue"];
+        if (isfinite(decodedValue)) variableValue = decodedValue;
     }
     return self;
 }

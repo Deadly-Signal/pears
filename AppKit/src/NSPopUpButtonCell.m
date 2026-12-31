@@ -10,7 +10,6 @@
 
 @implementation NSPopUpButtonCell
 
-// TODO: implement native menu tracking, delegate validation, and arrow presentation.
 - (instancetype)initTextCell:(NSString *)string pullsDown:(signed char)pullsDown
 {
     self = [super initTextCell:string];
@@ -56,4 +55,6 @@
     [super drawWithFrame:frame inView:view];
 }
 
+// TODO: Add menu tracking/validation and Tahoe arrow rendering when the menu
+// tracking backend is available.
 @end

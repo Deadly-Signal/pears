@@ -7,6 +7,8 @@
 static char PearsExtensionSessionInputItemsKey;
 static char PearsExtensionSessionExtensionTypeKey;
 static char PearsExtensionSessionCompletedKey;
+static char PearsExtensionSessionResultItemsKey;
+static char PearsExtensionSessionResultErrorKey;
 
 @implementation NSApplicationExtensionSession
 - (NSString *)extensionType {
@@ -21,9 +23,16 @@ static char PearsExtensionSessionCompletedKey;
     return items ?: @[];
 }
 - (void)completeSessionReturningItems:(NSArray *)items error:(NSError *)error {
-    (void)items;
-    (void)error;
-    objc_setAssociatedObject(self, &PearsExtensionSessionCompletedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    // TODO: Deliver the result to the extension host when its IPC endpoint exists.
+    @synchronized (self) {
+        if ([objc_getAssociatedObject(self, &PearsExtensionSessionCompletedKey) boolValue])
+            return;
+        objc_setAssociatedObject(self, &PearsExtensionSessionResultItemsKey,
+                                 items ? [items copy] : @[], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(self, &PearsExtensionSessionResultErrorKey, error,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(self, &PearsExtensionSessionCompletedKey, @YES,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    // TODO: Deliver the stored result through the extension-host IPC endpoint.
 }
 @end

@@ -11,6 +11,23 @@
 #import <objc/runtime.h>
 
 static char PearsStoryboardScenesKey;
+static const NSUInteger PearsStoryboardMaximumEntries = 65536;
+
+static NSDictionary *PearsStoryboardStringMap(id value)
+{
+    if (![value isKindOfClass:[NSDictionary class]] ||
+        [value count] > PearsStoryboardMaximumEntries)
+        return [[NSDictionary alloc] init];
+    NSMutableDictionary *result = [[NSMutableDictionary alloc] init];
+    for (id key in value) {
+        id entry = value[key];
+        if ([key isKindOfClass:[NSString class]] &&
+            [entry isKindOfClass:[NSString class]])
+            result[key] = entry;
+    }
+    return [result copy];
+}
+
 @implementation NSStoryboardScene
 - (id)sceneController { return _sceneController; }
 - (void)setSceneController:(id)controller { _sceneController = controller; }
@@ -106,14 +123,15 @@ static char PearsStoryboardScenesKey;
     if (![plist isKindOfClass:[NSDictionary class]]) {
         return nil;
     }
-    // TODO: Support compiled keyed-archive metadata only after a safe,
-    // class-allowlisted archive schema is available; never decode it here.
+    // TODO: Read compiled keyed-archive metadata only with a verified,
+    // class-allowlisted schema; property-list metadata remains the safe path.
     id map = plist[@"NSIdentifierToNibNameMap"] ?: plist[@"identifierToNibNameMap"];
     id uuids = plist[@"NSIdentifierToUUIDMap"] ?: plist[@"identifierToUUIDMap"];
     id initial = plist[@"NSDesignatedEntryPointIdentifier"] ?:
         plist[@"designatedEntryPointIdentifier"];
     id external = plist[@"NSIdentifierToExternalStoryboardReferenceMap"];
-    if (map != nil && ![map isKindOfClass:[NSDictionary class]]) {
+    if (map != nil && (![map isKindOfClass:[NSDictionary class]] ||
+                       [map count] > PearsStoryboardMaximumEntries)) {
         return nil;
     }
     NSMutableDictionary *validatedMap = [[NSMutableDictionary alloc] init];
@@ -124,11 +142,8 @@ static char PearsStoryboardScenesKey;
             validatedMap[key] = value;
     }
     _identifierToNibNameMap = [validatedMap copy];
-    _identifierToUUIDMap = [uuids isKindOfClass:[NSDictionary class]] ?
-        [uuids copy] : [[NSDictionary alloc] init];
-    _identifierToExternalStoryboardReferenceMap =
-        [external isKindOfClass:[NSDictionary class]] ? [external copy] :
-        [[NSDictionary alloc] init];
+    _identifierToUUIDMap = PearsStoryboardStringMap(uuids);
+    _identifierToExternalStoryboardReferenceMap = PearsStoryboardStringMap(external);
     _designatedEntryPointIdentifier = [initial isKindOfClass:[NSString class]] ?
         [initial copy] : nil;
     _mainMenu = [plist[@"NSMainMenu"] isKindOfClass:[NSString class]] ?
@@ -185,8 +200,7 @@ static char PearsStoryboardScenesKey;
             break;
         }
     }
-    // TODO: Invoke creator through Tahoe's scene-decoding contract once its
-    // allowlisted coder and scene initialization sequence are measured.
+    // TODO: Invoke creator after Tahoe's scene-decoding coder contract is measured.
     (void)creator;
     if (controller != nil) {
         objc_setAssociatedObject(controller, &PearsStoryboardScenesKey, self,

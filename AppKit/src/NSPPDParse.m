@@ -6,6 +6,10 @@
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSCharacterSet.h>
+#include <limits.h>
+#include <math.h>
+#include <stdint.h>
+#include <stdlib.h>
 
 @implementation NSPPDParse
 - (instancetype)init
@@ -46,12 +50,40 @@
 - (signed char)getMoreInput { return input != NULL && input->currentPtr < input->endPtr; }
 - (id)growBuffer:(NSPPDBuffer *)buffer current:(char **)current end:(char **)end factor:(float)factor
 {
-    // TODO: Grow parser-owned translation buffers when translated PPD values are supported.
-    (void)buffer; (void)current; (void)end; (void)factor;
-    return nil;
+    if (buffer == NULL || current == NULL || end == NULL ||
+        buffer->len < 0 || *current == NULL || *end == NULL)
+        return nil;
+    size_t oldCapacity = (size_t)buffer->len;
+    uintptr_t base = (uintptr_t)buffer->data;
+    uintptr_t cursor = (uintptr_t)*current;
+    uintptr_t limit = (uintptr_t)*end;
+    if (buffer->data == NULL || cursor < base || limit < cursor ||
+        cursor - base > oldCapacity || limit - base > oldCapacity ||
+        oldCapacity >= (size_t)INT_MAX)
+        return nil;
+    double growth = isfinite(factor) && factor > 1.0f ? factor : 2.0;
+    size_t newCapacity = oldCapacity == 0 ? 64 : oldCapacity;
+    if (oldCapacity != 0) {
+        double proposed = ceil((double)oldCapacity * growth);
+        if (proposed > INT_MAX)
+            proposed = INT_MAX;
+        if (proposed <= (double)oldCapacity)
+            proposed = (double)oldCapacity + 1.0;
+        newCapacity = (size_t)proposed;
+    }
+    if (newCapacity > (size_t)INT_MAX)
+        newCapacity = (size_t)INT_MAX;
+    char *grown = realloc(buffer->data, newCapacity);
+    if (grown == NULL)
+        return nil;
+    buffer->data = grown;
+    buffer->len = (int)newCapacity;
+    *current = grown + (cursor - base);
+    *end = grown + (limit - base);
+    return self;
 }
 - (id)openInclude:(id)include {
-    // TODO: Resolve PPD include files through an approved print-backend file API.
+    // Include resolution requires the unavailable print-backend file service.
     (void)include;
     return nil;
 }

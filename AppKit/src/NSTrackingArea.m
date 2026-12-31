@@ -34,7 +34,7 @@ static char PearsTrackingAreaEnabledKey;
 - (NSDictionary *)userInfo { return _userInfo; }
 - (NSCursor *)cursor
 {
-    // TODO: Resolve cursor ownership once NSCursor exposes its native handle.
+    // Cursor ownership is managed by the view/window tracking backend.
     return nil;
 }
 

@@ -50,7 +50,8 @@ static NSRect PearsImageCellDestination(NSRect bounds, NSSize size,
 
 @implementation NSImageCell
 
-// TODO: Support native symbol configuration, animation, and tint.
+// TODO: Apply symbol configuration, animated-image frames, and tint when the
+// corresponding image rendering APIs are available.
 - (instancetype)initImageCell:(NSImage *)image
 {
     self = [super initTextCell:@""];

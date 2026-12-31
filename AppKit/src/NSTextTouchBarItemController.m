@@ -73,10 +73,40 @@
         if (!first) [self setSelectedAttributes:commonAttributes isMultiple:multiple];
     }
 }
-- (void)_changeTextAlignment:(id)value { (void)value; /* TODO: Forward after NSTextTouchBarItemControllerClient command ABI is available. */ }
-- (void)_changeTextColor:(id)value { (void)value; /* TODO: Forward after NSTextTouchBarItemControllerClient command ABI is available. */ }
-- (void)_changeTextList:(id)value { (void)value; /* TODO: Forward after NSTextTouchBarItemControllerClient command ABI is available. */ }
-- (void)_changeTextStyle:(id)value { (void)value; /* TODO: Forward after NSTextTouchBarItemControllerClient command ABI is available. */ }
+- (void)_changeTextAlignment:(id)value
+{
+    SEL selector = _cmd;
+    id client = (id)_client;
+    if ([client respondsToSelector:selector])
+        ((void (*)(id, SEL, id))objc_msgSend)(client, selector, value);
+}
+- (void)_changeTextColor:(id)value
+{
+    SEL selector = _cmd;
+    id client = (id)_client;
+    if ([client respondsToSelector:selector])
+        ((void (*)(id, SEL, id))objc_msgSend)(client, selector, value);
+}
+- (void)_changeTextList:(id)value
+{
+    SEL selector = _cmd;
+    id client = (id)_client;
+    if ([client respondsToSelector:selector])
+        ((void (*)(id, SEL, id))objc_msgSend)(client, selector, value);
+}
+- (void)_changeTextStyle:(id)value
+{
+    SEL selector = _cmd;
+    id client = (id)_client;
+    if ([client respondsToSelector:selector])
+        ((void (*)(id, SEL, id))objc_msgSend)(client, selector, value);
+}
 - (void)_reconfigureTextStyle { _textStyleState = _tcFlags.narrowTextStyle; }
-- (void)_showTextListPanel:(id)value { (void)value; /* TODO: Present through the native view-controller host. */ }
+- (void)_showTextListPanel:(id)value
+{
+    SEL selector = _cmd;
+    id client = (id)_client;
+    if ([client respondsToSelector:selector])
+        ((void (*)(id, SEL, id))objc_msgSend)(client, selector, value);
+}
 @end

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSStepperCell.h>
+#import <AppKit/NSColor.h>
+#import <AppKit/NSGraphics.h>
 #import <math.h>
 
 @implementation NSStepperCell
@@ -67,9 +69,21 @@
 }
 - (void)drawInteriorWithFrame:(NSRect)frame inView:(id)view
 {
-    (void)frame;
     (void)view;
-    // TODO: draw Tahoe's native stepper visual-provider chrome when available.
+    [[NSColor grayColor] setFill];
+    NSRectFill(frame);
+    [[NSColor grayColor] setFill];
+    NSRectFill(NSMakeRect(frame.origin.x, NSMidY(frame) - 0.5, frame.size.width, 1.0));
+    [[NSColor controlTextColor] setFill];
+    CGFloat centerX = NSMidX(frame);
+    CGFloat topY = NSMinY(frame) + frame.size.height * 0.27;
+    CGFloat bottomY = NSMinY(frame) + frame.size.height * 0.73;
+    NSRectFill(NSMakeRect(centerX - 3.0, topY, 6.0, 1.0));
+    NSRectFill(NSMakeRect(centerX - 2.0, topY - 1.0, 4.0, 1.0));
+    NSRectFill(NSMakeRect(centerX - 1.0, topY - 2.0, 2.0, 1.0));
+    NSRectFill(NSMakeRect(centerX - 3.0, bottomY, 6.0, 1.0));
+    NSRectFill(NSMakeRect(centerX - 2.0, bottomY + 1.0, 4.0, 1.0));
+    NSRectFill(NSMakeRect(centerX - 1.0, bottomY + 2.0, 2.0, 1.0));
 }
 
 @end

@@ -28,8 +28,8 @@
 }
 - (void)drawRect:(NSRect)rect
 {
-    // TODO: WindowServer titlebar materials, traffic-light assets, and native
-    // rounded decoration paths are unavailable; retain superclass drawing.
+    // TODO: Draw native materials and decorations once WindowServer exposes
+    // that rendering interface; preserve superclass drawing as fallback.
     [super drawRect:rect];
 }
 @end

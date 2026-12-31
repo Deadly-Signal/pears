@@ -32,7 +32,7 @@
 }
 - (NSArray *)services
 {
-    // TODO: Populate from the system services registry when its IPC endpoint is available.
+    // TODO: Populate this snapshot from the system services registry backend.
     return [NSArray array];
 }
 - (NSArray *)orderedServices { return self.services; }

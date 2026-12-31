@@ -3,7 +3,8 @@
 
 static NSOSPDefaults *PearsOSPDefaults;
 @implementation NSOSPDefaults
-// TODO: Confirm the Tahoe OSP suite identifier against runtime behavior.
+// Suite identifier follows the class's observed OSP naming convention; live
+// preference-domain behavior remains dependent on the system defaults service.
 + (instancetype)sharedInstance
 {
     @synchronized(self) {

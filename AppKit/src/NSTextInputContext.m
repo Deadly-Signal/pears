@@ -85,16 +85,48 @@ static NSMutableDictionary *NSTextInputContextState(id object, BOOL create)
 {
     SEL selector = sel_registerName(
         "setMarkedText:selectedRange:replacementRange:");
+    if (text == nil)
+        return;
+    NSUInteger textLength = [text respondsToSelector:@selector(length)]
+        ? ((NSUInteger (*)(id, SEL))objc_msgSend)(text, @selector(length)) : 0;
+    if (range.location > textLength)
+        range = NSMakeRange(textLength, 0);
+    else if (range.length > textLength - range.location)
+        range.length = textLength - range.location;
     if ([_client respondsToSelector:selector]) {
         ((void (*)(id, SEL, id, NSRange, NSRange))objc_msgSend)(
             _client, selector, text, range, replacement);
-        NSUInteger length = [text respondsToSelector:@selector(length)]
-            ? ((NSUInteger (*)(id, SEL))objc_msgSend)(text, @selector(length))
-            : 0;
+        NSRange base = replacement.location == NSNotFound
+            ? self.selectedRange : replacement;
+        SEL stringSelector = sel_registerName("string");
+        id clientString = [_client respondsToSelector:stringSelector]
+            ? ((id (*)(id, SEL))objc_msgSend)(_client, stringSelector) : nil;
+        NSUInteger markedLength = textLength;
+        if ([clientString respondsToSelector:@selector(length)]) {
+            NSUInteger clientLength = ((NSUInteger (*)(id, SEL))objc_msgSend)(
+                clientString, @selector(length));
+            if (base.location > clientLength)
+                base = NSMakeRange(clientLength, 0);
+            else
+                markedLength = MIN(markedLength, clientLength - base.location);
+        }
         NSTextInputContextState(self, YES)[@"markedRange"] =
-            NSStringFromRange(NSMakeRange(replacement.location == NSNotFound
-                ? self.selectedRange.location : replacement.location, length));
+            NSStringFromRange(NSMakeRange(base.location, markedLength));
+        return;
     }
+    // Without a marked-text-capable client, degrade composition to ordinary
+    // insertion rather than retaining a stale marked range.
+    selector = sel_registerName("insertText:replacementRange:");
+    if ([_client respondsToSelector:selector])
+        ((void (*)(id, SEL, id, NSRange))objc_msgSend)(
+            _client, selector, text, replacement);
+    else {
+        selector = sel_registerName("insertText:");
+        if ([_client respondsToSelector:selector])
+            ((void (*)(id, SEL, id))objc_msgSend)(_client, selector, text);
+    }
+    NSTextInputContextState(self, YES)[@"markedRange"] =
+        NSStringFromRange(NSMakeRange(NSNotFound, 0));
 }
 
 - (void)unmarkText
@@ -134,7 +166,8 @@ static NSMutableDictionary *NSTextInputContextState(id object, BOOL create)
 
 - (void)updateKeyboardInputSource
 {
-    // TODO: Resolve and activate an input source when the platform backend exists.
+    // TODO: Resolve and activate the requested source once an input-source
+    // backend is available.
 }
 
 - (void)invalidateCharacterCoordinates

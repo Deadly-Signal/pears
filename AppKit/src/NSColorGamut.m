@@ -35,8 +35,9 @@ static NSColorGamut *NSColorGamutMake(int kind, CGColorSpaceRef space)
     if (self.isInfinite) return INFINITY;
     size_t components = CGColorSpaceGetNumberOfComponents(self._space);
     if (components == 0) return 0.0;
-    // TODO: Derive profile gamut geometry when the backend exposes it. Use
-    // unit volume as a normalized, non-geometric estimate meanwhile.
+    // TODO: Compute a geometric volume from profile boundary data once the
+    // color-management backend exposes that data; unit volume is only a
+    // normalized placeholder and is not a measured gamut volume.
     return 1.0;
 }
 - (BOOL)containsCGColor:(CGColorRef)c

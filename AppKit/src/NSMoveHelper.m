@@ -24,8 +24,8 @@
     _remainingTime = _totalTime - _elapsedTime;
 }
 - (void)interruptRunningAnimationIfNeeded { if (!_done) [self cleanUpAnimation]; }
-// TODO: Drive window motion from a display link when an animation backend and
-// target-window contract are available; duration tracking remains deterministic.
+// TODO: Drive window motion after a display-link backend and target-window
+// contract are available; elapsed-time tracking remains deterministic.
 - (BOOL)shouldSkipAnimation { return YES; }
 - (id)runLoopMode { return @"NSRunLoopCommonModes"; }
 - (NSScreen *)screen { return nil; }

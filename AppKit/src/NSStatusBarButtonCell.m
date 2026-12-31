@@ -5,7 +5,6 @@
 
 @implementation NSStatusBarButtonCell
 
-// TODO: add menu tracking and primary/double/right-click dispatch parity.
 - (instancetype)init
 {
     self = [super initTextCell:@""];
@@ -54,6 +53,13 @@
 }
 - (void)drawWithFrame:(NSRect)frame inView:(id)view
 {
+    if (_looksDisabled) {
+        BOOL wasEnabled = self.isEnabled;
+        [self setEnabled:NO];
+        [super drawWithFrame:frame inView:view];
+        [self setEnabled:wasEnabled];
+        return;
+    }
     NSEdgeInsets inset = self.selectionInset;
     NSRect content = NSMakeRect(frame.origin.x + inset.left,
                                 frame.origin.y + inset.bottom,
@@ -62,4 +68,5 @@
     [super drawWithFrame:content inView:view];
 }
 
+// TODO: Add status-menu tracking and primary/double/right-click dispatch parity.
 @end

@@ -49,8 +49,9 @@ static char NSColorWellActivationColorKey;
 static char NSColorWellLastActiveKey;
 static NSHashTable *NSColorWellSharedInstances;
 
-// TODO: Add pull-down tracking and accessibility behavior when those interfaces
-// are available; activation/color changes work independently in this build.
+// TODO: Wire the stored pull-down target/action and tracking-area ivars when
+// the popover/tracking backend is available. Accessibility actions likewise
+// require that interface; ordinary activation and color changes are supported.
 static NSHashTable *NSColorWellInstances(void)
 {
     if (NSColorWellSharedInstances == nil)

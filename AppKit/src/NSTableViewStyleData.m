@@ -53,7 +53,8 @@ static double NSTableStyleValidMetric(double value)
 - (NSInteger)tableViewStyle { return _effectiveStyle; }
 - (BOOL)hasInsetContent
 {
-    // TODO: Map every Tahoe effective-style value to its measured inset flags.
+    // TODO: Confirm the remaining effective-style values against Tahoe's
+    // measured style-data flags; only styles 2 and 3 are currently verified.
     return _effectiveStyle == 2 || _effectiveStyle == 3;
 }
 - (BOOL)hasPaddedContent { return _rowContentPadding > 0.0; }

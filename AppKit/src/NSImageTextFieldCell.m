@@ -7,7 +7,8 @@
 
 @implementation NSImageTextFieldCell
 
-// TODO: match outline-cell row sizing, expansion frames, and source-list appearance.
+// TODO: Match Tahoe outline row metrics/expansion frames and source-list
+// appearance after those outline-view metrics are exposed.
 - (instancetype)init
 {
     self = [super initTextCell:@""];

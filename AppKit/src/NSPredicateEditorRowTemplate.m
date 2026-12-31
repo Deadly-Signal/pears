@@ -61,7 +61,13 @@ static NSPredicateTemplateState *TemplateState(NSPredicateEditorRowTemplate *t, 
     if (!predicate) return 0.0;
     return [predicate isKindOfClass:_templateType == 1 ? [NSCompoundPredicate class] : [NSComparisonPredicate class]] ? 1.0 : 0.0;
 }
-- (void)setPredicate:(NSPredicate *)predicate { (void)predicate; /* TODO: reflect expression values into template controls. */ }
+- (void)setPredicate:(NSPredicate *)predicate
+{
+    // A template without instantiated controls has no expression-value storage
+    // to update. Preserve the API as a safe no-op until view binding exists.
+    (void)predicate;
+    // TODO: Push comparison expression/operator/options into instantiated template controls.
+}
 - (id)copyWithZone:(NSZone *)zone {
     NSPredicateEditorRowTemplate *copy = [[[self class] allocWithZone:zone] init];
     copy->_templateType = _templateType; copy->_predicateOptions = _predicateOptions; copy->_predicateModifier = _predicateModifier; copy->_leftAttributeType = _leftAttributeType; copy->_rightAttributeType = _rightAttributeType;

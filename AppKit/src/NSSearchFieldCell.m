@@ -65,7 +65,7 @@
 - (NSString *)recentsAutosaveName { return _recentsAutosaveName; }
 - (void)setRecentsAutosaveName:(NSString *)value
 {
-    // TODO: Persist and restore recents through the preferences subsystem.
+    // TODO: Persist and restore recents once the preferences backend is available.
     _recentsAutosaveName = [value copy];
 }
 - (BOOL)sendsSearchStringImmediately { return _sfFlags.sendsImmediately; }

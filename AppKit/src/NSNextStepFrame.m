@@ -7,8 +7,9 @@
 + (unsigned long long)_validateStyleMask:(unsigned long long)mask { return mask; }
 + (NSRect)contentRectForFrameRect:(NSRect)rect styleMask:(unsigned long long)mask
 {
-    // TODO: Replace these fallback metrics with Tahoe's verified historical
-    // NextStep metrics when an authoritative runtime measurement is available.
+    // TODO: Replace the fallback titlebar/border metrics only after obtaining
+    // authoritative Tahoe NextStep measurements; both conversion methods below
+    // intentionally share this standalone geometry.
     double border = (mask & NSWindowStyleMaskTitled) != 0 ? 1.0 : 0.0;
     double titlebar = (mask & NSWindowStyleMaskTitled) != 0 ? 22.0 : 0.0;
     rect.origin.x += border;

@@ -273,8 +273,8 @@
     double maximum = MAX(0.0, width * (double)visibleCount - self.bounds.size.width);
     _firstButtonFrame.origin.x = MIN(maximum, MAX(0.0,
         _firstButtonFrame.origin.x + event.scrollingDeltaX + event.scrollingDeltaY));
-    // TODO: Connect this logical offset to a clipped scroll-view hierarchy when
-    // the tab-button and NSScrollView subview implementations are available.
+    // The offset is retained and clamped in layout; there is no clipped
+    // tab-button/NSScrollView hierarchy in this implementation yet.
     [self setNeedsLayout:YES];
 }
 
@@ -308,8 +308,8 @@
         self.bounds.origin.y, buttonWidth, self.bounds.size.height);
     _remainingWidthInTabBarAfterDividingEvenlyAmongButtons =
         MAX(0.0, available - buttonWidth * (double)visibleCount);
-    // TODO: Match Tahoe's region-specific pinning stacks and animated selected-tab
-    // expansion; this fallback only computes equal/overlapped item frames.
+    // TODO: Match Tahoe's measured region-specific pinning and selected-tab
+    // expansion; the current deterministic frames are equal/overlapped only.
 }
 
 - (void)setNeedsLayout:(BOOL)needsLayout

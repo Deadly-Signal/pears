@@ -4,7 +4,11 @@
 #import <AppKit/NSButton.h>
 #import <AppKit/NSImage.h>
 #import <AppKit/NSView.h>
+#import <AppKit/NSColor.h>
+#import <AppKit/NSGraphicsContext.h>
+#import <CoreGraphics/CGContext.h>
 #import <objc/message.h>
+#import <math.h>
 
 @implementation NSButtonAppearanceBasedVisualProvider
 + (instancetype)visualProviderForButtonCell:(NSButtonCell *)cell
@@ -44,9 +48,31 @@
 }
 - (void)drawBezelWithFrame:(NSRect)frame inView:(NSView *)view
 {
-    (void)frame;
     (void)view;
-    // TODO: Resolve and render the CoreUI bezel variant from button configuration.
+    CGContextRef context = [NSGraphicsContext currentContext].CGContext;
+    if (context == NULL || !isfinite(frame.origin.x) ||
+        !isfinite(frame.origin.y) || !isfinite(frame.size.width) ||
+        !isfinite(frame.size.height) || frame.size.width <= 0.0 ||
+        frame.size.height <= 0.0)
+        return;
+
+    NSRect bezel = NSInsetRect(frame, 0.5, 0.5);
+    BOOL bordered = _buttonCell == nil || _buttonCell.isBordered;
+    if (!bordered || (_buttonCell != nil && _buttonCell.isTransparent))
+        return;
+
+    NSColor *fill = [NSColor controlBackgroundColor];
+    if (_buttonCell != nil && !_buttonCell.isEnabled)
+        fill = [NSColor colorWithCalibratedWhite:0.90 alpha:1.0];
+    else if (_buttonCell != nil &&
+             (_buttonCell.isHighlighted || _buttonCell.state != 0))
+        fill = [NSColor selectedControlColor];
+
+    [fill setFill];
+    CGContextFillRect(context, bezel);
+    CGContextSetRGBStrokeColor(context, 0.38, 0.38, 0.40, 1.0);
+    CGContextSetLineWidth(context, 1.0);
+    CGContextStrokeRect(context, bezel);
 }
 - (void)drawWithFrame:(NSRect)frame inView:(NSView *)view
 {

@@ -17,8 +17,13 @@
     _requiredWidth = width;
     [self setNeedsLayout:YES];
 }
-// TODO: Position the system privacy glyph after privacy-status integration.
-- (void)layout { [super layout]; }
+- (void)layout
+{
+    // requiredWidth is a layout hint; without the system privacy-status
+    // provider, preserve the caller's frame and avoid inventing a glyph.
+    // TODO: Position the privacy glyph when the system status provider exists.
+    [super layout];
+}
 - (void)renewGState { [super renewGState]; }
 - (void)viewDidMoveToWindow { [super viewDidMoveToWindow]; }
 @end

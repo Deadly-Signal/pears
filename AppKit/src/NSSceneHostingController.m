@@ -57,7 +57,7 @@ static char PearsSceneHostingDelegateKey;
         return;
     if ([scene respondsToSelector:@selector(activate)])
         [scene performSelector:@selector(activate)];
-    // TODO: Request a FrontBoard connection when its workspace service is available.
+    // TODO: Establish the FrontBoard connection once its workspace service exists.
 }
 - (void)invalidate {
     id oldScene = scene;

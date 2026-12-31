@@ -15,7 +15,7 @@ static char PearsObjectControllerCannotAddKey;
 static char PearsObjectControllerCannotRemoveKey;
 
 @implementation NSObjectController
-// TODO: Add Core Data fetch, managed proxy, and entity-backed object creation.
+// TODO: Add Core Data fetch/managed-proxy support when the Core Data framework is present.
 - (instancetype)init
 {
     self = [super init];

@@ -32,7 +32,7 @@ static double PearsFraction(double value) { return isfinite(value) ? fmin(1.0, f
     [super drawRect:dirtyRect];
     NSRect rect = NSIntersectionRect(self.bounds, dirtyRect);
     if (NSIsEmptyRect(rect)) return;
-    // TODO: Replace this host-independent tint approximation with Tahoe's animated layered lighting.
+    // TODO: Replace this deterministic fallback with Tahoe's private layered lighting.
     [[NSColor colorWithCalibratedWhite:0.18 alpha:0.10 + 0.14 * audioLevel] setFill];
     NSRectFill(rect);
     if (_isBordered || _borderFraction > 0.0) {

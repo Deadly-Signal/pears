@@ -27,8 +27,7 @@ static char NSTextTokensControllerStateKey;
 - (void)setUntokenizedText:(NSString *)value { [self _state][@"text"] = value ?: @""; }
 - (void)replaceUntokenizedTextWithToken:(NSTextToken *)token
 {
-    // TODO: Match the private editor insertion/deletion semantics for token replacement.
-    if (token == nil) return;
+    if (![token isKindOfClass:[NSTextToken class]]) return;
     self.tokens = [self.tokens arrayByAddingObject:token];
     self.untokenizedText = @"";
 }

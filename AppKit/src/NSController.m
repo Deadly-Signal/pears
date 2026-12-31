@@ -9,7 +9,7 @@
 #import <objc/runtime.h>
 
 @implementation NSController
-// TODO: Implement the complete NSEditorRegistration callback and error flow.
+// TODO: Surface editor-provided NSError details after Foundation's editor protocol is available.
 - (BOOL)isEditing
 {
     return _bindingsControllerFlags._isEditing;
@@ -51,7 +51,26 @@
 {
     if (error != NULL)
         *error = nil;
-    return [self commitEditing];
+    SEL errorSelector = sel_registerName("commitEditingAndReturnError:");
+    SEL commitSelector = sel_registerName("commitEditing");
+    for (id editor in [_editors copy]) {
+        if ([editor respondsToSelector:errorSelector]) {
+            NSError *editorError = nil;
+            BOOL committed = ((BOOL (*)(id, SEL, NSError **))objc_msgSend)(
+                editor, errorSelector, &editorError);
+            if (!committed) {
+                if (error != NULL)
+                    *error = editorError;
+                return NO;
+            }
+        } else if ([editor respondsToSelector:commitSelector] &&
+                   !((BOOL (*)(id, SEL))objc_msgSend)(editor, commitSelector)) {
+            return NO;
+        }
+    }
+    _bindingsControllerFlags._isEditing = 0;
+    [_editors removeAllObjects];
+    return YES;
 }
 - (void)discardEditing
 {

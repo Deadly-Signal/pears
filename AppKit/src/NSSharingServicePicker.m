@@ -89,8 +89,7 @@ static char PearsSharingPickerClosedKey;
 - (void)showRelativeToRect:(NSRect)rect ofView:(NSView *)view preferredEdge:(unsigned long long)edge
 {
     (void)rect; (void)edge;
-    // TODO: Present through the native popover/menu backend when one is
-    // available; retain state and menu fallback for headless implementations.
+    // TODO: Present the prepared service menu through the native popover backend.
     owner = view;
     objc_setAssociatedObject(self, &PearsSharingPickerClosedKey, @NO, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self _queryServices];

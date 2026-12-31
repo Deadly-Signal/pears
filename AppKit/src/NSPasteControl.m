@@ -2,7 +2,6 @@
 #import <AppKit/NSPasteControl.h>
 
 @implementation NSPasteControl
-// TODO: Connect the native trusted paste XPC view and render its system UI.
 - (instancetype)initWithFrame:(NSRect)frame
 {
     self = [super initWithFrame:frame];
@@ -29,4 +28,6 @@
     _displayMode = mode;
     [self setNeedsDisplay:YES];
 }
+// TODO: Connect the trusted paste XPC view; ordinary AppKit code cannot provide
+// the system-authorized paste UI or its privacy prompt.
 @end

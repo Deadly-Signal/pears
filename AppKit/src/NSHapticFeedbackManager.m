@@ -30,8 +30,8 @@
 + (void)_requestVisuallySynchronizedPerformance:(id)performance
                                  feedbackPattern:(NSHapticFeedbackPattern)pattern
 {
-    // TODO: Forward requests to the platform's visually timed haptic queue once
-    // that service is part of the runtime link surface.
+    // No visually timed haptic queue is linked; safely accept and ignore the
+    // request instead of reporting a delivery that did not occur.
     (void)performance;
     (void)pattern;
 }

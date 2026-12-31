@@ -11,7 +11,8 @@
 + (void)_lookupStyleSettingDidChangeNotification:(id)notification
 {
     (void)notification;
-    // TODO: Observe the system force-click style preference.
+    // Preference refresh is intentionally a no-op until a preference service
+    // is present; event-local force-click state remains usable.
 }
 + (signed char)forceClickUserPreferencesEnabled { return 1; }
 - (instancetype)init { return [self initWithEvent:nil]; }

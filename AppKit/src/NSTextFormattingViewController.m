@@ -35,8 +35,8 @@
     [self _updateWithCurrentClient];
 }
 - (void)_updateWithCurrentClient {
-    // TODO: Materialize the private component view model and route component-specific
-    // selections through the delegate once the text-system bridge is implemented.
+    // TODO: Materialize the private component view model and route component
+    // selections after the text-system bridge exposes component state.
     id target = _syncClient ?: _asyncClient;
     SEL selector = @selector(_textFormattingViewController:didChangeFormattingDescriptor:);
     if (target && [target respondsToSelector:selector]) {

@@ -65,13 +65,17 @@ PATH_ACCESSORS(rowTypeKeyPath, typePath, RowTypeKeyPath)
 - (NSInteger)rowForDisplayValue:(id)value { NSArray *rows = State(self, YES).rows; for (NSUInteger i = 0; i < rows.count; i++) if ([[self displayValuesForRow:(NSInteger)i] containsObject:value]) return (NSInteger)i; return NSNotFound; }
 - (NSUInteger)rowTypeForRow:(NSInteger)row { if (row < 0 || (NSUInteger)row >= State(self, YES).rows.count) return 0; return [State(self, YES).rows[(NSUInteger)row][@"type"] unsignedIntegerValue]; }
 - (NSInteger)parentRowForRow:(NSInteger)row { if (row < 0 || (NSUInteger)row >= State(self, YES).rows.count) return -1; return [State(self, YES).rows[(NSUInteger)row][@"parent"] integerValue]; }
-- (NSIndexSet *)subrowIndexesForRow:(NSInteger)row { NSMutableIndexSet *set = [NSMutableIndexSet indexSet]; for (NSInteger i = row + 1; i < self.numberOfRows && [self parentRowForRow:i] >= row; i++) if ([self parentRowForRow:i] == row) [set addIndex:(NSUInteger)i]; return set; }
+- (NSIndexSet *)subrowIndexesForRow:(NSInteger)row { NSMutableIndexSet *set = [NSMutableIndexSet indexSet]; if (row < 0 || row >= self.numberOfRows) return set; for (NSInteger i = row + 1; i < self.numberOfRows; i++) { NSInteger parent = [self parentRowForRow:i]; if (parent >= 0 && parent < row) break; if (parent == row) [set addIndex:(NSUInteger)i]; } return set; }
 - (NSPredicate *)predicateForRow:(NSInteger)row { if (row < 0 || (NSUInteger)row >= State(self, YES).rows.count) return nil; return State(self, YES).rows[(NSUInteger)row][@"predicate"]; }
 - (NSPredicate *)predicate {
-    // TODO: Build each comparison predicate from the selected criterion/value and
-    // recursively apply compound row nesting; criterion rows currently hold data only.
+    // TODO: Build leaf comparisons once delegate predicate-parts results are
+    // represented as expression/operator/value objects by the binding backend.
     NSMutableArray *p = [NSMutableArray array];
-    for (NSInteger i = 0; i < self.numberOfRows; i++) { NSPredicate *q = [self predicateForRow:i]; if (q) [p addObject:q]; }
+    for (NSInteger i = 0; i < self.numberOfRows; i++) {
+        NSPredicate *q = [self predicateForRow:i];
+        if (q != nil && [self parentRowForRow:i] < 0)
+            [p addObject:q];
+    }
     return p.count ? [NSCompoundPredicate andPredicateWithSubpredicates:p] : nil;
 }
 - (void)reloadCriteria { [self reloadPredicate]; }

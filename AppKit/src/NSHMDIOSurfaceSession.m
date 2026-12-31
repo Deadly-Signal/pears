@@ -39,14 +39,12 @@
     return 0;
 }
 - (id)nextDrawable {
-    // TODO: Allocate a drawable once the private SLSHMD session factory is
-    // linked; no valid backend session exists in this build.
+    // TODO: Drawable allocation requires the unavailable SLSHMD session factory.
     return nil;
 }
 - (id)displayLinkWithHandler:(id)handler {
     (void)handler;
-    // TODO: Create a display link once the private SLSHMD callback registration
-    // entry point is linked.
+    // TODO: Display-link creation requires the unavailable SLSHMD callback registration.
     return nil;
 }
 - (void)dealloc { [self invalidate]; }

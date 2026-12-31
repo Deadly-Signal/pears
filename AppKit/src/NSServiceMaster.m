@@ -4,6 +4,7 @@
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSUUID.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 
 @implementation NSServiceMaster
@@ -21,13 +22,13 @@
     if (![identifier isKindOfClass:[NSString class]] ||
         ![name isKindOfClass:[NSString class]] || [name length] == 0)
         return nil;
-    // TODO: Query the system service registry when its IPC endpoint is available.
+    // TODO: Resolve app-identifier/message pairs from the system service registry.
     return nil;
 }
 + (id)copyServiceForUUID:(id)uuid
 {
     if (![uuid isKindOfClass:[NSUUID class]]) return nil;
-    // TODO: Resolve UUIDs through the system service registry when its IPC endpoint is available.
+    // TODO: Resolve UUIDs from the system service registry.
     return nil;
 }
 + (id)internalRunService:(id)service pboard:(id)pboard flags:(unsigned long long)flags cancelledHint:(const char *)hint
@@ -36,10 +37,15 @@
 }
 + (id)internalRunService:(id)service pboard:(id)pboard requestingApp:(id)app flags:(unsigned long long)flags cancelledHint:(const char *)hint
 {
-    (void)flags; (void)app;
+    (void)flags;
     if (service == nil || pboard == nil || (hint != NULL && hint[0] != '\0'))
         return nil;
-    // TODO: Launch/dispatch service requests through the system service IPC endpoint.
+    SEL performSelector = @selector(performServiceWithPasteboard:requestor:);
+    if ([service respondsToSelector:performSelector]) {
+        id (*perform)(id, SEL, id, id) = (id (*)(id, SEL, id, id))objc_msgSend;
+        return perform(service, performSelector, pboard, app);
+    }
+    // TODO: Launch remote service requests through the system service IPC endpoint.
     return nil;
 }
 - (id)init
@@ -50,7 +56,7 @@
 }
 - (id)serviceListener
 {
-    // TODO: Provide the distributed service listener when IPC is available.
+    // TODO: Provide the distributed service listener when the IPC backend exists.
     return nil;
 }
 - (void)registerObject:(id)object withServicePath:(id)path

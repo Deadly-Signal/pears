@@ -70,7 +70,7 @@ static NSTreeNode *NSTreeNodeAtPath(NSTreeNode *root, NSIndexPath *path)
             inSubNodesAtIndex:0];
     }
     [self setSelectionIndexPaths:@[]];
-    // TODO: Defer child-node creation for large model-backed contents.
+    // TODO: Add paged/lazy model-backed child materialization with KVO support.
 }
 - (NSTreeNode *)arrangedObjects { return _arrangedObjects; }
 - (NSString *)childrenKeyPath { return _childrenKeyPath; }
@@ -126,7 +126,7 @@ static NSTreeNode *NSTreeNodeAtPath(NSTreeNode *root, NSIndexPath *path)
 
 - (void)insertObject:(id)object atArrangedObjectIndexPath:(NSIndexPath *)path
 {
-    if (path == nil || path.length == 0)
+    if (!self.canInsert || object == nil || path == nil || path.length == 0)
         return;
     NSIndexPath *parentPath = [path indexPathByRemovingLastIndex];
     NSTreeNode *parent = NSTreeNodeAtPath(_rootNode, parentPath);
@@ -152,6 +152,8 @@ static NSTreeNode *NSTreeNodeAtPath(NSTreeNode *root, NSIndexPath *path)
 - (void)addChild:(id)child { [self addChildObject:child]; }
 - (void)insertChild:(id)child
 {
+    if (!self.canInsertChild || child == nil)
+        return;
     NSIndexPath *selection = self.selectionIndexPath;
     NSTreeNode *parent = selection == nil ? _rootNode : NSTreeNodeAtPath(_rootNode, selection);
     [parent insertObject:[self createChildNodeForRepresentedObject:child]
@@ -160,12 +162,12 @@ static NSTreeNode *NSTreeNodeAtPath(NSTreeNode *root, NSIndexPath *path)
 - (void)insert:(id)sender { (void)sender; [self insertChild:[self newChildObject]]; }
 - (void)removeObjectAtArrangedObjectIndexPath:(NSIndexPath *)path
 {
-    if (path == nil || path.length == 0)
+    if (!self.isEditable || path == nil || path.length == 0)
         return;
     NSTreeNode *parent = NSTreeNodeAtPath(_rootNode,
         [path indexPathByRemovingLastIndex]);
     NSUInteger index = [path indexAtPosition:path.length - 1];
-    if (index < parent.childNodes.count)
+    if (parent != nil && index < parent.childNodes.count)
         [parent removeObjectFromSubNodesAtIndex:index];
 }
 - (void)removeObjectsAtArrangedObjectIndexPaths:(NSArray *)paths

@@ -87,9 +87,10 @@
 }
 - (void)setObject:(id)object forKey:(id)key inDomain:(id)domain
 {
-    // TODO: Route this to a domain-specific store when the private domain API
-    // is available; public NSUserDefaults can only write the receiver's domain.
-    (void)domain;
+    // NSUserDefaults has no public domain-targeted setter. Refuse a named
+    // domain rather than silently writing into the receiver's suite.
+    if (domain != nil)
+        return;
     [self setObject:object forKey:key];
 }
 - (void)removeObjectForKey:(NSString *)key

@@ -4,7 +4,7 @@
 #import <Foundation/NSArray.h>
 
 @implementation NSTextPreview
-// TODO: Implement the private WTTextPreview bridge when its ABI is available.
+// TODO: Bridge to private WTTextPreview once its ABI is verified.
 - (instancetype)initWithSnapshotImage:(CGImageRef)image presentationFrame:(NSRect)frame
 {
     return [self initWithSnapshotImage:image presentationFrame:frame candidateRects:nil];
@@ -22,4 +22,9 @@
 - (void)setPresentationFrame:(NSRect)value { _presentationFrame = value; }
 - (NSArray *)candidateRects { return _candidateRects; }
 - (void)setCandidateRects:(NSArray *)value { if (_candidateRects != value) { _candidateRects = [value copy]; } }
+- (void)dealloc
+{
+    if (_previewImage != NULL)
+        CGImageRelease(_previewImage);
+}
 @end

@@ -24,8 +24,8 @@
 {
     @synchronized (self) {
         if (_listener != nil) return;
-        // TODO: Start the listener only after the private Tahoe Mach service name
-        // and exported remote-object protocol are verified.
+        // TODO: Activation requires Tahoe's verified Mach service name and
+        // exported remote-object protocol; do not publish an untyped listener.
     }
 }
 - (void)invalidate {
@@ -63,7 +63,7 @@
             ((void (*)(id, SEL))objc_msgSend)(connection, @selector(flushAllServicesImmediately));
     }
 }
-// TODO: Resolve non-current applications through the private LaunchServices ASN mapper.
+// TODO: Non-current ASN lookup needs the private LaunchServices mapper contract.
 - (NSURL *)persistentStateDirectoryURLForASN:(struct __LSASN *)asn { (void)asn; return nil; }
 - (NSURL *)savedApplicationStateDirectoryURL
 {

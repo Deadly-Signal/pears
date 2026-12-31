@@ -80,7 +80,7 @@
             if ([source respondsToSelector:selector])
                 ((void (*)(id, SEL, id, id))objc_msgSend)(source, selector, destination, nil);
         } copy];
-    // TODO: Route custom segue families through their native transition machinery;
+    // TODO: Custom segue families need measured transition-specific behavior;
     // showViewController is the bounded generic fallback.
     return [^{
         SEL selector = sel_registerName("showViewController:sender:");
@@ -115,13 +115,21 @@
 {
     self = [super init];
     if (self) {
-        _identifier = [[coder decodeObjectForKey:@"NSIdentifier"] copy];
-        _segueClassName = [[coder decodeObjectForKey:@"NSSegueClassName"] copy];
-        _storyboard = [coder decodeObjectForKey:@"NSStoryboard"];
-        _controller = [coder decodeObjectForKey:@"NSController"];
-        _destinationControllerIdentifier = [[coder decodeObjectForKey:@"NSDestinationControllerIdentifier"] copy];
+        id value = [coder decodeObjectForKey:@"NSIdentifier"];
+        if ([value isKindOfClass:[NSString class]]) _identifier = [value copy];
+        value = [coder decodeObjectForKey:@"NSSegueClassName"];
+        if ([value isKindOfClass:[NSString class]]) _segueClassName = [value copy];
+        value = [coder decodeObjectForKey:@"NSStoryboard"];
+        if ([value isKindOfClass:[NSStoryboard class]]) _storyboard = value;
+        value = [coder decodeObjectForKey:@"NSController"];
+        if ([value respondsToSelector:@selector(view)]) _controller = value;
+        value = [coder decodeObjectForKey:@"NSDestinationControllerIdentifier"];
+        if ([value isKindOfClass:[NSString class]])
+            _destinationControllerIdentifier = [value copy];
         _performOnViewLoad = [coder decodeBoolForKey:@"NSPerformOnViewLoad"];
-        _destinationControllerCreationSelectorName = [[coder decodeObjectForKey:@"NSDestinationControllerCreationSelectorName"] copy];
+        value = [coder decodeObjectForKey:@"NSDestinationControllerCreationSelectorName"];
+        if ([value isKindOfClass:[NSString class]])
+            _destinationControllerCreationSelectorName = [value copy];
     }
     return self;
 }

@@ -91,8 +91,10 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
 @interface PearsColorPanelPickerView : NSView
 @end
 
-// TODO: Replace the local swatch picker when Tahoe's native per-mode
-// hierarchy and privileged screen-sampling service are available.
+// TODO: Replace only this fallback swatch view with Tahoe's native per-mode
+// picker hierarchy when that UI backend is available. Picker state, color-list
+// selection, and color changes are implemented locally; screen sampling is a
+// separate NSColorSampler service.
 @interface NSColorPanel (PearsColorPickerState)
 - (NSArray *)pearsAttachedColorLists;
 - (void)pearsInstallAccessoryView;

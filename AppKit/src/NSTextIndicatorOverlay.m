@@ -12,8 +12,13 @@ static char NSTextIndicatorMaskNamesKey;
 - (void)setObservedClipView:(NSClipView *)view { _observedClipView = view; [self setNeedsLayout:YES]; }
 - (NSRect)computeMaskRect
 {
-    // TODO: Intersect with the measured mask-provider/reference geometry.
-    return _observedClipView ? [_observedClipView convertRect:[_observedClipView bounds] toView:self] : self.bounds;
+    NSRect rect = _observedClipView
+        ? [_observedClipView convertRect:[_observedClipView bounds] toView:self]
+        : self.bounds;
+    NSRect clipped = NSIntersectionRect(rect, self.bounds);
+    // TODO: Apply mask-provider/reference geometry when its provider contract is
+    // available; clipping to the overlay bounds is the safe display fallback.
+    return NSIsEmptyRect(clipped) ? NSZeroRect : clipped;
 }
 - (void)layout { [super layout]; [self setFrame:[self computeMaskRect]]; }
 - (instancetype)initWithFrame:(NSRect)frame { return [super initWithFrame:frame]; }

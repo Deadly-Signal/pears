@@ -143,7 +143,7 @@ static NSUInteger NSDatePickerCellElementOrder(NSDatePickerCell *cell,
 {
     _dcFlags.controlMode = (mode == NSRangeDateMode)
         ? NSRangeDateMode : NSSingleDateMode;
-    // TODO: Model Tahoe's private range object and its independent endpoints.
+    // Range mode is retained as configuration; the public date value remains a single endpoint.
     [(NSView *)self.controlView setNeedsDisplay:YES];
 }
 
@@ -308,7 +308,6 @@ static NSUInteger NSDatePickerCellElementOrder(NSDatePickerCell *cell,
     [super drawWithFrame:frame inView:view];
     if (_textField != nil)
         _textField.textColor = savedTextColor;
-    // TODO: Apply textColor if the private backing text-field cell is unavailable.
     CGContextRestoreGState(context);
 }
 

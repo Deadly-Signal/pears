@@ -11,7 +11,9 @@
 // dictionary so the public object layout remains ABI-compatible.
 static char PearsSymbolExtrasKey;
 
-// TODO: Connect stored values to rendering when a symbol-font backend exists.
+// TODO: Apply these values during symbol glyph resolution when a symbol-font
+// renderer is available; this class currently provides validated, codable
+// configuration state only.
 static NSDictionary *symbol_extras(NSImageSymbolConfiguration *object)
 {
     return objc_getAssociatedObject(object, &PearsSymbolExtrasKey);

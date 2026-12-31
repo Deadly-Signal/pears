@@ -13,7 +13,7 @@ static char PearsArrayControllerFilterKey;
 static char PearsArrayControllerFlagsKey;
 
 @implementation NSArrayController
-// TODO: Add automatic KVO tracking/rebinding for mutations within content objects.
+// TODO: Observe nested content-object key paths when the binding/KVO backend is available.
 - (instancetype)init
 {
     self = [super init];
@@ -115,7 +115,7 @@ static char PearsArrayControllerFlagsKey;
 - (BOOL)setSelectionIndexes:(NSIndexSet *)indexes
 {
     NSMutableIndexSet *valid = [NSMutableIndexSet indexSet];
-    NSUInteger index = indexes.firstIndex;
+    NSUInteger index = indexes == nil ? NSNotFound : indexes.firstIndex;
     while (index != NSNotFound) {
         if (index < self.arrangedObjects.count)
             [valid addIndex:index];
@@ -125,7 +125,7 @@ static char PearsArrayControllerFlagsKey;
         [valid addIndex:0];
     _selectionIndexes = valid;
     _cachedSelectedObjects = nil;
-    return indexes == nil || valid.count == indexes.count;
+    return indexes != nil && valid.count == indexes.count;
 }
 - (BOOL)setSelectionIndex:(NSUInteger)index
 {
@@ -157,7 +157,13 @@ static char PearsArrayControllerFlagsKey;
         return;
     NSMutableArray *content = [self.content isKindOfClass:[NSArray class]] ?
         [self.content mutableCopy] : [NSMutableArray array];
-    [content insertObject:object atIndex:MIN(index, content.count)];
+    NSUInteger contentIndex = content.count;
+    if (index < self.arrangedObjects.count) {
+        NSUInteger mappedIndex = [content indexOfObjectIdenticalTo:self.arrangedObjects[index]];
+        if (mappedIndex != NSNotFound)
+            contentIndex = mappedIndex;
+    }
+    [content insertObject:object atIndex:contentIndex];
     self.content = content;
     [self rearrangeObjects];
     if (self.selectsInsertedObjects) {
@@ -193,6 +199,8 @@ static char PearsArrayControllerFlagsKey;
 }
 - (void)removeObjects:(NSArray *)objects
 {
+    if (![objects isKindOfClass:[NSArray class]] || objects.count == 0)
+        return;
     NSMutableArray *content = [self.content isKindOfClass:[NSArray class]] ?
         [self.content mutableCopy] : [NSMutableArray array];
     [content removeObjectsInArray:objects];

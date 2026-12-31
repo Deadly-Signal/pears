@@ -13,8 +13,7 @@ static char PearsHMDDrawableSignpostKey;
 }
 - (NSHMDIOSurfaceSession *)session { return _session; }
 - (IOSurface *)IOSurface {
-    // TODO: Wrap the backend-owned surface when the SLSHMD surface accessor is
-    // linked; the opaque drawable layout is not public.
+    // TODO: Resolve the IOSurface through the unavailable SLSHMD drawable accessor.
     return nil;
 }
 - (double)inputTimeStamp { return _inputTimestamp; }
@@ -28,7 +27,6 @@ static char PearsHMDDrawableSignpostKey;
     (void)timestamp;
     // A drawable cannot be presented after its session is invalidated.
     if (!_session.isValid) return;
-    // TODO: Submit to SLSHMD and store its presentation timestamp when the
-    // private presentation entry point is linked.
+    // TODO: Submit only after the unavailable SLSHMD presentation entry point is linked.
 }
 @end

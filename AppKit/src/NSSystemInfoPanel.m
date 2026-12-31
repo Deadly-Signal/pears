@@ -121,9 +121,16 @@ static NSSystemInfoPanel *PearsSharedInfoPanel;
             [copyrightScrollView setNeedsLayout:YES];
     }
 }
-// TODO: Match Tahoe's measured text-container widths and scroll constraints.
 - (BOOL)textView:(id)view clickedOnLink:(id)link atIndex:(NSUInteger)index
-{ (void)view; (void)link; (void)index; return NO; }
+{
+    // No external URL-opening backend is installed; reject link activation
+    // rather than claiming a click was handled without performing navigation.
+    // TODO: Route link activation through the application workspace backend.
+    (void)view;
+    (void)link;
+    (void)index;
+    return NO;
+}
 - (void)windowWillClose:(id)notification { (void)notification; }
 - (NSPanel *)infoPanel { return infoPanel; }
 - (void)setInfoPanel:(NSPanel *)panel { infoPanel = panel; }

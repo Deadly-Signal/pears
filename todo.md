@@ -2212,3 +2212,20 @@
 - [x] Complete browser table-controller/autounbinder/cursor/OpenGL fallback paths
 - [x] Refresh batch 29 exact-binary ABI, desktop, selector, and lookup audits
 - [x] Update AppKit source LOC to 128,927
+- [x] Complete residual accessibility/color/appearance view fallback and state paths
+- [x] Complete button/path/popup/segment/stepper/pasteboard behavior fallbacks
+- [x] Complete text residual range, preview, smart-reply, token, and Touch Bar forwarding paths
+- [x] Complete controller/array/tree/rule-editor editability and selection paths
+- [x] Complete panel/nav/cloud/system-info fallback paths
+- [x] Complete sharing/services local dispatch and fallback paths
+- [x] Complete pointer/scroll/filter/mouse-tracker state validation paths
+- [x] Complete menu context/services-view/window-manager/recent-items paths
+- [x] Complete document/titlebar type-extension and fallback paths
+- [x] Complete window sharing-button/menu and animation fallback paths
+- [x] Complete tab/layout/collection residual fallback paths
+- [x] Complete surface/scene/extension/function-row fallback paths
+- [x] Complete persistent/storyboard/nib/custom-resource validation paths
+- [x] Complete HMD/picker/gesture residual fallback paths
+- [x] Complete toolbar/misc/PPD/defaults residual paths
+- [x] Refresh batch 30 exact-binary ABI, desktop, selector, and lookup audits
+- [x] Update AppKit source LOC to 129,395

@@ -96,7 +96,7 @@
             size.width > 0.0 && size.height > 0.0)
             return size;
     }
-    // TODO: Obtain exact Tahoe metrics when the style visual provider is absent.
+    // Conservative intrinsic-size fallback when no style visual provider is installed.
     return NSMakeSize(100.0, 12.0);
 }
 - (NSRect)rectOfTickMarkAtIndex:(long long)index

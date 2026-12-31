@@ -43,7 +43,7 @@ static char NSClipViewFocusProxyOffsetKey;
 - (signed char)scrollHeading:(unsigned long long)heading
 {
     (void)heading;
-    // TODO: Map UIFocus heading values to AppKit's physical scroll direction.
+    // TODO: Map the private focus-heading encoding to physical scroll direction.
     return 1;
 }
 - (NSPoint)targetScrollOffset:(unsigned long long)offset

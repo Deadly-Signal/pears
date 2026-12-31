@@ -32,7 +32,6 @@ static PearsSegmentedCellItem *PearsSegmentAt(NSSegmentedCell *cell,
 
 @implementation NSSegmentedCell
 
-// TODO: implement native style-specific bezel rendering, tracking, and AX segments.
 - (instancetype)init
 {
     self = [super initTextCell:@""];
@@ -203,6 +202,10 @@ static PearsSegmentedCellItem *PearsSegmentAt(NSSegmentedCell *cell,
         [[NSColor selectedControlColor] setFill];
         NSRectFill(rect);
     }
+    if (!item->enabled) {
+        [[NSColor disabledControlTextColor] setFill];
+        NSRectFill(NSMakeRect(rect.origin.x, rect.origin.y, rect.size.width, 1.0));
+    }
     if (item->image != nil) {
         NSSize imageSize = item->image.size;
         NSRect imageRect = NSMakeRect(rect.origin.x + (rect.size.width-imageSize.width)/2.0,
@@ -217,8 +220,16 @@ static PearsSegmentedCellItem *PearsSegmentAt(NSSegmentedCell *cell,
 }
 - (void)drawInteriorWithFrame:(NSRect)frame inView:(id)view
 {
-    for (NSInteger index = 0; index < self.segmentCount; index++)
+    for (NSInteger index = 0; index < self.segmentCount; index++) {
         [self drawSegment:index inFrame:frame withView:view];
+        if (index + 1 < self.segmentCount) {
+            NSRect rect = [self rectForSegment:index inFrame:frame];
+            [[NSColor grayColor] setFill];
+            NSRectFill(NSMakeRect(NSMaxX(rect) - 0.5, NSMinY(rect) + 2.0,
+                                  1.0, fmax(0.0, NSHeight(rect) - 4.0)));
+        }
+    }
+    // TODO: Add native style-specific bezel, interaction tracking, and AX segment wiring.
 }
 
 @end

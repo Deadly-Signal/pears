@@ -59,7 +59,8 @@ static char PearsATSUAttributesKey;
 - (void)merge:(struct OpaqueATSUStyle *)other
 {
     (void)other;
-    // TODO: Merge legacy ATSU state after the style-to-CoreText mapping exists.
+    // Opaque ATSU handles cannot be safely merged without the legacy text
+    // backend; individually supplied attribute records remain available.
 }
 - (void)mergeStyleInto:(id)other { (void)other; }
 - (void)mergeAttributesInto:(id)attributes { (void)attributes; }

@@ -3,9 +3,11 @@
 #import <AppKit/NSMenu.h>
 #import <AppKit/NSMenuItem.h>
 #import <AppKit/NSPasteboard.h>
+#import <AppKit/NSServiceMaster.h>
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSString.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 
 static char NSServicesSendTypesKey;
@@ -30,7 +32,7 @@ static char NSServicesReturnTypesKey;
 }
 + (signed char)_performServiceWithoutAlternatesFromEntry:(id)entry withPasteboard:(NSPasteboard *)pasteboard withRequestor:(id)requestor withInvocationSourceType:(unsigned long long)type
 {
-    (void)requestor; (void)type;
+    (void)type;
     if (entry == nil || pasteboard == nil) return 0;
     id descriptor = entry;
     if ([entry respondsToSelector:@selector(representedObject)])
@@ -47,7 +49,18 @@ static char NSServicesReturnTypesKey;
         ![sendTypes isKindOfClass:[NSArray class]] || [sendTypes count] == 0 ||
         [pasteboard availableTypeFromArray:sendTypes] == nil)
         return 0;
-    // TODO: Dispatch qualified requests through the owning app's service IPC endpoint.
+    id path = [descriptor objectForKey:@"NSServicePath"];
+    if (![path isKindOfClass:[NSString class]])
+        path = [descriptor objectForKey:@"servicePath"];
+    id service = path == nil ? nil :
+        [[NSServiceMaster sharedServiceMaster] objectForServicePath:path];
+    SEL performSelector = @selector(performServiceWithPasteboard:requestor:);
+    if (service != nil && [service respondsToSelector:performSelector]) {
+        signed char (*perform)(id, SEL, id, id) =
+            (signed char (*)(id, SEL, id, id))objc_msgSend;
+        return perform(service, performSelector, pasteboard, requestor);
+    }
+    // TODO: Dispatch remote service paths through the system service IPC endpoint.
     return 0;
 }
 + (void)_configureServicesMenu:(NSMenu *)menu

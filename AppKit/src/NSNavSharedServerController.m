@@ -15,6 +15,8 @@
     NSButton *share = [[NSButton alloc] initWithFrame:NSZeroRect];
     connect.title = @"Connect As…";
     share.title = @"Share Screen";
+    connect.enabled = YES;
+    share.enabled = YES;
     NSStackView *stack = [NSStackView stackViewWithViews:
         @[serverName, status, connect, share]];
     stack.orientation = NSUserInterfaceLayoutOrientationVertical;
@@ -24,8 +26,8 @@
     _shareScreenButton = share;
     self.controlsStack = stack;
     self.view = stack;
-    // TODO: Bind button actions and measured Tahoe spacing when the navigation
-    // model and its action contract are available.
+    // TODO: Bind actions after the navigation service defines its connection
+    // and screen-sharing request contract.
 }
 - (instancetype)initAsSharedServerView
 {

@@ -1,40 +1,48 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSInputAlignmentFilter.h>
 #import <Foundation/NSNumber.h>
+#include <math.h>
 
 @implementation NSInputAlignmentFilter
-// TODO: Implement event velocity filtering, snap-distance decisions, and
-// periodic recognizer updates after the event backend is available.
+// TODO: Populate private guide/reference state from the input event backend.
 + (unsigned long long)filterInputEventMask { return 0; }
 + (unsigned long long)inputEventMask { return 0; }
-- (BOOL)alignDistance:(NSPoint)distance { (void)distance; return NO; }
-- (BOOL)alignHorizontalDistance:(double)distance { (void)distance; return NO; }
-- (BOOL)alignVerticalDistance:(double)distance { (void)distance; return NO; }
+- (BOOL)alignDistance:(NSPoint)distance
+{
+    return isfinite(distance.x) && isfinite(distance.y) &&
+        ([self alignHorizontalDistance:distance.x] ||
+         [self alignVerticalDistance:distance.y]);
+}
+- (BOOL)alignHorizontalDistance:(double)distance
+{
+    return isfinite(distance) && distance == 0.0;
+}
+- (BOOL)alignVerticalDistance:(double)distance
+{
+    return isfinite(distance) && distance == 0.0;
+}
 - (void)filterActionInputUsingPanRecognizer:(id)recognizer { (void)recognizer; }
 - (void)filterInputEvent:(id)event { (void)event; }
 - (void)updateWithEvent:(id)event { (void)event; }
 - (void)updateWithPanRecognizer:(id)recognizer { (void)recognizer; }
 - (BOOL)processAlignment:(NSPoint)alignment ofReference:(id)reference againstGuide:(id)guide
 {
-    (void)alignment;
     (void)reference;
     (void)guide;
-    return NO;
+    return [self alignDistance:alignment];
 }
 - (BOOL)processHorizontalAlignment:(double)alignment ofReference:(id)reference
              againstVerticalGuide:(id)guide
 {
-    (void)alignment;
     (void)reference;
     (void)guide;
-    return NO;
+    return [self alignHorizontalDistance:alignment];
 }
 - (BOOL)processVerticalAlignment:(double)alignment ofReference:(id)reference
            againstHorizontalGuide:(id)guide
 {
-    (void)alignment;
     (void)reference;
     (void)guide;
-    return NO;
+    return [self alignVerticalDistance:alignment];
 }
 @end

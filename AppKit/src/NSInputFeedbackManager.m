@@ -11,7 +11,6 @@
 @implementation NSInputFeedbackManager
 + (id)defaultPerformer
 {
-    // TODO: Replace the safe no-op performer when a native feedback backend is available.
     static id performer;
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{

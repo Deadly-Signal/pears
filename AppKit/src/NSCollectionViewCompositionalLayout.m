@@ -76,7 +76,8 @@
 {
     if (_collectionView == nil)
         return @[];
-    // TODO: Replace the deterministic flow fallback with section/group sizing.
+    // TODO: Resolve provider-returned section/group dimensions into item
+    // attributes; the current flow fallback does not model compositional groups.
     NSCollectionViewFlowLayout *fallback =
         [[NSCollectionViewFlowLayout alloc] init];
     fallback.collectionView = _collectionView;

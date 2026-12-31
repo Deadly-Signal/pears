@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSWindowSharingSessionHostButton.h>
+#import <AppKit/NSMenu.h>
 #import <Foundation/NSNumber.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 
 static const void *PearsSharingDelegateKey = &PearsSharingDelegateKey;
@@ -17,7 +19,11 @@ static const void *PearsSharingRecordingKey = &PearsSharingRecordingKey;
 - (id)accessibilityTitle { return self.title; }
 - (void)closeMenu
 {
-    // TODO: Close the popup when the private sharing menu/cell implementation
-    // exists; there is no owned menu object to close in this fallback.
+    // Some button instances host an ordinary NSMenu; private sharing-cell
+    // popups remain outside this compatibility implementation.
+    NSMenu *menu = nil;
+    if ([self respondsToSelector:@selector(menu)])
+        menu = ((id (*)(id, SEL))objc_msgSend)(self, @selector(menu));
+    [menu cancelTracking];
 }
 @end

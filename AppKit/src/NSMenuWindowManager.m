@@ -2,8 +2,12 @@
 
 #import <AppKit/NSMenuWindowManager.h>
 #import <objc/runtime.h>
+#import <Foundation/NSNumber.h>
+#import <Foundation/NSMutableDictionary.h>
 
 static char NSMenuWindowManagerSharedKey;
+static char NSMenuWindowManagerRegistryKey;
+static char NSMenuWindowManagerWindowIDKey;
 
 @implementation NSMenuWindowManager
 + (instancetype)sharedMenuWindowManager {
@@ -16,8 +20,24 @@ static char NSMenuWindowManagerSharedKey;
     return manager;
 }
 + (instancetype)managerForWindowID:(unsigned int)windowID {
-    (void)windowID;
-    return [self sharedMenuWindowManager];
+    @synchronized (self) {
+        NSMutableDictionary *registry =
+            objc_getAssociatedObject(self, &NSMenuWindowManagerRegistryKey);
+        if (registry == nil) {
+            registry = [NSMutableDictionary dictionary];
+            objc_setAssociatedObject(self, &NSMenuWindowManagerRegistryKey,
+                                     registry, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        NSNumber *key = [NSNumber numberWithUnsignedInt:windowID];
+        NSMenuWindowManager *manager = [registry objectForKey:key];
+        if (manager == nil) {
+            manager = [[self alloc] init];
+            objc_setAssociatedObject(manager, &NSMenuWindowManagerWindowIDKey,
+                                     key, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            [registry setObject:manager forKey:key];
+        }
+        return manager;
+    }
 }
 - (instancetype)init {
     self = [super init];
@@ -33,12 +53,15 @@ static char NSMenuWindowManagerSharedKey;
 - (void)setMenuItemsClipRect:(NSRect)value { _menuItemsClipRect = value; }
 - (NSRect)selectionMaterialRect { return _selectionMaterialRect; }
 - (void)setSelectionMaterialRect:(NSRect)value { _selectionMaterialRect = value; }
-- (unsigned int)windowID { return 0; }
+- (unsigned int)windowID {
+    NSNumber *value = objc_getAssociatedObject(self,
+                                               &NSMenuWindowManagerWindowIDKey);
+    return value != nil ? value.unsignedIntValue : 0;
+}
 - (void)orderFront {}
 - (void)orderOut {}
 - (void)invalidate {}
 - (void)flush {}
-// TODO: Route presentation and backing-store operations through WindowServer
-// once its menu-window lifecycle API is exposed. Until then this is a
-// layout-only manager and deliberately performs no native ordering.
+// TODO: Route ordering, invalidation, and flush through WindowServer when its
+// menu-window lifecycle and backing-store APIs are exposed.
 @end

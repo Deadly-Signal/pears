@@ -70,8 +70,7 @@ static char PearsSharingAttachmentsKey, PearsSharingPreviewImageKey;
         if (attachments != nil)
             self.attachmentFileURLs = attachments;
     }
-    // TODO: Load asynchronous, service-negotiated representations; the
-    // public item-source surface available here exposes no request/completion
-    // contract for that transport.
+    // TODO: Add asynchronous representation loading when the service transport
+    // exposes a request/completion contract.
 }
 @end

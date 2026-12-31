@@ -8,6 +8,7 @@
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSURL.h>
 #import <objc/runtime.h>
+#import <math.h>
 
 @interface NSPathComponentCell (PearsPathCellArrow)
 - (void)_setShouldDrawArrow:(BOOL)value;
@@ -29,7 +30,6 @@ static NSMutableDictionary *PearsPathCellState(NSPathCell *cell)
 
 @implementation NSPathCell
 
-// TODO: implement breadcrumb truncation, hit testing, menus, and drag/drop behavior.
 - (NSArray *)pathItems { return _pathItems ?: PearsPathCellState(self)[@"items"]; }
 - (void)setPathItems:(NSArray *)items
 {
@@ -67,11 +67,10 @@ static NSMutableDictionary *PearsPathCellState(NSPathCell *cell)
 }
 - (NSSize)cellSizeForBounds:(NSRect)bounds
 {
-    (void)bounds;
     CGFloat width = 0.0;
     for (id cell in self.pathItems)
         width += [cell cellSize].width;
-    return NSMakeSize(width, 22.0);
+    return NSMakeSize(fmin(width, fmax(0.0, bounds.size.width)), 22.0);
 }
 - (void)drawWithFrame:(NSRect)frame inView:(id)view
 {
@@ -88,18 +87,37 @@ static NSMutableDictionary *PearsPathCellState(NSPathCell *cell)
         [super drawInteriorWithFrame:frame inView:view];
         return;
     }
-    CGFloat x = frame.origin.x;
-    CGFloat remaining = frame.size.width;
+    CGFloat widths[cells.count];
+    CGFloat naturalWidth = 0.0;
+    CGFloat minimumTotal = 0.0;
     for (NSUInteger index = 0; index < cells.count; index++) {
         NSPathComponentCell *cell = cells[index];
-        CGFloat width = index + 1 == cells.count ? remaining :
-            MIN(remaining, [cell cellSize].width);
+        widths[index] = [cell _fullWidth];
+        naturalWidth += widths[index];
+        minimumTotal += [cell _minWidth];
+    }
+    if (naturalWidth > frame.size.width && minimumTotal < naturalWidth) {
+        CGFloat shrink = naturalWidth - fmax(minimumTotal, frame.size.width);
+        CGFloat flexible = naturalWidth - minimumTotal;
+        for (NSUInteger index = 0; index < cells.count; index++) {
+            NSPathComponentCell *cell = cells[index];
+            widths[index] -= shrink * (widths[index] - [cell _minWidth]) / flexible;
+        }
+    }
+    CGFloat x = frame.origin.x;
+    for (NSUInteger index = 0; index < cells.count; index++) {
+        NSPathComponentCell *cell = cells[index];
+        CGFloat width = index + 1 == cells.count ?
+            fmax(0.0, NSMaxX(frame) - x) : fmin(widths[index], fmax(0.0, NSMaxX(frame) - x));
         NSRect part = NSMakeRect(x, frame.origin.y, width, frame.size.height);
+        [cell _setIsFirstItem:index == 0];
+        [cell _setIsLastItem:index + 1 == cells.count];
         [cell _setShouldDrawArrow:index + 1 < cells.count];
         [cell drawWithFrame:part inView:view];
         x += width;
-        remaining -= width;
     }
 }
 
+// TODO: Add breadcrumb hit-testing and menu/drag dispatch when NSPathControl
+// exposes the required interaction contract.
 @end

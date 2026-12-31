@@ -3,9 +3,8 @@
 
 @implementation _NSThemeFullScreenButtonCell
 - (void)drawWithFrame:(NSRect)cellFrame inView:(NSView *)controlView {
-    // The inherited button rendering provides a visible, state-aware fallback.
-    // TODO: Replace inherited button drawing with the WindowServer fullscreen
-    // glyph and bezel metrics when that asset/metrics interface is available.
+    // TODO: Replace this state-aware fallback when WindowServer exposes the
+    // fullscreen glyph and its measured bezel metrics to AppKit.
     [super drawWithFrame:cellFrame inView:controlView];
 }
 @end

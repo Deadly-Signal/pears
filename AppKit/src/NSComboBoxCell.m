@@ -32,7 +32,8 @@ static NSMutableDictionary *PearsComboBoxCellState(NSComboBoxCell *cell)
 
 @implementation NSComboBoxCell
 
-// TODO: Implement the native completion editor and popup scrolling delegate.
+// TODO: Connect completion and popup scrolling to NSTextView/NSTableView once
+// the native editor and popup-window backends are available.
 - (instancetype)init { return [self initTextCell:@""]; }
 - (instancetype)initTextCell:(NSString *)string
 {

@@ -75,10 +75,18 @@ static char PearsSmartReplyResponseKey;
 - (void)didEndWritingToolsSession:(id)session accepted:(signed char)accepted { (void)session; (void)accepted; _isInWritingToolsSession = 0; }
 - (void)proofreadingSession:(id)session didReceiveSuggestions:(id)suggestions processedRange:(NSRange)range inContext:(id)context finished:(signed char)finished
 {
-    (void)session; (void)range; (void)context; (void)finished;
-    // TODO: Route writing-tools suggestions through the platform candidate multiplexer.
-    if ([suggestions isKindOfClass:[NSArray class]])
-        _displayedCandidates = [suggestions copy];
+    (void)session; (void)context; (void)finished;
+    if (![suggestions isKindOfClass:[NSArray class]]) {
+        _displayedCandidates = @[];
+        return;
+    }
+    if (range.location == NSNotFound || range.length > NSUIntegerMax - range.location)
+        return;
+    _displayedCandidates = [suggestions copy];
+    SEL selector = NSSelectorFromString(@"setCandidates:");
+    id multiplexer = (id)_multiplexer;
+    if (_isEnabled && [multiplexer respondsToSelector:selector])
+        ((void (*)(id, SEL, id))objc_msgSend)(multiplexer, selector, _displayedCandidates);
 }
 - (void)proofreadingSession:(id)session didUpdateState:(long long)state forSuggestionWithUUID:(id)uuid inContext:(id)context
 {

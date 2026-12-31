@@ -2,6 +2,7 @@
 #import <AppKit/NSAlignmentFeedbackFilter.h>
 #import <AppKit/NSHapticFeedbackManager.h>
 #import <Foundation/NSNumber.h>
+#import <objc/runtime.h>
 #import <math.h>
 
 @interface _NSAlignmentFeedbackTokenImpl : NSObject <NSAlignmentFeedbackToken> {
@@ -31,24 +32,37 @@
 @end
 
 @implementation NSAlignmentFeedbackFilter
-// TODO: Add event tracking and real alignment/haptic coalescing when the input
-// event and haptic backends are available.
+static char NSAlignmentActuationBlockKey;
+static char NSAlignmentSnapDistanceKey;
+static char NSAlignmentDragLocationKey;
+
 + (unsigned long long)inputEventMask { return 0; }
-- (id)_actuationBlock { return nil; }
+- (id)_actuationBlock { return objc_getAssociatedObject(self, &NSAlignmentActuationBlockKey); }
 - (id)_alignmentFeedbackFilterImpl { return nil; }
 - (void)_setActuationBlock:(id)block coalesce:(signed char)coalesce
 {
-    (void)block;
+    objc_setAssociatedObject(self, &NSAlignmentActuationBlockKey, block,
+                             OBJC_ASSOCIATION_COPY_NONATOMIC);
+    // TODO: Coalesce actuation against the event backend's timing queue.
     (void)coalesce;
 }
-- (void)_setSnapDistance:(double)distance { (void)distance; }
-- (void)_updateDragOnLocation:(NSPoint)location timestamp:(double)timestamp
-                modifierFlags:(unsigned long long)flags recognizer:(id)recognizer
+- (void)_setSnapDistance:(double)distance
 {
-    (void)location;
+    if (!isfinite(distance) || distance < 0.0) distance = 0.0;
+    objc_setAssociatedObject(self, &NSAlignmentSnapDistanceKey,
+                             [NSNumber numberWithDouble:distance],
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+- (void)_updateDragOnLocation:(NSPoint)location timestamp:(double)timestamp
+                 modifierFlags:(unsigned long long)flags recognizer:(id)recognizer
+{
+    (void)recognizer;
+    if (!isfinite(location.x) || !isfinite(location.y) || !isfinite(timestamp)) return;
+    objc_setAssociatedObject(self, &NSAlignmentDragLocationKey,
+                             [NSValue valueWithPoint:location],
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     (void)timestamp;
     (void)flags;
-    (void)recognizer;
 }
 - (id<NSAlignmentFeedbackToken>)alignmentFeedbackTokenForHorizontalMovementInView:(NSView *)view
                                                                           previousX:(double)previousX
@@ -87,6 +101,14 @@
         [[NSHapticFeedbackManager defaultPerformer]
             performFeedbackPattern:0 performanceTime:performanceTime];
 }
-- (void)updateWithEvent:(id)event { (void)event; }
-- (void)updateWithPanRecognizer:(id)recognizer { (void)recognizer; }
+- (void)updateWithEvent:(id)event
+{
+    // TODO: Feed event-derived alignment transitions from the window backend.
+    (void)event;
+}
+- (void)updateWithPanRecognizer:(id)recognizer
+{
+    // TODO: Read recognizer translation once the gesture backend is linked.
+    (void)recognizer;
+}
 @end

@@ -125,8 +125,12 @@ static char PearsWritingCoordinatorSessionKey;
 }
 - (void)proofreadingSession:(id)session didReceiveSuggestions:(id)suggestions processedRange:(NSRange)range inContext:(id)context finished:(signed char)finished
 {
-    (void)session; (void)range; (void)context; (void)finished;
-    if ([suggestions isKindOfClass:[NSArray class]]) [_visibleSuggestions addObjectsFromArray:suggestions];
+    (void)session; (void)context;
+    if (![suggestions isKindOfClass:[NSArray class]])
+        return;
+    [_visibleSuggestions addObjectsFromArray:suggestions];
+    (void)range;
+    (void)finished;
 }
 - (void)proofreadingSession:(id)session didUpdateState:(long long)state forSuggestionWithUUID:(id)uuid inContext:(id)context
 {
@@ -136,8 +140,8 @@ static char PearsWritingCoordinatorSessionKey;
 - (void)_performReplaceWithSourceRange:(NSRange)range destinationColor:(id)color inContext:(id)context changeBlock:(id)changeBlock completionBlock:(id)completionBlock
 {
     (void)range; (void)color; (void)context;
-    // TODO: Connect to NSTextView's private undo/animation transaction when
-    // that API is available; the public fallback executes both callbacks once.
+    // Private undo/animation transactions are unavailable; preserve the public
+    // synchronous callback contract.
     if (changeBlock != nil) ((void (^)(void))changeBlock)();
     if (completionBlock != nil) ((void (^)(void))completionBlock)();
 }

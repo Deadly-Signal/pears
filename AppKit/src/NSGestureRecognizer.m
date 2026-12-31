@@ -583,7 +583,7 @@ SWIPE_PROP(allowedPrimaryMovementSlop, setAllowedPrimaryMovementSlop, "swipeSlop
 - (void)setNumberOfTouchesRequired:(unsigned long long)value { PearsGestureSetNumber(self, "swipeTouches", value); }
 @end
 @implementation NSLongClickGestureRecognizer
-// TODO: Add configurable touch-count matching when the Tahoe class exposes it.
+// Touch recognition remains single-touch; Tahoe exposes no configurable count here.
 - (void)touchesBeganWithEvent:(NSEvent *)event
 {
     [self _recordEvent:event];
@@ -623,7 +623,7 @@ SWIPE_PROP(allowedPrimaryMovementSlop, setAllowedPrimaryMovementSlop, "swipeSlop
 - (void)setAllowableMovement:(double)value { PearsGestureSetNumber(self, "longMovement", value); }
 @end
 @implementation NSImmediateActionGestureRecognizer
-// TODO: Attach a device force-click monitor when HID monitor delivery is available.
+// TODO: Force-click monitoring requires the unavailable HID monitor delivery path.
 - (long long)style { return PearsGestureNumber(self, "immediateStyle", 0); }
 - (void)setStyle:(long long)value { PearsGestureSetNumber(self, "immediateStyle", value); }
 - (void)pressureChangeWithEvent:(NSEvent *)event

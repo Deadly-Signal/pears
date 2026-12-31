@@ -17,7 +17,7 @@ static char PearsDictionaryLocalizedTable;
 static char PearsDictionaryDeepCopies;
 
 @implementation NSDictionaryController
-// TODO: Implement localized resource table loading and explicit-key preservation.
+// TODO: Load localized key tables through NSBundle once its resource lookup API is available.
 - (NSString *)initialKey { return objc_getAssociatedObject(self, &PearsDictionaryInitialKey); }
 - (void)setInitialKey:(NSString *)value { objc_setAssociatedObject(self, &PearsDictionaryInitialKey, [value copy], OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 - (id)initialValue { return objc_getAssociatedObject(self, &PearsDictionaryInitialValue); }
@@ -86,6 +86,8 @@ static char PearsDictionaryDeepCopies;
 }
 - (void)removeObject:(id)object
 {
+    if (!self.isEditable || object == nil)
+        return;
     id key = [object respondsToSelector:@selector(key)] ? [object key] : nil;
     NSMutableDictionary *dictionary = [_contentDictionary mutableCopy];
     if (key != nil)

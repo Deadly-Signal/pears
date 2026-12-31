@@ -10,7 +10,6 @@
     }
     return subsystem;
 }
-// TODO: Register modular-service endpoints once the PlugInKit service
-// registration API is present in this SDK; this class currently provides the
-// singleton initialization surface only.
+// TODO: Register modular-service endpoints when this SDK provides the
+// PlugInKit registration API.
 @end

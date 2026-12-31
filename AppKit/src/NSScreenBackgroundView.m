@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSScreenBackgroundView.h>
 @implementation NSScreenBackgroundView
-- (signed char)isOpaque { return YES; }
+- (signed char)isOpaque { return NO; }
 - (signed char)wantsUpdateLayer { return YES; }
-// TODO: Resolve desktop wallpaper/options through the window-server service.
+// TODO: Resolve wallpaper and desktop options through the WindowServer
+// workspace service; the local fallback deliberately paints no guessed image.
 - (void)updateLayer { }
 - (void)drawRect:(NSRect)rect { (void)rect; }
 @end

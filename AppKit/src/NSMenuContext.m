@@ -26,9 +26,19 @@
 - (BOOL)requiresSelection { return _flags.requiresSelection != 0; }
 - (void)setRequiresSelection:(BOOL)value { _flags.requiresSelection = value ? 1U : 0U; }
 - (BOOL)qualifyEntries:(NSArray *)entries withCompletionHandler:(void (^)(BOOL))handler {
-    BOOL hasEntries = entries.count != 0;
-    if (handler != nil) handler(hasEntries);
-    return hasEntries;
+    BOOL hasQualifiedEntries = NO;
+    if ([entries isKindOfClass:[NSArray class]]) {
+        for (id entry in entries) {
+            // Ignore malformed catalog values rather than allowing them to
+            // advertise a service that cannot be represented as a menu entry.
+            if (entry != nil) {
+                hasQualifiedEntries = YES;
+                break;
+            }
+        }
+    }
+    if (handler != nil) handler(hasQualifiedEntries);
+    return hasQualifiedEntries;
 }
 - (id)requestorProvidingType:(id)type { (void)type; return _requestor; }
 - (id)infoForRequestor:(id)requestor { (void)requestor; return nil; }
@@ -45,7 +55,6 @@
     }
     return YES;
 }
-// TODO: Qualify against service declarations once the Services catalog and
-// requestor pasteboard-type pipeline are available; current completion reports
-// whether a non-empty candidate list was supplied.
+// TODO: Match candidate declarations against requestor send/return pasteboard
+// types when the Services catalog and requestor type pipeline are available.
 @end

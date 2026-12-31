@@ -32,5 +32,6 @@
     NSRectFill(NSMakeRect(NSMidX(view.bounds), NSMinY(view.bounds), 1.0,
                           NSHeight(view.bounds)));
 }
-// TODO: Implement split-view observation and full-height tracking behavior.
+// TODO: Implement split-view observation and full-height tracking once the
+// split-view divider notification contract is available.
 @end

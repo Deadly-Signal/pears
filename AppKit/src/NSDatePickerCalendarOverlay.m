@@ -73,8 +73,6 @@
     if (_overlayPanel != nil && [window isKindOfClass:[NSWindow class]] &&
         [(NSWindow *)window respondsToSelector:@selector(addChildWindow:ordered:)])
         [(NSWindow *)window addChildWindow:(NSWindow *)_overlayPanel ordered:1];
-    // TODO: Preserve source-window attachment when the window-server bridge
-    // does not implement NSWindow child-window ordering.
 }
 - (NSUInteger)_datePickerElements { return _sourceDatePicker.datePickerElements; }
 - (void)_datePickerPanelShouldClose:(id)panel { (void)panel; [self close]; }
@@ -208,8 +206,6 @@
     if ([window isKindOfClass:[NSWindow class]] &&
         [(NSWindow *)window respondsToSelector:@selector(addChildWindow:ordered:)])
         [(NSWindow *)window addChildWindow:panel ordered:1];
-    // TODO: Preserve panel stacking with the source window when child-window
-    // ordering is unavailable in the window-server bridge.
     _visualEffectView = [[NSVisualEffectView alloc] initWithFrame:NSMakeRect(0, 0, 1, 1)];
     _visualEffectView.material = NSVisualEffectMaterialPopover;
     _visualEffectView.blendingMode = NSVisualEffectBlendingModeBehindWindow;

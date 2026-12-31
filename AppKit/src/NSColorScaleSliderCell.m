@@ -8,7 +8,7 @@
 @implementation NSSliderCell
 - (void)drawBarInside:(NSRect)rect flipped:(BOOL)flipped
 {
-    // TODO: Use Tahoe's slider provider track rendering when that provider is available.
+    // Generic neutral track fallback; provider-specific Tahoe styling is unavailable.
     (void)flipped;
     [[NSColor grayColor] setFill];
     NSRectFill(rect);

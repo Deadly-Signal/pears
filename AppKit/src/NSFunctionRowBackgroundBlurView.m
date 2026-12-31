@@ -13,8 +13,10 @@
 }
 - (instancetype)initWithCoder:(NSCoder *)coder
 {
-    (void)coder;
-    return [self initWithFrame:NSZeroRect];
+    self = [self initWithFrame:NSZeroRect];
+    if (self && [coder containsValueForKey:@"blurRadius"])
+        self.blurRadius = [coder decodeDoubleForKey:@"blurRadius"];
+    return self;
 }
 - (CGFloat)blurRadius { return _blurRadius; }
 - (void)setBlurRadius:(CGFloat)radius
@@ -31,7 +33,7 @@
 {
     Class layerClass = NSClassFromString(@"CALayer");
     if (!layerClass || ![layerClass respondsToSelector:sel_registerName("layer")]) return nil;
-    // TODO: Use the private backdrop/container layer pair when available.
+    // TODO: Substitute the private backdrop/container layers when exported.
     return ((id (*)(id, SEL))objc_msgSend)(layerClass, sel_registerName("layer"));
 }
 - (void)setLayer:(CALayer *)layer { [super setLayer:layer]; _container = layer; }

@@ -2,7 +2,7 @@
 #import <AppKit/NSRemoteSavePanel.h>
 
 @implementation NSRemoteSavePanel
-// TODO: Connect the save-panel lifecycle to the remote service once its proxy
-// selectors, callback ABI, and cancellation contract are available. The
-// inherited NSPanel path remains the safe standalone fallback.
+// TODO: Add remote save semantics only when the service's proxy selectors,
+// callback ABI, and cancellation contract are specified. Inherited panel
+// behavior remains the standalone fallback.
 @end

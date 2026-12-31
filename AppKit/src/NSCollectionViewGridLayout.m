@@ -8,8 +8,8 @@
 @synthesize maximumNumberOfRows = _maximumNumberOfRows;
 @synthesize maximumNumberOfColumns = _maximumNumberOfColumns;
 
-// TODO: Apply row/column caps to per-section placement once Tahoe grid sizing
-// evidence is available; the current superclass provides deterministic flow geometry.
+// TODO: Apply row/column caps to placement after Tahoe grid sizing and section
+// break behavior are measured; the superclass currently supplies flow geometry.
 - (instancetype)init
 {
     self = [super init];

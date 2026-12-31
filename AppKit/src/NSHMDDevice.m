@@ -2,8 +2,7 @@
 #import <AppKit/NSHMDDisplayLink.h>
 
 @implementation NSHMDDevice
-// TODO: Replace the empty enumeration fallback when the SLSHMD device-discovery
-// entry points are linked; a nil handle cannot identify a device safely.
+// TODO: Device enumeration requires the unavailable SLSHMD discovery entry point.
 + (NSArray *)devices { return @[]; }
 - (instancetype)initWithSLSHMD:(struct _SLSHMD *)hmd {
     self = [super init];

@@ -137,7 +137,7 @@
                  operation:NSCompositeSourceOver fraction:1.0];
     NSRect titleRect = [self titleRectForBounds:frame imageRect:imageRect];
     [super drawInteriorWithFrame:titleRect inView:view];
-    // TODO: Match Tahoe's private navigation-bar content styles and arrow artwork.
+    // TODO: Replace generic text/image treatment with Tahoe's private arrow artwork.
 }
 
 @end

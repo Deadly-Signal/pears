@@ -284,8 +284,8 @@ static char PearsButtonCellImagePositionKey;
 }
 - (void)drawWithFrame:(NSRect)frame inView:(id)view
 {
-    // TODO: Replace fallback metrics and colors with measurements from the
-    // Tahoe visual-provider implementations when the reference cache is available.
+    // TODO: Replace generic fallback bezel geometry/colors with Tahoe CoreUI
+    // artwork metrics; text and image placement remain handled by NSCell.
     CGContextRef context = [NSGraphicsContext currentContext].CGContext;
     if (context == NULL || !isfinite(frame.origin.x) ||
         !isfinite(frame.origin.y) || !isfinite(frame.size.width) ||

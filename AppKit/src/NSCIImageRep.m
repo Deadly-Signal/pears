@@ -30,8 +30,9 @@
 }
 - (BOOL)draw
 {
-    // TODO: Render through a compatible CIContext once CoreImage is linked.
-    // The image remains available through -CIImage in this build.
+    // TODO: Render the image through a compatible CIContext when CoreImage is
+    // linked. Returning NO avoids reporting a draw that never occurred; callers
+    // can still retrieve the source through -CIImage.
     return NO;
 }
 @end

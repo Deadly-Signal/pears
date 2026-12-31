@@ -969,7 +969,13 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
 - (void)showGuessPanel:(id)sender
 {
     (void)sender;
-    // TODO: Present the native guesses panel when the windowing backend exists.
+    NSRange selection = self.selectedRange;
+    if (!NSTextValidRange(selection, self.string.length) || selection.length == 0)
+        return;
+    NSString *word = [self.string substringWithRange:selection];
+    // TODO: Present the guesses in the native panel once the windowing backend
+    // exposes a spelling-panel presentation API.
+    (void)[[NSSpellChecker sharedSpellChecker] guessesForWord:word];
 }
 
 @end

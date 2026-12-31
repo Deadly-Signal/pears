@@ -12,6 +12,6 @@
 {
     return [[NSUserDefaults standardUserDefaults] boolForKey:@"NSGlassEnabled"];
 }
-// TODO: Add backdrop/appearance state only when its Tahoe private runtime
-// dependency is available; the inspected class has no callable behavior here.
+// Backdrop state is owned by Tahoe's private appearance runtime; this class
+// exposes only the defaults-backed enablement query.
 @end

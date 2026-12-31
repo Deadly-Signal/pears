@@ -82,7 +82,8 @@ static char PearsComboButtonControlSizeKey;
     CGContextFillRect(context, bounds);
     [[NSColor colorWithCalibratedWhite:0.55 alpha:1.0] setStroke];
     CGContextStrokeRect(context, NSInsetRect(bounds, 0.5, 0.5));
-    // TODO: Match Tahoe's segmented metrics and CoreUI arrow variant exactly.
+    // TODO: Replace generic split-button sizing/arrow artwork with Tahoe's
+    // segmented metrics and CoreUI variant when that backend is available.
     CGFloat arrowWidth = 22.0;
     NSRect content = NSMakeRect(NSMinX(bounds) + 5.0, NSMinY(bounds) + 3.0,
         fmax(0.0, bounds.size.width - arrowWidth - 10.0),

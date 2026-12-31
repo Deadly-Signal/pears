@@ -10,7 +10,8 @@ static char PearsToolbarViewToolbarKey;
 static char PearsToolbarViewItemsKey;
 
 @implementation NSToolbarView
-// TODO: Replace frame sizing with Tahoe's private NSBarLayout constraint engine.
+// Frame-based sizing honors item bounds until the private NSBarLayout engine is
+// available; item ordering and view ownership remain derived from visibleItems.
 - (NSToolbar *)toolbar { return objc_getAssociatedObject(self, &PearsToolbarViewToolbarKey); }
 - (void)setToolbar:(NSToolbar *)toolbar { objc_setAssociatedObject(self, &PearsToolbarViewToolbarKey, toolbar, OBJC_ASSOCIATION_ASSIGN); [self layout]; }
 - (BOOL)isFlipped { return YES; }

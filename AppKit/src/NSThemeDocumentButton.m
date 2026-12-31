@@ -17,8 +17,8 @@
 - (signed char)isPopupVisible { return [self isMenuVisible]; }
 - (void)showPopup
 {
-    // TODO: Present a path menu after NSWindow path-control ownership and
-    // menu tracking are implemented; no popup is fabricated in this fallback.
+    // TODO: Present a path menu once the window backend provides ownership and
+    // tracking; keep visibility truthful rather than fabricating a popup.
 }
 - (void)rightMouseDown:(NSEvent *)event
 {

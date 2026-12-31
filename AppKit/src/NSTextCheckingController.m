@@ -185,11 +185,15 @@ static NSMutableDictionary *NSTextCheckingState(id object, BOOL create)
  clickedOnSelection:(BOOL)selection
      effectiveRange:(NSRange *)range
 {
-    (void)index;
-    (void)selection;
     if (range != NULL)
         *range = NSMakeRange(NSNotFound, 0);
-    // TODO: Build the standard checking menu from available annotations.
+    SEL selector = sel_registerName(
+        "textCheckingController:menuAtIndex:clickedOnSelection:effectiveRange:");
+    if ([_client respondsToSelector:selector])
+        return ((id (*)(id, SEL, id, NSUInteger, BOOL, NSRange *))objc_msgSend)(
+            _client, selector, self, index, selection, range);
+    // TODO: Construct the standard annotation menu when annotation storage and
+    // menu-item presentation are available in this implementation.
     return nil;
 }
 

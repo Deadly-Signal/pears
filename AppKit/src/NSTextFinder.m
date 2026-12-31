@@ -213,8 +213,8 @@ static id NSTextFinderSendObject(id object, SEL selector)
         NSStringCompareOptions options = (searchOptions & 1ULL) != 0
             ? NSCaseInsensitiveSearch : 0;
         NSTextFinderMatchingType matchingType = self.matchingType;
-        // TODO: Honor segmented client search boundaries; the minimal client
-        // protocol in this build does not expose a boundary enumeration API.
+        // TODO: Honor segmented client search boundaries when the client
+        // protocol exposes a boundary enumeration API.
         NSUInteger cursor = 0;
         NSRegularExpression *expression = nil;
         if (matchingType == NSTextFinderMatchingTypeRegularExpression) {

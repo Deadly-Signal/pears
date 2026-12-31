@@ -21,8 +21,8 @@
 - (void)layout
 {
     [super layout];
-    // TODO: Lay out private title groups/sections when Tahoe's section metrics
-    // are available; super's layout remains the safe generic fallback.
+    // TODO: Lay out section backgrounds once Tahoe's private group metrics are
+    // exposed; until then their owner-provided frames remain authoritative.
 }
 - (void)setFrameSize:(NSSize)size
 {

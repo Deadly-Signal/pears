@@ -2,7 +2,7 @@
 #import <AppKit/NSRemoteOpenPanel.h>
 
 @implementation NSRemoteOpenPanel
-// TODO: Connect the open-panel lifecycle to the remote service once its proxy
-// selectors, callback ABI, and cancellation contract are available. The
-// inherited NSSavePanel path remains the safe standalone fallback.
+// TODO: Add remote open semantics only when the service's proxy selectors,
+// callback ABI, and cancellation contract are specified. Inherited panel
+// behavior remains the standalone fallback.
 @end

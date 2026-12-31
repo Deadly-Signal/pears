@@ -8,7 +8,8 @@
 
 @implementation NSFormCell
 
-// TODO: match native title/editor event routing and accessibility child geometry.
+// TODO: Route title/editor events and expose child accessibility geometry when
+// the form-field view/accessibility backends are available.
 - (instancetype)init { return [self initTextCell:@""]; }
 - (instancetype)initTextCell:(NSString *)string
 {

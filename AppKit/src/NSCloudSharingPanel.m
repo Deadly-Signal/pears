@@ -56,8 +56,8 @@ static char PearsCloudSharingAccessoryKey, PearsCloudSharingPreviewKey;
 - (void)beginSheetModalForWindow:(NSWindow *)window completionHandler:(void (^)(long long))handler
 {
     (void)window;
-    // TODO: Present the sharing UI once the CloudKit service contract and
-    // result-code mapping are available; cancellation is deterministic here.
+    // TODO: Replace the deterministic cancellation result with CloudKit sheet
+    // presentation once its service contract and result-code mapping exist.
     if (handler != nil)
         handler(0);
 }

@@ -45,11 +45,12 @@
 - (NSEvent *)nextEventForWindow:(id)window
 {
     (void)window;
-    // TODO: Connect to the window event queue when this framework exposes it.
+    // TODO: Consume masked events from the window event queue when available.
     return nil;
 }
 - (signed char)startTrackingWithEvent:(NSEvent *)event inView:(NSView *)view withDelegate:(id)delegate
 {
+    if (event == nil) return 0;
     _view = view;
     [self _setDelegate:delegate];
     _initialEvent = event;

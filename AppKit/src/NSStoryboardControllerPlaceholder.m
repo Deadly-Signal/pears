@@ -5,8 +5,7 @@
 - (id)initWithCoder:(id)coder
 {
     (void)coder;
-    // TODO: Resolve this archived identifier against the owning storyboard scene
-    // map; the measured placeholder contract exposes no owner/map linkage yet.
+    // TODO: Resolve archived identifiers after the owning-scene linkage is known.
     return [super init];
 }
 @end
