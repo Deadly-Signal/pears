@@ -61,14 +61,20 @@ static BOOL PearsNearlyEqual(double lhs, double rhs)
 - (BOOL)isRectilinear
 {
     NSAffineTransformStruct m = [self transformStruct];
-    return PearsNearlyEqual(m.m12, 0.0) && PearsNearlyEqual(m.m21, 0.0);
+    // A rectilinear transform may preserve the axes or exchange them (a
+    // quarter-turn); translations and reflections do not affect this test.
+    BOOL preservesAxes = PearsNearlyEqual(m.m12, 0.0) &&
+        PearsNearlyEqual(m.m21, 0.0);
+    BOOL exchangesAxes = PearsNearlyEqual(m.m11, 0.0) &&
+        PearsNearlyEqual(m.m22, 0.0);
+    return preservesAxes || exchangesAxes;
 }
 
 - (BOOL)isSingular
 {
     NSAffineTransformStruct m = [self transformStruct];
     double determinant = m.m11 * m.m22 - m.m12 * m.m21;
-    return PearsNearlyEqual(determinant, 0.0);
+    return !isfinite(determinant) || determinant == 0.0;
 }
 
 - (void)reset
@@ -104,29 +110,34 @@ static BOOL PearsNearlyEqual(double lhs, double rhs)
 
 - (NSPoint)inverseTransformPoint:(NSPoint)point
 {
-    if ([self isSingular])
+    CGAffineTransform inverse = CGAffineTransformInvert(PearsMatrixForTransform(self));
+    if ([self isSingular] || !isfinite(inverse.a) || !isfinite(inverse.b) ||
+        !isfinite(inverse.c) || !isfinite(inverse.d) ||
+        !isfinite(inverse.tx) || !isfinite(inverse.ty))
         return point;
-    NSAffineTransform *inverse = [self copy];
-    [inverse invert];
-    return [inverse transformPoint:point];
+    return CGPointApplyAffineTransform(point, inverse);
 }
 
 - (NSSize)inverseTransformSize:(NSSize)size
 {
-    if ([self isSingular])
+    CGAffineTransform inverse = CGAffineTransformInvert(PearsMatrixForTransform(self));
+    if ([self isSingular] || !isfinite(inverse.a) || !isfinite(inverse.b) ||
+        !isfinite(inverse.c) || !isfinite(inverse.d))
         return size;
-    NSAffineTransform *inverse = [self copy];
-    [inverse invert];
-    return [inverse transformSize:size];
+    return CGSizeApplyAffineTransform(size, inverse);
 }
 
 - (NSRect)inverseTransformRect:(NSRect)rect
 {
     if ([self isSingular])
         return rect;
-    NSAffineTransform *inverse = [self copy];
-    [inverse invert];
-    return [inverse transformRect:rect];
+    CGAffineTransform inverse = CGAffineTransformInvert(PearsMatrixForTransform(self));
+    if (!isfinite(inverse.a) || !isfinite(inverse.b) ||
+        !isfinite(inverse.c) || !isfinite(inverse.d) ||
+        !isfinite(inverse.tx) || !isfinite(inverse.ty))
+        return rect;
+    NSAffineTransform *transform = PearsTransformWithMatrix(inverse);
+    return [transform transformRect:rect];
 }
 
 - (NSRect)transformRect:(NSRect)rect

@@ -678,15 +678,7 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
     [updated replaceCharactersInRange:range withString:inserted];
     [self setAttributedString:updated];
     self.selectedRange = NSMakeRange(range.location + inserted.length, 0);
-    [self setNeedsDisplay:YES];
-    SEL changed = @selector(textDidChange:);
-    if ([delegate respondsToSelector:changed])
-        [delegate textDidChange:nil];
-    if (self.isFieldEditor) {
-        id host = ((NSMutableDictionary *)_ivars)[NSTextFieldEditorHostKey];
-        if ([host respondsToSelector:changed])
-            ((void (*)(id, SEL, id))objc_msgSend)(host, changed, nil);
-    }
+    [self didChangeText];
 }
 
 - (void)replaceCharactersInRange:(NSRange)range withAttributedString:(NSAttributedString *)replacement
@@ -717,7 +709,13 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
     [updated replaceCharactersInRange:range withAttributedString:replacement];
     [self setAttributedString:updated];
     self.selectedRange = NSMakeRange(range.location + replacement.length, 0);
+    [self didChangeText];
+}
+
+- (void)didChangeText
+{
     [self setNeedsDisplay:YES];
+    id<NSTextDelegate> delegate = self.delegate;
     SEL changed = @selector(textDidChange:);
     if ([delegate respondsToSelector:changed])
         [delegate textDidChange:nil];

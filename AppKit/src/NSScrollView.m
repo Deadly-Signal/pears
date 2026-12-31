@@ -69,15 +69,17 @@ static const double NSScrollViewIndicatorThickness = 13.0;
     NSView *documentView = clipView.documentView;
     if (clipView == nil || documentView == nil)
         return;
-    NSRect clipBounds = clipView.bounds;
+    NSRect visibleRect = clipView.documentVisibleRect;
     NSSize documentSize = clipView.contentSize;
-    NSRect documentBounds = documentView.bounds;
+    NSRect documentBounds = clipView.documentRect;
     double documentExtent = _vertical ? documentSize.height :
                                         documentSize.width;
-    double visibleExtent = _vertical ? clipBounds.size.height : clipBounds.size.width;
+    double visibleExtent = _vertical ? visibleRect.size.height :
+                                       visibleRect.size.width;
     double documentOrigin = _vertical ? documentBounds.origin.y :
                                         documentBounds.origin.x;
-    double visibleOrigin = _vertical ? clipBounds.origin.y : clipBounds.origin.x;
+    double visibleOrigin = _vertical ? visibleRect.origin.y :
+                                       visibleRect.origin.x;
     double trackLength = _vertical ? NSHeight(bounds) : NSWidth(bounds);
     if (!isfinite(documentExtent) || documentExtent <= 0.0 ||
         !isfinite(visibleExtent) || visibleExtent <= 0.0 ||
@@ -125,13 +127,14 @@ static const double NSScrollViewIndicatorThickness = 13.0;
         return NO;
 
     NSRect track = self.bounds;
-    NSRect clipBounds = clipView.bounds;
-    NSRect documentBounds = documentView.bounds;
+    NSRect visibleRect = clipView.documentVisibleRect;
+    NSRect documentBounds = clipView.documentRect;
     NSSize documentSize = clipView.contentSize;
     double documentExtent = _vertical ? documentSize.height : documentSize.width;
-    double visibleExtent = _vertical ? clipBounds.size.height : clipBounds.size.width;
+    double visibleExtent = _vertical ? visibleRect.size.height :
+                                       visibleRect.size.width;
     double documentOrigin = _vertical ? documentBounds.origin.y : documentBounds.origin.x;
-    double visibleOrigin = _vertical ? clipBounds.origin.y : clipBounds.origin.x;
+    double visibleOrigin = _vertical ? visibleRect.origin.y : visibleRect.origin.x;
     double trackLength = _vertical ? NSHeight(track) : NSWidth(track);
     if (!isfinite(documentExtent) || documentExtent <= visibleExtent ||
         visibleExtent <= 0.0 || trackLength <= 0.0)
@@ -154,7 +157,7 @@ static const double NSScrollViewIndicatorThickness = 13.0;
 
     double pageDirection = pointAlongTrack < thumbOrigin ? -1.0 : 1.0;
     double page = fmax(1.0, visibleExtent * 0.9) * pageDirection;
-    NSPoint destination = clipBounds.origin;
+    NSPoint destination = clipView.bounds.origin;
     if (_vertical)
         destination.y += page;
     else
@@ -174,11 +177,12 @@ static const double NSScrollViewIndicatorThickness = 13.0;
         return NO;
 
     NSRect track = self.bounds;
-    NSRect clipBounds = clipView.bounds;
-    NSRect documentBounds = documentView.bounds;
+    NSRect visibleRect = clipView.documentVisibleRect;
+    NSRect documentBounds = clipView.documentRect;
     NSSize documentSize = clipView.contentSize;
     double documentExtent = _vertical ? documentSize.height : documentSize.width;
-    double visibleExtent = _vertical ? clipBounds.size.height : clipBounds.size.width;
+    double visibleExtent = _vertical ? visibleRect.size.height :
+                                       visibleRect.size.width;
     double documentOrigin = _vertical ? documentBounds.origin.y : documentBounds.origin.x;
     double trackLength = _vertical ? NSHeight(track) : NSWidth(track);
     if (!isfinite(documentExtent) || documentExtent <= visibleExtent ||
@@ -197,7 +201,7 @@ static const double NSScrollViewIndicatorThickness = 13.0;
     double progress = thumbOrigin / movableTrack;
     double destinationOrigin = documentOrigin +
         progress * (documentExtent - visibleExtent);
-    NSPoint destination = clipBounds.origin;
+    NSPoint destination = clipView.bounds.origin;
     if (_vertical)
         destination.y = destinationOrigin;
     else

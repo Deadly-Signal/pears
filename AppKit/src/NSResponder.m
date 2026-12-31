@@ -197,6 +197,13 @@ FORWARD_TOUCH(touchesBeganWithEvent)
 FORWARD_TOUCH(touchesMovedWithEvent)
 FORWARD_TOUCH(touchesEndedWithEvent)
 FORWARD_TOUCH(touchesCancelledWithEvent)
+
+FORWARD_TOUCH(magnifyWithEvent)
+FORWARD_TOUCH(rotateWithEvent)
+FORWARD_TOUCH(swipeWithEvent)
+FORWARD_TOUCH(beginGestureWithEvent)
+FORWARD_TOUCH(endGestureWithEvent)
+FORWARD_TOUCH(smartMagnifyWithEvent)
 #undef FORWARD_TOUCH
 
 // Read through the accessor so subclasses can provide a dynamic successor.

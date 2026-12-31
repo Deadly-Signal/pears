@@ -29,6 +29,14 @@ int main(void)
         parent.childViewControllers[0] != second ||
         second.parentViewController != parent)
         return 1;
+    [parent moveChildViewControllerAtIndex:0 toIndex:1];
+    if (parent.childViewControllers[0] != first ||
+        parent.childViewControllers[1] != second)
+        return 5;
+    [parent moveChildViewControllerAtIndex:1 toIndex:0];
+    if (parent.childViewControllers[0] != second ||
+        parent.childViewControllers[1] != first)
+        return 6;
 
     [parent beginAppearanceTransition:YES];
     [parent endAppearanceTransition];

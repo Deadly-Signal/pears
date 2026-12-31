@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSButton.h>
+#import <AppKit/NSButtonCell.h>
 #import <AppKit/NSImage.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSWindow.h>
@@ -43,6 +44,12 @@ static char PearsButtonShowsBorderOnlyWhileInsideKey;
 static char PearsButtonHighlightedKey;
 static char PearsButtonAlwaysEnablesRadioExclusivityKey;
 static char PearsButtonControlSizeKey;
+
+static NSButtonCell *PearsButtonCell(NSButton *button)
+{
+    id cell = button.cell;
+    return [cell isKindOfClass:[NSButtonCell class]] ? cell : nil;
+}
 
 static BOOL PearsButtonPointerIsInside(NSButton *button, NSEvent *event)
 {
@@ -279,6 +286,7 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
 {
     self = [super initWithFrame:frame];
     if (self != nil) {
+        [self setCell:[[NSButtonCell alloc] initTextCell:@""]];
         self.title = @"";
         self.state = 0;
         self.bordered = YES;
@@ -298,6 +306,7 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
                              OBJC_ASSOCIATION_COPY_NONATOMIC);
     objc_setAssociatedObject(self, &PearsButtonAttributedTitleKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [PearsButtonCell(self) setTitle:title ?: @""];
     [self setNeedsDisplay:YES];
     [self invalidateIntrinsicContentSize];
 }
@@ -313,6 +322,7 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
                              OBJC_ASSOCIATION_COPY_NONATOMIC);
     objc_setAssociatedObject(self, &PearsButtonAttributedAlternateTitleKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [PearsButtonCell(self) setAlternateTitle:title ?: @""];
     [self setNeedsDisplay:YES];
     [self invalidateIntrinsicContentSize];
 }
@@ -331,6 +341,7 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(self, &PearsButtonTitleKey, copy.string,
                              OBJC_ASSOCIATION_COPY_NONATOMIC);
+    [PearsButtonCell(self) setAttributedStringValue:copy];
     [self setNeedsDisplay:YES];
     [self invalidateIntrinsicContentSize];
 }
@@ -349,6 +360,7 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(self, &PearsButtonAlternateTitleKey, copy.string,
                              OBJC_ASSOCIATION_COPY_NONATOMIC);
+    [PearsButtonCell(self) setAttributedAlternateTitle:copy];
     [self setNeedsDisplay:YES];
     [self invalidateIntrinsicContentSize];
 }
@@ -371,6 +383,7 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
         return;
     objc_setAssociatedObject(self, &PearsButtonStateKey, @(state),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [PearsButtonCell(self) setState:state];
     [self setNeedsDisplay:YES];
 }
 
@@ -402,6 +415,7 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
         return;
     objc_setAssociatedObject(self, &PearsButtonTypeKey, @(type),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [PearsButtonCell(self) setButtonType:type];
     if (type == NSButtonTypeSwitch || type == NSButtonTypeRadio)
         self.allowsMixedState = NO;
     if (type == NSButtonTypeSwitch && self.bezelStyle == NSBezelStyleAutomatic)
@@ -466,6 +480,7 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
 {
     objc_setAssociatedObject(self, &PearsButtonAllowsMixedStateKey, @(allowsMixedState),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [PearsButtonCell(self) setAllowsMixedState:allowsMixedState];
     if (!allowsMixedState && self.state == -1)
         self.state = 0;
 }
@@ -530,6 +545,7 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
 {
     objc_setAssociatedObject(self, &PearsButtonBorderedKey, @(bordered),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [PearsButtonCell(self) setBordered:bordered];
     [self setNeedsDisplay:YES];
     [self invalidateIntrinsicContentSize];
 }
@@ -543,6 +559,7 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
 {
     objc_setAssociatedObject(self, &PearsButtonTransparentKey, @(transparent),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [PearsButtonCell(self) setTransparent:transparent];
     [self setNeedsDisplay:YES];
 }
 
@@ -557,6 +574,8 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
     objc_setAssociatedObject(self, &PearsButtonShowsBorderOnlyWhileInsideKey,
                              @(showsBorderOnlyWhileMouseInside),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [PearsButtonCell(self)
+        setShowsBorderOnlyWhileMouseInside:showsBorderOnlyWhileMouseInside];
     [self setNeedsDisplay:YES];
 }
 
@@ -730,6 +749,7 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
         return;
     objc_setAssociatedObject(self, &PearsButtonKeyEquivalentKey, normalized,
                              OBJC_ASSOCIATION_COPY_NONATOMIC);
+    [PearsButtonCell(self) setKeyEquivalent:normalized];
     [self setNeedsDisplay:YES];
 }
 
@@ -745,6 +765,7 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
         return;
     objc_setAssociatedObject(self, &PearsButtonKeyEquivalentModifierMaskKey, @(mask),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [PearsButtonCell(self) setKeyEquivalentModifierMask:mask];
 }
 
 - (BOOL)performKeyEquivalent:(NSEvent *)event

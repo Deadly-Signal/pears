@@ -8,6 +8,10 @@
 #include <stdlib.h>
 #include <unistd.h>
 
+@interface NSView (PearsDirtyRectRendering)
+- (NSRect)pearsDirtyRectForDisplay;
+@end
+
 static void PearsRenderDiagnostic(const char *message)
 {
     const char *enabled = getenv("PEARS_APPKIT_VIEW_DIAGNOSTICS");
@@ -135,7 +139,8 @@ static int draw(void *ctx, void *value)
     PearsViewDrawNode *entry = node(value);
     if (entry->hidden)
         return 0;
-    [entry->view drawRect:entry->bounds];
+    [entry->view displayRectIgnoringOpacity:[entry->view pearsDirtyRectForDisplay]
+                                  inContext:nil];
     return 0;
 }
 static void save(void *ctx)

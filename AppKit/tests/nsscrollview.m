@@ -119,6 +119,20 @@ int main(void)
         scrollView.documentVisibleRect.size.width != 207.0 ||
         scrollView.documentVisibleRect.size.height != 131.0)
         return 16;
+    scrollView.scrollerStyle = NSScrollerStyleOverlay;
+    [scrollView flashScrollers];
+    NSView *insetVerticalIndicator = nil;
+    for (NSView *subview in scrollView.subviews) {
+        if (subview.frame.size.width == 8.0 &&
+            subview.frame.size.height > 8.0)
+            insetVerticalIndicator = subview;
+    }
+    if (insetVerticalIndicator == nil ||
+        ![insetVerticalIndicator pearsBeginTrackingAtPoint:NSMakePoint(4, 140)] ||
+        scrollView.contentView.bounds.origin.y <= 100.0)
+        return 32;
+    [insetVerticalIndicator pearsEndTracking];
+    scrollView.scrollerStyle = NSScrollerStyleLegacy;
     scrollView.contentInsets = (NSEdgeInsets){-1.0, 0.0, 0.0, 0.0};
     if (scrollView.contentInsets.top != 5.0)
         return 17;

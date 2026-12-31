@@ -34,6 +34,7 @@ static char PearsViewCornerConfigurationKey;
 static char PearsViewEffectiveCornerRadiiKey;
 static char PearsViewManagedLayerKey;
 static char PearsViewBackingObserverKey;
+static char PearsViewDirtyRectKey;
 static long long PearsNextTrackingRectTag;
 static NSMapTable *PearsViewNextKeyViews;
 static NSMapTable *PearsViewPreviousKeyViews;
@@ -1190,12 +1191,10 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     NSWindow *window = self.window;
     if (window != nil) {
         id observer = [[NSNotificationCenter defaultCenter]
-            addObserverForName:@"NSWindowDidChangeBackingPropertiesNotification"
-                        object:window queue:nil usingBlock:^(NSNotification *note) {
+         addObserverForName:@"NSWindowDidChangeBackingPropertiesNotification"
+                     object:window queue:nil usingBlock:^(NSNotification *note) {
             (void)note;
-            [self setNeedsDisplay:YES];
-            [self pearsUpdateLayerGeometry];
-            [self pearsRefreshTrackingRects];
+            [self viewDidChangeBackingProperties];
         }];
         if (observer != nil)
             objc_setAssociatedObject(self, &PearsViewBackingObserverKey, observer,
@@ -1210,6 +1209,14 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
             PearsRegisterTrackingRect(self, trackingRect);
         }
     }
+}
+- (void)viewDidChangeBackingProperties
+{
+    [self setNeedsDisplay:YES];
+    [self pearsUpdateLayerGeometry];
+    [self pearsRefreshTrackingRects];
+    for (NSView *child in [self.subviews copy])
+        [child viewDidChangeBackingProperties];
 }
 - (void)willRemoveSubview:(NSView *)subview { (void)subview; }
 - (void)didAddSubview:(NSView *)subview { (void)subview; }
@@ -1227,9 +1234,14 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
 {
     if (needsDisplay) {
         _vFlags.needsDisplay = 1;
+        objc_setAssociatedObject(self, &PearsViewDirtyRectKey,
+                                 [NSValue valueWithRect:_bounds],
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         return;
     }
     _vFlags.needsDisplay = 0;
+    objc_setAssociatedObject(self, &PearsViewDirtyRectKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 - (BOOL)needsDisplay
@@ -1248,7 +1260,26 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     NSRect clipped = NSIntersectionRect(rect, _bounds);
     if (NSIsEmptyRect(clipped))
         return;
-    [self setNeedsDisplay:YES];
+    NSRect current = _bounds;
+    NSValue *stored = objc_getAssociatedObject(self, &PearsViewDirtyRectKey);
+    if (_vFlags.needsDisplay && stored != nil)
+        current = [stored rectValue];
+    NSRect dirty = _vFlags.needsDisplay ? NSUnionRect(current, clipped) : clipped;
+    _vFlags.needsDisplay = 1;
+    objc_setAssociatedObject(self, &PearsViewDirtyRectKey,
+                             [NSValue valueWithRect:dirty],
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    // Ancestors are the scheduling boundary for a window-backed subtree.
+    // Their own draw rect remains full-bounds; the leaf retains its region.
+    for (NSView *ancestor = self.superview; ancestor != nil;
+         ancestor = ancestor.superview)
+        ancestor->_vFlags.needsDisplay = 1;
+}
+
+- (NSRect)pearsDirtyRectForDisplay
+{
+    NSValue *stored = objc_getAssociatedObject(self, &PearsViewDirtyRectKey);
+    return self.needsDisplay && stored != nil ? [stored rectValue] : _bounds;
 }
 
 - (BOOL)needsLayout
@@ -1450,6 +1481,8 @@ static void PearsClearDisplayNeedsForSubtree(NSView *view,
         NSView *__unsafe_unretained path[PEARS_VIEW_COORDINATE_MAX_DEPTH];
         if (PearsSubtreeNeedsDisplay(root, path, 0))
             [(NSWindow *)responder display];
+        // NSWindow's synchronous display entry point has no result value; it
+        // is the framework boundary that consumes this subtree's invalidation.
         PearsClearDisplayNeedsForSubtree(root, path, 0);
         return;
     }
@@ -1471,9 +1504,24 @@ static void PearsClearDisplayNeedsForSubtree(NSView *view,
     if ([responder isKindOfClass:[NSWindow class]]) {
         [(NSWindow *)responder display];
     } else {
-        [self drawRect:_bounds];
+        [self displayRectIgnoringOpacity:[self pearsDirtyRectForDisplay] inContext:nil];
     }
     _vFlags.needsDisplay = 0;
+    objc_setAssociatedObject(self, &PearsViewDirtyRectKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (void)displayRectIgnoringOpacity:(NSRect)rect inContext:(NSGraphicsContext *)context
+{
+    // TODO: Intersect with the supplied graphics context's clip and opacity state.
+    (void)context;
+    if (!isfinite(rect.origin.x) || !isfinite(rect.origin.y) ||
+        !isfinite(rect.size.width) || !isfinite(rect.size.height) ||
+        rect.size.width <= 0.0 || rect.size.height <= 0.0)
+        return;
+    NSRect dirty = NSIntersectionRect(rect, _bounds);
+    if (!NSIsEmptyRect(dirty))
+        [self drawRect:dirty];
 }
 
 - (void)addSubview:(NSView *)view

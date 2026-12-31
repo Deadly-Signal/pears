@@ -43,6 +43,9 @@ int main(void)
     if (![controller shouldPerformSegueWithIdentifier:@"unimplemented"
                                                 sender:nil])
         return 4;
+    if (![[controller windowTitleForDocumentDisplayName:@"Untitled"]
+            isEqualToString:@"Untitled"])
+        return 5;
     [controller prepareForSegue:nil sender:nil];
     [controller close];
     return 0;

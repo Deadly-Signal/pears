@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSCollectionView.h>
+#import <AppKit/NSAnimation.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSSet.h>
@@ -35,6 +36,7 @@
     NSMutableDictionary *displayedSupplementaryByKey;
     BOOL layoutInvalid;
     BOOL layingOut;
+    BOOL retainRemovedItemsForAnimation;
 }
 @end
 @implementation PearsCollectionViewState
@@ -1117,12 +1119,14 @@ static void PearsCollectionMoveSelection(NSCollectionView *view,
         if (!PearsCollectionDictionaryContainsIdenticalValue(remapped, oldItem)) {
             id oldView = [oldItem respondsToSelector:@selector(view)]
                 ? [oldItem view] : oldItem;
-            [oldView removeFromSuperview];
-            for (id identifier in state->registeredItemClasses) {
-                if (state->registeredItemClasses[identifier] ==
-                    object_getClass(oldItem)) {
-                    [self reuseItem:oldItem withIdentifier:identifier];
-                    break;
+            if (!state->retainRemovedItemsForAnimation) {
+                [oldView removeFromSuperview];
+                for (id identifier in state->registeredItemClasses) {
+                    if (state->registeredItemClasses[identifier] ==
+                        object_getClass(oldItem)) {
+                        [self reuseItem:oldItem withIdentifier:identifier];
+                        break;
+                    }
                 }
             }
         }
@@ -1215,16 +1219,40 @@ static void PearsCollectionMoveSelection(NSCollectionView *view,
 
 - (void)insertItemsAtIndexPaths:(NSSet *)indexPaths
 {
-    // TODO: Add Tahoe-compatible insertion animation transactions when the
-    // local NSView animation completion API is available.
-    [self _applyItemUpdatesAtIndexPaths:indexPaths deleting:NO];
+    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+        context.duration = _animationDuration > 0.0 ? _animationDuration : 0.25;
+        context.allowsImplicitAnimation = YES;
+        [self _applyItemUpdatesAtIndexPaths:indexPaths deleting:NO];
+        [self layout];
+    } completionHandler:nil];
 }
 
 - (void)deleteItemsAtIndexPaths:(NSSet *)indexPaths
 {
-    // TODO: Keep outgoing views alive through animation completion; the local
-    // host view layer currently has no collection-update animator.
-    [self _applyItemUpdatesAtIndexPaths:indexPaths deleting:YES];
+    PearsCollectionViewState *state = PearsCollectionState(self, YES);
+    __block NSArray *outgoingItems = nil;
+    state->retainRemovedItemsForAnimation = YES;
+    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+        context.duration = _animationDuration > 0.0 ? _animationDuration : 0.25;
+        context.allowsImplicitAnimation = YES;
+        [self _applyItemUpdatesAtIndexPaths:indexPaths deleting:YES];
+        outgoingItems = [_removedItems copy];
+        [self layout];
+    } completionHandler:^{
+        for (id item in outgoingItems) {
+            id itemView = [item respondsToSelector:@selector(view)]
+                ? [item view] : item;
+            [itemView removeFromSuperview];
+            for (id identifier in state->registeredItemClasses) {
+                if (state->registeredItemClasses[identifier] ==
+                    object_getClass(item)) {
+                    [self reuseItem:item withIdentifier:identifier];
+                    break;
+                }
+            }
+        }
+        state->retainRemovedItemsForAnimation = NO;
+    }];
 }
 
 - (NSUInteger)draggingEntered:(id)sender

@@ -11,7 +11,7 @@
 @class NSEvent;
 
 @interface NSCell : NSObject <NSCoding> {
-@private
+@protected
     id _contents;
     struct {
         unsigned int state : 1;

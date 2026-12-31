@@ -176,6 +176,7 @@ static void pears_menu_close_tracking(NSMenu *menu)
     PearsNSMenuState *state = pears_menu_state(menu, NO);
     if (state == nil)
         return;
+    BOOL wasTracking = state.tracking;
     // Mark this node closed before walking the child edge. Besides making
     // repeated cancellation idempotent, this breaks malformed submenu cycles.
     state.tracking = NO;
@@ -205,6 +206,10 @@ static void pears_menu_close_tracking(NSMenu *menu)
     if (previousKeyWindow != nil && previousKeyWindow.isVisible &&
         [previousKeyWindow canBecomeKeyWindow])
         [previousKeyWindow makeKeyWindow];
+    id<NSMenuDelegate> delegate = menu.delegate;
+    SEL didCloseSelector = @selector(menuDidClose:);
+    if (wasTracking && [delegate respondsToSelector:didCloseSelector])
+        ((void (*)(id, SEL, id))objc_msgSend)(delegate, didCloseSelector, menu);
 }
 
 @interface PearsNSMenuTrackingView : NSView
@@ -509,6 +514,9 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
         [super keyDown:event];
         return;
     }
+    // Validation callbacks are allowed to change titles, enabled state, or
+    // membership. Refresh the live menu before resolving this input.
+    [_trackedMenu update];
     switch (event.keyCode) {
     case 126: // Up
         pears_menu_reset_type_ahead(_trackedMenu);
@@ -565,6 +573,7 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
 }
 - (void)updateHighlightAtEvent:(NSEvent *)event
 {
+    [_trackedMenu update];
     NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
     NSMenuItem *item = [self itemAtPoint:point];
     // The row view is a snapshot. Revalidate its item against the live menu
@@ -1334,6 +1343,11 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
     if (previousSubmenu != nil && pears_menu_state(previousSubmenu, NO).tracking)
         pears_menu_close_tracking(previousSubmenu);
     state.highlightedItem = item;
+    id<NSMenuDelegate> delegate = self.delegate;
+    SEL highlightSelector = @selector(menu:willHighlightItem:);
+    if ([delegate respondsToSelector:highlightSelector])
+        ((void (*)(id, SEL, id, id))objc_msgSend)(
+            delegate, highlightSelector, self, item);
     id trackingView = state.trackingView;
     if ([trackingView respondsToSelector:@selector(setNeedsDisplay:)])
         ((void (*)(id, SEL, BOOL))objc_msgSend)(trackingView,
@@ -1443,6 +1457,10 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
         pears_menu_close_tracking(self);
         return NO;
     }
+    id<NSMenuDelegate> delegate = self.delegate;
+    SEL willOpenSelector = @selector(menuWillOpen:);
+    if ([delegate respondsToSelector:willOpenSelector])
+        ((void (*)(id, SEL, id))objc_msgSend)(delegate, willOpenSelector, self);
     [trackingView setNeedsDisplay:YES];
     return YES;
 }

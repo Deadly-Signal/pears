@@ -28,6 +28,7 @@ out=$(cd "$out" && pwd)
 
 command -v ipsw >/dev/null || { echo "ipsw is required" >&2; exit 1; }
 command -v rizin >/dev/null || { echo "rizin is required" >&2; exit 1; }
+command -v python3 >/dev/null || { echo "python3 is required" >&2; exit 1; }
 if command -v sha256sum >/dev/null 2>&1; then
     hash_file() { sha256sum "$1" | awk '{print $1}'; }
 elif command -v shasum >/dev/null 2>&1; then
@@ -77,15 +78,16 @@ for app in Finder Dock; do
     awk -v app="$app" -v re="$lookup_re" '
         $0 ~ re { print app "\tliteral-candidate\t" $0 "\tstring occurrence only" }
     ' "$out/$app.rizin-strings.txt" >> "$out/evidence.tsv"
+
+    python3 "$(dirname "$0")/desktop-lookup-sites.py" "$app" "$binary" \
+        >> "$out/evidence.tsv"
 done
 
 cat > "$out/README.txt" <<'EOF'
 Static Finder/Dock dynamic-lookup evidence
 
-evidence.tsv labels imported lookup APIs as import-candidate, string matches as
-literal-candidate. They are separate observations: import presence is not a
-call, and a matching string is not proven to be an argument to a lookup. This
-conservative version confirms no literal-backed calls automatically. No row
+evidence.tsv retains import-candidate and literal-candidate records and adds
+call-site-resolved or call-site-unresolved records. No row
 proves a successful runtime lookup, loaded implementation, coverage, or runtime
 completeness. Inspect the saved ipsw/Rizin outputs before making any stronger
 claim. provenance.tsv pins each analyzed executable by path and SHA-256.

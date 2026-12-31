@@ -60,6 +60,21 @@ static NSArray *PearsPaperNamesForInfo(id info)
     return names.count != 0 ? names : nil;
 }
 
+static NSArray *PearsFallbackPaperNames(id info)
+{
+    // Standard sizes remain usable when Core Printing is not installed (for
+    // example on the pearOS host). Keep a custom/current paper in the cycle so
+    // the fallback never silently changes a user-defined format.
+    NSMutableArray *names = [NSMutableArray arrayWithObjects:
+        @"Letter", @"Legal", @"A4", @"A3", nil];
+    NSString *current = [info respondsToSelector:@selector(paperName)]
+        ? ((id (*)(id, SEL))objc_msgSend)(info, @selector(paperName)) : nil;
+    if ([current isKindOfClass:[NSString class]] && current.length != 0 &&
+        ![names containsObject:current])
+        [names addObject:current];
+    return names;
+}
+
 @interface NSPageLayout (PearsControls)
 - (void)_cyclePaper:(id)sender;
 - (void)_toggleOrientation:(id)sender;
@@ -380,11 +395,12 @@ static id PearsPageLayoutCopyPrintInfo(id info)
         [self _refreshPageControls];
         return;
     }
-    // TODO: Provide a native printer list when the PM paper-list API is absent.
-    NSString *next = [name isEqualToString:@"Letter"] ? @"A4" :
-                     ([name isEqualToString:@"A4"] ? @"Legal" :
-                      ([name isEqualToString:@"Legal"] ? @"A3" : @"Letter"));
-    ((void (*)(id, SEL, id))objc_msgSend)(info, @selector(setPaperName:), next);
+    NSArray *fallbackNames = PearsFallbackPaperNames(info);
+    NSUInteger index = name != nil ? [fallbackNames indexOfObject:name] : NSNotFound;
+    NSUInteger nextIndex = index == NSNotFound ? 0 :
+        (index + 1) % fallbackNames.count;
+    ((void (*)(id, SEL, id))objc_msgSend)(
+        info, @selector(setPaperName:), fallbackNames[nextIndex]);
     [self _refreshPageControls];
 }
 

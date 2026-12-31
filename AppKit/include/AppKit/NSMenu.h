@@ -12,6 +12,9 @@
 @protocol NSMenuDelegate <NSObject>
 @optional
 - (void)menuNeedsUpdate:(NSMenu *)menu;
+- (void)menuWillOpen:(NSMenu *)menu;
+- (void)menuDidClose:(NSMenu *)menu;
+- (void)menu:(NSMenu *)menu willHighlightItem:(NSMenuItem *)item;
 - (NSInteger)numberOfItemsInMenu:(NSMenu *)menu;
 - (signed char)menu:(NSMenu *)menu updateItem:(NSMenuItem *)item
            atIndex:(NSInteger)index shouldCancel:(signed char)shouldCancel;

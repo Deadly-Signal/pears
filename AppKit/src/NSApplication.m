@@ -44,6 +44,7 @@ static char PearsApplicationTerminationPendingKey;
 static char PearsApplicationHiddenWindowsKey;
 static char PearsApplicationDockMenuKey;
 static char PearsApplicationServicesMenuKey;
+static char PearsApplicationWindowsMenuKey;
 static char PearsApplicationServicesProviderKey;
 static char PearsApplicationServiceSendTypesKey;
 static char PearsApplicationServiceReturnTypesKey;
@@ -325,6 +326,19 @@ static void PearsApplicationNotifyWindow(NSWindow *window, SEL callback,
 - (NSEvent *)currentEvent { return _currentEvent; }
 - (NSMenu *)mainMenu { return _mainMenu; }
 - (void)setMainMenu:(NSMenu *)menu { _mainMenu = menu; }
+- (NSMenu *)windowsMenu
+{
+    return objc_getAssociatedObject(self, &PearsApplicationWindowsMenuKey);
+}
+- (void)setWindowsMenu:(NSMenu *)menu
+{
+    objc_setAssociatedObject(self, &PearsApplicationWindowsMenuKey, menu,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+- (void)updateWindowsItem
+{
+    [self.windowsMenu update];
+}
 - (NSMenu *)dockMenu
 {
     return objc_getAssociatedObject(self, &PearsApplicationDockMenuKey);
@@ -1071,8 +1085,10 @@ static void PearsApplicationNotifyWindow(NSWindow *window, SEL callback,
     @try {
         BOOL handled = NO;
         if (keyboardEvent && event.type == NSEventTypeKeyDown &&
-            activeSheet == nil && self.modalWindow == nil)
+            activeSheet == nil && self.modalWindow == nil) {
+            [self.mainMenu update];
             handled = [self.mainMenu performKeyEquivalent:event];
+        }
         if (!handled && event.type == NSEventTypeKeyDown)
             handled = PearsApplicationPerformResponderKeyEquivalent(window, event);
         if (!handled)

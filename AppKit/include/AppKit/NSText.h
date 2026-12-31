@@ -10,6 +10,7 @@
 @class NSFont;
 @class NSAttributedString;
 @class NSText;
+@class NSTextContainer;
 @class NSNotification;
 @protocol NSTextDelegate <NSObject>
 @optional
@@ -57,6 +58,7 @@
 - (void)setTextColor:(NSColor *)color range:(NSRange)range;
 - (void)scrollRangeToVisible:(NSRange)range;
 - (void)insertText:(id)string;
+- (void)didChangeText;
 - (void)copy:(id)sender;
 - (void)cut:(id)sender;
 - (void)paste:(id)sender;

@@ -198,11 +198,19 @@ static int poll_event(void *context, PearsTransportEvent *out)
         .precise_scrolling = event.continuous != 0,
         .modifier_flags = event.flags,
         .tracking_number = (int64_t)((uint64_t)(uint32_t)event.key |
-                                     ((uint64_t)(uint32_t)event.dy << 32))
-        // TODO: Populate version-1 metadata only after the pushed-event wire
-        // payload and ws_event ABI carry it. Current events expose only type,
-        // window, position, buttons/key, modifier flags, and scroll deltas;
-        // zero-initialization above correctly leaves v1 metadata unavailable.
+                                     ((uint64_t)(uint32_t)event.dy << 32)),
+        // WindowServer's current ws_event and pushed-event payload contain no
+        // phase, momentum, coalescing, event-number, or click-count fields.
+        // Do not infer these from event timing or type: doing so would invent
+        // semantics (especially for discrete wheel input). Emit the stable v0
+        // representation until the server publishes a versioned payload.
+        .metadata_version = 0,
+        .reserved = 0,
+        .phase = 0,
+        .momentum_phase = 0,
+        .coalescing_count = 0,
+        .event_number = 0,
+        .click_count = 0
     };
     return 1;
 }

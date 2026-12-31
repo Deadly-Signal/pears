@@ -181,6 +181,20 @@ static char PearsStatusBarNotificationObserverKey;
         objc_setAssociatedObject(self, &PearsStatusBarNotificationObserverKey,
                                  observer, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
+    // The primary display can change without a Space transition. Observe the
+    // application notification too so the bar moves to the new main screen.
+    Class notificationCenterClass = NSClassFromString(@"NSNotificationCenter");
+    id applicationCenter = notificationCenterClass != Nil &&
+        [notificationCenterClass respondsToSelector:@selector(defaultCenter)]
+        ? ((id (*)(id, SEL))objc_msgSend)(notificationCenterClass,
+                                         @selector(defaultCenter)) : nil;
+    if (applicationCenter != nil &&
+        [applicationCenter respondsToSelector:addObserver]) {
+        ((id (*)(id, SEL, id, SEL, id, id))objc_msgSend)(
+            applicationCenter, addObserver, self,
+            @selector(pearsActiveSpaceDidChange:),
+            @"NSApplicationDidChangeScreenParametersNotification", nil);
+    }
     [candidate makeKeyAndOrderFront:nil];
     return candidate;
 }

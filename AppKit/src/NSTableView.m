@@ -9,6 +9,7 @@
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSIndexSet.h>
+#import <Foundation/NSHashTable.h>
 #import <Foundation/NSMapTable.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSSortDescriptor.h>
@@ -49,6 +50,10 @@ static char PearsTableFeedbackStyleKey;
 static char PearsTableSortDescriptorsKey;
 static NSMapTable *PearsTableDataSources;
 static NSMapTable *PearsTableDelegates;
+
+@interface NSTableView (PearsTableViewReuse)
+- (void)_recycleCachedCellViews;
+@end
 
 static NSMapTable *PearsTableWeakMap(const void *key)
 {
@@ -212,8 +217,7 @@ static void PearsTableSetColumns(NSTableView *table,
     objc_setAssociatedObject(self, &PearsTableRowHeightKey, @(value),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     PearsTableInvalidateRowGeometry(self);
-    objc_setAssociatedObject(self, &PearsTableViewCacheKey, nil,
-                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self _recycleCachedCellViews];
     [self setNeedsDisplay:YES];
 }
 - (double)heightOfRow:(NSInteger)row
@@ -444,8 +448,7 @@ static void PearsTableSetColumns(NSTableView *table,
         return;
     column.tableView = self;
     PearsTableSetColumns(self, [self.tableColumns arrayByAddingObject:column]);
-    objc_setAssociatedObject(self, &PearsTableViewCacheKey, nil,
-                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self _recycleCachedCellViews];
     [self setNeedsDisplay:YES];
 }
 - (void)removeTableColumn:(NSTableColumn *)column
@@ -458,8 +461,7 @@ static void PearsTableSetColumns(NSTableView *table,
     PearsTableSetColumns(self, columns);
     if (column.tableView == self)
         column.tableView = nil;
-    objc_setAssociatedObject(self, &PearsTableViewCacheKey, nil,
-                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self _recycleCachedCellViews];
     [self setNeedsDisplay:YES];
 }
 - (NSInteger)columnWithIdentifier:(id)identifier
@@ -525,6 +527,12 @@ static void PearsTableSetColumns(NSTableView *table,
 
     NSView *view = [self makeViewForTableColumn:tableColumn row:row];
     if (view != nil) {
+        SEL identifierSelector = sel_registerName("identifier");
+        id identifier = [view respondsToSelector:identifierSelector] ?
+            ((id (*)(id, SEL))objc_msgSend)(view, identifierSelector) : nil;
+        if (identifier != nil)
+            objc_setAssociatedObject(view, &PearsTableViewReuseIdentifierKey,
+                identifier, OBJC_ASSOCIATION_COPY_NONATOMIC);
         if (cache == nil) {
             cache = [[NSMutableDictionary alloc] init];
             objc_setAssociatedObject(self, &PearsTableViewCacheKey, cache,
@@ -708,6 +716,15 @@ static void PearsTableSetColumns(NSTableView *table,
         return;
     id identifier = objc_getAssociatedObject(view,
         &PearsTableViewReuseIdentifierKey);
+    if (identifier == nil) {
+        SEL identifierSelector = sel_registerName("identifier");
+        if ([view respondsToSelector:identifierSelector])
+            identifier = ((id (*)(id, SEL))objc_msgSend)(view,
+                                                         identifierSelector);
+    }
+    SEL prepareSelector = sel_registerName("prepareForReuse");
+    if ([view respondsToSelector:prepareSelector])
+        ((void (*)(id, SEL))objc_msgSend)(view, prepareSelector);
     if (identifier == nil)
         return;
     NSMutableDictionary *pools = objc_getAssociatedObject(self,
@@ -727,10 +744,24 @@ static void PearsTableSetColumns(NSTableView *table,
     if (![pool containsObject:view])
         [pool addObject:view];
 }
-- (void)reloadData
+- (void)_recycleCachedCellViews
 {
+    NSMutableDictionary *cache = objc_getAssociatedObject(self,
+        &PearsTableViewCacheKey);
+    NSHashTable *recycled = [NSHashTable hashTableWithOptions:
+        NSPointerFunctionsObjectPointerPersonality];
+    for (NSView *view in [cache.allValues copy]) {
+        if ([recycled containsObject:view])
+            continue;
+        [recycled addObject:view];
+        [self recycleView:view];
+    }
     objc_setAssociatedObject(self, &PearsTableViewCacheKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+- (void)reloadData
+{
+    [self _recycleCachedCellViews];
     PearsTableInvalidateRowGeometry(self);
     objc_setAssociatedObject(self, &PearsTableViewRowViewCacheKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -1029,8 +1060,7 @@ static unsigned long long PearsTableDragMask(id info)
 - (void)_invalidateTableGeometry
 {
     PearsTableInvalidateRowGeometry(self);
-    objc_setAssociatedObject(self, &PearsTableViewCacheKey, nil,
-                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self _recycleCachedCellViews];
     objc_setAssociatedObject(self, &PearsTableViewRowViewCacheKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];

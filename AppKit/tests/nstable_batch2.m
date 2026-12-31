@@ -10,6 +10,7 @@
 @interface NSTableView (PearsTableBatchTesting)
 - (void)_synchronizeCellView:(NSView *)view column:(NSInteger)column
                          row:(NSInteger)row;
+- (void)recycleView:(NSView *)view;
 @end
 
 @interface PearsTableBatchDelegate : NSObject <NSTableViewDelegate>
@@ -52,6 +53,15 @@
 - (unsigned long long)modifierFlags { return 0; }
 @end
 
+@interface PearsTableReusableCellView : NSView
+@property (nonatomic, copy) id identifier;
+@property (nonatomic) NSInteger reusePreparations;
+- (void)prepareForReuse;
+@end
+@implementation PearsTableReusableCellView
+- (void)prepareForReuse { self.reusePreparations++; }
+@end
+
 int main(void)
 {
     NSTableView *table = [[NSTableView alloc]
@@ -83,5 +93,13 @@ int main(void)
     [table mouseUp:(NSEvent *)event];
     if (delegate.clickCalls != 1)
         return 4;
+
+    PearsTableReusableCellView *reusable =
+        [[PearsTableReusableCellView alloc] initWithFrame:NSZeroRect];
+    reusable.identifier = @"batch-cell";
+    [table recycleView:reusable];
+    if (reusable.reusePreparations != 1 ||
+        [table makeViewWithIdentifier:@"batch-cell" owner:nil] != reusable)
+        return 5;
     return 0;
 }

@@ -46,6 +46,14 @@ static NSImage *image_catalog_named(Class imageClass, NSString *name,
 static NSMutableDictionary *PearsImageNamedCache(void);
 static NSMutableDictionary *PearsRegisteredImageTable(void);
 
+static NSString *image_named_cache_key(Class imageClass, NSString *name)
+{
+    if (imageClass == Nil || name == nil)
+        return nil;
+    return [NSString stringWithFormat:@"%@\037%@", NSStringFromClass(imageClass),
+                                      name];
+}
+
 static void image_invalidate_named_cache_entries(NSImage *image)
 {
     if (image == nil)
@@ -993,14 +1001,16 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
     if (name == nil || name.length == 0)
         return nil;
 
+    NSString *cacheKey = image_named_cache_key(self, name);
     NSMutableDictionary *cache = PearsImageNamedCache();
     @synchronized ([NSImage class]) {
-        NSImage *cached = [cache objectForKey:name];
+        NSImage *cached = [cache objectForKey:cacheKey];
         if (cached != nil)
             return cached;
-        NSImage *registered = [PearsRegisteredImageTable() objectForKey:name];
+        NSImage *registered =
+            [PearsRegisteredImageTable() objectForKey:cacheKey];
         if (registered != nil) {
-            [cache setObject:registered forKey:name];
+            [cache setObject:registered forKey:cacheKey];
             return registered;
         }
     }
@@ -1021,9 +1031,9 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
         if (provided != nil) {
             [provided setName:name];
             @synchronized ([NSImage class]) {
-                NSImage *cached = [cache objectForKey:name];
+                NSImage *cached = [cache objectForKey:cacheKey];
                 if (cached == nil)
-                    [cache setObject:provided forKey:name];
+                    [cache setObject:provided forKey:cacheKey];
                 else
                     provided = cached;
             }
@@ -1045,9 +1055,9 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
 
     [image setName:name];
     @synchronized ([NSImage class]) {
-        NSImage *cached = [cache objectForKey:name];
+        NSImage *cached = [cache objectForKey:cacheKey];
         if (cached == nil) {
-            [cache setObject:image forKey:name];
+            [cache setObject:image forKey:cacheKey];
         } else {
             image = cached;
         }
@@ -1060,11 +1070,12 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
     if (image == nil || name == nil || name.length == 0)
         return;
     [image setName:name];
+    NSString *cacheKey = image_named_cache_key(self, name);
     NSMutableDictionary *registered = PearsRegisteredImageTable();
     NSMutableDictionary *cache = PearsImageNamedCache();
     @synchronized ([NSImage class]) {
-        [registered setObject:image forKey:name];
-        [cache setObject:image forKey:name];
+        [registered setObject:image forKey:cacheKey];
+        [cache setObject:image forKey:cacheKey];
     }
 }
 
@@ -1072,9 +1083,10 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
 {
     if (name == nil || name.length == 0)
         return;
+    NSString *cacheKey = image_named_cache_key(self, name);
     @synchronized ([NSImage class]) {
-        [PearsRegisteredImageTable() removeObjectForKey:name];
-        [PearsImageNamedCache() removeObjectForKey:name];
+        [PearsRegisteredImageTable() removeObjectForKey:cacheKey];
+        [PearsImageNamedCache() removeObjectForKey:cacheKey];
     }
 }
 

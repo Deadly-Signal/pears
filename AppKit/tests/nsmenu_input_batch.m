@@ -33,9 +33,26 @@
 @implementation NSMenuInputBatchEvent
 @end
 
+@interface NSMenuInputBatchDelegate : NSObject <NSMenuDelegate>
+@property (nonatomic) NSInteger highlights;
+@property (nonatomic, weak) NSMenuItem *lastHighlightedItem;
+- (void)menu:(NSMenu *)menu willHighlightItem:(NSMenuItem *)item;
+@end
+
+@implementation NSMenuInputBatchDelegate
+- (void)menu:(NSMenu *)menu willHighlightItem:(NSMenuItem *)item
+{
+    (void)menu;
+    self.highlights++;
+    self.lastHighlightedItem = item;
+}
+@end
+
 int main(void)
 {
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Input"];
+    NSMenuInputBatchDelegate *delegate = [[NSMenuInputBatchDelegate alloc] init];
+    menu.delegate = delegate;
     NSMenuInputBatchTarget *target = [[NSMenuInputBatchTarget alloc] init];
     NSMenuItem *available = [menu addItemWithTitle:@"Available"
         action:@selector(activate:) keyEquivalent:@"a"];
@@ -47,6 +64,10 @@ int main(void)
     [menu update];
     if (unavailable.enabled || !available.enabled)
         return 1;
+    [menu highlightItem:available];
+    [menu highlightItem:nil];
+    if (delegate.highlights != 2 || delegate.lastHighlightedItem != nil)
+        return 9;
 
     NSMenuInputBatchEvent *event = [[NSMenuInputBatchEvent alloc] init];
     event.type = NSEventTypeKeyDown;

@@ -128,8 +128,8 @@ static NSColorSpace *NSColorSpaceNamed(Class colorSpaceClass, CFStringRef name)
         return nil;
     self = [super init];
     if (self != nil) {
-        atomic_store_explicit(&_cgColorSpace, CGColorSpaceRetain(space),
-                              memory_order_release);
+        atomic_init(&_cgColorTransform, NULL);
+        atomic_init(&_cgColorSpace, CGColorSpaceRetain(space));
         CFStringRef name = CGColorSpaceGetName(space);
         if (name != NULL && CFStringCompare(name, kCGColorSpaceSRGB, 0) == 0)
             _flags.colorSpaceID = 1;

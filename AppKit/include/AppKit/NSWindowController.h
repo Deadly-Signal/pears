@@ -48,6 +48,7 @@
 - (void)performSegueWithIdentifier:(NSString *)identifier sender:(id)sender;
 - (void)close;
 - (void)setDocumentEdited:(BOOL)edited;
+- (NSString *)windowTitleForDocumentDisplayName:(NSString *)displayName;
 - (void)synchronizeWindowTitleWithDocumentName;
 @property (nonatomic, retain) NSWindow *window;
 @property (nonatomic, readonly) NSWindow *windowIfLoaded;

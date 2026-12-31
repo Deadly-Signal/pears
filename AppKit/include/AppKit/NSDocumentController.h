@@ -9,8 +9,61 @@
 @class NSURL;
 @class NSSet;
 @class NSMenu;
+@class NSMutableArray, NSMutableSet, NSMutableDictionary, NSArray, NSLock;
+@class NSWindow, NSOperationQueue, NSTouchBar, NSSharingServicePicker, NSMenuItem;
+@class _NSDocumentRecentItemsMenuController, NSDocumentControllerSubMenuDelegate;
+@class NSDocumentControllerPersistentRestoration;
 
-@interface NSDocumentController : NSObject
+@interface NSDocumentController : NSObject {
+@private
+    NSMutableArray *_documents;
+    NSArray *_cachedTypeDescriptions;
+    _NSDocumentRecentItemsMenuController *_recentItemsController;
+    NSLock *_documentOpeningSessionLock;
+    NSString *_bundleIdentifierOfSourceAppForDocumentOpeningSession;
+    NSMutableSet *_pathsOfDocumentsForCurrentOpeningSession;
+    signed char _shouldCreateUI;
+    double _autosavingDelay;
+    int _cachedUTIUsage;
+    NSDocumentControllerSubMenuDelegate *_subMenuDelegate;
+    unsigned long long _isAutoreopening;
+    NSArray *_autoreopenRecordsBeingReopened;
+    NSMutableArray *_autoreopenRecordsForMissingDocuments;
+    signed char _hasAutoreopened, _isClosingBeforeSavingDuringTermination;
+    signed char _isClosingAfterSavingDuringTermination;
+    NSMutableArray *_autoreopenRecordsBeingCollectedDuringTermination;
+    signed char _autoreopenRecordsNeedRewritingDuringTermination;
+    signed char _isAsyncOpeningOrPrinting;
+    id _asyncOpeningOrPrintingWaiter;
+    NSArray *_batchedOpenings;
+    signed char _batchedOpeningTriedToReopen;
+    NSMutableDictionary *_documentOpeningWaitersByURL;
+    NSMutableArray *_autoreopenRecordsAlreadyReopenedByTAL;
+    NSString *_untitledTypeToCreate;
+    NSWindow *_windowThatBecameKeyDuringOpening;
+    signed char _appIsBecomingActiveDuringOpening;
+    id _appWillBecomeActiveObserver, _windowDidBecomeKeyObserver;
+    id _appDidBecomeActiveObserver;
+    signed char _appIsResigningActiveDuringOpening;
+    id _appWillResignActiveObserver, _windowDidResignKeyObserver;
+    id _appDidResignActiveObserver;
+    id _mainThreadUnblockingQueue;
+    NSMutableArray *_mainThreadUnblockerStack, *_mainThreadBlockingInterrupters;
+    NSDocumentControllerPersistentRestoration *_restorationInfo;
+    signed char _dontDisplayDuringReopening;
+    NSMutableSet *_reservedAutosavingContentsPaths;
+    NSDocument *_documentBeingDuplicated;
+    NSOperationQueue *_documentCoordinatingQueue, *_documentOpeningQueue;
+    NSMutableArray *_documentsStillPreservingVersions;
+    NSMutableSet *_openRecentDocumentIDs;
+    NSOperationQueue *_openRecentDocumentUpdatingQueue;
+    signed char _requestingSecurityScopedURLsFromOpenPanel;
+    signed char _shouldInvertImplicitTabbingBehavior, _tabPlusButtonWasClicked;
+    NSTouchBar *_newDocumentTouchBar;
+    signed char _showNewDocumentTouchBar;
+    NSSharingServicePicker *_currentSharingServicePicker;
+    NSMenuItem *_selectedSharingServiceMenuItem;
+}
 - (instancetype)init;
 + (NSDocumentController *)sharedDocumentController;
 @property (readonly, copy) NSArray *documents;
@@ -40,7 +93,12 @@
 - (void)closeAllDocumentsWithDelegate:(id)delegate didCloseAllSelector:(SEL)selector contextInfo:(void *)contextInfo;
 - (BOOL)reviewUnsavedDocumentsWithAlertTitle:(NSString *)title cancellable:(BOOL)cancellable delegate:(id)delegate didReviewAllSelector:(SEL)selector contextInfo:(void *)contextInfo;
 - (void)populateOpenRecentMenu:(NSMenu *)menu;
-- (void)validateMenuItem:(id)item;
+- (BOOL)validateMenuItem:(id)item;
+- (BOOL)validateUserInterfaceItem:(id)item;
+- (NSString *)typeForContentsOfURL:(NSURL *)url error:(id *)error;
+- (NSDocument *)makeDocumentWithContentsOfURL:(NSURL *)url ofType:(NSString *)typeName error:(id *)error;
+- (NSDocument *)makeUntitledDocumentOfType:(NSString *)typeName;
+- (NSDocument *)openDocumentWithContentsOfURL:(NSURL *)url display:(BOOL)display;
 @end
 
 #endif

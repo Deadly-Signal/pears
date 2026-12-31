@@ -23,6 +23,7 @@ static char PearsSaveContentTypeNamesKey;
 static char PearsSaveDirectoryURLKey;
 static char PearsSaveAllowsOtherFileTypesKey;
 static char PearsSaveAccessoryViewKey;
+static char PearsSaveAccessoryViewDisclosedKey;
 static char PearsSaveExpandedKey;
 static char PearsSaveCanCreateDirectoriesKey;
 static char PearsSaveCanSelectHiddenExtensionKey;
@@ -666,6 +667,15 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
 - (id<NSOpenSavePanelDelegate>)delegate { return _openSaveDelegate; }
 - (void)setDelegate:(id<NSOpenSavePanelDelegate>)value { _openSaveDelegate = value; }
 - (BOOL)isExpanded { return PearsSaveFlag(self, &PearsSaveExpandedKey); }
+- (BOOL)isAccessoryViewDisclosed
+{
+    return PearsSaveFlag(self, &PearsSaveAccessoryViewDisclosedKey);
+}
+- (void)setAccessoryViewDisclosed:(BOOL)value
+{
+    // TODO: Connect disclosure state to the native service adapter's layout.
+    PearsSaveSetFlag(self, &PearsSaveAccessoryViewDisclosedKey, value);
+}
 - (BOOL)canCreateDirectories { return PearsSaveFlag(self, &PearsSaveCanCreateDirectoriesKey); }
 - (void)setCanCreateDirectories:(BOOL)value { PearsSaveSetFlag(self, &PearsSaveCanCreateDirectoriesKey, value); }
 - (BOOL)canSelectHiddenExtension { return PearsSaveFlag(self, &PearsSaveCanSelectHiddenExtensionKey); }
@@ -685,8 +695,6 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
 - (NSString *)nameFieldStringValue { return PearsSaveGet(self, &PearsSaveNameFieldStringKey); }
 - (void)setNameFieldStringValue:(NSString *)value
 {
-    if ([self isKindOfClass:[NSOpenPanel class]])
-        return;
     NSString *enteredName = value;
     id delegate = self.openSaveDelegate;
     SEL selector = sel_registerName(

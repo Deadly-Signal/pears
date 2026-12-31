@@ -2,6 +2,7 @@
 // Exercise nested context state and the geometry/clip helper entry points.
 #import <AppKit/NSGraphics.h>
 #import <AppKit/NSGraphicsContext.h>
+#import <AppKit/NSAffineTransform.h>
 #include <math.h>
 
 int main(void)
@@ -57,6 +58,20 @@ int main(void)
     NSRectClip(invalid);
     NSRect invalidClips[] = { invalid, rect };
     NSRectClipList(invalidClips, 2);
+
+    NSAffineTransform *quarterTurn =
+        [NSAffineTransform transformWithCGAffineTransform:
+            CGAffineTransformMake(0.0, 1.0, -1.0, 0.0, 4.0, 5.0)];
+    if (!quarterTurn.isRectilinear)
+        return 5;
+    NSAffineTransform *smallScale =
+        [NSAffineTransform transformWithCGAffineTransform:
+            CGAffineTransformMake(1e-12, 0.0, 0.0, 1e-12, 0.0, 0.0)];
+    NSPoint recovered = [smallScale inverseTransformPoint:NSMakePoint(2e-12, 3e-12)];
+    if (smallScale.isSingular || fabs(recovered.x - 2.0) > 1e-9 ||
+        fabs(recovered.y - 3.0) > 1e-9)
+        return 6;
+
     [NSGraphicsContext setCurrentContext:nil];
     return 0;
 }

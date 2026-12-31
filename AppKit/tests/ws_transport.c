@@ -15,6 +15,13 @@ static int event_x = 0, event_y = 0, event_buttons = 0;
 static int event_delta_x = 0, event_delta_y = 0, event_continuous = 0;
 static uint32_t event_flags = 0;
 static int received;
+static void assert_legacy_metadata(const PearsTransportEvent *event)
+{
+    assert(event->metadata_version == 0 && event->reserved == 0 &&
+           event->phase == 0 && event->momentum_phase == 0 &&
+           event->coalescing_count == 0 && event->event_number == 0 &&
+           event->click_count == 0);
+}
 static void key_down(void *context, void *event)
 {
     assert(context == &received);
@@ -90,13 +97,16 @@ int main(void)
     assert(pears_surface_flush(&surface) == 0 && flushed == 1);
     assert(pears_transport_set_key(ops, &transport, 42, 9) == 0 && keyed == 1);
     event_ready = 1;
-    PearsTransportEvent event = {0};
+    PearsTransportEvent event = {
+        .metadata_version = UINT16_MAX, .reserved = UINT16_MAX,
+        .phase = UINT64_MAX, .momentum_phase = UINT64_MAX,
+        .coalescing_count = UINT32_MAX, .event_number = INT32_MAX,
+        .click_count = INT32_MAX
+    };
     assert(pears_transport_poll(ops, &transport, 42, &event) == 1);
     assert(event.window == 9 && event.type == 10 && event.key_code == 12);
     assert(event.x == 0 && event.y == 0);
-    assert(event.metadata_version == 0 && event.phase == 0 &&
-           event.momentum_phase == 0 && event.coalescing_count == 0 &&
-           event.event_number == 0 && event.click_count == 0);
+    assert_legacy_metadata(&event);
     event_ready = 1;
     event_type = WS_EV_SCROLL;
     event_delta_x = 6;
@@ -106,9 +116,7 @@ int main(void)
     assert(pears_transport_poll(ops, &transport, 42, &event) == 1);
     assert(event.type == 22 && event.delta_x == 6 && event.delta_y == -9 &&
            event.precise_scrolling && event.modifier_flags == (1U << 17));
-    assert(event.metadata_version == 0 && event.phase == 0 &&
-           event.momentum_phase == 0 && event.coalescing_count == 0 &&
-           event.event_number == 0 && event.click_count == 0);
+    assert_legacy_metadata(&event);
     event_delta_x = event_delta_y = event_continuous = 0;
     event_flags = 0;
     event_ready = 1;
@@ -139,6 +147,7 @@ int main(void)
     assert(pears_transport_poll(ops, &transport, 42, &event) == 1);
     assert(event.window == 9 && event.type == 1);
     assert(event.x == 31 && event.y == 17 && event.button == 0);
+    assert_legacy_metadata(&event);
     event_buttons = 3;
     event_ready = 1;
     assert(pears_transport_poll(ops, &transport, 42, &event) == 1);

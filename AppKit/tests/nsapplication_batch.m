@@ -22,17 +22,28 @@
 - (void)writeSelectionToPasteboard:(id)pasteboard { (void)pasteboard; }
 @end
 
+@interface UpdatingMenuProbe : NSMenu
+@property (nonatomic) NSInteger updateCount;
+@end
+@implementation UpdatingMenuProbe
+- (void)update { self.updateCount++; }
+@end
+
 int main(void)
 {
     NSApplication *application = [[NSApplication alloc] init];
     NSMenu *main = [[NSMenu alloc] initWithTitle:@"Main"];
     NSMenu *dock = [[NSMenu alloc] initWithTitle:@"Dock"];
     NSMenu *services = [[NSMenu alloc] initWithTitle:@"Services"];
+    UpdatingMenuProbe *windows = [[UpdatingMenuProbe alloc] initWithTitle:@"Windows"];
     [application setMainMenu:main];
     [application setDockMenu:dock];
     [application setServicesMenu:services];
+    application.windowsMenu = windows;
+    [application updateWindowsItem];
     if (application.mainMenu != main || application.dockMenu != dock ||
-        application.servicesMenu != services)
+        application.servicesMenu != services || application.windowsMenu != windows ||
+        windows.updateCount != 1)
         return 1;
 
     ServiceProbe *provider = [[ServiceProbe alloc] init];

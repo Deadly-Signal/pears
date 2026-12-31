@@ -26,6 +26,17 @@ int main(void)
     if ([PearsImageCatalogTestImage imageNamed:@"catalog-fixture"] !=
         catalogImage)
         return 2;
+    [PearsImageCatalogTestImage registerImage:catalogImage
+        forName:@"class-cache-fixture"];
+    NSImage *baseClassImage = [[NSImage alloc]
+        initWithSize:NSMakeSize(3.0, 3.0)];
+    [NSImage registerImage:baseClassImage forName:@"class-cache-fixture"];
+    if ([PearsImageCatalogTestImage imageNamed:@"class-cache-fixture"] !=
+            catalogImage ||
+        [NSImage imageNamed:@"class-cache-fixture"] != baseClassImage)
+        return 6;
+    [PearsImageCatalogTestImage unregisterImageForName:@"class-cache-fixture"];
+    [NSImage unregisterImageForName:@"class-cache-fixture"];
 
     NSImage *empty = [[NSImage alloc] initWithSize:NSMakeSize(9.0, 7.0)];
     [empty addRepresentation:@"opaque-representation"];

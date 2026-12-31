@@ -2813,3 +2813,38 @@ parity/benchmark note.
 
 No VM was booted; runtime framework loading and first-window acceptance gates
 remain open.
+
+### Tenth implementation batch (2026-12-31)
+
+The exact target is
+`AppKit/build/responder/AppKit.framework/Versions/C/AppKit`, SHA-256
+`6aba8259db695bdfb2d68bab7e0da92cbb13c7afb4260232e497d735803ebbb5`.
+It rebuilds with the PureDarwin 26.5 SDK, UIFoundation reexport, and cached
+Tahoe CollectionViewCore reexport; the reexport verifiers, 13-check host-window
+suite, smoke test, and ABI baseline test pass. The 403-method raw comparison
+remains 403/403 matching Tahoe encodings with 31/31 memory layouts and 28 exact
+ivar-type matches (`temp/abi-pass-batch19-raw/comparison.json`). Desktop
+imports remain Finder 72 direct + 7 reexported and Dock 0 overlaps
+(`temp/abi-pass-batch19-desktop.tsv`); selector-name audits now find Finder 561
+and Dock 154 shared strings (`temp/abi-pass-batch19-selector-names.tsv`);
+lookup inventories remain Finder 3 import/6 literal and Dock 2/4 candidates
+plus new unresolved call-site rows (`temp/abi-pass-batch19-lookups/`).
+
+This batch adds measured-layout `NSDocument`, `NSTextView`, and `NSButtonCell`
+implementations wired into the framework and fixtures; NSDocumentController
+document registration/type helpers and validation; WindowServer v1 metadata
+gating with explicit zeroed phases and tests (the server `ws_event` ABI still
+lacks gesture/momentum fields); menu validation/open-close callbacks; window
+backing-scale notifications; status-bar screen relayout/double-action; animated
+collection updates with deferred reuse; table cell-view reuse pooling;
+NSView dirty-rect merging and backing-property propagation; responder gesture
+forwarding and windows-menu refresh; class-keyed image caches; CMYK
+CoreGraphics conversion and finite guards; print paper fallback/secure
+archiving; controller/index/window-title fixes; popover edge placement and
+save-panel disclosure state; and the deterministic Finder/Dock dynamic
+call-site audit plus `AppKit/docs/desktop-dynamic-lookups.md`. Rust/Python
+objc-list parity and benchmark results are recorded in
+`tools/objc-list-rs/PARITY-BENCHMARK.md`.
+
+No VM was booted; runtime framework loading and first-window acceptance gates
+remain open.

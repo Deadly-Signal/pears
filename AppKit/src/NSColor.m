@@ -187,7 +187,7 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
 + (instancetype)colorWithColorSpace:(NSColorSpace *)space components:(const double *)components count:(long)count
 {
     if (space == nil || components == NULL || count < 1 ||
-        count > space.numberOfColorComponents + 1)
+        count > space.numberOfColorComponents + 1 || count > 16)
         return nil;
     long expected = (long)space.numberOfColorComponents + 1;
     if (count != expected)
@@ -208,20 +208,11 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
         green = NSColorNormalizeForSpace(components[1], space);
         blue = NSColorNormalizeForSpace(components[2], space);
         break;
-    case NSColorSpaceModelCMYK: {
-        double c = NSColorNormalizeForSpace(components[0], space);
-        double m = NSColorNormalizeForSpace(components[1], space);
-        double y = NSColorNormalizeForSpace(components[2], space);
-        double k = NSColorNormalizeForSpace(components[3], space);
-        red = (1.0 - c) * (1.0 - k);
-        green = (1.0 - m) * (1.0 - k);
-        blue = (1.0 - y) * (1.0 - k);
-        break;
-    }
     default: {
         /*
          * Preserve native components below, but derive scalar RGB accessors
-         * through CoreGraphics for Lab and profile-defined spaces.
+         * through CoreGraphics so CMYK, Lab, and profile-defined spaces use
+         * their actual ColorSync transform instead of an approximate formula.
          */
         double nativeValues[16];
         if (count > (long)(sizeof(nativeValues) / sizeof(nativeValues[0])))
@@ -234,8 +225,18 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
             [rgbSpace _newCGColorByConvertingCGColor:nativeColor];
         if (nativeColor != NULL)
             CGColorRelease(nativeColor);
-        if (rgbColor == NULL)
-            return nil;
+        if (rgbColor == NULL) {
+            if (space.colorSpaceModel != NSColorSpaceModelCMYK)
+                return nil;
+            double c = NSColorNormalizeForSpace(components[0], space);
+            double m = NSColorNormalizeForSpace(components[1], space);
+            double y = NSColorNormalizeForSpace(components[2], space);
+            double k = NSColorNormalizeForSpace(components[3], space);
+            red = (1.0 - c) * (1.0 - k);
+            green = (1.0 - m) * (1.0 - k);
+            blue = (1.0 - y) * (1.0 - k);
+            break;
+        }
         const CGFloat *rgbComponents = CGColorGetComponents(rgbColor);
         size_t rgbCount = CGColorGetNumberOfComponents(rgbColor);
         if (rgbComponents == NULL || rgbCount != 4) {
@@ -634,6 +635,8 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
         NSColor *color = [[self class] colorWithPatternImage:pattern];
         double alpha = [coder containsValueForKey:@"patternAlpha"]
             ? [coder decodeDoubleForKey:@"patternAlpha"] : 1.0;
+        if (!isfinite(alpha))
+            return nil;
         if (color != nil)
             objc_setAssociatedObject(color, &NSColorPatternAlphaKey,
                 @(NSColorClamp(alpha)), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -662,12 +665,17 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
                 return color;
         }
     }
+    double red = [coder decodeDoubleForKey:@"red"];
+    double green = [coder decodeDoubleForKey:@"green"];
+    double blue = [coder decodeDoubleForKey:@"blue"];
+    double alpha = [coder decodeDoubleForKey:@"alpha"];
+    if (!isfinite(red) || !isfinite(green) || !isfinite(blue) ||
+        !isfinite(alpha))
+        return nil;
     self = [self init];
     if (self != nil) {
-        NSColorSetComponents(self, NSColorClamp([coder decodeDoubleForKey:@"red"]),
-            NSColorClamp([coder decodeDoubleForKey:@"green"]),
-            NSColorClamp([coder decodeDoubleForKey:@"blue"]),
-            NSColorClamp([coder decodeDoubleForKey:@"alpha"]));
+        NSColorSetComponents(self, NSColorClamp(red), NSColorClamp(green),
+            NSColorClamp(blue), NSColorClamp(alpha));
         if (space != nil) objc_setAssociatedObject(self, &NSColorSpaceKey, space, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     return self;

@@ -189,8 +189,6 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
             return;
         id child = children[(NSUInteger)index];
         NSUInteger destinationIndex = (NSUInteger)newIndex;
-        if (index < newIndex)
-            --destinationIndex;
         [children removeObjectAtIndex:(NSUInteger)index];
         [children insertObject:child atIndex:destinationIndex];
     }
@@ -390,7 +388,9 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
     if (attemptedNib && view == nil)
         NSLog(@"%@ could not load view nib '%@' from bundle %@; using an empty view",
               NSStringFromClass([self class]), name, bundle);
-    view = [[NSView alloc] initWithFrame:NSZeroRect];
+    // Use the property setter so the window attachment/lifecycle bookkeeping
+    // is identical for nib-backed and programmatically-created views.
+    self.view = [[NSView alloc] initWithFrame:NSZeroRect];
 }
 
 - (void)viewDidLoad

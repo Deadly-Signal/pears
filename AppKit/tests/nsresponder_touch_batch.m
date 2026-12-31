@@ -5,8 +5,11 @@
 
 @interface TouchRecorder : NSResponder {
     NSUInteger _touchCount;
+    NSUInteger _gestureCount;
 }
 @property (nonatomic, readonly) NSUInteger touchCount;
+@property (nonatomic, readonly) NSUInteger gestureCount;
+- (void)magnifyWithEvent:(NSEvent *)event;
 @end
 
 @implementation TouchRecorder
@@ -15,7 +18,13 @@
     (void)event;
     ++_touchCount;
 }
+- (void)magnifyWithEvent:(NSEvent *)event
+{
+    (void)event;
+    ++_gestureCount;
+}
 - (NSUInteger)touchCount { return _touchCount; }
+- (NSUInteger)gestureCount { return _gestureCount; }
 @end
 
 @interface CyclicResponder : NSResponder
@@ -31,7 +40,8 @@ int main(void)
     source.nextResponder = target;
     [source touchesBeganWithEvent:nil];
     [source _touchesBeganWithEvent:nil];
-    if (target.touchCount != 2 || source.undoManager != nil)
+    [source magnifyWithEvent:nil];
+    if (target.touchCount != 2 || target.gestureCount != 1 || source.undoManager != nil)
         return 1;
     CyclicResponder *cycle = [CyclicResponder new];
     if (cycle.undoManager != nil)

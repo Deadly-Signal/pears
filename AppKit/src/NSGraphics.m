@@ -338,6 +338,11 @@ void NSDrawImage(NSRect rect, CGImageRef image, NSCompositingOperation operation
     CGContextSetBlendMode(context, NSBlendModeForCompositingOperation(operation));
     CGContextSetAlpha(context, fraction > 1.0 ? 1.0 : fraction);
     NSApplyContextRenderingState(context, graphicsContext);
+    if (graphicsContext.isFlipped) {
+        CGContextTranslateCTM(context, 0.0,
+                              2.0 * rect.origin.y + rect.size.height);
+        CGContextScaleCTM(context, 1.0, -1.0);
+    }
     CGContextDrawImage(context, rect, image);
     CGContextRestoreGState(context);
 }
@@ -377,6 +382,11 @@ void NSDrawNinePartImage(NSRect rect, CGImageRef image, CGFloat left,
     CGContextSetBlendMode(context, NSBlendModeForCompositingOperation(operation));
     CGContextSetAlpha(context, fraction > 1.0 ? 1.0 : fraction);
     NSApplyContextRenderingState(context, graphicsContext);
+    if (graphicsContext.isFlipped) {
+        CGContextTranslateCTM(context, 0.0,
+                              2.0 * rect.origin.y + rect.size.height);
+        CGContextScaleCTM(context, 1.0, -1.0);
+    }
     for (NSUInteger row = 0; row < 3; row++) {
         for (NSUInteger column = 0; column < 3; column++) {
             CGFloat sw = sx[column + 1] - sx[column];

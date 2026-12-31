@@ -101,6 +101,7 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$cc" "${compile[@]}" -c "$root/src/NSFont.m" -o "$out/NSFont.o"
 "$cc" "${compile[@]}" -c "$root/src/NSFontManager.m" -o "$out/NSFontManager.o"
 "$cc" "${compile[@]}" -c "$root/src/NSDocumentController.m" -o "$out/NSDocumentController.o"
+"$cc" "${compile[@]}" -c "$root/src/NSDocument.m" -o "$out/NSDocument.o"
 "$cc" "${compile[@]}" -c "$root/src/NSPageLayout.m" -o "$out/NSPageLayout.o"
 "$cc" "${compile[@]}" -c "$root/src/NSPrintOperation.m" -o "$out/NSPrintOperation.o"
 "$cc" "${compile[@]}" -c "$root/src/NSCollectionView.m" -o "$out/NSCollectionView.o"
@@ -114,6 +115,7 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$cc" "${compile[@]}" -c "$root/src/NSTableView.m" -o "$out/NSTableView.o"
 "$cc" "${compile[@]}" -c "$root/src/NSOutlineView.m" -o "$out/NSOutlineView.o"
 "$cc" "${compile[@]}" -c "$root/src/NSButton.m" -o "$out/NSButton.o"
+"$cc" "${compile[@]}" -c "$root/src/NSButtonCell.m" -o "$out/NSButtonCell.o"
 "$cc" "${compile[@]}" -c "$root/src/NSMenu.m" -o "$out/NSMenu.o"
 "$cc" "${compile[@]}" -c "$root/src/NSMenuItem.m" -o "$out/NSMenuItem.o"
 "$cc" "${compile[@]}" -c "$root/src/NSAlert.m" -o "$out/NSAlert.o"
@@ -149,6 +151,7 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$cc" "${compile[@]}" -c "$root/src/NSDraggingImageComponent.m" -o "$out/NSDraggingImageComponent.o"
 "$cc" "${compile[@]}" -c "$root/src/NSDraggingItem.m" -o "$out/NSDraggingItem.o"
 "$cc" "${compile[@]}" -c "$root/src/NSText.m" -o "$out/NSText.o"
+"$cc" "${compile[@]}" -c "$root/src/NSTextView.m" -o "$out/NSTextView.o"
 "$cc" "${compile[@]}" -c "$root/src/NSWorkspace.m" -o "$out/NSWorkspace.o"
 "$cc" "${compile[@]}" -c "$root/src/NSRunningApplication.m" -o "$out/NSRunningApplication.o"
 "$cc" "${compile[@]}" -c "$root/src/NSAffineTransformAdditions.m" -o "$out/NSAffineTransformAdditions.o"
@@ -213,6 +216,7 @@ framework_objects=(
     "$out/NSRulerMarker.o"
     "$out/NSAnimation.o" "$out/NSColorPanel.o" "$out/NSFontPanel.o"
     "$out/NSFont.o" "$out/NSFontManager.o" "$out/NSDocumentController.o"
+    "$out/NSDocument.o" "$out/NSTextView.o" "$out/NSButtonCell.o"
     "$out/NSPageLayout.o" "$out/NSPrintOperation.o" "$out/NSCollectionView.o"
     "$out/NSPageController.o" "$out/NSViewController.o" "$out/NSDesktopConstants.o"
     "$out/NSAccessibility.o" "$out/NSAccessibilityElement.o" "$out/NSControl.o"
@@ -736,7 +740,8 @@ done
 for fixture in \
     nsalert_suppression_owner nsanimation_context nsscroller_tracking \
     nsviewcontroller_lifecycle nscollectionview_updates nsform_editing \
-    finder_compatibility nsview_reparent_lifecycle; do
+    finder_compatibility nsview_reparent_lifecycle \
+    nsdocument nstextview nsbuttoncell; do
     "$cc" "${compile[@]}" -c "$root/tests/$fixture.m" -o "$out/$fixture.o"
     "$ld" "${link[@]}" "$out/$fixture.o" "$binary" \
         "$stage/usr/lib/libCoreGraphics.dylib" \

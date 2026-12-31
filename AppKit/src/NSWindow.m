@@ -113,6 +113,7 @@ typedef struct {
     NSRect frameBeforeMiniaturize;
     NSRect frameBeforeZoom;
     double screenHeight;
+    double previousBackingScale;
     NSString *title;
     NSWindowTitleVisibility titleVisibility;
     BOOL titlebarAppearsTransparent;
@@ -566,8 +567,12 @@ static NSRect constrain_window_frame(NSWindow *window, NSRect frame)
     _frame = rect;
     NSNumber *initialScreenNumber = [self.screen.deviceDescription
         objectForKey:@"NSScreenNumber"];
-    if (initialScreenNumber != nil)
+    if (initialScreenNumber != nil) {
         _previousScreenNumber = initialScreenNumber.longLongValue;
+        double backingScale = self.screen.backingScaleFactor;
+        window_state(self)->previousBackingScale =
+            isfinite(backingScale) && backingScale > 0.0 ? backingScale : 1.0;
+    }
     _previousFrameForScreenChange = rect;
     if (pears_window_create((PearsWindow *)&_window,
                             pears_ws_window_backend(), serverRect) != 0)
@@ -932,17 +937,34 @@ static NSRect constrain_window_frame(NSWindow *window, NSRect frame)
     if (screenNumber == nil)
         return;
     long long number = screenNumber.longLongValue;
+    double backingScale = currentScreen.backingScaleFactor;
+    if (!isfinite(backingScale) || backingScale <= 0.0)
+        backingScale = 1.0;
     if (_previousScreenNumber == 0) {
         _previousScreenNumber = number;
+        window_state(self)->previousBackingScale = backingScale;
         _previousFrameForScreenChange = _frame;
         return;
     }
-    if (_previousScreenNumber == number)
+    BOOL screenChanged = _previousScreenNumber != number;
+    BOOL backingChanged =
+        window_state(self)->previousBackingScale > 0.0 &&
+        fabs(window_state(self)->previousBackingScale - backingScale) > 1e-9;
+    if (!screenChanged && !backingChanged)
         return;
     _previousScreenNumber = number;
+    window_state(self)->previousBackingScale = backingScale;
     _previousFrameForScreenChange = _frame;
-    notify_window_delegate(self, NSWindowDidChangeScreenNotification,
-                           @selector(windowDidChangeScreen:));
+    if (screenChanged)
+        notify_window_delegate(self, NSWindowDidChangeScreenNotification,
+                               @selector(windowDidChangeScreen:));
+    if (backingChanged) {
+        NSString *notification =
+            @"NSWindowDidChangeBackingPropertiesNotification";
+        notify_window_delegate(self, notification,
+                               sel_registerName("windowDidChangeBackingProperties:"));
+        [self display];
+    }
 }
 - (void)setContentSize:(NSSize)size
 {

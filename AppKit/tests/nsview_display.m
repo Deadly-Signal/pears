@@ -324,5 +324,22 @@ int main(void)
     [serverTrackingView pearsExitTrackingRects];
     if (serverTrackingView.enteredCount != 2 || serverTrackingView.exitedCount != 2)
         return 1;
+
+    DisplayProbeView *partial = [[DisplayProbeView alloc]
+        initWithFrame:NSMakeRect(0, 0, 80, 60)];
+    DisplayProbeView *partialChild = [[DisplayProbeView alloc]
+        initWithFrame:NSMakeRect(0, 0, 40, 30)];
+    [partial addSubview:partialChild];
+    [partial setNeedsDisplay:NO];
+    [partialChild setNeedsDisplay:NO];
+    [partialChild setNeedsDisplayInRect:NSMakeRect(5, 7, 10, 12)];
+    if (!partial.needsDisplay || !partialChild.needsDisplay)
+        return 1;
+    [partialChild setNeedsDisplayInRect:NSMakeRect(12, 10, 10, 10)];
+    [partialChild display];
+    NSRect partialDirty = partialChild.lastDirtyRect;
+    if (partialDirty.origin.x != 5 || partialDirty.origin.y != 7 ||
+        partialDirty.size.width != 17 || partialDirty.size.height != 13)
+        return 1;
     return 0;
 }

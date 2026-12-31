@@ -29,7 +29,7 @@ int main(void)
     controller.view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 180, 90)];
     popover.contentViewController = controller;
     popover.animates = NO;
-    [popover showRelativeToRect:NSMakeRect(4, 5, 10, 8)
+    [popover showRelativeToRect:anchor.bounds
                           ofView:anchor
                    preferredEdge:3];
     NSWindow *window = [popover _popoverWindow];
@@ -41,6 +41,10 @@ int main(void)
         ![controller.view.subviews[0] respondsToSelector:@selector(edge)])
         return 1;
     NSRect initialFrame = window.frame;
+    [anchor setFrameSize:NSMakeSize(60, 35)];
+    if (!NSEqualRects(popover.positioningRect, anchor.bounds))
+        return 1;
+    [anchor setFrameSize:NSMakeSize(40, 20)];
     popover.positioningRect = NSMakeRect(24, 35, 10, 8);
     NSRect movedFrame = window.frame;
     if (movedFrame.origin.x == initialFrame.origin.x &&

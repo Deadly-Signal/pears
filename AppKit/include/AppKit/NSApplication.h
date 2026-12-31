@@ -140,6 +140,7 @@ extern NSApplication *NSApp;
 @property (nonatomic, readonly, getter=isHidden) BOOL hidden;
 @property (nonatomic, readonly) NSApplicationOcclusionState occlusionState;
 @property (nonatomic, strong) NSMenu *mainMenu;
+@property (nonatomic, strong) NSMenu *windowsMenu;
 @property (nonatomic, strong) NSMenu *dockMenu;
 @property (nonatomic, strong) NSMenu *servicesMenu;
 @property (nonatomic, assign) id servicesProvider;
@@ -179,4 +180,5 @@ extern NSApplication *NSApp;
 - (BOOL)validateUserInterfaceItem:(id)item;
 - (void)hideOtherApplications:(id)sender;
 - (NSMenu *)applicationDockMenu:(NSApplication *)sender;
+- (void)updateWindowsItem;
 @end

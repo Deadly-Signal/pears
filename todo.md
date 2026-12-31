@@ -17,7 +17,7 @@
 - [x] Port and verify Swift contexts, signatures, symbolic names and stub survey
 - [x] Port cache image-text paths and Objective-C header-info joins
 - [x] Port ivar layouts and Python-compatible static inventory JSON
-- [ ] Benchmark Rust metadata workloads against Python
+- [x] Benchmark Rust metadata workloads against Python
 - [x] Port Objective-C inventory and unified schema 9 JSONL to Rust
 - [x] Preserve surrogateescaped metadata and verify unified CLI edge cases
 - [x] Basic repo layout and docs
@@ -1980,3 +1980,24 @@
 - [x] Add Rust objc-list parity/benchmark note and remove unused helper
 - [x] Refresh batch 18 exact-binary ABI, desktop, selector, and lookup audits
 - [x] Update AppKit source LOC to 75,779
+- [x] Implement NSDocument lifecycle, file hooks, and controller alignment
+- [x] Implement NSTextView container, insertion, selection, and typing state
+- [x] Implement NSButtonCell measured layout and connect NSButton cell
+- [x] Document event phase metadata gating in ws_transport and tests
+- [x] Add NSDocument/NSTextView/NSButtonCell build wiring and fixtures
+- [x] Add menu validation and open/close delegate callbacks
+- [x] Add NSWindow backing-scale notifications and delegate callbacks
+- [x] Add status-bar screen relayout and double-action dispatch
+- [x] Add collection-view animation transactions and deferred reuse
+- [x] Add table cell-view reuse pooling and prepareForReuse callbacks
+- [x] Add view dirty-rect merging and backing-property propagation
+- [x] Add responder gesture forwarding and windows-menu refresh
+- [x] Add image class-keyed named-image/registration caches
+- [x] Add color CMYK CoreGraphics conversion and finite guards
+- [x] Add print paper fallback and secure printer archive decoding
+- [x] Add controller forward-child index and window title default
+- [x] Add popover edge placement and save-panel disclosure state
+- [x] Add desktop dynamic lookup call-site audit and tests
+- [x] Record Rust/Python objc-list benchmark parity results
+- [x] Refresh batch 19 exact-binary ABI, desktop, selector, and lookup audits
+- [x] Update AppKit source LOC to 77,335

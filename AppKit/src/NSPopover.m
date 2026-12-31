@@ -33,6 +33,21 @@ static char NSPopoverMonitorKey;
 static char NSPopoverChromeKey;
 static char NSPopoverSelectedEdgeKey;
 
+/*
+ * NSPopover's preferredEdge is an NSRectEdge: minX=0, minY=1, maxX=2,
+ * maxY=3. Chrome uses a separate 1..4 encoding so "no arrow" remains zero.
+ */
+static NSUInteger NSPopoverChromeEdge(NSPopoverAnchorEdge edge)
+{
+    switch (edge) {
+        case 0: return 1; // NSMinXEdge
+        case 1: return 2; // NSMinYEdge
+        case 2: return 3; // NSMaxXEdge
+        case 3: return 4; // NSMaxYEdge
+        default: return 0;
+    }
+}
+
 @interface NSPopoverChromeView : NSView
 @property NSPopoverAnchorEdge edge;
 @property BOOL darkAppearance;
@@ -156,7 +171,7 @@ enum {
     size.width = fmin(size.width, parent.size.width);
     size.height = fmin(size.height, parent.size.height);
 
-    // Anchor edges follow the standard AppKit values: minY, minX, maxY, maxX.
+    // Position each candidate outside the corresponding positioning-view edge.
     NSRect candidates[4];
     candidates[0] = NSMakeRect(anchor.origin.x - size.width,
                                anchor.origin.y + (anchor.size.height - size.height) / 2.0,
@@ -168,12 +183,12 @@ enum {
                                size.width, size.height);
     candidates[3] = NSMakeRect(anchor.origin.x + (anchor.size.width - size.width) / 2.0,
                                anchor.origin.y + anchor.size.height, size.width, size.height);
-    NSUInteger preferred = _preferredEdge >= 1 && _preferredEdge <= 4
-        ? (NSUInteger)_preferredEdge - 1 : 3;
+    NSUInteger preferred = _preferredEdge <= 3 ? (NSUInteger)_preferredEdge : 0;
     double bestArea = -1.0;
     NSUInteger selectedEdge = preferred + 1;
     NSRect best = candidates[preferred];
-    for (NSUInteger index = 0; index < 4; index++) {
+    for (NSUInteger offset = 0; offset < 4; offset++) {
+        NSUInteger index = (preferred + offset) % 4;
         NSRect candidate = candidates[index];
         double candidateMaxX = candidate.origin.x + candidate.size.width;
         double candidateMaxY = candidate.origin.y + candidate.size.height;
@@ -263,11 +278,12 @@ enum {
     [chrome setNeedsDisplay:YES];
     if (self.animates && !popoverWindow.isVisible) {
         NSRect initialFrame = frame;
-        switch (_preferredEdge) {
+        switch (NSPopoverChromeEdge(_preferredEdge)) {
             case 1: initialFrame.origin.x -= 8.0; break;
             case 2: initialFrame.origin.y -= 8.0; break;
             case 3: initialFrame.origin.x += 8.0; break;
-            default: initialFrame.origin.y += 8.0; break;
+            case 4: initialFrame.origin.y += 8.0; break;
+            default: break;
         }
         [popoverWindow setFrame:initialFrame display:NO];
     }
@@ -586,7 +602,6 @@ enum {
     if (!self.isShown)
         return;
     [self _presentOrRepositionWindow];
-    _flags &= ~NSPopoverPositioningRectIsBoundsFlag;
     if ([delegate respondsToSelector:@selector(popoverDidShow:)])
         [delegate popoverDidShow:self];
     [[NSNotificationCenter defaultCenter]

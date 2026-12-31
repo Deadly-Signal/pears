@@ -409,6 +409,11 @@ static char PearsWindowControllerContentViewControllerKey;
                                                  edited);
 }
 
+- (NSString *)windowTitleForDocumentDisplayName:(NSString *)displayName
+{
+    return displayName;
+}
+
 - (void)synchronizeWindowTitleWithDocumentName
 {
     id document = _document;

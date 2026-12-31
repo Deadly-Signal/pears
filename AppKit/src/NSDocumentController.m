@@ -2,6 +2,9 @@
 #import <AppKit/NSDocumentController.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSMutableArray.h>
+#import <Foundation/NSLock.h>
+#import <Foundation/NSTimer.h>
+#import <Foundation/NSNull.h>
 #import <Foundation/NSURL.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSUserDefaults.h>
@@ -27,6 +30,7 @@ static char PearsDocumentControllerAutosaveTimersKey;
 static char PearsDocumentControllerClassNamesKey;
 static char PearsDocumentControllerTypeMapKey;
 static char PearsDocumentControllerReviewStateKey;
+extern char PearsDocumentControllerOwnerKey;
 static NSDocumentController *PearsSharedDocumentController;
 
 static void PearsShowDocument(NSDocument *document, id sender)
@@ -244,6 +248,8 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
         [documents removeObjectAtIndex:existingIndex];
         [documents addObject:document];
     }
+    objc_setAssociatedObject(document, &PearsDocumentControllerOwnerKey, self,
+                             OBJC_ASSOCIATION_ASSIGN);
     [lock unlock];
     if ([document respondsToSelector:sel_registerName("isDocumentEdited")])
         [self _scheduleAutosaveForDocument:document];
@@ -257,6 +263,9 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
     NSRecursiveLock *lock = PearsDocumentControllerLock(self);
     [lock lock];
     [PearsDocumentsForController(self) removeObjectIdenticalTo:document];
+    if (objc_getAssociatedObject(document, &PearsDocumentControllerOwnerKey) == self)
+        objc_setAssociatedObject(document, &PearsDocumentControllerOwnerKey, nil,
+                                 OBJC_ASSOCIATION_ASSIGN);
     [PearsAutosaveTimers(self) removeObjectForKey:
         [NSValue valueWithPointer:(__bridge const void *)document]];
     [lock unlock];
@@ -667,9 +676,56 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
         (void)[self openDocumentWithContentsOfURL:url display:YES error:NULL];
 }
 
-- (void)validateMenuItem:(id)item
+- (BOOL)validateMenuItem:(id)item
 {
     (void)item;
+    return YES;
+}
+
+- (BOOL)validateUserInterfaceItem:(id)item
+{
+    (void)item;
+    return YES;
+}
+
+- (NSString *)typeForContentsOfURL:(NSURL *)url error:(id *)error
+{
+    if (error != NULL)
+        *error = nil;
+    if (url == nil || !url.isFileURL)
+        return nil;
+    return [self typeFromFileExtension:url.pathExtension];
+}
+
+- (NSDocument *)makeDocumentWithContentsOfURL:(NSURL *)url
+                                       ofType:(NSString *)typeName
+                                        error:(id *)error
+{
+    if (error != NULL)
+        *error = nil;
+    Class documentClass = [self documentClassForType:typeName];
+    if (documentClass == Nil) {
+        if (error != NULL)
+            *error = [NSError errorWithDomain:@"NSCocoaErrorDomain" code:259
+                userInfo:@{ NSLocalizedDescriptionKey:
+                    @"No document class is registered for this file type." }];
+        return nil;
+    }
+    NSDocument *document = [[documentClass alloc]
+        initWithContentsOfURL:url ofType:typeName error:error];
+    if (document != nil)
+        [self addDocument:document];
+    return document;
+}
+
+- (NSDocument *)makeUntitledDocumentOfType:(NSString *)typeName
+{
+    return [self makeUntitledDocumentOfType:typeName error:NULL];
+}
+
+- (NSDocument *)openDocumentWithContentsOfURL:(NSURL *)url display:(BOOL)display
+{
+    return [self openDocumentWithContentsOfURL:url display:display error:NULL];
 }
 
 - (BOOL)hasEditedDocuments

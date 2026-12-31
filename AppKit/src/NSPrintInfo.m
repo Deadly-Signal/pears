@@ -309,9 +309,14 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
 
 + (NSArray *)allowedAttributeClasses
 {
-    return @[[NSDictionary class], [NSMutableDictionary class], [NSString class],
-             [NSNumber class], [NSValue class], [NSArray class], [NSData class],
-             [NSDate class], [NSURL class], [NSNull class]];
+    NSMutableArray *classes = [NSMutableArray arrayWithObjects:
+        [NSDictionary class], [NSMutableDictionary class], [NSString class],
+        [NSNumber class], [NSValue class], [NSArray class], [NSData class],
+        [NSDate class], [NSURL class], [NSNull class], nil];
+    Class printerClass = NSClassFromString(@"NSPrinter");
+    if (printerClass != Nil)
+        [classes addObject:printerClass];
+    return classes;
 }
 
 - (instancetype)init
@@ -538,7 +543,16 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
 - (void)encodeWithCoder:(NSCoder *)coder { [coder encodeObject:_attributes forKey:@"NSPrintInfoAttributes"]; }
 - (instancetype)initWithCoder:(NSCoder *)coder
 {
-    return [self initWithDictionary:[coder decodeObjectForKey:@"NSPrintInfoAttributes"]];
+    id attributes = nil;
+    SEL secureDecode = @selector(decodeObjectOfClasses:forKey:);
+    if ([coder respondsToSelector:secureDecode])
+        attributes = ((id (*)(id, SEL, id, id))objc_msgSend)(
+            coder, secureDecode, [[self class] allowedAttributeClasses],
+            @"NSPrintInfoAttributes");
+    else
+        attributes = [coder decodeObjectForKey:@"NSPrintInfoAttributes"];
+    return [self initWithDictionary:
+        [attributes isKindOfClass:[NSDictionary class]] ? attributes : nil];
 }
 
 - (NSString *)paperName

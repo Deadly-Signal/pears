@@ -4,6 +4,7 @@
 #import <AppKit/NSStatusBar.h>
 #import <AppKit/NSMenu.h>
 #import <AppKit/NSImage.h>
+#import <AppKit/NSApplication.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSAttributedString.h>
@@ -176,6 +177,27 @@ static char PearsStatusBarButtonAlternateImageKey;
         return;
     }
     [super rightMouseDown:event];
+}
+
+- (void)mouseDown:(NSEvent *)event
+{
+    [super mouseDown:event];
+    if (event.clickCount < 2)
+        return;
+
+    NSStatusItem *item = objc_getAssociatedObject(self, &PearsStatusBarButtonItemKey);
+    SEL action = item.doubleAction;
+    if (item == nil || action == NULL || !item.isEnabled || !item.isVisible)
+        return;
+
+    id target = item.target;
+    if (target != nil && [target respondsToSelector:action]) {
+        ((void (*)(id, SEL, id))objc_msgSend)(target, action, self);
+        return;
+    }
+    NSApplication *application = [NSApplication sharedApplication];
+    if ([application respondsToSelector:@selector(sendAction:to:from:)])
+        (void)[application sendAction:action to:nil from:self];
 }
 
 // NSStatusItem owns its target/action state. Keep the button's action routed
