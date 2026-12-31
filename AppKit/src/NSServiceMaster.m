@@ -2,6 +2,7 @@
 #import <AppKit/NSServiceMaster.h>
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSMutableDictionary.h>
+#import <Foundation/NSArray.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSUUID.h>
 #import <objc/message.h>
@@ -93,6 +94,10 @@
 {
     if (path == nil) return nil;
     @synchronized(self) { return [_localObjects objectForKey:path]; }
+}
+- (NSArray *)registeredServiceObjects
+{
+    @synchronized(self) { return [_localObjects.allValues copy]; }
 }
 - (id)objectForServicePath:(id)path app:(id)app doLaunch:(signed char)launch limitDate:(NSDate *)date
 {

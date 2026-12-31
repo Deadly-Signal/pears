@@ -465,7 +465,7 @@ static void distribute_axis(double oldOrigin, double oldLength,
     _bounds = bounds;
     if (oldBounds.size.width != bounds.size.width ||
         oldBounds.size.height != bounds.size.height)
-        [self pearsResizeSubviewsFromBounds:oldBounds toBounds:bounds];
+        [self resizeSubviewsWithOldSize:oldBounds.size];
     [self setNeedsDisplay:YES];
 }
 - (void)setBoundsOrigin:(NSPoint)origin
@@ -505,7 +505,7 @@ static void distribute_axis(double oldOrigin, double oldLength,
         _bounds.size.height = frame.size.height;
     if (oldBounds.size.width != _bounds.size.width ||
         oldBounds.size.height != _bounds.size.height)
-        [self pearsResizeSubviewsFromBounds:oldBounds toBounds:_bounds];
+        [self resizeSubviewsWithOldSize:oldBounds.size];
     // The window renderer repaints the full content tree, clearing the old
     // frame before drawing the view at its new geometry.
     [self setNeedsDisplay:YES];
@@ -1955,6 +1955,20 @@ static void PearsClearDisplayNeedsForSubtree(NSView *view,
 - (void)layout
 {
     // The base layout is a no-op; subclasses tile content here.
+}
+
+- (void)resizeSubviewsWithOldSize:(NSSize)oldSize
+{
+    NSRect oldBounds = _bounds;
+    oldBounds.size = oldSize;
+    [self pearsResizeSubviewsFromBounds:oldBounds toBounds:_bounds];
+}
+
+- (void)resizeWithOldSuperviewSize:(NSSize)oldSize
+{
+    (void)oldSize;
+    // TODO: Frame resizing from an old superview size requires AppKit's
+    // autoresizing-mask distribution rules and is not yet independently verified.
 }
 
 - (void)renewGState

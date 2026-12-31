@@ -40,13 +40,14 @@
 }
 - (id)nextDrawable {
     if (!self.isValid) return nil;
-    // TODO: Allocate a drawable through the SLSHMD session factory.
+    // TODO: Allocate a drawable when the SLSHMD session factory is exposed by
+    // the window-server SDK; no factory is declared in the current SDK.
     return nil;
 }
 - (id)displayLinkWithHandler:(id)handler {
-    (void)handler;
-    if (!self.isValid) return nil;
-    // TODO: Register the handler through the SLSHMD display-link callback API.
+    if (!self.isValid || handler == nil) return nil;
+    // TODO: Register the handler when the SLSHMD display-link callback API is
+    // exposed by the window-server SDK; no callback API is declared currently.
     return nil;
 }
 - (void)dealloc { [self invalidate]; }

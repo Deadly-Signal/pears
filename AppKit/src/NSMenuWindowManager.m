@@ -62,6 +62,6 @@ static char NSMenuWindowManagerWindowIDKey;
 - (void)orderOut {}
 - (void)invalidate {}
 - (void)flush {}
-// TODO: Route ordering, invalidation, and flush through WindowServer when its
-// menu-window lifecycle and backing-store APIs are exposed.
+// TODO: Implement orderFront/orderOut/invalidate/flush using the WindowServer
+// menu-window lifecycle and backing-store APIs when those interfaces are exposed.
 @end

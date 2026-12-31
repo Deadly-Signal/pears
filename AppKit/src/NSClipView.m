@@ -271,6 +271,11 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
 }
 
 - (NSEdgeInsets)contentInsets { return _contentInsets; }
+- (NSEdgeInsets)contentInset { return _contentInsets; }
+- (void)setContentInset:(NSEdgeInsets)insets
+{
+    self.contentInsets = insets;
+}
 - (void)setContentInsets:(NSEdgeInsets)insets
 {
     NSEdgeInsets validated = {
@@ -286,6 +291,29 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
         return;
     _contentInsets = validated;
     [self setBoundsOrigin:self.bounds.origin];
+    [self setNeedsDisplay:YES];
+}
+
+- (NSPoint)scrollVelocity { return _scrollVelocity; }
+- (void)setScrollVelocity:(NSPoint)velocity
+{
+    if (!isfinite(velocity.x))
+        velocity.x = 0.0;
+    if (!isfinite(velocity.y))
+        velocity.y = 0.0;
+    _scrollVelocity = velocity;
+}
+
+- (signed char)drawsContentShadow
+{
+    return _cvFlags.drawsContentShadow != 0;
+}
+
+- (void)setDrawsContentShadow:(signed char)draws
+{
+    if (_cvFlags.drawsContentShadow == (draws != 0))
+        return;
+    _cvFlags.drawsContentShadow = draws != 0;
     [self setNeedsDisplay:YES];
 }
 
@@ -575,6 +603,34 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
 {
     [self setBoundsOrigin:[self constrainScrollPoint:point]];
     _cvFlags.reflectScroll = 1;
+}
+
+- (void)_immediateScrollToPoint:(NSPoint)point
+{
+    [self setBoundsOrigin:[self constrainScrollPoint:point]];
+}
+
+- (BOOL)_scrollTo:(NSPoint)point
+{
+    return [self _scrollTo:point animate:0];
+}
+
+- (BOOL)_scrollTo:(NSPoint)point animate:(signed char)animate
+{
+    if (!isfinite(point.x) || !isfinite(point.y))
+        return NO;
+    NSPoint oldOrigin = self.bounds.origin;
+    NSPoint destination = [self constrainScrollPoint:point];
+    destination = [self _pixelAlignProposedScrollPosition:destination];
+    BOOL changesOrigin = oldOrigin.x != destination.x ||
+                         oldOrigin.y != destination.y;
+    if (!changesOrigin)
+        return NO;
+    if (animate)
+        [self _animatedScrollToPoint:destination];
+    else
+        [self _immediateScrollToPoint:destination];
+    return YES;
 }
 
 - (BOOL)autoscroll:(NSEvent *)event

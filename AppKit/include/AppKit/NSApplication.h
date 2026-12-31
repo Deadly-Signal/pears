@@ -153,6 +153,7 @@ extern NSApplication *NSApp;
 - (BOOL)setActivationPolicy:(NSApplicationActivationPolicy)policy;
 @property (nonatomic) NSApplicationPresentationOptions presentationOptions;
 - (void)activate;
+- (void)activateIgnoringOtherApps:(BOOL)ignoreOtherApps;
 - (void)deactivate;
 - (void)hide:(id)sender;
 - (void)unhide:(id)sender;

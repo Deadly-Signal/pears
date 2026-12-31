@@ -95,6 +95,14 @@ enum {
 @property (nonatomic, copy) NSAttributedString *attributedInformativeText;
 /// Adds up to three buttons. Button tags use NSAlertFirst/Second/ThirdButtonReturn.
 - (NSButton *)addButtonWithTitle:(NSString *)title;
+- (NSTextField *)addTextFieldWithTitle:(NSString *)title;
+- (NSTextField *)addSecureTextFieldWithTitle:(NSString *)title;
+- (NSArray *)textFields;
+- (void)_addTextField:(NSTextField *)field;
+- (void)beginSheetModalForWindow:(NSWindow *)window
+                   modalDelegate:(id)delegate
+                  didEndSelector:(SEL)selector
+                     contextInfo:(void *)contextInfo;
 - (long long)runModal;
 - (void)beginSheetModalForWindow:(NSWindow *)window
                completionHandler:(void (^)(long long returnCode))handler;

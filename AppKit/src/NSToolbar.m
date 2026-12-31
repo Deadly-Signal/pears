@@ -1669,6 +1669,47 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
     NSToolbar *toolbar = self.toolbar;
     return toolbar == nil || [toolbar.visibleItems containsObject:self];
 }
+- (signed char)isSpace
+{
+    return [self.itemIdentifier isEqualToString:
+                NSToolbarFlexibleSpaceItemIdentifier] ||
+           [self.itemIdentifier isEqualToString:NSToolbarSpaceItemIdentifier];
+}
+- (signed char)isTrackingSeparator
+{
+    Class trackingSeparatorClass = NSClassFromString(
+        @"NSTrackingSeparatorToolbarItem");
+    return trackingSeparatorClass != Nil &&
+        [self isKindOfClass:trackingSeparatorClass];
+}
+- (signed char)isCollapsed
+{
+    return self.toolbar != nil && !self.isHidden && !self.isVisible;
+}
+- (signed char)isGapItem
+{
+    // TODO: Model private gap-item subclasses after their construction path is known.
+    return 0;
+}
+- (signed char)isGroupItem
+{
+    return [self isKindOfClass:[NSToolbarItemGroup class]];
+}
+- (signed char)_isPartitionItem
+{
+    // TODO: Report true for measured split-view partition items.
+    return 0;
+}
+- (signed char)_isCustomItemType { return _tbiFlags.isCustomItemType; }
+- (signed char)allowsDuplicatesInToolbar { return 0; }
+- (unsigned long long)itemPosition
+{
+    NSToolbar *toolbar = self.toolbar;
+    if (toolbar == nil)
+        return _itemPosition;
+    NSUInteger index = [toolbar.items indexOfObjectIdenticalTo:self];
+    return index == NSNotFound ? _itemPosition : (unsigned long long)index;
+}
 @end
 
 @implementation NSToolbarItemGroup {

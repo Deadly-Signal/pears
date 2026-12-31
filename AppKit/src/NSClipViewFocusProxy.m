@@ -4,6 +4,7 @@
 #import <AppKit/NSView.h>
 #import <Foundation/NSValue.h>
 #import <objc/runtime.h>
+#include <math.h>
 
 static char NSClipViewFocusProxyOffsetKey;
 
@@ -20,8 +21,16 @@ static char NSClipViewFocusProxyOffsetKey;
 }
 - (void)setContentOffset:(NSPoint)offset
 {
-    objc_setAssociatedObject(self, &NSClipViewFocusProxyOffsetKey, [NSValue valueWithPoint:offset], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (!isfinite(offset.x) || !isfinite(offset.y)) return;
     NSClipView *view = self.clipView;
+    if (view != nil) {
+        NSSize content = self.contentSize, visible = self.visibleSize;
+        double maxX = content.width > visible.width ? content.width - visible.width : 0.0;
+        double maxY = content.height > visible.height ? content.height - visible.height : 0.0;
+        offset.x = fmax(0.0, fmin(offset.x, maxX));
+        offset.y = fmax(0.0, fmin(offset.y, maxY));
+    }
+    objc_setAssociatedObject(self, &NSClipViewFocusProxyOffsetKey, [NSValue valueWithPoint:offset], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (view != nil && [view respondsToSelector:@selector(scrollToPoint:)]) [view scrollToPoint:offset];
 }
 - (NSSize)contentSize
@@ -43,7 +52,7 @@ static char NSClipViewFocusProxyOffsetKey;
 - (signed char)scrollHeading:(unsigned long long)heading
 {
     (void)heading;
-    // TODO: Map this private heading value after its Tahoe encoding is measured.
+    // TODO: Map private heading values after their Tahoe encoding is measured.
     return 1;
 }
 - (NSPoint)targetScrollOffset:(unsigned long long)offset
@@ -53,8 +62,10 @@ static char NSClipViewFocusProxyOffsetKey;
     if ((offset & 1U) != 0) point.x += amount;
     else point.y += amount;
     NSSize content = self.contentSize, visible = self.visibleSize;
-    if (point.x > content.width - visible.width) point.x = content.width > visible.width ? content.width - visible.width : 0.0;
-    if (point.y > content.height - visible.height) point.y = content.height > visible.height ? content.height - visible.height : 0.0;
+    double maxX = content.width > visible.width ? content.width - visible.width : 0.0;
+    double maxY = content.height > visible.height ? content.height - visible.height : 0.0;
+    point.x = fmax(0.0, fmin(point.x, maxX));
+    point.y = fmax(0.0, fmin(point.y, maxY));
     return point;
 }
 @end

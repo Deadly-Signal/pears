@@ -24,4 +24,5 @@
                             inView:(id)view
                          ascending:(signed char)ascending
                           priority:(long long)priority;
+- (BOOL)isOpaque;
 @end

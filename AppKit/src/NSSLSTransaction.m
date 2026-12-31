@@ -6,8 +6,8 @@
 
 static char PearsCurrentTransactionKey;
 @implementation NSSLSTransaction
-// TODO: Add LaunchServices wire serialization and commit/rollback only after
-// the transaction format and service endpoint are exposed locally.
+// TODO: Serialize and commit/rollback transactions once the local
+// LaunchServices wire format and service endpoint are available.
 + (instancetype)currentTransaction
 {
     NSMutableDictionary *thread = [[NSThread currentThread] threadDictionary];

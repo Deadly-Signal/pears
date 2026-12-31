@@ -72,6 +72,9 @@
 
 - (instancetype)initWithFrame:(NSRect)frame;
 - (void)layout;
+- (long long)columnCount;
+- (long long)backgroundStyle;
+- (BOOL)drawsSeparator;
 - (void)prepareForReuse;
 - (long long)groupRowStyle2;
 - (void)setGroupRowStyle2:(long long)style;

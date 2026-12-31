@@ -645,6 +645,13 @@ static void PearsApplicationNotifyWindow(NSWindow *window, SEL callback,
     if ([delegate respondsToSelector:callback])
         ((void (*)(id, SEL, id))objc_msgSend)(delegate, callback, self);
 }
+- (void)activateIgnoringOtherApps:(BOOL)ignoreOtherApps
+{
+    (void)ignoreOtherApps;
+    // TODO: Cross-process activation policy is owned by the host session
+    // manager; local AppKit activation remains useful without that service.
+    [self activate];
+}
 - (void)deactivate
 {
     id delegate;

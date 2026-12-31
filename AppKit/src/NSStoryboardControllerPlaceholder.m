@@ -5,7 +5,8 @@
 - (id)initWithCoder:(id)coder
 {
     (void)coder;
-    // TODO: Resolve archived identifiers after the owning-scene linkage is known.
+    // TODO: Resolve the archived controller identifier only after storyboard
+    // scene ownership and the placeholder-to-controller linkage are measured.
     return [super init];
 }
 @end

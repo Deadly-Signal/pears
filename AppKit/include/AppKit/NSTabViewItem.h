@@ -7,6 +7,7 @@
 #import <Foundation/NSString.h>
 
 @class NSTabView;
+@class NSViewController;
 
 // Tahoe 26 x86-64 storage order: 13 ivars in a 144-byte instance (including isa).
 // Tab attachment, selection, label/image display, oriented side labels, and
@@ -38,10 +39,12 @@
 }
 
 - (instancetype)initWithIdentifier:(id)identifier;
++ (instancetype)tabViewItemWithViewController:(NSViewController *)controller;
 @property (nonatomic, retain) id identifier;
 @property (nonatomic, copy) NSString *label;
 @property (nonatomic, retain) NSImage *image;
 @property (nonatomic, retain) NSView *view;
+@property (nonatomic, retain) NSViewController *viewController;
 @property (nonatomic, copy) NSColor *color;
 @property (nonatomic, weak) NSView *initialFirstResponder;
 @property (nonatomic, copy) NSString *toolTip;

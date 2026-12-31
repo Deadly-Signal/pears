@@ -118,6 +118,13 @@
 @property (nonatomic, copy) NSSet *selectionIndexPaths;
 - (void)reloadData;
 - (NSInteger)numberOfItemsInSection:(NSInteger)section;
+- (id)itemAtIndex:(NSUInteger)index;
+- (id)indexPathForItemAtPoint:(NSPoint)point;
+- (id)indexPathForItem:(id)item;
+- (NSSet *)indexPathsForVisibleItems;
+- (NSArray *)visibleItems;
+- (void)scrollToItemAtIndexPath:(id)indexPath scrollPosition:(NSUInteger)position;
+- (void)scrollToItemsAtIndexPaths:(id)indexPaths scrollPosition:(NSUInteger)position;
 - (void)selectItemAtIndexPath:(id)indexPath scrollPosition:(NSUInteger)position;
 - (void)selectItemsAtIndexPaths:(id)indexPaths scrollPosition:(NSUInteger)position;
 - (void)deselectItemAtIndexPath:(id)indexPath;
@@ -126,6 +133,8 @@
 - (id)itemAtIndexPath:(id)indexPath;
 - (NSRect)frameForItemAtIndex:(NSUInteger)index;
 - (id)layoutAttributesForItemAtIndexPath:(id)indexPath;
+- (id)layoutAttributesForSupplementaryElementOfKind:(id)kind
+                                        atIndexPath:(id)indexPath;
 - (void)registerClass:(Class)itemClass forItemWithIdentifier:(id)identifier;
 - (void)registerClass:(Class)itemClass forItemWithReuseIdentifier:(id)identifier;
 - (void)registerClass:(Class)viewClass forSupplementaryViewOfKind:(id)kind

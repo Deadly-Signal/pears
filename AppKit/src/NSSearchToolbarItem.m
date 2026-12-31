@@ -147,6 +147,8 @@ static char PearsSearchLabelKey;
 - (signed char)isEditing { return _isEditing; }
 - (void)_bridgedSearchFieldDidBeginEditing
 {
+    if (_isEditing)
+        return;
     _isEditing = 1;
     if ([_delegate respondsToSelector:@selector(searchToolbarItemDidBeginEditing:)])
         ((void (*)(id, SEL, id))objc_msgSend)(
@@ -154,10 +156,22 @@ static char PearsSearchLabelKey;
 }
 - (void)_bridgedSearchFieldDidEndEditing
 {
+    if (!_isEditing)
+        return;
     _isEditing = 0;
     if ([_delegate respondsToSelector:@selector(searchToolbarItemDidEndEditing:)])
         ((void (*)(id, SEL, id))objc_msgSend)(
             _delegate, @selector(searchToolbarItemDidEndEditing:), self);
+}
+- (void)updateVisualStateForEditingBegan
+{
+    _isEditing = 1;
+    [self pearsToolbarItemDidChange];
+}
+- (void)updateVisualStateForEditingEnded
+{
+    _isEditing = 0;
+    [self pearsToolbarItemDidChange];
 }
 - (void)beginEditing
 {

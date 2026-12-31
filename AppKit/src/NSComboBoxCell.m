@@ -7,7 +7,9 @@
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSNull.h>
+#import <Foundation/NSValue.h>
 #import <objc/runtime.h>
+#import <math.h>
 
 @interface NSObject (PearsComboBoxCellDataSource)
 - (NSInteger)numberOfItemsInComboBoxCell:(id)cell;
@@ -40,6 +42,7 @@ static NSMutableDictionary *PearsComboBoxCellState(NSComboBoxCell *cell)
     self = [super initTextCell:string];
     if (self != nil) {
         _cbcFlags.visibleItems = 5;
+        _cbcFlags.buttonBordered = 1;
         _buttonCell = [[NSButtonCell alloc] initTextCell:@""];
         _buttonCell.bordered = YES;
         (void)PearsComboBoxCellState(self);
@@ -58,6 +61,45 @@ static NSMutableDictionary *PearsComboBoxCellState(NSComboBoxCell *cell)
 }
 - (signed char)completes { return _cbcFlags.completes; }
 - (void)setCompletes:(signed char)value { _cbcFlags.completes = value != 0; }
+- (signed char)hasVerticalScroller
+{
+    return [PearsComboBoxCellState(self)[@"hasVerticalScroller"] boolValue];
+}
+- (void)setHasVerticalScroller:(signed char)value
+{
+    // TODO: Apply this to a popup scroll view when the cell popup backend exists.
+    PearsComboBoxCellState(self)[@"hasVerticalScroller"] = @(value != 0);
+}
+- (NSSize)intercellSpacing
+{
+    NSValue *value = PearsComboBoxCellState(self)[@"intercellSpacing"];
+    return value != nil ? value.sizeValue : NSMakeSize(3.0, 2.0);
+}
+- (void)setIntercellSpacing:(NSSize)value
+{
+    value.width = MAX(0.0, value.width);
+    value.height = MAX(0.0, value.height);
+    PearsComboBoxCellState(self)[@"intercellSpacing"] = [NSValue valueWithSize:value];
+    [self noteNumberOfItemsChanged];
+}
+- (double)itemHeight
+{
+    id value = PearsComboBoxCellState(self)[@"itemHeight"];
+    return value == nil ? 16.0 : MAX(0.0, [value doubleValue]);
+}
+- (void)setItemHeight:(double)value
+{
+    PearsComboBoxCellState(self)[@"itemHeight"] =
+        @(isfinite(value) ? MAX(0.0, value) : 16.0);
+    [self noteNumberOfItemsChanged];
+}
+- (signed char)isButtonBordered { return _cbcFlags.buttonBordered; }
+- (signed char)buttonBordered { return self.isButtonBordered; }
+- (void)setButtonBordered:(signed char)value
+{
+    _cbcFlags.buttonBordered = value != 0;
+    _buttonCell.bordered = value != 0;
+}
 - (NSInteger)numberOfItems
 {
     if (_cbcFlags.usesDataSource &&
@@ -143,6 +185,7 @@ static NSMutableDictionary *PearsComboBoxCellState(NSComboBoxCell *cell)
     [super drawWithFrame:text inView:view];
     NSRect button = NSMakeRect(NSMaxX(frame) - 20.0, frame.origin.y, 20.0,
                                frame.size.height);
+    _buttonCell.bordered = self.isButtonBordered;
     [_buttonCell drawWithFrame:button inView:view];
 }
 

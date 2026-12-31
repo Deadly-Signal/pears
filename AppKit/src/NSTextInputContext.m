@@ -167,7 +167,8 @@ static NSMutableDictionary *NSTextInputContextState(id object, BOOL create)
 - (void)updateKeyboardInputSource
 {
     // TODO: Resolve and activate keyboard input sources after an input-source
-    // backend is available.
+    // backend is available; this context has no source registry or activation
+    // service to call.
 }
 
 - (void)invalidateCharacterCoordinates

@@ -4,6 +4,7 @@
 #import <Foundation/NSObject.h>
 
 @class NSMutableDictionary;
+@class NSArray;
 @class NSDate;
 @protocol NSServiceMasterProto <NSObject>
 @end
@@ -22,6 +23,7 @@
 - (id)serviceListener;
 - (void)registerObject:(id)object withServicePath:(id)path;
 - (id)objectForServicePath:(id)path;
+- (NSArray *)registeredServiceObjects;
 - (id)objectForServicePath:(id)path app:(id)app doLaunch:(signed char)launch limitDate:(NSDate *)date;
 - (id)objectForServicePath:(id)path app:(id)app doLaunch:(signed char)launch limitDate:(NSDate *)date basePortName:(id)name;
 - (void)unregisterObjectWithServicePath:(id)path;

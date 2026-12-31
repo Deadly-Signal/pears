@@ -38,6 +38,8 @@ static char NSTableHeaderResizeWidthKey;
     [self setNeedsDisplay:YES];
 }
 - (BOOL)isFlipped { return YES; }
+- (BOOL)isOpaque { return _drawsBackground; }
+- (BOOL)mouseDownCanMoveWindow { return NO; }
 - (NSRect)headerRectOfColumn:(NSInteger)column
 {
     if (_tableView == nil || column < 0 ||

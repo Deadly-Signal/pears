@@ -4,8 +4,8 @@
 #import <Foundation/NSNotification.h>
 
 @implementation NSGlobalPreferenceTransition
-// TODO: Match coordinator ordering and payloads once the system transition
-// notification identifiers and payload schema are available.
+// TODO: Match coordinator ordering and payloads after transition notification
+// identifiers and schema are available from the system service.
 + (instancetype)transition { return [[self alloc] initTransition]; }
 + (instancetype)localTransition { return (NSGlobalPreferenceTransition *)[NSLocalGlobalPreferenceTransition localTransition]; }
 - (instancetype)initTransition { return [super init]; }

@@ -30,6 +30,21 @@ static char PearsScrollHelperCurrentKey;
     NSValue *value = objc_getAssociatedObject(self, &PearsScrollHelperTargetKey);
     return value != nil ? value.pointValue : NSZeroPoint;
 }
+- (signed char)_isAnimating
+{
+    return self.isAnimating;
+}
+
+- (void)setIsScrollDueToUserAction:(signed char)action
+{
+    _flags.isScrollDueToUserAction = action != 0;
+}
+
+- (void)setLogPerformanceAnalysis:(signed char)enabled
+{
+    _flags.logPerformanceAnalysis = enabled != 0;
+}
+
 - (void)scrollToPoint:(NSPoint)point
 {
     if (!isfinite(point.x) || !isfinite(point.y))

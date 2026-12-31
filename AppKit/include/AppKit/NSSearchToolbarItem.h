@@ -49,4 +49,6 @@
 /// Internal bridge callbacks used to synchronize editing state with the field editor.
 - (void)_bridgedSearchFieldDidBeginEditing;
 - (void)_bridgedSearchFieldDidEndEditing;
+- (void)updateVisualStateForEditingBegan;
+- (void)updateVisualStateForEditingEnded;
 @end

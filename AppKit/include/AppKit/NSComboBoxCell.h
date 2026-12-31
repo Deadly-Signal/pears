@@ -39,6 +39,10 @@
 - (void)setUsesDataSource:(signed char)value;
 - (signed char)completes;
 - (void)setCompletes:(signed char)value;
+@property (nonatomic) signed char hasVerticalScroller;
+@property (nonatomic) NSSize intercellSpacing;
+@property (nonatomic) double itemHeight;
+@property (nonatomic, getter=isButtonBordered) signed char buttonBordered;
 - (NSInteger)numberOfItems;
 - (NSInteger)numberOfVisibleItems;
 - (void)setNumberOfVisibleItems:(NSInteger)value;

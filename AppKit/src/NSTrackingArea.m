@@ -50,6 +50,8 @@ static char PearsTrackingAreaEnabledKey;
 - (void)setEnabled:(BOOL)enabled
 {
     _privateFlags._enabled = enabled != NO;
+    _privateFlags._inside = 0;
+    _privateFlags._mouseEnteredSent = 0;
     objc_setAssociatedObject(self, &PearsTrackingAreaEnabledKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }

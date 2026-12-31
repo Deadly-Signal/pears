@@ -190,6 +190,27 @@ static void PearsGestureSetNumber(id object, const char *key, double value)
     if (_failureRequirements == nil) _failureRequirements = [[NSMutableSet alloc] init];
     [_failureRequirements addObject:other];
 }
+- (void)removeFailureRequirement:(NSGestureRecognizer *)other
+{
+    if (other == nil)
+        return;
+    [_failureRequirements removeObject:other];
+    [_failureDependents removeObject:other];
+}
+- (BOOL)shouldRequireFailureOfGestureRecognizer:(NSGestureRecognizer *)other
+{
+    id delegate = self.delegate;
+    SEL selector = @selector(gestureRecognizer:shouldRequireFailureOfGestureRecognizer:);
+    return other != nil && [delegate respondsToSelector:selector] &&
+        ((BOOL (*)(id, SEL, id, id))objc_msgSend)(delegate, selector, self, other);
+}
+- (BOOL)shouldBeRequiredToFailByGestureRecognizer:(NSGestureRecognizer *)other
+{
+    id delegate = self.delegate;
+    SEL selector = @selector(gestureRecognizer:shouldBeRequiredToFailByGestureRecognizer:);
+    return other != nil && [delegate respondsToSelector:selector] &&
+        ((BOOL (*)(id, SEL, id, id))objc_msgSend)(delegate, selector, self, other);
+}
 
 - (void)addTarget:(id)target action:(SEL)action
 {
@@ -425,6 +446,49 @@ CLICK_DOUBLE(allowableMovement, setAllowableMovement, "clickMovement", 10.0)
 @end
 
 @implementation NSPressGestureRecognizer
+- (void)touchesBeganWithEvent:(NSEvent *)event
+{
+    [self _recordEvent:event];
+    NSArray *active = PearsGestureActiveTouches(event);
+    objc_setAssociatedObject(self, &PearsGestureTouchesKey, active,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (active.count != (NSUInteger)self.numberOfTouchesRequired) {
+        [self _setGestureState:NSGestureRecognizerStateFailed];
+        return;
+    }
+    [PearsGestureTimer(self) invalidate];
+    PearsGestureScheduleTimer(self, self.minimumPressDuration);
+}
+- (void)touchesMovedWithEvent:(NSEvent *)event
+{
+    [self _recordEvent:event];
+    NSArray *active = PearsGestureActiveTouches(event);
+    objc_setAssociatedObject(self, &PearsGestureTouchesKey, active,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (active.count != (NSUInteger)self.numberOfTouchesRequired ||
+        (self.cancelPastAllowableMovement &&
+         !PearsGestureWithinMovement(self, event, self.allowableMovement))) {
+        [PearsGestureTimer(self) invalidate];
+        [self _setGestureState:NSGestureRecognizerStateFailed];
+    }
+}
+- (void)touchesEndedWithEvent:(NSEvent *)event
+{
+    [self _recordEvent:event];
+    [PearsGestureTimer(self) invalidate];
+    objc_setAssociatedObject(self, &PearsGestureTouchesKey, @[],
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self _setGestureState:self.state == NSGestureRecognizerStatePossible ?
+        NSGestureRecognizerStateFailed : NSGestureRecognizerStateEnded];
+}
+- (void)touchesCancelledWithEvent:(NSEvent *)event
+{
+    [self _recordEvent:event];
+    [PearsGestureTimer(self) invalidate];
+    objc_setAssociatedObject(self, &PearsGestureTouchesKey, @[],
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self _setGestureState:NSGestureRecognizerStateCancelled];
+}
 - (void)mouseDown:(NSEvent *)event
 {
     [super mouseDown:event];
@@ -458,12 +522,21 @@ CLICK_DOUBLE(allowableMovement, setAllowableMovement, "clickMovement", 10.0)
 - (unsigned long long)buttonMask { return PearsGestureNumber(self, "pressButtonMask", 1); }
 - (void)setButtonMask:(unsigned long long)value { PearsGestureSetNumber(self, "pressButtonMask", value); }
 - (double)minimumPressDuration { return PearsGestureNumber(self, "pressDuration", 0.5); }
-- (void)setMinimumPressDuration:(double)value { PearsGestureSetNumber(self, "pressDuration", value); }
+- (void)setMinimumPressDuration:(double)value
+{
+    PearsGestureSetNumber(self, "pressDuration", isfinite(value) ? fmax(0.0, value) : 0.5);
+}
 - (double)allowableMovement { return PearsGestureNumber(self, "pressMovement", 10); }
-- (void)setAllowableMovement:(double)value { PearsGestureSetNumber(self, "pressMovement", value); }
+- (void)setAllowableMovement:(double)value
+{
+    PearsGestureSetNumber(self, "pressMovement", isfinite(value) ? fmax(0.0, value) : 10.0);
+}
 - (long long)numberOfTouchesRequired { return PearsGestureNumber(self, "pressTouches", 1); }
-- (void)setNumberOfTouchesRequired:(long long)value { PearsGestureSetNumber(self, "pressTouches", value); }
-- (NSArray *)touches { return @[]; }
+- (void)setNumberOfTouchesRequired:(long long)value
+{
+    PearsGestureSetNumber(self, "pressTouches", value > 0 ? value : 1);
+}
+- (NSArray *)touches { return objc_getAssociatedObject(self, &PearsGestureTouchesKey) ?: @[]; }
 @end
 
 @implementation NSMagnificationGestureRecognizer
@@ -623,7 +696,8 @@ SWIPE_PROP(allowedPrimaryMovementSlop, setAllowedPrimaryMovementSlop, "swipeSlop
 - (void)setAllowableMovement:(double)value { PearsGestureSetNumber(self, "longMovement", value); }
 @end
 @implementation NSImmediateActionGestureRecognizer
-// TODO: Force-click monitoring requires the unavailable HID monitor delivery path.
+// TODO: Connect force-click stages to the OS HID monitor delivery path, which
+// is not exposed by this runtime.
 - (long long)style { return PearsGestureNumber(self, "immediateStyle", 0); }
 - (void)setStyle:(long long)value { PearsGestureSetNumber(self, "immediateStyle", value); }
 - (void)pressureChangeWithEvent:(NSEvent *)event

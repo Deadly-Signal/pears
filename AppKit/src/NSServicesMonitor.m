@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSServicesMonitor.h>
+#import <AppKit/NSServiceMaster.h>
 #import <Foundation/NSArray.h>
 #import <objc/runtime.h>
 
@@ -32,8 +33,11 @@
 }
 - (NSArray *)services
 {
-    // TODO: Populate from the system registry once its client/notification backend is available.
-    return [NSArray array];
+    if (!_isActive)
+        return [NSArray array];
+    // This is a stable snapshot of services registered in this process. A
+    // system-wide registry and change-notification client are not available.
+    return [[NSServiceMaster sharedServiceMaster] registeredServiceObjects];
 }
 - (NSArray *)orderedServices { return self.services; }
 - (void)cancel { _isActive = 0; _isRegisteredForNotifications = 0; _observer = nil; }

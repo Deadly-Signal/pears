@@ -48,6 +48,6 @@
 }
 - (void)loadedImage:(NSImage *)image { _image = image; _flags._imageIsLoaded = 1; [self setNeedsDisplay:YES]; }
 - (void)drawRect:(NSRect)rect { (void)rect; }
-// TODO: Draw Tahoe-specific row typography, icons, and selection material;
-// this requires the Services row-rendering and material backends.
+// TODO: Render Services row typography, icons, and selection material when
+// the Services row renderer and material drawing APIs are available.
 @end

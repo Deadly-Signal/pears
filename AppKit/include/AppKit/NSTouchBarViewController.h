@@ -16,5 +16,8 @@
 @property (readonly) NSTouchBarView *touchBarView;
 @property (readonly) NSTouchBarItem *escapeKeyReplacementItem;
 - (void)forceUpdateTree;
+- (void)_updateTree;
+- (void)_noteTouchBarsChanged;
+- (NSArray *)_expandBars:(NSArray *)bars;
 - (void)viewWillLayout;
 @end

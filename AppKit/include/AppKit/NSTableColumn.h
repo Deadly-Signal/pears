@@ -6,6 +6,10 @@
 #import <Foundation/NSString.h>
 
 @class NSSortDescriptor, NSTableHeaderCell, NSTableView, NSCell;
+typedef struct {
+    double origin;
+    double length;
+} NSTableColumnCachedPosition;
 
 // Tahoe x86-64 layout: 12 ivars, 112-byte instance.
 @interface NSTableColumn : NSObject <NSCoding> {
@@ -16,7 +20,7 @@
     NSSortDescriptor *_sortDescriptorPrototype;
     id _bindingAdaptor;
     NSString *_headerToolTip;
-    struct { double origin, length; } _cachedPosition;
+    NSTableColumnCachedPosition _cachedPosition;
     struct {
         unsigned int oldIsResizable : 1;
         unsigned int isEditable : 1;
@@ -49,6 +53,13 @@
 @property (nonatomic, copy) NSString *headerToolTip;
 @property (nonatomic, getter=isHidden) signed char hidden;
 - (NSCell *)dataCellForRow:(long long)row;
+- (void)sizeToFit;
+- (NSTableColumnCachedPosition)_cachedPosition;
+- (void)_setCachedPosition:(NSTableColumnCachedPosition)position;
+- (double)_outlineIndetantionSafeMinWidth;
+- (id)userInterfaceItemIdentifier;
+- (void)setUserInterfaceItemIdentifier:(id)identifier;
+- (void)setAccessibilityIdentifier:(id)identifier;
 - (instancetype)initWithCoder:(NSCoder *)coder;
 - (void)encodeWithCoder:(NSCoder *)coder;
 @end

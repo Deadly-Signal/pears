@@ -39,7 +39,7 @@ static NSUserDefaultsController *PearsSharedDefaultsController;
 
 @implementation NSUserDefaultsController
 // TODO: Forward registration-domain writes and external-change notifications
-// once the local defaults API exposes their domain and observation semantics.
+// when NSUserDefaults exposes registration-domain and observation APIs.
 + (instancetype)sharedUserDefaultsController
 {
     @synchronized(self) {

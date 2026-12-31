@@ -24,7 +24,7 @@
     _poofWindowImageView = nil;
     _poofWindow = nil;
     self.selfRetainedPoof = nil;
-    // TODO: Connect NSPoofView rendering and completion delivery once the
-    // private poof-window service is available.
+    // TODO: Connect NSPoofView rendering and completion delivery when the
+    // private poof-window creation and callback contract are exposed.
 }
 @end

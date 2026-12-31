@@ -55,6 +55,7 @@ enum {
     unsigned int _flags;                        // 0xac
     signed char _hasFullSizeContent;             // 0xb0
 }
++ (NSSize)defaultContentSize;
 - (instancetype)init;
 @property (nonatomic, weak) id<NSPopoverDelegate> delegate;
 @property (nonatomic, retain) NSView *positioningView;
@@ -62,16 +63,19 @@ enum {
 @property (nonatomic, retain) NSViewController *contentViewController;
 @property (nonatomic) NSPopoverBehavior behavior;
 @property (nonatomic, retain) NSAppearance *appearance;
+@property (nonatomic, readonly) NSAppearance *effectiveAppearance;
 @property (nonatomic) BOOL animates;
 @property (nonatomic) NSSize contentSize;
 @property (nonatomic) NSRect positioningRect;
 @property (nonatomic) NSPopoverAnchorEdge anchorEdge;
+@property (nonatomic) BOOL hasFullSizeContent;
 @property (nonatomic, readonly, getter=isShown) BOOL shown;
 @property (nonatomic, readonly, getter=isDetached) BOOL detached;
 - (NSWindow *)_popoverWindow;
 - (void)showRelativeToRect:(NSRect)rect
                     ofView:(NSView *)view
              preferredEdge:(NSPopoverAnchorEdge)edge;
+- (void)showRelativeToToolbarItem:(id)item;
 - (void)detach;
 - (void)close;
 @end

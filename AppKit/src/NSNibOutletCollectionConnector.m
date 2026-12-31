@@ -24,8 +24,8 @@
     NSMutableArray *items = collection ? [collection mutableCopy] : [NSMutableArray array];
     if (collection != nil && !_addsContentToExistingCollection) items = [NSMutableArray array];
     [items addObject:child];
-    // TODO: Support other collection classes after their Tahoe mutability and
-    // insertion contract is measured; do not construct arbitrary archived classes.
+    // TODO: Support non-NSArray outlet collections after their mutability,
+    // insertion, and setter contracts are measured; avoid arbitrary class creation.
     SEL setter = NSSelectorFromString([NSString stringWithFormat:@"set%@%@:",
         [[label substringToIndex:1] uppercaseString], [label substringFromIndex:1]]);
     if ([source respondsToSelector:setter])

@@ -36,6 +36,9 @@ FOUNDATION_EXPORT NSNotificationName const NSComboBoxSelectionIsChangingNotifica
 @property (nonatomic) signed char usesDataSource;
 @property (nonatomic) signed char completes;
 @property (nonatomic) signed char hasVerticalScroller;
+@property (nonatomic) NSSize intercellSpacing;
+@property (nonatomic) double itemHeight;
+@property (nonatomic, getter=isButtonBordered) signed char buttonBordered;
 @property (nonatomic, strong) id<NSComboBoxDataSource> dataSource;
 @property (nonatomic, readonly) NSInteger numberOfItems;
 @property (nonatomic, readonly) NSInteger indexOfSelectedItem;
@@ -66,6 +69,8 @@ FOUNDATION_EXPORT NSNotificationName const NSComboBoxSelectionIsChangingNotifica
 - (void)comboBoxCellWillPopUp:(id)notification;
 - (void)comboBoxCellWillDismiss:(id)notification;
 - (void)mouseDown:(id)event;
+- (BOOL)acceptsFirstResponder;
+- (BOOL)mouseDownCanMoveWindow;
 - (NSInteger)numberOfRowsInTableView:(id)tableView;
 - (id)tableView:(id)tableView objectValueForTableColumn:(id)column row:(NSInteger)row;
 - (void)tableViewSelectionDidChange:(id)change;

@@ -48,8 +48,8 @@
         completion();
     }
 }
-// TODO: Apply the transform through the unavailable Core Animation / WindowServer
-// transaction bridge; this class currently validates configuration only.
+// TODO: Apply transforms after the Core Animation / WindowServer transaction
+// bridge is available; current window services expose no transform operation.
 - (void)finishConfiguration
 {
     if (!isfinite(_scaleAmount) || _scaleAmount <= 0.0)

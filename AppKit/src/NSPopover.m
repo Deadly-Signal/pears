@@ -151,6 +151,11 @@ enum {
 
 @implementation NSPopover
 
++ (NSSize)defaultContentSize
+{
+    return NSMakeSize(300.0, 200.0);
+}
+
 - (NSWindow *)_popoverWindow
 {
     return (NSWindow *)_visualRepresentation;
@@ -428,6 +433,7 @@ enum {
                         : NSPopoverBehaviorApplicationDefined;
 }
 - (NSAppearance *)appearance { return _appearance; }
+- (NSAppearance *)effectiveAppearance { return _appearance; }
 - (void)setAppearance:(NSAppearance *)appearance
 {
     if (_appearance == appearance)
@@ -508,6 +514,14 @@ enum {
 }
 - (BOOL)isShown { return (_flags & NSPopoverShownFlag) != 0; }
 - (BOOL)isDetached { return (_flags & NSPopoverDetachedFlag) != 0; }
+- (BOOL)hasFullSizeContent { return _hasFullSizeContent != 0; }
+- (void)setHasFullSizeContent:(BOOL)value
+{
+    _hasFullSizeContent = value != 0;
+    NSView *contentView = _contentViewController.viewIfLoaded;
+    if (contentView != nil)
+        [contentView setNeedsDisplay:YES];
+}
 
 - (void)detach
 {
@@ -606,6 +620,19 @@ enum {
         [delegate popoverDidShow:self];
     [[NSNotificationCenter defaultCenter]
         postNotificationName:NSPopoverDidShowNotification object:self];
+}
+
+- (void)showRelativeToToolbarItem:(id)item
+{
+    SEL viewSelector = NSSelectorFromString(@"view");
+    NSView *view = [item respondsToSelector:viewSelector] ?
+        ((id (*)(id, SEL))objc_msgSend)(item, viewSelector) : nil;
+    if (![view isKindOfClass:[NSView class]]) {
+        // TODO: Tahoe's toolbar-item anchor may be a private view not exposed by
+        // the host ABI; preserve the current presentation when it is unavailable.
+        return;
+    }
+    [self showRelativeToRect:view.bounds ofView:view preferredEdge:3];
 }
 
 - (void)close

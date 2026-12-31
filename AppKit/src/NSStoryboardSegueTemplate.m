@@ -80,8 +80,9 @@
             if ([source respondsToSelector:selector])
                 ((void (*)(id, SEL, id, id))objc_msgSend)(source, selector, destination, nil);
         } copy];
-    // TODO: Custom segue families need measured transition-specific behavior;
-    // showViewController is the bounded generic fallback.
+    // TODO: Implement transition-specific behavior for custom segue families
+    // after their private presentation contracts are measured. The generic
+    // showViewController path is the bounded fallback.
     return [^{
         SEL selector = sel_registerName("showViewController:sender:");
         if ([source respondsToSelector:selector])

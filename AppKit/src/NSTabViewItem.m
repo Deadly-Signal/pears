@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSTabViewItem.h>
 #import <AppKit/NSTabView.h>
+#import <AppKit/NSViewController.h>
 #import <Foundation/NSCoder.h>
 #import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
@@ -8,6 +9,7 @@
 static char PearsTabViewItemImageKey;
 static char PearsTabViewItemToolTipKey;
 static char PearsTabViewItemToolTipExplicitKey;
+static char PearsTabViewItemViewControllerKey;
 
 @interface NSTabView (PearsTabViewItemViewChange)
 - (void)_tabViewItem:(NSTabViewItem *)item didReplaceView:(NSView *)oldView
@@ -15,6 +17,13 @@ static char PearsTabViewItemToolTipExplicitKey;
 @end
 
 @implementation NSTabViewItem
+
++ (instancetype)tabViewItemWithViewController:(NSViewController *)controller
+{
+    NSTabViewItem *item = [[self alloc] init];
+    item.viewController = controller;
+    return item;
+}
 
 - (instancetype)init
 {
@@ -67,6 +76,28 @@ static char PearsTabViewItemToolTipExplicitKey;
     NSTabView *tabView = self.tabView;
     if (tabView != nil)
         [tabView _tabViewItem:self didReplaceView:oldView withView:view];
+}
+
+- (NSViewController *)viewController
+{
+    return objc_getAssociatedObject(self, &PearsTabViewItemViewControllerKey);
+}
+
+- (void)setViewController:(NSViewController *)controller
+{
+    if (self.viewController == controller)
+        return;
+    objc_setAssociatedObject(self, &PearsTabViewItemViewControllerKey,
+        controller, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (controller == nil) {
+        self.view = nil;
+        return;
+    }
+    // TODO: Reconcile view/title changes after a controller loads or changes.
+    if (controller.isViewLoaded)
+        self.view = controller.view;
+    if (controller.title.length > 0)
+        self.label = controller.title;
 }
 - (NSColor *)color { return __color; }
 - (void)setColor:(NSColor *)color

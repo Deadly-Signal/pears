@@ -40,10 +40,30 @@
 - (NSTouchBarItem *)escapeKeyReplacementItem { return _escapeKeyReplacementItem; }
 - (void)forceUpdateTree {
     _needsUpdateTree = 0;
+    _escapeKeyReplacementItem = nil;
+    for (NSTouchBar *bar in _touchBars) {
+        NSTouchBarItem *replacement = bar.escapeKeyReplacementItem;
+        if (replacement == nil && bar.escapeKeyReplacementItemIdentifier != nil)
+            replacement = [bar itemForIdentifier:bar.escapeKeyReplacementItemIdentifier];
+        if (replacement != nil) {
+            _escapeKeyReplacementItem = replacement;
+            break;
+        }
+    }
     if (_touchBarView != nil) {
         _touchBarView.touchBars = _touchBars;
         _touchBarView.itemTree = [NSTouchBarItemTree itemTreeWithTouchBars:_touchBars];
+        _touchBarView.missingEscKeyReplacement = _escapeKeyReplacementItem == nil;
     }
+}
+- (void)_updateTree { [self forceUpdateTree]; }
+- (void)_noteTouchBarsChanged {
+    _needsUpdateTree = 1;
+    if (_touchBarView != nil) [_touchBarView setNeedsLayout:YES];
+}
+- (NSArray *)_expandBars:(NSArray *)bars {
+    // TODO: Expand nested group bars after matching Tahoe's group-tree behavior.
+    return [bars copy] ?: @[];
 }
 - (void)viewWillLayout { [self forceUpdateTree]; [_touchBarView setNeedsLayout:YES]; }
 - (void)observeValueForKeyPath:(NSString *)path ofObject:(id)object change:(id)change context:(void *)context {

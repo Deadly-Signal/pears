@@ -286,9 +286,8 @@ static int window_frame_to_server(NSRect frame, double fallbackHeight,
                 (PearsWindowRect){desktop.origin.x, desktop.origin.y,
                                   desktop.size.width, desktop.size.height}, server);
     }
-    // TODO: The WindowServer reports one pixel-space height, not a complete
-    // per-display topology. This is the safe legacy fallback when NSScreen has
-    // not published usable display frames yet.
+    // TODO: Replace this fallback only when WindowServer publishes per-display
+    // origins and dimensions; its current screen query exposes only one height.
     return pears_window_rect_to_server(
         (PearsWindowRect){frame.origin.x, frame.origin.y,
                           frame.size.width, frame.size.height},
@@ -1054,6 +1053,31 @@ static NSRect constrain_window_frame(NSWindow *window, NSRect frame)
     NSRect frame = _frame;
     frame.origin = origin;
     [self setFrame:frame display:NO];
+}
+- (void)setFrameTopLeftPoint:(NSPoint)point
+{
+    if (!isfinite(point.x) || !isfinite(point.y))
+        return;
+    NSRect frame = _frame;
+    frame.origin.x = point.x;
+    frame.origin.y = point.y - frame.size.height;
+    [self setFrame:frame display:NO];
+}
+- (void)center
+{
+    NSScreen *targetScreen = self.screen ?: [NSScreen mainScreen];
+    if (targetScreen == nil)
+        return;
+    NSRect visible = targetScreen.visibleFrame;
+    if (!isfinite(visible.origin.x) || !isfinite(visible.origin.y) ||
+        !isfinite(visible.size.width) || !isfinite(visible.size.height) ||
+        visible.size.width <= 0.0 || visible.size.height <= 0.0)
+        visible = targetScreen.frame;
+    if (visible.size.width <= 0.0 || visible.size.height <= 0.0)
+        return;
+    NSPoint origin = NSMakePoint(NSMidX(visible) - _frame.size.width * 0.5,
+                                 NSMidY(visible) - _frame.size.height * 0.5);
+    [self setFrameOrigin:origin];
 }
 - (NSString *)frameAutosaveName { return _frameSaveName; }
 - (BOOL)setFrameAutosaveName:(NSString *)name

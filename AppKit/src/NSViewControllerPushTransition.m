@@ -2,7 +2,6 @@
 #import <AppKit/NSViewControllerPresentationAnimatorObject.h>
 
 @implementation NSViewControllerPushTransition
-// TODO: Implement Tahoe's dimming/box choreography after its private metrics
-// and view-animation hooks are available; the base animator remains the safe
-// immediate add/remove fallback.
+// TODO: Add Tahoe's dimming/box choreography when private layout metrics and
+// view-animation hooks are available; base add/remove behavior stays safe.
 @end

@@ -5,10 +5,12 @@
 #import <AppKit/NSTouchBarItemTree.h>
 #import <AppKit/NSTouchBarLayout.h>
 #import <AppKit/NSTouchBarItemAttributes.h>
+#import <Foundation/NSNumber.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 
 static char NSTouchBarViewBarsKey;
+static char NSTouchBarViewAnimateNextLayoutKey;
 
 @interface PBTouchBarViewLayoutItem : NSObject
 @property NSSize preferredSize;
@@ -66,6 +68,34 @@ static char NSTouchBarViewBarsKey;
 - (NSView *)hitTest:(NSPoint)point {
     if (!NSPointInRect(point, self.bounds)) return nil;
     return [super hitTest:point];
+}
+- (signed char)_isTouchInsideContent:(NSPoint)point {
+    // TODO: Account for the native overlay/indicator-inset content rect.
+    NSRect content = NSIsEmptyRect(_contentRect) ? self.bounds : _contentRect;
+    return NSPointInRect(point, content);
+}
+- (signed char)shouldAnimateNextLayoutPass {
+    return [objc_getAssociatedObject(self, &NSTouchBarViewAnimateNextLayoutKey) boolValue];
+}
+- (void)setShouldAnimateNextLayoutPass:(signed char)value {
+    // TODO: Consume this flag when transition animation installation is implemented.
+    objc_setAssociatedObject(self, &NSTouchBarViewAnimateNextLayoutKey, @(value != 0),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+- (void)withAnimationsSuppressed:(void (^)(void))block {
+    if (block == nil) return;
+    BOOL wasSuppressed = _suppressesTransitionAnimations;
+    _suppressesTransitionAnimations = 1;
+    @try {
+        block();
+    } @finally {
+        _suppressesTransitionAnimations = wasSuppressed;
+    }
+}
+- (void)_refreshSubviews { [self layout]; }
+- (void)_updateArrangedViews {
+    _arrangedViewsNeedsUpdate = 1;
+    [self setNeedsLayout:YES];
 }
 - (void)layout {
     if (_layingOutTouchBar) return;

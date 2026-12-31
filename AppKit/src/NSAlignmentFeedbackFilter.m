@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSAlignmentFeedbackFilter.h>
 #import <AppKit/NSHapticFeedbackManager.h>
+#import <AppKit/NSEvent.h>
 #import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
 #import <math.h>
@@ -35,6 +36,10 @@
 static char NSAlignmentActuationBlockKey;
 static char NSAlignmentSnapDistanceKey;
 static char NSAlignmentDragLocationKey;
+static char NSAlignmentDragTimestampKey;
+static char NSAlignmentDragFlagsKey;
+static char NSAlignmentDragRecognizerKey;
+static char NSAlignmentCoalesceKey;
 
 + (unsigned long long)inputEventMask { return 0; }
 - (id)_actuationBlock { return objc_getAssociatedObject(self, &NSAlignmentActuationBlockKey); }
@@ -43,8 +48,10 @@ static char NSAlignmentDragLocationKey;
 {
     objc_setAssociatedObject(self, &NSAlignmentActuationBlockKey, block,
                              OBJC_ASSOCIATION_COPY_NONATOMIC);
-    // TODO: Coalescing requires the window backend's actuation timing queue.
-    (void)coalesce;
+    objc_setAssociatedObject(self, &NSAlignmentCoalesceKey,
+                             [NSNumber numberWithBool:coalesce != 0],
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    // TODO: Apply coalescing through the window backend's actuation timing queue.
 }
 - (void)_setSnapDistance:(double)distance
 {
@@ -56,13 +63,18 @@ static char NSAlignmentDragLocationKey;
 - (void)_updateDragOnLocation:(NSPoint)location timestamp:(double)timestamp
                  modifierFlags:(unsigned long long)flags recognizer:(id)recognizer
 {
-    (void)recognizer;
     if (!isfinite(location.x) || !isfinite(location.y) || !isfinite(timestamp)) return;
     objc_setAssociatedObject(self, &NSAlignmentDragLocationKey,
                              [NSValue valueWithPoint:location],
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    (void)timestamp;
-    (void)flags;
+    objc_setAssociatedObject(self, &NSAlignmentDragTimestampKey,
+                             [NSNumber numberWithDouble:timestamp],
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &NSAlignmentDragFlagsKey,
+                             [NSNumber numberWithUnsignedLongLong:flags],
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &NSAlignmentDragRecognizerKey, recognizer,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 - (id<NSAlignmentFeedbackToken>)alignmentFeedbackTokenForHorizontalMovementInView:(NSView *)view
                                                                           previousX:(double)previousX
@@ -103,12 +115,15 @@ static char NSAlignmentDragLocationKey;
 }
 - (void)updateWithEvent:(id)event
 {
-    // TODO: Decode alignment transitions after the window backend exposes them.
-    (void)event;
+    if (![event isKindOfClass:[NSEvent class]]) return;
+    NSEvent *inputEvent = event;
+    [self _updateDragOnLocation:inputEvent.locationInWindow
+                     timestamp:inputEvent.timestamp
+                 modifierFlags:inputEvent.modifierFlags recognizer:nil];
 }
 - (void)updateWithPanRecognizer:(id)recognizer
 {
-    // TODO: Read recognizer translation after the gesture backend is linked.
+    // TODO: Read translation only after the gesture backend exposes its coordinate-space contract.
     (void)recognizer;
 }
 @end

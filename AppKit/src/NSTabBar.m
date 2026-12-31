@@ -309,7 +309,7 @@
     _remainingWidthInTabBarAfterDividingEvenlyAmongButtons =
         MAX(0.0, available - buttonWidth * (double)visibleCount);
     // TODO: Match Tahoe's region-specific pinned-tab placement and selected-tab
-    // expansion; these require measured Tahoe frame behavior.
+    // expansion after reference frame measurements are available.
 }
 
 - (void)setNeedsLayout:(BOOL)needsLayout

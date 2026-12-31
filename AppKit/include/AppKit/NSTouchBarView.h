@@ -42,6 +42,12 @@
 - (NSView *)newContainerViewForItem:(NSTouchBarItem *)item;
 - (NSRect)rectForItem:(NSTouchBarItem *)item;
 - (NSView *)hitTest:(NSPoint)point;
+- (signed char)_isTouchInsideContent:(NSPoint)point;
+- (signed char)shouldAnimateNextLayoutPass;
+- (void)setShouldAnimateNextLayoutPass:(signed char)value;
+- (void)withAnimationsSuppressed:(void (^)(void))block;
+- (void)_refreshSubviews;
+- (void)_updateArrangedViews;
 - (void)layout;
 - (void)updateLayer;
 @end

@@ -3269,3 +3269,36 @@ entries concern unavailable system/private backends or unverified contracts.
 
 No VM was booted; runtime framework loading and first-window acceptance gates
 remain open.
+
+### Twenty-third implementation batch (2026-12-31)
+
+The exact target is
+`AppKit/build/responder/AppKit.framework/Versions/C/AppKit`, SHA-256
+`bf7e4e7c2bd3f9c4b4a27957e59e824bfdcf6a1632aee8b069da6fef53e15574`.
+It rebuilds with the PureDarwin 26.5 SDK, UIFoundation reexport, and cached
+Tahoe CollectionViewCore reexport; reexport verifiers, host-window checks,
+smoke test, ABI baseline, full Python tests (197, 57 skipped), Rust objc-list
+and ABI tests, and progress checks pass. The raw comparison remains 403/403
+encodings, 31/31 memory layouts, and 28 exact ivar-type matches
+(`temp/abi-pass-batch32-raw/comparison.json`). Desktop imports remain Finder
+71 direct + 8 reexport, zero absent, Dock zero overlaps
+(`temp/abi-pass-batch32-desktop.tsv`); selector audits find 631 Finder and 185
+Dock shared strings (`temp/abi-pass-batch32-selector-names.tsv`). The lookup
+audit resolves 54 Finder and 14 Dock records; against this repository binary
+the 25 distinct names classify as 11 direct and 14 absent, with no missing
+class names (`temp/abi-pass-batch32-lookups/`). All 667 exported reference
+AppKit class symbols remain present.
+
+This batch expands Tahoe selector coverage across core view/window/application/
+responder classes, collection-view layouts/items/updates, toolbar/search items,
+Touch Bar items/views/controllers/layouts, events/touch/gestures/tracking,
+split/tab/scroll/clip animations, panels/alerts/popovers/save-open-print/drawer
+classes, animation contexts/transitions, table columns/headers/rows/outlines,
+and combo/popup/segment/stepper/slider/switch/path controls. It also corrects
+OpenGL pixel-format calls, adds process-local registered-service snapshots,
+validates alignment/HMD/secure-input state, refines image symbol configuration
+identity, and narrows remaining TODO entries to unavailable private services
+or unverified contracts.
+
+No VM was booted; runtime framework loading and first-window acceptance gates
+remain open.

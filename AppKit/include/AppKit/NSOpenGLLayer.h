@@ -24,8 +24,8 @@ struct _CGLPixelFormatObject;
 @end
 #define PEARS_NSOPENGL_LAYER_SUPERCLASS CAOpenGLLayer
 #else
-// TODO: Link against QuartzCore headers when the SDK supplies them; this
-// fallback keeps the AppKit surface buildable without that framework.
+// This SDK does not supply QuartzCore headers, so the NSObject fallback keeps
+// the AppKit surface buildable without claiming CAOpenGLLayer compatibility.
 #define PEARS_NSOPENGL_LAYER_SUPERCLASS NSObject
 #endif
 

@@ -21,7 +21,8 @@
 - (void)enableSecureInput:(BOOL)enabled
 {
     _sdvFlags._secureInput = enabled ? 1U : 0U;
-    // TODO: Bridge secure input to the platform session API once its ABI is verified.
+    // TODO: Start/end the OS secure-input session once its ABI is available;
+    // the local secure-input flag remains enforced independently.
 }
 - (void)setRichText:(BOOL)richText { (void)richText; [super setRichText:NO]; }
 - (void)setSelectable:(BOOL)selectable { [super setSelectable:selectable]; }

@@ -21,6 +21,7 @@
 @property signed char overflowPreventsReflow;
 @property signed char overflowRequired;
 + (instancetype)touchBarLayoutWithVisualCenterX:(double)x;
++ (instancetype)toolbarLayoutWithVisualCenterX:(double)x;
 - (instancetype)initWithVisualCenterX:(double)x;
 - (NSArray *)attributesOfItems:(NSArray *)items centerItems:(NSArray *)centerItems givenSize:(NSSize)size;
 - (void)items:(NSArray *)items centerItems:(NSArray *)centerItems minSize:(NSSize *)minSize maxSize:(NSSize *)maxSize;

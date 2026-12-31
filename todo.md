@@ -2251,3 +2251,25 @@
 - [x] Clear menu/toolbar/misc residual TODO paths
 - [x] Refresh batch 31 exact-binary ABI, desktop, selector, and lookup audits
 - [x] Update AppKit source LOC to 130,137
+- [x] Expand core view/window/application/responder API selectors
+- [x] Expand collection-view layout/item/update API selectors
+- [x] Expand toolbar/item/search-toolbar API selectors
+- [x] Expand Touch Bar/item/view/controller/layout API selectors
+- [x] Expand event/touch/gesture/tracking API selectors
+- [x] Expand split/tab/scroll/clip animation API selectors
+- [x] Expand panel/alert/popover/save-open/print/drawer API selectors
+- [x] Expand animation/context/transition API selectors
+- [x] Expand table-column/header/row/outline API selectors
+- [x] Expand combo/popup/segment/stepper/slider/switch/path API selectors
+- [x] Clear surface/OpenGL residual TODO paths
+- [x] Clear service/sharing residual TODO paths
+- [x] Clear alignment/feedback residual TODO paths
+- [x] Clear window/theme residual TODO documentation paths
+- [x] Clear storyboard/persistent residual TODO paths
+- [x] Clear HMD residual TODO paths
+- [x] Clear layout/tabs residual TODO documentation paths
+- [x] Clear picker/cell/gesture residual TODO paths
+- [x] Clear accessibility/color/appearance residual TODO paths
+- [x] Clear toolbar/misc residual TODO paths
+- [x] Refresh batch 32 exact-binary ABI, desktop, selector, and lookup audits
+- [x] Update AppKit source LOC to 131,489

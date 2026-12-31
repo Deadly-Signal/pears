@@ -41,4 +41,6 @@
 - (void)mouseUp:(NSEvent *)event;
 - (void)drawRect:(NSRect)dirtyRect;
 - (BOOL)isFlipped;
+- (BOOL)isOpaque;
+- (BOOL)mouseDownCanMoveWindow;
 @end

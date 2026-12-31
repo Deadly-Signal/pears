@@ -103,14 +103,16 @@
     if (!isfinite(resolution) || resolution <= 0.0) resolution = 1.0;
     if (_lastResolution == resolution) return;
     _lastResolution = resolution;
-    // TODO: Forward the new scale when a WindowServer surface connection exists.
+    // TODO: Forward the scale through the WindowServer surface API once that
+    // client API is available; _lastResolution is the only local state.
     if (_surfaceID) [self setNeedsDisplay];
 }
 - (void)syncBackingStoreResolution
 {
     [self syncSurfaceResolution];
     if (!_backingStore) return;
-    // TODO: Recreate the server-owned backing store when its client API exists.
+    // TODO: Reallocate a WindowServer-owned backing store at this scale once
+    // the backing-store client API is available.
     [self setNeedsDisplay];
 }
 - (void)syncSurfaceWantsExtendedDynamicRange
@@ -176,14 +178,16 @@
     _backingStore = 0;
     _graphicsContext = nil;
     [self setNeedsDisplay];
-    // TODO: Allocate a server-owned backing store when its client API exists.
+    // TODO: Allocate a WindowServer-owned backing store and graphics context
+    // once the backing-store client API is available.
 }
 - (void)_createSurface
 {
     // Surface IDs belong to a WindowServer connection and cannot be guessed locally.
     _surfaceID = 0;
     _sFlags.orderedIn = 0;
-    // TODO: Create/register the surface when a WindowServer connection exists.
+    // TODO: Create/register the surface and obtain its ID through a
+    // WindowServer connection; local code cannot safely manufacture either.
 }
 - (void)dealloc { [self _disposeSurface]; [self _disposeBackingStore]; }
 - (NSString *)description { return [NSString stringWithFormat:@"<%@: %p frame=%@>", NSStringFromClass(self.class), self, NSStringFromRect(_frame)]; }

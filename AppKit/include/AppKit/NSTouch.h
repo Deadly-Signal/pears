@@ -40,6 +40,7 @@ typedef NS_ENUM(long long, NSTouchType) {
 @property (readonly) NSTouchPhase phase;
 @property (readonly) NSPoint normalizedPosition;
 @property (readonly) NSPoint previousNormalizedPosition;
+@property (readonly) NSSize deviceSize;
 @property (readonly) double timestamp;
 @property (readonly, getter=isResting) signed char resting;
 @property (readonly, retain) NSTouchDevice *device;
@@ -47,6 +48,7 @@ typedef NS_ENUM(long long, NSTouchType) {
 @property (readonly) double magnitude;
 @property (readonly, getter=isPrimary) signed char primary;
 - (NSPoint)locationInView:(NSView *)view;
+- (NSPoint)previousLocationInView:(NSView *)view;
 - (instancetype)initWithIdentity:(id)identity phase:(NSTouchPhase)phase
                normalizedPosition:(NSPoint)position type:(NSTouchType)type
                          device:(NSTouchDevice *)device;

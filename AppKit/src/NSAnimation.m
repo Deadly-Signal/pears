@@ -35,6 +35,9 @@ static char NSAnimationContextCompletedKey;
 static char NSAnimationContextTimingFunctionKey;
 static char NSAnimationContextDurationKey;
 static char NSAnimationContextImplicitKey;
+static char NSAnimationContextAsynchronousKey;
+static char NSAnimationContextProviderKey;
+static char NSAnimationContextExplicitKey;
 static char NSAnimationActiveContextsKey;
 static char NSAnimationAppliedTimingFunctionKey;
 static NSMapTable *NSAnimationDelegates;
@@ -94,6 +97,45 @@ static void NSAnimationFinishContextTracking(NSAnimation *animation);
 {
     objc_setAssociatedObject(self, &NSAnimationContextImplicitKey, @(value),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (BOOL)allowsAsynchronousAnimation
+{
+    return [objc_getAssociatedObject(self, &NSAnimationContextAsynchronousKey)
+        boolValue];
+}
+
+- (void)setAllowsAsynchronousAnimation:(BOOL)value
+{
+    objc_setAssociatedObject(self, &NSAnimationContextAsynchronousKey, @(value),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (id)animationProvider
+{
+    return objc_getAssociatedObject(self, &NSAnimationContextProviderKey);
+}
+
+- (void)setAnimationProvider:(id)value
+{
+    objc_setAssociatedObject(self, &NSAnimationContextProviderKey, value,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (BOOL)isActive
+{
+    return [[NSAnimationContext _contextStack] containsObject:self];
+}
+
+- (BOOL)isExplicit
+{
+    return [objc_getAssociatedObject(self, &NSAnimationContextExplicitKey)
+        boolValue];
+}
+
+- (BOOL)isImplicit
+{
+    return !self.isExplicit;
 }
 
 - (NSAnimationCompletionHandler)completionHandler
@@ -176,6 +218,24 @@ static void NSAnimationFinishContextTracking(NSAnimation *animation);
     return context;
 }
 
++ (BOOL)_hasActiveGrouping
+{
+    return [self _contextStack].count != 0;
+}
+
++ (void)addCommitHandler:(NSAnimationCompletionHandler)handler
+{
+    if (handler == nil)
+        return;
+    NSAnimationContext *context = [self currentContext];
+    NSAnimationCompletionHandler previous = context.completionHandler;
+    context.completionHandler = ^{
+        if (previous != nil)
+            previous();
+        handler();
+    };
+}
+
 + (void)beginGrouping
 {
     NSAnimationContext *context = [[self alloc] init];
@@ -183,6 +243,10 @@ static void NSAnimationFinishContextTracking(NSAnimation *animation);
     context.duration = parent.duration;
     context.timingFunction = parent.timingFunction;
     context.allowsImplicitAnimation = parent.allowsImplicitAnimation;
+    context.allowsAsynchronousAnimation = parent.allowsAsynchronousAnimation;
+    context.animationProvider = parent.animationProvider;
+    objc_setAssociatedObject(context, &NSAnimationContextExplicitKey, @YES,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [[self _contextStack] addObject:context];
 }
 
@@ -205,6 +269,16 @@ static void NSAnimationFinishContextTracking(NSAnimation *animation);
     if (changes != nil)
         changes(context);
     [self endGrouping];
+}
+
++ (void)runAnimationGroup:(NSAnimationGroupBlock)changes
+{
+    [self runAnimationGroup:changes completionHandler:nil];
+}
+
++ (void)flush
+{
+    /* Groups are committed synchronously by this implementation. */
 }
 
 @end

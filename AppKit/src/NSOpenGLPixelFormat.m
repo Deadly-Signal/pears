@@ -14,8 +14,7 @@ static const NSUInteger NSOpenGLMaximumAttributeCount = 4096;
 
 typedef int NSOpenGLCGLResult;
 typedef NSOpenGLCGLResult (*NSOpenGLChoosePixelFormatFn)(
-    const NSOpenGLPixelFormatAttribute *, int,
-    struct _CGLPixelFormatObject **, int *);
+    const NSOpenGLPixelFormatAttribute *, struct _CGLPixelFormatObject **, int *);
 typedef NSOpenGLCGLResult (*NSOpenGLReleasePixelFormatFn)(
     struct _CGLPixelFormatObject *);
 typedef NSOpenGLCGLResult (*NSOpenGLRetainPixelFormatFn)(
@@ -58,7 +57,8 @@ typedef void (*NSOpenGLGetPixelFormatValuesFn)(
     if (choose == NULL)
         return self;
     int count = 0;
-    (void)choose(source, 0, &_CGLPixelFormat, &count);
+    if (choose(source, &_CGLPixelFormat, &count) != 0)
+        _CGLPixelFormat = NULL;
     return self;
 }
 
@@ -166,7 +166,7 @@ typedef void (*NSOpenGLGetPixelFormatValuesFn)(
     struct _CGLPixelFormatObject *replacement = NULL;
     int formatCount = 0;
     if (choose == NULL ||
-        choose(raw, 0, &replacement, &formatCount) != 0 ||
+        choose(raw, &replacement, &formatCount) != 0 ||
         replacement == NULL) {
         free(raw);
         return;

@@ -56,6 +56,6 @@
     }
     return YES;
 }
-// TODO: Match candidate declarations against requestor send/return pasteboard
-// types when the Services catalog and requestor type pipeline are available.
+// TODO: Qualify declarations against requestor send/return types once the
+// Services catalog and requestor type-query interfaces are exposed.
 @end

@@ -166,12 +166,13 @@
     // runtime does not expose its layout-engine variables, so claiming a
     // definitive answer here would be misleading.
     // TODO: Query ambiguity after guide variables are connected to the owning
-    // view's layout engine; this fallback cannot inspect solver state.
+    // view's layout engine; the current view API exposes neither solver state
+    // nor guide variables, so this conservative fallback cannot determine it.
     return NO;
 }
 
-// TODO: Construct and cache guide anchors after the staged NSLayoutAnchor
-// constraint-building classes are implemented.
+// TODO: Construct and cache guide anchors after NSLayoutAnchor and its concrete
+// anchor classes are implemented; no compatible constructors exist yet.
 - (NSLayoutXAxisAnchor *)leadingAnchor { return _leading; }
 - (NSLayoutXAxisAnchor *)trailingAnchor { return _trailing; }
 - (NSLayoutXAxisAnchor *)leftAnchor { return _left; }

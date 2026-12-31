@@ -186,6 +186,8 @@ enum {
 @property (nonatomic, readonly, getter=isZoomed) BOOL zoomed;
 - (void)toggleFullScreen:(id)sender;
 - (void)setFrameOrigin:(NSPoint)origin;
+- (void)setFrameTopLeftPoint:(NSPoint)point;
+- (void)center;
 - (BOOL)setFrameAutosaveName:(NSString *)name;
 - (void)saveFrameUsingName:(NSString *)name;
 - (BOOL)setFrameUsingName:(NSString *)name;

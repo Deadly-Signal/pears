@@ -250,6 +250,13 @@ static BOOL PearsResponderForwardEvent(NSResponder *responder, SEL selector,
     [[self undoManager] redo];
 }
 
+- (void)doCommandBySelector:(SEL)selector
+{
+    if (selector == NULL)
+        return;
+    (void)[self tryToPerform:selector with:nil];
+}
+
 - (void)_touchesBeganWithEvent:(NSEvent *)event { [self touchesBeganWithEvent:event]; }
 - (void)_touchesMovedWithEvent:(NSEvent *)event { [self touchesMovedWithEvent:event]; }
 - (void)_touchesEndedWithEvent:(NSEvent *)event { [self touchesEndedWithEvent:event]; }

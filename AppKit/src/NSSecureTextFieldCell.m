@@ -52,15 +52,16 @@ static char PearsSecureCellModeKey;
 }
 - (NSData *)passwordSessionValue
 {
-    // TODO: Obtain sessions from the platform secure-input service; never
-    // synthesize a token locally.
+    // TODO: Return the OS-issued password-session token once the secure-input
+    // service ABI is available; never synthesize a token locally.
     return nil;
 }
 - (NSInteger)_textEntryMode { return self.isKernelSecureMode ? 1 : 0; }
 - (BOOL)validatePasswordSessionValue:(id)value
 {
     (void)value;
-    // TODO: Validate opaque tokens through the platform secure-input service.
+    // TODO: Validate OS-issued opaque tokens through the secure-input service
+    // once its ABI is available.
     return NO;
 }
 @end

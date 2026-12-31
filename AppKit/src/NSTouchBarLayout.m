@@ -9,6 +9,7 @@ static double PBGetNumber(id object, NSUInteger index, double fallback) { NSNumb
 static void PBSetNumber(id object, NSUInteger index, double value) { objc_setAssociatedObject(object, &PBLayoutValues[index], @(value), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 @implementation NSTouchBarLayout
 + (instancetype)touchBarLayoutWithVisualCenterX:(double)x { return [[self alloc] initWithVisualCenterX:x]; }
++ (instancetype)toolbarLayoutWithVisualCenterX:(double)x { return [[self alloc] initWithVisualCenterX:x]; }
 - (instancetype)init { return [self initWithVisualCenterX:0.0]; }
 - (instancetype)initWithVisualCenterX:(double)x { if ((self = [super init])) _centerX = x; return self; }
 - (double)visualCenterX { return _centerX; }

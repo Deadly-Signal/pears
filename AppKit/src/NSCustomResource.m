@@ -25,15 +25,28 @@
 - (void)setImageSymbolConfiguration:(NSImageSymbolConfiguration *)value { if (imageSymbolConfiguration != value) imageSymbolConfiguration = [value copy]; }
 - (double)variableValue { return variableValue; }
 - (void)setVariableValue:(double)value { variableValue = value; }
-- (id)loadImageWithName:(NSString *)name { return [NSImage imageNamed:name ?: resourceName]; }
-- (id)loadSoundWithName:(NSString *)name { return [NSSound soundNamed:name ?: resourceName]; }
+- (id)loadImageWithName:(NSString *)name
+{
+    NSString *resource = [name isKindOfClass:[NSString class]] && name.length != 0
+        ? name : resourceName;
+    return [resource isKindOfClass:[NSString class]] && resource.length != 0
+        ? [NSImage imageNamed:resource] : nil;
+}
+- (id)loadSoundWithName:(NSString *)name
+{
+    NSString *resource = [name isKindOfClass:[NSString class]] && name.length != 0
+        ? name : resourceName;
+    return [resource isKindOfClass:[NSString class]] && resource.length != 0
+        ? [NSSound soundNamed:resource] : nil;
+}
 - (id)loadCIImageWithName:(NSString *)name
 {
     NSString *resource = [name isKindOfClass:[NSString class]] && name.length != 0
         ? name : resourceName;
     if (![resource isKindOfClass:[NSString class]] || resource.length == 0)
         return nil;
-    // TODO: Resolve asset-catalog entries once the catalog ownership contract is known.
+    // TODO: Resolve catalog-qualified assets after the catalog ownership and
+    // bundle-selection contract is measured; plain bundle resources are supported.
     NSBundle *bundle = [NSBundle mainBundle];
     SEL pathSelector = sel_registerName("pathForResource:ofType:");
     if (![bundle respondsToSelector:pathSelector])

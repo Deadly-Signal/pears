@@ -29,6 +29,9 @@
 - (NSPoint)targetOrigin;
 - (void)scrollToPoint:(NSPoint)point;
 - (void)changeDestinationToPoint:(NSPoint)point;
+- (signed char)_isAnimating;
+- (void)setIsScrollDueToUserAction:(signed char)action;
+- (void)setLogPerformanceAnalysis:(signed char)enabled;
 @property (nonatomic, copy) void (^completionHandler)(void);
 @property (nonatomic, copy) void (^focusNavigationRetryHandler)(void);
 @end

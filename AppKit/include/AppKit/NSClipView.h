@@ -58,7 +58,10 @@
 @property (nonatomic, readonly) NSRect documentRect;
 @property (nonatomic, readonly) NSRect documentVisibleRect;
 @property (nonatomic) NSEdgeInsets contentInsets;
+@property (nonatomic) NSEdgeInsets contentInset;
 @property (nonatomic) NSSize contentSize;
+@property (nonatomic) NSPoint scrollVelocity;
+@property (nonatomic) signed char drawsContentShadow;
 @property (nonatomic) signed char automaticallyAdjustsContentInsets;
 @property (nonatomic) signed char automaticallyCalculatesContentSize;
 @property (nonatomic, copy) NSColor *backgroundColor;
@@ -66,6 +69,9 @@
 @property (nonatomic) signed char copiesOnScroll;
 @property (nonatomic, retain) NSCursor *documentCursor;
 - (void)scrollToPoint:(NSPoint)point;
+- (void)_immediateScrollToPoint:(NSPoint)point;
+- (BOOL)_scrollTo:(NSPoint)point animate:(signed char)animate;
+- (BOOL)_scrollTo:(NSPoint)point;
 - (BOOL)autoscroll:(NSEvent *)event;
 - (BOOL)scrollRectToVisible:(NSRect)rect;
 - (NSPoint)constrainScrollPoint:(NSPoint)point;

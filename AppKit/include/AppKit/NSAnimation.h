@@ -35,14 +35,23 @@ typedef void (^NSAnimationCompletionHandler)(void);
 
 @interface NSAnimationContext : NSObject
 + (NSAnimationContext *)currentContext;
++ (BOOL)_hasActiveGrouping;
++ (void)addCommitHandler:(NSAnimationCompletionHandler)handler;
 + (void)beginGrouping;
 + (void)endGrouping;
++ (void)runAnimationGroup:(NSAnimationGroupBlock)changes;
 + (void)runAnimationGroup:(NSAnimationGroupBlock)changes
        completionHandler:(NSAnimationCompletionHandler)completionHandler;
++ (void)flush;
+@property (nonatomic) BOOL allowsAsynchronousAnimation;
 @property (nonatomic) double duration;
 @property (nonatomic, strong) id timingFunction;
 @property (nonatomic) BOOL allowsImplicitAnimation;
+@property (nonatomic, strong) id animationProvider;
 @property (nonatomic, copy) NSAnimationCompletionHandler completionHandler;
+@property (nonatomic, readonly, getter=isActive) BOOL active;
+@property (nonatomic, readonly, getter=isExplicit) BOOL explicit;
+@property (nonatomic, readonly, getter=isImplicit) BOOL implicit;
 @end
 
 @interface NSAnimation : NSObject {

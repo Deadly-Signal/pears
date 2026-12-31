@@ -974,7 +974,7 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
         return;
     NSString *word = [self.string substringWithRange:selection];
     // TODO: Present guesses once the windowing backend exposes a spelling-panel
-    // presentation API.
+    // presentation API; NSSpellChecker currently only supplies guess strings.
     (void)[[NSSpellChecker sharedSpellChecker] guessesForWord:word];
 }
 

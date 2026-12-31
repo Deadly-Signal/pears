@@ -26,6 +26,7 @@
 - (id)supplementalTargetForAction:(SEL)action sender:(id)sender;
 - (id)targetForAction:(SEL)action to:(id)target from:(id)sender;
 - (BOOL)performKeyEquivalent:(NSEvent *)event;
+- (void)doCommandBySelector:(SEL)selector;
 - (BOOL)_shouldPostEventNotifications;
 - (void)_setShouldPostEventNotifications:(BOOL)enabled;
 - (void)_postEventNotification:(id)notification;

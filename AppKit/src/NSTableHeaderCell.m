@@ -19,6 +19,11 @@ static char PearsHeaderIndicatorVisibleKey;
 
 @implementation NSTableHeaderCell
 
+- (BOOL)isOpaque
+{
+    return NO;
+}
+
 - (void)_setIndicatorImage:(id)image
 {
     // Tahoe stores this private override as a retained associated object; the
@@ -170,6 +175,7 @@ static char PearsHeaderIndicatorVisibleKey;
 
 - (void)drawInteriorWithFrame:(NSRect)frame inView:(NSView *)view
 {
+    [super drawInteriorWithFrame:frame inView:view];
     struct CGRect indicator = [self sortIndicatorRectForBounds:frame];
     if ([objc_getAssociatedObject(self, &PearsHeaderIndicatorVisibleKey)
             boolValue]) {

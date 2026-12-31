@@ -96,7 +96,7 @@ Finder and Dock hashes were
 
 Running the same inventory against the repository binary
 `AppKit/build/responder/AppKit.framework/Versions/C/AppKit`
-(SHA-256 `f7f42466a41d0b739282ea6ec37d3cb2b4977538b2fa0ca62a3fecf2d63b5bbe`)
+(SHA-256 `bf7e4e7c2bd3f9c4b4a27957e59e824bfdcf6a1632aee8b069da6fef53e15574`)
 with `AppKit/include` produced `resolution-summary.txt`: the 25 distinct
 resolved names classify as 11 direct, 0 header-only reexport candidates, and 14
 absent (no missing class names; `_NSSolarium` is now a direct export). Rizin

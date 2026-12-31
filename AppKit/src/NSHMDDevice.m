@@ -2,7 +2,8 @@
 #import <AppKit/NSHMDDisplayLink.h>
 
 @implementation NSHMDDevice
-// TODO: Enumerate devices once the SLSHMD discovery entry point is available.
+// TODO: Enumerate devices when the SLSHMD discovery entry point is exposed by
+// the window-server SDK; no discovery symbol is declared in the current SDK.
 + (NSArray *)devices { return @[]; }
 - (instancetype)initWithSLSHMD:(struct _SLSHMD *)hmd {
     self = [super init];

@@ -7,10 +7,12 @@
 #import <Foundation/NSString.h>
 
 @class NSButton, NSColor, NSImage, NSSlider, NSViewController, NSCoder, NSMutableDictionary;
+@class NSTouchBarCustomizableConfiguration;
+@class NSTouchBarItem;
 
 @protocol NSTouchBarDelegate <NSObject>
 @optional
-- (NSArray *)touchBar:(id)touchBar makeItemForIdentifier:(NSString *)identifier;
+- (NSTouchBarItem *)touchBar:(id)touchBar makeItemForIdentifier:(NSString *)identifier;
 @end
 
 @protocol NSCandidateListTouchBarItemDelegate <NSObject>
@@ -53,6 +55,27 @@ FOUNDATION_EXPORT NSString * const NSTouchBarItemIdentifierOtherItemsProxy;
 @property (weak) id<NSTouchBarDelegate> delegate;
 @property (readonly, getter=isVisible) BOOL visible;
 @property (readonly, copy) NSArray *items;
+@property signed char suppressesMoreFocusedBars;
+@property signed char suppressesLessFocusedBars;
+@property (readonly, getter=isSuppressedByLessFocusedTouchBars) signed char suppressedByLessFocusedTouchBars;
+@property (readonly, getter=isSuppressedByMoreFocusedTouchBars) signed char suppressedByMoreFocusedTouchBars;
+@property (readonly, copy) NSTouchBarCustomizableConfiguration *configuration;
+@property (copy) NSArray *customizationDefaultItemIdentifiers;
+@property (copy) NSArray *defaultItems;
+@property long long touchBarLayoutDirection;
+- (void)setTouchBarLayoutDirection:(long long)direction;
+- (void)setItemIdentifiers:(NSArray *)identifiers;
+- (void)setDefaultItems:(NSArray *)items;
+- (double)minWidthGivenVisualCenterX:(double)x;
++ (instancetype)touchBarWithItems:(NSArray *)items;
++ (instancetype)touchBarWithDelegate:(id<NSTouchBarDelegate>)delegate itemIdentifiers:(NSArray *)identifiers;
++ (instancetype)touchBarWithDelegate:(id<NSTouchBarDelegate>)delegate
+             customizationIdentifier:(NSString *)customizationIdentifier
+               defaultItemIdentifiers:(NSArray *)identifiers
+              allowedItemIdentifiers:(NSArray *)allowedIdentifiers;
++ (instancetype)userDefinedTouchBar;
++ (void)resetUserDefinedTouchBar;
+- (void)_resetCustomization;
 - (id)itemForIdentifier:(NSString *)identifier;
 - (void)addItem:(id)item;
 - (void)insertItem:(id)item atIndex:(NSInteger)index;
@@ -75,6 +98,19 @@ FOUNDATION_EXPORT NSString * const NSTouchBarItemIdentifierOtherItemsProxy;
 @property (readonly, copy) NSString *customizationLabel;
 @property (readonly, getter=isVisible) BOOL visible;
 @property (readonly) NSSize preferredSizeForCustomizationPalette;
+- (long long)preferredPopoverTransposerPriority;
+- (Class)preferredPopoverTransposerClass;
+- (double)preferredZOrder;
+- (NSSize)fallbackItemSizeForCustomization;
+- (NSSize)_contentClippingSize;
+- (BOOL)_requiresTrueCenterLayout;
+- (void)_setRequiresTrueCenterLayout:(BOOL)value;
+- (unsigned long long)itemPosition;
+- (void)setPriority:(float)priority;
+- (float)priority;
+- (void)_itemViewMinSize:(NSSize *)minSize maxSize:(NSSize *)maxSize;
+- (void)_itemViewMinSize:(NSSize *)minSize maxSize:(NSSize *)maxSize preferredSize:(NSSize *)preferredSize;
+- (void)_itemViewMinSize:(NSSize *)minSize maxSize:(NSSize *)maxSize preferredSize:(NSSize *)preferredSize stretchesContent:(BOOL)stretchesContent;
 - (NSView *)makeViewForCustomization;
 - (NSView *)makeViewForCustomizationPalette;
 - (NSView *)makeViewForCustomizationPreview;

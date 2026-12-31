@@ -49,8 +49,8 @@ static id NSIBObjectDataDecodeMap(NSCoder *coder, NSString *key, id fallback)
 }
 - (void)encodeWithCoder:(id)coder
 {
-    // TODO: Match Tahoe's map-table archive policy once its private wire schema
-    // is verified; the current NSMapTable objects preserve in-process behavior.
+    // TODO: Match Tahoe's private map-table wire schema; encoding NSMapTable
+    // directly preserves local behavior but is not a verified archive format.
     [coder encodeObject:rootObject forKey:@"NSRoot"];
     [coder encodeObject:connections forKey:@"NSConnections"];
     [coder encodeObject:firstResponder forKey:@"NSFirstResponder"];
@@ -64,7 +64,8 @@ static id NSIBObjectDataDecodeMap(NSCoder *coder, NSString *key, id fallback)
 }
 - (instancetype)initWithCoder:(id)coder
 {
-    // TODO: Restore version-0 identifiers once the legacy archive mapping is measured.
+    // TODO: Restore version-0 identifiers only after the legacy archive key
+    // mapping is measured; absent keys currently retain initialized defaults.
     self = [self init];
     if (self) {
         rootObject = [coder decodeObjectForKey:@"NSRoot"];

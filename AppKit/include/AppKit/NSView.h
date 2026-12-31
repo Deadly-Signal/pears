@@ -329,6 +329,8 @@ typedef NSInteger NSTrackingRectTag;
 @property (nonatomic, copy) NSString *toolTip;
 // View lifecycle and display hooks that subclasses override.
 - (void)layout;
+- (void)resizeSubviewsWithOldSize:(NSSize)oldSize;
+- (void)resizeWithOldSuperviewSize:(NSSize)oldSize;
 - (void)renewGState;
 - (void)viewDidChangeEffectiveAppearance;
 - (void)effectiveAppearanceDidChange;

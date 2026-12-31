@@ -15,6 +15,7 @@
 @end
 
 static char PearsTableColumnTitleKey;
+static char PearsTableColumnUserInterfaceIdentifierKey;
 
 @implementation NSTableColumn
 
@@ -48,6 +49,21 @@ static char PearsTableColumnTitleKey;
 - (void)setIdentifier:(id)value { _identifier = [value copy]; }
 - (NSTableView *)tableView { return _tableView; }
 - (void)setTableView:(NSTableView *)value { _tableView = value; }
+- (NSTableColumnCachedPosition)_cachedPosition
+{
+    NSTableColumnCachedPosition position;
+    position.origin = _cachedPosition.origin;
+    position.length = _cachedPosition.length;
+    return position;
+}
+- (void)_setCachedPosition:(NSTableColumnCachedPosition)position
+{
+    if (isfinite(position.origin) && isfinite(position.length) &&
+        position.length >= 0.0) {
+        _cachedPosition.origin = position.origin;
+        _cachedPosition.length = position.length;
+    }
+}
 - (double)width { return _width; }
 - (void)setWidth:(double)value
 {
@@ -191,6 +207,37 @@ static char PearsTableColumnTitleKey;
         return;
     _cFlags.hidden = hidden;
     [_tableView _invalidateTableGeometry];
+}
+- (id)userInterfaceItemIdentifier
+{
+    return objc_getAssociatedObject(self, &PearsTableColumnUserInterfaceIdentifierKey);
+}
+- (void)setUserInterfaceItemIdentifier:(id)identifier
+{
+    objc_setAssociatedObject(self, &PearsTableColumnUserInterfaceIdentifierKey,
+                             [identifier copy], OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
+- (void)setAccessibilityIdentifier:(id)identifier
+{
+    [self setUserInterfaceItemIdentifier:identifier];
+}
+- (double)_outlineIndetantionSafeMinWidth
+{
+    // TODO: Match the outline-column indentation calculation after its layout
+    // rules are validated against Tahoe runtime behavior.
+    return _minWidth;
+}
+- (void)sizeToFit
+{
+    // TODO: Confirm whether Tahoe includes header-cell margins and sort glyph
+    // reservation in its width calculation.
+    NSRect bounds = NSMakeRect(0.0, 0.0, DBL_MAX / 4.0, 0.0);
+    NSCell *cell = _headerCell;
+    if (cell == nil)
+        return;
+    NSSize size = [cell cellSizeForBounds:bounds];
+    if (isfinite(size.width) && size.width >= 0.0)
+        self.width = fmax(_minWidth, fmin(_maxWidth, size.width));
 }
 - (NSCell *)dataCellForRow:(long long)row
 {

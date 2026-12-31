@@ -499,6 +499,109 @@ static BOOL NSEventIsOtherFactoryType(NSEventType type)
         return [objc_getAssociatedObject(self, &NSEventEventData2Key) longLongValue];
     return _data.misc.data2;
 }
+- (double)magnification
+{
+    return (NSEventType)_type == NSEventTypeMagnify ? self.deltaX : 0.0;
+}
+- (float)rotation
+{
+    return (NSEventType)_type == NSEventTypeRotate ? (float)self.deltaX : 0.0f;
+}
+- (long long)absoluteX
+{
+    return (NSEventType)_type == NSEventTypeTabletPoint ? _data.tabletPointData[2] : 0;
+}
+- (long long)absoluteY
+{
+    return (NSEventType)_type == NSEventTypeTabletPoint ? _data.tabletPointData[3] : 0;
+}
+- (long long)absoluteZ
+{
+    return (NSEventType)_type == NSEventTypeTabletPoint ? _data.tabletPointData[4] : 0;
+}
+- (unsigned long long)buttonMask
+{
+    if ((NSEventType)_type == NSEventTypeTabletPoint)
+        return (unsigned int)_data.tabletPointData[5];
+    if (!NSEventIsMouseType((NSEventType)_type))
+        return 0;
+    NSInteger button = self.buttonNumber;
+    return button >= 0 && button < 64 ? 1ULL << (unsigned int)button : 0;
+}
+- (NSPoint)tilt
+{
+    if ((NSEventType)_type != NSEventTypeTabletPoint)
+        return NSZeroPoint;
+    return NSMakePoint(_data.tabletPointData[7] / 100.0,
+                       _data.tabletPointData[8] / 100.0);
+}
+- (float)tangentialPressure
+{
+    return (NSEventType)_type == NSEventTypeTabletPoint ?
+        (float)_data.tabletPointData[13] / 65535.0f : 0.0f;
+}
+- (unsigned long long)vendorID
+{
+    return (NSEventType)_type == NSEventTypeTabletProximity ?
+        (unsigned int)_data.tabletProximityData[0] : 0;
+}
+- (unsigned long long)tabletID
+{
+    return (NSEventType)_type == NSEventTypeTabletProximity ?
+        (unsigned int)_data.tabletProximityData[1] : 0;
+}
+- (unsigned long long)pointingDeviceID
+{
+    return (NSEventType)_type == NSEventTypeTabletProximity ?
+        (unsigned int)_data.tabletProximityData[2] : 0;
+}
+- (unsigned long long)systemTabletID
+{
+    return (NSEventType)_type == NSEventTypeTabletProximity ?
+        (unsigned int)_data.tabletProximityData[4] : 0;
+}
+- (unsigned long long)vendorPointingDeviceType
+{
+    return (NSEventType)_type == NSEventTypeTabletProximity ?
+        (unsigned int)_data.tabletProximityData[5] : 0;
+}
+- (unsigned long long)pointingDeviceSerialNumber
+{
+    return (NSEventType)_type == NSEventTypeTabletProximity ?
+        (unsigned int)_data.tabletProximityData[6] : 0;
+}
+- (unsigned long long)uniqueID
+{
+    return (NSEventType)_type == NSEventTypeTabletProximity ?
+        (unsigned int)_data.tabletProximityData[7] : 0;
+}
+- (unsigned long long)capabilityMask
+{
+    return (NSEventType)_type == NSEventTypeTabletProximity ?
+        (unsigned int)_data.tabletProximityData[8] : 0;
+}
+- (unsigned long long)pointingDeviceType
+{
+    return (NSEventType)_type == NSEventTypeTabletProximity ?
+        (unsigned int)_data.tabletProximityData[9] : 0;
+}
+- (signed char)isEnteringProximity
+{
+    return (NSEventType)_type == NSEventTypeTabletProximity &&
+        _data.tabletProximityData[10] != 0;
+}
+- (signed char)isGesture
+{
+    switch ((NSEventType)_type) {
+        case NSEventTypeMagnify: case NSEventTypeRotate: case NSEventTypeSwipe:
+        case NSEventTypeBeginGesture: case NSEventTypeEndGesture:
+        case NSEventTypePressure:
+            return 1;
+        default:
+            return 0;
+    }
+}
+- (struct __CGEvent *)CGEvent { return _cgEventRef; }
 - (void)pearsSetPhase:(NSEventPhase)phase momentumPhase:(NSEventPhase)momentumPhase
 {
     objc_setAssociatedObject(self, &NSEventScrollPhaseKey, @(NSEventPhaseFromCGField(phase)),
@@ -668,5 +771,10 @@ static BOOL NSEventIsOtherFactoryType(NSEventType type)
 + (NSEvent *)eventWithEventRef:(const void *)eventRef
 {
     return [[self alloc] initWithEventRef:eventRef];
+}
+
++ (NSEvent *)eventWithCGEvent:(struct __CGEvent *)event
+{
+    return [self eventWithEventRef:event];
 }
 @end

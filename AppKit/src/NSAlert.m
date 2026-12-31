@@ -9,10 +9,12 @@
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSImage.h>
+#import <AppKit/NSSecureTextField.h>
 #import <Foundation/NSAttributedString.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSMutableArray.h>
+#import <Foundation/NSInvocation.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSValue.h>
 #import <CoreText/CTFont.h>
@@ -25,6 +27,7 @@
 #include <stdint.h>
 #include <stdarg.h>
 #include <stdlib.h>
+#include <string.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 #import <math.h>
@@ -537,6 +540,44 @@ static BOOL PearsAlertTitleIsCancelAction(NSString *title)
 
 - (NSArray *)buttons { return [_buttons copy]; }
 
+- (NSTextField *)addTextFieldWithTitle:(NSString *)title
+{
+    NSTextField *field = [[NSTextField alloc] initWithFrame:NSZeroRect];
+    if (field == nil)
+        return nil;
+    // TODO: Tahoe accepts the title string here, but the class dump does not
+    // establish whether it is a placeholder or a label in every appearance.
+    if ([field respondsToSelector:@selector(setPlaceholderString:)])
+        field.placeholderString = title ?: @"";
+    [self _addTextField:field];
+    return field;
+}
+
+- (NSTextField *)addSecureTextFieldWithTitle:(NSString *)title
+{
+    NSTextField *field = [[NSSecureTextField alloc] initWithFrame:NSZeroRect];
+    if (field == nil)
+        return nil;
+    // TODO: Keep the title-to-placeholder mapping under runtime verification.
+    if ([field respondsToSelector:@selector(setPlaceholderString:)])
+        field.placeholderString = title ?: @"";
+    [self _addTextField:field];
+    return field;
+}
+
+- (void)_addTextField:(NSTextField *)field
+{
+    if (field == nil || [_textFields containsObject:field])
+        return;
+    [_textFields addObject:field];
+    _layoutDone = 0;
+}
+
+- (NSArray *)textFields
+{
+    return [_textFields copy] ?: @[];
+}
+
 - (NSButton *)addButtonWithTitle:(NSString *)title
 {
     // Tahoe reuses the preallocated first/second/third button slots and
@@ -770,6 +811,9 @@ static BOOL PearsAlertTitleIsCancelAction(NSString *title)
     double accessoryHeight = _accessoryView == nil ? 0.0 :
         accessoryContentHeight + accessoryGap;
     double suppressionRowHeight = _showsSuppressionButton ? 38.0 : 0.0;
+    double textFieldsHeight = _textFields.count == 0 ? 0.0 :
+        (double)_textFields.count * 28.0 +
+        (double)(_textFields.count - 1) * 6.0 + 8.0;
     double buttonWidths[3] = {0.0, 0.0, 0.0};
     NSUInteger buttonCount = MIN((NSUInteger)3, _buttons.count);
     double buttonRowWidth = 0.0;
@@ -790,7 +834,8 @@ static BOOL PearsAlertTitleIsCancelAction(NSString *title)
     double buttonHeight = 28.0;
     double helpRowHeight = _showsHelp ? 28.0 : 0.0;
     double panelHeight = topInset + contentRowHeight +
-                         accessoryHeight + suppressionRowHeight + helpRowHeight +
+                         accessoryHeight + textFieldsHeight +
+                         suppressionRowHeight + helpRowHeight +
                          buttonHeight + bottomInset + 16.0;
     _defaultPanelSize = (typeof(_defaultPanelSize)){panelWidth, panelHeight};
     _minButtonSize = (typeof(_minButtonSize)){72.0, buttonHeight};
@@ -866,9 +911,16 @@ static BOOL PearsAlertTitleIsCancelAction(NSString *title)
     if (_accessoryView != nil) {
         NSRect accessoryFrame = accessoryBounds;
         accessoryFrame.origin = NSMakePoint((panelWidth - accessoryWidth) * 0.5,
-            currentY - accessoryContentHeight - accessoryGap);
+            currentY - textFieldsHeight - accessoryContentHeight - accessoryGap);
         _accessoryView.frame = accessoryFrame;
         [content addSubview:_accessoryView];
+    }
+    for (NSTextField *field in _textFields) {
+        currentY -= 28.0;
+        field.frame = NSMakeRect(textInset, currentY, panelWidth - 2.0 * textInset,
+                                 24.0);
+        [content addSubview:field];
+        currentY -= 6.0;
     }
     if (_showsSuppressionButton && _suppressionButton != nil) {
         _suppressionButton.frame = NSMakeRect(textInset,
@@ -1059,6 +1111,35 @@ static BOOL PearsAlertTitleIsCancelAction(NSString *title)
         _completionHandler = [handler copy];
         [(NSPanel *)_panel makeKeyAndOrderFront:nil];
     }
+}
+
+- (void)beginSheetModalForWindow:(NSWindow *)window
+                   modalDelegate:(id)delegate
+                  didEndSelector:(SEL)selector
+                     contextInfo:(void *)contextInfo
+{
+    [self beginSheetModalForWindow:window completionHandler:^(long long response) {
+        if (delegate == nil || selector == NULL ||
+            ![delegate respondsToSelector:selector])
+            return;
+        NSMethodSignature *signature = [delegate methodSignatureForSelector:selector];
+        if (signature == nil || signature.numberOfArguments != 5 ||
+            strcmp(signature.methodReturnType, @encode(void)) != 0 ||
+            strcmp([signature getArgumentTypeAtIndex:2], @encode(id)) != 0 ||
+            strcmp([signature getArgumentTypeAtIndex:3], @encode(long long)) != 0 ||
+            strcmp([signature getArgumentTypeAtIndex:4], @encode(void *)) != 0)
+            return;
+        NSInvocation *invocation =
+            [NSInvocation invocationWithMethodSignature:signature];
+        invocation.target = delegate;
+        invocation.selector = selector;
+        id alert = self;
+        void *context = contextInfo;
+        [invocation setArgument:&alert atIndex:2];
+        [invocation setArgument:&response atIndex:3];
+        [invocation setArgument:&context atIndex:4];
+        [invocation invoke];
+    }];
 }
 
 @end

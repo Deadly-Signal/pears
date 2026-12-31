@@ -151,8 +151,8 @@ static char NSAnimationManagerInstanceKey;
         return record.object == object && [record.keyPath isEqual:path];
     }];
     [records removeObjectsAtIndexes:matches];
-    // TODO: Notify animation delegates after Tahoe's finished/interrupted
-    // callback ordering and ownership contract is measured.
+    // TODO: Notify animation delegates once Tahoe's callback selectors,
+    // finished/interrupted ordering, and ownership contract are established.
 }
 
 - (void)dealloc

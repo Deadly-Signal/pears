@@ -10,7 +10,9 @@
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSNull.h>
 #import <Foundation/NSNotification.h>
+#import <Foundation/NSValue.h>
 #import <AppKit/NSTableView.h>
+#import <math.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
 
@@ -169,6 +171,51 @@ static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
     PearsComboBoxState(self, YES)[@"hasVerticalScroller"] = @(value != 0);
     [self setNeedsDisplay:YES];
 }
+
+- (NSSize)intercellSpacing
+{
+    NSValue *value = PearsComboBoxState(self, NO)[@"intercellSpacing"];
+    return value != nil ? value.sizeValue : NSMakeSize(3.0, 2.0);
+}
+
+- (void)setIntercellSpacing:(NSSize)value
+{
+    value.width = MAX(0.0, value.width);
+    value.height = MAX(0.0, value.height);
+    // TODO: Apply spacing when the popup table's row layout is backed by cell geometry.
+    PearsComboBoxState(self, YES)[@"intercellSpacing"] = [NSValue valueWithSize:value];
+    [self noteNumberOfItemsChanged];
+}
+
+- (double)itemHeight
+{
+    id value = PearsComboBoxState(self, NO)[@"itemHeight"];
+    return value == nil ? 16.0 : MAX(0.0, [value doubleValue]);
+}
+
+- (void)setItemHeight:(double)value
+{
+    PearsComboBoxState(self, YES)[@"itemHeight"] =
+        @(isfinite(value) ? MAX(0.0, value) : 16.0);
+    [self noteNumberOfItemsChanged];
+}
+
+- (signed char)isButtonBordered
+{
+    id value = PearsComboBoxState(self, NO)[@"buttonBordered"];
+    return value == nil ? 1 : [value boolValue];
+}
+
+- (signed char)buttonBordered { return self.isButtonBordered; }
+
+- (void)setButtonBordered:(signed char)value
+{
+    PearsComboBoxState(self, YES)[@"buttonBordered"] = @(value != 0);
+    [self setNeedsDisplay:YES];
+}
+
+- (BOOL)acceptsFirstResponder { return self.isEnabled; }
+- (BOOL)mouseDownCanMoveWindow { return NO; }
 
 - (id<NSComboBoxDataSource>)dataSource { return _dataSource; }
 - (void)setDataSource:(id<NSComboBoxDataSource>)source
@@ -466,10 +513,10 @@ static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
                                  OBJC_ASSOCIATION_ASSIGN);
         table.dataSource = (id<NSTableViewDataSource>)self;
         table.allowsEmptySelection = NO;
-        table.rowHeight = 20.0;
+        table.rowHeight = MAX(1.0, self.itemHeight);
         state[@"popupTable"] = table;
     }
-    CGFloat rowHeight = table.rowHeight > 0.0 ? table.rowHeight : 20.0;
+    CGFloat rowHeight = table.rowHeight > 0.0 ? table.rowHeight : MAX(1.0, self.itemHeight);
     CGFloat popupHeight = rows * rowHeight;
     CGFloat popupWidth = MAX(self.bounds.size.width, 80.0);
     NSRect anchor = NSMakeRect(0.0, 0.0, self.bounds.size.width, self.bounds.size.height);

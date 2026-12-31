@@ -17,8 +17,8 @@
 - (signed char)isPopupVisible { return [self isMenuVisible]; }
 - (void)showPopup
 {
-    // TODO: Present a path menu once the window backend provides popup
-    // ownership and event tracking; do not claim visibility without a popup.
+    // TODO: Show the document path menu once the window backend exposes popup
+    // creation and event tracking; do not claim visibility without a popup.
 }
 - (void)rightMouseDown:(NSEvent *)event
 {

@@ -168,6 +168,26 @@ enum {
 @property (nonatomic, readonly) short subtype;
 @property (nonatomic, readonly) long long data1;
 @property (nonatomic, readonly) long long data2;
+@property (nonatomic, readonly) double magnification;
+@property (nonatomic, readonly) float rotation;
+@property (nonatomic, readonly) long long absoluteX;
+@property (nonatomic, readonly) long long absoluteY;
+@property (nonatomic, readonly) long long absoluteZ;
+@property (nonatomic, readonly) unsigned long long buttonMask;
+@property (nonatomic, readonly) NSPoint tilt;
+@property (nonatomic, readonly) float tangentialPressure;
+@property (nonatomic, readonly) unsigned long long vendorID;
+@property (nonatomic, readonly) unsigned long long tabletID;
+@property (nonatomic, readonly) unsigned long long pointingDeviceID;
+@property (nonatomic, readonly) unsigned long long systemTabletID;
+@property (nonatomic, readonly) unsigned long long vendorPointingDeviceType;
+@property (nonatomic, readonly) unsigned long long pointingDeviceSerialNumber;
+@property (nonatomic, readonly) unsigned long long uniqueID;
+@property (nonatomic, readonly) unsigned long long capabilityMask;
+@property (nonatomic, readonly) unsigned long long pointingDeviceType;
+@property (nonatomic, readonly, getter=isEnteringProximity) signed char enteringProximity;
+@property (nonatomic, readonly) signed char isGesture;
+@property (nonatomic, readonly) struct __CGEvent *CGEvent;
 + (NSEvent *)enterExitEventWithType:(NSEventType)type location:(NSPoint)location
                       modifierFlags:(NSEventModifierFlags)flags timestamp:(double)timestamp
                        windowNumber:(long long)windowNumber context:(NSGraphicsContext *)context
@@ -199,5 +219,6 @@ enum {
                           subtype:(short)subtype deltaX:(double)deltaX deltaY:(double)deltaY
                            deltaZ:(double)deltaZ phase:(NSEventPhase)phase;
 + (NSEvent *)eventWithEventRef:(const void *)eventRef;
++ (NSEvent *)eventWithCGEvent:(struct __CGEvent *)event;
 - (instancetype)initWithEventRef:(const void *)eventRef;
 @end

@@ -39,6 +39,7 @@
         return _pos0;
     return NSMakePoint(_pos0.x / _deviceSize.width, _pos0.y / _deviceSize.height);
 }
+- (NSSize)deviceSize { return _deviceSize; }
 - (double)timestamp { return _timestamp; }
 - (signed char)isResting { return (signed char)_flags._resting; }
 - (NSTouchDevice *)device { return _device; }
@@ -51,6 +52,14 @@
     if (view == nil)
         return point;
     if (_view == nil) return point;
+    return [view convertPoint:point fromView:_view];
+}
+
+- (NSPoint)previousLocationInView:(NSView *)view
+{
+    NSPoint point = [self previousNormalizedPosition];
+    if (view == nil || _view == nil)
+        return point;
     return [view convertPoint:point fromView:_view];
 }
 

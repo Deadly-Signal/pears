@@ -123,8 +123,8 @@ static NSDictionary *PearsStoryboardStringMap(id value)
     if (![plist isKindOfClass:[NSDictionary class]]) {
         return nil;
     }
-    // TODO: Read compiled keyed-archive metadata only with a verified,
-    // class-allowlisted schema; property-list metadata remains the safe path.
+    // TODO: Read compiled keyed-archive metadata after its class-allowlisted
+    // schema is verified; this implementation accepts property-list metadata.
     id map = plist[@"NSIdentifierToNibNameMap"] ?: plist[@"identifierToNibNameMap"];
     id uuids = plist[@"NSIdentifierToUUIDMap"] ?: plist[@"identifierToUUIDMap"];
     id initial = plist[@"NSDesignatedEntryPointIdentifier"] ?:
@@ -170,7 +170,7 @@ static NSDictionary *PearsStoryboardStringMap(id value)
         return nil;
     NSString *nibName = [_identifierToNibNameMap[identifier] isKindOfClass:[NSString class]] ?
         _identifierToNibNameMap[identifier] : nil;
-    if (identifier == nil || nibName == nil)
+    if (nibName == nil)
         return nil;
     Class nibClass = NSClassFromString(@"NSNib");
     SEL initSelector = sel_registerName("initWithNibNamed:bundle:");
@@ -200,7 +200,8 @@ static NSDictionary *PearsStoryboardStringMap(id value)
             break;
         }
     }
-    // TODO: Invoke creator after Tahoe's scene-decoding coder contract is measured.
+    // TODO: Invoke creator after the scene-decoding NSCoder lifecycle and
+    // ownership contract are measured; NSNib currently supplies no such coder.
     (void)creator;
     if (controller != nil) {
         objc_setAssociatedObject(controller, &PearsStoryboardScenesKey, self,

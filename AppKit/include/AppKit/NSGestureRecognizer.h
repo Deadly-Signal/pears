@@ -121,6 +121,9 @@ typedef NS_ENUM(NSInteger, NSGestureRecognizerState) {
 - (BOOL)canPreventGestureRecognizer:(NSGestureRecognizer *)other;
 - (BOOL)canBePreventedByGestureRecognizer:(NSGestureRecognizer *)other;
 - (void)requireOtherGestureToFail:(NSGestureRecognizer *)other;
+- (void)removeFailureRequirement:(NSGestureRecognizer *)other;
+- (BOOL)shouldRequireFailureOfGestureRecognizer:(NSGestureRecognizer *)other;
+- (BOOL)shouldBeRequiredToFailByGestureRecognizer:(NSGestureRecognizer *)other;
 @end
 
 @interface NSClickGestureRecognizer : NSGestureRecognizer

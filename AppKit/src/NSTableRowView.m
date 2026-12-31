@@ -272,6 +272,9 @@ static BOOL NSTableRowViewEnsureColumnCapacity(NSTableRowView *row,
     _contentTintConfiguration = value;
 }
 - (long long)numberOfColumns { return _columnCount; }
+- (long long)columnCount { return _columnCount; }
+- (long long)backgroundStyle { return [self interiorBackgroundStyle]; }
+- (BOOL)drawsSeparator { return _rowFlags.gridStyleMask != 0; }
 - (double)_backgroundOffset { return _backgroundOffset; }
 - (void)_setBackgroundOffset:(double)value
 {

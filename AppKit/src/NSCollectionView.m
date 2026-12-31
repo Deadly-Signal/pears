@@ -603,6 +603,96 @@ static void PearsCollectionMoveSelection(NSCollectionView *view,
     return count > (NSUInteger)NSIntegerMax ? NSIntegerMax : (NSInteger)count;
 }
 
+- (id)itemAtIndex:(NSUInteger)index
+{
+    NSUInteger section = 0, item = 0;
+    if (!PearsCollectionPathForFlatIndex(self, index, &section, &item))
+        return nil;
+    return [self itemAtIndexPath:PearsCollectionCreateIndexPath(section, item)];
+}
+
+- (id)indexPathForItemAtPoint:(NSPoint)point
+{
+    PearsCollectionViewState *state = PearsCollectionState(self, YES);
+    for (NSUInteger flat = 0; flat < state->totalItems; ++flat) {
+        if (!NSPointInRect(point, [self frameForItemAtIndex:flat]))
+            continue;
+        NSUInteger section = 0, item = 0;
+        if (PearsCollectionPathForFlatIndex(self, flat, &section, &item))
+            return PearsCollectionCreateIndexPath(section, item);
+        return nil;
+    }
+    return nil;
+}
+
+- (id)indexPathForItem:(id)item
+{
+    if (item == nil)
+        return nil;
+    PearsCollectionViewState *state = PearsCollectionState(self, YES);
+    for (id path in state->displayedByPath) {
+        if (state->displayedByPath[path] == item)
+            return path;
+    }
+    return nil;
+}
+
+- (NSSet *)indexPathsForVisibleItems
+{
+    PearsCollectionViewState *state = PearsCollectionState(self, YES);
+    NSMutableSet *paths = [[NSMutableSet alloc] init];
+    NSRect visible = [self bounds];
+    id clip = [self superview];
+    SEL visibleRect = sel_registerName("documentVisibleRect");
+    if ([clip respondsToSelector:visibleRect])
+        visible = ((NSRect (*)(id, SEL))objc_msgSend)(clip, visibleRect);
+    for (NSUInteger flat = 0; flat < state->totalItems; ++flat) {
+        if (!NSIntersectsRect([self frameForItemAtIndex:flat], visible))
+            continue;
+        NSUInteger section = 0, item = 0;
+        if (PearsCollectionPathForFlatIndex(self, flat, &section, &item)) {
+            id path = PearsCollectionCreateIndexPath(section, item);
+            if (path != nil)
+                [paths addObject:path];
+        }
+    }
+    return paths;
+}
+
+- (NSArray *)visibleItems
+{
+    PearsCollectionViewState *state = PearsCollectionState(self, YES);
+    NSMutableArray *items = [[NSMutableArray alloc] init];
+    for (id path in [self indexPathsForVisibleItems]) {
+        id item = state->displayedByPath[path];
+        if (item != nil)
+            [items addObject:item];
+    }
+    return items;
+}
+
+- (void)scrollToItemAtIndexPath:(id)path scrollPosition:(NSUInteger)position
+{
+    NSUInteger flat = 0;
+    if (!PearsCollectionFlatIndexForPath(self, path, &flat))
+        return;
+    NSRect target = [self frameForItemAtIndex:flat];
+    id clip = [self superview];
+    SEL scrollSelector = sel_registerName("scrollToPoint:");
+    if (!NSIsEmptyRect(target) && [clip respondsToSelector:scrollSelector]) {
+        NSPoint point = target.origin;
+        if (position == 2)
+            point.y += target.size.height;
+        ((void (*)(id, SEL, NSPoint))objc_msgSend)(clip, scrollSelector, point);
+    }
+}
+
+- (void)scrollToItemsAtIndexPaths:(id)paths scrollPosition:(NSUInteger)position
+{
+    id path = [paths respondsToSelector:@selector(anyObject)] ? [paths anyObject] : nil;
+    [self scrollToItemAtIndexPath:path scrollPosition:position];
+}
+
 - (void)selectItemAtIndexPath:(id)indexPath scrollPosition:(NSUInteger)position
 {
     if (indexPath == nil)
@@ -823,6 +913,17 @@ static void PearsCollectionMoveSelection(NSCollectionView *view,
     if (attributes == nil || ![attributes respondsToSelector:frameSelector])
         return emptyRect;
     return [attributes frame];
+}
+
+- (id)layoutAttributesForSupplementaryElementOfKind:(id)kind
+                                        atIndexPath:(id)path
+{
+    NSCollectionViewLayout *layout = [self collectionViewLayout];
+    SEL selector = sel_registerName(
+        "layoutAttributesForSupplementaryViewOfKind:atIndexPath:");
+    if (layout == nil || ![(id)layout respondsToSelector:selector])
+        return nil;
+    return ((id (*)(id, SEL, id, id))objc_msgSend)(layout, selector, kind, path);
 }
 
 - (void)registerClass:(Class)itemClass forItemWithReuseIdentifier:(id)identifier

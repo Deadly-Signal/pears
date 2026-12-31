@@ -679,6 +679,89 @@ static void NSScrollViewScheduleElasticitySpring(NSScrollView *scrollView)
     return _contentView.documentVisibleRect;
 }
 
+- (NSSize)contentSize
+{
+    return _contentView.contentSize;
+}
+
+- (NSEdgeInsets)contentInset
+{
+    return self.contentInsets;
+}
+
+- (void)setContentInset:(NSEdgeInsets)insets
+{
+    self.contentInsets = insets;
+}
+
+- (BOOL)automaticallyAdjustsContentInsets
+{
+    return _automaticallyAdjustsContentInsets != 0;
+}
+
+- (void)setAutomaticallyAdjustsContentInsets:(BOOL)flag
+{
+    // TODO: Confirm the full Tahoe automatic-inset calculation and observation
+    // behavior; this setter currently triggers a fresh tile pass only.
+    _automaticallyAdjustsContentInsets = flag != NO;
+    [self tile];
+}
+
+- (double)horizontalLineScroll { return _hLineAmt; }
+- (void)setHorizontalLineScroll:(double)amount
+{
+    _hLineAmt = isfinite(amount) ? fmax(0.0, amount) : 0.0;
+}
+- (double)verticalLineScroll { return _vLineAmt; }
+- (void)setVerticalLineScroll:(double)amount
+{
+    _vLineAmt = isfinite(amount) ? fmax(0.0, amount) : 0.0;
+}
+- (double)lineScroll
+{
+    return _vLineAmt;
+}
+- (void)setLineScroll:(double)amount
+{
+    self.horizontalLineScroll = amount;
+    self.verticalLineScroll = amount;
+}
+- (double)horizontalPageScroll { return _hPageAmt; }
+- (void)setHorizontalPageScroll:(double)amount
+{
+    _hPageAmt = isfinite(amount) ? fmax(0.0, amount) : 0.0;
+}
+- (double)verticalPageScroll { return _vPageAmt; }
+- (void)setVerticalPageScroll:(double)amount
+{
+    _vPageAmt = isfinite(amount) ? fmax(0.0, amount) : 0.0;
+}
+- (double)pageScroll
+{
+    return _vPageAmt;
+}
+- (void)setPageScroll:(double)amount
+{
+    self.horizontalPageScroll = amount;
+    self.verticalPageScroll = amount;
+}
+- (BOOL)scrollsDynamically
+{
+    return !_sFlags.noDynamicScrolling;
+}
+- (void)setScrollsDynamically:(BOOL)flag
+{
+    _sFlags.noDynamicScrolling = flag == NO;
+}
+- (BOOL)usesPredominantAxisScrolling
+{
+    return _sFlags.predominantAxisScrolling != 0;
+}
+- (void)setUsesPredominantAxisScrolling:(BOOL)flag
+{
+    _sFlags.predominantAxisScrolling = flag != NO;
+}
+
 - (NSEdgeInsets)contentInsets
 {
     @synchronized (self) {

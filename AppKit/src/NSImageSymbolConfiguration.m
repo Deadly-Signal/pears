@@ -11,9 +11,8 @@
 // dictionary so the public object layout remains ABI-compatible.
 static char PearsSymbolExtrasKey;
 
-// TODO: Apply these values during symbol glyph resolution when a symbol-font
-// renderer is available; this class currently provides validated, codable
-// configuration state only.
+// TODO: Pass stored fields to glyph resolution once a symbol-font renderer
+// exists; this class currently owns validated and codable configuration state.
 static NSDictionary *symbol_extras(NSImageSymbolConfiguration *object)
 {
     return objc_getAssociatedObject(object, &PearsSymbolExtrasKey);
@@ -162,7 +161,19 @@ static NSImageSymbolConfiguration *symbol_make(double size, double weight,
         [[symbol_extras(self) objectForKey:@"variableValue"] isEqual:
          [symbol_extras(other) objectForKey:@"variableValue"]];
 }
-- (NSUInteger)hash { return (NSUInteger)(_pointSize * 31 + _weight * 17 + _scale + _variableValueMode); }
+- (NSUInteger)hash
+{
+    NSUInteger result = [_colors hash];
+    result = result * 31u + (NSUInteger)(_pointSize * 1000.0);
+    result = result * 31u + (NSUInteger)((_weight + 1.0) * 1000.0);
+    result = result * 31u + (NSUInteger)_scale;
+    result = result * 31u + (NSUInteger)_renderingStyle;
+    result = result * 31u + (NSUInteger)(_prefersMulticolor != 0);
+    result = result * 31u + (NSUInteger)_variableValueMode;
+    result = result * 31u + (NSUInteger)_colorRenderingMode;
+    result = result * 31u + [[symbol_extras(self) objectForKey:@"variableValue"] hash];
+    return result;
+}
 - (NSString *)description
 {
     return [NSString stringWithFormat:@"<%@: %p; pointSize=%.3f, weight=%.3f, scale=%lld, colors=%@, variableValueMode=%lld>",

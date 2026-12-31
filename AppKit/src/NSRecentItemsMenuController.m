@@ -47,6 +47,6 @@
 }
 - (NSString *)recordsKey { return @"documents"; }
 - (NSUInteger)_preferredRecentsLimit { return self.maximumRecentDocumentCount; }
-// TODO: Persist validated recent URLs through LaunchServices/defaults and
-// asynchronously resolve display metadata using the access queue.
+// TODO: Persist recents and resolve display metadata after the
+// LaunchServices/defaults interfaces and metadata result contract are exposed.
 @end
