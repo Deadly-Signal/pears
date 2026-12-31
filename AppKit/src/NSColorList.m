@@ -22,6 +22,8 @@
 #import <objc/runtime.h>
 #import <objc/message.h>
 #include <math.h>
+#include <dlfcn.h>
+#import <CoreFoundation/CoreFoundation.h>
 
 NSString * const NSColorListDidChangeNotification =
     @"NSColorListDidChangeNotification";
@@ -30,6 +32,45 @@ static NSMutableDictionary *PearsColorListsByName;
 static NSMutableArray *PearsRegisteredColorLists;
 static NSMutableDictionary *PearsDeviceColorLists;
 static BOOL PearsColorListCatalogsLoaded;
+static NSMutableArray *PearsCatalogColorLists;
+static BOOL PearsColorSyncObserverRegistered;
+
+static void PearsColorListCatalogsChanged(CFNotificationCenterRef center,
+    void *observer, CFStringRef name, const void *object, CFDictionaryRef info)
+{
+    (void)center;
+    (void)observer;
+    (void)name;
+    (void)object;
+    (void)info;
+    @synchronized([NSColorList class]) {
+        PearsColorListCatalogsLoaded = NO;
+    }
+}
+
+static void PearsRegisterColorSyncObserver(void)
+{
+    if (PearsColorSyncObserverRegistered)
+        return;
+    CFStringRef *notification =
+        (CFStringRef *)dlsym(RTLD_DEFAULT, "kColorSyncDeviceRegisteredNotification");
+    CFStringRef *profilesNotification =
+        (CFStringRef *)dlsym(RTLD_DEFAULT, "kColorSyncDeviceProfilesNotification");
+    if (notification == NULL && profilesNotification == NULL)
+        return;
+    CFNotificationCenterRef center = CFNotificationCenterGetDistributedCenter();
+    if (center == NULL)
+        return;
+    if (notification != NULL && *notification != NULL)
+        CFNotificationCenterAddObserver(center, NULL,
+            PearsColorListCatalogsChanged, *notification, NULL,
+            CFNotificationSuspensionBehaviorDeliverImmediately);
+    if (profilesNotification != NULL && *profilesNotification != NULL)
+        CFNotificationCenterAddObserver(center, NULL,
+            PearsColorListCatalogsChanged, *profilesNotification, NULL,
+            CFNotificationSuspensionBehaviorDeliverImmediately);
+    PearsColorSyncObserverRegistered = YES;
+}
 
 static void PearsColorListSetError(NSError **error, NSInteger code,
                                    NSString *description)
@@ -221,11 +262,17 @@ static void PearsRegisterColorList(NSColorList *list)
 static void PearsLoadColorListCatalogs(void)
 {
     // Catalogs can live beside user lists or inside the framework's bundle.
-    // TODO: Invalidate/reconcile this cache on ColorSync repository changes.
+    PearsRegisterColorSyncObserver();
     @synchronized([NSColorList class]) {
         if (PearsColorListCatalogsLoaded)
             return;
         PearsColorListCatalogsLoaded = YES;
+        for (NSColorList *oldCatalog in PearsCatalogColorLists)
+            if (PearsColorListsByName[oldCatalog.name] == oldCatalog) {
+                [PearsColorListsByName removeObjectForKey:oldCatalog.name];
+                [PearsRegisteredColorLists removeObjectIdenticalTo:oldCatalog];
+            }
+        [PearsCatalogColorLists removeAllObjects];
     }
 
     NSFileManager *manager = [NSFileManager defaultManager];
@@ -257,8 +304,12 @@ static void PearsLoadColorListCatalogs(void)
             NSString *name = [entry stringByDeletingPathExtension];
             NSColorList *list = [[NSColorList alloc] initWithName:name
                 fromFile:path];
-            if (list != nil)
+            if (list != nil) {
                 PearsRegisterColorList(list);
+                @synchronized([NSColorList class]) {
+                    [PearsCatalogColorLists addObject:list];
+                }
+            }
         }
     }
 }
@@ -455,6 +506,7 @@ static void PearsLoadColorListCatalogs(void)
     PearsColorListsByName = [[NSMutableDictionary alloc] init];
     PearsRegisteredColorLists = [[NSMutableArray alloc] init];
     PearsDeviceColorLists = [[NSMutableDictionary alloc] init];
+    PearsCatalogColorLists = [[NSMutableArray alloc] init];
 }
 
 + (BOOL)supportsSecureCoding { return YES; }

@@ -199,8 +199,10 @@ static int poll_event(void *context, PearsTransportEvent *out)
         .modifier_flags = event.flags,
         .tracking_number = (int64_t)((uint64_t)(uint32_t)event.key |
                                      ((uint64_t)(uint32_t)event.dy << 32))
-        // TODO: Populate version-1 metadata when WindowServer exposes the
-        // structured event extension; this ws_event ABI has no such fields.
+        // TODO: Populate version-1 metadata only after the pushed-event wire
+        // payload and ws_event ABI carry it. Current events expose only type,
+        // window, position, buttons/key, modifier flags, and scroll deltas;
+        // zero-initialization above correctly leaves v1 metadata unavailable.
     };
     return 1;
 }

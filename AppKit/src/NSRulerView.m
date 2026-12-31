@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSRulerView.h>
 #import <AppKit/NSRulerMarker.h>
+#import <AppKit/NSMenu.h>
+#import <AppKit/NSMenuItem.h>
+#import <AppKit/NSWindow.h>
 #import <AppKit/NSImage.h>
 #import <AppKit/NSScrollView.h>
 #import <AppKit/NSGraphicsContext.h>
@@ -43,13 +46,41 @@ static char PearsRulerViewScrollViewKey;
 static char PearsRulerViewNumericIndicatorKey;
 
 @interface PearsRulerViewAccessibilityPanelController : NSObject
+@property(nonatomic, weak) NSRulerView *ruler;
 @property(nonatomic, strong) NSRulerMarker *selectedMarker;
 @property(nonatomic) BOOL presented;
+- (void)presentForMarker:(NSRulerMarker *)marker ruler:(NSRulerView *)ruler;
 - (void)presentForMarker:(NSRulerMarker *)marker;
 - (void)setSelectedMarkerLocation:(double)location;
+- (void)removeSelectedMarker:(id)sender;
 @end
 
 @implementation PearsRulerViewAccessibilityPanelController
+- (void)presentForMarker:(NSRulerMarker *)marker ruler:(NSRulerView *)ruler
+{
+    self.ruler = ruler;
+    [self presentForMarker:marker];
+    if (marker == nil)
+        return;
+
+    NSMenu *actions = [[NSMenu alloc] initWithTitle:@"Ruler Marker"];
+    NSMenuItem *remove = [actions addItemWithTitle:@"Remove Marker"
+        action:@selector(removeSelectedMarker:) keyEquivalent:@""];
+    remove.target = self;
+    remove.enabled = marker.isRemovable;
+    NSWindow *window = ruler.window;
+    if (window == nil)
+        return;
+
+    NSPoint anchor = ruler.orientation == 0 ?
+        NSMakePoint(marker.markerLocation, ruler.baselineLocation) :
+        NSMakePoint(ruler.baselineLocation, marker.markerLocation);
+    NSPoint screenPoint = [window convertPointToScreen:
+        [ruler convertPoint:anchor toView:nil]];
+    // The presented state is retained even if a backend declines popup
+    // presentation, giving accessibility clients a stable headless fallback.
+    [actions popUpMenuPositioningItem:nil atLocation:screenPoint inView:nil];
+}
 - (void)presentForMarker:(NSRulerMarker *)marker
 {
     self.selectedMarker = marker;
@@ -59,6 +90,15 @@ static char PearsRulerViewNumericIndicatorKey;
 {
     if (self.presented && isfinite(location))
         self.selectedMarker.markerLocation = location;
+}
+- (void)removeSelectedMarker:(id)sender
+{
+    (void)sender;
+    NSRulerMarker *marker = self.selectedMarker;
+    if (self.presented && marker.isRemovable)
+        [self.ruler removeMarker:marker];
+    self.presented = NO;
+    self.selectedMarker = nil;
 }
 @end
 static NSMutableDictionary *PearsRulerUnitRegistry;
@@ -989,6 +1029,8 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
         self.orientation == 0 ? self.baselineLocation : self.bounds.origin.y)];
     if (marker == nil)
         marker = _draggingMarker;
+    if (marker == nil && self.markers.count > 0)
+        marker = self.markers.firstObject;
     PearsRulerViewAccessibilityPanelController *controller =
         (PearsRulerViewAccessibilityPanelController *)_accessibilityPanelController;
     if (![controller isKindOfClass:
@@ -996,7 +1038,7 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
         controller = [[PearsRulerViewAccessibilityPanelController alloc] init];
         _accessibilityPanelController = controller;
     }
-    [controller presentForMarker:marker];
+    [controller presentForMarker:marker ruler:self];
 }
 
 - (void)_markerGeometryDidChange

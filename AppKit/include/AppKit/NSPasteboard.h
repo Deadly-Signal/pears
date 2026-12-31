@@ -46,6 +46,6 @@
 - (NSArray<NSPasteboardItem *> *)pasteboardItems;
 - (void)releaseGlobally;
 
-// TODO: Connect to the platform pasteboard service once its structured
-// transport ABI is available; this implementation currently uses local state.
+// The optional NSPasteboardPlatformService bridge is runtime-discovered and
+// uses property-list request/reply dictionaries; local storage remains fallback.
 @end

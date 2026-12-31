@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Focused selection, data source, and popup configuration regression coverage.
 #import <AppKit/NSComboBox.h>
+#import <AppKit/NSEvent.h>
 #import <Foundation/NSArray.h>
+
+@interface ComboPopupKeyEvent : NSObject
+@property (nonatomic) unsigned short keyCode;
+@end
+@implementation ComboPopupKeyEvent
+@end
 
 @interface ComboSelectionSource : NSObject <NSComboBoxDataSource>
 @property (nonatomic, copy) NSArray *values;
@@ -55,5 +62,14 @@ int main(void)
         ![[box itemObjectValueAtIndex:0] isEqual:@"replacement"])
         return 6;
     box.numberOfVisibleItems = -3;
-    return box.numberOfVisibleItems == 0 ? 0 : 7;
+    if (box.numberOfVisibleItems != 0)
+        return 7;
+
+    box.usesDataSource = 0;
+    [box addItemsWithObjectValues:@[@"popup-a", @"popup-b"]];
+    [box mouseDown:nil];
+    ComboPopupKeyEvent *escape = [ComboPopupKeyEvent new];
+    escape.keyCode = 53;
+    [box keyDown:(NSEvent *)escape];
+    return box.indexOfSelectedItem == -1 ? 0 : 8;
 }

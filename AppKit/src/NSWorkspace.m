@@ -48,6 +48,17 @@ typedef Boolean (*PearsWorkspaceRevealURLsFn)(CFArrayRef urls,
     CFURLRef rootURL);
 typedef CGImageRef (*PearsLSCopyIconForURLFn)(CFURLRef url, int iconType);
 
+static PearsWorkspaceRevealURLsFn NSWorkspaceRevealURLsTransport(void)
+{
+    PearsWorkspaceRevealURLsFn reveal =
+        (PearsWorkspaceRevealURLsFn)dlsym(RTLD_DEFAULT,
+            "_NSWorkspaceRevealURLsInFileViewer");
+    if (reveal == NULL)
+        reveal = (PearsWorkspaceRevealURLsFn)dlsym(RTLD_DEFAULT,
+            "_PearWorkspaceRevealURLsInFileViewer");
+    return reveal;
+}
+
 static NSRunningApplication *NSWorkspaceApplicationForASN(CFTypeRef asn)
 {
     if (asn == NULL)
@@ -750,12 +761,7 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
             return;
         [validatedURLs addObject:absoluteURL];
     }
-    PearsWorkspaceRevealURLsFn reveal =
-        (PearsWorkspaceRevealURLsFn)dlsym(RTLD_DEFAULT,
-            "_NSWorkspaceRevealURLsInFileViewer");
-    if (reveal == NULL)
-        reveal = (PearsWorkspaceRevealURLsFn)dlsym(RTLD_DEFAULT,
-            "_PearWorkspaceRevealURLsInFileViewer");
+    PearsWorkspaceRevealURLsFn reveal = NSWorkspaceRevealURLsTransport();
     if (reveal != NULL) {
         CFArrayRef targets = (__bridge CFArrayRef)validatedURLs;
         (void)reveal(targets, NULL);
@@ -811,43 +817,49 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
         rootURL = CFBridgingRelease(createdURL);
     }
 
-    PearsGetURLToFinderReplacementFn getFinderReplacement =
-        (PearsGetURLToFinderReplacementFn)dlsym(RTLD_DEFAULT,
-            "_getURLToFinderReplacement");
-    NSURL *finderURL = getFinderReplacement != NULL ?
-        getFinderReplacement() : nil;
-    SEL revealSelector = sel_registerName("_activateFinderShowingURLs:");
-    if (finderURL == nil)
-        return NO;
-
     NSArray<NSURL *> *selection = fileURL != nil ? @[fileURL] : @[];
-    PearsWorkspaceRevealURLsFn reveal =
-        (PearsWorkspaceRevealURLsFn)dlsym(RTLD_DEFAULT,
-            "_NSWorkspaceRevealURLsInFileViewer");
-    if (reveal == NULL)
-        reveal = (PearsWorkspaceRevealURLsFn)dlsym(RTLD_DEFAULT,
-            "_PearWorkspaceRevealURLsInFileViewer");
+    PearsWorkspaceRevealURLsFn reveal = NSWorkspaceRevealURLsTransport();
     if (reveal != NULL) {
         CFArrayRef targets = (__bridge CFArrayRef)selection;
         return reveal(targets, rootURL != nil ?
             (__bridge CFURLRef)rootURL : NULL) != false;
     }
-    // The supported service boundary accepts a root path and selection paths;
-    // use it when available rather than silently discarding the root.
+
+    // Resolve the workspace class at runtime: some hosts expose these service
+    // selectors on their NSWorkspace implementation without exporting the
+    // corresponding C transport symbol.
+    Class workspaceClass = NSClassFromString(@"NSWorkspace");
     SEL serviceSelector = sel_registerName(
         "_selectURLs:inFileViewerRootedAtURL:");
-    if ([self respondsToSelector:serviceSelector]) {
+    if (workspaceClass != Nil &&
+        [workspaceClass instancesRespondToSelector:serviceSelector] &&
+        [self respondsToSelector:serviceSelector]) {
         ((void (*)(id, SEL, id, id))objc_msgSend)(self, serviceSelector,
             selection, rootURL);
         return YES;
     }
-    if ([self respondsToSelector:revealSelector]) {
+    SEL revealSelector = sel_registerName("_activateFinderShowingURLs:");
+    if (workspaceClass != Nil &&
+        [workspaceClass instancesRespondToSelector:revealSelector] &&
+        [self respondsToSelector:revealSelector]) {
         ((void (*)(id, SEL, id))objc_msgSend)(self, revealSelector, selection);
         return YES;
     }
-    // Finder replacement launch does not guarantee selection or root conveyance.
-    // TODO: Probe the pearOS workspace-service transport when it has a
-    // published ABI; unknown private IPC signatures are intentionally not called.
+    PearsGetURLToFinderReplacementFn getFinderReplacement =
+        (PearsGetURLToFinderReplacementFn)dlsym(RTLD_DEFAULT,
+            "_getURLToFinderReplacement");
+    NSURL *finderURL = getFinderReplacement != NULL ?
+        getFinderReplacement() : nil;
+    if (finderURL != nil) {
+        // Launching Finder is a safe fallback, but does not convey selection or
+        // rootURL, so never report it as a successful selection operation.
+        NSError *error = nil;
+        (void)[self openURLs:selection withApplicationAtURL:finderURL
+            options:0 configuration:nil error:&error];
+        return NO;
+    }
+    // TODO: Finder Apple-event/workspace-service IPC is unavailable unless the
+    // host exports a known transport ABI; unknown signatures are not invoked.
     return NO;
 }
 

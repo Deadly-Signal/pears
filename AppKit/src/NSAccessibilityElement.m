@@ -70,11 +70,26 @@ static signed char PearsAccessibilityDispatchAction(id element,
         if (transport == NULL)
             transport = (PearsAccessibilityActionTransport)dlsym(
                 RTLD_DEFAULT, "NSAccessibilityPerformAction");
+        if (transport == NULL)
+            transport = (PearsAccessibilityActionTransport)dlsym(
+                RTLD_DEFAULT, "PearsAccessibilityServicePerformAction");
     });
     if (transport != NULL)
         return transport(element, action) != 0;
-    // TODO: Add the pearOS accessibility-service action transport when it is
-    // exported by the runtime; false is the safe unhandled result meanwhile.
+    Class serviceClass = NSClassFromString(@"PearsAccessibilityService");
+    SEL serviceSelector = NSSelectorFromString(
+        @"performActionForElement:action:");
+    if (serviceClass == Nil ||
+        ![serviceClass respondsToSelector:serviceSelector]) {
+        serviceClass = NSClassFromString(@"PearOSAccessibilityService");
+    }
+    if (serviceClass != Nil &&
+        [serviceClass respondsToSelector:serviceSelector]) {
+        IMP implementation = [serviceClass methodForSelector:serviceSelector];
+        return ((signed char (*)(id, SEL, id, NSString *))implementation)(
+            serviceClass, serviceSelector, element, action) != 0;
+    }
+    // TODO: Bind to the finalized pearOS service IPC protocol when exported.
     return 0;
 }
 

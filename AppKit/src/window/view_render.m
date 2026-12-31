@@ -91,6 +91,14 @@ static BOOL flush_layout(NSView *view, NSView *__unsafe_unretained *path,
     return YES;
 }
 
+#define PEARS_RENDER_ALPHA_STACK (PEARS_VIEW_DRAW_MAX_DEPTH * 2 + 4)
+typedef struct {
+    CGContextRef graphics;
+    double alpha;
+    double stack[PEARS_RENDER_ALPHA_STACK];
+    unsigned int depth;
+} PearsRenderContext;
+
 static PearsViewDrawNode *node(void *value) { return (__bridge PearsViewDrawNode *)value; }
 static void *first_child(void *ctx, void *value)
 { (void)ctx; return node(value)->hidden ? NULL : (__bridge void *)node(value)->first; }
@@ -106,6 +114,14 @@ static int is_flipped(void *ctx, void *value)
 { (void)ctx; return node(value)->flipped; }
 static int is_hidden(void *ctx, void *value)
 { (void)ctx; return node(value)->hidden; }
+static double alpha(void *ctx, void *value)
+{ (void)ctx; return node(value)->alpha; }
+static void set_alpha(void *ctx, double value)
+{
+    PearsRenderContext *render = (PearsRenderContext *)ctx;
+    render->alpha *= value;
+    CGContextSetAlpha(render->graphics, render->alpha);
+}
 static PearsViewRect visible_rect(void *ctx, void *value)
 {
     (void)ctx;
@@ -120,14 +136,31 @@ static int draw(void *ctx, void *value)
     [entry->view drawRect:entry->bounds];
     return 0;
 }
-static void save(void *ctx) { CGContextSaveGState((CGContextRef)ctx); }
-static void restore(void *ctx) { CGContextRestoreGState((CGContextRef)ctx); }
+static void save(void *ctx)
+{
+    PearsRenderContext *render = (PearsRenderContext *)ctx;
+    CGContextSaveGState(render->graphics);
+    if (render->depth < PEARS_RENDER_ALPHA_STACK)
+        render->stack[render->depth++] = render->alpha;
+}
+static void restore(void *ctx)
+{
+    PearsRenderContext *render = (PearsRenderContext *)ctx;
+    CGContextRestoreGState(render->graphics);
+    if (render->depth > 0)
+        render->alpha = render->stack[--render->depth];
+    CGContextSetAlpha(render->graphics, render->alpha);
+}
 static void clip(void *ctx, PearsViewRect r)
-{ CGContextClipToRect((CGContextRef)ctx, CGRectMake(r.x, r.y, r.width, r.height)); }
+{
+    PearsRenderContext *render = (PearsRenderContext *)ctx;
+    CGContextClipToRect(render->graphics,
+        CGRectMake(r.x, r.y, r.width, r.height));
+}
 static void transform(void *ctx, PearsViewRect frame, PearsViewRect bounds, int root,
                       int parentFlipped, int viewFlipped)
 {
-    CGContextRef graphics = (CGContextRef)ctx;
+    CGContextRef graphics = ((PearsRenderContext *)ctx)->graphics;
     if (root && viewFlipped) {
         CGContextTranslateCTM(graphics, 0, bounds.height);
         CGContextScaleCTM(graphics, 1, -1);
@@ -160,7 +193,9 @@ int pears_render_view_tree(NSView *root, CGContextRef context)
         .frame = frame, .bounds = bounds, .is_flipped = is_flipped,
         .draw = draw, .save = save, .restore = restore,
         .clip = clip, .transform = transform,
-        .is_hidden = is_hidden, .visible_rect = visible_rect
+        .is_hidden = is_hidden, .visible_rect = visible_rect,
+        .alpha = alpha, .set_alpha = set_alpha
     };
-    return pears_view_draw((void *)context, (__bridge void *)tree, &ops);
+    PearsRenderContext render = { context, 1.0, {0.0}, 0 };
+    return pears_view_draw(&render, (__bridge void *)tree, &ops);
 }

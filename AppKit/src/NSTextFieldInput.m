@@ -18,9 +18,11 @@
 #import <CoreText/CTFont.h>
 #import <CoreText/CTLine.h>
 #import <CoreText/CTStringAttributes.h>
+#import <CoreFoundation/CoreFoundation.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 #import <dlfcn.h>
+#import <stdint.h>
 
 @interface NSResponder (PearsTextFieldCommandDispatch)
 - (void)doCommandBySelector:(SEL)selector;
@@ -67,9 +69,6 @@ static void *PearsTextFieldInputTISHandle;
 @interface NSText (PearsFieldEditorHost)
 - (void)_setFieldEditorHost:(id)host;
 @end
-
-// TODO: UCKeyTranslate is unavailable on portable hosts without HIToolbox and
-// an active Unicode keyboard layout; in that case use event-provided text.
 
 static NSMutableDictionary *PearsTextFieldInputState(NSTextField *field, BOOL create)
 {
@@ -224,12 +223,11 @@ static NSString *PearsTextFieldInputCharactersForEvent(NSTextField *field,
             CFIndex byteCount = CFDataGetLength(data);
             if (byteCount >= (CFIndex)sizeof(PearsUCKeyboardLayout)) {
                 NSMutableDictionary *mutableState = PearsTextFieldInputState(field, YES);
-                if (mutableState[PearsTextFieldKeyboardSourceKey] !=
-                    (__bridge id)source) {
+                NSNumber *sourceIdentity = @((uintptr_t)source);
+                if (![mutableState[PearsTextFieldKeyboardSourceKey]
+                      isEqual:sourceIdentity]) {
                     [mutableState removeObjectForKey:PearsTextFieldDeadKeyStateKey];
-                    if (source != NULL)
-                        mutableState[PearsTextFieldKeyboardSourceKey] =
-                            (__bridge id)source;
+                    mutableState[PearsTextFieldKeyboardSourceKey] = sourceIdentity;
                 }
                 UInt32 deadKeyState = [mutableState[PearsTextFieldDeadKeyStateKey]
                     unsignedIntValue];
@@ -247,14 +245,17 @@ static NSString *PearsTextFieldInputCharactersForEvent(NSTextField *field,
                 PearsOSStatus status = translate(
                     (const PearsUCKeyboardLayout *)bytes, event.keyCode, 0,
                     modifierState, 0, 0, &deadKeyState, 8, &length, chars);
-                if (status == 0) {
+                if (status == 0 && length <= sizeof(chars) / sizeof(chars[0])) {
                     mutableState[PearsTextFieldDeadKeyStateKey] = @(deadKeyState);
-                    if (source != NULL)
-                        CFRelease(source);
-                    if (length == 0)
+                    if (length == 0) {
+                        if (source != NULL)
+                            CFRelease(source);
                         return nil;
+                    }
                     NSString *result = [[NSString alloc]
                         initWithCharacters:chars length:length];
+                    if (source != NULL)
+                        CFRelease(source);
                     return result;
                 }
                 [mutableState removeObjectForKey:PearsTextFieldDeadKeyStateKey];

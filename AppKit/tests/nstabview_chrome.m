@@ -2,6 +2,7 @@
 // Validate layout-backed tab hit-testing, selection, and controller integration.
 #import <AppKit/NSTabView.h>
 #import <AppKit/NSTabViewController.h>
+#import <AppKit/NSSegmentedControl.h>
 #import <assert.h>
 
 int main(void)
@@ -32,6 +33,20 @@ int main(void)
     [tabs layout];
     tabs.usesSegmentedControl = YES;
     [tabs layout];
+    NSSegmentedControl *nativeTabs = nil;
+    for (NSView *subview in tabs.subviews) {
+        if ([subview isKindOfClass:[NSSegmentedControl class]]) {
+            nativeTabs = (NSSegmentedControl *)subview;
+            break;
+        }
+    }
+    assert(nativeTabs != nil);
+    assert(nativeTabs.segmentCount == 2);
+    assert(nativeTabs.selectedSegment == [tabs indexOfTabViewItem:
+        tabs.selectedTabViewItem]);
+    [tabs selectTabViewItem:second];
+    [tabs layout];
+    assert(nativeTabs.selectedSegment == 1);
     NSRect segmentedContent = tabs.contentRect;
     assert(segmentedContent.origin.y == 26);
     assert(segmentedContent.size.height == tabs.bounds.size.height - 27);

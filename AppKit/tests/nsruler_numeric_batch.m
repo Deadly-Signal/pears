@@ -6,6 +6,10 @@
 #import <AppKit/NSView.h>
 #include <math.h>
 
+@interface NSRulerView (PearsRulerAccessibilityFixture)
+- (void)accessibilityPerformAction:(id)action;
+@end
+
 @interface RulerNumericEvent : NSEvent {
     NSEventType _numericType;
     NSPoint _point;
@@ -81,6 +85,13 @@ int main(void)
     [marker accessibilityPerformAction:@"AXRemove"];
     if (ruler.markers.count != 0)
         return 4;
+
+    NSRulerMarker *accessibleMarker = [[NSRulerMarker alloc]
+        initWithRulerView:ruler markerLocation:60 image:nil imageOrigin:NSZeroPoint];
+    [ruler addMarker:accessibleMarker];
+    [ruler accessibilityPerformAction:@"AXShowMenu"];
+    if (ruler.markers.count != 1 || ruler.markers[0] != accessibleMarker)
+        return 7;
 
     NSView *scaledClient = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 200, 30)];
     scaledClient.bounds = NSMakeRect(10, 0, 100, 30);

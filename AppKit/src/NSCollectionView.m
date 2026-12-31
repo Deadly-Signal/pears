@@ -690,13 +690,57 @@ static BOOL PearsCollectionDictionaryContainsIdenticalValue(NSDictionary *dictio
     (void)flatIndex;
     NSCollectionViewLayout *layout = [self collectionViewLayout];
     SEL selector = sel_registerName("layoutAttributesForItemAtIndexPath:");
-    if (layout == nil || ![(id)layout respondsToSelector:selector]) {
-        // TODO: Supply Tahoe-compatible built-in flow/grid geometry when the
-        // layout class ABI and its sizing properties are represented.
-        return nil;
+    if (layout != nil && [(id)layout respondsToSelector:selector]) {
+        id (*send)(id, SEL, id) = (id (*)(id, SEL, id))objc_msgSend;
+        return send(layout, selector, path);
     }
-    id (*send)(id, SEL, id) = (id (*)(id, SEL, id))objc_msgSend;
-    return send(layout, selector, path);
+
+    // The built-in flow fallback uses only measured collection-view ivars.
+    // Keep its geometry deterministic and avoid changing the public ABI.
+    Class attributesClass = objc_getClass("NSCollectionViewLayoutAttributes");
+    if (attributesClass == Nil)
+        return nil;
+    NSUInteger section = 0, item = 0;
+    if (!PearsCollectionReadIndexPath(path, &section, &item))
+        return nil;
+    NSSize itemSize = _minItemSize;
+    if (itemSize.width <= 0.0 || itemSize.height <= 0.0)
+        itemSize = NSMakeSize(100.0, 100.0);
+    NSRect bounds = [self bounds];
+    double spacing = 10.0;
+    NSUInteger columns = _maxGridColumns;
+    if (columns == 0) {
+        double available = bounds.size.width + spacing;
+        double stride = itemSize.width + spacing;
+        columns = stride > 0.0 && available > 0.0
+            ? (NSUInteger)(available / stride) : 1;
+        if (columns == 0)
+            columns = 1;
+    }
+    NSUInteger row = item / columns;
+    NSUInteger column = item % columns;
+    NSUInteger rowsBefore = 0;
+    PearsCollectionViewState *state = PearsCollectionState(self, YES);
+    for (NSUInteger prior = 0; prior < section; ++prior) {
+        NSUInteger count = state->sectionCounts[prior].unsignedIntegerValue;
+        NSUInteger rows = count / columns + (count % columns != 0);
+        rowsBefore = rows > NSUIntegerMax - rowsBefore
+            ? NSUIntegerMax : rowsBefore + rows;
+    }
+    double rowOffset = ((double)rowsBefore + (double)row) *
+        (itemSize.height + spacing);
+    double y = bounds.size.height - itemSize.height - rowOffset;
+    id attributes = [[attributesClass alloc] init];
+    SEL frameSetter = sel_registerName("setFrame:");
+    if (![attributes respondsToSelector:frameSetter])
+        return nil;
+    NSRect frame = NSMakeRect((double)column * (itemSize.width + spacing),
+                              y, itemSize.width, itemSize.height);
+    ((void (*)(id, SEL, NSRect))objc_msgSend)(attributes, frameSetter, frame);
+    SEL pathSetter = sel_registerName("setIndexPath:");
+    if ([attributes respondsToSelector:pathSetter])
+        ((void (*)(id, SEL, id))objc_msgSend)(attributes, pathSetter, path);
+    return attributes;
 }
 
 - (NSRect)frameForItemAtIndex:(NSUInteger)index
@@ -1051,9 +1095,41 @@ static BOOL PearsCollectionDictionaryContainsIdenticalValue(NSDictionary *dictio
         }
     }
     _addedItemIndexes = [addedIndexes copy];
-    _addedItems = @[];
-    // TODO: Drive Tahoe-compatible animated transitions from the staged item
-    // arrays; this pass records update bookkeeping and preserves live items.
+    NSMutableArray *addedItems = [[NSMutableArray alloc] init];
+    NSUInteger added = addedIndexes.firstIndex;
+    while (added != NSNotFound) {
+        NSUInteger section = 0, item = 0;
+        if (PearsCollectionPathForFlatIndex(self, added, &section, &item)) {
+            id path = PearsCollectionCreateIndexPath(section, item);
+            id object = remapped[path];
+            if (object == nil) {
+                NSRect frame = [self frameForItemAtIndex:added];
+                if (NSIntersectsRect(frame, [self bounds])) {
+                    SEL provider = sel_registerName(
+                        "collectionView:itemForRepresentedObjectAtIndexPath:");
+                    if ([state->dataSource respondsToSelector:provider])
+                        object = [state->dataSource collectionView:self
+                            itemForRepresentedObjectAtIndexPath:path];
+                    if (object != nil) {
+                        remapped[path] = object;
+                        if ([object respondsToSelector:@selector(view)]) {
+                            id itemView = [object view];
+                            if ([itemView respondsToSelector:@selector(addSubview:)] &&
+                                [itemView superview] == nil)
+                                [self addSubview:itemView];
+                        } else if ([object respondsToSelector:@selector(addSubview:)] &&
+                                   [object superview] == nil) {
+                            [self addSubview:object];
+                        }
+                    }
+                }
+            }
+            if (object != nil)
+                [addedItems addObject:object];
+        }
+        added = [addedIndexes indexGreaterThanIndex:added];
+    }
+    _addedItems = [addedItems copy];
     [state->displayedByPath removeAllObjects];
     [state->displayedByPath addEntriesFromDictionary:remapped];
     [state->sectionCounts removeAllObjects];

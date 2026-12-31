@@ -55,13 +55,32 @@ int main(void)
     CGEventSetType(tabletRef, kCGEventTabletPointer);
     CGEventSetIntegerValueField(tabletRef, kCGMouseEventSubtype, 1);
     CGEventSetIntegerValueField(tabletRef, kCGMouseEventButtonNumber, 2);
+    CGEventSetDoubleValueField(tabletRef, kCGTabletEventPointPressure, 0.75);
+    CGEventSetDoubleValueField(tabletRef, kCGTabletEventTiltX, 0.25);
+    CGEventSetDoubleValueField(tabletRef, kCGTabletEventTiltY, -0.5);
+    CGEventSetIntegerValueField(tabletRef, kCGTabletEventDeviceID, 17);
+    CGEventSetIntegerValueField(tabletRef, kCGTabletEventVendor1, 23);
     NSEvent *tablet = [NSEvent eventWithEventRef:tabletRef];
     if (tablet == nil || tablet.type != NSEventTypeTabletPoint ||
-        tablet.data1 != 1 || tablet.data2 != 2) {
+        tablet.data1 != 1 || tablet.data2 != 2 || tablet.pressure != 0.75f) {
         CFRelease(tabletRef);
         return 8;
     }
     CFRelease(tabletRef);
+    CGEventRef proximityRef = CGEventCreate(NULL);
+    if (proximityRef == NULL)
+        return 9;
+    CGEventSetType(proximityRef, kCGEventTabletProximity);
+    CGEventSetIntegerValueField(proximityRef, kCGTabletProximityEventVendorID, 31);
+    CGEventSetIntegerValueField(proximityRef, kCGTabletProximityEventTabletID, 47);
+    CGEventSetIntegerValueField(proximityRef, kCGTabletProximityEventEnterProximity, 1);
+    NSEvent *proximity = [NSEvent eventWithEventRef:proximityRef];
+    if (proximity == nil || proximity.type != NSEventTypeTabletProximity ||
+        proximity.data1 != 31 || proximity.data2 != 47) {
+        CFRelease(proximityRef);
+        return 10;
+    }
+    CFRelease(proximityRef);
     CFRelease(scrollRef);
     return [NSEvent eventWithEventRef:NULL] == nil ? 0 : 7;
 }

@@ -94,6 +94,9 @@ int main(void)
     assert(pears_transport_poll(ops, &transport, 42, &event) == 1);
     assert(event.window == 9 && event.type == 10 && event.key_code == 12);
     assert(event.x == 0 && event.y == 0);
+    assert(event.metadata_version == 0 && event.phase == 0 &&
+           event.momentum_phase == 0 && event.coalescing_count == 0 &&
+           event.event_number == 0 && event.click_count == 0);
     event_ready = 1;
     event_type = WS_EV_SCROLL;
     event_delta_x = 6;
@@ -103,6 +106,9 @@ int main(void)
     assert(pears_transport_poll(ops, &transport, 42, &event) == 1);
     assert(event.type == 22 && event.delta_x == 6 && event.delta_y == -9 &&
            event.precise_scrolling && event.modifier_flags == (1U << 17));
+    assert(event.metadata_version == 0 && event.phase == 0 &&
+           event.momentum_phase == 0 && event.coalescing_count == 0 &&
+           event.event_number == 0 && event.click_count == 0);
     event_delta_x = event_delta_y = event_continuous = 0;
     event_flags = 0;
     event_ready = 1;

@@ -37,6 +37,11 @@ int main(void)
         drawing.size.width >= field.bounds.size.width ||
         !NSEqualRects(drawing, [field titleRectForBounds:field.bounds]))
         return 1;
+    if (drawing.origin.x != field.bounds.origin.x + 4.0 ||
+        drawing.origin.y != field.bounds.origin.y + 2.0 ||
+        drawing.size.width != field.bounds.size.width - 8.0 ||
+        drawing.size.height != field.bounds.size.height - 4.0)
+        return 5;
 
     cell.placeholderAttributedString = [[NSAttributedString alloc] initWithString:@"Hint"];
     if (![cell.placeholderString isEqualToString:@"Hint"] ||

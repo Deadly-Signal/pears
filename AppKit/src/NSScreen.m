@@ -8,6 +8,7 @@
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSData.h>
+#import <Foundation/NSURL.h>
 #import <Foundation/NSNotification.h>
 #import <CoreFoundation/CoreFoundation.h>
 #import <dispatch/dispatch.h>
@@ -66,6 +67,41 @@ static NSRect PearsMenuBarArea(NSRect frame, double width, BOOL right)
     width = fmin(width, frame.size.width);
     double x = right ? NSMaxX(frame) - width : frame.origin.x;
     return NSMakeRect(x, NSMaxY(frame) - height, width, height);
+}
+
+static NSColorSpace *PearsColorSpaceFromColorSyncRepository(uint32_t displayID)
+{
+    typedef CFTypeRef (*PearsCreateDeviceProfileFunction)(CFStringRef, CFUUIDRef,
+        CFStringRef);
+    typedef CFURLRef (*PearsProfileURLFunction)(CFTypeRef);
+    PearsDisplayUUIDFunction createUUID =
+        (PearsDisplayUUIDFunction)PearsCoreGraphicsSymbol(
+            "CGDisplayCreateUUIDFromDisplayID");
+    PearsCreateDeviceProfileFunction createProfile =
+        (PearsCreateDeviceProfileFunction)dlsym(RTLD_DEFAULT,
+            "ColorSyncProfileCreateDeviceProfile");
+    PearsProfileURLFunction getURL =
+        (PearsProfileURLFunction)dlsym(RTLD_DEFAULT, "ColorSyncProfileGetURL");
+    CFStringRef *displayDeviceClass =
+        (CFStringRef *)dlsym(RTLD_DEFAULT, "kColorSyncDisplayDeviceClass");
+    if (createUUID == NULL || createProfile == NULL || getURL == NULL ||
+        displayDeviceClass == NULL || *displayDeviceClass == NULL)
+        return nil;
+
+    CFUUIDRef uuid = createUUID(displayID);
+    if (uuid == NULL)
+        return nil;
+    CFTypeRef profile = createProfile(*displayDeviceClass, uuid, NULL);
+    CFRelease(uuid);
+    if (profile == NULL)
+        return nil;
+    CFURLRef url = getURL(profile);
+    NSData *data = url != NULL ? [NSData dataWithContentsOfURL:
+        (__bridge NSURL *)url] : nil;
+    NSColorSpace *colorSpace = data != nil ?
+        [[NSColorSpace alloc] initWithICCProfileData:data] : nil;
+    CFRelease(profile);
+    return colorSpace;
 }
 
 static NSRect PearsFrameForDisplay(uint32_t displayID)
@@ -468,7 +504,12 @@ static void PearsRefreshScreens(Class screenClass)
             CFRelease(profile);
         }
     }
-    // TODO: Add ColorSync repository lookup when the IOKit property is absent.
+    if (PearsDisplayIDForScreen(self.screenNumber, &displayID)) {
+        NSColorSpace *repositoryColorSpace =
+            PearsColorSpaceFromColorSyncRepository(displayID);
+        if (repositoryColorSpace != nil)
+            return repositoryColorSpace;
+    }
     return [NSColorSpace sRGBColorSpace];
 }
 

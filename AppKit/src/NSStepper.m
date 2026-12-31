@@ -7,6 +7,7 @@
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSGraphicsContext.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 #import <math.h>
 #include <float.h>
@@ -68,6 +69,36 @@ static NSRect PearsStepperUpperPartRect(NSRect rect)
     CGFloat upperHeight = rect.size.height / 2.0;
     return NSMakeRect(rect.origin.x, rect.origin.y + rect.size.height - upperHeight,
                       rect.size.width, upperHeight);
+}
+
+static BOOL PearsStepperDrawFromProvider(id object, NSRect frame, id view)
+{
+    SEL accessors[] = {
+        sel_registerName("_visualProvider"), sel_registerName("visualProvider"),
+        sel_registerName("_stepperVisualProvider"),
+        sel_registerName("stepperVisualProvider")
+    };
+    for (NSUInteger index = 0; object != nil &&
+         index < sizeof(accessors) / sizeof(accessors[0]); index++) {
+        SEL accessor = accessors[index];
+        Method getter = class_getInstanceMethod(object_getClass(object), accessor);
+        if (getter == NULL || method_getNumberOfArguments(getter) != 2) continue;
+        id provider = ((id (*)(id, SEL))objc_msgSend)(object, accessor);
+        if (provider == nil || provider == object) continue;
+        SEL draws[] = { @selector(drawWithFrame:inView:),
+                        @selector(drawRect:inView:) };
+        for (NSUInteger drawIndex = 0;
+             drawIndex < sizeof(draws) / sizeof(draws[0]); drawIndex++) {
+            Method drawing = class_getInstanceMethod(object_getClass(provider),
+                                                       draws[drawIndex]);
+            if (drawing == NULL || method_getNumberOfArguments(drawing) != 4)
+                continue;
+            ((void (*)(id, SEL, NSRect, id))objc_msgSend)(
+                provider, draws[drawIndex], frame, view);
+            return YES;
+        }
+    }
+    return NO;
 }
 
 @implementation NSStepper
@@ -276,8 +307,11 @@ static NSRect PearsStepperUpperPartRect(NSRect rect)
         [cell drawWithFrame:self.bounds inView:self];
         return;
     }
-    // Tahoe's private provider is unavailable; retain a size-adaptive,
-    // deterministic two-segment approximation in the fallback path.
+    if (PearsStepperDrawFromProvider(cell, self.bounds, self) ||
+        PearsStepperDrawFromProvider(self, self.bounds, self))
+        return;
+    // Preserve a size-adaptive, deterministic approximation when no provider
+    // implements a recognized drawing entry point.
     NSGraphicsContext *graphics = [NSGraphicsContext currentContext];
     CGContextRef context = graphics.CGContext;
     if (context == NULL) return;

@@ -702,7 +702,7 @@ done
 # repeat/tracking behavior.
 for fixture in \
     nsalert_suppression_owner nsanimation_context nsscroller_tracking \
-    nsviewcontroller_lifecycle nscollectionview_updates; do
+    nsviewcontroller_lifecycle nscollectionview_updates nsform_editing; do
     "$cc" "${compile[@]}" -c "$root/tests/$fixture.m" -o "$out/$fixture.o"
     "$ld" "${link[@]}" "$out/$fixture.o" "$binary" \
         "$stage/usr/lib/libCoreGraphics.dylib" \

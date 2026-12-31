@@ -4,6 +4,7 @@
 #import <AppKit/NSView.h>
 #import <AppKit/NSViewController.h>
 #import <AppKit/NSWindow.h>
+#import <Foundation/NSArray.h>
 
 @interface NSPopover (PresentationFixture)
 - (NSWindow *)_popoverWindow;
@@ -30,6 +31,10 @@ int main(void)
     NSWindow *window = [popover _popoverWindow];
     if (!popover.isShown || window == nil || !window.isVisible ||
         window.contentView != controller.view)
+        return 1;
+    if (controller.view.subviews.count != 1 ||
+        !controller.view.subviews[0].ignoresMouseEvents ||
+        ![controller.view.subviews[0] respondsToSelector:@selector(edge)])
         return 1;
 
     NSRect initialFrame = window.frame;

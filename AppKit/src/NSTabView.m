@@ -6,6 +6,7 @@
 #import <AppKit/NSColor.h>
 #import <AppKit/NSBezierPath.h>
 #import <AppKit/NSGraphicsContext.h>
+#import <AppKit/NSSegmentedControl.h>
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSAttributedString.h>
 #import <AppKit/NSEvent.h>
@@ -31,6 +32,57 @@ static char PearsTabViewRectCacheKey;
 static char PearsTabViewPendingKeyboardItemKey;
 static char PearsTabViewKeyboardGenerationKey;
 static char PearsTabViewAnimatedSelectionKey;
+static char PearsTabViewProviderKey;
+static char PearsTabViewNativeSegmentedControlKey;
+
+static id PearsTabViewProvider(NSTabView *tabView)
+{
+    id provider = objc_getAssociatedObject(tabView, &PearsTabViewProviderKey);
+    if (provider != nil)
+        return provider;
+    // Private names and factory selectors differ between Tahoe builds. Accept
+    // only provider instances that advertise the complete view/update contract.
+    NSArray *classes = @[@"_NSTabViewUIProvider", @"NSTabViewUIProvider",
+        @"_NSTabViewSegmentedControlUIProvider",
+        @"_NSTabViewControllerUIProvider"];
+    NSArray *factories = @[@"providerForTabView:", @"UIProviderForTabView:"];
+    for (NSString *name in classes) {
+        Class cls = NSClassFromString(name);
+        if (cls == Nil)
+            continue;
+        for (NSString *factoryName in factories) {
+            SEL factory = NSSelectorFromString(factoryName);
+            if (![cls respondsToSelector:factory])
+                continue;
+            id candidate = ((id (*)(id, SEL, id))objc_msgSend)(cls, factory,
+                tabView);
+            if ([candidate respondsToSelector:
+                    NSSelectorFromString(@"updateTabView:")]) {
+                objc_setAssociatedObject(tabView, &PearsTabViewProviderKey,
+                    candidate, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                return candidate;
+            }
+        }
+    }
+    return nil;
+}
+
+static NSSegmentedControl *PearsTabViewSegmentedControl(NSTabView *tabView,
+    BOOL create)
+{
+    NSSegmentedControl *control = objc_getAssociatedObject(tabView,
+        &PearsTabViewNativeSegmentedControlKey);
+    if (control == nil && create) {
+        control = [[NSSegmentedControl alloc] initWithFrame:NSZeroRect];
+        control.trackingMode = 0;
+        control.target = tabView;
+        control.action = @selector(takeSelectedTabViewItemFromSender:);
+        objc_setAssociatedObject(tabView, &PearsTabViewNativeSegmentedControlKey,
+            control, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [tabView addSubview:control];
+    }
+    return control;
+}
 static NSRect PearsTabRectForItem(NSTabView *tabView, NSTabViewItem *item)
 {
     (void)tabView;
@@ -454,6 +506,35 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
     BOOL horizontal = self.usesSegmentedControl ||
         (self.tabPosition != 3 && self.tabPosition != 4);
     NSRect bounds = self.bounds;
+    if (self.usesSegmentedControl) {
+        id provider = PearsTabViewProvider(self);
+        SEL update = NSSelectorFromString(@"updateTabView:");
+        if (provider != nil) {
+            ((void (*)(id, SEL, id))objc_msgSend)(provider, update, self);
+            _flags.needsLayout = 0;
+            return;
+        }
+        NSSegmentedControl *control = PearsTabViewSegmentedControl(self, YES);
+        control.frame = NSMakeRect(NSMinX(bounds) + 2,
+            self.isFlipped ? NSMinY(bounds) + 2 : NSMaxY(bounds) - 26,
+            MAX(0, bounds.size.width - 4), 24);
+        NSArray *items = self.tabViewItems;
+        control.segmentCount = (long long)items.count;
+        for (NSUInteger index = 0; index < items.count; index++) {
+            NSTabViewItem *item = items[index];
+            [control setLabel:item.label ?: @"" forSegment:(long long)index];
+            [control setImage:item.image forSegment:(long long)index];
+            [control setEnabled:item.isTabEnabled forSegment:(long long)index];
+        }
+        control.selectedSegment = [items indexOfObjectIdenticalTo:
+            self.selectedTabViewItem] == NSNotFound ? -1 :
+            (long long)[items indexOfObjectIdenticalTo:self.selectedTabViewItem];
+        _flags.needsLayout = 0;
+        NSView *selectedView = self.selectedTabViewItem.view;
+        if (selectedView != nil && selectedView.superview == self)
+            selectedView.frame = self.contentRect;
+        return;
+    }
     CGFloat tabHeight = _tabHeight > 0 ? _tabHeight : 24.0;
     if (self.usesSegmentedControl)
         tabHeight = 24.0;
@@ -489,6 +570,11 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
         NSRectFill(NSIntersectionRect(bounds, dirtyRect));
     }
     NSArray<NSTabViewItem *> *items = self.tabViewItems;
+    if (self.usesSegmentedControl) {
+        if (PearsTabViewProvider(self) == nil)
+            [self layout];
+        return;
+    }
     if (self.tabViewType != 0 && !self.usesSegmentedControl)
         return;
 
@@ -648,6 +734,10 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
     if (self.usesSegmentedControl == enabled) return;
     objc_setAssociatedObject(self, &PearsTabViewUsesSegmentedControlKey,
         @(enabled), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (!enabled) {
+        NSSegmentedControl *control = PearsTabViewSegmentedControl(self, NO);
+        [control removeFromSuperview];
+    }
     _flags.needsLayout = 1;
     [self setNeedsDisplay:YES];
 }
@@ -801,5 +891,5 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
                       2 + tabHeight);
 }
 
-// TODO: Replace portable chrome with Tahoe CoreUI assets/native segmented controls.
+// TODO: Match Tahoe's exact CoreUI segment metrics and private provider selectors.
 @end

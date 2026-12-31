@@ -6,7 +6,9 @@
 #import <AppKit/NSViewController.h>
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSEvent.h>
+#import <AppKit/NSGraphicsContext.h>
 #import <Foundation/NSNotification.h>
+#import <CoreGraphics/CGContext.h>
 #include <math.h>
 #include <float.h>
 #include <objc/message.h>
@@ -27,6 +29,80 @@
 @end
 
 static char NSPopoverMonitorKey;
+static char NSPopoverChromeKey;
+
+@interface NSPopoverChromeView : NSView
+@property NSPopoverAnchorEdge edge;
+@property BOOL darkAppearance;
+@end
+
+@implementation NSPopoverChromeView
+- (void)drawRect:(NSRect)dirtyRect
+{
+    (void)dirtyRect;
+    CGContextRef context = [NSGraphicsContext currentContext].CGContext;
+    NSRect bounds = self.bounds;
+    if (context == NULL || !isfinite(bounds.size.width) ||
+        !isfinite(bounds.size.height) || bounds.size.width <= 0.0 ||
+        bounds.size.height <= 0.0)
+        return;
+
+    double gray = self.darkAppearance ? 0.82 : 0.22;
+    CGContextSaveGState(context);
+    CGContextSetLineWidth(context, 1.0);
+    CGContextSetRGBStrokeColor(context, gray, gray, gray, 0.34);
+    CGContextStrokeRect(context, CGRectMake(bounds.origin.x + 0.5,
+        bounds.origin.y + 0.5, fmax(0.0, bounds.size.width - 1.0),
+        fmax(0.0, bounds.size.height - 1.0)));
+
+    // Edge values 1..4 are left, bottom, right and top. The inset triangle
+    // marks the edge facing the anchor without extending beyond view bounds.
+    const CGFloat arrowDepth = 9.0;
+    const CGFloat halfWidth = 7.0;
+    CGFloat midX = bounds.origin.x + bounds.size.width / 2.0;
+    CGFloat midY = bounds.origin.y + bounds.size.height / 2.0;
+    CGContextBeginPath(context);
+    switch (self.edge) {
+        case 1: // Anchor is left of the popover.
+            CGContextMoveToPoint(context, bounds.origin.x, midY - halfWidth);
+            CGContextAddLineToPoint(context, bounds.origin.x + arrowDepth, midY);
+            CGContextAddLineToPoint(context, bounds.origin.x, midY + halfWidth);
+            break;
+        case 2: // Anchor is below the popover.
+            CGContextMoveToPoint(context, midX - halfWidth, bounds.origin.y);
+            CGContextAddLineToPoint(context, midX, bounds.origin.y + arrowDepth);
+            CGContextAddLineToPoint(context, midX + halfWidth, bounds.origin.y);
+            break;
+        case 3: // Anchor is right of the popover.
+            CGContextMoveToPoint(context, bounds.origin.x + bounds.size.width,
+                                 midY - halfWidth);
+            CGContextAddLineToPoint(context, bounds.origin.x +
+                bounds.size.width - arrowDepth, midY);
+            CGContextAddLineToPoint(context, bounds.origin.x +
+                bounds.size.width, midY + halfWidth);
+            break;
+        case 4: // Anchor is above the popover.
+            CGContextMoveToPoint(context, midX - halfWidth,
+                bounds.origin.y + bounds.size.height);
+            CGContextAddLineToPoint(context, midX, bounds.origin.y +
+                bounds.size.height - arrowDepth);
+            CGContextAddLineToPoint(context, midX + halfWidth,
+                bounds.origin.y + bounds.size.height);
+            break;
+        default:
+            CGContextRestoreGState(context);
+            return;
+    }
+    CGContextClosePath(context);
+    CGContextSetRGBFillColor(context, self.darkAppearance ? 0.16 : 0.98,
+                             self.darkAppearance ? 0.16 : 0.98,
+                             self.darkAppearance ? 0.17 : 0.99, 1.0);
+    CGContextFillPath(context);
+    CGContextSetRGBStrokeColor(context, gray, gray, gray, 0.48);
+    CGContextStrokePath(context);
+    CGContextRestoreGState(context);
+}
+@end
 
 NSNotificationName const NSPopoverWillShowNotification =
     @"NSPopoverWillShowNotification";
@@ -142,16 +218,33 @@ enum {
         ((void (*)(id, SEL, BOOL))objc_msgSend)(popoverWindow,
                                                 @selector(setAnimates:),
                                                 self.animates);
-    // Window shadow configuration is optional in the minimal host ABI. Tahoe
-    // popover style selection is not exposed by this implementation yet.
+    // Window shadow configuration is optional in the minimal host ABI.
     if ([popoverWindow respondsToSelector:@selector(setHasShadow:)])
         ((void (*)(id, SEL, BOOL))objc_msgSend)(popoverWindow,
                                                 @selector(setHasShadow:), YES);
-    // TODO: Draw the Tahoe popover arrow and style-specific border; no
-    // arrow-bearing backing view or graphics API is exposed by this target.
     NSView *contentView = _contentViewController.viewIfLoaded;
-    if (contentView != nil)
+    if (contentView != nil) {
         popoverWindow.contentView = contentView;
+        NSPopoverChromeView *chrome =
+            objc_getAssociatedObject(self, &NSPopoverChromeKey);
+        if (chrome == nil) {
+            chrome = [[NSPopoverChromeView alloc] initWithFrame:contentView.bounds];
+            chrome.ignoresMouseEvents = YES;
+            objc_setAssociatedObject(self, &NSPopoverChromeKey, chrome,
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            [contentView addSubview:chrome];
+        } else {
+            [chrome setFrame:contentView.bounds];
+        }
+        chrome.edge = _preferredEdge >= 1 && _preferredEdge <= 4
+            ? _preferredEdge : 4;
+        chrome.darkAppearance = _appearance != nil &&
+            [[(id)_appearance description] rangeOfString:@"Dark"
+                options:NSCaseInsensitiveSearch].location != NSNotFound;
+        // TODO: Use Tahoe's popover style-specific palette when style metadata
+        // is represented in this ABI; the appearance-based chrome is fallback.
+        [chrome setNeedsDisplay:YES];
+    }
     [popoverWindow setContentSize:_contentSize];
 
     NSRect anchor = [_positioningView convertRect:[self positioningRect] toView:nil];

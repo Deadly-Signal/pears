@@ -3,6 +3,29 @@
 #import <AppKit/NSAccessibilityElement.h>
 
 static signed char actionCount;
+static signed char serviceActionCount;
+static signed char serviceNotificationCount;
+
+@interface PearsAccessibilityService : NSObject
++ (signed char)performActionForElement:(id)element action:(NSString *)action;
++ (void)postNotificationForElement:(id)element notification:(NSString *)notification;
+@end
+
+@implementation PearsAccessibilityService
++ (signed char)performActionForElement:(id)element action:(NSString *)action
+{
+    (void)element;
+    serviceActionCount++;
+    return [action isEqualToString:@"accessibilityPerformPress"];
+}
++ (void)postNotificationForElement:(id)element notification:(NSString *)notification
+{
+    (void)element;
+    (void)notification;
+    serviceNotificationCount++;
+}
+@end
+
 static signed char (^HandleAction)(NSString *) = ^signed char(NSString *action)
 {
     actionCount++;
@@ -53,5 +76,13 @@ int main(void)
     first.accessibilitySelected = YES;
     if (!first.isAccessibilitySelected)
         return 7;
+    NSAccessibilityElement *serviceElement = [[NSAccessibilityElement alloc] init];
+    signed char notificationsBeforeServiceElement = serviceNotificationCount;
+    if (![serviceElement accessibilityPerformPress] ||
+        [serviceElement accessibilityPerformCancel] || serviceActionCount != 2)
+        return 9;
+    serviceElement.accessibilitySelected = YES;
+    if (serviceNotificationCount != notificationsBeforeServiceElement + 1)
+        return 10;
     return 0;
 }

@@ -25,6 +25,11 @@ int main(void)
     assert(info.orientation == NSLandscapeOrientation);
     assert(info.scalingFactor == 1.25);
 
+    NSMutableDictionary *liveSettings = info.printSettings;
+    [liveSettings setObject:@2.5 forKey:@"NSPrintScalingFactor"];
+    [info updateFromPMPrintSettings];
+    assert(info.scalingFactor == 2.5);
+
     NSDictionary *snapshot = info.dictionary;
     NSPrintInfo *roundTrip = [[NSPrintInfo alloc] initWithDictionary:snapshot];
     assert(roundTrip.orientation == NSLandscapeOrientation);

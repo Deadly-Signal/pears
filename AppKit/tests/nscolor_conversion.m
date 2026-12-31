@@ -10,6 +10,9 @@ int main(void)
     if (device.redComponent != 0.2 || device.greenComponent != 0.4 ||
         device.blueComponent != 0.6 || device.alphaComponent != 0.8)
         return 1;
+    if (device.colorSpace.colorSpaceModel != NSColorSpaceModelRGB ||
+        ![device.colorSpace _isDeviceColorSpace])
+        return 13;
     if (device.numberOfComponents != 4 ||
         device.cyanComponent != 0.8 || device.magentaComponent != 0.6 ||
         device.yellowComponent != 0.4 || device.blackComponent != 0.8)
@@ -22,7 +25,9 @@ int main(void)
 
     NSColor *gray = [NSColor colorWithDeviceWhite:0.75 alpha:0.5];
     if (gray.redComponent != 0.75 || gray.greenComponent != 0.75 ||
-        gray.blueComponent != 0.75 || gray.alphaComponent != 0.5)
+        gray.blueComponent != 0.75 || gray.alphaComponent != 0.5 ||
+        gray.colorSpace.colorSpaceModel != NSColorSpaceModelGray ||
+        ![gray.colorSpace _isDeviceColorSpace])
         return 4;
 
     NSColor *cmyk = [NSColor colorWithDeviceCyan:0.25 magenta:0.5
@@ -65,7 +70,12 @@ int main(void)
 
     NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(8.0, 8.0)];
     NSColor *pattern = [NSColor colorWithPatternImage:image];
-    if (pattern == nil || pattern.patternImage != image)
+    if (pattern == nil || pattern.patternImage != image ||
+        pattern.alphaComponent != 1.0 ||
+        pattern.colorSpace.colorSpaceModel != NSColorSpaceModelPattern ||
+        [pattern colorUsingColorSpace:rgbSpace] != nil ||
+        ![pattern isEqual:[NSColor colorWithPatternImage:image]] ||
+        pattern.hash != [NSColor colorWithPatternImage:image].hash)
         return 9;
     if ([NSColor colorWithPatternImage:nil] != nil)
         return 10;

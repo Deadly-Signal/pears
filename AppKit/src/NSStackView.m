@@ -131,6 +131,12 @@ static void PearsStackSetConstraintPriority(id constraint, float priority)
     if (self != nil) {
         _orientation = NSUserInterfaceLayoutOrientationHorizontal;
         _alignment = NSLayoutAttributeCenterY;
+        // Match the standard Auto Layout defaults while keeping these values
+        // in the ABI-measured ivars.
+        _verticalHuggingPriority = 250.0f;
+        _horizontalHuggingPriority = 250.0f;
+        _verticalClippingResistancePriority = 750.0f;
+        _horizontalClippingResistancePriority = 750.0f;
         objc_setAssociatedObject(self, &PearsStackDistributionKey,
             @(NSStackViewDistributionGravityAreas), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         _spacing = 0.0;
@@ -600,6 +606,8 @@ static void PearsStackSetConstraintPriority(id constraint, float priority)
 - (void)setHuggingPriority:(float)priority
              forOrientation:(NSUserInterfaceLayoutOrientation)orientation
 {
+    if (!isfinite(priority) || priority < 1.0f || priority > 1000.0f)
+        return;
     if (orientation == NSUserInterfaceLayoutOrientationVertical) {
         _verticalHuggingPriority = priority;
     } else if (orientation == NSUserInterfaceLayoutOrientationHorizontal) {
@@ -622,6 +630,8 @@ static void PearsStackSetConstraintPriority(id constraint, float priority)
 - (void)setClippingResistancePriority:(float)priority
                        forOrientation:(NSUserInterfaceLayoutOrientation)orientation
 {
+    if (!isfinite(priority) || priority < 1.0f || priority > 1000.0f)
+        return;
     if (orientation == NSUserInterfaceLayoutOrientationVertical) {
         _verticalClippingResistancePriority = priority;
     } else if (orientation == NSUserInterfaceLayoutOrientationHorizontal) {

@@ -162,5 +162,9 @@ int main(void)
         ![[promisedItem stringForType:@"public.item-promised"]
             isEqualToString:@"item promised"])
         return 32;
+    if (![[promisedItem dataForType:@"public.item-promised"]
+            isKindOfClass:[NSData class]] ||
+        [promisedItem dataForType:@"public.item-promised"] == nil)
+        return 33;
     return 0;
 }

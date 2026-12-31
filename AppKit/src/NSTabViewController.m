@@ -582,6 +582,7 @@ static NSString *NSTabTitleForItem(NSTabViewItem *item)
     self.selectedTabViewItemIndex = items.count == 0 ? -1 : 0;
 }
 
-// TODO: Match Tahoe's private UI-provider class variants; portable tabs use
-// NSTabView and deterministic controller-owned toolbar/segmented fallbacks.
+// NSTabView owns runtime probing for Tahoe tab chrome providers; when none of
+// the supported private factory contracts exist it supplies a native
+// NSSegmentedControl fallback. Controller toolbar items remain deterministic.
 @end

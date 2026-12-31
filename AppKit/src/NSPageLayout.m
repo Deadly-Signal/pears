@@ -7,6 +7,7 @@
 #import <AppKit/NSView.h>
 #import <AppKit/NSButton.h>
 #import <Foundation/NSInvocation.h>
+#import <Foundation/NSString.h>
 #import <dispatch/dispatch.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
@@ -346,17 +347,25 @@ static id PearsPageLayoutCopyPrintInfo(id info)
         ![printerClass respondsToSelector:namesSelector] ||
         ![printerClass respondsToSelector:factorySelector])
         return;
-    NSArray *names = ((id (*)(id, SEL))objc_msgSend)(printerClass, namesSelector);
-    if (![names isKindOfClass:[NSArray class]] || names.count == 0)
+    id namesValue = ((id (*)(id, SEL))objc_msgSend)(printerClass, namesSelector);
+    if (![namesValue isKindOfClass:[NSArray class]] || [namesValue count] == 0)
+        return;
+    NSArray *names = namesValue;
+    NSMutableArray *validNames = [NSMutableArray arrayWithCapacity:names.count];
+    for (id name in names)
+        if ([name isKindOfClass:[NSString class]] && [name length] != 0)
+            [validNames addObject:name];
+    if (validNames.count == 0)
         return;
     id current = [info respondsToSelector:@selector(printer)]
         ? ((id (*)(id, SEL))objc_msgSend)(info, @selector(printer)) : nil;
     id currentName = [current respondsToSelector:@selector(name)]
         ? ((id (*)(id, SEL))objc_msgSend)(current, @selector(name)) : nil;
-    NSUInteger index = currentName != nil ? [names indexOfObject:currentName] : NSNotFound;
-    NSUInteger nextIndex = index == NSNotFound ? 0 : (index + 1) % names.count;
+    NSUInteger index = currentName != nil
+        ? [validNames indexOfObject:currentName] : NSNotFound;
+    NSUInteger nextIndex = index == NSNotFound ? 0 : (index + 1) % validNames.count;
     id selected = ((id (*)(id, SEL, id))objc_msgSend)(
-        printerClass, factorySelector, names[nextIndex]);
+        printerClass, factorySelector, validNames[nextIndex]);
     if (selected != nil)
         ((void (*)(id, SEL, id))objc_msgSend)(info, @selector(setPrinter:), selected);
     [self _refreshPageControls];

@@ -556,6 +556,16 @@ static double PearsImageViewFrameInset(NSImageFrameStyle frameStyle)
                        @"NSFilenamesPboardType"];
     if ([pasteboard availableTypeFromArray:types] == nil)
         return 0;
+    if (_ivFlags._rejectsMultiFileDrops) {
+        SEL propertyListSelector = NSSelectorFromString(@"propertyListForType:");
+        id fileList = [pasteboard respondsToSelector:propertyListSelector] ?
+            ((id (*)(id, SEL, id))objc_msgSend)(pasteboard, propertyListSelector,
+                                                @"NSFilenamesPboardType") : nil;
+        if ([fileList respondsToSelector:@selector(count)] &&
+            ((NSUInteger (*)(id, SEL))objc_msgSend)(fileList,
+                                                    @selector(count)) > 1)
+            return 0;
+    }
     unsigned long long mask = [sender respondsToSelector:maskSelector] ?
         ((unsigned long long (*)(id, SEL))objc_msgSend)(sender, maskSelector) : 0;
     return mask & 15ULL;
@@ -563,11 +573,23 @@ static double PearsImageViewFrameInset(NSImageFrameStyle frameStyle)
 
 - (BOOL)performDragOperation:(id)sender
 {
+    if (!self.isEditable)
+        return NO;
     SEL selector = NSSelectorFromString(@"draggingPasteboard");
     NSPasteboard *pasteboard = [sender respondsToSelector:selector] ?
         ((id (*)(id, SEL))objc_msgSend)(sender, selector) : nil;
     if (pasteboard == nil)
         return NO;
+    if (_ivFlags._rejectsMultiFileDrops) {
+        SEL propertyListSelector = NSSelectorFromString(@"propertyListForType:");
+        id fileList = [pasteboard respondsToSelector:propertyListSelector] ?
+            ((id (*)(id, SEL, id))objc_msgSend)(pasteboard, propertyListSelector,
+                                                @"NSFilenamesPboardType") : nil;
+        if ([fileList respondsToSelector:@selector(count)] &&
+            ((NSUInteger (*)(id, SEL))objc_msgSend)(fileList,
+                                                    @selector(count)) > 1)
+            return NO;
+    }
     NSImage *image = [[NSImage alloc] initWithPasteboard:pasteboard];
     if (image == nil)
         return NO;

@@ -28,7 +28,7 @@ static int draw_view(void *context, void *view, PearsViewRect frame,
                      const PearsViewDrawOps *ops, int is_root, int parent_flipped,
                      void **path, unsigned int depth)
 {
-    if (depth == PEARS_VIEW_DRAW_MAX_DEPTH)
+    if (!view || depth >= PEARS_VIEW_DRAW_MAX_DEPTH)
         return -1;
     for (unsigned int index = 0; index < depth; ++index)
         if (path[index] == view)
@@ -45,6 +45,14 @@ static int draw_view(void *context, void *view, PearsViewRect frame,
 
     ops->save(context);
     ops->transform(context, frame, bounds, is_root, parent_flipped, flipped);
+    if (ops->alpha && ops->set_alpha) {
+        double alpha = ops->alpha(context, view);
+        if (!isfinite(alpha) || alpha < 0.0 || alpha > 1.0) {
+            ops->restore(context);
+            return -1;
+        }
+        ops->set_alpha(context, alpha);
+    }
     ops->clip(context, bounds);
     if (ops->visible_rect) {
         PearsViewRect visible = ops->visible_rect(context, view);
@@ -76,7 +84,10 @@ int pears_view_draw(void *context, void *root, const PearsViewDrawOps *ops)
         !ops->frame || !ops->bounds || !ops->is_flipped || !ops->draw || !ops->save ||
         !ops->restore || !ops->clip || !ops->transform)
         return -1;
+    PearsViewRect root_frame = ops->frame(context, root);
     void *path[PEARS_VIEW_DRAW_MAX_DEPTH];
-    return draw_view(context, root, ops->frame(context, root), ops, 1, 0,
+    if (!valid_rect(root_frame))
+        return -1;
+    return draw_view(context, root, root_frame, ops, 1, 0,
                      path, 0);
 }

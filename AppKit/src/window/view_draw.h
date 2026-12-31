@@ -24,6 +24,8 @@ typedef struct {
                       int is_root, int parent_flipped, int view_flipped);
     int (*is_hidden)(void *context, void *view);
     PearsViewRect (*visible_rect)(void *context, void *view);
+    double (*alpha)(void *context, void *view);
+    void (*set_alpha)(void *context, double alpha);
 } PearsViewDrawOps;
 
 /*

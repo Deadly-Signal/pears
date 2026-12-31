@@ -713,12 +713,12 @@ static BOOL PearsGridConstraintEngineAvailable(Class constraintClass)
         return;
     }
 
-    // The frame pass is the source of truth for track sizing, including
-    // merged-cell intrinsic minima and padding. Mirror that resolved geometry
-    // into the constraint engine when available; frame layout remains the
-    // compatibility fallback on runtimes without NSLayoutConstraint.
-    // TODO: Replace resolved per-cell equations with shared row/column track
-    // variables when the constraint engine exposes a stable track abstraction.
+    // This implementation's runtime surface exposes NSLayoutConstraint but
+    // not NSLayoutGuide/track anchors. Preserve the resolved frame equations
+    // until the engine offers a shared track object; the frame pass remains
+    // authoritative for merged-cell minima and padding.
+    // TODO: Use shared row/column variables once a stable track abstraction is
+    // available, retaining these resolved equations as the compatibility path.
     NSMutableArray *constraints = [[NSMutableArray alloc] init];
     for (NSGridRow *row in _rows) {
         for (id item in row->_cells) {

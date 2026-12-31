@@ -60,6 +60,52 @@ static double PearsLevelFraction(NSLevelIndicatorState *state)
     return fmax(0.0, fmin(1.0, fraction));
 }
 
+/*
+ * Provider ivars/selectors are private and vary across AppKit releases. Probe
+ * only known accessors, then call a provider drawing entry point only when its
+ * Objective-C method has the expected (self, selector, rect, view) shape.
+ */
+static id PearsLevelVisualProvider(id object)
+{
+    SEL providerSelectors[] = {
+        sel_registerName("_visualProvider"),
+        sel_registerName("visualProvider"),
+        sel_registerName("_levelIndicatorVisualProvider"),
+        sel_registerName("levelIndicatorVisualProvider")
+    };
+    if (object == nil) return nil;
+    for (NSUInteger index = 0;
+         index < sizeof(providerSelectors) / sizeof(providerSelectors[0]);
+         index++) {
+        SEL selector = providerSelectors[index];
+        if (![object respondsToSelector:selector]) continue;
+        Method method = class_getInstanceMethod(object_getClass(object), selector);
+        if (method == NULL || method_getNumberOfArguments(method) != 2) continue;
+        id provider = ((id (*)(id, SEL))objc_msgSend)(object, selector);
+        if (provider != nil && provider != object) return provider;
+    }
+    return nil;
+}
+
+static BOOL PearsLevelDrawWithProvider(id provider, NSRect frame, id view)
+{
+    if (provider == nil) return NO;
+    SEL selectors[] = {
+        @selector(drawWithFrame:inView:),
+        @selector(drawRect:inView:),
+        @selector(drawInRect:inView:)
+    };
+    for (NSUInteger index = 0; index < sizeof(selectors) / sizeof(selectors[0]);
+         index++) {
+        SEL selector = selectors[index];
+        Method method = class_getInstanceMethod(object_getClass(provider), selector);
+        if (method == NULL || method_getNumberOfArguments(method) != 4) continue;
+        ((void (*)(id, SEL, NSRect, id))objc_msgSend)(provider, selector, frame, view);
+        return YES;
+    }
+    return NO;
+}
+
 static void PearsInvalidate(NSLevelIndicator *indicator)
 {
     [indicator setNeedsDisplay:YES];
@@ -380,6 +426,9 @@ static void PearsSyncLevelIndicatorCell(NSLevelIndicator *indicator, id cell)
         draw(cell, drawSelector, self.bounds, self);
         return;
     }
+    id provider = PearsLevelVisualProvider(cell);
+    if (provider == nil) provider = PearsLevelVisualProvider(self);
+    if (PearsLevelDrawWithProvider(provider, self.bounds, self)) return;
     if ([NSGraphicsContext currentContext].CGContext == NULL) return;
     NSRect bounds = self.bounds;
     CGContextRef context = [NSGraphicsContext currentContext].CGContext;
@@ -418,13 +467,41 @@ static void PearsSyncLevelIndicatorCell(NSLevelIndicator *indicator, id cell)
         for (long long index = 0; index < slots; index++) {
             NSRect slot = NSMakeRect(bounds.origin.x + (CGFloat)index * slotWidth,
                 bounds.origin.y, slotWidth, bounds.size.height);
-            NSImage *image = (double)(index + 1) <= rating ? symbol : placeholder;
+            double slotProgress = fmax(0.0, fmin(1.0,
+                rating - (double)index));
+            NSImage *image = slotProgress > 0.0 ? symbol : placeholder;
             SEL imageDraw = @selector(drawInRect:fromRect:operation:fraction:);
             if (image != nil && image.isValid && [image respondsToSelector:imageDraw]) {
-                ((void (*)(id, SEL, NSRect, NSRect, NSCompositingOperation, double))
-                    objc_msgSend)(image, imageDraw, slot, NSZeroRect,
-                                  NSCompositeSourceOver,
-                                  self.isEnabled ? 1.0 : 0.45);
+                if (slotProgress > 0.0 && slotProgress < 1.0) {
+                    NSRect filled = slot;
+                    filled.size.width *= slotProgress;
+                    CGContextSaveGState(context);
+                    CGContextClipToRect(context, CGRectMake(filled.origin.x,
+                        filled.origin.y, filled.size.width, filled.size.height));
+                    ((void (*)(id, SEL, NSRect, NSRect, NSCompositingOperation, double))
+                        objc_msgSend)(image, imageDraw, slot, NSZeroRect,
+                                      NSCompositeSourceOver,
+                                      self.isEnabled ? 1.0 : 0.45);
+                    CGContextRestoreGState(context);
+                    NSImage *emptyImage = placeholder;
+                    if (emptyImage != nil && emptyImage.isValid) {
+                        CGContextSaveGState(context);
+                        CGContextClipToRect(context, CGRectMake(
+                            filled.origin.x + filled.size.width, filled.origin.y,
+                            fmax(0.0, slot.size.width - filled.size.width),
+                            slot.size.height));
+                        ((void (*)(id, SEL, NSRect, NSRect, NSCompositingOperation, double))
+                            objc_msgSend)(emptyImage, imageDraw, slot, NSZeroRect,
+                                          NSCompositeSourceOver,
+                                          self.isEnabled ? 1.0 : 0.45);
+                        CGContextRestoreGState(context);
+                    }
+                } else {
+                    ((void (*)(id, SEL, NSRect, NSRect, NSCompositingOperation, double))
+                        objc_msgSend)(image, imageDraw, slot, NSZeroRect,
+                                      NSCompositeSourceOver,
+                                      self.isEnabled ? 1.0 : 0.45);
+                }
             } else {
                 CGFloat radius = fmin(slotWidth, bounds.size.height) * 0.44;
                 CGFloat centerX = slot.origin.x + slot.size.width * 0.5;
@@ -439,9 +516,33 @@ static void PearsSyncLevelIndicatorCell(NSLevelIndicator *indicator, id cell)
                     else CGContextAddLineToPoint(context, px, py);
                 }
                 CGContextClosePath(context);
-                if ((double)(index + 1) <= rating) {
+                if (slotProgress > 0.0) {
                     [color setFill];
+                    if (slotProgress < 1.0) {
+                        NSRect partial = slot;
+                        partial.size.width *= slotProgress;
+                        CGContextSaveGState(context);
+                        CGContextClipToRect(context, CGRectMake(partial.origin.x,
+                            partial.origin.y, partial.size.width, partial.size.height));
+                    }
                     CGContextFillPath(context);
+                    if (slotProgress < 1.0) CGContextRestoreGState(context);
+                    if (slotProgress < 1.0) {
+                        // Recreate the star path for the unfilled outline.
+                        CGContextBeginPath(context);
+                        for (int point = 0; point < 10; point++) {
+                            double angle = -M_PI_2 + (double)point * M_PI / 5.0;
+                            CGFloat pointRadius = (point & 1) ? radius * 0.42 : radius;
+                            CGFloat px = centerX + cos(angle) * pointRadius;
+                            CGFloat py = centerY + sin(angle) * pointRadius;
+                            if (point == 0) CGContextMoveToPoint(context, px, py);
+                            else CGContextAddLineToPoint(context, px, py);
+                        }
+                        CGContextClosePath(context);
+                        CGContextSetRGBStrokeColor(context, 0.45, 0.45, 0.45, 1.0);
+                        CGContextSetLineWidth(context, 1.0);
+                        CGContextStrokePath(context);
+                    }
                 } else {
                     CGContextSetRGBStrokeColor(context, 0.45, 0.45, 0.45, 1.0);
                     CGContextSetLineWidth(context, 1.0);
@@ -584,6 +685,6 @@ static void PearsSyncLevelIndicatorCell(NSLevelIndicator *indicator, id cell)
     PearsSyncLevelIndicatorCell(self, cell);
 }
 
-// TODO: Match Tahoe's private level-indicator visual provider; public image
-// drawing and deterministic geometric rating-symbol fallbacks are implemented.
+// TODO: Match Tahoe's provider-specific style selection and rating artwork;
+// runtime provider probing is guarded and deterministic fallbacks remain active.
 @end

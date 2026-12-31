@@ -3,11 +3,14 @@
 #import <AppKit/NSCell.h>
 #import <AppKit/NSFont.h>
 #import <AppKit/NSWindow.h>
+#import <AppKit/NSTextField.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSMutableDictionary.h>
+#import <Foundation/NSNotification.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 #import <math.h>
 
@@ -22,6 +25,8 @@
 @end
 
 static char PearsNSFormStateKey;
+static char PearsNSFormEditorKey;
+static char PearsNSFormEditingCellKey;
 
 static NSString * const PearsNSFormSelectedIndexKey = @"selectedIndex";
 static NSString * const PearsNSFormPreferredWidthKey = @"preferredTextFieldWidth";
@@ -346,11 +351,80 @@ static CGFloat PearsNSFormMeasuredTitleWidth(NSForm *form)
 - (void)selectTextAtIndex:(NSInteger)index
 {
     if (index < 0 || index >= self.numberOfRows) return;
+    NSTextField *previousEditor = objc_getAssociatedObject(self, &PearsNSFormEditorKey);
+    if (previousEditor != nil && previousEditor != self.window.firstResponder)
+        [previousEditor resignFirstResponder];
+    previousEditor = objc_getAssociatedObject(self, &PearsNSFormEditorKey);
+    if (previousEditor != nil) [previousEditor removeFromSuperview];
+
+    NSCell *cell = [self entryAtIndex:index];
+    if (cell == nil || !cell.isEditable || !cell.isEnabled) return;
     [self selectCellAtRow:index column:0];
     PearsNSFormSetSelectedIndex(self, index);
-    [self.window makeFirstResponder:self];
-    // TODO: NSForm entries are NSCell instances; the scoped framework surface
-    // does not provide a field editor or NSControl editing-delegate contract.
+    NSRect editorFrame = [self cellFrameAtRow:index column:0];
+    NSTextField *editor = [[NSTextField alloc] initWithFrame:editorFrame];
+    if (editor == nil) return;
+    editor.stringValue = cell.stringValue ?: @"";
+    NSCell *editorCell = (NSCell *)[editor cell];
+    if (editorCell != nil)
+        editorCell.font = cell.font ?: self.font;
+    editor.editable = YES;
+    editor.selectable = YES;
+    editor.bezeled = cell.isBezeled;
+    editor.bordered = cell.isBordered;
+    editor.textAlignment = cell.alignment;
+    editor.delegate = (id<NSTextFieldDelegate>)self;
+    SEL formatterSelector = sel_registerName("formatter");
+    SEL setFormatterSelector = sel_registerName("setFormatter:");
+    if ([cell respondsToSelector:formatterSelector] &&
+        [editor respondsToSelector:setFormatterSelector]) {
+        id formatter = ((id (*)(id, SEL))objc_msgSend)(cell, formatterSelector);
+        ((void (*)(id, SEL, id))objc_msgSend)(editor, setFormatterSelector, formatter);
+    }
+    objc_setAssociatedObject(self, &PearsNSFormEditorKey, editor,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsNSFormEditingCellKey, cell,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self addSubview:editor];
+    if (self.window != nil) (void)[self.window makeFirstResponder:editor];
+    PearsNSFormInvalidate(self);
+}
+
+- (BOOL)control:(id)control textShouldBeginEditing:(id)editor
+{
+    return control == objc_getAssociatedObject(self, &PearsNSFormEditorKey) &&
+        editor == control;
+}
+
+- (BOOL)control:(id)control textShouldEndEditing:(id)editor
+{
+    if (control != objc_getAssociatedObject(self, &PearsNSFormEditorKey) ||
+        editor != control) return NO;
+    NSCell *cell = objc_getAssociatedObject(self, &PearsNSFormEditingCellKey);
+    if (cell == nil) return NO;
+    NSCell *candidate = [cell copy];
+    if (candidate == nil) return NO;
+    [candidate setStringValue:[control stringValue] ?: @""];
+    return ![candidate respondsToSelector:@selector(hasValidObjectValue)] ||
+        [candidate hasValidObjectValue];
+}
+
+- (void)controlTextDidEndEditing:(NSNotification *)notification
+{
+    NSTextField *editor = objc_getAssociatedObject(self, &PearsNSFormEditorKey);
+    if (editor == nil || notification.object != editor) return;
+    NSCell *cell = objc_getAssociatedObject(self, &PearsNSFormEditingCellKey);
+    if (cell != nil) {
+        [cell setStringValue:editor.stringValue ?: @""];
+        if ([cell respondsToSelector:@selector(objectValue)] &&
+            [cell respondsToSelector:@selector(setObjectValue:)])
+            [cell setObjectValue:editor.objectValue];
+    }
+    objc_setAssociatedObject(self, &PearsNSFormEditorKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsNSFormEditingCellKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [editor removeFromSuperview];
     PearsNSFormInvalidate(self);
 }
 

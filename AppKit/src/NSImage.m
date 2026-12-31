@@ -524,7 +524,8 @@ static PearsCGImageRepresentation *image_representation_for_draw(
     if (provider == nil)
         return nil;
     if (![provider isKindOfClass:[NSArray class]])
-        return (PearsCGImageRepresentation *)provider;
+        return [provider isKindOfClass:[PearsCGImageRepresentation class]] ?
+            (PearsCGImageRepresentation *)provider : nil;
     NSArray *representations = provider;
     if (representations.count == 0)
         return nil;
@@ -604,6 +605,61 @@ static NSSize image_representation_size_hint(NSDictionary *hints)
         return NSZeroSize;
     return size;
 }
+
+static double image_representation_pixel_count(id representation,
+                                                SEL selector)
+{
+    if (![representation respondsToSelector:selector])
+        return 0.0;
+    NSInteger count = ((NSInteger (*)(id, SEL))objc_msgSend)(representation,
+                                                              selector);
+    return count > 0 ? (double)count : 0.0;
+}
+
+static id image_select_opaque_representation(NSArray *representations,
+                                             NSRect destination,
+                                             NSSize logicalSize,
+                                             NSSize hintedSize)
+{
+    id best = nil;
+    double bestScore = HUGE_VAL;
+    for (id candidate in representations) {
+        if ([candidate isKindOfClass:[PearsCGImageRepresentation class]])
+            continue;
+        NSSize candidateSize = NSZeroSize;
+        SEL sizeSelector = @selector(size);
+        if ([candidate respondsToSelector:sizeSelector])
+            candidateSize = ((NSSize (*)(id, SEL))objc_msgSend)(candidate,
+                                                                 sizeSelector);
+        if (!isfinite(candidateSize.width) || !isfinite(candidateSize.height) ||
+            candidateSize.width <= 0.0 || candidateSize.height <= 0.0)
+            candidateSize = logicalSize;
+        if (candidateSize.width <= 0.0 || candidateSize.height <= 0.0)
+            return candidate;
+
+        double pixelWidth = image_representation_pixel_count(
+            candidate, @selector(pixelsWide));
+        double pixelHeight = image_representation_pixel_count(
+            candidate, @selector(pixelsHigh));
+        double scaleX = pixelWidth > 0.0 ? pixelWidth / candidateSize.width : 1.0;
+        double scaleY = pixelHeight > 0.0 ? pixelHeight / candidateSize.height : 1.0;
+        NSSize target = hintedSize.width > 0.0 ? hintedSize : destination.size;
+        if (target.width <= 0.0 || target.height <= 0.0)
+            target = candidateSize;
+        double neededX = target.width / candidateSize.width;
+        double neededY = target.height / candidateSize.height;
+        double score = fabs(log(fmax(scaleX / neededX, 1e-12))) +
+                       fabs(log(fmax(scaleY / neededY, 1e-12)));
+        if (score < bestScore) {
+            best = candidate;
+            bestScore = score;
+        }
+    }
+    return best;
+}
+
+// TODO: Add concrete bitmap/PDF/vector NSImageRep types and a private focus
+// bitmap backing once this repository has the matching image-rep ABI surface.
 
 static BOOL image_representation_matches_color_space(
     PearsCGImageRepresentation *representation, id colorSpaceHint)
@@ -1206,13 +1262,8 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
     if (selected != nil)
         return selected;
 
-    // NSImageRep providers other than this file's CG-backed reps remain
-    // opaque; return the first object rather than discarding valid client data.
-    for (id representation in (NSArray *)provider)
-        if (![representation isKindOfClass:
-                [PearsCGImageRepresentation class]])
-            return representation;
-    return nil;
+    return image_select_opaque_representation((NSArray *)provider,
+        selectionRect, self.size, hintedSize);
 }
 
 - (unsigned long long)cacheMode
@@ -1339,9 +1390,28 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
                 CGImageRelease(crop);
             }
         }
-    } else if (_backgroundColor == nil) {
-        CGContextRestoreGState(context);
-        return;
+    } else {
+        id opaque = nil;
+        id reps = (id)_reps;
+        if ([reps isKindOfClass:[NSArray class]])
+            opaque = image_select_opaque_representation((NSArray *)reps,
+                                                        rect, _size, NSZeroSize);
+        else if (reps != nil &&
+                 ![reps isKindOfClass:[PearsCGImageRepresentation class]])
+            opaque = reps;
+        SEL drawSelector = NSSelectorFromString(
+            @"drawInRect:fromRect:operation:fraction:");
+        if ([opaque respondsToSelector:drawSelector])
+            ((void (*)(id, SEL, NSRect, NSRect, NSCompositingOperation,
+                       double))objc_msgSend)(opaque, drawSelector, rect,
+                fromRect, operation, alpha);
+        else if ([opaque respondsToSelector:@selector(drawInRect:)])
+            ((BOOL (*)(id, SEL, NSRect))objc_msgSend)(opaque,
+                @selector(drawInRect:), rect);
+        else if (_backgroundColor == nil) {
+            CGContextRestoreGState(context);
+            return;
+        }
     }
     CGContextRestoreGState(context);
 }

@@ -4,7 +4,6 @@
 #import <CoreGraphics/CGColor.h>
 #import <CoreGraphics/CGContext.h>
 #import <CoreGraphics/CGPattern.h>
-#import <CoreGraphics/CGColor.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSString.h>
@@ -48,18 +47,23 @@ static void NSColorPatternRelease(void *info)
 
 static CGColorRef NSColorCreatePatternColor(NSImage *image)
 {
+    if (image == nil)
+        return NULL;
     NSSize size = image.size;
-    if (image == nil || !isfinite(size.width) || !isfinite(size.height) ||
+    if (!isfinite(size.width) || !isfinite(size.height) ||
         size.width <= 0.0 || size.height <= 0.0)
         return NULL;
     CGPatternCallbacks callbacks = { 0, NSColorPatternDraw,
                                      NSColorPatternRelease };
-    CGPatternRef pattern = CGPatternCreate((__bridge_retained void *)image,
+    void *retainedImage = (__bridge_retained void *)image;
+    CGPatternRef pattern = CGPatternCreate(retainedImage,
         CGRectMake(0, 0, size.width, size.height),
         CGAffineTransformIdentity, size.width, size.height,
         kCGPatternTilingConstantSpacing, true, &callbacks);
-    if (pattern == NULL)
+    if (pattern == NULL) {
+        (void)CFBridgingRelease(retainedImage);
         return NULL;
+    }
     CGColorSpaceRef patternSpace = CGColorSpaceCreatePattern(NULL);
     if (patternSpace == NULL) {
         CGPatternRelease(pattern);
@@ -74,6 +78,9 @@ static CGColorRef NSColorCreatePatternColor(NSImage *image)
 
 static double NSColorComponent(NSColor *color, const void *key)
 {
+    if (key == &NSColorAlphaKey &&
+        objc_getAssociatedObject(color, &NSColorPatternKey) != nil)
+        return 1.0;
     return [objc_getAssociatedObject(color, key) doubleValue];
 }
 
@@ -150,11 +157,15 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
 
 + (instancetype)colorWithDeviceRed:(double)red green:(double)green blue:(double)blue alpha:(double)alpha
 {
-    return [self colorWithCalibratedRed:red green:green blue:blue alpha:alpha];
+    const double components[] = { red, green, blue, alpha };
+    return [self colorWithColorSpace:[NSColorSpace deviceRGBColorSpace]
+                          components:components count:4];
 }
 + (instancetype)colorWithDeviceWhite:(double)white alpha:(double)alpha
 {
-    return [self colorWithCalibratedWhite:white alpha:alpha];
+    const double components[] = { white, alpha };
+    return [self colorWithColorSpace:[NSColorSpace deviceGrayColorSpace]
+                          components:components count:2];
 }
 + (instancetype)colorWithDeviceHue:(double)hue saturation:(double)saturation brightness:(double)brightness alpha:(double)alpha
 {
@@ -248,6 +259,14 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
     if (image == nil) return nil;
     NSColor *color = [[self alloc] init];
     objc_setAssociatedObject(color, &NSColorPatternKey, image, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    CGColorSpaceRef patternSpace = CGColorSpaceCreatePattern(NULL);
+    if (patternSpace != NULL) {
+        NSColorSpace *space = [NSColorSpace colorSpaceForCGColorSpace:patternSpace];
+        if (space != nil)
+            objc_setAssociatedObject(color, &NSColorSpaceKey, space,
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        CGColorSpaceRelease(patternSpace);
+    }
     return color;
 }
 + (instancetype)colorWithCatalogName:(id)catalogName colorName:(id)colorName
@@ -507,13 +526,16 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
 
 - (instancetype)colorUsingColorSpace:(NSColorSpace *)space
 {
+    if (space == nil)
+        return nil;
     if (self.patternImage != nil) {
         // A pattern has no scalar ICC components to transform. Preserve its
         // pattern identity when callers request the pattern model itself.
         return space.colorSpaceModel == NSColorSpaceModelPattern ? self : nil;
     }
-    if (space == nil) return nil;
     NSColorSpace *sourceSpace = self.colorSpace;
+    if ([sourceSpace isEqual:space])
+        return self;
     NSArray *native = objc_getAssociatedObject(self, &NSColorNativeComponentsKey);
     double sourceValues[16];
     size_t sourceCount = 4;
@@ -649,6 +671,7 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
     if (self.patternImage != nil) {
         // CoreGraphics has no portable pattern-stroke bridge in this slice.
         // Keep the current stroke untouched rather than substituting black.
+        // TODO: bridge pattern strokes once a stroke-space pattern API is available.
         return;
     }
     CGColorRef color = CGColorCreateGenericRGB(self.redComponent, self.greenComponent,

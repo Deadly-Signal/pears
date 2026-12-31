@@ -66,6 +66,11 @@ static id PearsInvokeObject0(id target, SEL selector)
 
 static NSData *PearsPDFDataForPageRange(NSData *source, NSRange range)
 {
+    if (![source isKindOfClass:[NSData class]] || source.length == 0 ||
+        range.location == 0 || range.length == 0 ||
+        range.location == NSNotFound ||
+        range.length - 1 > NSUIntegerMax - range.location)
+        return nil;
     Class documentClass = NSClassFromString(@"PDFDocument");
     if (documentClass == Nil || ![documentClass instancesRespondToSelector:
                                   @selector(initWithData:)] ||
@@ -81,9 +86,8 @@ static NSData *PearsPDFDataForPageRange(NSData *source, NSRange range)
         return nil;
     NSUInteger pageCount = ((NSUInteger (*)(id, SEL))objc_msgSend)(
         sourceDocument, @selector(pageCount));
-    if (range.location == 0 || range.length == 0 ||
-        range.location - 1 > pageCount ||
-        range.length > pageCount - (range.location - 1))
+    NSUInteger firstPage = range.location - 1;
+    if (firstPage >= pageCount || range.length > pageCount - firstPage)
         return nil;
 
     id outputDocument = [[documentClass alloc] init];
@@ -312,7 +316,8 @@ static NSPrintOperationState *PearsPrintState(NSPrintOperation *operation,
                 [invocation invoke];
                 BOOL known = NO;
                 [invocation getReturnValue:&known];
-                if (!known || range.length == 0 ||
+                if (!known || range.location == 0 || range.length == 0 ||
+                    range.location == NSNotFound ||
                     range.location > (NSUInteger)NSIntegerMax ||
                     range.length - 1 > (NSUInteger)NSIntegerMax - range.location)
                     return NO;

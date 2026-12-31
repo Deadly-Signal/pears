@@ -222,6 +222,12 @@ static void distribute_axis(double oldOrigin, double oldLength,
     unsigned flexibleCount = (unsigned)flexibleLeading + (unsigned)flexibleSize +
                              (unsigned)flexibleTrailing;
 
+    if (!isfinite(leading) || !isfinite(trailing) || !isfinite(delta) ||
+        !isfinite(total) || !isfinite(childLength)) {
+        *resultOrigin = childOrigin;
+        *resultLength = childLength;
+        return;
+    }
     if (flexibleCount != 0) {
         if (isfinite(total) && fabs(total) > 1e-12) {
             if (flexibleLeading)
@@ -236,9 +242,15 @@ static void distribute_axis(double oldOrigin, double oldLength,
     }
 
     double adjustedLength = childLength + sizeDelta;
+    double adjustedOrigin = childOrigin + leadingDelta;
+    if (!isfinite(adjustedOrigin) || !isfinite(adjustedLength)) {
+        *resultOrigin = childOrigin;
+        *resultLength = childLength;
+        return;
+    }
     if (adjustedLength < 0.0)
         adjustedLength = 0.0;
-    *resultOrigin = childOrigin + leadingDelta;
+    *resultOrigin = adjustedOrigin;
     *resultLength = adjustedLength;
 }
 
@@ -291,6 +303,9 @@ static void distribute_axis(double oldOrigin, double oldLength,
                         (mask & NSViewHeightSizable) != 0,
                         (mask & NSViewMaxYMargin) != 0,
                         &newFrame.origin.y, &newFrame.size.height);
+        if (!isfinite(newFrame.origin.x) || !isfinite(newFrame.origin.y) ||
+            !isfinite(newFrame.size.width) || !isfinite(newFrame.size.height))
+            continue;
         if (oldFrame.origin.x == newFrame.origin.x &&
             oldFrame.origin.y == newFrame.origin.y &&
             oldFrame.size.width == newFrame.size.width &&

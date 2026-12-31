@@ -8,6 +8,15 @@
 #import <CoreGraphics/CGContext.h>
 #import <CoreGraphics/CGColorSpace.h>
 
+@interface PearsTestImageRepresentation : NSObject
+@property NSSize size;
+@property NSInteger pixelsWide;
+@property NSInteger pixelsHigh;
+@end
+
+@implementation PearsTestImageRepresentation
+@end
+
 int test_nsimage_representation_size_sync(void)
 {
     unsigned char pixels[4] = { 0, 0, 0, 255 };
@@ -78,4 +87,24 @@ int test_nsimage_color_space_hint_falls_back_safely(void)
     if (colorSpace != NULL)
         CGColorSpaceRelease(colorSpace);
     return result;
+}
+
+int test_nsimage_selects_opaque_representation_by_resolution(void)
+{
+    PearsTestImageRepresentation *small =
+        [[PearsTestImageRepresentation alloc] init];
+    PearsTestImageRepresentation *large =
+        [[PearsTestImageRepresentation alloc] init];
+    small.size = NSMakeSize(10.0, 10.0);
+    small.pixelsWide = 10.0;
+    small.pixelsHigh = 10.0;
+    large.size = NSMakeSize(10.0, 10.0);
+    large.pixelsWide = 20.0;
+    large.pixelsHigh = 20.0;
+    NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(10.0, 10.0)];
+    [image addRepresentation:small];
+    [image addRepresentation:large];
+    id selected = [image bestRepresentationForRect:
+        NSMakeRect(0.0, 0.0, 18.0, 18.0) context:nil hints:nil];
+    return selected == large ? 0 : 1;
 }

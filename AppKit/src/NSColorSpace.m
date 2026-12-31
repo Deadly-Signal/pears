@@ -338,8 +338,14 @@ static NSColorSpace *NSColorSpaceNamed(Class colorSpaceClass, CFStringRef name)
 
 - (BOOL)_isDeviceColorSpace
 {
-    CFStringRef name = CGColorSpaceGetName([self CGColorSpace]);
-    return name == NULL;
+    CGColorSpaceRef space = [self CGColorSpace];
+    if (space == NULL)
+        return NO;
+    CFStringRef name = CGColorSpaceGetName(space);
+    if (name == NULL)
+        return YES;
+    return CFStringHasPrefix(name, CFSTR("kCGColorSpaceDevice")) ||
+           CFStringHasPrefix(name, CFSTR("Device"));
 }
 
 - (int)_colorSpaceID

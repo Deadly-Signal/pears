@@ -30,6 +30,13 @@ static void *NSMenuViewPressedItemKey = &NSMenuViewPressedItemKey;
 - (void)drawAtPoint:(NSPoint)point withAttributes:(NSDictionary *)attributes;
 @end
 
+static CGFloat NSMenuViewTextWidth(NSString *text, NSFont *font)
+{
+    if (text.length == 0)
+        return 0.0;
+    return [text sizeWithAttributes:@{ @"NSFont": font }].width;
+}
+
 @implementation NSMenuView
 
 - (instancetype)initWithFrame:(NSRect)frame menu:(NSMenu *)menu {
@@ -117,10 +124,17 @@ static void *NSMenuViewPressedItemKey = &NSMenuViewPressedItemKey;
                 sizeWithAttributes:@{@"NSFont": subtitleFont}].height;
             extent = MAX(34.0, titleHeight + subtitleHeight + 10.0);
         }
-        CGFloat width = horizontal && !item.separatorItem
-            ? MAX(72.0, [title sizeWithAttributes:@{@"NSFont": font}].width +
-                         (item.subtitle.length > 0 ? 44.0 : 32.0))
-            : extent;
+        CGFloat width = extent;
+        if (horizontal && !item.separatorItem) {
+            NSFont *subtitleFont = [NSFont systemFontOfSize:10.0];
+            CGFloat labelWidth = MAX(NSMenuViewTextWidth(title, font),
+                NSMenuViewTextWidth(item.subtitle, subtitleFont));
+            CGFloat shortcutWidth = NSMenuViewTextWidth(item.keyEquivalent, font);
+            width = MAX(72.0, labelWidth + 42.0 +
+                (shortcutWidth > 0.0 ? shortcutWidth + 18.0 : 0.0) +
+                (item.hasSubmenu ? 18.0 : 0.0) +
+                MAX(0, item.indentationLevel) * 12.0);
+        }
         NSRect frame = horizontal
                            ? NSMakeRect(offset, 0.0, width, self.bounds.size.height)
                            : NSMakeRect(0.0, offset, self.bounds.size.width, extent);

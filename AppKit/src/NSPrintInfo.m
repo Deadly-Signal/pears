@@ -281,13 +281,22 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
 + (NSPrinter *)defaultPrinter
 {
     id printer = [[NSUserDefaults standardUserDefaults] objectForKey:PearsDefaultPrinterKey];
-    return [printer respondsToSelector:@selector(name)] ? printer : nil;
+    if ([(id)printer respondsToSelector:@selector(name)])
+        return printer;
+    Class printerClass = NSClassFromString(@"NSPrinter");
+    SEL selector = NSSelectorFromString(@"defaultPrinter");
+    if ([printerClass respondsToSelector:selector]) {
+        id nativePrinter = ((id (*)(id, SEL))objc_msgSend)(printerClass, selector);
+        if ([nativePrinter respondsToSelector:@selector(name)])
+            return nativePrinter;
+    }
+    return nil;
 }
 
 + (void)setDefaultPrinter:(NSPrinter *)printer
 {
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-    if (printer != nil)
+    if ([(id)printer respondsToSelector:@selector(name)])
         [defaults setObject:printer forKey:PearsDefaultPrinterKey];
     else
         [defaults removeObjectForKey:PearsDefaultPrinterKey];
@@ -617,8 +626,9 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
         bridge.printSettingsSnapshot = [_attributes copy];
         bridge.printSettingsDirty = NO;
     }
-    // This is a live dictionary by design: callers expect mutations to feed
-    // back into NSPrintInfo. Snapshots are refreshed at PM bridge boundaries.
+    // This is a live dictionary by design. Mark it dirty before exposing it so
+    // a caller's in-place edits are exported at the next PM bridge boundary.
+    bridge.printSettingsDirty = YES;
     return _attributes;
 }
 - (void)setUpPrintOperationDefaultValues
@@ -654,15 +664,14 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
 - (void)updateFromPMPrintSettings
 {
     PearsPrintInfoBridge *bridge = PearsBridge(self, YES);
-    PearsImportNativePrintSettings(self);
     if (bridge.printSettingsDirty || bridge.printSettingsSnapshot == nil) {
         bridge.printSettingsSnapshot = [_attributes copy];
         bridge.printSettingsDirty = NO;
         PearsExportNativePrintSettings(self);
     } else {
-        [_attributes addEntriesFromDictionary:bridge.printSettingsSnapshot];
-        [self _validateDictionaryValues];
         PearsImportNativePrintSettings(self);
+        bridge.printSettingsSnapshot = [_attributes copy];
+        [self _validateDictionaryValues];
     }
 }
 - (NSRect)imageablePageBounds

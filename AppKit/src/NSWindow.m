@@ -1804,9 +1804,11 @@ static NSRect constrain_window_frame(NSWindow *window, NSRect frame)
     if ((self.styleMask & NSWindowStyleMaskTitled) == 0 ||
         (self.styleMask & NSWindowStyleMaskResizable) == 0)
         return;
-    // TODO: Add a WindowServer space/fullscreen transport operation before
-    // claiming native fullscreen compatibility. The current transport has no
-    // wire message for spaces, so retain the reversible display-bounds fallback.
+    // TODO: Native fullscreen needs an allocated, lifecycle-managed space.
+    // WindowServer only exposes assigning a window to a numeric space and
+    // switching the active space; it has no create/delete/list operation or
+    // space-ID allocator. Do not guess an ID or steal another client's space.
+    // Keep the reversible display-bounds fallback until that protocol exists.
     if (!state->fullScreen) {
         NSScreen *screen = self.screen;
         if (screen == nil)

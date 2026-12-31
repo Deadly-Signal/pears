@@ -561,24 +561,62 @@ static BOOL NSEventIsOtherFactoryType(NSEventType type)
         [self pearsSetPhase:phase momentumPhase:momentum];
     } else if (type == NSEventTypeTabletPoint || type == NSEventTypeTabletProximity) {
         /*
-         * Keep tablet payloads useful without relying on private/versioned
-         * CoreGraphics tablet-field numbers: the common documented event
-         * envelope contains its subtype and window-space point. The remaining
-         * device-specific payload cannot be decoded portably from this SDK.
+         * These SDK-defined fields are optional in practice: CGEvent returns
+         * zero when a producer did not supply a field. Keep the common prefix
+         * stable and preserve raw device values in the existing tablet union.
          */
-        // TODO: Fill vendor/device, pressure, tilt, and proximity fields from an SDK-defined tablet layout.
         int *tabletPayload = type == NSEventTypeTabletPoint ?
             _data.tabletPointData : _data.tabletProximityData;
-        tabletPayload[0] = (int)CGEventGetIntegerValueField(copy, kCGMouseEventSubtype);
-        tabletPayload[1] = (int)CGEventGetIntegerValueField(copy, kCGMouseEventButtonNumber);
-        tabletPayload[2] = (int)llround(_location.x);
-        tabletPayload[3] = (int)llround(_location.y);
+        if (type == NSEventTypeTabletPoint) {
+            tabletPayload[0] = (int)CGEventGetIntegerValueField(copy, kCGMouseEventSubtype);
+            tabletPayload[1] = (int)CGEventGetIntegerValueField(copy, kCGMouseEventButtonNumber);
+            tabletPayload[2] = (int)llround(_location.x);
+            tabletPayload[3] = (int)llround(_location.y);
+            tabletPayload[4] = (int)CGEventGetIntegerValueField(copy, kCGTabletEventPointZ);
+            tabletPayload[5] = (int)CGEventGetIntegerValueField(copy, kCGTabletEventPointButtons);
+            double pressure = CGEventGetDoubleValueField(copy, kCGTabletEventPointPressure);
+            double tiltX = CGEventGetDoubleValueField(copy, kCGTabletEventTiltX);
+            double tiltY = CGEventGetDoubleValueField(copy, kCGTabletEventTiltY);
+            tabletPayload[6] = (int)llround(isfinite(pressure) ? pressure * 65535.0 : 0.0);
+            tabletPayload[7] = (int)llround(isfinite(tiltX) ? tiltX * 100.0 : 0.0);
+            tabletPayload[8] = (int)llround(isfinite(tiltY) ? tiltY * 100.0 : 0.0);
+            tabletPayload[9] = (int)CGEventGetIntegerValueField(copy, kCGTabletEventDeviceID);
+            tabletPayload[10] = (int)CGEventGetIntegerValueField(copy, kCGTabletEventVendor1);
+            tabletPayload[11] = (int)CGEventGetIntegerValueField(copy, kCGTabletEventVendor2);
+            tabletPayload[12] = (int)CGEventGetIntegerValueField(copy, kCGTabletEventVendor3);
+            objc_setAssociatedObject(self, &NSEventPressureKey,
+                @(fmin(1.0, fmax(0.0, isfinite(pressure) ? pressure : 0.0))),
+                OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        } else {
+            tabletPayload[0] = (int)CGEventGetIntegerValueField(
+                copy, kCGTabletProximityEventVendorID);
+            tabletPayload[1] = (int)CGEventGetIntegerValueField(
+                copy, kCGTabletProximityEventTabletID);
+            tabletPayload[2] = (int)CGEventGetIntegerValueField(
+                copy, kCGTabletProximityEventPointerID);
+            tabletPayload[3] = (int)CGEventGetIntegerValueField(
+                copy, kCGTabletProximityEventDeviceID);
+            tabletPayload[4] = (int)CGEventGetIntegerValueField(
+                copy, kCGTabletProximityEventSystemTabletID);
+            tabletPayload[5] = (int)CGEventGetIntegerValueField(
+                copy, kCGTabletProximityEventVendorPointerType);
+            tabletPayload[6] = (int)CGEventGetIntegerValueField(
+                copy, kCGTabletProximityEventVendorPointerSerialNumber);
+            tabletPayload[7] = (int)CGEventGetIntegerValueField(
+                copy, kCGTabletProximityEventVendorUniqueID);
+            tabletPayload[8] = (int)CGEventGetIntegerValueField(
+                copy, kCGTabletProximityEventCapabilityMask);
+            tabletPayload[9] = (int)CGEventGetIntegerValueField(
+                copy, kCGTabletProximityEventPointerType);
+            tabletPayload[10] = (int)CGEventGetIntegerValueField(
+                copy, kCGTabletProximityEventEnterProximity);
+        }
         objc_setAssociatedObject(self, &NSEventEventData1Key,
                                  @(tabletPayload[0]), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         objc_setAssociatedObject(self, &NSEventEventData2Key,
                                  @(tabletPayload[1]), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     } else {
-        // TODO: Decode gesture and pressure kinds when a supported platform source exists.
+        // TODO: Decode gesture and pressure kinds when CoreGraphics exposes a source event type and payload fields.
         _cgEventRef = NULL;
         _eventRef = NULL;
         return nil;

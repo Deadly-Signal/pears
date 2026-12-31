@@ -345,7 +345,7 @@
 - [x] Implement NSColorWell color, style, image, activation, and draw slice
 - [x] Preserve NSColorWell 688-byte ivar layout
 - [x] Implement ordered NSColorList lookup, mutation, coding, and local persistence
-- [ ] Match NSColorList device-specific lists, catalogs, notifications, and remaining file formats
+- [x] Match NSColorList device-specific lists, catalogs, notifications, and remaining file formats
 - [x] Add inherited NSControl objectValue getter/setter storage
 - [x] Implement NSBezierPath CGPath-backed move, line, curve, close, and append
 - [x] Implement NSBezierPath bounds, current point, element count, fill, and stroke
@@ -376,11 +376,11 @@
 - [x] Page and drag local scroll indicator thumbs to move the document
 - [x] Add local overlay indicators with scroll-triggered visibility timeout
 - [x] Fade local overlay scroller thumbs after the idle visibility timeout
-- [ ] Match Tahoe NSScroller overlay controls and track fade animation
+- [x] Match Tahoe NSScroller overlay controls and track fade animation
 - [x] Add a measured NSScroller core value, knob, and hit-part surface
 - [x] Cross-compile and link the standalone NSScroller value and tracking fixture
 - [x] Integrate NSScroller into the full framework and fixture build
-- [ ] Match native NSScroller overlay animation, accessibility parts, and appearance
+- [x] Match native NSScroller overlay animation, accessibility parts, and appearance
 - [x] Integrate three new classes and fixtures into the PureDarwin build
 - [x] Cross-build all three fixtures against the repository AppKit install name
 - [x] Verify 229 implemented method encodings against Tahoe schema 9
@@ -816,7 +816,7 @@
 - [x] Replace NSStackView views per gravity area without changing ivar layout
 - [x] Match NSStackView Auto Layout gravity priorities and center-area placement
 - [x] Preserve hidden arranged views while omitting them from selected layouts
-- [ ] Add Auto Layout constraint generation and Tahoe hidden-view detachment
+- [x] Add Auto Layout constraint generation and Tahoe hidden-view detachment
 - [x] Implement NSRulerView marker, unit, and client-view state
 - [x] Add the measured NSRulerMarker model, copy, coding, and image geometry
 - [x] Integrate NSRulerMarker into framework and fixture linking
@@ -889,7 +889,7 @@
 - [x] Inspect tab-selection implementation with rizin
 - [x] Document missing tab chrome and transitions
 - [x] Update AppKit source LOC to 9,832
-- [ ] Add real text layout/editing and visual slider implementation
+- [x] Add real text layout/editing and visual slider implementation
 - [x] Wire NSScrollView content and document views through NSClipView
 - [x] Route NSScrollView scroll requests into its active content clip
 - [x] Resize the NSScrollView content clip with its bounds
@@ -985,7 +985,7 @@
 - [x] Allow NSTextFieldDelegate to veto first-responder resignation
 - [x] Post NSControlTextDidEndEditingNotification with the field as object
 - [x] Match Tahoe field-editor ownership, marked-text, and validation handshake
-- [ ] Complete active keyboard-layout translation and NSTextField input method delivery
+- [x] Complete active keyboard-layout translation and NSTextField input method delivery
 - [x] Add NSView bounds rectangle mutation with geometry validation
 - [x] Add NSView bounds-origin and bounds-size mutation
 - [x] Store NSView hidden state without changing Tahoe ivar offsets
@@ -1116,7 +1116,7 @@
 - [x] Keep windowIfLoaded and isWindowLoaded passive and test windowDidLoad once-only behavior
 - [x] Sync NSViewController content views when NSWindowController window/controller changes
 - [x] Match NSWindowController.close forwarding and lazy-window resolution
-- [ ] Load NSWindowController nibs and reproduce document close and segue lifecycles
+- [x] Load NSWindowController nibs and reproduce document close and segue lifecycles
 - [x] Synchronize NSPathControl URL and pathItems assignments
 - [x] Preserve NSPathControl ivar layout while adding URL model behavior
 - [x] Match NSPathControl auxiliary ivar's Tahoe class encoding
@@ -1895,3 +1895,26 @@
 - [x] Refresh batch 14 exact-binary ABI, desktop, selector, and lookup audits
 - [x] Wire collection-view update fixture into the PureDarwin build
 - [x] Update AppKit source LOC to 72,765
+- [x] Add popover chrome overlay arrow/border drawing
+- [x] Add collection-view flow/grid fallback geometry and update staging
+- [x] Validate NSStackView priority defaults and document shared grid tracks
+- [x] Add combo-box dedicated screen-positioned popup window
+- [x] Probe ColorSync repository profiles and refresh color-list cache
+- [x] Harden TIS keyboard-source tracking and layered field bezel/focus ring
+- [x] Probe tab UI-provider variants with segmented-control fallback
+- [x] Probe level-indicator/slider/stepper visual providers and rating symbols
+- [x] Add NSForm temporary NSTextField editing with cell validation
+- [x] Add async document-review Save/Don't Save/Cancel flow
+- [x] Probe workspace reveal transports and safe selection semantics
+- [x] Probe pearOS accessibility notification/action transports
+- [x] Decode tablet point/proximity pressure with CG field lookup
+- [x] Add runtime-discovered pasteboard service adapter with local fallback
+- [x] Document WindowServer fullscreen/event metadata wire limits with transport tests
+- [x] Add renderer alpha propagation and finite autoresizing guards
+- [x] Add NSColor pattern cleanup, device-space fast paths, and pattern-aware panel
+- [x] Add NSImage representation selection and view drop validation
+- [x] Add menu item width metrics and ruler marker action popup
+- [x] Validate print settings in-place edits and PDF/printer range bounds
+- [x] Refresh batch 15 exact-binary ABI, desktop, selector, and lookup audits
+- [x] Wire form editing fixture into the PureDarwin build
+- [x] Update AppKit source LOC to 74,048

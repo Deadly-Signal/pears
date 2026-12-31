@@ -8,6 +8,7 @@
 #import <AppKit/NSDocument.h>
 #import <AppKit/NSMenu.h>
 #import <AppKit/NSMenuItem.h>
+#import <AppKit/NSAlert.h>
 #import <Foundation/NSFileManager.h>
 #import <Foundation/NSDate.h>
 #import <Foundation/NSValue.h>
@@ -24,7 +25,15 @@ static char PearsDocumentControllerAutosavingDelayKey;
 static char PearsDocumentControllerAutosaveTimersKey;
 static char PearsDocumentControllerClassNamesKey;
 static char PearsDocumentControllerTypeMapKey;
+static char PearsDocumentControllerReviewStateKey;
 static NSDocumentController *PearsSharedDocumentController;
+
+@interface NSDocumentController (PearsDocumentReview)
+- (void)_reviewNextDocument;
+- (void)_finishDocumentReview:(BOOL)reviewed;
+- (void)_reviewDocumentDidSave:(id)document didSave:(BOOL)didSave
+                   contextInfo:(void *)contextInfo;
+@end
 
 static NSRecursiveLock *PearsDocumentControllerLock(NSDocumentController *controller)
 {
@@ -676,15 +685,134 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
     cancellable:(BOOL)cancellable delegate:(id)delegate
     didReviewAllSelector:(SEL)selector contextInfo:(void *)contextInfo
 {
-    // TODO: Present the document-review UI and resolve each edited document
-    // through its asynchronous save/close decision callbacks.
-    (void)title;
-    (void)cancellable;
-    BOOL reviewed = !self.hasEditedDocuments;
-    if (delegate != nil && selector != NULL && [delegate respondsToSelector:selector])
+    if (objc_getAssociatedObject(self, &PearsDocumentControllerReviewStateKey) != nil)
+        return NO;
+    NSMutableArray *edited = [NSMutableArray array];
+    SEL editedSelector = sel_registerName("isDocumentEdited");
+    for (id document in self.documents)
+        if ([document respondsToSelector:editedSelector] &&
+            ((BOOL (*)(id, SEL))objc_msgSend)(document, editedSelector))
+            [edited addObject:document];
+    if (edited.count == 0) {
+        if (delegate != nil && selector != NULL &&
+            [delegate respondsToSelector:selector])
+            ((void (*)(id, SEL, NSDocumentController *, BOOL, void *))objc_msgSend)(
+                delegate, selector, self, YES, contextInfo);
+        return YES;
+    }
+
+    NSDictionary *state = @{
+        @"documents": edited,
+        @"index": @0,
+        @"title": [title isKindOfClass:[NSString class]] ? title : @"Review Documents",
+        @"cancellable": @(cancellable),
+        @"delegate": delegate ?: [NSNull null],
+        @"selector": [NSValue valueWithPointer:(const void *)selector],
+        @"context": [NSValue valueWithPointer:contextInfo]
+    };
+    objc_setAssociatedObject(self, &PearsDocumentControllerReviewStateKey,
+                             state, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self _reviewNextDocument];
+    return NO;
+}
+
+- (void)_finishDocumentReview:(BOOL)reviewed
+{
+    NSDictionary *state = objc_getAssociatedObject(
+        self, &PearsDocumentControllerReviewStateKey);
+    if (state == nil)
+        return;
+    objc_setAssociatedObject(self, &PearsDocumentControllerReviewStateKey,
+                             nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    id delegate = state[@"delegate"];
+    SEL selector = (SEL)[state[@"selector"] pointerValue];
+    if (delegate != [NSNull null] && selector != NULL &&
+        [delegate respondsToSelector:selector])
         ((void (*)(id, SEL, NSDocumentController *, BOOL, void *))objc_msgSend)(
-            delegate, selector, self, reviewed, contextInfo);
-    return reviewed;
+            delegate, selector, self, reviewed, [state[@"context"] pointerValue]);
+}
+
+- (void)_reviewNextDocument
+{
+    NSDictionary *state = objc_getAssociatedObject(
+        self, &PearsDocumentControllerReviewStateKey);
+    if (state == nil)
+        return;
+    NSArray *documents = state[@"documents"];
+    NSUInteger index = [state[@"index"] unsignedIntegerValue];
+    while (index < documents.count) {
+        id document = documents[index++];
+        if (![document respondsToSelector:sel_registerName("isDocumentEdited")] ||
+            !((BOOL (*)(id, SEL))objc_msgSend)(document,
+                sel_registerName("isDocumentEdited")))
+            continue;
+        NSMutableDictionary *updated = [state mutableCopy];
+        updated[@"index"] = @(index);
+        updated[@"current"] = document;
+        objc_setAssociatedObject(self, &PearsDocumentControllerReviewStateKey,
+                                 updated, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+
+        NSAlert *alert = [[NSAlert alloc] init];
+        alert.alertStyle = NSWarningAlertStyle;
+        alert.messageText = state[@"title"];
+        alert.informativeText = [document respondsToSelector:
+            sel_registerName("displayName")] ?
+            ((id (*)(id, SEL))objc_msgSend)(document,
+                sel_registerName("displayName")) : @"This document has unsaved changes.";
+        [alert addButtonWithTitle:@"Save"];
+        [alert addButtonWithTitle:@"Don’t Save"];
+        if ([state[@"cancellable"] boolValue])
+            [alert addButtonWithTitle:@"Cancel"];
+        [alert beginSheetModalForWindow:nil completionHandler:^(long long response) {
+            NSDictionary *currentState = objc_getAssociatedObject(
+                self, &PearsDocumentControllerReviewStateKey);
+            if (currentState == nil)
+                return;
+            id current = currentState[@"current"];
+            if (response == NSAlertFirstButtonReturn) {
+                SEL asyncSaveSelector = sel_registerName(
+                    "saveDocumentWithDelegate:didSaveSelector:contextInfo:");
+                if ([current respondsToSelector:asyncSaveSelector]) {
+                    ((void (*)(id, SEL, id, SEL, void *))objc_msgSend)(
+                        current, asyncSaveSelector, self,
+                        sel_registerName("_reviewDocumentDidSave:didSave:contextInfo:"),
+                        NULL);
+                    return;
+                }
+                SEL saveSelector = sel_registerName("saveDocument:");
+                if (![current respondsToSelector:saveSelector]) {
+                    [self _finishDocumentReview:NO];
+                    return;
+                }
+                ((void (*)(id, SEL, id))objc_msgSend)(current, saveSelector, self);
+                if ([current respondsToSelector:sel_registerName("isDocumentEdited")] &&
+                    ((BOOL (*)(id, SEL))objc_msgSend)(current,
+                        sel_registerName("isDocumentEdited"))) {
+                    [self _finishDocumentReview:NO];
+                    return;
+                }
+                [self _reviewNextDocument];
+            } else if (response == NSAlertSecondButtonReturn) {
+                [self _reviewNextDocument];
+            } else {
+                [self _finishDocumentReview:NO];
+            }
+        }];
+        return;
+    }
+    [self _finishDocumentReview:YES];
+}
+
+- (void)_reviewDocumentDidSave:(id)document didSave:(BOOL)didSave
+                   contextInfo:(void *)contextInfo
+{
+    (void)document;
+    (void)contextInfo;
+    if (!didSave) {
+        [self _finishDocumentReview:NO];
+        return;
+    }
+    [self _reviewNextDocument];
 }
 
 - (void)saveAllDocuments:(id)sender

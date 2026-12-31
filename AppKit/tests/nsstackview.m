@@ -19,6 +19,11 @@ int main(void)
 {
     NSStackView *stack = [[NSStackView alloc]
         initWithFrame:NSMakeRect(0.0, 0.0, 240.0, 80.0)];
+    if ([stack huggingPriorityForOrientation:
+            NSUserInterfaceLayoutOrientationHorizontal] != 250.0f ||
+        [stack clippingResistancePriorityForOrientation:
+            NSUserInterfaceLayoutOrientationHorizontal] != 750.0f)
+        return 45;
     NSView *first = [[NSView alloc] initWithFrame:NSZeroRect];
     NSView *second = [[NSView alloc] initWithFrame:NSZeroRect];
     NSView *third = [[NSView alloc] initWithFrame:NSZeroRect];
@@ -49,6 +54,10 @@ int main(void)
                           forOrientation:NSUserInterfaceLayoutOrientationHorizontal];
     [stack setClippingResistancePriority:752.0f
                           forOrientation:NSUserInterfaceLayoutOrientationVertical];
+    [stack setHuggingPriority:1001.0f
+               forOrientation:NSUserInterfaceLayoutOrientationHorizontal];
+    [stack setClippingResistancePriority:NAN
+                        forOrientation:NSUserInterfaceLayoutOrientationVertical];
     if ([stack huggingPriorityForOrientation:
             NSUserInterfaceLayoutOrientationHorizontal] != 251.0f ||
         [stack huggingPriorityForOrientation:

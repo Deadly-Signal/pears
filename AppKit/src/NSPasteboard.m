@@ -4,6 +4,7 @@
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSMutableArray.h>
+#import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSPropertyListSerialization.h>
 #import <Foundation/NSURL.h>
@@ -32,6 +33,68 @@ static char NSPasteboardProviderRequestKey;
 static char NSPasteboardItemValuesKey;
 static char NSPasteboardItemProviderKey;
 static char NSPasteboardItemRequestedTypesKey;
+
+/*
+ * Optional platform bridge.  The service class is deliberately discovered at
+ * runtime so this framework remains usable on hosts without the service.
+ * The bridge method accepts/returns property-list dictionaries only:
+ * -pasteboard:performOperation:payload:.  Invalid/unavailable replies fall
+ * through to the in-process implementation.
+ * TODO: Confirm the platform's concrete service class and selector against
+ * the target OS; this adapter avoids a dependency on private headers.
+ */
+static id NSPasteboardPlatformRequest(NSPasteboard *pasteboard,
+                                      NSString *operation, NSDictionary *payload)
+{
+    Class serviceClass = objc_getClass("NSPasteboardPlatformService");
+    if (serviceClass == Nil)
+        serviceClass = objc_getClass("_NSPasteboardPlatformService");
+    if (serviceClass == Nil)
+        return nil;
+    SEL selector = sel_registerName("pasteboard:performOperation:payload:");
+    if (![serviceClass respondsToSelector:selector])
+        return nil;
+    NSDictionary *envelope = @{
+        @"name": pasteboard.name ?: @"",
+        @"operation": operation ?: @"",
+        @"payload": payload ?: @{}
+    };
+    if (![NSPropertyListSerialization propertyList:envelope
+                                  isValidForFormat:NSPropertyListBinaryFormat_v1_0])
+        return nil;
+    id reply = ((id (*)(id, SEL, id, id, id))objc_msgSend)(
+        serviceClass, selector, pasteboard, operation, envelope);
+    return [reply isKindOfClass:[NSDictionary class]] ? reply : nil;
+}
+
+static NSDictionary *NSPasteboardWireValue(id value)
+{
+    if ([value isKindOfClass:[NSData class]])
+        return @{ @"kind": @"data", @"value": value };
+    if ([value isKindOfClass:[NSString class]])
+        return @{ @"kind": @"string", @"value": value };
+    if (value != nil && [NSPropertyListSerialization propertyList:value
+        isValidForFormat:NSPropertyListBinaryFormat_v1_0])
+        return @{ @"kind": @"property-list", @"value": value };
+    return nil;
+}
+
+static id NSPasteboardUnwireValue(id wire)
+{
+    if (![wire isKindOfClass:[NSDictionary class]])
+        return nil;
+    id kind = [wire objectForKey:@"kind"];
+    id value = [wire objectForKey:@"value"];
+    if (![kind isKindOfClass:[NSString class]])
+        return nil;
+    if (([kind isEqualToString:@"data"] && [value isKindOfClass:[NSData class]]) ||
+        ([kind isEqualToString:@"string"] && [value isKindOfClass:[NSString class]]) ||
+        ([kind isEqualToString:@"property-list"] &&
+         [NSPropertyListSerialization propertyList:value
+                                isValidForFormat:NSPropertyListBinaryFormat_v1_0]))
+        return value;
+    return nil;
+}
 
 static NSMutableDictionary *NSPasteboardTypeOwners(NSPasteboard *pasteboard)
 {
@@ -208,6 +271,13 @@ static void NSPasteboardAddOrderedType(NSPasteboard *pasteboard, NSString *type)
         if (value == nil && [_cachedTypeNames containsObject:type])
             owner = [NSPasteboardTypeOwners(self) objectForKey:type];
     }
+    if (value == nil) {
+        NSDictionary *reply = NSPasteboardPlatformRequest(self, @"read",
+            @{ @"type": type ?: @"" });
+        value = NSPasteboardUnwireValue([reply objectForKey:@"value"]);
+        if (value != nil)
+            return value;
+    }
     if (value == nil && owner != nil) {
         NSMutableArray *requests = objc_getAssociatedObject(
             self, &NSPasteboardProviderRequestKey);
@@ -277,6 +347,7 @@ static void NSPasteboardAddOrderedType(NSPasteboard *pasteboard, NSString *type)
 
 - (long long)clearContents
 {
+    (void)NSPasteboardPlatformRequest(self, @"clear", @{});
     @synchronized (self) {
         [(NSMutableDictionary *)_pboard removeAllObjects];
         _pasteboardItems = nil;
@@ -293,6 +364,9 @@ static void NSPasteboardAddOrderedType(NSPasteboard *pasteboard, NSString *type)
 
 - (long long)declareTypes:(NSArray *)types owner:(id)owner
 {
+    NSArray *safeTypes = NSPasteboardUniqueTypes(types);
+    (void)NSPasteboardPlatformRequest(self, @"declare",
+        @{ @"types": safeTypes, @"owner-backed": @(owner != nil) });
     @synchronized (self) {
         [(NSMutableDictionary *)_pboard removeAllObjects];
         _pasteboardItems = nil;
@@ -350,6 +424,10 @@ static void NSPasteboardAddOrderedType(NSPasteboard *pasteboard, NSString *type)
 {
     if (data == nil || type == nil)
         return NO;
+    NSDictionary *wire = NSPasteboardWireValue(data);
+    if (wire != nil)
+        (void)NSPasteboardPlatformRequest(self, @"write",
+            @{ @"type": type, @"value": wire });
     @synchronized (self) {
         BOOL isNewType = ![_cachedTypeNames containsObject:type];
         [(NSMutableDictionary *)_pboard setObject:[data copy] forKey:type];
@@ -367,6 +445,10 @@ static void NSPasteboardAddOrderedType(NSPasteboard *pasteboard, NSString *type)
 {
     if (string == nil || type == nil)
         return NO;
+    NSDictionary *wire = NSPasteboardWireValue(string);
+    if (wire != nil)
+        (void)NSPasteboardPlatformRequest(self, @"write",
+            @{ @"type": type, @"value": wire });
     if ([type isEqualToString:@"public.file-url"]) {
         NSURL *url = [NSURL URLWithString:string];
         if (url != nil)
@@ -391,6 +473,10 @@ static void NSPasteboardAddOrderedType(NSPasteboard *pasteboard, NSString *type)
         ![NSPropertyListSerialization propertyList:propertyList
                                 isValidForFormat:NSPropertyListBinaryFormat_v1_0])
         return NO;
+    NSDictionary *wire = NSPasteboardWireValue(propertyList);
+    if (wire != nil)
+        (void)NSPasteboardPlatformRequest(self, @"write",
+            @{ @"type": type, @"value": wire });
     @synchronized (self) {
         BOOL isNewType = ![_cachedTypeNames containsObject:type];
         [(NSMutableDictionary *)_pboard setObject:propertyList forKey:type];

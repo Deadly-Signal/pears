@@ -394,11 +394,7 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
         alpha = 1.0;
     }
     NSColor *previous = self.color;
-    if (previous != nil &&
-        previous.redComponent == red &&
-        previous.greenComponent == green &&
-        previous.blueComponent == blue &&
-        previous.alphaComponent == alpha)
+    if (previous != nil && [previous isEqual:color])
         return;
 
     objc_setAssociatedObject(self, &NSColorPanelColorKey, [color copy],

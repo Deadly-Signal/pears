@@ -7,6 +7,7 @@
 #import <AppKit/NSWindow.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSNumber.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 #import <CoreGraphics/CGContext.h>
 #include <math.h>
@@ -14,6 +15,35 @@
 static char PearsSliderStorageKey;
 static char PearsSliderTrackingKey;
 static char PearsSliderDragOffsetKey;
+
+static BOOL PearsSliderDrawFromProvider(id object, NSRect frame, id view)
+{
+    SEL accessors[] = {
+        sel_registerName("_visualProvider"), sel_registerName("visualProvider"),
+        sel_registerName("_sliderVisualProvider"), sel_registerName("sliderVisualProvider")
+    };
+    for (NSUInteger index = 0; object != nil &&
+         index < sizeof(accessors) / sizeof(accessors[0]); index++) {
+        SEL accessor = accessors[index];
+        Method getter = class_getInstanceMethod(object_getClass(object), accessor);
+        if (getter == NULL || method_getNumberOfArguments(getter) != 2) continue;
+        id provider = ((id (*)(id, SEL))objc_msgSend)(object, accessor);
+        if (provider == nil || provider == object) continue;
+        SEL draws[] = { @selector(drawWithFrame:inView:),
+                        @selector(drawRect:inView:) };
+        for (NSUInteger drawIndex = 0;
+             drawIndex < sizeof(draws) / sizeof(draws[0]); drawIndex++) {
+            Method drawing = class_getInstanceMethod(object_getClass(provider),
+                                                       draws[drawIndex]);
+            if (drawing == NULL || method_getNumberOfArguments(drawing) != 4)
+                continue;
+            ((void (*)(id, SEL, NSRect, id))objc_msgSend)(
+                provider, draws[drawIndex], frame, view);
+            return YES;
+        }
+    }
+    return NO;
+}
 
 @interface NSDate : NSObject
 + (NSDate *)distantFuture;
@@ -313,28 +343,28 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
     double fraction = [self normalizedTickMarkValueAtIndex:index];
     if (!isfinite(fraction))
         return NSZeroRect;
-    double markSize = 2.0;
-    double trackThickness = fmin(4.0, self.isVertical ? bounds.size.width : bounds.size.height);
+    double markSize = self.controlSize == 2 ? 1.0 : 2.0;
+    NSRect track = PearsSliderTrackRect(self, thickness, NULL);
     if (self.isVertical) {
-        double trackX = bounds.origin.x + (bounds.size.width - trackThickness) * 0.5;
+        double trackX = track.origin.x;
         double displayFraction = PearsSliderDisplayFraction(self, fraction);
         double centerY = bounds.origin.y +
             displayFraction * fmax(0.0, bounds.size.height - thickness) +
             thickness * 0.5;
         unsigned long long position = self.tickMarkPosition;
         double x = position == 0 ? trackX - markSize :
-                   position == 1 ? trackX + trackThickness : trackX - markSize;
+                   position == 1 ? NSMaxX(track) : trackX - markSize;
         return NSMakeRect(x, centerY - markSize * 0.5, markSize, markSize);
     }
 
-    double trackY = bounds.origin.y + (bounds.size.height - trackThickness) * 0.5;
+    double trackY = track.origin.y;
     double displayFraction = PearsSliderDisplayFraction(self, fraction);
     double centerX = bounds.origin.x +
         displayFraction * fmax(0.0, bounds.size.width - thickness) +
         thickness * 0.5;
     unsigned long long position = self.tickMarkPosition;
     double y = position == 0 ? trackY - markSize :
-               position == 1 ? trackY + trackThickness : trackY - markSize;
+               position == 1 ? NSMaxY(track) : trackY - markSize;
     return NSMakeRect(centerX - markSize * 0.5, y, markSize, markSize);
 }
 
@@ -602,8 +632,6 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
 
 - (void)drawRect:(NSRect)dirtyRect
 {
-    // Native private visual providers are not part of this clean-room target;
-    // these structured metrics preserve size and enabled/active state policy.
     NSRect bounds = self.bounds;
     if (!isfinite(bounds.origin.x) || !isfinite(bounds.origin.y) ||
         !isfinite(bounds.size.width) || !isfinite(bounds.size.height) ||
@@ -611,6 +639,17 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
         !isfinite(dirtyRect.size.width) || !isfinite(dirtyRect.size.height) ||
         bounds.size.width <= 0.0 || bounds.size.height <= 0.0 ||
         dirtyRect.size.width <= 0.0 || dirtyRect.size.height <= 0.0)
+        return;
+
+    id sliderCell = self.cell;
+    SEL cellDraw = @selector(drawWithFrame:inView:);
+    if ([sliderCell respondsToSelector:cellDraw]) {
+        ((void (*)(id, SEL, NSRect, id))objc_msgSend)(sliderCell,
+            cellDraw, bounds, self);
+        return;
+    }
+    if (PearsSliderDrawFromProvider(self.cell, bounds, self) ||
+        PearsSliderDrawFromProvider(self, bounds, self))
         return;
 
     NSGraphicsContext *graphics = [NSGraphicsContext currentContext];

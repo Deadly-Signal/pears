@@ -2,6 +2,7 @@
 #import <AppKit/NSComboBox.h>
 #import <AppKit/NSEvent.h>
 #import <AppKit/NSWindow.h>
+#import <AppKit/NSView.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSMutableDictionary.h>
@@ -23,6 +24,46 @@ NSNotificationName const NSComboBoxSelectionIsChangingNotification =
 
 static char PearsComboBoxStateKey;
 static char PearsComboBoxDelegateKey;
+static char PearsComboBoxPopupOwnerKey;
+static void PearsComboBoxDismissPopup(NSComboBox *comboBox);
+
+@interface PearsComboBoxPopupTable : NSTableView
+@end
+
+@implementation PearsComboBoxPopupTable
+- (void)mouseDown:(id)event
+{
+    [super mouseDown:event];
+    NSComboBox *comboBox = objc_getAssociatedObject(self, &PearsComboBoxPopupOwnerKey);
+    if (comboBox != nil)
+        PearsComboBoxDismissPopup(comboBox);
+}
+
+- (void)keyDown:(NSEvent *)event
+{
+    NSComboBox *comboBox = objc_getAssociatedObject(self, &PearsComboBoxPopupOwnerKey);
+    if (comboBox == nil) {
+        [super keyDown:event];
+        return;
+    }
+    if (event.keyCode == 126 || event.keyCode == 125) {
+        NSInteger direction = event.keyCode == 126 ? -1 : 1;
+        NSInteger row = self.selectedRow;
+        if (row < 0) row = direction > 0 ? -1 : comboBox.numberOfItems;
+        row += direction;
+        if (row >= 0 && row < comboBox.numberOfItems)
+            [self selectRow:row byExtendingSelection:NO];
+        return;
+    }
+    if (event.keyCode == 36 || event.keyCode == 76 || event.keyCode == 53) {
+        if (event.keyCode != 53 && self.selectedRow >= 0)
+            [comboBox selectItemAtIndex:self.selectedRow];
+        PearsComboBoxDismissPopup(comboBox);
+        return;
+    }
+    [super keyDown:event];
+}
+@end
 
 static NSMutableDictionary *PearsComboBoxState(NSComboBox *comboBox, BOOL create)
 {
@@ -33,6 +74,23 @@ static NSMutableDictionary *PearsComboBoxState(NSComboBox *comboBox, BOOL create
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     return state;
+}
+
+static void PearsComboBoxDismissPopup(NSComboBox *comboBox)
+{
+    NSMutableDictionary *state = PearsComboBoxState(comboBox, NO);
+    if (state == nil || ![state[@"popupVisible"] boolValue])
+        return;
+    state[@"popupVisible"] = @NO;
+    NSWindow *window = state[@"popupWindow"];
+    if (window != nil) {
+        [window orderOut:nil];
+        [window close];
+        [state removeObjectForKey:@"popupWindow"];
+    } else {
+        [(NSView *)state[@"popupTable"] removeFromSuperview];
+    }
+    [comboBox comboBoxCellWillDismiss:nil];
 }
 
 static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
@@ -386,7 +444,9 @@ static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
 
     NSTableView *table = state[@"popupTable"];
     if (table == nil) {
-        table = [[NSTableView alloc] initWithFrame:NSZeroRect];
+        table = [[PearsComboBoxPopupTable alloc] initWithFrame:NSZeroRect];
+        objc_setAssociatedObject(table, &PearsComboBoxPopupOwnerKey, self,
+                                 OBJC_ASSOCIATION_ASSIGN);
         table.dataSource = (id<NSTableViewDataSource>)self;
         table.allowsEmptySelection = NO;
         table.rowHeight = 20.0;
@@ -406,15 +466,32 @@ static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
     state[@"popupScreenFrame"] = @[@(popupFrame.origin.x), @(popupFrame.origin.y),
                                    @(popupFrame.size.width), @(popupFrame.size.height)];
     [table setFrame:NSMakeRect(0.0, 0.0, popupWidth, popupHeight)];
-    if (table.superview != self) [self addSubview:table];
     [table reloadData];
     NSInteger selected = self.indexOfSelectedItem;
     if (selected >= 0) [table selectRow:selected byExtendingSelection:NO];
+    NSWindow *popupWindow = state[@"popupWindow"];
+    if (popupWindow == nil && self.window != nil) {
+        popupWindow = [[NSWindow alloc]
+            initWithContentRect:popupFrame
+                      styleMask:0
+                        backing:NSBackingStoreBuffered
+                          defer:NO];
+        if (popupWindow != nil)
+            state[@"popupWindow"] = popupWindow;
+    }
+    if (popupWindow != nil) {
+        [popupWindow setFrame:popupFrame display:NO];
+        popupWindow.contentView = table;
+        popupWindow.initialFirstResponder = table;
+        [popupWindow makeKeyAndOrderFront:nil];
+    } else {
+        // Headless hosts cannot create a WindowServer surface. Keep the row
+        // view available as a local fallback without changing its model.
+        if (table.superview != self) [self addSubview:table];
+    }
     state[@"popupVisible"] = @YES;
     [self comboBoxCellWillPopUp:nil];
 }
-
-// TODO: Host the screen-positioned row model in a dedicated popup window.
 
 - (void)keyDown:(id)event
 {
@@ -436,13 +513,10 @@ static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
         }
         return;
     }
-    if (keyCode == 36 || keyCode == 76) {
+    if (keyCode == 36 || keyCode == 76 || keyCode == 53) {
         NSMutableDictionary *state = PearsComboBoxState(self, NO);
         if ([state[@"popupVisible"] boolValue]) {
-            state[@"popupVisible"] = @NO;
-            NSTableView *table = state[@"popupTable"];
-            [table removeFromSuperview];
-            [self comboBoxCellWillDismiss:nil];
+            PearsComboBoxDismissPopup(self);
         }
         return;
     }

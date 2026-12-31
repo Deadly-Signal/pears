@@ -3,6 +3,44 @@
 #import <Foundation/NSDictionary.h>
 #import <dispatch/dispatch.h>
 #import <dlfcn.h>
+#import <objc/runtime.h>
+
+// Service discovery is intentionally optional: desktop apps must remain
+// usable when no accessibility daemon is running.
+static void PearsAccessibilityServicePostNotification(id element,
+                                                       NSString *notification)
+{
+    typedef void (*PearsPostNotification)(id, NSString *);
+    static PearsPostNotification post;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        post = (PearsPostNotification)dlsym(
+            RTLD_DEFAULT, "PearsAccessibilityServicePostNotification");
+        if (post == NULL)
+            post = (PearsPostNotification)dlsym(
+                RTLD_DEFAULT, "PearsAccessibilityPostNotification");
+    });
+    if (post != NULL) {
+        post(element, notification);
+    } else {
+        Class serviceClass = NSClassFromString(@"PearsAccessibilityService");
+        SEL serviceSelector = NSSelectorFromString(
+            @"postNotificationForElement:notification:");
+        if (serviceClass == Nil ||
+            ![serviceClass respondsToSelector:serviceSelector]) {
+            serviceClass = NSClassFromString(@"PearOSAccessibilityService");
+        }
+        if (serviceClass != Nil &&
+            [serviceClass respondsToSelector:serviceSelector]) {
+            IMP implementation =
+                [serviceClass methodForSelector:serviceSelector];
+            ((void (*)(id, SEL, id, NSString *))implementation)(
+                serviceClass, serviceSelector, element, notification);
+        } else {
+            // TODO: Bind to the finalized pearOS service IPC protocol when exported.
+        }
+    }
+}
 
 // Keep the role values equal to their public AppKit identifier strings.
 NSAccessibilityRole const NSAccessibilityGroupRole =
@@ -97,10 +135,8 @@ void NSAccessibilityPostNotification(id element, NSString *notification)
     });
     if (post != NULL)
         post(element, notification);
-    else {
-        // TODO: Add WindowServer/accessibility-service notification transport
-        // when pearOS exports a stable transport entry point.
-    }
+    else
+        PearsAccessibilityServicePostNotification(element, notification);
 }
 
 NSString *NSAccessibilityRoleDescription(NSAccessibilityRole role,

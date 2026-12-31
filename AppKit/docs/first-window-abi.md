@@ -2666,3 +2666,40 @@ enumeration. New fixtures compile and cross-link against this exact binary.
 
 No VM was booted; runtime framework loading and first-window acceptance gates
 remain open.
+
+### Sixth behavior fidelity batch (2026-12-31)
+
+The exact target is
+`AppKit/build/responder/AppKit.framework/Versions/C/AppKit`, SHA-256
+`fa449b9cf389ee2352289b51f37158f9b1e3d35fecc509dfd1fe3b3e20a0bbda`.
+It was rebuilt with the PureDarwin 26.5 SDK; the host-window C suite, build
+smoke test, and ABI baseline regression pass. The 403-method raw comparison
+remains 403/403 matching Tahoe encodings with 31/31 matching memory layouts and
+27 exact ivar-type matches (`temp/abi-pass-batch15-raw/comparison.json`). The
+desktop import audit reports Finder 72 direct exports and 7 via the inspected
+UIFoundation reexport, zero absent, and Dock zero AppKit name overlaps
+(`temp/abi-pass-batch15-desktop.tsv`). The method-name audit finds 549 shared
+`__objc_methname` strings in Finder and 152 in Dock
+(`temp/abi-pass-batch15-selector-names.tsv`); lookup inventories remain Finder
+3 import/6 literal candidates and Dock 2/4
+(`temp/abi-pass-batch15-lookups/evidence.tsv`). These remain static checks.
+
+This batch resolves the remaining explicit code TODOs that the local APIs
+allow: popover chrome overlay arrow/border; collection-view flow/grid fallback
+geometry and staged updates; stack priority defaults; combo-box dedicated
+screen-positioned popup window; ColorSync profile probing and color-list cache
+refresh; hardened TIS source tracking and layered field bezel/focus ring; tab
+provider probing with segmented-control fallback; level-indicator/slider/
+stepper provider probes and rating symbols; NSForm temporary field editing
+with validation; async document-review Save/Don't Save/Cancel flow; workspace
+reveal transport probing; pearOS accessibility service probes; tablet
+point/proximity pressure decoding; runtime-discovered pasteboard service
+adapter; documented WindowServer fullscreen/event-wire limits with transport
+tests; renderer alpha propagation and finite autoresizing guards; color
+pattern cleanup/device-space fast paths; image representation selection and
+view drop validation; menu width metrics and ruler marker action popup; and
+print settings in-place validation with PDF/printer range checks. New fixtures
+compile and cross-link against this exact binary.
+
+No VM was booted; runtime framework loading and first-window acceptance gates
+remain open.

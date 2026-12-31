@@ -54,8 +54,40 @@
 @implementation NSLevelIndicatorCellForTieredTest
 @end
 
+@interface NSLevelIndicatorProviderProbe : NSObject
+@property BOOL wasDrawn;
+- (void)drawWithFrame:(NSRect)frame inView:(id)view;
+@end
+
+@implementation NSLevelIndicatorProviderProbe
+- (void)drawWithFrame:(NSRect)frame inView:(id)view
+{
+    (void)frame;
+    (void)view;
+    self.wasDrawn = YES;
+}
+@end
+
+@interface NSLevelIndicatorProviderHost : NSLevelIndicator
+@property (retain) NSLevelIndicatorProviderProbe *probe;
+- (id)_visualProvider;
+@end
+
+@implementation NSLevelIndicatorProviderHost
+- (id)_visualProvider { return self.probe; }
+@end
+
 int main(void)
 {
+    NSLevelIndicatorProviderHost *providerHost =
+        [[NSLevelIndicatorProviderHost alloc]
+            initWithFrame:NSMakeRect(0, 0, 30, 8)];
+    ((void (*)(id, SEL, id))objc_msgSend)(
+        providerHost, sel_registerName("setCell:"), nil);
+    providerHost.probe = [[NSLevelIndicatorProviderProbe alloc] init];
+    [providerHost drawRect:NSMakeRect(0, 0, 30, 8)];
+    assert(providerHost.probe.wasDrawn);
+
     NSLevelIndicator *indicator =
         [[NSLevelIndicator alloc] initWithFrame:NSMakeRect(0, 0, 100, 12)];
     assert(indicator.minValue == 0.0);
