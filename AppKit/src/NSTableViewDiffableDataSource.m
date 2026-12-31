@@ -48,6 +48,10 @@ static NSArray *NSTableDiffableArray(NSArray *value)
     NSUInteger index = [_itemIdentifiers indexOfObject:itemIdentifier];
     return index == NSNotFound ? -1 : (NSInteger)index;
 }
+- (NSArray *)itemIdentifiersInSectionWithIdentifier:(id)sectionIdentifier
+{
+    return sectionIdentifier != nil ? (_itemsBySection[sectionIdentifier] ?: @[]) : @[];
+}
 - (void)appendSectionsWithIdentifiers:(NSArray *)identifiers
 {
     NSMutableArray *sections = [_sectionIdentifiers mutableCopy];

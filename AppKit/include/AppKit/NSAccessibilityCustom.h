@@ -102,7 +102,7 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 @interface NSAccessibilityProxy : NSObject
-- (instancetype)initWithRealElement:(id)element;
+- (instancetype)initWithRealElement:(id _Nullable)element;
 - (id)realElement;
 - (id)accessibilityAttributeValue:(NSString *)attribute;
 - (void)accessibilitySetValue:(id)value forAttribute:(NSString *)attribute;

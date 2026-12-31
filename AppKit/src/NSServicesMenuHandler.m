@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: MIT
+#import <AppKit/NSServicesMenuHandler.h>
+#import <AppKit/NSMenu.h>
+#import <AppKit/NSMenuItem.h>
+#import <AppKit/NSPasteboard.h>
+#import <Foundation/NSDictionary.h>
+#import <Foundation/NSArray.h>
+#import <Foundation/NSString.h>
+#import <objc/runtime.h>
+
+static char NSServicesSendTypesKey;
+static char NSServicesReturnTypesKey;
+
+@implementation NSServicesMenuHandler
++ (void)registerServicesMenuSendTypes:(NSArray *)sendTypes returnTypes:(NSArray *)returnTypes
+{
+    objc_setAssociatedObject(self, &NSServicesSendTypesKey, [sendTypes copy], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &NSServicesReturnTypesKey, [returnTypes copy], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
++ (signed char)_performServiceFromDictionary:(NSDictionary *)dictionary withPasteboard:(NSPasteboard *)pasteboard
+{
+    if (![dictionary isKindOfClass:[NSDictionary class]] || pasteboard == nil) return 0;
+    id entry = [dictionary objectForKey:@"NSMenuItem"];
+    return entry == nil ? 0 : [self _performServiceFromEntry:entry withPasteboard:pasteboard withRequestor:nil withInvocationSourceType:0];
+}
++ (signed char)_performServiceFromEntry:(id)entry withPasteboard:(NSPasteboard *)pasteboard withRequestor:(id)requestor withInvocationSourceType:(unsigned long long)type
+{
+    if (entry == nil || pasteboard == nil) return 0;
+    return [self _performServiceWithoutAlternatesFromEntry:entry withPasteboard:pasteboard withRequestor:requestor withInvocationSourceType:type];
+}
++ (signed char)_performServiceWithoutAlternatesFromEntry:(id)entry withPasteboard:(NSPasteboard *)pasteboard withRequestor:(id)requestor withInvocationSourceType:(unsigned long long)type
+{
+    (void)requestor; (void)type;
+    if (entry == nil || pasteboard == nil) return 0;
+    // TODO: Launch and IPC to the owning service application is unavailable.
+    return 0;
+}
++ (void)_configureServicesMenu:(NSMenu *)menu
+{
+    (void)menu;
+    // TODO: Populate the menu from the system services registry.
+}
++ (signed char)worksWhenModal { return 0; }
++ (signed char)attemptRecoveryFromError:(id)error optionIndex:(unsigned long long)index
+{
+    (void)error; (void)index;
+    return 0;
+}
+@end

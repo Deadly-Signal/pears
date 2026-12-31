@@ -2089,3 +2089,25 @@
 - [x] Implement nib custom object/view/resource, class swapper, and window template
 - [x] Refresh batch 23 exact-binary ABI, desktop, selector, and lookup audits
 - [x] Update AppKit source LOC to 107,898
+- [x] Implement compositional collection layouts and diffable data source classes
+- [x] Implement color component/catalog/dynamic/gamut classes and pasteboard image properties
+- [x] Implement local/remote save/open panel internals and save-panel custom action
+- [x] Implement browser internals, combo window, and nav banner/shared-server views
+- [x] Implement input context/history/feedback/manager/server and IM candidate classes
+- [x] Implement Touch Bar item tree/attributes/overlay/layout internals
+- [x] Implement Touch Bar views, controllers, transposers, finder, and color pickers
+- [x] Implement undo text operations, subtext storage, and insertion/completion helpers
+- [x] Implement theme/titled/frame views, focus proxies, and focus stack
+- [x] Implement services master/menu/monitor/import-info classes
+- [x] Implement status-item hosts/listeners and banner/occlusion/privacy/luma views
+- [x] Implement Touch Bar space/stepper items and IM candidate classes
+- [x] Implement alert controller/action, animation manager, and Carbon compatibility classes
+- [x] Implement drag/event/mouse trackers, key-binding manager, PPD parser, and proxy cells
+- [x] Implement corner styles, geometry conversions, tint config, and view-hosting classes
+- [x] Implement preference transitions, defaults wrappers, theme, snapping, and LS transactions
+- [x] Implement movie/coreui image rep, button image source/provider, and ATSU style classes
+- [x] Implement NSSurface, scrubber selection overlays, and function-row classes
+- [x] Implement document titlebar/confirmation, controller transitions, drawer, move helper, progress panel
+- [x] Implement HMD device/session/link classes, suggestions, item badge, and file-actions popover
+- [x] Refresh batch 24 exact-binary ABI, desktop, selector, and lookup audits
+- [x] Update AppKit source LOC to 118,873

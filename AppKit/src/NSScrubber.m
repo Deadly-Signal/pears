@@ -171,12 +171,13 @@ static NSInteger PearsScrubberCountFromDataSource(NSScrubber *scrubber)
 {
     PearsScrubberGetState(self, YES)->showsAdditionalContentIndicators = value != 0;
 }
-- (NSColor *)backgroundColor { return _backgroundColor; }
+- (NSColor *)backgroundColor { return _scrubberBackgroundColor; }
 - (void)setBackgroundColor:(NSColor *)value
 {
-    if (_backgroundColor == value)
+    NSColor *oldBackground = _scrubberBackgroundColor;
+    if (oldBackground == value)
         return;
-    _backgroundColor = [value copy];
+    _scrubberBackgroundColor = [value copy];
     [self setNeedsDisplay:YES];
 }
 - (NSView *)backgroundView { return _backgroundView; }

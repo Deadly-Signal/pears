@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: MIT
+#import <AppKit/NSGlobalPreferenceTransition.h>
+#import <Foundation/NSString.h>
+#import <Foundation/NSNotification.h>
+
+@implementation NSGlobalPreferenceTransition
+// TODO: Match the system transition coordinator and notification payload semantics.
++ (instancetype)transition { return [[self alloc] initTransition]; }
++ (instancetype)localTransition { return (NSGlobalPreferenceTransition *)[NSLocalGlobalPreferenceTransition localTransition]; }
+- (instancetype)initTransition { return [super init]; }
+- (void)postChangeNotification:(unsigned long long)notification completionHandler:(void (^)(void))handler
+{
+    _completionBlock = [handler copy];
+    [[NSNotificationCenter defaultCenter] postNotificationName:
+        [NSString stringWithFormat:@"%llu", notification] object:self];
+    void (^completion)(void) = _completionBlock;
+    _completionBlock = nil;
+    if (completion != nil)
+        completion();
+}
+@end

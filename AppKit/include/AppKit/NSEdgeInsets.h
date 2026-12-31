@@ -9,3 +9,11 @@ typedef struct NSEdgeInsets {
     double bottom;
     double right;
 } NSEdgeInsets;
+
+static const NSEdgeInsets NSEdgeInsetsZero = { 0.0, 0.0, 0.0, 0.0 };
+
+static inline NSEdgeInsets
+NSEdgeInsetsMake(double top, double left, double bottom, double right)
+{
+    return (NSEdgeInsets){ top, left, bottom, right };
+}

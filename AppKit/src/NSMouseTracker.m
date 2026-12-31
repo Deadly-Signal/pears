@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: MIT
+#import <AppKit/NSMouseTracker.h>
+#import <objc/runtime.h>
+
+@implementation NSMouseTracker
+- (instancetype)init { return [super init]; }
+- (id)delegate { return _delegate; }
+- (void)_setDelegate:(id)value { _delegate = value; }
+- (NSView *)view { return _view; }
+- (double)delay { return _delay; }
+- (double)interval { return _interval; }
+- (NSPoint)initialPoint { return _initialPoint; }
+- (NSPoint)previousPoint { return _previousPoint; }
+- (NSPoint)currentPoint { return _currentPoint; }
+- (NSEvent *)initialEvent { return _initialEvent; }
+- (NSEvent *)previousEvent { return _previousEvent; }
+- (long long)eventMask { return _eventMask; }
+- (void)setEventMask:(long long)value { _eventMask = (int)value; }
+- (void)setPeriodicDelay:(double)delay interval:(double)interval
+{
+    _delay = delay < 0.0 ? 0.0 : delay;
+    _interval = interval < 0.0 ? 0.0 : interval;
+}
+- (unsigned long long)trackingConstraint { return _trackingConstraint; }
+- (void)setTrackingConstraint:(unsigned long long)value { _trackingConstraint = value; }
+- (unsigned long long)trackingConstraintKeyMask { return _trackingConstraintKeyMask; }
+- (void)setTrackingConstraintKeyMask:(unsigned long long)value { _trackingConstraintKeyMask = (unsigned int)value; }
+- (NSPoint)_getLocalPoint:(NSPoint)point { return point; }
+- (NSPoint)_constrainPoint:(NSPoint)point withEvent:(NSEvent *)event
+{
+    SEL selector = @selector(mouseTracker:constrainPoint:withEvent:);
+    if ([_delegate respondsToSelector:selector]) {
+        NSPoint (*invoke)(id, SEL, id, NSPoint, id) = (void *)[_delegate methodForSelector:selector];
+        return invoke(_delegate, selector, self, point, event);
+    }
+    return point;
+}
+- (NSEvent *)nextEventForWindow:(id)window
+{
+    (void)window;
+    // TODO: Connect to the window event queue when this framework exposes it.
+    return nil;
+}
+- (signed char)startTrackingWithEvent:(NSEvent *)event inView:(NSView *)view withDelegate:(id)delegate
+{
+    _view = view;
+    [self _setDelegate:delegate];
+    _initialEvent = event;
+    _previousEvent = nil;
+    _currentEvent = event;
+    _initialPoint = _previousPoint = _currentPoint = [self _getLocalPoint:event.locationInWindow];
+    SEL selector = @selector(mouseTracker:startTrackingWithEvent:inView:);
+    if ([delegate respondsToSelector:selector]) {
+        signed char (*invoke)(id, SEL, id, id, id) = (void *)[delegate methodForSelector:selector];
+        return invoke(delegate, selector, self, event, view);
+    }
+    return 1;
+}
+- (signed char)continueTrackingWithEvent:(NSEvent *)event
+{
+    if (event == nil) return 0;
+    _previousEvent = _currentEvent;
+    _currentEvent = event;
+    _previousPoint = _currentPoint;
+    _currentPoint = [self _constrainPoint:[self _getLocalPoint:event.locationInWindow] withEvent:event];
+    SEL selector = @selector(mouseTracker:continueTrackingWithEvent:);
+    if ([_delegate respondsToSelector:selector]) {
+        signed char (*invoke)(id, SEL, id, id) = (void *)[_delegate methodForSelector:selector];
+        return invoke(_delegate, selector, self, event);
+    }
+    return 1;
+}
+- (signed char)stopTrackingWithEvent:(NSEvent *)event
+{
+    SEL selector = @selector(mouseTracker:stopTrackingWithEvent:);
+    signed char result = 1;
+    if ([_delegate respondsToSelector:selector]) {
+        signed char (*invoke)(id, SEL, id, id) = (void *)[_delegate methodForSelector:selector];
+        result = invoke(_delegate, selector, self, event);
+    }
+    [self _releaseEvents];
+    _view = nil;
+    _delegate = nil;
+    return result;
+}
+- (signed char)trackWithEvent:(NSEvent *)event inView:(NSView *)view withDelegate:(id)delegate
+{
+    if (![self startTrackingWithEvent:event inView:view withDelegate:delegate]) return 0;
+    return [self continueTrackingWithEvent:event];
+}
+- (void)_releaseEvents
+{
+    _initialEvent = nil;
+    _previousEvent = nil;
+    _currentEvent = nil;
+}
+@end

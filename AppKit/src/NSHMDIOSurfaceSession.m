@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: MIT
+#import <AppKit/NSHMDDisplayLink.h>
+#import <Foundation/NSDictionary.h>
+#import <Foundation/NSValue.h>
+
+@implementation NSHMDIOSurfaceSession
+- (instancetype)initWithDevice:(NSHMDDevice *)device error:(NSError **)error {
+    self = [super init];
+    if (self) {
+        _device = device;
+        _configuration = [[NSMutableDictionary alloc] init];
+        if (error) *error = nil;
+    }
+    return self;
+}
+- (NSHMDDevice *)device { return _device; }
+- (signed char)isValid { return _device.isAvailable; }
+- (void)invalidate { _hmd = NULL; }
+- (CGSize)drawableSize { return [_configuration[@"drawableSize"] sizeValue]; }
+- (void)setDrawableSize:(CGSize)value { _configuration[@"drawableSize"] = [NSValue valueWithSize:value]; }
+- (unsigned int)drawablePixelFormat { return [_configuration[@"pixelFormat"] unsignedIntValue]; }
+- (void)setDrawablePixelFormat:(unsigned int)value { _configuration[@"pixelFormat"] = @(value); }
+- (NSColorSpace *)drawableColorSpace { return _configuration[@"colorSpace"]; }
+- (void)setDrawableColorSpace:(NSColorSpace *)value { if (value) _configuration[@"colorSpace"] = value; else [_configuration removeObjectForKey:@"colorSpace"]; }
+- (CGSize)preferredDrawableSize { return CGSizeZero; }
+- (CGSize)minDrawableSize { return CGSizeZero; }
+- (CGSize)maxDrawableSize { return CGSizeZero; }
+- (NSArray *)supportedDrawablePixelFormats { return @[]; }
+- (unsigned int)preferredDrawablePixelFormat { return 0; }
+- (unsigned int)preferredAcceleratorPort { return 0; }
+- (signed char)isDrawableAvailable { return 0; }
+- (id)nextDrawable { return nil; }
+- (id)displayLinkWithHandler:(id)handler { (void)handler; return nil; }
+- (void)dealloc { [self invalidate]; }
+@end

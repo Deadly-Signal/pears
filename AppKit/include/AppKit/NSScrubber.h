@@ -45,7 +45,7 @@
     id _arrowLeft;
     id _arrowRight;
     NSView *_backgroundView;
-    NSColor *_backgroundColor;
+    NSColor *_scrubberBackgroundColor;
     long long _itemAlignment;
     long long _mode;
     id _autoscrollLink;

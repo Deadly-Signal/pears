@@ -10,8 +10,17 @@ enum {
 };
 
 @interface NSCollectionViewFlowLayoutInvalidationContext : NSCollectionViewLayoutInvalidationContext
+{
+@private
+    struct {
+        unsigned int invalidateDelegateMetrics:1;
+        unsigned int invalidateAttributes:1;
+    } _flowLayoutInvalidationFlags;
+}
 @property (nonatomic) BOOL invalidateFlowLayoutDelegateMetrics;
 @property (nonatomic) BOOL invalidateFlowLayoutAttributes;
+@property (nonatomic) NSSize contentSizeAdjustment;
+@property (nonatomic) NSPoint scrollOriginAdjustment;
 @end
 
 @interface NSCollectionViewFlowLayout : NSCollectionViewLayout {

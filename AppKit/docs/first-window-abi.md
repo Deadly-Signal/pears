@@ -2985,3 +2985,37 @@ class-swapper/window-template classes.
 
 No VM was booted; runtime framework loading and first-window acceptance gates
 remain open.
+
+### Fifteenth implementation batch (2026-12-31)
+
+The exact target is
+`AppKit/build/responder/AppKit.framework/Versions/C/AppKit`, SHA-256
+`53c8a03bd63f1610f83f8d451dcd862f45fd1e0b60a18e14eced9453ae46990d`.
+It rebuilds with the PureDarwin 26.5 SDK, UIFoundation reexport, and cached
+Tahoe CollectionViewCore reexport; reexport verifiers, host-window checks,
+smoke test, ABI baseline, full Python tests (197, 57 skipped), Rust objc-list
+tests, and progress checks pass. The raw comparison remains 403/403 encodings,
+31/31 memory layouts, and 28 exact ivar-type matches
+(`temp/abi-pass-batch24-raw/comparison.json`). Desktop imports remain Finder
+71 direct + 8 reexport, zero absent, Dock zero overlaps
+(`temp/abi-pass-batch24-desktop.tsv`); selector audits find 612 Finder and 181
+Dock shared strings (`temp/abi-pass-batch24-selector-names.tsv`). The lookup
+audit resolves 54 Finder and 14 Dock records; against this repository binary
+the 25 distinct names classify as 10 direct and 15 absent, with `_NSSolarium`
+the only missing class name (`temp/abi-pass-batch24-lookups/`).
+
+This batch adds measured-layout advanced collection layouts/diffable source,
+color component/catalog/dynamic/gamut classes and pasteboard image properties,
+local/remote panel internals and save-panel action, browser/nav internals,
+input context/manager/server and IM candidate classes, Touch Bar item tree/
+views/transposers/color pickers and item extras, undo text and insertion/
+completion helpers, theme/frame/focus classes, services and status-item host
+classes, alert/animation/Carbon compatibility, drag/event/mouse trackers,
+corner/geometry/tint/view-hosting types, preference/defaults/theme wrappers,
+movie/image-source/ATSU/autounbinder assets, surface/scrubber-overlay/function
+row views, document titlebar/transitions/drawer/move/progress classes, and
+HMD/suggestion/badge/popover helpers. Some panel internals and private backend
+paths remain explicitly marked with TODOs.
+
+No VM was booted; runtime framework loading and first-window acceptance gates
+remain open.

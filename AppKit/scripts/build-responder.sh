@@ -321,6 +321,68 @@ for source in "${batch23_sources[@]}"; do
     "$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/$source.m" -o "$out/$source.o"
     batch23_objects+=("$out/$source.o")
 done
+batch24_sources=(
+    NSAlertAction NSAlertController NSAnimationManager NSAppKitGeometryConversions
+    NSATSUStyleObject NSAutounbinder NSBannerView NSBrowserColumnViewController
+    NSBrowserTableView NSButtonAppearanceBasedVisualProvider NSButtonImageSource
+    NSCalibratedRGBColor NSCapsuleCornerStyle NSCarbonMenuImpl NSCarbonWindow
+    NSCatalogColor NSClipViewFocusProxy NSCollectionViewCompositionalLayout
+    NSCollectionViewCompositionalLayoutConfiguration
+    NSCollectionViewDiffableDataSource
+    NSCollectionViewFlowLayoutInvalidationContext NSCollectionViewTransitionLayout
+    NSColorGamut NSColorPanelPercentageFormatter NSColorSpaceColor NSComboBoxWindow
+    NSConcentricCornerStyle NSCoreUIImageRep NSCornerStyle
+    NSDocumentCustomConfirmationDialogSettings NSDocumentTitlebarController
+    NSDragEventTracker NSDrawerFrame NSDrawerWindow NSEnvironmentSceneExtension
+    NSEnvironmentSceneSpecification NSEventTracker NSFileActionsPopoverController
+    NSFixedCornerStyle NSFocusStack NSForceClickMonitor NSFrameView NSFunctionRow
+    NSFunctionRowBackgroundBlurView NSGlobalPreferenceTransition NSHMDDevice
+    NSHMDDisplayLink NSHMDDisplayLinkInvocation NSHMDIOSurfaceDrawable
+    NSHMDIOSurfaceSession NSHMDMetalSession NSHostedViewScene NSInputContext
+    NSInputContextHistory NSInputFeedbackManager NSInputManager
+    NSInputMethodUICandidateAccessibilityElement
+    NSInputMethodUICandidateItemLayout NSInputMethodUICandidateLayoutTraits
+    NSInputMethodUICandidateTouchBarItemController NSInputServer NSItemBadge
+    NSKeyBindingManager NSLocalGlobalPreferenceTransition NSLocalOpenPanel
+    NSLocalSavePanel NSLocalStatusItem NSLumaReadingView NSMouseTracker
+    NSMoveHelper NSMovePanel NSMovie NSNavBannerButtonCell NSNavBannerView
+    NSNavSharedServerController NSNavSplitView NSNextStepFrame NSObservableDefaults
+    NSOcclusionDetectionView NSOsPDefaults NSPasteboardImageProperties NSPPDParse
+    NSPrivacyIndicatorView NSProgressPanel NSRemoteFinderOpenPanel
+    NSRemoteFinderSavePanel NSRemoteOpenPanel NSRemoteSavePanel
+    NSSavePanelCustomAction NSScreenBackgroundView
+    NSScrubberOutlineSelectionOverlayView
+    NSScrubberRoundedSelectionBackgroundView NSServiceMaster
+    NSServicesImportFromDevicePasteboardInfo NSServicesMenuHandler
+    NSServicesMonitor NSSLSTransaction NSSpaceTouchBarItem
+    NSStatusItemAuxiliaryHostingView NSStatusItemHost NSStatusItemHostingView
+    NSStatusItemHostListener NSStepperTouchBarItem NSSubTextStorage NSSuggestionItem
+    NSSurface NSSynchronizedDefaults NSTableViewCellProxy NSTextIndicatorOverlay
+    NSTextInsertionIndicator NSTextTouchBarItemController
+    NSTextViewCompletionController NSTextViewCompletionWindow NSThemeDocumentButton
+    NSThemeFrame NSTintConfiguration NSTitledFrame
+    NSTouchBarColorListPickerScrubberLayout NSTouchBarColorPickerViewController
+    NSTouchBarControlStripGrabber NSTouchBarControlStripPlatter
+    NSTouchBarCustomizableConfiguration NSTouchBarFinder
+    NSTouchBarInputMethodCandidate NSTouchBarInputMethodCandidateList
+    NSTouchBarItemAttributes NSTouchBarItemContainerView NSTouchBarItemOverlay
+    NSTouchBarItemOverlayOptions NSTouchBarItemTree
+    NSTouchBarItemTreeBarProviderNode NSTouchBarItemTreeGroupItemNode
+    NSTouchBarItemTreeItemNode NSTouchBarItemTreeNode NSTouchBarItemTreePosition
+    NSTouchBarLayout NSTouchBarPressAndHoldTransposer NSTouchBarRangeBackdropView
+    NSTouchBarRangeView NSTouchBarSliderPopoverTransposer
+    NSTouchBarStandardPopoverTransposer NSTouchBarView NSTouchBarViewController
+    NSUndoReplaceCharacters NSUndoSetAttributes NSUndoTextOperation NSUndoTyping
+    NSUserInterfaceTheme NSViewControllerPresentationAnimatorObject
+    NSViewControllerPushTransition NSViewFocusProxy NSViewHost NSViewHostingTraits
+    NSViewLayoutRegion NSWindowAuxiliary NSWindowFocusProxy
+    NSWindowSnappingPrefsViewController
+)
+batch24_objects=()
+for source in "${batch24_sources[@]}"; do
+    "$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/$source.m" -o "$out/$source.o"
+    batch24_objects+=("$out/$source.o")
+done
 framework_objects=(
     "$out/NSResponder.o" "$out/NSEvent.o" "$out/NSView.o" "$out/NSWindow.o"
     "$out/NSGraphicsContext.o" "$out/NSGraphics.o" "$out/NSColor.o"
@@ -369,6 +431,7 @@ framework_objects=(
     "${batch21_objects[@]}"
     "${batch22_objects[@]}"
     "${batch23_objects[@]}"
+    "${batch24_objects[@]}"
     "$out/window_events.o" "$out/window_chrome.o"
 )
 "$ld" "${link[@]}" -dylib -install_name /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit \
@@ -894,7 +957,13 @@ for fixture in \
     nstextattachmentcell_help nstextencapsulation nstextfinder \
     nstextfinder_indicator nstitlebar nstoolbarextras nstooltip nstouch \
     nstree_basic nswindowrestoration nswindowtab nswindowtabgroup \
-    nsworkspaceconfig nswritingtools; do
+    nsworkspaceconfig nswritingtools \
+    nsalermanager nsbrowserinternals_layout nscollectionadvanced \
+    nscolorclasses nseventhelpers nsframeclasses nsgeometryhelpers \
+    nsinputclasses nslegacyassets nsmiscbatch24 nsmorecontrollers \
+    nspanels_internal nspreftransitions nsserviceshelpers \
+    nsstatushost_layout nssurfacehelpers nstextundo nstouchbarextras \
+    nstouchbaritems_tree nstouchbarviews; do
     "$cc" "${compile[@]}" -Wno-literal-range -c "$root/tests/$fixture.m" -o "$out/$fixture.o"
     "$ld" "${link[@]}" "$out/$fixture.o" "$binary" \
         "$stage/usr/lib/libCoreGraphics.dylib" \

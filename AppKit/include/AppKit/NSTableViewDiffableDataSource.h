@@ -36,6 +36,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (id)sectionIdentifierForIndex:(NSInteger)index;
 - (id)sectionIdentifierForItemIdentifier:(id)itemIdentifier;
 - (NSInteger)indexOfItemIdentifier:(id)itemIdentifier;
+- (NSArray *)itemIdentifiersInSectionWithIdentifier:(id)sectionIdentifier;
 @end
 
 typedef NSDiffableDataSourceSnapshot NSTableViewDiffableDataSourceSnapshot;
