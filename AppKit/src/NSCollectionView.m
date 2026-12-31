@@ -31,6 +31,7 @@
     NSMutableDictionary *supplementaryReuseQueues;
     NSUInteger totalItems;
     NSMutableDictionary *displayedByPath;
+    NSMutableDictionary *displayedSupplementaryByKey;
     BOOL layoutInvalid;
     BOOL layingOut;
 }
@@ -61,6 +62,7 @@ static PearsCollectionViewState *PearsCollectionState(NSCollectionView *view,
         state->registeredSupplementaryClasses = [[NSMutableDictionary alloc] init];
         state->supplementaryReuseQueues = [[NSMutableDictionary alloc] init];
         state->displayedByPath = [[NSMutableDictionary alloc] init];
+        state->displayedSupplementaryByKey = [[NSMutableDictionary alloc] init];
         objc_setAssociatedObject(view, &PearsCollectionViewStateKey, state,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
@@ -472,6 +474,9 @@ static void PearsCollectionInvalidateLayout(NSCollectionView *view,
         [item removeFromSuperview];
     }
     [state->displayedByPath removeAllObjects];
+    for (id view in state->displayedSupplementaryByKey.allValues)
+        [view removeFromSuperview];
+    [state->displayedSupplementaryByKey removeAllObjects];
     PearsCollectionInvalidateLayout(self, state);
     [_displayedItems removeAllObjects];
     // Selection is stored as a flattened index set. Preserve its index-path
@@ -833,8 +838,20 @@ static void PearsCollectionInvalidateLayout(NSCollectionView *view,
             (id (*)(id, SEL, id, id, id))objc_msgSend;
         return send(state->dataSource, provider, self, kind, path);
     }
-    // TODO: materialize and recycle supplementary views from layout element
-    // attributes when NSCollectionViewLayout exposes that collection API.
+    // A registered class is a useful fallback for layouts whose supplementary
+    // data is entirely view-driven. Match by kind without assuming a
+    // particular reuse identifier.
+    if (![kind isKindOfClass:[NSString class]])
+        return nil;
+    NSString *prefix = [kind stringByAppendingString:@"\x1f"];
+    for (id key in state->registeredSupplementaryClasses) {
+        if (![key hasPrefix:prefix])
+            continue;
+        NSString *identifier = [key substringFromIndex:prefix.length];
+        return [self makeSupplementaryViewOfKind:kind
+                                  withIdentifier:identifier
+                                     forIndexPath:path];
+    }
     return nil;
 }
 
@@ -970,12 +987,74 @@ static void PearsCollectionInvalidateLayout(NSCollectionView *view,
         else
             visible = [clip bounds];
     }
-    // TODO: ask layouts for visible element attributes directly; this fallback
-    // scans item paths and only virtualizes view creation, not geometry lookup.
+    // Prefer the layout's visible-elements query so large grids do not require
+    // a full item-path geometry scan on each scroll/layout pass.
+    NSMutableSet *visiblePaths = nil;
+    SEL visibleElementsSelector =
+        sel_registerName("layoutAttributesForElementsInRect:");
+    if ([(id)layout respondsToSelector:visibleElementsSelector]) {
+        NSArray *attributes = ((id (*)(id, SEL, NSRect))objc_msgSend)(
+            layout, visibleElementsSelector, visible);
+        if ([attributes isKindOfClass:[NSArray class]]) {
+            visiblePaths = [[NSMutableSet alloc] init];
+            for (id element in attributes) {
+                SEL indexPathSelector = sel_registerName("indexPath");
+                if ([element respondsToSelector:indexPathSelector]) {
+                    id path = ((id (*)(id, SEL))objc_msgSend)(
+                        element, indexPathSelector);
+                    if (path != nil)
+                        [visiblePaths addObject:path];
+                }
+                SEL kindSelector = sel_registerName("representedElementKind");
+                SEL frameSelector = sel_registerName("frame");
+                if ([element respondsToSelector:kindSelector] &&
+                    [element respondsToSelector:indexPathSelector] &&
+                    [element respondsToSelector:frameSelector]) {
+                    id kind = ((id (*)(id, SEL))objc_msgSend)(
+                        element, kindSelector);
+                    id path = ((id (*)(id, SEL))objc_msgSend)(
+                        element, indexPathSelector);
+                    if (kind != nil && path != nil) {
+                        NSString *key = [NSString stringWithFormat:@"%@\x1f%@",
+                            kind, path];
+                        id supplementary = state->displayedSupplementaryByKey[key];
+                        if (supplementary == nil) {
+                            supplementary = [self supplementaryViewOfKind:kind
+                                                               atIndexPath:path];
+                            if (supplementary != nil)
+                                state->displayedSupplementaryByKey[key] = supplementary;
+                        }
+                        id supplementaryView =
+                            [supplementary respondsToSelector:@selector(view)]
+                                ? [supplementary view] : supplementary;
+                        if ([supplementaryView respondsToSelector:
+                                sel_registerName("setFrame:")]) {
+                            ((void (*)(id, SEL, NSRect))objc_msgSend)(
+                                supplementaryView, sel_registerName("setFrame:"),
+                                [element frame]);
+                        }
+                        if ([supplementaryView respondsToSelector:
+                                @selector(superview)] &&
+                            [supplementaryView superview] == nil &&
+                            [self respondsToSelector:@selector(addSubview:)])
+                            [self addSubview:supplementaryView];
+                    }
+                }
+            }
+        }
+    }
     for (NSUInteger section = 0; section < state->sectionCounts.count; ++section) {
         NSUInteger count = state->sectionCounts[section].unsignedIntegerValue;
         for (NSUInteger item = 0; item < count; ++item) {
             id path = PearsCollectionCreateIndexPath(section, item);
+            NSUInteger flat = item;
+            for (NSUInteger prior = 0; prior < section; ++prior)
+                flat += state->sectionCounts[prior].unsignedIntegerValue;
+            if (flat >= _displayedItems.count)
+                continue;
+            if (visiblePaths != nil && ![visiblePaths containsObject:path] &&
+                _displayedItems[flat] == [NSNull null])
+                continue;
             id attributes = [self layoutAttributesForItemAtIndexPath:path];
             if (attributes == nil)
                 continue;
@@ -983,11 +1062,6 @@ static void PearsCollectionInvalidateLayout(NSCollectionView *view,
             if (![attributes respondsToSelector:frameSelector])
                 continue;
             NSRect frame = [attributes frame];
-            NSUInteger flat = item;
-            for (NSUInteger prior = 0; prior < section; ++prior)
-                flat += state->sectionCounts[prior].unsignedIntegerValue;
-            if (flat >= _displayedItems.count)
-                continue;
             id view = _displayedItems[flat];
             BOOL intersects = NSIntersectsRect(frame, visible);
             if (!intersects) {

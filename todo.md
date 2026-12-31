@@ -308,7 +308,7 @@
 - [x] Invalidate control values and cancel disabled button tracking
 - [x] Reject submenu cycles before moving a menu item
 - [x] Guard reentrant window closure
-- [ ] Match NSBox visual-provider styling and provider-derived title metrics
+- [x] Match NSBox visual-provider styling and provider-derived title metrics
 - [x] Reduce Finder's remaining import gap from 35 to 32 symbols
 - [ ] Run controls, menu, and image fixtures in pearOS
 - [x] Implement menu modifier matching and delegate-driven validation
@@ -1848,3 +1848,25 @@
 - [x] Refresh batch 12 exact-binary ABI, desktop, selector, and lookup audits
 - [x] Wire view-controller lifecycle fixture into the PureDarwin build
 - [x] Update AppKit source LOC to 70,084
+- [x] Validate multi-display Cocoa-to-server desktop rectangle conversion
+- [x] Add NSBox measured title-cell storage and system color probes
+- [x] Parse legacy .clr device colors and plist color lists
+- [x] Add accessibility hit testing, selected state, and notification forwarder
+- [x] Avoid wrong-page PDF delivery for partial print ranges
+- [x] Preserve extended NSColor components and normalize panel alpha
+- [x] Implement NSBezierPath finite guards, element cache fix, blend/pattern fills
+- [x] Preserve NSMenuItem mixed state and NSCopying support
+- [x] Unify slider RTL/flipped geometry and control-size knob metrics
+- [x] Convert CoreUI image renditions and invalidate named-image caches
+- [x] Add scroller hover/exit tracking and generation-safe overlay fades
+- [x] Guard NSWindow fullscreen/zoom placement and normalize collection policies
+- [x] Symmetrize NSWindowController window ownership and nib exception fallback
+- [x] Add collection-view visible-element queries and supplementary positioning
+- [x] Add versioned AppKit event metadata phases/counters with legacy fallback
+- [x] Add NSAlert localized cancel labels, nested-sheet rejection, did-end callback
+- [x] Add nested NSAnimationContext completion tracking and inherited settings
+- [x] Add TIS/UCKeyTranslate probes and CoreText selection/insertion-point editing
+- [x] Add toolbar palette drag reorder, group display, and search fallback representation
+- [x] Add stack compression priorities and intrinsic/constraint grid mirroring
+- [x] Refresh batch 13 exact-binary ABI, desktop, selector, and lookup audits
+- [x] Update AppKit source LOC to 71,379

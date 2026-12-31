@@ -23,7 +23,10 @@
 - (instancetype)initPearsWithType:(NSEventType)type keyCode:(unsigned short)keyCode
                          location:(NSPoint)location button:(NSInteger)button
                            deltaX:(double)deltaX deltaY:(double)deltaY
-                           precise:(BOOL)precise modifierFlags:(NSEventModifierFlags)flags;
+                          precise:(BOOL)precise modifierFlags:(NSEventModifierFlags)flags;
+- (void)pearsSetPhase:(NSEventPhase)phase momentumPhase:(NSEventPhase)momentumPhase;
+- (void)pearsSetEventNumber:(long long)eventNumber clickCount:(long long)clickCount
+            coalescingCount:(uint32_t)coalescingCount;
 - (void)pearsSetTransport:(NSPoint)location flags:(NSEventModifierFlags)flags
                  timestamp:(double)timestamp windowNumber:(long long)windowNumber
                    context:(NSGraphicsContext *)context;
@@ -78,11 +81,20 @@ static void deliver(void *owner, const PearsRoutedEvent *event)
             location:location button:event->button deltaX:event->delta_x
             deltaY:event->delta_y precise:event->precise_scrolling != 0
             modifierFlags:event->modifier_flags];
-        // TODO: Add a versioned phase extension to PearsTransportEvent and
-        // decode it here; the current wire payload has no phase fields.
+        if (event->metadata_version >= 1) {
+            [nativeEvent pearsSetPhase:(NSEventPhase)event->phase
+                         momentumPhase:(NSEventPhase)event->momentum_phase];
+            [nativeEvent pearsSetEventNumber:event->event_number
+                                   clickCount:event->click_count
+                               coalescingCount:event->coalescing_count];
+        }
     } else {
         nativeEvent = [[NSEvent alloc] initPearsWithType:type keyCode:event->key_code
             location:location button:event->button];
+        if (nativeEvent != nil && event->metadata_version >= 1)
+            [nativeEvent pearsSetEventNumber:event->event_number
+                                   clickCount:event->click_count
+                               coalescingCount:event->coalescing_count];
     }
     if (nativeEvent == nil)
         return;
@@ -131,6 +143,10 @@ int pears_window_poll_event(void)
             .delta_y = event.delta_y, .precise_scrolling = event.precise_scrolling,
             .modifier_flags = event.modifier_flags,
             .tracking_number = event.tracking_number,
+            .metadata_version = event.metadata_version,
+            .phase = event.phase, .momentum_phase = event.momentum_phase,
+            .coalescing_count = event.coalescing_count,
+            .event_number = event.event_number, .click_count = event.click_count,
             .pointer_event = event.type == NSEventTypeMouseMoved ||
                 event.type == NSEventTypeLeftMouseDown ||
                 event.type == NSEventTypeLeftMouseUp ||

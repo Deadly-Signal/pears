@@ -116,6 +116,13 @@ static void PearsStackAppendConstraint(NSMutableArray *constraints,
         [constraints addObject:constraint];
 }
 
+static void PearsStackSetConstraintPriority(id constraint, float priority)
+{
+    SEL selector = NSSelectorFromString(@"setPriority:");
+    if (constraint != nil && [constraint respondsToSelector:selector])
+        ((void (*)(id, SEL, float))objc_msgSend)(constraint, selector, priority);
+}
+
 @implementation NSStackView
 
 - (instancetype)initWithFrame:(NSRect)frame
@@ -705,6 +712,33 @@ static void PearsStackAppendConstraint(NSMutableArray *constraints,
     double leadingInset = horizontal ? self.edgeInsets.left : self.edgeInsets.top;
     double trailingInset = horizontal ? self.edgeInsets.right : self.edgeInsets.bottom;
     NSStackViewDistribution distribution = self.distribution;
+    double naturalExtent = leadingInset + trailingInset;
+    for (NSUInteger index = 0; index < activeViews.count; index++) {
+        NSSize size = activeViews[index].frame.size;
+        naturalExtent += horizontal ? size.width : size.height;
+        if (index + 1 < activeViews.count)
+            naturalExtent += [self effectiveSpacingAfterView:activeViews[index]];
+    }
+    NSInteger mainAttribute = horizontal ? NSLayoutAttributeWidth :
+                                           NSLayoutAttributeHeight;
+    id hugging = ((id (*)(id, SEL, id, NSInteger, NSInteger, id,
+                          NSInteger, double, double))objc_msgSend)(
+        constraintClass, make, self, mainAttribute, -1, nil, 0, 1.0,
+        naturalExtent);
+    id clipping = ((id (*)(id, SEL, id, NSInteger, NSInteger, id,
+                           NSInteger, double, double))objc_msgSend)(
+        constraintClass, make, self, mainAttribute, 1, nil, 0, 1.0,
+        naturalExtent);
+    if (hugging != nil) {
+        PearsStackSetConstraintPriority(hugging,
+            [self huggingPriorityForOrientation:self.orientation]);
+        [constraints addObject:hugging];
+    }
+    if (clipping != nil) {
+        PearsStackSetConstraintPriority(clipping,
+            [self clippingResistancePriorityForOrientation:self.orientation]);
+        [constraints addObject:clipping];
+    }
     if (distribution == NSStackViewDistributionGravityAreas) {
         for (NSInteger gravity = NSStackViewGravityLeading;
              gravity <= NSStackViewGravityTrailing; gravity++) {
@@ -954,13 +988,43 @@ static void PearsStackAppendConstraint(NSMutableArray *constraints,
             for (NSUInteger index = 0; index < count; index++)
                 lengths[index] += extra;
         } else if (naturalTotal > 0.0) {
-            // When the available main-axis space is too small, distribute
-            // compression proportionally. Clamping an equal negative delta
-            // independently can leave the resulting stack wider than its
-            // bounds when one member reaches zero before the others.
-            double scale = contentLength / naturalTotal;
+            // Compress lower-visibility-priority members first. Equal
+            // priorities share compression proportionally within that tier.
+            NSMutableArray<NSNumber *> *order = [[NSMutableArray alloc] init];
             for (NSUInteger index = 0; index < count; index++)
-                lengths[index] *= scale;
+                [order addObject:@(index)];
+            [order sortUsingComparator:^NSComparisonResult(NSNumber *left,
+                                                            NSNumber *right) {
+                float a = [self visibilityPriorityForView:activeViews[left.unsignedIntegerValue]];
+                float b = [self visibilityPriorityForView:activeViews[right.unsignedIntegerValue]];
+                if (a < b) return NSOrderedAscending;
+                if (a > b) return NSOrderedDescending;
+                return [left compare:right];
+            }];
+            double deficit = naturalTotal - contentLength;
+            NSUInteger cursorIndex = 0;
+            while (cursorIndex < order.count && deficit > 0.0) {
+                float priority = [self visibilityPriorityForView:
+                    activeViews[order[cursorIndex].unsignedIntegerValue]];
+                NSUInteger endIndex = cursorIndex;
+                double tierLength = 0.0;
+                while (endIndex < order.count &&
+                       [self visibilityPriorityForView:
+                           activeViews[order[endIndex].unsignedIntegerValue]] == priority) {
+                    tierLength += lengths[order[endIndex].unsignedIntegerValue];
+                    endIndex++;
+                }
+                double reduction = fmin(deficit, tierLength);
+                if (tierLength > 0.0) {
+                    double scale = (tierLength - reduction) / tierLength;
+                    for (NSUInteger item = cursorIndex; item < endIndex; item++) {
+                        NSUInteger index = order[item].unsignedIntegerValue;
+                        lengths[index] *= scale;
+                    }
+                }
+                deficit -= reduction;
+                cursorIndex = endIndex;
+            }
         } else {
             for (NSUInteger index = 0; index < count; index++)
                 lengths[index] = 0.0;

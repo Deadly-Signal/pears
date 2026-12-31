@@ -33,5 +33,15 @@ int main(void)
         NSMakeRect(0.0, 0.0, 9.0, 7.0) context:nil hints:nil];
     if (![selected isEqual:@"opaque-representation"])
         return 3;
+    NSImage *registered = [[NSImage alloc]
+        initWithSize:NSMakeSize(4.0, 4.0)];
+    [NSImage registerImage:registered forName:@"cache-invalidation-fixture"];
+    if ([NSImage imageNamed:@"cache-invalidation-fixture"] != registered)
+        return 4;
+    [registered setName:@"renamed-cache-invalidation-fixture"];
+    if ([NSImage imageNamed:@"cache-invalidation-fixture"] == registered)
+        return 5;
+    [NSImage unregisterImageForName:@"cache-invalidation-fixture"];
+    [NSImage unregisterImageForName:@"renamed-cache-invalidation-fixture"];
     return 0;
 }

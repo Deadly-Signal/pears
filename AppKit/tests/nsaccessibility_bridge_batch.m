@@ -24,6 +24,9 @@ int main(void)
         parent.accessibilityChildren.count != 2 ||
         parent.accessibilityChildrenInNavigationOrder.count != 0)
         return 1;
+    if ([parent accessibilityHitTest:NSMakePoint(3, 5)] != first ||
+        [parent accessibilityHitTest:NSMakePoint(100, 100)] != nil)
+        return 6;
     first.accessibilityChildrenInNavigationOrder = @[second, first];
     if (first.accessibilityChildrenInNavigationOrder.firstObject != second)
         return 2;
@@ -39,5 +42,8 @@ int main(void)
     second.accessibilityFocused = YES;
     if (first.isAccessibilityFocused || !second.isAccessibilityFocused)
         return 5;
+    first.accessibilitySelected = YES;
+    if (!first.isAccessibilitySelected)
+        return 7;
     return 0;
 }

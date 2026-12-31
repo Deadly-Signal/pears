@@ -59,6 +59,8 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
 {
     if (left == right)
         return YES;
+    if (left.patternImage != nil || right.patternImage != nil)
+        return left.patternImage != nil && left.patternImage == right.patternImage;
     return left != nil && right != nil &&
            left.redComponent == right.redComponent &&
            left.greenComponent == right.greenComponent &&
@@ -207,9 +209,12 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
 
 - (void)setEnabled:(BOOL)enabled
 {
+    if (self.isEnabled == enabled)
+        return;
     [super setEnabled:enabled];
     if (!enabled)
         [self deactivate];
+    [self setNeedsDisplay:YES];
 }
 
 - (BOOL)isBordered { return _cwFlags.isBordered != 0; }
@@ -260,6 +265,7 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
         self.color = _color;
     if (self.isActive)
         [NSColorWell _updateSharedPanelShowsAlpha];
+    [self setNeedsDisplay:YES];
 }
 
 - (signed char)showsMixedState { return _showsMixedState != 0; }

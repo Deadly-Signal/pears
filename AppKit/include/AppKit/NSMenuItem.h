@@ -10,7 +10,7 @@
 
 // Preserve Tahoe's 160-byte instance size, field order, and weak-reference
 // slots while implementing the basic desktop menu item state.
-@interface NSMenuItem : NSObject {
+@interface NSMenuItem : NSObject <NSCopying> {
 @private
     NSMenu *_menu;
     NSString *_title;
@@ -97,4 +97,5 @@
 - (void)setRepresentedObject:(id)object;
 - (void)setEnabled:(BOOL)enabled;
 - (void)setMenu:(NSMenu *)menu;
+- (id)copyWithZone:(NSZone *)zone;
 @end

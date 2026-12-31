@@ -271,6 +271,21 @@ int main(void)
         !nearly_equal(NSMaxX(narrow.frame), 45.0))
         return 43;
 
+    NSStackView *priorityStack = [[NSStackView alloc]
+        initWithFrame:NSMakeRect(0.0, 0.0, 20.0, 10.0)];
+    NSView *lowPriority = [[NSView alloc]
+        initWithFrame:NSMakeRect(0.0, 0.0, 20.0, 10.0)];
+    NSView *highPriority = [[NSView alloc]
+        initWithFrame:NSMakeRect(0.0, 0.0, 20.0, 10.0)];
+    priorityStack.distribution = NSStackViewDistributionFill;
+    [priorityStack addArrangedSubview:lowPriority];
+    [priorityStack addArrangedSubview:highPriority];
+    [priorityStack setVisibilityPriority:100.0f forView:lowPriority];
+    [priorityStack setVisibilityPriority:900.0f forView:highPriority];
+    if (!nearly_equal(lowPriority.frame.size.width, 0.0) ||
+        !nearly_equal(highPriority.frame.size.width, 20.0))
+        return 44;
+
     [stack removeArrangedSubview:second];
     if (stack.arrangedSubviews.count != 2 || second.superview != stack)
         return 10;

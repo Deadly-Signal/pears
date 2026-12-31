@@ -3,6 +3,7 @@
 #import <AppKit/NSMenu.h>
 #import <AppKit/NSMenuItem.h>
 #import <AppKit/NSView.h>
+#import <AppKit/NSFont.h>
 #import <objc/message.h>
 
 @interface NSToolbarItem (PearsMenuToolbarSynchronization)
@@ -137,9 +138,16 @@
 - (void)_setControlSizeAndFontForDisplayMode:(unsigned long long)mode sizeMode:(unsigned long long)sizeMode
 {
     (void)mode;
-    // The control bridge has no portable font/control-size API yet; layout
-    // still scales the resulting view while preserving item min/max sizes.
-    (void)sizeMode;
+    NSUInteger controlSize = sizeMode > 2 ? 1 : (NSUInteger)sizeMode;
+    if ([_control respondsToSelector:@selector(setControlSize:)])
+        ((void (*)(id, SEL, NSUInteger))objc_msgSend)(_control,
+            @selector(setControlSize:), controlSize);
+    if ([_control respondsToSelector:@selector(setFont:)]) {
+        CGFloat pointSize = sizeMode == 2 ? 15.0 :
+            (sizeMode == 0 ? 11.0 : 13.0);
+        ((void (*)(id, SEL, id))objc_msgSend)(_control,
+            @selector(setFont:), [NSFont systemFontOfSize:pointSize]);
+    }
 }
 - (void)_performAction:(id)sender
 {

@@ -261,6 +261,16 @@ int main(void)
     WindowControllerOwnershipProbe *ownedWindow =
         [[WindowControllerOwnershipProbe alloc] initWithContentRect:NSZeroRect
             styleMask:0 backing:0 defer:NO];
+    NSWindowController *initiallyOwnedController =
+        [[NSWindowController alloc] initWithWindow:ownedWindow];
+    if (ownedWindow.observedController != initiallyOwnedController ||
+        ownedWindow.ownershipAssignments != 1)
+        return 30;
+    initiallyOwnedController.window = nil;
+    if (ownedWindow.observedController != nil ||
+        ownedWindow.ownershipAssignments != 2)
+        return 31;
+
     controller.window = ownedWindow;
     if (ownedWindow.observedController != controller ||
         ownedWindow.ownershipAssignments != 1)

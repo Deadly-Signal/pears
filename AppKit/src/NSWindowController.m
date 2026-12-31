@@ -5,6 +5,7 @@
 #import <Foundation/NSArray.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSURL.h>
+#import <Foundation/NSException.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 
@@ -21,8 +22,10 @@ static char PearsWindowControllerContentViewControllerKey;
 {
     self = [super init];
     if (self != nil) {
-        _window = window;
         _wcFlags.shouldCascade = 1;
+        // Use the same attachment path as a window assigned after
+        // initialization so the window/controller relationship is symmetric.
+        [self setWindow:window];
     }
     return self;
 }
@@ -158,8 +161,14 @@ static char PearsWindowControllerContentViewControllerKey;
                 sel_registerName("instantiateWithOwner:topLevelObjects:");
             if ([nib respondsToSelector:instantiateSelector]) {
                 NSArray *objects = nil;
-                BOOL success = ((BOOL (*)(id, SEL, id, id *))objc_msgSend)(
-                    nib, instantiateSelector, _owner ?: self, &objects);
+                BOOL success = NO;
+                @try {
+                    success = ((BOOL (*)(id, SEL, id, id *))objc_msgSend)(
+                        nib, instantiateSelector, _owner ?: self, &objects);
+                } @catch (NSException *exception) {
+                    (void)exception;
+                    success = NO;
+                }
                 if (success && [objects isKindOfClass:[NSArray class]])
                     loadedObjects = objects;
             } else {
@@ -167,8 +176,14 @@ static char PearsWindowControllerContentViewControllerKey;
                     sel_registerName("instantiateNibWithOwner:topLevelObjects:");
                 if ([nib respondsToSelector:legacySelector]) {
                     NSArray *objects = nil;
-                    BOOL success = ((BOOL (*)(id, SEL, id, id *))objc_msgSend)(
-                        nib, legacySelector, _owner ?: self, &objects);
+                    BOOL success = NO;
+                    @try {
+                        success = ((BOOL (*)(id, SEL, id, id *))objc_msgSend)(
+                            nib, legacySelector, _owner ?: self, &objects);
+                    } @catch (NSException *exception) {
+                        (void)exception;
+                        success = NO;
+                    }
                     if (success && [objects isKindOfClass:[NSArray class]])
                         loadedObjects = objects;
                 }

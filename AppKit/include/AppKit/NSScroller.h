@@ -140,5 +140,11 @@ enum {
 - (void)drawKnob;
 - (void)drawParts;
 - (void)drawRect:(NSRect)dirtyRect;
+- (void)mouseEntered:(NSEvent *)event;
+- (void)mouseMoved:(NSEvent *)event;
+- (void)mouseExited:(NSEvent *)event;
+- (void)mouseDown:(NSEvent *)event;
+- (void)mouseDragged:(NSEvent *)event;
+- (void)mouseUp:(NSEvent *)event;
 - (void)keyDown:(NSEvent *)event;
 @end

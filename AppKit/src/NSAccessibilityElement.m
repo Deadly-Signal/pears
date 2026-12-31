@@ -4,6 +4,7 @@
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSValue.h>
 #import <objc/runtime.h>
+#import <AppKit/NSAccessibility.h>
 
 // Tahoe's NSAccessibilityElement has no instance ivars; associated values keep
 // this selected API slice from changing its eight-byte instance layout.
@@ -12,6 +13,7 @@ static char PearsAccessibilityFrameKey;
 static char PearsAccessibilityFrameInParentSpaceKey;
 static char PearsAccessibilityElementKey;
 static char PearsAccessibilityFocusedKey;
+static char PearsAccessibilitySelectedKey;
 static char PearsAccessibilityActivationPointKey;
 static char PearsAccessibilityLabelKey;
 static char PearsAccessibilityTitleKey;
@@ -145,6 +147,7 @@ static void PearsSetAccessibilityParent(id element, id parent)
 
 - (void)setAccessibilityFocused:(signed char)focused
 {
+    signed char changed = self.isAccessibilityFocused != (focused != 0);
     @synchronized ([NSAccessibilityElement class]) {
         id current = objc_getAssociatedObject([NSAccessibilityElement class],
                                                &PearsAccessibilityFocusedElementKey);
@@ -163,6 +166,25 @@ static void PearsSetAccessibilityParent(id element, id parent)
     }
     objc_setAssociatedObject(self, &PearsAccessibilityFocusedKey,
                              @(focused != 0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (changed)
+        NSAccessibilityPostNotification(
+            self, NSAccessibilityFocusedUIElementChangedNotification);
+}
+
+- (signed char)isAccessibilitySelected
+{
+    NSNumber *value = objc_getAssociatedObject(self, &PearsAccessibilitySelectedKey);
+    return value == nil ? 0 : (signed char)value.boolValue;
+}
+
+- (void)setAccessibilitySelected:(signed char)selected
+{
+    signed char changed = self.isAccessibilitySelected != (selected != 0);
+    objc_setAssociatedObject(self, &PearsAccessibilitySelectedKey,
+                             @(selected != 0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (changed)
+        NSAccessibilityPostNotification(
+            self, NSAccessibilitySelectedChildrenChangedNotification);
 }
 
 - (signed char (^)(NSString *))accessibilityActionHandler
@@ -236,12 +258,18 @@ static void PearsSetAccessibilityParent(id element, id parent)
 
 - (void)setAccessibilityChildren:(NSArray *)children
 {
+    NSArray *safeChildren = [children isKindOfClass:[NSArray class]] ? children : @[];
     objc_setAssociatedObject(self, &PearsAccessibilityChildrenKey, children,
                              OBJC_ASSOCIATION_COPY_NONATOMIC);
-    for (id child in children) {
+    for (id child in safeChildren) {
         if ([child isKindOfClass:[NSAccessibilityElement class]])
             PearsSetAccessibilityParent(child, self);
     }
+    if (children != nil && safeChildren != children)
+        objc_setAssociatedObject(self, &PearsAccessibilityChildrenKey, safeChildren,
+                                 OBJC_ASSOCIATION_COPY_NONATOMIC);
+    NSAccessibilityPostNotification(
+        self, NSAccessibilitySelectedChildrenChangedNotification);
 }
 
 - (NSArray *)accessibilityChildrenInNavigationOrder
@@ -265,6 +293,23 @@ static void PearsSetAccessibilityParent(id element, id parent)
         children = @[];
     if (![children containsObject:element])
         self.accessibilityChildren = [children arrayByAddingObject:element];
+}
+
+- (id)accessibilityHitTest:(NSPoint)point
+{
+    NSArray *children = self.accessibilityChildrenInNavigationOrder;
+    if (![children isKindOfClass:[NSArray class]] || children.count == 0)
+        children = self.accessibilityChildren;
+    for (id child in [children reverseObjectEnumerator]) {
+        if (![child respondsToSelector:@selector(accessibilityHitTest:)])
+            continue;
+        id hit = [child accessibilityHitTest:point];
+        if (hit != nil)
+            return hit;
+    }
+    if (!self.isAccessibilityElement || !NSPointInRect(point, self.accessibilityFrame))
+        return nil;
+    return self;
 }
 
 - (NSString *)accessibilityHelp

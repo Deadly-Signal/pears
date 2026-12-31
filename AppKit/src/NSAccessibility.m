@@ -2,6 +2,7 @@
 #import <AppKit/NSAccessibility.h>
 #import <Foundation/NSDictionary.h>
 #import <dispatch/dispatch.h>
+#import <dlfcn.h>
 
 // Keep the role values equal to their public AppKit identifier strings.
 NSAccessibilityRole const NSAccessibilityGroupRole =
@@ -71,6 +72,28 @@ NSAccessibilityRole const NSAccessibilityDisclosureTriangleRole =
     @"NSAccessibilityDisclosureTriangleRole";
 NSAccessibilityRole const NSAccessibilityStepperRole =
     @"NSAccessibilityStepperRole";
+
+NSString * const NSAccessibilityFocusedUIElementChangedNotification =
+    @"NSFocusedUIElementChanged";
+NSString * const NSAccessibilitySelectedChildrenChangedNotification =
+    @"NSSelectedChildrenChanged";
+
+void NSAccessibilityPostNotification(id element, NSString *notification)
+{
+    if (element == nil || notification == nil)
+        return;
+    typedef void (*PearsPostNotification)(id, NSString *);
+    static PearsPostNotification post;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        post = (PearsPostNotification)dlsym(
+            RTLD_NEXT, "NSAccessibilityPostNotification");
+    });
+    if (post != NULL)
+        post(element, notification);
+    // TODO: Add the framework's own notification transport when WindowServer
+    // accessibility notifications are available in the pearOS runtime.
+}
 
 NSString *NSAccessibilityRoleDescription(NSAccessibilityRole role,
                                         NSString *subrole)

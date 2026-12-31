@@ -37,12 +37,18 @@ static BOOL PearsWindowUsesDarkAppearance(NSWindow *window)
         @"NSAppearanceNameVibrantDark");
 }
 
-static void PearsSetSemanticFillColor(CGContextRef context, NSString *name,
+static void PearsSetSemanticFillColor(NSWindow *window, CGContextRef context,
+                                      NSString *name, NSString *inactiveName,
                                       NSColor *fallback, double alpha)
 {
-    // TODO: Resolve these names against NSWindow.effectiveAppearance once
-    // NSColor's appearance-aware semantic catalog is implemented.
-    NSColor *color = [NSColor colorNamed:name] ?: fallback;
+    // Named semantic colors are dynamic and resolve in the current drawing
+    // appearance. Inactive chrome uses the subdued semantic foreground.
+    NSString *selectedName = window.isKeyWindow ? name : inactiveName;
+    NSColor *color = selectedName != nil ? [NSColor colorNamed:selectedName] : nil;
+    if (color == nil)
+        color = [NSColor colorNamed:name];
+    if (color == nil)
+        color = fallback;
     double red = color.redComponent;
     double green = color.greenComponent;
     double blue = color.blueComponent;
@@ -115,8 +121,9 @@ static void PearsDrawWindowTitle(NSWindow *window, CGContextRef context,
     CTLineRef line = CTLineCreateWithAttributedString(
         (__bridge CFAttributedStringRef)attributed);
     if (line != NULL) {
-        PearsSetSemanticFillColor(context, @"labelColor", [NSColor controlTextColor],
-                                  0.92);
+        PearsSetSemanticFillColor(window, context, @"labelColor",
+                                  @"secondaryLabelColor",
+                                  [NSColor controlTextColor], 0.92);
         double textWidth = CTLineGetTypographicBounds(line, NULL, NULL, NULL);
         double x = fmax(58.0, (titlebar.size.width - textWidth) * 0.5);
         double right = titlebar.size.width - 8.0;
@@ -137,8 +144,8 @@ NSRect pears_window_chrome_button_frame(NSWindow *window, int button)
     NSRect frame = window.frame;
     double titlebarHeight =
         pears_window_chrome_titlebar_height(window, NSHeight(frame));
-    // TODO: Replace these measured first-window metrics with per-style metrics
-    // when full titled/toolbar style masks are supported.
+    // Tahoe's measured traffic-light centers remain fixed to the leading edge;
+    // toolbar content is laid out below this titlebar by NSWindow.
     static const double centers[] = {14.0, 31.0, 48.0};
     return NSMakeRect(centers[button] - 8.5,
         NSHeight(frame) - titlebarHeight * 0.5 - 8.5, 17.0, 17.0);
@@ -184,8 +191,8 @@ int pears_draw_window_chrome(NSWindow *window, CGContextRef context,
     CGContextClipToRect(context, titlebar);
     BOOL dark = PearsWindowUsesDarkAppearance(window);
     double alpha = window.titlebarAppearsTransparent ? 0.22 : 0.96;
-    (void)dark;
-    PearsSetSemanticFillColor(context, @"windowBackgroundColor",
+    PearsSetSemanticFillColor(window, context, @"windowBackgroundColor",
+                              @"underPageBackgroundColor",
                               [NSColor windowBackgroundColor], alpha);
     CGContextFillRect(context, titlebar);
 
@@ -202,8 +209,8 @@ int pears_draw_window_chrome(NSWindow *window, CGContextRef context,
                           active && pressedButton == 2 && hoveredButton == 2, 2);
     PearsDrawWindowTitle(window, context, titlebar);
 
-    CGContextSetRGBFillColor(context, dark ? 0.04 : 0.25,
-                             dark ? 0.04 : 0.26, dark ? 0.05 : 0.28, 0.20);
+    double separator = dark ? 0.8 : 0.12;
+    CGContextSetRGBFillColor(context, separator, separator, separator, active ? 0.20 : 0.10);
     CGContextFillRect(context, CGRectMake(0.0, titlebar.origin.y, width, 0.5));
     CGContextRestoreGState(context);
     return 0;

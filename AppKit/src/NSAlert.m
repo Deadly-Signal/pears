@@ -37,6 +37,7 @@ static char PearsAlertHasCustomIconKey;
 static char PearsAlertAccessoryOriginalFrameKey;
 static char PearsAlertSuppressionValueKey;
 static char PearsAlertPreviousKeyWindowKey;
+static char PearsAlertSheetRunningKey;
 
 enum { PearsAlertDefaultIconPixels = 64 };
 
@@ -120,6 +121,18 @@ static void PearsAlertRememberKeyWindow(NSAlert *alert)
                                                    keyWindowSelector);
     objc_setAssociatedObject(alert, &PearsAlertPreviousKeyWindowKey, previous,
                               OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static void PearsAlertNotifyDelegate(NSAlert *alert, long long response)
+{
+    id delegate = alert.delegate;
+    SEL callback = NSSelectorFromString(
+        @"alertDidEnd:returnCode:contextInfo:");
+    if (delegate == nil || ![delegate respondsToSelector:callback])
+        return;
+    void (*notify)(id, SEL, id, long long, void *) =
+        (void (*)(id, SEL, id, long long, void *))objc_msgSend;
+    notify(delegate, callback, alert, response, NULL);
 }
 
 @interface NSImage (PearsAlertNamedImage)
@@ -301,16 +314,41 @@ static double PearsAlertButtonWidth(NSString *title)
 
 static BOOL PearsAlertTitleIsCancelAction(NSString *title)
 {
-    // TODO: Match AppKit's localized cancel-action role rather than English
-    // button labels once button role metadata is available in this framework.
     if (title.length == 0)
         return NO;
-    NSString *normalized = [title lowercaseString];
-    return [normalized isEqualToString:@"cancel"] ||
-        [normalized isEqualToString:@"close"] ||
-        [normalized isEqualToString:@"don't save"] ||
-        [normalized isEqualToString:@"do not save"] ||
-        [normalized isEqualToString:@"discard"];
+    /*
+     * NSAlert has no public button-role property. Resolve the conventional
+     * action labels through AppKit's bundle first, so the key equivalent
+     * follows the user's interface language instead of English-only strings.
+     * The English fallbacks keep this usable in minimal hosts without bundle
+     * localization resources.
+     */
+    Class bundleClass = NSClassFromString(@"NSBundle");
+    id bundle = nil;
+    SEL bundleSelector = NSSelectorFromString(@"bundleForClass:");
+    if (bundleClass != Nil && [bundleClass respondsToSelector:bundleSelector]) {
+        id (*getBundle)(id, SEL, Class) = (id (*)(id, SEL, Class))objc_msgSend;
+        bundle = getBundle(bundleClass, bundleSelector, [NSAlert class]);
+    }
+    SEL localizedSelector = NSSelectorFromString(
+        @"localizedStringForKey:value:table:");
+    NSString *labels[] = {@"Cancel", @"Close", @"Don't Save",
+                          @"Do Not Save", @"Discard"};
+    for (NSUInteger index = 0; index < sizeof(labels) / sizeof(labels[0]); index++) {
+        NSString *label = labels[index];
+        if ([bundle respondsToSelector:localizedSelector]) {
+            NSString *(*localized)(id, SEL, id, id, id) =
+                (NSString *(*)(id, SEL, id, id, id))objc_msgSend;
+            NSString *candidate = localized(bundle, localizedSelector, label,
+                                               label, @"NSAlert");
+            if (candidate.length > 0 &&
+                [title localizedCaseInsensitiveCompare:candidate] == NSOrderedSame)
+                return YES;
+        }
+        if ([title localizedCaseInsensitiveCompare:label] == NSOrderedSame)
+            return YES;
+    }
+    return NO;
 }
 
 @implementation NSAlert
@@ -327,6 +365,8 @@ static BOOL PearsAlertTitleIsCancelAction(NSString *title)
     _completionHandler = nil;
     NSWindow *docWindow = _docWindow;
     _docWindow = nil;
+    objc_setAssociatedObject(self, &PearsAlertSheetRunningKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (docWindow != nil && [docWindow respondsToSelector:
         @selector(endSheet:returnCode:)]) {
         ((void (*)(id, SEL, id, long long))objc_msgSend)(
@@ -339,6 +379,8 @@ static BOOL PearsAlertTitleIsCancelAction(NSString *title)
         if ([application respondsToSelector:stopModalSelector])
             ((void (*)(id, SEL, long long))objc_msgSend)(
                 application, stopModalSelector, NSRunAbortedResponse);
+    } else {
+        PearsAlertNotifyDelegate(self, NSRunAbortedResponse);
     }
     PearsAlertRestoreKeyWindow(self);
     if (completion != nil)
@@ -840,6 +882,8 @@ static BOOL PearsAlertTitleIsCancelAction(NSString *title)
     _completionHandler = nil;
     NSWindow *docWindow = _docWindow;
     _docWindow = nil;
+    objc_setAssociatedObject(self, &PearsAlertSheetRunningKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (docWindow != nil && [docWindow respondsToSelector:
         @selector(endSheet:returnCode:)]) {
         ((void (*)(id, SEL, id, long long))objc_msgSend)(
@@ -851,6 +895,8 @@ static BOOL PearsAlertTitleIsCancelAction(NSString *title)
             ((void (*)(id, SEL, long long))objc_msgSend)(
                 application, stopModalSelector, response);
         }
+    } else {
+        PearsAlertNotifyDelegate(self, response);
     }
     PearsAlertRestoreKeyWindow(self);
     if (completion != nil)
@@ -913,6 +959,11 @@ static BOOL PearsAlertTitleIsCancelAction(NSString *title)
 - (void)beginSheetModalForWindow:(NSWindow *)window
                completionHandler:(void (^)(long long))handler
 {
+    if ([objc_getAssociatedObject(self, &PearsAlertSheetRunningKey) boolValue]) {
+        if (handler != nil)
+            handler(NSRunAbortedResponse);
+        return;
+    }
     [self layout];
     if (_panel == nil) {
         if (handler != nil)
@@ -926,6 +977,8 @@ static BOOL PearsAlertTitleIsCancelAction(NSString *title)
     objc_setAssociatedObject(self, &PearsAlertReturnCodeKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     _docWindow = window;
+    objc_setAssociatedObject(self, &PearsAlertSheetRunningKey, @YES,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     PearsAlertRememberKeyWindow(self);
     if (window != nil && [window respondsToSelector:
         @selector(beginSheet:completionHandler:)]) {
@@ -933,7 +986,10 @@ static BOOL PearsAlertTitleIsCancelAction(NSString *title)
             objc_setAssociatedObject(self, &PearsAlertReturnCodeKey, @(response),
                                      OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             self->_docWindow = nil;
+            objc_setAssociatedObject(self, &PearsAlertSheetRunningKey, nil,
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             PearsAlertRestoreKeyWindow(self);
+            PearsAlertNotifyDelegate(self, response);
             if (handler != nil)
                 handler(response);
         };

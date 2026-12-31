@@ -57,6 +57,9 @@
 - (void)setTextColor:(NSColor *)color range:(NSRange)range;
 - (void)scrollRangeToVisible:(NSRange)range;
 - (void)insertText:(id)string;
+- (void)copy:(id)sender;
+- (void)cut:(id)sender;
+- (void)paste:(id)sender;
 - (void)deleteSelection:(id)sender;
 - (void)alignLeft:(id)sender;
 - (void)alignCenter:(id)sender;

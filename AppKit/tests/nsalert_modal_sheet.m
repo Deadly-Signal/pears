@@ -51,6 +51,11 @@ int main(void)
     [alert beginSheetModalForWindow:host
                   completionHandler:^(long long response) { delivered = response; }];
     BOOL attached = host.activeSheet == alert.window;
+    __block NSInteger rejectedResponse = -1;
+    [alert beginSheetModalForWindow:host
+        completionHandler:^(long long response) { rejectedResponse = response; }];
+    BOOL nestedPresentationRejected =
+        rejectedResponse == NSRunAbortedResponse && host.activeSheet == alert.window;
     [accept performClick:nil];
     BOOL completedOnce = delivered == NSAlertFirstButtonReturn &&
         host.activeSheet == nil;
@@ -77,5 +82,5 @@ int main(void)
 
     return attached && completedOnce && reused &&
         delivered == NSAlertSecondButtonReturn && closeWasRouted &&
-        escapeWasRouted ? 0 : 1;
+        escapeWasRouted && nestedPresentationRejected ? 0 : 1;
 }

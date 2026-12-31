@@ -443,6 +443,14 @@ int main(void)
         keyParent.admissionChecks == 1 && keyRoot.admissionChecks == 1;
     TransitionFixtureWindow *transitionWindow =
         [[TransitionFixtureWindow alloc] init];
+    transitionWindow.collectionBehavior =
+        NSWindowCollectionBehaviorFullScreenPrimary |
+        NSWindowCollectionBehaviorFullScreenNone |
+        NSWindowCollectionBehaviorCanJoinAllSpaces;
+    BOOL conflictingFullScreenBehaviorIsNormalized =
+        transitionWindow.collectionBehavior ==
+        (NSWindowCollectionBehaviorFullScreenNone |
+         NSWindowCollectionBehaviorCanJoinAllSpaces);
     transitionWindow.visibleForTransition = YES;
     transitionWindow.admitsKeyTransition = NO;
     [transitionWindow makeKeyWindow];
@@ -482,5 +490,6 @@ int main(void)
         everyAncestorAdmitsKeyTransition && rejectingGrandparentBlocksTransition &&
         controllerReplacementDetachesOldView && clearingControllerClearsContent &&
         deniedKeyTransitionPreservesState && keyTransitionIsIdempotent &&
-        keyResignationClearsState && deniedMainTransitionPreservesState ? 0 : 1;
+        keyResignationClearsState && deniedMainTransitionPreservesState &&
+        conflictingFullScreenBehaviorIsNormalized ? 0 : 1;
 }

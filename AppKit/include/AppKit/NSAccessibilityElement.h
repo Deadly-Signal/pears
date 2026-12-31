@@ -20,6 +20,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) NSRect accessibilityFrameInParentSpace;
 @property (nonatomic, getter=isAccessibilityElement) signed char accessibilityElement;
 @property (nonatomic, getter=isAccessibilityFocused) signed char accessibilityFocused;
+@property (nonatomic, getter=isAccessibilitySelected) signed char accessibilitySelected;
 @property (nonatomic) NSPoint accessibilityActivationPoint;
 @property (nonatomic, copy) NSString *accessibilityLabel;
 @property (nonatomic, copy) NSString *accessibilityTitle;
@@ -31,6 +32,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, strong) id accessibilityValue;
 
 - (void)accessibilityAddChildElement:(id)element;
+- (id _Nullable)accessibilityHitTest:(NSPoint)point;
 // An installed handler is invoked with the matching accessibilityPerform*
 // selector. Returning NO leaves the action unhandled.
 @property (nonatomic, copy, nullable) signed char (^accessibilityActionHandler)(

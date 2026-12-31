@@ -1,5 +1,19 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSEvent.h>
+#include <stdint.h>
+
+@interface NSEvent (PearsMetadataTest)
+- (instancetype)initPearsWithType:(NSEventType)type keyCode:(unsigned short)keyCode;
+- (instancetype)initPearsWithType:(NSEventType)type keyCode:(unsigned short)keyCode
+                         location:(NSPoint)location button:(NSInteger)button;
+- (instancetype)initPearsWithType:(NSEventType)type keyCode:(unsigned short)keyCode
+                         location:(NSPoint)location button:(NSInteger)button
+                           deltaX:(double)deltaX deltaY:(double)deltaY
+                          precise:(BOOL)precise modifierFlags:(NSEventModifierFlags)flags;
+- (void)pearsSetPhase:(NSEventPhase)phase momentumPhase:(NSEventPhase)momentumPhase;
+- (void)pearsSetEventNumber:(long long)eventNumber clickCount:(long long)clickCount
+            coalescingCount:(uint32_t)coalescingCount;
+@end
 
 int main(void)
 {
@@ -17,6 +31,17 @@ int main(void)
     if (gesture == nil || gesture.type != NSEventTypeMagnify ||
         gesture.deltaX != 0.25 || gesture.deltaY != -0.5 ||
         gesture.phase != NSEventPhaseChanged)
+        return 1;
+    NSEvent *wheel = [[NSEvent alloc] initPearsWithType:NSEventTypeScrollWheel
+        keyCode:0 location:NSMakePoint(0, 0) button:0 deltaX:1 deltaY:-2
+        precise:YES modifierFlags:0];
+    [wheel pearsSetPhase:NSEventPhaseChanged momentumPhase:NSEventPhaseBegan];
+    if (wheel.phase != NSEventPhaseChanged || wheel.momentumPhase != NSEventPhaseBegan)
+        return 1;
+    NSEvent *mouse = [[NSEvent alloc] initPearsWithType:NSEventTypeLeftMouseDown
+        keyCode:0 location:NSMakePoint(0, 0) button:0];
+    [mouse pearsSetEventNumber:17 clickCount:2 coalescingCount:3];
+    if (mouse.eventNumber != 17 || mouse.clickCount != 2)
         return 1;
     if ([NSEvent gestureEventWithType:NSEventTypeKeyDown
         location:NSMakePoint(0, 0) modifierFlags:0 timestamp:0 windowNumber:0

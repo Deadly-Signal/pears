@@ -181,6 +181,7 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
 {
     if ([value isKindOfClass:[NSString class]] ||
         [value isKindOfClass:[NSNumber class]] ||
+        [value isKindOfClass:[NSValue class]] ||
         [value isKindOfClass:[NSData class]] ||
         [value isKindOfClass:[NSDate class]] ||
         [value isKindOfClass:[NSURL class]])
@@ -348,6 +349,10 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
                         forKey:PearsOrientationKey];
     if ([_attributes objectForKey:PearsScalingKey] == nil)
         [_attributes setObject:@1.0 forKey:PearsScalingKey];
+    if ([_attributes objectForKey:@"NSPrintPrinter"] == nil &&
+        [[self class] defaultPrinter] != nil)
+        [_attributes setObject:[[self class] defaultPrinter]
+                        forKey:@"NSPrintPrinter"];
     [self _validatePaginationAttributes];
     [self _validatePaperAttributes];
     [self _validateMarginAttributes];
@@ -558,8 +563,8 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
     if (value != nil && ![(id)value respondsToSelector:@selector(name)])
         return;
     [self _setObject:value forAttributeKey:@"NSPrintPrinter"];
-    // TODO: Resolve the NSPrinter to an owned PMPrinter/PMPageFormat once the
-    // host print stack exposes stable printer enumeration and ownership APIs.
+    // Printer identity is retained in the flattened settings dictionary. Native
+    // printer ownership is optional: the PM APIs are not present on all hosts.
 }
 - (BOOL)isSelectionOnly { return PearsPrintInfoNumber(_attributes, @"NSPrintSelectionOnly", 0.0) != 0.0; }
 - (void)setSelectionOnly:(BOOL)value { [self _setObject:@(value) forAttributeKey:@"NSPrintSelectionOnly"]; }

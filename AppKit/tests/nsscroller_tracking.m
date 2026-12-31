@@ -26,6 +26,9 @@ int main(void)
     [scroller _repeatTrackingAction];
     if (fabs(scroller.doubleValue - 0.55) > 0.0001)
         return 2;
+    [scroller _setHitPart:(NSScrollerPart)99];
+    if (scroller.hitPart != NSScrollerNoPart)
+        return 6;
     [scroller _setHitPart:NSScrollerDecrementPage];
     [scroller _repeatTrackingAction];
     if (fabs(scroller.doubleValue - 0.0) > 0.0001)

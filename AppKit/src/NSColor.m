@@ -97,6 +97,13 @@ static double NSColorClamp(double component)
     return component;
 }
 
+static double NSColorNormalizeForSpace(double component, NSColorSpace *space)
+{
+    if (!isfinite(component))
+        return 0.0;
+    return space.allowsExtendedRange ? component : NSColorClamp(component);
+}
+
 static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
                                          double red, double green,
                                          double blue, double alpha)
@@ -176,18 +183,18 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
     double red = 0.0, green = 0.0, blue = 0.0;
     switch (space.colorSpaceModel) {
     case NSColorSpaceModelGray:
-        red = green = blue = NSColorClamp(components[0]);
+        red = green = blue = NSColorNormalizeForSpace(components[0], space);
         break;
     case NSColorSpaceModelRGB:
-        red = NSColorClamp(components[0]);
-        green = NSColorClamp(components[1]);
-        blue = NSColorClamp(components[2]);
+        red = NSColorNormalizeForSpace(components[0], space);
+        green = NSColorNormalizeForSpace(components[1], space);
+        blue = NSColorNormalizeForSpace(components[2], space);
         break;
     case NSColorSpaceModelCMYK: {
-        double c = NSColorClamp(components[0]);
-        double m = NSColorClamp(components[1]);
-        double y = NSColorClamp(components[2]);
-        double k = NSColorClamp(components[3]);
+        double c = NSColorNormalizeForSpace(components[0], space);
+        double m = NSColorNormalizeForSpace(components[1], space);
+        double y = NSColorNormalizeForSpace(components[2], space);
+        double k = NSColorNormalizeForSpace(components[3], space);
         red = (1.0 - c) * (1.0 - k);
         green = (1.0 - m) * (1.0 - k);
         blue = (1.0 - y) * (1.0 - k);
@@ -230,7 +237,8 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     NSMutableArray *native = [NSMutableArray arrayWithCapacity:(NSUInteger)count];
     for (long index = 0; index < count; index++)
-        [native addObject:@(NSColorClamp(components[index]))];
+        [native addObject:@(index == count - 1 ? alpha :
+            NSColorNormalizeForSpace(components[index], space))];
     objc_setAssociatedObject(color, &NSColorNativeComponentsKey, native,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     return color;
@@ -499,7 +507,12 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
 
 - (instancetype)colorUsingColorSpace:(NSColorSpace *)space
 {
-    if (space == nil || self.patternImage != nil) return nil;
+    if (self.patternImage != nil) {
+        // A pattern has no scalar ICC components to transform. Preserve its
+        // pattern identity when callers request the pattern model itself.
+        return space.colorSpaceModel == NSColorSpaceModelPattern ? self : nil;
+    }
+    if (space == nil) return nil;
     NSColorSpace *sourceSpace = self.colorSpace;
     NSArray *native = objc_getAssociatedObject(self, &NSColorNativeComponentsKey);
     double sourceValues[16];
@@ -533,7 +546,8 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
         return nil;
     }
     for (size_t i = 0; i < count; i++)
-        components[i] = values[i];
+        components[i] = i + 1 == count ? NSColorClamp(values[i]) :
+            NSColorNormalizeForSpace(values[i], space);
     NSColor *converted = [[self class] colorWithColorSpace:space
         components:components count:(long)count];
     CGColorRelease(result);

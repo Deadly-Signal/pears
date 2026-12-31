@@ -22,6 +22,7 @@
 @property (nonatomic) double maxValue;
 @property (nonatomic, getter=isVertical) BOOL vertical;
 @property (nonatomic) unsigned long long sliderType;
+@property (nonatomic) unsigned long long controlSize;
 @property (nonatomic) long long numberOfTickMarks;
 @property (nonatomic) unsigned long long tickMarkPosition;
 @property (nonatomic) BOOL allowsTickMarkValuesOnly;

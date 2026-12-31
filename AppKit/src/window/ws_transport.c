@@ -199,6 +199,8 @@ static int poll_event(void *context, PearsTransportEvent *out)
         .modifier_flags = event.flags,
         .tracking_number = (int64_t)((uint64_t)(uint32_t)event.key |
                                      ((uint64_t)(uint32_t)event.dy << 32))
+        // TODO: Populate version-1 metadata when WindowServer exposes the
+        // structured event extension; this ws_event ABI has no such fields.
     };
     return 1;
 }

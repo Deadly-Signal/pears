@@ -101,6 +101,7 @@ typedef struct {
     BOOL miniaturized;
     BOOL zoomed;
     BOOL fullScreen;
+    BOOL zoomedBeforeFullScreen;
     NSRect frameBeforeFullScreen;
     NSWindowCollectionBehavior collectionBehavior;
     NSWindowStyleMask styleMask;
@@ -719,7 +720,21 @@ static NSRect constrain_window_frame(NSWindow *window, NSRect frame)
         NSWindowCollectionBehaviorFullScreenPrimary |
         NSWindowCollectionBehaviorFullScreenAuxiliary |
         NSWindowCollectionBehaviorFullScreenNone;
-    window_state(self)->collectionBehavior = behavior & known;
+    behavior &= known;
+    // Full-screen participation is a single policy. Prefer the last explicit
+    // policy bit when callers provide an invalid combination.
+    NSWindowCollectionBehavior fullScreen = behavior &
+        (NSWindowCollectionBehaviorFullScreenPrimary |
+         NSWindowCollectionBehaviorFullScreenAuxiliary |
+         NSWindowCollectionBehaviorFullScreenNone);
+    if (fullScreen != 0 && (fullScreen & (fullScreen - 1)) != 0) {
+        if (fullScreen & NSWindowCollectionBehaviorFullScreenNone)
+            behavior &= ~(NSWindowCollectionBehaviorFullScreenPrimary |
+                          NSWindowCollectionBehaviorFullScreenAuxiliary);
+        else
+            behavior &= ~NSWindowCollectionBehaviorFullScreenAuxiliary;
+    }
+    window_state(self)->collectionBehavior = behavior;
 }
 - (NSScreen *)screen { return screen_for_window_frame(_frame, YES); }
 - (NSScreen *)deepestScreen { return screen_for_window_frame(_frame, NO); }
@@ -1724,9 +1739,12 @@ static NSRect constrain_window_frame(NSWindow *window, NSRect frame)
     if ((self.styleMask & NSWindowStyleMaskResizable) == 0)
         return;
     PearsNSWindowState *state = window_state(self);
-    NSRect target = self.screen.visibleFrame;
+    NSScreen *screen = self.screen;
+    if (screen == nil)
+        return;
+    NSRect target = screen.visibleFrame;
     if (NSWidth(target) <= 0.0 || NSHeight(target) <= 0.0)
-        target = self.screen.frame;
+        target = screen.frame;
     if (NSWidth(target) <= 0.0 || NSHeight(target) <= 0.0)
         return;
     target.size.width = fmin(state->maximumSize.width,
@@ -1743,7 +1761,7 @@ static NSRect constrain_window_frame(NSWindow *window, NSRect frame)
         target.size.height = fmin(state->maximumSize.height,
             fmax(state->minimumSize.height, target.size.height));
     }
-    NSRect visible = self.screen.visibleFrame;
+    NSRect visible = screen.visibleFrame;
     target.origin.x = fmax(visible.origin.x,
         fmin(target.origin.x, NSMaxX(visible) - target.size.width));
     target.origin.y = fmax(visible.origin.y,
@@ -1777,20 +1795,29 @@ static NSRect constrain_window_frame(NSWindow *window, NSRect frame)
     // TODO: Route fullscreen transitions through the WindowServer space API;
     // the local backend can only resize a window to its display bounds.
     if (!state->fullScreen) {
-        NSRect target = self.screen.frame;
+        NSScreen *screen = self.screen;
+        if (screen == nil)
+            return;
+        NSRect target = screen.frame;
         if (NSWidth(target) <= 0.0 || NSHeight(target) <= 0.0)
             return;
         state->frameBeforeFullScreen = _frame;
+        state->zoomedBeforeFullScreen = state->zoomed;
+        state->zoomed = NO;
         state->fullScreen = YES;
         [self setFrame:target display:YES];
-        if (!NSEqualRects(_frame, target))
+        if (!NSEqualRects(_frame, target)) {
             state->fullScreen = NO;
+            state->zoomed = state->zoomedBeforeFullScreen;
+        }
     } else {
         NSRect restore = state->frameBeforeFullScreen;
         state->fullScreen = NO;
         [self setFrame:restore display:YES];
         if (!NSEqualRects(_frame, restore))
             state->fullScreen = YES;
+        else
+            state->zoomed = state->zoomedBeforeFullScreen;
     }
     (void)sender;
 }

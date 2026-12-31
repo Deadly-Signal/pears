@@ -36,6 +36,24 @@ static NSMutableDictionary *PearsRegisteredImages;
 static NSMutableDictionary *PearsSymbolImageCache;
 static NSImage *image_catalog_named(Class imageClass, NSString *name,
                                     NSBundle *bundle);
+static NSMutableDictionary *PearsImageNamedCache(void);
+static NSMutableDictionary *PearsRegisteredImageTable(void);
+
+static void image_invalidate_named_cache_entries(NSImage *image)
+{
+    if (image == nil)
+        return;
+    @synchronized ([NSImage class]) {
+        NSMutableDictionary *cache = PearsImageNamedCache();
+        for (id key in [cache allKeys])
+            if ([cache objectForKey:key] == image)
+                [cache removeObjectForKey:key];
+        NSMutableDictionary *registered = PearsRegisteredImageTable();
+        for (id key in [registered allKeys])
+            if ([registered objectForKey:key] == image)
+                [registered removeObjectForKey:key];
+    }
+}
 
 static NSMutableDictionary *PearsImageNamedCache(void)
 {
@@ -169,8 +187,34 @@ static NSImage *image_catalog_named(Class imageClass, NSString *name,
                                                          name);
         if ([result isKindOfClass:[NSImage class]])
             return result;
-        // TODO: Convert CoreUI rendition/CGImage results on implementations
-        // whose CUICatalog image selectors do not return NSImage instances.
+        // CoreUI variants return either a rendition wrapper or a CGImage
+        // directly. Probe only the known object-returning accessors; a
+        // non-image catalog result must not be mistaken for an NSImage.
+        CGImageRef cgImage = NULL;
+        if (result != nil) {
+            if ([result respondsToSelector:@selector(CGImage)])
+                cgImage = ((CGImageRef (*)(id, SEL))objc_msgSend)(
+                    result, @selector(CGImage));
+            else if ([result respondsToSelector:NSSelectorFromString(@"cgImage")])
+                cgImage = ((CGImageRef (*)(id, SEL))objc_msgSend)(
+                    result, NSSelectorFromString(@"cgImage"));
+        }
+        if (cgImage != NULL) {
+            double scale = 1.0;
+            SEL scaleSelector = NSSelectorFromString(@"scale");
+            if ([result respondsToSelector:scaleSelector]) {
+                double candidateScale = ((double (*)(id, SEL))objc_msgSend)(
+                    result, scaleSelector);
+                if (isfinite(candidateScale) && candidateScale > 0.0)
+                    scale = candidateScale;
+            }
+            NSSize size = NSMakeSize((double)CGImageGetWidth(cgImage) / scale,
+                                     (double)CGImageGetHeight(cgImage) / scale);
+            NSImage *image = [[imageClass alloc] initWithCGImage:cgImage
+                                                            size:size];
+            if (image != nil)
+                return image;
+        }
     }
     return nil;
 }
@@ -774,13 +818,13 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
 {
     if (image == nil || name == nil || name.length == 0)
         return;
+    [image setName:name];
     NSMutableDictionary *registered = PearsRegisteredImageTable();
     NSMutableDictionary *cache = PearsImageNamedCache();
     @synchronized ([NSImage class]) {
         [registered setObject:image forKey:name];
         [cache setObject:image forKey:name];
     }
-    [image setName:name];
 }
 
 + (void)unregisterImageForName:(NSString *)name
@@ -972,6 +1016,8 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
 
 - (BOOL)setName:(NSString *)name
 {
+    if (_name != name && ![_name isEqualToString:name])
+        image_invalidate_named_cache_entries(self);
     _name = [name copy];
     return YES;
 }
@@ -997,10 +1043,12 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
     if (size.width <= 0.0 || size.height <= 0.0) {
         _size = NSZeroSize;
         _flags.sizeWasExplicitlySet = 0;
+        _flags.dirtied = 1;
         return;
     }
     _size = size;
     _flags.sizeWasExplicitlySet = 1;
+    _flags.dirtied = 1;
 }
 
 - (NSColor *)backgroundColor { return _backgroundColor; }

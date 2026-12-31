@@ -24,6 +24,25 @@ int pears_window_rect_to_server(PearsWindowRect cocoa, double screen_height,
     return 0;
 }
 
+int pears_window_rect_to_server_in_desktop(PearsWindowRect cocoa,
+                                           PearsWindowRect desktop,
+                                           PearsWindowRect *server)
+{
+    if (!server || !isfinite(desktop.x) || !isfinite(desktop.y) ||
+        !isfinite(desktop.width) || !isfinite(desktop.height) ||
+        desktop.width <= 0 || desktop.height <= 0 ||
+        !integral_in_range(cocoa.x) || !integral_in_range(cocoa.y) ||
+        !integral_in_range(cocoa.width) || !integral_in_range(cocoa.height) ||
+        cocoa.width <= 0 || cocoa.height <= 0)
+        return -1;
+    double server_x = cocoa.x - desktop.x;
+    double server_y = desktop.y + desktop.height - cocoa.y - cocoa.height;
+    if (!integral_in_range(server_x) || !integral_in_range(server_y))
+        return -1;
+    *server = (PearsWindowRect){server_x, server_y, cocoa.width, cocoa.height};
+    return 0;
+}
+
 static int translate_point(PearsWindowRect frame, PearsWindowPoint point,
                            double direction, PearsWindowPoint *translated)
 {

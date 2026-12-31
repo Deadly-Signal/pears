@@ -528,6 +528,9 @@ static NSColorSpace *NSColorSpaceNamed(Class colorSpaceClass, CFStringRef name)
 + (instancetype)specialColorSpaceWithID:(int)identifier
 {
     // The private catalog uses a one-based identifier in the 8-bit flags field.
+    // Legacy archives also contain zero for the default sRGB entry.
+    if (identifier == 0)
+        return NSColorSpaceNamed(self, kCGColorSpaceSRGB);
     if (identifier < 1 || identifier > 17)
         return nil;
     switch (identifier) {

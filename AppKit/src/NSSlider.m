@@ -41,6 +41,13 @@ static NSRect PearsSliderTrackRect(NSSlider *slider, double knob, double *travel
                       fmax(0.0, width - knob), thick);
 }
 
+static double PearsSliderDisplayFraction(NSSlider *slider, double fraction)
+{
+    if (slider.isVertical)
+        return [slider isFlipped] ? 1.0 - fraction : fraction;
+    return slider.userInterfaceLayoutDirection == 1 ? 1.0 - fraction : fraction;
+}
+
 static double PearsSliderFractionAtPoint(NSSlider *slider, NSPoint point)
 {
     double travel = 0.0;
@@ -51,10 +58,9 @@ static double PearsSliderFractionAtPoint(NSSlider *slider, NSPoint point)
     double coordinate = slider.isVertical ? point.y - bounds.origin.y :
                                             point.x - bounds.origin.x;
     double fraction = (coordinate - slider.knobThickness * 0.5) / travel;
-    if (slider.isVertical && [slider isFlipped])
-        fraction = 1.0 - fraction;
-    if (!slider.isVertical && slider.userInterfaceLayoutDirection == 1)
-        fraction = 1.0 - fraction;
+    fraction = slider.isVertical && [slider isFlipped] ? 1.0 - fraction :
+        (!slider.isVertical && slider.userInterfaceLayoutDirection == 1 ?
+            1.0 - fraction : fraction);
     if (fraction < 0.0)
         return 0.0;
     if (fraction > 1.0)
@@ -308,8 +314,10 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
     double trackThickness = fmin(4.0, self.isVertical ? bounds.size.width : bounds.size.height);
     if (self.isVertical) {
         double trackX = bounds.origin.x + (bounds.size.width - trackThickness) * 0.5;
-        double centerY = bounds.origin.y + fraction * fmax(0.0, bounds.size.height - thickness) +
-                         thickness * 0.5;
+        double displayFraction = PearsSliderDisplayFraction(self, fraction);
+        double centerY = bounds.origin.y +
+            displayFraction * fmax(0.0, bounds.size.height - thickness) +
+            thickness * 0.5;
         unsigned long long position = self.tickMarkPosition;
         double x = position == 0 ? trackX - markSize :
                    position == 1 ? trackX + trackThickness : trackX - markSize;
@@ -317,8 +325,10 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
     }
 
     double trackY = bounds.origin.y + (bounds.size.height - trackThickness) * 0.5;
-    double centerX = bounds.origin.x + fraction * fmax(0.0, bounds.size.width - thickness) +
-                     thickness * 0.5;
+    double displayFraction = PearsSliderDisplayFraction(self, fraction);
+    double centerX = bounds.origin.x +
+        displayFraction * fmax(0.0, bounds.size.width - thickness) +
+        thickness * 0.5;
     unsigned long long position = self.tickMarkPosition;
     double y = position == 0 ? trackY - markSize :
                position == 1 ? trackY + trackThickness : trackY - markSize;
@@ -453,14 +463,35 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
 
 - (double)knobThickness
 {
-    // Tahoe delegates this query to the backing slider cell; the minimal
-    // control implementation has no slider-cell class, so expose the same
-    // thickness used by this slider's current knob geometry.
+    // Keep size selection in associated storage to preserve Tahoe's measured
+    // two-ivar instance layout.
     NSRect bounds = self.bounds;
     if (!isfinite(bounds.size.width) || !isfinite(bounds.size.height) ||
         bounds.size.width <= 0.0 || bounds.size.height <= 0.0)
         return 0.0;
-    return fmin(12.0, fmin(bounds.size.width, bounds.size.height) * 0.65);
+    double diameter = 12.0;
+    switch (self.controlSize) {
+        case 1: diameter = 10.0; break;
+        case 2: diameter = 8.0; break;
+        default: break;
+    }
+    return fmin(diameter, fmin(bounds.size.width, bounds.size.height) * 0.65);
+}
+
+- (unsigned long long)controlSize
+{
+    return [PearsSliderStorage(self, NO)[@"controlSize"] unsignedLongLongValue];
+}
+
+- (void)setControlSize:(unsigned long long)size
+{
+    if (size > 2)
+        size = 0;
+    NSMutableDictionary *storage = PearsSliderStorage(self, YES);
+    if ([storage[@"controlSize"] unsignedLongLongValue] == size)
+        return;
+    storage[@"controlSize"] = @(size);
+    [self setNeedsDisplay:YES];
 }
 
 - (BOOL)acceptsFirstResponder
@@ -571,6 +602,8 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
 
 - (void)drawRect:(NSRect)dirtyRect
 {
+    // TODO: Match Tahoe's full appearance/tint palette and sliderType-specific
+    // track and knob treatments when the appearance APIs are available.
     NSRect bounds = self.bounds;
     if (!isfinite(bounds.origin.x) || !isfinite(bounds.origin.y) ||
         !isfinite(bounds.size.width) || !isfinite(bounds.size.height) ||
@@ -609,8 +642,7 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
     double x = bounds.origin.x;
     double y = bounds.origin.y;
     double knobDiameter = self.knobThickness;
-    double knobFraction = self.isVertical && [self isFlipped] ?
-        1.0 - fraction : fraction;
+    double knobFraction = PearsSliderDisplayFraction(self, fraction);
     NSRect track;
     NSRect knob;
     double travel = 0.0;

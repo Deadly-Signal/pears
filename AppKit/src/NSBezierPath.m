@@ -440,7 +440,7 @@ static NSBezierPathCachedElement *NSBezierPathBuildElementCache(
 
 - (void)moveToPoint:(NSPoint)point
 {
-    if (_cgPath == NULL) return;
+    if (_cgPath == NULL || !isfinite(point.x) || !isfinite(point.y)) return;
     CGPathMoveToPoint((CGMutablePathRef)_cgPath, NULL, point.x, point.y);
     free(_localPathCache);
     _localPathCache = NULL;
@@ -448,7 +448,7 @@ static NSBezierPathCachedElement *NSBezierPathBuildElementCache(
 
 - (void)lineToPoint:(NSPoint)point
 {
-    if (_cgPath == NULL) return;
+    if (_cgPath == NULL || !isfinite(point.x) || !isfinite(point.y)) return;
     CGPathAddLineToPoint((CGMutablePathRef)_cgPath, NULL, point.x, point.y);
     free(_localPathCache);
     _localPathCache = NULL;
@@ -457,7 +457,9 @@ static NSBezierPathCachedElement *NSBezierPathBuildElementCache(
 - (void)curveToPoint:(NSPoint)point controlPoint1:(NSPoint)point1
        controlPoint2:(NSPoint)point2
 {
-    if (_cgPath == NULL) return;
+    if (_cgPath == NULL || !isfinite(point.x) || !isfinite(point.y) ||
+        !isfinite(point1.x) || !isfinite(point1.y) ||
+        !isfinite(point2.x) || !isfinite(point2.y)) return;
     CGPathAddCurveToPoint((CGMutablePathRef)_cgPath, NULL, point1.x, point1.y,
                           point2.x, point2.y, point.x, point.y);
     free(_localPathCache);
@@ -474,7 +476,9 @@ static NSBezierPathCachedElement *NSBezierPathBuildElementCache(
 
 - (void)appendBezierPathWithRect:(NSRect)rect
 {
-    if (_cgPath == NULL) return;
+    if (_cgPath == NULL || !isfinite(rect.origin.x) ||
+        !isfinite(rect.origin.y) || !isfinite(rect.size.width) ||
+        !isfinite(rect.size.height)) return;
     CGPathAddRect((CGMutablePathRef)_cgPath, NULL, rect);
     free(_localPathCache);
     _localPathCache = NULL;
@@ -659,19 +663,9 @@ static NSBezierPathCachedElement *NSBezierPathBuildElementCache(
 - (NSRect)bounds
 {
     if (_cgPath == NULL) return NSZeroRect;
-    if (_localPathCache != NULL)
-        return (NSRect){ .origin = _localPathCache->currentPoint,
-                         .size = CGSizeMake(_localPathCache->subpathPoint.x,
-                                            _localPathCache->subpathPoint.y) };
-    NSRect result = CGPathGetPathBoundingBox((CGPathRef)_cgPath);
-    _localPathCache = calloc(1, sizeof(*_localPathCache));
-    if (_localPathCache != NULL) {
-        _localPathCache->currentPoint = result.origin;
-        _localPathCache->subpathPoint = CGPointMake(result.size.width,
-                                                     result.size.height);
-        _localPathCache->count = (unsigned long long)[self elementCount];
-    }
-    return result;
+    // _localPathCache is reserved for element records. Keeping bounds out of
+    // that storage avoids aliasing two incompatible cache layouts.
+    return CGPathGetPathBoundingBox((CGPathRef)_cgPath);
 }
 
 - (NSRect)controlPointBounds
@@ -750,24 +744,14 @@ static NSBezierPathCachedElement *NSBezierPathBuildElementCache(
         return NSClosePathBezierPathElement;
 
     size_t count = 0;
-    if (_localPathCache == NULL) {
-        NSBezierPathCachedElement *elements =
-            NSBezierPathBuildElementCache((CGPathRef)_cgPath, &count);
-        _localPathCache = (void *)elements;
-    } else {
-        // The cache is rebuilt after every mutating operation. Its element
-        // count is obtained from the path to avoid changing Tahoe's ivar ABI.
-        long long elementCount = [self elementCount];
-        if (elementCount < 0)
-            return NSClosePathBezierPathElement;
-        count = (size_t)elementCount;
-    }
+    NSBezierPathCachedElement *elements =
+        NSBezierPathBuildElementCache((CGPathRef)_cgPath, &count);
     if ((unsigned long long)index >= (unsigned long long)count ||
-        _localPathCache == NULL)
+        elements == NULL) {
+        free(elements);
         return NSClosePathBezierPathElement;
+    }
 
-    const NSBezierPathCachedElement *elements =
-        (const NSBezierPathCachedElement *)_localPathCache;
     const NSBezierPathCachedElement *element = &elements[index];
     if (points != NULL) {
         NSBezierPathElement type = (NSBezierPathElement)element->type;
@@ -776,7 +760,9 @@ static NSBezierPathCachedElement *NSBezierPathBuildElementCache(
         for (size_t point = 0; point < pointCount; ++point)
             points[point] = element->points[point];
     }
-    return (NSBezierPathElement)element->type;
+    NSBezierPathElement result = (NSBezierPathElement)element->type;
+    free(elements);
+    return result;
 }
 
 - (NSWindingRule)windingRule
@@ -792,7 +778,7 @@ static NSBezierPathCachedElement *NSBezierPathBuildElementCache(
 }
 
 - (double)lineWidth { return _lineWidth; }
-- (void)setLineWidth:(double)width { _lineWidth = width; }
+- (void)setLineWidth:(double)width { if (isfinite(width) && width >= 0.0) _lineWidth = width; }
 - (double)miterLimit { return _miterLimit; }
 - (void)setMiterLimit:(double)value { if (isfinite(value) && value >= 0.0) _miterLimit = value; }
 - (double)flatness { return _flatness; }
@@ -865,13 +851,15 @@ static NSBezierPathCachedElement *NSBezierPathBuildElementCache(
 
 - (void)fill
 {
-    CGContextRef context = NSGraphicsContext.currentContext.CGContext;
-    if (context != NULL && _cgPath != NULL) {
-        NSGraphicsContext *graphicsContext = NSGraphicsContext.currentContext;
+    NSGraphicsContext *graphicsContext = NSGraphicsContext.currentContext;
+    CGContextRef context = graphicsContext.CGContext;
+    if (context != NULL && _cgPath != NULL && isfinite(_flatness) &&
+        _flatness >= 0.0) {
         CGContextSaveGState(context);
         CGContextSetFlatness(context, _flatness);
-        if (graphicsContext != nil)
-            CGContextSetBlendMode(context, (CGBlendMode)graphicsContext.compositingOperation);
+        CGContextSetBlendMode(context, (CGBlendMode)graphicsContext.compositingOperation);
+        CGPoint phase = graphicsContext.patternPhase;
+        CGContextSetPatternPhase(context, CGSizeMake(phase.x, phase.y));
         CGContextAddPath(context, (CGPathRef)_cgPath);
         if (self.windingRule == NSEvenOddWindingRule)
             CGContextEOFillPath(context);
@@ -883,8 +871,10 @@ static NSBezierPathCachedElement *NSBezierPathBuildElementCache(
 
 - (void)addClip
 {
-    CGContextRef context = NSGraphicsContext.currentContext.CGContext;
-    if (context == NULL || _cgPath == NULL)
+    NSGraphicsContext *graphicsContext = NSGraphicsContext.currentContext;
+    CGContextRef context = graphicsContext.CGContext;
+    if (context == NULL || _cgPath == NULL || !isfinite(_flatness) ||
+        _flatness < 0.0)
         return;
     CGContextSetFlatness(context, _flatness);
     CGContextBeginPath(context);
@@ -907,12 +897,15 @@ static NSBezierPathCachedElement *NSBezierPathBuildElementCache(
 
 - (void)stroke
 {
-    CGContextRef context = NSGraphicsContext.currentContext.CGContext;
-    if (context != NULL && _cgPath != NULL) {
+    NSGraphicsContext *graphicsContext = NSGraphicsContext.currentContext;
+    CGContextRef context = graphicsContext.CGContext;
+    if (context != NULL && _cgPath != NULL && isfinite(_lineWidth) &&
+        _lineWidth >= 0.0 && isfinite(_flatness) && _flatness >= 0.0 &&
+        isfinite(_miterLimit) && _miterLimit >= 0.0) {
         CGContextSaveGState(context);
-        NSGraphicsContext *graphicsContext = NSGraphicsContext.currentContext;
-        if (graphicsContext != nil)
-            CGContextSetBlendMode(context, (CGBlendMode)graphicsContext.compositingOperation);
+        CGContextSetBlendMode(context, (CGBlendMode)graphicsContext.compositingOperation);
+        CGPoint phase = graphicsContext.patternPhase;
+        CGContextSetPatternPhase(context, CGSizeMake(phase.x, phase.y));
         CGContextSetLineWidth(context, _lineWidth);
         CGContextSetFlatness(context, _flatness);
         CGContextSetMiterLimit(context, _miterLimit);

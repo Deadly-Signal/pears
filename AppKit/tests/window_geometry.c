@@ -20,6 +20,14 @@ int main(void)
                                        1080, &server) != 0);
     assert(pears_window_rect_to_server((PearsWindowRect){0, 0, 50, 50},
                                        0, &server) != 0);
+    assert(pears_window_rect_to_server_in_desktop(
+        (PearsWindowRect){-1920, 100, 320, 180},
+        (PearsWindowRect){-1920, -300, 3840, 1380}, &server) == 0);
+    assert(server.x == 0 && server.y == 800 &&
+           server.width == 320 && server.height == 180);
+    assert(pears_window_rect_to_server_in_desktop(
+        (PearsWindowRect){0, 0, 50, 50},
+        (PearsWindowRect){0, 0, NAN, 1080}, &server) != 0);
     PearsWindowRect frame = {160, 140, 360, 220};
     assert(pears_window_point_to_screen(frame, (PearsWindowPoint){3, 4}, &point) == 0);
     assert(point.x == 163 && point.y == 144);

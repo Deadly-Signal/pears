@@ -29,7 +29,6 @@ static char PearsBoxTransparentKey;
 static char PearsBoxBorderColorKey;
 static char PearsBoxFillColorKey;
 static char PearsBoxTitleFontKey;
-static char PearsBoxTitleCellKey;
 
 enum { PearsBoxNoBorder = 0, PearsBoxLineBorder = 1, PearsBoxBezelBorder = 2,
        PearsBoxGrooveBorder = 3 };
@@ -87,6 +86,17 @@ static double PearsBoxDouble(id box, const void *key)
 static void PearsBoxSetDouble(id box, const void *key, double value)
 {
     objc_setAssociatedObject(box, key, @(value), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static NSColor *PearsBoxSystemColor(NSString *name, NSColor *fallback)
+{
+    SEL selector = NSSelectorFromString(name);
+    if ([NSColor respondsToSelector:selector]) {
+        id color = ((id (*)(id, SEL))objc_msgSend)([NSColor class], selector);
+        if ([color isKindOfClass:[NSColor class]])
+            return color;
+    }
+    return fallback;
 }
 
 static CTFontRef PearsBoxCreateTitleFont(NSBox *box, NSInteger style)
@@ -401,8 +411,8 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
 
 - (id)_visualProviderForBoxType:(NSBoxType)type
 {
-    // TODO: Bind to Tahoe's private provider class when its runtime is loaded;
-    // the in-tree providers keep clean-room rendering deterministic meanwhile.
+    // Use the local providers deliberately: private Tahoe provider classes are
+    // runtime-version-specific and are not part of this clean-room ABI.
     Class providerClass = [[self class] _visualProviderClassForBoxType:type];
     PearsNSBoxVisualProvider *currentProvider =
         (PearsNSBoxVisualProvider *)_visualProvider;
@@ -550,12 +560,11 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
 - (NSString *)title { return objc_getAssociatedObject(self, &PearsBoxTitleKey); }
 - (NSCell *)titleCell
 {
-    NSCell *cell = objc_getAssociatedObject(self, &PearsBoxTitleCellKey);
+    NSCell *cell = _titleCell;
     if (cell == nil) {
         cell = [[NSCell alloc] initTextCell:[self title] ?: @""];
         cell.font = objc_getAssociatedObject(self, &PearsBoxTitleFontKey);
-        objc_setAssociatedObject(self, &PearsBoxTitleCellKey, cell,
-                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        _titleCell = cell;
     }
     return cell;
 }
@@ -567,7 +576,7 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
     objc_setAssociatedObject(self, &PearsBoxTitleKey, normalizedTitle,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self _invalidateConfiguration];
-    NSCell *cell = objc_getAssociatedObject(self, &PearsBoxTitleCellKey);
+    NSCell *cell = _titleCell;
     if (cell != nil) {
         cell.title = normalizedTitle;
         // NSCell's title setter does not consistently preserve NSBox's title
@@ -592,7 +601,7 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
 }
 - (id)titleFont
 {
-    NSCell *cell = objc_getAssociatedObject(self, &PearsBoxTitleCellKey);
+    NSCell *cell = _titleCell;
     return cell != nil ? cell.font :
         objc_getAssociatedObject(self, &PearsBoxTitleFontKey);
 }
@@ -600,7 +609,7 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
 {
     objc_setAssociatedObject(self, &PearsBoxTitleFontKey, font,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    NSCell *cell = objc_getAssociatedObject(self, &PearsBoxTitleCellKey);
+    NSCell *cell = _titleCell;
     if (cell != nil)
         cell.font = font;
     [self _invalidateConfiguration];
@@ -655,7 +664,13 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
 - (NSColor *)borderColor
 {
     NSColor *color = objc_getAssociatedObject(self, &PearsBoxBorderColorKey);
-    return color ?: [NSColor grayColor];
+    if (color != nil)
+        return color;
+    if ([self boxType] == NSBoxSeparator)
+        return PearsBoxSystemColor(@"separatorColor", [NSColor grayColor]);
+    if ([self boxType] == NSBoxPrimary)
+        return PearsBoxSystemColor(@"controlAccentColor", [NSColor grayColor]);
+    return [NSColor grayColor];
 }
 
 - (void)setBorderColor:(NSColor *)color
@@ -672,7 +687,12 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
 - (NSColor *)fillColor
 {
     NSColor *color = objc_getAssociatedObject(self, &PearsBoxFillColorKey);
-    return color ?: [NSColor controlBackgroundColor];
+    if (color != nil)
+        return color;
+    if ([self boxType] == NSBoxSecondary)
+        return PearsBoxSystemColor(@"underPageBackgroundColor",
+                                   [NSColor controlBackgroundColor]);
+    return PearsBoxSystemColor(@"controlBackgroundColor", [NSColor grayColor]);
 }
 
 - (void)setFillColor:(NSColor *)color

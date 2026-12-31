@@ -19,6 +19,15 @@ typedef struct {
     int precise_scrolling;
     uint32_t modifier_flags;
     int64_t tracking_number;
+    // Version 0 is the original transport payload. Version 1 adds gesture and
+    // event metadata; providers must leave these zero for legacy events.
+    uint16_t metadata_version;
+    uint16_t reserved;
+    uint64_t phase;
+    uint64_t momentum_phase;
+    uint32_t coalescing_count;
+    int32_t event_number;
+    int32_t click_count;
 } PearsTransportEvent;
 
 typedef struct {

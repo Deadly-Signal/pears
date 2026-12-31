@@ -29,6 +29,7 @@ static char PearsScrollerRepeatPartKey;
                   forceImmediately:(BOOL)immediately;
 - (void)_stopTrackingRepeat;
 - (void)_repeatTrackingAction;
+- (void)_scheduleOverlayFadeOut;
 @end
 
 @interface NSObject (PearsScrollerAppearanceName)
@@ -449,7 +450,12 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
 - (NSScrollerPart)_hitPart { return (NSScrollerPart)_sFlags2.hitPart; }
 - (void)_setHitPart:(NSScrollerPart)part
 {
-    _sFlags2.hitPart = (unsigned int)(part & 0x0f);
+    if (part > NSScrollerKnobSlot)
+        part = NSScrollerNoPart;
+    if (_sFlags2.hitPart == part)
+        return;
+    _sFlags2.hitPart = (unsigned int)part;
+    [self setNeedsDisplay:YES];
 }
 - (signed char)_prefersFlushBottomAppearance
 {
@@ -640,11 +646,14 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
         darkAppearance = [name rangeOfString:@"Dark"].location != NSNotFound ||
                          [name rangeOfString:@"VibrantDark"].location != NSNotFound;
     }
+    BOOL highlighted = self.hitPart == NSScrollerKnob;
     double white = self.knobStyle == NSScrollerKnobStyleLight ? 0.85 :
                    self.knobStyle == NSScrollerKnobStyleDark ? 0.25 :
                    (darkAppearance ? 0.68 : 0.42);
     double alpha = self.scrollerStyle == NSScrollerStyleOverlay ?
-                   self.overlayScrollerKnobAlpha : 0.85;
+                   self.overlayScrollerKnobAlpha : (highlighted ? 1.0 : 0.85);
+    if (highlighted && self.knobStyle == NSScrollerKnobStyleDefault)
+        white = darkAppearance ? 0.82 : 0.30;
     [[NSColor colorWithCalibratedWhite:white alpha:alpha] setFill];
     NSRectFill(knob);
 }
@@ -664,6 +673,14 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
         [[NSColor colorWithCalibratedWhite:0.15
                                      alpha:self.overlayScrollerTrackAlpha * 0.12] setFill];
         NSRectFill(track);
+    }
+    if (self.scrollerStyle == NSScrollerStyleLegacy) {
+        NSScrollerPart part = self.hitPart;
+        if (part == NSScrollerDecrementPage || part == NSScrollerIncrementPage) {
+            NSRect highlightedPart = [self rectForPart:part];
+            [[NSColor colorWithCalibratedWhite:0.55 alpha:0.35] setFill];
+            NSRectFill(highlightedPart);
+        }
     }
     [self drawKnob];
 }
@@ -742,6 +759,41 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
     }
 }
 
+- (void)mouseEntered:(NSEvent *)event
+{
+    if (event == nil || !self.isEnabled)
+        return;
+    if (self.scrollerStyle == NSScrollerStyleOverlay)
+        [self _setOverlayScrollerState:1 forceImmediately:NO];
+    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    [self _setHitPart:[self testPart:point]];
+    if (self.scrollerStyle == NSScrollerStyleOverlay)
+        [self _scheduleOverlayFadeOut];
+}
+
+- (void)mouseMoved:(NSEvent *)event
+{
+    if (event == nil || !self.isEnabled)
+        return;
+    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    NSScrollerPart part = [self testPart:point];
+    if (!sFlags.thumbing &&
+        objc_getAssociatedObject(self, &PearsScrollerRepeatTimerKey) == nil)
+        [self _setHitPart:part];
+    if (part != NSScrollerNoPart && self.scrollerStyle == NSScrollerStyleOverlay)
+        [self _scheduleOverlayFadeOut];
+}
+
+- (void)mouseExited:(NSEvent *)event
+{
+    (void)event;
+    if (!sFlags.thumbing &&
+        objc_getAssociatedObject(self, &PearsScrollerRepeatTimerKey) == nil)
+        [self _setHitPart:NSScrollerNoPart];
+    if (self.scrollerStyle == NSScrollerStyleOverlay && !sFlags.thumbing)
+        [self _scheduleOverlayFadeOut];
+}
+
 - (void)_stopTrackingRepeat
 {
     dispatch_source_t timer =
@@ -786,6 +838,10 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
     if (!sFlags.thumbing)
         return;
     NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    if (!isfinite(point.x) || !isfinite(point.y)) {
+        [self cancelOperation:nil];
+        return;
+    }
     NSRect track = [self _trackRect];
     NSRect knob = [self _knobRect];
     double trackLength = self.isHorizontal ? NSWidth(track) : NSHeight(track);
@@ -815,24 +871,31 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self _setHitPart:NSScrollerNoPart];
     if (self.scrollerStyle == NSScrollerStyleOverlay) {
-        [self _setOverlayScrollerState:1 forceImmediately:NO];
-        NSNumber *stored = objc_getAssociatedObject(
-            self, &PearsScrollerOverlayAnimationGenerationKey);
-        unsigned long long generation = stored.unsignedLongLongValue;
-        __weak NSScroller *weakScroller = self;
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
-                                     (int64_t)1200 * NSEC_PER_MSEC),
-                       dispatch_get_main_queue(), ^{
-            NSScroller *scroller = weakScroller;
-            NSNumber *current = scroller == nil ? nil :
-                objc_getAssociatedObject(
-                    scroller, &PearsScrollerOverlayAnimationGenerationKey);
-            if (current.unsignedLongLongValue == generation)
-                [scroller _setOverlayScrollerState:0 forceImmediately:NO];
-        });
+        [self _scheduleOverlayFadeOut];
     }
     objc_setAssociatedObject(self, &PearsScrollerDragOffsetKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (void)_scheduleOverlayFadeOut
+{
+    [self _setOverlayScrollerState:1 forceImmediately:NO];
+    NSNumber *stored = objc_getAssociatedObject(
+        self, &PearsScrollerOverlayAnimationGenerationKey);
+    unsigned long long generation = stored.unsignedLongLongValue;
+    __weak NSScroller *weakScroller = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+                                 (int64_t)1200 * NSEC_PER_MSEC),
+                   dispatch_get_main_queue(), ^{
+        NSScroller *scroller = weakScroller;
+        NSNumber *current = scroller == nil ? nil :
+            objc_getAssociatedObject(
+                scroller, &PearsScrollerOverlayAnimationGenerationKey);
+        if (scroller != nil && current.unsignedLongLongValue == generation &&
+            !scroller->sFlags.thumbing &&
+            objc_getAssociatedObject(scroller, &PearsScrollerRepeatTimerKey) == nil)
+            [scroller _setOverlayScrollerState:0 forceImmediately:NO];
+    });
 }
 
 - (void)cancelOperation:(id)sender
@@ -851,6 +914,10 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
 
 - (void)keyDown:(NSEvent *)event
 {
+    if (event == nil || !self.isEnabled) {
+        [super keyDown:event];
+        return;
+    }
     unsigned short keyCode = event.keyCode;
     BOOL decrement = NO;
     BOOL increment = NO;

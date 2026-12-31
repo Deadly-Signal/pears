@@ -4,6 +4,7 @@
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSAttributedString.h>
 #import <Foundation/NSData.h>
+#import <AppKit/NSPasteboard.h>
 #import <CoreText/CTFont.h>
 #import <CoreText/CTFramesetter.h>
 #import <CoreText/CTStringAttributes.h>
@@ -13,6 +14,7 @@
 #import <AppKit/NSGraphicsContext.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
+#import <stdlib.h>
 
 static NSString * const NSTextStringKey = @"string";
 static NSString * const NSTextAttributedStringKey = @"attributedString";
@@ -37,6 +39,7 @@ static NSString * const NSTextHorizontallyResizableKey = @"horizontallyResizable
 static NSString * const NSTextVerticallyResizableKey = @"verticallyResizable";
 static NSString * const NSTextFieldEditorHostKey = @"fieldEditorHost";
 static NSString * const NSTextVisibleRangeKey = @"visibleCharacterRange";
+static NSString * const NSTextPasteboardType = @"public.utf8-plain-text";
 
 static NSAttributedString *NSTextReadDocument(NSData *data, NSString *type)
 {
@@ -367,12 +370,151 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
     if (frame != NULL) {
         CGContextSaveGState(context);
         CGContextClipToRect(context, bounds);
+        NSRange selection = self.selectedRange;
+        if (selection.length != 0) {
+            CFArrayRef frameLines = CTFrameGetLines(frame);
+            CFIndex lineCount = CFArrayGetCount(frameLines);
+            CGPoint *origins = calloc((size_t)lineCount, sizeof(*origins));
+            if (origins != NULL) {
+                CTFrameGetLineOrigins(frame, CFRangeMake(0, lineCount), origins);
+                for (CFIndex index = 0; index < lineCount; index++) {
+                    CTLineRef line = (CTLineRef)CFArrayGetValueAtIndex(frameLines, index);
+                    CFRange chars = CTLineGetStringRange(line);
+                    NSUInteger start = MAX(selection.location, (NSUInteger)chars.location);
+                    NSUInteger end = MIN(NSMaxRange(selection),
+                        (NSUInteger)(chars.location + chars.length));
+                    if (start < end) {
+                        CGFloat a = CTLineGetOffsetForStringIndex(line, (CFIndex)start, NULL);
+                        CGFloat b = CTLineGetOffsetForStringIndex(line, (CFIndex)end, NULL);
+                        CGFloat ascent = 0.0, descent = 0.0;
+                        (void)CTLineGetTypographicBounds(line, &ascent, &descent, NULL);
+                        [[NSColor selectedControlColor] setFill];
+                        NSRectFill(NSMakeRect(bounds.origin.x + origins[index].x + a,
+                            bounds.origin.y + origins[index].y - descent,
+                            MAX(1.0, b - a), ascent + descent));
+                    }
+                }
+                free(origins);
+            }
+        }
         CTFrameDraw(frame, context);
+        if (selection.length != 0) {
+            CFArrayRef frameLines = CTFrameGetLines(frame);
+            CFIndex lineCount = CFArrayGetCount(frameLines);
+            CGPoint *origins = calloc((size_t)lineCount, sizeof(*origins));
+            if (origins != NULL) {
+                CTFrameGetLineOrigins(frame, CFRangeMake(0, lineCount), origins);
+                [[NSColor selectedControlTextColor] setFill];
+                for (CFIndex index = 0; index < lineCount; index++) {
+                    CTLineRef line = (CTLineRef)CFArrayGetValueAtIndex(frameLines, index);
+                    CFRange chars = CTLineGetStringRange(line);
+                    NSUInteger start = MAX(selection.location, (NSUInteger)chars.location);
+                    NSUInteger end = MIN(NSMaxRange(selection),
+                        (NSUInteger)(chars.location + chars.length));
+                    if (start >= end)
+                        continue;
+                    CGFloat a = CTLineGetOffsetForStringIndex(line, (CFIndex)start, NULL);
+                    CGFloat b = CTLineGetOffsetForStringIndex(line, (CFIndex)end, NULL);
+                    CGFloat ascent = 0.0, descent = 0.0;
+                    (void)CTLineGetTypographicBounds(line, &ascent, &descent, NULL);
+                    CGContextSaveGState(context);
+                    CGContextClipToRect(context, CGRectMake(
+                        bounds.origin.x + origins[index].x + a,
+                        bounds.origin.y + origins[index].y - descent,
+                        MAX(1.0, b - a), ascent + descent));
+                    CGContextSetTextPosition(context,
+                        bounds.origin.x + origins[index].x,
+                        bounds.origin.y + origins[index].y);
+                    CTLineDraw(line, context);
+                    CGContextRestoreGState(context);
+                }
+                free(origins);
+            }
+        }
+        if (self.isFieldEditor && selection.length == 0) {
+            CFArrayRef frameLines = CTFrameGetLines(frame);
+            CFIndex lineCount = CFArrayGetCount(frameLines);
+            CGPoint *origins = calloc((size_t)lineCount, sizeof(*origins));
+            if (origins != NULL) {
+                CTFrameGetLineOrigins(frame, CFRangeMake(0, lineCount), origins);
+                for (CFIndex index = 0; index < lineCount; index++) {
+                    CTLineRef line = (CTLineRef)CFArrayGetValueAtIndex(frameLines, index);
+                    CFRange chars = CTLineGetStringRange(line);
+                    if (selection.location >= (NSUInteger)chars.location &&
+                        selection.location <= (NSUInteger)(chars.location + chars.length)) {
+                        CGFloat ascent = 0.0, descent = 0.0;
+                        CGFloat x = CTLineGetOffsetForStringIndex(line,
+                            (CFIndex)selection.location, NULL);
+                        (void)CTLineGetTypographicBounds(line, &ascent, &descent, NULL);
+                        [[NSColor textColor] setFill];
+                        NSRectFill(NSMakeRect(bounds.origin.x + origins[index].x + x,
+                            bounds.origin.y + origins[index].y - descent, 1.0,
+                            ascent + descent));
+                        break;
+                    }
+                }
+                free(origins);
+            }
+        }
         CGContextRestoreGState(context);
         CFRelease(frame);
     }
     CGPathRelease(path);
     CFRelease(framesetter);
+}
+
+- (NSRect)_boundsForCharacterRange:(NSRange)range
+{
+    NSUInteger length = self.attributedString.length;
+    if (range.location > length)
+        return NSZeroRect;
+    range.length = MIN(range.length, length - range.location);
+    NSAttributedString *content = self.attributedString;
+    if (content.length == 0)
+        return NSZeroRect;
+    CTFramesetterRef framesetter = CTFramesetterCreateWithAttributedString(
+        (__bridge CFAttributedStringRef)content);
+    if (framesetter == NULL)
+        return NSZeroRect;
+    CGMutablePathRef path = CGPathCreateMutable();
+    NSRect bounds = self.bounds;
+    CGPathAddRect(path, NULL, CGRectMake(bounds.origin.x, bounds.origin.y,
+        MAX(0.0, bounds.size.width), MAX(0.0, bounds.size.height)));
+    CTFrameRef frame = CTFramesetterCreateFrame(framesetter,
+        CFRangeMake(0, (CFIndex)content.length), path, NULL);
+    NSRect result = NSZeroRect;
+    if (frame != NULL) {
+        CFArrayRef lines = CTFrameGetLines(frame);
+        CFIndex count = CFArrayGetCount(lines);
+        CGPoint *origins = calloc((size_t)count, sizeof(*origins));
+        if (origins != NULL) {
+            CTFrameGetLineOrigins(frame, CFRangeMake(0, count), origins);
+            NSUInteger end = NSMaxRange(range);
+            for (CFIndex i = 0; i < count; i++) {
+                CTLineRef line = (CTLineRef)CFArrayGetValueAtIndex(lines, i);
+                CFRange chars = CTLineGetStringRange(line);
+                NSUInteger lineStart = (NSUInteger)chars.location;
+                NSUInteger lineEnd = lineStart + (NSUInteger)chars.length;
+                if (range.location <= lineEnd && end >= lineStart) {
+                    CGFloat a = CTLineGetOffsetForStringIndex(line,
+                        (CFIndex)MAX(range.location, lineStart), NULL);
+                    CGFloat b = CTLineGetOffsetForStringIndex(line,
+                        (CFIndex)MIN(end, lineEnd), NULL);
+                    CGFloat ascent = 0.0, descent = 0.0;
+                    (void)CTLineGetTypographicBounds(line, &ascent, &descent, NULL);
+                    result = NSMakeRect(bounds.origin.x + origins[i].x + a,
+                        bounds.origin.y + origins[i].y - descent,
+                        MAX(1.0, b - a), ascent + descent);
+                    break;
+                }
+            }
+            free(origins);
+        }
+        CFRelease(frame);
+    }
+    CGPathRelease(path);
+    CFRelease(framesetter);
+    return result;
 }
 
 - (NSFont *)font { return ((NSMutableDictionary *)_ivars)[NSTextFontKey]; }
@@ -670,6 +812,34 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
         return;
     NSRange range = self.selectedRange;
     [self replaceCharactersInRange:range withString:value];
+}
+
+- (void)copy:(id)sender
+{
+    (void)sender;
+    NSRange range = self.selectedRange;
+    if (range.length == 0 || !NSTextValidRange(range, self.string.length))
+        return;
+    NSPasteboard *board = [NSPasteboard generalPasteboard];
+    [board clearContents];
+    [board setString:[self.string substringWithRange:range] forType:NSTextPasteboardType];
+}
+
+- (void)cut:(id)sender
+{
+    if (!self.isEditable)
+        return;
+    [self copy:sender];
+    [self deleteSelection:sender];
+}
+
+- (void)paste:(id)sender
+{
+    (void)sender;
+    NSString *string = [[NSPasteboard generalPasteboard]
+        stringForType:NSTextPasteboardType];
+    if (string != nil)
+        [self insertText:string];
 }
 
 - (void)deleteSelection:(id)sender

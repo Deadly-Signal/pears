@@ -20,6 +20,7 @@
 #import <CoreText/CTStringAttributes.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
+#import <dlfcn.h>
 
 @interface NSResponder (PearsTextFieldCommandDispatch)
 - (void)doCommandBySelector:(SEL)selector;
@@ -39,8 +40,23 @@ static NSString * const PearsTextFieldTranslatorKey = @"inputSourceTranslator";
 static NSString * const PearsStringPasteboardType = @"public.utf8-plain-text";
 static NSMapTable *PearsTextFieldEditorOwners;
 
-// TODO: Bind the platform TIS/UCKeyTranslate service when the host exports it;
-// this structured provider hook deliberately does not guess keyboard layouts.
+// Resolve the optional Carbon keyboard-layout bridge dynamically. The types
+// below mirror the public UCKeyTranslate ABI without requiring Carbon headers
+// in the portable build.
+typedef unsigned int PearsUInt32;
+typedef unsigned short PearsUInt16;
+typedef unsigned long PearsOptionBits;
+typedef unsigned long PearsOSStatus;
+typedef unsigned int PearsUniCharCount;
+typedef unsigned short PearsUniChar;
+typedef struct { PearsUInt32 size; } PearsUCKeyboardLayout;
+typedef PearsOSStatus (*PearsUCKeyTranslateFunction)(
+    const PearsUCKeyboardLayout *, PearsUInt16, PearsUInt16, PearsUInt32,
+    PearsUInt32, PearsOptionBits, PearsUInt32 *, PearsUniCharCount,
+    PearsUniCharCount *, PearsUniChar *);
+
+static void *PearsTextFieldInputCarbonHandle;
+static void *PearsTextFieldInputTISHandle;
 
 @interface NSTextField (PearsUndoSupport)
 - (void)_restoreTextFieldStringValue:(NSString *)value;
@@ -50,9 +66,9 @@ static NSMapTable *PearsTextFieldEditorOwners;
 - (void)_setFieldEditorHost:(id)host;
 @end
 
-// TODO: The host does not expose TIS input-source handles or the complete
-// interpretKeyEvents/text-input-client protocol. Accept translated event text
-// and explicit source-provided per-key strings until that platform bridge exists.
+// TODO: UCKeyTranslate currently uses the active layout's base key action;
+// modifier-state mapping and dead-key composition need full event-protocol
+// support. Translated event text and the provider hook remain safe fallbacks.
 
 static NSMutableDictionary *PearsTextFieldInputState(NSTextField *field, BOOL create)
 {
@@ -159,7 +175,7 @@ static NSUInteger PearsTextFieldInputNextWordBoundary(NSString *string,
 }
 
 static NSString *PearsTextFieldInputCharactersForEvent(NSTextField *field,
-                                                         NSEvent *event)
+                                                          NSEvent *event)
 {
     NSDictionary *state = PearsTextFieldInputState(field, NO);
     id translator = state[PearsTextFieldTranslatorKey];
@@ -170,6 +186,59 @@ static NSString *PearsTextFieldInputCharactersForEvent(NSTextField *field,
         if ([translated isKindOfClass:[NSString class]] && [translated length] != 0)
             return translated;
         return nil;
+    }
+    // When available, use the active TIS source's Unicode layout data. A
+    // missing framework, layout, or translation result falls through to the
+    // event's already-translated characters; no layout is guessed.
+    if (PearsTextFieldInputTISHandle == NULL) {
+        PearsTextFieldInputTISHandle =
+            dlopen("/System/Library/Frameworks/Carbon.framework/Frameworks/"
+                   "HIToolbox.framework/HIToolbox", RTLD_LAZY | RTLD_LOCAL);
+        if (PearsTextFieldInputTISHandle == NULL)
+            PearsTextFieldInputTISHandle = RTLD_DEFAULT;
+    }
+    if (PearsTextFieldInputCarbonHandle == NULL) {
+        PearsTextFieldInputCarbonHandle =
+            dlopen("/System/Library/Frameworks/Carbon.framework/Carbon",
+                   RTLD_LAZY | RTLD_LOCAL);
+        if (PearsTextFieldInputCarbonHandle == NULL)
+            PearsTextFieldInputCarbonHandle = RTLD_DEFAULT;
+    }
+    typedef void *(*PearsTISCopyCurrentSource)(void);
+    typedef void *(*PearsTISGetProperty)(void *, void *);
+    PearsTISCopyCurrentSource copySource = (PearsTISCopyCurrentSource)
+        dlsym(PearsTextFieldInputTISHandle, "TISCopyCurrentKeyboardLayoutInputSource");
+    PearsTISGetProperty getProperty = (PearsTISGetProperty)
+        dlsym(PearsTextFieldInputTISHandle, "TISGetInputSourceProperty");
+    PearsUCKeyTranslateFunction translate = (PearsUCKeyTranslateFunction)
+        dlsym(PearsTextFieldInputCarbonHandle, "UCKeyTranslate");
+    void **layoutProperty = (void **)dlsym(PearsTextFieldInputTISHandle,
+                                           "kTISPropertyUnicodeKeyLayoutData");
+    if (copySource != NULL && getProperty != NULL && translate != NULL &&
+        layoutProperty != NULL && *layoutProperty != NULL) {
+        void *source = copySource();
+        void *data = source == NULL ? NULL : getProperty(source, *layoutProperty);
+        if (data != NULL && CFGetTypeID(data) == CFDataGetTypeID()) {
+            const UInt8 *bytes = CFDataGetBytePtr(data);
+            CFIndex byteCount = CFDataGetLength(data);
+            if (byteCount >= (CFIndex)sizeof(PearsUCKeyboardLayout)) {
+                UInt32 deadKeyState = 0;
+                PearsUniChar chars[8];
+                PearsUniCharCount length = 0;
+                PearsOSStatus status = translate(
+                    (const PearsUCKeyboardLayout *)bytes, event.keyCode, 0,
+                    0, 0, 0, &deadKeyState, 8, &length, chars);
+                if (status == 0 && length != 0) {
+                    NSString *result = [[NSString alloc]
+                        initWithCharacters:chars length:length];
+                    if (source != NULL)
+                        CFRelease(source);
+                    return result;
+                }
+            }
+        }
+        if (source != NULL)
+            CFRelease(source);
     }
     NSString *translated = state[PearsTextFieldInputKeyCharactersKey][@(event.keyCode)];
     if (translated == nil)
@@ -751,6 +820,13 @@ replacementRange:(NSRange)replacement
         [self cut:self];
     } else if (PearsTextFieldInputSelectorIs(selector, "paste:")) {
         [self paste:self];
+    } else if (PearsTextFieldInputSelectorIs(selector, "undo:") ||
+               PearsTextFieldInputSelectorIs(selector, "redo:")) {
+        id manager = self.undoManager;
+        SEL operation = PearsTextFieldInputSelectorIs(selector, "undo:") ?
+            sel_registerName("undo") : sel_registerName("redo");
+        if ([manager respondsToSelector:operation])
+            ((void (*)(id, SEL))objc_msgSend)(manager, operation);
     } else {
         [super doCommandBySelector:selector];
     }

@@ -49,4 +49,9 @@ FOUNDATION_EXPORT NSAccessibilityRole const NSAccessibilityStepperRole;
 FOUNDATION_EXPORT NSString *NSAccessibilityRoleDescription(
     NSAccessibilityRole _Nullable role, NSString * _Nullable subrole);
 
+FOUNDATION_EXPORT NSString * const NSAccessibilityFocusedUIElementChangedNotification;
+FOUNDATION_EXPORT NSString * const NSAccessibilitySelectedChildrenChangedNotification;
+FOUNDATION_EXPORT void NSAccessibilityPostNotification(id element,
+                                                       NSString *notification);
+
 NS_ASSUME_NONNULL_END

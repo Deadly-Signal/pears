@@ -10,6 +10,7 @@
 #import <AppKit/NSMenu.h>
 #import <AppKit/NSMenuItem.h>
 #import <AppKit/NSPanel.h>
+#import <AppKit/NSEvent.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSMutableArray.h>
@@ -23,6 +24,7 @@
 #import <Foundation/NSValue.h>
 #import <limits.h>
 #import <math.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 
 NSString * const NSToolbarWillAddItemNotification =
@@ -42,6 +44,7 @@ static char PearsToolbarItemGeneratedViewKey;
 static char PearsToolbarItemGeneratedMenuRepresentationKey;
 static char PearsToolbarLogicalWindowKey;
 static char PearsToolbarCustomizationIdentifierKey;
+static char PearsToolbarCustomizationOwnerKey;
 static char PearsToolbarDefaultsObserverKey;
 
 @interface PearsToolbarLogicalWindow : NSObject
@@ -207,6 +210,12 @@ static double PearsToolbarItemWidth(NSToolbarItem *item)
         if (group.selectedIndex >= 0 &&
             (NSUInteger)group.selectedIndex < group.subitems.count)
             return PearsToolbarItemWidth(group.subitems[(NSUInteger)group.selectedIndex]);
+        if (group.subitems.count > 0) {
+            double widest = 0.0;
+            for (NSToolbarItem *subitem in group.subitems)
+                widest = fmax(widest, PearsToolbarItemWidth(subitem));
+            return widest;
+        }
     }
     if (PearsToolbarIdentifierIsFlexibleSpace(identifier))
         return item.minSize.width;
@@ -216,6 +225,14 @@ static double PearsToolbarItemWidth(NSToolbarItem *item)
         return fmax(1.0, item.minSize.width);
 
     double width = item.view != nil ? NSWidth(item.view.frame) : 0.0;
+    SEL searchWidthSelector =
+        @selector(preferredWidthForSearchFieldRepresentation);
+    if ([item respondsToSelector:searchWidthSelector]) {
+        double preferred = ((double (*)(id, SEL))objc_msgSend)(
+            item, searchWidthSelector);
+        if (isfinite(preferred) && preferred > 0.0)
+            width = preferred;
+    }
     if (!isfinite(width) || width <= 0.0) {
         NSString *label = item.label.length > 0 ? item.label : item.title;
         width = label.length > 0 ? (double)label.length * 7.0 + 28.0 : 32.0;
@@ -421,16 +438,29 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
     if (button == nil) {
         button = [[NSButton alloc] initWithFrame:NSZeroRect];
         button.bezelStyle = NSBezelStyleToolbar;
-        button.target = item.target;
-        button.action = item.action;
+        if ([item respondsToSelector:@selector(beginSearchInteraction)]) {
+            // Search items without an installed field use a compact, distinct
+            // button representation that enters the search interaction.
+            button.target = item;
+            button.action = @selector(beginSearchInteraction);
+        } else {
+            button.target = item.target;
+            button.action = item.action;
+        }
         objc_setAssociatedObject(item, &PearsToolbarItemGeneratedViewKey,
                                  button, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     button.title = item.label.length > 0 ? item.label : (item.title ?: @"");
     button.image = item.image;
     button.enabled = item.isEnabled;
-    button.target = item.target;
-    button.action = item.action;
+    if ([item respondsToSelector:@selector(beginSearchInteraction)]) {
+        button.target = item;
+        button.action = @selector(beginSearchInteraction);
+        button.image = nil;
+    } else {
+        button.target = item.target;
+        button.action = item.action;
+    }
     button.toolTip = item.toolTip;
     return button;
 }
@@ -519,15 +549,24 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
                                  requestedHeight * controlScale);
             if ([view isKindOfClass:[NSButton class]]) {
                 NSButton *button = (NSButton *)view;
-                NSString *fullTitle = item.label.length > 0 ?
-                    item.label : (item.title ?: @"");
+                NSToolbarItem *displayItem = item;
+                if ([item isKindOfClass:[NSToolbarItemGroup class]]) {
+                    NSToolbarItemGroup *group = (NSToolbarItemGroup *)item;
+                    if (group.selectedIndex >= 0 &&
+                        (NSUInteger)group.selectedIndex < group.subitems.count)
+                        displayItem = group.subitems[(NSUInteger)group.selectedIndex];
+                }
+                NSString *fullTitle = displayItem.label.length > 0 ?
+                    displayItem.label : (displayItem.title ?: item.title ?: @"");
                 // Tahoe's public modes are icon-only (1), icon-and-label (2),
                 // and label-only (3). Keep custom views untouched.
                 button.title = labelsVisible ? fullTitle : @"";
                 if (toolbar.displayMode == 3)
                     button.image = nil;
-                else if (toolbar.displayMode == 1 || toolbar.displayMode == 2)
-                    button.image = item.image;
+                else if ((toolbar.displayMode == 1 || toolbar.displayMode == 2) &&
+                         ![item respondsToSelector:
+                             @selector(beginSearchInteraction)])
+                    button.image = displayItem.image;
                 button.toolTip = item.toolTip;
             }
             NSSize minimum = item.minSize;
@@ -594,6 +633,19 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
 - (NSView *)focusControlForIdentifier:(NSString *)identifier;
 - (void)toggleItem:(id)sender;
 - (void)finishCustomization:(id)sender;
+- (void)moveCustomizationItem:(id)sender event:(id)event;
+@end
+
+@interface PearsToolbarCustomizationButton : NSButton
+@end
+@implementation PearsToolbarCustomizationButton
+- (void)mouseDragged:(NSEvent *)event
+{
+    id owner = objc_getAssociatedObject(
+        self, &PearsToolbarCustomizationOwnerKey);
+    if ([owner respondsToSelector:@selector(moveCustomizationItem:event:)])
+        [owner moveCustomizationItem:self event:event];
+}
 @end
 
 @implementation PearsToolbarCustomizationPanel
@@ -639,7 +691,7 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
         BOOL present = [toolbar.itemIdentifiers containsObject:identifier];
         NSString *buttonTitle = [NSString stringWithFormat:@"%@: %@",
             present ? @"Remove" : @"Add", label ?: identifier];
-        NSButton *button = [[NSButton alloc]
+        NSButton *button = [[PearsToolbarCustomizationButton alloc]
             initWithFrame:NSMakeRect(16.0, y - (double)row * 36.0,
                                     NSWidth(content.bounds) - 32.0, 30.0)];
         button.title = buttonTitle;
@@ -648,6 +700,8 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
         button.action = @selector(toggleItem:);
         objc_setAssociatedObject(button, &PearsToolbarCustomizationIdentifierKey,
                                  identifier, OBJC_ASSOCIATION_COPY_NONATOMIC);
+        objc_setAssociatedObject(button, &PearsToolbarCustomizationOwnerKey,
+                                 self, OBJC_ASSOCIATION_ASSIGN);
         [content addSubview:button];
         [focusOrder addObject:button];
         row++;
@@ -712,8 +766,46 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
     (void)sender;
     [self close];
 }
-// TODO: Add toolbar-item drag tracking and index-based reordering when the
-// portable NSView event/drag bridge exposes stable mouse-drag callbacks.
+- (void)moveCustomizationItem:(id)sender event:(NSEvent *)event
+{
+    NSToolbar *toolbar = self.targetToolbar;
+    NSString *identifier = objc_getAssociatedObject(
+        sender, &PearsToolbarCustomizationIdentifierKey);
+    if (toolbar == nil || identifier.length == 0 ||
+        ![toolbar.itemIdentifiers containsObject:identifier] ||
+        self.contentView.subviews.count < 2)
+        return;
+    NSPoint screenPoint = [self convertPointToScreen:event.locationInWindow];
+    NSPoint panelPoint = [self convertPointFromScreen:screenPoint];
+    NSPoint contentPoint = [self.contentView convertPoint:panelPoint fromView:nil];
+    NSArray *controls = self.contentView.subviews;
+    NSUInteger destination = 0;
+    for (NSView *control in controls) {
+        NSString *candidate = objc_getAssociatedObject(
+            control, &PearsToolbarCustomizationIdentifierKey);
+        if (candidate == nil)
+            continue;
+        if (contentPoint.y < NSMidY(control.frame))
+            break;
+        if ([toolbar.itemIdentifiers containsObject:candidate])
+            destination++;
+    }
+    NSMutableArray *identifiers = [toolbar.itemIdentifiers mutableCopy];
+    NSUInteger source = [identifiers indexOfObject:identifier];
+    if (source == NSNotFound || identifiers.count == 0)
+        return;
+    if (destination > identifiers.count)
+        destination = identifiers.count;
+    [identifiers removeObjectAtIndex:source];
+    if (destination > source)
+        destination--;
+    if (destination > identifiers.count)
+        destination = identifiers.count;
+    if (destination == source)
+        return;
+    [identifiers insertObject:identifier atIndex:destination];
+    toolbar.itemIdentifiers = identifiers;
+}
 - (void)close
 {
     NSToolbar *toolbar = self.targetToolbar;

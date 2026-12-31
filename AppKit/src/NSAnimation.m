@@ -11,6 +11,7 @@
 #import <Foundation/NSTimer.h>
 #import <dispatch/dispatch.h>
 #import <CoreFoundation/CoreFoundation.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 #include <math.h>
 
@@ -28,12 +29,25 @@ static char NSAnimationScheduledBlockingKey;
 static char NSAnimationProgressHandlerKey;
 static char NSAnimationThreadedKey;
 static char NSAnimationContextStackKey;
+static char NSAnimationContextPendingKey;
+static char NSAnimationContextClosedKey;
+static char NSAnimationContextCompletedKey;
+static char NSAnimationContextTimingFunctionKey;
+static char NSAnimationContextDurationKey;
+static char NSAnimationContextImplicitKey;
+static char NSAnimationActiveContextsKey;
+static char NSAnimationAppliedTimingFunctionKey;
 static NSMapTable *NSAnimationDelegates;
 static NSString * const NSAnimationBlockingRunLoopMode =
     @"NSAnimationBlockingRunLoopMode";
 
+static void NSAnimationFinishContextTracking(NSAnimation *animation);
+
 @interface NSAnimationContext ()
 + (NSMutableArray<NSAnimationContext *> *)_contextStack;
+- (void)_addPendingAnimation;
+- (void)_finishPendingAnimation;
+- (void)_closeGroup;
 @end
 
 @interface PearsAnimationTargetTrigger : NSObject
@@ -46,6 +60,98 @@ static NSString * const NSAnimationBlockingRunLoopMode =
 @end
 
 @implementation NSAnimationContext
+
+- (double)duration
+{
+    NSNumber *value = objc_getAssociatedObject(self, &NSAnimationContextDurationKey);
+    return value == nil ? 0.25 : value.doubleValue;
+}
+
+- (void)setDuration:(double)value
+{
+    if (isfinite(value) && value >= 0.0)
+        objc_setAssociatedObject(self, &NSAnimationContextDurationKey, @(value),
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (id)timingFunction
+{
+    return objc_getAssociatedObject(self, &NSAnimationContextTimingFunctionKey);
+}
+
+- (void)setTimingFunction:(id)value
+{
+    objc_setAssociatedObject(self, &NSAnimationContextTimingFunctionKey, value,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (BOOL)allowsImplicitAnimation
+{
+    return [objc_getAssociatedObject(self, &NSAnimationContextImplicitKey) boolValue];
+}
+
+- (void)setAllowsImplicitAnimation:(BOOL)value
+{
+    objc_setAssociatedObject(self, &NSAnimationContextImplicitKey, @(value),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (NSAnimationCompletionHandler)completionHandler
+{
+    return objc_getAssociatedObject(self, &NSAnimationContextCompletedKey);
+}
+
+- (void)setCompletionHandler:(NSAnimationCompletionHandler)value
+{
+    objc_setAssociatedObject(self, &NSAnimationContextCompletedKey, value,
+                             OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
+
+- (void)_addPendingAnimation
+{
+    @synchronized (self) {
+        NSUInteger count = [objc_getAssociatedObject(self, &NSAnimationContextPendingKey)
+            unsignedIntegerValue];
+        objc_setAssociatedObject(self, &NSAnimationContextPendingKey, @(count + 1),
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+}
+
+- (void)_finishPendingAnimation
+{
+    NSAnimationCompletionHandler completion = nil;
+    @synchronized (self) {
+        NSUInteger count = [objc_getAssociatedObject(self, &NSAnimationContextPendingKey)
+            unsignedIntegerValue];
+        if (count == 0)
+            return;
+        count--;
+        objc_setAssociatedObject(self, &NSAnimationContextPendingKey, @(count),
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if (count == 0 && [objc_getAssociatedObject(self, &NSAnimationContextClosedKey) boolValue]) {
+            completion = self.completionHandler;
+            self.completionHandler = nil;
+        }
+    }
+    if (completion != nil)
+        dispatch_async(dispatch_get_main_queue(), completion);
+}
+
+- (void)_closeGroup
+{
+    NSAnimationCompletionHandler completion = nil;
+    @synchronized (self) {
+        objc_setAssociatedObject(self, &NSAnimationContextClosedKey, @YES,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if ([objc_getAssociatedObject(self, &NSAnimationContextPendingKey)
+             unsignedIntegerValue] == 0) {
+            completion = self.completionHandler;
+            self.completionHandler = nil;
+        }
+    }
+    if (completion != nil)
+        dispatch_async(dispatch_get_main_queue(), completion);
+}
 
 + (NSMutableArray<NSAnimationContext *> *)_contextStack
 {
@@ -73,8 +179,10 @@ static NSString * const NSAnimationBlockingRunLoopMode =
 + (void)beginGrouping
 {
     NSAnimationContext *context = [[self alloc] init];
-    context.duration = 0.25;
-    context.allowsImplicitAnimation = NO;
+    NSAnimationContext *parent = [self currentContext];
+    context.duration = parent.duration;
+    context.timingFunction = parent.timingFunction;
+    context.allowsImplicitAnimation = parent.allowsImplicitAnimation;
     [[self _contextStack] addObject:context];
 }
 
@@ -85,10 +193,7 @@ static NSString * const NSAnimationBlockingRunLoopMode =
     if (context == nil)
         return;
     [stack removeLastObject];
-    NSAnimationCompletionHandler completion = context.completionHandler;
-    /* TODO: Delay completion until implicit property animations have finished. */
-    if (completion != nil)
-        dispatch_async(dispatch_get_main_queue(), completion);
+    [context _closeGroup];
 }
 
 + (void)runAnimationGroup:(NSAnimationGroupBlock)changes
@@ -195,10 +300,73 @@ NSAnimationTargetTriggers(NSAnimation *animation, BOOL create)
     return triggers;
 }
 
+static void NSAnimationTrackCurrentContext(NSAnimation *animation)
+{
+    NSAnimationContext *current = [NSAnimationContext currentContext];
+    if (!current.allowsImplicitAnimation)
+        return;
+    NSMutableArray *contexts = [NSMutableArray array];
+    for (NSAnimationContext *context in [NSAnimationContext _contextStack]) {
+        if (context.allowsImplicitAnimation) {
+            [context _addPendingAnimation];
+            [contexts addObject:context];
+        }
+    }
+    if (contexts.count != 0) {
+        objc_setAssociatedObject(animation, &NSAnimationActiveContextsKey, contexts,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(animation, &NSAnimationAppliedTimingFunctionKey,
+                                 current.timingFunction,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if (current.duration > 0.0)
+            animation.duration = current.duration;
+    }
+}
+
+static void NSAnimationFinishContextTracking(NSAnimation *animation)
+{
+    NSArray *contexts = nil;
+    @synchronized (animation) {
+        contexts = objc_getAssociatedObject(animation, &NSAnimationActiveContextsKey);
+        if (contexts == nil)
+            return;
+        objc_setAssociatedObject(animation, &NSAnimationActiveContextsKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    for (NSAnimationContext *context in contexts)
+        [context _finishPendingAnimation];
+}
+
 static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
 {
     double frameRate = animation.frameRate;
     return frameRate > 0.0 && isfinite(frameRate) ? 1.0 / frameRate : 1.0 / 60.0;
+}
+
+static float NSAnimationApplyTimingFunction(id timingFunction, float progress)
+{
+    if (![timingFunction respondsToSelector:@selector(getControlPointAtIndex:values:)])
+        return progress;
+    float p1[2] = { 0.25f, 0.1f };
+    float p2[2] = { 0.25f, 1.0f };
+    SEL pointSelector = @selector(getControlPointAtIndex:values:);
+    ((void (*)(id, SEL, NSUInteger, float *))objc_msgSend)(
+        timingFunction, pointSelector, 1, p1);
+    ((void (*)(id, SEL, NSUInteger, float *))objc_msgSend)(
+        timingFunction, pointSelector, 2, p2);
+    double low = 0.0, high = 1.0, t = progress;
+    for (NSUInteger i = 0; i < 20; i++) {
+        double oneMinus = 1.0 - t;
+        double x = 3.0 * oneMinus * oneMinus * t * p1[0] +
+            3.0 * oneMinus * t * t * p2[0] + t * t * t;
+        if (fabs(x - progress) < 1e-5)
+            break;
+        if (x < progress) low = t; else high = t;
+        t = (low + high) * 0.5;
+    }
+    double oneMinus = 1.0 - t;
+    return (float)(3.0 * oneMinus * oneMinus * t * p1[1] +
+        3.0 * oneMinus * t * t * p2[1] + t * t * t);
 }
 
 @interface NSAnimation ()
@@ -261,10 +429,12 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
 {
     if (!isfinite(value) || value <= 0.0f)
         return;
-    _framesPerSecond = value;
-    if (_aFlags.animating) {
-        NSRunLoop *runLoop = _scheduledRunLoop ?: [NSRunLoop currentRunLoop];
-        [self _scheduleTimerOnRunLoop:runLoop];
+    @synchronized (self) {
+        _framesPerSecond = value;
+        if (_aFlags.animating) {
+            NSRunLoop *runLoop = _scheduledRunLoop ?: [NSRunLoop currentRunLoop];
+            [self _scheduleTimerOnRunLoop:runLoop];
+        }
     }
 }
 
@@ -341,12 +511,18 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
         }
         if (finished && [delegate respondsToSelector:@selector(animationDidEnd:)])
             [delegate animationDidEnd:self];
+        if (finished)
+            NSAnimationFinishContextTracking(self);
     });
 }
 
 - (float)currentValue
 {
     float progress = _currentProgress;
+    id timingFunction = objc_getAssociatedObject(self,
+        &NSAnimationAppliedTimingFunctionKey);
+    if (timingFunction != nil)
+        progress = NSAnimationApplyTimingFunction(timingFunction, progress);
     id<NSAnimationDelegate> delegate = self.delegate;
     if ([delegate respondsToSelector:@selector(animation:valueForProgress:)]) {
         float value = [delegate animation:self valueForProgress:progress];
@@ -544,6 +720,7 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
         _startTime = CFAbsoluteTimeGetCurrent();
         _nextProgressMark = 0;
         _aFlags.animating = 1;
+        NSAnimationTrackCurrentContext(self);
         NSAnimationSetScheduledBlockingMode(self, blocksUserInput);
         objc_setAssociatedObject(self, &NSAnimationThreadedKey, @NO,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -569,6 +746,7 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
         _startTime = CFAbsoluteTimeGetCurrent();
         _nextProgressMark = 0;
         _aFlags.animating = 1;
+        NSAnimationTrackCurrentContext(self);
         NSAnimationSetScheduledBlockingMode(self, NO);
         objc_setAssociatedObject(self, &NSAnimationThreadedKey, @YES,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -616,6 +794,7 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
             if ([delegate respondsToSelector:@selector(animationDidStop:)])
                 [delegate animationDidStop:self];
             NSAnimationCallProgressHandler(self, progress, YES, NO);
+            NSAnimationFinishContextTracking(self);
         });
     }
 }
@@ -723,7 +902,6 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
             finished = YES;
         }
     }
-
     float progress = _currentProgress;
     BOOL sendProgress = _aFlags.sendProgressAllTheTime;
     NSAnimationDeliverCallback(self, ^{
@@ -744,6 +922,8 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
         }
         if (finished && [delegate respondsToSelector:@selector(animationDidEnd:)])
             [delegate animationDidEnd:self];
+        if (finished)
+            NSAnimationFinishContextTracking(self);
     });
 }
 

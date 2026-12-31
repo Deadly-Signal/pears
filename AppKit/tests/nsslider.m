@@ -26,6 +26,13 @@ int main(void)
         return 5;
     if (slider.knobThickness != 12.0)
         return 13;
+    slider.controlSize = 1;
+    if (slider.knobThickness != 10.0)
+        return 19;
+    slider.controlSize = 2;
+    if (slider.knobThickness != 8.0)
+        return 20;
+    slider.controlSize = 0;
     [slider setFrameSize:NSMakeSize(10.0, 8.0)];
     if (slider.knobThickness != 5.2)
         return 14;

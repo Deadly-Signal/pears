@@ -61,8 +61,6 @@ static NSArray *PearsColorListEncodedColors(NSColorList *list)
     return records;
 }
 
-// TODO: Match Tahoe's remaining NSColor/ColorSync constructors and Pantone
-// catalog variants; this parser currently covers only calibrated RGBA rows.
 // Tahoe's legacy Release Two parser reads a count line followed by rows with
 // a color constructor tag, four float components, and the key name. This
 // reader accepts the calibrated RGBA constructor (tag 0) and rejects formats
@@ -105,7 +103,8 @@ static BOOL PearsColorListParseReleaseTwo(NSString *contents,
         if (![scanner scanInteger:&constructor] ||
             ![scanner scanDouble:&red] || ![scanner scanDouble:&green] ||
             ![scanner scanDouble:&blue] || ![scanner scanDouble:&alpha] ||
-            constructor != 0 || !isfinite(red) || !isfinite(green) ||
+            constructor < 0 || constructor > 1 || !isfinite(red) ||
+            !isfinite(green) ||
             !isfinite(blue) || !isfinite(alpha))
             return NO;
 
@@ -117,8 +116,12 @@ static BOOL PearsColorListParseReleaseTwo(NSString *contents,
         if (key.length == 0 || [keys containsObject:key])
             return NO;
         [keys addObject:[key copy]];
-        [colors addObject:[NSColor colorWithCalibratedRed:red green:green
-            blue:blue alpha:alpha]];
+        NSColor *color = constructor == 0
+            ? [NSColor colorWithCalibratedRed:red green:green blue:blue alpha:alpha]
+            : [NSColor colorWithDeviceRed:red green:green blue:blue alpha:alpha];
+        if (color == nil)
+            return NO;
+        [colors addObject:color];
         if (keys.count > (NSUInteger)declaredCount)
             return NO;
     }
@@ -218,7 +221,7 @@ static void PearsRegisterColorList(NSColorList *list)
 static void PearsLoadColorListCatalogs(void)
 {
     // Catalogs can live beside user lists or inside the framework's bundle.
-    // TODO: Refresh this one-time cache after ColorSync repository changes.
+    // TODO: Invalidate/reconcile this cache on ColorSync repository changes.
     @synchronized([NSColorList class]) {
         if (PearsColorListCatalogsLoaded)
             return;
@@ -317,7 +320,16 @@ static void PearsLoadColorListCatalogs(void)
                 id components = value[@"components"] ?: value[@"rgba"];
                 if ([components isKindOfClass:[NSArray class]])
                     rgba = components;
-                else if ([value[@"red"] isKindOfClass:[NSNumber class]] &&
+                else if ([value[@"catalog"] isKindOfClass:[NSString class]] &&
+                         [value[@"color"] isKindOfClass:[NSString class]]) {
+                    NSColor *catalogColor = [NSColor colorWithCatalogName:
+                        value[@"catalog"] colorName:value[@"color"]];
+                    if (catalogColor == nil)
+                        return NO;
+                    [orderedRecords addObject:@{ @"key": key,
+                        @"color": catalogColor }];
+                    continue;
+                } else if ([value[@"red"] isKindOfClass:[NSNumber class]] &&
                          [value[@"green"] isKindOfClass:[NSNumber class]] &&
                          [value[@"blue"] isKindOfClass:[NSNumber class]]) {
                     [orderedRecords addObject:@{
@@ -376,6 +388,11 @@ static void PearsLoadColorListCatalogs(void)
             }
             if (rgba.count < 3)
                 return NO;
+            for (id component in rgba) {
+                if (![component isKindOfClass:[NSNumber class]] ||
+                    !isfinite([component doubleValue]))
+                    return NO;
+            }
             [orderedRecords addObject:@{ @"key": key, @"red": rgba[0],
                 @"green": rgba[1], @"blue": rgba[2],
                 @"alpha": rgba.count > 3 ? rgba[3] : @1 }];
@@ -708,7 +725,9 @@ static void PearsLoadColorListCatalogs(void)
 
 - (void)setColor:(NSColor *)color forKey:(NSString *)key
 {
-    if (color == nil || key.length == 0 || !_flags.editable)
+    if (color == nil || ![color isKindOfClass:[NSColor class]] ||
+        ![key isKindOfClass:[NSString class]] || key.length == 0 ||
+        !_flags.editable)
         return;
     NSUInteger index;
     @synchronized(self) {
@@ -731,7 +750,8 @@ static void PearsLoadColorListCatalogs(void)
     if (!_flags.editable)
         [NSException raise:@"NSColorListNotEditableException"
                     format:@"Cannot modify a non-editable color list."];
-    if (color == nil || key.length == 0)
+    if (color == nil || ![color isKindOfClass:[NSColor class]] ||
+        ![key isKindOfClass:[NSString class]] || key.length == 0)
         return;
 
     @synchronized(self) {
@@ -752,7 +772,7 @@ static void PearsLoadColorListCatalogs(void)
 
 - (void)removeColorWithKey:(NSString *)key
 {
-    if (key == nil || !_flags.editable)
+    if (![key isKindOfClass:[NSString class]] || !_flags.editable)
         return;
     @synchronized(self) {
         NSUInteger index = [_keyArray indexOfObject:key];
@@ -795,6 +815,10 @@ static void PearsLoadColorListCatalogs(void)
         url = [colorsURL URLByAppendingPathComponent:fileName isDirectory:NO];
     }
     if (url != nil) {
+        if (url.isFileURL == NO) {
+            PearsColorListSetError(error, 1, @"NSColorList requires a file URL.");
+            return 0;
+        }
         BOOL isDirectory = NO;
         if ([fileManager fileExistsAtPath:url.path isDirectory:&isDirectory] &&
             isDirectory) {

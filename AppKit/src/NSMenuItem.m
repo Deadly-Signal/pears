@@ -319,7 +319,11 @@ static BOOL pears_menu_would_create_submenu_cycle(NSMenu *owningMenu,
     if (_menu != nil)
         [_menu itemChanged:self];
 }
-- (NSInteger)state { return (NSInteger)_miFlags.state; }
+- (NSInteger)state
+{
+    // Tahoe's two-bit encoding uses 3 for the public mixed state (-1).
+    return _miFlags.state == 3 ? -1 : (NSInteger)_miFlags.state;
+}
 - (void)setState:(NSInteger)state
 {
     /* The two-bit signed state encoding is off=0, on=1, mixed=3 (-1). */
@@ -334,5 +338,31 @@ static BOOL pears_menu_would_create_submenu_cycle(NSMenu *owningMenu,
     _miFlags.isHiddenInRepresentation = hidden;
 }
 - (BOOL)isSeparatorItem { return _miFlags.isSeparator; }
+
+- (id)copyWithZone:(NSZone *)zone
+{
+    NSMenuItem *copy = [[[self class] allocWithZone:zone]
+        initWithTitle:self.title action:self.action
+        keyEquivalent:self.keyEquivalent];
+    copy.target = self.target;
+    copy.tag = self.tag;
+    copy.keyEquivalentModifierMask = self.keyEquivalentModifierMask;
+    copy.allowsKeyEquivalentWhenHidden = self.allowsKeyEquivalentWhenHidden;
+    copy.enabled = self.enabled;
+    copy.hidden = self.hidden;
+    copy.alternate = self.alternate;
+    copy.image = self.image;
+    copy.onStateImage = self.onStateImage;
+    copy.offStateImage = self.offStateImage;
+    copy.mixedStateImage = self.mixedStateImage;
+    copy.indentationLevel = self.indentationLevel;
+    copy.state = self.state;
+    copy.attributedTitle = self.attributedTitle;
+    copy.subtitle = self.subtitle;
+    copy.representedObject = self.representedObject;
+    copy.submenu = self.submenu;
+    copy.view = self.view;
+    return copy;
+}
 
 @end

@@ -75,12 +75,15 @@ static BOOL PearsDeliverRenderedJob(NSPrintOperation *operation,
     SEL pdfSelector = @selector(dataWithPDFInsideRect:);
     if (![state->view respondsToSelector:pdfSelector])
         return NO;
-    // TODO: Emit a PDF per requested page and merge them; this fallback asks
-    // the view for its complete PDF after page callbacks have succeeded.
     NSRect pageRect = [state->printInfo respondsToSelector:@selector(rectForPage)]
         ? ((NSRect (*)(id, SEL))objc_msgSend)(state->printInfo,
                                                @selector(rectForPage))
         : NSZeroRect;
+    // The legacy view API produces a complete document, not a per-page
+    // fragment. Never spool that document when the requested range is partial.
+    // TODO: Add PDFDocument-backed page extraction when PDFKit is in the host SDK.
+    if (state->pageRange.location != 1 || state->pageRange.length != 1)
+        return NO;
     NSData *pdfData = ((id (*)(id, SEL, NSRect))objc_msgSend)(
         state->view, pdfSelector, pageRect);
     if (![pdfData isKindOfClass:[NSData class]])

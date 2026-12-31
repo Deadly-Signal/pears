@@ -2591,3 +2591,42 @@ exact binary.
 
 No VM was booted; runtime framework loading and first-window acceptance gates
 remain open.
+
+### Fourth behavior fidelity batch (2026-12-31)
+
+The exact target is
+`AppKit/build/responder/AppKit.framework/Versions/C/AppKit`, SHA-256
+`7e5ed0b72925d53bd9f66e19097a4aa252ab1617ccde8666bf51961fe292b2aa`.
+It was rebuilt with the PureDarwin 26.5 SDK; the host-window C suite, build
+smoke test, and ABI baseline regression pass. The 403-method raw comparison
+remains 403/403 matching Tahoe encodings with 31/31 matching memory layouts and
+27 exact ivar-type matches (`temp/abi-pass-batch13-raw/comparison.json`). The
+desktop import audit reports Finder 72 direct exports and 7 via the inspected
+UIFoundation reexport, zero absent, and Dock zero AppKit name overlaps
+(`temp/abi-pass-batch13-desktop.tsv`). The method-name audit finds 545 shared
+`__objc_methname` strings in Finder and 150 in Dock
+(`temp/abi-pass-batch13-selector-names.tsv`); lookup inventories remain Finder
+3 import/6 literal candidates and Dock 2/4
+(`temp/abi-pass-batch13-lookups/evidence.tsv`). These remain static checks.
+
+This batch completes deeper framework behavior: validated multi-display
+Cocoa-to-server rectangle conversion; NSBox measured title-cell storage and
+system color probes; legacy .clr/plist color-list parsing; accessibility hit
+testing/selected state/notification forwarder; safer partial-range PDF print
+behavior; extended NSColor component preservation and panel alpha persistence;
+NSBezierPath finite guards, element-cache fix, and blend/pattern fills;
+NSMenuItem mixed-state/NSCopying fixes; slider RTL/flipped geometry; CoreUI
+image rendition conversion and cache invalidation; scroller hover/fade
+generation safety; NSWindow fullscreen/zoom guards and collection policy
+normalization; symmetric window-controller ownership and nib exception
+fallback; collection-view visible-element queries and supplementary
+positioning; versioned event metadata (phases, coalescing, counts) with legacy
+fallback; localized alert cancel roles, nested-sheet rejection, and did-end
+delegate notification; nested animation-context completion tracking; TIS/
+UCKeyTranslate probes plus CoreText selection/insertion-point editing; toolbar
+palette drag reorder/group/search improvements; and stack compression
+priorities with intrinsic/constraint grid mirroring. New fixtures compile and
+cross-link against this exact binary.
+
+No VM was booted; runtime framework loading and first-window acceptance gates
+remain open.

@@ -1,5 +1,13 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSGridView.h>
+// Local copies of the layout-attribute identifiers used by the grid
+// constraint mirror; avoid pulling NSStackView's NSClipView include here.
+enum {
+    PearsGridLayoutAttributeBottom = 4,
+    PearsGridLayoutAttributeLeading = 5,
+    PearsGridLayoutAttributeWidth = 7,
+    PearsGridLayoutAttributeHeight = 8
+};
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSMapTable.h>
 #import <dispatch/dispatch.h>
@@ -23,6 +31,25 @@ static id PearsGridEmptyCellValue(void)
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{ empty = [[PearsGridEmptyCell alloc] init]; });
     return empty;
+}
+
+static char PearsGridGeneratedConstraintsKey;
+
+static BOOL PearsGridConstraintEngineAvailable(Class constraintClass);
+
+static void PearsGridDeactivateGeneratedConstraints(NSGridView *grid)
+{
+    NSArray *constraints = objc_getAssociatedObject(
+        grid, &PearsGridGeneratedConstraintsKey);
+    Class constraintClass = NSClassFromString(@"NSLayoutConstraint");
+    SEL deactivate = NSSelectorFromString(@"deactivateConstraints:");
+    if (constraints.count != 0 &&
+        PearsGridConstraintEngineAvailable(constraintClass) &&
+        [constraintClass respondsToSelector:deactivate])
+        ((void (*)(id, SEL, id))objc_msgSend)(constraintClass, deactivate,
+                                               constraints);
+    objc_setAssociatedObject(grid, &PearsGridGeneratedConstraintsKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 @interface NSGridView ()
@@ -67,7 +94,7 @@ static BOOL PearsGridConstraintEngineAvailable(Class constraintClass)
 {
     Class constraintClass = NSClassFromString(@"NSLayoutConstraint");
     SEL deactivate = NSSelectorFromString(@"deactivateConstraints:");
-    if (_customPlacementConstraints.count != 0 &&
+    if (_customPlacementConstraints.count != 0 && _row.gridView == nil &&
         PearsGridConstraintEngineAvailable(constraintClass) &&
         [constraintClass respondsToSelector:deactivate])
         ((void (*)(id, SEL, id))objc_msgSend)(constraintClass, deactivate,
@@ -91,16 +118,12 @@ static BOOL PearsGridConstraintEngineAvailable(Class constraintClass)
         return;
     Class constraintClass = NSClassFromString(@"NSLayoutConstraint");
     SEL deactivate = NSSelectorFromString(@"deactivateConstraints:");
-    SEL activate = NSSelectorFromString(@"activateConstraints:");
     if (_customPlacementConstraints.count != 0 &&
         PearsGridConstraintEngineAvailable(constraintClass) &&
         [constraintClass respondsToSelector:deactivate])
         ((void (*)(id, SEL, id))objc_msgSend)(constraintClass, deactivate,
                                                _customPlacementConstraints);
     _customPlacementConstraints = copy;
-    if (copy.count != 0 && PearsGridConstraintEngineAvailable(constraintClass) &&
-        [constraintClass respondsToSelector:activate])
-        ((void (*)(id, SEL, id))objc_msgSend)(constraintClass, activate, copy);
     [_row.gridView _dimensionDidChange];
 }
 - (signed char)_isMerged { return _headOfMergedCell != nil; }
@@ -254,6 +277,11 @@ static BOOL PearsGridConstraintEngineAvailable(Class constraintClass)
 @end
 
 @implementation NSGridView
+- (void)dealloc
+{
+    PearsGridDeactivateGeneratedConstraints(self);
+}
+
 - (instancetype)initWithFrame:(NSRect)frame
 {
     if ((self = [super initWithFrame:frame])) {
@@ -660,6 +688,7 @@ static BOOL PearsGridConstraintEngineAvailable(Class constraintClass)
 - (void)setFrameSize:(NSSize)size
 {
     [super setFrameSize:size];
+    [self setNeedsUpdateConstraints:YES];
     [self _layoutGrid];
 }
 - (void)_dimensionDidChange
@@ -672,11 +701,77 @@ static BOOL PearsGridConstraintEngineAvailable(Class constraintClass)
 
 - (void)updateConstraints
 {
-    // Cell-authored placement constraints are caller-owned and were activated
-    // by the setter only when both engine operations are present. Track
-    // geometry remains frame-backed until native anchor construction is
-    // available in this runtime.
-    // TODO: Generate row/column track constraints and intrinsic size equations.
+    PearsGridDeactivateGeneratedConstraints(self);
+    Class constraintClass = NSClassFromString(@"NSLayoutConstraint");
+    SEL make = NSSelectorFromString(
+        @"constraintWithItem:attribute:relatedBy:toItem:attribute:multiplier:constant:");
+    SEL activate = NSSelectorFromString(@"activateConstraints:");
+    if (constraintClass == Nil || ![constraintClass respondsToSelector:make] ||
+        !PearsGridConstraintEngineAvailable(constraintClass) ||
+        ![constraintClass respondsToSelector:activate]) {
+        [super updateConstraints];
+        return;
+    }
+
+    // The frame pass is the source of truth for track sizing, including
+    // merged-cell intrinsic minima and padding. Mirror that resolved geometry
+    // into the constraint engine when available; frame layout remains the
+    // compatibility fallback on runtimes without NSLayoutConstraint.
+    // TODO: Replace resolved per-cell equations with shared row/column track
+    // variables when the constraint engine exposes a stable track abstraction.
+    NSMutableArray *constraints = [[NSMutableArray alloc] init];
+    for (NSGridRow *row in _rows) {
+        for (id item in row->_cells) {
+            if (![item isKindOfClass:[NSGridCell class]])
+                continue;
+            NSGridCell *cell = item;
+            NSView *view = cell.contentView;
+            if (view == nil || view.superview != self ||
+                (cell->_headOfMergedCell != nil &&
+                 cell->_headOfMergedCell != cell))
+                continue;
+            NSRect frame = view.frame;
+            const NSInteger positionAttributes[] = {
+                PearsGridLayoutAttributeLeading,
+                PearsGridLayoutAttributeBottom
+            };
+            const double positionConstants[] = {
+                frame.origin.x - self.bounds.origin.x,
+                frame.origin.y - self.bounds.origin.y
+            };
+            for (NSUInteger index = 0; index < 2; index++) {
+                id constraint = ((id (*)(id, SEL, id, NSInteger, NSInteger,
+                                         id, NSInteger, double, double))objc_msgSend)(
+                    constraintClass, make, view, positionAttributes[index], 0,
+                    self, positionAttributes[index], 1.0,
+                    positionConstants[index]);
+                if (constraint != nil)
+                    [constraints addObject:constraint];
+            }
+            const NSInteger sizeAttributes[] = {
+                PearsGridLayoutAttributeWidth,
+                PearsGridLayoutAttributeHeight
+            };
+            const double sizes[] = { frame.size.width, frame.size.height };
+            for (NSUInteger index = 0; index < 2; index++) {
+                id constraint = ((id (*)(id, SEL, id, NSInteger, NSInteger,
+                                         id, NSInteger, double, double))objc_msgSend)(
+                    constraintClass, make, view, sizeAttributes[index], 0,
+                    nil, 0, 1.0, sizes[index]);
+                if (constraint != nil)
+                    [constraints addObject:constraint];
+            }
+            for (id custom in cell.customPlacementConstraints)
+                if ([custom isKindOfClass:constraintClass] &&
+                    [constraints indexOfObjectIdenticalTo:custom] == NSNotFound)
+                    [constraints addObject:custom];
+        }
+    }
+    if (constraints.count != 0)
+        ((void (*)(id, SEL, id))objc_msgSend)(constraintClass, activate,
+                                               constraints);
+    objc_setAssociatedObject(self, &PearsGridGeneratedConstraintsKey,
+                             constraints, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [super updateConstraints];
 }
 - (double)_automaticWidthForColumn:(NSGridColumn *)column
@@ -685,6 +780,11 @@ static BOOL PearsGridConstraintEngineAvailable(Class constraintClass)
     for (NSGridCell *cell in column->_cells) {
         if (![cell isKindOfClass:[NSGridCell class]] || !cell.contentView) continue;
         double width = cell.contentView.frame.size.width;
+        if ([cell.contentView respondsToSelector:@selector(intrinsicContentSize)]) {
+            NSSize intrinsic = cell.contentView.intrinsicContentSize;
+            if (isfinite(intrinsic.width) && intrinsic.width > width)
+                width = intrinsic.width;
+        }
         if (isfinite(width) && width > result) result = width;
     }
     return result;
@@ -695,12 +795,18 @@ static BOOL PearsGridConstraintEngineAvailable(Class constraintClass)
     for (NSGridCell *cell in row->_cells) {
         if (![cell isKindOfClass:[NSGridCell class]] || !cell.contentView) continue;
         double height = cell.contentView.frame.size.height;
+        if ([cell.contentView respondsToSelector:@selector(intrinsicContentSize)]) {
+            NSSize intrinsic = cell.contentView.intrinsicContentSize;
+            if (isfinite(intrinsic.height) && intrinsic.height > height)
+                height = intrinsic.height;
+        }
         if (isfinite(height) && height > result) result = height;
     }
     return result;
 }
 - (void)_layoutGrid
 {
+    [self setNeedsUpdateConstraints:YES];
     NSUInteger columnCount = _columns.count, rowCount = _rows.count;
     if (columnCount == 0 || rowCount == 0)
         return;
@@ -756,9 +862,17 @@ static BOOL PearsGridConstraintEngineAvailable(Class constraintClass)
                     tracks++;
                 }
             }
-            if (tracks == 0 || !isfinite(cell.contentView.frame.size.width))
+            if (tracks == 0)
                 continue;
-            double required = fmax(0.0, cell.contentView.frame.size.width);
+            double intrinsicWidth = cell.contentView.frame.size.width;
+            if ([cell.contentView respondsToSelector:@selector(intrinsicContentSize)]) {
+                NSSize intrinsic = cell.contentView.intrinsicContentSize;
+                if (isfinite(intrinsic.width) && intrinsic.width > intrinsicWidth)
+                    intrinsicWidth = intrinsic.width;
+            }
+            if (!isfinite(intrinsicWidth))
+                continue;
+            double required = fmax(0.0, intrinsicWidth);
             double extra = fmax(0.0, required - current -
                 (tracks > 1 ? (tracks - 1) * _colSpacing : 0.0));
             if (extra > 0.0) {
@@ -789,9 +903,17 @@ static BOOL PearsGridConstraintEngineAvailable(Class constraintClass)
                     tracks++;
                 }
             }
-            if (tracks == 0 || !isfinite(cell.contentView.frame.size.height))
+            if (tracks == 0)
                 continue;
-            double required = fmax(0.0, cell.contentView.frame.size.height);
+            double intrinsicHeight = cell.contentView.frame.size.height;
+            if ([cell.contentView respondsToSelector:@selector(intrinsicContentSize)]) {
+                NSSize intrinsic = cell.contentView.intrinsicContentSize;
+                if (isfinite(intrinsic.height) && intrinsic.height > intrinsicHeight)
+                    intrinsicHeight = intrinsic.height;
+            }
+            if (!isfinite(intrinsicHeight))
+                continue;
+            double required = fmax(0.0, intrinsicHeight);
             double extra = fmax(0.0, required - current -
                 (tracks > 1 ? (tracks - 1) * _rowSpacing : 0.0));
             if (extra > 0.0) {

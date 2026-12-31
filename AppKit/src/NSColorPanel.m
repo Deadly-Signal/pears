@@ -386,11 +386,13 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
     if (!isfinite(red) || !isfinite(green) || !isfinite(blue) ||
         !isfinite(alpha))
         return;
-    if (!self.showsAlpha && color.alphaComponent != 1.0)
+    if (!self.showsAlpha && alpha != 1.0) {
         color = [NSColor colorWithCalibratedRed:red
                                          green:green
                                           blue:blue
-                                          alpha:1.0];
+                                         alpha:1.0];
+        alpha = 1.0;
+    }
     NSColor *previous = self.color;
     if (previous != nil &&
         previous.redComponent == red &&
@@ -507,6 +509,7 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
     }
     objc_setAssociatedObject(self, &NSColorPanelModeKey, @(mode),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    NSColorPanelDefaultMode = mode;
     [[NSUserDefaults standardUserDefaults] setInteger:mode
                                                forKey:NSColorPanelSavedModeKey];
     id activePicker = objc_getAssociatedObject(self, &NSColorPanelActivePickerKey);

@@ -22,6 +22,12 @@ int main(void)
     if (grandchildLink.submenu != grandchild || root.supermenu != nil)
         return 2;
 
+    childLink.state = -1;
+    NSMenuItem *copy = [childLink copy];
+    if (childLink.state != -1 || copy.state != -1 || copy == childLink ||
+        copy.menu != nil || copy.submenu != child)
+        return 3;
+
     [childLink setSubmenu:nil];
     if (child.supermenu != nil)
         return 4;

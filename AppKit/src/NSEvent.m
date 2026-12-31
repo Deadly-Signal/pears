@@ -6,6 +6,7 @@
 #import <objc/runtime.h>
 #include <math.h>
 #include <limits.h>
+#include <stdint.h>
 
 static char NSEventPreciseScrollingKey;
 static char NSEventScrollPhaseKey;
@@ -16,6 +17,7 @@ static char NSEventWindowNumberKey;
 static char NSEventEventRefKey;
 static char NSEventPressureKey;
 static char NSEventDirectionInvertedKey;
+static char NSEventCoalescingCountKey;
 static char NSEventGestureDeltaXKey;
 static char NSEventGestureDeltaYKey;
 static char NSEventGestureDeltaZKey;
@@ -473,6 +475,16 @@ static BOOL NSEventIsOtherFactoryType(NSEventType type)
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(self, &NSEventMomentumPhaseKey,
                              @(NSEventPhaseFromCGField(momentumPhase)),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+- (void)pearsSetEventNumber:(long long)eventNumber clickCount:(long long)clickCount
+            coalescingCount:(uint32_t)coalescingCount
+{
+    if (NSEventIsMouseType((NSEventType)_type)) {
+        _data.mouse.eventNumber = NSEventIntValue(eventNumber);
+        _data.mouse.clickCount = NSEventIntValue(clickCount);
+    }
+    objc_setAssociatedObject(self, &NSEventCoalescingCountKey, @(coalescingCount),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 

@@ -13,6 +13,12 @@ typedef struct {
     int precise_scrolling;
     uint32_t modifier_flags;
     int64_t tracking_number;
+    uint16_t metadata_version;
+    uint64_t phase;
+    uint64_t momentum_phase;
+    uint32_t coalescing_count;
+    int32_t event_number;
+    int32_t click_count;
     int pointer_event;
 } PearsRoutedEvent;
 
