@@ -187,8 +187,8 @@ static char NSDraggingItemSessionSnapshotKey;
 - (void)setImageComponents:(NSArray<NSDraggingImageComponent *> *)components
 {
     NSArray<NSDraggingImageComponent *> *snapshot = [components copy];
-    if (snapshot == nil)
-        snapshot = @[];
+    // nil means unresolved: preserve lazy-provider semantics. An explicitly
+    // empty array, in contrast, is a resolved result with no image components.
     @synchronized (self) {
         _components = snapshot;
     }

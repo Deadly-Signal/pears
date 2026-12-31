@@ -19,6 +19,7 @@ static NSColorPanel *NSColorPanelShared;
 static NSInteger NSColorPanelDefaultMode;
 static unsigned long long NSColorPanelDefaultPickerMask = 0xff;
 static BOOL NSColorPanelLoadsExternalPickers = YES;
+static NSMutableArray *NSColorPanelRegisteredPickerClasses;
 static char NSColorPanelColorKey;
 static char NSColorPanelModeKey;
 static char NSColorPanelColorMaskKey;
@@ -208,6 +209,68 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
     return NSColorPanelLoadsExternalPickers;
 }
 
++ (void)registerColorPicker:(Class)pickerClass
+{
+    if (pickerClass == Nil)
+        return;
+    @synchronized(self) {
+        if (NSColorPanelRegisteredPickerClasses == nil)
+            NSColorPanelRegisteredPickerClasses = [[NSMutableArray alloc] init];
+        if ([NSColorPanelRegisteredPickerClasses indexOfObjectIdenticalTo:pickerClass]
+                == NSNotFound)
+            [NSColorPanelRegisteredPickerClasses addObject:pickerClass];
+    }
+    if (NSColorPanelShared != nil) {
+        objc_setAssociatedObject(NSColorPanelShared,
+            &NSColorPanelExternalPickersLoadedKey, nil,
+            OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [self warmupExternalColorPickersIfNecessary];
+    }
+}
+
++ (void)unregisterColorPicker:(Class)pickerClass
+{
+    if (pickerClass == Nil)
+        return;
+    @synchronized(self) {
+        [NSColorPanelRegisteredPickerClasses
+            removeObjectIdenticalTo:pickerClass];
+    }
+    NSColorPanel *panel = NSColorPanelShared;
+    if (panel == nil)
+        return;
+    NSMutableArray *instances = objc_getAssociatedObject(panel,
+        &NSColorPanelExternalPickerInstancesKey);
+    for (id picker in [instances copy]) {
+        if (![picker isKindOfClass:pickerClass])
+            continue;
+        [panel->_customPickerList removeObjectIdenticalTo:picker];
+        if (objc_getAssociatedObject(panel, &NSColorPanelActivePickerKey) == picker) {
+            objc_setAssociatedObject(panel, &NSColorPanelActivePickerKey, nil,
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            [panel setMode:NSColorPanelModeNone];
+        }
+        [instances removeObjectIdenticalTo:picker];
+    }
+}
+
++ (NSArray *)registeredColorPickers
+{
+    @synchronized(self) {
+        return [NSColorPanelRegisteredPickerClasses copy] ?: @[];
+    }
+}
+
++ (id)colorPickerForMode:(NSInteger)mode
+{
+    NSColorPanel *panel = [self sharedColorPanel];
+    [self warmupExternalColorPickersIfNecessary];
+    for (id picker in panel->_customPickerList)
+        if (NSColorPanelPickerMode(picker) == mode)
+            return picker;
+    return nil;
+}
+
 + (void)setLoadsExternalColorPickers:(BOOL)loads
 {
     NSColorPanelLoadsExternalPickers = loads != NO;
@@ -232,11 +295,19 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
     SEL principalClassSelector = @selector(principalClass);
     SEL pickerInitializer = NSSelectorFromString(
         @"initWithPickerMask:colorPanel:");
+    NSMutableArray *pickerClasses = [[NSMutableArray alloc] init];
+    [pickerClasses addObjectsFromArray:[self registeredColorPickers]];
     for (id bundle in bundles) {
         if (![bundle respondsToSelector:principalClassSelector])
             continue;
         Class pickerClass = ((Class (*)(id, SEL))objc_msgSend)(
             bundle, principalClassSelector);
+        if (pickerClass != Nil &&
+            [pickerClasses indexOfObjectIdenticalTo:pickerClass] == NSNotFound)
+            [pickerClasses addObject:pickerClass];
+    }
+    for (id pickerClassObject in pickerClasses) {
+        Class pickerClass = (Class)pickerClassObject;
         if (pickerClass == Nil ||
             ![pickerClass instancesRespondToSelector:pickerInitializer])
             continue;
@@ -395,21 +466,42 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
 }
 - (void)setMode:(NSInteger)mode
 {
+    if (mode > 7)
+        [[self class] warmupExternalColorPickersIfNecessary];
+    BOOL requestedModeAvailable = NO;
+    if (mode >= 0 && mode < (NSInteger)(sizeof(unsigned long long) * 8) &&
+        (((unsigned long long)1 << (unsigned long long)mode) &
+         (unsigned long long)self.colorMask) != 0) {
+        requestedModeAvailable = mode <= 7;
+        for (id picker in _customPickerList)
+            if (NSColorPanelPickerMode(picker) == mode)
+                requestedModeAvailable = YES;
+    }
     /*
      * The built-in picker implementations occupy the Tahoe mode range 0–7.
      * A zero mask has no selectable picker; keep the public "none" value
      * rather than shifting by an invalid index or retaining an unavailable
      * picker.
      */
-    if (mode < 0 || mode > 7 ||
-        (((unsigned long long)1 << (unsigned long long)mode) &
-         (unsigned long long)self.colorMask) == 0) {
+    if (!requestedModeAvailable) {
         mode = NSColorPanelModeNone;
         for (NSInteger candidate = 0; candidate <= 7; candidate++) {
             if (((unsigned long long)1 << (unsigned long long)candidate) &
                 (unsigned long long)self.colorMask) {
                 mode = candidate;
                 break;
+            }
+        }
+        if (mode == NSColorPanelModeNone) {
+            for (id picker in _customPickerList) {
+                NSInteger candidate = NSColorPanelPickerMode(picker);
+                if (candidate >= 0 &&
+                    candidate < (NSInteger)(sizeof(unsigned long long) * 8) &&
+                    (((unsigned long long)1 << (unsigned long long)candidate) &
+                     (unsigned long long)self.colorMask) != 0) {
+                    mode = candidate;
+                    break;
+                }
             }
         }
     }

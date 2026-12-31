@@ -35,6 +35,12 @@ int main(void)
         ![editor.string isEqualToString:@"ab"] ||
         !NSEqualRanges(editor.selectedRange, NSMakeRange(1, 0)))
         return 1;
+    [editor replaceCharactersInRange:NSMakeRange(1, 1) withString:@"Z"];
+    if (![field.stringValue isEqualToString:@"aZ"] ||
+        ![editor.string isEqualToString:@"aZ"])
+        return 12;
+    field.stringValue = @"ab";
+    field.selectedRange = NSMakeRange(1, 0);
 
     [field setMarkedText:@"仮" selectedRange:NSMakeRange(1, 0)
          replacementRange:NSMakeRange(NSNotFound, 0)];

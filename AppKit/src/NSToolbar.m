@@ -202,6 +202,12 @@ static BOOL PearsToolbarIdentifierIsSeparator(NSString *identifier)
 static double PearsToolbarItemWidth(NSToolbarItem *item)
 {
     NSString *identifier = item.itemIdentifier;
+    if ([item isKindOfClass:[NSToolbarItemGroup class]]) {
+        NSToolbarItemGroup *group = (NSToolbarItemGroup *)item;
+        if (group.selectedIndex >= 0 &&
+            (NSUInteger)group.selectedIndex < group.subitems.count)
+            return PearsToolbarItemWidth(group.subitems[(NSUInteger)group.selectedIndex]);
+    }
     if (PearsToolbarIdentifierIsFlexibleSpace(identifier))
         return item.minSize.width;
     if (PearsToolbarIdentifierIsFixedSpace(identifier))
@@ -511,14 +517,26 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
                 requestedHeight = 24.0;
             double height = fmin(NSHeight(self.bounds),
                                  requestedHeight * controlScale);
-            double y = (NSHeight(self.bounds) - height) * 0.5;
             if ([view isKindOfClass:[NSButton class]]) {
                 NSButton *button = (NSButton *)view;
                 NSString *fullTitle = item.label.length > 0 ?
                     item.label : (item.title ?: @"");
+                // Tahoe's public modes are icon-only (1), icon-and-label (2),
+                // and label-only (3). Keep custom views untouched.
                 button.title = labelsVisible ? fullTitle : @"";
+                if (toolbar.displayMode == 3)
+                    button.image = nil;
+                else if (toolbar.displayMode == 1 || toolbar.displayMode == 2)
+                    button.image = item.image;
                 button.toolTip = item.toolTip;
             }
+            NSSize minimum = item.minSize;
+            NSSize maximum = item.maxSize;
+            if (minimum.height > 0.0)
+                height = fmax(height, minimum.height * controlScale);
+            if (maximum.height > 0.0)
+                height = fmin(height, maximum.height * controlScale);
+            double y = (NSHeight(self.bounds) - height) * 0.5;
             view.frame = NSMakeRect(x, y, width, height);
             [wantedViews addObject:view];
         }
@@ -694,6 +712,8 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
     (void)sender;
     [self close];
 }
+// TODO: Add toolbar-item drag tracking and index-based reordering when the
+// portable NSView event/drag bridge exposes stable mouse-drag callbacks.
 - (void)close
 {
     NSToolbar *toolbar = self.targetToolbar;
@@ -1495,19 +1515,41 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
 - (NSArray *)subitems { return [_groupItems copy] ?: @[]; }
 - (void)setSubitems:(NSArray *)items
 {
+    NSArray *validatedItems = [items isKindOfClass:[NSArray class]] ? items : @[];
     for (NSToolbarItem *item in _groupItems)
         if (item.itemGroup == self)
             item.itemGroup = nil;
-    _groupItems = [[NSMutableArray alloc] initWithArray:items ?: @[]];
-    for (NSToolbarItem *item in _groupItems)
+    _groupItems = [[NSMutableArray alloc] init];
+    for (id value in validatedItems) {
+        if (![value isKindOfClass:[NSToolbarItem class]] ||
+            [value isKindOfClass:[NSToolbarItemGroup class]] || value == self)
+            continue;
+        NSToolbarItem *item = value;
+        if (item.itemGroup != nil && item.itemGroup != self)
+            continue;
+        [_groupItems addObject:item];
         item.itemGroup = self;
+    }
     if (self.selectedIndex >= (long long)_groupItems.count)
         self.selectedIndex = -1;
+    [self pearsToolbarItemDidChange];
 }
 - (long long)controlRepresentation { return _controlRepresentation; }
-- (void)setControlRepresentation:(long long)value { _controlRepresentation = value; }
+- (void)setControlRepresentation:(long long)value
+{
+    if (value < 0 || value > 2)
+        return;
+    _controlRepresentation = value;
+    [self pearsToolbarItemDidChange];
+}
 - (long long)selectionMode { return _selectionMode; }
-- (void)setSelectionMode:(long long)value { _selectionMode = value; }
+- (void)setSelectionMode:(long long)value
+{
+    if (value < 0 || value > 2)
+        return;
+    _selectionMode = value;
+    [self pearsToolbarItemDidChange];
+}
 - (long long)selectedIndex
 {
     id value = objc_getAssociatedObject(self, &PearsToolbarGroupSelectedIndexKey);
@@ -1520,6 +1562,7 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
         value = -1;
     objc_setAssociatedObject(self, &PearsToolbarGroupSelectedIndexKey, @(value),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self pearsToolbarItemDidChange];
 }
 - (NSString *)title { return _title; }
 - (void)setTitle:(NSString *)value { _title = [value copy]; }

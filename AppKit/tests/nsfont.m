@@ -25,6 +25,7 @@ int main(void)
     NSFont *named = [NSFont fontWithName:@"Helvetica" size:11.0];
     assert(named != nil && named.pointSize == 11.0);
     assert([NSFont fontWithName:nil size:11.0] == nil);
+    assert([NSFont fontWithName:@"Pears-Definitely-Missing-Font-Name" size:11.0] == nil);
     assert([NSFont systemFontOfSize:NAN].pointSize == 12.0);
     return 0;
 }

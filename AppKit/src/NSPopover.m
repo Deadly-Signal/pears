@@ -54,6 +54,15 @@ enum {
     if (size.width <= 0.0 || size.height <= 0.0)
         size = NSMakeSize(300.0, 200.0);
 
+    NSRect parent = _positioningWindow.screen.frame;
+    if (!isfinite(parent.origin.x) || !isfinite(parent.origin.y) ||
+        !isfinite(parent.size.width) || !isfinite(parent.size.height) ||
+        parent.size.width <= 0.0 || parent.size.height <= 0.0)
+        parent = NSMakeRect(-DBL_MAX / 4.0, -DBL_MAX / 4.0,
+                            DBL_MAX / 2.0, DBL_MAX / 2.0);
+    size.width = fmin(size.width, parent.size.width);
+    size.height = fmin(size.height, parent.size.height);
+
     // Anchor edges follow the standard AppKit values: minY, minX, maxY, maxX.
     NSRect candidates[4];
     candidates[0] = NSMakeRect(anchor.origin.x - size.width,
@@ -68,10 +77,6 @@ enum {
                                anchor.origin.y + anchor.size.height, size.width, size.height);
     NSUInteger preferred = _preferredEdge >= 1 && _preferredEdge <= 4
         ? (NSUInteger)_preferredEdge - 1 : 3;
-    NSRect parent = _positioningWindow.screen.frame;
-    if (parent.size.width <= 0.0 || parent.size.height <= 0.0)
-        parent = NSMakeRect(-DBL_MAX / 4.0, -DBL_MAX / 4.0,
-                            DBL_MAX / 2.0, DBL_MAX / 2.0);
     double bestArea = -1.0;
     NSRect best = candidates[preferred];
     for (NSUInteger index = 0; index < 4; index++) {
@@ -127,6 +132,8 @@ enum {
         ((void (*)(id, SEL, BOOL))objc_msgSend)(popoverWindow,
                                                 @selector(setAnimates:),
                                                 self.animates);
+    // TODO: Draw the Tahoe popover arrow and its style-specific shadow; the
+    // current window/content APIs expose no arrow-bearing backing surface.
     NSView *contentView = _contentViewController.viewIfLoaded;
     if (contentView != nil)
         popoverWindow.contentView = contentView;
@@ -261,11 +268,17 @@ enum {
             if (popover == nil || !popover.isShown || popover.isDetached)
                 return event;
             NSWindow *eventWindow = event.window;
-            if (eventWindow == [popover _popoverWindow])
+            BOOL escapeKey = event.type == NSEventTypeKeyDown &&
+                event.keyCode == 53;
+            if (event.type == NSEventTypeKeyDown && !escapeKey)
+                return event;
+            if (!escapeKey && eventWindow == [popover _popoverWindow])
                 return event;
             BOOL transient = [popover _registeredTransientBehavior] ==
                 NSPopoverBehaviorTransient;
-            if (transient || eventWindow != popover.positioningWindow)
+            if (escapeKey ||
+                (event.type != NSEventTypeKeyDown &&
+                 (transient || eventWindow != popover.positioningWindow)))
                 [popover close];
             return event;
         }];
@@ -439,6 +452,8 @@ enum {
     _flags &= ~NSPopoverPositioningRectIsBoundsFlag;
     if ([delegate respondsToSelector:@selector(popoverDidShow:)])
         [delegate popoverDidShow:self];
+    // TODO: Post NSPopover lifecycle notifications once their Tahoe names and
+    // userInfo contract are verified against the target framework.
 }
 
 - (void)close

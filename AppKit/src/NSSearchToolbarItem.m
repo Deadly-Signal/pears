@@ -96,6 +96,10 @@ static char PearsSearchLabelKey;
 - (void)setPreferredWidthForSearchFieldRepresentation:(double)value
 {
     _preferredWidthForSearchField = isfinite(value) ? fmax(0.0, value) : 0.0;
+    if (_preferredWidthForSearchField > 0.0)
+        self.minSize = NSMakeSize(
+            fmax(_minimumWidthForSearchFieldRepresentation,
+                 _preferredWidthForSearchField), self.minSize.height);
     [self pearsToolbarItemDidChange];
 }
 - (double)preferredWidthForSearchField { return _preferredWidthForSearchField; }

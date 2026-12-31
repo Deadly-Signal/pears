@@ -9,6 +9,7 @@
 
 @class NSArray;
 @class NSPointerArray;
+@class NSStoryboard;
 
 @interface NSViewController : NSResponder {
 @private
@@ -63,6 +64,15 @@
 - (void)presentViewController:(NSViewController *)controller animator:(id)animator;
 - (void)dismissViewController:(NSViewController *)controller;
 - (void)dismissController:(NSViewController *)controller;
+- (void)transitionFromViewController:(NSViewController *)fromController
+                    toViewController:(NSViewController *)toController
+                             options:(NSUInteger)options
+                   completionHandler:(void (^)(void))completion;
+- (void)prepareForSegue:(id)segue sender:(id)sender;
+- (BOOL)shouldPerformSegueWithIdentifier:(NSString *)identifier sender:(id)sender;
+- (void)performSegueWithIdentifier:(NSString *)identifier sender:(id)sender;
+- (void)performSegue:(id)segue sender:(id)sender;
+- (NSStoryboard *)storyboard;
 - (void)_removePresentedViewController:(NSViewController *)controller;
 - (NSArray<NSViewController *> *)presentedViewControllers;
 - (NSViewController *)presentingViewController;

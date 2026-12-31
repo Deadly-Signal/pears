@@ -36,6 +36,7 @@ static char PearsSaveShowsTagFieldKey;
 static char PearsSaveTagNamesKey;
 static char PearsSaveIdentifierKey;
 static char PearsSaveSheetParentKey;
+static char PearsSaveSheetParentWasKeyKey;
 static char PearsSaveModalRunningKey;
 static char PearsSaveReturnCodeKey;
 static char PearsSaveNewFolderCountKey;
@@ -47,6 +48,8 @@ static char PearsSaveServiceErrorKey;
 // callback contract locally and use it only after runtime selector probing.
 @protocol PearsOpenSavePanelService
 - (void)beginServicePanelWithCompletionHandler:(void (^)(NSInteger, NSError *))handler;
+@optional
+- (void)cancelServicePanel;
 @end
 
 enum { PearsSavePanelCancel = 0, PearsSavePanelOK = 1 };
@@ -62,10 +65,16 @@ static void PearsSaveComplete(NSSavePanel *panel, NSInteger result)
     id parent = objc_getAssociatedObject(panel, &PearsSaveSheetParentKey);
     objc_setAssociatedObject(panel, &PearsSaveSheetParentKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(panel, &PearsSaveSheetParentWasKeyKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (parent != nil && [parent respondsToSelector:
         @selector(endSheet:returnCode:)]) {
         ((void (*)(id, SEL, id, NSInteger))objc_msgSend)(
             parent, @selector(endSheet:returnCode:), panel, result);
+        if ([objc_getAssociatedObject(panel, &PearsSaveSheetParentWasKeyKey)
+                boolValue] &&
+            [parent respondsToSelector:@selector(makeKeyWindow)])
+            ((void (*)(id, SEL))objc_msgSend)(parent, @selector(makeKeyWindow));
     } else if ([objc_getAssociatedObject(panel, &PearsSaveModalRunningKey)
                     boolValue]) {
         [[NSApplication sharedApplication] stopModalWithCode:result];
@@ -449,8 +458,10 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
     if (matchingType != nil)
         _currentContentType = matchingType;
     NSURL *candidate = PearsSaveURLByApplyingCurrentExtension(self, value);
-    if (!PearsSavePanelDelegateValidatesURL(self, candidate, NULL)) {
+    NSError *validationError = nil;
+    if (!PearsSavePanelDelegateValidatesURL(self, candidate, &validationError)) {
         _currentContentType = previousContentType;
+        PearsSaveReportServiceError(self, validationError);
         return;
     }
     _finalURL = candidate;
@@ -802,6 +813,12 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
         @selector(beginSheet:completionHandler:)]) {
         objc_setAssociatedObject(self, &PearsSaveSheetParentKey, window,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        SEL isKeySelector = sel_registerName("isKeyWindow");
+        BOOL parentWasKey = [window respondsToSelector:isKeySelector] &&
+            ((BOOL (*)(id, SEL))objc_msgSend)(window, isKeySelector);
+        objc_setAssociatedObject(self, &PearsSaveSheetParentWasKeyKey,
+                                 @(parentWasKey),
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         ((void (*)(id, SEL, id, id))objc_msgSend)(
             window, @selector(beginSheet:completionHandler:), self,
             ^(NSInteger response) {
@@ -859,6 +876,8 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
     self.panelIsNowUseless = NO;
     objc_setAssociatedObject(self, &PearsSaveSheetParentKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsSaveSheetParentWasKeyKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 - (void)ok:(id)sender
@@ -906,8 +925,20 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
         alert.informativeText = @"Do you want to replace it?";
         [alert addButtonWithTitle:@"Cancel"];
         [alert addButtonWithTitle:@"Replace"];
-        if ([alert runModal] != NSAlertSecondButtonReturn)
+        if (self.runMode == 2) {
+            [alert beginSheetModalForWindow:self completionHandler:
+                ^(long long response) {
+                    if (response == NSAlertSecondButtonReturn)
+                        PearsSaveComplete(self, PearsSavePanelOK);
+                    else
+                        PearsSaveStopScopedURLs(self);
+                }];
             return;
+        }
+        if ([alert runModal] != NSAlertSecondButtonReturn) {
+            PearsSaveStopScopedURLs(self);
+            return;
+        }
     }
     PearsSaveComplete(self, PearsSavePanelOK);
 }
@@ -915,6 +946,12 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
 - (void)cancel:(id)sender
 {
     (void)sender;
+    SEL proxySelector = sel_registerName("serviceProxy");
+    id proxy = [self respondsToSelector:proxySelector] ?
+        ((id (*)(id, SEL))objc_msgSend)(self, proxySelector) : nil;
+    SEL cancelService = sel_registerName("cancelServicePanel");
+    if (self.runMode == 2 && [proxy respondsToSelector:cancelService])
+        ((void (*)(id, SEL))objc_msgSend)(proxy, cancelService);
     self.finalURL = nil;
     self.finalURLs = @[];
     PearsSaveComplete(self, PearsSavePanelCancel);

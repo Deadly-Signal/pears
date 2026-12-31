@@ -8,6 +8,7 @@
 #import <Foundation/NSPathUtilities.h>
 #import <objc/runtime.h>
 #include <math.h>
+#include <limits.h>
 #include <string.h>
 #include <dlfcn.h>
 
@@ -193,6 +194,69 @@ static double PearsSoundMP3Duration(NSData *data)
     return firstRate > 0.0 ? (double)samples / firstRate : 0.0;
 }
 
+static unsigned long long PearsSoundLE64(const unsigned char *bytes)
+{
+    unsigned long long value = 0;
+    for (unsigned int index = 0; index < 8; ++index)
+        value |= (unsigned long long)bytes[index] << (index * 8);
+    return value;
+}
+
+static double PearsSoundOggDuration(NSData *data)
+{
+    const unsigned char *bytes = data.bytes;
+    NSUInteger length = data.length;
+    double sampleRate = 0.0;
+    unsigned long long lastGranule = 0;
+    unsigned int preSkip = 0;
+    BOOL haveGranule = NO;
+    for (NSUInteger offset = 0; offset + 27 <= length;) {
+        if (memcmp(bytes + offset, "OggS", 4) != 0 || bytes[offset + 4] != 0)
+            break;
+        NSUInteger segmentCount = bytes[offset + 26];
+        if (segmentCount > length - offset - 27)
+            break;
+        NSUInteger table = offset + 27;
+        NSUInteger payload = table + segmentCount;
+        NSUInteger payloadSize = 0;
+        for (NSUInteger index = 0; index < segmentCount; ++index)
+            payloadSize += bytes[table + index];
+        if (payloadSize > length - payload)
+            break;
+        unsigned long long granule = PearsSoundLE64(bytes + offset + 6);
+        if (granule != ULLONG_MAX) {
+            lastGranule = granule;
+            haveGranule = YES;
+        }
+        if (sampleRate == 0.0 && payloadSize >= 16) {
+            for (NSUInteger index = payload; index + 16 <= payload + payloadSize; ++index) {
+                if (memcmp(bytes + index, "OpusHead", 8) == 0) {
+                    sampleRate = 48000.0;
+                    preSkip = (unsigned int)bytes[index + 10] |
+                        ((unsigned int)bytes[index + 11] << 8);
+                    break;
+                }
+                if (bytes[index] == 1 &&
+                    memcmp(bytes + index + 1, "vorbis", 6) == 0) {
+                    unsigned int rate = (unsigned int)bytes[index + 12] |
+                        ((unsigned int)bytes[index + 13] << 8) |
+                        ((unsigned int)bytes[index + 14] << 16) |
+                        ((unsigned int)bytes[index + 15] << 24);
+                    if (rate != 0)
+                        sampleRate = rate;
+                    break;
+                }
+            }
+        }
+        offset = payload + payloadSize;
+    }
+    if (!haveGranule || sampleRate <= 0.0)
+        return 0.0;
+    if (lastGranule < preSkip)
+        return 0.0;
+    return (double)(lastGranule - preSkip) / sampleRate;
+}
+
 static double PearsSoundWaveDuration(NSData *data)
 {
     const unsigned char *bytes = data.bytes;
@@ -240,7 +304,9 @@ static double PearsSoundDuration(NSData *data)
     if ((data.length >= 3 && memcmp(bytes, "ID3", 3) == 0) ||
         (data.length >= 2 && bytes[0] == 0xff && (bytes[1] & 0xe0) == 0xe0))
         return PearsSoundMP3Duration(data);
-    // TODO: Derive duration from Ogg granule positions and codec headers.
+    if (data.length >= 4 && memcmp(bytes, "OggS", 4) == 0)
+        return PearsSoundOggDuration(data);
+    // TODO: Resolve durations for containers requiring codec-specific side data.
     return 0.0;
 }
 
@@ -385,7 +451,15 @@ static void PearsSoundSetPaused(NSSound *sound, BOOL paused)
 - (signed char)isPlaying { return (signed char)(_flags.isPlaying != 0); }
 - (double)duration
 {
-    return [objc_getAssociatedObject(self, &PearsSoundDurationKey) doubleValue];
+    NSNumber *cached = objc_getAssociatedObject(self, &PearsSoundDurationKey);
+    if (cached != nil)
+        return cached.doubleValue;
+    NSData *data = _data ?: PearsSoundDataAtURL(_url);
+    double value = PearsSoundDuration(data);
+    if (data != nil)
+        objc_setAssociatedObject(self, &PearsSoundDurationKey, @(value),
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return value;
 }
 
 - (float)volume { return _volume; }
@@ -426,6 +500,15 @@ static void PearsSoundSetPaused(NSSound *sound, BOOL paused)
 {
     if (_flags.isPlaying)
         return 0;
+    if (_data == nil && _url != nil) {
+        NSData *loaded = PearsSoundDataAtURL(_url);
+        if (!PearsSoundValidData(loaded))
+            return 0;
+        _data = [loaded copy];
+        objc_setAssociatedObject(self, &PearsSoundDurationKey,
+                                 @(PearsSoundDuration(loaded)),
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
     if (_data == nil && _url == nil && _name == nil)
         return 0;
     PearsSoundPlayFunction backendPlay = PearsSoundBackendPlay();

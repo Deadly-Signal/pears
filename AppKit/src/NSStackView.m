@@ -675,6 +675,10 @@ static void PearsStackAppendConstraint(NSMutableArray *constraints,
 
 - (void)pearsUpdateGeneratedConstraints
 {
+    // Drop the previous generation even when this runtime does not expose the
+    // optional constraint factory. Otherwise a runtime that loses the engine
+    // during initialization can retain constraints for detached views.
+    PearsStackDeactivateGeneratedConstraints(self);
     Class constraintClass = NSClassFromString(@"NSLayoutConstraint");
     SEL make = NSSelectorFromString(
         @"constraintWithItem:attribute:relatedBy:toItem:attribute:multiplier:constant:");
@@ -683,7 +687,6 @@ static void PearsStackAppendConstraint(NSMutableArray *constraints,
         ![constraintClass respondsToSelector:activate])
         return;
 
-    PearsStackDeactivateGeneratedConstraints(self);
     NSMutableArray *constraints = [[NSMutableArray alloc] init];
     NSMutableArray<NSView *> *activeViews = [[NSMutableArray alloc] init];
     for (NSView *view in self.arrangedSubviews)
@@ -766,9 +769,54 @@ static void PearsStackAppendConstraint(NSMutableArray *constraints,
                                  constraints, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         return;
     }
-    if (distribution == NSStackViewDistributionEqualCentering && activeViews.count > 1) {
-        // TODO: Replace the center chain with equal-distance equations once
-        // the local constraint API supports multi-item linear expressions.
+    BOOL equalCentering = distribution == NSStackViewDistributionEqualCentering &&
+        activeViews.count > 1;
+    if (equalCentering) {
+        NSInteger centerAttribute = horizontal ? NSLayoutAttributeCenterX :
+                                                  NSLayoutAttributeCenterY;
+        double available = horizontal ? self.bounds.size.width - leadingInset -
+            trailingInset : self.bounds.size.height - leadingInset - trailingInset;
+        double firstSize = horizontal ? activeViews.firstObject.frame.size.width :
+                                       activeViews.firstObject.frame.size.height;
+        double lastSize = horizontal ? activeViews.lastObject.frame.size.width :
+                                      activeViews.lastObject.frame.size.height;
+        double centerStep = fmax(0.0, (available - (firstSize + lastSize) * 0.5) /
+            (double)(activeViews.count - 1));
+        NSView *first = activeViews.firstObject;
+        double firstCenterOffset = horizontal ?
+            leadingInset + firstSize * 0.5 :
+            (self.isFlipped ? leadingInset + firstSize * 0.5 :
+             trailingInset + firstSize * 0.5);
+        NSInteger containerEdge = horizontal ? leading :
+            (self.isFlipped ? leading : trailing);
+        PearsStackAppendConstraint(constraints, constraintClass, make, first,
+            centerAttribute, self, containerEdge, firstCenterOffset);
+        double centerDelta = horizontal || self.isFlipped ? centerStep :
+                                                               -centerStep;
+        for (NSUInteger index = 1; index < activeViews.count; index++) {
+            // Neighbor center offsets are equal; constants are regenerated on
+            // bounds and arranged-view changes, matching the frame fallback.
+            PearsStackAppendConstraint(constraints, constraintClass, make,
+                activeViews[index], centerAttribute, activeViews[index - 1],
+                centerAttribute, centerDelta);
+        }
+        for (NSView *view in activeViews) {
+            NSInteger align = self.alignment;
+            if (horizontal && align != NSLayoutAttributeTop &&
+                align != NSLayoutAttributeBottom)
+                align = crossAttribute;
+            else if (!horizontal && align != NSLayoutAttributeLeading &&
+                     align != NSLayoutAttributeTrailing)
+                align = crossAttribute;
+            PearsStackAppendConstraint(constraints, constraintClass, make,
+                view, align, self, align, 0.0);
+        }
+        if (constraints.count != 0)
+            ((void (*)(id, SEL, id))objc_msgSend)(constraintClass, activate,
+                                                  constraints);
+        objc_setAssociatedObject(self, &PearsStackGeneratedConstraintsKey,
+                                 constraints, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        return;
     }
     for (NSUInteger index = 0; index < activeViews.count; index++) {
         NSView *view = activeViews[index];
@@ -1110,6 +1158,4 @@ static void PearsStackAppendConstraint(NSMutableArray *constraints,
     [self setNeedsDisplay:YES];
 }
 
-// TODO: Generate and replace native stack constraints when NSLayoutConstraint
-// construction and activation are available in the local runtime.
 @end

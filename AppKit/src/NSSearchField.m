@@ -6,11 +6,13 @@
 #import <Foundation/NSCharacterSet.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSMapTable.h>
+#import <Foundation/NSNotification.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSAttributedString.h>
 #import <AppKit/NSMenu.h>
 #import <AppKit/NSMenuItem.h>
 #import <AppKit/NSCell.h>
+#import <AppKit/NSEvent.h>
 #import <math.h>
 #import <objc/runtime.h>
 
@@ -65,6 +67,7 @@ static NSArray *PearsSearchFieldNormalizedRecents(NSArray *searches,
     NSArray *safeSearches = [searches isKindOfClass:[NSArray class]] ? searches : @[];
     PearsSearchFieldState(self, YES)[@"recentSearches"] =
         PearsSearchFieldNormalizedRecents(safeSearches, self.maximumRecents);
+    [self updateCell:self.cell];
 }
 - (NSString *)recentsAutosaveName { return PearsSearchFieldState(self, NO)[@"recentsAutosaveName"]; }
 - (void)setRecentsAutosaveName:(NSString *)name
@@ -79,8 +82,11 @@ static NSArray *PearsSearchFieldNormalizedRecents(NSArray *searches,
     NSMutableDictionary *state = PearsSearchFieldState(self, YES);
     if (menu == nil) [state removeObjectForKey:@"searchMenuTemplate"];
     else state[@"searchMenuTemplate"] = menu;
+    [self updateCell:self.cell];
     [self setNeedsDisplay:YES];
 }
+// TODO: Build and track the transient search menu from this template, including
+// recent-search entries and scope-button items.
 - (signed char)sendsWholeSearchString
 { return [PearsSearchFieldState(self, NO)[@"sendsWholeSearchString"] boolValue]; }
 - (void)setSendsWholeSearchString:(signed char)value
@@ -101,6 +107,7 @@ static NSArray *PearsSearchFieldNormalizedRecents(NSArray *searches,
     state[@"maximumRecents"] = @(maximum);
     state[@"recentSearches"] =
         PearsSearchFieldNormalizedRecents(self.recentSearches, maximum);
+    [self updateCell:self.cell];
 }
 - (id<NSSearchFieldDelegate>)delegate
 {
@@ -185,6 +192,16 @@ static NSArray *PearsSearchFieldNormalizedRecents(NSArray *searches,
     if (didChange && self.sendsSearchStringImmediately &&
         self.action != NULL && self.target != nil)
         (void)[self sendAction:self.action to:self.target];
+    if (didChange) {
+        id<NSSearchFieldDelegate> delegate = self.delegate;
+        SEL selector = @selector(controlTextDidChange:);
+        if ([delegate respondsToSelector:selector]) {
+            NSNotification *notification =
+                [NSNotification notificationWithName:@"NSControlTextDidChangeNotification"
+                                               object:self];
+            [delegate controlTextDidChange:notification];
+        }
+    }
 }
 
 - (void)performSearch:(id)sender
@@ -249,6 +266,23 @@ static NSArray *PearsSearchFieldNormalizedRecents(NSArray *searches,
     if (!self.sendsSearchStringImmediately && self.action != NULL &&
         self.target != nil)
         (void)[self sendAction:self.action to:self.target];
+}
+
+- (void)keyDown:(NSEvent *)event
+{
+    if (event.type != NSEventTypeKeyDown || !self.isEnabled) {
+        [super keyDown:event];
+        return;
+    }
+    if (event.keyCode == 36 || event.keyCode == 76) {
+        [self performSearch:event];
+        return;
+    }
+    if (event.keyCode == 53) {
+        [self cancelOperation:event];
+        return;
+    }
+    [super keyDown:event];
 }
 
 @end

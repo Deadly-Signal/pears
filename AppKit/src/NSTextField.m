@@ -350,7 +350,7 @@ FIELD_BOOL_PROPERTY(Bordered, "bordered", YES)
 
 - (BOOL)textShouldBeginEditing:(id)editor
 {
-    if (!self.isEnabled || !self.isEditable)
+    if (!self.isEnabled || (!self.isEditable && !self.isSelectable))
         return NO;
 
     id<NSTextFieldDelegate> delegate = self.delegate;
@@ -397,6 +397,29 @@ replacementString:(NSString *)string
     if ([delegate respondsToSelector:@selector(control:textShouldEndEditing:)])
         if (![delegate control:self textShouldEndEditing:editor])
             return NO;
+    SEL formatterSelector = sel_registerName("formatter");
+    id formatter = [self respondsToSelector:formatterSelector] ?
+        ((id (*)(id, SEL))objc_msgSend)(self, formatterSelector) : nil;
+    id cell = self.cell;
+    if (formatter == nil && [cell respondsToSelector:formatterSelector])
+        formatter = ((id (*)(id, SEL))objc_msgSend)(cell, formatterSelector);
+    SEL parseSelector = sel_registerName(
+        "getObjectValue:forString:errorDescription:");
+    if (formatter != nil && [formatter respondsToSelector:parseSelector]) {
+        id parsedObject = nil;
+        id errorDescription = nil;
+        BOOL parsed = ((BOOL (*)(id, SEL, id *, id, id *))objc_msgSend)(
+            formatter, parseSelector, &parsedObject, self.stringValue,
+            &errorDescription);
+        if (!parsed) {
+            if ([delegate respondsToSelector:
+                    @selector(control:didFailToFormatString:errorDescription:)])
+                [delegate control:self didFailToFormatString:self.stringValue
+                    errorDescription:errorDescription ?: @"The field value could not be formatted."];
+            return NO;
+        }
+        [super setObjectValue:parsedObject];
+    }
     if ([delegate respondsToSelector:@selector(control:isValidObject:)] &&
         ![delegate control:self isValidObject:self.objectValue]) {
         if ([delegate respondsToSelector:

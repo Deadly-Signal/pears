@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSDraggingImageComponent.h>
 #include <math.h>
+#include <objc/message.h>
+#include <objc/runtime.h>
 
 static NSRect NSDraggingImageComponentNormalizeRect(NSRect frame)
 {
+    // Keep origins intact (AppKit permits off-canvas coordinates), while
+    // preventing invalid extents from reaching the drag compositor.
     if (!isfinite(frame.size.width) || frame.size.width < 0.0)
         frame.size.width = 0.0;
     if (!isfinite(frame.size.height) || frame.size.height < 0.0)
@@ -14,7 +18,11 @@ static NSRect NSDraggingImageComponentNormalizeRect(NSRect frame)
 @interface NSObject (NSDraggingCoreDragComponentAccessors)
 - (id)key;
 - (id)contents;
+- (NSRect)frame;
+- (id)image;
 @end
+
+static char NSDraggingImageComponentAnimationBlockKey;
 
 @implementation NSDraggingImageComponent
 
@@ -36,6 +44,23 @@ static NSRect NSDraggingImageComponentNormalizeRect(NSRect frame)
         return self;
 
     self.contents = [component contents];
+    if ([component respondsToSelector:@selector(frame)])
+        self.frame = [component frame];
+    else if ([component respondsToSelector:@selector(image)]) {
+        id image = [component image];
+        self.contents = image;
+        if ([image respondsToSelector:@selector(size)]) {
+            NSSize size = ((NSSize (*)(id, SEL))objc_msgSend)(image,
+                @selector(size));
+            self.frame = NSMakeRect(0.0, 0.0, size.width, size.height);
+        }
+    }
+    if ([component respondsToSelector:@selector(animationKeyFrameBlock)]) {
+        id block = [component animationKeyFrameBlock];
+        if (block != nil)
+            objc_setAssociatedObject(self, &NSDraggingImageComponentAnimationBlockKey,
+                [block copy], OBJC_ASSOCIATION_COPY_NONATOMIC);
+    }
     return self;
 }
 
@@ -89,7 +114,11 @@ static NSRect NSDraggingImageComponentNormalizeRect(NSRect frame)
     }
 }
 - (id)image { return self.contents; }
-- (id (^)(void))animationKeyFrameBlock { return nil; }
+- (id (^)(void))animationKeyFrameBlock
+{
+    return objc_getAssociatedObject(self,
+        &NSDraggingImageComponentAnimationBlockKey);
+}
 - (NSString *)description
 {
     return [NSString stringWithFormat:@"<NSDraggingImageComponent %@ %@>",

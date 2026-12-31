@@ -493,9 +493,12 @@ static long long NSFontManagerWeightDistance(long long left, long long right)
     if (_fmFlags.disabled) return;
     _actionOrigin = @(trait);
     _fmFlags.senderTagMode = 1;
-    [self sendAction];
-    _fmFlags.senderTagMode = 0;
-    _actionOrigin = nil;
+    @try {
+        [self sendAction];
+    } @finally {
+        _fmFlags.senderTagMode = 0;
+        _actionOrigin = nil;
+    }
 }
 
 - (void)removeFontTrait:(unsigned long long)trait
@@ -503,9 +506,12 @@ static long long NSFontManagerWeightDistance(long long left, long long right)
     if (_fmFlags.disabled) return;
     _actionOrigin = @(trait);
     _fmFlags.senderTagMode = 2;
-    [self sendAction];
-    _fmFlags.senderTagMode = 0;
-    _actionOrigin = nil;
+    @try {
+        [self sendAction];
+    } @finally {
+        _fmFlags.senderTagMode = 0;
+        _actionOrigin = nil;
+    }
 }
 
 - (void)modifyFont:(id)sender
@@ -635,7 +641,16 @@ static long long NSFontManagerWeightDistance(long long left, long long right)
         return 0;
     }
     id weight = [traits objectForKey:(__bridge NSString *)kCTFontWeightTrait];
-    return [weight respondsToSelector:@selector(longLongValue)] ? [weight longLongValue] : 0;
+    if (![weight respondsToSelector:@selector(doubleValue)]) {
+        return 0;
+    }
+    double normalized = [weight doubleValue];
+    if (!isfinite(normalized)) {
+        return 0;
+    }
+    /* NSFontManager weights use the conventional 0–14 scale; CoreText uses -1…1. */
+    double scaled = (fmax(-1.0, fmin(1.0, normalized)) + 1.0) * 7.0;
+    return (long long)llround(scaled);
 }
 
 - (unsigned long long)traitsOfFont:(NSFont *)font

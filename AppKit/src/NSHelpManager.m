@@ -35,6 +35,14 @@ static NSHelpManagerOpenAnchorFunction NSHelpManagerAppleHelpOpenAnchor(void)
     return function;
 }
 
+static NSString *NSHelpManagerEscapeQueryValue(NSString *value)
+{
+    NSMutableCharacterSet *allowed =
+        [[NSCharacterSet URLQueryAllowedCharacterSet] mutableCopy];
+    [allowed removeCharactersInString:@"&=+#"];
+    return [value stringByAddingPercentEncodingWithAllowedCharacters:allowed];
+}
+
 static BOOL NSHelpManagerIsSafeHelpBookComponent(NSString *component)
 {
     if (![component isKindOfClass:[NSString class]] || [component length] == 0 ||
@@ -342,8 +350,7 @@ NSNotificationName const NSContextHelpModeDidDeactivateNotification =
         id workspace = [workspaceClass respondsToSelector:sharedSelector]
             ? ((id (*)(id, SEL))objc_msgSend)(workspaceClass, sharedSelector) : nil;
         SEL openSelector = NSSelectorFromString(@"openURL:");
-        NSString *encoded = [help stringByAddingPercentEncodingWithAllowedCharacters:
-            [NSCharacterSet URLQueryAllowedCharacterSet]];
+        NSString *encoded = NSHelpManagerEscapeQueryValue(help);
         NSURL *url = encoded == nil ? nil : [NSURL URLWithString:
             [@"x-apple-help://search?query=" stringByAppendingString:encoded]];
         if ([workspace respondsToSelector:openSelector] && url != nil) {
@@ -414,14 +421,12 @@ NSNotificationName const NSContextHelpModeDidDeactivateNotification =
     if (![string isKindOfClass:[NSString class]] || string.length == 0 ||
         (book != nil && ![book isKindOfClass:[NSString class]]))
         return;
-    NSString *query = [string stringByAddingPercentEncodingWithAllowedCharacters:
-        [NSCharacterSet URLQueryAllowedCharacterSet]];
+    NSString *query = NSHelpManagerEscapeQueryValue(string);
     if (query == nil)
         return;
     NSString *urlString = [@"x-apple-help://search?query=" stringByAppendingString:query];
     if (book.length != 0) {
-        NSString *encodedBook = [book stringByAddingPercentEncodingWithAllowedCharacters:
-            [NSCharacterSet URLQueryAllowedCharacterSet]];
+        NSString *encodedBook = NSHelpManagerEscapeQueryValue(book);
         if (encodedBook == nil)
             return;
         urlString = [urlString stringByAppendingString:

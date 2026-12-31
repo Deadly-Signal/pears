@@ -20,6 +20,7 @@
 @property (nonatomic) BOOL reloadDuringCount;
 @property (nonatomic) BOOL leafAnswer;
 @property (nonatomic) long long leafQueryCount;
+@property (nonatomic) NSString *columnTitle;
 @property (nonatomic, weak) NSBrowser *browser;
 @end
 
@@ -73,6 +74,11 @@
     self.displayedRow = row;
     self.displayedColumn = column;
     self.displayCount++;
+}
+- (NSString *)browser:(NSBrowser *)browser titleOfColumn:(long long)column
+{
+    (void)browser;
+    return [NSString stringWithFormat:@"%@-%lld", self.columnTitle, column];
 }
 @end
 
@@ -208,6 +214,15 @@ int main(void)
         [browser titleOfColumn:1] != nil ||
         [browser columnWidthForColumnContentWidth:20.0] != 101.0)
         return 8;
+    delegate.columnTitle = @"Delegate";
+    if (![[browser titleOfColumn:1] isEqualToString:@"Delegate-1"])
+        return 34;
+    browser.previewColumn = 1;
+    if (browser.previewColumn != 1)
+        return 35;
+    browser.previewColumn = LLONG_MAX;
+    if (browser.previewColumn != -1)
+        return 36;
     if ([browser setPath:@"missing:item-1"] ||
         ![browser.path isEqualToString:@"root:child:leaf"] ||
         [browser numberOfRowsInColumn:0] != 3 ||

@@ -73,6 +73,7 @@ typedef NS_ENUM(NSUInteger, NSMatrixMode) {
 @property (readonly) NSCell *selectedCell;
 @property (readonly) NSInteger selectedRow;
 @property (readonly) NSInteger selectedColumn;
+@property SEL doubleAction;
 @property BOOL allowsEmptySelection;
 - (NSArray *)selectedCells;
 - (void)selectCellAtRow:(NSInteger)row column:(NSInteger)column;

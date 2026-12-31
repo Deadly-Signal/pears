@@ -3,6 +3,7 @@
 #import <AppKit/NSGraphicsContext.h>
 #import <CoreGraphics/CGColor.h>
 #import <CoreGraphics/CGContext.h>
+#import <CoreGraphics/CGPattern.h>
 #import <CoreGraphics/CGColor.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSDictionary.h>
@@ -22,6 +23,54 @@ static char NSColorSystemColorCacheKey;
 static char NSColorSpaceKey;
 static char NSColorPatternKey;
 static char NSColorNativeComponentsKey;
+
+static void NSColorPatternDraw(void *info, CGContextRef context)
+{
+    NSImage *image = (__bridge NSImage *)info;
+    NSSize size = image.size;
+    if (image == nil || !isfinite(size.width) || !isfinite(size.height) ||
+        size.width <= 0.0 || size.height <= 0.0)
+        return;
+    NSGraphicsContext *graphicsContext =
+        [NSGraphicsContext graphicsContextWithCGContext:context flipped:NO];
+    if (graphicsContext == nil)
+        return;
+    [NSGraphicsContext _pushGraphicsContext:graphicsContext];
+    [image drawInRect:NSMakeRect(0, 0, size.width, size.height)
+             fromRect:NSZeroRect operation:2 fraction:1.0];
+    [NSGraphicsContext _popGraphicsContext];
+}
+
+static void NSColorPatternRelease(void *info)
+{
+    (void)CFBridgingRelease(info);
+}
+
+static CGColorRef NSColorCreatePatternColor(NSImage *image)
+{
+    NSSize size = image.size;
+    if (image == nil || !isfinite(size.width) || !isfinite(size.height) ||
+        size.width <= 0.0 || size.height <= 0.0)
+        return NULL;
+    CGPatternCallbacks callbacks = { 0, NSColorPatternDraw,
+                                     NSColorPatternRelease };
+    CGPatternRef pattern = CGPatternCreate((__bridge_retained void *)image,
+        CGRectMake(0, 0, size.width, size.height),
+        CGAffineTransformIdentity, size.width, size.height,
+        kCGPatternTilingConstantSpacing, true, &callbacks);
+    if (pattern == NULL)
+        return NULL;
+    CGColorSpaceRef patternSpace = CGColorSpaceCreatePattern(NULL);
+    if (patternSpace == NULL) {
+        CGPatternRelease(pattern);
+        return NULL;
+    }
+    CGFloat alpha = 1.0;
+    CGColorRef color = CGColorCreateWithPattern(patternSpace, pattern, &alpha);
+    CGColorSpaceRelease(patternSpace);
+    CGPatternRelease(pattern);
+    return color;
+}
 
 static double NSColorComponent(NSColor *color, const void *key)
 {
@@ -563,9 +612,11 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
         return;
     NSImage *patternImage = self.patternImage;
     if (patternImage != nil) {
-        (void)patternImage;
-        // TODO: Install an image-backed CGPattern when the CoreGraphics
-        // pattern-color API is present in the target SDK.
+        CGColorRef patternColor = NSColorCreatePatternColor(patternImage);
+        if (patternColor != NULL) {
+            CGContextSetFillColorWithColor(context, patternColor);
+            CGColorRelease(patternColor);
+        }
         return;
     }
     CGColorRef color = CGColorCreateGenericRGB(self.redComponent, self.greenComponent,

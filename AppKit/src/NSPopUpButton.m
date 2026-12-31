@@ -337,6 +337,8 @@ static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger directio
     if (initialItem == nil)
         return;
     NSPoint anchor = NSMakePoint(NSMinX(self.bounds), NSMaxY(self.bounds));
+    // TODO: Pass preferredEdge into menu placement once NSMenu exposes an
+    // edge-aware popup entry point; its current API always prefers below.
     objc_setAssociatedObject(self.menu, &PopupTrackingOwnerKey, self,
                              OBJC_ASSOCIATION_ASSIGN);
     __weak NSPopUpButton *weakButton = self;

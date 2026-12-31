@@ -10,6 +10,23 @@
 static int actionCount;
 static int notificationCount;
 
+@interface PearsExternalColorPickerFixture : NSObject
+- (instancetype)initWithPickerMask:(unsigned long long)mask colorPanel:(id)panel;
+- (NSInteger)currentMode;
+- (double)insertionOrder;
+@end
+
+@implementation PearsExternalColorPickerFixture
+- (instancetype)initWithPickerMask:(unsigned long long)mask colorPanel:(id)panel
+{
+    (void)mask;
+    (void)panel;
+    return [super init];
+}
+- (NSInteger)currentMode { return 8; }
+- (double)insertionOrder { return 0.0; }
+@end
+
 static void PanelColorDidChange(NSNotification *notification)
 {
     if (notification.object == [NSColorPanel sharedColorPanel])
@@ -109,6 +126,14 @@ int main(void)
     panel.mode = NSColorPanelModeCrayon;
     if (panel.mode != NSColorPanelModeRGB)
         return 13;
+    [NSColorPanel registerColorPicker:[PearsExternalColorPickerFixture class]];
+    (void)[panel setColorMask:1LL << 8];
+    panel.mode = 8;
+    if (panel.mode != 8 ||
+        [NSColorPanel colorPickerForMode:8] == nil ||
+        [NSColorPanel registeredColorPickers].count == 0)
+        return 23;
+    [NSColorPanel unregisterColorPicker:[PearsExternalColorPickerFixture class]];
     (void)[panel setColorMask:0];
     if (panel.mode != NSColorPanelModeNone)
         return 14;

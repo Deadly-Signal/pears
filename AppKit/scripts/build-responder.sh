@@ -701,7 +701,8 @@ done
 # Ninth batch fixtures: suppression policy, animation context, and scroller
 # repeat/tracking behavior.
 for fixture in \
-    nsalert_suppression_owner nsanimation_context nsscroller_tracking; do
+    nsalert_suppression_owner nsanimation_context nsscroller_tracking \
+    nsviewcontroller_lifecycle; do
     "$cc" "${compile[@]}" -c "$root/tests/$fixture.m" -o "$out/$fixture.o"
     "$ld" "${link[@]}" "$out/$fixture.o" "$binary" \
         "$stage/usr/lib/libCoreGraphics.dylib" \

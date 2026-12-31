@@ -3,6 +3,7 @@
 
 #import <AppKit/NSPanel.h>
 #import <AppKit/NSColor.h>
+#import <Foundation/NSArray.h>
 
 @class NSColorList;
 
@@ -75,6 +76,10 @@ typedef enum NSColorPanelModeValue {
 + (BOOL)loadsExternalColorPickers;
 + (void)setLoadsExternalColorPickers:(BOOL)loads;
 + (void)warmupExternalColorPickersIfNecessary;
++ (void)registerColorPicker:(Class)pickerClass;
++ (void)unregisterColorPicker:(Class)pickerClass;
++ (NSArray *)registeredColorPickers;
++ (id)colorPickerForMode:(NSInteger)mode;
 @property (nonatomic, copy) NSColor *color;
 // NSColorPanelModeNone is reported when colorMask has no enabled picker.
 @property (nonatomic) NSInteger mode;

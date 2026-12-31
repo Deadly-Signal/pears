@@ -27,6 +27,9 @@
 int main(void)
 {
     NSPopUpButton *popup = [[NSPopUpButton alloc] initWithFrame:NSZeroRect];
+    popup.preferredEdge = 3;
+    if (popup.preferredEdge != 3)
+        return 26;
     if (!popup.autoenablesItems || !popup.menu.autoenablesItems)
         return 20;
     popup.autoenablesItems = 0;

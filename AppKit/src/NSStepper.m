@@ -8,6 +8,7 @@
 #import <AppKit/NSGraphicsContext.h>
 #import <objc/runtime.h>
 #import <math.h>
+#include <float.h>
 
 @interface NSControl (PearsStepperCellAccess)
 - (NSCell *)cell;
@@ -34,6 +35,7 @@
     double minimum;
     double maximum;
     double increment;
+    double activeIncrement;
     signed char wraps;
     signed char autorepeat;
     signed char highlighted;
@@ -52,6 +54,7 @@ static NSStepperState *PearsStepperState(NSStepper *stepper)
         state->minimum = 0.0;
         state->maximum = 59.0;
         state->increment = 1.0;
+        state->activeIncrement = 1.0;
         state->autorepeat = 1;
         objc_setAssociatedObject(stepper, &PearsStepperStateKey, state,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -218,7 +221,9 @@ static NSRect PearsStepperUpperPartRect(NSRect rect)
     if (step == 0 || !self.isEnabled) return;
     NSStepperState *state = PearsStepperState(self);
     double current = self.doubleValue;
-    double delta = step > 0 ? state->increment : -state->increment;
+    double increment = state->activeIncrement > 0.0 &&
+        isfinite(state->activeIncrement) ? state->activeIncrement : state->increment;
+    double delta = step > 0 ? increment : -increment;
     double value = current + delta;
     if (!isfinite(value) && !state->wraps) {
         /* Avoid overflowing the numeric domain on an otherwise valid step. */
@@ -312,6 +317,10 @@ static NSRect PearsStepperUpperPartRect(NSRect rect)
                                 inReferenceView:nil];
     if (direction == 0) return;
     NSStepperState *state = PearsStepperState(self);
+    state->activeIncrement = state->increment;
+    if ((event.modifierFlags & NSEventModifierFlagOption) != 0 &&
+        isfinite(state->increment) && state->increment <= DBL_MAX / 10.0)
+        state->activeIncrement = state->increment * 10.0;
     self->_trackingState.trackingRect = trackingRect;
     self->_trackingState.isTrackingUp = direction > 0;
     self->_trackingState.lastActionTimestamp = event.timestamp;
@@ -353,6 +362,30 @@ static NSRect PearsStepperUpperPartRect(NSRect rect)
         (void)up;
     }
     [self setHighlighted:NO];
+    state->activeIncrement = state->increment;
+}
+
+- (BOOL)acceptsFirstResponder { return self.isEnabled; }
+
+- (void)keyDown:(NSEvent *)event
+{
+    if (!self.isEnabled || event == nil || event.type != NSEventTypeKeyDown) {
+        [super keyDown:event];
+        return;
+    }
+    signed char direction = 0;
+    switch (event.keyCode) {
+        case 126: case 124: direction = 1; break; /* up/right */
+        case 125: case 123: direction = -1; break; /* down/left */
+        default: [super keyDown:event]; return;
+    }
+    NSStepperState *state = PearsStepperState(self);
+    state->activeIncrement = state->increment;
+    if ((event.modifierFlags & NSEventModifierFlagOption) != 0 &&
+        state->increment <= DBL_MAX / 10.0)
+        state->activeIncrement = state->increment * 10.0;
+    [self _doSingleStep:direction];
+    state->activeIncrement = state->increment;
 }
 
 - (void)moveUp:(id)sender { (void)sender; [self _doSingleStep:1]; }

@@ -42,6 +42,8 @@ int main(void)
     assert([manager convertFont:nil toHaveTrait:1] == nil);
     assert([manager traitsOfFont:nil] == 0);
     assert([manager weightOfFont:nil] == 0);
+    assert([manager weightOfFont:systemFont] >= 0);
+    assert([manager weightOfFont:systemFont] <= 14);
     assert([manager fontWithFamily:nil traits:0 weight:0 size:12.0] == nil);
     assert([manager fontWithFamily:@"System" traits:0 weight:0 size:0.0] == nil);
     assert([manager fontWithFamily:@"System" traits:0 weight:0 size:12.0] == nil ||

@@ -4,6 +4,10 @@
 #import <AppKit/NSView.h>
 #import <Foundation/NSThread.h>
 #import <Foundation/NSInvocation.h>
+#import <Foundation/NSDictionary.h>
+#import <Foundation/NSString.h>
+#import <Foundation/NSURL.h>
+#import <Foundation/NSData.h>
 #import <AppKit/NSWindow.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
@@ -51,6 +55,75 @@ static void PearsSetCurrentPrintOperation(NSPrintOperation *operation)
     objc_setAssociatedObject([NSThread currentThread],
                              &PearsCurrentPrintOperationKey, operation,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static id PearsInvokeObject0(id target, SEL selector)
+{
+    if (target == nil || ![target respondsToSelector:selector])
+        return nil;
+    return ((id (*)(id, SEL))objc_msgSend)(target, selector);
+}
+
+static BOOL PearsDeliverRenderedJob(NSPrintOperation *operation,
+                                    NSPrintOperationState *state)
+{
+    SEL customDelivery = @selector(deliverPrintOperation:);
+    if ([state->view respondsToSelector:customDelivery])
+        return ((BOOL (*)(id, SEL, id))objc_msgSend)(state->view,
+                                                      customDelivery, operation);
+
+    SEL pdfSelector = @selector(dataWithPDFInsideRect:);
+    if (![state->view respondsToSelector:pdfSelector])
+        return NO;
+    // TODO: Emit a PDF per requested page and merge them; this fallback asks
+    // the view for its complete PDF after page callbacks have succeeded.
+    NSRect pageRect = [state->printInfo respondsToSelector:@selector(rectForPage)]
+        ? ((NSRect (*)(id, SEL))objc_msgSend)(state->printInfo,
+                                               @selector(rectForPage))
+        : NSZeroRect;
+    NSData *pdfData = ((id (*)(id, SEL, NSRect))objc_msgSend)(
+        state->view, pdfSelector, pageRect);
+    if (![pdfData isKindOfClass:[NSData class]])
+        return NO;
+
+    NSString *disposition = [state->printInfo respondsToSelector:@selector(jobDisposition)]
+        ? ((id (*)(id, SEL))objc_msgSend)(state->printInfo, @selector(jobDisposition))
+        : nil;
+    NSDictionary *settings = [state->printInfo respondsToSelector:@selector(dictionary)]
+        ? ((id (*)(id, SEL))objc_msgSend)(state->printInfo, @selector(dictionary))
+        : nil;
+    if ([disposition isEqualToString:@"NSPrintSaveJob"]) {
+        id destination = [settings objectForKey:@"NSPrintSavePath"];
+        NSURL *url = [destination isKindOfClass:[NSURL class]] ? destination : nil;
+        if (url == nil && [destination isKindOfClass:[NSString class]])
+            url = [NSURL fileURLWithPath:destination];
+        SEL writeSelector = @selector(writeToURL:atomically:);
+        if (url != nil && [pdfData respondsToSelector:writeSelector])
+            return ((BOOL (*)(id, SEL, id, BOOL))objc_msgSend)(
+                pdfData, writeSelector, url, YES);
+        return NO;
+    }
+
+    id printer = [state->printInfo respondsToSelector:@selector(printer)]
+        ? ((id (*)(id, SEL))objc_msgSend)(state->printInfo, @selector(printer))
+        : nil;
+    SEL spoolSelector = @selector(printData:);
+    if ([printer respondsToSelector:spoolSelector]) {
+        id result = ((id (*)(id, SEL, id))objc_msgSend)(printer, spoolSelector, pdfData);
+        return result == nil ||
+            (![result respondsToSelector:@selector(boolValue)] || [result boolValue]);
+    }
+    // Preview/spool backends may provide a more complete hook than NSPrinter.
+    id backend = PearsInvokeObject0(NSClassFromString(@"NSPrintBackend"),
+                                    @selector(sharedBackend));
+    SEL submitSelector = @selector(submitPDFData:printInfo:jobTitle:);
+    if ([backend respondsToSelector:submitSelector]) {
+        id result = ((id (*)(id, SEL, id, id, id))objc_msgSend)(
+            backend, submitSelector, pdfData, state->printInfo, state->jobTitle);
+        return result == nil ||
+            (![result respondsToSelector:@selector(boolValue)] || [result boolValue]);
+    }
+    return NO;
 }
 
 static NSPrintOperationState *PearsPrintState(NSPrintOperation *operation,
@@ -159,6 +232,7 @@ static NSPrintOperationState *PearsPrintState(NSPrintOperation *operation,
 
     state->running = YES;
     state->cancelled = NO;
+    state->error = nil;
     NSPrintOperation *previousOperation = PearsCurrentPrintOperation();
     PearsSetCurrentPrintOperation(self);
     @try {
@@ -195,7 +269,9 @@ static NSPrintOperationState *PearsPrintState(NSPrintOperation *operation,
                 [invocation invoke];
                 BOOL known = NO;
                 [invocation getReturnValue:&known];
-                if (!known || range.length == 0)
+                if (!known || range.length == 0 ||
+                    range.location > (NSUInteger)NSIntegerMax ||
+                    range.length - 1 > (NSUInteger)NSIntegerMax - range.location)
                     return NO;
             }
         }
@@ -251,15 +327,15 @@ static NSPrintOperationState *PearsPrintState(NSPrintOperation *operation,
         if ([progressPanel respondsToSelector:@selector(orderOut:)])
             ((void (*)(id, SEL, id))objc_msgSend)(progressPanel,
                 @selector(orderOut:), nil);
-        if (!rendered || state->cancelled)
+        if (!rendered || state->cancelled) {
+            if (!state->cancelled)
+                state->error = @"A requested print page could not be rendered.";
             return NO;
-        SEL deliverSelector = @selector(deliverPrintOperation:);
-        if ([state->view respondsToSelector:deliverSelector])
-            return ((BOOL (*)(id, SEL, id))objc_msgSend)(state->view,
-                deliverSelector, self);
-        // TODO: Supply a native PDF/spool backend when the platform print
-        // services are present; a rendered page alone is not a delivered job.
-        return NO;
+        }
+        BOOL delivered = PearsDeliverRenderedJob(self, state);
+        if (!delivered && !state->cancelled)
+            state->error = @"The print job could not be delivered by an available backend.";
+        return delivered;
     } @catch (id exception) {
         state->error = exception;
         // Panel/backend exceptions must not strand the thread-local operation.
@@ -270,6 +346,7 @@ static NSPrintOperationState *PearsPrintState(NSPrintOperation *operation,
         state->running = NO;
     }
 }
+- (id)error { return PearsPrintState(self, YES)->error; }
 - (void)runOperationModalForWindow:(id)window delegate:(id)delegate
                    didRunSelector:(SEL)selector contextInfo:(void *)contextInfo
 {

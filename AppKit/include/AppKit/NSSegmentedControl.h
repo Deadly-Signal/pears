@@ -71,6 +71,10 @@
 - (void)setMenu:(NSMenu *)menu forSegment:(long long)segment;
 - (NSMenu *)menuForSegment:(long long)segment;
 - (signed char)selectSegmentWithTag:(long long)tag;
+- (BOOL)acceptsFirstResponder;
+- (NSString *)accessibilityLabel;
+- (id)accessibilityValue;
+- (BOOL)accessibilityPerformPress;
 - (signed char)isBordered;
 - (void)setBordered:(signed char)bordered;
 @end

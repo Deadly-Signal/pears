@@ -10,6 +10,9 @@ int main(void)
         numberOfRows:2 numberOfColumns:2];
     if (matrix == nil || matrix.numberOfRows != 2 || matrix.numberOfColumns != 2)
         return 1;
+    [matrix setDoubleAction:@selector(description)];
+    if (matrix.doubleAction != @selector(description))
+        return 15;
     [matrix setCellSize:NSMakeSize(40.0, 20.0)];
     [matrix setIntercellSpacing:NSMakeSize(5.0, 5.0)];
 

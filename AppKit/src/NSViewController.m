@@ -24,6 +24,7 @@ static char PearsViewControllerDidLoadViewKey;
 static char PearsViewControllerLoadingViewKey;
 static char PearsViewControllerAppearanceTransitionKey;
 static char PearsViewControllerAttachedKey;
+static char PearsViewControllerStoryboardKey;
 static NSMapTable *PearsViewControllerParents;
 static IMP PearsOriginalViewDidMoveToWindow;
 
@@ -302,6 +303,14 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
         if ([name hasSuffix:@"Controller"])
             name = [name substringToIndex:name.length - 10];
     }
+    NSBundle *bundle = _nibBundle;
+    if (bundle == nil) {
+        SEL bundleSelector = sel_registerName("bundleForClass:");
+        Class bundleClass = [NSBundle class];
+        if ([bundleClass respondsToSelector:bundleSelector])
+            bundle = ((id (*)(id, SEL, Class))objc_msgSend)(
+                bundleClass, bundleSelector, [self class]);
+    }
     Class nibClass = NSClassFromString(@"NSNib");
     if (name.length != 0 && nibClass != Nil) {
         id allocatedNib = ((id (*)(id, SEL))objc_msgSend)(
@@ -309,7 +318,7 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
         SEL initSelector = sel_registerName("initWithNibNamed:bundle:");
         id nib = [allocatedNib respondsToSelector:initSelector] ?
             ((id (*)(id, SEL, id, id))objc_msgSend)(allocatedNib, initSelector,
-                name, _nibBundle) : nil;
+                name, bundle) : nil;
         SEL instantiateSelector =
             sel_registerName("instantiateWithOwner:topLevelObjects:");
         if ([nib respondsToSelector:instantiateSelector]) {
@@ -329,7 +338,7 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
             }
         }
     }
-    // TODO: Implement Tahoe's bundle name resolution and nib failure reporting.
+    // TODO: Match Tahoe's exact bundle fallback order and surface nib-load errors.
     view = [[NSView alloc] initWithFrame:NSZeroRect];
 }
 
@@ -570,6 +579,72 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
 - (void)dismissController:(NSViewController *)controller
 {
     [self dismissViewController:controller];
+}
+
+- (void)transitionFromViewController:(NSViewController *)fromController
+                    toViewController:(NSViewController *)toController
+                             options:(NSUInteger)options
+                   completionHandler:(void (^)(void))completion
+{
+    (void)options;
+    if (fromController == nil || toController == nil ||
+        fromController == toController)
+        return;
+    if (fromController.parentViewController != self ||
+        toController.parentViewController != self)
+        return;
+    NSView *fromView = fromController.view;
+    NSView *toView = toController.view;
+    NSView *container = fromView.superview;
+    if (container == nil)
+        container = toView.superview;
+    [toController beginAppearanceTransition:YES];
+    [fromController beginAppearanceTransition:NO];
+    if (container != nil && toView.superview != container)
+        [container addSubview:toView];
+    [fromView removeFromSuperview];
+    [fromController endAppearanceTransition];
+    [toController endAppearanceTransition];
+    if (completion != nil)
+        completion();
+}
+
+- (void)prepareForSegue:(id)segue sender:(id)sender
+{
+    (void)segue;
+    (void)sender;
+}
+
+- (BOOL)shouldPerformSegueWithIdentifier:(NSString *)identifier sender:(id)sender
+{
+    (void)identifier;
+    (void)sender;
+    return YES;
+}
+
+- (void)performSegueWithIdentifier:(NSString *)identifier sender:(id)sender
+{
+    if (identifier == nil ||
+        ![self shouldPerformSegueWithIdentifier:identifier sender:sender])
+        return;
+    // TODO: Resolve storyboard segue identifiers and report unknown identifiers
+    // through the same error path as Tahoe.
+}
+
+- (void)performSegue:(id)segue sender:(id)sender
+{
+    if (segue == nil)
+        return;
+    [self prepareForSegue:segue sender:sender];
+    SEL performSelector = sel_registerName("perform");
+    if ([segue respondsToSelector:performSelector])
+        ((void (*)(id, SEL))objc_msgSend)(segue, performSelector);
+}
+
+- (NSStoryboard *)storyboard
+{
+    // TODO: Populate this from Tahoe storyboard instantiation metadata.
+    return objc_getAssociatedObject(self, &PearsViewControllerStoryboardKey);
 }
 
 @end

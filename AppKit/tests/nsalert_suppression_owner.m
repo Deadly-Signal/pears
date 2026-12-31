@@ -31,6 +31,12 @@ int main(void)
     restored.delegate = owner;
     restored.showsSuppressionButton = YES;
     assert(restored.suppressionButton.state != 0);
+    AlertSuppressionOwner *otherOwner = [[AlertSuppressionOwner alloc] init];
+    otherOwner.alertControllerIdentifier = @"preferences.other";
+    restored.delegate = otherOwner;
+    assert(restored.suppressionButton.state == 0);
+    restored.delegate = owner;
+    assert(restored.suppressionButton.state != 0);
 
     NSAlert *unowned = [[NSAlert alloc] init];
     unowned.showsSuppressionButton = YES;

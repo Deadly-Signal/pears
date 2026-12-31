@@ -87,6 +87,18 @@ static BOOL NSTextValidRange(NSRange range, NSUInteger length)
 
 @implementation NSText
 
+- (void)_setFieldEditorHost:(id)host
+{
+    NSTextWeakReference *reference = nil;
+    if (host != nil) {
+        reference = [[NSTextWeakReference alloc] init];
+        reference->value = host;
+        ((NSMutableDictionary *)_ivars)[NSTextFieldEditorHostKey] = reference;
+    } else {
+        [(NSMutableDictionary *)_ivars removeObjectForKey:NSTextFieldEditorHostKey];
+    }
+}
+
 - (instancetype)initWithFrame:(NSRect)frame
 {
     self = [super initWithFrame:frame];

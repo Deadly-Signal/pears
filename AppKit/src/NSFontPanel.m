@@ -136,7 +136,10 @@ static BOOL PearsFontPanelFontsHaveSameSelection(id oldFont, id newFont)
 
 - (BOOL)sendAction
 {
-    id target = self.target;
+    if (!self.isEnabled) {
+        return NO;
+    }
+    id target = self.target ?: _targetObject;
     SEL action = self.action;
     if (target == nil || action == NULL || ![target respondsToSelector:action])
         return NO;

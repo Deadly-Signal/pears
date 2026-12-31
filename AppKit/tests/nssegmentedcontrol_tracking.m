@@ -38,11 +38,16 @@ int main(void)
     [control keyUp:keyUp];
     if (control.selectedSegment != 0 || target.activationCount != 1)
         return 1;
+    NSEvent *right = [[NSEvent alloc] initPearsWithType:NSEventTypeKeyDown
+                                                 keyCode:124];
+    [control keyDown:right];
+    if (control.selectedSegment != 1 || target.activationCount != 2)
+        return 3;
     [control setEnabled:NO forSegment:1];
     control.selectedSegment = 0;
     [control keyDown:keyDown];
     [control keyUp:keyUp];
-    if (control.selectedSegment != 0 || target.activationCount != 2)
+    if (control.selectedSegment != 0 || target.activationCount != 3)
         return 2;
     return 0;
 }

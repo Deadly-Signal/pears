@@ -193,8 +193,6 @@ static void PearsSegmentSetCopied(NSSegmentedControl *control, long long index,
 {
     if (![objc_getAssociatedObject(self, &PearsSegmentMouseTrackingKey) boolValue])
         return;
-    long long initial = [objc_getAssociatedObject(
-        self, &PearsSegmentTrackingInitialKey) longLongValue];
     long long index = event == nil ? -1
         : PearsSegmentAtPoint(self, PearsSegmentPointInView(self, event));
     objc_setAssociatedObject(self, &PearsSegmentHighlightedIndexKey, nil,
@@ -206,13 +204,12 @@ static void PearsSegmentSetCopied(NSSegmentedControl *control, long long index,
     [self setNeedsDisplay:YES];
     if (self.isEnabled && index >= 0 && [self isEnabledForSegment:index]) {
         if (self.trackingMode == 0) {
-            self.selectedSegment = index == initial ? index : self.selectedSegment;
-            if (index == initial) [self sendAction:self.action to:self.target];
-        } else if (self.trackingMode == 1) {
             self.selectedSegment = index;
             [self sendAction:self.action to:self.target];
+        } else if (self.trackingMode == 1) {
+            [self setSelected:![self isSelectedForSegment:index] forSegment:index];
+            [self sendAction:self.action to:self.target];
         } else {
-            self.selectedSegment = index;
             [self sendAction:self.action to:self.target];
         }
     }
@@ -220,11 +217,26 @@ static void PearsSegmentSetCopied(NSSegmentedControl *control, long long index,
 
 - (void)keyDown:(NSEvent *)event
 {
-    if (!self.isEnabled || event.type != NSEventTypeKeyDown) {
+    if (!self.isEnabled || event == nil || event.type != NSEventTypeKeyDown) {
         [super keyDown:event];
         return;
     }
     unsigned short key = event.keyCode;
+    if (key == 123 || key == 124) {
+        long long direction = key == 123 ? -1 : 1;
+        long long index = self.selectedSegment;
+        if (index < 0)
+            index = direction > 0 ? -1 : self.segmentCount;
+        for (long long offset = 0; offset < self.segmentCount; ++offset) {
+            index = (index + direction + self.segmentCount) % self.segmentCount;
+            if ([self isEnabledForSegment:index]) {
+                self.selectedSegment = index;
+                [self sendAction:self.action to:self.target];
+                return;
+            }
+        }
+        return;
+    }
     if (key == 36 || key == 76 || key == 49) {
         long long index = self.selectedSegment;
         if (index < 0) {
@@ -607,6 +619,22 @@ static void PearsSegmentSetCopied(NSSegmentedControl *control, long long index,
     objc_setAssociatedObject(self, &PearsSegmentBorderedKey, @(value != 0),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];
+}
+
+- (BOOL)acceptsFirstResponder { return self.isEnabled; }
+- (NSString *)accessibilityLabel { return @"Segmented control"; }
+- (id)accessibilityValue
+{
+    long long selected = self.selectedSegment;
+    return selected < 0 ? @"" : [self labelForSegment:selected];
+}
+- (BOOL)accessibilityPerformPress
+{
+    long long selected = self.selectedSegment;
+    if (!self.isEnabled || selected < 0 || ![self isEnabledForSegment:selected])
+        return NO;
+    [self sendAction:self.action to:self.target];
+    return YES;
 }
 
 + (instancetype)segmentedControlWithLabels:(NSArray *)labels

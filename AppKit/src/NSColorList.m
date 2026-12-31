@@ -844,7 +844,7 @@ static void PearsLoadColorListCatalogs(void)
     if ([[NSFileManager defaultManager] removeItemAtPath:_fileName error:&error]) {
         _fileName = nil;
         @synchronized([NSColorList class]) {
-            for (NSString *deviceKey in [PearsDeviceColorLists allKeys]) {
+            for (NSString *deviceKey in [PearsDeviceColorLists.allKeys copy]) {
                 if (PearsDeviceColorLists[deviceKey] == self)
                     [PearsDeviceColorLists removeObjectForKey:deviceKey];
             }

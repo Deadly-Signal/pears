@@ -32,6 +32,7 @@ typedef NS_ENUM(NSUInteger, NSPrintingPaginationMode) {
 + (void)setDefaultPrinter:(NSPrinter *)printer;
 - (instancetype)initWithDictionary:(NSDictionary *)dictionary;
 - (NSDictionary *)dictionary;
+- (void)setDictionary:(NSDictionary *)dictionary;
 @property (copy) NSString *paperName;
 @property NSSize paperSize;
 @property NSPrintingOrientation orientation;

@@ -16,10 +16,12 @@ static char PearsPageAccessoryViewKey;
 static char PearsPageLayoutPanelKey;
 static char PearsPageLayoutPaperButtonKey;
 static char PearsPageLayoutOrientationButtonKey;
+static char PearsPageLayoutPrinterButtonKey;
 
 @interface NSPageLayout (PearsControls)
 - (void)_cyclePaper:(id)sender;
 - (void)_toggleOrientation:(id)sender;
+- (void)_cyclePrinter:(id)sender;
 - (void)_refreshPageControls;
 @end
 
@@ -48,10 +50,18 @@ static NSWindow *PearsPageLayoutPanel(NSPageLayout *layout)
     orientationButton.target = layout;
     orientationButton.action = @selector(_toggleOrientation:);
     [content addSubview:orientationButton];
+    NSButton *printerButton = [[NSButton alloc]
+        initWithFrame:NSMakeRect(340.0, 20.0, 190.0, 30.0)];
+    printerButton.title = @"Printer";
+    printerButton.target = layout;
+    printerButton.action = @selector(_cyclePrinter:);
+    [content addSubview:printerButton];
     objc_setAssociatedObject(layout, &PearsPageLayoutPaperButtonKey, paperButton,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(layout, &PearsPageLayoutOrientationButtonKey,
                              orientationButton, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(layout, &PearsPageLayoutPrinterButtonKey, printerButton,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     id accessory = objc_getAssociatedObject(layout, &PearsPageAccessoryViewKey);
     if ([accessory isKindOfClass:[NSView class]]) {
         NSRect frame = [(NSView *)accessory frame];
@@ -131,6 +141,7 @@ static id PearsPageLayoutCopyPrintInfo(id info)
     objc_setAssociatedObject(self, &PearsPageLayoutPanelKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(self, &PearsPageLayoutPaperButtonKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(self, &PearsPageLayoutOrientationButtonKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsPageLayoutPrinterButtonKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 - (long long)runModalWithPrintInfo:(NSPrintInfo *)info
@@ -288,6 +299,7 @@ static id PearsPageLayoutCopyPrintInfo(id info)
     id paperButton = objc_getAssociatedObject(self, &PearsPageLayoutPaperButtonKey);
     id orientationButton =
         objc_getAssociatedObject(self, &PearsPageLayoutOrientationButtonKey);
+    id printerButton = objc_getAssociatedObject(self, &PearsPageLayoutPrinterButtonKey);
     NSString *paper = [info respondsToSelector:@selector(paperName)]
         ? ((id (*)(id, SEL))objc_msgSend)(info, @selector(paperName)) : nil;
     NSInteger orientation = [info respondsToSelector:@selector(orientation)]
@@ -299,6 +311,13 @@ static id PearsPageLayoutCopyPrintInfo(id info)
         [orientationButton respondsToSelector:@selector(setTitle:)])
         ((void (*)(id, SEL, id))objc_msgSend)(orientationButton, @selector(setTitle:),
             orientation == 1 ? @"Landscape" : @"Portrait");
+    id printer = [info respondsToSelector:@selector(printer)]
+        ? ((id (*)(id, SEL))objc_msgSend)(info, @selector(printer)) : nil;
+    id printerName = [printer respondsToSelector:@selector(name)]
+        ? ((id (*)(id, SEL))objc_msgSend)(printer, @selector(name)) : nil;
+    if (printerButton != nil && [printerButton respondsToSelector:@selector(setTitle:)])
+        ((void (*)(id, SEL, id))objc_msgSend)(printerButton, @selector(setTitle:),
+            [NSString stringWithFormat:@"Printer: %@", printerName ?: @"Default"]);
 }
 
 - (void)_cyclePaper:(id)sender
@@ -313,6 +332,33 @@ static id PearsPageLayoutCopyPrintInfo(id info)
                      ([name isEqualToString:@"A4"] ? @"Legal" :
                       ([name isEqualToString:@"Legal"] ? @"A3" : @"Letter"));
     ((void (*)(id, SEL, id))objc_msgSend)(info, @selector(setPaperName:), next);
+    [self _refreshPageControls];
+}
+
+- (void)_cyclePrinter:(id)sender
+{
+    (void)sender;
+    id info = self.printInfo;
+    Class printerClass = NSClassFromString(@"NSPrinter");
+    SEL namesSelector = @selector(printerNames);
+    SEL factorySelector = @selector(printerWithName:);
+    if (![info respondsToSelector:@selector(setPrinter:)] ||
+        ![printerClass respondsToSelector:namesSelector] ||
+        ![printerClass respondsToSelector:factorySelector])
+        return;
+    NSArray *names = ((id (*)(id, SEL))objc_msgSend)(printerClass, namesSelector);
+    if (![names isKindOfClass:[NSArray class]] || names.count == 0)
+        return;
+    id current = [info respondsToSelector:@selector(printer)]
+        ? ((id (*)(id, SEL))objc_msgSend)(info, @selector(printer)) : nil;
+    id currentName = [current respondsToSelector:@selector(name)]
+        ? ((id (*)(id, SEL))objc_msgSend)(current, @selector(name)) : nil;
+    NSUInteger index = currentName != nil ? [names indexOfObject:currentName] : NSNotFound;
+    NSUInteger nextIndex = index == NSNotFound ? 0 : (index + 1) % names.count;
+    id selected = ((id (*)(id, SEL, id))objc_msgSend)(
+        printerClass, factorySelector, names[nextIndex]);
+    if (selected != nil)
+        ((void (*)(id, SEL, id))objc_msgSend)(info, @selector(setPrinter:), selected);
     [self _refreshPageControls];
 }
 

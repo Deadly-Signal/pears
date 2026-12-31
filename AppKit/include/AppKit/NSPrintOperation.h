@@ -31,6 +31,7 @@
 @property (nonatomic) BOOL canSpawnSeparateThread;
 @property (nonatomic) NSInteger pageOrder;
 @property (nonatomic, readonly, getter=isCopyingOperation) BOOL copyingOperation;
+@property (nonatomic, readonly) id error;
 - (void)cancelOperation;
 - (BOOL)runOperation;
 - (void)runOperationModalForWindow:(id)window delegate:(id)delegate

@@ -41,8 +41,10 @@
 
 @interface TestSavePanelProxy : NSObject
 @property (nonatomic, copy) void (^serviceCompletion)(NSInteger, NSError *);
+@property NSUInteger cancelCount;
 - (void)beginServicePanelWithCompletionHandler:
     (void (^)(NSInteger, NSError *))handler;
+- (void)cancelServicePanel;
 @end
 
 @implementation TestSavePanelProxy
@@ -51,6 +53,7 @@
 {
     self.serviceCompletion = handler;
 }
+- (void)cancelServicePanel { self.cancelCount++; }
 @end
 
 @interface ProxyBackedServicePanel : NSSavePanel
@@ -141,5 +144,10 @@ int main(void)
     if (!proxyPanel.panelCompleted || proxyResult != 1 ||
         proxyPanel.runMode != 0 || receiver.receivedError != serviceError)
         return 8;
+    [proxyPanel beginSheetModalForWindow:nil completionHandler:nil];
+    [proxyPanel cancel:nil];
+    if (proxyPanel.serviceProxy.cancelCount != 1 ||
+        !proxyPanel.panelCompleted)
+        return 9;
     return 0;
 }

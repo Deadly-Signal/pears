@@ -4,6 +4,7 @@
 #import <AppKit/NSViewController.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSString.h>
+#import <Foundation/NSURL.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 
@@ -137,12 +138,19 @@ static char PearsWindowControllerContentViewControllerKey;
         Class nibClass = NSClassFromString(@"NSNib");
         id nib = nil;
         if (nibClass != Nil) {
-            SEL initSelector = sel_registerName("initWithNibNamed:bundle:");
             id allocatedNib = ((id (*)(id, SEL))objc_msgSend)(
                 nibClass, sel_registerName("alloc"));
-            if ([allocatedNib respondsToSelector:initSelector]) {
-                nib = ((id (*)(id, SEL, id, id))objc_msgSend)(
-                    allocatedNib, initSelector, _windowNibName, nil);
+            if (_wcFlags.nibNameIsPath) {
+                SEL pathSelector = sel_registerName("initWithContentsOfURL:");
+                if ([allocatedNib respondsToSelector:pathSelector])
+                    nib = ((id (*)(id, SEL, id))objc_msgSend)(allocatedNib,
+                        pathSelector, [NSURL fileURLWithPath:_windowNibName]);
+            } else {
+                SEL initSelector = sel_registerName("initWithNibNamed:bundle:");
+                if ([allocatedNib respondsToSelector:initSelector]) {
+                    nib = ((id (*)(id, SEL, id, id))objc_msgSend)(
+                        allocatedNib, initSelector, _windowNibName, nil);
+                }
             }
         }
         if (nib != nil) {

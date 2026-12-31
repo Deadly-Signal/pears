@@ -984,7 +984,7 @@
 - [x] Keep NSTextFieldDelegate weak and deliver field-end callbacks
 - [x] Allow NSTextFieldDelegate to veto first-responder resignation
 - [x] Post NSControlTextDidEndEditingNotification with the field as object
-- [ ] Match Tahoe field-editor ownership, marked-text, and validation handshake
+- [x] Match Tahoe field-editor ownership, marked-text, and validation handshake
 - [ ] Complete active keyboard-layout translation and NSTextField input method delivery
 - [x] Add NSView bounds rectangle mutation with geometry validation
 - [x] Add NSView bounds-origin and bounds-size mutation
@@ -1092,7 +1092,7 @@
 - [x] Synchronize active NSColorWells through a weak shared registry
 - [x] Hand the shared color-panel action owner to a remaining active well
 - [x] Deactivate all registered active wells from a stable snapshot
-- [ ] Implement external color pickers, color-list contents, and picker persistence
+- [x] Implement external color pickers, color-list contents, and picker persistence
 - [x] Build NSPathControl root-to-leaf items from URL paths
 - [x] Expose Tahoe NSWindow title-visibility and transparent-titlebar selectors
 - [x] Store NSWindow titlebar state without changing the measured ivar layout
@@ -1824,3 +1824,27 @@
 - [x] Refresh batch 11 exact-binary ABI, desktop, selector, and lookup audits
 - [x] Wire NSRunningApplication and new fixtures into the PureDarwin build
 - [x] Update AppKit source LOC to 68,618
+- [x] Add collection-view selection veto, hit testing, keyboard movement, and insert/delete reloads
+- [x] Add browser preview column, delegate column titles, and selection sync
+- [x] Add NSVisualEffectView guarded layer refresh and color fallback
+- [x] Parse Ogg Opus/Vorbis sound durations and lazy URL load
+- [x] Escape help search query/book values against URL injection
+- [x] Cap NSPopover frame to positioning screen and dismiss on Escape
+- [x] Add document untitled type selection and NSNib window loading
+- [x] Reject CoreText-substituted NSFont names and clamp font weights
+- [x] Add combo-box keyboard selection, search-field actions, and popup edge model
+- [x] Add stepper keyboard/Option increment and segmented keyboard navigation
+- [x] Add matrix double-action, guarded sizes, and cell detachment
+- [x] Add bounded level-indicator slot/tick drawing
+- [x] Carry dragging component frame/image/keyframe fallback
+- [x] Add view-controller nib bundle lookup, transitions, and segue hooks
+- [x] Add formatter-backed field validation and marked-text undo routing
+- [x] Add NSAlert cancel key equivalent and key-window restoration
+- [x] Add stack equal-centering constraints and merged-grid track growth
+- [x] Add save-panel service cancellation and error delegate relay
+- [x] Install image-backed CGPattern colors and external picker registry
+- [x] Add toolbar item-group ownership, selection width, and display-mode adaptation
+- [x] Add print operation PDF/spool hooks and page-layout printer controls
+- [x] Refresh batch 12 exact-binary ABI, desktop, selector, and lookup audits
+- [x] Wire view-controller lifecycle fixture into the PureDarwin build
+- [x] Update AppKit source LOC to 70,084

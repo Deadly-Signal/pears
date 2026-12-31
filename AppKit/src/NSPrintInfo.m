@@ -45,15 +45,30 @@ static void PearsImportNativePageFormat(NSPrintInfo *info)
 {
     typedef int (*GetRect)(PearsPMPageFormat, PearsPMRect *);
     typedef int (*GetOrientation)(PearsPMPageFormat, PearsPMOrientation *);
+    typedef void *PearsPMPaper;
+    typedef int (*GetPaper)(PearsPMPageFormat, PearsPMPaper *);
+    typedef int (*GetPaperName)(PearsPMPaper, void **);
     GetRect getPaperRect = (GetRect)PearsPMFunction("PMGetUnadjustedPaperRect");
     GetRect getPageRect = (GetRect)PearsPMFunction("PMGetUnadjustedPageRect");
     GetOrientation getOrientation = (GetOrientation)PearsPMFunction("PMGetOrientation");
+    GetPaper getPaper = (GetPaper)PearsPMFunction("PMGetPageFormatPaper");
+    GetPaperName getPaperName = (GetPaperName)PearsPMFunction("PMPaperGetName");
     if (![info respondsToSelector:@selector(PMPageFormat)])
         return;
     PearsPMPageFormat format = ((PearsPMPageFormat (*)(id, SEL))objc_msgSend)(
         info, @selector(PMPageFormat));
     if (format == NULL)
         return;
+    PearsPMPaper paper = NULL;
+    if (getPaper != NULL && getPaperName != NULL &&
+        getPaper(format, &paper) == 0 && paper != NULL) {
+        void *nativeName = NULL;
+        if (getPaperName(paper, &nativeName) == 0 && nativeName != NULL) {
+            NSString *paperName = (__bridge NSString *)nativeName;
+            if ([paperName isKindOfClass:[NSString class]])
+                [info setPaperName:paperName];
+        }
+    }
     PearsPMRect paperRect;
     if (getPaperRect != NULL && getPaperRect(format, &paperRect) == 0) {
         double width = paperRect.right - paperRect.left;
@@ -91,6 +106,8 @@ static void PearsExportNativePageFormat(NSPrintInfo *info)
     SetOrientation setOrientation = (SetOrientation)PearsPMFunction("PMSetOrientation");
     if (setOrientation != NULL)
         (void)setOrientation(format, info.orientation == NSLandscapeOrientation ? 2 : 1);
+    // TODO: Select native PMPaper by printer-owned paper enumeration. The
+    // dictionary paper name/size remain authoritative until ownership is known.
 }
 
 static void PearsImportNativePrintSettings(NSPrintInfo *info)
@@ -316,6 +333,21 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
     if (![dictionary isKindOfClass:[NSDictionary class]])
         return;
     [_attributes setDictionary:dictionary];
+    if ([_attributes objectForKey:PearsPaperNameKey] == nil)
+        [_attributes setObject:@"Letter" forKey:PearsPaperNameKey];
+    if ([_attributes objectForKey:PearsPaperSizeKey] == nil) {
+        NSSize size = [[self class] sizeForPaperName:
+                       [_attributes objectForKey:PearsPaperNameKey]];
+        if (!(size.width > 0.0) || !(size.height > 0.0))
+            size = NSMakeSize(612.0, 792.0);
+        [_attributes setObject:[NSValue valueWithSize:size]
+                        forKey:PearsPaperSizeKey];
+    }
+    if ([_attributes objectForKey:PearsOrientationKey] == nil)
+        [_attributes setObject:@(NSPortraitOrientation)
+                        forKey:PearsOrientationKey];
+    if ([_attributes objectForKey:PearsScalingKey] == nil)
+        [_attributes setObject:@1.0 forKey:PearsScalingKey];
     [self _validatePaginationAttributes];
     [self _validatePaperAttributes];
     [self _validateMarginAttributes];
@@ -439,8 +471,6 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
     return [self initWithDictionary:[coder decodeObjectForKey:@"NSPrintInfoAttributes"]];
 }
 
-// TODO: Add native paper selection and printer/settings synchronization when
-// the print stack provides safe PM paper/session ownership.
 - (NSString *)paperName
 {
     id name = [_attributes objectForKey:PearsPaperNameKey];
@@ -528,6 +558,8 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
     if (value != nil && ![(id)value respondsToSelector:@selector(name)])
         return;
     [self _setObject:value forAttributeKey:@"NSPrintPrinter"];
+    // TODO: Resolve the NSPrinter to an owned PMPrinter/PMPageFormat once the
+    // host print stack exposes stable printer enumeration and ownership APIs.
 }
 - (BOOL)isSelectionOnly { return PearsPrintInfoNumber(_attributes, @"NSPrintSelectionOnly", 0.0) != 0.0; }
 - (void)setSelectionOnly:(BOOL)value { [self _setObject:@(value) forAttributeKey:@"NSPrintSelectionOnly"]; }

@@ -397,6 +397,7 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
     if (extension.length == 0)
         return nil;
     NSString *normalized = [extension hasPrefix:@"."] ? [extension substringFromIndex:1] : extension;
+    NSString *lowercaseExtension = [normalized lowercaseString];
     for (NSString *className in self.documentClassNames) {
         Class candidate = NSClassFromString(className);
         SEL typesSelector = sel_registerName("writableTypes");
@@ -424,11 +425,16 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
                 continue;
             for (id candidate in extensions)
                 if ([candidate isKindOfClass:[NSString class]] &&
-                    [candidate caseInsensitiveCompare:normalized] == NSOrderedSame)
-                    return [identifiers firstObject];
+                    [candidate caseInsensitiveCompare:normalized] == NSOrderedSame) {
+                    if ([identifiers count] != 0)
+                        return [identifiers firstObject];
+                    return [@"dyn." stringByAppendingString:lowercaseExtension];
+                }
         }
     }
-    return nil;
+    return PearsDocumentTypeMap(self)[
+        [@"dyn." stringByAppendingString:lowercaseExtension]] != nil ?
+        [@"dyn." stringByAppendingString:lowercaseExtension] : nil;
 }
 
 - (NSArray *)fileExtensionsFromType:(NSString *)typeName
@@ -486,10 +492,23 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
 
 - (NSDocument *)makeUntitledDocumentOfType:(NSString *)typeName error:(id *)error
 {
+    if (error != NULL)
+        *error = nil;
+    if (typeName == nil) {
+        for (NSString *className in self.documentClassNames) {
+            Class candidate = NSClassFromString(className);
+            SEL typesSelector = sel_registerName("writableTypes");
+            if (candidate == Nil || ![candidate respondsToSelector:typesSelector])
+                continue;
+            id types = ((id (*)(id, SEL))objc_msgSend)(candidate, typesSelector);
+            if ([types isKindOfClass:[NSArray class]] && [types count] != 0) {
+                typeName = [types firstObject];
+                break;
+            }
+        }
+    }
     Class documentClass = [self documentClassForType:typeName];
     if (documentClass == Nil) {
-        if (error != NULL)
-            *error = nil;
         return nil;
     }
     SEL selector = sel_registerName("init");
@@ -501,16 +520,40 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
 
 - (NSDocument *)openUntitledDocumentAndDisplay:(BOOL)display error:(id *)error
 {
-    (void)display;
-    return [self makeUntitledDocumentOfType:nil error:error];
+    NSDocument *document = [self makeUntitledDocumentOfType:nil error:error];
+    if (document != nil && display) {
+        SEL showWindowsSelector = sel_registerName("showWindows");
+        if ([document respondsToSelector:showWindowsSelector])
+            ((void (*)(id, SEL))objc_msgSend)(document, showWindowsSelector);
+        else {
+            NSArray *controllers = [document respondsToSelector:
+                sel_registerName("windowControllers")] ?
+                ((id (*)(id, SEL))objc_msgSend)(document,
+                    sel_registerName("windowControllers")) : nil;
+            for (id controller in controllers)
+                if ([controller respondsToSelector:sel_registerName("showWindow:")])
+                    ((void (*)(id, SEL, id))objc_msgSend)(controller,
+                        sel_registerName("showWindow:"), self);
+        }
+    }
+    return document;
 }
 
 - (NSDocument *)openDocumentWithContentsOfURL:(NSURL *)url display:(BOOL)display error:(id *)error
 {
-    (void)display;
+    if (error != NULL)
+        *error = nil;
+    if (url == nil || ![url isFileURL])
+        return nil;
     NSDocument *existing = [self documentForURL:url];
-    if (existing != nil)
+    if (existing != nil) {
+        if (display) {
+            SEL showWindowsSelector = sel_registerName("showWindows");
+            if ([existing respondsToSelector:showWindowsSelector])
+                ((void (*)(id, SEL))objc_msgSend)(existing, showWindowsSelector);
+        }
         return existing;
+    }
     NSString *type = [self typeFromFileExtension:url.pathExtension];
     Class documentClass = [self documentClassForType:type];
     if (documentClass == Nil) {
@@ -523,6 +566,11 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
         [documentClass alloc], selector, url, type, error);
     if (document != nil)
         [self addDocument:document];
+    if (document != nil && display) {
+        SEL showWindowsSelector = sel_registerName("showWindows");
+        if ([document respondsToSelector:showWindowsSelector])
+            ((void (*)(id, SEL))objc_msgSend)(document, showWindowsSelector);
+    }
     return document;
 }
 
@@ -612,6 +660,21 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
             return NO;
     }
     return YES;
+}
+
+- (BOOL)reviewUnsavedDocumentsWithAlertTitle:(NSString *)title
+    cancellable:(BOOL)cancellable delegate:(id)delegate
+    didReviewAllSelector:(SEL)selector contextInfo:(void *)contextInfo
+{
+    // TODO: Present the document-review UI and resolve each edited document
+    // through its asynchronous save/close decision callbacks.
+    (void)title;
+    (void)cancellable;
+    BOOL reviewed = !self.hasEditedDocuments;
+    if (delegate != nil && selector != NULL && [delegate respondsToSelector:selector])
+        ((void (*)(id, SEL, NSDocumentController *, BOOL, void *))objc_msgSend)(
+            delegate, selector, self, reviewed, contextInfo);
+    return reviewed;
 }
 
 - (void)saveAllDocuments:(id)sender

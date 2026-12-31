@@ -393,12 +393,22 @@ int main(void)
         return 8;
 
     NSToolbarItemGroup *group = [[NSToolbarItemGroup alloc] initWithItemIdentifier:@"view"];
-    group.subitems = toolbar.items;
+    NSToolbarItem *groupFirst =
+        [[NSToolbarItem alloc] initWithItemIdentifier:@"group-first"];
+    NSToolbarItem *groupSecond =
+        [[NSToolbarItem alloc] initWithItemIdentifier:@"group-second"];
+    group.subitems = @[groupFirst, [[NSObject alloc] init], groupSecond];
     group.selectionMode = 1;
     group.selectedIndex = 1;
+    group.controlRepresentation = 1;
     if (group.subitems.count != 2 || group.selectedIndex != 1 ||
-        group.selectionMode != 1)
+        group.selectionMode != 1 || group.controlRepresentation != 1 ||
+        groupFirst.itemGroup != group || groupSecond.itemGroup != group)
         return 2;
+    group.subitems = @[groupSecond];
+    if (groupFirst.itemGroup != nil || groupSecond.itemGroup != group ||
+        group.selectedIndex != -1)
+        return 40;
     [toolbar removeItemWithItemIdentifier:@"back"];
     if (delegate.didRemoveCount != 1 ||
         !delegate.notificationsDescribeExpectedItem)

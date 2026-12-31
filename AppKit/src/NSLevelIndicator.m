@@ -455,18 +455,62 @@ static void PearsSyncLevelIndicatorCell(NSLevelIndicator *indicator, id cell)
         state->warningFillColor == nil && state->fillColor != nil)
         color = state->fillColor;
     [color setFill];
-    NSRectFill(fill);
+    if (state->style == NSDiscreteCapacityLevelIndicatorStyle &&
+        state->numberOfTickMarks > 0) {
+        /*
+         * Discrete indicators render one independently colored slot per tick;
+         * this keeps the warning/critical boundaries aligned to the scale.
+         */
+        long long slotCount = state->numberOfTickMarks;
+        long long renderedSlotCount = (long long)fmin((double)slotCount,
+            fmax(1.0, floor(bounds.size.width / 3.0)));
+        CGFloat gap = renderedSlotCount > 1 ? 2.0 : 0.0;
+        CGFloat slotWidth = fmax(0.0, (bounds.size.width -
+            gap * (CGFloat)(renderedSlotCount - 1)) /
+            (CGFloat)renderedSlotCount);
+        for (long long index = 0; index < renderedSlotCount; index++) {
+            long long sourceIndex = renderedSlotCount == slotCount ? index :
+                (long long)(((long double)(index + 1) * slotCount) /
+                            renderedSlotCount) - 1;
+            double slotFraction = (double)(sourceIndex + 1) / (double)slotCount;
+            double slotValue = state->minimum * (1.0 - slotFraction) +
+                               state->maximum * slotFraction;
+            NSColor *slotColor = slotValue >= state->critical ?
+                state->criticalFillColor : slotValue >= state->warning ?
+                state->warningFillColor : state->fillColor;
+            if (slotColor == nil) slotColor = [NSColor selectedControlColor];
+            if (slotFraction > PearsLevelFraction(state))
+                slotColor = [NSColor controlBackgroundColor];
+            [slotColor setFill];
+            NSRect slot = NSMakeRect(bounds.origin.x +
+                (CGFloat)index * (slotWidth + gap), fill.origin.y,
+                slotWidth, fill.size.height);
+            NSRectFill(slot);
+        }
+    } else {
+        NSRectFill(fill);
+    }
     if (state->numberOfTickMarks > 0 && bounds.size.width > 0.0) {
-        double tickCount = (double)state->numberOfTickMarks;
-        for (long long index = 0; index < state->numberOfTickMarks; index++) {
+        long long tickCount = (long long)fmin(
+            (double)state->numberOfTickMarks,
+            fmax(1.0, floor(bounds.size.width)));
+        for (long long renderedIndex = 0; renderedIndex < tickCount;
+             renderedIndex++) {
+            long long index = tickCount == state->numberOfTickMarks ?
+                renderedIndex : tickCount == 1 ? 0 :
+                (long long)(((long double)renderedIndex *
+                             (state->numberOfTickMarks - 1)) /
+                            (tickCount - 1));
             double fraction = state->numberOfTickMarks == 1 ? 0.5 :
-                (double)index / (tickCount - 1.0);
+                (double)index / (double)(state->numberOfTickMarks - 1);
             double x = bounds.origin.x + fraction * bounds.size.width;
             BOOL major = state->numberOfMajorTickMarks > 0 &&
                 (state->numberOfMajorTickMarks == 1 ? index == 0 :
                  state->numberOfTickMarks == 1 ||
-                 (index * (state->numberOfMajorTickMarks - 1)) %
-                    (state->numberOfTickMarks - 1) == 0);
+                 (double)index * (double)(state->numberOfMajorTickMarks - 1) /
+                    (double)(state->numberOfTickMarks - 1) ==
+                 floor((double)index * (double)(state->numberOfMajorTickMarks - 1) /
+                    (double)(state->numberOfTickMarks - 1)));
             double tickHeight = major ? 3.0 : 2.0;
             NSRect tick = NSMakeRect(x, state->tickMarkPosition == NSTickMarkPositionAbove ?
                 bounds.origin.y : bounds.origin.y + bounds.size.height - tickHeight,

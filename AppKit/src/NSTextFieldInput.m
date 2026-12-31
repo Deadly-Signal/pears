@@ -46,6 +46,10 @@ static NSMapTable *PearsTextFieldEditorOwners;
 - (void)_restoreTextFieldStringValue:(NSString *)value;
 @end
 
+@interface NSText (PearsFieldEditorHost)
+- (void)_setFieldEditorHost:(id)host;
+@end
+
 // TODO: The host does not expose TIS input-source handles or the complete
 // interpretKeyEvents/text-input-client protocol. Accept translated event text
 // and explicit source-provided per-key strings until that platform bridge exists.
@@ -301,6 +305,9 @@ static BOOL PearsTextFieldInputSelectorIs(SEL selector, const char *name)
         ((void (*)(id, SEL, id))objc_msgSend)(owner, @selector(setFieldEditor:), nil);
     if (previous != nil && previous != editor)
         previous.fieldEditor = NO;
+    if (previous != nil && previous != editor &&
+        [previous respondsToSelector:@selector(_setFieldEditorHost:)])
+        [previous _setFieldEditorHost:nil];
     if (previous != nil && previous != editor)
         PearsTextFieldSetEditorOwner(previous, nil);
     if (editor == nil)
@@ -313,6 +320,8 @@ static BOOL PearsTextFieldInputSelectorIs(SEL selector, const char *name)
         editor.selectable = self.isSelectable;
         editor.string = self.stringValue;
         editor.selectedRange = self.selectedRange;
+        if ([editor respondsToSelector:@selector(_setFieldEditorHost:)])
+            [editor _setFieldEditorHost:self];
     }
 }
 
@@ -497,7 +506,7 @@ void PearsTextFieldInputSelectText(NSTextField *field, id sender)
         return;
     id undoManager = self.undoManager;
     SEL registerSelector = sel_registerName("registerUndoWithTarget:selector:object:");
-    if ([undoManager respondsToSelector:registerSelector]) {
+    if (![self hasMarkedText] && [undoManager respondsToSelector:registerSelector]) {
         NSString *oldValue = [current copy];
         ((void (*)(id, SEL, id, SEL, id))objc_msgSend)(
             undoManager, registerSelector, self,
@@ -568,6 +577,15 @@ replacementRange:(NSRange)replacement
         PearsTextFieldInputClampRange(replacement, current.length);
     if (![self textView:self shouldChangeTextInRange:target replacementString:string])
         return;
+    BOOL continuingComposition = self.hasMarkedText;
+    if (!continuingComposition) {
+        id undoManager = self.undoManager;
+        SEL registerSelector = sel_registerName("registerUndoWithTarget:selector:object:");
+        if ([undoManager respondsToSelector:registerSelector])
+            ((void (*)(id, SEL, id, SEL, id))objc_msgSend)(
+                undoManager, registerSelector, self,
+                @selector(_restoreTextFieldStringValue:), [current copy]);
+    }
     NSMutableString *updated = [current mutableCopy];
     [updated replaceCharactersInRange:target withString:string];
     self.stringValue = updated;
@@ -578,6 +596,7 @@ replacementRange:(NSRange)replacement
     self.selectedRange = NSMakeRange(marked.location + inner.location, inner.length);
     PearsTextFieldInputSyncEditor(self);
     [self markedTextDidChange:nil];
+    PearsTextFieldInputNotifyChange(self);
 }
 
 - (void)unmarkText

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSComboBox.h>
+#import <AppKit/NSEvent.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSMutableDictionary.h>
@@ -193,16 +194,28 @@ static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
 - (void)insertItemWithObjectValue:(id)value atIndex:(NSInteger)index
 {
     NSMutableArray *items = PearsComboBoxItems(self, YES);
-    if (!self.usesDataSource && value != nil && index >= 0 && index <= (NSInteger)items.count)
+    if (!self.usesDataSource && value != nil && index >= 0 && index <= (NSInteger)items.count) {
+        NSMutableDictionary *state = PearsComboBoxState(self, YES);
+        NSInteger selected = [state[@"selectedIndex"] integerValue];
         [items insertObject:value atIndex:(NSUInteger)index];
+        if (selected >= index)
+            state[@"selectedIndex"] = @(selected + 1);
+    }
     [self noteNumberOfItemsChanged];
 }
 
 - (void)removeItemAtIndex:(NSInteger)index
 {
     NSMutableArray *items = PearsComboBoxItems(self, NO);
-    if (!self.usesDataSource && index >= 0 && index < (NSInteger)items.count)
+    if (!self.usesDataSource && index >= 0 && index < (NSInteger)items.count) {
+        NSMutableDictionary *state = PearsComboBoxState(self, YES);
+        NSInteger selected = [state[@"selectedIndex"] integerValue];
         [items removeObjectAtIndex:(NSUInteger)index];
+        if (selected == index)
+            state[@"selectedIndex"] = @(-1);
+        else if (selected > index)
+            state[@"selectedIndex"] = @(selected - 1);
+    }
     [self noteNumberOfItemsChanged];
 }
 
@@ -271,6 +284,7 @@ static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
 {
     if (index == self.indexOfSelectedItem) {
         PearsComboBoxState(self, YES)[@"selectedIndex"] = @(-1);
+        [self comboBoxCellSelectionDidChange:nil];
         [self setNeedsDisplay:YES];
     }
 }
@@ -317,6 +331,8 @@ static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
     return NSNotFound;
 }
 
+// TODO: Route typed-prefix changes through the cell's incremental-search
+// delegate callbacks; completion is currently available through the cell API.
 - (void)setFrameSize:(NSSize)size
 {
     [super setFrameSize:size];
@@ -355,6 +371,42 @@ static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
     if (selected >= 0) [table selectRow:selected byExtendingSelection:NO];
     state[@"popupVisible"] = @YES;
     [self comboBoxCellWillPopUp:nil];
+}
+
+// TODO: Present the row model in a separate, screen-positioned popup window;
+// this lightweight fallback currently attaches its table beneath the control.
+
+- (void)keyDown:(id)event
+{
+    if (![self isEnabled]) {
+        [super keyDown:event];
+        return;
+    }
+    unsigned short keyCode = [event respondsToSelector:@selector(keyCode)] ?
+        (unsigned short)[event keyCode] : 0;
+    if (keyCode == 126 || keyCode == 125) {
+        NSInteger direction = keyCode == 126 ? -1 : 1;
+        NSInteger index = self.indexOfSelectedItem;
+        if (index < 0)
+            index = direction > 0 ? -1 : self.numberOfItems;
+        for (index += direction; index >= 0 && index < self.numberOfItems;
+             index += direction) {
+            [self selectItemAtIndex:index];
+            return;
+        }
+        return;
+    }
+    if (keyCode == 36 || keyCode == 76) {
+        NSMutableDictionary *state = PearsComboBoxState(self, NO);
+        if ([state[@"popupVisible"] boolValue]) {
+            state[@"popupVisible"] = @NO;
+            NSTableView *table = state[@"popupTable"];
+            [table removeFromSuperview];
+            [self comboBoxCellWillDismiss:nil];
+        }
+        return;
+    }
+    [super keyDown:event];
 }
 
 - (NSInteger)numberOfRowsInTableView:(id)tableView

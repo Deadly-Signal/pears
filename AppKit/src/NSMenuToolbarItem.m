@@ -9,6 +9,12 @@
 - (void)pearsToolbarItemDidChange;
 @end
 
+@interface NSMenuToolbarItem (PearsMenuToolbarDisplayConfiguration)
+- (void)_configureControlRepresentation;
+- (void)_setControlSizeAndFontForDisplayMode:(unsigned long long)mode
+                                   sizeMode:(unsigned long long)sizeMode;
+@end
+
 @implementation NSMenuToolbarItem
 - (id)initWithItemIdentifier:(NSString *)identifier
 {
@@ -88,8 +94,14 @@
 - (void)validate { }
 - (void)configureForDisplayMode:(unsigned long long)mode andSizeMode:(unsigned long long)sizeMode
 {
-    (void)mode;
-    (void)sizeMode;
+    [self _configureControlRepresentation];
+    BOOL showsLabel = mode == 2 || mode == 3;
+    BOOL showsImage = mode == 1 || mode == 2;
+    if ([_control respondsToSelector:@selector(setTitle:)])
+        [(id)_control setTitle:showsLabel ? (_menuItemTitle ?: @"") : @""];
+    if ([_control respondsToSelector:@selector(setImage:)])
+        [(id)_control setImage:showsImage ? _menuItemImage : nil];
+    [self _setControlSizeAndFontForDisplayMode:mode sizeMode:sizeMode];
 }
 - (void)_configureControlRepresentation
 {
@@ -125,6 +137,8 @@
 - (void)_setControlSizeAndFontForDisplayMode:(unsigned long long)mode sizeMode:(unsigned long long)sizeMode
 {
     (void)mode;
+    // The control bridge has no portable font/control-size API yet; layout
+    // still scales the resulting view while preserving item min/max sizes.
     (void)sizeMode;
 }
 - (void)_performAction:(id)sender

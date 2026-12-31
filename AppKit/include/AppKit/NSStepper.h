@@ -34,6 +34,8 @@
 - (void)drawRect:(NSRect)dirtyRect;
 - (void)moveUp:(id)sender;
 - (void)moveDown:(id)sender;
+- (BOOL)acceptsFirstResponder;
+- (void)keyDown:(id)event;
 - (void)_doSingleStep:(signed char)step;
 - (long long)hitTestForPoint:(NSPoint)point inTrackingRect:(NSRect)rect
              inReferenceView:(NSView *)view;

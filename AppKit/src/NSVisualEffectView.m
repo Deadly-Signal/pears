@@ -6,6 +6,7 @@
 #import <AppKit/NSScreen.h>
 #import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 
 @interface NSVisualEffectView (PearsMaterialChangePrivate)
 - (void)didChangeValueForKey:(NSString *)key;
@@ -40,6 +41,93 @@ static const void *PearsVisualEffectMaskScaleKey = &PearsVisualEffectMaskScaleKe
 @end
 
 @implementation NSVisualEffectView
+
+- (void)_updateWithinWindowBackdropLayerGroupName
+{
+    // The host runtime does not expose WindowServer backdrop groups. Keep the
+    // public state usable and let the local color fallback render safely.
+    SEL setter = NSSelectorFromString(@"setName:");
+    id hostLayer = (id)self.layer;
+    if (hostLayer != nil && [hostLayer respondsToSelector:setter])
+        ((void (*)(id, SEL, id))objc_msgSend)(hostLayer, setter, _groupName);
+}
+
+- (void)_removeColorFillLayerIfNeeded
+{
+    id layer = _colorFillLayer;
+    SEL remove = NSSelectorFromString(@"removeFromSuperlayer");
+    if (layer != nil && [layer respondsToSelector:remove])
+        ((void (*)(id, SEL))objc_msgSend)(layer, remove);
+    _colorFillLayer = nil;
+}
+
+- (void)_removeMaterialLayerIfNeeded
+{
+    SEL remove = NSSelectorFromString(@"removeFromSuperlayer");
+    id active = (id)_materialLayerActive;
+    id inactive = (id)_materialLayerInactive;
+    if ([active respondsToSelector:remove])
+        ((void (*)(id, SEL))objc_msgSend)(active, remove);
+    if ([inactive respondsToSelector:remove])
+        ((void (*)(id, SEL))objc_msgSend)(inactive, remove);
+    _materialLayerActive = nil;
+    _materialLayerInactive = nil;
+}
+
+- (void)_updateClearState
+{
+    _clear = (_material == NSVisualEffectMaterialAppearanceBased ||
+              _material == NSVisualEffectMaterialWindowBackground) ? 1u : 0u;
+}
+
+- (void)_updateColorFillLayer
+{
+    if (!self.wantsLayer || self.layer == nil) {
+        [self _removeColorFillLayerIfNeeded];
+        return;
+    }
+    Class layerClass = NSClassFromString(@"CALayer");
+    if (layerClass == Nil)
+        return;
+    if (_colorFillLayer == nil)
+        _colorFillLayer = [[layerClass alloc] init];
+    id layer = _colorFillLayer;
+    NSColor *color = [self _currentFillColor];
+    SEL cgColorSelector = NSSelectorFromString(@"CGColor");
+    id cgColor = [color respondsToSelector:cgColorSelector]
+        ? ((id (*)(id, SEL))objc_msgSend)(color, cgColorSelector) : nil;
+    SEL backgroundSetter = NSSelectorFromString(@"setBackgroundColor:");
+    if (cgColor != nil && [layer respondsToSelector:backgroundSetter])
+        ((void (*)(id, SEL, id))objc_msgSend)(layer, backgroundSetter, cgColor);
+    SEL frameSetter = NSSelectorFromString(@"setFrame:");
+    if ([layer respondsToSelector:frameSetter])
+        ((void (*)(id, SEL, CGRect))objc_msgSend)(layer, frameSetter, self.bounds);
+    SEL add = NSSelectorFromString(@"addSublayer:");
+    id hostLayer = (id)self.layer;
+    if ([hostLayer respondsToSelector:add] &&
+        [layer respondsToSelector:NSSelectorFromString(@"superlayer")] &&
+        ((id (*)(id, SEL))objc_msgSend)(layer, NSSelectorFromString(@"superlayer")) == nil)
+        ((void (*)(id, SEL, id))objc_msgSend)(hostLayer, add, layer);
+}
+
+- (void)_updateMaterialLayer
+{
+    // No portable API can sample the window backdrop. A color fill layer is
+    // the safe layer-backed approximation; drawRect supplies the non-layer path.
+    // TODO: Connect to a WindowServer/CoreUI backdrop provider for true blur.
+    [self _updateColorFillLayer];
+}
+
+- (void)drawRect:(NSRect)dirtyRect
+{
+    if (self.wantsLayer)
+        return;
+    NSRect rect = NSIntersectionRect(self.bounds, dirtyRect);
+    if (NSIsEmptyRect(rect))
+        return;
+    [[self _currentFillColor] setFill];
+    NSRectFill(rect);
+}
 
 - (instancetype)initWithFrame:(NSRect)frame
 {
@@ -256,6 +344,7 @@ static const void *PearsVisualEffectMaskScaleKey = &PearsVisualEffectMaskScaleKe
     if (_emphasized == value)
         return;
     _emphasized = value;
+    [self _updateColorFillLayer];
     [self setNeedsDisplay:YES];
 }
 
@@ -268,6 +357,7 @@ static const void *PearsVisualEffectMaskScaleKey = &PearsVisualEffectMaskScaleKe
         return;
     _appearsDarker = value;
     [self didChangeValueForKey:@"effectiveWithinWindowBackdropGroupName"];
+    [self _updateColorFillLayer];
     [self setNeedsDisplay:YES];
 }
 
@@ -277,6 +367,7 @@ static const void *PearsVisualEffectMaskScaleKey = &PearsVisualEffectMaskScaleKe
     if (_groupName == name || [_groupName isEqualToString:name])
         return;
     _groupName = [name copy];
+    [self _updateWithinWindowBackdropLayerGroupName];
     [self setNeedsDisplay:YES];
 }
 
@@ -287,6 +378,7 @@ static const void *PearsVisualEffectMaskScaleKey = &PearsVisualEffectMaskScaleKe
     if (_materialCornerRadius == value)
         return;
     _materialCornerRadius = value;
+    [self _updateColorFillLayer];
     [self setNeedsDisplay:YES];
 }
 

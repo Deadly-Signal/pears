@@ -21,6 +21,7 @@
 - (double)browser:(NSBrowser *)browser columnWidthForColumn:(long long)column;
 - (void)browser:(NSBrowser *)browser selectRow:(long long)row inColumn:(long long)column;
 - (void)browser:(NSBrowser *)browser willDisplayCell:(id)cell atRow:(long long)row column:(long long)column;
+- (NSString *)browser:(NSBrowser *)browser titleOfColumn:(long long)column;
 @end
 
 @interface NSBrowser : NSControl {
@@ -105,6 +106,7 @@
 @property (nonatomic, readonly) long long numberOfVisibleColumns;
 @property (nonatomic, readonly) long long firstVisibleColumn;
 @property (nonatomic, readonly) long long lastVisibleColumn;
+@property (nonatomic) long long previewColumn;
 @property (nonatomic, readonly) double titleHeight;
 @property (nonatomic) unsigned long long columnResizingType;
 @property (nonatomic) BOOL prefersAllColumnUserResizing;

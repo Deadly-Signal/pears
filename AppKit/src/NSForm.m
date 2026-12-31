@@ -78,6 +78,8 @@ static void PearsNSFormApplyAlignment(NSForm *form)
     NSMutableDictionary *state = PearsNSFormState(form, NO);
     NSNumber *textAlignment = state[PearsNSFormTextAlignmentKey];
     NSNumber *titleAlignment = state[PearsNSFormTitleAlignmentKey];
+    // TODO: Store and apply title alignment independently when the form cell
+    // model exposes separate title and entry text regions.
     NSInteger alignment = textAlignment != nil ? textAlignment.integerValue :
         (titleAlignment != nil ? titleAlignment.integerValue : 0);
     PearsNSFormForEachCell(form, ^(NSCell *cell) {
@@ -352,7 +354,8 @@ static CGFloat PearsNSFormMeasuredTitleWidth(NSForm *form)
     [self selectCellAtRow:index column:0];
     PearsNSFormSetSelectedIndex(self, index);
     [self.window makeFirstResponder:self];
-    // NSForm's editor acquisition is delegated to the inherited matrix cell.
+    // TODO: Begin an NSText editing session for the selected entry and report
+    // formatter/validator failures through NSControl's editing delegate path.
     PearsNSFormInvalidate(self);
 }
 

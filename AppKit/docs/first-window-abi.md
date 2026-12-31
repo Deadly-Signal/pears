@@ -2552,3 +2552,42 @@ against this exact binary.
 
 No VM was booted; runtime framework loading and first-window acceptance gates
 remain open.
+
+### Third behavior fidelity batch (2026-12-31)
+
+The exact target is
+`AppKit/build/responder/AppKit.framework/Versions/C/AppKit`, SHA-256
+`46b8c95ddc8ca7cd1dba70655c9a89d6566389acbc54e04ae33952a6de2b395f`.
+It was rebuilt with the PureDarwin 26.5 SDK; the host-window C suite, build
+smoke test, ICC check, and ABI baseline regression pass. The 403-method raw
+comparison remains 403/403 matching Tahoe encodings with 31/31 matching memory
+layouts and 27 exact ivar-type matches
+(`temp/abi-pass-batch12-raw/comparison.json`). The desktop import audit reports
+Finder 72 direct exports and 7 via the inspected UIFoundation reexport, zero
+absent, and Dock zero AppKit name overlaps
+(`temp/abi-pass-batch12-desktop.tsv`). The method-name audit finds 544 shared
+`__objc_methname` strings in Finder and 150 in Dock
+(`temp/abi-pass-batch12-selector-names.tsv`); lookup inventories remain Finder
+3 import/6 literal candidates and Dock 2/4
+(`temp/abi-pass-batch12-lookups/evidence.tsv`). These remain static checks.
+
+This batch extends the framework across previously thin slices: collection-view
+selection veto/hit testing/keyboard movement/insert-delete reloads; browser
+preview columns and delegate column titles; visual-effect guarded layer
+refresh with color fallback; Ogg Opus/Vorbis sound durations and escaped help
+queries; screen-capped popovers with Escape dismissal; document untitled-type
+selection and NSNib window loading; CoreText font substitution rejection and
+weight clamping; combo-box keyboard selection, search-field actions, and popup
+edge models; stepper/segmented keyboard behavior; matrix double-action and
+cell detachment; bounded level-indicator slot/tick drawing; dragging component
+fallback carryover; view-controller bundle lookup/transitions/segues;
+formatter-backed field validation and marked-text undo; alert cancel key
+equivalents and key-window restoration; stack equal-centering constraints and
+merged-grid track growth; save-panel service cancellation/error relay;
+image-backed CGPattern colors and external picker registry; toolbar item-group
+width/selection/display-mode handling; and print operation PDF/spool hooks with
+page-layout printer controls. New fixtures compile and cross-link against this
+exact binary.
+
+No VM was booted; runtime framework loading and first-window acceptance gates
+remain open.

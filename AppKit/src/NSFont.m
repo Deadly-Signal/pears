@@ -27,7 +27,22 @@ static CTFontRef NSFontCreateNamed(NSString *name, CGFloat size)
     if (name == nil || [name length] == 0) {
         return NULL;
     }
-    return CTFontCreateWithName((__bridge CFStringRef)name, NSFontSanitizedSize(size), NULL);
+    CTFontRef font = CTFontCreateWithName((__bridge CFStringRef)name,
+                                          NSFontSanitizedSize(size), NULL);
+    if (font == NULL) {
+        return NULL;
+    }
+    CFStringRef actualName = CTFontCopyPostScriptName(font);
+    BOOL matches = actualName != NULL &&
+        [(__bridge NSString *)actualName caseInsensitiveCompare:name] == NSOrderedSame;
+    if (actualName != NULL) {
+        CFRelease(actualName);
+    }
+    if (!matches) {
+        CFRelease(font);
+        return NULL;
+    }
+    return font;
 }
 
 static CTFontRef NSFontCreateSystem(CGFloat size, BOOL bold, BOOL monospaced, CGFloat weight)
@@ -202,17 +217,46 @@ static CTFontRef NSFontCreateSystem(CGFloat size, BOOL bold, BOOL monospaced, CG
     CFStringRef value = CTFontCopyFamilyName(font);
     return CFBridgingRelease(value);
 }
-- (CGFloat)ascender { return CTFontGetAscent(NSFontGetCoreTextFont(self)); }
-- (CGFloat)descender { return CTFontGetDescent(NSFontGetCoreTextFont(self)); }
-- (CGFloat)leading { return CTFontGetLeading(NSFontGetCoreTextFont(self)); }
-- (CGFloat)capHeight { return CTFontGetCapHeight(NSFontGetCoreTextFont(self)); }
-- (CGFloat)xHeight { return CTFontGetXHeight(NSFontGetCoreTextFont(self)); }
+- (CGFloat)ascender
+{
+    CTFontRef font = NSFontGetCoreTextFont(self);
+    return font == NULL ? 0.0 : CTFontGetAscent(font);
+}
+- (CGFloat)descender
+{
+    CTFontRef font = NSFontGetCoreTextFont(self);
+    return font == NULL ? 0.0 : CTFontGetDescent(font);
+}
+- (CGFloat)leading
+{
+    CTFontRef font = NSFontGetCoreTextFont(self);
+    return font == NULL ? 0.0 : CTFontGetLeading(font);
+}
+- (CGFloat)capHeight
+{
+    CTFontRef font = NSFontGetCoreTextFont(self);
+    return font == NULL ? 0.0 : CTFontGetCapHeight(font);
+}
+- (CGFloat)xHeight
+{
+    CTFontRef font = NSFontGetCoreTextFont(self);
+    return font == NULL ? 0.0 : CTFontGetXHeight(font);
+}
 - (CGFloat)maximumAdvancement
 {
-    return CTFontGetBoundingBox(NSFontGetCoreTextFont(self)).size.width;
+    CTFontRef font = NSFontGetCoreTextFont(self);
+    return font == NULL ? 0.0 : CTFontGetBoundingBox(font).size.width;
 }
-- (CGFloat)underlinePosition { return CTFontGetUnderlinePosition(NSFontGetCoreTextFont(self)); }
-- (CGFloat)underlineThickness { return CTFontGetUnderlineThickness(NSFontGetCoreTextFont(self)); }
+- (CGFloat)underlinePosition
+{
+    CTFontRef font = NSFontGetCoreTextFont(self);
+    return font == NULL ? 0.0 : CTFontGetUnderlinePosition(font);
+}
+- (CGFloat)underlineThickness
+{
+    CTFontRef font = NSFontGetCoreTextFont(self);
+    return font == NULL ? 0.0 : CTFontGetUnderlineThickness(font);
+}
 - (CGFloat)italicAngle
 {
     CTFontRef font = NSFontGetCoreTextFont(self);

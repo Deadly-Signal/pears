@@ -734,6 +734,75 @@ static BOOL PearsGridConstraintEngineAvailable(Class constraintClass)
             totalHeight += heights[r]; visibleRows++;
         }
     }
+    // A merged view contributes an intrinsic minimum to its whole span, not
+    // independently to each member track. Grow visible tracks evenly when the
+    // current automatic/explicit sizes cannot contain that minimum.
+    for (NSUInteger r = 0; r < rowCount; r++) {
+        NSGridRow *row = _rows[r];
+        for (NSUInteger c = 0; c < columnCount; c++) {
+            NSGridCell *cell = [row cellAtIndex:(long long)c];
+            if (![cell isKindOfClass:[NSGridCell class]] ||
+                cell.contentView == nil ||
+                (cell->_headOfMergedCell != nil && cell->_headOfMergedCell != cell))
+                continue;
+            NSRect span = [cell _findMergeBounds];
+            NSUInteger first = (NSUInteger)span.origin.x;
+            NSUInteger end = MIN(columnCount, first + (NSUInteger)span.size.width);
+            NSUInteger tracks = 0;
+            double current = 0.0;
+            for (NSUInteger track = first; track < end; track++) {
+                if (!((NSGridColumn *)_columns[track]).isHidden) {
+                    current += widths[track];
+                    tracks++;
+                }
+            }
+            if (tracks == 0 || !isfinite(cell.contentView.frame.size.width))
+                continue;
+            double required = fmax(0.0, cell.contentView.frame.size.width);
+            double extra = fmax(0.0, required - current -
+                (tracks > 1 ? (tracks - 1) * _colSpacing : 0.0));
+            if (extra > 0.0) {
+                double each = extra / (double)tracks;
+                for (NSUInteger track = first; track < end; track++)
+                    if (!((NSGridColumn *)_columns[track]).isHidden)
+                        widths[track] += each;
+                totalWidth += extra;
+            }
+        }
+    }
+    for (NSUInteger c = 0; c < columnCount; c++) {
+        for (NSUInteger r = 0; r < rowCount; r++) {
+            NSGridCell *cell = [self cellAtColumnIndex:(long long)c
+                                                rowIndex:(long long)r];
+            if (![cell isKindOfClass:[NSGridCell class]] ||
+                cell.contentView == nil ||
+                (cell->_headOfMergedCell != nil && cell->_headOfMergedCell != cell))
+                continue;
+            NSRect span = [cell _findMergeBounds];
+            NSUInteger first = (NSUInteger)span.origin.y;
+            NSUInteger end = MIN(rowCount, first + (NSUInteger)span.size.height);
+            NSUInteger tracks = 0;
+            double current = 0.0;
+            for (NSUInteger track = first; track < end; track++) {
+                if (!((NSGridRow *)_rows[track]).isHidden) {
+                    current += heights[track];
+                    tracks++;
+                }
+            }
+            if (tracks == 0 || !isfinite(cell.contentView.frame.size.height))
+                continue;
+            double required = fmax(0.0, cell.contentView.frame.size.height);
+            double extra = fmax(0.0, required - current -
+                (tracks > 1 ? (tracks - 1) * _rowSpacing : 0.0));
+            if (extra > 0.0) {
+                double each = extra / (double)tracks;
+                for (NSUInteger track = first; track < end; track++)
+                    if (!((NSGridRow *)_rows[track]).isHidden)
+                        heights[track] += each;
+                totalHeight += extra;
+            }
+        }
+    }
     if (visibleColumns > 1) totalWidth += (visibleColumns - 1) * _colSpacing;
     if (visibleRows > 1) totalHeight += (visibleRows - 1) * _rowSpacing;
     double x = NSMinX(self.bounds) + (self.bounds.size.width - totalWidth) * 0.5;

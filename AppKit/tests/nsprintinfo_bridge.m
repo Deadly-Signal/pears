@@ -50,5 +50,13 @@ int main(void)
     assert([[NSPrintInfo allowedAttributeClasses] count] > 0);
     [invalid setUpPrintOperationDefaultValues];
     assert(invalid.jobDisposition != nil);
+    [invalid setDictionary:@{@"NSPaperName": @"Legal",
+                             @"NSPrintScalingFactor": @2.0,
+                             @"NSPrintTopMargin": @12.0}];
+    assert([invalid.paperName isEqualToString:@"Legal"]);
+    assert(NSEqualSizes(invalid.paperSize,
+                        [NSPrintInfo sizeForPaperName:@"Legal"]));
+    assert(invalid.scalingFactor == 2.0 && invalid.topMargin == 12.0);
+    assert(invalid.leftMargin == 72.0 && invalid.orientation == NSPortraitOrientation);
     return 0;
 }

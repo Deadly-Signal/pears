@@ -38,6 +38,7 @@
 - (NSDocument *)openDocumentWithContentsOfURL:(NSURL *)url display:(BOOL)display error:(id *)error;
 - (NSDocument *)duplicateDocumentWithContentsOfURL:(NSURL *)url copying:(BOOL)copying displayName:(NSString *)name error:(id *)error;
 - (void)closeAllDocumentsWithDelegate:(id)delegate didCloseAllSelector:(SEL)selector contextInfo:(void *)contextInfo;
+- (BOOL)reviewUnsavedDocumentsWithAlertTitle:(NSString *)title cancellable:(BOOL)cancellable delegate:(id)delegate didReviewAllSelector:(SEL)selector contextInfo:(void *)contextInfo;
 - (void)populateOpenRecentMenu:(NSMenu *)menu;
 - (void)validateMenuItem:(id)item;
 @end

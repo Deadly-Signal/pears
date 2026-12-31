@@ -37,5 +37,12 @@ int main(void)
 
     alert.alertStyle = NSInformationalAlertStyle;
     assert(alert.window == window);
+
+    NSAlert *keyAlert = [[NSAlert alloc] init];
+    NSButton *continueButton = [keyAlert addButtonWithTitle:@"Continue"];
+    NSButton *cancelButton = [keyAlert addButtonWithTitle:@"Cancel"];
+    (void)keyAlert.window;
+    assert([continueButton.keyEquivalent isEqualToString:@"\r"]);
+    assert([cancelButton.keyEquivalent isEqualToString:@"\e"]);
     return 0;
 }

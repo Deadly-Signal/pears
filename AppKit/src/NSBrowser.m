@@ -27,6 +27,7 @@ static NSString * const NSBrowserAllowsTypeSelectKey = @"allowsTypeSelect";
 static NSString * const NSBrowserAutohidesScrollerKey = @"autohidesScroller";
 static NSString * const NSBrowserColumnLoadingKey = @"loading";
 static NSString * const NSBrowserColumnParentKey = @"parent";
+static NSString * const NSBrowserPreviewColumnKey = @"previewColumn";
 
 @implementation NSBrowser
 
@@ -69,6 +70,7 @@ static NSString * const NSBrowserColumnParentKey = @"parent";
         state[NSBrowserColumnResizingTypeKey] = @0;
         state[NSBrowserAllowsTypeSelectKey] = @NO;
         state[NSBrowserAutohidesScrollerKey] = @YES;
+        state[NSBrowserPreviewColumnKey] = @(-1);
     }
     return self;
 }
@@ -305,6 +307,18 @@ static NSString * const NSBrowserColumnParentKey = @"parent";
     return _numberOfVisibleColumns == 0 ? -1 :
         (long long)_firstVisibleColumn + _numberOfVisibleColumns - 1;
 }
+- (long long)previewColumn
+{
+    return [((NSMutableDictionary *)_brAuxiliaryStorage)
+        [NSBrowserPreviewColumnKey] longLongValue];
+}
+- (void)setPreviewColumn:(long long)column
+{
+    if (column < -1 || (column >= 0 && (NSUInteger)column >= _columns.count))
+        column = -1;
+    ((NSMutableDictionary *)_brAuxiliaryStorage)[NSBrowserPreviewColumnKey] = @(column);
+    [self setNeedsDisplay:YES];
+}
 - (double)titleHeight { return self.isTitled ? 18.0 : 0.0; }
 
 - (unsigned long long)columnResizingType
@@ -465,8 +479,17 @@ static NSString * const NSBrowserColumnParentKey = @"parent";
 
 - (NSString *)titleOfColumn:(long long)column
 {
-    return column < 0 || (NSUInteger)column >= _titles.count
-        ? nil : _titles[(NSUInteger)column];
+    if (column < 0 || (NSUInteger)column >= _columns.count)
+        return nil;
+    if ((NSUInteger)column < _titles.count &&
+        [_titles[(NSUInteger)column] length] != 0)
+        return _titles[(NSUInteger)column];
+    id<NSBrowserDelegate> delegate = self.delegate;
+    if ([delegate respondsToSelector:@selector(browser:titleOfColumn:)])
+        return [delegate browser:self titleOfColumn:column];
+    if (self.takesTitleFromPreviousColumn && column > 0)
+        return [self titleOfColumn:column - 1];
+    return nil;
 }
 
 - (void)setTitle:(NSString *)title ofColumn:(long long)column
@@ -678,6 +701,9 @@ static NSString * const NSBrowserColumnParentKey = @"parent";
     [self setLastColumn:column];
     if (![self isLeafItem:[self itemAtRow:row inColumn:column]])
         [self addColumnForItem:[self itemAtRow:row inColumn:column]];
+    NSMatrix *matrix = _columns[(NSUInteger)column][@"matrix"];
+    if (matrix != nil)
+        [matrix selectCellAtRow:row column:0];
     [self setNeedsDisplay:YES];
 }
 
@@ -764,6 +790,10 @@ static NSString * const NSBrowserColumnParentKey = @"parent";
         return;
     columnState[@"items"] = items;
     [columnState removeObjectForKey:NSBrowserColumnLoadingKey];
+    NSMatrix *matrix = columnState[@"matrix"];
+    if (matrix != nil) {
+        [columnState removeObjectForKey:@"matrix"];
+    }
 
     NSArray *oldPaths = self.selectionIndexPaths;
     NSMutableArray *validPaths = [[NSMutableArray alloc] init];

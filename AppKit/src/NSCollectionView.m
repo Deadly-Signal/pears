@@ -542,12 +542,26 @@ static void PearsCollectionInvalidateLayout(NSCollectionView *view,
 
 - (void)selectItemsAtIndexPaths:(id)paths scrollPosition:(NSUInteger)position
 {
-    (void)position;
     if (!_cvFlags.selectable)
         return;
+    NSMutableArray *requested = [[NSMutableArray alloc] init];
+    for (id path in paths) {
+        NSUInteger flat = 0;
+        if (PearsCollectionFlatIndexForPath(self, path, &flat))
+            [requested addObject:path];
+    }
+    id delegate = [self delegate];
+    SEL shouldSelect = sel_registerName(
+        "collectionView:shouldSelectItemsAtIndexPaths:");
+    if (requested.count != 0 && [delegate respondsToSelector:shouldSelect]) {
+        NSSet *candidatePaths = [[NSSet alloc] initWithArray:requested];
+        BOOL (*send)(id, SEL, id, id) = (BOOL (*)(id, SEL, id, id))objc_msgSend;
+        if (!send(delegate, shouldSelect, self, candidatePaths))
+            return;
+    }
     NSIndexSet *oldIndexes = [_selectionIndexes copy];
     BOOL selectedItem = NO;
-    for (id<PearsCollectionIndexPath> path in paths) {
+    for (id<PearsCollectionIndexPath> path in requested) {
         if (!_cvFlags.allowsMultipleSelection && selectedItem)
             break;
         NSUInteger flat = 0;
@@ -559,12 +573,40 @@ static void PearsCollectionInvalidateLayout(NSCollectionView *view,
         selectedItem = YES;
     }
     PearsCollectionNotifySelectionChange(self, oldIndexes, _selectionIndexes);
+    // Scroll after selection so layout has a chance to materialize the target.
+    if (position != 0 && requested.count != 0) {
+        NSUInteger flat = 0;
+        if (PearsCollectionFlatIndexForPath(self, requested.firstObject, &flat)) {
+            NSRect target = [self frameForItemAtIndex:flat];
+            id clip = [self superview];
+            SEL scrollSelector = sel_registerName("scrollToPoint:");
+            if ((target.size.width > 0.0 || target.size.height > 0.0) &&
+                [clip respondsToSelector:scrollSelector]) {
+                NSPoint point = target.origin;
+                if (position == 2)
+                    point.y += target.size.height;
+                void (*scroll)(id, SEL, NSPoint) =
+                    (void (*)(id, SEL, NSPoint))objc_msgSend;
+                scroll(clip, scrollSelector, point);
+            }
+        }
+    }
 }
 
 - (void)deselectItemAtIndexPath:(id)indexPath
 {
     NSIndexSet *oldIndexes = [_selectionIndexes copy];
     NSUInteger flat = 0;
+    id delegate = [self delegate];
+    SEL shouldDeselect = sel_registerName(
+        "collectionView:shouldDeselectItemsAtIndexPaths:");
+    if (PearsCollectionFlatIndexForPath(self, indexPath, &flat) &&
+        [delegate respondsToSelector:shouldDeselect]) {
+        BOOL (*send)(id, SEL, id, id) = (BOOL (*)(id, SEL, id, id))objc_msgSend;
+        if (!send(delegate, shouldDeselect, self,
+                  [[NSSet alloc] initWithObjects:indexPath, nil]))
+            return;
+    }
     if (PearsCollectionFlatIndexForPath(self, indexPath, &flat))
         [_selectionIndexes removeIndex:flat];
     PearsCollectionNormalizeSelection(
@@ -753,15 +795,14 @@ static void PearsCollectionInvalidateLayout(NSCollectionView *view,
 }
 
 - (id)makeSupplementaryViewOfKind:(id)kind withIdentifier:(id)identifier
-                     forIndexPath:(id)path
+                      forIndexPath:(id)path
 {
     NSUInteger section = 0;
     NSUInteger item = 0;
     NSString *key = PearsSupplementaryRegistrationKey(kind, identifier);
     PearsCollectionViewState *state = PearsCollectionState(self, YES);
     if (key == nil || !PearsCollectionReadIndexPath(path, &section, &item) ||
-        section >= state->sectionCounts.count ||
-        item >= state->sectionCounts[section].unsignedIntegerValue)
+        section >= state->sectionCounts.count)
         return nil;
     Class viewClass = state->registeredSupplementaryClasses[key];
     if (viewClass == Nil)
@@ -781,6 +822,22 @@ static void PearsCollectionInvalidateLayout(NSCollectionView *view,
     return result;
 }
 
+- (id)supplementaryViewOfKind:(id)kind atIndexPath:(id)path
+{
+    PearsCollectionViewState *state = PearsCollectionState(self, YES);
+    SEL provider = sel_registerName(
+        "collectionView:viewForSupplementaryElementOfKind:atIndexPath:");
+    if (state->dataSource != nil &&
+        [state->dataSource respondsToSelector:provider]) {
+        id (*send)(id, SEL, id, id, id) =
+            (id (*)(id, SEL, id, id, id))objc_msgSend;
+        return send(state->dataSource, provider, self, kind, path);
+    }
+    // TODO: materialize and recycle supplementary views from layout element
+    // attributes when NSCollectionViewLayout exposes that collection API.
+    return nil;
+}
+
 - (void)reuseSupplementaryView:(id)view forElementKind:(id)kind
                 withIdentifier:(id)identifier
 {
@@ -796,6 +853,78 @@ static void PearsCollectionInvalidateLayout(NSCollectionView *view,
         state->supplementaryReuseQueues[key] = queue;
     }
     [queue addObject:view];
+}
+
+- (id)hitTest:(NSPoint)point
+{
+    PearsCollectionViewState *state = PearsCollectionState(self, YES);
+    for (NSUInteger flat = 0; flat < state->totalItems; ++flat) {
+        NSRect frame = [self frameForItemAtIndex:flat];
+        if (!NSPointInRect(point, frame))
+            continue;
+        NSUInteger section = 0, item = 0;
+        if (!PearsCollectionPathForFlatIndex(self, flat, &section, &item))
+            return nil;
+        id path = PearsCollectionCreateIndexPath(section, item);
+        id represented = state->displayedByPath[path];
+        id itemView = [represented respondsToSelector:@selector(view)]
+            ? [represented view] : represented;
+        if ([itemView respondsToSelector:@selector(hitTest:)]) {
+            id (*send)(id, SEL, NSPoint) =
+                (id (*)(id, SEL, NSPoint))objc_msgSend;
+            id hit = send(itemView, @selector(hitTest:), point);
+            if (hit != nil)
+                return hit;
+        }
+        return itemView ?: self;
+    }
+    return [super hitTest:point];
+}
+
+- (void)insertItemsAtIndexPaths:(NSSet *)indexPaths
+{
+    // Counts belong to the data source; establish one coherent new snapshot.
+    // TODO: add per-section, animated insertion bookkeeping once layout update
+    // transactions and their target ABI are represented here.
+    (void)indexPaths;
+    [self reloadData];
+}
+
+- (void)deleteItemsAtIndexPaths:(NSSet *)indexPaths
+{
+    // TODO: preserve unaffected item instances across incremental deletions.
+    (void)indexPaths;
+    [self reloadData];
+}
+
+- (void)moveLeft:(id)sender { (void)sender; [self moveDown:nil]; }
+- (void)moveRight:(id)sender { (void)sender; [self moveUp:nil]; }
+- (void)moveUp:(id)sender
+{
+    (void)sender;
+    NSUInteger current = _selectionIndexes.firstIndex;
+    if (current == NSNotFound || current == 0)
+        current = 0;
+    else
+        --current;
+    NSUInteger section = 0, item = 0;
+    if (PearsCollectionPathForFlatIndex(self, current, &section, &item))
+        [self selectItemAtIndexPath:PearsCollectionCreateIndexPath(section, item)
+                      scrollPosition:1];
+}
+- (void)moveDown:(id)sender
+{
+    (void)sender;
+    PearsCollectionViewState *state = PearsCollectionState(self, YES);
+    NSUInteger current = _selectionIndexes.firstIndex;
+    if (current == NSNotFound)
+        current = 0;
+    else if (current + 1 < state->totalItems)
+        ++current;
+    NSUInteger section = 0, item = 0;
+    if (PearsCollectionPathForFlatIndex(self, current, &section, &item))
+        [self selectItemAtIndexPath:PearsCollectionCreateIndexPath(section, item)
+                      scrollPosition:1];
 }
 
 - (void)layout
@@ -841,6 +970,8 @@ static void PearsCollectionInvalidateLayout(NSCollectionView *view,
         else
             visible = [clip bounds];
     }
+    // TODO: ask layouts for visible element attributes directly; this fallback
+    // scans item paths and only virtualizes view creation, not geometry lookup.
     for (NSUInteger section = 0; section < state->sectionCounts.count; ++section) {
         NSUInteger count = state->sectionCounts[section].unsignedIntegerValue;
         for (NSUInteger item = 0; item < count; ++item) {

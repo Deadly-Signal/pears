@@ -36,6 +36,7 @@ static char PearsAlertModalRunningKey;
 static char PearsAlertHasCustomIconKey;
 static char PearsAlertAccessoryOriginalFrameKey;
 static char PearsAlertSuppressionValueKey;
+static char PearsAlertPreviousKeyWindowKey;
 
 enum { PearsAlertDefaultIconPixels = 64 };
 
@@ -97,6 +98,29 @@ static void PearsAlertStoreSuppressionValue(NSAlert *alert, BOOL value)
 
 static NSImage *PearsAlertComposeCriticalIcon(NSImage *applicationIcon,
                                                NSImage *cautionIcon);
+
+static void PearsAlertRestoreKeyWindow(NSAlert *alert)
+{
+    NSWindow *previous = objc_getAssociatedObject(
+        alert, &PearsAlertPreviousKeyWindowKey);
+    objc_setAssociatedObject(alert, &PearsAlertPreviousKeyWindowKey, nil,
+                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (previous == nil || ![previous respondsToSelector:@selector(makeKeyWindow)])
+        return;
+    ((void (*)(id, SEL))objc_msgSend)(previous, @selector(makeKeyWindow));
+}
+
+static void PearsAlertRememberKeyWindow(NSAlert *alert)
+{
+    NSApplication *application = [NSApplication sharedApplication];
+    SEL keyWindowSelector = @selector(keyWindow);
+    id previous = nil;
+    if ([application respondsToSelector:keyWindowSelector])
+        previous = ((id (*)(id, SEL))objc_msgSend)(application,
+                                                   keyWindowSelector);
+    objc_setAssociatedObject(alert, &PearsAlertPreviousKeyWindowKey, previous,
+                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
 
 @interface NSImage (PearsAlertNamedImage)
 + (NSImage *)imageNamed:(NSString *)name;
@@ -275,6 +299,20 @@ static double PearsAlertButtonWidth(NSString *title)
     return fmax(72.0, fmin(220.0, measured));
 }
 
+static BOOL PearsAlertTitleIsCancelAction(NSString *title)
+{
+    // TODO: Match AppKit's localized cancel-action role rather than English
+    // button labels once button role metadata is available in this framework.
+    if (title.length == 0)
+        return NO;
+    NSString *normalized = [title lowercaseString];
+    return [normalized isEqualToString:@"cancel"] ||
+        [normalized isEqualToString:@"close"] ||
+        [normalized isEqualToString:@"don't save"] ||
+        [normalized isEqualToString:@"do not save"] ||
+        [normalized isEqualToString:@"discard"];
+}
+
 @implementation NSAlert
 
 - (void)cancelOperation:(id)sender
@@ -302,6 +340,7 @@ static double PearsAlertButtonWidth(NSString *title)
             ((void (*)(id, SEL, long long))objc_msgSend)(
                 application, stopModalSelector, NSRunAbortedResponse);
     }
+    PearsAlertRestoreKeyWindow(self);
     if (completion != nil)
         completion(NSRunAbortedResponse);
 }
@@ -478,7 +517,15 @@ static double PearsAlertButtonWidth(NSString *title)
     _layoutDone = 0;
 }
 - (id)delegate { return _delegate; }
-- (void)setDelegate:(id)value { _delegate = value; }
+- (void)setDelegate:(id)value
+{
+    _delegate = value;
+    // An explicitly toggled value belongs to this alert instance. Otherwise
+    // changing its owner should reload that owner's persisted preference.
+    if (_suppressionButton != nil &&
+        objc_getAssociatedObject(self, &PearsAlertSuppressionValueKey) == nil)
+        _suppressionButton.state = PearsAlertSavedSuppressionValue(self);
+}
 - (NSView *)accessoryView { return _accessoryView; }
 - (void)setAccessoryView:(NSView *)value
 {
@@ -749,7 +796,8 @@ static double PearsAlertButtonWidth(NSString *title)
         // The first alert action is Tahoe's default action and is activated by
         // Return. Clear it on every layout so caller edits cannot leave a stale
         // default on a different slot.
-        button.keyEquivalent = index == 1 ? @"\r" : @"";
+        button.keyEquivalent = index == 1 ? @"\r" :
+            (PearsAlertTitleIsCancelAction(button.title) ? @"\e" : @"");
         [content addSubview:button];
         buttonX -= _buttonSpacing;
     }
@@ -804,6 +852,7 @@ static double PearsAlertButtonWidth(NSString *title)
                 application, stopModalSelector, response);
         }
     }
+    PearsAlertRestoreKeyWindow(self);
     if (completion != nil)
         completion(response);
 }
@@ -823,6 +872,7 @@ static double PearsAlertButtonWidth(NSString *title)
         [application respondsToSelector:runSelector] &&
         [application respondsToSelector:endSelector] &&
         ![objc_getAssociatedObject(self, &PearsAlertModalRunningKey) boolValue]) {
+        PearsAlertRememberKeyWindow(self);
         objc_setAssociatedObject(self, &PearsAlertModalRunningKey, @YES,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         NSModalSession session = NULL;
@@ -849,11 +899,13 @@ static double PearsAlertButtonWidth(NSString *title)
             objc_setAssociatedObject(self, &PearsAlertModalRunningKey, nil,
                                      OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
+        PearsAlertRestoreKeyWindow(self);
         objc_setAssociatedObject(self, &PearsAlertReturnCodeKey, @(result),
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         return result;
     }
     // A host without modal-session support cannot safely block waiting for UI.
+    PearsAlertRememberKeyWindow(self);
     [(NSPanel *)_panel makeKeyAndOrderFront:nil];
     return NSRunAbortedResponse;
 }
@@ -874,12 +926,14 @@ static double PearsAlertButtonWidth(NSString *title)
     objc_setAssociatedObject(self, &PearsAlertReturnCodeKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     _docWindow = window;
+    PearsAlertRememberKeyWindow(self);
     if (window != nil && [window respondsToSelector:
         @selector(beginSheet:completionHandler:)]) {
         void (^finished)(long long) = ^(long long response) {
             objc_setAssociatedObject(self, &PearsAlertReturnCodeKey, @(response),
                                      OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             self->_docWindow = nil;
+            PearsAlertRestoreKeyWindow(self);
             if (handler != nil)
                 handler(response);
         };

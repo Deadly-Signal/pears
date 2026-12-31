@@ -18,6 +18,7 @@
 - (BOOL)panel:(NSSavePanel *)panel validateURL:(NSURL *)url error:(NSError **)error;
 - (NSString *)panel:(NSSavePanel *)panel
     nameFieldStringValueForEntered:(NSString *)enteredString;
+- (void)panel:(NSSavePanel *)panel didFailWithError:(NSError *)error;
 @end
 
 @interface NSSavePanel : NSPanel {

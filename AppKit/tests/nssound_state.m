@@ -42,5 +42,16 @@ int main(void)
     NSSound *named = [NSSound soundNamed:@"state-fixture"];
     if (named == nil || [NSSound soundNamed:@"state-fixture"] != named)
         return 6;
+    unsigned char ogg[47] = { 0 };
+    ogg[0] = 'O'; ogg[1] = 'g'; ogg[2] = 'g'; ogg[3] = 'S';
+    ogg[5] = 2;
+    ogg[7] = 0x77; ogg[8] = 0x01;
+    ogg[26] = 1; ogg[27] = 19;
+    ogg[28] = 'O'; ogg[29] = 'p'; ogg[30] = 'u'; ogg[31] = 's';
+    ogg[32] = 'H'; ogg[33] = 'e'; ogg[34] = 'a'; ogg[35] = 'd';
+    NSSound *opus = [[NSSound alloc] initWithData:
+        [NSData dataWithBytes:ogg length:sizeof(ogg)]];
+    if (opus == nil || opus.duration < 1.99 || opus.duration > 2.01)
+        return 7;
     return 0;
 }

@@ -16,6 +16,8 @@
 - (NSInteger)collectionView:(id)collectionView numberOfItemsInSection:(NSInteger)section;
 @optional
 - (NSInteger)numberOfSectionsInCollectionView:(id)collectionView;
+- (id)collectionView:(id)collectionView
+    viewForSupplementaryElementOfKind:(id)kind atIndexPath:(id)indexPath;
 @end
 
 @protocol NSCollectionViewDelegate <NSObject>
@@ -24,6 +26,8 @@
     didSelectItemsAtIndexPaths:(NSSet *)indexPaths;
 - (void)collectionView:(id)collectionView
   didDeselectItemsAtIndexPaths:(NSSet *)indexPaths;
+- (BOOL)collectionView:(id)collectionView shouldSelectItemsAtIndexPaths:(NSSet *)indexPaths;
+- (BOOL)collectionView:(id)collectionView shouldDeselectItemsAtIndexPaths:(NSSet *)indexPaths;
 @end
 
 @interface NSCollectionView : NSView {
@@ -134,4 +138,11 @@
                                 forIndexPath:(id)indexPath;
 - (void)layout;
 - (void)invalidateCollectionViewLayout;
+- (id)hitTest:(NSPoint)point;
+- (void)moveLeft:(id)sender;
+- (void)moveRight:(id)sender;
+- (void)moveUp:(id)sender;
+- (void)moveDown:(id)sender;
+- (void)insertItemsAtIndexPaths:(NSSet *)indexPaths;
+- (void)deleteItemsAtIndexPaths:(NSSet *)indexPaths;
 @end

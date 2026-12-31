@@ -122,6 +122,8 @@ static NSMutableDictionary *PearsTextFieldCellState(NSTextFieldCell *cell, BOOL 
         NSRectFill(frame);
     }
     if (self.isBezeled || self.isBordered) {
+        // TODO: Replace the neutral outline with Tahoe visual-provider bezel
+        // metrics, state-specific materials, and focus-ring rendering.
         NSColor *edge = self.isEnabled ? [NSColor grayColor] :
             [NSColor disabledControlTextColor];
         [edge setStroke];

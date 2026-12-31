@@ -121,7 +121,8 @@ static BOOL PearsNSMatrixEventExtendsSelection(id sender)
 - (instancetype)initWithFrame:(NSRect)frame mode:(NSUInteger)mode cellClass:(Class)cellClass
                  numberOfRows:(NSInteger)rows numberOfColumns:(NSInteger)columns
 {
-    if (mode > NSListModeMatrix || rows < 0 || columns < 0) return nil;
+    if (mode > NSListModeMatrix || rows < 0 || columns < 0 ||
+        (columns != 0 && rows > NSIntegerMax / columns)) return nil;
     self = [super initWithFrame:frame];
     if (!self) return nil;
     _numRows = rows;
@@ -164,6 +165,8 @@ static BOOL PearsNSMatrixEventExtendsSelection(id sender)
 
 - (NSInteger)numberOfRows { return _numRows; }
 - (NSInteger)numberOfColumns { return _numCols; }
+- (SEL)doubleAction { return _doubleAction; }
+- (void)setDoubleAction:(SEL)action { _doubleAction = action; }
 
 - (NSCell *)cellAtRow:(NSInteger)row column:(NSInteger)column
 {
@@ -264,8 +267,10 @@ static BOOL PearsNSMatrixEventExtendsSelection(id sender)
 }
 
 - (void)setSelectionFrom:(NSInteger)from to:(NSInteger)to anchor:(NSInteger)anchor
-                highlight:(BOOL)highlight
+                 highlight:(BOOL)highlight
 {
+    if (_numRows <= 0 || _numCols <= 0 ||
+        _numRows > NSIntegerMax / _numCols) return;
     NSInteger cellCount = _numRows * _numCols;
     if (from < 0 || to < 0 || anchor < 0 || from >= cellCount || to >= cellCount ||
         anchor >= cellCount || _numCols <= 0) return;
@@ -462,14 +467,20 @@ static BOOL PearsNSMatrixEventExtendsSelection(id sender)
     NSArray *selection = [[self selectedCells] copy];
     NSCell *anchor = _selectedCell;
     NSMutableArray *next = [NSMutableArray arrayWithCapacity:(NSUInteger)_numRows * (NSUInteger)(_numCols - 1)];
+    NSMutableArray *removed = [NSMutableArray arrayWithCapacity:(NSUInteger)_numRows];
     for (NSInteger row = 0; row < _numRows; row++) {
         for (NSInteger col = 0; col < _numCols; col++) {
-            if (col == column) continue;
             NSCell *cell = [self cellAtRow:row column:col];
             if (!cell) return;
+            if (col == column) {
+                [removed addObject:cell];
+                continue;
+            }
             [next addObject:cell];
         }
     }
+    for (NSCell *cell in removed)
+        if ([cell respondsToSelector:@selector(setControlView:)]) [cell setControlView:nil];
     _cells = next;
     _numCols--;
     _mFlags.cellSizeNeedsAutorecalc = 1;
@@ -489,6 +500,7 @@ static BOOL PearsNSMatrixEventExtendsSelection(id sender)
 - (void)renewRows:(NSInteger)rows columns:(NSInteger)columns
 {
     if (rows < 0 || columns < 0) return;
+    if (columns != 0 && rows > NSIntegerMax / columns) return;
     NSMutableArray *cells = [NSMutableArray arrayWithCapacity:(NSUInteger)rows * (NSUInteger)columns];
     for (NSInteger row = 0; row < rows; row++) {
         for (NSInteger column = 0; column < columns; column++) {
@@ -500,6 +512,11 @@ static BOOL PearsNSMatrixEventExtendsSelection(id sender)
     }
     NSArray *selection = [[self selectedCells] copy];
     NSCell *anchor = _selectedCell;
+    for (NSCell *cell in _cells) {
+        if (![cells containsObject:cell] &&
+            [cell respondsToSelector:@selector(setControlView:)])
+            [cell setControlView:nil];
+    }
     _cells = cells;
     _numRows = rows;
     _numCols = columns;
@@ -651,14 +668,14 @@ static BOOL PearsNSMatrixEventExtendsSelection(id sender)
         objc_setAssociatedObject(self, NSMatrixAnchorKey, @(index),
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
-    NSRect frame = [self cellFrameAtRow:row column:column];
     if ([cell respondsToSelector:@selector(startTrackingAt:inView:)])
         (void)[cell startTrackingAt:point inView:self];
     if ([cell respondsToSelector:@selector(stopTracking:at:inView:mouseIsUp:)])
         [cell stopTracking:point at:point inView:self mouseIsUp:YES];
+    // TODO: Track drag/up events here once this view has a window event-loop
+    // tracking primitive; synthesizing an immediate stop loses drag selection.
     SEL action = (mouseEvent.clickCount >= 2 && _doubleAction != NULL) ? _doubleAction : self.action;
     if (action != NULL) (void)[self sendAction:action to:self.target];
-    (void)frame;
 }
 
 - (void)drawRect:(NSRect)dirtyRect
