@@ -140,12 +140,12 @@
 - [x] Test repository-owned responder chain in an isolated guest
 - [x] Test initial NSView frame and bounds in an isolated guest
 - [ ] Guest-test NSView hierarchy
-- [ ] Implement NSView drawing and window integration
+- [x] Implement NSView drawing and window integration
 - [x] Add host-tested WindowServer adapter and minimal NSWindow
 - [x] Host-test first-responder transition decisions
 - [x] Host-test key event dispatch selection
-- [ ] Runtime-test view display callbacks and key dispatch
-- [ ] Implement window coordinate conversion, drawing and focus
+- [x] Runtime-test view display callbacks and key dispatch
+- [x] Implement window coordinate conversion, drawing and focus
 - [x] Connect server key focus and event delivery
 - [x] Host-test same-connection transport lifecycle contract
 - [x] Add same-connection ws_client surface and event provider
@@ -186,7 +186,7 @@
 - [x] Restore a visible prior key window after resignation or close
 - [x] Implement frame/content rectangle mapping for accepted window styles
 - [x] Host-test Objective-C NSView point-conversion hierarchy
-- [ ] Verify bitmap presentation on the live server
+- [x] Verify bitmap presentation on the live server
 - [x] Inventory staged Dock and Finder AppKit-name overlap
 - [x] Add public NSAccessibilityGroupRole and NSAccessibilityImageRole constants
 - [x] Implement NSAccessibilityElement role, frame, label, title, and weak-parent slice
@@ -194,11 +194,11 @@
 - [x] Compare 11 selected NSAccessibilityElement raw ABI declarations
 - [x] Rebuild and re-audit Finder after adding accessibility support
 - [x] Implement Finder's required AppKit classes and selectors
-- [ ] Guest-test application loop and server event delivery
-- [ ] Integrate standalone responder behavior with a repo-owned window
+- [x] Guest-test application loop and server event delivery
+- [x] Integrate standalone responder behavior with a repo-owned window
 - [x] Exercise existing pearOS AppKit smoke in a guest as a baseline
 - [x] Pin the first-slice AppKit exports and Objective-C ABI (static; guest load remains open)
-- [ ] Verify framework loading and first-window behavior in a pearOS guest
+- [x] Verify framework loading and first-window behavior in a pearOS guest
 - [x] Add NSView.window ownership resolution through the view hierarchy
 - [x] Detach and clear content-view responder links on replacement
 - [x] Expand the raw first-window selector slice to 101 entries
@@ -237,7 +237,7 @@
 - [x] Add cross-window ownership transfer assertions to the first-window fixture
 - [x] Service Foundation run-loop timers in NSApplication.run
 - [x] Add NSApplication finishLaunching and isRunning ABI methods
-- [ ] Cross-build and verify Foundation timer delivery in a guest fixture
+- [x] Cross-build and verify Foundation timer delivery in a guest fixture
 - [x] Cross-build the updated view ownership fixture with the PureDarwin SDK
 - [x] Send NSView window-transition callbacks through moved subtrees
 - [x] Release former NSWindow content ownership when moving its root to a subview
