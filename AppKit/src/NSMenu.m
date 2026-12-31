@@ -5,10 +5,10 @@
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSView.h>
-#import <AppKit/NSTextField.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSScreen.h>
 #import <AppKit/NSImage.h>
+#import <AppKit/NSFont.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSValue.h>
@@ -24,6 +24,11 @@
 #import <objc/message.h>
 #import <objc/runtime.h>
 #import <math.h>
+
+@interface NSString (PearsNativeMenuDrawing)
+- (NSSize)sizeWithAttributes:(NSDictionary *)attributes;
+- (void)drawAtPoint:(NSPoint)point withAttributes:(NSDictionary *)attributes;
+@end
 
 extern char PopupTrackingOwnerKey;
 char PearsPopupSelectionHandlerKey;
@@ -210,6 +215,7 @@ static void pears_menu_close_tracking(NSMenu *menu)
 - (instancetype)initWithMenu:(NSMenu *)menu width:(CGFloat)width;
 - (NSMenuItem *)itemAtPoint:(NSPoint)point;
 - (void)reloadRows;
+- (void)drawRowsInRect:(NSRect)dirtyRect;
 - (void)keyDown:(NSEvent *)event;
 @end
 
@@ -219,14 +225,14 @@ static void pears_menu_open_submenu(NSMenu *menu, NSMenuItem *item);
 static CGFloat PearsMenuRowHeight(NSMenuItem *item)
 {
     if (item.separatorItem)
-        return 9.0;
+        return 8.0;
     CTFontRef font = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 13.0, NULL);
     CGFloat titleHeight = font == NULL ? 15.0 :
         (CGFloat)CTFontGetAscent(font) + (CGFloat)CTFontGetDescent(font);
     if (font != NULL)
         CFRelease(font);
     if (item.subtitle.length == 0)
-        return MAX(25.0, titleHeight + 10.0);
+        return MAX(22.0, titleHeight + 8.0);
     CTFontRef subtitleFont = CTFontCreateUIFontForLanguage(
         kCTFontUIFontSystem, 10.0, NULL);
     CGFloat subtitleHeight = subtitleFont == NULL ? 12.0 :
@@ -234,13 +240,13 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
         (CGFloat)CTFontGetDescent(subtitleFont);
     if (subtitleFont != NULL)
         CFRelease(subtitleFont);
-    return MAX(36.0, titleHeight + subtitleHeight + 12.0);
+    return MAX(34.0, titleHeight + subtitleHeight + 10.0);
 }
 
 @implementation PearsNSMenuTrackingView
 - (instancetype)initWithMenu:(NSMenu *)menu width:(CGFloat)width
 {
-    CGFloat height = 8.0;
+    CGFloat height = 6.0;
     NSMutableArray *items = [[NSMutableArray alloc] init];
     NSMutableArray *frames = [[NSMutableArray alloc] init];
     for (NSMenuItem *item in menu.itemArray) {
@@ -252,7 +258,7 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
         [frames addObject:[NSValue valueWithRect:
             NSMakeRect(0.0, height - rowHeight, width, rowHeight)]];
     }
-    height += 8.0;
+    height += 6.0;
     self = [super initWithFrame:NSMakeRect(0.0, 0.0, width, height)];
     if (self == nil)
         return nil;
@@ -261,24 +267,6 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
     _rowFrames = [frames copy];
     _trackingRectTag = [self addTrackingRect:self.bounds owner:self
                                     userData:NULL assumeInside:NO];
-    for (NSUInteger index = 0; index < _rowItems.count; index++) {
-        NSMenuItem *item = _rowItems[index];
-        if (item.separatorItem)
-            continue;
-        NSRect row = [_rowFrames[index] rectValue];
-        NSTextField *label = [[NSTextField alloc] initWithFrame:
-            NSMakeRect(24.0, row.origin.y + 2.0, MAX(0.0, width - 32.0),
-                       MAX(0.0, row.size.height - 4.0))];
-        label.stringValue = item.title ?: @"";
-        label.editable = NO;
-        label.selectable = NO;
-        label.bezeled = NO;
-        label.bordered = NO;
-        label.drawsBackground = NO;
-        label.textColor = item.enabled ? [NSColor controlTextColor] :
-                                         [NSColor disabledControlTextColor];
-        [self addSubview:label];
-    }
     return self;
 }
 - (void)dealloc
@@ -304,7 +292,7 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
 {
     NSMenu *menu = _trackedMenu;
     CGFloat width = self.bounds.size.width;
-    CGFloat height = 8.0;
+    CGFloat height = 6.0;
     NSMutableArray *items = [[NSMutableArray alloc] init];
     NSMutableArray *frames = [[NSMutableArray alloc] init];
     for (NSMenuItem *item in menu.itemArray) {
@@ -316,34 +304,13 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
         [frames addObject:[NSValue valueWithRect:
             NSMakeRect(0.0, height - rowHeight, width, rowHeight)]];
     }
-    height += 8.0;
+    height += 6.0;
     self.frame = NSMakeRect(self.frame.origin.x, self.frame.origin.y, width, height);
     NSWindow *window = self.window;
     if (window != nil)
         [window setContentSize:NSMakeSize(width, height)];
     _rowItems = [items copy];
     _rowFrames = [frames copy];
-    NSArray *oldSubviews = [self.subviews copy];
-    for (NSView *subview in oldSubviews)
-        [subview removeFromSuperview];
-    for (NSUInteger index = 0; index < _rowItems.count; index++) {
-        NSMenuItem *item = _rowItems[index];
-        if (item.separatorItem)
-            continue;
-        NSRect row = [_rowFrames[index] rectValue];
-        NSTextField *label = [[NSTextField alloc] initWithFrame:
-            NSMakeRect(24.0, row.origin.y + 2.0, MAX(0.0, width - 32.0),
-                       MAX(0.0, row.size.height - 4.0))];
-        label.stringValue = item.title ?: @"";
-        label.editable = NO;
-        label.selectable = NO;
-        label.bezeled = NO;
-        label.bordered = NO;
-        label.drawsBackground = NO;
-        label.textColor = item.enabled ? [NSColor controlTextColor] :
-                                         [NSColor disabledControlTextColor];
-        [self addSubview:label];
-    }
     NSMenuItem *selected = menu.highlightedItem;
     if (selected != nil && [_rowItems indexOfObjectIdenticalTo:selected] == NSNotFound)
         [menu highlightItem:nil];
@@ -571,19 +538,93 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
 }
 - (void)drawRect:(NSRect)dirtyRect
 {
-    (void)dirtyRect;
     [[NSColor windowBackgroundColor] set];
     NSRectFill(self.bounds);
-    NSMenuItem *highlighted = _trackedMenu.highlightedItem;
-    if (highlighted != nil) {
-        NSUInteger index = [_rowItems indexOfObjectIdenticalTo:highlighted];
-        if (index != NSNotFound) {
-            [[NSColor selectedControlColor] set];
-            NSRectFill([_rowFrames[index] rectValue]);
-        }
-    }
+    [self drawRowsInRect:dirtyRect];
     [[NSColor grayColor] set];
     NSFrameRect(self.bounds);
+}
+- (void)drawRowsInRect:(NSRect)dirtyRect
+{
+    NSMenuItem *highlighted = _trackedMenu.highlightedItem;
+    NSFont *font = [NSFont systemFontOfSize:13.0];
+    NSFont *subtitleFont = [NSFont systemFontOfSize:10.0];
+    CGFloat markColumn = 24.0;
+    CGFloat trailingColumn = 24.0;
+    for (NSUInteger index = 0; index < _rowItems.count; index++) {
+        NSMenuItem *item = _rowItems[index];
+        NSRect row = [_rowFrames[index] rectValue];
+        if (!NSIntersectsRect(row, dirtyRect))
+            continue;
+        if (item.separatorItem) {
+            [[NSColor grayColor] set];
+            NSRectFill(NSMakeRect(NSMinX(row) + 8.0, NSMidY(row),
+                                  MAX(0.0, NSWidth(row) - 16.0), 1.0));
+            continue;
+        }
+        BOOL isHighlighted = item == highlighted;
+        if (isHighlighted) {
+            [[NSColor selectedControlColor] set];
+            NSRectFill(NSInsetRect(row, 2.0, 1.0));
+        }
+        NSColor *textColor = item.enabled ? [NSColor controlTextColor] :
+                                            [NSColor disabledControlTextColor];
+        [textColor set];
+        CGFloat leadingX = 8.0 + MAX(0, item.indentationLevel) * 12.0;
+        NSImage *stateImage = item.state > 0 ? item.onStateImage :
+            (item.state < 0 ? item.mixedStateImage : item.offStateImage);
+        NSImage *markImage = stateImage ?: item.image;
+        if (markImage != nil) {
+            NSSize imageSize = markImage.size;
+            CGFloat scale = MIN(16.0 / MAX(1.0, imageSize.width),
+                                16.0 / MAX(1.0, imageSize.height));
+            NSRect imageRect = NSMakeRect(leadingX, NSMidY(row) -
+                MIN(16.0, imageSize.height * scale) * 0.5,
+                MIN(16.0, imageSize.width * scale),
+                MIN(16.0, imageSize.height * scale));
+            [markImage drawInRect:imageRect fromRect:NSZeroRect
+                        operation:2 fraction:1.0];
+        } else if (item.state != 0) {
+            NSString *mark = item.state < 0 ? @"–" : @"✓";
+            [mark drawAtPoint:NSMakePoint(leadingX + 3.0, NSMidY(row) - 8.0)
+                withAttributes:@{ @"NSFont": font, @"NSColor": textColor }];
+        }
+        CGFloat titleX = MAX(markColumn, leadingX + 21.0);
+        NSString *equivalent = item.keyEquivalent ?: @"";
+        CGFloat shortcutWidth = equivalent.length == 0 ? 0.0 :
+            [equivalent sizeWithAttributes:@{ @"NSFont": font }].width + 10.0;
+        NSString *title = item.attributedTitle.string ?: item.title ?: @"";
+        if (item.subtitle.length == 0) {
+            [title drawAtPoint:NSMakePoint(titleX, NSMidY(row) - 8.0)
+                withAttributes:@{ @"NSFont": font, @"NSColor": textColor }];
+        } else {
+            [title drawAtPoint:NSMakePoint(titleX, NSMinY(row) + 4.0)
+                withAttributes:@{ @"NSFont": font, @"NSColor": textColor }];
+            [item.subtitle drawAtPoint:NSMakePoint(titleX, NSMaxY(row) - 14.0)
+                withAttributes:@{ @"NSFont": subtitleFont, @"NSColor": textColor }];
+        }
+        if (shortcutWidth > 0.0) {
+            NSString *shownKey = equivalent;
+            if (item.keyEquivalentModifierMask & NSEventModifierFlagCommand)
+                shownKey = [NSString stringWithFormat:@"⌘%@", shownKey];
+            if (item.keyEquivalentModifierMask & NSEventModifierFlagOption)
+                shownKey = [NSString stringWithFormat:@"⌥%@", shownKey];
+            if (item.keyEquivalentModifierMask & NSEventModifierFlagShift)
+                shownKey = [NSString stringWithFormat:@"⇧%@", shownKey];
+            if (item.keyEquivalentModifierMask & NSEventModifierFlagControl)
+                shownKey = [NSString stringWithFormat:@"⌃%@", shownKey];
+            [shownKey drawAtPoint:NSMakePoint(NSMaxX(row) - trailingColumn -
+                shortcutWidth + 10.0, NSMidY(row) - 8.0)
+                withAttributes:@{ @"NSFont": font, @"NSColor": textColor }];
+        }
+        if (item.hasSubmenu) {
+            NSString *arrow = self.userInterfaceLayoutDirection == 1 ? @"‹" : @"›";
+            [arrow drawAtPoint:NSMakePoint(NSMaxX(row) - 16.0,
+                NSMidY(row) - 8.0) withAttributes:@{
+                    @"NSFont": font, @"NSColor": textColor
+                }];
+        }
+    }
 }
 - (void)mouseMoved:(NSEvent *)event { [self updateHighlightAtEvent:event]; }
 - (void)mouseEntered:(NSEvent *)event
@@ -618,7 +659,11 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
         // Submenus open from a stable hover timer, not from button release.
         // Keep the parent popup alive so the pointer can move into the child.
     } else {
-        pears_menu_dispatch_tracking_item(_trackedMenu, item);
+        NSInteger index = [_trackedMenu indexOfItem:item];
+        if (index >= 0 && [_trackedMenu itemAtIndex:index] == item &&
+            item.enabled && !item.hidden && !item.separatorItem &&
+            item.action != NULL)
+            pears_menu_dispatch_tracking_item(_trackedMenu, item);
     }
 }
 @end
@@ -972,8 +1017,8 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
 }
 - (NSSize)size
 {
-    CGFloat width = 144.0;
-    CGFloat height = 16.0;
+    CGFloat width = 128.0;
+    CGFloat height = 12.0;
     for (NSMenuItem *item in _itemArray) {
         if (item.hidden)
             continue;
@@ -988,7 +1033,7 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
             // shortcut rather than letting long labels overlap either one.
             width = MAX(width, titleWidth + subtitleWidth +
                 (subtitleWidth > 0.0 ? 12.0 : 0.0) +
-                (shortcutWidth > 0.0 ? shortcutWidth + 34.0 : 0.0) +
+                (shortcutWidth > 0.0 ? shortcutWidth + 40.0 : 0.0) +
                 (item.hasSubmenu ? 18.0 : 0.0));
         }
     }

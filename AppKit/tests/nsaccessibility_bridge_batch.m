@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: MIT
+// Exercises the live NSAccessibilityElement attribute and action bridge.
+#import <AppKit/NSAccessibilityElement.h>
+
+static signed char actionCount;
+static signed char (^HandleAction)(NSString *) = ^signed char(NSString *action)
+{
+    actionCount++;
+    return [action isEqualToString:@"accessibilityPerformPress"];
+};
+
+int main(void)
+{
+    NSAccessibilityElement *parent = [[NSAccessibilityElement alloc] init];
+    NSAccessibilityElement *first = [NSAccessibilityElement
+        accessibilityElementWithRole:NSAccessibilityButtonRole
+                               frame:NSMakeRect(2, 4, 10, 12)
+                               label:@"Run"
+                              parent:parent];
+    NSAccessibilityElement *second = [[NSAccessibilityElement alloc] init];
+    [parent accessibilityAddChildElement:first];
+    [parent accessibilityAddChildElement:second];
+    if (first.accessibilityParent != parent ||
+        parent.accessibilityChildren.count != 2 ||
+        parent.accessibilityChildrenInNavigationOrder.count != 0)
+        return 1;
+    first.accessibilityChildrenInNavigationOrder = @[second, first];
+    if (first.accessibilityChildrenInNavigationOrder.firstObject != second)
+        return 2;
+    first.accessibilityActionHandler = ^signed char(NSString *action) {
+        return HandleAction(action);
+    };
+    if (!first.accessibilityPerformPress || first.accessibilityPerformCancel ||
+        actionCount != 2)
+        return 3;
+    first.accessibilityFocused = YES;
+    if (!first.isAccessibilityFocused)
+        return 4;
+    second.accessibilityFocused = YES;
+    if (first.isAccessibilityFocused || !second.isAccessibilityFocused)
+        return 5;
+    return 0;
+}

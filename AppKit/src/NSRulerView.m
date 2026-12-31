@@ -6,6 +6,7 @@
 #import <AppKit/NSGraphicsContext.h>
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSEvent.h>
+#import <AppKit/NSCursor.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSDictionary.h>
@@ -266,6 +267,8 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
         return;
     _clientView = view;
     _cachedHashDict = nil;
+    [self.scrollView tile];
+    [self _layoutAccessoryView];
     [self setNeedsDisplay:YES];
 }
 
@@ -317,6 +320,11 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
     [_markers removeObjectAtIndex:index];
     if (_draggingMarker == marker)
         _draggingMarker = nil;
+    if (objc_getAssociatedObject(self, &PearsRulerViewNumericIndicatorKey) != nil) {
+        objc_setAssociatedObject(self, &PearsRulerViewNumericIndicatorKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [NSCursor.arrowCursor set];
+    }
     _cachedHashDict = nil;
     [self.scrollView tile];
     [self setNeedsDisplay:YES];
@@ -349,6 +357,8 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
 
 - (void)setOriginOffset:(double)value
 {
+    if (!isfinite(value) || _originOffset == value)
+        return;
     _originOffset = value;
     _cachedHashDict = nil;
     [self setNeedsDisplay:YES];
@@ -424,11 +434,12 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
 
 - (void)setReservedThicknessForAccessoryView:(double)value
 {
-    if (_thicknessForAccessoryView == value)
+    if (!isfinite(value) || value < 0.0 || _thicknessForAccessoryView == value)
         return;
     _thicknessForAccessoryView = value;
     objc_setAssociatedObject(self, &PearsRulerViewAccessoryThicknessKey, @(value),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    _cachedHashDict = nil;
     NSScrollView *scrollView = self.scrollView;
     [scrollView tile];
     [self _layoutAccessoryView];
@@ -511,6 +522,12 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
     double unitStep = PearsRulerRegisteredMajorUnitStep(unitRegistration);
     double majorStep = unitToPoints * unitStep * clientScale;
     double minimumHashSpacing = horizontal ? 5.0 : 4.0;
+    double labelSpacing = horizontal ? 36.0 : 42.0;
+    for (NSUInteger spacingPass = 0; majorStep < labelSpacing &&
+         majorStep > 0.0 && spacingPass < 64; spacingPass++) {
+        unitStep *= 2.0;
+        majorStep = unitToPoints * unitStep * clientScale;
+    }
     double minorStep = fmax(minimumHashSpacing, majorStep * 0.25);
     if (!isfinite(axisLength) || axisLength <= 0.0 ||
         !isfinite(origin) || !isfinite(majorStep) || majorStep <= 0.0 ||
@@ -585,6 +602,35 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
 {
     [self drawHashMarksAndLabelsInRect:dirtyRect];
     [self drawMarkersInRect:dirtyRect];
+    NSNumber *numericLocation = objc_getAssociatedObject(
+        self, &PearsRulerViewNumericIndicatorKey);
+    if (numericLocation != nil && isfinite(numericLocation.doubleValue)) {
+        BOOL horizontal = self.orientation == 0;
+        NSString *text = [NSString stringWithFormat:@"%.4g",
+            [self _unitsForRulerLocation:numericLocation.doubleValue]];
+        CTLineRef line = PearsRulerCreateLabel(text);
+        if (line != NULL) {
+            CGContextRef context = [NSGraphicsContext currentContext].CGContext;
+            if (context != NULL) {
+                CGContextSaveGState(context);
+                CGContextSetRGBFillColor(context, 0.08, 0.08, 0.08, 1.0);
+                double baseline = self.baselineLocation;
+                if (horizontal) {
+                    CGContextSetTextPosition(context, numericLocation.doubleValue + 5.0,
+                        self.isFlipped ? baseline + 11.0 : baseline - 12.0);
+                } else {
+                    double side = self.isFlipped ? 1.0 : -1.0;
+                    CGContextTranslateCTM(context,
+                        baseline + side * 12.0, numericLocation.doubleValue + 5.0);
+                    CGContextRotateCTM(context, side * M_PI_2);
+                    CGContextSetTextPosition(context, 0.0, 0.0);
+                }
+                CTLineDraw(line, context);
+                CGContextRestoreGState(context);
+            }
+            CFRelease(line);
+        }
+    }
 }
 
 - (void)drawMarkersInRect:(NSRect)dirtyRect
@@ -762,7 +808,9 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
             return 0;
         _draggingMarker = marker;
         objc_setAssociatedObject(self, &PearsRulerViewNumericIndicatorKey,
-                                 @(marker.markerLocation), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                                 @(marker.markerLocation),
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [NSCursor.closedHandCursor set];
         return [marker trackMouse:event adding:1];
     }
     if (_draggingMarker != marker)
@@ -771,7 +819,12 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
     objc_setAssociatedObject(self, &PearsRulerViewNumericIndicatorKey,
                              @(marker.markerLocation), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (!marker.isDragging || event.type == NSEventTypeLeftMouseUp)
+    {
         _draggingMarker = nil;
+        [NSCursor.arrowCursor set];
+        objc_setAssociatedObject(self, &PearsRulerViewNumericIndicatorKey,
+                                 nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
     [self setNeedsDisplay:YES];
     return handled;
 }
@@ -846,9 +899,17 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
 {
     if (![action isEqual:@"AXShowMenu"])
         return;
-    NSRulerMarker *marker = _draggingMarker;
-    if (marker != nil && marker.isRemovable)
-        [self removeMarker:marker];
+    // AXShowMenu is a request to expose marker actions, not an implicit delete.
+    // Keep the chosen marker in the ABI-reserved controller slot and let callers
+    // use the standard marker lifecycle methods.
+    NSRulerMarker *marker = [self _markerHitTest:NSMakePoint(
+        self.orientation == 0 ? self.bounds.origin.x : self.baselineLocation,
+        self.orientation == 0 ? self.baselineLocation : self.bounds.origin.y)];
+    if (marker == nil)
+        marker = _draggingMarker;
+    // TODO: Present Tahoe's NSRulerViewAccessibilityPanelController and route
+    // its marker-type/value controls; retain the selected element for now.
+    _accessibilityPanelController = marker;
 }
 
 - (void)_markerGeometryDidChange
@@ -856,6 +917,13 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
     _cachedHashDict = nil;
     [self.scrollView tile];
     [self setNeedsDisplay:YES];
+}
+
+- (void)viewDidEndLiveResize
+{
+    [self invalidateHashMarks];
+    [self.scrollView tile];
+    [self _layoutAccessoryView];
 }
 
 - (void)setNeedsDisplayInRect:(NSRect)rect

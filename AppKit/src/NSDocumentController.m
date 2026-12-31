@@ -97,9 +97,22 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
                 continue;
             NSString *className = declaration[@"NSDocumentClass"];
             NSArray *identifiers = declaration[@"LSItemContentTypes"];
-            if (![className isKindOfClass:[NSString class]] ||
-                ![identifiers isKindOfClass:[NSArray class]])
+            if (![className isKindOfClass:[NSString class]])
                 continue;
+            if (![identifiers isKindOfClass:[NSArray class]]) {
+                id extensions = declaration[@"CFBundleTypeExtensions"];
+                if ([extensions isKindOfClass:[NSArray class]]) {
+                    for (id extension in extensions) {
+                        if (![extension isKindOfClass:[NSString class]])
+                            continue;
+                        NSString *identifier = [@"dyn." stringByAppendingString:
+                            [extension lowercaseString]];
+                        if (types[identifier] == nil)
+                            types[identifier] = className;
+                    }
+                }
+                continue;
+            }
             for (id identifier in identifiers) {
                 if ([identifier isKindOfClass:[NSString class]] &&
                     types[identifier] == nil)
@@ -329,6 +342,10 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
         if ([document respondsToSelector:saveSelector])
             ((void (*)(id, SEL, id))objc_msgSend)(document, saveSelector, self);
     }
+    if ([document respondsToSelector:sel_registerName("isDocumentEdited")] &&
+        ((BOOL (*)(id, SEL))objc_msgSend)(document,
+            sel_registerName("isDocumentEdited")))
+        [self _scheduleAutosaveForDocument:document];
 }
 
 - (Class)documentClassForType:(NSString *)typeName
@@ -524,7 +541,7 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
                 sel_registerName("setDisplayName:")])
             ((void (*)(id, SEL, id))objc_msgSend)(duplicate,
                 sel_registerName("setDisplayName:"), name);
-        if (copying) {
+    if (copying) {
             SEL copySelector = sel_registerName("copyFileURL");
             if ([duplicate respondsToSelector:copySelector])
                 ((void (*)(id, SEL))objc_msgSend)(duplicate, copySelector);

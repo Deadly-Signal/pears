@@ -3,6 +3,8 @@
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
 #import <AppKit/NSFontManager.h>
+#import <AppKit/NSFont.h>
+#import <Foundation/NSDictionary.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
 
@@ -12,6 +14,7 @@ static char PearsFontPanelTargetKey;
 static char PearsFontPanelActionKey;
 static char PearsFontPanelWorksWhenModalKey;
 static char PearsFontPanelVisibleKey;
+static char PearsFontPanelPreviewSelectionKey;
 static NSFontPanel *PearsSharedFontPanel;
 
 static BOOL PearsFontPanelFontsHaveSameSelection(id oldFont, id newFont)
@@ -159,6 +162,8 @@ static BOOL PearsFontPanelFontsHaveSameSelection(id oldFont, id newFont)
      * panel action, so delegates observing either object see one state.
      */
     _selection = font;
+    objc_setAssociatedObject(self, &PearsFontPanelPreviewSelectionKey, font,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(self, "PearsFontPanelPreviewFont", font,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(self, &PearsFontPanelMultipleKey, @(isMultiple),
@@ -188,12 +193,40 @@ static BOOL PearsFontPanelFontsHaveSameSelection(id oldFont, id newFont)
 {
     objc_setAssociatedObject(self, "PearsFontPanelPreviewFont", font,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (font != nil)
+        objc_setAssociatedObject(self, &PearsFontPanelPreviewSelectionKey, font,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 - (NSFont *)previewFont
 {
     NSFont *font = objc_getAssociatedObject(self, "PearsFontPanelPreviewFont");
     return font ?: self.panelFont;
+}
+
+- (void)_chooseFamily:(id)sender
+{
+    (void)sender;
+    NSFont *font = self.previewFont;
+    if (font != nil) [self setPanelFont:font isMultiple:NO];
+}
+
+- (void)_chooseFace:(id)sender { [self _chooseFamily:sender]; }
+- (void)_chooseSize:(id)sender { [self _chooseFamily:sender]; }
+- (void)_chooseSizeFromField:(id)sender { [self _chooseFamily:sender]; }
+- (void)_chooseSizeFromList:(id)sender { [self _chooseFamily:sender]; }
+- (void)_chooseSizeFromSlider:(id)sender { [self _chooseFamily:sender]; }
+
+- (void)_setAttributes:(NSDictionary *)attributes isMultiple:(BOOL)multiple
+{
+    NSFont *font = [self panelConvertFont:self.panelFont];
+    id size = [attributes objectForKey:@"NSSize"];
+    if ([size respondsToSelector:@selector(doubleValue)] && font != nil) {
+        NSFont *resized = [[font class] fontWithName:font.fontName
+                                                size:[size doubleValue]];
+        if (resized != nil) font = resized;
+    }
+    [self setPanelFont:font isMultiple:multiple];
 }
 
 - (void)_setPreviewFont:(NSFont *)font

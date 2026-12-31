@@ -20,13 +20,28 @@ static char PearsAccessibilityNavigationChildrenKey;
 static char PearsAccessibilityHelpKey;
 static char PearsAccessibilityRoleDescriptionKey;
 static char PearsAccessibilityValueKey;
+static char PearsAccessibilityActionHandlerKey;
+static char PearsAccessibilityFocusedElementKey;
+static id PearsAccessibilityParent(id element);
 static NSMapTable *PearsAccessibilityParents;
 
 // The Tahoe wrappers send through a private accessibility action runtime and
 // then return false. This framework does not yet have that runtime bridge, so
 // keep the public fallback truthful until an action transport is available.
-static signed char PearsAccessibilityActionFallback(void)
+static signed char PearsAccessibilityDispatchAction(id element,
+                                                     NSString *action)
 {
+    signed char (^handler)(NSString *) =
+        objc_getAssociatedObject(element, &PearsAccessibilityActionHandlerKey);
+    if (handler != nil)
+        return handler(action) != 0;
+
+    SEL selector = NSSelectorFromString(action);
+    id parent = PearsAccessibilityParent(element);
+    if (parent != nil && [parent respondsToSelector:selector]) {
+        IMP implementation = [parent methodForSelector:selector];
+        return ((signed char (*)(id, SEL))implementation)(parent, selector) != 0;
+    }
     return 0;
 }
 
@@ -130,8 +145,35 @@ static void PearsSetAccessibilityParent(id element, id parent)
 
 - (void)setAccessibilityFocused:(signed char)focused
 {
+    @synchronized ([NSAccessibilityElement class]) {
+        id current = objc_getAssociatedObject([NSAccessibilityElement class],
+                                               &PearsAccessibilityFocusedElementKey);
+        if (focused != 0) {
+            if (current != nil && current != self)
+                objc_setAssociatedObject(current, &PearsAccessibilityFocusedKey,
+                                         @NO, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            objc_setAssociatedObject([NSAccessibilityElement class],
+                                     &PearsAccessibilityFocusedElementKey, self,
+                                     OBJC_ASSOCIATION_ASSIGN);
+        } else if (current == self) {
+            objc_setAssociatedObject([NSAccessibilityElement class],
+                                     &PearsAccessibilityFocusedElementKey, nil,
+                                     OBJC_ASSOCIATION_ASSIGN);
+        }
+    }
     objc_setAssociatedObject(self, &PearsAccessibilityFocusedKey,
                              @(focused != 0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (signed char (^)(NSString *))accessibilityActionHandler
+{
+    return objc_getAssociatedObject(self, &PearsAccessibilityActionHandlerKey);
+}
+
+- (void)setAccessibilityActionHandler:(signed char (^)(NSString *))handler
+{
+    objc_setAssociatedObject(self, &PearsAccessibilityActionHandlerKey, handler,
+                             OBJC_ASSOCIATION_COPY_NONATOMIC);
 }
 
 - (NSPoint)accessibilityActivationPoint
@@ -260,57 +302,57 @@ static void PearsSetAccessibilityParent(id element, id parent)
 
 - (signed char)accessibilityPerformCancel
 {
-    return PearsAccessibilityActionFallback();
+    return PearsAccessibilityDispatchAction(self, @"accessibilityPerformCancel");
 }
 
 - (signed char)accessibilityPerformConfirm
 {
-    return PearsAccessibilityActionFallback();
+    return PearsAccessibilityDispatchAction(self, @"accessibilityPerformConfirm");
 }
 
 - (signed char)accessibilityPerformDecrement
 {
-    return PearsAccessibilityActionFallback();
+    return PearsAccessibilityDispatchAction(self, @"accessibilityPerformDecrement");
 }
 
 - (signed char)accessibilityPerformDelete
 {
-    return PearsAccessibilityActionFallback();
+    return PearsAccessibilityDispatchAction(self, @"accessibilityPerformDelete");
 }
 
 - (signed char)accessibilityPerformIncrement
 {
-    return PearsAccessibilityActionFallback();
+    return PearsAccessibilityDispatchAction(self, @"accessibilityPerformIncrement");
 }
 
 - (signed char)accessibilityPerformPick
 {
-    return PearsAccessibilityActionFallback();
+    return PearsAccessibilityDispatchAction(self, @"accessibilityPerformPick");
 }
 
 - (signed char)accessibilityPerformPress
 {
-    return PearsAccessibilityActionFallback();
+    return PearsAccessibilityDispatchAction(self, @"accessibilityPerformPress");
 }
 
 - (signed char)accessibilityPerformRaise
 {
-    return PearsAccessibilityActionFallback();
+    return PearsAccessibilityDispatchAction(self, @"accessibilityPerformRaise");
 }
 
 - (signed char)accessibilityPerformShowAlternateUI
 {
-    return PearsAccessibilityActionFallback();
+    return PearsAccessibilityDispatchAction(self, @"accessibilityPerformShowAlternateUI");
 }
 
 - (signed char)accessibilityPerformShowDefaultUI
 {
-    return PearsAccessibilityActionFallback();
+    return PearsAccessibilityDispatchAction(self, @"accessibilityPerformShowDefaultUI");
 }
 
 - (signed char)accessibilityPerformShowMenu
 {
-    return PearsAccessibilityActionFallback();
+    return PearsAccessibilityDispatchAction(self, @"accessibilityPerformShowMenu");
 }
 
 @end

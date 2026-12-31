@@ -89,4 +89,10 @@ enum {
 - (void)_setRejectsMultiFileDrops:(signed char)rejects;
 - (signed char)wantsUpdateLayer;
 - (void)updateLayer;
+- (id)asynchronousPreparation:(id)preparation
+    prepareResultUsingParameters:(id)parameters;
+- (void)asynchronousPreparationDidChangePreparedResult:(id)result;
+- (unsigned long long)draggingEntered:(id)sender;
+- (BOOL)performDragOperation:(id)sender;
+- (void)registerForDrags;
 @end

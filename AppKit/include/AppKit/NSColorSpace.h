@@ -68,5 +68,8 @@ enum {
 - (NSString *)localizedName;
 - (NSString *)colorSpaceName;
 - (BOOL)allowsExtendedRange;
+- (BOOL)isWideGamut;
+- (BOOL)_isDeviceColorSpace;
+- (int)_colorSpaceID;
 - (struct CGColor *)_newCGColorByConvertingCGColor:(struct CGColor *)color;
 @end

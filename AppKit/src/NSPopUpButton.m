@@ -67,11 +67,6 @@ static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger directio
     objc_setAssociatedObject(self, &MenuKey, menu, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (menu != nil) {
         menu.autoenablesItems = self.autoenablesItems;
-        for (NSInteger index = 0; index < menu.numberOfItems; index++) {
-            NSMenuItem *candidate = [menu itemAtIndex:index];
-            if (candidate.state > 0)
-                candidate.state = 0;
-        }
     }
     NSMenuItem *selected = self.selectedItem;
     if (selected == nil && !self.pullsDown) {
@@ -216,7 +211,7 @@ static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger directio
         if (self.altersStateOfSelectedItem && previous != nil &&
             previous.state > 0)
             previous.state = 0;
-        if (self.altersStateOfSelectedItem && item.state <= 0)
+        if (self.altersStateOfSelectedItem)
             item.state = 1;
     }
     objc_setAssociatedObject(self, &SelectedItemKey, item, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -349,7 +344,9 @@ static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger directio
         [^(NSMenuItem *chosenItem) {
             NSPopUpButton *button = weakButton;
             if (button == nil || chosenItem == nil ||
-                [button.menu indexOfItem:chosenItem] < 0)
+                [button.menu indexOfItem:chosenItem] < 0 ||
+                !chosenItem.enabled || chosenItem.hidden ||
+                chosenItem.separatorItem)
                 return;
             [button selectItem:chosenItem];
         } copy], OBJC_ASSOCIATION_COPY_NONATOMIC);

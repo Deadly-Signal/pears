@@ -244,6 +244,9 @@ static double PearsImageViewFrameInset(NSImageFrameStyle frameStyle)
         return;
     objc_setAssociatedObject(self, &PearsImageViewImageKey, image,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    id cell = PearsImageViewCell(self);
+    if ([cell respondsToSelector:@selector(setImage:)])
+        ((void (*)(id, SEL, id))objc_msgSend)(cell, @selector(setImage:), image);
     [self invalidateIntrinsicContentSize];
     [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
@@ -469,6 +472,8 @@ static double PearsImageViewFrameInset(NSImageFrameStyle frameStyle)
         return;
     PearsSetImageViewValue(self, &PearsImageViewAnimatesKey, enabled);
     PearsImageViewForwardCellAnimation(self, enabled);
+    if (enabled)
+        [self setNeedsDisplay:YES];
 }
 
 - (void)setTarget:(id)target
@@ -503,14 +508,92 @@ static double PearsImageViewFrameInset(NSImageFrameStyle frameStyle)
 
 - (BOOL)wantsUpdateLayer
 {
-    return NO;
+    return self.wantsLayer;
 }
 
 - (void)updateLayer
 {
-    // Image content is drawn through drawRect: until the platform layer
-    // compositor and asynchronous image preparation are available.
+    id cell = PearsImageViewCell(self);
+    SEL drawSelector = @selector(drawWithFrame:inView:);
+    if ([cell respondsToSelector:drawSelector]) {
+        ((void (*)(id, SEL, NSRect, id))objc_msgSend)(
+            cell, drawSelector, self.bounds, self);
+        return;
+    }
+    [self drawRect:self.bounds];
+}
+
+- (id)asynchronousPreparation:(id)preparation
+    prepareResultUsingParameters:(id)parameters
+{
+    (void)preparation;
+    (void)parameters;
+    NSImage *image = self.image;
+    if (image == nil || !image.isValid)
+        return nil;
+    // Resolve the rep off the display callback; drawing still occurs on the
+    // main thread through NSImageView's normal cell/view path.
+    return [image bestRepresentationForRect:self.bounds
+                                    context:nil hints:nil];
+}
+
+- (void)asynchronousPreparationDidChangePreparedResult:(id)result
+{
+    (void)result;
     [self setNeedsDisplay:YES];
+}
+
+- (unsigned long long)draggingEntered:(id)sender
+{
+    SEL pasteboardSelector = NSSelectorFromString(@"draggingPasteboard");
+    SEL maskSelector = NSSelectorFromString(@"draggingSourceOperationMask");
+    NSPasteboard *pasteboard = [sender respondsToSelector:pasteboardSelector] ?
+        ((id (*)(id, SEL))objc_msgSend)(sender, pasteboardSelector) : nil;
+    if (pasteboard == nil)
+        return 0;
+    NSArray *types = @[@"public.tiff", @"NSTIFFPboardType", @"public.png",
+                       @"public.jpeg", @"public.gif", @"public.file-url",
+                       @"NSFilenamesPboardType"];
+    if ([pasteboard availableTypeFromArray:types] == nil)
+        return 0;
+    unsigned long long mask = [sender respondsToSelector:maskSelector] ?
+        ((unsigned long long (*)(id, SEL))objc_msgSend)(sender, maskSelector) : 0;
+    return mask & 15ULL;
+}
+
+- (BOOL)performDragOperation:(id)sender
+{
+    SEL selector = NSSelectorFromString(@"draggingPasteboard");
+    NSPasteboard *pasteboard = [sender respondsToSelector:selector] ?
+        ((id (*)(id, SEL))objc_msgSend)(sender, selector) : nil;
+    if (pasteboard == nil)
+        return NO;
+    NSImage *image = [[NSImage alloc] initWithPasteboard:pasteboard];
+    if (image == nil)
+        return NO;
+    self.image = image;
+    if (_action != NULL) {
+        Class applicationClass = NSClassFromString(@"NSApplication");
+        SEL sharedApplication = NSSelectorFromString(@"sharedApplication");
+        id application = [applicationClass respondsToSelector:sharedApplication] ?
+            ((id (*)(id, SEL))objc_msgSend)(applicationClass,
+                                             sharedApplication) : nil;
+        SEL sendAction = NSSelectorFromString(@"sendAction:to:from:");
+        if ([application respondsToSelector:sendAction])
+            ((BOOL (*)(id, SEL, SEL, id, id))objc_msgSend)(
+                application, sendAction, _action, _target, self);
+    }
+    return YES;
+}
+
+- (void)registerForDrags
+{
+    SEL selector = NSSelectorFromString(@"registerForDraggedTypes:");
+    if ([self respondsToSelector:selector])
+        ((void (*)(id, SEL, id))objc_msgSend)(self, selector,
+            @[@"public.tiff", @"NSTIFFPboardType", @"public.png",
+              @"public.jpeg", @"public.gif", @"public.file-url",
+              @"NSFilenamesPboardType"]);
 }
 
 - (void)_iconAppearanceConfigurationDidChange:(id)change

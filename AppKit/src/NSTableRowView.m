@@ -206,7 +206,9 @@ static BOOL NSTableRowViewEnsureColumnCapacity(NSTableRowView *row,
     if (_draggingDestinationFeedbackStyle == value)
         return;
     _draggingDestinationFeedbackStyle = value;
+    _rowFlags.backgroundStylesDirty = 1;
     [self setNeedsDisplay:YES];
+    [self updateLayer];
 }
 - (double)indentationForDropOperation { return _dropOperationIndentation; }
 - (void)setIndentationForDropOperation:(double)value
@@ -243,7 +245,9 @@ static BOOL NSTableRowViewEnsureColumnCapacity(NSTableRowView *row,
     if (_backgroundColor == value)
         return;
     _savedBackgroundColor = _backgroundColor = [value copy];
+    _rowFlags.backgroundStylesDirty = 1;
     [self setNeedsDisplay:YES];
+    [self updateLayer];
 }
 - (NSColor *)separatorColor { return _separatorColor; }
 - (void)setSeparatorColor:(NSColor *)value
@@ -455,8 +459,10 @@ static BOOL NSTableRowViewEnsureColumnCapacity(NSTableRowView *row,
 
 - (signed char)wantsUpdateLayer
 {
-    // Native Tahoe uses layer updates for its built-in row drawing path only.
-    return [self selectionHighlightStyle] == 2;
+    return _selectionHighlightStyle == 2 || _rowFlags.isFloating ||
+        _rowFlags.groupRowStyle != 0 || _backgroundColor != nil ||
+        (_rowFlags.targetForDropOperation &&
+         _draggingDestinationFeedbackStyle != 0);
 }
 
 - (void)updateLayer
@@ -469,6 +475,8 @@ static BOOL NSTableRowViewEnsureColumnCapacity(NSTableRowView *row,
         color = [self _floatingMaterialColor];
     if (color == nil && _rowFlags.groupRowStyle != 0)
         color = [NSColor controlBackgroundColor];
+    if (color == nil && _rowFlags.highlighted)
+        color = [NSColor selectedControlColor];
     if (color == nil)
         color = [NSColor clearColor];
     if ([color respondsToSelector:sel_registerName("CGColor")]) {
@@ -481,6 +489,7 @@ static BOOL NSTableRowViewEnsureColumnCapacity(NSTableRowView *row,
     }
     objc_setAssociatedObject(self, NSTableRowViewMaterialColorKey, color,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    _rowFlags.backgroundStylesDirty = 0;
 }
 
 - (NSColor *)_floatingMaterialColor

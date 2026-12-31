@@ -10,6 +10,10 @@
 #include <float.h>
 #include <math.h>
 
+@interface NSTableView (PearsColumnInvalidation)
+- (void)_invalidateTableGeometry;
+@end
+
 static char PearsTableColumnTitleKey;
 
 @implementation NSTableColumn
@@ -114,6 +118,8 @@ static char PearsTableColumnTitleKey;
 - (void)setTitle:(NSString *)value
 {
     NSString *copiedTitle = [value copy] ?: @"";
+    if ([self.title isEqualToString:copiedTitle])
+        return;
     objc_setAssociatedObject(self, &PearsTableColumnTitleKey, copiedTitle,
                              OBJC_ASSOCIATION_COPY_NONATOMIC);
     // Tahoe forwards the title to the current header cell after storing it.
@@ -184,7 +190,7 @@ static char PearsTableColumnTitleKey;
     if (_cFlags.hidden == hidden)
         return;
     _cFlags.hidden = hidden;
-    [_tableView reloadData];
+    [_tableView _invalidateTableGeometry];
 }
 - (NSCell *)dataCellForRow:(long long)row
 {

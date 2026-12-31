@@ -69,6 +69,45 @@ static void NSColorSpaceAppend(NSMutableArray *spaces, NSColorSpace *space)
         [spaces addObject:space];
 }
 
+static void NSColorSpaceWriteBE32(uint8_t *bytes, uint32_t value)
+{
+    bytes[0] = (uint8_t)(value >> 24);
+    bytes[1] = (uint8_t)(value >> 16);
+    bytes[2] = (uint8_t)(value >> 8);
+    bytes[3] = (uint8_t)value;
+}
+
+static void NSColorSpaceWriteFixed(uint8_t *bytes, double value)
+{
+    int32_t fixed = (int32_t)(value * 65536.0);
+    NSColorSpaceWriteBE32(bytes, (uint32_t)fixed);
+}
+
+static CGColorSpaceRef NSColorSpaceCreateInvertedGray(void)
+{
+    // ICC v2 gray profile with a reversed single-entry gamma table.
+    uint8_t profile[164] = { 0 };
+    NSColorSpaceWriteBE32(profile, sizeof(profile));
+    NSColorSpaceWriteBE32(profile + 8, UINT32_C(0x02100000));
+    memcpy(profile + 12, "mntr", 4);
+    memcpy(profile + 16, "GRAY", 4);
+    memcpy(profile + 20, "XYZ ", 4);
+    memcpy(profile + 36, "acsp", 4);
+    NSColorSpaceWriteFixed(profile + 68, 0.9642);
+    NSColorSpaceWriteFixed(profile + 72, 1.0);
+    NSColorSpaceWriteFixed(profile + 76, 0.8249);
+    NSColorSpaceWriteBE32(profile + 128, 1);
+    memcpy(profile + 132, "kTRC", 4);
+    NSColorSpaceWriteBE32(profile + 136, 144);
+    NSColorSpaceWriteBE32(profile + 140, 20);
+    memcpy(profile + 144, "curv", 4);
+    NSColorSpaceWriteBE32(profile + 152, 1);
+    profile[156] = 0xff;
+    profile[157] = 0xff;
+    NSData *data = [NSData dataWithBytes:profile length:sizeof(profile)];
+    return CGColorSpaceCreateWithICCData((__bridge CFDataRef)data);
+}
+
 static NSColorSpace *NSColorSpaceNamed(Class colorSpaceClass, CFStringRef name)
 {
     CGColorSpaceRef space = CGColorSpaceCreateWithName(name);
@@ -248,6 +287,29 @@ static NSColorSpace *NSColorSpaceNamed(Class colorSpaceClass, CFStringRef name)
            CFStringHasPrefix(name, CFSTR("kCGColorSpaceLinearExtended"));
 }
 
+- (BOOL)isWideGamut
+{
+    CFStringRef name = CGColorSpaceGetName([self CGColorSpace]);
+    if (name == NULL)
+        return NO;
+    return CFStringCompare(name, kCGColorSpaceDisplayP3, 0) == kCFCompareEqualTo ||
+           CFStringCompare(name, kCGColorSpaceDCIP3, 0) == kCFCompareEqualTo ||
+           CFStringCompare(name, kCGColorSpaceAdobeRGB1998, 0) ==
+               kCFCompareEqualTo ||
+           CFStringHasPrefix(name, CFSTR("kCGColorSpaceExtendedLinearDisplayP3"));
+}
+
+- (BOOL)_isDeviceColorSpace
+{
+    CFStringRef name = CGColorSpaceGetName([self CGColorSpace]);
+    return name == NULL;
+}
+
+- (int)_colorSpaceID
+{
+    return (int)(_flags.colorSpaceID);
+}
+
 - (NSData *)ICCProfileData
 {
     if ([_profile isKindOfClass:[NSData class]])
@@ -410,8 +472,7 @@ static NSColorSpace *NSColorSpaceNamed(Class colorSpaceClass, CFStringRef name)
 + (instancetype)DCIP3ColorSpace { return NSColorSpaceNamed(self, kCGColorSpaceDCIP3); }
 + (instancetype)_invertedDeviceGrayColorSpace
 {
-    // TODO: Generate an inverted-gray ICC TRC; device gray is the safe fallback.
-    CGColorSpaceRef space = CGColorSpaceCreateDeviceGray();
+    CGColorSpaceRef space = NSColorSpaceCreateInvertedGray();
     if (space == NULL)
         return nil;
     id result = [[self alloc] initWithCGColorSpace:space];
@@ -420,33 +481,39 @@ static NSColorSpace *NSColorSpaceNamed(Class colorSpaceClass, CFStringRef name)
 }
 + (instancetype)_invertedGenericGrayColorSpace
 {
-    // TODO: Generate an inverted-gray ICC TRC; generic gray is the safe fallback.
-    return NSColorSpaceNamed(self, kCGColorSpaceGenericGray);
+    CGColorSpaceRef space = NSColorSpaceCreateInvertedGray();
+    if (space == NULL)
+        return nil;
+    id result = [[self alloc] initWithCGColorSpace:space];
+    CGColorSpaceRelease(space);
+    return result;
 }
 + (instancetype)specialColorSpaceWithID:(int)identifier
 {
-    /*
-     * AppKit's private IDs represent its built-in catalog. IDs observed in the
-     * public color-space sequence map to CoreGraphics catalog spaces.
-     * TODO: Verify the complete Tahoe private-ID table and profile variants.
-     */
-    CFStringRef names[] = {
-        kCGColorSpaceSRGB,
-        kCGColorSpaceGenericRGB,
-        kCGColorSpaceGenericGray,
-        kCGColorSpaceGenericCMYK,
-        kCGColorSpaceDisplayP3,
-        kCGColorSpaceAdobeRGB1998,
-        kCGColorSpaceDCIP3,
-        kCGColorSpaceExtendedSRGB,
-        kCGColorSpaceLinearSRGB,
-        kCGColorSpaceExtendedLinearSRGB,
-        kCGColorSpaceExtendedGray
-    };
-    if (identifier < 0 ||
-        (size_t)identifier >= sizeof(names) / sizeof(names[0]))
+    // Tahoe's IDs are one-based; IDs 11 and 12 are inverted gray spaces.
+    if (identifier < 1 || identifier > 17)
         return nil;
-    return NSColorSpaceNamed(self, names[identifier]);
+    switch (identifier) {
+    case 1: return [self sRGBColorSpace];
+    case 2: return [self genericRGBColorSpace];
+    case 3: return [self genericGrayColorSpace];
+    case 4: return [self deviceRGBColorSpace];
+    case 5: return [self deviceGrayColorSpace];
+    case 6: return [self deviceCMYKColorSpace];
+    case 7: return [self genericCMYKColorSpace];
+    case 8: return [self linearSRGBColorSpace];
+    case 9: return [self extendedSRGBColorSpace];
+    case 10: return [self extendedGenericGamma22GrayColorSpace];
+    case 11: return [self _invertedGenericGrayColorSpace];
+    case 12: return [self _invertedDeviceGrayColorSpace];
+    case 13: return [self displayP3ColorSpace];
+    case 14: return [self adobeRGB1998ColorSpace];
+    case 15: return [self DCIP3ColorSpace];
+    case 16: return [self extendedLinearSRGBColorSpace];
+    case 17:
+        return NSColorSpaceNamed(self, kCGColorSpaceExtendedLinearDisplayP3);
+    default: return nil;
+    }
 }
 
 @end

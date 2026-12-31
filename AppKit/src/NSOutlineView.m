@@ -59,6 +59,7 @@ NSNotificationName const NSOutlineViewItemDidCollapseNotification =
     if (!isfinite(value) || value < 0.0)
         value = 0.0;
     _indentationPerLevel = (long long)llround(value);
+    [self _invalidateTableGeometry];
 }
 - (BOOL)indentationMarkerFollowsCell { return _indentationMarkerInCell; }
 - (void)setIndentationMarkerFollowsCell:(BOOL)value
@@ -431,6 +432,10 @@ NSNotificationName const NSOutlineViewItemDidCollapseNotification =
     objc_setAssociatedObject(self, &PearsOutlineDropChildIndexKey, @(index),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     long long row = [self rowForItem:item];
+    if (row < 0 && ![self isItemExpanded:item]) {
+        /* A collapsed destination can still accept an insertion at its end. */
+        row = [self rowForItem:[self parentForItem:item]];
+    }
     [self setDropRow:row dropOperation:index < 0 ? 0 : 1];
 }
 - (unsigned long long)draggingUpdated:(id)info
@@ -466,18 +471,16 @@ NSNotificationName const NSOutlineViewItemDidCollapseNotification =
 }
 - (BOOL)performDragOperation:(id)info
 {
-    BOOL accepted = [super performDragOperation:info];
-    if (accepted) {
-        id item = objc_getAssociatedObject(self, &PearsOutlineDropItemKey);
-        NSNumber *index = objc_getAssociatedObject(self,
-            &PearsOutlineDropChildIndexKey);
-        id source = self.dataSource;
-        SEL move = sel_registerName("outlineView:acceptDrop:item:childIndex:");
-        if (item != nil && [source respondsToSelector:move])
-            accepted = ((BOOL (*)(id, SEL, id, id, id, long long))
-                [source methodForSelector:move])(source, move, self, info, item,
-                    index.longLongValue);
-    }
+    id item = objc_getAssociatedObject(self, &PearsOutlineDropItemKey);
+    NSNumber *index = objc_getAssociatedObject(self,
+        &PearsOutlineDropChildIndexKey);
+    id source = self.dataSource;
+    SEL move = sel_registerName("outlineView:acceptDrop:item:childIndex:");
+    BOOL accepted = item != nil && index != nil &&
+        [source respondsToSelector:move] &&
+        ((BOOL (*)(id, SEL, id, id, id, long long))
+            [source methodForSelector:move])(source, move, self, info, item,
+                index.longLongValue);
     [self draggingExited:info];
     return accepted;
 }

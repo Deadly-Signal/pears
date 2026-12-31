@@ -109,6 +109,11 @@ static NSMutableDictionary *PearsTextFieldCellState(NSTextFieldCell *cell, BOOL 
     return [self drawingRectForBounds:bounds];
 }
 
+- (struct CGRect)_editingBoundsForBounds:(struct CGRect)bounds
+{
+    return [self drawingRectForBounds:bounds];
+}
+
 - (void)drawWithFrame:(struct CGRect)frame inView:(id)view
 {
     if (_tfFlags.drawsBackground) {
@@ -160,6 +165,8 @@ static NSMutableDictionary *PearsTextFieldCellState(NSTextFieldCell *cell, BOOL 
                     CGFloat ascent = 0.0, descent = 0.0, leading = 0.0;
                     double width = CTLineGetTypographicBounds(line, &ascent,
                                                                &descent, &leading);
+                    NSColor *placeholderColor = [NSColor grayColor];
+                    [placeholderColor setFill];
                     CGFloat x = textFrame.origin.x;
                     if (width < textFrame.size.width && self.alignment == 1)
                         x = NSMaxX(textFrame) - width;

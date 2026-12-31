@@ -1114,6 +1114,7 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     if (_layer == layer)
         return;
 
+    CALayer *previousLayer = _layer;
     _layer = layer;
     _appkitManagesLayer =
         objc_getAssociatedObject(self, &PearsViewManagedLayerKey) != nil;
@@ -1121,11 +1122,13 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
         void (*invoke)(id, SEL, id) = (void (*)(id, SEL, id))objc_msgSend;
         invoke(layer, @selector(setDelegate:), self);
     }
+    if ([(id)previousLayer respondsToSelector:@selector(setDelegate:)]) {
+        void (*invoke)(id, SEL, id) = (void (*)(id, SEL, id))objc_msgSend;
+        invoke(previousLayer, @selector(setDelegate:), nil);
+    }
     [self pearsUpdateLayerGeometry];
     [self pearsUpdateLayerCorners];
     [self setNeedsDisplay:YES];
-    // There is currently no layer-tree transport primitive in the public
-    // WindowServer client. Keep the backing layer synchronized locally.
 }
 
 - (void)pearsUpdateLayerGeometry

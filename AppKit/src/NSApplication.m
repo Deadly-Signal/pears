@@ -376,16 +376,17 @@ static NSInteger PearsModalSessionResponse(NSApplication *application,
     id provider = self.servicesProvider;
     if (provider == nil)
         provider = self.keyWindow.firstResponder;
+    if (provider == nil)
+        return nil;
+
+    NSArray *sendTypes = objc_getAssociatedObject(self, &PearsApplicationServiceSendTypesKey);
+    NSArray *returnTypes = objc_getAssociatedObject(self, &PearsApplicationServiceReturnTypesKey);
     BOOL canSend = sendType == nil || sendType.length == 0;
     BOOL canReturn = returnType == nil || returnType.length == 0;
-    if (provider != nil && sendType.length != 0 &&
-        [provider respondsToSelector:@selector(readSelectionFromPasteboard:)])
-        canSend |= [objc_getAssociatedObject(self, &PearsApplicationServiceSendTypesKey)
-            containsObject:sendType];
-    if (provider != nil && returnType.length != 0 &&
-        [provider respondsToSelector:@selector(writeSelectionToPasteboard:)])
-        canReturn |= [objc_getAssociatedObject(self, &PearsApplicationServiceReturnTypesKey)
-            containsObject:returnType];
+    if (!canSend && [provider respondsToSelector:@selector(readSelectionFromPasteboard:)])
+        canSend = [sendTypes containsObject:sendType];
+    if (!canReturn && [provider respondsToSelector:@selector(writeSelectionToPasteboard:)])
+        canReturn = [returnTypes containsObject:returnType];
     return canSend && canReturn ? provider : nil;
 }
 - (void)showHelp:(id)sender

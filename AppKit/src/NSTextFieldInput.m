@@ -28,6 +28,7 @@ static NSString * const PearsTextFieldSelectionAnchorKey = @"selectionAnchor";
 static NSString * const PearsTextFieldSelectionCaretKey = @"selectionCaret";
 static NSString * const PearsTextFieldMarkedRangeKey = @"markedRange";
 static NSString * const PearsTextFieldInputCharactersKey = @"inputCharacters";
+static NSString * const PearsTextFieldInputKeyCharactersKey = @"inputKeyCharacters";
 static NSString * const PearsTextFieldEditorKey = @"fieldEditor";
 
 typedef struct {
@@ -148,7 +149,10 @@ static NSUInteger PearsTextFieldInputNextWordBoundary(NSString *string,
 static NSString *PearsTextFieldInputCharactersForEvent(NSTextField *field,
                                                         NSEvent *event)
 {
-    NSString *translated = PearsTextFieldInputState(field, NO)[PearsTextFieldInputCharactersKey];
+    NSDictionary *state = PearsTextFieldInputState(field, NO);
+    NSString *translated = state[PearsTextFieldInputKeyCharactersKey][@(event.keyCode)];
+    if (translated == nil)
+        translated = state[PearsTextFieldInputCharactersKey];
     if ([translated isKindOfClass:[NSString class]])
         return translated.length == 0 ? nil : translated;
     NSEventModifierFlags modifiers = event.modifierFlags;
@@ -281,12 +285,30 @@ static BOOL PearsTextFieldInputSelectorIs(SEL selector, const char *name)
     if (editor != nil && ![editor isKindOfClass:[NSText class]])
         return;
     NSMutableDictionary *state = PearsTextFieldInputState(self, YES);
+    NSText *oldEditor = self.fieldEditor;
+    if (oldEditor != nil && oldEditor != editor) {
+        NSMutableDictionary *oldState = objc_getAssociatedObject(oldEditor,
+            &PearsTextFieldInputStateKey);
+        [oldState removeObjectForKey:@"fieldEditorOwner"];
+    }
     if (editor == nil)
         [state removeObjectForKey:PearsTextFieldEditorKey];
-    else
+    else {
         state[PearsTextFieldEditorKey] = editor;
-    if (editor != nil)
+        NSMutableDictionary *editorState = objc_getAssociatedObject(editor,
+            &PearsTextFieldInputStateKey);
+        if (editorState == nil) {
+            editorState = [NSMutableDictionary dictionary];
+            objc_setAssociatedObject(editor, &PearsTextFieldInputStateKey,
+                editorState, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        editorState[@"fieldEditorOwner"] = self;
         editor.fieldEditor = YES;
+        editor.editable = self.isEditable;
+        editor.selectable = self.isSelectable;
+        editor.string = self.stringValue;
+        editor.selectedRange = self.selectedRange;
+    }
 }
 
 - (void)setInputSourceCharacters:(NSString *)characters
@@ -296,6 +318,19 @@ static BOOL PearsTextFieldInputSelectorIs(SEL selector, const char *name)
         [state removeObjectForKey:PearsTextFieldInputCharactersKey];
     else
         state[PearsTextFieldInputCharactersKey] = [characters copy];
+}
+
+- (void)setInputSourceCharactersForKeyCode:(unsigned short)keyCode
+                                 characters:(NSString *)characters
+{
+    NSMutableDictionary *state = PearsTextFieldInputState(self, YES);
+    NSMutableDictionary *byKeyCode = [state[PearsTextFieldInputKeyCharactersKey]
+        mutableCopy] ?: [NSMutableDictionary dictionary];
+    if (characters == nil)
+        [byKeyCode removeObjectForKey:@(keyCode)];
+    else
+        byKeyCode[@(keyCode)] = [characters copy];
+    state[PearsTextFieldInputKeyCharactersKey] = byKeyCode;
 }
 
 - (NSRange)selectedRange
@@ -333,6 +368,12 @@ static BOOL PearsTextFieldInputSelectorIs(SEL selector, const char *name)
 - (BOOL)resignFirstResponder
 {
     id<NSTextFieldDelegate> delegate = self.delegate;
+    if ([self hasMarkedText] &&
+        [delegate respondsToSelector:@selector(control:textShouldEndEditing:)] &&
+        ![delegate control:self textShouldEndEditing:self])
+        return NO;
+    if ([self hasMarkedText])
+        [self unmarkText];
     if ([delegate respondsToSelector:@selector(control:textShouldEndEditing:)] &&
         ![delegate control:self textShouldEndEditing:self])
         return NO;
@@ -374,11 +415,13 @@ void PearsTextFieldInputSelectText(NSTextField *field, id sender)
     NSMutableString *updated = [current mutableCopy];
     [updated replaceCharactersInRange:range withString:replacement];
     self.stringValue = updated;
+    if (self.fieldEditor != nil)
+        [self.fieldEditor replaceCharactersInRange:range withString:replacement];
+    [PearsTextFieldInputState(self, NO) removeObjectForKey:PearsTextFieldMarkedRangeKey];
     self.selectedRange = NSMakeRange(range.location + replacement.length, 0);
     [PearsTextFieldInputState(self, NO) removeObjectForKey:PearsTextFieldSelectionAnchorKey];
     [PearsTextFieldInputState(self, NO) removeObjectForKey:PearsTextFieldSelectionCaretKey];
     PearsTextFieldInputNotifyChange(self);
-    [PearsTextFieldInputState(self, NO) removeObjectForKey:PearsTextFieldMarkedRangeKey];
 }
 
 - (BOOL)hasMarkedText
@@ -411,6 +454,8 @@ replacementRange:(NSRange)replacement
     NSMutableString *updated = [current mutableCopy];
     [updated replaceCharactersInRange:target withString:string];
     self.stringValue = updated;
+    if (self.fieldEditor != nil)
+        [self.fieldEditor replaceCharactersInRange:target withString:string];
     NSRange marked = NSMakeRange(target.location, string.length);
     PearsTextFieldInputState(self, YES)[PearsTextFieldMarkedRangeKey] =
         [NSValue valueWithRange:marked];
@@ -447,6 +492,8 @@ replacementRange:(NSRange)replacement
     NSMutableString *updated = [current mutableCopy];
     [updated deleteCharactersInRange:range];
     self.stringValue = updated;
+    if (self.fieldEditor != nil)
+        [self.fieldEditor replaceCharactersInRange:range withString:@""];
     self.selectedRange = NSMakeRange(range.location, 0);
     [PearsTextFieldInputState(self, NO) removeObjectForKey:PearsTextFieldSelectionAnchorKey];
     [PearsTextFieldInputState(self, NO) removeObjectForKey:PearsTextFieldSelectionCaretKey];
@@ -473,6 +520,8 @@ replacementRange:(NSRange)replacement
     NSMutableString *updated = [current mutableCopy];
     [updated deleteCharactersInRange:range];
     self.stringValue = updated;
+    if (self.fieldEditor != nil)
+        [self.fieldEditor replaceCharactersInRange:range withString:@""];
     self.selectedRange = NSMakeRange(range.location, 0);
     [PearsTextFieldInputState(self, NO) removeObjectForKey:PearsTextFieldSelectionAnchorKey];
     [PearsTextFieldInputState(self, NO) removeObjectForKey:PearsTextFieldSelectionCaretKey];

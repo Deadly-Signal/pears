@@ -108,12 +108,12 @@ static void *NSMenuViewPressedItemKey = &NSMenuViewPressedItemKey;
         NSString *title = item.attributedTitle != nil
             ? item.attributedTitle.string : item.title;
         CGFloat titleHeight = [title sizeWithAttributes:@{@"NSFont": font}].height;
-        CGFloat extent = item.separatorItem ? 9.0 : MAX(22.0, titleHeight + 10.0);
+        CGFloat extent = item.separatorItem ? 8.0 : MAX(22.0, titleHeight + 8.0);
         if (!horizontal && !item.separatorItem && item.subtitle.length > 0) {
             NSFont *subtitleFont = [NSFont systemFontOfSize:10.0];
             CGFloat subtitleHeight = [item.subtitle
                 sizeWithAttributes:@{@"NSFont": subtitleFont}].height;
-            extent = MAX(36.0, titleHeight + subtitleHeight + 12.0);
+            extent = MAX(34.0, titleHeight + subtitleHeight + 10.0);
         }
         CGFloat width = horizontal && !item.separatorItem
             ? MAX(72.0, [title sizeWithAttributes:@{@"NSFont": font}].width +
@@ -180,11 +180,12 @@ static void *NSMenuViewPressedItemKey = &NSMenuViewPressedItemKey;
         }
         if (item == self.highlightedItem) {
             [[NSColor selectedControlColor] set];
-            NSRectFill(NSInsetRect(row, 2.0, 1.0));
+            NSRectFill(NSInsetRect(row, 1.0, 0.0));
         }
         NSColor *color = item.enabled ? [NSColor controlTextColor] :
                                          [NSColor disabledControlTextColor];
         [color set];
+        NSFont *font = [NSFont systemFontOfSize:13.0];
         NSImage *stateImage = item.state > 0 ? item.onStateImage :
             (item.state < 0 ? item.mixedStateImage : item.offStateImage);
         NSImage *leadingImage = stateImage ?: item.image;
@@ -199,10 +200,10 @@ static void *NSMenuViewPressedItemKey = &NSMenuViewPressedItemKey;
             [leadingImage drawInRect:imageRect fromRect:NSZeroRect
                            operation:2 fraction:1.0];
         } else if (item.state != 0) {
-            NSRect mark = NSMakeRect(leadingX + 4.0, NSMidY(row) - 1.0, 8.0, 2.0);
-            NSRectFill(mark);
+            NSString *mark = item.state < 0 ? @"–" : @"✓";
+            [mark drawAtPoint:NSMakePoint(leadingX + 3.0, NSMidY(row) - 8.0)
+                withAttributes:@{ @"NSFont": font, @"NSColor": color }];
         }
-        NSFont *font = [NSFont systemFontOfSize:13.0];
         NSString *title = item.attributedTitle != nil
             ? item.attributedTitle.string : item.title;
         title = title ?: @"";
@@ -210,7 +211,10 @@ static void *NSMenuViewPressedItemKey = &NSMenuViewPressedItemKey;
             @"NSFont": font, @"NSColor": color
         }];
         CGFloat titleX = MAX(NSMinX(row) + 28.0, leadingX + 22.0);
-        CGFloat available = MAX(0.0, NSMaxX(row) - titleX - (item.hasSubmenu ? 20.0 : 8.0));
+        CGFloat shortcutWidth = item.keyEquivalent.length > 0 ?
+            [item.keyEquivalent sizeWithAttributes:@{ @"NSFont": font }].width + 34.0 : 0.0;
+        CGFloat available = MAX(0.0, NSMaxX(row) - titleX -
+            (item.hasSubmenu ? 20.0 : 8.0) - shortcutWidth);
         NSString *visibleTitle = title;
         if (titleSize.width > available && available > 12.0) {
             while (visibleTitle.length > 1 &&
@@ -228,6 +232,12 @@ static void *NSMenuViewPressedItemKey = &NSMenuViewPressedItemKey;
             NSFont *subtitleFont = [NSFont systemFontOfSize:10.0];
             [item.subtitle drawAtPoint:NSMakePoint(titleX, NSMaxY(row) - 14.0)
                 withAttributes:@{ @"NSFont": subtitleFont, @"NSColor": color }];
+        }
+        if (item.keyEquivalent.length > 0) {
+            [item.keyEquivalent drawAtPoint:NSMakePoint(NSMaxX(row) -
+                shortcutWidth + 8.0, NSMidY(row) - 8.0) withAttributes:@{
+                    @"NSFont": font, @"NSColor": color
+                }];
         }
         if (item.hasSubmenu) {
             NSString *arrow = self.userInterfaceLayoutDirection == 1 ? @"‹" : @"›";

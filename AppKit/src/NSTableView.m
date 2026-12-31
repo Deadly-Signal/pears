@@ -495,6 +495,7 @@ static void PearsTableSetColumns(NSTableView *table,
         }
         [cache setObject:view forKey:cacheKey];
         [self _synchronizeCellView:view column:column row:row];
+        [view setNeedsDisplay:YES];
     }
     return view;
 }
@@ -527,6 +528,8 @@ static void PearsTableSetColumns(NSTableView *table,
                 [cellView methodForSelector:styleSelector])(cellView,
                     styleSelector, isGroup, NO, NO);
         }
+        [cellView setBackgroundStyle:
+            [self.selectedRowIndexes containsIndex:(NSUInteger)row] ? 1 : 0];
     }
 }
 - (NSTableRowView *)rowViewAtRow:(NSInteger)row makeIfNecessary:(BOOL)make
@@ -732,8 +735,12 @@ static unsigned long long PearsTableDragMask(id info)
 }
 - (void)setDraggingDestinationFeedbackStyle:(unsigned long long)style
 {
+    if (self.draggingDestinationFeedbackStyle == style)
+        return;
     objc_setAssociatedObject(self, &PearsTableFeedbackStyleKey, @(style),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (self.dropRow >= 0)
+        [self setDropRow:self.dropRow dropOperation:self.dropOperation];
     [self setNeedsDisplay:YES];
 }
 - (NSInteger)dropRow
@@ -751,6 +758,9 @@ static unsigned long long PearsTableDragMask(id info)
     if (row < -1 || row > self.numberOfRows)
         row = -1;
     NSInteger prior = self.dropRow;
+    unsigned long long priorOperation = self.dropOperation;
+    if (prior == row && priorOperation == operation)
+        return;
     if (prior >= 0) {
         id view = [self rowViewAtRow:prior makeIfNecessary:NO];
         SEL target = sel_registerName("setTargetForDropOperation:");
@@ -993,6 +1003,29 @@ static unsigned long long PearsTableDragMask(id info)
         selection = [previous mutableCopy];
     objc_setAssociatedObject(self, &PearsTableSelectionKey, [selection copy],
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    NSMutableDictionary *rowViews = objc_getAssociatedObject(self,
+        &PearsTableViewRowViewCacheKey);
+    for (NSNumber *rowKey in rowViews.allKeys) {
+        NSInteger row = rowKey.integerValue;
+        id rowView = rowViews[rowKey];
+        SEL selectedSelector = sel_registerName("setSelected:");
+        if ([rowView respondsToSelector:selectedSelector])
+            ((void (*)(id, SEL, signed char))[rowView
+                methodForSelector:selectedSelector])(rowView, selectedSelector,
+                [selection containsIndex:(NSUInteger)row]);
+        NSMutableDictionary *cells = objc_getAssociatedObject(self,
+            &PearsTableViewCacheKey);
+        for (NSTableColumn *column in self.tableColumns) {
+            NSString *key = [NSString stringWithFormat:@"%ld:%p",
+                (long)row, column];
+            NSView *cell = cells[key];
+            if (cell != nil)
+                [self _synchronizeCellView:cell
+                    column:(NSInteger)[self.tableColumns
+                        indexOfObjectIdenticalTo:column] row:row];
+        }
+    }
+    [self setNeedsDisplay:YES];
     if (!shouldExtend) {
         NSUInteger firstIndex = selection.firstIndex;
         objc_setAssociatedObject(self, &PearsTableSelectionAnchorKey,

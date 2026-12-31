@@ -3,6 +3,8 @@
 #import <AppKit/NSPrintInfo.h>
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSApplication.h>
+#import <AppKit/NSPanel.h>
+#import <AppKit/NSView.h>
 #import <Foundation/NSInvocation.h>
 #import <dispatch/dispatch.h>
 #import <objc/message.h>
@@ -10,6 +12,34 @@
 
 static char PearsPagePrintInfoKey;
 static char PearsPageAccessoryViewKey;
+static char PearsPageLayoutPanelKey;
+
+static NSWindow *PearsPageLayoutPanel(NSPageLayout *layout)
+{
+    NSWindow *panel = objc_getAssociatedObject(layout, &PearsPageLayoutPanelKey);
+    if (panel != nil)
+        return panel;
+    NSPanel *created = [[NSPanel alloc]
+        initWithContentRect:NSMakeRect(0.0, 0.0, 560.0, 420.0)
+                  styleMask:NSWindowStyleMaskTitled
+                    backing:2 defer:NO];
+    if (created == nil)
+        return nil;
+    created.title = @"Page Setup";
+    NSView *content = [[NSView alloc] initWithFrame:NSMakeRect(0.0, 0.0, 560.0, 420.0)];
+    id accessory = objc_getAssociatedObject(layout, &PearsPageAccessoryViewKey);
+    if ([accessory isKindOfClass:[NSView class]]) {
+        NSRect frame = [(NSView *)accessory frame];
+        if (frame.size.width > 0.0 && frame.size.height > 0.0)
+            [(NSView *)accessory setFrame:NSMakeRect(20.0, 64.0,
+                fmin(frame.size.width, 520.0), fmin(frame.size.height, 320.0))];
+        [content addSubview:accessory];
+    }
+    [created setContentView:content];
+    objc_setAssociatedObject(layout, &PearsPageLayoutPanelKey, created,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return created;
+}
 
 static id PearsPageLayoutCopyPrintInfo(id info)
 {
@@ -51,14 +81,14 @@ static id PearsPageLayoutCopyPrintInfo(id info)
 {
     [self _setOriginalPrintInfo:info];
     [self readPrintInfo];
-    NSWindow *window = [self accessoryView];
+    NSWindow *window = PearsPageLayoutPanel(self);
     if (window != nil && [window respondsToSelector:@selector(makeKeyAndOrderFront:)])
         [window makeKeyAndOrderFront:nil];
     NSApplication *application = [NSApplication sharedApplication];
     SEL runSelector = @selector(runModalForWindow:);
     if (window != nil && [application respondsToSelector:runSelector])
         return ((long long (*)(id, SEL, id))objc_msgSend)(application, runSelector, window);
-    // TODO: Build the native page-layout panel when the print-panel backend exists.
+    // TODO: Add native paper/portrait controls when the print backend exposes them.
     return 0;
 }
 
@@ -73,6 +103,7 @@ static id PearsPageLayoutCopyPrintInfo(id info)
     _windowController = nil;
     _presentedPrintInfo = nil;
     objc_setAssociatedObject(self, &PearsPageAccessoryViewKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsPageLayoutPanelKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 - (long long)runModalWithPrintInfo:(NSPrintInfo *)info
@@ -116,7 +147,7 @@ static id PearsPageLayoutCopyPrintInfo(id info)
 {
     [self _setOriginalPrintInfo:info];
     [self readPrintInfo];
-    id panel = [self accessoryView];
+    id panel = PearsPageLayoutPanel(self);
     if (window != nil && panel != nil &&
         [window respondsToSelector:@selector(beginSheet:completionHandler:)]) {
         void (^finished)(NSInteger) = ^(NSInteger response) {
@@ -129,7 +160,19 @@ static id PearsPageLayoutCopyPrintInfo(id info)
         ((void (*)(id, SEL, id, id))objc_msgSend)(
             window, @selector(beginSheet:completionHandler:), panel, finished);
     } else if (panel != nil && [panel respondsToSelector:@selector(makeKeyAndOrderFront:)]) {
-        [panel makeKeyAndOrderFront:nil];
+        NSApplication *application = [NSApplication sharedApplication];
+        SEL runSelector = @selector(runModalForWindow:);
+        if ([application respondsToSelector:runSelector]) {
+            long long response = ((long long (*)(id, SEL, id))objc_msgSend)(
+                application, runSelector, panel);
+            if (response == 1)
+                [self writePrintInfo];
+            _presentedPrintInfo = nil;
+            if (handler != nil)
+                ((void (^)(NSInteger))handler)(response);
+        } else {
+            [panel makeKeyAndOrderFront:nil];
+        }
     }
 }
 

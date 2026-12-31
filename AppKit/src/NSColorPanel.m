@@ -25,7 +25,33 @@ static char NSColorPanelColorMaskKey;
 static char NSColorPanelDeferredColorActionKey;
 static char NSColorPanelExternalPickersLoadedKey;
 static char NSColorPanelExternalPickerInstancesKey;
+static char NSColorPanelActivePickerKey;
 static NSString * const NSColorPanelSavedModeKey = @"NSColorPanelMode";
+
+static id NSColorPanelSendObject(id receiver, NSString *selectorName)
+{
+    SEL selector = NSSelectorFromString(selectorName);
+    if (receiver == nil || ![receiver respondsToSelector:selector])
+        return nil;
+    return ((id (*)(id, SEL))objc_msgSend)(receiver, selector);
+}
+
+static NSInteger NSColorPanelPickerMode(id picker)
+{
+    SEL selector = NSSelectorFromString(@"currentMode");
+    if ([picker respondsToSelector:selector])
+        return ((NSInteger (*)(id, SEL))objc_msgSend)(picker, selector);
+    selector = NSSelectorFromString(@"mode");
+    return [picker respondsToSelector:selector]
+        ? ((NSInteger (*)(id, SEL))objc_msgSend)(picker, selector) : NSNotFound;
+}
+
+static double NSColorPanelPickerInsertionOrder(id picker)
+{
+    SEL selector = NSSelectorFromString(@"insertionOrder");
+    return [picker respondsToSelector:selector]
+        ? ((double (*)(id, SEL))objc_msgSend)(picker, selector) : 0.0;
+}
 
 NSString * const NSColorPanelColorDidChangeNotification =
     @"NSColorPanelColorDidChangeNotification";
@@ -227,7 +253,21 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
             }
             [instances addObject:picker];
         }
-        // TODO: Connect external picker instances to Tahoe's picker protocol and toolbar lifecycle.
+        if (picker == nil)
+            continue;
+        NSMutableArray *pickers = panel->_customPickerList;
+        if (pickers == nil) {
+            pickers = [[NSMutableArray alloc] init];
+            panel->_customPickerList = pickers;
+        }
+        if ([pickers indexOfObjectIdenticalTo:picker] == NSNotFound) {
+            double order = NSColorPanelPickerInsertionOrder(picker);
+            NSUInteger insertion = pickers.count;
+            while (insertion > 0 &&
+                   NSColorPanelPickerInsertionOrder(pickers[insertion - 1]) > order)
+                insertion--;
+            [pickers insertObject:picker atIndex:insertion];
+        }
     }
 }
 
@@ -372,7 +412,41 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [[NSUserDefaults standardUserDefaults] setInteger:mode
                                                forKey:NSColorPanelSavedModeKey];
-    // Keep the visible picker surface aligned and refreshed when selection changes.
+    id activePicker = objc_getAssociatedObject(self, &NSColorPanelActivePickerKey);
+    NSArray *pickers = _customPickerList;
+    id matchingPicker = nil;
+    for (id picker in pickers) {
+        NSInteger pickerMode = NSColorPanelPickerMode(picker);
+        if (pickerMode == mode) {
+            matchingPicker = picker;
+            break;
+        }
+    }
+    if (matchingPicker != activePicker) {
+        if (activePicker != nil) {
+            id oldView = NSColorPanelSendObject(activePicker, @"provideNewView:");
+            if ([oldView isKindOfClass:[NSView class]] &&
+                [(NSView *)oldView superview] == self.contentView)
+                [(NSView *)oldView removeFromSuperview];
+        }
+        objc_setAssociatedObject(self, &NSColorPanelActivePickerKey,
+                                 matchingPicker, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if (matchingPicker != nil) {
+            id view = NSColorPanelSendObject(matchingPicker, @"provideNewView:");
+            if ([view isKindOfClass:[NSView class]]) {
+                _pickerView = view;
+                self.contentView = view;
+            }
+            SEL modeChanged = NSSelectorFromString(@"setMode:");
+            if ([matchingPicker respondsToSelector:modeChanged])
+                ((void (*)(id, SEL, NSInteger))objc_msgSend)(
+                    matchingPicker, modeChanged, mode);
+        } else if (activePicker != nil) {
+            _pickerView = [[PearsColorPanelPickerView alloc]
+                initWithFrame:NSMakeRect(0, 0, 280, 190)];
+            self.contentView = _pickerView;
+        }
+    }
     [_pickerView setFrame:self.contentView.bounds];
     [_pickerView setNeedsDisplay:YES];
 }

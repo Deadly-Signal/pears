@@ -124,8 +124,25 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
 - (NSImage *)_defaultDocumentIcon { return nil; }
 - (NSRunningApplication *)menuBarOwningApplication
 {
-    // TODO: Map LaunchServices' menu-bar owner ASN to NSRunningApplication.
-    return nil;
+    typedef CFTypeRef (*PearsLSCopyMenuBarOwnerFn)(int);
+    PearsLSCopyMenuBarOwnerFn copyOwner =
+        (PearsLSCopyMenuBarOwnerFn)dlsym(RTLD_DEFAULT,
+            "_LSCopyMenuBarOwnerApplication");
+    if (copyOwner == NULL)
+        copyOwner = (PearsLSCopyMenuBarOwnerFn)dlsym(RTLD_DEFAULT,
+            "_LSCopyMenuBarOwner");
+    CFTypeRef owner = copyOwner != NULL ? copyOwner(0) : NULL;
+    if (owner == NULL)
+        return nil;
+    CFArrayRef owners = CFArrayCreate(kCFAllocatorDefault,
+        (const void **)&owner, 1, &kCFTypeArrayCallBacks);
+    CFRelease(owner);
+    if (owners == NULL)
+        return nil;
+    NSRunningApplication *application = [[self _applicationsForASNs:owners]
+        firstObject];
+    CFRelease(owners);
+    return application;
 }
 
 - (NSArray<NSRunningApplication *> *)_applicationsForASNs:(CFArrayRef)asns
@@ -227,17 +244,20 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
                 destination:(NSString *)destination files:(NSArray<NSString *> *)files
                         tag:(NSInteger *)tag
 {
-    if (tag != NULL)
-        *tag = 0;
     if (![operation isKindOfClass:[NSString class]] ||
         ![source isKindOfClass:[NSString class]] ||
         ![destination isKindOfClass:[NSString class]] ||
         ![files isKindOfClass:[NSArray class]])
         return NO;
-    PearsNSPerformServiceFn perform =
-        (PearsNSPerformServiceFn)dlsym(RTLD_DEFAULT, "_NSPerformService");
-    if (perform == NULL)
-        return NO;
+    NSString *serviceName = operation;
+    if ([operation isEqualToString:@"NSWorkspaceCopyOperation"])
+        serviceName = @"Copy";
+    else if ([operation isEqualToString:@"NSWorkspaceMoveOperation"])
+        serviceName = @"Move";
+    else if ([operation isEqualToString:@"NSWorkspaceLinkOperation"])
+        serviceName = @"Make Alias";
+    else if ([operation isEqualToString:@"NSWorkspaceRecycleOperation"])
+        serviceName = @"Move to Trash";
     Class pasteboardClass = NSClassFromString(@"NSPasteboard");
     SEL general = sel_registerName("generalPasteboard");
     SEL clear = sel_registerName("clearContents");
@@ -245,11 +265,39 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
     if (pasteboardClass == Nil || ![pasteboardClass respondsToSelector:general])
         return NO;
     id pasteboard = ((id (*)(id, SEL))objc_msgSend)(pasteboardClass, general);
+    if (pasteboard == nil)
+        return NO;
     if ([pasteboard respondsToSelector:clear])
         ((void (*)(id, SEL))objc_msgSend)(pasteboard, clear);
+    NSMutableArray *paths = [NSMutableArray arrayWithCapacity:files.count];
+    for (id file in files) {
+        if (![file isKindOfClass:[NSString class]] ||
+            [(NSString *)file length] == 0 ||
+            ![(NSString *)file hasPrefix:@"/"])
+            return NO;
+        [paths addObject:file];
+    }
+    SEL declareTypes = sel_registerName("declareTypes:owner:");
+    if ([pasteboard respondsToSelector:declareTypes]) {
+        NSArray *types = @[@"NSFilenamesPboardType"];
+        ((NSInteger (*)(id, SEL, id, id))objc_msgSend)(pasteboard,
+            declareTypes, types, nil);
+        SEL setPropertyList = sel_registerName("setPropertyList:forType:");
+        if ([pasteboard respondsToSelector:setPropertyList])
+            ((BOOL (*)(id, SEL, id, id))objc_msgSend)(pasteboard,
+                setPropertyList, paths, @"NSFilenamesPboardType");
+    }
     if ([pasteboard respondsToSelector:write])
-        ((BOOL (*)(id, SEL, id))objc_msgSend)(pasteboard, write, files);
-    perform((__bridge CFStringRef)operation, (__bridge CFTypeRef)pasteboard);
+        (void)((BOOL (*)(id, SEL, id))objc_msgSend)(pasteboard, write, paths);
+    SEL performService = sel_registerName("performService:withPasteboard:");
+    if ([pasteboard respondsToSelector:performService])
+        return ((BOOL (*)(id, SEL, id, id))objc_msgSend)(pasteboard,
+            performService, serviceName, pasteboard);
+    PearsNSPerformServiceFn perform =
+        (PearsNSPerformServiceFn)dlsym(RTLD_DEFAULT, "_NSPerformService");
+    if (perform == NULL)
+        return NO;
+    perform((__bridge CFStringRef)serviceName, (__bridge CFTypeRef)pasteboard);
     if (tag != NULL)
         *tag = 1;
     return YES;
@@ -584,22 +632,27 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
             "_getURLToFinderReplacement");
     NSURL *finderURL = getFinderReplacement != NULL ?
         getFinderReplacement() : nil;
-    SEL openSelector = sel_registerName(
-        "_openURLs:withApplicationAtURL:options:configuration:errorHandler:");
-    if (finderURL == nil || ![self respondsToSelector:openSelector])
+    SEL revealSelector = sel_registerName("_activateFinderShowingURLs:");
+    if (finderURL == nil)
         return NO;
 
     NSArray<NSURL *> *selection = fileURL != nil ? @[fileURL] : @[];
-    // Tahoe's selection path requests Finder activation; the root URL is
-    // validated and retained for parity, while the private open helper accepts
-    // the selection URL array rather than a separate root argument.
-    // TODO: Convey rootURL using the workspace-service launch options once
-    // that configuration contract is implemented.
-    (void)rootURL;
-    typedef id (*PearsOpenURLsFn)(id, SEL, NSArray<NSURL *> *, NSURL *,
-        unsigned long long, id, id);
-    PearsOpenURLsFn invoke = (PearsOpenURLsFn)objc_msgSend;
-    return invoke(self, openSelector, selection, finderURL, 0, nil, nil) != nil;
+    // The supported service boundary accepts a root path and selection paths;
+    // use it when available rather than silently discarding the root.
+    SEL serviceSelector = sel_registerName(
+        "_selectURLs:inFileViewerRootedAtURL:");
+    if ([self respondsToSelector:serviceSelector]) {
+        ((void (*)(id, SEL, id, id))objc_msgSend)(self, serviceSelector,
+            selection, rootURL);
+        return YES;
+    }
+    if ([self respondsToSelector:revealSelector]) {
+        ((void (*)(id, SEL, id))objc_msgSend)(self, revealSelector, selection);
+        return YES;
+    }
+    // Finder replacement launch does not guarantee selection or root conveyance.
+    // TODO: Wire the workspace-service Finder reveal IPC when exported by pearOS.
+    return NO;
 }
 
 - (void)noteFileSystemChanged

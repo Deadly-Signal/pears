@@ -22,11 +22,12 @@ static const double PearsTableCellImageGap = 6.0;
 - (id)objectValue { return _objectValue; }
 - (void)setObjectValue:(id)value
 {
-    if (_objectValue == value)
+    if (_objectValue == value || [_objectValue isEqual:value])
         return;
     _objectValue = value;
     if (_textField != nil)
         [_textField setObjectValue:value];
+    [self setNeedsDisplay:YES];
 }
 - (NSTextField *)textField { return _textField; }
 - (void)setTextField:(NSTextField *)field
@@ -66,8 +67,10 @@ static const double PearsTableCellImageGap = 6.0;
     BOOL changed = _backgroundStyle != value;
     _backgroundStyle = value;
     [super setNeedsDisplay:YES];
-    if (changed)
+    if (changed) {
         [self _setBackgroundStyleForSubtree:value];
+        [self updateLayer];
+    }
 }
 
 - (void)_setBackgroundStyleForSubtree:(long long)value
@@ -128,6 +131,7 @@ static const double PearsTableCellImageGap = 6.0;
         return;
     _tintConfiguration = value;
     [self _updateViewsForTintConfiguration];
+    [self setNeedsDisplay:YES];
 }
 - (void)viewDidChangeEffectiveAppearance
 {

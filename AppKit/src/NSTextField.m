@@ -18,6 +18,8 @@
 #import <CoreText/CTStringAttributes.h>
 #import <CoreGraphics/CGContext.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
+#import <objc/runtime.h>
 #import <math.h>
 #import <stdlib.h>
 
@@ -382,6 +384,19 @@ replacementString:(NSString *)string
         return NO;
 
     id<NSTextFieldDelegate> delegate = self.delegate;
+    SEL marked = sel_registerName("hasMarkedText");
+    if ([editor respondsToSelector:marked] &&
+        ((BOOL (*)(id, SEL))objc_msgSend)(editor, marked)) {
+        if ([delegate respondsToSelector:
+                @selector(control:didFailToValidatePartialString:errorDescription:)])
+            [delegate control:self didFailToValidatePartialString:self.stringValue
+                errorDescription:@"Text input composition must be committed first."];
+        return NO;
+    }
+    if ([editor respondsToSelector:sel_registerName("hasMarkedText")] &&
+        ((BOOL (*)(id, SEL))objc_msgSend)(editor,
+            sel_registerName("hasMarkedText")))
+        return NO;
     if ([delegate respondsToSelector:@selector(control:textShouldEndEditing:)])
         return [delegate control:self textShouldEndEditing:editor];
     return YES;

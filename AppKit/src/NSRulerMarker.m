@@ -10,6 +10,7 @@ static char NSRulerMarkerDragOffsetKey;
 
 @interface NSRulerView (PearsRulerMarkerGeometry)
 - (void)_markerGeometryDidChange;
+- (void)accessibilityPerformAction:(id)action;
 @end
 
 @implementation NSRulerMarker
@@ -120,6 +121,34 @@ static char NSRulerMarkerDragOffsetKey;
         return horizontal ? _imageOrigin.y : _imageOrigin.x;
     NSSize size = _image.size;
     return horizontal ? size.height - _imageOrigin.y : size.width - _imageOrigin.x;
+}
+
+- (id)accessibilityRoleAttribute { return @"AXRulerMarker"; }
+- (id)accessibilityValueAttribute { return @(_location); }
+- (id)accessibilityLabelAttribute
+{
+    return _representedObject != nil ? [_representedObject description] :
+        [NSString stringWithFormat:@"Ruler marker at %.4g", _location];
+}
+- (id)accessibilityPositionAttribute
+{
+    if (_ruler == nil)
+        return [NSValue valueWithPoint:NSZeroPoint];
+    return [NSValue valueWithPoint:_ruler.orientation == 0 ?
+        NSMakePoint(_location, _ruler.baselineLocation) :
+        NSMakePoint(_ruler.baselineLocation, _location)];
+}
+- (id)accessibilityParentAttribute { return _ruler; }
+- (id)accessibilityActionNames
+{
+    return _rFlags.removable ? @[@"AXShowMenu", @"AXRemove"] : @[@"AXShowMenu"];
+}
+- (void)accessibilityPerformAction:(id)action
+{
+    if ([action isEqual:@"AXRemove"] && _rFlags.removable)
+        [_ruler removeMarker:self];
+    else if ([action isEqual:@"AXShowMenu"])
+        [_ruler accessibilityPerformAction:action];
 }
 
 - (signed char)trackMouse:(NSEvent *)event adding:(signed char)adding

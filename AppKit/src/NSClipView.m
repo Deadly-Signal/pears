@@ -26,6 +26,24 @@ static char NSClipViewOverhangViewsKey;
 static const int64_t NSClipViewAnimationStepNanoseconds = 16 * NSEC_PER_MSEC;
 static const NSUInteger NSClipViewAnimationSteps = 12;
 
+@interface NSClipViewOverhangView : NSView
+@end
+
+@implementation NSClipViewOverhangView
+- (void)drawRect:(NSRect)dirtyRect
+{
+    NSRect bounds = self.bounds;
+    double edge = fmin(NSWidth(bounds), NSHeight(bounds));
+    if (edge <= 0.0)
+        return;
+    // Directional, low-contrast edge shading mirrors the native overhang
+    // affordance while remaining appearance-neutral.
+    double alpha = fmin(0.22, 5.0 / fmax(1.0, edge));
+    [[NSColor colorWithCalibratedWhite:0.0 alpha:alpha] setFill];
+    NSRectFillUsingOperation(dirtyRect, NSCompositeSourceOver);
+}
+@end
+
 static NSPoint NSClipViewPointFromValue(NSValue *value, NSPoint fallback)
 {
     if (value == nil)
@@ -432,7 +450,7 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
 {
     NSRect visible = NSClipViewRectFromEdges(self.bounds, _contentInsets);
     NSRect document = [self documentRect];
-    NSMutableArray<NSValue *> *overhangs = [NSMutableArray array];
+    NSMutableArray<NSView *> *overhangs = [NSMutableArray array];
     double left = fmax(0.0, NSMinX(document) - NSMinX(visible));
     double right = fmax(0.0, NSMaxX(visible) - NSMaxX(document));
     double bottom = fmax(0.0, NSMinY(document) - NSMinY(visible));
@@ -443,12 +461,26 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
         NSMakeRect(NSMinX(visible), NSMinY(visible), NSWidth(visible), bottom),
         NSMakeRect(NSMinX(visible), NSMaxY(document), NSWidth(visible), top)
     };
+    NSArray *previousOverhangs = [self _overhangSubviews];
     for (NSUInteger index = 0; index < 4; index++) {
         NSRect rect = candidates[index];
         if (isfinite(rect.origin.x) && isfinite(rect.origin.y) &&
             isfinite(rect.size.width) && isfinite(rect.size.height) &&
-            rect.size.width > 0.0 && rect.size.height > 0.0)
-            [overhangs addObject:[NSValue valueWithBytes:&rect objCType:@encode(NSRect)]];
+            rect.size.width > 0.0 && rect.size.height > 0.0) {
+            NSView *view = index < [previousOverhangs count] ?
+                [previousOverhangs objectAtIndex:index] : nil;
+            if (![view isKindOfClass:[NSClipViewOverhangView class]])
+                view = [[NSClipViewOverhangView alloc] initWithFrame:rect];
+            else
+                [view setFrame:rect];
+            if (view.superview != self)
+                [self addSubview:view];
+            [overhangs addObject:view];
+        }
+    }
+    for (NSView *oldView in previousOverhangs) {
+        if (![overhangs containsObject:oldView])
+            [oldView removeFromSuperview];
     }
     objc_setAssociatedObject(self, &NSClipViewOverhangViewsKey, overhangs,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -462,6 +494,8 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
 
 - (void)_removeOverhangSubviewsIfNeeded
 {
+    for (NSView *view in [self _overhangSubviews])
+        [view removeFromSuperview];
     objc_setAssociatedObject(self, &NSClipViewOverhangViewsKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsDisplay:YES];
@@ -745,8 +779,4 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
     [super scrollWheel:event];
 }
 
-// TODO: Replace associated overhang rectangles with Tahoe's dedicated
-// _NSClipViewOverhangView children and reproduce their shadow drawing.
-// TODO: Match Tahoe's elasticity-specific rubber-band curve and spring-back
-// animation; scroll-view elasticity flag encodings are not public here.
 @end

@@ -252,19 +252,24 @@ static NSArray *image_representations_from_data(NSData *data,
     CGImageSourceRef ownedSource = (__bridge CGImageSourceRef)sourceOwner;
     if (!read_image_dimensions(ownedSource, &width, &height))
         return nil;
-    CGImageRef decoded = CGImageSourceCreateImageAtIndex(ownedSource, 0, NULL);
-    if (decoded == NULL)
-        return nil;
-    PearsCGImageRepresentation *representation =
-        [[PearsCGImageRepresentation alloc] initWithCGImage:decoded];
-    CGImageRelease(decoded);
-    if (representation == nil || representation->image == NULL ||
-        representation->pixelWidth != (size_t)width ||
-        representation->pixelHeight != (size_t)height)
+    NSMutableArray *frames = [[NSMutableArray alloc] init];
+    size_t frameCount = CGImageSourceGetCount(ownedSource);
+    for (size_t index = 0; index < frameCount; index++) {
+        CGImageRef decoded = CGImageSourceCreateImageAtIndex(ownedSource,
+                                                              index, NULL);
+        if (decoded == NULL)
+            continue;
+        PearsCGImageRepresentation *representation =
+            [[PearsCGImageRepresentation alloc] initWithCGImage:decoded];
+        CGImageRelease(decoded);
+        if (representation != nil && representation->image != NULL)
+            [frames addObject:representation];
+    }
+    if (frames.count == 0)
         return nil;
     if (logicalSize != NULL)
         *logicalSize = NSMakeSize((double)width, (double)height);
-    return @[ representation ];
+    return [frames copy];
 }
 
 static NSURL *image_resolution_variant_url(NSURL *url, unsigned int scale)
@@ -541,6 +546,13 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
         return nil;
     NSBundle *sourceBundle = bundle ?: [NSBundle mainBundle];
     NSImage *catalogImage = image_catalog_named(self, name, sourceBundle);
+    if (catalogImage == nil) {
+        SEL iconProvider = NSSelectorFromString(
+            @"_catalogIconImageWithName:bundle:");
+        if ([self respondsToSelector:iconProvider])
+            catalogImage = ((id (*)(id, SEL, id, id))objc_msgSend)(
+                self, iconProvider, name, sourceBundle);
+    }
     if (catalogImage != nil)
         return catalogImage;
     // System symbols are resolved by the platform symbol provider when
@@ -611,6 +623,7 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
     // Consult Tahoe's framework/system providers before enumerating bundles.
     for (NSString *providerName in @[@"_mainBundleImageNamed:",
                                      @"_kitBundleImageNamed:",
+                                     @"_systemIconImageNamed:",
                                      @"_systemImageNamed:"]) {
         SEL provider = NSSelectorFromString(providerName);
         if (![self respondsToSelector:provider])
@@ -788,7 +801,8 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
                                                                 &logicalSize);
     if (representations.count == 0)
         return nil;
-    _reps = (id<NSImageRepProvider>)representations[0];
+    _reps = (id<NSImageRepProvider>)(representations.count == 1 ?
+        representations[0] : representations);
     _size = logicalSize;
     return self;
 }

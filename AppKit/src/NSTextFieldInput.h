@@ -14,6 +14,7 @@ void PearsTextFieldInputSelectText(NSTextField *field, id sender);
 - (void)setFieldEditor:(NSText *)editor;
 - (NSText *)fieldEditor;
 - (void)setInputSourceCharacters:(NSString *)characters;
+- (void)setInputSourceCharactersForKeyCode:(unsigned short)keyCode characters:(NSString *)characters;
 - (void)setMarkedText:(id)text selectedRange:(NSRange)range replacementRange:(NSRange)replacementRange;
 - (void)unmarkText;
 - (BOOL)hasMarkedText;

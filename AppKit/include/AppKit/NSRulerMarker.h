@@ -43,6 +43,14 @@
 @property (nonatomic, readonly) NSRect imageRectInRuler;
 @property (nonatomic, readonly) double thicknessRequiredInRuler;
 
+- (id)accessibilityRoleAttribute;
+- (id)accessibilityValueAttribute;
+- (id)accessibilityLabelAttribute;
+- (id)accessibilityPositionAttribute;
+- (id)accessibilityParentAttribute;
+- (id)accessibilityActionNames;
+- (void)accessibilityPerformAction:(id)action;
+
 - (void)drawRect:(NSRect)rect;
 - (signed char)trackMouse:(NSEvent *)event adding:(signed char)adding;
 @end

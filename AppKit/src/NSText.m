@@ -535,8 +535,30 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
             [ancestor respondsToSelector:@selector(scrollToPoint:)]) {
             NSRect bounds = ancestor.bounds;
             NSRect visible = [self convertRect:bounds fromView:ancestor];
-            // Use Foundation's measured string geometry when available; this
-            // path remains a conservative line estimate without TextKit.
+            // Prefer TextKit's native character-range geometry when the
+            // platform provides it; CoreText measurement is the portable
+            // fallback for this implementation.
+            SEL boundsSelector = sel_registerName("_boundsForCharacterRange:");
+            if ([self respondsToSelector:boundsSelector]) {
+                NSRect target = ((NSRect (*)(id, SEL, NSRange))objc_msgSend)(
+                    self, boundsSelector, range);
+                if (!NSIsEmptyRect(target)) {
+                    NSRect targetInScroll = [self convertRect:target
+                                                        toView:ancestor];
+                    if (targetInScroll.origin.y < bounds.origin.y)
+                        bounds.origin.y = targetInScroll.origin.y;
+                    else if (NSMaxY(targetInScroll) > NSMaxY(bounds))
+                        bounds.origin.y += NSMaxY(targetInScroll) - NSMaxY(bounds);
+                    ((void (*)(id, SEL, NSPoint))objc_msgSend)(
+                        ancestor, @selector(scrollToPoint:), bounds.origin);
+                    SEL reflect = sel_registerName("reflectScrolledClipView:");
+                    NSView *parent = ancestor.superview;
+                    if ([parent respondsToSelector:reflect])
+                        ((void (*)(id, SEL, id))objc_msgSend)(parent, reflect,
+                                                              ancestor);
+                    break;
+                }
+            }
             NSAttributedString *content = self.attributedString;
             NSUInteger start = range.location;
             NSUInteger end = NSMaxRange(range);

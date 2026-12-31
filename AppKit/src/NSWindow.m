@@ -590,6 +590,11 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
         set_server_window_level(_window.window, (int)bounded) != 0)
         return;
     _level = (int)bounded;
+    if (_window.window != 0) {
+        for (NSWindow *sheet = self.attachedSheet; sheet != nil;
+             sheet = sheet.attachedSheet)
+            [sheet setLevel:bounded];
+    }
 }
 - (NSString *)representedFilename { return window_state(self)->representedFilename; }
 - (void)setRepresentedFilename:(NSString *)filename
@@ -899,6 +904,8 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
     if (window_state(self)->titleVisibility == value)
         return;
     window_state(self)->titleVisibility = value;
+    if (_toolbar != nil)
+        [self pearsToolbarDidChange];
     [self display];
 }
 - (BOOL)titlebarAppearsTransparent
@@ -911,6 +918,8 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
     if (window_state(self)->titlebarAppearsTransparent == value)
         return;
     window_state(self)->titlebarAppearsTransparent = value;
+    if (_toolbar != nil)
+        [self pearsToolbarDidChange];
     [self display];
 }
 - (id)delegate { return _delegate; }

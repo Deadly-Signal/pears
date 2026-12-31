@@ -21,6 +21,7 @@ static char NSScrollViewOverlayVisibleKey;
 static char NSScrollViewHorizontalElasticityKey;
 static char NSScrollViewVerticalElasticityKey;
 static char NSScrollViewElasticityGenerationKey;
+static char NSScrollViewElasticityVelocityKey;
 static const int64_t NSScrollViewLiveScrollIdleNanoseconds = 150 * NSEC_PER_MSEC;
 static const int64_t NSScrollViewOverlayIdleNanoseconds = 900 * NSEC_PER_MSEC;
 static const int64_t NSScrollViewOverlayFadeIntervalNanoseconds = 50 * NSEC_PER_MSEC;
@@ -338,8 +339,23 @@ static void NSScrollViewScheduleElasticitySpring(NSScrollView *scrollView)
         double maxY = fmax(NSMinY(document), NSMaxY(document) - NSHeight(bounds));
         target.x = fmin(maxX, fmax(NSMinX(document), target.x));
         target.y = fmin(maxY, fmax(NSMinY(document), target.y));
-        NSPoint next = NSMakePoint(target.x + (bounds.origin.x - target.x) * 0.55,
-                                   target.y + (bounds.origin.y - target.y) * 0.55);
+        // Damped spring: retain velocity across samples, with exponential
+        // decay and a bounded step to avoid frame-rate-dependent overshoot.
+        NSValue *velocityValue = objc_getAssociatedObject(
+            current, &NSScrollViewElasticityVelocityKey);
+        NSPoint velocity = NSZeroPoint;
+        if (velocityValue != nil)
+            [velocityValue getValue:&velocity];
+        NSPoint displacement = NSMakePoint(bounds.origin.x - target.x,
+                                           bounds.origin.y - target.y);
+        velocity.x = velocity.x * 0.62 - displacement.x * 0.24;
+        velocity.y = velocity.y * 0.62 - displacement.y * 0.24;
+        NSPoint next = NSMakePoint(bounds.origin.x + velocity.x,
+                                   bounds.origin.y + velocity.y);
+        objc_setAssociatedObject(current, &NSScrollViewElasticityVelocityKey,
+                                 [NSValue valueWithBytes:&velocity
+                                                objCType:@encode(NSPoint)],
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         if (fabs(next.x - target.x) < 0.5 && fabs(next.y - target.y) < 0.5)
             next = target;
         [clip _setDontConstrainScroll:YES];
@@ -347,6 +363,9 @@ static void NSScrollViewScheduleElasticitySpring(NSScrollView *scrollView)
         [clip _setDontConstrainScroll:NO];
         if (next.x != target.x || next.y != target.y)
             NSScrollViewScheduleElasticitySpring(current);
+        else
+            objc_setAssociatedObject(current, &NSScrollViewElasticityVelocityKey,
+                                     nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     });
 }
 

@@ -114,6 +114,8 @@ static BOOL pears_menu_would_create_submenu_cycle(NSMenu *owningMenu,
 - (void)setKeyEquivalentModifierMask:(unsigned long long)mask
 {
     _keyEquivalentModifierMask = (unsigned char)((mask >> 16) & 0xff);
+    if (_menu != nil)
+        [_menu itemChanged:self];
 }
 - (signed char)allowsKeyEquivalentWhenHidden
 {
@@ -127,7 +129,12 @@ static BOOL pears_menu_would_create_submenu_cycle(NSMenu *owningMenu,
                              @(allowed != 0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 - (SEL)action { return _action; }
-- (void)setAction:(SEL)action { _action = action; }
+- (void)setAction:(SEL)action
+{
+    _action = action;
+    if (_menu != nil)
+        [_menu itemChanged:self];
+}
 - (NSInteger)tag { return _tag; }
 - (void)setTag:(NSInteger)tag { _tag = tag; }
 - (NSMenu *)menu { return _menu; }
@@ -243,7 +250,12 @@ static BOOL pears_menu_would_create_submenu_cycle(NSMenu *owningMenu,
     return NO;
 }
 - (BOOL)isAlternate { return _miFlags.alternate; }
-- (void)setAlternate:(BOOL)alternate { _miFlags.alternate = alternate; }
+- (void)setAlternate:(BOOL)alternate
+{
+    _miFlags.alternate = alternate;
+    if (_menu != nil)
+        [_menu itemChanged:self];
+}
 - (NSImage *)image
 {
     return objc_getAssociatedObject(self, &PearsMenuItemImageKey);

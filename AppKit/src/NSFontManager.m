@@ -11,6 +11,10 @@
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSOrderedSet.h>
+#import <Foundation/NSFileManager.h>
+#import <Foundation/NSURL.h>
+#import <Foundation/NSProcessInfo.h>
+#import <Foundation/NSUserDefaults.h>
 #import <Foundation/NSObjCRuntime.h>
 #import <limits.h>
 #import <CoreText/CTFont.h>
@@ -28,6 +32,32 @@ static NSArray *NSFontManagerFontNames;
 static NSArray *NSFontManagerFamilyNames;
 static NSObject *NSFontManagerFontNamesLock = nil;
 static char NSFontManagerCollectionsKey;
+static char NSFontManagerCollectionsLoadedKey;
+
+static NSString *NSFontManagerCollectionsPath(void)
+{
+    NSString *home = NSHomeDirectory();
+    if (home.length == 0) return nil;
+    return [home stringByAppendingPathComponent:
+        @"Library/FontCollections/pearOS-font-collections.plist"];
+}
+
+static NSString *NSFontManagerCollectionKey(id name)
+{
+    return [name isKindOfClass:[NSString class]]
+        ? [name lowercaseString] : nil;
+}
+
+static NSArray *NSFontManagerPropertyListDescriptors(NSArray *descriptors)
+{
+    NSMutableArray *result = [NSMutableArray array];
+    for (id descriptor in descriptors) {
+        if ([descriptor isKindOfClass:[NSDictionary class]] ||
+            [descriptor isKindOfClass:[NSString class]])
+            [result addObject:descriptor];
+    }
+    return result;
+}
 
 static NSArray *NSFontManagerCopyFamilyNames(void)
 {
@@ -309,22 +339,71 @@ static long long NSFontManagerWeightDistance(long long left, long long right)
     NSMutableDictionary *collections = objc_getAssociatedObject(self, &NSFontManagerCollectionsKey);
     if (collections == nil) {
         collections = [NSMutableDictionary dictionary];
+        NSString *path = NSFontManagerCollectionsPath();
+        NSDictionary *saved = path == nil ? nil :
+            [NSDictionary dictionaryWithContentsOfFile:path];
+        if ([saved isKindOfClass:[NSDictionary class]]) {
+            [saved enumerateKeysAndObjectsUsingBlock:^(id name, id descriptors, BOOL *stop) {
+                (void)stop;
+                if ([name isKindOfClass:[NSString class]] &&
+                    [descriptors isKindOfClass:[NSArray class]])
+                    collections[name] = [NSFontManagerPropertyListDescriptors(descriptors) mutableCopy];
+            }];
+        }
+        objc_setAssociatedObject(self, &NSFontManagerCollectionsLoadedKey, @YES,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         objc_setAssociatedObject(self, &NSFontManagerCollectionsKey, collections,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     return collections;
 }
 
+- (void)_persistFontCollections
+{
+    NSMutableDictionary *propertyList = [NSMutableDictionary dictionary];
+    [[self _mutableFontCollections] enumerateKeysAndObjectsUsingBlock:
+        ^(id name, id descriptors, BOOL *stop) {
+            (void)stop;
+            if ([name isKindOfClass:[NSString class]] &&
+                [descriptors isKindOfClass:[NSArray class]])
+                propertyList[name] = NSFontManagerPropertyListDescriptors(descriptors);
+        }];
+    NSString *path = NSFontManagerCollectionsPath();
+    if (path == nil) return;
+    NSString *directory = [path stringByDeletingLastPathComponent];
+    NSError *error = nil;
+    if (![[NSFileManager defaultManager] createDirectoryAtPath:directory
+                                    withIntermediateDirectories:YES
+                                                     attributes:@{} error:&error])
+        return;
+    [propertyList writeToFile:path atomically:YES];
+}
+
 - (NSArray *)collectionNames
 {
-    return [[[self _mutableFontCollections] allKeys]
+    NSMutableArray *names = [[[self _mutableFontCollections] allKeys] mutableCopy];
+    for (NSString *family in self.availableFontFamilies) {
+        if ([family isKindOfClass:[NSString class]] &&
+            [names indexOfObjectPassingTest:^BOOL(id name, NSUInteger idx, BOOL *stop) {
+                (void)idx; (void)stop;
+                return [name caseInsensitiveCompare:family] == NSOrderedSame;
+            }] == NSNotFound)
+            [names addObject:family];
+    }
+    return [names
         sortedArrayUsingSelector:@selector(localizedCaseInsensitiveCompare:)];
 }
 
 - (NSArray *)fontDescriptorsInCollection:(id)collection
 {
     if (![collection isKindOfClass:[NSString class]]) return @[];
-    NSArray *descriptors = [[self _mutableFontCollections] objectForKey:collection];
+    NSArray *descriptors = [[self _mutableFontCollections]
+        objectForKey:NSFontManagerCollectionKey(collection)];
+    if (descriptors == nil) {
+        for (NSString *family in self.availableFontFamilies)
+            if ([family caseInsensitiveCompare:collection] == NSOrderedSame)
+                return [self availableMembersOfFontFamily:family];
+    }
     return descriptors ?: @[];
 }
 
@@ -332,16 +411,21 @@ static long long NSFontManagerWeightDistance(long long left, long long right)
 {
     (void)options;
     if (![collection isKindOfClass:[NSString class]] || [collection length] == 0 ||
-        [[self _mutableFontCollections] objectForKey:collection] != nil) return NO;
+        [[self _mutableFontCollections] objectForKey:NSFontManagerCollectionKey(collection)] != nil) return NO;
     [[self _mutableFontCollections] setObject:[NSMutableArray array] forKey:collection];
+    [self _persistFontCollections];
     return YES;
 }
 
 - (BOOL)removeCollection:(id)collection
 {
-    if (![collection isKindOfClass:[NSString class]] ||
-        [[self _mutableFontCollections] objectForKey:collection] == nil) return NO;
-    [[self _mutableFontCollections] removeObjectForKey:collection];
+    if (![collection isKindOfClass:[NSString class]]) return NO;
+    NSString *key = nil;
+    for (NSString *candidate in [self _mutableFontCollections])
+        if ([candidate caseInsensitiveCompare:collection] == NSOrderedSame) { key = candidate; break; }
+    if (key == nil) return NO;
+    [[self _mutableFontCollections] removeObjectForKey:key];
+    [self _persistFontCollections];
     return YES;
 }
 
@@ -349,21 +433,35 @@ static long long NSFontManagerWeightDistance(long long left, long long right)
 {
     if (![collection isKindOfClass:[NSString class]] || ![descriptors isKindOfClass:[NSArray class]]) return;
     NSMutableDictionary *collections = [self _mutableFontCollections];
-    NSMutableArray *entries = [collections objectForKey:collection];
+    NSString *key = collection;
+    for (NSString *candidate in collections)
+        if ([candidate caseInsensitiveCompare:collection] == NSOrderedSame) { key = candidate; break; }
+    NSMutableArray *entries = [collections objectForKey:key];
     if (entries == nil) {
         entries = [NSMutableArray array];
-        [collections setObject:entries forKey:collection];
+        [collections setObject:entries forKey:key];
     }
     for (id descriptor in descriptors) {
+        if (![descriptor isKindOfClass:[NSDictionary class]] &&
+            ![descriptor isKindOfClass:[NSString class]]) continue;
         if (![entries containsObject:descriptor]) [entries addObject:descriptor];
     }
+    [self _persistFontCollections];
 }
 
 - (void)removeFontDescriptors:(NSArray *)descriptors fromCollection:(id)collection
 {
-    if (![descriptors isKindOfClass:[NSArray class]]) return;
-    NSMutableArray *entries = [[self _mutableFontCollections] objectForKey:collection];
+    if (![descriptors isKindOfClass:[NSArray class]] ||
+        ![collection isKindOfClass:[NSString class]]) return;
+    NSMutableDictionary *collections = [self _mutableFontCollections];
+    NSMutableArray *entries = nil;
+    for (NSString *candidate in collections)
+        if ([candidate caseInsensitiveCompare:collection] == NSOrderedSame) {
+            entries = collections[candidate]; break;
+        }
+    if (entries == nil) return;
     for (id descriptor in descriptors) [entries removeObject:descriptor];
+    [self _persistFontCollections];
 }
 
 - (void)removeFontDescriptor:(id)descriptor fromCollection:(id)collection
@@ -371,15 +469,24 @@ static long long NSFontManagerWeightDistance(long long left, long long right)
     if (descriptor != nil) [self removeFontDescriptors:@[descriptor] fromCollection:collection];
 }
 
-- (void)saveFontCollection:(id)collection { (void)collection; }
+- (void)saveFontCollection:(id)collection
+{
+    if ([collection isKindOfClass:[NSString class]])
+        [self _persistFontCollections];
+}
 - (void)saveFontCollection:(id)collection withName:(id)name
 {
     NSArray *descriptors = [self fontDescriptorsInCollection:collection];
     if ([name isKindOfClass:[NSString class]] && [name length] > 0 && ![name isEqual:collection]) {
-        [[self _mutableFontCollections] setObject:[descriptors mutableCopy] forKey:name];
+        NSMutableDictionary *collections = [self _mutableFontCollections];
+        NSString *existing = nil;
+        for (NSString *candidate in collections)
+            if ([candidate caseInsensitiveCompare:name] == NSOrderedSame) { existing = candidate; break; }
+        collections[existing ?: name] = [descriptors mutableCopy];
+        [self _persistFontCollections];
     }
 }
-- (void)noteFontCollectionsChanged { }
+- (void)noteFontCollectionsChanged { [self _persistFontCollections]; }
 
 - (void)addFontTrait:(unsigned long long)trait
 {

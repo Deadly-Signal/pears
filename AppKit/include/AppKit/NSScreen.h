@@ -8,7 +8,7 @@
 @class NSColorSpace;
 @class NSDictionary;
 
-// Single-display screen geometry supplied by the pearOS window connection.
+// Display geometry supplied by CoreGraphics, with a WindowServer fallback.
 // The opaque state preserves Tahoe's measured instance size and ivar offset.
 // TODO: The Tahoe reference records no usable encoding for this 304-byte
 // private state; preserve its layout without claiming a reconstructed type.
@@ -18,6 +18,7 @@
 }
 + (NSArray *)screens;
 + (instancetype)mainScreen;
++ (instancetype)deepestScreen;
 @property (nonatomic, readonly) int depth;
 @property (nonatomic, readonly) NSRect frame;
 @property (nonatomic, readonly) NSRect visibleFrame;

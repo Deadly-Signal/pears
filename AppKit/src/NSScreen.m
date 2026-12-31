@@ -7,32 +7,132 @@
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
 #import <math.h>
+#include <dlfcn.h>
 #include "window/ws_window_backend.h"
 #include <ws_client.h>
 #include <objc/runtime.h>
 
 static char NSScreenNumberKey;
 static NSMutableDictionary<NSNumber *, NSScreen *> *NSScreenObjectsByNumber;
+static NSMutableArray<NSScreen *> *NSScreenOrdering;
+static uint32_t NSScreenDisplayIDs[64];
+static uint32_t NSScreenDisplayCount;
+static BOOL NSScreenCallbackRegistered;
+typedef uint32_t (*PearsGetDisplaysFunction)(uint32_t, uint32_t *, uint32_t *);
+typedef uint32_t (*PearsMainDisplayFunction)(void);
+typedef CGRect (*PearsDisplayBoundsFunction)(uint32_t);
+typedef size_t (*PearsDisplayPixelsFunction)(uint32_t);
+typedef uint32_t (*PearsRegisterDisplayCallbackFunction)(void (*)(uint32_t,
+    uint32_t, void *), void *);
+
+static void *PearsCoreGraphicsSymbol(const char *name)
+{
+    return dlsym(RTLD_DEFAULT, name);
+}
+
+static PearsDisplayBoundsFunction PearsBoundsFunction(void)
+{
+    return (PearsDisplayBoundsFunction)PearsCoreGraphicsSymbol("CGDisplayBounds");
+}
+
+static NSRect PearsFrameForDisplay(uint32_t displayID)
+{
+    PearsDisplayBoundsFunction boundsFunction = PearsBoundsFunction();
+    PearsMainDisplayFunction mainDisplayFunction =
+        (PearsMainDisplayFunction)PearsCoreGraphicsSymbol("CGMainDisplayID");
+    if (boundsFunction == NULL || mainDisplayFunction == NULL)
+        return NSZeroRect;
+    CGRect bounds = boundsFunction(displayID);
+    CGRect mainBounds = boundsFunction(mainDisplayFunction());
+    return NSMakeRect(bounds.origin.x,
+        CGRectGetMaxY(mainBounds) - CGRectGetMaxY(bounds),
+        bounds.size.width, bounds.size.height);
+}
+
+static void PearsDisplayChanged(uint32_t displayID,
+    uint32_t flags, void *context)
+{
+    (void)displayID;
+    (void)flags;
+    (void)context;
+    @synchronized ([NSScreen class]) {
+        NSScreenDisplayCount = 0;
+    }
+}
 
 static BOOL PearsReadScreenFrame(NSInteger screenNumber, NSRect *frame)
 {
     if (frame == NULL)
         return NO;
     *frame = NSZeroRect;
-    if (screenNumber < 0 || screenNumber != 0)
+    if (screenNumber < 0)
         return NO;
-
+    if ((NSUInteger)screenNumber < NSScreenDisplayCount) {
+        *frame = PearsFrameForDisplay(NSScreenDisplayIDs[screenNumber]);
+        return frame->size.width > 0 && frame->size.height > 0;
+    }
+    if (screenNumber != 0)
+        return NO;
     ws_conn *connection = pears_ws_shared_connection();
-    int width = 0;
-    int height = 0;
-    if (connection == NULL ||
-        ws_conn_screen(connection, &width, &height) != 0 ||
+    int width = 0, height = 0;
+    if (connection == NULL || ws_conn_screen(connection, &width, &height) != 0 ||
         width <= 0 || height <= 0)
         return NO;
-
-    /* Keep one coherent server snapshot and never expose partial dimensions. */
-    *frame = NSMakeRect(0.0, 0.0, (double)width, (double)height);
+    *frame = NSMakeRect(0, 0, width, height);
     return YES;
+}
+
+static void PearsRefreshScreens(Class screenClass)
+{
+    uint32_t count = 0;
+    uint32_t ids[64];
+    PearsGetDisplaysFunction getDisplays =
+        (PearsGetDisplaysFunction)PearsCoreGraphicsSymbol("CGGetActiveDisplayList");
+    PearsMainDisplayFunction mainDisplayFunction =
+        (PearsMainDisplayFunction)PearsCoreGraphicsSymbol("CGMainDisplayID");
+    if (getDisplays == NULL || mainDisplayFunction == NULL ||
+        getDisplays(64, ids, &count) != 0 || count == 0)
+        count = 0;
+    if (count > 64)
+        count = 64;
+    uint32_t mainID = mainDisplayFunction != NULL ? mainDisplayFunction() : 0;
+    for (uint32_t i = 0; i < count; i++) {
+        if (ids[i] == mainID) {
+            uint32_t value = ids[0]; ids[0] = ids[i]; ids[i] = value;
+            break;
+        }
+    }
+    if (count == 0) {
+        NSRect fallback;
+        if (PearsReadScreenFrame(0, &fallback))
+            ids[count++] = 0;
+    }
+    @synchronized ([NSScreen class]) {
+        if (NSScreenObjectsByNumber == nil)
+            NSScreenObjectsByNumber = [[NSMutableDictionary alloc] init];
+        if (NSScreenOrdering == nil)
+            NSScreenOrdering = [[NSMutableArray alloc] init];
+        [NSScreenOrdering removeAllObjects];
+        NSScreenDisplayCount = count;
+        for (uint32_t i = 0; i < count; i++) {
+            NSScreenDisplayIDs[i] = ids[i];
+            NSNumber *number = @(i);
+            NSScreen *screen = NSScreenObjectsByNumber[number];
+            if (screen == nil) {
+                screen = [[screenClass alloc] init];
+                objc_setAssociatedObject(screen, &NSScreenNumberKey, number,
+                    OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                NSScreenObjectsByNumber[number] = screen;
+            }
+            [NSScreenOrdering addObject:screen];
+        }
+        PearsRegisterDisplayCallbackFunction registerCallback =
+            (PearsRegisterDisplayCallbackFunction)PearsCoreGraphicsSymbol(
+                "CGDisplayRegisterReconfigurationCallback");
+        if (!NSScreenCallbackRegistered && registerCallback != NULL &&
+            registerCallback(PearsDisplayChanged, NULL) == 0)
+            NSScreenCallbackRegistered = YES;
+    }
 }
 
 @implementation NSScreen
@@ -42,24 +142,16 @@ static BOOL PearsReadScreenFrame(NSInteger screenNumber, NSRect *frame)
     return [[self screens] firstObject];
 }
 
++ (instancetype)deepestScreen
+{
+    return [[self screens] lastObject];
+}
+
 + (NSArray *)screens
 {
-    NSRect primaryFrame = NSZeroRect;
-    if (!PearsReadScreenFrame(0, &primaryFrame))
-        return @[];
-
+    PearsRefreshScreens(self);
     @synchronized ([NSScreen class]) {
-        if (NSScreenObjectsByNumber == nil)
-            NSScreenObjectsByNumber = [[NSMutableDictionary alloc] init];
-        NSNumber *number = @0;
-        NSScreen *screen = NSScreenObjectsByNumber[number];
-        if (screen == nil) {
-            screen = [[self alloc] init];
-            objc_setAssociatedObject(screen, &NSScreenNumberKey, number,
-                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-            NSScreenObjectsByNumber[number] = screen;
-        }
-        return @[screen];
+        return [NSScreenOrdering copy];
     }
 }
 
@@ -83,11 +175,17 @@ static BOOL PearsReadScreenFrame(NSInteger screenNumber, NSRect *frame)
 
 - (NSRect)convertRectToScreen:(NSRect)rect
 {
+    NSRect frame = self.frame;
+    rect.origin.x += frame.origin.x;
+    rect.origin.y += frame.origin.y;
     return rect;
 }
 
 - (NSRect)convertRectFromScreen:(NSRect)rect
 {
+    NSRect frame = self.frame;
+    rect.origin.x -= frame.origin.x;
+    rect.origin.y -= frame.origin.y;
     return rect;
 }
 
@@ -111,8 +209,17 @@ static BOOL PearsReadScreenFrame(NSInteger screenNumber, NSRect *frame)
 
 - (double)backingScaleFactor
 {
-    // Server coordinates and backing pixels are currently one-to-one.
-    return 1.0;
+    if ((NSUInteger)self.screenNumber >= NSScreenDisplayCount)
+        return 1.0;
+    PearsDisplayBoundsFunction boundsFunction = PearsBoundsFunction();
+    PearsDisplayPixelsFunction pixelsFunction =
+        (PearsDisplayPixelsFunction)PearsCoreGraphicsSymbol("CGDisplayPixelsWide");
+    if (boundsFunction == NULL || pixelsFunction == NULL)
+        return 1.0;
+    NSRect bounds = boundsFunction(NSScreenDisplayIDs[self.screenNumber]);
+    size_t pixels = pixelsFunction(NSScreenDisplayIDs[self.screenNumber]);
+    return bounds.size.width > 0 && pixels > 0 ?
+        (double)pixels / bounds.size.width : 1.0;
 }
 
 - (NSRect)convertRectToBacking:(NSRect)rect

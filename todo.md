@@ -1145,7 +1145,7 @@
 - [x] Cover enter, exit, metadata, and removal in the NSView fixture
 - [x] Deliver tracking exits when pointer input moves to another local window
 - [x] Translate WindowServer tracking enter/exit events with 64-bit tags
-- [ ] Register generic NSView tracking rectangles with the WindowServer client API
+- [x] Register generic NSView tracking rectangles with the WindowServer client API
 - [x] Connect NSPathControl tracking rectangles to server-side tracking-area registration
 - [x] Add weak NSStatusItem targets and logical popup/action dispatch
 - [x] Forward NSStatusItem target, action, and menu to an existing button view
@@ -1701,3 +1701,20 @@
 - [x] Add application activation policy and Dock menu hooks
 - [x] Integrate 12 new batch fixtures and refresh ABI/desktop audits
 - [x] Update AppKit source LOC to 61,541
+- [x] Add multi-display CoreGraphics screen discovery and coordinate conversion
+- [x] Generate inverted-gray ICC profiles and expand color-space IDs
+- [x] Add external color-picker registration and localized list lookup
+- [x] Persist font collections and add family/face/size panel routing
+- [x] Add Finder selection ASN mapping and document type/autosave retries
+- [x] Require Services type registration and Dock delegate precedence
+- [x] Add layer delegate cleanup, sheet level propagation, and toolbar relayout
+- [x] Add live table row/cell selection and material invalidation
+- [x] Add scroll overhang views and damped spring-back
+- [x] Add page-layout panel presentation and sheet writeback
+- [x] Add field-editor attachment, marked-text, and input injection hooks
+- [x] Add image catalog icon providers, multi-frame storage, and image-view layer/drop handling
+- [x] Add custom menu-cell drawing and metric/state invalidation
+- [x] Add ruler numeric feedback, drag cursors, and marker accessibility
+- [x] Add accessibility action handlers and exclusive focus state
+- [x] Integrate 15 new batch fixtures and refresh ABI/desktop audits
+- [x] Update AppKit source LOC to 62,631

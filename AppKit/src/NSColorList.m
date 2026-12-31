@@ -13,10 +13,12 @@
 #import <Foundation/NSException.h>
 #import <Foundation/NSScanner.h>
 #import <Foundation/NSCharacterSet.h>
+#import <Foundation/NSBundle.h>
 #import <Foundation/NSKeyedArchiver.h>
 #import <Foundation/NSKeyedUnarchiver.h>
 #import <Foundation/NSNotification.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 #include <math.h>
 
 NSString * const NSColorListDidChangeNotification =
@@ -188,6 +190,8 @@ static BOOL PearsColorListParseCatalog(NSString *contents,
 
 @interface NSColorList ()
 - (BOOL)pearsInstallPropertyList:(id)propertyList;
+- (NSString *)_localizedKeyFromBundleStringFileForKey:(NSString *)key;
+- (NSString *)_localizedNameForColorWithName:(NSString *)name;
 @end
 
 static void PearsRegisterColorList(NSColorList *list)
@@ -204,6 +208,30 @@ static void PearsRegisterColorList(NSColorList *list)
 }
 
 @implementation NSColorList
+
+- (NSString *)_localizedKeyFromBundleStringFileForKey:(NSString *)key
+{
+    if (key.length == 0 || _fileName.length == 0)
+        return key;
+    NSString *directory = [_fileName stringByDeletingLastPathComponent];
+    NSBundle *bundle = [NSBundle bundleWithPath:directory];
+    if (bundle == nil)
+        bundle = [NSBundle bundleWithPath:
+            [directory stringByAppendingPathComponent:@"ColorList.bundle"]];
+    if (bundle == nil)
+        return key;
+    SEL lookup = @selector(localizedStringForKey:value:table:);
+    if (![bundle respondsToSelector:lookup])
+        return key;
+    NSString *localized = ((id (*)(id, SEL, id, id, id))objc_msgSend)(
+        bundle, lookup, key, key, @"InfoPlist");
+    return [localized isKindOfClass:[NSString class]] ? localized : key;
+}
+
+- (NSString *)_localizedNameForColorWithName:(NSString *)name
+{
+    return [self _localizedKeyFromBundleStringFileForKey:name];
+}
 
 - (void)pearsDidChange
 {
@@ -248,7 +276,31 @@ static void PearsRegisterColorList(NSColorList *list)
                     continue;
                 }
             } else if ([value isKindOfClass:[NSString class]]) {
-                // TODO: Resolve localized color-name references through their source bundle.
+                NSString *localizedValue =
+                    [self _localizedKeyFromBundleStringFileForKey:value];
+                if (![localizedValue isEqualToString:value]) {
+                    NSScanner *localizedScanner =
+                        [NSScanner scannerWithString:localizedValue];
+                    unsigned int localizedPacked = 0;
+                    if ([localizedScanner scanHexInt:&localizedPacked] &&
+                        localizedScanner.isAtEnd &&
+                        (localizedValue.length == 6 ||
+                         localizedValue.length == 8)) {
+                        double localizedAlpha = 1.0;
+                        if (localizedValue.length == 8) {
+                            localizedAlpha = (double)(localizedPacked & 0xffU) / 255.0;
+                            localizedPacked >>= 8;
+                        }
+                        [orderedRecords addObject:@{
+                            @"key": key,
+                            @"red": @((double)((localizedPacked >> 16) & 0xffU) / 255.0),
+                            @"green": @((double)((localizedPacked >> 8) & 0xffU) / 255.0),
+                            @"blue": @((double)(localizedPacked & 0xffU) / 255.0),
+                            @"alpha": @(localizedAlpha)
+                        }];
+                        continue;
+                    }
+                }
                 NSString *hex = [(NSString *)value
                     stringByTrimmingCharactersInSet:
                         [NSCharacterSet characterSetWithCharactersInString:@"#"]];
@@ -463,6 +515,7 @@ static void PearsRegisterColorList(NSColorList *list)
     NSData *data = [NSData dataWithContentsOfURL:url options:0 error:&error];
     if (data == nil)
         return nil;
+    _fileName = [url.path copy];
     id propertyList = [NSPropertyListSerialization propertyListWithData:data
         options:NSPropertyListImmutable format:&format error:&error];
     if (![self pearsInstallPropertyList:propertyList]) {
@@ -499,7 +552,6 @@ static void PearsRegisterColorList(NSColorList *list)
             _flags.dirty = 0;
         }
     }
-    _fileName = [url.path copy];
     return self;
 }
 
