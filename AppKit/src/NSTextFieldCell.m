@@ -6,6 +6,7 @@
 #import <objc/runtime.h>
 #import <AppKit/NSGraphics.h>
 #import <AppKit/NSView.h>
+#import <AppKit/NSWindow.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSGraphicsContext.h>
 #import <CoreText/CTFont.h>
@@ -18,6 +19,46 @@ static char PearsTextFieldCellStateKey;
 static NSString * const PearsPlaceholderStringKey = @"placeholderString";
 static NSString * const PearsPlaceholderAttributedStringKey = @"placeholderAttributedString";
 static NSString * const PearsAllowedInputSourceLocalesKey = @"allowedInputSourceLocales";
+
+typedef struct {
+    CGFloat horizontalInset;
+    CGFloat verticalInset;
+    CGFloat borderWidth;
+    CGFloat focusOutset;
+    BOOL rounded;
+} PearsTextFieldBezelMetrics;
+
+// TODO: Replace this deterministic approximation with the actual Tahoe
+// visual-provider metrics and private material recipes when available.
+static PearsTextFieldBezelMetrics PearsTextFieldMetrics(unsigned long long style,
+                                                         BOOL bezeled)
+{
+    PearsTextFieldBezelMetrics metrics = { 5.0, 3.0, 1.0, 2.0, YES };
+    switch (style) {
+        case 2: case 3: case 4: case 6: case 10:
+            metrics.horizontalInset = 4.0;
+            metrics.verticalInset = 2.0;
+            metrics.rounded = NO;
+            break;
+        case 11:
+            metrics.horizontalInset = 3.0;
+            metrics.verticalInset = 2.0;
+            metrics.rounded = NO;
+            break;
+        case 15:
+            metrics.horizontalInset = 2.0;
+            metrics.verticalInset = 1.0;
+            metrics.rounded = YES;
+            break;
+        default:
+            break;
+    }
+    if (!bezeled) {
+        metrics.borderWidth = 1.0;
+        metrics.focusOutset = 1.0;
+    }
+    return metrics;
+}
 
 static NSMutableDictionary *PearsTextFieldCellState(NSTextFieldCell *cell, BOOL create)
 {
@@ -86,16 +127,10 @@ static NSMutableDictionary *PearsTextFieldCellState(NSTextFieldCell *cell, BOOL 
 {
     CGFloat horizontal = 0.0, vertical = 0.0;
     if (self.isBezeled || self.isBordered) {
-        switch (self.bezelStyle) {
-            case 2: case 3: case 4: case 6: case 10:
-                horizontal = 4.0; vertical = 2.0; break;
-            case 11:
-                horizontal = 3.0; vertical = 2.0; break;
-            case 15:
-                horizontal = 2.0; vertical = 1.0; break;
-            default:
-                horizontal = 5.0; vertical = 3.0; break;
-        }
+        PearsTextFieldBezelMetrics metrics =
+            PearsTextFieldMetrics(self.bezelStyle, self.isBezeled);
+        horizontal = metrics.horizontalInset;
+        vertical = metrics.verticalInset;
     }
     bounds.origin.x += horizontal;
     bounds.origin.y += vertical;
@@ -122,13 +157,45 @@ static NSMutableDictionary *PearsTextFieldCellState(NSTextFieldCell *cell, BOOL 
         NSRectFill(frame);
     }
     if (self.isBezeled || self.isBordered) {
-        // TODO: Replace the neutral outline with Tahoe visual-provider bezel
-        // metrics, state-specific materials, and focus-ring rendering.
-        NSColor *edge = self.isEnabled ? [NSColor grayColor] :
-            [NSColor disabledControlTextColor];
-        [edge setStroke];
-        CGFloat inset = self.isBezeled ? 0.5 : 0.0;
-        NSFrameRect(NSInsetRect(frame, inset, inset));
+        PearsTextFieldBezelMetrics metrics =
+            PearsTextFieldMetrics(self.bezelStyle, self.isBezeled);
+        BOOL focused = [view respondsToSelector:@selector(window)] &&
+            ((NSView *)view).window.firstResponder == view;
+        NSColor *fill = self.isEnabled ? [NSColor controlBackgroundColor] :
+            [NSColor colorWithCalibratedWhite:0.91 alpha:1.0];
+        [fill setFill];
+        NSRectFill(frame);
+        CGContextRef context = [NSGraphicsContext currentContext].CGContext;
+        if (context != NULL) {
+            NSRect bezel = NSInsetRect(frame, metrics.borderWidth * 0.5,
+                                       metrics.borderWidth * 0.5);
+            if (metrics.rounded) {
+                CGFloat radius = fmin(5.0, bezel.size.height * 0.25);
+                CGContextMoveToPoint(context, bezel.origin.x + radius, bezel.origin.y);
+                CGContextAddLineToPoint(context, NSMaxX(bezel) - radius, bezel.origin.y);
+                CGContextAddLineToPoint(context, NSMaxX(bezel), bezel.origin.y + radius);
+                CGContextAddLineToPoint(context, NSMaxX(bezel), NSMaxY(bezel) - radius);
+                CGContextAddLineToPoint(context, NSMaxX(bezel) - radius, NSMaxY(bezel));
+                CGContextAddLineToPoint(context, bezel.origin.x + radius, NSMaxY(bezel));
+                CGContextAddLineToPoint(context, bezel.origin.x, NSMaxY(bezel) - radius);
+                CGContextAddLineToPoint(context, bezel.origin.x, bezel.origin.y + radius);
+                CGContextClosePath(context);
+            } else {
+                CGContextAddRect(context, bezel);
+            }
+            if (self.isEnabled)
+                CGContextSetRGBStrokeColor(context, 0.42, 0.42, 0.44, 1.0);
+            else
+                CGContextSetRGBStrokeColor(context, 0.62, 0.62, 0.64, 1.0);
+            CGContextSetLineWidth(context, metrics.borderWidth);
+            CGContextStrokePath(context);
+            if (focused && self.isEnabled) {
+                CGContextSetRGBStrokeColor(context, 0.12, 0.48, 0.95, 0.88);
+                CGContextSetLineWidth(context, 2.0);
+                CGContextStrokeRect(context, NSInsetRect(frame,
+                    -metrics.focusOutset, -metrics.focusOutset));
+            }
+        }
     }
     [super drawWithFrame:frame inView:view];
 }

@@ -7,6 +7,7 @@
 #import <Foundation/NSDate.h>
 #import <Foundation/NSURL.h>
 #import <Foundation/NSNull.h>
+#import <CoreFoundation/CoreFoundation.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
 #include <math.h>
@@ -97,6 +98,10 @@ static void PearsImportNativePageFormat(NSPrintInfo *info)
 static void PearsExportNativePageFormat(NSPrintInfo *info)
 {
     typedef int (*SetOrientation)(PearsPMPageFormat, PearsPMOrientation);
+    typedef void *PearsPMPrinter;
+    typedef int (*GetPaperList)(PearsPMPrinter, void **);
+    typedef int (*GetPaperName)(void *, void **);
+    typedef int (*SetPaper)(PearsPMPageFormat, void *);
     if (![info respondsToSelector:@selector(PMPageFormat)])
         return;
     PearsPMPageFormat format = ((PearsPMPageFormat (*)(id, SEL))objc_msgSend)(
@@ -106,8 +111,36 @@ static void PearsExportNativePageFormat(NSPrintInfo *info)
     SetOrientation setOrientation = (SetOrientation)PearsPMFunction("PMSetOrientation");
     if (setOrientation != NULL)
         (void)setOrientation(format, info.orientation == NSLandscapeOrientation ? 2 : 1);
-    // TODO: Select native PMPaper by printer-owned paper enumeration. The
-    // dictionary paper name/size remain authoritative until ownership is known.
+    id printer = [info respondsToSelector:@selector(printer)] ? info.printer : nil;
+    SEL nativePrinterSelector = NSSelectorFromString(@"PMPrinter");
+    if (printer == nil || ![printer respondsToSelector:nativePrinterSelector])
+        return;
+    PearsPMPrinter nativePrinter =
+        ((PearsPMPrinter (*)(id, SEL))objc_msgSend)(printer, nativePrinterSelector);
+    GetPaperList getPaperList = (GetPaperList)PearsPMFunction("PMPrinterGetPaperList");
+    GetPaperName getPaperName = (GetPaperName)PearsPMFunction("PMPaperGetName");
+    SetPaper setPaper = (SetPaper)PearsPMFunction("PMSetPageFormatPaper");
+    if (nativePrinter == NULL || getPaperList == NULL || getPaperName == NULL ||
+        setPaper == NULL)
+        return;
+    CFArrayRef paperList = NULL;
+    if (getPaperList(nativePrinter, (void **)&paperList) != 0 ||
+        paperList == NULL)
+        return;
+    NSString *wantedName = info.paperName;
+    CFIndex count = CFArrayGetCount(paperList);
+    for (CFIndex index = 0; index < count; ++index) {
+        void *paper = (void *)CFArrayGetValueAtIndex(paperList, index);
+        void *nativeName = NULL;
+        if (paper == NULL || getPaperName(paper, &nativeName) != 0 ||
+            nativeName == NULL)
+            continue;
+        NSString *name = (__bridge NSString *)nativeName;
+        if ([name isEqualToString:wantedName]) {
+            (void)setPaper(format, paper);
+            return;
+        }
+    }
 }
 
 static void PearsImportNativePrintSettings(NSPrintInfo *info)
@@ -379,7 +412,15 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
     id vertical = [_attributes objectForKey:PearsVerticalPaginationKey];
     if (horizontal == nil)
         [_attributes setObject:@(NSFitPagination) forKey:PearsHorizontalPaginationKey];
+    else if (![horizontal respondsToSelector:@selector(integerValue)] ||
+             [horizontal integerValue] < (NSInteger)NSAutoPagination ||
+             [horizontal integerValue] > (NSInteger)NSClipPagination)
+        [_attributes setObject:@(NSFitPagination) forKey:PearsHorizontalPaginationKey];
     if (vertical == nil)
+        [_attributes setObject:@(NSAutoPagination) forKey:PearsVerticalPaginationKey];
+    else if (![vertical respondsToSelector:@selector(integerValue)] ||
+             [vertical integerValue] < (NSInteger)NSAutoPagination ||
+             [vertical integerValue] > (NSInteger)NSClipPagination)
         [_attributes setObject:@(NSAutoPagination) forKey:PearsVerticalPaginationKey];
 }
 - (void)_validatePaperAttributes

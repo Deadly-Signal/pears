@@ -5,6 +5,7 @@
 #import <Foundation/NSMapTable.h>
 #import <Foundation/NSGeometry.h>
 #import <Foundation/NSArray.h>
+#import <Foundation/NSException.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 
@@ -312,7 +313,9 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
                 bundleClass, bundleSelector, [self class]);
     }
     Class nibClass = NSClassFromString(@"NSNib");
+    BOOL attemptedNib = NO;
     if (name.length != 0 && nibClass != Nil) {
+        attemptedNib = YES;
         id allocatedNib = ((id (*)(id, SEL))objc_msgSend)(
             nibClass, sel_registerName("alloc"));
         SEL initSelector = sel_registerName("initWithNibNamed:bundle:");
@@ -323,8 +326,14 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
             sel_registerName("instantiateWithOwner:topLevelObjects:");
         if ([nib respondsToSelector:instantiateSelector]) {
             NSArray *objects = nil;
-            BOOL loaded = ((BOOL (*)(id, SEL, id, id *))objc_msgSend)(
-                nib, instantiateSelector, self, &objects);
+            BOOL loaded = NO;
+            @try {
+                loaded = ((BOOL (*)(id, SEL, id, id *))objc_msgSend)(
+                    nib, instantiateSelector, self, &objects);
+            } @catch (NSException *exception) {
+                NSLog(@"%@ failed instantiating view nib '%@': %@",
+                      NSStringFromClass([self class]), name, exception);
+            }
             if (loaded && [objects isKindOfClass:[NSArray class]]) {
                 _topLevelObjects = [objects copy];
                 if (view != nil)
@@ -338,7 +347,49 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
             }
         }
     }
-    // TODO: Match Tahoe's exact bundle fallback order and surface nib-load errors.
+    if (name.length != 0 && bundle != nil) {
+        SEL bundleLoad = sel_registerName(
+            "loadNibNamed:owner:topLevelObjects:");
+        if ([bundle respondsToSelector:bundleLoad]) {
+            NSArray *objects = nil;
+            BOOL loaded = ((BOOL (*)(id, SEL, id, id, id *))objc_msgSend)(
+                bundle, bundleLoad, name, self, &objects);
+            if (loaded && [objects isKindOfClass:[NSArray class]]) {
+                _topLevelObjects = [objects copy];
+                if (view != nil)
+                    return;
+                for (id object in objects) {
+                    if ([object isKindOfClass:[NSView class]]) {
+                        self.view = object;
+                        return;
+                    }
+                }
+            }
+        }
+    }
+    if (name.length != 0 && bundle != [NSBundle mainBundle]) {
+        NSBundle *mainBundle = [NSBundle mainBundle];
+        SEL bundleLoad = sel_registerName("loadNibNamed:owner:topLevelObjects:");
+        if ([mainBundle respondsToSelector:bundleLoad]) {
+            NSArray *objects = nil;
+            BOOL loaded = ((BOOL (*)(id, SEL, id, id, id *))objc_msgSend)(
+                mainBundle, bundleLoad, name, self, &objects);
+            if (loaded && [objects isKindOfClass:[NSArray class]]) {
+                _topLevelObjects = [objects copy];
+                if (view != nil)
+                    return;
+                for (id object in objects) {
+                    if ([object isKindOfClass:[NSView class]]) {
+                        self.view = object;
+                        return;
+                    }
+                }
+            }
+        }
+    }
+    if (attemptedNib && view == nil)
+        NSLog(@"%@ could not load view nib '%@' from bundle %@; using an empty view",
+              NSStringFromClass([self class]), name, bundle);
     view = [[NSView alloc] initWithFrame:NSZeroRect];
 }
 
@@ -627,8 +678,18 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
     if (identifier == nil ||
         ![self shouldPerformSegueWithIdentifier:identifier sender:sender])
         return;
-    // TODO: Resolve storyboard segue identifiers and report unknown identifiers
-    // through the same error path as Tahoe.
+    id storyboard = (id)self.storyboard;
+    SEL lookup = sel_registerName("segueWithIdentifier:sender:performer:");
+    if ([storyboard respondsToSelector:lookup]) {
+        id segue = ((id (*)(id, SEL, id, id, id))objc_msgSend)(
+            storyboard, lookup, identifier, sender, self);
+        if (segue != nil) {
+            [self performSegue:segue sender:sender];
+            return;
+        }
+    }
+    NSLog(@"%@ has no storyboard segue with identifier '%@'",
+          NSStringFromClass([self class]), identifier);
 }
 
 - (void)performSegue:(id)segue sender:(id)sender
@@ -643,8 +704,18 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
 
 - (NSStoryboard *)storyboard
 {
-    // TODO: Populate this from Tahoe storyboard instantiation metadata.
-    return objc_getAssociatedObject(self, &PearsViewControllerStoryboardKey);
+    NSStoryboard *storyboard = objc_getAssociatedObject(
+        self, &PearsViewControllerStoryboardKey);
+    if (storyboard != nil)
+        return storyboard;
+    SEL selector = sel_registerName("_storyboard");
+    if ([self respondsToSelector:selector]) {
+        storyboard = ((id (*)(id, SEL))objc_msgSend)(self, selector);
+        if (storyboard != nil)
+            objc_setAssociatedObject(self, &PearsViewControllerStoryboardKey,
+                storyboard, OBJC_ASSOCIATION_ASSIGN);
+    }
+    return storyboard;
 }
 
 @end

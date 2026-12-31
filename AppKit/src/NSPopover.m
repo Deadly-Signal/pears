@@ -6,6 +6,7 @@
 #import <AppKit/NSViewController.h>
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSEvent.h>
+#import <Foundation/NSNotification.h>
 #include <math.h>
 #include <float.h>
 #include <objc/message.h>
@@ -26,6 +27,15 @@
 @end
 
 static char NSPopoverMonitorKey;
+
+NSNotificationName const NSPopoverWillShowNotification =
+    @"NSPopoverWillShowNotification";
+NSNotificationName const NSPopoverDidShowNotification =
+    @"NSPopoverDidShowNotification";
+NSNotificationName const NSPopoverWillCloseNotification =
+    @"NSPopoverWillCloseNotification";
+NSNotificationName const NSPopoverDidCloseNotification =
+    @"NSPopoverDidCloseNotification";
 
 @interface NSView (NSPopoverAppearanceForwarding)
 - (void)setAppearance:(NSAppearance *)appearance;
@@ -132,8 +142,13 @@ enum {
         ((void (*)(id, SEL, BOOL))objc_msgSend)(popoverWindow,
                                                 @selector(setAnimates:),
                                                 self.animates);
-    // TODO: Draw the Tahoe popover arrow and its style-specific shadow; the
-    // current window/content APIs expose no arrow-bearing backing surface.
+    // Window shadow configuration is optional in the minimal host ABI. Tahoe
+    // popover style selection is not exposed by this implementation yet.
+    if ([popoverWindow respondsToSelector:@selector(setHasShadow:)])
+        ((void (*)(id, SEL, BOOL))objc_msgSend)(popoverWindow,
+                                                @selector(setHasShadow:), YES);
+    // TODO: Draw the Tahoe popover arrow and style-specific border; no
+    // arrow-bearing backing view or graphics API is exposed by this target.
     NSView *contentView = _contentViewController.viewIfLoaded;
     if (contentView != nil)
         popoverWindow.contentView = contentView;
@@ -388,8 +403,10 @@ enum {
     // Tahoe delegates the actual window conversion to the delegate-provided
     // detachableWindowForPopover: object; without one, detachment is refused.
     SEL detachableWindowSelector = @selector(detachableWindowForPopover:);
-    if (![delegate respondsToSelector:detachableWindowSelector] ||
-        [delegate detachableWindowForPopover:self] == nil)
+    if (![delegate respondsToSelector:detachableWindowSelector])
+        return;
+    NSWindow *detachedWindow = [delegate detachableWindowForPopover:self];
+    if (detachedWindow == nil)
         return;
     // The window-provider callback is reentrant too; it can close the popover
     // while returning a non-nil window.
@@ -397,6 +414,15 @@ enum {
         (_flags & NSPopoverClosingFlag) != 0)
         return;
 
+    NSWindow *popoverWindow = [self _popoverWindow];
+    NSView *contentView = popoverWindow.contentView;
+    if (contentView != nil)
+        detachedWindow.contentView = contentView;
+    if (popoverWindow != nil && popoverWindow != detachedWindow)
+        [popoverWindow orderOut:nil];
+    _visualRepresentation = detachedWindow;
+    [detachedWindow setContentSize:_contentSize];
+    [detachedWindow makeKeyAndOrderFront:nil];
     _flags |= NSPopoverDetachedFlag;
     SEL didDetachSelector = @selector(popoverDidDetach:);
     if ([delegate respondsToSelector:didDetachSelector])
@@ -442,6 +468,8 @@ enum {
     // synchronously request another presentation from popoverWillShow:.
     _flags |= NSPopoverShownFlag;
     [self _setRegisteredTransientBehavior:_behavior];
+    [[NSNotificationCenter defaultCenter]
+        postNotificationName:NSPopoverWillShowNotification object:self];
     if ([delegate respondsToSelector:@selector(popoverWillShow:)])
         [delegate popoverWillShow:self];
     // The will-show callback is allowed to close the popover. Do not report a
@@ -452,8 +480,8 @@ enum {
     _flags &= ~NSPopoverPositioningRectIsBoundsFlag;
     if ([delegate respondsToSelector:@selector(popoverDidShow:)])
         [delegate popoverDidShow:self];
-    // TODO: Post NSPopover lifecycle notifications once their Tahoe names and
-    // userInfo contract are verified against the target framework.
+    [[NSNotificationCenter defaultCenter]
+        postNotificationName:NSPopoverDidShowNotification object:self];
 }
 
 - (void)close
@@ -471,6 +499,8 @@ enum {
     NSWindow *popoverWindow = [self _popoverWindow];
     if (popoverWindow != nil)
         [popoverWindow orderOut:nil];
+    [[NSNotificationCenter defaultCenter]
+        postNotificationName:NSPopoverWillCloseNotification object:self];
     if ([delegate respondsToSelector:@selector(popoverWillClose:)])
         [delegate popoverWillClose:self];
     // Close callbacks can reenter showRelativeToRect:. Do not tear down the
@@ -483,6 +513,8 @@ enum {
     _positioningRect = NSZeroRect;
     if ([delegate respondsToSelector:@selector(popoverDidClose:)])
         [delegate popoverDidClose:self];
+    [[NSNotificationCenter defaultCenter]
+        postNotificationName:NSPopoverDidCloseNotification object:self];
     _flags &= ~NSPopoverClosingFlag;
 }
 @end

@@ -201,7 +201,11 @@ int main(void)
     BOOL contentSizeUsesContentRectConversion =
         NSEqualRects(resizeWindow.frame,
                      [NSWindow frameRectForContentRect:expectedContentRect
-                                             styleMask:resizeWindow.styleMask]);
+                                              styleMask:resizeWindow.styleMask]);
+    resizeWindow.titleVisibility = NSWindowTitleHidden;
+    resizeWindow.titleVisibility = (NSWindowTitleVisibility)99;
+    BOOL invalidTitleVisibilityFallsBackToVisible =
+        resizeWindow.titleVisibility == NSWindowTitleVisible;
     NSNotificationCenter *notificationCenter = [NSNotificationCenter defaultCenter];
     [notificationCenter addObserver:resizeProbe
                            selector:@selector(windowDidResize:)
@@ -473,6 +477,7 @@ int main(void)
         transitionWindow.keyWindowForFixture &&
         transitionWindow.mainAdmissionCount == 1;
     return resizeNotificationUsesWindowObject && contentSizeUsesContentRectConversion &&
+        invalidTitleVisibilityFallsBackToVisible &&
         stableHoverAvoidsRedraw && movingAcrossButtonsRedraws &&
         leavingWindowClearsHover && pressDoesNotActivate && releaseOutsideDoesNotActivate &&
         allTitlebarButtonsActivateOnMatchingRelease && attached && completed &&

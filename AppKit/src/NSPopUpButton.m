@@ -7,6 +7,7 @@
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 
 static char MenuKey, SelectedItemKey, PullsDownKey, AutoenablesKey;
 static char PreferredEdgeKey, UsesItemKey, AltersStateKey;
@@ -337,8 +338,6 @@ static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger directio
     if (initialItem == nil)
         return;
     NSPoint anchor = NSMakePoint(NSMinX(self.bounds), NSMaxY(self.bounds));
-    // TODO: Pass preferredEdge into menu placement once NSMenu exposes an
-    // edge-aware popup entry point; its current API always prefers below.
     objc_setAssociatedObject(self.menu, &PopupTrackingOwnerKey, self,
                              OBJC_ASSOCIATION_ASSIGN);
     __weak NSPopUpButton *weakButton = self;
@@ -352,8 +351,23 @@ static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger directio
                 return;
             [button selectItem:chosenItem];
         } copy], OBJC_ASSOCIATION_COPY_NONATOMIC);
-    if (![self.menu popUpMenuPositioningItem:initialItem
-                                 atLocation:anchor inView:self])
+    SEL edgeSelector = @selector(popUpMenuPositioningItem:atLocation:inView:preferredEdge:);
+    BOOL shown;
+    if ([self.menu respondsToSelector:edgeSelector]) {
+        BOOL (*sendEdgePopup)(id, SEL, NSMenuItem *, NSPoint, id, unsigned long long) =
+            (BOOL (*)(id, SEL, NSMenuItem *, NSPoint, id, unsigned long long))objc_msgSend;
+        shown = sendEdgePopup(self.menu, edgeSelector, initialItem, anchor, self,
+                              self.preferredEdge);
+    } else {
+        // Preserve the requested edge as placement metadata for menu backends
+        // that implement placement separately from the legacy popup selector.
+        static char PopupPreferredEdgeKey;
+        objc_setAssociatedObject(self.menu, &PopupPreferredEdgeKey,
+                                 @(self.preferredEdge), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        shown = [self.menu popUpMenuPositioningItem:initialItem
+                                        atLocation:anchor inView:self];
+    }
+    if (!shown)
         return;
     // Menu tracking is hosted in a non-modal window on pearOS. The menu owns
     // final pointer dispatch; this weak callback updates the control selection

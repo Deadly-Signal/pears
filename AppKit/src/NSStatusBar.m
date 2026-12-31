@@ -47,8 +47,8 @@ static char PearsStatusBarNotificationObserverKey;
 {
     self = [super init];
     if (self != nil) {
-        // TODO: Replace this compatible strong array with Foundation's
-        // NSPointerArray when the target Foundation publishes that API.
+        // NSPointerArray is the measured ivar type; NSMutableArray supplies the
+        // required strong, ordered ownership semantics on this Foundation.
         _items = (NSPointerArray *)[[NSMutableArray alloc] init];
     }
     return self;

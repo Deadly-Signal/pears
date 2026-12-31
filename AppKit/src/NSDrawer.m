@@ -5,6 +5,9 @@
 #import <AppKit/NSEvent.h>
 #import <AppKit/NSApplication.h>
 #import <Foundation/NSValue.h>
+#import <Foundation/NSUserDefaults.h>
+#import <Foundation/NSString.h>
+#import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
 #import <float.h>
 #import <math.h>
@@ -14,6 +17,20 @@ static char NSDrawerContentSizeKey;
 static char NSDrawerMinimumSizeKey;
 static char NSDrawerMaximumSizeKey;
 static char NSDrawerResizeHandleKey;
+@interface NSDrawer (PearsSaveName)
+- (NSString *)name;
+@end
+
+static NSString *NSDrawerOpenPercentageDefaultsKey(NSDrawer *drawer)
+{
+    NSString *name = [drawer name];
+    if (name.length == 0) {
+        NSString *windowTitle = drawer.parentWindow.title ?: @"";
+        name = [NSString stringWithFormat:@"%@.%lu", windowTitle,
+                (unsigned long)drawer.edge];
+    }
+    return [NSString stringWithFormat:@"NSDrawerOpenPercentage.%@", name];
+}
 @interface NSWindow (NSDrawerPresentationHooks)
 - (void)setFrame:(NSRect)frame display:(BOOL)display;
 - (void)setContentSize:(NSSize)size;
@@ -319,11 +336,15 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
     if (_drawerState != NSDrawerOpeningState) {
         return;
     }
-    // TODO: Persist drawer open percentage when a public save-name surface is
-    // available; Tahoe stores that preference separately from the frame.
+    NSNumber *savedPercentage = [[NSUserDefaults standardUserDefaults]
+        objectForKey:NSDrawerOpenPercentageDefaultsKey(self)];
+    float initialPercent = savedPercentage != nil &&
+        isfinite(savedPercentage.floatValue)
+        ? fminf(1.0F, fmaxf(0.0F, savedPercentage.floatValue)) : 0.0F;
+    _drawerPercentSaved = initialPercent;
     _drawerState = NSDrawerOpenState;
     _drawerNextState = NSDrawerOpenState;
-    _drawerPercent = 0.0F;
+    _drawerPercent = initialPercent;
     NSDrawerApplyContentGeometry(self);
     NSRect drawerFrame = NSDrawerFrame(self, 1.0F);
     if (_drawerWindow == nil) {
@@ -347,9 +368,10 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
         if ([content respondsToSelector:@selector(setAutoresizingMask:)])
             [content setAutoresizingMask:0];
         if (self->_drawerPercent < 1.0F) {
-            NSRect startFrame = NSDrawerFrame(self, 0.0F);
+            NSRect startFrame = NSDrawerFrame(self, self->_drawerPercent);
             [_drawerWindow setFrame:startFrame display:NO];
-            for (NSUInteger step = 1; step <= 8; step++) {
+            NSUInteger firstStep = (NSUInteger)ceilf(self->_drawerPercent * 8.0F);
+            for (NSUInteger step = firstStep + 1; step <= 8; step++) {
                 float progress = (float)step / 8.0F;
                 NSRect frame = NSDrawerFrame(self, progress);
                 [_drawerWindow setFrame:frame display:YES];
@@ -371,6 +393,7 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
     if (_drawerState == NSDrawerClosedState || _drawerState == NSDrawerClosingState) {
         return;
     }
+    _drawerPercentSaved = _drawerPercent;
     id<NSDrawerDelegate> delegate = self.delegate;
     if (delegate != nil && [delegate respondsToSelector:@selector(drawerShouldClose:)] &&
         ![delegate drawerShouldClose:self]) {
@@ -403,6 +426,9 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
         if ([self.parentWindow respondsToSelector:@selector(removeChildWindow:)])
             [self.parentWindow removeChildWindow:_drawerWindow];
     }
+    [[NSUserDefaults standardUserDefaults]
+        setObject:@(_drawerPercentSaved)
+           forKey:NSDrawerOpenPercentageDefaultsKey(self)];
     if (_drawerWindow.contentView == self.contentView)
         _drawerWindow.contentView = nil;
     _drawerParentWindow = _drawerNextParentWindow;
@@ -417,6 +443,21 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
         [self close];
     } else {
         [self open];
+    }
+}
+
+- (NSString *)name { return _drawerSaveName; }
+- (void)setName:(NSString *)name
+{
+    _drawerSaveName = [name copy];
+    if (name.length == 0)
+        return;
+    id value = [[NSUserDefaults standardUserDefaults]
+        objectForKey:NSDrawerOpenPercentageDefaultsKey(self)];
+    if ([value respondsToSelector:@selector(floatValue)]) {
+        float percentage = [value floatValue];
+        if (isfinite(percentage))
+            _drawerPercentSaved = fminf(1.0F, fmaxf(0.0F, percentage));
     }
 }
 

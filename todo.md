@@ -1870,3 +1870,28 @@
 - [x] Add stack compression priorities and intrinsic/constraint grid mirroring
 - [x] Refresh batch 13 exact-binary ABI, desktop, selector, and lookup audits
 - [x] Update AppKit source LOC to 71,379
+- [x] Pin glass-effect edges with generated constraints and style-sensitive material
+- [x] Validate NSWindow title visibility and inactive titlebar click activation
+- [x] Add pasteboard item data-provider lazy type fulfillment
+- [x] Parse FLAC/CAF/MP3 durations and sound backend pause/resume hooks
+- [x] Decode tablet fallback events and routed gesture event construction
+- [x] Add combo incremental-search and preferred-edge popup placement
+- [x] Add search-field scope buttons and transient search menus
+- [x] Add accessibility notification/action probes and parent-relative hit testing
+- [x] Resolve IODisplayProfile fallback for NSScreen color spaces
+- [x] Add popover lifecycle notifications and detachment window transfer
+- [x] Separate NSForm title alignment and add NSMatrix drag tracking
+- [x] Add window-controller nib bundle fallback and document type validation
+- [x] Add collection-view incremental update remapping and supplementary reuse
+- [x] Apply save-panel hidden-extension state and restore parent key window
+- [x] Add text modifier/dead-key composition and structured field bezel drawing
+- [x] Add segmented-style tab chrome and page-controller easing
+- [x] Add visual-effect backdrop probing and NSView backing-scale observation
+- [x] Add view-controller nib/storyboard fallback handling
+- [x] Persist drawer open percentage and model ruler accessibility panel
+- [x] Probe LaunchServices lifecycle notifications and icon lookup
+- [x] Add control size/tint metrics and level-indicator rating images
+- [x] Assemble PDF page ranges via PDFKit and enumerate native PM papers
+- [x] Refresh batch 14 exact-binary ABI, desktop, selector, and lookup audits
+- [x] Wire collection-view update fixture into the PureDarwin build
+- [x] Update AppKit source LOC to 72,765

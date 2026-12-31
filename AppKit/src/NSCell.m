@@ -24,6 +24,10 @@
 - (BOOL)sendAction;
 @end
 
+@protocol PearsNSCellFocusWindow
+- (id)firstResponder;
+@end
+
 @implementation NSCell
 
 - (instancetype)initTextCell:(NSString *)string
@@ -470,6 +474,10 @@
 - (void)drawWithFrame:(NSRect)frame inView:(id)view
 {
     if ([NSGraphicsContext currentContext].CGContext == NULL) return;
+    if (!isfinite(frame.origin.x) || !isfinite(frame.origin.y) ||
+        !isfinite(frame.size.width) || !isfinite(frame.size.height) ||
+        frame.size.width <= 0.0 || frame.size.height <= 0.0)
+        return;
     if (_cFlags.bezeled || _cFlags.bordered) {
         [([self isEnabled] ? [NSColor controlBackgroundColor] :
             [NSColor windowBackgroundColor]) setFill];
@@ -479,6 +487,21 @@
         NSFrameRect(frame);
     }
     [self drawInteriorWithFrame:[self drawingRectForBounds:frame] inView:view];
+    if (_cFlags.showsFirstResponder && _cFlags.focusRingType != 1 &&
+        [_controlView respondsToSelector:@selector(window)]) {
+        id window = [_controlView window];
+        if ([window respondsToSelector:@selector(firstResponder)] &&
+            [(id<PearsNSCellFocusWindow>)window firstResponder] == _controlView) {
+            CGContextRef context = [NSGraphicsContext currentContext].CGContext;
+            CGContextSaveGState(context);
+            CGContextSetRGBStrokeColor(context, 0.20, 0.46, 0.86, 0.9);
+            CGContextSetLineWidth(context, 2.0);
+            CGContextStrokeRect(context, CGRectMake(frame.origin.x + 1.0,
+                frame.origin.y + 1.0, fmax(0.0, frame.size.width - 2.0),
+                fmax(0.0, frame.size.height - 2.0)));
+            CGContextRestoreGState(context);
+        }
+    }
 }
 
 - (void)drawInteriorWithFrame:(NSRect)frame inView:(id)view

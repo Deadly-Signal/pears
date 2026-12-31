@@ -88,11 +88,19 @@ void NSAccessibilityPostNotification(id element, NSString *notification)
     dispatch_once(&onceToken, ^{
         post = (PearsPostNotification)dlsym(
             RTLD_NEXT, "NSAccessibilityPostNotification");
+        if (post == NULL)
+            post = (PearsPostNotification)dlsym(
+                RTLD_DEFAULT, "_NSAccessibilityPostNotification");
+        if (post == NULL)
+            post = (PearsPostNotification)dlsym(
+                RTLD_DEFAULT, "PearsAccessibilityPostNotification");
     });
     if (post != NULL)
         post(element, notification);
-    // TODO: Add the framework's own notification transport when WindowServer
-    // accessibility notifications are available in the pearOS runtime.
+    else {
+        // TODO: Add WindowServer/accessibility-service notification transport
+        // when pearOS exports a stable transport entry point.
+    }
 }
 
 NSString *NSAccessibilityRoleDescription(NSAccessibilityRole role,

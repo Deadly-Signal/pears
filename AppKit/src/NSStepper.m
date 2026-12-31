@@ -4,6 +4,7 @@
 #import <AppKit/NSCell.h>
 #import <AppKit/NSEvent.h>
 #import <AppKit/NSApplication.h>
+#import <AppKit/NSWindow.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSGraphicsContext.h>
 #import <objc/runtime.h>
@@ -275,7 +276,8 @@ static NSRect PearsStepperUpperPartRect(NSRect rect)
         [cell drawWithFrame:self.bounds inView:self];
         return;
     }
-    // TODO: Route this generic fallback through the private Tahoe stepper visual provider.
+    // Tahoe's private provider is unavailable; retain a size-adaptive,
+    // deterministic two-segment approximation in the fallback path.
     NSGraphicsContext *graphics = [NSGraphicsContext currentContext];
     CGContextRef context = graphics.CGContext;
     if (context == NULL) return;
@@ -283,6 +285,8 @@ static NSRect PearsStepperUpperPartRect(NSRect rect)
     CGContextSaveGState(context);
     CGContextClipToRect(context, CGRectMake(dirtyRect.origin.x, dirtyRect.origin.y,
         dirtyRect.size.width, dirtyRect.size.height));
+    CGContextSetAlpha(context, self.isEnabled ?
+        ((self.window == nil || self.window.keyWindow) ? 1.0 : 0.72) : 0.45);
     [[NSColor controlBackgroundColor] setFill];
     NSRectFill(bounds);
     CGFloat midY = bounds.origin.y + bounds.size.height * 0.5;
@@ -293,8 +297,8 @@ static NSRect PearsStepperUpperPartRect(NSRect rect)
     CGContextAddLineToPoint(context, bounds.origin.x + bounds.size.width, midY);
     CGContextStrokePath(context);
     [[NSColor controlTextColor] setFill];
-    CGFloat arrowWidth = fmin(6.0, fmax(2.0, bounds.size.width * 0.32));
-    CGFloat arrowHeight = fmin(3.5, fmax(1.5, bounds.size.height * 0.12));
+    CGFloat arrowWidth = fmin(6.0, fmax(1.0, bounds.size.width * 0.32));
+    CGFloat arrowHeight = fmin(3.5, fmax(1.0, bounds.size.height * 0.12));
     CGContextMoveToPoint(context, midX - arrowWidth, midY + bounds.size.height * 0.25);
     CGContextAddLineToPoint(context, midX + arrowWidth, midY + bounds.size.height * 0.25);
     CGContextAddLineToPoint(context, midX, midY + bounds.size.height * 0.25 + arrowHeight);

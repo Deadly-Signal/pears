@@ -5,6 +5,7 @@
 #import <Foundation/NSArray.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSURL.h>
+#import <Foundation/NSBundle.h>
 #import <Foundation/NSException.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
@@ -151,8 +152,17 @@ static char PearsWindowControllerContentViewControllerKey;
             } else {
                 SEL initSelector = sel_registerName("initWithNibNamed:bundle:");
                 if ([allocatedNib respondsToSelector:initSelector]) {
+                    id owner = _owner ?: self;
+                    NSBundle *ownerBundle = [NSBundle bundleForClass:[owner class]];
                     nib = ((id (*)(id, SEL, id, id))objc_msgSend)(
-                        allocatedNib, initSelector, _windowNibName, nil);
+                        allocatedNib, initSelector, _windowNibName, ownerBundle);
+                    if (nib == nil && ownerBundle != [NSBundle mainBundle]) {
+                        allocatedNib = ((id (*)(id, SEL))objc_msgSend)(
+                            nibClass, sel_registerName("alloc"));
+                        nib = ((id (*)(id, SEL, id, id))objc_msgSend)(
+                            allocatedNib, initSelector, _windowNibName,
+                            [NSBundle mainBundle]);
+                    }
                 }
             }
         }

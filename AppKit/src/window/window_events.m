@@ -76,7 +76,20 @@ static void deliver(void *owner, const PearsRoutedEvent *event)
     }
     NSEventType type = (NSEventType)event->type;
     NSEvent *nativeEvent;
-    if (type == NSEventTypeScrollWheel) {
+    if (type == NSEventTypeMagnify || type == NSEventTypeRotate ||
+        type == NSEventTypeSwipe || type == NSEventTypeBeginGesture ||
+        type == NSEventTypeEndGesture) {
+        nativeEvent = [NSEvent gestureEventWithType:type location:location
+            modifierFlags:event->modifier_flags timestamp:0.0 windowNumber:0
+            context:nil subtype:(short)event->button
+            deltaX:(double)event->delta_x deltaY:(double)event->delta_y deltaZ:0.0
+            phase:event->metadata_version >= 1 ? (NSEventPhase)event->phase :
+                NSEventPhaseNone];
+        if (nativeEvent != nil && event->metadata_version >= 1)
+            [nativeEvent pearsSetEventNumber:event->event_number
+                                   clickCount:event->click_count
+                               coalescingCount:event->coalescing_count];
+    } else if (type == NSEventTypeScrollWheel) {
         nativeEvent = [[NSEvent alloc] initPearsWithType:type keyCode:event->key_code
             location:location button:event->button deltaX:event->delta_x
             deltaY:event->delta_y precise:event->precise_scrolling != 0

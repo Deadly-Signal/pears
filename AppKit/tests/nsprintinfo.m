@@ -17,6 +17,11 @@ int main(void)
     assert(info.verticalPagination == NSFitPagination);
     info.horizontalPagination = 99;
     assert(info.horizontalPagination == NSFitPagination);
+    NSPrintInfo *invalidPagination = [[NSPrintInfo alloc] initWithDictionary:
+        @{@"NSPrintHorizontalPagination": @(-1),
+          @"NSPrintVerticalPagination": @"invalid"}];
+    assert(invalidPagination.horizontalPagination == NSFitPagination);
+    assert(invalidPagination.verticalPagination == NSAutoPagination);
 
     info.paperSize = NSMakeSize(600.0, 800.0);
     info.leftMargin = 10.0;

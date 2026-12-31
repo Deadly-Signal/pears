@@ -10,6 +10,8 @@
 @property (nonatomic, copy) NSString *query;
 @property (nonatomic) NSUInteger visibilityCalls;
 @property (nonatomic) signed char permitsVisibilityChange;
+@property (nonatomic) NSInteger scopeChanges;
+@property (nonatomic) NSInteger selectedScope;
 - (void)search:(id)sender;
 @end
 
@@ -25,6 +27,12 @@
     (void)visibility;
     self.visibilityCalls++;
     return self.permitsVisibilityChange;
+}
+- (void)searchField:(id)searchField didChangeScopeState:(NSInteger)selectedScope
+{
+    (void)searchField;
+    self.scopeChanges++;
+    self.selectedScope = selectedScope;
 }
 @end
 
@@ -51,7 +59,11 @@ int main(void)
     if (field.searchMenuTemplate != menu || field.maximumRecents != 2 ||
         !NSEqualRects(field.searchTextBounds, field.bounds) ||
         !NSEqualRects(field.searchButtonBounds, NSZeroRect) ||
-        !NSEqualRects(field.cancelButtonBounds, NSZeroRect)) return 1;
+         !NSEqualRects(field.cancelButtonBounds, NSZeroRect)) return 1;
+    field.scopeButtonTitles = @[@"All", @"Recent"];
+    field.selectedScopeButtonIndex = 1;
+    if (probe.scopeChanges != 1 || probe.selectedScope != 1 ||
+        field.selectedScopeButtonIndex != 1) return 14;
 
     field.stringValue = @"  pears  ";
     if (probe.visibilityCalls != 1) return 8;

@@ -18,12 +18,20 @@
 + (NSArray *)readableTypesForPasteboard:(NSPasteboard *)pasteboard;
 @end
 
+@interface NSObject (NSPasteboardItemDataProvider)
+- (void)pasteboard:(NSPasteboard *)pasteboard
+              item:(NSPasteboardItem *)item
+ provideDataForType:(NSString *)type;
+@end
+
 static NSMutableDictionary *NSPasteboardRegistry;
 static NSString * const NSPasteboardGeneralName = @"NSGeneralPboard";
 static char NSPasteboardTypeOwnersKey;
 static char NSPasteboardTypeOrderKey;
 static char NSPasteboardProviderRequestKey;
 static char NSPasteboardItemValuesKey;
+static char NSPasteboardItemProviderKey;
+static char NSPasteboardItemRequestedTypesKey;
 
 static NSMutableDictionary *NSPasteboardTypeOwners(NSPasteboard *pasteboard)
 {
@@ -91,10 +99,36 @@ static void NSPasteboardAddOrderedType(NSPasteboard *pasteboard, NSString *type)
     }
     return values;
 }
-- (NSArray *)types { return [[self _values].allKeys copy]; }
+- (NSArray *)types
+{
+    NSMutableArray *types = [NSMutableArray arrayWithArray:[self _values].allKeys];
+    NSArray *promised = objc_getAssociatedObject(
+        self, &NSPasteboardItemRequestedTypesKey);
+    for (id type in promised ?: @[])
+        if (![types containsObject:type])
+            [types addObject:type];
+    return [types copy];
+}
 - (id)dataForType:(NSString *)type
 {
     id value = [[self _values] objectForKey:type];
+    id provider = objc_getAssociatedObject(self, &NSPasteboardItemProviderKey);
+    id requestedTypes = objc_getAssociatedObject(
+        self, &NSPasteboardItemRequestedTypesKey);
+    if (value == nil && provider != nil &&
+        [requestedTypes isKindOfClass:[NSArray class]] &&
+        [requestedTypes containsObject:type]) {
+        NSMutableArray *requests = requestedTypes;
+        @synchronized (requests) {
+            if ([requests containsObject:type]) {
+                [requests removeObject:type];
+                if ([provider respondsToSelector:
+                        @selector(pasteboard:item:provideDataForType:)])
+                    [provider pasteboard:nil item:self provideDataForType:type];
+            }
+        }
+        value = [[self _values] objectForKey:type];
+    }
     if ([value isKindOfClass:[NSData class]])
         return value;
     if ([value isKindOfClass:[NSString class]])
@@ -104,6 +138,20 @@ static void NSPasteboardAddOrderedType(NSPasteboard *pasteboard, NSString *type)
         return [NSPropertyListSerialization dataWithPropertyList:value
             format:NSPropertyListBinaryFormat_v1_0 options:0 error:NULL];
     return nil;
+}
+- (BOOL)setDataProvider:(id)provider forTypes:(NSArray *)types
+{
+    if (provider == nil || ![types isKindOfClass:[NSArray class]])
+        return NO;
+    NSArray *validTypes = NSPasteboardUniqueTypes(types);
+    if (validTypes.count == 0)
+        return NO;
+    objc_setAssociatedObject(self, &NSPasteboardItemProviderKey, provider,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &NSPasteboardItemRequestedTypesKey,
+                             [validTypes mutableCopy],
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return YES;
 }
 - (BOOL)setData:(NSData *)data forType:(NSString *)type
 {
@@ -129,7 +177,7 @@ static void NSPasteboardAddOrderedType(NSPasteboard *pasteboard, NSString *type)
 }
 - (NSString *)stringForType:(NSString *)type
 {
-    id value = [[self _values] objectForKey:type];
+    id value = [self dataForType:type];
     if ([value isKindOfClass:[NSString class]])
         return value;
     if ([value isKindOfClass:[NSData class]])
@@ -138,7 +186,7 @@ static void NSPasteboardAddOrderedType(NSPasteboard *pasteboard, NSString *type)
 }
 - (id)propertyListForType:(NSString *)type
 {
-    id value = [[self _values] objectForKey:type];
+    id value = [self dataForType:type];
     if ([value isKindOfClass:[NSData class]]) {
         NSPropertyListFormat format = NSPropertyListBinaryFormat_v1_0;
         NSError *error = nil;

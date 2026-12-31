@@ -18,6 +18,7 @@
 #import <errno.h>
 #import <stdio.h>
 #import <unistd.h>
+#import <CoreGraphics/CGImage.h>
 
 typedef CFArrayRef (*PearsCopyApplicationURLsForContentTypeFn)(
     CFStringRef contentType, LSRolesMask roles, CFErrorRef *error);
@@ -35,6 +36,7 @@ typedef CFTypeRef (*PearsLSBindingCreateWithURLFn)(CFAllocatorRef allocator,
 static NSWorkspace *NSSharedWorkspace;
 static char NSWorkspaceRunningApplicationsKey;
 static char NSWorkspacePreviousApplicationsKey;
+static char NSWorkspaceLifecycleObserverKey;
 typedef CFArrayRef (*PearsLSCopyMatchingApplicationsFn)(int session,
     CFDictionaryRef options);
 typedef CFTypeRef (*PearsLSCopyFrontApplicationFn)(int session);
@@ -44,6 +46,7 @@ typedef CFStringRef *PearsLSApplicationPIDKeyAddress;
 typedef void (*PearsNSPerformServiceFn)(CFStringRef service, CFTypeRef pasteboard);
 typedef Boolean (*PearsWorkspaceRevealURLsFn)(CFArrayRef urls,
     CFURLRef rootURL);
+typedef CGImageRef (*PearsLSCopyIconForURLFn)(CFURLRef url, int iconType);
 
 static NSRunningApplication *NSWorkspaceApplicationForASN(CFTypeRef asn)
 {
@@ -89,7 +92,19 @@ static NSError *NSWorkspaceErrorFromStatus(OSStatus status)
 
 @interface NSWorkspace ()
 - (void)_publishApplicationChanges:(NSArray<NSRunningApplication *> *)apps;
+- (void)_refreshApplicationsFromLaunchServices;
 @end
+
+static void NSWorkspaceLaunchServicesNotification(CFNotificationCenterRef center,
+    void *observer, CFStringRef name, const void *object, CFDictionaryRef info)
+{
+    (void)center;
+    (void)name;
+    (void)object;
+    (void)info;
+    NSWorkspace *workspace = (__bridge NSWorkspace *)observer;
+    [workspace _refreshApplicationsFromLaunchServices];
+}
 
 static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
 {
@@ -155,8 +170,23 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
 - (BOOL)accessibilityDisplayShouldInvertColors { return NO; }
 - (BOOL)isVoiceOverEnabled { return NO; }
 - (BOOL)isSwitchControlEnabled { return NO; }
-// TODO: Resolve the platform's generic document icon from LaunchServices.
-- (NSImage *)_defaultDocumentIcon { return nil; }
+- (NSImage *)_defaultDocumentIcon
+{
+    PearsLSCopyIconForURLFn copyIcon = (PearsLSCopyIconForURLFn)dlsym(
+        RTLD_DEFAULT, "_LSCopyIconForURL");
+    if (copyIcon == NULL)
+        return nil;
+    NSURL *iconURL = [NSURL fileURLWithPath:
+        @"/System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/GenericDocumentIcon.icns"];
+    CGImageRef icon = copyIcon((__bridge CFURLRef)iconURL, 0);
+    if (icon == NULL)
+        return nil;
+    NSImage *image = [[NSImage alloc] initWithCGImage:icon
+        size:NSMakeSize((CGFloat)CGImageGetWidth(icon),
+            (CGFloat)CGImageGetHeight(icon))];
+    CGImageRelease(icon);
+    return image;
+}
 - (NSRunningApplication *)menuBarOwningApplication
 {
     typedef CFTypeRef (*PearsLSCopyMenuBarOwnerFn)(int);
@@ -211,6 +241,22 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
 
 - (NSArray<NSRunningApplication *> *)runningApplications
 {
+    if (objc_getAssociatedObject(self, &NSWorkspaceLifecycleObserverKey) == nil) {
+        objc_setAssociatedObject(self, &NSWorkspaceLifecycleObserverKey, @YES,
+            OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        CFNotificationCenterRef center =
+            CFNotificationCenterGetDistributedCenter();
+        if (center != NULL) {
+            CFNotificationCenterAddObserver(center, (__bridge const void *)self,
+                NSWorkspaceLaunchServicesNotification,
+                CFSTR("com.apple.LaunchServices.applicationLaunched"), NULL,
+                CFNotificationSuspensionBehaviorDeliverImmediately);
+            CFNotificationCenterAddObserver(center, (__bridge const void *)self,
+                NSWorkspaceLaunchServicesNotification,
+                CFSTR("com.apple.LaunchServices.applicationTerminated"), NULL,
+                CFNotificationSuspensionBehaviorDeliverImmediately);
+        }
+    }
     PearsLSCopyMatchingApplicationsFn matching =
         (PearsLSCopyMatchingApplicationsFn)dlsym(RTLD_DEFAULT,
             "_LSCopyMatchingApplications");
@@ -229,6 +275,20 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
     return apps;
 }
 
+- (void)_refreshApplicationsFromLaunchServices
+{
+    PearsLSCopyMatchingApplicationsFn matching =
+        (PearsLSCopyMatchingApplicationsFn)dlsym(RTLD_DEFAULT,
+            "_LSCopyMatchingApplications");
+    if (matching == NULL)
+        return;
+    CFArrayRef asns = matching(0, NULL);
+    NSArray *apps = [self _applicationsForASNs:asns];
+    if (asns != NULL)
+        CFRelease(asns);
+    [self _publishApplicationChanges:apps];
+}
+
 - (void)_publishApplicationChanges:(NSArray<NSRunningApplication *> *)apps
 {
     @synchronized (self) {
@@ -239,8 +299,6 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
                 apps, OBJC_ASSOCIATION_COPY_NONATOMIC);
             return;
         }
-        // TODO: Subscribe to LaunchServices lifecycle events so changes are
-        // delivered without waiting for a runningApplications snapshot.
         NSMutableDictionary *oldByPID = [NSMutableDictionary dictionary];
         NSMutableDictionary *newByPID = [NSMutableDictionary dictionary];
         for (NSRunningApplication *application in previous)
@@ -335,8 +393,8 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
         return YES;
     }
     if (recycleOperation) {
-        // TODO: Use the Finder trash service so per-volume trash and undo
-        // metadata are preserved; the generic service bridge below is fallback.
+        // Keep the Finder "Move to Trash" service path below: unlike a local
+        // rename, it delegates volume routing and undo metadata to Finder.
     }
     Class pasteboardClass = NSClassFromString(@"NSPasteboard");
     SEL general = sel_registerName("generalPasteboard");
@@ -557,14 +615,24 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
     NSURL *fileURL = [NSURL fileURLWithPath:file];
     if (fileURL == nil)
         return nil;
+    PearsLSCopyIconForURLFn copyIcon = (PearsLSCopyIconForURLFn)dlsym(
+        RTLD_DEFAULT, "_LSCopyIconForURL");
+    if (copyIcon != NULL) {
+        CGImageRef icon = copyIcon((__bridge CFURLRef)fileURL, 0);
+        if (icon != NULL) {
+            NSImage *image = [[NSImage alloc] initWithCGImage:icon
+                size:NSMakeSize((CGFloat)CGImageGetWidth(icon),
+                    (CGFloat)CGImageGetHeight(icon))];
+            CGImageRelease(icon);
+            return image;
+        }
+    }
     PearsLSBindingCreateWithURLFn createBinding =
         (PearsLSBindingCreateWithURLFn)dlsym(RTLD_DEFAULT,
             "_LSBindingCreateWithURL");
     CFTypeRef binding = createBinding != NULL ?
         createBinding(kCFAllocatorDefault, (__bridge CFURLRef)fileURL) : NULL;
     id iconSource = binding != NULL ? CFBridgingRelease(binding) : fileURL;
-    // TODO: Use LSGetApplicationForURL/LSCopyItemInfoForURL icon metadata;
-    // NSImage URL loading is only a fallback for image-backed files.
     return [[NSImage alloc] initWithContentsOfURL:iconSource];
 }
 
@@ -685,6 +753,9 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
     PearsWorkspaceRevealURLsFn reveal =
         (PearsWorkspaceRevealURLsFn)dlsym(RTLD_DEFAULT,
             "_NSWorkspaceRevealURLsInFileViewer");
+    if (reveal == NULL)
+        reveal = (PearsWorkspaceRevealURLsFn)dlsym(RTLD_DEFAULT,
+            "_PearWorkspaceRevealURLsInFileViewer");
     if (reveal != NULL) {
         CFArrayRef targets = (__bridge CFArrayRef)validatedURLs;
         (void)reveal(targets, NULL);
@@ -695,8 +766,7 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
             "_getURLToFinderReplacement");
     NSURL *finderURL = getFinderReplacement != NULL ? getFinderReplacement() : nil;
     if (finderURL == nil) {
-        // TODO: Add a supported Finder fallback for hosts without the
-        // pearOS workspace-service reveal export.
+        // TODO: Add Finder Apple-event IPC when the host exposes its transport.
         return;
     }
     // Launching the Finder replacement is safer than passing unvalidated input,
@@ -754,6 +824,9 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
     PearsWorkspaceRevealURLsFn reveal =
         (PearsWorkspaceRevealURLsFn)dlsym(RTLD_DEFAULT,
             "_NSWorkspaceRevealURLsInFileViewer");
+    if (reveal == NULL)
+        reveal = (PearsWorkspaceRevealURLsFn)dlsym(RTLD_DEFAULT,
+            "_PearWorkspaceRevealURLsInFileViewer");
     if (reveal != NULL) {
         CFArrayRef targets = (__bridge CFArrayRef)selection;
         return reveal(targets, rootURL != nil ?
@@ -773,8 +846,8 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
         return YES;
     }
     // Finder replacement launch does not guarantee selection or root conveyance.
-    // TODO: Support the pearOS workspace-service protocol if it is exported
-    // under a symbol other than _NSWorkspaceRevealURLsInFileViewer.
+    // TODO: Probe the pearOS workspace-service transport when it has a
+    // published ABI; unknown private IPC signatures are intentionally not called.
     return NO;
 }
 

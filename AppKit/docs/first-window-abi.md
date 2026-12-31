@@ -2630,3 +2630,39 @@ cross-link against this exact binary.
 
 No VM was booted; runtime framework loading and first-window acceptance gates
 remain open.
+
+### Fifth behavior fidelity batch (2026-12-31)
+
+The exact target is
+`AppKit/build/responder/AppKit.framework/Versions/C/AppKit`, SHA-256
+`e0e61cab8d0a87aa4530dd1a34a06fba4f2482e350eb0180aac15db56727293e`.
+It was rebuilt with the PureDarwin 26.5 SDK; the host-window C suite, build
+smoke test, and ABI baseline regression pass. The 403-method raw comparison
+remains 403/403 matching Tahoe encodings with 31/31 matching memory layouts and
+27 exact ivar-type matches (`temp/abi-pass-batch14-raw/comparison.json`). The
+desktop import audit reports Finder 72 direct exports and 7 via the inspected
+UIFoundation reexport, zero absent, and Dock zero AppKit name overlaps
+(`temp/abi-pass-batch14-desktop.tsv`). The method-name audit finds 549 shared
+`__objc_methname` strings in Finder and 152 in Dock
+(`temp/abi-pass-batch14-selector-names.tsv`); lookup inventories remain Finder
+3 import/6 literal candidates and Dock 2/4
+(`temp/abi-pass-batch14-lookups/evidence.tsv`). These remain static checks.
+
+This batch closes further TODOs: glass-edge Auto Layout constraints and style
+material; title-visibility validation and inactive titlebar activation;
+pasteboard item providers; FLAC/CAF/MP3 duration parsing and sound backend
+hooks; tablet fallback and routed gesture events; combo incremental search,
+preferred-edge popups, search scope/menu; accessibility transport probes and
+parent-relative hit testing; IODisplayProfile screen fallback; popover
+lifecycle notifications and detachment; independent NSForm alignment and
+NSMatrix drag tracking; nib bundle fallback; collection-view incremental
+remapping/reuse; save-panel hidden extension and key restoration; text
+dead-key/modifier composition and structured field bezel; segmented-style tabs
+and page easing; visual-effect backdrop probing and NSView scale observation;
+view-controller nib/storyboard fallback; drawer persistence and ruler a11y
+panel model; LaunchServices lifecycle/icon probes; control size/tint metrics
+and rating images; and PDFKit page-range extraction with native PM paper
+enumeration. New fixtures compile and cross-link against this exact binary.
+
+No VM was booted; runtime framework loading and first-window acceptance gates
+remain open.

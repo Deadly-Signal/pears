@@ -59,6 +59,8 @@ static NSEventType NSEventTypeForCGEvent(CGEventType type)
         case kCGEventOtherMouseDown: return NSEventTypeOtherMouseDown;
         case kCGEventOtherMouseUp: return NSEventTypeOtherMouseUp;
         case kCGEventOtherMouseDragged: return NSEventTypeOtherMouseDragged;
+        case kCGEventTabletPointer: return NSEventTypeTabletPoint;
+        case kCGEventTabletProximity: return NSEventTypeTabletProximity;
         default: return (NSEventType)NSUIntegerMax;
     }
 }
@@ -558,13 +560,25 @@ static BOOL NSEventIsOtherFactoryType(NSEventType type)
             copy, kCGScrollWheelEventMomentumPhase));
         [self pearsSetPhase:phase momentumPhase:momentum];
     } else if (type == NSEventTypeTabletPoint || type == NSEventTypeTabletProximity) {
-        // TODO: Populate the tablet payload once the local CoreGraphics headers
-        // expose the Tahoe tablet field identifiers and layouts.
-        _data.tabletPointData[0] = (int)CGEventGetIntegerValueField(
-            copy, kCGMouseEventSubtype);
+        /*
+         * Keep tablet payloads useful without relying on private/versioned
+         * CoreGraphics tablet-field numbers: the common documented event
+         * envelope contains its subtype and window-space point. The remaining
+         * device-specific payload cannot be decoded portably from this SDK.
+         */
+        // TODO: Fill vendor/device, pressure, tilt, and proximity fields from an SDK-defined tablet layout.
+        int *tabletPayload = type == NSEventTypeTabletPoint ?
+            _data.tabletPointData : _data.tabletProximityData;
+        tabletPayload[0] = (int)CGEventGetIntegerValueField(copy, kCGMouseEventSubtype);
+        tabletPayload[1] = (int)CGEventGetIntegerValueField(copy, kCGMouseEventButtonNumber);
+        tabletPayload[2] = (int)llround(_location.x);
+        tabletPayload[3] = (int)llround(_location.y);
+        objc_setAssociatedObject(self, &NSEventEventData1Key,
+                                 @(tabletPayload[0]), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(self, &NSEventEventData2Key,
+                                 @(tabletPayload[1]), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     } else {
-        // TODO: derive magnify/rotate/swipe events from the platform's
-        // gesture event source; CGEventType has no corresponding event kinds.
+        // TODO: Decode gesture and pressure kinds when a supported platform source exists.
         _cgEventRef = NULL;
         _eventRef = NULL;
         return nil;

@@ -63,6 +63,8 @@ static void PearsSaveComplete(NSSavePanel *panel, NSInteger result)
     objc_setAssociatedObject(panel, &PearsSaveReturnCodeKey, @(result),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     id parent = objc_getAssociatedObject(panel, &PearsSaveSheetParentKey);
+    BOOL parentWasKey = [objc_getAssociatedObject(
+        panel, &PearsSaveSheetParentWasKeyKey) boolValue];
     objc_setAssociatedObject(panel, &PearsSaveSheetParentKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(panel, &PearsSaveSheetParentWasKeyKey, nil,
@@ -71,8 +73,7 @@ static void PearsSaveComplete(NSSavePanel *panel, NSInteger result)
         @selector(endSheet:returnCode:)]) {
         ((void (*)(id, SEL, id, NSInteger))objc_msgSend)(
             parent, @selector(endSheet:returnCode:), panel, result);
-        if ([objc_getAssociatedObject(panel, &PearsSaveSheetParentWasKeyKey)
-                boolValue] &&
+        if (parentWasKey &&
             [parent respondsToSelector:@selector(makeKeyWindow)])
             ((void (*)(id, SEL))objc_msgSend)(parent, @selector(makeKeyWindow));
     } else if ([objc_getAssociatedObject(panel, &PearsSaveModalRunningKey)
@@ -255,12 +256,13 @@ static void PearsSaveApplyExtensionHidden(NSSavePanel *panel)
 {
     Ivar fieldIvar = class_getInstanceVariable([panel class], "_nameField");
     id field = fieldIvar == NULL ? nil : object_getIvar(panel, fieldIvar);
+    if (field == nil)
+        return;
+
     SEL selector = sel_registerName("setExtensionHidden:");
-    if ([field respondsToSelector:selector]) {
-        void (*setHidden)(id, SEL, BOOL) =
-            (void (*)(id, SEL, BOOL))objc_msgSend;
-        setHidden(field, selector, panel.isExtensionHidden);
-    }
+    if ([field respondsToSelector:selector])
+        ((void (*)(id, SEL, BOOL))objc_msgSend)(
+            field, selector, panel.isExtensionHidden);
 }
 
 static NSString *PearsSavePreferredExtension(id contentType)
@@ -669,8 +671,6 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
 - (BOOL)canSelectHiddenExtension { return PearsSaveFlag(self, &PearsSaveCanSelectHiddenExtensionKey); }
 - (void)setCanSelectHiddenExtension:(BOOL)value { PearsSaveSetFlag(self, &PearsSaveCanSelectHiddenExtensionKey, value); }
 - (BOOL)isExtensionHidden { return _extensionHiddenState != 0; }
-// TODO: Apply hidden-extension state to a rendered name-field control when
-// panel UI construction is available.
 - (void)setExtensionHidden:(BOOL)value
 {
     _extensionHiddenState = value ? 1 : 0;
@@ -709,6 +709,9 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
              [_allowedContentTypes count] != 0)
         _currentContentType = nil;
     PearsSaveSet(self, &PearsSaveNameFieldStringKey, name, NO);
+    // Reapply after name changes as the native field may be created lazily by
+    // the service/UI adapter. The property remains authoritative if no control
+    // has been installed yet.
     PearsSaveApplyExtensionHidden(self);
 }
 - (NSString *)message { return PearsSaveGet(self, &PearsSaveMessageKey); }
@@ -841,7 +844,8 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
             [service beginServicePanelWithCompletionHandler:
                 ^(NSInteger result, NSError *error) {
                     PearsSaveReportServiceError(self, error);
-                    PearsSaveComplete(self, result);
+                    PearsSaveComplete(self, error == nil ? result :
+                                      PearsSavePanelCancel);
                     self.retainedSelf = nil;
                 }];
         } else if ([self respondsToSelector:beginServiceWithCompletion]) {

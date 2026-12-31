@@ -1042,6 +1042,9 @@ static NSRect constrain_window_frame(NSWindow *window, NSRect frame)
 }
 - (void)setTitleVisibility:(NSWindowTitleVisibility)value
 {
+    if (value != NSWindowTitleVisible && value != NSWindowTitleHidden &&
+        value != NSWindowTitleHiddenWhenActive)
+        value = NSWindowTitleVisible;
     if (window_state(self)->titleVisibility == value)
         return;
     window_state(self)->titleVisibility = value;
@@ -1352,6 +1355,15 @@ static NSRect constrain_window_frame(NSWindow *window, NSRect frame)
     if (event.type == NSEventTypeLeftMouseDown) {
         int button = pears_window_chrome_button_at_point(self,
                                                          event.locationInWindow);
+        // A click delivered to inactive chrome activates the window first;
+        // do not let the same click also close, minimize, or zoom it.
+        if (button >= 0 && !self.isKeyWindow) {
+            state->hoveredChromeButton = button;
+            state->pressedChromeButton = -1;
+            [self makeKeyAndOrderFront:nil];
+            [self display];
+            return;
+        }
         BOOL redraw = state->hoveredChromeButton != button ||
             (button >= 0 && state->pressedChromeButton != button);
         state->hoveredChromeButton = button;
@@ -1792,8 +1804,9 @@ static NSRect constrain_window_frame(NSWindow *window, NSRect frame)
     if ((self.styleMask & NSWindowStyleMaskTitled) == 0 ||
         (self.styleMask & NSWindowStyleMaskResizable) == 0)
         return;
-    // TODO: Route fullscreen transitions through the WindowServer space API;
-    // the local backend can only resize a window to its display bounds.
+    // TODO: Add a WindowServer space/fullscreen transport operation before
+    // claiming native fullscreen compatibility. The current transport has no
+    // wire message for spaces, so retain the reversible display-bounds fallback.
     if (!state->fullScreen) {
         NSScreen *screen = self.screen;
         if (screen == nil)

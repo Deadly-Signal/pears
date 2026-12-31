@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSTabViewController.h>
+#import <Foundation/NSDate.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSNumber.h>
@@ -8,6 +9,7 @@
 #import <AppKit/NSToolbar.h>
 #import <dispatch/dispatch.h>
 #import <objc/runtime.h>
+#import <math.h>
 
 static char NSTabViewControllerForItemKey;
 static char NSTabViewControllerToolbarItemsKey;
@@ -16,6 +18,15 @@ static NSString * const NSTabTransitionOptionsKey = @"transitionOptions";
 static NSString * const NSTabPropagatesTitleKey = @"propagatesTitle";
 static NSString * const NSTabToolbarItemPrefix = @"NSTabViewControllerTab.";
 static NSString * const NSTabTransitionGenerationKey = @"transitionGeneration";
+static NSString * const NSTabTransitionDurationKey = @"transitionDuration";
+
+static NSTimeInterval NSTabTransitionDuration(NSDictionary *state)
+{
+    id value = state[NSTabTransitionDurationKey];
+    double duration = [value respondsToSelector:@selector(doubleValue)]
+        ? [value doubleValue] : 0.15;
+    return isfinite(duration) && duration > 0.0 ? fmin(duration, 10.0) : 0.15;
+}
 
 @interface NSTabView (NSTabViewControllerTransition)
 - (void)_setAnimatedSelection:(BOOL)animated;
@@ -302,7 +313,10 @@ static NSString *NSTabTitleForItem(NSTabViewItem *item)
                 __weak NSTabViewController *weakSelf = self;
                 __weak NSView *weakOldView = oldView;
                 __weak NSView *weakNewView = newView;
-                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 150 * NSEC_PER_MSEC),
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+                    (int64_t)(NSTabTransitionDuration(
+                        (NSMutableDictionary *)_tabViewControllerPrivateData) *
+                        NSEC_PER_SEC)),
                     dispatch_get_main_queue(), ^{
                         NSTabViewController *strongSelf = weakSelf;
                         NSView *outgoing = weakOldView;
@@ -568,6 +582,6 @@ static NSString *NSTabTitleForItem(NSTabViewItem *item)
     self.selectedTabViewItemIndex = items.count == 0 ? -1 : 0;
 }
 
-// TODO: Match Tahoe's UI-provider variants and Core Animation timing/options;
-// transitionOptions currently enables a bounded crossfade only.
+// TODO: Match Tahoe's private UI-provider class variants; portable tabs use
+// NSTabView and deterministic controller-owned toolbar/segmented fallbacks.
 @end

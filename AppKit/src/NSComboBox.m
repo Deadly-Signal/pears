@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSComboBox.h>
 #import <AppKit/NSEvent.h>
+#import <AppKit/NSWindow.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSMutableDictionary.h>
@@ -9,6 +10,7 @@
 #import <Foundation/NSNotification.h>
 #import <AppKit/NSTableView.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 
 @interface NSTableView (PearsComboBoxScroll)
 - (void)scrollRowToVisible:(NSInteger)row;
@@ -331,12 +333,42 @@ static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
     return NSNotFound;
 }
 
-// TODO: Route typed-prefix changes through the cell's incremental-search
-// delegate callbacks; completion is currently available through the cell API.
 - (void)setFrameSize:(NSSize)size
 {
     [super setFrameSize:size];
     [self setNeedsDisplay:YES];
+}
+
+- (void)setStringValue:(NSString *)value
+{
+    NSString *previous = self.stringValue ?: @"";
+    [super setStringValue:value];
+    NSString *typed = self.stringValue ?: @"";
+    if (typed.length == 0 || [typed isEqualToString:previous])
+        return;
+
+    NSUInteger match = [self comboBoxCell:self indexOfItemWithStringValue:typed];
+    if (match != NSNotFound) {
+        PearsComboBoxState(self, YES)[@"selectedIndex"] = @((NSInteger)match);
+        id value = [self itemObjectValueAtIndex:(NSInteger)match];
+        if (value != nil) self.objectValue = value;
+        id table = PearsComboBoxState(self, NO)[@"popupTable"];
+        if ([table respondsToSelector:@selector(selectRow:byExtendingSelection:)])
+            [table selectRow:(NSInteger)match byExtendingSelection:NO];
+        [self comboBoxCellSelectionIsChanging:nil];
+    }
+    if (self.completes) {
+        NSString *completed = [self comboBox:self completedString:typed];
+        if (completed.length > typed.length &&
+            [completed rangeOfString:typed
+                             options:(NSAnchoredSearch | NSCaseInsensitiveSearch)].location == 0) {
+            [super setStringValue:completed];
+            SEL selectRange = @selector(setSelectedRange:);
+            if ([self respondsToSelector:selectRange])
+                ((void (*)(id, SEL, NSRange))objc_msgSend)(
+                    self, selectRange, NSMakeRange(typed.length, completed.length - typed.length));
+        }
+    }
 }
 
 - (void)mouseDown:(id)event
@@ -362,9 +394,18 @@ static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
     }
     CGFloat rowHeight = table.rowHeight > 0.0 ? table.rowHeight : 20.0;
     CGFloat popupHeight = rows * rowHeight;
-    NSRect popupFrame = NSMakeRect(0.0, -popupHeight,
-                                   MAX(self.bounds.size.width, 80.0), popupHeight);
-    [table setFrame:NSMakeRect(0.0, 0.0, popupFrame.size.width, popupHeight)];
+    CGFloat popupWidth = MAX(self.bounds.size.width, 80.0);
+    NSRect anchor = NSMakeRect(0.0, 0.0, self.bounds.size.width, self.bounds.size.height);
+    NSRect screenAnchor = self.window != nil ?
+        [self.window convertRectToScreen:[self convertRect:anchor toView:nil]] : anchor;
+    NSRect popupFrame = NSMakeRect(NSMinX(screenAnchor),
+                                   NSMinY(screenAnchor) - popupHeight,
+                                   popupWidth, popupHeight);
+    // The row model retains screen-space geometry even on hosts without a
+    // standalone popup-window implementation.
+    state[@"popupScreenFrame"] = @[@(popupFrame.origin.x), @(popupFrame.origin.y),
+                                   @(popupFrame.size.width), @(popupFrame.size.height)];
+    [table setFrame:NSMakeRect(0.0, 0.0, popupWidth, popupHeight)];
     if (table.superview != self) [self addSubview:table];
     [table reloadData];
     NSInteger selected = self.indexOfSelectedItem;
@@ -373,8 +414,7 @@ static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
     [self comboBoxCellWillPopUp:nil];
 }
 
-// TODO: Present the row model in a separate, screen-positioned popup window;
-// this lightweight fallback currently attaches its table beneath the control.
+// TODO: Host the screen-positioned row model in a dedicated popup window.
 
 - (void)keyDown:(id)event
 {

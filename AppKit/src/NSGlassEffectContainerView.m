@@ -22,7 +22,7 @@ static NSArray *PearsGlassCreateEdgeConstraints(NSView *child, NSView *parent)
         return nil;
 
     NSMutableArray *constraints = [NSMutableArray arrayWithCapacity:4];
-    for (NSNumber *attribute in @[@3, @4, @5, @6]) {
+    for (NSNumber *attribute in @[@1, @2, @3, @4]) {
         id constraint = ((id (*)(id, SEL, id, NSInteger, NSInteger, id,
                                  NSInteger, double, double))objc_msgSend)(
             constraintClass, make, child, attribute.integerValue, 0, parent,
@@ -31,6 +31,9 @@ static NSArray *PearsGlassCreateEdgeConstraints(NSView *child, NSView *parent)
             return nil;
         [constraints addObject:constraint];
     }
+    SEL translates = NSSelectorFromString(@"setTranslatesAutoresizingMaskIntoConstraints:");
+    if ([child respondsToSelector:translates])
+        ((void (*)(id, SEL, BOOL))objc_msgSend)(child, translates, NO);
     ((void (*)(id, SEL, id))objc_msgSend)(constraintClass, activate,
                                           constraints);
     return constraints;
@@ -212,12 +215,10 @@ static NSRect PearsGlassMemberInvalidationBounds(NSView *container,
     if (view != nil) {
         if (view.superview != self)
             [self addSubview:view];
-        PearsGlassUpdateContentFrame(self, _contentViewConstraints != nil);
-    }
-    if (view != nil)
         _contentViewConstraints = PearsGlassCreateEdgeConstraints(view, self);
-    // TODO: Replace frame fallback when NSLayoutConstraint activation is
-    // available in the host runtime.
+        if (_contentViewConstraints == nil)
+            PearsGlassUpdateContentFrame(self, NO);
+    }
     PearsGlassRefreshMembers(self);
     [self setNeedsDisplay:YES];
     [self setNeedsLayout:YES];

@@ -7,6 +7,7 @@
 #import <Foundation/NSMapTable.h>
 #import <Foundation/NSDate.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSNotification.h>
 #import <Foundation/NSString.h>
 #import <AppKit/NSViewCornerConfiguration.h>
 #import <objc/message.h>
@@ -32,6 +33,7 @@ static char PearsViewConstraintsUpdatingKey;
 static char PearsViewCornerConfigurationKey;
 static char PearsViewEffectiveCornerRadiiKey;
 static char PearsViewManagedLayerKey;
+static char PearsViewBackingObserverKey;
 static long long PearsNextTrackingRectTag;
 static NSMapTable *PearsViewNextKeyViews;
 static NSMapTable *PearsViewPreviousKeyViews;
@@ -1148,8 +1150,26 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     // is unchanged. Invalidate rendering and refresh any backing layer.
     [self setNeedsDisplay:YES];
     [self pearsUpdateLayerGeometry];
-    // TODO: Observe backing-scale changes on the current window's screen; this
-    // hook only covers moves between windows, not an in-place display change.
+    id oldObserver = objc_getAssociatedObject(self, &PearsViewBackingObserverKey);
+    if (oldObserver != nil) {
+        [[NSNotificationCenter defaultCenter] removeObserver:oldObserver];
+        objc_setAssociatedObject(self, &PearsViewBackingObserverKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    NSWindow *window = self.window;
+    if (window != nil) {
+        id observer = [[NSNotificationCenter defaultCenter]
+            addObserverForName:@"NSWindowDidChangeBackingPropertiesNotification"
+                        object:window queue:nil usingBlock:^(NSNotification *note) {
+            (void)note;
+            [self setNeedsDisplay:YES];
+            [self pearsUpdateLayerGeometry];
+            [self pearsRefreshTrackingRects];
+        }];
+        if (observer != nil)
+            objc_setAssociatedObject(self, &PearsViewBackingObserverKey, observer,
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
     NSMutableArray *rects = PearsViewTrackingRects(self, NO);
     if (rects != nil) {
         NSArray<PearsViewTrackingRect *> *snapshot;
@@ -1297,7 +1317,11 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     }
     if ([(id)layer respondsToSelector:@selector(setPosition:)]) {
         void (*invoke)(id, SEL, NSPoint) = (void (*)(id, SEL, NSPoint))objc_msgSend;
-        invoke(layer, @selector(setPosition:), self.frame.origin);
+        // A backing layer's bounds are view-local; its position is the center
+        // of the frame in its superlayer's coordinate system.
+        invoke(layer, @selector(setPosition:), NSMakePoint(
+            self.frame.origin.x + self.frame.size.width * 0.5,
+            self.frame.origin.y + self.frame.size.height * 0.5));
     }
 }
 

@@ -64,9 +64,48 @@ static id PearsInvokeObject0(id target, SEL selector)
     return ((id (*)(id, SEL))objc_msgSend)(target, selector);
 }
 
+static NSData *PearsPDFDataForPageRange(NSData *source, NSRange range)
+{
+    Class documentClass = NSClassFromString(@"PDFDocument");
+    if (documentClass == Nil || ![documentClass instancesRespondToSelector:
+                                  @selector(initWithData:)] ||
+        ![documentClass instancesRespondToSelector:@selector(pageCount)] ||
+        ![documentClass instancesRespondToSelector:@selector(pageAtIndex:)] ||
+        ![documentClass instancesRespondToSelector:@selector(insertPage:atIndex:)] ||
+        ![documentClass instancesRespondToSelector:@selector(dataRepresentation)])
+        return nil;
+
+    id sourceDocument = ((id (*)(id, SEL, id))objc_msgSend)(
+        [documentClass alloc], @selector(initWithData:), source);
+    if (sourceDocument == nil)
+        return nil;
+    NSUInteger pageCount = ((NSUInteger (*)(id, SEL))objc_msgSend)(
+        sourceDocument, @selector(pageCount));
+    if (range.location == 0 || range.length == 0 ||
+        range.location - 1 > pageCount ||
+        range.length > pageCount - (range.location - 1))
+        return nil;
+
+    id outputDocument = [[documentClass alloc] init];
+    if (outputDocument == nil)
+        return nil;
+    for (NSUInteger offset = 0; offset < range.length; ++offset) {
+        id page = ((id (*)(id, SEL, NSUInteger))objc_msgSend)(
+            sourceDocument, @selector(pageAtIndex:), range.location - 1 + offset);
+        if (page == nil)
+            return nil;
+        ((void (*)(id, SEL, id, NSUInteger))objc_msgSend)(
+            outputDocument, @selector(insertPage:atIndex:), page, offset);
+    }
+    id result = ((id (*)(id, SEL))objc_msgSend)(
+        outputDocument, @selector(dataRepresentation));
+    return [result isKindOfClass:[NSData class]] ? result : nil;
+}
+
 static BOOL PearsDeliverRenderedJob(NSPrintOperation *operation,
                                     NSPrintOperationState *state)
 {
+    (void)operation;
     SEL customDelivery = @selector(deliverPrintOperation:);
     if ([state->view respondsToSelector:customDelivery])
         return ((BOOL (*)(id, SEL, id))objc_msgSend)(state->view,
@@ -79,14 +118,15 @@ static BOOL PearsDeliverRenderedJob(NSPrintOperation *operation,
         ? ((NSRect (*)(id, SEL))objc_msgSend)(state->printInfo,
                                                @selector(rectForPage))
         : NSZeroRect;
-    // The legacy view API produces a complete document, not a per-page
-    // fragment. Never spool that document when the requested range is partial.
-    // TODO: Add PDFDocument-backed page extraction when PDFKit is in the host SDK.
-    if (state->pageRange.location != 1 || state->pageRange.length != 1)
-        return NO;
     NSData *pdfData = ((id (*)(id, SEL, NSRect))objc_msgSend)(
         state->view, pdfSelector, pageRect);
     if (![pdfData isKindOfClass:[NSData class]])
+        return NO;
+    NSUInteger requestedCount = state->pageRange.length;
+    NSData *selectedPDF = PearsPDFDataForPageRange(pdfData, state->pageRange);
+    if (selectedPDF != nil)
+        pdfData = selectedPDF;
+    else if (state->pageRange.location != 1 || requestedCount != 1)
         return NO;
 
     NSString *disposition = [state->printInfo respondsToSelector:@selector(jobDisposition)]

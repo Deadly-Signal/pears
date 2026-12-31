@@ -380,6 +380,8 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
                 for (CFIndex index = 0; index < lineCount; index++) {
                     CTLineRef line = (CTLineRef)CFArrayGetValueAtIndex(frameLines, index);
                     CFRange chars = CTLineGetStringRange(line);
+                    if (chars.location < 0 || chars.length < 0)
+                        continue;
                     NSUInteger start = MAX(selection.location, (NSUInteger)chars.location);
                     NSUInteger end = MIN(NSMaxRange(selection),
                         (NSUInteger)(chars.location + chars.length));
@@ -408,6 +410,8 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
                 for (CFIndex index = 0; index < lineCount; index++) {
                     CTLineRef line = (CTLineRef)CFArrayGetValueAtIndex(frameLines, index);
                     CFRange chars = CTLineGetStringRange(line);
+                    if (chars.location < 0 || chars.length < 0)
+                        continue;
                     NSUInteger start = MAX(selection.location, (NSUInteger)chars.location);
                     NSUInteger end = MIN(NSMaxRange(selection),
                         (NSUInteger)(chars.location + chars.length));
@@ -440,6 +444,8 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
                 for (CFIndex index = 0; index < lineCount; index++) {
                     CTLineRef line = (CTLineRef)CFArrayGetValueAtIndex(frameLines, index);
                     CFRange chars = CTLineGetStringRange(line);
+                    if (chars.location < 0 || chars.length < 0)
+                        continue;
                     if (selection.location >= (NSUInteger)chars.location &&
                         selection.location <= (NSUInteger)(chars.location + chars.length)) {
                         CGFloat ascent = 0.0, descent = 0.0;
@@ -477,6 +483,10 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
     if (framesetter == NULL)
         return NSZeroRect;
     CGMutablePathRef path = CGPathCreateMutable();
+    if (path == NULL) {
+        CFRelease(framesetter);
+        return NSZeroRect;
+    }
     NSRect bounds = self.bounds;
     CGPathAddRect(path, NULL, CGRectMake(bounds.origin.x, bounds.origin.y,
         MAX(0.0, bounds.size.width), MAX(0.0, bounds.size.height)));
@@ -493,6 +503,8 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
             for (CFIndex i = 0; i < count; i++) {
                 CTLineRef line = (CTLineRef)CFArrayGetValueAtIndex(lines, i);
                 CFRange chars = CTLineGetStringRange(line);
+                if (chars.location < 0 || chars.length < 0)
+                    continue;
                 NSUInteger lineStart = (NSUInteger)chars.location;
                 NSUInteger lineEnd = lineStart + (NSUInteger)chars.length;
                 if (range.location <= lineEnd && end >= lineStart) {

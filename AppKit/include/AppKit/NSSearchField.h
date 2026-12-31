@@ -9,6 +9,7 @@
 @protocol NSSearchFieldDelegate <NSTextFieldDelegate>
 @optional
 - (signed char)searchField:(id)searchField shouldChangeCancelButtonVisibility:(signed char)visibility;
+- (void)searchField:(id)searchField didChangeScopeState:(NSInteger)selectedScope;
 @end
 
 // Tahoe's search-field storage begins immediately after NSTextField's 0x320-byte
@@ -27,6 +28,8 @@
 @property (nonatomic) signed char sendsSearchStringImmediately;
 @property (nonatomic) NSInteger maximumRecents;
 @property (nonatomic, weak) id<NSSearchFieldDelegate> delegate;
+@property (nonatomic, copy) NSArray *scopeButtonTitles;
+@property (nonatomic) NSInteger selectedScopeButtonIndex;
 @property (nonatomic, readonly) NSRect searchTextBounds;
 @property (nonatomic, readonly) NSRect searchButtonBounds;
 @property (nonatomic, readonly) NSRect cancelButtonBounds;
@@ -35,4 +38,5 @@
 - (void)_updateSearchingState;
 - (void)updateCell:(id)cell;
 - (signed char)sendAction:(SEL)action to:(id)target;
+- (void)searchButtonClicked:(id)sender;
 @end

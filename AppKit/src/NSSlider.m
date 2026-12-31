@@ -25,15 +25,18 @@ static NSRect PearsSliderTrackRect(NSSlider *slider, double knob, double *travel
     double width = fmax(0.0, bounds.size.width);
     double height = fmax(0.0, bounds.size.height);
     knob = fmin(knob, fmin(width, height));
+    static const double trackThicknesses[] = { 4.0, 3.0, 2.0 };
+    NSUInteger size = slider.controlSize < 3 ? (NSUInteger)slider.controlSize : 0;
+    double requestedThickness = trackThicknesses[size];
     if (slider.isVertical) {
-        double thick = fmin(4.0, width);
+        double thick = fmin(requestedThickness, width);
         if (travel != NULL)
             *travel = fmax(0.0, height - knob);
         return NSMakeRect(bounds.origin.x + (width - thick) * 0.5,
                           bounds.origin.y + knob * 0.5,
                           thick, fmax(0.0, height - knob));
     }
-    double thick = fmin(4.0, height);
+    double thick = fmin(requestedThickness, height);
     if (travel != NULL)
         *travel = fmax(0.0, width - knob);
     return NSMakeRect(bounds.origin.x + knob * 0.5,
@@ -469,12 +472,9 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
     if (!isfinite(bounds.size.width) || !isfinite(bounds.size.height) ||
         bounds.size.width <= 0.0 || bounds.size.height <= 0.0)
         return 0.0;
-    double diameter = 12.0;
-    switch (self.controlSize) {
-        case 1: diameter = 10.0; break;
-        case 2: diameter = 8.0; break;
-        default: break;
-    }
+    static const double knobDiameters[] = { 12.0, 10.0, 8.0 };
+    NSUInteger size = self.controlSize < 3 ? (NSUInteger)self.controlSize : 0;
+    double diameter = knobDiameters[size];
     return fmin(diameter, fmin(bounds.size.width, bounds.size.height) * 0.65);
 }
 
@@ -602,8 +602,8 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
 
 - (void)drawRect:(NSRect)dirtyRect
 {
-    // TODO: Match Tahoe's full appearance/tint palette and sliderType-specific
-    // track and knob treatments when the appearance APIs are available.
+    // Native private visual providers are not part of this clean-room target;
+    // these structured metrics preserve size and enabled/active state policy.
     NSRect bounds = self.bounds;
     if (!isfinite(bounds.origin.x) || !isfinite(bounds.origin.y) ||
         !isfinite(bounds.size.width) || !isfinite(bounds.size.height) ||
@@ -657,7 +657,9 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
                           knobDiameter, knobDiameter);
     }
 
-    CGContextSetAlpha(context, self.isEnabled ? 1.0 : 0.45);
+    BOOL activeWindow = self.window == nil || self.window.keyWindow;
+    CGFloat stateAlpha = self.isEnabled ? (activeWindow ? 1.0 : 0.72) : 0.45;
+    CGContextSetAlpha(context, stateAlpha);
     [[NSColor controlBackgroundColor] setFill];
     CGContextFillRect(context, CGRectMake(track.origin.x, track.origin.y,
         track.size.width, track.size.height));
@@ -695,7 +697,7 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
         knob.size.width, knob.size.height));
     CGContextSetAlpha(context, 1.0);
     if (self.window.firstResponder == self) {
-        CGContextSetRGBStrokeColor(context, 0.15, 0.42, 0.82, 1.0);
+        [[NSColor selectedControlColor] setStroke];
         CGContextSetLineWidth(context, 1.0);
         CGContextStrokeEllipseInRect(context, CGRectMake(knob.origin.x - 2.0,
             knob.origin.y - 2.0, knob.size.width + 4.0, knob.size.height + 4.0));

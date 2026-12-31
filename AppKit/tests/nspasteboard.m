@@ -30,6 +30,22 @@
 }
 @end
 
+@interface NSPasteboardItemTestProvider : NSObject
+- (void)pasteboard:(NSPasteboard *)pasteboard
+              item:(NSPasteboardItem *)item
+ provideDataForType:(NSString *)type;
+@end
+
+@implementation NSPasteboardItemTestProvider
+- (void)pasteboard:(NSPasteboard *)pasteboard
+              item:(NSPasteboardItem *)item
+ provideDataForType:(NSString *)type
+{
+    (void)pasteboard;
+    [item setString:@"item promised" forType:type];
+}
+@end
+
 int main(void)
 {
     NSPasteboard *pasteboard = [NSPasteboard pasteboardWithName:@"NSPasteboardTest"];
@@ -139,5 +155,12 @@ int main(void)
         reopened.pasteboardItems.count != 1 ||
         ![[reopened stringForType:@"public.item-text"] isEqualToString:@"item text"])
         return 31;
+    NSPasteboardItem *promisedItem = [[NSPasteboardItem alloc] init];
+    if (![promisedItem setDataProvider:[[NSPasteboardItemTestProvider alloc] init]
+                               forTypes:@[@"public.item-promised"]] ||
+        ![promisedItem.types containsObject:@"public.item-promised"] ||
+        ![[promisedItem stringForType:@"public.item-promised"]
+            isEqualToString:@"item promised"])
+        return 32;
     return 0;
 }

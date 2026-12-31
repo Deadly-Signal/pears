@@ -23,6 +23,34 @@ static char PearsGlassBackdropStateKey;
 static char PearsGlassContainerGenerationKey;
 static char PearsGlassClipsToBoundsKey;
 
+static NSArray *PearsGlassCreateContentConstraints(NSView *child, NSView *parent)
+{
+    Class constraintClass = NSClassFromString(@"NSLayoutConstraint");
+    SEL make = NSSelectorFromString(
+        @"constraintWithItem:attribute:relatedBy:toItem:attribute:multiplier:constant:");
+    SEL activate = NSSelectorFromString(@"activateConstraints:");
+    if (constraintClass == Nil || ![constraintClass respondsToSelector:make] ||
+        ![constraintClass respondsToSelector:activate])
+        return nil;
+
+    NSMutableArray *constraints = [NSMutableArray arrayWithCapacity:4];
+    // NSLayoutAttributeLeft, Right, Top, Bottom.
+    for (NSNumber *attribute in @[@1, @2, @3, @4]) {
+        id constraint = ((id (*)(id, SEL, id, NSInteger, NSInteger, id,
+            NSInteger, double, double))objc_msgSend)(
+            constraintClass, make, child, attribute.integerValue, 0, parent,
+            attribute.integerValue, 1.0, 0.0);
+        if (constraint == nil)
+            return nil;
+        [constraints addObject:constraint];
+    }
+    SEL translates = NSSelectorFromString(@"setTranslatesAutoresizingMaskIntoConstraints:");
+    if ([child respondsToSelector:translates])
+        ((void (*)(id, SEL, BOOL))objc_msgSend)(child, translates, NO);
+    ((void (*)(id, SEL, id))objc_msgSend)(constraintClass, activate, constraints);
+    return constraints;
+}
+
 static NSHashTable *PearsGlassMembersForGroup(
     NSGlassEffectContainerView *container, NSString *identifier, BOOL create)
 {
@@ -169,8 +197,11 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
             @[ @"NSAppearanceNameDarkAqua", @"NSAppearanceNameAqua" ]);
         dark = [match isEqual:@"NSAppearanceNameDarkAqua"];
     }
-    NSColor *base = dark ? [NSColor colorWithCalibratedWhite:0.20 alpha:1.0]
-                         : [NSColor colorWithCalibratedWhite:0.90 alpha:1.0];
+    double materialLevel = (_variant == 0) ? 0.90 :
+                           (_variant == 1) ? 0.84 : 0.94;
+    NSColor *base = dark
+        ? [NSColor colorWithCalibratedWhite:1.0 - materialLevel alpha:1.0]
+        : [NSColor colorWithCalibratedWhite:materialLevel alpha:1.0];
     double alpha = _interactionState == 0 ? 0.12 : 0.19;
     if (_subduedState != 0)
         alpha *= 0.65;
@@ -213,28 +244,10 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
     if (view != nil) {
         if (view.superview != self)
             [self addSubview:view];
-        SEL make = NSSelectorFromString(@"constraintWithItem:attribute:relatedBy:toItem:attribute:multiplier:constant:");
-        SEL activate = NSSelectorFromString(@"activateConstraints:");
-        if (constraintClass != Nil && [constraintClass respondsToSelector:make] &&
-            [constraintClass respondsToSelector:activate]) {
-            NSMutableArray *constraints = [NSMutableArray arrayWithCapacity:4];
-            for (NSNumber *attribute in @[@3, @4, @5, @6]) {
-                id constraint = ((id (*)(id, SEL, id, NSInteger, NSInteger,
-                    id, NSInteger, double, double))objc_msgSend)(
-                    constraintClass, make, view, attribute.integerValue, 0,
-                    self, attribute.integerValue, 1.0, 0.0);
-                if (constraint != nil)
-                    [constraints addObject:constraint];
-            }
-            if (constraints.count == 4) {
-                _contentViewConstraints = constraints;
-                ((void (*)(id, SEL, id))objc_msgSend)(constraintClass,
-                                                       activate, constraints);
-            }
-        }
+        _contentViewConstraints = PearsGlassCreateContentConstraints(view, self);
         if (_contentViewConstraints == nil) {
-            // TODO: Replace frame fallback when NSLayoutConstraint activation
-            // is available in the host runtime.
+            // Fallback is used only when constraint construction/activation is
+            // unavailable; geometry setters and layout keep it synchronized.
             [self _sizeContentViewToBounds];
         }
     }
@@ -264,6 +277,8 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
     if (_variant == style)
         return;
     _variant = style;
+    objc_setAssociatedObject(self, &PearsGlassBackdropStateKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }
@@ -274,6 +289,8 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
     if (_variant == variant)
         return;
     _variant = variant;
+    objc_setAssociatedObject(self, &PearsGlassBackdropStateKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }

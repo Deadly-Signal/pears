@@ -77,11 +77,7 @@ static void PearsNSFormApplyAlignment(NSForm *form)
 {
     NSMutableDictionary *state = PearsNSFormState(form, NO);
     NSNumber *textAlignment = state[PearsNSFormTextAlignmentKey];
-    NSNumber *titleAlignment = state[PearsNSFormTitleAlignmentKey];
-    // TODO: Store and apply title alignment independently when the form cell
-    // model exposes separate title and entry text regions.
-    NSInteger alignment = textAlignment != nil ? textAlignment.integerValue :
-        (titleAlignment != nil ? titleAlignment.integerValue : 0);
+    NSInteger alignment = textAlignment != nil ? textAlignment.integerValue : 0;
     PearsNSFormForEachCell(form, ^(NSCell *cell) {
         if ([cell respondsToSelector:@selector(setAlignment:)])
             [cell setAlignment:alignment];
@@ -172,8 +168,7 @@ static CGFloat PearsNSFormMeasuredTitleWidth(NSForm *form)
     NSMutableDictionary *state = PearsNSFormState(self, NO);
     NSFont *titleFont = state[PearsNSFormTitleFontKey];
     (void)titleFont;
-    NSNumber *alignment = state[PearsNSFormTextAlignmentKey] ?:
-        state[PearsNSFormTitleAlignmentKey];
+    NSNumber *alignment = state[PearsNSFormTextAlignmentKey];
     if (alignment != nil) [cell setAlignment:alignment.integerValue];
     NSNumber *direction = state[PearsNSFormTextWritingDirectionKey] ?:
         state[PearsNSFormTitleWritingDirectionKey];
@@ -354,8 +349,8 @@ static CGFloat PearsNSFormMeasuredTitleWidth(NSForm *form)
     [self selectCellAtRow:index column:0];
     PearsNSFormSetSelectedIndex(self, index);
     [self.window makeFirstResponder:self];
-    // TODO: Begin an NSText editing session for the selected entry and report
-    // formatter/validator failures through NSControl's editing delegate path.
+    // TODO: NSForm entries are NSCell instances; the scoped framework surface
+    // does not provide a field editor or NSControl editing-delegate contract.
     PearsNSFormInvalidate(self);
 }
 
@@ -405,8 +400,19 @@ static CGFloat PearsNSFormMeasuredTitleWidth(NSForm *form)
 - (void)setTitleAlignment:(NSInteger)alignment
 {
     PearsNSFormState(self, YES)[PearsNSFormTitleAlignmentKey] = @(alignment);
-    PearsNSFormApplyAlignment(self);
     PearsNSFormInvalidate(self);
+}
+
+- (NSInteger)textAlignment
+{
+    NSNumber *alignment = PearsNSFormState(self, NO)[PearsNSFormTextAlignmentKey];
+    return alignment == nil ? 0 : alignment.integerValue;
+}
+
+- (NSInteger)titleAlignment
+{
+    NSNumber *alignment = PearsNSFormState(self, NO)[PearsNSFormTitleAlignmentKey];
+    return alignment == nil ? 0 : alignment.integerValue;
 }
 
 - (void)setTextBaseWritingDirection:(NSInteger)direction

@@ -284,6 +284,16 @@ static void PearsCollectionInvalidateLayout(NSCollectionView *view,
     [view setNeedsLayout:YES];
 }
 
+static BOOL PearsCollectionDictionaryContainsIdenticalValue(NSDictionary *dictionary,
+                                                            id value)
+{
+    for (id candidate in dictionary.allValues) {
+        if (candidate == value)
+            return YES;
+    }
+    return NO;
+}
+
 @implementation NSCollectionView
 
 - (instancetype)initWithFrame:(NSRect)frame
@@ -463,10 +473,8 @@ static void PearsCollectionInvalidateLayout(NSCollectionView *view,
 {
     PearsCollectionViewState *state = PearsCollectionState(self, YES);
     NSIndexSet *oldSelection = [_selectionIndexes copy];
-    // Tahoe schedules its item cache to flush after a reload. This
-    // implementation has no visible-item cache yet, but queued reusable
-    // instances are also snapshots of the prior data source invocation and
-    // must not survive an explicit reload.
+    // An explicit reload invalidates visible and queued objects from the
+    // previous data-source snapshot.
     [state->reuseQueues removeAllObjects];
     [state->supplementaryReuseQueues removeAllObjects];
     for (id pathKey in state->displayedByPath.allKeys) {
@@ -682,8 +690,11 @@ static void PearsCollectionInvalidateLayout(NSCollectionView *view,
     (void)flatIndex;
     NSCollectionViewLayout *layout = [self collectionViewLayout];
     SEL selector = sel_registerName("layoutAttributesForItemAtIndexPath:");
-    if (layout == nil || ![(id)layout respondsToSelector:selector])
+    if (layout == nil || ![(id)layout respondsToSelector:selector]) {
+        // TODO: Supply Tahoe-compatible built-in flow/grid geometry when the
+        // layout class ABI and its sizing properties are represented.
         return nil;
+    }
     id (*send)(id, SEL, id) = (id (*)(id, SEL, id))objc_msgSend;
     return send(layout, selector, path);
 }
@@ -898,20 +909,241 @@ static void PearsCollectionInvalidateLayout(NSCollectionView *view,
     return [super hitTest:point];
 }
 
+- (void)_applyItemUpdatesAtIndexPaths:(NSSet *)indexPaths deleting:(BOOL)deleting
+{
+    PearsCollectionViewState *state = PearsCollectionState(self, YES);
+    if (state->dataSource == nil) {
+        [self reloadData];
+        return;
+    }
+
+    NSArray *oldCounts = [state->sectionCounts copy];
+    NSMutableDictionary *updatesBySection = [[NSMutableDictionary alloc] init];
+    for (id path in indexPaths) {
+        NSUInteger section = 0, item = 0;
+        if (!PearsCollectionReadIndexPath(path, &section, &item) ||
+            section >= oldCounts.count)
+            continue;
+        NSUInteger oldCount = [oldCounts[section] unsignedIntegerValue];
+        if (deleting ? item >= oldCount : item > oldCount)
+            continue;
+        NSNumber *sectionKey = @(section);
+        NSMutableIndexSet *items = updatesBySection[sectionKey];
+        if (items == nil) {
+            items = [[NSMutableIndexSet alloc] init];
+            updatesBySection[sectionKey] = items;
+        }
+        [items addIndex:item];
+    }
+
+    NSInteger sectionCount = [state->dataSource respondsToSelector:
+        @selector(numberOfSectionsInCollectionView:)]
+        ? [state->dataSource numberOfSectionsInCollectionView:self] : 1;
+    if (sectionCount < 0)
+        sectionCount = 0;
+    NSMutableArray *newCounts = [[NSMutableArray alloc] init];
+    NSUInteger newTotal = 0;
+    for (NSInteger section = 0; section < sectionCount; ++section) {
+        NSInteger count = [state->dataSource collectionView:self
+            numberOfItemsInSection:section];
+        NSUInteger bounded = PearsCollectionBoundedCount(count);
+        [newCounts addObject:@(bounded)];
+        newTotal = bounded > NSUIntegerMax - newTotal
+            ? NSUIntegerMax : newTotal + bounded;
+    }
+
+    NSMutableDictionary *remapped = [[NSMutableDictionary alloc] init];
+    NSMutableIndexSet *newSelection = [[NSMutableIndexSet alloc] init];
+    for (id oldPath in state->displayedByPath.allKeys) {
+        NSUInteger section = 0, item = 0;
+        if (!PearsCollectionReadIndexPath(oldPath, &section, &item) ||
+            section >= newCounts.count)
+            continue;
+        NSIndexSet *changes = updatesBySection[@(section)];
+        NSUInteger newItem = item;
+        BOOL removed = NO;
+        if (changes != nil) {
+            NSUInteger changed = [changes firstIndex];
+            while (changed != NSNotFound) {
+                if (deleting) {
+                    if (changed == item) {
+                        removed = YES;
+                        break;
+                    }
+                    if (changed < item)
+                        --newItem;
+                } else if (changed <= item) {
+                    ++newItem;
+                }
+                changed = [changes indexGreaterThanIndex:changed];
+            }
+        }
+        if (removed || newItem >= [newCounts[section] unsignedIntegerValue])
+            continue;
+        id newPath = PearsCollectionCreateIndexPath(section, newItem);
+        if (newPath != nil)
+            remapped[newPath] = state->displayedByPath[oldPath];
+    }
+
+    NSUInteger oldSelected = _selectionIndexes.firstIndex;
+    while (oldSelected != NSNotFound) {
+        NSUInteger section = 0, item = 0;
+        if (PearsCollectionPathForFlatIndex(self, oldSelected, &section, &item) &&
+            section < newCounts.count) {
+            NSIndexSet *changes = updatesBySection[@(section)];
+            NSUInteger newItem = item;
+            BOOL removed = NO;
+            NSUInteger changed = changes != nil ? [changes firstIndex] : NSNotFound;
+            while (changed != NSNotFound) {
+                if (deleting) {
+                    if (changed == item) { removed = YES; break; }
+                    if (changed < item) --newItem;
+                } else if (changed <= item) {
+                    ++newItem;
+                }
+                changed = [changes indexGreaterThanIndex:changed];
+            }
+            if (!removed && newItem < [newCounts[section] unsignedIntegerValue]) {
+                NSUInteger flat = newItem;
+                for (NSUInteger prior = 0; prior < section; ++prior)
+                    flat += [newCounts[prior] unsignedIntegerValue];
+                [newSelection addIndex:flat];
+            }
+        }
+        oldSelected = [_selectionIndexes indexGreaterThanIndex:oldSelected];
+    }
+
+    for (id oldPath in state->displayedByPath.allKeys) {
+        id oldItem = state->displayedByPath[oldPath];
+        if (!PearsCollectionDictionaryContainsIdenticalValue(remapped, oldItem)) {
+            id oldView = [oldItem respondsToSelector:@selector(view)]
+                ? [oldItem view] : oldItem;
+            [oldView removeFromSuperview];
+            for (id identifier in state->registeredItemClasses) {
+                if (state->registeredItemClasses[identifier] ==
+                    object_getClass(oldItem)) {
+                    [self reuseItem:oldItem withIdentifier:identifier];
+                    break;
+                }
+            }
+        }
+    }
+    NSMutableArray *removedItems = [[NSMutableArray alloc] init];
+    for (id oldPath in state->displayedByPath.allKeys) {
+        id oldItem = state->displayedByPath[oldPath];
+        if (!PearsCollectionDictionaryContainsIdenticalValue(remapped, oldItem))
+            [removedItems addObject:oldItem];
+    }
+    _removedItems = [removedItems copy];
+    NSMutableIndexSet *addedIndexes = [[NSMutableIndexSet alloc] init];
+    if (!deleting) {
+        for (NSNumber *sectionKey in updatesBySection) {
+            NSUInteger section = sectionKey.unsignedIntegerValue;
+            NSIndexSet *insertions = updatesBySection[sectionKey];
+            NSUInteger itemIndex = [insertions firstIndex];
+            while (itemIndex != NSNotFound && section < newCounts.count) {
+                NSUInteger flatIndex = itemIndex;
+                for (NSUInteger prior = 0; prior < section; ++prior)
+                    flatIndex += [newCounts[prior] unsignedIntegerValue];
+                [addedIndexes addIndex:flatIndex];
+                itemIndex = [insertions indexGreaterThanIndex:itemIndex];
+            }
+        }
+    }
+    _addedItemIndexes = [addedIndexes copy];
+    _addedItems = @[];
+    // TODO: Drive Tahoe-compatible animated transitions from the staged item
+    // arrays; this pass records update bookkeeping and preserves live items.
+    [state->displayedByPath removeAllObjects];
+    [state->displayedByPath addEntriesFromDictionary:remapped];
+    [state->sectionCounts removeAllObjects];
+    [state->sectionCounts addObjectsFromArray:newCounts];
+    state->totalItems = newTotal;
+    [_selectionIndexes removeAllIndexes];
+    [_selectionIndexes addIndexes:newSelection];
+    PearsCollectionNormalizeSelection(_selectionIndexes, newTotal,
+        _cvFlags.selectable, _cvFlags.allowsMultipleSelection,
+        _cvFlags.avoidsEmptySelection);
+
+    if (_displayedItems == nil)
+        _displayedItems = [[NSMutableArray alloc] init];
+    [_displayedItems removeAllObjects];
+    for (NSUInteger flat = 0; flat < newTotal; ++flat) {
+        NSUInteger section = 0, item = 0;
+        id object = [NSNull null];
+        if (PearsCollectionPathForFlatIndex(self, flat, &section, &item)) {
+            id path = PearsCollectionCreateIndexPath(section, item);
+            object = remapped[path] ?: object;
+        }
+        [_displayedItems addObject:object];
+    }
+    PearsCollectionInvalidateLayout(self, state);
+}
+
 - (void)insertItemsAtIndexPaths:(NSSet *)indexPaths
 {
-    // Counts belong to the data source; establish one coherent new snapshot.
-    // TODO: add per-section, animated insertion bookkeeping once layout update
-    // transactions and their target ABI are represented here.
-    (void)indexPaths;
-    [self reloadData];
+    [self _applyItemUpdatesAtIndexPaths:indexPaths deleting:NO];
 }
 
 - (void)deleteItemsAtIndexPaths:(NSSet *)indexPaths
 {
-    // TODO: preserve unaffected item instances across incremental deletions.
-    (void)indexPaths;
-    [self reloadData];
+    [self _applyItemUpdatesAtIndexPaths:indexPaths deleting:YES];
+}
+
+- (NSUInteger)draggingEntered:(id)sender
+{
+    return [self draggingUpdated:sender];
+}
+
+- (NSUInteger)draggingUpdated:(id)sender
+{
+    id delegate = [self delegate];
+    SEL validate = sel_registerName(
+        "collectionView:validateDrop:proposedIndex:dropOperation:");
+    if (![delegate respondsToSelector:validate])
+        return 0;
+    NSInteger index = _currentDropIndex < 0 ? 0 : _currentDropIndex;
+    NSInteger operation = _currentDropOperation;
+    NSUInteger (*send)(id, SEL, id, id, NSInteger *, NSInteger *) =
+        (NSUInteger (*)(id, SEL, id, id, NSInteger *, NSInteger *))objc_msgSend;
+    NSUInteger result = send(delegate, validate, self, sender, &index, &operation);
+    _currentDropIndex = index;
+    _currentDropOperation = operation;
+    _draggingInfo = sender;
+    return result;
+}
+
+- (BOOL)prepareForDragOperation:(id)sender
+{
+    return [self draggingUpdated:sender] != 0;
+}
+
+- (BOOL)performDragOperation:(id)sender
+{
+    id delegate = [self delegate];
+    SEL accept = sel_registerName("collectionView:acceptDrop:index:dropOperation:");
+    if (![delegate respondsToSelector:accept])
+        return NO;
+    BOOL (*send)(id, SEL, id, id, NSInteger, NSInteger) =
+        (BOOL (*)(id, SEL, id, id, NSInteger, NSInteger))objc_msgSend;
+    return send(delegate, accept, self, sender, _currentDropIndex,
+                _currentDropOperation);
+}
+
+- (void)draggingExited:(id)sender
+{
+    (void)sender;
+    _currentDropIndex = -1;
+    _currentDropOperation = 0;
+    _draggingInfo = nil;
+}
+
+- (void)concludeDragOperation:(id)sender
+{
+    (void)sender;
+    _currentDropIndex = -1;
+    _currentDropOperation = 0;
+    _draggingInfo = nil;
 }
 
 - (void)moveLeft:(id)sender { (void)sender; [self moveDown:nil]; }
@@ -990,12 +1222,15 @@ static void PearsCollectionInvalidateLayout(NSCollectionView *view,
     // Prefer the layout's visible-elements query so large grids do not require
     // a full item-path geometry scan on each scroll/layout pass.
     NSMutableSet *visiblePaths = nil;
+    NSMutableSet *visibleSupplementaryKeys = [[NSMutableSet alloc] init];
+    BOOL hasVisibleElementsQuery = NO;
     SEL visibleElementsSelector =
         sel_registerName("layoutAttributesForElementsInRect:");
     if ([(id)layout respondsToSelector:visibleElementsSelector]) {
         NSArray *attributes = ((id (*)(id, SEL, NSRect))objc_msgSend)(
             layout, visibleElementsSelector, visible);
         if ([attributes isKindOfClass:[NSArray class]]) {
+            hasVisibleElementsQuery = YES;
             visiblePaths = [[NSMutableSet alloc] init];
             for (id element in attributes) {
                 SEL indexPathSelector = sel_registerName("indexPath");
@@ -1017,6 +1252,7 @@ static void PearsCollectionInvalidateLayout(NSCollectionView *view,
                     if (kind != nil && path != nil) {
                         NSString *key = [NSString stringWithFormat:@"%@\x1f%@",
                             kind, path];
+                        [visibleSupplementaryKeys addObject:key];
                         id supplementary = state->displayedSupplementaryByKey[key];
                         if (supplementary == nil) {
                             supplementary = [self supplementaryViewOfKind:kind
@@ -1042,6 +1278,38 @@ static void PearsCollectionInvalidateLayout(NSCollectionView *view,
                 }
             }
         }
+    }
+    for (id key in hasVisibleElementsQuery
+            ? state->displayedSupplementaryByKey.allKeys : @[]) {
+        if ([visibleSupplementaryKeys containsObject:key])
+            continue;
+        id supplementary = state->displayedSupplementaryByKey[key];
+        id supplementaryView = [supplementary respondsToSelector:@selector(view)]
+            ? [supplementary view] : supplementary;
+        [supplementaryView removeFromSuperview];
+        NSString *matchedRegistration = nil;
+        NSArray *keyParts = [key componentsSeparatedByString:@"\x1f"];
+        NSString *kindPrefix = keyParts.count > 0
+            ? [keyParts[0] stringByAppendingString:@"\x1f"] : nil;
+        for (id registration in state->registeredSupplementaryClasses) {
+            if ([registration isKindOfClass:[NSString class]] &&
+                kindPrefix != nil && [registration hasPrefix:kindPrefix]) {
+                if (state->registeredSupplementaryClasses[registration] ==
+                    object_getClass(supplementary)) {
+                    matchedRegistration = registration;
+                    break;
+                }
+            }
+        }
+        if (matchedRegistration != nil) {
+            NSMutableArray *queue = state->supplementaryReuseQueues[matchedRegistration];
+            if (queue == nil) {
+                queue = [[NSMutableArray alloc] init];
+                state->supplementaryReuseQueues[matchedRegistration] = queue;
+            }
+            [queue addObject:supplementary];
+        }
+        [state->displayedSupplementaryByKey removeObjectForKey:key];
     }
     for (NSUInteger section = 0; section < state->sectionCounts.count; ++section) {
         NSUInteger count = state->sectionCounts[section].unsignedIntegerValue;

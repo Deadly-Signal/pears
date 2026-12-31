@@ -28,6 +28,11 @@
   didDeselectItemsAtIndexPaths:(NSSet *)indexPaths;
 - (BOOL)collectionView:(id)collectionView shouldSelectItemsAtIndexPaths:(NSSet *)indexPaths;
 - (BOOL)collectionView:(id)collectionView shouldDeselectItemsAtIndexPaths:(NSSet *)indexPaths;
+- (NSUInteger)collectionView:(id)collectionView validateDrop:(id)draggingInfo
+              proposedIndex:(NSInteger *)index
+              dropOperation:(NSInteger *)operation;
+- (BOOL)collectionView:(id)collectionView acceptDrop:(id)draggingInfo
+                 index:(NSInteger)index dropOperation:(NSInteger)operation;
 @end
 
 @interface NSCollectionView : NSView {
@@ -145,4 +150,10 @@
 - (void)moveDown:(id)sender;
 - (void)insertItemsAtIndexPaths:(NSSet *)indexPaths;
 - (void)deleteItemsAtIndexPaths:(NSSet *)indexPaths;
+- (NSUInteger)draggingEntered:(id)sender;
+- (NSUInteger)draggingUpdated:(id)sender;
+- (BOOL)prepareForDragOperation:(id)sender;
+- (BOOL)performDragOperation:(id)sender;
+- (void)draggingExited:(id)sender;
+- (void)concludeDragOperation:(id)sender;
 @end

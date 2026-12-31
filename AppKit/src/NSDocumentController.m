@@ -404,10 +404,18 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
         if (candidate != Nil && [candidate respondsToSelector:typesSelector]) {
             for (NSString *type in ((id (*)(id, SEL))objc_msgSend)(candidate, typesSelector)) {
                 SEL extensionsSelector = sel_registerName("fileExtensionsFromType:");
-                if ([self respondsToSelector:extensionsSelector] &&
-                    [((id (*)(id, SEL, id))objc_msgSend)(self, extensionsSelector, type)
-                        containsObject:normalized])
-                    return type;
+                if ([self respondsToSelector:extensionsSelector]) {
+                    NSArray *extensions =
+                        ((id (*)(id, SEL, id))objc_msgSend)(self,
+                            extensionsSelector, type);
+                    if (![extensions isKindOfClass:[NSArray class]])
+                        continue;
+                    for (id candidateExtension in extensions)
+                        if ([candidateExtension isKindOfClass:[NSString class]] &&
+                            [candidateExtension caseInsensitiveCompare:
+                                lowercaseExtension] == NSOrderedSame)
+                            return type;
+                }
             }
         }
     }
@@ -463,8 +471,10 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
         if (![declarations isKindOfClass:[NSArray class]])
             continue;
         for (id declaration in declarations) {
-            if (![declaration isKindOfClass:[NSDictionary class]] ||
-                ![declaration[@"LSItemContentTypes"] containsObject:typeName])
+            id identifiers = [declaration isKindOfClass:[NSDictionary class]] ?
+                declaration[@"LSItemContentTypes"] : nil;
+            if (![identifiers isKindOfClass:[NSArray class]] ||
+                ![identifiers containsObject:typeName])
                 continue;
             id extensions = declaration[@"CFBundleTypeExtensions"];
             if ([extensions isKindOfClass:[NSArray class]])

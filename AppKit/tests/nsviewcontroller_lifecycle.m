@@ -3,16 +3,41 @@
 #import <AppKit/NSView.h>
 #import <Foundation/NSArray.h>
 
+@interface PearsLifecycleSegue : NSObject
+@property (nonatomic) NSUInteger performCount;
+- (void)perform;
+@end
+@implementation PearsLifecycleSegue
+- (void)perform { ++_performCount; }
+@end
+
+@interface PearsLifecycleStoryboard : NSObject
+@property (nonatomic, strong) PearsLifecycleSegue *segue;
+- (id)segueWithIdentifier:(NSString *)identifier sender:(id)sender
+                performer:(id)performer;
+@end
+@implementation PearsLifecycleStoryboard
+- (id)segueWithIdentifier:(NSString *)identifier sender:(id)sender
+                performer:(id)performer
+{
+    (void)sender;
+    (void)performer;
+    return [identifier isEqualToString:@"open"] ? self.segue : nil;
+}
+@end
+
 @interface LifecycleController : NSViewController {
     NSUInteger _willAppearCount;
     NSUInteger _didAppearCount;
     NSUInteger _willDisappearCount;
     NSUInteger _didDisappearCount;
+    PearsLifecycleStoryboard *_storyboardForTest;
 }
 @property (nonatomic, readonly) NSUInteger willAppearCount;
 @property (nonatomic, readonly) NSUInteger didAppearCount;
 @property (nonatomic, readonly) NSUInteger willDisappearCount;
 @property (nonatomic, readonly) NSUInteger didDisappearCount;
+- (void)setStoryboardForTest:(PearsLifecycleStoryboard *)storyboard;
 @end
 
 @implementation LifecycleController
@@ -24,6 +49,11 @@
 - (NSUInteger)didAppearCount { return _didAppearCount; }
 - (NSUInteger)willDisappearCount { return _willDisappearCount; }
 - (NSUInteger)didDisappearCount { return _didDisappearCount; }
+- (NSStoryboard *)storyboard { return (NSStoryboard *)_storyboardForTest; }
+- (void)setStoryboardForTest:(PearsLifecycleStoryboard *)storyboard
+{
+    _storyboardForTest = storyboard;
+}
 @end
 
 int main(void)
@@ -52,5 +82,11 @@ int main(void)
         ![parent.title isEqualToString:@"Lifecycle"] ||
         parent.preferredContentSize.width != 320.0)
         return 2;
+    PearsLifecycleStoryboard *storyboard = [PearsLifecycleStoryboard new];
+    storyboard.segue = [PearsLifecycleSegue new];
+    [parent setStoryboardForTest:storyboard];
+    [parent performSegueWithIdentifier:@"open" sender:nil];
+    if (storyboard.segue.performCount != 1)
+        return 3;
     return 0;
 }

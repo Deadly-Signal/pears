@@ -419,9 +419,12 @@ static void PearsSyncLevelIndicatorCell(NSLevelIndicator *indicator, id cell)
             NSRect slot = NSMakeRect(bounds.origin.x + (CGFloat)index * slotWidth,
                 bounds.origin.y, slotWidth, bounds.size.height);
             NSImage *image = (double)(index + 1) <= rating ? symbol : placeholder;
-            SEL imageDraw = sel_registerName("drawInRect:");
-            if (image != nil && [image respondsToSelector:imageDraw]) {
-                ((void (*)(id, SEL, NSRect))objc_msgSend)(image, imageDraw, slot);
+            SEL imageDraw = @selector(drawInRect:fromRect:operation:fraction:);
+            if (image != nil && image.isValid && [image respondsToSelector:imageDraw]) {
+                ((void (*)(id, SEL, NSRect, NSRect, NSCompositingOperation, double))
+                    objc_msgSend)(image, imageDraw, slot, NSZeroRect,
+                                  NSCompositeSourceOver,
+                                  self.isEnabled ? 1.0 : 0.45);
             } else {
                 CGFloat radius = fmin(slotWidth, bounds.size.height) * 0.44;
                 CGFloat centerX = slot.origin.x + slot.size.width * 0.5;
@@ -581,5 +584,6 @@ static void PearsSyncLevelIndicatorCell(NSLevelIndicator *indicator, id cell)
     PearsSyncLevelIndicatorCell(self, cell);
 }
 
-// TODO: Add rating-symbol and native visual-provider rendering when symbol/image drawing APIs are available.
+// TODO: Match Tahoe's private level-indicator visual provider; public image
+// drawing and deterministic geometric rating-symbol fallbacks are implemented.
 @end

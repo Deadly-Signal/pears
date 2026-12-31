@@ -5,6 +5,7 @@
 #import <AppKit/NSColor.h>
 #import <AppKit/NSGraphics.h>
 #import <AppKit/NSGraphicsContext.h>
+#import <AppKit/NSApplication.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSNumber.h>
@@ -109,6 +110,8 @@ static BOOL PearsNSMatrixEventExtendsSelection(id sender)
     if (dx <= 0.0 || dy <= 0.0) return NO;
     NSInteger col = (NSInteger)(point.x / dx);
     CGFloat fromTop = self.isFlipped ? point.y : self.bounds.size.height - point.y;
+    if (!self.isFlipped && fromTop >= self.bounds.size.height)
+        fromTop = nextafter(self.bounds.size.height, 0.0);
     NSInteger r = (NSInteger)(fromTop / dy);
     if (col < 0 || col >= _numCols || r < 0 || r >= _numRows) return NO;
     NSRect frame = [self cellFrameAtRow:r column:col];
@@ -668,12 +671,39 @@ static BOOL PearsNSMatrixEventExtendsSelection(id sender)
         objc_setAssociatedObject(self, NSMatrixAnchorKey, @(index),
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
-    if ([cell respondsToSelector:@selector(startTrackingAt:inView:)])
-        (void)[cell startTrackingAt:point inView:self];
+    NSPoint previousPoint = point;
+    BOOL tracking = [cell respondsToSelector:@selector(startTrackingAt:inView:)] &&
+        [cell startTrackingAt:point inView:self];
+    BOOL mouseIsUp = NO;
+    NSApplication *application = NSApp;
+    NSEventMask trackingMask = (1ULL << NSEventTypeLeftMouseDragged) |
+        (1ULL << NSEventTypeLeftMouseUp);
+    while (tracking && application != nil && self.window != nil && !mouseIsUp) {
+        NSEvent *next = [application nextEventMatchingMask:trackingMask
+            untilDate:nil inMode:@"NSDefaultRunLoopMode" dequeue:YES];
+        if (next == nil) break;
+        mouseIsUp = next.type == NSEventTypeLeftMouseUp;
+        NSPoint nextPoint = [self convertPoint:next.locationInWindow fromView:nil];
+        NSInteger nextRow = -1;
+        NSInteger nextColumn = -1;
+        BOOL inside = [self getRow:&nextRow column:&nextColumn forPoint:nextPoint];
+        if (inside) {
+            NSInteger nextIndex = nextRow * _numCols + nextColumn;
+            NSCell *nextCell = [self cellAtRow:nextRow column:nextColumn];
+            if (_mFlags.listMode) {
+                NSNumber *anchor = objc_getAssociatedObject(self, NSMatrixAnchorKey);
+                NSInteger anchorIndex = anchor != nil ? anchor.integerValue : index;
+                [self setSelectionFrom:anchorIndex to:nextIndex anchor:nextIndex highlight:YES];
+            } else if (nextCell != nil) {
+                [self pears_setSelection:@[nextCell] anchor:nextCell];
+            }
+        }
+        if ([cell respondsToSelector:@selector(continueTracking:at:inView:)])
+            tracking = [cell continueTracking:previousPoint at:nextPoint inView:self];
+        previousPoint = nextPoint;
+    }
     if ([cell respondsToSelector:@selector(stopTracking:at:inView:mouseIsUp:)])
-        [cell stopTracking:point at:point inView:self mouseIsUp:YES];
-    // TODO: Track drag/up events here once this view has a window event-loop
-    // tracking primitive; synthesizing an immediate stop loses drag selection.
+        [cell stopTracking:previousPoint at:previousPoint inView:self mouseIsUp:mouseIsUp];
     SEL action = (mouseEvent.clickCount >= 2 && _doubleAction != NULL) ? _doubleAction : self.action;
     if (action != NULL) (void)[self sendAction:action to:self.target];
 }

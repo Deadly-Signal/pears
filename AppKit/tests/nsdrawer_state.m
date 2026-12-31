@@ -3,6 +3,9 @@
 #import <AppKit/NSView.h>
 #import <AppKit/NSWindow.h>
 #import <Foundation/NSObject.h>
+#import <Foundation/NSNumber.h>
+#import <Foundation/NSUserDefaults.h>
+#include <math.h>
 
 @interface NSDrawerStateDelegate : NSObject <NSDrawerDelegate>
 @property(nonatomic) NSUInteger willOpenCount;
@@ -31,6 +34,9 @@ int main(void) {
     parent.contentView = parentView;
     drawer.parentWindow = parent;
     drawer.contentView = content;
+    drawer.name = @"nsdrawer_state_fixture";
+    if (![drawer.name isEqualToString:@"nsdrawer_state_fixture"])
+        return 8;
     drawer.delegate = delegate;
     drawer.leadingOffset = 30;
     drawer.trailingOffset = 40;
@@ -46,6 +52,10 @@ int main(void) {
     [drawer close];
     if (drawer.state != NSDrawerClosedState || delegate.willCloseCount != 1 ||
         delegate.didCloseCount != 1) return 3;
+    NSNumber *savedPercentage = [[NSUserDefaults standardUserDefaults]
+        objectForKey:@"NSDrawerOpenPercentage.nsdrawer_state_fixture"];
+    if (fabs(savedPercentage.doubleValue - 1.0) > 0.001)
+        return 9;
     [drawer open];
     if (drawer.edge != NSDrawerMaxY || content.frame.size.width != 430 ||
         content.frame.size.height != 80) return 4;

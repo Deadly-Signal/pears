@@ -46,6 +46,6 @@
 - (NSArray<NSPasteboardItem *> *)pasteboardItems;
 - (void)releaseGlobally;
 
-// TODO: Connect promised data and type conversion to the platform pasteboard
-// server when its structured transport interface is available.
+// TODO: Connect to the platform pasteboard service once its structured
+// transport ABI is available; this implementation currently uses local state.
 @end

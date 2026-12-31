@@ -7,6 +7,7 @@
 #import <Foundation/NSString.h>
 
 @class NSPasteboard;
+@class NSArray;
 
 @interface NSPasteboardItem : NSObject {
 @private
@@ -14,6 +15,7 @@
 }
 @property (readonly, copy) NSArray *types;
 - (id) dataForType:(NSString *)type;
+- (BOOL)setDataProvider:(id)provider forTypes:(NSArray *)types;
 - (BOOL)setData:(NSData *)data forType:(NSString *)type;
 - (BOOL)setString:(NSString *)string forType:(NSString *)type;
 - (BOOL)setPropertyList:(id)propertyList forType:(NSString *)type;

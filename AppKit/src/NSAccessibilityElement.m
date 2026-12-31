@@ -5,6 +5,8 @@
 #import <Foundation/NSValue.h>
 #import <objc/runtime.h>
 #import <AppKit/NSAccessibility.h>
+#import <dispatch/dispatch.h>
+#import <dlfcn.h>
 
 // Tahoe's NSAccessibilityElement has no instance ivars; associated values keep
 // this selected API slice from changing its eight-byte instance layout.
@@ -27,9 +29,24 @@ static char PearsAccessibilityFocusedElementKey;
 static id PearsAccessibilityParent(id element);
 static NSMapTable *PearsAccessibilityParents;
 
-// The Tahoe wrappers send through a private accessibility action runtime and
-// then return false. This framework does not yet have that runtime bridge, so
-// keep the public fallback truthful until an action transport is available.
+static NSRect PearsAccessibilityFrameInScreen(id element)
+{
+    NSRect frame = [element accessibilityFrame];
+    id parent = PearsAccessibilityParent(element);
+    NSValue *parentFrameValue = objc_getAssociatedObject(
+        element, &PearsAccessibilityFrameInParentSpaceKey);
+    if (parent != nil && parentFrameValue != nil &&
+        [parent respondsToSelector:@selector(accessibilityFrame)]) {
+        NSRect parentFrame = [parent accessibilityFrame];
+        NSRect parentSpaceFrame = NSZeroRect;
+        [parentFrameValue getValue:&parentSpaceFrame];
+        frame.origin.x = parentFrame.origin.x + parentSpaceFrame.origin.x;
+        frame.origin.y = parentFrame.origin.y + parentSpaceFrame.origin.y;
+        frame.size = parentSpaceFrame.size;
+    }
+    return frame;
+}
+
 static signed char PearsAccessibilityDispatchAction(id element,
                                                      NSString *action)
 {
@@ -44,6 +61,20 @@ static signed char PearsAccessibilityDispatchAction(id element,
         IMP implementation = [parent methodForSelector:selector];
         return ((signed char (*)(id, SEL))implementation)(parent, selector) != 0;
     }
+    typedef signed char (*PearsAccessibilityActionTransport)(id, NSString *);
+    static PearsAccessibilityActionTransport transport;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        transport = (PearsAccessibilityActionTransport)dlsym(
+            RTLD_DEFAULT, "_NSAccessibilityPerformAction");
+        if (transport == NULL)
+            transport = (PearsAccessibilityActionTransport)dlsym(
+                RTLD_DEFAULT, "NSAccessibilityPerformAction");
+    });
+    if (transport != NULL)
+        return transport(element, action) != 0;
+    // TODO: Add the pearOS accessibility-service action transport when it is
+    // exported by the runtime; false is the safe unhandled result meanwhile.
     return 0;
 }
 
@@ -303,11 +334,17 @@ static void PearsSetAccessibilityParent(id element, id parent)
     for (id child in [children reverseObjectEnumerator]) {
         if (![child respondsToSelector:@selector(accessibilityHitTest:)])
             continue;
+        if ([child isKindOfClass:[NSAccessibilityElement class]]) {
+            NSRect childFrame = PearsAccessibilityFrameInScreen(child);
+            if (!NSPointInRect(point, childFrame))
+                continue;
+        }
         id hit = [child accessibilityHitTest:point];
         if (hit != nil)
             return hit;
     }
-    if (!self.isAccessibilityElement || !NSPointInRect(point, self.accessibilityFrame))
+    if (!self.isAccessibilityElement ||
+        !NSPointInRect(point, PearsAccessibilityFrameInScreen(self)))
         return nil;
     return self;
 }

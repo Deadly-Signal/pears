@@ -32,11 +32,16 @@ int main(void)
 
     [form setFont:[NSFont systemFontOfSize:15.0]];
     [form setTextAlignment:2];
+    [form setTitleAlignment:1];
     [form setBezeled:YES];
     [form setBordered:YES];
     if (first.font.pointSize != 15.0 || first.alignment != 2 ||
+        form.textAlignment != 2 || form.titleAlignment != 1 ||
         !first.isBezeled || !first.isBordered)
         return 6;
+    [form setTitleAlignment:0];
+    if (first.alignment != 2 || form.titleAlignment != 0)
+        return 12;
 
     NSCell *inserted = [form insertEntry:@"Phone" atIndex:1];
     if (inserted == nil || form.numberOfRows != 3 ||

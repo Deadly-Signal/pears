@@ -11,13 +11,21 @@
 #import <Foundation/NSAttributedString.h>
 #import <AppKit/NSMenu.h>
 #import <AppKit/NSMenuItem.h>
+#import <AppKit/NSWindow.h>
 #import <AppKit/NSCell.h>
 #import <AppKit/NSEvent.h>
 #import <math.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 
 static char PearsSearchFieldStateKey;
+static char PearsSearchMenuOwnerKey;
 static NSMapTable *PearsSearchFieldDelegates;
+
+@interface NSSearchField (PearsSearchFieldMenuActions)
+- (void)_selectRecentSearch:(NSMenuItem *)item;
+- (void)_selectSearchScope:(NSMenuItem *)item;
+@end
 
 static NSMapTable *PearsSearchFieldDelegateMap(void)
 {
@@ -85,8 +93,31 @@ static NSArray *PearsSearchFieldNormalizedRecents(NSArray *searches,
     [self updateCell:self.cell];
     [self setNeedsDisplay:YES];
 }
-// TODO: Build and track the transient search menu from this template, including
-// recent-search entries and scope-button items.
+- (NSArray *)scopeButtonTitles
+{
+    return PearsSearchFieldState(self, NO)[@"scopeButtonTitles"] ?: @[];
+}
+- (void)setScopeButtonTitles:(NSArray *)titles
+{
+    PearsSearchFieldState(self, YES)[@"scopeButtonTitles"] =
+        [titles isKindOfClass:[NSArray class]] ? [titles copy] : @[];
+}
+- (NSInteger)selectedScopeButtonIndex
+{
+    return [PearsSearchFieldState(self, NO)[@"selectedScopeButtonIndex"] integerValue];
+}
+- (void)setSelectedScopeButtonIndex:(NSInteger)index
+{
+    NSInteger count = (NSInteger)self.scopeButtonTitles.count;
+    if (index < -1 || index >= count) return;
+    NSInteger oldIndex = self.selectedScopeButtonIndex;
+    if (oldIndex == index) return;
+    PearsSearchFieldState(self, YES)[@"selectedScopeButtonIndex"] = @(index);
+    id<NSSearchFieldDelegate> delegate = self.delegate;
+    SEL selector = @selector(searchField:didChangeScopeState:);
+    if ([delegate respondsToSelector:selector])
+        ((void (*)(id, SEL, id, NSInteger))objc_msgSend)(delegate, selector, self, index);
+}
 - (signed char)sendsWholeSearchString
 { return [PearsSearchFieldState(self, NO)[@"sendsWholeSearchString"] boolValue]; }
 - (void)setSendsWholeSearchString:(signed char)value
@@ -217,6 +248,66 @@ static NSArray *PearsSearchFieldNormalizedRecents(NSArray *searches,
         self.recentSearches = recents;
     } else self.recentSearches = @[];
     (void)[self sendAction:self.action to:self.target];
+}
+
+- (void)searchButtonClicked:(id)sender
+{
+    (void)sender;
+    NSMenu *template = self.searchMenuTemplate;
+    if (template == nil) {
+        [self performSearch:sender];
+        return;
+    }
+    NSMenu *menu = [[NSMenu alloc] initWithTitle:template.title ?: @""];
+    for (NSMenuItem *item in template.itemArray)
+        [menu addItem:[item copy]];
+    if (menu.numberOfItems > 0 && self.recentSearches.count > 0)
+        [menu addItem:[NSMenuItem separatorItem]];
+    for (NSString *query in self.recentSearches) {
+        NSMenuItem *item = [menu addItemWithTitle:query action:@selector(_selectRecentSearch:)
+                                    keyEquivalent:@""];
+        item.target = self;
+        [item setRepresentedObject:query];
+    }
+    for (NSString *title in self.scopeButtonTitles) {
+        NSMenuItem *item = [menu addItemWithTitle:title action:@selector(_selectSearchScope:)
+                                    keyEquivalent:@""];
+        item.target = self;
+        item.tag = (NSInteger)([menu.itemArray indexOfObject:item] -
+                               template.itemArray.count -
+                               (self.recentSearches.count > 0 ? 1 : 0));
+        item.state = item.tag == self.selectedScopeButtonIndex ? 1 : 0;
+    }
+    objc_setAssociatedObject(menu, &PearsSearchMenuOwnerKey, self,
+                             OBJC_ASSOCIATION_ASSIGN);
+    NSPoint anchor = NSMakePoint(NSMinX(self.searchButtonBounds),
+                                 NSMinY(self.searchButtonBounds));
+    [menu popUpMenuPositioningItem:nil atLocation:anchor inView:self];
+}
+
+- (void)mouseDown:(NSEvent *)event
+{
+    if (event != nil && self.searchMenuTemplate != nil) {
+        NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+        if (NSPointInRect(point, self.searchButtonBounds)) {
+            [self searchButtonClicked:event];
+            return;
+        }
+    }
+    [super mouseDown:event];
+}
+
+- (void)_selectRecentSearch:(NSMenuItem *)item
+{
+    id query = item.representedObject;
+    if (![query isKindOfClass:[NSString class]]) return;
+    self.stringValue = query;
+    [self performSearch:item];
+}
+
+- (void)_selectSearchScope:(NSMenuItem *)item
+{
+    [self setSelectedScopeButtonIndex:item.tag];
 }
 
 - (void)updateCell:(id)cell

@@ -7,6 +7,7 @@
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
+#import <Foundation/NSData.h>
 #import <Foundation/NSNotification.h>
 #import <CoreFoundation/CoreFoundation.h>
 #import <dispatch/dispatch.h>
@@ -42,6 +43,8 @@ typedef CFArrayRef (*PearsCopyDisplayModesFunction)(uint32_t, CFDictionaryRef);
 typedef size_t (*PearsModePixelsFunction)(void *);
 typedef uint32_t (*PearsDisplayServiceFunction)(uint32_t);
 typedef CFDictionaryRef (*PearsCopyDisplayInfoFunction)(uint32_t, uint32_t);
+typedef CFTypeRef (*PearsRegistryPropertyFunction)(uint32_t, CFStringRef,
+    CFAllocatorRef, uint32_t);
 typedef uint32_t (*PearsRegisterDisplayCallbackFunction)(void (*)(uint32_t,
     uint32_t, void *), void *);
 
@@ -432,8 +435,40 @@ static void PearsRefreshScreens(Class screenClass)
             if (result != nil)
                 return result;
         }
+
+        /*
+         * IODisplayProfile is an ICC data property on the display's IOKit
+         * service.  Resolve it only after CoreGraphics has failed, and avoid
+         * retaining either the registry value or the temporary NSColorSpace.
+         */
+        PearsDisplayServiceFunction displayService =
+            (PearsDisplayServiceFunction)PearsCoreGraphicsSymbol(
+                "CGDisplayIOServicePort");
+        PearsRegistryPropertyFunction copyProperty =
+            (PearsRegistryPropertyFunction)dlsym(RTLD_DEFAULT,
+                "IORegistryEntryCreateCFProperty");
+        uint32_t service = displayService != NULL ?
+            displayService(displayID) : 0;
+        CFStringRef profileKey = CFStringCreateWithCString(
+            kCFAllocatorDefault, "IODisplayProfile",
+            kCFStringEncodingUTF8);
+        CFTypeRef profile = service != 0 && copyProperty != NULL &&
+            profileKey != NULL ? copyProperty(service, profileKey,
+                kCFAllocatorDefault, 0) : NULL;
+        if (profileKey != NULL)
+            CFRelease(profileKey);
+        if (profile != NULL && CFGetTypeID(profile) == CFDataGetTypeID()) {
+            NSData *profileData = (__bridge NSData *)profile;
+            NSColorSpace *result = [[NSColorSpace alloc]
+                initWithICCProfileData:profileData];
+            CFRelease(profile);
+            if (result != nil)
+                return result;
+        } else if (profile != NULL) {
+            CFRelease(profile);
+        }
     }
-    // TODO: Resolve ColorSync profiles from IOKit when CoreGraphics has none.
+    // TODO: Add ColorSync repository lookup when the IOKit property is absent.
     return [NSColorSpace sRGBColorSpace];
 }
 

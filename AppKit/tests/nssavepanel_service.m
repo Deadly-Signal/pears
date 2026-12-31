@@ -9,8 +9,12 @@
 @property (nonatomic, copy) void (^sheetCompletion)(NSInteger);
 @property BOOL ended;
 @property NSInteger endCode;
+@property BOOL keyWindow;
+@property NSUInteger makeKeyCount;
 - (void)beginSheet:(id)sheet completionHandler:(void (^)(NSInteger))handler;
 - (void)endSheet:(id)sheet returnCode:(NSInteger)code;
+- (BOOL)isKeyWindow;
+- (void)makeKeyWindow;
 @end
 
 @implementation PanelServiceWindow
@@ -24,6 +28,12 @@
     (void)sheet;
     self.ended = YES;
     self.endCode = code;
+}
+- (BOOL)isKeyWindow { return self.keyWindow; }
+- (void)makeKeyWindow
+{
+    self.keyWindow = YES;
+    self.makeKeyCount++;
 }
 @end
 
@@ -80,6 +90,7 @@ int main(void)
 {
     NSSavePanel *panel = [NSSavePanel savePanel];
     PanelServiceWindow *window = [[PanelServiceWindow alloc] init];
+    window.keyWindow = YES;
     __block NSInteger completionCount = 0;
     __block NSInteger completionCode = -1;
     [panel beginSheetModalForWindow:window completionHandler:^(NSInteger code) {
@@ -92,7 +103,7 @@ int main(void)
     panel.nameFieldStringValue = @"final.txt";
     [panel ok:nil];
     if (!panel.panelCompleted || !window.ended || window.endCode != 1 ||
-        completionCount != 1 || completionCode != 1 ||
+        window.makeKeyCount != 1 || completionCount != 1 || completionCode != 1 ||
         ![panel.URL.lastPathComponent isEqualToString:@"final.txt"])
         return 2;
     [panel cancel:nil];
@@ -100,12 +111,14 @@ int main(void)
         return 3;
 
     window.ended = NO;
+    window.keyWindow = NO;
     [panel beginSheetModalForWindow:window completionHandler:^(NSInteger code) {
         completionCount++;
         completionCode = code;
     }];
     [panel cancel:nil];
-    if (!window.ended || window.endCode != 0 || completionCount != 2 ||
+    if (!window.ended || window.endCode != 0 || window.makeKeyCount != 1 ||
+        completionCount != 2 ||
         completionCode != 0 || panel.URL != nil)
         return 4;
 
@@ -141,7 +154,7 @@ int main(void)
     ServiceErrorReceiver *receiver = [[ServiceErrorReceiver alloc] init];
     proxyPanel.openSaveDelegate = (id<NSOpenSavePanelDelegate>)receiver;
     proxyPanel.serviceProxy.serviceCompletion(1, serviceError);
-    if (!proxyPanel.panelCompleted || proxyResult != 1 ||
+    if (!proxyPanel.panelCompleted || proxyResult != 0 ||
         proxyPanel.runMode != 0 || receiver.receivedError != serviceError)
         return 8;
     [proxyPanel beginSheetModalForWindow:nil completionHandler:nil];

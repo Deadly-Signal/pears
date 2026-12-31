@@ -3,6 +3,7 @@
 
 #import <AppKit/NSResponder.h>
 #import <Foundation/NSGeometry.h>
+#import <Foundation/NSNotification.h>
 
 @class NSView;
 @class NSWindow;
@@ -24,6 +25,10 @@
 
 typedef unsigned long NSPopoverBehavior;
 typedef unsigned long NSPopoverAnchorEdge;
+FOUNDATION_EXPORT NSNotificationName const NSPopoverWillShowNotification;
+FOUNDATION_EXPORT NSNotificationName const NSPopoverDidShowNotification;
+FOUNDATION_EXPORT NSNotificationName const NSPopoverWillCloseNotification;
+FOUNDATION_EXPORT NSNotificationName const NSPopoverDidCloseNotification;
 enum {
     NSPopoverBehaviorApplicationDefined = 0,
     NSPopoverBehaviorTransient = 1,

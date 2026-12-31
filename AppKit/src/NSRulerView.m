@@ -41,6 +41,26 @@ static char PearsRulerViewAccessoryThicknessKey;
 static char PearsRulerViewOrientationKey;
 static char PearsRulerViewScrollViewKey;
 static char PearsRulerViewNumericIndicatorKey;
+
+@interface PearsRulerViewAccessibilityPanelController : NSObject
+@property(nonatomic, strong) NSRulerMarker *selectedMarker;
+@property(nonatomic) BOOL presented;
+- (void)presentForMarker:(NSRulerMarker *)marker;
+- (void)setSelectedMarkerLocation:(double)location;
+@end
+
+@implementation PearsRulerViewAccessibilityPanelController
+- (void)presentForMarker:(NSRulerMarker *)marker
+{
+    self.selectedMarker = marker;
+    self.presented = marker != nil;
+}
+- (void)setSelectedMarkerLocation:(double)location
+{
+    if (self.presented && isfinite(location))
+        self.selectedMarker.markerLocation = location;
+}
+@end
 static NSMutableDictionary *PearsRulerUnitRegistry;
 static NSLock *PearsRulerUnitRegistryLock;
 
@@ -969,9 +989,14 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
         self.orientation == 0 ? self.baselineLocation : self.bounds.origin.y)];
     if (marker == nil)
         marker = _draggingMarker;
-    // TODO: Present Tahoe's NSRulerViewAccessibilityPanelController and route
-    // its marker-type/value controls; retain the selected element for now.
-    _accessibilityPanelController = marker;
+    PearsRulerViewAccessibilityPanelController *controller =
+        (PearsRulerViewAccessibilityPanelController *)_accessibilityPanelController;
+    if (![controller isKindOfClass:
+            [PearsRulerViewAccessibilityPanelController class]]) {
+        controller = [[PearsRulerViewAccessibilityPanelController alloc] init];
+        _accessibilityPanelController = controller;
+    }
+    [controller presentForMarker:marker];
 }
 
 - (void)_markerGeometryDidChange

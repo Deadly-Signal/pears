@@ -7,6 +7,7 @@
 
 @class NSView;
 @class NSWindow;
+@class NSString;
 
 typedef unsigned long NSDrawerState;
 typedef unsigned long NSDrawerEdge;
@@ -64,6 +65,7 @@ enum {
 @property (nonatomic, retain) NSView *contentView;
 @property (nonatomic) NSDrawerEdge preferredEdge;
 @property (nonatomic, weak) id<NSDrawerDelegate> delegate;
+@property (nonatomic, copy) NSString *name;
 @property (nonatomic, readonly) NSDrawerState state;
 @property (nonatomic, readonly) NSDrawerEdge edge;
 @property (nonatomic) NSSize contentSize;

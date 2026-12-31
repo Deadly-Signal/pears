@@ -139,6 +139,43 @@ static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
         (unsigned long long)selectedIndex < (unsigned long long)objectCount - 1;
 }
 
+static double NSPageControllerEaseProgress(id timingFunction, double progress)
+{
+    if (timingFunction == nil || ![timingFunction respondsToSelector:
+        @selector(getControlPointAtIndex:values:)])
+        return progress * progress * (3.0 - 2.0 * progress);
+    float p1[2] = { 0.25f, 0.1f };
+    float p2[2] = { 0.25f, 1.0f };
+    void (*getPoint)(id, SEL, NSUInteger, float *) =
+        (void (*)(id, SEL, NSUInteger, float *))objc_msgSend;
+    getPoint(timingFunction, @selector(getControlPointAtIndex:values:), 1, p1);
+    getPoint(timingFunction, @selector(getControlPointAtIndex:values:), 2, p2);
+    for (NSUInteger index = 0; index < 2; index++) {
+        if (!isfinite((double)p1[index]) || !isfinite((double)p2[index]) ||
+            p1[index] < 0.0 || p1[index] > 1.0 ||
+            p2[index] < 0.0 || p2[index] > 1.0)
+            return progress * progress * (3.0 - 2.0 * progress);
+    }
+    double parameter = progress;
+    for (NSUInteger iteration = 0; iteration < 8; iteration++) {
+        double inverse = 1.0 - parameter;
+        double x = 3.0 * inverse * inverse * parameter * p1[0] +
+            3.0 * inverse * parameter * parameter * p2[0] +
+            parameter * parameter * parameter;
+        double derivative = 3.0 * inverse * inverse * p1[0] +
+            6.0 * inverse * parameter * (p2[0] - p1[0]) +
+            3.0 * parameter * parameter * (1.0 - p2[0]);
+        if (fabs(derivative) < 1e-7)
+            break;
+        parameter = fmin(1.0, fmax(0.0, parameter - (x - progress) /
+            derivative));
+    }
+    double inverse = 1.0 - parameter;
+    return 3.0 * inverse * inverse * parameter * p1[1] +
+        3.0 * inverse * parameter * parameter * p2[1] +
+        parameter * parameter * parameter;
+}
+
 @protocol PearsUserInterfaceActionItem
 - (SEL)action;
 @end
@@ -649,6 +686,11 @@ static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
         ? ((id (*)(id, SEL, id))objc_msgSend)(self, snapshotSelector, source) : nil;
     id destinationImage = [self respondsToSelector:snapshotSelector]
         ? ((id (*)(id, SEL, id))objc_msgSend)(self, snapshotSelector, destination) : nil;
+    if (sourceImage == nil && state.sourceIndex >= 0)
+        sourceImage = [self _cachedSnapshotForIndex:(NSUInteger)state.sourceIndex];
+    if (destinationImage == nil && state.destinationIndex >= 0)
+        destinationImage = [self _cachedSnapshotForIndex:
+            (NSUInteger)state.destinationIndex];
     if (sourceImage != nil && state.sourceIndex >= 0)
         [self _cacheSnapshot:sourceImage forIndex:(NSUInteger)state.sourceIndex];
     if (destinationImage != nil && state.destinationIndex >= 0)
@@ -710,8 +752,9 @@ static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
             }
             current.progress = fmin(1.0, current.progress +
                 (1.0 / 60.0) / current.duration);
-            double eased = current.progress * current.progress *
-                (3.0 - 2.0 * current.progress);
+            double eased = NSPageControllerEaseProgress(
+                self->_animationsDictionary[@"timingFunction"],
+                current.progress);
             NSRect fromFrame = sourceFrame;
             fromFrame.origin.x += (current.sourceFrame.origin.x -
                 sourceFrame.origin.x) * eased;

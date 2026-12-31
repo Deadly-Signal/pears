@@ -5,6 +5,7 @@
 #import <AppKit/NSBezierPath.h>
 #import <AppKit/NSScreen.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSNull.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
 
@@ -112,9 +113,35 @@ static const void *PearsVisualEffectMaskScaleKey = &PearsVisualEffectMaskScaleKe
 
 - (void)_updateMaterialLayer
 {
-    // No portable API can sample the window backdrop. A color fill layer is
-    // the safe layer-backed approximation; drawRect supplies the non-layer path.
-    // TODO: Connect to a WindowServer/CoreUI backdrop provider for true blur.
+    // Probe optional CoreUI implementations at runtime: CoreUI is not part of
+    // the public SDK and its class/selector surface varies between OS builds.
+    NSArray *providerNames = @[@"CUIBackdropLayer", @"_CUIBackdropLayer",
+                               @"NSVisualEffectBackdropLayer"];
+    NSArray *providerSelectors = @[@"layerForVisualEffectView:"];
+    for (NSString *className in providerNames) {
+        Class provider = NSClassFromString(className);
+        if (provider == Nil)
+            continue;
+        for (NSString *selectorName in providerSelectors) {
+            SEL selector = NSSelectorFromString(selectorName);
+            if (![provider respondsToSelector:selector])
+                continue;
+            id (*invoke)(id, SEL, id) = (id (*)(id, SEL, id))objc_msgSend;
+            id layer = invoke(provider, selector, self);
+            if (layer == nil || ![layer respondsToSelector:
+                    NSSelectorFromString(@"setFrame:")])
+                continue;
+            [self _removeColorFillLayerIfNeeded];
+            [self _removeMaterialLayerIfNeeded];
+            _materialLayerActive = layer;
+            id hostLayer = (id)self.layer;
+            SEL add = NSSelectorFromString(@"addSublayer:");
+            if ([hostLayer respondsToSelector:add])
+                ((void (*)(id, SEL, id))objc_msgSend)(hostLayer, add, layer);
+            return;
+        }
+    }
+    // Public/portable fallback where the private provider hook is unavailable.
     [self _updateColorFillLayer];
 }
 
@@ -255,8 +282,16 @@ static const void *PearsVisualEffectMaskScaleKey = &PearsVisualEffectMaskScaleKe
     _cachedFillMaskImage = nil;
     objc_setAssociatedObject(self, PearsVisualEffectMaskScaleKey, nil,
         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    // TODO: Invalidate any scale-specific CoreUI-backed raster representations
-    // once this implementation can create and retain them.
+    // Private providers may cache rasters on either material layer. Discarding
+    // them here keeps scale/material transitions from reusing stale pixels.
+    id activeLayer = (id)_materialLayerActive;
+    id inactiveLayer = (id)_materialLayerInactive;
+    for (id layer in @[activeLayer ?: [NSNull null],
+                       inactiveLayer ?: [NSNull null]]) {
+        SEL invalidate = NSSelectorFromString(@"invalidateContents");
+        if (layer != [NSNull null] && [layer respondsToSelector:invalidate])
+            ((void (*)(id, SEL))objc_msgSend)(layer, invalidate);
+    }
 }
 
 - (NSImage *)_generateMaskImageWithCurrentFillColor

@@ -15,6 +15,8 @@ typedef CFTypeRef (*PearsLSCopyASNForPIDFn)(int);
 typedef CFTypeRef (*PearsLSCopyApplicationInformationItemFn)(int, CFTypeRef,
     CFStringRef);
 typedef int (*PearsKillFn)(pid_t, int);
+typedef CFTypeRef (*PearsLSCopyApplicationInformationItemFn)(int, CFTypeRef,
+    CFStringRef);
 
 static int PearsRunningApplicationSignal(pid_t pid, int signalNumber)
 {
@@ -99,9 +101,41 @@ static id PearsRunningApplicationValue(NSRunningApplication *application,
     return nil;
 }
 
-// TODO: Read activation state from LaunchServices session state.
-- (BOOL)isActive { return NO; }
-- (BOOL)isFinishedLaunching { return YES; }
+- (BOOL)_launchServicesBooleanForKeyName:(const char *)name fallback:(BOOL)fallback
+{
+    PearsLSCopyASNForPIDFn copyASN = (PearsLSCopyASNForPIDFn)dlsym(
+        RTLD_DEFAULT, "_LSCopyApplicationASNForPID");
+    PearsLSCopyApplicationInformationItemFn copyItem =
+        (PearsLSCopyApplicationInformationItemFn)dlsym(RTLD_DEFAULT,
+            "_LSCopyApplicationInformationItem");
+    CFStringRef *keyAddress = (CFStringRef *)dlsym(RTLD_DEFAULT, name);
+    if (copyASN == NULL || copyItem == NULL || keyAddress == NULL ||
+        *keyAddress == NULL)
+        return fallback;
+    CFTypeRef asn = copyASN(self.processIdentifier);
+    if (asn == NULL)
+        return fallback;
+    CFTypeRef value = copyItem(0, asn, *keyAddress);
+    CFRelease(asn);
+    if (value == NULL)
+        return fallback;
+    BOOL result = CFGetTypeID(value) == CFBooleanGetTypeID() ?
+        CFBooleanGetValue((CFBooleanRef)value) : fallback;
+    CFRelease(value);
+    return result;
+}
+
+- (BOOL)isActive
+{
+    return [self _launchServicesBooleanForKeyName:"_kLSApplicationIsActiveKey"
+        fallback:NO];
+}
+
+- (BOOL)isFinishedLaunching
+{
+    return [self _launchServicesBooleanForKeyName:
+        "_kLSApplicationIsFinishedLaunchingKey" fallback:YES];
+}
 - (BOOL)isTerminated
 {
     return PearsRunningApplicationSignal(

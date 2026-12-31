@@ -37,6 +37,8 @@ static NSString * const PearsTextFieldEditorKey = @"fieldEditor";
 static NSString * const PearsTextFieldEditingKey = @"editing";
 static NSString * const PearsTextFieldEditingOriginalStringKey = @"editingOriginalString";
 static NSString * const PearsTextFieldTranslatorKey = @"inputSourceTranslator";
+static NSString * const PearsTextFieldDeadKeyStateKey = @"deadKeyState";
+static NSString * const PearsTextFieldKeyboardSourceKey = @"keyboardSource";
 static NSString * const PearsStringPasteboardType = @"public.utf8-plain-text";
 static NSMapTable *PearsTextFieldEditorOwners;
 
@@ -45,8 +47,8 @@ static NSMapTable *PearsTextFieldEditorOwners;
 // in the portable build.
 typedef unsigned int PearsUInt32;
 typedef unsigned short PearsUInt16;
-typedef unsigned long PearsOptionBits;
-typedef unsigned long PearsOSStatus;
+typedef unsigned int PearsOptionBits;
+typedef int PearsOSStatus;
 typedef unsigned int PearsUniCharCount;
 typedef unsigned short PearsUniChar;
 typedef struct { PearsUInt32 size; } PearsUCKeyboardLayout;
@@ -66,9 +68,8 @@ static void *PearsTextFieldInputTISHandle;
 - (void)_setFieldEditorHost:(id)host;
 @end
 
-// TODO: UCKeyTranslate currently uses the active layout's base key action;
-// modifier-state mapping and dead-key composition need full event-protocol
-// support. Translated event text and the provider hook remain safe fallbacks.
+// TODO: UCKeyTranslate is unavailable on portable hosts without HIToolbox and
+// an active Unicode keyboard layout; in that case use event-provided text.
 
 static NSMutableDictionary *PearsTextFieldInputState(NSTextField *field, BOOL create)
 {
@@ -222,19 +223,41 @@ static NSString *PearsTextFieldInputCharactersForEvent(NSTextField *field,
             const UInt8 *bytes = CFDataGetBytePtr(data);
             CFIndex byteCount = CFDataGetLength(data);
             if (byteCount >= (CFIndex)sizeof(PearsUCKeyboardLayout)) {
-                UInt32 deadKeyState = 0;
+                NSMutableDictionary *mutableState = PearsTextFieldInputState(field, YES);
+                if (mutableState[PearsTextFieldKeyboardSourceKey] !=
+                    (__bridge id)source) {
+                    [mutableState removeObjectForKey:PearsTextFieldDeadKeyStateKey];
+                    if (source != NULL)
+                        mutableState[PearsTextFieldKeyboardSourceKey] =
+                            (__bridge id)source;
+                }
+                UInt32 deadKeyState = [mutableState[PearsTextFieldDeadKeyStateKey]
+                    unsignedIntValue];
+                UInt32 modifierState = 0;
+                if ((event.modifierFlags & NSEventModifierFlagShift) != 0)
+                    modifierState |= 0x0200;
+                if ((event.modifierFlags & NSEventModifierFlagCapsLock) != 0)
+                    modifierState |= 0x0400;
+                if ((event.modifierFlags & NSEventModifierFlagOption) != 0)
+                    modifierState |= 0x0800;
+                if ((event.modifierFlags & NSEventModifierFlagControl) != 0)
+                    modifierState |= 0x1000;
                 PearsUniChar chars[8];
                 PearsUniCharCount length = 0;
                 PearsOSStatus status = translate(
                     (const PearsUCKeyboardLayout *)bytes, event.keyCode, 0,
-                    0, 0, 0, &deadKeyState, 8, &length, chars);
-                if (status == 0 && length != 0) {
-                    NSString *result = [[NSString alloc]
-                        initWithCharacters:chars length:length];
+                    modifierState, 0, 0, &deadKeyState, 8, &length, chars);
+                if (status == 0) {
+                    mutableState[PearsTextFieldDeadKeyStateKey] = @(deadKeyState);
                     if (source != NULL)
                         CFRelease(source);
+                    if (length == 0)
+                        return nil;
+                    NSString *result = [[NSString alloc]
+                        initWithCharacters:chars length:length];
                     return result;
                 }
+                [mutableState removeObjectForKey:PearsTextFieldDeadKeyStateKey];
             }
         }
         if (source != NULL)

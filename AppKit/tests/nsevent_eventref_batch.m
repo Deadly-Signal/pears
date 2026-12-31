@@ -49,6 +49,19 @@ int main(void)
         scroll.momentumPhase != NSEventPhaseEnded || scroll.deltaY != 3.0 ||
         scroll.deltaX != -4.0)
         return 6;
+    CGEventRef tabletRef = CGEventCreate(NULL);
+    if (tabletRef == NULL)
+        return 7;
+    CGEventSetType(tabletRef, kCGEventTabletPointer);
+    CGEventSetIntegerValueField(tabletRef, kCGMouseEventSubtype, 1);
+    CGEventSetIntegerValueField(tabletRef, kCGMouseEventButtonNumber, 2);
+    NSEvent *tablet = [NSEvent eventWithEventRef:tabletRef];
+    if (tablet == nil || tablet.type != NSEventTypeTabletPoint ||
+        tablet.data1 != 1 || tablet.data2 != 2) {
+        CFRelease(tabletRef);
+        return 8;
+    }
+    CFRelease(tabletRef);
     CFRelease(scrollRef);
     return [NSEvent eventWithEventRef:NULL] == nil ? 0 : 7;
 }

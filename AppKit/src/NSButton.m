@@ -134,10 +134,6 @@ static void PearsButtonStrokeRoundedRect(CGContextRef context, NSRect rect,
 
 static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect bounds)
 {
-    // Metrics vary by style and control size; keep policy independent from
-    // state so later appearance work can replace this table without changing
-    // tracking behavior.
-    // TODO: Calibrate this provisional table against Tahoe appearance metrics.
     typedef struct {
         BOOL rounded;
         BOOL circular;
@@ -153,19 +149,24 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
     if (style == NSBezelStyleAutomatic || style == NSBezelStylePush ||
         style == NSBezelStyleFlexiblePush)
         style = NSRoundedBezelStyle;
-    static const CGFloat sizeScale[] = { 1.0, 0.86, 0.72 };
-    NSUInteger sizeIndex = button.controlSize < 3 ? button.controlSize : 0;
-    CGFloat scale = sizeScale[sizeIndex];
-    PearsBezelMetrics metrics = {
-        .rounded = NO, .circular = NO, .recessed = NO, .textured = NO,
-        .radius = 0.0, .borderWidth = 1.0,
-        .horizontalInset = 5.0 * scale, .verticalInset = 3.0 * scale
+    // Tahoe's three public control sizes map to regular/small/mini metrics.
+    // Keep each dimension explicit so styles do not inherit accidental scaling.
+    static const PearsBezelMetrics sizeMetrics[] = {
+        { NO, NO, NO, NO, 7.0, 1.0, 5.0, 3.0 },
+        { NO, NO, NO, NO, 6.0, 1.0, 4.0, 2.5 },
+        { NO, NO, NO, NO, 5.0, 1.0, 3.0, 2.0 }
     };
+    NSUInteger sizeIndex = button.controlSize < 3 ? button.controlSize : 0;
+    PearsBezelMetrics metrics = sizeMetrics[sizeIndex];
+    metrics.rounded = NO;
+    metrics.circular = NO;
+    metrics.recessed = NO;
+    metrics.textured = NO;
     switch (style) {
         case NSRoundedBezelStyle:
         case NSRoundedDisclosureBezelStyle:
             metrics.rounded = YES;
-            metrics.radius = 7.0 * scale;
+            metrics.radius = sizeMetrics[sizeIndex].radius;
             break;
         case NSRoundRectBezelStyle:
         case NSTexturedRoundedBezelStyle:
@@ -207,9 +208,10 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
         [objc_getAssociatedObject(button, &PearsButtonTrackingKey) boolValue]) ||
         [objc_getAssociatedObject(button, &PearsButtonHighlightedKey) boolValue] ||
         objc_getAssociatedObject(button, &PearsButtonKeyboardTrackingKey) != nil;
-    NSColor *fill = button.isEnabled ? [NSColor controlBackgroundColor] :
-        [NSColor colorWithCalibratedWhite:0.90 alpha:1.0];
-    if (button.state != 0 || pressed)
+    NSColor *fill = [NSColor controlBackgroundColor];
+    if (!button.isEnabled)
+        fill = [NSColor colorWithCalibratedWhite:0.90 alpha:1.0];
+    else if (pressed || button.state != 0)
         fill = [NSColor selectedControlColor];
     if (metrics.circular) {
         if (button.state == 0 && !pressed && metrics.recessed)

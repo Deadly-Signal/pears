@@ -53,5 +53,13 @@ int main(void)
         [NSData dataWithBytes:ogg length:sizeof(ogg)]];
     if (opus == nil || opus.duration < 1.99 || opus.duration > 2.01)
         return 7;
+    unsigned char flac[42] = { 'f', 'L', 'a', 'C', 0x80, 0, 0, 34 };
+    unsigned long long streamInfo = ((unsigned long long)44100 << 44) | 88200;
+    for (unsigned int index = 0; index < 8; ++index)
+        flac[17 - index] = (unsigned char)(streamInfo >> (index * 8));
+    NSSound *lossless = [[NSSound alloc] initWithData:
+        [NSData dataWithBytes:flac length:sizeof(flac)]];
+    if (lossless == nil || lossless.duration < 1.99 || lossless.duration > 2.01)
+        return 8;
     return 0;
 }

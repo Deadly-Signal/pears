@@ -32,7 +32,9 @@
 - (void)setTextFont:(NSFont *)font;
 - (void)setTitleFont:(NSFont *)font;
 - (void)setTextAlignment:(NSInteger)alignment;
+- (NSInteger)textAlignment;
 - (void)setTitleAlignment:(NSInteger)alignment;
+- (NSInteger)titleAlignment;
 - (void)setTextBaseWritingDirection:(NSInteger)direction;
 - (void)setTitleBaseWritingDirection:(NSInteger)direction;
 - (void)setBezeled:(BOOL)bezeled;

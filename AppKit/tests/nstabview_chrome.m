@@ -30,6 +30,13 @@ int main(void)
     assert([tabs hitTest:NSMakePoint(10, 10)] == tabs);
     tabs.tabPosition = 0;
     [tabs layout];
+    tabs.usesSegmentedControl = YES;
+    [tabs layout];
+    NSRect segmentedContent = tabs.contentRect;
+    assert(segmentedContent.origin.y == 26);
+    assert(segmentedContent.size.height == tabs.bounds.size.height - 27);
+    assert([tabs hitTest:NSMakePoint(8, 10)] == tabs);
+    tabs.usesSegmentedControl = NO;
     [tabs selectTabViewItem:first];
     first.tabEnabled = NO;
     assert(tabs.selectedTabViewItem == second);

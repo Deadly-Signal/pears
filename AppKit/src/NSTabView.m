@@ -451,10 +451,13 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
 {
     [super layout];
     NSArray<NSTabViewItem *> *items = self.tabViewItems;
-    BOOL horizontal = self.tabPosition != 3 && self.tabPosition != 4;
+    BOOL horizontal = self.usesSegmentedControl ||
+        (self.tabPosition != 3 && self.tabPosition != 4);
     NSRect bounds = self.bounds;
     CGFloat tabHeight = _tabHeight > 0 ? _tabHeight : 24.0;
-    if (self.tabViewType != 0 || self.usesSegmentedControl)
+    if (self.usesSegmentedControl)
+        tabHeight = 24.0;
+    else if (self.tabViewType != 0)
         tabHeight = 0;
     CGFloat cursor = horizontal ? NSMinX(bounds) + 2 : NSMinY(bounds) + 2;
     CGFloat limit = horizontal ? NSMaxX(bounds) - 2 : NSMaxY(bounds) - 2;
@@ -486,13 +489,14 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
         NSRectFill(NSIntersectionRect(bounds, dirtyRect));
     }
     NSArray<NSTabViewItem *> *items = self.tabViewItems;
-    if (self.tabViewType != 0 || self.usesSegmentedControl)
+    if (self.tabViewType != 0 && !self.usesSegmentedControl)
         return;
 
     // Tab rectangles are laid out in view coordinates. Draw the selected item
     // last so its edge visually joins the content pane.
     [self layout];
-    BOOL horizontal = self.tabPosition != 3 && self.tabPosition != 4;
+    BOOL horizontal = self.usesSegmentedControl ||
+        (self.tabPosition != 3 && self.tabPosition != 4);
     for (NSUInteger pass = 0; pass < 2; pass++) {
         for (NSTabViewItem *item in items) {
             BOOL selected = item == self.selectedTabViewItem;
@@ -503,9 +507,13 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
                 continue;
             NSColor *fill = item.color ?: (selected
                 ? [NSColor windowBackgroundColor] : [NSColor controlBackgroundColor]);
+            if (self.usesSegmentedControl)
+                fill = item.color ?: (selected ? [NSColor selectedControlColor]
+                    : [NSColor controlBackgroundColor]);
             [fill setFill];
             NSBezierPath *shape = [NSBezierPath bezierPath];
-            CGFloat radius = MIN(5.0, MIN(rect.size.width, rect.size.height) / 3.0);
+            CGFloat radius = self.usesSegmentedControl ? 4.0 :
+                MIN(5.0, MIN(rect.size.width, rect.size.height) / 3.0);
             if (horizontal) {
                 CGFloat top = self.isFlipped ? NSMinY(rect) : NSMaxY(rect);
                 CGFloat bottom = self.isFlipped ? NSMaxY(rect) : NSMinY(rect);
@@ -725,6 +733,13 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
 - (NSRect)contentRect
 {
     NSRect rect = self.bounds;
+    if (self.usesSegmentedControl) {
+        rect.origin.x += 1;
+        rect.origin.y += 26;
+        rect.size.width = MAX(0, rect.size.width - 2);
+        rect.size.height = MAX(0, rect.size.height - 27);
+        return rect;
+    }
     if (self.tabViewType == 5)
         return NSInsetRect(rect, 1, 1);
     if (self.tabViewType != 0)

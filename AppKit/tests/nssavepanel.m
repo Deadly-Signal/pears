@@ -4,6 +4,7 @@
 #import <AppKit/NSView.h>
 #import <Foundation/NSURL.h>
 #import <Foundation/NSNumber.h>
+#import <objc/runtime.h>
 
 @interface TestSaveContentType : NSObject
 @property (nonatomic, copy) NSString *preferredFilenameExtension;
@@ -37,6 +38,13 @@
         return (NSString *)(id)@42;
     return self.replacementName ?: enteredString;
 }
+@end
+
+@interface TestNameField : NSObject
+@property BOOL extensionHidden;
+@end
+
+@implementation TestNameField
 @end
 
 int main(void)
@@ -87,6 +95,20 @@ int main(void)
     panel.canSelectHiddenExtension = NO;
     if (panel.canCreateDirectories || panel.canSelectHiddenExtension)
         return 19;
+
+    TestNameField *nameField = [[TestNameField alloc] init];
+    panel.extensionHidden = YES;
+    Ivar nameFieldIvar = class_getInstanceVariable([NSSavePanel class],
+                                                    "_nameField");
+    if (nameFieldIvar == NULL)
+        return 29;
+    object_setIvar(panel, nameFieldIvar, nameField);
+    panel.nameFieldStringValue = @"hidden.txt";
+    if (!panel.extensionHidden || !nameField.extensionHidden)
+        return 30;
+    panel.extensionHidden = NO;
+    if (nameField.extensionHidden)
+        return 31;
 
     panel.allowedContentTypes = @[text, pdf];
     if (panel.currentContentType != text ||
