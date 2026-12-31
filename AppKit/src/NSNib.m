@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSNib.h>
+#import <AppKit/NSStoryboard.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSBundle.h>
 #import <Foundation/NSData.h>
@@ -82,8 +83,16 @@ static id NibDecode(id coder, NSString *key)
     NSMutableSet *allowed = [NSMutableSet setWithObjects:[NSObject class],
         [NSString class], [NSArray class], [NSDictionary class], [NSData class],
         [NSNibConnector class], [NSNibOutletConnector class],
-        [NSNibControlConnector class], [NSNibBindingConnector class],
-        [NSNibAXAttributeConnector class], [NSNibAXRelationshipConnector class], nil];
+         [NSNibControlConnector class], [NSNibBindingConnector class],
+         [NSNibAXAttributeConnector class], [NSNibAXRelationshipConnector class],
+         [NSNibAuxiliaryActionConnector class], [NSNibOutletCollectionConnector class],
+         [NSNibExternalObjectEntry class], [NSNibExternalObjectPlaceholder class],
+         [NSIBHelpConnector class], [NSIBObjectData class],
+         [NSIBUserDefinedRuntimeAttributesConnector class],
+         [NSStoryboardSegueTemplate class], [NSStoryboardShowSegueTemplate class],
+         [NSStoryboardModalSegueTemplate class], [NSStoryboardPopoverSegueTemplate class],
+         [NSStoryboardSheetSegueTemplate class], [NSStoryboardEmbedSegueTemplate class],
+         [NSStoryboardControllerPlaceholder class], nil];
     for (NSString *name in @[@"NSView", @"NSWindow", @"NSButton", @"NSTextField",
                               @"NSBox", @"NSScrollView", @"NSViewController"]) {
         Class candidate = NSClassFromString(name);
@@ -101,6 +110,19 @@ static id NibDecode(id coder, NSString *key)
             if ([connector source] == nil)
                 [connector setSource:owner];
             [connector establishConnection];
+        } else if ([object isKindOfClass:[NSIBHelpConnector class]]) {
+            NSIBHelpConnector *connector = object;
+            if ([connector source] == nil) [connector setSource:owner];
+            [connector establishConnection];
+        } else if ([object isKindOfClass:[NSIBUserDefinedRuntimeAttributesConnector class]]) {
+            [(NSIBUserDefinedRuntimeAttributesConnector *)object establishConnection];
+        } else if ([object isKindOfClass:[NSIBObjectData class]]) {
+            [(NSIBObjectData *)object nibInstantiateWithOwner:owner topLevelObjects:topLevel];
+        }
+        if ([object isKindOfClass:[NSStoryboardSegueTemplate class]] &&
+            [owner isKindOfClass:[NSStoryboard class]]) {
+            NSStoryboardSegueTemplate *template = object;
+            template.storyboard = owner;
         }
     }
     if (objects != NULL)

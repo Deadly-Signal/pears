@@ -82,4 +82,109 @@
 - (void)establishConnection;
 @end
 
+@interface NSNibAuxiliaryActionConnector : NSNibConnector {
+@private NSString *_trigger;
+}
+@property (copy) NSString *trigger;
+- (void)establishConnection;
+@end
+
+@interface NSNibOutletCollectionConnector : NSNibConnector {
+@private
+    NSString *_runtimeCollectionClassName;
+    signed char _addsContentToExistingCollection;
+}
+@property (copy) NSString *runtimeCollectionClassName;
+@property signed char addsContentToExistingCollection;
+- (void)establishConnection;
+@end
+
+@interface NSNibExternalObjectEntry : NSObject {
+@private
+    NSString *_key;
+    NSString *_objectDescription;
+    __weak id _object;
+}
+@property (readonly, copy) NSString *key;
+@property (readonly, copy) NSString *objectDescription;
+@property (readonly, weak) id object;
++ (id)entryWithKey:(id)key forObject:(id)object;
+- (id)initWithKey:(id)key object:(id)object;
+@end
+
+@interface NSNibExternalObjectPlaceholder : NSObject <NSCoding> {
+@private NSString *_externalObjectPlaceholderIdentifier;
+}
+@property (copy) NSString *externalObjectPlaceholderIdentifier;
++ (void)addMappingFromIdentifier:(id)identifier toEntry:(id)entry forCoder:(id)coder;
++ (void)addMappings:(id)mappings forCoder:(id)coder;
++ (id)mappedEntryForCoder:(id)coder withIdentifier:(id)identifier;
++ (void)removeMappingForCoder:(id)coder withIdentifier:(id)identifier;
++ (void)removeMappingsForCoder:(id)coder;
+@end
+
+@interface NSIBHelpConnector : NSObject <NSCoding> {
+@private
+    id _destination;
+    NSString *_file;
+    NSString *_marker;
+}
+@property (copy) NSString *label;
+@property (copy) NSString *file;
+@property (retain) id marker;
+- (id)source;
+- (void)setSource:(id)source;
+- (id)destination;
+- (void)setDestination:(id)destination;
+- (void)establishConnection;
+- (void)instantiateWithObjectInstantiator:(id)instantiator;
+- (void)replaceObject:(id)object withObject:(id)replacement;
+@end
+
+@interface NSIBObjectData : NSObject <NSCoding> {
+@private
+    id rootObject;
+    id objectTable;
+    id nameTable;
+    id visibleWindows;
+    id connections;
+    id firstResponder;
+    id fontManager;
+    id oidTable;
+    unsigned long long nextOid;
+    id classTable;
+    id instantiatedObjectTable;
+    NSString *targetFramework;
+    id _document;
+    id _objectDataAuxilary;
+}
+- (id)rootObject;
+- (void)setRootObject:(id)object;
+- (id)connections;
+- (void)setConnections:(id)connections;
+- (id)firstResponder;
+- (void)setFirstResponder:(id)responder;
+- (id)targetFramework;
+- (void)setTargetFramework:(id)framework;
+- (id)visibleWindows;
+- (void)setVisibleWindows:(id)windows;
+- (unsigned long long)nextObjectID;
+- (void)setNextObjectID:(unsigned long long)objectID;
+- (void)nibInstantiateWithOwner:(id)owner topLevelObjects:(id)objects;
+@end
+
+@interface NSIBUserDefinedRuntimeAttributesConnector : NSObject <NSCoding> {
+@private
+    NSArray *keyPaths;
+    NSArray *values;
+    id _object;
+}
+@property (copy) NSArray *keyPaths;
+@property (copy) NSArray *values;
+@property (retain) id object;
+- (void)establishConnection;
+- (void)instantiateWithObjectInstantiator:(id)instantiator;
+- (void)replaceObject:(id)object withObject:(id)replacement;
+@end
+
 #endif

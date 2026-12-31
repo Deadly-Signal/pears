@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Cross-build/link fixture for NSForm entry layout and propagation.
 #import <AppKit/NSForm.h>
+#import <AppKit/NSFormCell.h>
 #import <AppKit/NSCell.h>
 #import <AppKit/NSFont.h>
 
@@ -12,7 +13,8 @@ int main(void)
 
     NSCell *first = [form addEntry:@"Name"];
     NSCell *second = [form addEntry:@"Email"];
-    if (first == nil || second == nil || form.numberOfRows != 2 ||
+    if (first == nil || second == nil || ![first isKindOfClass:[NSFormCell class]] ||
+        form.numberOfRows != 2 ||
         [form entryAtIndex:0] != first || [form entryAtIndex:1] != second ||
         ![first.title isEqualToString:@"Name"])
         return 2;

@@ -2,6 +2,7 @@
 #pragma once
 
 #import <Foundation/NSString.h>
+#import <Foundation/NSArray.h>
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -65,5 +66,19 @@ FOUNDATION_EXPORT void NSAccessibilitySetActionHandler(
     NSAccessibilityActionHandler _Nullable handler);
 FOUNDATION_EXPORT void NSAccessibilitySetNotificationHandler(
     NSAccessibilityNotificationHandler _Nullable handler);
+
+@class NSAccessibilityCustomRotor;
+@protocol NSAccessibilityElementLoading <NSObject>
+- (id _Nullable)accessibilityElementWithToken:(id)token;
+@end
+@protocol NSAccessibilityCustomRotorItemSearchDelegate <NSObject>
+- (id _Nullable)rotor:(NSAccessibilityCustomRotor *)rotor
+    itemForSearchParameters:(id)parameters;
+@end
+
+@interface NSObject (NSAccessibilityCustomRotors)
+- (NSArray<NSAccessibilityCustomRotor *> *)accessibilityCustomRotors;
+- (void)setAccessibilityCustomRotors:(NSArray<NSAccessibilityCustomRotor *> *)rotors;
+@end
 
 NS_ASSUME_NONNULL_END

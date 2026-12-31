@@ -5,6 +5,8 @@
 #import <AppKit/NSView.h>
 #import <AppKit/NSTableCellView.h>
 #import <AppKit/NSTableHeaderCell.h>
+#import <AppKit/NSTableHeaderView.h>
+#import <AppKit/NSTableViewRowAction.h>
 #import <AppKit/NSEvent.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSMutableDictionary.h>
@@ -48,6 +50,8 @@ static char PearsTableDragInfoKey;
 static char PearsTableMouseAnchorKey;
 static char PearsTableFeedbackStyleKey;
 static char PearsTableSortDescriptorsKey;
+static char PearsTableHeaderViewKey;
+static char PearsTableRowActionsVisibleKey;
 static NSMapTable *PearsTableDataSources;
 static NSMapTable *PearsTableDelegates;
 
@@ -146,6 +150,50 @@ static void PearsTableInvalidateRowGeometry(NSTableView *table)
 - (NSArray<NSTableColumn *> *)tableColumns
 {
     return objc_getAssociatedObject(self, &PearsTableColumnsKey) ?: @[];
+}
+- (NSTableHeaderView *)headerView
+{
+    NSTableHeaderView *header = objc_getAssociatedObject(self,
+        &PearsTableHeaderViewKey);
+    if (header == nil) {
+        header = [[NSTableHeaderView alloc] initWithFrame:NSZeroRect];
+        header.tableView = self;
+        objc_setAssociatedObject(self, &PearsTableHeaderViewKey, header,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return header;
+}
+- (void)setHeaderView:(NSTableHeaderView *)header
+{
+    NSTableHeaderView *oldHeader = objc_getAssociatedObject(self,
+        &PearsTableHeaderViewKey);
+    if (oldHeader == header)
+        return;
+    oldHeader.tableView = nil;
+    if (header != nil)
+        header.tableView = self;
+    objc_setAssociatedObject(self, &PearsTableHeaderViewKey, header,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+- (signed char)rowActionsVisible
+{
+    return [objc_getAssociatedObject(self, &PearsTableRowActionsVisibleKey)
+        boolValue];
+}
+- (void)setRowActionsVisible:(signed char)value
+{
+    // TODO: Build and position action-button views; this state is currently
+    // exposed to row views and action invocation remains explicit.
+    objc_setAssociatedObject(self, &PearsTableRowActionsVisibleKey,
+        @(value != 0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    NSMutableDictionary *rowViews = objc_getAssociatedObject(self,
+        &PearsTableViewRowViewCacheKey);
+    for (id rowView in rowViews.allValues) {
+        SEL setter = sel_registerName("_setShowingActionButtons:");
+        if ([rowView respondsToSelector:setter])
+            ((void (*)(id, SEL, signed char))objc_msgSend)(rowView, setter,
+                                                           value != 0);
+    }
 }
 - (NSArray *)sortDescriptors
 {
@@ -609,10 +657,19 @@ static void PearsTableSetColumns(NSTableView *table,
     SEL selector = sel_registerName("_tableView:rowViewForRow:");
     if (![delegate respondsToSelector:selector])
         selector = sel_registerName("tableView:rowViewForRow:");
-    if (![delegate respondsToSelector:selector])
+    NSView *candidate = nil;
+    if ([delegate respondsToSelector:selector])
+        candidate = ((id (*)(id, SEL, id, NSInteger))objc_msgSend)(
+            delegate, selector, self, row);
+    else {
+        id dataSource = self.dataSource;
+        SEL provider = sel_registerName("_tableView:rowViewForRow:");
+        if ([dataSource respondsToSelector:provider])
+            candidate = ((id (*)(id, SEL, id, NSInteger))objc_msgSend)(
+                dataSource, provider, self, row);
+    }
+    if (candidate == nil)
         return nil;
-    NSView *candidate = ((id (*)(id, SEL, id, NSInteger))
-        [delegate methodForSelector:selector])(delegate, selector, self, row);
     if (![candidate isKindOfClass:NSClassFromString(@"NSTableRowView")])
         return nil;
     NSView *view = candidate;
@@ -653,6 +710,10 @@ static void PearsTableSetColumns(NSTableView *table,
         ((void (*)(id, SEL, signed char))[view
             methodForSelector:nextSelector])(view, nextSelector,
                                                nextSelected);
+    SEL actionsSelector = sel_registerName("_setShowingActionButtons:");
+    if ([view respondsToSelector:actionsSelector])
+        ((void (*)(id, SEL, signed char))objc_msgSend)(view, actionsSelector,
+                                                       self.rowActionsVisible);
     return (NSTableRowView *)view;
 }
 - (NSView *)makeViewForTableColumn:(NSTableColumn *)column row:(NSInteger)row
@@ -662,9 +723,17 @@ static void PearsTableSetColumns(NSTableView *table,
         return nil;
     id delegate = self.delegate;
     SEL selector = @selector(tableView:viewForTableColumn:row:);
-    if (![delegate respondsToSelector:selector])
-        return nil;
-    NSView *view = [delegate tableView:self viewForTableColumn:column row:row];
+    NSView *view = nil;
+    if ([delegate respondsToSelector:selector])
+        view = [delegate tableView:self viewForTableColumn:column row:row];
+    else {
+        id dataSource = self.dataSource;
+        SEL provider = sel_registerName(
+            "_tableView:viewForTableColumn:row:");
+        if ([dataSource respondsToSelector:provider])
+            view = ((id (*)(id, SEL, id, id, NSInteger))objc_msgSend)(
+                dataSource, provider, self, column, row);
+    }
     return [view isKindOfClass:[NSView class]] ? view : nil;
 }
 - (NSView *)makeViewWithIdentifier:(id)identifier owner:(id)owner
@@ -1304,6 +1373,40 @@ static unsigned long long PearsTableDragMask(id info)
     [self selectRowIndexes:[NSIndexSet indexSetWithIndexesInRange:
         NSMakeRange(0, (NSUInteger)self.numberOfRows)]
         byExtendingSelection:NO];
+}
+
+- (NSArray<NSTableViewRowAction *> *)_editActionsForRow:(NSInteger)row
+                                              actionEdge:(NSInteger)edge
+{
+    if (row < 0 || row >= self.numberOfRows)
+        return @[];
+    id delegate = self.delegate;
+    SEL selector = sel_registerName("tableView:rowActionsForRow:edge:");
+    if (![delegate respondsToSelector:selector])
+        return @[];
+    id result = ((id (*)(id, SEL, id, NSInteger, NSInteger))objc_msgSend)(
+        delegate, selector, self, row, edge);
+    if (![result isKindOfClass:[NSArray class]])
+        return @[];
+    NSMutableArray *actions = [[NSMutableArray alloc] init];
+    for (id action in result)
+        if ([action isKindOfClass:[NSTableViewRowAction class]])
+            [actions addObject:action];
+    return [actions copy];
+}
+
+- (void)_performRowActionAtIndex:(NSInteger)actionIndex
+                             row:(NSInteger)row edge:(NSInteger)edge
+{
+    NSArray<NSTableViewRowAction *> *actions =
+        [self _editActionsForRow:row actionEdge:edge];
+    if (actionIndex < 0 || (NSUInteger)actionIndex >= actions.count)
+        return;
+    NSTableViewRowAction *action = actions[(NSUInteger)actionIndex];
+    NSTableViewRowActionHandler handler = action.handler;
+    if (handler != nil)
+        handler(action, row);
+    self.rowActionsVisible = NO;
 }
 
 - (signed char)wantsUpdateLayer

@@ -162,6 +162,7 @@ static PearsSharingServiceState *PearsSharingState(NSSharingService *service, BO
         NSSharingServiceNamePostOnFacebook,
         NSSharingServiceNamePostOnTwitter, NSSharingServiceNamePostOnSinaWeibo,
         NSSharingServiceNamePostOnTencentWeibo, NSSharingServiceNamePostToFlickr,
+        NSSharingServiceNameExportVideoOnFlickr, NSSharingServiceNamePostImageOnFlickr,
         NSSharingServiceNamePostOnLinkedIn, NSSharingServiceNamePostVideoOnFacebook,
         NSSharingServiceNamePostVideoOnTudou, NSSharingServiceNamePostVideoOnVimeo,
         NSSharingServiceNamePostVideoOnYouku, NSSharingServiceNameExportVideoOnYouTube,
@@ -171,7 +172,7 @@ static PearsSharingServiceState *PearsSharingState(NSSharingService *service, BO
         NSSharingServiceNameUseAsLinkedInProfileImage,
         NSSharingServiceNameUseAsAccountPicture, NSSharingServiceNameUseAsBuddyPicture,
         NSSharingServiceNameAddToSafariReadingList, NSSharingServiceNameAddToAperture,
-        NSSharingServiceNameAddToIPhoto,
+        NSSharingServiceNameAddToIPhoto, NSSharingServiceNameAddToPhotos,
         NSSharingServiceNameUseAsDesktopPicture, NSSharingServiceNameCopy
     ];
     if (![known containsObject:name])
@@ -183,7 +184,7 @@ static PearsSharingServiceState *PearsSharingState(NSSharingService *service, BO
 {
     if (items.count == 0)
         return @[];
-    // TODO: replace this built-in ordering with ShareKit provider discovery and
+    // TODO: replace this fallback ordering with ShareKit provider discovery and
     // provider-specific item eligibility; no plugin registry is linked here.
     NSArray *names = @[NSSharingServiceNameComposeEmail, NSSharingServiceNameAirDrop,
         NSSharingServiceNameMessages, NSSharingServiceNameCopy,
@@ -196,7 +197,11 @@ static PearsSharingServiceState *PearsSharingState(NSSharingService *service, BO
     }
     return services;
 }
-+ (NSArray *)sharingServicesForItems:(NSArray *)items mask:(NSSharingServiceMask)mask { (void)mask; return [self sharingServicesForItems:items]; }
++ (NSArray *)sharingServicesForItems:(NSArray *)items mask:(NSSharingServiceMask)mask
+{
+    (void)mask;
+    return [self sharingServicesForItems:items];
+}
 + (NSArray *)sharingServicesForAttributedString:(id)string range:(NSRange)range mask:(NSSharingServiceMask)mask { (void)range; (void)mask; return string == nil ? @[] : [self sharingServicesForItems:@[string]]; }
 + (void)getSharingServicesForItems:(NSArray *)items completion:(void (^)(NSArray *))completion { if (completion != nil) completion([self sharingServicesForItems:items]); }
 + (void)getSharingServicesForItems:(NSArray *)items mask:(NSSharingServiceMask)mask completion:(void (^)(NSArray *))completion { if (completion != nil) completion([self sharingServicesForItems:items mask:mask]); }

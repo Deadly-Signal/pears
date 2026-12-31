@@ -96,7 +96,7 @@ Finder and Dock hashes were
 
 Running the same inventory against the repository binary
 `AppKit/build/responder/AppKit.framework/Versions/C/AppKit`
-(SHA-256 `19ca5826d25cce54f54204d56d02f3cfd3e972bb350a8444664af9678228a742`)
+(SHA-256 `e2c06c680b854f5def1d68d232c49ae1b849e3f8eeddbc1d2352cce89e87cfab`)
 with `AppKit/include` produced `resolution-summary.txt`: the 25 distinct
 resolved names classify as 8 direct, 0 header-only reexport candidates, and 17
 absent (missing classes include `NSImageSymbolConfiguration`,

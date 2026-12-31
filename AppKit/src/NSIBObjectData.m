@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: MIT
+#import <AppKit/NSNib.h>
+#import <Foundation/NSArray.h>
+#import <Foundation/NSMutableArray.h>
+#import <Foundation/NSMutableSet.h>
+#import <Foundation/NSMapTable.h>
+#import <Foundation/NSCoder.h>
+
+@implementation NSIBObjectData
+- (instancetype)init
+{
+    self = [super init];
+    if (self) { objectTable = [NSMapTable strongToStrongObjectsMapTable]; nameTable = [NSMapTable strongToStrongObjectsMapTable];
+        visibleWindows = [NSMutableSet set]; connections = [NSMutableArray array]; oidTable = [NSMapTable strongToStrongObjectsMapTable];
+        classTable = [NSMapTable strongToStrongObjectsMapTable]; instantiatedObjectTable = [NSMapTable strongToStrongObjectsMapTable]; }
+    return self;
+}
+- (id)rootObject { return rootObject; }
+- (void)setRootObject:(id)value { rootObject = value; }
+- (id)connections { return connections; }
+- (void)setConnections:(id)value { connections = value; }
+- (id)firstResponder { return firstResponder; }
+- (void)setFirstResponder:(id)value { firstResponder = value; }
+- (id)targetFramework { return targetFramework; }
+- (void)setTargetFramework:(id)value { if (targetFramework != value) targetFramework = [value copy]; }
+- (id)visibleWindows { return visibleWindows; }
+- (void)setVisibleWindows:(id)value { visibleWindows = value; }
+- (unsigned long long)nextObjectID { return nextOid; }
+- (void)setNextObjectID:(unsigned long long)value { nextOid = value; }
+- (void)nibInstantiateWithOwner:(id)owner topLevelObjects:(id)objects
+{
+    (void)owner;
+    for (id connection in connections)
+        if ([connection respondsToSelector:@selector(establishConnection)]) [connection establishConnection];
+    (void)objects;
+}
+- (void)encodeWithCoder:(id)coder
+{
+    // TODO: Match Tahoe's typed map-table wire format for every object-table field.
+    [coder encodeObject:rootObject forKey:@"NSRoot"];
+    [coder encodeObject:connections forKey:@"NSConnections"];
+    [coder encodeObject:firstResponder forKey:@"NSFirstResponder"];
+    [coder encodeObject:targetFramework forKey:@"NSTargetFramework"];
+    [coder encodeObject:visibleWindows forKey:@"NSVisibleWindows"];
+    [coder encodeObject:objectTable forKey:@"NSObjectTable"];
+    [coder encodeObject:nameTable forKey:@"NSNameTable"];
+    [coder encodeObject:oidTable forKey:@"NSOIDTable"];
+    [coder encodeObject:classTable forKey:@"NSClassTable"];
+    [coder encodeInt64:(int64_t)nextOid forKey:@"NSNextObjectID"];
+}
+- (instancetype)initWithCoder:(id)coder
+{
+    // TODO: Decode legacy version-0 archives and restore object identifier mappings.
+    self = [self init];
+    if (self) {
+        rootObject = [coder decodeObjectForKey:@"NSRoot"];
+        connections = [[coder decodeObjectForKey:@"NSConnections"] mutableCopy] ?: connections;
+        firstResponder = [coder decodeObjectForKey:@"NSFirstResponder"];
+        targetFramework = [[coder decodeObjectForKey:@"NSTargetFramework"] copy];
+        visibleWindows = [[coder decodeObjectForKey:@"NSVisibleWindows"] mutableCopy] ?: visibleWindows;
+        objectTable = [coder decodeObjectForKey:@"NSObjectTable"] ?: objectTable;
+        nameTable = [coder decodeObjectForKey:@"NSNameTable"] ?: nameTable;
+        oidTable = [coder decodeObjectForKey:@"NSOIDTable"] ?: oidTable;
+        classTable = [coder decodeObjectForKey:@"NSClassTable"] ?: classTable;
+        nextOid = (unsigned long long)[coder decodeInt64ForKey:@"NSNextObjectID"];
+    }
+    return self;
+}
+@end

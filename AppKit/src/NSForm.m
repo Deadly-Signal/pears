@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSForm.h>
 #import <AppKit/NSCell.h>
+#import <AppKit/NSFormCell.h>
 #import <AppKit/NSFont.h>
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSTextField.h>
@@ -133,6 +134,17 @@ static CGFloat PearsNSFormMeasuredTitleWidth(NSForm *form)
     return ceil(maximum);
 }
 
+static void PearsNSFormApplyCellWidths(NSForm *form, CGFloat titleWidth)
+{
+    PearsNSFormForEachCell(form, ^(NSCell *cell) {
+        if ([cell isKindOfClass:[NSFormCell class]]) {
+            [(NSFormCell *)cell setTitleWidth:titleWidth];
+            [(NSFormCell *)cell setPreferredTextFieldWidth:
+                form.preferredTextFieldWidth];
+        }
+    });
+}
+
 @implementation NSForm
 
 - (id)addEntry:(NSString *)title
@@ -167,12 +179,12 @@ static CGFloat PearsNSFormMeasuredTitleWidth(NSForm *form)
     NSInteger rowCount = self.numberOfRows;
     if (index < 0 || index > rowCount) return nil;
 
-    NSCell *cell = [[NSCell alloc] initTextCell:title ?: @""];
+    NSFormCell *cell = [[NSFormCell alloc] initTextCell:title ?: @""];
     if (cell == nil) return nil;
     cell.font = self.font;
     NSMutableDictionary *state = PearsNSFormState(self, NO);
     NSFont *titleFont = state[PearsNSFormTitleFontKey];
-    (void)titleFont;
+    if (titleFont != nil) cell.titleFont = titleFont;
     NSNumber *alignment = state[PearsNSFormTextAlignmentKey];
     if (alignment != nil) [cell setAlignment:alignment.integerValue];
     NSNumber *direction = state[PearsNSFormTextWritingDirectionKey] ?:
@@ -269,6 +281,7 @@ static CGFloat PearsNSFormMeasuredTitleWidth(NSForm *form)
     NSInteger rows = self.numberOfRows;
     NSFont *font = self.font;
     CGFloat titleWidth = PearsNSFormMeasuredTitleWidth(self);
+    PearsNSFormApplyCellWidths(self, titleWidth);
     CGFloat lineHeight = font != nil ? ceil(font.pointSize + 7.0) : 20.0;
     if (lineHeight < 1.0) lineHeight = 1.0;
     NSSize size = self.cellSize;
@@ -459,7 +472,12 @@ static CGFloat PearsNSFormMeasuredTitleWidth(NSForm *form)
     NSMutableDictionary *state = PearsNSFormState(self, YES);
     if (font != nil) state[PearsNSFormTitleFontKey] = font;
     else [state removeObjectForKey:PearsNSFormTitleFontKey];
-    PearsNSFormForEachCell(self, ^(NSCell *cell) { cell.font = font; });
+    PearsNSFormForEachCell(self, ^(NSCell *cell) {
+        if ([cell isKindOfClass:[NSFormCell class]])
+            [(NSFormCell *)cell setTitleFont:font];
+        else
+            cell.font = font;
+    });
     [self calcSize];
     PearsNSFormInvalidate(self);
 }

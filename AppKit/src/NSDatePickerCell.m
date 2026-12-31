@@ -1,0 +1,268 @@
+// SPDX-License-Identifier: MIT
+#import <AppKit/NSDatePickerCell.h>
+#import <AppKit/NSEvent.h>
+#import <AppKit/NSView.h>
+#import <AppKit/NSColor.h>
+#import <AppKit/NSGraphicsContext.h>
+#import <CoreGraphics/CGContext.h>
+#import <Foundation/NSDateFormatter.h>
+#import <Foundation/NSString.h>
+#import <math.h>
+
+static NSDate *NSDatePickerCellConstrainedDate(NSDatePickerCell *cell,
+                                                NSDate *date)
+{
+    NSDate *value = date ?: [NSDate date];
+    NSDate *minimum = cell.minDate;
+    NSDate *maximum = cell.maxDate;
+    if (minimum != nil && [value compare:minimum] == NSOrderedAscending)
+        value = minimum;
+    if (maximum != nil && [value compare:maximum] == NSOrderedDescending)
+        value = maximum;
+    return value;
+}
+
+@implementation NSDatePickerCell
+
+- (instancetype)init
+{
+    self = [super init];
+    if (self != nil) {
+        _timeInterval = 0.0;
+        _dcFlags.controlStyle = NSTextFieldDatePickerStyle;
+        _dcFlags.controlMode = NSSingleDateMode;
+        _dcFlags.elements = NSYearMonthDayDatePickerElementFlag;
+        self.objectValue = [NSDate date];
+    }
+    return self;
+}
+
+- (instancetype)initTextCell:(NSString *)string
+{
+    self = [self init];
+    if (self != nil && [string length] != 0)
+        [self setStringValue:string];
+    return self;
+}
+
+- (NSDate *)dateValue
+{
+    return [self objectValue] ?: [NSDate date];
+}
+
+- (void)setDateValue:(NSDate *)value
+{
+    NSDate *constrained = NSDatePickerCellConstrainedDate(self, value);
+    [super setObjectValue:constrained];
+    _timeInterval = 0.0;
+    [(NSView *)self.controlView setNeedsDisplay:YES];
+}
+
+- (void)setObjectValue:(id)value
+{
+    if ([value isKindOfClass:[NSDate class]]) {
+        [self setDateValue:value];
+        return;
+    }
+    [super setObjectValue:value];
+}
+
+- (NSTimeInterval)timeInterval
+{
+    return _timeInterval;
+}
+
+- (void)setTimeInterval:(NSTimeInterval)interval
+{
+    if (!isfinite(interval))
+        return;
+    _timeInterval = fmax(0.0, interval);
+    [(NSView *)self.controlView setNeedsDisplay:YES];
+}
+
+- (NSDate *)minDate { return _minDate; }
+- (NSDate *)maxDate { return _maxDate; }
+
+- (void)setMinDate:(NSDate *)date
+{
+    _minDate = [date copy];
+    [self setDateValue:self.dateValue];
+}
+
+- (void)setMaxDate:(NSDate *)date
+{
+    _maxDate = [date copy];
+    [self setDateValue:self.dateValue];
+}
+
+- (NSDatePickerStyle)datePickerStyle { return (NSDatePickerStyle)_dcFlags.controlStyle; }
+- (void)setDatePickerStyle:(NSDatePickerStyle)style
+{
+    _dcFlags.controlStyle = (style <= NSTextFieldDatePickerStyle)
+        ? (unsigned int)style : NSTextFieldDatePickerStyle;
+    [(NSView *)self.controlView setNeedsDisplay:YES];
+}
+
+- (NSDatePickerMode)datePickerMode { return (NSDatePickerMode)_dcFlags.controlMode; }
+- (void)setDatePickerMode:(NSDatePickerMode)mode
+{
+    _dcFlags.controlMode = (mode == NSRangeDateMode)
+        ? NSRangeDateMode : NSSingleDateMode;
+    // TODO: Model the Tahoe private date-range value type and range anchoring.
+    [(NSView *)self.controlView setNeedsDisplay:YES];
+}
+
+- (NSDatePickerElementFlags)datePickerElements
+{
+    return (NSDatePickerElementFlags)_dcFlags.elements;
+}
+
+- (void)setDatePickerElements:(NSDatePickerElementFlags)elements
+{
+    _dcFlags.elements = (unsigned int)(elements & 0xffffU);
+    [(NSView *)self.controlView setNeedsDisplay:YES];
+}
+
+- (NSCalendar *)calendar { return _calendar; }
+- (void)setCalendar:(NSCalendar *)calendar
+{
+    _calendar = [calendar copy];
+    [(NSView *)self.controlView setNeedsDisplay:YES];
+}
+- (NSLocale *)locale { return _locale; }
+- (void)setLocale:(NSLocale *)locale
+{
+    _locale = [locale copy];
+    [(NSView *)self.controlView setNeedsDisplay:YES];
+}
+- (NSTimeZone *)timeZone { return _timeZone; }
+- (void)setTimeZone:(NSTimeZone *)zone
+{
+    _timeZone = [zone copy];
+    [(NSView *)self.controlView setNeedsDisplay:YES];
+}
+- (NSColor *)backgroundColor { return _backgroundColor; }
+- (void)setBackgroundColor:(NSColor *)color
+{
+    _backgroundColor = [color copy];
+    [(NSView *)self.controlView setNeedsDisplay:YES];
+}
+- (NSColor *)textColor { return _textColor; }
+- (void)setTextColor:(NSColor *)color
+{
+    _textColor = [color copy];
+    [(NSView *)self.controlView setNeedsDisplay:YES];
+}
+- (BOOL)drawsBackground { return _dcFlags.drawsBackground != 0; }
+- (void)setDrawsBackground:(BOOL)draw
+{
+    _dcFlags.drawsBackground = draw ? 1U : 0U;
+    [(NSView *)self.controlView setNeedsDisplay:YES];
+}
+- (id<NSDatePickerCellDelegate>)delegate { return _delegate; }
+- (void)setDelegate:(id<NSDatePickerCellDelegate>)delegate { _delegate = delegate; }
+
+- (NSString *)stringValue
+{
+    NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
+    if (_locale != nil)
+        formatter.locale = _locale;
+    if (_calendar != nil)
+        formatter.calendar = _calendar;
+    if (_timeZone != nil)
+        formatter.timeZone = _timeZone;
+    BOOL hasDate = (self.datePickerElements &
+                    (NSYearMonthDatePickerElementFlag |
+                     NSYearMonthDayDatePickerElementFlag |
+                     NSEraDatePickerElementFlag)) != 0;
+    BOOL hasTime = (self.datePickerElements &
+                    (NSHourMinuteDatePickerElementFlag |
+                     NSHourMinuteSecondDatePickerElementFlag)) != 0;
+    formatter.dateStyle = hasDate ? NSDateFormatterMediumStyle
+                                  : NSDateFormatterNoStyle;
+    formatter.timeStyle = hasTime ? NSDateFormatterShortStyle
+                                  : NSDateFormatterNoStyle;
+    return [formatter stringFromDate:self.dateValue] ?: @"";
+}
+
+- (void)drawWithFrame:(NSRect)frame inView:(id)view
+{
+    CGContextRef context = [NSGraphicsContext currentContext].CGContext;
+    if (context == NULL || frame.size.width <= 0.0 || frame.size.height <= 0.0)
+        return;
+    CGContextSaveGState(context);
+    CGContextClipToRect(context, CGRectMake(frame.origin.x, frame.origin.y,
+                                             frame.size.width, frame.size.height));
+    if (self.drawsBackground && _backgroundColor != nil) {
+        [_backgroundColor setFill];
+        CGContextFillRect(context, CGRectMake(frame.origin.x, frame.origin.y,
+                                               frame.size.width, frame.size.height));
+    }
+    // TODO: Implement the Tahoe clock/calendar graphical layouts; current
+    // rendering uses the localized text presentation for all picker styles.
+    // TODO: Apply textColor to the rendered string without mutating the date value.
+    [super drawWithFrame:frame inView:view];
+    CGContextRestoreGState(context);
+}
+
+- (BOOL)keyDown:(id)event inRect:(NSRect)rect ofView:(id)view
+{
+    (void)rect;
+    (void)view;
+    NSString *characters = [(NSEvent *)event charactersIgnoringModifiers];
+    unichar character = [characters length] ? [characters characterAtIndex:0] : 0;
+    NSTimeInterval delta = character == 0xf702 || character == 0xf701
+        ? -86400.0 : character == 0xf703 || character == 0xf700
+        ? 86400.0 : 0.0;
+    if (delta == 0.0)
+        return NO;
+    NSDate *proposedDate = [self.dateValue dateByAddingTimeInterval:delta];
+    NSDate *validatedDate = proposedDate;
+    NSTimeInterval proposedInterval = self.timeInterval;
+    id<NSDatePickerCellDelegate> delegate = self.delegate;
+    if ([delegate respondsToSelector:
+             @selector(datePickerCell:validateProposedDateValue:timeInterval:)])
+        [delegate datePickerCell:self
+          validateProposedDateValue:&validatedDate
+                      timeInterval:&proposedInterval];
+    self.dateValue = validatedDate;
+    self.timeInterval = proposedInterval;
+    if ([delegate respondsToSelector:@selector(datePickerCell:didChangeToDate:)])
+        [delegate datePickerCell:self didChangeToDate:self.dateValue];
+    return YES;
+}
+
+- (BOOL)trackMouse:(id)event inRect:(NSRect)rect ofView:(id)view
+      untilMouseUp:(BOOL)untilMouseUp
+{
+    (void)event;
+    (void)rect;
+    (void)view;
+    (void)untilMouseUp;
+    return YES;
+}
+
+- (id)accessibilityValue { return self.dateValue; }
+- (id)accessibilityRole { return @"AXDateField"; }
+
+- (id)copyWithZone:(NSZone *)zone
+{
+    NSDatePickerCell *copy = [[[self class] alloc] init];
+    copy.datePickerStyle = self.datePickerStyle;
+    copy.datePickerMode = self.datePickerMode;
+    copy.datePickerElements = self.datePickerElements;
+    copy.dateValue = self.dateValue;
+    copy.timeInterval = self.timeInterval;
+    copy.minDate = self.minDate;
+    copy.maxDate = self.maxDate;
+    copy.calendar = self.calendar;
+    copy.locale = self.locale;
+    copy.timeZone = self.timeZone;
+    copy.backgroundColor = self.backgroundColor;
+    copy.textColor = self.textColor;
+    copy.drawsBackground = self.drawsBackground;
+    copy.delegate = self.delegate;
+    return copy;
+}
+
+@end

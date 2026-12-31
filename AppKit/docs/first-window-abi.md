@@ -2915,3 +2915,38 @@ thresholds/geometry, and full editor implementations.
 
 No VM was booted; runtime framework loading and first-window acceptance gates
 remain open.
+
+### Thirteenth implementation batch (2026-12-31)
+
+The exact target is
+`AppKit/build/responder/AppKit.framework/Versions/C/AppKit`, SHA-256
+`e2c06c680b854f5def1d68d232c49ae1b849e3f8eeddbc1d2352cce89e87cfab`.
+It rebuilds with the PureDarwin 26.5 SDK, UIFoundation reexport, and cached
+Tahoe CollectionViewCore reexport; reexport verifiers, host-window checks,
+smoke test, ABI baseline, full Python tests (197, 57 skipped), Rust objc-list
+tests, and progress checks pass. The raw comparison remains 403/403 encodings,
+31/31 memory layouts, and 28 exact ivar-type matches
+(`temp/abi-pass-batch22-raw/comparison.json`). Desktop imports remain Finder
+71 direct + 8 reexport, zero absent, Dock zero overlaps
+(`temp/abi-pass-batch22-desktop.tsv`); selector audits find 590 Finder and 168
+Dock shared strings (`temp/abi-pass-batch22-selector-names.tsv`). The lookup
+audit resolves 54 Finder and 14 Dock records; against this repository binary
+the 25 distinct names classify as 8 direct and 17 absent, with
+`NSImageSymbolConfiguration`, `NSWorkspaceOpenConfiguration`, and `_NSSolarium`
+among missing classes (`temp/abi-pass-batch22-lookups/`).
+
+This batch adds measured-layout NSGradient, NSScrubber/layout/item-view,
+NSDatePicker/Cell, control-cell (combo/form/popup/segmented/stepper/status/path/
+image), NSLayoutGuide, NSSwitch/NSComboButton/NSMenuItemBadge/NSKeyboardShortcut/
+NSLabelView, NSTabBar/Item/accessory-controller, NSPrinter/NSPrintPanel/NSPDF*,
+NSSpeech*, NSDockTile/NSDraggingSession/NSFilePromise*/NSPasteControl, glass and
+masking views, scene/application-extension, geometry/value, nib-connector/
+segue-template, cloud-sharing, inspector/preferences/system-info/media-browser,
+menu/toolbar helper, and accessibility custom-action/rotor/chooser/proxy classes;
+completes NSView appearance inheritance/propagation; and adds table row
+actions/diffable data sources, table rows/headers, and sharing-provider depth.
+Remaining TODO markers cover native compositor/print/speech/extension/IPC
+backends, detailed control rendering and tracking, and geometry edge cases.
+
+No VM was booted; runtime framework loading and first-window acceptance gates
+remain open.

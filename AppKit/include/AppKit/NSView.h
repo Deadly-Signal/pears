@@ -2,6 +2,7 @@
 #pragma once
 
 #import <AppKit/NSResponder.h>
+#import <AppKit/NSAppearance.h>
 #import <Foundation/NSGeometry.h>
 #import <os/lock.h>
 
@@ -45,7 +46,7 @@ typedef NSInteger NSTrackingRectTag;
 
 // Tahoe 26 x86-64 ivars are declared in order through offset 0x210 so runtime
 // metadata and every subclass start position match the reference layout.
-@interface NSView : NSResponder {
+@interface NSView : NSResponder <NSAppearanceCustomization> {
 @private
     _NSTrackingAreaViewHelper *_trackingAreaHelper;
     NSPSMatrix *_frameMatrix;
@@ -327,6 +328,9 @@ typedef NSInteger NSTrackingRectTag;
 - (void)layout;
 - (void)renewGState;
 - (void)viewDidChangeEffectiveAppearance;
+- (void)effectiveAppearanceDidChange;
+@property (nonatomic, strong) NSAppearance *appearance;
+@property (nonatomic, readonly, strong) NSAppearance *effectiveAppearance;
 - (void)viewDidMoveToWindow;
 - (void)viewDidChangeBackingProperties;
 - (void)viewWillMoveToWindow:(NSWindow *)window;

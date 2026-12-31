@@ -41,7 +41,9 @@ static char PearsSharingPickerClosedKey;
     for (NSSharingService *service in _applicationServices ?: @[])
         if ([service canPerformWithItems:items])
             [available addObject:service];
-    [available addObjectsFromArray:proposed];
+    for (NSSharingService *service in proposed)
+        if (![available containsObject:service])
+            [available addObject:service];
     id delegate = self.delegate;
     SEL selector = @selector(sharingServicePicker:sharingServicesForItems:proposedSharingServices:);
     if ([delegate respondsToSelector:selector]) {

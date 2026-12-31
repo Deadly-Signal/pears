@@ -62,3 +62,56 @@
                        destination:(id)destination;
 - (void)perform;
 @end
+
+@interface NSStoryboardSegueTemplate : NSObject <NSCoding> {
+@private
+    NSString *_identifier;
+    NSString *_segueClassName;
+    NSStoryboard *_storyboard;
+    __weak id _controller;
+    NSString *_destinationControllerIdentifier;
+    signed char _performOnViewLoad;
+    NSString *_destinationControllerCreationSelectorName;
+}
+@property (retain) NSStoryboard *storyboard;
+@property (readonly) NSString *destinationControllerIdentifier;
+@property (readonly) NSString *identifier;
+@property (weak) id controller;
+@property signed char performOnViewLoad;
+@property (readonly) NSString *destinationControllerCreationSelectorName;
+- (Class)effectiveSegueClass;
+- (id)targetController;
+- (id)segueWithDestinationViewController:(id)controller;
+- (id)newDefaultPerformHandlerForSegue:(id)segue;
+- (id)newDefaultPrepareHandlerForSegue:(id)segue;
+- (void)perform:(id)sender;
+- (void)_perform:(id)sender;
+@end
+
+@interface NSStoryboardShowSegueTemplate : NSStoryboardSegueTemplate {
+@private NSString *_uniqueControllerIdentifier;
+}
+@property (readonly, nonatomic) NSString *uniqueControllerIdentifier;
+@end
+@interface NSStoryboardModalSegueTemplate : NSStoryboardSegueTemplate @end
+@interface NSStoryboardPopoverSegueTemplate : NSStoryboardSegueTemplate {
+@private
+    __weak NSView *_anchorView;
+    long long _popoverBehavior;
+    unsigned long long _preferredEdge;
+    signed char _hasFullSizeContent;
+}
+@property (weak) NSView *anchorView;
+@property long long popoverBehavior;
+@property unsigned long long preferredEdge;
+@property signed char hasFullSizeContent;
+@end
+@interface NSStoryboardSheetSegueTemplate : NSStoryboardSegueTemplate @end
+@interface NSStoryboardEmbedSegueTemplate : NSStoryboardSegueTemplate {
+@private NSView *_containerView;
+}
+@property (retain) NSView *containerView;
+@end
+@interface NSStoryboardControllerPlaceholder : NSObject
+- (id)initWithCoder:(id)coder;
+@end

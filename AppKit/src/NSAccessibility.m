@@ -7,6 +7,7 @@
 
 static char PearsAccessibilityActionHandlerKey;
 static char PearsAccessibilityNotificationHandlerKey;
+static char PearsAccessibilityCustomRotorsKey;
 
 void NSAccessibilitySetActionHandler(NSAccessibilityActionHandler handler)
 {
@@ -21,6 +22,18 @@ void NSAccessibilitySetNotificationHandler(
                              &PearsAccessibilityNotificationHandlerKey,
                              handler, OBJC_ASSOCIATION_COPY_NONATOMIC);
 }
+
+@implementation NSObject (NSAccessibilityCustomRotors)
+- (NSArray *)accessibilityCustomRotors
+{
+    return objc_getAssociatedObject(self, &PearsAccessibilityCustomRotorsKey);
+}
+- (void)setAccessibilityCustomRotors:(NSArray *)rotors
+{
+    objc_setAssociatedObject(self, &PearsAccessibilityCustomRotorsKey,
+                             [rotors copy], OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
+@end
 
 // Service discovery is intentionally optional: desktop apps must remain
 // usable when no accessibility daemon is running.

@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: MIT
+#import <AppKit/NSStepperCell.h>
+#import <math.h>
+
+@implementation NSStepperCell
+
+- (instancetype)init
+{
+    self = [super initTextCell:@""];
+    if (self != nil) {
+        _minValue = 0.0;
+        _maxValue = 59.0;
+        _increment = 1.0;
+        _stFlags.autorepeat = 1;
+    }
+    return self;
+}
+- (double)minValue { return _minValue; }
+- (void)setMinValue:(double)value
+{
+    _minValue = isfinite(value) ? value : 0.0;
+    if (_maxValue < _minValue) _maxValue = _minValue;
+    [self setDoubleValue:_value];
+}
+- (double)maxValue { return _maxValue; }
+- (void)setMaxValue:(double)value
+{
+    _maxValue = isfinite(value) ? value : _minValue;
+    if (_maxValue < _minValue) _minValue = _maxValue;
+    [self setDoubleValue:_value];
+}
+- (double)increment { return _increment; }
+- (void)setIncrement:(double)value
+{
+    _increment = isfinite(value) && value > 0.0 ? value : 1.0;
+}
+- (signed char)valueWraps { return _stFlags.valueWraps; }
+- (void)setValueWraps:(signed char)value { _stFlags.valueWraps = value != 0; }
+- (signed char)autorepeat { return _stFlags.autorepeat; }
+- (void)setAutorepeat:(signed char)value { _stFlags.autorepeat = value != 0; }
+- (double)doubleValue { return _value; }
+- (void)setDoubleValue:(double)value
+{
+    if (!isfinite(value)) value = _minValue;
+    if (_stFlags.valueWraps) {
+        double range = _maxValue - _minValue + _increment;
+        if (range > 0.0 && value > _maxValue)
+            value = _minValue + fmod(value - _minValue, range);
+        else if (range > 0.0 && value < _minValue)
+            value = _maxValue - fmod(_minValue - value - _increment, range);
+    } else {
+        value = fmin(_maxValue, fmax(_minValue, value));
+    }
+    _value = value;
+    [super setDoubleValue:value];
+}
+- (void)_doSingleStep:(signed char)step inView:(id)view
+{
+    (void)view;
+    [self setDoubleValue:_value + (step ? _increment : -_increment)];
+    [self sendAction];
+}
+- (NSSize)cellSizeForBounds:(NSRect)bounds
+{
+    (void)bounds;
+    return NSMakeSize(19.0, 27.0);
+}
+- (void)drawInteriorWithFrame:(NSRect)frame inView:(id)view
+{
+    (void)frame;
+    (void)view;
+    // TODO: draw Tahoe's native stepper visual-provider chrome when available.
+}
+
+@end

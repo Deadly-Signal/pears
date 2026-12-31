@@ -12,6 +12,8 @@
 @class NSCell;
 @class NSView;
 @class NSTableRowView;
+@class NSTableHeaderView;
+@class NSTableViewRowAction;
 
 @protocol NSTableViewDataSource
 - (NSInteger)numberOfRowsInTableView:(id)tableView;
@@ -44,6 +46,9 @@
     proposedDropOperation:(unsigned long long *)operation;
 - (BOOL)tableView:(id)tableView acceptDrop:(id)info
               row:(NSInteger)row dropOperation:(unsigned long long)operation;
+- (NSArray<NSTableViewRowAction *> *)tableView:(id)tableView
+                          rowActionsForRow:(NSInteger)row
+                                      edge:(NSInteger)edge;
 @end
 
 @interface NSTableView : NSControl {
@@ -56,6 +61,8 @@
 @property (nonatomic, weak) id<NSTableViewDataSource> dataSource;
 @property (nonatomic, weak) id<NSTableViewDelegate> delegate;
 @property (nonatomic, readonly, copy) NSArray<NSTableColumn *> *tableColumns;
+@property (nonatomic, retain) NSTableHeaderView *headerView;
+@property (nonatomic) signed char rowActionsVisible;
 @property (nonatomic, readonly) long long numberOfColumns;
 @property (nonatomic, readonly) long long numberOfRows;
 @property (nonatomic, readonly) long long selectedRow;
@@ -107,6 +114,10 @@
 - (void)mouseDown:(id)event;
 - (void)mouseDragged:(id)event;
 - (void)mouseUp:(id)event;
+- (NSArray<NSTableViewRowAction *> *)_editActionsForRow:(NSInteger)row
+                                              actionEdge:(NSInteger)edge;
+- (void)_performRowActionAtIndex:(NSInteger)actionIndex
+                             row:(NSInteger)row edge:(NSInteger)edge;
 - (signed char)wantsUpdateLayer;
 - (void)updateLayer;
 - (void)viewDidChangeEffectiveAppearance;

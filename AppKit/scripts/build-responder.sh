@@ -244,6 +244,49 @@ for source in "${batch21_sources[@]}"; do
     "$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/$source.m" -o "$out/$source.o"
     batch21_objects+=("$out/$source.o")
 done
+batch22_sources=(
+    NSAccessibilityAXUIElementWrapper NSAccessibilityColorUtilities
+    NSAccessibilityCustomAction NSAccessibilityCustomChooser
+    NSAccessibilityCustomChooserItemResult
+    NSAccessibilityCustomChooserSearchPredicate NSAccessibilityCustomRotor
+    NSAccessibilityCustomRotorItemResult
+    NSAccessibilityCustomRotorSearchParameters NSAccessibilityMockUIElement
+    NSAccessibilityProxy NSAccessibilityRemoteUIElement
+    NSAdaptiveAppearanceView NSApplicationExtensionItem
+    NSApplicationExtensionSession NSApplicationSceneWorkspace
+    NSBehindWindowVibrancyKillingView NSCloudKitShareProvider
+    NSCloudSharingPanel NSComboBoxCell NSComboButton NSContentMaskingView
+    NSCoordinateSpace NSDatePicker NSDatePickerCell NSDockTile
+    NSDraggingSession NSFilePromiseProvider NSFilePromiseReceiver NSFloatRange
+    NSFormCell NSGlassContainerView NSGlassMaterialProviderPocketWrapper
+    NSGlassView NSGradient NSHitTestContext NSIBHelpConnector NSIBObjectData
+    NSIBUserDefinedRuntimeAttributesConnector NSImageCell
+    NSImageTextFieldCell NSInspectorBar NSInspectorBarItem NSKeyboardShortcut
+    NSLabelView NSLayoutGuide NSMediaLibraryBrowserController NSMenuItemBadge
+    NSMenuItemCell NSMenuItemViewer NSMenuTemplate NSMenuWindowManager
+    NSNibAuxiliaryActionConnector NSNibExternalObjectEntry
+    NSNibExternalObjectPlaceholder NSNibOutletCollectionConnector NSPasteControl
+    NSPathCell NSPDFInfo NSPDFPanel NSPDFPanelAccessoryViewController
+    NSPopUpButtonCell NSPreferences NSPreferencesModule NSPressureConfiguration
+    NSPreviewRepresentingActivityItem NSPrinter NSPrintPanel NSRectSet NSScene
+    NSSceneConfiguration NSSceneConnectionOptions NSSceneHostingController
+    NSSceneHostingView NSSceneSession NSScrubber NSScrubberItemViews
+    NSScrubberLayout NSSegmentedCell NSSelectionArray NSSeparatorToolbarItem
+    NSServicesRolloverButtonCell NSSharingCollaborationModeRestriction
+    NSSharingServiceItemProvider NSSpeechRecognizer NSSpeechSynthesizer
+    NSSplitViewItemAccessoryViewController NSStatusBarButtonCell NSStepperCell
+    NSStoryboardControllerPlaceholder NSStoryboardEmbedSegueTemplate
+    NSStoryboardModalSegueTemplate NSStoryboardPopoverSegueTemplate
+    NSStoryboardSegueTemplate NSStoryboardSheetSegueTemplate
+    NSStoryboardShowSegueTemplate NSSwitch NSSystemInfoPanel NSTabBar
+    NSTabBarItem NSTableHeaderView NSTableRow NSTableViewDiffableDataSource
+    NSTableViewRowAction NSTableViewStyleData
+)
+batch22_objects=()
+for source in "${batch22_sources[@]}"; do
+    "$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/$source.m" -o "$out/$source.o"
+    batch22_objects+=("$out/$source.o")
+done
 framework_objects=(
     "$out/NSResponder.o" "$out/NSEvent.o" "$out/NSView.o" "$out/NSWindow.o"
     "$out/NSGraphicsContext.o" "$out/NSGraphics.o" "$out/NSColor.o"
@@ -290,6 +333,7 @@ framework_objects=(
     "$out/NSTextFieldInput.o" "$out/NSScrollView.o" "$out/NSScroller.o"
     "$out/NSToolbar.o"
     "${batch21_objects[@]}"
+    "${batch22_objects[@]}"
     "$out/window_events.o" "$out/window_chrome.o"
 )
 "$ld" "${link[@]}" -dylib -install_name /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit \
@@ -797,7 +841,17 @@ for fixture in \
     nsobjectcontroller nsopengl_basics nspredicateeditor nsruleeditor \
     nssearchfieldcell nssecuretextfield nstextcheckingcontroller \
     nstextinputcontext nstokenfield nstouchbar nsuserdefaultscontroller \
-    nswindow_appearance; do
+    nswindow_appearance \
+    nsaccessibility_custom nsapplicationextension nscloudsharing_surface \
+    nscombobutton nscoordinategeometry nsdatepicker_cell nsdatepicker \
+    nsdocktile nsdraggingsession nsfilepromise nsglassview_classes \
+    nsgradient nsinspectorbar nskeyboardshortcut nslabelview nslayoutguide \
+    nsmedialibrary nsmenuitembadge nsmenuitemcell nsmenutemplate \
+    nsnib_storyboard_templates nspastecontrol nspdfinfo nspdfpanel \
+    nspreferences nsprinter nsprintpanel nsscene nsscrubber \
+    nssegmentedcell_behavior nsseparatortoolbar nsspeech_state \
+    nssplitviewaccessory nssteppercell_behavior nsswitch nssysteminfopanel \
+    nstabbar nstablediffable nstablerowaction; do
     "$cc" "${compile[@]}" -Wno-literal-range -c "$root/tests/$fixture.m" -o "$out/$fixture.o"
     "$ld" "${link[@]}" "$out/$fixture.o" "$binary" \
         "$stage/usr/lib/libCoreGraphics.dylib" \

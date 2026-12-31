@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSView.h>
 #import <AppKit/NSWindow.h>
+#import <AppKit/NSAppearance.h>
 #import <AppKit/NSEvent.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSMutableArray.h>
@@ -41,6 +42,8 @@ static char PearsViewEffectiveCornerRadiiKey;
 static char PearsViewManagedLayerKey;
 static char PearsViewBackingObserverKey;
 static char PearsViewDirtyRectKey;
+static char PearsViewAppearanceKey;
+static char PearsViewAppearancePropagationKey;
 static long long PearsNextTrackingRectTag;
 static NSMapTable *PearsViewNextKeyViews;
 static NSMapTable *PearsViewPreviousKeyViews;
@@ -1784,8 +1787,12 @@ static void PearsClearDisplayNeedsForSubtree(NSView *view,
         rect.size.width <= 0.0 || rect.size.height <= 0.0)
         return;
     NSRect dirty = NSIntersectionRect(rect, _bounds);
-    if (!NSIsEmptyRect(dirty))
-        [self drawRect:dirty];
+    if (!NSIsEmptyRect(dirty)) {
+        NSAppearance *appearance = self.effectiveAppearance;
+        [appearance performAsCurrentDrawingAppearance:^{
+            [self drawRect:dirty];
+        }];
+    }
 }
 
 - (void)addSubview:(NSView *)view
@@ -1910,10 +1917,59 @@ static void PearsClearDisplayNeedsForSubtree(NSView *view,
     _cachedEffectiveAppearanceIsValid = 0;
     _hasCachedEffectiveContentStyle = 0;
     _needsUpdateVibrancy = 1;
-    for (NSView *child in [self.subviews copy])
-        [child viewDidChangeEffectiveAppearance];
-    [self setNeedsDisplay:YES];
-    [self setNeedsLayout:YES];
+    if ([objc_getAssociatedObject(self, &PearsViewAppearancePropagationKey) boolValue])
+        return;
+    objc_setAssociatedObject(self, &PearsViewAppearancePropagationKey, @YES,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    @try {
+        for (NSView *child in [self.subviews copy])
+            [child viewDidChangeEffectiveAppearance];
+        [self setNeedsDisplay:YES];
+        [self setNeedsLayout:YES];
+    } @finally {
+        objc_setAssociatedObject(self, &PearsViewAppearancePropagationKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+}
+
+- (NSAppearance *)appearance
+{
+    return objc_getAssociatedObject(self, &PearsViewAppearanceKey);
+}
+
+- (NSAppearance *)effectiveAppearance
+{
+    if (_cachedEffectiveAppearanceIsValid && _cachedEffectiveAppearance != nil)
+        return _cachedEffectiveAppearance;
+    NSAppearance *resolved = self.appearance;
+    if (resolved == nil && self.superview != nil)
+        resolved = self.superview.effectiveAppearance;
+    if (resolved == nil && self.window != nil)
+        resolved = self.window.effectiveAppearance;
+    if (resolved == nil)
+        resolved = [NSAppearance currentAppearance];
+    _cachedEffectiveAppearance = resolved;
+    _cachedEffectiveAppearanceIsValid = 1;
+    return resolved;
+}
+
+- (void)setAppearance:(NSAppearance *)appearance
+{
+    if (appearance != nil && ![appearance isKindOfClass:[NSAppearance class]])
+        return;
+    if (self.appearance == appearance)
+        return;
+    NSAppearance *oldEffective = self.effectiveAppearance;
+    objc_setAssociatedObject(self, &PearsViewAppearanceKey, appearance,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    _cachedEffectiveAppearanceIsValid = 0;
+    if (oldEffective != self.effectiveAppearance)
+        [self effectiveAppearanceDidChange];
+}
+
+- (void)effectiveAppearanceDidChange
+{
+    [self viewDidChangeEffectiveAppearance];
 }
 
 - (void)viewDidHide

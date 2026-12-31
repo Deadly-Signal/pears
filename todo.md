@@ -2045,3 +2045,25 @@
 - [x] Add repository desktop-resolution coverage audit and findings
 - [x] Refresh batch 21 exact-binary ABI, desktop, selector, and lookup audits
 - [x] Update AppKit source LOC to 89,234
+- [x] Implement NSGradient with measured layout and CoreGraphics drawing
+- [x] Implement NSScrubber family, layouts, item views, and selection
+- [x] Implement NSDatePicker and NSDatePickerCell
+- [x] Implement control cell classes and connect NSForm to NSFormCell
+- [x] Implement NSLayoutGuide with measured layout and ownership
+- [x] Implement NSSwitch, NSComboButton, NSMenuItemBadge, NSKeyboardShortcut, NSLabelView
+- [x] Implement NSTabBar, NSTabBarItem, and split-view accessory controller
+- [x] Implement NSPrinter, NSPrintPanel, NSPDFInfo, and NSPDFPanel family
+- [x] Implement NSSpeechSynthesizer and NSSpeechRecognizer state models
+- [x] Implement NSDockTile, NSDraggingSession, file promise, and paste control classes
+- [x] Implement Tahoe glass, vibrancy, content-masking, and adaptive views
+- [x] Complete NSView appearance customization, inheritance, and propagation
+- [x] Implement row actions, diffable data source, table rows, and header view
+- [x] Implement scene, scene-hosting, and application extension classes
+- [x] Implement coordinate-space, selection array, rect set, float range, pressure, and hit-test types
+- [x] Complete nib connectors and storyboard segue template classes
+- [x] Implement cloud sharing panel, share provider, and sharing item classes
+- [x] Implement inspector bar, preferences, system info panel, and media browser classes
+- [x] Implement menu item cell, menu viewer/template/window manager, and separator/rollover items
+- [x] Implement accessibility custom actions, rotors, choosers, proxies, and color utilities
+- [x] Refresh batch 22 exact-binary ABI, desktop, selector, and lookup audits
+- [x] Update AppKit source LOC to 100,398
