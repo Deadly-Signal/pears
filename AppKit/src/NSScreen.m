@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSScreen.h>
 #import <AppKit/NSColorSpace.h>
+#import <AppKit/NSDesktopConstants.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSNotification.h>
+#import <dispatch/dispatch.h>
 #import <math.h>
 #include <dlfcn.h>
 #include "window/ws_window_backend.h"
@@ -61,6 +63,18 @@ static NSRect PearsFrameForDisplay(uint32_t displayID)
     return NSMakeRect(bounds.origin.x,
         CGRectGetMaxY(mainBounds) - CGRectGetMaxY(bounds),
         bounds.size.width, bounds.size.height);
+}
+
+static BOOL PearsDisplayIDForScreen(NSInteger screenNumber, uint32_t *displayID)
+{
+    if (displayID == NULL || screenNumber < 0)
+        return NO;
+    @synchronized ([NSScreen class]) {
+        if ((NSUInteger)screenNumber >= NSScreenDisplayCount)
+            return NO;
+        *displayID = NSScreenDisplayIDs[screenNumber];
+        return YES;
+    }
 }
 
 static void PearsDisplayChanged(uint32_t displayID,
@@ -163,10 +177,14 @@ static void PearsRefreshScreens(Class screenClass)
         NSScreenHasSnapshot = YES;
         NSScreenRefreshInProgress = NO;
     }
-    if (changed)
-        [[NSNotificationCenter defaultCenter]
-            postNotificationName:@"NSApplicationDidChangeScreenParametersNotification"
-                          object:nil];
+    if (changed) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [[NSNotificationCenter defaultCenter]
+                postNotificationName:
+                    NSApplicationDidChangeScreenParametersNotification
+                              object:nil];
+        });
+    }
 }
 
 @implementation NSScreen
@@ -206,18 +224,34 @@ static void PearsRefreshScreens(Class screenClass)
      * Query the screen-reservation API when a host provides one. Its return
      * value is a screen-space rectangle and therefore needs no local offset.
      */
+    uint32_t displayID = 0;
+    uint32_t displayCount = 0;
+    @synchronized ([NSScreen class]) {
+        displayCount = NSScreenDisplayCount;
+        if (self.screenNumber >= 0 &&
+            (NSUInteger)self.screenNumber < displayCount)
+            displayID = NSScreenDisplayIDs[self.screenNumber];
+    }
     typedef CGRect (*PearsVisibleFrameFunction)(uint32_t);
     PearsVisibleFrameFunction visibleFunction =
         (PearsVisibleFrameFunction)PearsCoreGraphicsSymbol("CGDisplayVisibleBounds");
     if (visibleFunction != NULL &&
-        (NSUInteger)self.screenNumber < NSScreenDisplayCount) {
-        CGRect visible = visibleFunction(NSScreenDisplayIDs[self.screenNumber]);
-        if (visible.size.width > 0.0 && visible.size.height > 0.0)
+        (NSUInteger)self.screenNumber < displayCount) {
+        CGRect visible = visibleFunction(displayID);
+        CGRect displayBounds = PearsBoundsFunction() != NULL ?
+            PearsBoundsFunction()(displayID) : CGRectZero;
+        if (visible.size.width > 0.0 && visible.size.height > 0.0 &&
+            displayBounds.size.height > 0.0)
             return NSMakeRect(visible.origin.x,
-                frame.origin.y + frame.size.height -
+                frame.origin.y + CGRectGetMaxY(displayBounds) -
                     CGRectGetMaxY(visible),
                 visible.size.width, visible.size.height);
     }
+    PearsMainDisplayFunction mainDisplayFunction =
+        (PearsMainDisplayFunction)PearsCoreGraphicsSymbol("CGMainDisplayID");
+    if (displayCount > 0 && mainDisplayFunction != NULL &&
+        displayID != mainDisplayFunction())
+        return frame;
     double menuBarHeight = fmin(30.0, frame.size.height);
     if (menuBarHeight <= 0.0)
         return frame;
@@ -243,11 +277,23 @@ static void PearsRefreshScreens(Class screenClass)
 
 - (NSRect)auxiliaryTopLeftArea
 {
+    uint32_t displayID = 0;
+    PearsMainDisplayFunction mainDisplayFunction =
+        (PearsMainDisplayFunction)PearsCoreGraphicsSymbol("CGMainDisplayID");
+    if (!PearsDisplayIDForScreen(self.screenNumber, &displayID) ||
+        mainDisplayFunction == NULL || displayID != mainDisplayFunction())
+        return NSZeroRect;
     return PearsMenuBarArea(self.frame, 44.0, NO);
 }
 
 - (NSRect)auxiliaryTopRightArea
 {
+    uint32_t displayID = 0;
+    PearsMainDisplayFunction mainDisplayFunction =
+        (PearsMainDisplayFunction)PearsCoreGraphicsSymbol("CGMainDisplayID");
+    if (!PearsDisplayIDForScreen(self.screenNumber, &displayID) ||
+        mainDisplayFunction == NULL || displayID != mainDisplayFunction())
+        return NSZeroRect;
     return PearsMenuBarArea(self.frame, 120.0, YES);
 }
 
@@ -259,15 +305,16 @@ static void PearsRefreshScreens(Class screenClass)
 
 - (double)backingScaleFactor
 {
-    if ((NSUInteger)self.screenNumber >= NSScreenDisplayCount)
+    uint32_t displayID = 0;
+    if (!PearsDisplayIDForScreen(self.screenNumber, &displayID))
         return 1.0;
     PearsDisplayBoundsFunction boundsFunction = PearsBoundsFunction();
     PearsDisplayPixelsFunction pixelsFunction =
         (PearsDisplayPixelsFunction)PearsCoreGraphicsSymbol("CGDisplayPixelsWide");
     if (boundsFunction == NULL || pixelsFunction == NULL)
         return 1.0;
-    NSRect bounds = boundsFunction(NSScreenDisplayIDs[self.screenNumber]);
-    size_t pixels = pixelsFunction(NSScreenDisplayIDs[self.screenNumber]);
+    NSRect bounds = boundsFunction(displayID);
+    size_t pixels = pixelsFunction(displayID);
     return bounds.size.width > 0 && pixels > 0 ?
         (double)pixels / bounds.size.width : 1.0;
 }
@@ -275,6 +322,10 @@ static void PearsRefreshScreens(Class screenClass)
 - (NSRect)convertRectToBacking:(NSRect)rect
 {
     double scale = self.backingScaleFactor;
+    if (!isfinite(scale) || scale <= 0.0 ||
+        !isfinite(rect.origin.x) || !isfinite(rect.origin.y) ||
+        !isfinite(rect.size.width) || !isfinite(rect.size.height))
+        return rect;
     rect.origin.x *= scale;
     rect.origin.y *= scale;
     rect.size.width *= scale;
@@ -285,6 +336,10 @@ static void PearsRefreshScreens(Class screenClass)
 - (NSRect)convertRectFromBacking:(NSRect)rect
 {
     double scale = self.backingScaleFactor;
+    if (!isfinite(scale) || scale <= 0.0 ||
+        !isfinite(rect.origin.x) || !isfinite(rect.origin.y) ||
+        !isfinite(rect.size.width) || !isfinite(rect.size.height))
+        return rect;
     rect.origin.x /= scale;
     rect.origin.y /= scale;
     rect.size.width /= scale;
@@ -295,7 +350,9 @@ static void PearsRefreshScreens(Class screenClass)
 - (NSRect)backingAlignedRect:(NSRect)rect options:(NSUInteger)options
 {
     double scale = self.backingScaleFactor;
-    if (!isfinite(scale) || scale <= 0.0)
+    if (!isfinite(scale) || scale <= 0.0 ||
+        !isfinite(rect.origin.x) || !isfinite(rect.origin.y) ||
+        !isfinite(rect.size.width) || !isfinite(rect.size.height))
         return rect;
 
     double minX = rect.origin.x * scale;
@@ -346,7 +403,7 @@ static void PearsRefreshScreens(Class screenClass)
     NSColorSpace *screenColorSpace = self.colorSpace;
     NSString *colorSpaceName = screenColorSpace.localizedName ?: @"sRGB";
     NSNumber *number = @(self.screenNumber);
-    return @{
+    NSMutableDictionary *description = [@{
         @"NSDeviceIsScreen": @YES,
         @"NSDeviceBitsPerSample": @8,
         @"NSDeviceSize": pixelCounts,
@@ -354,7 +411,13 @@ static void PearsRefreshScreens(Class screenClass)
         @"NSDeviceScreenNumber": number,
         @"NSColorSpace": screenColorSpace,
         @"NSColorSpaceName": colorSpaceName
-    };
+    } mutableCopy];
+    uint32_t displayID = 0;
+    if (PearsDisplayIDForScreen(self.screenNumber, &displayID))
+        description[@"NSDeviceDisplayID"] = @(displayID);
+    // TODO: Resolve localized display names and UUIDs when WindowServer/
+    // CoreGraphics exposes a stable cross-platform name/UUID query.
+    return description;
 }
 
 - (NSInteger)screenNumber

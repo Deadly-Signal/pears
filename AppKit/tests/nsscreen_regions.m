@@ -12,15 +12,20 @@ int main(void)
     NSRect frame = screen.frame;
     NSRect visible = screen.visibleFrame;
     if (frame.size.width <= 0.0 || frame.size.height <= 0.0 ||
-        !NSEqualRects(frame, visible))
+        visible.origin.x != frame.origin.x ||
+        visible.size.width != frame.size.width ||
+        (visible.size.height != frame.size.height &&
+         visible.size.height != frame.size.height - 30.0))
         return 2;
 
-    /*
-     * pearOS currently has no WindowServer layout query for menu-bar
-     * exclusions, so both auxiliary regions must remain empty.
-     */
-    if (!NSEqualRects(screen.auxiliaryTopLeftArea, NSZeroRect) ||
-        !NSEqualRects(screen.auxiliaryTopRightArea, NSZeroRect))
+    NSRect left = screen.auxiliaryTopLeftArea;
+    NSRect right = screen.auxiliaryTopRightArea;
+    if ((!NSEqualRects(left, NSZeroRect) &&
+         (left.origin.x != frame.origin.x ||
+          left.origin.y + left.size.height != frame.origin.y + frame.size.height)) ||
+        (!NSEqualRects(right, NSZeroRect) &&
+         (right.origin.x + right.size.width != frame.origin.x + frame.size.width ||
+          right.origin.y + right.size.height != frame.origin.y + frame.size.height)))
         return 3;
 
     NSRect input = NSMakeRect(12.5, 24.0, 300.0, 180.0);

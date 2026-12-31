@@ -14,6 +14,10 @@
 #import <objc/message.h>
 #import <objc/runtime.h>
 
+@interface NSSavePanel (PearsExtensionValidation)
+- (BOOL)_isAllowedExtension:(NSString *)extension;
+@end
+
 static char PearsSaveContentTypeNamesKey;
 static char PearsSaveDirectoryURLKey;
 static char PearsSaveAllowsOtherFileTypesKey;
@@ -65,11 +69,21 @@ static void PearsSaveComplete(NSSavePanel *panel, NSInteger result)
         handler(result);
 }
 
-static BOOL PearsSavePanelDelegateValidatesURL(NSSavePanel *panel, NSURL *url)
+static BOOL PearsSavePanelDelegateValidatesURL(NSSavePanel *panel, NSURL *url,
+                                                NSError **outError)
 {
+    if (outError != NULL)
+        *outError = nil;
     if (url == nil)
         return YES;
     id delegate = panel.openSaveDelegate;
+    SEL enableSelector = sel_registerName("panel:shouldEnableURL:");
+    if (delegate != nil && [delegate respondsToSelector:enableSelector]) {
+        BOOL (*shouldEnable)(id, SEL, id, id) =
+            (BOOL (*)(id, SEL, id, id))objc_msgSend;
+        if (!shouldEnable(delegate, enableSelector, panel, url))
+            return NO;
+    }
     SEL selector = sel_registerName("panel:validateURL:error:");
     if (delegate == nil || ![delegate respondsToSelector:selector])
         return YES;
@@ -77,7 +91,68 @@ static BOOL PearsSavePanelDelegateValidatesURL(NSSavePanel *panel, NSURL *url)
     NSError *error = nil;
     BOOL (*validateURL)(id, SEL, id, id, NSError **) =
         (BOOL (*)(id, SEL, id, id, NSError **))objc_msgSend;
-    return validateURL(delegate, selector, panel, url, &error);
+    BOOL valid = validateURL(delegate, selector, panel, url, &error);
+    if (!valid && outError != NULL)
+        *outError = error;
+    return valid;
+}
+
+static BOOL PearsSaveURLIsUsable(NSSavePanel *panel, NSURL *url,
+                                 NSError **outError)
+{
+    if (outError != NULL)
+        *outError = nil;
+    if (url == nil || !url.isFileURL)
+        return NO;
+
+    BOOL isOpenPanel = [panel isKindOfClass:[NSOpenPanel class]];
+    BOOL scoped = NO;
+    SEL startSelector = sel_registerName("startAccessingSecurityScopedResource");
+    SEL stopSelector = sel_registerName("stopAccessingSecurityScopedResource");
+    if ([url respondsToSelector:startSelector]) {
+        BOOL (*start)(id, SEL) = (BOOL (*)(id, SEL))objc_msgSend;
+        scoped = start(url, startSelector);
+    }
+
+    BOOL usable = YES;
+    NSError *error = nil;
+    NSFileManager *manager = [NSFileManager defaultManager];
+    BOOL isDirectory = NO;
+    BOOL exists = [manager fileExistsAtPath:url.path isDirectory:&isDirectory];
+    if (isOpenPanel) {
+        NSOpenPanel *openPanel = (NSOpenPanel *)panel;
+        usable = exists &&
+            (isDirectory ? openPanel.canChooseDirectories :
+                           openPanel.canChooseFiles) &&
+            (isDirectory || [panel _isAllowedExtension:url.pathExtension]);
+        if (!usable)
+            error = [NSError errorWithDomain:@"NSCocoaErrorDomain" code:260
+                userInfo:@{ NSLocalizedDescriptionKey:
+                    @"The selected item is not available or is not allowed." }];
+    } else {
+        usable = exists && isDirectory ? NO : YES;
+        NSURL *directory = panel.directoryURL;
+        if (usable && directory != nil && directory.isFileURL) {
+            BOOL parentIsDirectory = NO;
+            if (![manager fileExistsAtPath:directory.path
+                               isDirectory:&parentIsDirectory] ||
+                !parentIsDirectory) {
+                usable = NO;
+                error = [NSError errorWithDomain:@"NSCocoaErrorDomain" code:4
+                    userInfo:@{ NSLocalizedDescriptionKey:
+                        @"The destination directory does not exist." }];
+            }
+        }
+    }
+    if (scoped && [url respondsToSelector:stopSelector]) {
+        void (*stop)(id, SEL) = (void (*)(id, SEL))objc_msgSend;
+        stop(url, stopSelector);
+    }
+    if (usable && !PearsSavePanelDelegateValidatesURL(panel, url, &error))
+        usable = NO;
+    if (!usable && outError != NULL)
+        *outError = error;
+    return usable;
 }
 
 static NSString *PearsSavePreferredExtension(id contentType)
@@ -212,6 +287,7 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
 
 @interface NSSavePanel ()
 - (void)_prepareForReuse;
+- (BOOL)_isAllowedExtension:(NSString *)extension;
 @end
 
 @implementation NSSavePanel
@@ -274,7 +350,7 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
     if (matchingType != nil)
         _currentContentType = matchingType;
     NSURL *candidate = PearsSaveURLByApplyingCurrentExtension(self, value);
-    if (!PearsSavePanelDelegateValidatesURL(self, candidate)) {
+    if (!PearsSavePanelDelegateValidatesURL(self, candidate, NULL)) {
         _currentContentType = previousContentType;
         return;
     }
@@ -296,6 +372,13 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
             if (isOpenPanel && [(NSOpenPanel *)self resolvesAliases])
                 selectedURL = [url URLByResolvingSymlinksInPath] ?: url;
             BOOL isDirectory = selectedURL.hasDirectoryPath;
+            if (isOpenPanel) {
+                BOOL filesystemDirectory = NO;
+                if ([[NSFileManager defaultManager]
+                        fileExistsAtPath:selectedURL.path
+                            isDirectory:&filesystemDirectory])
+                    isDirectory = filesystemDirectory;
+            }
             if (isOpenPanel && !isDirectory &&
                 ![(NSOpenPanel *)self canChooseFiles])
                 continue;
@@ -305,7 +388,7 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
             if (isOpenPanel && !isDirectory &&
                 ![self _isAllowedExtension:selectedURL.pathExtension])
                 continue;
-            if (PearsSavePanelDelegateValidatesURL(self, selectedURL))
+            if (PearsSaveURLIsUsable(self, selectedURL, NULL))
                 [accepted addObject:selectedURL];
         }
     }
@@ -626,7 +709,10 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
         if ([self respondsToSelector:beginService]) {
             ((void (*)(id, SEL))objc_msgSend)(self, beginService);
         } else {
-            [self makeKeyAndOrderFront:nil];
+            // Headless callers cannot interact with a displayed panel. Finish
+            // deterministically rather than retaining an unreachable sheet.
+            PearsSaveComplete(self, PearsSavePanelCancel);
+            self.retainedSelf = nil;
         }
     }
 }
@@ -653,7 +739,6 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
         candidate = urls.firstObject;
         if (urls.count == 0)
             return;
-        self.finalURLs = urls;
     } else if (candidate == nil && self.nameFieldStringValue.length != 0) {
         NSURL *directory = self.directoryURL;
         if (directory == nil)
@@ -674,7 +759,7 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
         if (resolved != nil)
             candidate = resolved;
     }
-    if (!PearsSavePanelDelegateValidatesURL(self, candidate))
+    if (!PearsSaveURLIsUsable(self, candidate, NULL))
         return;
     PearsSaveComplete(self, PearsSavePanelOK);
 }

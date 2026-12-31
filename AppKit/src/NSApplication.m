@@ -4,6 +4,7 @@
 #import <AppKit/NSMenu.h>
 #import <AppKit/NSMenuItem.h>
 #import <AppKit/NSHelpManager.h>
+#import <AppKit/NSDesktopConstants.h>
 #import <Foundation/NSDate.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSMapTable.h>
@@ -280,6 +281,17 @@ static NSInteger PearsModalSessionResponse(NSApplication *application,
 - (void)pearsSetKeyWindowFlag:(BOOL)key;
 - (void)pearsSetMainWindowFlag:(BOOL)main;
 @end
+
+static void PearsApplicationNotifyWindow(NSWindow *window, SEL callback,
+                                         NSString *notificationName)
+{
+    NSNotification *notification =
+        [NSNotification notificationWithName:notificationName object:window userInfo:nil];
+    id delegate = window.delegate;
+    if ([delegate respondsToSelector:callback])
+        ((void (*)(id, SEL, id))objc_msgSend)(delegate, callback, notification);
+    [[NSNotificationCenter defaultCenter] postNotification:notification];
+}
 
 @implementation NSApplication
 + (NSApplication *)sharedApplication
@@ -653,61 +665,103 @@ static NSInteger PearsModalSessionResponse(NSApplication *application,
 
 - (void)pearsWindowDidBecomeKey:(NSWindow *)window
 {
-    if (window == nil || _keyWindow == window)
+    if (window == nil)
         return;
-    NSWindow *previous = _keyWindow;
-    [previous pearsSetKeyWindowFlag:NO];
-    _previousKeyWindowX = previous;
-    _keyWindow = window;
-    [window pearsSetKeyWindowFlag:YES];
+    NSWindow *previous;
+    @synchronized (self) {
+        if (_keyWindow == window)
+            return;
+        previous = _keyWindow;
+        if (previous != nil)
+            [previous pearsSetKeyWindowFlag:NO];
+        _previousKeyWindowX = previous;
+        _keyWindow = window;
+        [window pearsSetKeyWindowFlag:YES];
+    }
     NSMutableArray *ordered = [self pearsMutableOrderedWindows];
     @synchronized (self) {
         [ordered removeObject:window];
         [ordered insertObject:window atIndex:0];
     }
+    if (previous != nil)
+        PearsApplicationNotifyWindow(previous, @selector(windowDidResignKey:),
+                                     NSWindowDidResignKeyNotification);
+    PearsApplicationNotifyWindow(window, @selector(windowDidBecomeKey:),
+                                 NSWindowDidBecomeKeyNotification);
 }
 
 - (void)pearsWindowDidResignKey:(NSWindow *)window
 {
-    if (_keyWindow != window)
-        return;
-    [window pearsSetKeyWindowFlag:NO];
-    _keyWindow = nil;
+    @synchronized (self) {
+        if (_keyWindow != window)
+            return;
+        [window pearsSetKeyWindowFlag:NO];
+        _keyWindow = nil;
+    }
+    PearsApplicationNotifyWindow(window, @selector(windowDidResignKey:),
+                                 NSWindowDidResignKeyNotification);
 
     NSWindow *previous = _previousKeyWindowX;
     if (previous != nil && previous != window && previous.isVisible &&
         [previous canBecomeKeyWindow]) {
-        _previousKeyWindowX = nil;
+        @synchronized (self) {
+            if (_previousKeyWindowX == previous)
+                _previousKeyWindowX = nil;
+        }
         [previous makeKeyWindow];
     }
 }
 
+- (void)pearsWindowDidResignKeyExternally:(NSWindow *)window
+{
+    @synchronized (self) {
+        if (window == nil || _keyWindow != window)
+            return;
+        [window pearsSetKeyWindowFlag:NO];
+        _keyWindow = nil;
+        // Keep main-window status: losing server focus does not hide the window.
+        _previousKeyWindowX = nil;
+    }
+    PearsApplicationNotifyWindow(window, @selector(windowDidResignKey:),
+                                 NSWindowDidResignKeyNotification);
+}
+
 - (void)pearsWindowDidBecomeMain:(NSWindow *)window
 {
-    if (window == nil || _mainWindow == window)
+    if (window == nil)
         return;
-    [_mainWindow pearsSetMainWindowFlag:NO];
-    _mainWindow = window;
-    [window pearsSetMainWindowFlag:YES];
+    @synchronized (self) {
+        if (_mainWindow == window)
+            return;
+        [_mainWindow pearsSetMainWindowFlag:NO];
+        _mainWindow = window;
+        [window pearsSetMainWindowFlag:YES];
+    }
+    PearsApplicationNotifyWindow(window, @selector(windowDidBecomeMain:),
+                                 NSWindowDidBecomeMainNotification);
 }
 
 - (void)pearsWindowDidResignMain:(NSWindow *)window
 {
-    if (_mainWindow != window)
-        return;
-    [window pearsSetMainWindowFlag:NO];
-    _mainWindow = nil;
+    @synchronized (self) {
+        if (_mainWindow != window)
+            return;
+        [window pearsSetMainWindowFlag:NO];
+        _mainWindow = nil;
+    }
+    PearsApplicationNotifyWindow(window, @selector(windowDidResignMain:),
+                                 NSWindowDidResignMainNotification);
 }
 
 - (void)pearsWindowDidClose:(NSWindow *)window
 {
-    [self pearsWindowDidResignKey:window];
-    [self pearsWindowDidResignMain:window];
-    if (_previousKeyWindowX == window)
-        _previousKeyWindowX = nil;
     @synchronized (self) {
         [[self pearsMutableOrderedWindows] removeObject:window];
+        if (_previousKeyWindowX == window)
+            _previousKeyWindowX = nil;
     }
+    [self pearsWindowDidResignKey:window];
+    [self pearsWindowDidResignMain:window];
 
     BOOL cancelledModal = NO;
     @synchronized (self) {

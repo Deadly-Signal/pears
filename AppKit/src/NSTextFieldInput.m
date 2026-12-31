@@ -30,6 +30,7 @@ static NSString * const PearsTextFieldMarkedRangeKey = @"markedRange";
 static NSString * const PearsTextFieldInputCharactersKey = @"inputCharacters";
 static NSString * const PearsTextFieldInputKeyCharactersKey = @"inputKeyCharacters";
 static NSString * const PearsTextFieldEditorKey = @"fieldEditor";
+static NSString * const PearsTextFieldEditingKey = @"editing";
 
 typedef struct {
     unsigned short keyCode;
@@ -42,6 +43,7 @@ typedef struct {
 // but not the active-layout text string. This first input path therefore maps
 // the ANSI keyboard positions below; IME and non-US layout text use a real
 // field-editor/text-input bridge when that client surface is available.
+// TODO: Replace the ANSI fallback with the active input-source translation bridge.
 static const PearsTextFieldKeyCharacter PearsTextFieldANSICharacters[] = {
     {0, 'a', 'A', YES}, {1, 's', 'S', YES}, {2, 'd', 'D', YES},
     {3, 'f', 'F', YES}, {4, 'h', 'H', YES}, {5, 'g', 'G', YES},
@@ -179,17 +181,13 @@ static NSString *PearsTextFieldInputCharactersForEvent(NSTextField *field,
 
 static void PearsTextFieldInputCommit(NSTextField *field)
 {
+    if ([field hasMarkedText])
+        [field unmarkText];
     NSWindow *window = field.window;
     BOOL resigned = window == nil ? [field resignFirstResponder] :
                                     [window makeFirstResponder:nil];
     if (!resigned)
         return;
-
-    NSNotification *notification = [NSNotification
-        notificationWithName:NSControlTextDidEndEditingNotification
-                      object:field userInfo:nil];
-    [field textDidEndEditing:notification];
-    (void)[field sendAction:field.action to:field.target];
 }
 
 static void PearsTextFieldInputNotifyChange(NSTextField *field)
@@ -197,11 +195,7 @@ static void PearsTextFieldInputNotifyChange(NSTextField *field)
     NSNotification *notification = [NSNotification
         notificationWithName:NSControlTextDidChangeNotification
                       object:field userInfo:nil];
-    id<NSTextFieldDelegate> delegate = field.delegate;
-    if ([delegate respondsToSelector:@selector(controlTextDidChange:)])
-        [delegate controlTextDidChange:notification];
-    [[NSNotificationCenter defaultCenter]
-        postNotificationName:NSControlTextDidChangeNotification object:field];
+    [field textDidChange:notification];
 }
 
 static NSUInteger PearsTextFieldInputIndexAtEvent(NSTextField *field, NSEvent *event,
@@ -278,6 +272,11 @@ static BOOL PearsTextFieldInputSelectorIs(SEL selector, const char *name)
 {
     id editor = PearsTextFieldInputState(self, NO)[PearsTextFieldEditorKey];
     return editor == [NSNull null] ? nil : editor;
+}
+
+- (id)currentEditor
+{
+    return self.fieldEditor;
 }
 
 - (void)setFieldEditor:(NSText *)editor
@@ -361,22 +360,31 @@ static BOOL PearsTextFieldInputSelectorIs(SEL selector, const char *name)
 {
     if (![self acceptsFirstResponder])
         return NO;
+    NSMutableDictionary *state = PearsTextFieldInputState(self, YES);
+    if (![state[PearsTextFieldEditingKey] boolValue]) {
+        state[PearsTextFieldEditingKey] = @YES;
+        NSNotification *notification = [NSNotification
+            notificationWithName:NSControlTextDidBeginEditingNotification
+                          object:self userInfo:nil];
+        [self textDidBeginEditing:notification];
+    }
     [self setNeedsDisplay:YES];
     return YES;
 }
 
 - (BOOL)resignFirstResponder
 {
-    id<NSTextFieldDelegate> delegate = self.delegate;
-    if ([self hasMarkedText] &&
-        [delegate respondsToSelector:@selector(control:textShouldEndEditing:)] &&
-        ![delegate control:self textShouldEndEditing:self])
+    if (![self textShouldEndEditing:self])
         return NO;
-    if ([self hasMarkedText])
-        [self unmarkText];
-    if ([delegate respondsToSelector:@selector(control:textShouldEndEditing:)] &&
-        ![delegate control:self textShouldEndEditing:self])
-        return NO;
+    [self unmarkText];
+    NSMutableDictionary *state = PearsTextFieldInputState(self, NO);
+    if ([state[PearsTextFieldEditingKey] boolValue]) {
+        state[PearsTextFieldEditingKey] = @NO;
+        NSNotification *notification = [NSNotification
+            notificationWithName:NSControlTextDidEndEditingNotification
+                          object:self userInfo:nil];
+        [self textDidEndEditing:notification];
+    }
     [PearsTextFieldInputState(self, NO) removeObjectForKey:PearsTextFieldSelectionAnchorKey];
     [PearsTextFieldInputState(self, NO) removeObjectForKey:PearsTextFieldSelectionCaretKey];
     [self setNeedsDisplay:YES];
@@ -422,6 +430,33 @@ void PearsTextFieldInputSelectText(NSTextField *field, id sender)
     [PearsTextFieldInputState(self, NO) removeObjectForKey:PearsTextFieldSelectionAnchorKey];
     [PearsTextFieldInputState(self, NO) removeObjectForKey:PearsTextFieldSelectionCaretKey];
     PearsTextFieldInputNotifyChange(self);
+}
+
+- (void)insertText:(id)text replacementRange:(NSRange)replacementRange
+{
+    if (replacementRange.location != NSNotFound)
+        self.selectedRange = PearsTextFieldInputClampRange(replacementRange,
+                                                            self.stringValue.length);
+    [self insertText:text];
+}
+
+- (NSRect)firstRectForCharacterRange:(NSRange)range actualRange:(NSRange *)actualRange
+{
+    NSString *text = self.stringValue;
+    NSRange safeRange = PearsTextFieldInputClampRange(range, text.length);
+    if (actualRange != NULL)
+        *actualRange = safeRange;
+    NSRect bounds = [self drawingRectForBounds:self.bounds];
+    CTLineRef line = PearsTextFieldInputCreateLine(text);
+    CGFloat offset = 0.0;
+    if (line != NULL) {
+        offset = CTLineGetOffsetForStringIndex(line, (CFIndex)safeRange.location, NULL);
+        CFRelease(line);
+    }
+    NSRect caret = NSMakeRect(bounds.origin.x + offset, bounds.origin.y, 1.0,
+                              bounds.size.height);
+    return self.window == nil ? caret : [self.window convertRectToScreen:
+        [self convertRect:caret toView:nil]];
 }
 
 - (BOOL)hasMarkedText
@@ -582,9 +617,14 @@ replacementRange:(NSRange)replacement
                PearsTextFieldInputSelectorIs(selector, "insertNewlineIgnoringFieldEditor:")) {
         PearsTextFieldInputCommit(self);
     } else if (PearsTextFieldInputSelectorIs(selector, "insertTab:")) {
-        [self.window selectNextKeyView:self];
+        if ([self.window makeFirstResponder:nil])
+            [self.window selectNextKeyView:self];
     } else if (PearsTextFieldInputSelectorIs(selector, "insertBacktab:")) {
-        [self.window selectPreviousKeyView:self];
+        if ([self.window makeFirstResponder:nil])
+            [self.window selectPreviousKeyView:self];
+    } else if (PearsTextFieldInputSelectorIs(selector, "cancelOperation:")) {
+        [self unmarkText];
+        [self.window makeFirstResponder:nil];
     } else {
         [super doCommandBySelector:selector];
     }

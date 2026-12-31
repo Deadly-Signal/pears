@@ -25,6 +25,7 @@ static char NSAnimationDisplayLinkKey;
 static char NSAnimationTargetTriggersKey;
 static char NSAnimationScheduledBlockingKey;
 static char NSAnimationProgressHandlerKey;
+static char NSAnimationThreadedKey;
 static NSMapTable *NSAnimationDelegates;
 static NSString * const NSAnimationBlockingRunLoopMode =
     @"NSAnimationBlockingRunLoopMode";
@@ -81,6 +82,21 @@ static BOOL NSAnimationUsesBlockingRunLoopMode(NSAnimation *animation)
 {
     return [objc_getAssociatedObject(animation,
         &NSAnimationScheduledBlockingKey) boolValue];
+}
+
+static BOOL NSAnimationIsThreaded(NSAnimation *animation)
+{
+    return [objc_getAssociatedObject(animation, &NSAnimationThreadedKey)
+        boolValue];
+}
+
+static void NSAnimationDeliverCallback(NSAnimation *animation, dispatch_block_t callback)
+{
+    if (NSAnimationIsThreaded(animation)) {
+        dispatch_async(dispatch_get_main_queue(), callback);
+        return;
+    }
+    callback();
 }
 
 typedef void (^NSAnimationProgressHandler)(float progress, BOOL didStop,
@@ -241,25 +257,26 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
         }
     }
     id<NSAnimationDelegate> delegate = self.delegate;
-    if ([delegate respondsToSelector:@selector(animation:didReachProgressMark:)]) {
-        for (NSNumber *mark in reachedMarks)
-            [delegate animation:self didReachProgressMark:mark.floatValue];
-    }
-    if (_aFlags.sendProgressAllTheTime)
-        NSAnimationCallProgressHandler(self, progress, NO, finished);
-    for (PearsAnimationTargetTrigger *trigger in reachedTriggers) {
-        NSAnimation *animation = trigger.animation;
-        if (animation == nil)
-            continue;
-        if (trigger.startsAnimation)
-            [animation startAnimation];
-        else
-            [animation stopAnimation];
-    }
-    if (finished) {
-        if ([delegate respondsToSelector:@selector(animationDidEnd:)])
+    BOOL sendProgress = _aFlags.sendProgressAllTheTime;
+    NSAnimationDeliverCallback(self, ^{
+        if ([delegate respondsToSelector:@selector(animation:didReachProgressMark:)]) {
+            for (NSNumber *mark in reachedMarks)
+                [delegate animation:self didReachProgressMark:mark.floatValue];
+        }
+        if (sendProgress)
+            NSAnimationCallProgressHandler(self, progress, NO, finished);
+        for (PearsAnimationTargetTrigger *trigger in reachedTriggers) {
+            NSAnimation *target = trigger.animation;
+            if (target == nil)
+                continue;
+            if (trigger.startsAnimation)
+                [target startAnimation];
+            else
+                [target stopAnimation];
+        }
+        if (finished && [delegate respondsToSelector:@selector(animationDidEnd:)])
             [delegate animationDidEnd:self];
-    }
+    });
 }
 
 - (float)currentValue
@@ -463,6 +480,8 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
         _nextProgressMark = 0;
         _aFlags.animating = 1;
         NSAnimationSetScheduledBlockingMode(self, blocksUserInput);
+        objc_setAssociatedObject(self, &NSAnimationThreadedKey, @NO,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [self _scheduleTimerOnRunLoop:runLoop];
     }
 
@@ -486,6 +505,8 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
         _nextProgressMark = 0;
         _aFlags.animating = 1;
         NSAnimationSetScheduledBlockingMode(self, NO);
+        objc_setAssociatedObject(self, &NSAnimationThreadedKey, @YES,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
 
     /* Tahoe runs threaded animations on a utility queue, independently of the
@@ -524,10 +545,14 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
         }
     }
     id<NSAnimationDelegate> delegate = self.delegate;
-    if (stopped && [delegate respondsToSelector:@selector(animationDidStop:)])
-        [delegate animationDidStop:self];
-    if (stopped)
-        NSAnimationCallProgressHandler(self, _currentProgress, YES, NO);
+    if (stopped) {
+        float progress = _currentProgress;
+        NSAnimationDeliverCallback(self, ^{
+            if ([delegate respondsToSelector:@selector(animationDidStop:)])
+                [delegate animationDidStop:self];
+            NSAnimationCallProgressHandler(self, progress, YES, NO);
+        });
+    }
 }
 
 - (NSAnimationProgressHandler)_progressHandler
@@ -634,23 +659,27 @@ static NSTimeInterval NSAnimationTimerInterval(NSAnimation *animation)
         }
     }
 
-    if ([delegate respondsToSelector:@selector(animation:didReachProgressMark:)]) {
-        for (NSNumber *mark in reachedMarks)
-            [delegate animation:self didReachProgressMark:mark.floatValue];
-    }
-    if (_aFlags.sendProgressAllTheTime)
-        NSAnimationCallProgressHandler(self, _currentProgress, NO, finished);
-    for (PearsAnimationTargetTrigger *trigger in reachedTriggers) {
-        NSAnimation *animation = trigger.animation;
-        if (animation == nil)
-            continue;
-        if (trigger.startsAnimation)
-            [animation startAnimation];
-        else
-            [animation stopAnimation];
-    }
-    if (finished && [delegate respondsToSelector:@selector(animationDidEnd:)])
-        [delegate animationDidEnd:self];
+    float progress = _currentProgress;
+    BOOL sendProgress = _aFlags.sendProgressAllTheTime;
+    NSAnimationDeliverCallback(self, ^{
+        if ([delegate respondsToSelector:@selector(animation:didReachProgressMark:)]) {
+            for (NSNumber *mark in reachedMarks)
+                [delegate animation:self didReachProgressMark:mark.floatValue];
+        }
+        if (sendProgress)
+            NSAnimationCallProgressHandler(self, progress, NO, finished);
+        for (PearsAnimationTargetTrigger *trigger in reachedTriggers) {
+            NSAnimation *target = trigger.animation;
+            if (target == nil)
+                continue;
+            if (trigger.startsAnimation)
+                [target startAnimation];
+            else
+                [target stopAnimation];
+        }
+        if (finished && [delegate respondsToSelector:@selector(animationDidEnd:)])
+            [delegate animationDidEnd:self];
+    });
 }
 
 @end

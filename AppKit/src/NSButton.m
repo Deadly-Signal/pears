@@ -134,6 +134,8 @@ static void PearsButtonStrokeRoundedRect(CGContextRef context, NSRect rect,
 
 static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect bounds)
 {
+    // TODO: Replace these deterministic bezel approximations with Tahoe's
+    // appearance-backed visual provider when that provider is available.
     BOOL pointerInside =
         [objc_getAssociatedObject(button, &PearsButtonPressedInsideKey) boolValue];
     if (!button.isBordered || button.isTransparent ||
@@ -752,7 +754,10 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
     // NSNoImage suppresses artwork only; the title remains part of the control.
     BOOL titleVisible = imagePosition != NSImageOnly;
     BOOL imageOnRight = imagePosition == NSImageRight ||
-                        imagePosition == NSImageTrailing;
+        (imagePosition == NSImageLeading &&
+         self.userInterfaceLayoutDirection == 1) ||
+        (imagePosition == NSImageTrailing &&
+         self.userInterfaceLayoutDirection != 1);
     BOOL imageAbove = imagePosition == NSImageAbove;
     BOOL imageBelow = imagePosition == NSImageBelow;
     BOOL imageOverlaps = imagePosition == NSImageOverlaps;
@@ -791,7 +796,7 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
         [image drawInRect:imageRect
                  fromRect:NSZeroRect
                 operation:NSCompositeSourceOver
-                  fraction:1.0];
+                  fraction:self.isEnabled ? 1.0 : 0.5];
         if (imageAbove || imageBelow) {
             contentBounds.size.height = fmax(0.0, contentBounds.size.height -
                                                   imageHeight - 4.0);

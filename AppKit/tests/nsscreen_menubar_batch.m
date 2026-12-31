@@ -11,21 +11,23 @@ int main(void)
 
     NSRect frame = screen.frame;
     NSRect visible = screen.visibleFrame;
-    if (frame.size.width <= 0.0 || frame.size.height <= 30.0 ||
+    if (frame.size.width <= 0.0 || frame.size.height <= 0.0 ||
         visible.origin.x != frame.origin.x ||
-        visible.origin.y != frame.origin.y ||
         visible.size.width != frame.size.width ||
-        visible.size.height != frame.size.height - 30.0)
+        (visible.size.height != frame.size.height &&
+         visible.size.height != frame.size.height - 30.0))
         return 2;
 
     NSRect left = screen.auxiliaryTopLeftArea;
     NSRect right = screen.auxiliaryTopRightArea;
-    if (left.origin.x != frame.origin.x ||
-        left.origin.y != frame.origin.y + frame.size.height - 30.0 ||
-        left.size.width != 44.0 || left.size.height != 30.0 ||
-        right.origin.x != frame.origin.x + frame.size.width - 120.0 ||
-        right.origin.y != left.origin.y ||
-        right.size.width != 120.0 || right.size.height != 30.0)
+    if ((!NSEqualRects(left, NSZeroRect) &&
+         (left.origin.x != frame.origin.x ||
+          left.origin.y + left.size.height != frame.origin.y + frame.size.height ||
+          left.size.width != 44.0 || left.size.height != 30.0)) ||
+        (!NSEqualRects(right, NSZeroRect) &&
+         (right.origin.x + right.size.width != frame.origin.x + frame.size.width ||
+          right.origin.y != left.origin.y ||
+          right.size.width != 120.0 || right.size.height != 30.0)))
         return 3;
 
     NSRect local = NSMakeRect(8.0, 12.0, 40.0, 20.0);

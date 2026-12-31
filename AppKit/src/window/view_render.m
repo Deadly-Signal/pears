@@ -57,6 +57,15 @@ static PearsViewRect bounds(void *ctx, void *value)
 { (void)ctx; return rect(node(value)->bounds); }
 static int is_flipped(void *ctx, void *value)
 { (void)ctx; return node(value)->flipped; }
+static int is_hidden(void *ctx, void *value)
+{ (void)ctx; return node(value)->hidden; }
+static PearsViewRect visible_rect(void *ctx, void *value)
+{
+    (void)ctx;
+    // NSView's visibleRect is not exposed by this provisional ABI surface.
+    // Bounds plus the accumulated ancestor clips provide the safe visible area.
+    return rect(node(value)->bounds);
+}
 static int draw(void *ctx, void *value)
 {
     (void)ctx;
@@ -94,8 +103,11 @@ int pears_render_view_tree(NSView *root, CGContextRef context)
     if (!tree)
         return -1;
     const PearsViewDrawOps ops = {
-        first_child, next_sibling, frame, bounds, is_flipped, draw, save, restore,
-        clip, transform
+        .first_child = first_child, .next_sibling = next_sibling,
+        .frame = frame, .bounds = bounds, .is_flipped = is_flipped,
+        .draw = draw, .save = save, .restore = restore,
+        .clip = clip, .transform = transform,
+        .is_hidden = is_hidden, .visible_rect = visible_rect
     };
     return pears_view_draw((void *)context, (__bridge void *)tree, &ops);
 }

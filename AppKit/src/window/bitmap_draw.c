@@ -14,5 +14,7 @@ int pears_bitmap_draw(const PearsWSBitmap *bitmap, const PearsBitmapDrawOps *ops
         return -1;
     int result = ops->draw(context, graphics);
     ops->destroy_context(context, graphics);
-    return result == 0 ? ops->flush(context) : -1;
+    if (result != 0)
+        return result;
+    return ops->flush(context);
 }

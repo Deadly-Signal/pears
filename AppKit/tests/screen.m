@@ -37,7 +37,10 @@ int main(void)
         return 6;
     NSRect frameSnapshot = screen.frame;
     NSRect visibleSnapshot = screen.visibleFrame;
-    if (!NSEqualRects(frameSnapshot, visibleSnapshot) ||
+    if (visibleSnapshot.origin.x != frameSnapshot.origin.x ||
+        visibleSnapshot.size.width != frameSnapshot.size.width ||
+        (visibleSnapshot.size.height != frameSnapshot.size.height &&
+         visibleSnapshot.size.height != frameSnapshot.size.height - 30.0) ||
         !NSEqualRects(screen.frame, frameSnapshot))
         return 13;
     NSScreen *unregisteredScreen = [[NSScreen alloc] init];
@@ -79,8 +82,17 @@ int main(void)
         return 16;
     if (screen.visibleFrame.size.width != screen.frame.size.width)
         return 4;
-    if (!NSEqualRects(screen.auxiliaryTopLeftArea, NSZeroRect) ||
-        !NSEqualRects(screen.auxiliaryTopRightArea, NSZeroRect))
+    NSRect leftArea = screen.auxiliaryTopLeftArea;
+    NSRect rightArea = screen.auxiliaryTopRightArea;
+    if ((!NSEqualRects(leftArea, NSZeroRect) &&
+         (leftArea.origin.x != frameSnapshot.origin.x ||
+          leftArea.origin.y + leftArea.size.height !=
+              frameSnapshot.origin.y + frameSnapshot.size.height)) ||
+        (!NSEqualRects(rightArea, NSZeroRect) &&
+         (rightArea.origin.x + rightArea.size.width !=
+              frameSnapshot.origin.x + frameSnapshot.size.width ||
+          rightArea.origin.y + rightArea.size.height !=
+              frameSnapshot.origin.y + frameSnapshot.size.height)))
         return 17;
 
     NSRect logical = NSMakeRect(3.0, 5.0, 11.0, 13.0);

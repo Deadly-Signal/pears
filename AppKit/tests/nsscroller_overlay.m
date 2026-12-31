@@ -19,6 +19,13 @@ int main(void)
     if (NSWidth(track) >= NSWidth(bounds) ||
         NSHeight(knob) < 25.9 || NSHeight(knob) >= NSHeight(track))
         return 2;
+    if (!NSEqualRects([scroller rectForPart:NSScrollerIncrementLine],
+                      NSZeroRect) ||
+        !NSEqualRects([scroller rectForPart:NSScrollerDecrementLine],
+                      NSZeroRect) ||
+        [scroller testPart:NSMakePoint(NSMidX(knob), NSMidY(knob))] !=
+            NSScrollerKnob)
+        return 8;
     if ([scroller _overlayScrollerState] != 0 ||
         scroller.overlayScrollerKnobAlpha != 0.0 ||
         scroller.overlayScrollerTrackAlpha != 0.0)
@@ -37,7 +44,10 @@ int main(void)
     if (![scroller _accessibilityIsSupportedPartCode:NSScrollerKnob] ||
         ![scroller _accessibilityIsSupportedPartCode:NSScrollerKnobSlot] ||
         [scroller _accessibilityIsSupportedPartCode:99] ||
-        [scroller _accessibilityUIElementForPartCode:NSScrollerKnob] != scroller)
+        [scroller _accessibilityUIElementForPartCode:NSScrollerKnob] != scroller ||
+        ![[scroller accessibilityRoleAttribute]
+            isEqual:@"NSAccessibilityScrollBarRole"] ||
+        [[scroller accessibilityValueAttribute] doubleValue] != 0.5)
         return 6;
     scroller.enabled = NO;
     if ([scroller _accessibilityIsSupportedPartCode:NSScrollerKnob] ||

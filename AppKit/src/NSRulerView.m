@@ -13,6 +13,7 @@
 #import <Foundation/NSLock.h>
 #import <Foundation/NSObjCRuntime.h>
 #import <Foundation/NSInvocation.h>
+#import <Foundation/NSNotification.h>
 #import <Foundation/NSAttributedString.h>
 #import <CoreText/CTFont.h>
 #import <CoreText/CTLine.h>
@@ -740,12 +741,24 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
         _draggingMarker = nil;
         return;
     }
+    NSPoint downPoint = point;
+    BOOL crossedDragThreshold = NO;
     for (;;) {
         NSEvent *next = [[NSApplication sharedApplication]
             nextEventMatchingMask:NSEventMaskAny untilDate:nil
             inMode:@"NSEventTracking" dequeue:YES];
         if (next == nil)
             break;
+        if (next.type == NSEventTypeLeftMouseDragged &&
+            !crossedDragThreshold) {
+            NSPoint currentPoint =
+                [self convertPoint:next.locationInWindow fromView:nil];
+            double dx = currentPoint.x - downPoint.x;
+            double dy = currentPoint.y - downPoint.y;
+            if (dx * dx + dy * dy < 9.0)
+                continue;
+            crossedDragThreshold = YES;
+        }
         [self trackMarker:marker withMouseEvent:next];
         if (next.type == NSEventTypeLeftMouseUp)
             break;
@@ -815,7 +828,31 @@ static CTLineRef PearsRulerCreateLabel(NSString *string)
     }
     if (_draggingMarker != marker)
         return 0;
+    double oldLocation = marker.markerLocation;
     signed char handled = [marker trackMouse:event adding:0];
+    if (marker.markerLocation != oldLocation) {
+        NSView *client = self.clientView;
+        SEL movedSelector = NSSelectorFromString(@"rulerView:didMoveMarker:");
+        if (client != nil && [client respondsToSelector:movedSelector]) {
+            NSMethodSignature *signature =
+                [client methodSignatureForSelector:movedSelector];
+            if (signature != nil && signature.numberOfArguments == 4) {
+                NSInvocation *invocation =
+                    [NSInvocation invocationWithMethodSignature:signature];
+                invocation.target = client;
+                invocation.selector = movedSelector;
+                NSRulerView *__unsafe_unretained rulerArgument = self;
+                NSRulerMarker *__unsafe_unretained markerArgument = marker;
+                [invocation setArgument:&rulerArgument atIndex:2];
+                [invocation setArgument:&markerArgument atIndex:3];
+                [invocation invoke];
+            }
+        }
+        [[NSNotificationCenter defaultCenter]
+            postNotificationName:@"NSRulerViewDidMoveMarkerNotification"
+                          object:self
+                        userInfo:@{ @"marker": marker }];
+    }
     objc_setAssociatedObject(self, &PearsRulerViewNumericIndicatorKey,
                              @(marker.markerLocation), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (!marker.isDragging || event.type == NSEventTypeLeftMouseUp)

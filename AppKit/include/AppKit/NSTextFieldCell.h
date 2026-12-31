@@ -6,12 +6,13 @@
 
 @class NSFont, NSTintConfiguration;
 @class NSAttributedString, NSArray, NSString;
+@protocol NSTextFieldVisualProvider;
 
 @interface NSTextFieldCell : NSActionCell {
 @protected
     NSColor *_backgroundColor;
     NSColor *_textColor;
-    struct {
+    struct __tfFlags {
         unsigned int drawsBackground : 1;
         unsigned int bezelStyle : 3;
         unsigned int thcSortDirection : 2;
@@ -39,7 +40,7 @@
         unsigned int reservedTextFieldCell : 2;
     } _tfFlags;
     NSFont *_cachedSynthesizedFont;
-    id _visualProvider;
+    id <NSTextFieldVisualProvider> _visualProvider;
     NSTintConfiguration *__sidebarTintConfiguration;
     signed char __forcedAppearanceBasedVisualProvider;
 }

@@ -11,6 +11,7 @@
 
 @interface ToolbarItemValidationFixture : NSObject
 @property (nonatomic) BOOL nextResult;
+@property (nonatomic) NSUInteger validationCalls;
 - (BOOL)validateToolbarItem:(NSToolbarItem *)item;
 @end
 
@@ -18,6 +19,7 @@
 - (BOOL)validateToolbarItem:(NSToolbarItem *)item
 {
     (void)item;
+    self.validationCalls++;
     return self.nextResult;
 }
 @end
@@ -85,6 +87,13 @@ int main(void)
         [overflowToolbar.pearsClippedItems count] != 2 ||
         ![firstClipped.itemIdentifier isEqualToString:@"b"])
         return 9;
+    firstClipped.enabled = NO;
+    firstClipped.target = validator;
+    [overflowToolbar validateVisibleItems];
+    if (!firstClipped.isEnabled || validator.validationCalls != 1 ||
+        overflowToolbar.visibleItems.count != 1 ||
+        overflowToolbar.pearsClippedItems.count != 2)
+        return 10;
     if (![item validateMenuItem:nil] || !item.isEnabled)
         return 5;
     if (!searchItem.isEditing || menuItem.showsIndicator ||

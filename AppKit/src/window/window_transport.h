@@ -8,7 +8,7 @@
 // destructive-on-error release operations must adapt that behavior.
 typedef struct {
     uint32_t window;
-    // AppKit event type for supported key/mouse events, zero if unsupported.
+    // AppKit event type, internal PEARS_EVENT_* marker, or zero if unsupported.
     unsigned long type;
     unsigned short key_code;
     // Window-server local coordinates, preserved without coordinate conversion.

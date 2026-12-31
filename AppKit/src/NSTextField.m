@@ -304,13 +304,6 @@ FIELD_BOOL_PROPERTY(Bordered, "bordered", YES)
 - (void)textDidEndEditing:(NSNotification *)notification
 {
     id<NSTextFieldDelegate> delegate = self.delegate;
-    if ([delegate respondsToSelector:@selector(control:isValidObject:)]) {
-        BOOL valid = [delegate control:self isValidObject:self.objectValue];
-        if (!valid && [delegate respondsToSelector:
-                @selector(control:didFailToFormatString:errorDescription:)])
-            [delegate control:self didFailToFormatString:self.stringValue
-                errorDescription:@"The field value is invalid."];
-    }
     if ([delegate respondsToSelector:@selector(controlTextDidEndEditing:)])
         [delegate controlTextDidEndEditing:notification];
 
@@ -398,7 +391,16 @@ replacementString:(NSString *)string
             sel_registerName("hasMarkedText")))
         return NO;
     if ([delegate respondsToSelector:@selector(control:textShouldEndEditing:)])
-        return [delegate control:self textShouldEndEditing:editor];
+        if (![delegate control:self textShouldEndEditing:editor])
+            return NO;
+    if ([delegate respondsToSelector:@selector(control:isValidObject:)] &&
+        ![delegate control:self isValidObject:self.objectValue]) {
+        if ([delegate respondsToSelector:
+                @selector(control:didFailToFormatString:errorDescription:)])
+            [delegate control:self didFailToFormatString:self.stringValue
+                errorDescription:@"The field value is invalid."];
+        return NO;
+    }
     return YES;
 }
 

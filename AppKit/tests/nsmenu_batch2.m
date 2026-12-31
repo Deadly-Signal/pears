@@ -40,6 +40,14 @@ int main(void)
         NSMakeRect(0, 0, menu.size.width, menu.size.height) menu:menu];
     if (view.bounds.size.height <= 0)
         return 2;
+    NSMenuItem *separator = [NSMenuItem separatorItem];
+    [menu insertItem:separator atIndex:0];
+    [view menuDidChange];
+    if ([view indexOfItemAtPoint:NSMakePoint(4.0, 4.0)] != NSNotFound)
+        return 5;
+    view.highlightedItem = separator;
+    if (view.highlightedItem != nil)
+        return 6;
 
     NSMenuBatchTwoEvent *event = [[NSMenuBatchTwoEvent alloc] init];
     event.type = NSEventTypeKeyDown;

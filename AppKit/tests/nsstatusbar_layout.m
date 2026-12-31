@@ -24,8 +24,10 @@ int main(void)
     second.length = -2.0;
     if (fabs(NSWidth(second.button.frame) - bar.thickness) > 0.01)
         return 4;
+    double firstOrigin = NSMinX(first.button.frame);
     second.visible = NO;
-    if (!second.button.hidden)
+    if (!second.button.hidden ||
+        NSMinX(first.button.frame) <= firstOrigin)
         return 5;
     second.visible = YES;
     second.enabled = NO;

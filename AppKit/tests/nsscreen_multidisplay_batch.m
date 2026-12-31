@@ -17,8 +17,10 @@ int main(void)
             screen.backingScaleFactor <= 0)
             return 3;
         NSRect local = NSMakeRect(17, 23, 101, 79);
-        if (!NSEqualRects([screen convertRectFromScreen:
-                [screen convertRectToScreen:local]], local))
+        NSRect global = [screen convertRectToScreen:local];
+        if (global.origin.x != screen.frame.origin.x + local.origin.x ||
+            global.origin.y != screen.frame.origin.y + local.origin.y ||
+            !NSEqualRects([screen convertRectFromScreen:global], local))
             return 4;
     }
     NSArray *again = [NSScreen screens];

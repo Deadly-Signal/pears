@@ -337,11 +337,17 @@ int main(void)
         layoutToolbar.visibleItems.count != 2 ||
         layoutToolbar.pearsClippedItems.count != 1)
         return 14;
+    if (toolbarView.subviews.count != 2 ||
+        toolbarView.subviews[0].nextKeyView != toolbarView.subviews[1] ||
+        toolbarView.subviews[1].nextKeyView != nil)
+        return 39;
     [layoutWindow setContentSize:NSMakeSize(200.0, 300.0)];
     if (layoutToolbar.visibleItems.count != 3 ||
         layoutToolbar.pearsClippedItems.count != 0 ||
         toolbarView.subviews.count != 2 ||
-        [toolbarView accessibilityOverflowButtonAttribute] != nil)
+        [toolbarView accessibilityOverflowButtonAttribute] != nil ||
+        toolbarView.subviews[0].nextKeyView != toolbarView.subviews[1] ||
+        toolbarView.subviews[1].nextKeyView != nil)
         return 15;
     NSView *replacementDocument = [[NSView alloc]
         initWithFrame:NSMakeRect(0.0, 0.0, 200.0, 300.0)];

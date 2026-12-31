@@ -60,11 +60,11 @@ int main(void)
         return 4;
 
     NSOpenPanel *open = [NSOpenPanel openPanel];
-    open.finalURLs = @[[NSURL fileURLWithPath:@"/one"],
-                       [NSURL fileURLWithPath:@"/two"]];
+    open.finalURLs = @[[NSURL fileURLWithPath:@"/etc/hosts"],
+                       [NSURL fileURLWithPath:@"/etc/passwd"]];
     open.allowsMultipleSelection = NO;
     if (open.URLs.count != 1 ||
-        ![open.filenames.firstObject isEqualToString:@"one"])
+        ![open.filenames.firstObject isEqualToString:@"hosts"])
         return 5;
     return 0;
 }

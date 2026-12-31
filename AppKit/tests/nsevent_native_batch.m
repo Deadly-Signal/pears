@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSEvent.h>
+#import <Foundation/NSString.h>
 
 @interface NSEvent (NativeBatchFixture)
 - (instancetype)initPearsWithType:(NSEventType)type keyCode:(unsigned short)keyCode
@@ -16,6 +17,7 @@ int main(void)
         timestamp:9.0 windowNumber:17 context:nil characters:@"q"
         charactersIgnoringModifiers:@"q" isARepeat:1 keyCode:12];
     if (key == nil || key.keyCode != 12 || !key.isARepeat ||
+        key.characters.length != 1 || key.charactersIgnoringModifiers.length != 1 ||
         key.modifierFlags != NSEventModifierFlagCommand ||
         key.windowNumber != 17 || key.locationInWindow.y != 5.0)
         return 1;
@@ -43,6 +45,7 @@ int main(void)
         precise:YES modifierFlags:0];
     [scroll pearsSetPhase:NSEventPhaseChanged momentumPhase:NSEventPhaseEnded];
     if (scroll.deltaX != 1.25 || scroll.deltaY != -2.5 ||
+        scroll.scrollingDeltaX != 1.25 || scroll.scrollingDeltaY != -2.5 ||
         !scroll.hasPreciseScrollingDeltas || scroll.phase != NSEventPhaseChanged ||
         scroll.momentumPhase != NSEventPhaseEnded)
         return 6;

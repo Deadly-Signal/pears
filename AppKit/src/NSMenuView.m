@@ -65,7 +65,8 @@ static void *NSMenuViewPressedItemKey = &NSMenuViewPressedItemKey;
 
 - (void)setHighlightedItem:(NSMenuItem *)item {
     NSMenu *menu = self.menu;
-    if (item != nil && (menu == nil || [menu indexOfItem:item] == NSNotFound)) {
+    if (item != nil && (menu == nil || [menu indexOfItem:item] < 0 ||
+        item.hidden || !item.enabled || item.separatorItem)) {
         item = nil;
     }
     objc_setAssociatedObject(self, NSMenuViewHighlightedItemKey, item,
@@ -90,7 +91,8 @@ static void *NSMenuViewPressedItemKey = &NSMenuViewPressedItemKey;
         NSMenuItem *item = index < (NSUInteger)menu.numberOfItems
                                ? [menu itemAtIndex:(NSInteger)index]
                                : nil;
-        if (item != nil && !item.separatorItem && NSPointInRect(point, frame)) {
+        if (item != nil && !item.hidden && !item.separatorItem &&
+            NSPointInRect(point, frame)) {
             return (NSInteger)index;
         }
     }

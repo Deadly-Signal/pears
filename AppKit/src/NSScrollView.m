@@ -334,11 +334,16 @@ static void NSScrollViewScheduleElasticitySpring(NSScrollView *scrollView)
         NSClipView *clip = current.contentView;
         NSRect document = clip.documentRect;
         NSRect bounds = clip.bounds;
+        NSEdgeInsets insets = clip.contentInsets;
         NSPoint target = bounds.origin;
-        double maxX = fmax(NSMinX(document), NSMaxX(document) - NSWidth(bounds));
-        double maxY = fmax(NSMinY(document), NSMaxY(document) - NSHeight(bounds));
-        target.x = fmin(maxX, fmax(NSMinX(document), target.x));
-        target.y = fmin(maxY, fmax(NSMinY(document), target.y));
+        double minX = NSMinX(document) - fmax(0.0, insets.left);
+        double minY = NSMinY(document) - fmax(0.0, insets.bottom);
+        double maxX = fmax(minX, NSMaxX(document) - NSWidth(bounds) +
+                                  fmax(0.0, insets.right));
+        double maxY = fmax(minY, NSMaxY(document) - NSHeight(bounds) +
+                                  fmax(0.0, insets.top));
+        target.x = fmin(maxX, fmax(minX, target.x));
+        target.y = fmin(maxY, fmax(minY, target.y));
         // Damped spring: retain velocity across samples, with exponential
         // decay and a bounded step to avoid frame-rate-dependent overshoot.
         NSValue *velocityValue = objc_getAssociatedObject(
@@ -916,7 +921,7 @@ static void NSScrollViewScheduleElasticitySpring(NSScrollView *scrollView)
         }
         if (phaseEndsGesture || momentumEndsGesture) {
             NSScrollViewAdvanceLiveScrollGeneration(self);
-        } else if (startsGesture) {
+        } else if (_inScrollGesture) {
             unsigned long long generation = NSScrollViewAdvanceLiveScrollGeneration(self);
             __weak NSScrollView *weakScrollView = self;
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
@@ -936,6 +941,7 @@ static void NSScrollViewScheduleElasticitySpring(NSScrollView *scrollView)
                     }
                 }
                 if (didEnd) {
+                    NSScrollViewScheduleElasticitySpring(scrollView);
                     [[NSNotificationCenter defaultCenter]
                         postNotificationName:NSScrollViewDidEndLiveScrollNotification
                                       object:scrollView];
@@ -950,23 +956,28 @@ static void NSScrollViewScheduleElasticitySpring(NSScrollView *scrollView)
     NSPoint destination = NSMakePoint(origin.x + deltaX, origin.y + deltaY);
     NSRect document = [_contentView documentRect];
     NSRect viewport = _contentView.bounds;
+    NSEdgeInsets insets = _contentView.contentInsets;
+    double minX = NSMinX(document) - fmax(0.0, insets.left);
+    double minY = NSMinY(document) - fmax(0.0, insets.bottom);
+    double maxX = fmax(minX, NSMaxX(document) - NSWidth(viewport) +
+                              fmax(0.0, insets.right));
+    double maxY = fmax(minY, NSMaxY(document) - NSHeight(viewport) +
+                              fmax(0.0, insets.top));
     NSScrollElasticity horizontal = self.horizontalScrollElasticity;
     NSScrollElasticity vertical = self.verticalScrollElasticity;
     if (horizontal == NSScrollElasticityAutomatic)
         horizontal = NSScrollElasticityAllowed;
     if (vertical == NSScrollElasticityAutomatic)
         vertical = NSScrollElasticityAllowed;
-    if (horizontal == NSScrollElasticityAllowed && NSWidth(document) > NSWidth(viewport)) {
-        double low = NSMinX(document), high = NSMaxX(document) - NSWidth(viewport);
-        if (destination.x < low || destination.x > high) {
-            double edge = destination.x < low ? low : high;
+    if (horizontal == NSScrollElasticityAllowed) {
+        if (destination.x < minX || destination.x > maxX) {
+            double edge = destination.x < minX ? minX : maxX;
             destination.x = edge + (destination.x - edge) * 0.35;
         }
     }
-    if (vertical == NSScrollElasticityAllowed && NSHeight(document) > NSHeight(viewport)) {
-        double low = NSMinY(document), high = NSMaxY(document) - NSHeight(viewport);
-        if (destination.y < low || destination.y > high) {
-            double edge = destination.y < low ? low : high;
+    if (vertical == NSScrollElasticityAllowed) {
+        if (destination.y < minY || destination.y > maxY) {
+            double edge = destination.y < minY ? minY : maxY;
             destination.y = edge + (destination.y - edge) * 0.35;
         }
     }

@@ -131,6 +131,7 @@ enum {
 - (void)_decrementPage:(id)sender;
 - (void)_incrementPage:(id)sender;
 - (id)accessibilityValueAttribute;
+- (id)accessibilityRoleAttribute;
 - (void)accessibilitySetValueAttribute:(id)value;
 - (BOOL)_accessibilityIsSupportedPartCode:(unsigned long long)code;
 - (const unsigned long long *)_accessibilitySupportedPartCodes;
@@ -138,4 +139,5 @@ enum {
 - (void)drawKnob;
 - (void)drawParts;
 - (void)drawRect:(NSRect)dirtyRect;
+- (void)keyDown:(NSEvent *)event;
 @end

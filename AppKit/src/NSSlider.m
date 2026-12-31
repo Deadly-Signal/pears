@@ -4,12 +4,16 @@
 #import <AppKit/NSGraphicsContext.h>
 #import <AppKit/NSEvent.h>
 #import <AppKit/NSApplication.h>
+#import <AppKit/NSWindow.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
+#import <CoreGraphics/CGContext.h>
 #include <math.h>
 
 static char PearsSliderStorageKey;
+static char PearsSliderTrackingKey;
+static char PearsSliderDragOffsetKey;
 
 @interface NSDate : NSObject
 + (NSDate *)distantFuture;
@@ -47,6 +51,10 @@ static double PearsSliderFractionAtPoint(NSSlider *slider, NSPoint point)
     double coordinate = slider.isVertical ? point.y - bounds.origin.y :
                                             point.x - bounds.origin.x;
     double fraction = (coordinate - slider.knobThickness * 0.5) / travel;
+    if (slider.isVertical && [slider isFlipped])
+        fraction = 1.0 - fraction;
+    if (!slider.isVertical && slider.userInterfaceLayoutDirection == 1)
+        fraction = 1.0 - fraction;
     if (fraction < 0.0)
         return 0.0;
     if (fraction > 1.0)
@@ -100,7 +108,7 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
 
 - (void)setValue:(double)value
 {
-    if (isnan(value))
+    if (!isfinite(value))
         return;
     double minimum = self.minimumValue;
     double maximum = self.maximumValue;
@@ -117,6 +125,11 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
     if (previous != nil && [previous doubleValue] == value)
         return;
     storage[@"value"] = @(value);
+    id cell = self.cell;
+    if ([cell respondsToSelector:@selector(setDoubleValue:)])
+        [cell setDoubleValue:value];
+    else if ([cell respondsToSelector:@selector(setFloatValue:)])
+        [cell setFloatValue:(float)value];
     [self setNeedsDisplay:YES];
 }
 
@@ -131,34 +144,68 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
     (void)PearsSliderTrackRect(self, knob, &travel);
     double coordinate = self.isVertical ? point.y - self.bounds.origin.y :
                                           point.x - self.bounds.origin.x;
-    double knobStart = PearsSliderFractionAtPoint(self, point) * travel;
+    double fraction = 0.0;
+    double range = self.maximumValue - self.minimumValue;
+    if (isfinite(range) && range > 0.0)
+        fraction = (initial - self.minimumValue) / range;
+    if (self.isVertical && [self isFlipped])
+        fraction = 1.0 - fraction;
+    if (!self.isVertical && self.userInterfaceLayoutDirection == 1)
+        fraction = 1.0 - fraction;
+    double knobStart = fraction * travel;
     BOOL onKnob = coordinate >= knobStart && coordinate <= knobStart + knob;
     double next = onKnob ? initial : PearsSliderValueAtPoint(self, point);
-    if (!onKnob && (event.modifierFlags & NSEventModifierFlagOption)) {
+    if (!onKnob && (event.modifierFlags & NSEventModifierFlagCommand)) {
+        next = PearsSliderValueAtPoint(self, point);
+    } else if (!onKnob) {
         double step = self.altIncrementValue;
-        if (step > 0.0 && isfinite(step))
+        if ((event.modifierFlags & NSEventModifierFlagOption) &&
+            step > 0.0 && isfinite(step))
             next = initial + copysign(step, next - initial);
     }
+    objc_setAssociatedObject(self, &PearsSliderTrackingKey, @(onKnob),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    double cursorCoordinate = self.isVertical ? point.y - self.bounds.origin.y :
+                                               point.x - self.bounds.origin.x;
+    objc_setAssociatedObject(self, &PearsSliderDragOffsetKey,
+        @(onKnob ? cursorCoordinate - (knobStart + knob * 0.5) : 0.0),
+        OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     self.value = next;
     BOOL changed = self.value != initial;
-    if (changed && self.action != NULL) [self sendAction:self.action to:self.target];
+    BOOL continuous = self.isContinuous;
+    if (changed && continuous && self.action != NULL)
+        [self sendAction:self.action to:self.target];
     while (YES) {
         NSEvent *nextEvent = [NSApp nextEventMatchingMask:
             ((1ULL << NSEventTypeLeftMouseDragged) | (1ULL << NSEventTypeLeftMouseUp))
             untilDate:[NSDate distantFuture] inMode:@"NSDefaultRunLoopMode" dequeue:YES];
         if (nextEvent == nil || nextEvent.type == NSEventTypeLeftMouseUp) break;
         NSPoint drag = [self convertPoint:nextEvent.locationInWindow fromView:nil];
-        double value = PearsSliderValueAtPoint(self, drag);
-        if (event.modifierFlags & NSEventModifierFlagOption) {
+        double dragOffset =
+            [objc_getAssociatedObject(self, &PearsSliderDragOffsetKey) doubleValue];
+        NSPoint adjustedPoint = drag;
+        if (self.isVertical)
+            adjustedPoint.y -= dragOffset;
+        else
+            adjustedPoint.x -= dragOffset;
+        double value = PearsSliderValueAtPoint(self, adjustedPoint);
+        if ((nextEvent.modifierFlags & NSEventModifierFlagOption) &&
+            ![objc_getAssociatedObject(self, &PearsSliderTrackingKey) boolValue]) {
             double step = self.altIncrementValue;
             if (step > 0.0 && isfinite(step))
-                value = initial + copysign(step, value - initial);
+                value = self.value + copysign(step, value - self.value);
         }
         double oldValue = self.value;
         self.value = value;
-        if (self.value != oldValue && self.action != NULL)
+        if (continuous && self.value != oldValue && self.action != NULL)
             [self sendAction:self.action to:self.target];
     }
+    if (!continuous && self.value != initial && self.action != NULL)
+        [self sendAction:self.action to:self.target];
+    objc_setAssociatedObject(self, &PearsSliderTrackingKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsSliderDragOffsetKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 - (long long)numberOfTickMarks
@@ -311,7 +358,7 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
 
 - (void)setMinimumValue:(double)value
 {
-    if (isnan(value))
+    if (!isfinite(value))
         return;
     double oldMinimum = self.minimumValue;
     double oldMaximum = self.maximumValue;
@@ -335,7 +382,7 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
 
 - (void)setMaximumValue:(double)value
 {
-    if (isnan(value))
+    if (!isfinite(value))
         return;
     double oldMinimum = self.minimumValue;
     double oldMaximum = self.maximumValue;
@@ -414,6 +461,60 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
         bounds.size.width <= 0.0 || bounds.size.height <= 0.0)
         return 0.0;
     return fmin(12.0, fmin(bounds.size.width, bounds.size.height) * 0.65);
+}
+
+- (BOOL)acceptsFirstResponder
+{
+    return self.isEnabled;
+}
+
+- (void)keyDown:(NSEvent *)event
+{
+    if (!self.isEnabled || event == nil || event.type != NSEventTypeKeyDown) {
+        [super keyDown:event];
+        return;
+    }
+    double increment = self.incrementValue;
+    if (!isfinite(increment) || increment <= 0.0)
+        increment = (self.maximumValue - self.minimumValue) / 10.0;
+    if (!isfinite(increment) || increment <= 0.0)
+        increment = 1.0;
+    if (event.modifierFlags & NSEventModifierFlagOption) {
+        double alternate = self.altIncrementValue;
+        if (isfinite(alternate) && alternate > 0.0)
+            increment = alternate;
+    }
+    double oldValue = self.value;
+    BOOL handled = YES;
+    switch (event.keyCode) {
+        case 123: case 125: // left/down
+            self.value = oldValue - increment;
+            break;
+        case 124: case 126: // right/up
+            self.value = oldValue + increment;
+            break;
+        case 115: // Home
+            self.value = self.minimumValue;
+            break;
+        case 119: // End
+            self.value = self.maximumValue;
+            break;
+        case 116: // Page Up
+            self.value = oldValue + increment * 10.0;
+            break;
+        case 121: // Page Down
+            self.value = oldValue - increment * 10.0;
+            break;
+        default:
+            handled = NO;
+            break;
+    }
+    if (!handled) {
+        [super keyDown:event];
+        return;
+    }
+    if (self.value != oldValue && self.action != NULL)
+        [self sendAction:self.action to:self.target];
 }
 
 - (BOOL)accessibilityPerformIncrement
@@ -508,13 +609,15 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
     double x = bounds.origin.x;
     double y = bounds.origin.y;
     double knobDiameter = self.knobThickness;
+    double knobFraction = self.isVertical && [self isFlipped] ?
+        1.0 - fraction : fraction;
     NSRect track;
     NSRect knob;
     double travel = 0.0;
     track = PearsSliderTrackRect(self, knobDiameter, &travel);
     if (self.isVertical) {
         knob = NSMakeRect(x + (width - knobDiameter) * 0.5,
-                          y + fraction * travel,
+                          y + knobFraction * travel,
                           knobDiameter, knobDiameter);
     } else {
         knob = NSMakeRect(x + fraction * travel,
@@ -522,6 +625,7 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
                           knobDiameter, knobDiameter);
     }
 
+    CGContextSetAlpha(context, self.isEnabled ? 1.0 : 0.45);
     [[NSColor controlBackgroundColor] setFill];
     CGContextFillRect(context, CGRectMake(track.origin.x, track.origin.y,
         track.size.width, track.size.height));
@@ -532,8 +636,18 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
         activeTrack.size.height = fmax(0.0, track.origin.y + track.size.height -
                                             activeTrack.origin.y);
         activeTrack.origin.y = knob.origin.y + knob.size.height * 0.5;
+        if ([self isFlipped]) {
+            activeTrack.origin.y = track.origin.y;
+            activeTrack.size.height = fmax(0.0, knob.origin.y + knob.size.height * 0.5 -
+                                                track.origin.y);
+        }
     } else {
-        activeTrack.size.width *= activeFraction;
+        if (self.userInterfaceLayoutDirection == 1) {
+            activeTrack.origin.x = knob.origin.x + knob.size.width * 0.5;
+            activeTrack.size.width = fmax(0.0, NSMaxX(track) - activeTrack.origin.x);
+        } else {
+            activeTrack.size.width *= activeFraction;
+        }
     }
     [[NSColor selectedControlColor] setFill];
     CGContextFillRect(context, CGRectMake(activeTrack.origin.x, activeTrack.origin.y,
@@ -545,8 +659,15 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
                 mark.size.width, mark.size.height));
     }
     [[NSColor controlTextColor] setFill];
-    CGContextFillRect(context, CGRectMake(knob.origin.x, knob.origin.y,
+    CGContextFillEllipseInRect(context, CGRectMake(knob.origin.x, knob.origin.y,
         knob.size.width, knob.size.height));
+    CGContextSetAlpha(context, 1.0);
+    if (self.window.firstResponder == self) {
+        CGContextSetRGBStrokeColor(context, 0.15, 0.42, 0.82, 1.0);
+        CGContextSetLineWidth(context, 1.0);
+        CGContextStrokeEllipseInRect(context, CGRectMake(knob.origin.x - 2.0,
+            knob.origin.y - 2.0, knob.size.width + 4.0, knob.size.height + 4.0));
+    }
     CGContextRestoreGState(context);
 }
 

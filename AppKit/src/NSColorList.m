@@ -27,6 +27,7 @@ static NSString * const PearsColorListErrorDomain = @"NSColorListErrorDomain";
 static NSMutableDictionary *PearsColorListsByName;
 static NSMutableArray *PearsRegisteredColorLists;
 static NSMutableDictionary *PearsDeviceColorLists;
+static BOOL PearsColorListCatalogsLoaded;
 
 static void PearsColorListSetError(NSError **error, NSInteger code,
                                    NSString *description)
@@ -55,6 +56,8 @@ static NSArray *PearsColorListEncodedColors(NSColorList *list)
     return records;
 }
 
+// TODO: Match Tahoe's remaining NSColor/ColorSync constructors and Pantone
+// catalog variants; this parser currently covers only calibrated RGBA rows.
 // Tahoe's legacy Release Two parser reads a count line followed by rows with
 // a color constructor tag, four float components, and the key name. This
 // reader accepts the calibrated RGBA constructor (tag 0) and rejects formats
@@ -204,6 +207,41 @@ static void PearsRegisterColorList(NSColorList *list)
             [PearsRegisteredColorLists removeObjectIdenticalTo:existing];
         PearsColorListsByName[list.name] = list;
         [PearsRegisteredColorLists addObject:list];
+    }
+}
+
+static void PearsLoadColorListCatalogs(void)
+{
+    // TODO: Discover bundled ColorList.bundle catalogs and refresh this cache
+    // after filesystem or ColorSync repository changes.
+    @synchronized([NSColorList class]) {
+        if (PearsColorListCatalogsLoaded)
+            return;
+        PearsColorListCatalogsLoaded = YES;
+    }
+
+    NSFileManager *manager = [NSFileManager defaultManager];
+    NSArray<NSURL *> *libraries = [manager URLsForDirectory:NSLibraryDirectory
+        inDomains:NSUserDomainMask | NSLocalDomainMask | NSSystemDomainMask];
+    for (NSURL *library in libraries) {
+        NSString *directory = [library.path stringByAppendingPathComponent:@"Colors"];
+        NSError *error = nil;
+        NSArray<NSString *> *entries =
+            [manager contentsOfDirectoryAtPath:directory error:&error];
+        if (entries == nil)
+            continue;
+        for (NSString *entry in entries) {
+            NSString *extension = entry.pathExtension.lowercaseString;
+            if (![extension isEqualToString:@"clr"] &&
+                ![extension isEqualToString:@"plist"])
+                continue;
+            NSString *path = [directory stringByAppendingPathComponent:entry];
+            NSString *name = [entry stringByDeletingPathExtension];
+            NSColorList *list = [[NSColorList alloc] initWithName:name
+                fromFile:path];
+            if (list != nil)
+                PearsRegisterColorList(list);
+        }
     }
 }
 
@@ -392,6 +430,7 @@ static void PearsRegisterColorList(NSColorList *list)
 
 + (NSArray<NSColorList *> *)availableColorLists
 {
+    PearsLoadColorListCatalogs();
     @synchronized([NSColorList class]) {
         return [PearsRegisteredColorLists copy] ?: @[];
     }
@@ -423,11 +462,10 @@ static void PearsRegisterColorList(NSColorList *list)
     NSFileManager *manager = [NSFileManager defaultManager];
     NSMutableArray<NSString *> *roots = [[NSMutableArray alloc] init];
     for (NSURL *library in [manager URLsForDirectory:NSLibraryDirectory
-            inDomains:NSUserDomainMask | NSLocalDomainMask]) {
+            inDomains:NSUserDomainMask | NSLocalDomainMask | NSSystemDomainMask]) {
         if (library.path.length > 0)
             [roots addObject:[library.path stringByAppendingPathComponent:@"Colors"]];
     }
-    [roots addObject:@"/Library/Colors"];
     NSMutableArray<NSString *> *candidates = [[NSMutableArray alloc] init];
     for (NSString *root in roots) {
         if (type.length > 0)
@@ -443,8 +481,9 @@ static void PearsRegisterColorList(NSColorList *list)
         if (list != nil) {
             if (type.length > 0)
                 [self _setColorList:list forDeviceType:type];
-            else
+            else {
                 PearsRegisterColorList(list);
+            }
             return list;
         }
     }
@@ -556,7 +595,12 @@ static void PearsRegisterColorList(NSColorList *list)
 }
 
 - (NSString *)name { return _name; }
-- (NSArray<NSString *> *)allKeys { return [_keyArray copy] ?: @[]; }
+- (NSArray<NSString *> *)allKeys
+{
+    @synchronized(self) {
+        return [_keyArray copy] ?: @[];
+    }
+}
 - (signed char)isEditable { return _flags.editable ? 1 : 0; }
 
 - (signed char)_rename:(NSString *)name as:(NSString *)newName
@@ -600,48 +644,61 @@ static void PearsRegisterColorList(NSColorList *list)
 
 - (unsigned long long)_count
 {
-    return (unsigned long long)_keyArray.count;
+    @synchronized(self) {
+        return (unsigned long long)_keyArray.count;
+    }
 }
 
 - (NSString *)_nameAtIndex:(unsigned long long)index
 {
-    if (index >= (unsigned long long)_keyArray.count)
-        return nil;
-    id key = _keyArray[(NSUInteger)index];
-    return [key isKindOfClass:[NSString class]] ? key : nil;
+    @synchronized(self) {
+        if (index >= (unsigned long long)_keyArray.count)
+            return nil;
+        id key = _keyArray[(NSUInteger)index];
+        return [key isKindOfClass:[NSString class]] ? key : nil;
+    }
 }
 
 - (NSColor *)_colorAtIndex:(unsigned long long)index
 {
-    if (index >= (unsigned long long)_keyArray.count ||
-        index >= (unsigned long long)_colorArray.count)
-        return nil;
-    id color = _colorArray[(NSUInteger)index];
-    return [color isKindOfClass:[NSColor class]] ? color : nil;
+    @synchronized(self) {
+        if (index >= (unsigned long long)_keyArray.count ||
+            index >= (unsigned long long)_colorArray.count)
+            return nil;
+        id color = _colorArray[(NSUInteger)index];
+        return [color isKindOfClass:[NSColor class]] ? color : nil;
+    }
 }
 
 - (NSColor *)colorWithKey:(NSString *)key
 {
     if (key == nil)
         return nil;
-    NSUInteger index = [_keyArray indexOfObject:key];
-    if (index == NSNotFound || index >= _colorArray.count)
-        return nil;
-    id color = _colorArray[index];
-    return [color isKindOfClass:[NSColor class]] ? color : nil;
+    @synchronized(self) {
+        NSUInteger index = [_keyArray indexOfObject:key];
+        if (index == NSNotFound || index >= _colorArray.count)
+            return nil;
+        id color = _colorArray[index];
+        return [color isKindOfClass:[NSColor class]] ? color : nil;
+    }
 }
 
 - (void)setColor:(NSColor *)color forKey:(NSString *)key
 {
     if (color == nil || key.length == 0 || !_flags.editable)
         return;
-    NSUInteger index = [_keyArray indexOfObject:key];
+    NSUInteger index;
+    @synchronized(self) {
+        index = [_keyArray indexOfObject:key];
+        if (index != NSNotFound) {
+            _colorArray[index] = color;
+            _flags.dirty = 1;
+        }
+    }
     if (index == NSNotFound) {
         [self insertColor:color key:key atIndex:_keyArray.count];
         return;
     }
-    _colorArray[index] = color;
-    _flags.dirty = 1;
     [self pearsDidChange];
 }
 
@@ -654,17 +711,19 @@ static void PearsRegisterColorList(NSColorList *list)
     if (color == nil || key.length == 0)
         return;
 
-    NSUInteger oldIndex = [_keyArray indexOfObject:key];
-    if (oldIndex != NSNotFound) {
-        [_keyArray removeObjectAtIndex:oldIndex];
-        [_colorArray removeObjectAtIndex:oldIndex];
-        if ((unsigned long long)oldIndex < index)
-            index--;
+    @synchronized(self) {
+        NSUInteger oldIndex = [_keyArray indexOfObject:key];
+        if (oldIndex != NSNotFound) {
+            [_keyArray removeObjectAtIndex:oldIndex];
+            [_colorArray removeObjectAtIndex:oldIndex];
+            if ((unsigned long long)oldIndex < index)
+                index--;
+        }
+        NSUInteger insertionIndex = (NSUInteger)MIN(index, _keyArray.count);
+        [_keyArray insertObject:[key copy] atIndex:insertionIndex];
+        [_colorArray insertObject:color atIndex:insertionIndex];
+        _flags.dirty = 1;
     }
-    NSUInteger insertionIndex = (NSUInteger)MIN(index, _keyArray.count);
-    [_keyArray insertObject:[key copy] atIndex:insertionIndex];
-    [_colorArray insertObject:color atIndex:insertionIndex];
-    _flags.dirty = 1;
     [self pearsDidChange];
 }
 
@@ -672,13 +731,15 @@ static void PearsRegisterColorList(NSColorList *list)
 {
     if (key == nil || !_flags.editable)
         return;
-    NSUInteger index = [_keyArray indexOfObject:key];
-    if (index == NSNotFound)
-        return;
-    [_keyArray removeObjectAtIndex:index];
-    if (index < _colorArray.count)
-        [_colorArray removeObjectAtIndex:index];
-    _flags.dirty = 1;
+    @synchronized(self) {
+        NSUInteger index = [_keyArray indexOfObject:key];
+        if (index == NSNotFound)
+            return;
+        [_keyArray removeObjectAtIndex:index];
+        if (index < _colorArray.count)
+            [_colorArray removeObjectAtIndex:index];
+        _flags.dirty = 1;
+    }
     [self pearsDidChange];
 }
 

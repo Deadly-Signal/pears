@@ -53,6 +53,13 @@
 - (NSPoint)pearsLocationFromServer:(NSPoint)point;
 - (void)pearsPostDidResizeNotification;
 @end
+@interface NSWindow (PearsScreenTracking)
+- (void)pearsUpdateScreenChange;
+@end
+@interface NSWindow (PearsMovability)
+- (BOOL)isMovable;
+- (void)setMovable:(BOOL)movable;
+@end
 @interface NSWindow (PearsAutomaticKeyViewLoop)
 - (void)_recalculateKeyViewLoopIfNeeded;
 - (NSView *)pearsAutomaticKeyViewFollowingView:(NSView *)view backwards:(BOOL)backwards;
@@ -71,6 +78,7 @@
 - (void)pearsWindowDidBecomeMain:(NSWindow *)window;
 - (void)pearsWindowDidResignMain:(NSWindow *)window;
 - (void)pearsWindowDidClose:(NSWindow *)window;
+- (void)pearsWindowDidResignKeyExternally:(NSWindow *)window;
 @end
 
 typedef struct {
@@ -95,6 +103,7 @@ typedef struct {
     BOOL autorecalculatesKeyViewLoop;
     BOOL changingKeyWindow;
     BOOL changingMainWindow;
+    BOOL draggingTitlebar;
     NSArray<NSView *> *automaticKeyViewLoop;
     NSRect frameBeforeMiniaturize;
     NSRect frameBeforeZoom;
@@ -121,6 +130,8 @@ static char pearsNSWindowSheetsKey;
 static char pearsNSWindowSheetParentKey;
 static char pearsNSWindowSheetCompletionKey;
 static char pearsNSWindowClosingKey;
+static char pearsNSWindowWillClosePostedKey;
+static char pearsNSWindowMovableKey;
 static char pearsNSWindowAnimationKey;
 static char pearsNSWindowAnimationTimerKey;
 static char pearsNSWindowAnimationStartKey;
@@ -178,6 +189,32 @@ static void set_window_closing(NSWindow *window, BOOL closing)
 {
     objc_setAssociatedObject(window, &pearsNSWindowClosingKey,
                              closing ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (!closing)
+        objc_setAssociatedObject(window, &pearsNSWindowWillClosePostedKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static void notify_window_delegate(NSWindow *window, NSString *notification,
+                                   SEL selector)
+{
+    NSNotification *event = [NSNotification notificationWithName:notification
+                                                           object:window
+                                                         userInfo:nil];
+    [[NSNotificationCenter defaultCenter] postNotification:event];
+    id delegate = window.delegate;
+    if (delegate != nil && [delegate respondsToSelector:selector])
+        ((void (*)(id, SEL, id))objc_msgSend)(delegate, selector, event);
+}
+
+static int current_server_screen_height(void)
+{
+    ws_conn *connection = pears_ws_shared_connection();
+    int width = 0, height = 0;
+    if (connection == NULL || ws_conn_screen(connection, &width, &height) != 0 ||
+        width <= 0 || height <= 0)
+        return -1;
+    (void)width;
+    return height;
 }
 
 static int set_server_window_level(uint32_t identifier, int level)
@@ -452,6 +489,11 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
         return nil;
     _screenHeight = screenHeight;
     _frame = rect;
+    NSNumber *initialScreenNumber = [self.screen.deviceDescription
+        objectForKey:@"NSScreenNumber"];
+    if (initialScreenNumber != nil)
+        _previousScreenNumber = initialScreenNumber.longLongValue;
+    _previousFrameForScreenChange = rect;
     if (pears_window_create((PearsWindow *)&_window,
                             pears_ws_window_backend(), serverRect) != 0)
         return nil;
@@ -653,6 +695,10 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
         frame.size.width > INT_MAX || frame.size.height > INT_MAX ||
         trunc(frame.size.width) != frame.size.width || trunc(frame.size.height) != frame.size.height)
         return;
+    BOOL moved = _frame.origin.x != frame.origin.x || _frame.origin.y != frame.origin.y;
+    int latestScreenHeight = current_server_screen_height();
+    if (latestScreenHeight > 0)
+        _screenHeight = latestScreenHeight;
     PearsWindowRect cocoaRect = {frame.origin.x, frame.origin.y,
                                  frame.size.width, frame.size.height};
     PearsWindowRect serverRect;
@@ -660,8 +706,12 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
         return;
     PearsWindowRect oldServerRect;
     if (pears_window_rect_to_server((PearsWindowRect){_frame.origin.x, _frame.origin.y,
-            _frame.size.width, _frame.size.height}, _screenHeight, &oldServerRect) != 0 ||
-        pears_window_set_frame((PearsWindow *)&_window, serverRect) != 0)
+            _frame.size.width, _frame.size.height}, _screenHeight, &oldServerRect) != 0)
+        return;
+    if (moved)
+        notify_window_delegate(self, NSWindowWillMoveNotification,
+                               @selector(windowWillMove:));
+    if (pears_window_set_frame((PearsWindow *)&_window, serverRect) != 0)
         return;
     if (pears_surface_resize((PearsSurface *)&_surface,
                              (unsigned)frame.size.width, (unsigned)frame.size.height) != 0) {
@@ -678,6 +728,12 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
         [_contentView setFrame:(NSRect){NSZeroPoint, frame.size}];
     if (_toolbar != nil)
         [self pearsToolbarDidChange];
+    if (moved) {
+        _previousFrameForScreenChange = frame;
+        notify_window_delegate(self, NSWindowDidMoveNotification,
+                               @selector(windowDidMove:));
+    }
+    [self pearsUpdateScreenChange];
     if (display)
         [self display];
     if (resized)
@@ -757,8 +813,28 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 
 - (void)pearsPostDidResizeNotification
 {
-    [[NSNotificationCenter defaultCenter]
-        postNotificationName:NSWindowDidResizeNotification object:self];
+    notify_window_delegate(self, NSWindowDidResizeNotification,
+                           @selector(windowDidResize:));
+}
+- (void)pearsUpdateScreenChange
+{
+    NSScreen *currentScreen = self.screen;
+    NSNumber *screenNumber = [currentScreen.deviceDescription
+        objectForKey:@"NSScreenNumber"];
+    if (screenNumber == nil)
+        return;
+    long long number = screenNumber.longLongValue;
+    if (_previousScreenNumber == 0) {
+        _previousScreenNumber = number;
+        _previousFrameForScreenChange = _frame;
+        return;
+    }
+    if (_previousScreenNumber == number)
+        return;
+    _previousScreenNumber = number;
+    _previousFrameForScreenChange = _frame;
+    notify_window_delegate(self, NSWindowDidChangeScreenNotification,
+                           @selector(windowDidChangeScreen:));
 }
 - (void)setContentSize:(NSSize)size
 {
@@ -771,15 +847,26 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 }
 - (void)setFrameOrigin:(NSPoint)origin
 {
+    if (_frame.origin.x == origin.x && _frame.origin.y == origin.y)
+        return;
+    int latestScreenHeight = current_server_screen_height();
+    if (latestScreenHeight > 0)
+        _screenHeight = latestScreenHeight;
     PearsWindowRect cocoaRect = {
         origin.x, origin.y, _frame.size.width, _frame.size.height
     };
     PearsWindowRect serverRect;
-    if (pears_window_rect_to_server(cocoaRect, _screenHeight, &serverRect) != 0 ||
-        pears_window_move((PearsWindow *)&_window,
-                          serverRect.x, serverRect.y) != 0)
+    if (pears_window_rect_to_server(cocoaRect, _screenHeight, &serverRect) != 0)
+        return;
+    notify_window_delegate(self, NSWindowWillMoveNotification,
+                           @selector(windowWillMove:));
+    if (pears_window_move((PearsWindow *)&_window, serverRect.x, serverRect.y) != 0)
         return;
     _frame.origin = origin;
+    _previousFrameForScreenChange = _frame;
+    notify_window_delegate(self, NSWindowDidMoveNotification,
+                           @selector(windowDidMove:));
+    [self pearsUpdateScreenChange];
     if (_frameSaveName.length != 0)
         [self saveFrameUsingName:_frameSaveName];
 }
@@ -924,6 +1011,16 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 }
 - (id)delegate { return _delegate; }
 - (void)setDelegate:(id)delegate { _delegate = delegate; }
+- (BOOL)isMovable
+{
+    NSNumber *movable = objc_getAssociatedObject(self, &pearsNSWindowMovableKey);
+    return movable == nil || movable.boolValue;
+}
+- (void)setMovable:(BOOL)movable
+{
+    objc_setAssociatedObject(self, &pearsNSWindowMovableKey, @(movable),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
 - (void)setContentView:(NSView *)view
 {
     PearsNSWindowState *state = window_state(self);
@@ -1068,6 +1165,47 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
         state->changingKeyWindow = NO;
     }
 }
+- (void)pearsHandleServerFocusGained
+{
+    PearsNSWindowState *state = window_state(self);
+    if (state->changingKeyWindow || !self.isVisible ||
+        ![self canBecomeKeyWindow])
+        return;
+    state->changingKeyWindow = YES;
+    @try {
+        if (NSApp != nil &&
+            [NSApp respondsToSelector:@selector(pearsWindowDidBecomeKey:)])
+            [NSApp pearsWindowDidBecomeKey:self];
+        else
+            _wFlags.isKeyWindow = 1;
+    } @finally {
+        state->changingKeyWindow = NO;
+    }
+    if (!self.isMainWindow && [self canBecomeMainWindow]) {
+        if (NSApp != nil &&
+            [NSApp respondsToSelector:@selector(pearsWindowDidBecomeMain:)])
+            [NSApp pearsWindowDidBecomeMain:self];
+        else
+            _wFlags.isMainWindow = 1;
+    }
+}
+- (void)pearsHandleServerFocusLost
+{
+    PearsNSWindowState *state = window_state(self);
+    if (state->changingKeyWindow)
+        return;
+    state->changingKeyWindow = YES;
+    @try {
+        if (NSApp != nil &&
+            [NSApp respondsToSelector:@selector(pearsWindowDidResignKeyExternally:)])
+            [NSApp pearsWindowDidResignKeyExternally:self];
+        else
+            _wFlags.isKeyWindow = 0;
+    } @finally {
+        state->changingKeyWindow = NO;
+    }
+    _wFlags.isKeyWindow = 0;
+}
 - (void)makeMainWindow
 {
     PearsNSWindowState *state = window_state(self);
@@ -1118,6 +1256,32 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
         return;
     }
     PearsNSWindowState *state = window_state(self);
+    BOOL inTitlebar = (_styleMask & NSWindowStyleMaskTitled) != 0 &&
+        event.locationInWindow.y >= _frame.size.height -
+            fmin(30.0, _frame.size.height);
+    if (event.type == NSEventTypeLeftMouseDown && inTitlebar &&
+        pears_window_chrome_button_at_point(self, event.locationInWindow) < 0) {
+        if (event.clickCount == 2) {
+            state->draggingTitlebar = NO;
+            [self performZoom:nil];
+            return;
+        }
+        state->draggingTitlebar = self.isMovable;
+        if (state->draggingTitlebar)
+            return;
+    }
+    if (event.type == NSEventTypeLeftMouseDragged && state->draggingTitlebar) {
+        NSPoint origin = _frame.origin;
+        origin.x += event.deltaX;
+        origin.y += event.deltaY;
+        if (isfinite(origin.x) && isfinite(origin.y))
+            [self setFrameOrigin:origin];
+        return;
+    }
+    if (event.type == NSEventTypeLeftMouseUp && state->draggingTitlebar) {
+        state->draggingTitlebar = NO;
+        return;
+    }
     if (event.type == NSEventTypeLeftMouseDown) {
         int button = pears_window_chrome_button_at_point(self,
                                                          event.locationInWindow);
@@ -1465,7 +1629,14 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
         return;
     state->frameBeforeMiniaturize = _frame;
     state->miniaturized = YES;
+    notify_window_delegate(self, NSWindowWillMiniaturizeNotification,
+                           @selector(windowWillMiniaturize:));
     [self orderOut:sender];
+    if (!self.isVisible)
+        notify_window_delegate(self, NSWindowDidMiniaturizeNotification,
+                               @selector(windowDidMiniaturize:));
+    else
+        state->miniaturized = NO;
 }
 - (void)deminiaturize:(id)sender
 {
@@ -1477,6 +1648,11 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
         state->frameBeforeMiniaturize.size.height > 0.0)
         [self setFrame:state->frameBeforeMiniaturize display:NO];
     [self makeKeyAndOrderFront:sender];
+    if (self.isVisible)
+        notify_window_delegate(self, NSWindowDidDeminiaturizeNotification,
+                               @selector(windowDidDeminiaturize:));
+    else
+        state->miniaturized = YES;
 }
 - (void)performMiniaturize:(id)sender
 {
@@ -1618,8 +1794,12 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
     if (window_is_closing(self))
         return;
     set_window_closing(self, YES);
-    [[NSNotificationCenter defaultCenter]
-        postNotificationName:NSWindowWillCloseNotification object:self];
+    if (![objc_getAssociatedObject(self, &pearsNSWindowWillClosePostedKey) boolValue]) {
+        objc_setAssociatedObject(self, &pearsNSWindowWillClosePostedKey, @YES,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        notify_window_delegate(self, NSWindowWillCloseNotification,
+                               @selector(windowWillClose:));
+    }
     // Commit any active field editor while its owning window is still intact.
     // Marking the close first keeps an editor callback from recursively closing
     // this window a second time.

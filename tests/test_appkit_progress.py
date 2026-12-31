@@ -28,6 +28,7 @@ class AppKitProgressTests(unittest.TestCase):
         shutil.copytree(ROOT / "tools/appkit-progress/src", self.root / "tools/appkit-progress/src")
         (self.root / "tests").mkdir()
         shutil.copy(ROOT / "tests/test_appkit_first_window_abi.py", self.root / "tests")
+        shutil.copy(ROOT / "tests/test_appkit_abi_baseline.py", self.root / "tests")
         shutil.copy(ROOT / "README.md", self.root / "README.md")
 
     def run_cli(self, *args):
@@ -39,7 +40,7 @@ class AppKitProgressTests(unittest.TestCase):
             doc.write("\nKeep this text.\n")
         manifest = self.root / "AppKit/progress.json"
         data = json.loads(manifest.read_text())
-        data[1]["gates"][1]["evidence"] = "AppKit/docs/plan.md"
+        data[1]["gates"][3]["evidence"] = "AppKit/docs/plan.md"
         manifest.write_text(json.dumps(data))
         self.assertNotEqual(self.run_cli("--check").returncode, 0)
         self.assertEqual(self.run_cli("--write").returncode, 0)

@@ -3,6 +3,8 @@
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSWindow.h>
 #import <Foundation/NSDate.h>
+#import <Foundation/NSNotification.h>
+#import <AppKit/NSDesktopConstants.h>
 #include <stdint.h>
 
 @interface NSEvent (PearsQueueFixture)
@@ -13,6 +15,7 @@
 - (void)pearsQueueEvent:(NSEvent *)event forWindow:(NSWindow *)window;
 - (void)pearsWindowDidBecomeKey:(NSWindow *)window;
 - (void)pearsWindowDidResignKey:(NSWindow *)window;
+- (void)pearsWindowDidResignKeyExternally:(NSWindow *)window;
 - (NSInteger)runModalForWindow:(NSWindow *)window;
 - (NSModalSession)beginModalSessionForWindow:(NSWindow *)window;
 - (NSInteger)runModalSession:(NSModalSession)session;
@@ -92,6 +95,7 @@
 
 @interface KeyWindowProbe : NSObject
 @property (nonatomic, weak) NSApplication *application;
+@property (nonatomic, weak) id delegate;
 @property (nonatomic) BOOL key;
 @property (nonatomic) BOOL visible;
 @property (nonatomic) BOOL sheet;
@@ -106,10 +110,13 @@
 - (void)pearsSetKeyWindowFlag:(BOOL)key;
 - (void)makeKeyWindow;
 - (void)sendEvent:(NSEvent *)event;
+- (id)delegate;
 @end
 
 @implementation KeyWindowProbe
+@synthesize delegate = _delegate;
 - (void)pearsSetKeyWindowFlag:(BOOL)key { self.key = key; }
+- (id)delegate { return _delegate; }
 - (BOOL)isVisible { return self.visible; }
 - (BOOL)isSheet { return self.sheet; }
 - (BOOL)canBecomeKeyWindow { return YES; }
@@ -118,11 +125,54 @@
 {
     [self.application pearsWindowDidBecomeKey:(NSWindow *)self];
 }
+- (void)setDelegate:(id)delegate { _delegate = delegate; }
 - (void)sendEvent:(NSEvent *)event
 {
     self.observedCurrentEvent = self.application.currentEvent == event;
     self.lastDeliveredEventType = event.type;
     self.deliveredEventCount++;
+}
+@end
+
+@interface WindowLifecycleDelegateProbe : NSObject
+@property (nonatomic) NSInteger didBecomeKeyCount;
+@property (nonatomic) NSInteger didResignKeyCount;
+- (void)windowDidBecomeKey:(NSNotification *)notification;
+- (void)windowDidResignKey:(NSNotification *)notification;
+@end
+@implementation WindowLifecycleDelegateProbe
+- (void)windowDidBecomeKey:(NSNotification *)notification
+{
+    if ([notification.name isEqualToString:NSWindowDidBecomeKeyNotification] &&
+        notification.object != nil)
+        self.didBecomeKeyCount++;
+}
+- (void)windowDidResignKey:(NSNotification *)notification
+{
+    if ([notification.name isEqualToString:NSWindowDidResignKeyNotification] &&
+        notification.object != nil)
+        self.didResignKeyCount++;
+}
+@end
+
+@interface WindowLifecycleNotificationProbe : NSObject
+@property (nonatomic) NSInteger count;
+@property (nonatomic, weak) WindowLifecycleDelegateProbe *delegate;
+@property (nonatomic) BOOL callbacksPrecededNotifications;
+- (void)receivedWindowNotification:(NSNotification *)notification;
+@end
+@implementation WindowLifecycleNotificationProbe
+- (void)receivedWindowNotification:(NSNotification *)notification
+{
+    if ([notification.name isEqualToString:NSWindowDidBecomeKeyNotification]) {
+        self.callbacksPrecededNotifications =
+            self.callbacksPrecededNotifications || self.delegate.didBecomeKeyCount > 0;
+        self.count++;
+    } else if ([notification.name isEqualToString:NSWindowDidResignKeyNotification]) {
+        self.callbacksPrecededNotifications =
+            self.callbacksPrecededNotifications || self.delegate.didResignKeyCount > 0;
+        self.count++;
+    }
 }
 @end
 
@@ -298,7 +348,23 @@ int main(void)
     second.application = application;
     first.visible = YES;
     second.visible = YES;
+    WindowLifecycleDelegateProbe *windowDelegate =
+        [[WindowLifecycleDelegateProbe alloc] init];
+    first.delegate = windowDelegate;
+    WindowLifecycleNotificationProbe *notificationProbe =
+        [[WindowLifecycleNotificationProbe alloc] init];
+    notificationProbe.delegate = windowDelegate;
+    NSNotificationCenter *notificationCenter = [NSNotificationCenter defaultCenter];
+    [notificationCenter addObserver:notificationProbe
+                           selector:@selector(receivedWindowNotification:)
+                               name:NSWindowDidBecomeKeyNotification object:(NSWindow *)first];
+    [notificationCenter addObserver:notificationProbe
+                           selector:@selector(receivedWindowNotification:)
+                               name:NSWindowDidResignKeyNotification object:(NSWindow *)first];
     [application pearsWindowDidBecomeKey:(NSWindow *)first];
+    if (windowDelegate.didBecomeKeyCount != 1 || notificationProbe.count != 1 ||
+        !notificationProbe.callbacksPrecededNotifications)
+        return 53;
     [application pearsWindowDidBecomeKey:(NSWindow *)second];
     if (application.keyWindow != (NSWindow *)second || first.key || !second.key)
         return 7;
@@ -313,6 +379,14 @@ int main(void)
     [application pearsWindowDidResignKey:(NSWindow *)second];
     if (application.keyWindow != (NSWindow *)first || !first.key || second.key)
         return 8;
+    if (windowDelegate.didResignKeyCount != 1)
+        return 54;
+    [application pearsWindowDidResignKeyExternally:(NSWindow *)first];
+    if (application.keyWindow != nil || first.key ||
+        windowDelegate.didResignKeyCount != 2 || notificationProbe.count != 4 ||
+        !notificationProbe.callbacksPrecededNotifications)
+        return 55;
+    [application pearsWindowDidBecomeKey:(NSWindow *)second];
 
     ModalWindowProbe *modalWindow = [[ModalWindowProbe alloc] init];
     modalWindow.application = application;
@@ -468,7 +542,7 @@ int main(void)
     if (!nestedProbe.restoredOuterEvent || application.currentEvent != nil)
         return 52;
 
-    [application pearsWindowDidResignKey:(NSWindow *)first];
+    [application pearsWindowDidResignKeyExternally:(NSWindow *)second];
     NSEvent *orphanKeyEvent =
         [[NSEvent alloc] initPearsWithType:NSEventTypeKeyDown keyCode:12];
     [application pearsQueueEvent:orphanKeyEvent forWindow:(NSWindow *)first];

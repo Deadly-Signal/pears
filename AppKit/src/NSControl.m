@@ -19,6 +19,7 @@
 
 static char PearsControlActionKey;
 static char PearsControlStorageKey;
+static char PearsControlContinuousKey;
 static NSMapTable *PearsControlTargets;
 
 static NSMapTable *PearsControlTargetMap(void)
@@ -113,6 +114,18 @@ static NSMutableDictionary *PearsControlStorage(NSControl *control, BOOL create)
     if (_cell != nil && [_cell respondsToSelector:@selector(setEnabled:)])
         [_cell setEnabled:newValue];
     [self setNeedsDisplay:YES];
+}
+
+- (BOOL)isContinuous
+{
+    id value = objc_getAssociatedObject(self, &PearsControlContinuousKey);
+    return value == nil ? YES : [value boolValue];
+}
+
+- (void)setContinuous:(BOOL)continuous
+{
+    objc_setAssociatedObject(self, &PearsControlContinuousKey, @(continuous),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 - (id)cell

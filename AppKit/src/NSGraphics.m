@@ -25,6 +25,12 @@ static CGFloat NSRectMaxY(NSRect rect)
     return rect.size.height < 0 ? rect.origin.y : rect.origin.y + rect.size.height;
 }
 
+static BOOL NSGraphicsRectIsFinite(NSRect rect)
+{
+    return isfinite(rect.origin.x) && isfinite(rect.origin.y) &&
+        isfinite(rect.size.width) && isfinite(rect.size.height);
+}
+
 NSRect NSStandardizeRect(NSRect rect)
 {
     CGFloat minX = NSRectMinX(rect);
@@ -75,6 +81,14 @@ NSRect NSOffsetRect(NSRect aRect, CGFloat dX, CGFloat dY)
 void NSDivideRect(NSRect inRect, NSRect *slice, NSRect *remainder,
                   CGFloat amount, NSRectEdge edge)
 {
+    if (!NSGraphicsRectIsFinite(inRect) || !isfinite(amount)) {
+        if (slice != NULL)
+            *slice = NSZeroRect;
+        if (remainder != NULL)
+            *remainder = NSZeroRect;
+        return;
+    }
+    amount = fmax(0.0, amount);
     NSRect dividedSlice = NSZeroRect;
     NSRect dividedRemainder = inRect;
 
@@ -156,7 +170,8 @@ void NSRectFillUsingOperation(NSRect rect, NSCompositingOperation operation)
 {
     NSGraphicsContext *graphicsContext = NSGraphicsContext.currentContext;
     CGContextRef context = graphicsContext.CGContext;
-    if (context == NULL)
+    if (context == NULL || !NSGraphicsRectIsFinite(rect) ||
+        rect.size.width <= 0.0 || rect.size.height <= 0.0)
         return;
 
     CGContextSaveGState(context);
@@ -183,8 +198,11 @@ void NSRectFillList(const NSRect *rects, NSInteger count)
         (NSCompositingOperation)graphicsContext.compositingOperation));
     CGPoint phase = graphicsContext.patternPhase;
     CGContextSetPatternPhase(context, CGSizeMake(phase.x, phase.y));
-    for (NSInteger index = 0; index < count; index++)
-        CGContextFillRect(context, rects[index]);
+    for (NSInteger index = 0; index < count; index++) {
+        if (NSGraphicsRectIsFinite(rects[index]) &&
+            rects[index].size.width > 0.0 && rects[index].size.height > 0.0)
+            CGContextFillRect(context, rects[index]);
+    }
     CGContextRestoreGState(context);
 }
 
@@ -197,7 +215,8 @@ void NSFrameRectWithWidth(NSRect rect, CGFloat width)
 {
     NSGraphicsContext *graphicsContext = NSGraphicsContext.currentContext;
     CGContextRef context = graphicsContext.CGContext;
-    if (context == NULL || !isfinite(width) || width <= 0.0) return;
+    if (context == NULL || !NSGraphicsRectIsFinite(rect) ||
+        !isfinite(width) || width <= 0.0) return;
     CGContextSaveGState(context);
     CGContextSetPatternPhase(context, CGSizeMake(graphicsContext.patternPhase.x,
                                                   graphicsContext.patternPhase.y));

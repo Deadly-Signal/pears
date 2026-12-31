@@ -156,6 +156,8 @@ static NSMapTable *PearsStatusItemTargetMap(void)
 }
 - (void)setImage:(NSImage *)image
 {
+    if (self.image == image)
+        return;
     objc_setAssociatedObject(self, &PearsStatusItemImageKey, image,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     id button = _fView;
@@ -170,6 +172,8 @@ static NSMapTable *PearsStatusItemTargetMap(void)
 }
 - (void)setAlternateImage:(NSImage *)image
 {
+    if (self.alternateImage == image)
+        return;
     objc_setAssociatedObject(self, &PearsStatusItemAlternateImageKey, image,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     id button = _fView;
@@ -263,6 +267,8 @@ static NSMapTable *PearsStatusItemTargetMap(void)
 }
 - (void)setDoubleAction:(SEL)value
 {
+    if (self.doubleAction == value)
+        return;
     NSValue *wrapped = value == NULL ? nil : [NSValue valueWithPointer:value];
     objc_setAssociatedObject(self, &PearsStatusItemDoubleActionKey, wrapped,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -278,6 +284,11 @@ static NSMapTable *PearsStatusItemTargetMap(void)
         return;
 
     NSView *button = (NSView *)_fView;
+    NSStatusBarButton *statusButton = [button isKindOfClass:[NSStatusBarButton class]]
+        ? (NSStatusBarButton *)button : nil;
+    NSInteger priorState = statusButton.state;
+    if (statusButton != nil)
+        [statusButton setState:1];
     NSRect frame = button == nil ? NSZeroRect : [button frame];
     NSPoint anchor = NSMakePoint(NSMinX(frame), NSMaxY(frame));
     NSMenuItem *initialItem = nil;
@@ -290,6 +301,8 @@ static NSMapTable *PearsStatusItemTargetMap(void)
     }
     (void)[menu popUpMenuPositioningItem:initialItem atLocation:anchor
                                   inView:button];
+    if (statusButton != nil)
+        [statusButton setState:priorState];
 }
 
 - (void)performClick:(id)sender
@@ -346,6 +359,7 @@ static NSMapTable *PearsStatusItemTargetMap(void)
         button.toolTip = self.toolTip;
         button.image = self.image;
         button.alternateImage = self.alternateImage;
+        button.doubleAction = self.doubleAction;
         button.appearsDisabled = !self.isEnabled;
         button.hidden = !_flags.visible;
         [button setState:(_flags.highlightMode && self.isEnabled &&

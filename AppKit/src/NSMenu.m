@@ -1277,16 +1277,44 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
                        selectedRowCenterY;
         }
     }
-    NSScreen *screen = anchorWindow.screen ?: [NSScreen mainScreen];
+    // Prefer the display containing the anchor, not the main display. Popup
+    // coordinates are global and can originate from a window on any screen.
+    NSScreen *screen = anchorWindow.screen;
+    if (screen == nil) {
+        CGFloat nearestDistance = INFINITY;
+        for (NSScreen *candidate in [NSScreen screens]) {
+            NSRect frame = candidate.visibleFrame;
+            CGFloat dx = screenLocation.x < NSMinX(frame) ?
+                NSMinX(frame) - screenLocation.x :
+                (screenLocation.x > NSMaxX(frame) ?
+                    screenLocation.x - NSMaxX(frame) : 0.0);
+            CGFloat dy = screenLocation.y < NSMinY(frame) ?
+                NSMinY(frame) - screenLocation.y :
+                (screenLocation.y > NSMaxY(frame) ?
+                    screenLocation.y - NSMaxY(frame) : 0.0);
+            CGFloat distance = dx * dx + dy * dy;
+            if (distance < nearestDistance) {
+                nearestDistance = distance;
+                screen = candidate;
+            }
+        }
+    }
+    screen = screen ?: [NSScreen mainScreen];
     if (screen != nil) {
         NSRect visibleFrame = screen.visibleFrame;
+        // A popup taller than the usable display currently remains fully
+        // measured and grows above the visible frame. TODO: implement a
+        // scroll-arrow viewport so every row remains reachable on small screens.
         if (origin.x + menuRect.size.width > NSMaxX(visibleFrame))
             origin.x = NSMaxX(visibleFrame) - menuRect.size.width;
         if (origin.x < visibleFrame.origin.x)
             origin.x = visibleFrame.origin.x;
-        if (origin.y < visibleFrame.origin.y)
+        if (menuRect.size.height > visibleFrame.size.height)
+            origin.y = NSMinY(visibleFrame);
+        else if (origin.y < visibleFrame.origin.y)
             origin.y = screenLocation.y;
-        if (origin.y + menuRect.size.height > NSMaxY(visibleFrame))
+        if (menuRect.size.height <= visibleFrame.size.height &&
+            origin.y + menuRect.size.height > NSMaxY(visibleFrame))
             origin.y = NSMaxY(visibleFrame) - menuRect.size.height;
     }
     NSWindow *window = [[NSWindow alloc] initWithContentRect:

@@ -30,6 +30,54 @@ static void write_u32(uint8_t *bytes, size_t offset, uint32_t value)
     memcpy(bytes + offset, &value, sizeof(value));
 }
 
+int pears_ws_upload_cursor_image(const uint8_t *pixels, unsigned width_px,
+                                 unsigned height_px, double width_pts,
+                                 double height_pts, double hot_spot_x,
+                                 double hot_spot_y)
+{
+    if (pixels == NULL || width_px == 0 || height_px == 0 ||
+        width_px > 0x400 || height_px > 0x400 ||
+        !isfinite(width_pts) || !isfinite(height_pts) ||
+        !isfinite(hot_spot_x) || !isfinite(hot_spot_y) ||
+        width_pts < 1.0 || height_pts < 1.0 ||
+        width_pts > 0x400 || height_pts > 0x400 ||
+        hot_spot_x < 0.0 || hot_spot_y < 0.0 ||
+        hot_spot_x > UINT32_MAX || hot_spot_y > UINT32_MAX)
+        return -1;
+
+    size_t pixel_count = (size_t)width_px * (size_t)height_px;
+    if (pixel_count > (SIZE_MAX - 0x68) / 4)
+        return -1;
+    size_t pixel_bytes = pixel_count * 4;
+    size_t request_length = 0x68 + pixel_bytes;
+    uint8_t *request = calloc(1, request_length);
+    if (request == NULL)
+        return -1;
+
+    ws_conn *conn = pears_ws_shared_connection();
+    if (conn == NULL) {
+        free(request);
+        return -1;
+    }
+    ws_raw_header(request, 0x68, 30130);
+    request[3] |= 0x80;
+    write_u32(request, 0x18, 1);
+    request[0x27] = 1;
+    write_u32(request, 0x28, (uint32_t)pixel_bytes);
+    static const uint8_t ndr[8] = {0, 0, 0, 0, 1, 0, 0, 0};
+    memcpy(request + 0x2c, ndr, sizeof(ndr));
+    write_u32(request, 0x38, 0);
+    uint32_t fields[11] = {
+        0, 1, width_px, height_px, (uint32_t)width_pts, (uint32_t)height_pts,
+        (uint32_t)hot_spot_x, (uint32_t)hot_spot_y, (uint32_t)pixel_count, 1, 0
+    };
+    memcpy(request + 0x3c, fields, sizeof(fields));
+    memcpy(request + 0x68, pixels, pixel_bytes);
+    int result = ws_raw_simple(conn, request, request_length);
+    free(request);
+    return result;
+}
+
 int pears_ws_tracking_set(uint32_t window, uint64_t identifier,
                           PearsWindowRect rect)
 {

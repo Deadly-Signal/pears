@@ -41,6 +41,29 @@ int main(void)
 
     frame.width = 0;
     assert(pears_view_point_to_parent(local, frame, bounds, 0, 0, &parent) != 0);
-    puts("view coordinates: PASS scale, flip, roundtrip and invalid geometry");
+
+    PearsViewRect frames[] = {
+        {10, 20, 60, 30}, {3, 4, 120, 60}, {-5, 7, 240, 120}
+    };
+    PearsViewRect boundsChain[] = {
+        {2, 3, 30, 15}, {1, 2, 60, 30}, {4, 5, 120, 60}
+    };
+    int parentFlipped[] = {1, 0, 1};
+    int viewFlipped[] = {0, 1, 0};
+    PearsViewPoint deep = {12, 8}, global, returned;
+    assert(pears_view_point_through_hierarchy(deep, frames, boundsChain,
+        parentFlipped, viewFlipped, 3, 1, &global) == 0);
+    assert(pears_view_point_through_hierarchy(global, frames, boundsChain,
+        parentFlipped, viewFlipped, 3, 0, &returned) == 0);
+    close_to(returned.x, deep.x);
+    close_to(returned.y, deep.y);
+    assert(pears_view_point_through_hierarchy(deep, frames, boundsChain,
+        parentFlipped, viewFlipped, PEARS_VIEW_COORDINATE_MAX_DEPTH + 1,
+        1, &global) != 0);
+    boundsChain[1].width = 0;
+    assert(pears_view_point_through_hierarchy(deep, frames, boundsChain,
+        parentFlipped, viewFlipped, 3, 1, &global) != 0);
+
+    puts("view coordinates: PASS scale, flip, roundtrip, hierarchy and invalid geometry");
     return 0;
 }

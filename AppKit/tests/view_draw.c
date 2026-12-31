@@ -9,7 +9,7 @@ typedef struct View View;
 struct View {
     const char *name;
     PearsViewRect frame, bounds;
-    int flipped;
+    int flipped, hidden;
     View *first, *next;
 };
 typedef struct { double x, y, sx, sy, left, bottom, right, top; } State;
@@ -26,6 +26,7 @@ static void *next_sibling(void *ctx, void *view) { (void)ctx; return ((View *)vi
 static PearsViewRect frame(void *ctx, void *view) { (void)ctx; return ((View *)view)->frame; }
 static PearsViewRect bounds(void *ctx, void *view) { (void)ctx; return ((View *)view)->bounds; }
 static int is_flipped(void *ctx, void *view) { (void)ctx; return ((View *)view)->flipped; }
+static int is_hidden(void *ctx, void *view) { (void)ctx; return ((View *)view)->hidden; }
 static void save(void *ctx) { Fake *f = ctx; f->stack[f->depth++] = f->state; }
 static void restore(void *ctx) { Fake *f = ctx; f->state = f->stack[--f->depth]; }
 static void clip(void *ctx, PearsViewRect rect)
@@ -70,10 +71,10 @@ static int draw(void *ctx, void *view)
 
 int main(void)
 {
-    View root = {"root", {0, 0, 100, 100}, {0, 0, 100, 100}, 0, 0, 0};
-    View parent = {"parent", {10, 20, 60, 60}, {0, 0, 50, 50}, 0, 0, 0};
-    View nested = {"nested", {45, 40, 20, 20}, {1, 2, 10, 10}, 0, 0, 0};
-    View sibling = {"sibling", {70, 5, 10, 10}, {0, 0, 10, 10}, 0, 0, 0};
+    View root = {"root", {0, 0, 100, 100}, {0, 0, 100, 100}, 0, 0, 0, 0};
+    View parent = {"parent", {10, 20, 60, 60}, {0, 0, 50, 50}, 0, 0, 0, 0};
+    View nested = {"nested", {45, 40, 20, 20}, {1, 2, 10, 10}, 0, 0, 0, 0};
+    View sibling = {"sibling", {70, 5, 10, 10}, {0, 0, 10, 10}, 0, 0, 0, 0};
     root.first = &parent;
     parent.first = &nested;
     parent.next = &sibling;
@@ -81,8 +82,10 @@ int main(void)
     Fake fake = {0};
     fake.state = (State){0, 0, 1, 1, -1000, -1000, 1000, 1000};
     PearsViewDrawOps ops = {
-        first_child, next_sibling, frame, bounds, is_flipped, draw,
-        save, restore, clip, transform
+        .first_child = first_child, .next_sibling = next_sibling,
+        .frame = frame, .bounds = bounds, .is_flipped = is_flipped,
+        .draw = draw, .save = save, .restore = restore,
+        .clip = clip, .transform = transform
     };
     assert(pears_view_draw(&fake, &root, &ops) == 0);
     assert(fake.depth == 0 && fake.draws == 4);
@@ -126,6 +129,18 @@ int main(void)
     fake.state = (State){0, 0, 1, 1, -1000, -1000, 1000, 1000};
     assert(pears_view_draw(&fake, &root, &ops) == 0);
     assert(fake.sy[0] == -1 && fake.ty[0] == 100);
-    puts("view draw: PASS nested transforms, clipping, sibling order");
+    ops.is_hidden = is_hidden;
+    parent.hidden = 1;
+    fake = (Fake){0};
+    fake.state = (State){0, 0, 1, 1, -1000, -1000, 1000, 1000};
+    assert(pears_view_draw(&fake, &root, &ops) == 0);
+    assert(fake.draws == 1 && fake.order[0] == 'r' && fake.depth == 0);
+    PearsViewRect clipped = pears_view_rect_intersection(
+        (PearsViewRect){-2, 3, 8, 6}, (PearsViewRect){1, 5, 10, 4});
+    assert(clipped.x == 1 && clipped.y == 5 && clipped.width == 5 && clipped.height == 4);
+    clipped = pears_view_rect_intersection(
+        (PearsViewRect){0, 0, NAN, 2}, (PearsViewRect){0, 0, 1, 1});
+    assert(clipped.width == 0 && clipped.height == 0);
+    puts("view draw: PASS nested transforms, clipping, hidden views, sibling order");
     return 0;
 }

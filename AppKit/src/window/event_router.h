@@ -19,6 +19,9 @@ typedef struct {
 // Internal marker delivered to the previous window when pointer input moves
 // to another registered window in this process.
 #define PEARS_EVENT_POINTER_LEFT_WINDOW ((unsigned long)-1)
+// Internal focus markers are outside AppKit's public NSEventType range.
+#define PEARS_EVENT_FOCUS_IN ((unsigned long)-2)
+#define PEARS_EVENT_FOCUS_OUT ((unsigned long)-3)
 
 typedef void (*PearsEventCallback)(void *context, const PearsRoutedEvent *event);
 

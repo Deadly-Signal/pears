@@ -83,18 +83,10 @@ static void PearsSetPanelState(id panel, const void *key, BOOL enabled)
 
 - (void)setFloatingPanel:(BOOL)floatingPanel
 {
-    // Mirror the superclass flag in associated storage: NSWindow's private
-    // flag layout is intentionally not part of this clean-room ABI.
+    // Keep the panel policy in associated storage; Tahoe's panel object adds
+    // no ivars, and floating state is independent of the current style mask.
     PearsSetPanelState(self, &PearsFloatingPanelKey, floatingPanel);
-
-    // Tahoe first propagates the requested state through the modal-policy
-    // setter, then writes the effective value after applying style policy.
     [self setWorksWhenModal:floatingPanel];
-    BOOL effectiveFloatingPanel =
-        floatingPanel && (self.styleMask & PearsPanelUtilityWindowMask) != 0;
-    [self setWorksWhenModal:effectiveFloatingPanel];
-    PearsSetPanelState(self, &PearsFloatingPanelKey,
-                       effectiveFloatingPanel);
 }
 
 - (BOOL)becomesKeyOnlyIfNeeded

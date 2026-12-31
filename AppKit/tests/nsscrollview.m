@@ -6,6 +6,7 @@
 #import <Foundation/NSArray.h>
 #import <Foundation/NSNotification.h>
 #import <objc/runtime.h>
+#import <string.h>
 
 @interface PearsScrollWheelRecorder : NSView {
 @public
@@ -37,6 +38,13 @@
 
 int main(void)
 {
+    Ivar scrollFlagsIvar = class_getInstanceVariable([NSScrollView class], "_sFlags");
+    const char *scrollFlagsEncoding = scrollFlagsIvar != NULL ?
+        ivar_getTypeEncoding(scrollFlagsIvar) : NULL;
+    if (scrollFlagsIvar == NULL || ivar_getOffset(scrollFlagsIvar) != 0x228 ||
+        scrollFlagsEncoding == NULL ||
+        strncmp(scrollFlagsEncoding, "{?=", 3) != 0)
+        return 29;
     Ivar locationIvar = class_getInstanceVariable([NSEvent class], "_location");
     Ivar flagsIvar = class_getInstanceVariable([NSEvent class], "_modifierFlags");
     Ivar windowIvar = class_getInstanceVariable([NSEvent class], "_window");

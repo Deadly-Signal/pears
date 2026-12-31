@@ -31,3 +31,15 @@ NSString * const NSWindowDidResizeNotification =
     @"NSWindowDidResizeNotification";
 NSString * const NSWindowWillCloseNotification =
     @"NSWindowWillCloseNotification";
+NSString * const NSWindowWillMoveNotification = @"NSWindowWillMoveNotification";
+NSString * const NSWindowDidMoveNotification = @"NSWindowDidMoveNotification";
+NSString * const NSWindowDidChangeScreenNotification =
+    @"NSWindowDidChangeScreenNotification";
+NSString * const NSWindowWillMiniaturizeNotification =
+    @"NSWindowWillMiniaturizeNotification";
+NSString * const NSWindowDidMiniaturizeNotification =
+    @"NSWindowDidMiniaturizeNotification";
+NSString * const NSWindowDidDeminiaturizeNotification =
+    @"NSWindowDidDeminiaturizeNotification";
+NSString * const NSApplicationDidChangeScreenParametersNotification =
+    @"NSApplicationDidChangeScreenParametersNotification";

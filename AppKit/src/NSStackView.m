@@ -6,6 +6,7 @@
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 #include <math.h>
 #include <stdlib.h>
 
@@ -16,6 +17,7 @@ static char PearsStackDetachedViewsKey;
 static char PearsStackChangingAttachmentKey;
 static char PearsStackCustomSpacingMapKey;
 static char PearsStackVisibilityPriorityMapKey;
+static char PearsStackGeneratedConstraintsKey;
 
 @interface NSView (PearsStackLayoutDirection)
 - (long long)userInterfaceLayoutDirection;
@@ -83,7 +85,22 @@ static BOOL PearsStackIsRightToLeft(NSView *view)
 - (void)pearsLayoutArrangedSubviews;
 - (void)pearsSynchronizeDetachedViews;
 - (void)pearsReattachViews:(NSArray<NSView *> *)views;
+- (void)pearsUpdateGeneratedConstraints;
 @end
+
+static void PearsStackDeactivateGeneratedConstraints(NSStackView *stack)
+{
+    NSArray *oldConstraints = objc_getAssociatedObject(
+        stack, &PearsStackGeneratedConstraintsKey);
+    Class constraintClass = NSClassFromString(@"NSLayoutConstraint");
+    SEL deactivate = NSSelectorFromString(@"deactivateConstraints:");
+    if (oldConstraints.count != 0 && constraintClass != Nil &&
+        [constraintClass respondsToSelector:deactivate])
+        ((void (*)(id, SEL, id))objc_msgSend)(constraintClass, deactivate,
+                                               oldConstraints);
+    objc_setAssociatedObject(stack, &PearsStackGeneratedConstraintsKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
 
 @implementation NSStackView
 
@@ -604,6 +621,7 @@ static BOOL PearsStackIsRightToLeft(NSView *view)
 
 - (void)dealloc
 {
+    PearsStackDeactivateGeneratedConstraints(self);
     for (id candidate in [_private copy]) {
         if ([candidate isKindOfClass:[NSView class]])
             [(NSView *)candidate removeObserver:self forKeyPath:@"hidden"
@@ -637,13 +655,93 @@ static BOOL PearsStackIsRightToLeft(NSView *view)
 
 - (void)updateConstraints
 {
-    // Constraint-backed installation is intentionally deferred until this
-    // framework exposes NSLayoutConstraint construction and activation APIs.
+    [self pearsUpdateGeneratedConstraints];
     [super updateConstraints];
+}
+
+- (void)pearsUpdateGeneratedConstraints
+{
+    Class constraintClass = NSClassFromString(@"NSLayoutConstraint");
+    SEL make = NSSelectorFromString(
+        @"constraintWithItem:attribute:relatedBy:toItem:attribute:multiplier:constant:");
+    SEL activate = NSSelectorFromString(@"activateConstraints:");
+    if (constraintClass == Nil || ![constraintClass respondsToSelector:make] ||
+        ![constraintClass respondsToSelector:activate])
+        return;
+
+    PearsStackDeactivateGeneratedConstraints(self);
+    NSMutableArray *constraints = [[NSMutableArray alloc] init];
+    NSMutableArray<NSView *> *activeViews = [[NSMutableArray alloc] init];
+    for (NSView *view in self.arrangedSubviews)
+        if (view.superview == self && !(self.detachesHiddenViews && view.isHidden))
+            [activeViews addObject:view];
+    if (activeViews.count == 0) {
+        objc_setAssociatedObject(self, &PearsStackGeneratedConstraintsKey,
+                                 constraints, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        return;
+    }
+
+    BOOL horizontal = self.orientation == NSUserInterfaceLayoutOrientationHorizontal;
+    NSInteger leading = horizontal ? 5 : 3;
+    NSInteger trailing = horizontal ? 6 : 4;
+    NSInteger crossAttribute = horizontal ? 10 : 9;
+    double leadingInset = horizontal ? self.edgeInsets.left : self.edgeInsets.top;
+    double trailingInset = horizontal ? self.edgeInsets.right : self.edgeInsets.bottom;
+    NSStackViewDistribution distribution = self.distribution;
+    for (NSUInteger index = 0; index < activeViews.count; index++) {
+        NSView *view = activeViews[index];
+        NSView *other = index == 0 ? self : activeViews[index - 1];
+        NSInteger firstAttribute = leading;
+        NSInteger secondAttribute = index == 0 ? leading : trailing;
+        double constant = index == 0 ? leadingInset :
+            [self effectiveSpacingAfterView:other];
+        id constraint = ((id (*)(id, SEL, id, NSInteger, NSInteger, id,
+                                 NSInteger, double, double))objc_msgSend)(
+            constraintClass, make, view, firstAttribute, 0, other,
+            secondAttribute, 1.0, constant);
+        if (constraint != nil)
+            [constraints addObject:constraint];
+        if (distribution == NSStackViewDistributionFillEqually && index != 0) {
+            id equal = ((id (*)(id, SEL, id, NSInteger, NSInteger, id,
+                                NSInteger, double, double))objc_msgSend)(
+                constraintClass, make, view, horizontal ? 7 : 8, 0,
+                activeViews[0], horizontal ? 7 : 8, 1.0, 0.0);
+            if (equal != nil)
+                [constraints addObject:equal];
+        }
+        NSInteger align = self.alignment;
+        if (horizontal) {
+            if (align != NSLayoutAttributeTop && align != NSLayoutAttributeBottom)
+                align = crossAttribute;
+        } else if (align != NSLayoutAttributeLeading &&
+                   align != NSLayoutAttributeTrailing) {
+            align = crossAttribute;
+        }
+        id cross = ((id (*)(id, SEL, id, NSInteger, NSInteger, id,
+                            NSInteger, double, double))objc_msgSend)(
+            constraintClass, make, view, align, 0, self, align, 1.0, 0.0);
+        if (cross != nil)
+            [constraints addObject:cross];
+    }
+    NSView *last = activeViews.lastObject;
+    id end = ((id (*)(id, SEL, id, NSInteger, NSInteger, id,
+                      NSInteger, double, double))objc_msgSend)(
+        constraintClass, make, last, trailing, 0, self, trailing, 1.0,
+        -trailingInset);
+    if (end != nil)
+        [constraints addObject:end];
+    if (constraints.count != 0)
+        ((void (*)(id, SEL, id))objc_msgSend)(constraintClass, activate,
+                                              constraints);
+    objc_setAssociatedObject(self, &PearsStackGeneratedConstraintsKey,
+                             constraints, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    // TODO: Model gravity-area and equal-centering relationships with native
+    // constraints; frame layout remains the compatibility fallback for them.
 }
 
 - (void)pearsLayoutArrangedSubviews
 {
+    [self setNeedsUpdateConstraints:YES];
     NSArray<NSView *> *allViews = [_private copy];
     if (allViews.count == 0)
         return;

@@ -30,7 +30,7 @@ services for pearOS, targeting x86-64. Goal of reaching 100% completion of the A
 | Tahoe AppKit collection literals | `██████████` 100% of 336 observed array and dictionary pointer vectors decoded |
 | Tahoe AppKit number literals | `██████████` 100% of 550 observed integer, double and float records decoded |
 | AppKit framework | [Milestone status and implementation plan](AppKit/docs/plan.md) |
-| AppKit source | 64,079 lines across `.c`, `.h`, and `.m` files (tests and build output excluded; counted with `AppKit/scripts/count-loc.py`) |
+| AppKit source | 65,632 lines across `.c`, `.h`, and `.m` files (tests and build output excluded; counted with `AppKit/scripts/count-loc.py`) |
 | Rust objc-list port | `██████████` ~95% (schema 9 JSONL, Objective-C/Swift decoders and byte-preserving metadata verified; Python remains the reference) |
 
 <!-- appkit-progress:start -->
@@ -38,22 +38,22 @@ services for pearOS, targeting x86-64. Goal of reaching 100% completion of the A
 | AppKit milestone | Verified gates | Next gate |
 |---|---|---|
 | Project setup | `██████████` 100% (3/3) | Complete |
-| ABI and first window | `████░░░░░░` 40% (2/5) | Pin first-slice exports and verify ABI compatibility |
+| ABI and first window | `██████░░░░` 60% (3/5) | Load the framework in a pearOS guest |
 | Controls and documents | `░░░░░░░░░░` 0% (0/3) | Keyboard focus, controls, and accessibility |
 | Compatibility | `░░░░░░░░░░` 0% (0/3) | Archives, images, localization, and appearance |
 
 <!-- appkit-progress:end -->
 
-The current raw selector manifest covers 394 methods. The exact latest
-repository framework cross-build matches all 394 selected Tahoe method
+The current raw selector manifest covers 403 methods. The exact latest
+repository framework cross-build matches all 403 selected Tahoe method
 encodings and preserves the measured memory layout of all 31 inventoried
 classes; 27 classes also match their ivar type encodings exactly. The remaining
-type differences are reserved or opaque ivars in `NSBackgroundExtensionView`,
+type differences are opaque/reserved ivars in `NSBackgroundExtensionView`,
 `NSGlassEffectContainerView`, `NSGlassEffectView`, and `NSScreen`. Against that
 same built binary,
 Finder has 72 direct AppKit exports, seven through the inspected UIFoundation
 reexport, and zero missing names; Dock has no AppKit name overlap. Static
-method-name audits find 530 shared strings in Finder and 148 in Dock, while
+method-name audits find 535 shared strings in Finder and 148 in Dock, while
 dynamic-lookup inventories record only unverified import/literal candidates.
 Exact paths, SHA-256 values, static reports, and evidence limits are recorded
 in `AppKit/docs/first-window-abi.md`. These checks do not establish guest
@@ -67,8 +67,13 @@ export evidence only; framework loading, live first-window presentation, and
 desktop interaction remain open acceptance gates.
 
 The partial window has provisional mapped-bitmap and unflipped subview drawing;
-host tests use fakes and live presentation remains unverified. See
-`AppKit/docs/overlay-first-window.md` for current limitations.
+host tests use fakes and live presentation remains unverified. The first-window
+lifecycle now dispatches key/main/move/resize/screen/miniaturize notifications
+and delegates, routes WindowServer focus events without stealing focus back from
+another application, supports titlebar dragging and double-click zoom, and
+uploads image-backed cursor pixels and hotspots through WindowServer's
+registered-cursor wire. See `AppKit/docs/overlay-first-window.md` for current
+limitations.
 
 The optional [ipsw](https://github.com/blacktop/ipsw) tool (MIT) is the
 preferred extractor and header-dump tool (slide-info, subcaches, ObjC symbols,

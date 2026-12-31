@@ -540,6 +540,19 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
 
 @implementation NSImage
 
+// Private cursor bridge: return an owned raster selected using the same
+// resolution policy as drawing. The caller releases the returned image.
+- (CGImageRef)pearsCGImageForCursor
+{
+    @synchronized (self) {
+        PearsCGImageRepresentation *representation =
+            image_representation_for_draw((id)_reps, NULL, NSZeroRect,
+                                          NSZeroRect, self.size);
+        return representation != nil && representation->image != NULL ?
+            CGImageRetain(representation->image) : NULL;
+    }
+}
+
 + (instancetype)imageWithSymbolName:(NSString *)name bundle:(NSBundle *)bundle
 {
     if (name.length == 0)

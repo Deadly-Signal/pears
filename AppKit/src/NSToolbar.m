@@ -425,6 +425,7 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
     button.enabled = item.isEnabled;
     button.target = item.target;
     button.action = item.action;
+    button.toolTip = item.toolTip;
     return button;
 }
 
@@ -516,6 +517,7 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
                 NSString *fullTitle = item.label.length > 0 ?
                     item.label : (item.title ?: @"");
                 button.title = labelsVisible ? fullTitle : @"";
+                button.toolTip = item.toolTip;
             }
             view.frame = NSMakeRect(x, y, width, height);
             [wantedViews addObject:view];
@@ -553,6 +555,14 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
             [view removeFromSuperview];
         for (NSView *view in wantedViews)
             [self addSubview:view];
+    }
+    // The visible subview order is also the keyboard traversal order. Keep
+    // clipped items out of the loop and expose the overflow control last.
+    for (NSUInteger index = 0; index < wantedViews.count; index++) {
+        NSView *view = wantedViews[index];
+        NSView *next = index + 1 < wantedViews.count ?
+            wantedViews[index + 1] : nil;
+        [view setNextKeyView:next];
     }
     [self setNeedsDisplay:YES];
 }
@@ -970,9 +980,20 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         return;
     }
+    NSNumber *previousWidth = objc_getAssociatedObject(
+        self, &PearsToolbarAvailableWidthKey);
     objc_setAssociatedObject(self, &PearsToolbarAvailableWidthKey, @(width),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [(PearsToolbarView *)_toolbarView layoutToolbar];
+    // NSWindow also enters this method while relaying out. Notify only when
+    // the effective width changed; its second pass then becomes a no-op.
+    if ((previousWidth == nil || previousWidth.doubleValue != width) &&
+        _toolbarView != nil) {
+        NSWindow *window = ((PearsToolbarLogicalWindow *)objc_getAssociatedObject(
+            self, &PearsToolbarLogicalWindowKey)).window;
+        if ([window respondsToSelector:@selector(pearsToolbarDidChange)])
+            [window pearsToolbarDidChange];
+    }
 }
 - (NSView *)pearsToolbarView
 {
@@ -1022,6 +1043,9 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
 }
 - (NSMenu *)pearsOverflowMenu
 {
+    // Validate clipped items before building their menu copies so enabled
+    // state reflects the current target state rather than the last layout.
+    [self validateVisibleItems];
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Toolbar Items"];
     for (NSToolbarItem *toolbarItem in self.pearsClippedItems) {
         NSString *identifier = toolbarItem.itemIdentifier;
@@ -1159,10 +1183,15 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
         // Validation callbacks are client code and may remove or hide items.
         // Iterate a stable list, then verify ownership and visibility again
         // before invoking the callback.
-        NSArray *itemsToValidate = [self.visibleItems copy];
+        NSMutableArray *itemsToValidate = [[NSMutableArray alloc]
+            initWithArray:self.visibleItems];
+        for (NSToolbarItem *item in self.pearsClippedItems)
+            if (![itemsToValidate containsObject:item])
+                [itemsToValidate addObject:item];
         for (NSToolbarItem *item in itemsToValidate) {
-            if (!item.autovalidates || item.toolbar != self ||
-                ![self.visibleItems containsObject:item])
+            BOOL remainsDisplayed = [self.visibleItems containsObject:item] ||
+                [self.pearsClippedItems containsObject:item];
+            if (!item.autovalidates || item.toolbar != self || !remainsDisplayed)
                 continue;
             id target = item.target;
             if (target == nil)
@@ -1176,7 +1205,9 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
                 [validator validateToolbarItem:item] :
                 [validator validateUserInterfaceItem:item];
             // The callback may have detached or hidden its item.
-            if (item.toolbar == self && item.isVisible)
+            if (item.toolbar == self &&
+                ([self.visibleItems containsObject:item] ||
+                 [self.pearsClippedItems containsObject:item]))
                 item.enabled = enabled;
         }
     } @finally {
@@ -1336,7 +1367,8 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
 {
     NSToolbar *toolbar = self.toolbar;
     if (!self.autovalidates || toolbar == nil ||
-        ![toolbar.visibleItems containsObject:self])
+        (![toolbar.visibleItems containsObject:self] &&
+         ![toolbar.pearsClippedItems containsObject:self]))
         return;
     id target = self.target;
     if (target == nil)

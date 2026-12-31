@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSViewController.h>
+#import <Foundation/NSNumber.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSMapTable.h>
 #import <Foundation/NSGeometry.h>
@@ -20,7 +21,46 @@ static char PearsViewControllerPresentingControllerKey;
 static char PearsViewControllerPresentedControllersKey;
 static char PearsViewControllerPresentationAnimatorKey;
 static char PearsViewControllerDidLoadViewKey;
+static char PearsViewControllerLoadingViewKey;
+static char PearsViewControllerAppearanceTransitionKey;
+static char PearsViewControllerAttachedKey;
 static NSMapTable *PearsViewControllerParents;
+static IMP PearsOriginalViewDidMoveToWindow;
+
+static void PearsViewDidMoveToWindow(id view, SEL selector)
+{
+    ((void (*)(id, SEL))PearsOriginalViewDidMoveToWindow)(view, selector);
+    NSViewController *controller =
+        objc_getAssociatedObject(view, &PearsViewControllerAttachedKey);
+    if (controller == nil)
+        return;
+    BOOL attached = [view window] != nil;
+    NSNumber *wasAttached = objc_getAssociatedObject(
+        controller, &PearsViewControllerAttachedKey);
+    BOOL previous = wasAttached != nil && wasAttached.boolValue;
+    if (previous == attached)
+        return;
+    objc_setAssociatedObject(controller, &PearsViewControllerAttachedKey,
+                             @(attached), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [controller beginAppearanceTransition:attached];
+    [controller endAppearanceTransition];
+}
+
+static void PearsInstallViewWindowCallback(void)
+{
+    static BOOL installed;
+    @synchronized ([NSView class]) {
+        if (installed)
+            return;
+        installed = YES;
+        Method method = class_getInstanceMethod([NSView class],
+            sel_registerName("viewDidMoveToWindow"));
+        if (method == NULL)
+            return;
+        PearsOriginalViewDidMoveToWindow = method_getImplementation(method);
+        method_setImplementation(method, (IMP)PearsViewDidMoveToWindow);
+    }
+}
 
 @interface PearsViewControllerSizeBox : NSObject
 @property (nonatomic) NSSize size;
@@ -219,7 +259,39 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
     return view;
 }
 
-- (void)setView:(NSView *)newView { view = newView; }
+- (void)setView:(NSView *)newView
+{
+    if (view == newView)
+        return;
+    if (view != nil)
+        objc_setAssociatedObject(view, &PearsViewControllerAttachedKey, nil,
+                                 OBJC_ASSOCIATION_ASSIGN);
+    view = newView;
+    if (view != nil) {
+        PearsInstallViewWindowCallback();
+        objc_setAssociatedObject(view, &PearsViewControllerAttachedKey, self,
+                                 OBJC_ASSOCIATION_ASSIGN);
+        BOOL attached = [view window] != nil;
+        NSNumber *wasAttached = objc_getAssociatedObject(
+            self, &PearsViewControllerAttachedKey);
+        BOOL previous = wasAttached != nil && wasAttached.boolValue;
+        objc_setAssociatedObject(self, &PearsViewControllerAttachedKey,
+                                 @(attached), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if (attached && !previous) {
+            [self beginAppearanceTransition:YES];
+            [self endAppearanceTransition];
+        }
+    } else {
+        NSNumber *wasAttached = objc_getAssociatedObject(
+            self, &PearsViewControllerAttachedKey);
+        if (wasAttached.boolValue) {
+            objc_setAssociatedObject(self, &PearsViewControllerAttachedKey,
+                                     @NO, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            [self beginAppearanceTransition:NO];
+            [self endAppearanceTransition];
+        }
+    }
+}
 - (void)loadView
 {
     if (view != nil)
@@ -250,7 +322,7 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
                     return;
                 for (id object in objects) {
                     if ([object isKindOfClass:[NSView class]]) {
-                        view = object;
+                        self.view = object;
                         return;
                     }
                 }
@@ -269,9 +341,15 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
 {
     if (isAppearing)
         [self loadViewIfNeeded];
+    if ([objc_getAssociatedObject(self,
+                                  &PearsViewControllerAppearanceTransitionKey)
+            boolValue])
+        return;
     BOOL previous = _viewIsAppearing;
     if (previous == (isAppearing != NO))
         return;
+    objc_setAssociatedObject(self, &PearsViewControllerAppearanceTransitionKey,
+                             @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     _viewIsAppearing = isAppearing != NO;
     SEL callback = isAppearing ? @selector(viewWillAppear) : @selector(viewWillDisappear);
     if ([self respondsToSelector:callback]) {
@@ -284,6 +362,12 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
 
 - (void)endAppearanceTransition
 {
+    if (![objc_getAssociatedObject(self,
+                                   &PearsViewControllerAppearanceTransitionKey)
+             boolValue])
+        return;
+    objc_setAssociatedObject(self, &PearsViewControllerAppearanceTransitionKey,
+                             nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     SEL callback = _viewIsAppearing ? @selector(viewDidAppear) :
                                       @selector(viewDidDisappear);
     if ([self respondsToSelector:callback]) {
@@ -301,8 +385,17 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
 
 - (void)loadViewIfNeeded
 {
-    if (view == nil) {
-        [self loadView];
+    if (view == nil &&
+        ![objc_getAssociatedObject(self, &PearsViewControllerLoadingViewKey)
+            boolValue]) {
+        objc_setAssociatedObject(self, &PearsViewControllerLoadingViewKey,
+                                 @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        @try {
+            [self loadView];
+        } @finally {
+            objc_setAssociatedObject(self, &PearsViewControllerLoadingViewKey,
+                                     nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
         // A subclass may intentionally leave the view unset. In that case the
         // loading callback is deferred until a later successful load.
         if (view != nil &&

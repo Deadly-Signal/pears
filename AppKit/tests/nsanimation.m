@@ -6,6 +6,10 @@
 #import <Foundation/NSDate.h>
 #include <assert.h>
 
+@interface NSThread : NSObject
++ (BOOL)isMainThread;
+@end
+
 typedef void (^AnimationProgressHandler)(float progress, BOOL didStop,
                                          BOOL didFinish);
 
@@ -20,6 +24,7 @@ typedef void (^AnimationProgressHandler)(float progress, BOOL didStop,
 @property (nonatomic) NSUInteger stops;
 @property (nonatomic) NSUInteger ends;
 @property (nonatomic) NSUInteger marks;
+@property (nonatomic) BOOL endOnMainThread;
 @end
 
 @implementation AnimationProbe
@@ -37,6 +42,7 @@ typedef void (^AnimationProgressHandler)(float progress, BOOL didStop,
 - (void)animationDidEnd:(NSAnimation *)animation
 {
     (void)animation;
+    self.endOnMainThread = [NSThread isMainThread];
     self.ends++;
 }
 - (void)animation:(NSAnimation *)animation didReachProgressMark:(float)mark
@@ -57,12 +63,24 @@ int main(void)
 
     NSAnimation *threaded = [[NSAnimation alloc] initWithDuration:0.04
                                                     animationCurve:NSAnimationLinear];
+    AnimationProbe *threadedProbe = [[AnimationProbe alloc] init];
+    threadedProbe.allowStart = YES;
+    threaded.delegate = threadedProbe;
     threaded.animationBlockingMode = NSAnimationNonblockingThreaded;
     [threaded startAnimation];
     assert(threaded.isAnimating);
     [[NSRunLoop currentRunLoop] runUntilDate:
         [NSDate dateWithTimeIntervalSinceNow:0.08]];
     assert(!threaded.isAnimating && threaded.currentProgress == 1.0f);
+    assert(threadedProbe.ends == 1 && threadedProbe.endOnMainThread);
+
+    threaded.duration = 1.0;
+    [threaded startAnimation];
+    [threaded stopAnimation];
+    [[NSRunLoop currentRunLoop] runUntilDate:
+        [NSDate dateWithTimeIntervalSinceNow:0.01]];
+    assert(!threaded.isAnimating && threadedProbe.stops == 1);
+    assert(!threadedProbe.endOnMainThread);
 
     NSAnimation *animation = [[NSAnimation alloc] initWithDuration:2.5
                                                     animationCurve:NSAnimationLinear];

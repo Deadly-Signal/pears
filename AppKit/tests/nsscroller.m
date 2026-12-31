@@ -55,6 +55,12 @@ int main(void)
     if (fabs([[scroller accessibilityValueAttribute] doubleValue] - 0.4) >
         0.0001)
         return 19;
+    NSEvent *rightArrow = [[NSEvent alloc]
+        initPearsWithType:NSEventTypeKeyDown keyCode:124
+        location:NSZeroPoint button:0];
+    [scroller keyDown:rightArrow];
+    if (fabs(scroller.doubleValue - 0.45) > 0.0001)
+        return 24;
 
     [scroller setDoubleValue:0.5];
     NSRect track = [scroller rectForPart:NSScrollerKnobSlot];

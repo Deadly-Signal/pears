@@ -27,6 +27,9 @@ int main(void)
     stack.spacing = 6.0;
     [stack updateConstraints];
     assert(view.superview == stack);
+    // This call is also the compatibility check for runtimes that expose
+    // NSLayoutConstraint dynamically rather than through public headers.
+    [stack updateConstraints];
 
     NSGridView *grid = [NSGridView gridViewWithViews:@[
         @[[[NSView alloc] initWithFrame:NSMakeRect(0, 0, 20, 10)],

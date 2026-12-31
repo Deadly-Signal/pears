@@ -3,6 +3,8 @@
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSMapTable.h>
 #import <dispatch/dispatch.h>
+#import <objc/runtime.h>
+#import <objc/message.h>
 #import <math.h>
 #import <stdlib.h>
 
@@ -52,6 +54,15 @@ static BOOL PearsGridCellBelongsToMerge(NSGridCell *cell, NSGridCell *head)
 }
 
 @implementation NSGridCell
+- (void)dealloc
+{
+    Class constraintClass = NSClassFromString(@"NSLayoutConstraint");
+    SEL deactivate = NSSelectorFromString(@"deactivateConstraints:");
+    if (_customPlacementConstraints.count != 0 && constraintClass != Nil &&
+        [constraintClass respondsToSelector:deactivate])
+        ((void (*)(id, SEL, id))objc_msgSend)(constraintClass, deactivate,
+                                               _customPlacementConstraints);
+}
 - (NSView *)contentView { return _contentView; }
 - (NSGridRow *)row { return _row; }
 - (NSGridColumn *)column { return _column; }
@@ -68,7 +79,17 @@ static BOOL PearsGridCellBelongsToMerge(NSGridCell *cell, NSGridCell *head)
     if (_customPlacementConstraints == copy ||
         [_customPlacementConstraints isEqualToArray:copy ?: @[]])
         return;
+    Class constraintClass = NSClassFromString(@"NSLayoutConstraint");
+    SEL deactivate = NSSelectorFromString(@"deactivateConstraints:");
+    SEL activate = NSSelectorFromString(@"activateConstraints:");
+    if (_customPlacementConstraints.count != 0 && constraintClass != Nil &&
+        [constraintClass respondsToSelector:deactivate])
+        ((void (*)(id, SEL, id))objc_msgSend)(constraintClass, deactivate,
+                                               _customPlacementConstraints);
     _customPlacementConstraints = copy;
+    if (copy.count != 0 && constraintClass != Nil &&
+        [constraintClass respondsToSelector:activate])
+        ((void (*)(id, SEL, id))objc_msgSend)(constraintClass, activate, copy);
     [_row.gridView _dimensionDidChange];
 }
 - (signed char)_isMerged { return _headOfMergedCell != nil; }
@@ -640,8 +661,8 @@ static BOOL PearsGridCellBelongsToMerge(NSGridCell *cell, NSGridCell *head)
 
 - (void)updateConstraints
 {
-    // Grid track geometry remains frame-driven until NSLayoutConstraint
-    // construction and activation are part of the local AppKit surface.
+    // NSGridCell custom placement constraints are activated by their setter;
+    // automatic track constraints remain frame-backed when the engine is absent.
     [super updateConstraints];
 }
 - (double)_automaticWidthForColumn:(NSGridColumn *)column

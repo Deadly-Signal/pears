@@ -243,10 +243,25 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
 {
     if (!_docView)
         return NSMakeRect(0, 0, 0, 0);
-    NSRect documentVisible = NSClipViewRectFromEdges(self.bounds, _contentInsets);
+    NSRect bounds = self.bounds;
+    if (!isfinite(bounds.origin.x))
+        bounds.origin.x = 0.0;
+    if (!isfinite(bounds.origin.y))
+        bounds.origin.y = 0.0;
+    bounds.size.width = NSClipViewFiniteNonnegative(bounds.size.width);
+    bounds.size.height = NSClipViewFiniteNonnegative(bounds.size.height);
+    NSRect documentVisible = NSClipViewRectFromEdges(bounds, _contentInsets);
     NSRect documentBounds = _docView.bounds;
     if (!_cvFlags.automaticallyCalculateContentSize)
         documentBounds.size = _contentSize;
+    if (!isfinite(documentBounds.origin.x))
+        documentBounds.origin.x = 0.0;
+    if (!isfinite(documentBounds.origin.y))
+        documentBounds.origin.y = 0.0;
+    documentBounds.size.width =
+        NSClipViewFiniteNonnegative(documentBounds.size.width);
+    documentBounds.size.height =
+        NSClipViewFiniteNonnegative(documentBounds.size.height);
     double minX = fmax(documentVisible.origin.x, documentBounds.origin.x);
     double minY = fmax(documentVisible.origin.y, documentBounds.origin.y);
     double maxX = fmin(NSMaxX(documentVisible), NSMaxX(documentBounds));
@@ -570,7 +585,8 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
     NSPoint pointer = self.window
         ? [self convertPoint:event.locationInWindow fromView:nil]
         : event.locationInWindow;
-    NSRect viewport = self.bounds;
+    NSRect bounds = self.bounds;
+    NSRect viewport = NSClipViewRectFromEdges(bounds, _contentInsets);
     if (!isfinite(pointer.x) || !isfinite(pointer.y) ||
         !isfinite(viewport.size.width) || !isfinite(viewport.size.height) ||
         viewport.size.width <= 0.0 || viewport.size.height <= 0.0)
@@ -579,7 +595,7 @@ static NSRect NSClipViewRectFromEdges(NSRect rect, NSEdgeInsets insets)
     // AppKit's edge autoscroll responds only when the drag pointer exits the
     // clip bounds. Use penetration depth to scale movement smoothly, with a
     // bounded step so a distant drag point cannot jump across the document.
-    NSPoint proposed = viewport.origin;
+    NSPoint proposed = bounds.origin;
     double horizontalLimit = fmax(1.0, fmin(32.0, viewport.size.width / 4.0));
     double verticalLimit = fmax(1.0, fmin(32.0, viewport.size.height / 4.0));
     if (pointer.x < viewport.origin.x) {

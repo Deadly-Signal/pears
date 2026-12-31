@@ -14,6 +14,7 @@
 
 @protocol NSOpenSavePanelDelegate <NSObject>
 @optional
+- (BOOL)panel:(NSSavePanel *)panel shouldEnableURL:(NSURL *)url;
 - (BOOL)panel:(NSSavePanel *)panel validateURL:(NSURL *)url error:(NSError **)error;
 - (NSString *)panel:(NSSavePanel *)panel
     nameFieldStringValueForEntered:(NSString *)enteredString;

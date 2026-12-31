@@ -30,6 +30,7 @@
 @interface RulerBatch2Client : NSView
 @property (nonatomic) NSUInteger addCalls;
 @property (nonatomic) NSUInteger removeCalls;
+@property (nonatomic) NSUInteger moveCalls;
 @property (nonatomic) BOOL acceptsMarker;
 @end
 
@@ -47,6 +48,12 @@
     (void)ruler;
     (void)marker;
     self.removeCalls++;
+}
+- (void)rulerView:(NSRulerView *)ruler didMoveMarker:(NSRulerMarker *)marker
+{
+    (void)ruler;
+    (void)marker;
+    self.moveCalls++;
 }
 @end
 
@@ -74,9 +81,21 @@ int main(void)
         fabs(((NSRulerMarker *)ruler.markers[0]).markerLocation - 45.0) > 0.001)
         return 1;
     NSRulerMarker *marker = ruler.markers[0];
+    NSEvent *markerDown = [[RulerBatch2Event alloc]
+        initWithType:NSEventTypeLeftMouseDown point:NSMakePoint(45, 10)];
+    NSEvent *markerDrag = [[RulerBatch2Event alloc]
+        initWithType:NSEventTypeLeftMouseDragged point:NSMakePoint(62, 10)];
+    NSEvent *markerUp = [[RulerBatch2Event alloc]
+        initWithType:NSEventTypeLeftMouseUp point:NSMakePoint(62, 10)];
+    if (![ruler trackMarker:marker withMouseEvent:markerDown] ||
+        ![ruler trackMarker:marker withMouseEvent:markerDrag] ||
+        client.moveCalls != 1 ||
+        fabs(marker.markerLocation - 62.0) > 0.001 ||
+        ![ruler trackMarker:marker withMouseEvent:markerUp])
+        return 5;
     marker.removable = YES;
     NSEvent *right = [[RulerBatch2Event alloc]
-        initWithType:NSEventTypeRightMouseDown point:NSMakePoint(45, 10)];
+        initWithType:NSEventTypeRightMouseDown point:NSMakePoint(62, 10)];
     [ruler rightMouseDown:right];
     if (client.removeCalls != 1 || ruler.markers.count != 0)
         return 2;

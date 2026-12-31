@@ -10,6 +10,7 @@ static int cursor_shape = -1, raw_id, raw_calls, fail_raw;
 static uint32_t raw_size;
 static uint32_t tracked_window, tracked_identifier;
 static int32_t tracked_x, tracked_y, tracked_right, tracked_bottom;
+static uint8_t uploaded_pixels[16];
 
 ws_conn *ws_connect(const char *path)
 {
@@ -65,11 +66,11 @@ void ws_raw_header(uint8_t *m, uint32_t size, int id)
 }
 int ws_raw_simple(ws_conn *c, const void *req, size_t n)
 {
-    assert(c == (ws_conn *)&token && req != NULL && n == raw_size);
+    assert(c == (ws_conn *)&token && req != NULL);
     raw_calls++;
     if (raw_id == 30157) {
         const uint8_t *bytes = req;
-        assert(n == 0x74);
+        assert(raw_size == 0x74 && n == raw_size);
         assert(bytes[3] & 0x80);
         memcpy(&tracked_window, bytes + 0x34, sizeof(tracked_window));
         memcpy(&tracked_identifier, bytes + 0x3c, sizeof(tracked_identifier));
@@ -79,9 +80,29 @@ int ws_raw_simple(ws_conn *c, const void *req, size_t n)
         memcpy(&tracked_bottom, bytes + 0x68, sizeof(tracked_bottom));
     } else if (raw_id == 30160) {
         const uint8_t *bytes = req;
-        assert(n == 0x2c);
+        assert(raw_size == 0x2c && n == raw_size);
         memcpy(&tracked_window, bytes + 0x20, sizeof(tracked_window));
         memcpy(&tracked_identifier, bytes + 0x24, sizeof(tracked_identifier));
+    } else if (raw_id == 30130) {
+        const uint8_t *bytes = req;
+        uint32_t fields[11];
+        static const uint8_t ndr[8] = {0, 0, 0, 0, 1, 0, 0, 0};
+        assert(raw_size == 0x68 && n == raw_size + sizeof(uploaded_pixels));
+        assert(bytes[3] & 0x80);
+        assert(bytes[0x27] == 1 && bytes[0x25] == 0);
+        assert(memcmp(bytes + 0x2c, ndr, sizeof(ndr)) == 0);
+        uint32_t count, ool_size, name_length;
+        memcpy(&count, bytes + 0x18, sizeof(count));
+        memcpy(&ool_size, bytes + 0x28, sizeof(ool_size));
+        memcpy(&name_length, bytes + 0x38, sizeof(name_length));
+        memcpy(fields, bytes + 0x3c, sizeof(fields));
+        assert(count == 1 && ool_size == sizeof(uploaded_pixels) &&
+               name_length == 0);
+        assert(fields[0] == 0 && fields[1] == 1 && fields[2] == 2 &&
+               fields[3] == 2 && fields[4] == 16 && fields[5] == 12 &&
+               fields[6] == 1 && fields[7] == 0 && fields[8] == 4 &&
+               fields[9] == 1 && fields[10] == 0);
+        memcpy(uploaded_pixels, bytes + 0x68, sizeof(uploaded_pixels));
     } else {
         assert(0);
     }
@@ -97,15 +118,24 @@ int main(void)
     assert(pears_ws_shared_connection() == (ws_conn *)&token && connects == 1);
     assert(window.connection == 42 && window.window == 123);
     assert(pears_ws_set_cursor_shape(3) == 0 && cursor_shape == 3);
+    const uint8_t cursor_pixels[16] = {
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16
+    };
+    assert(pears_ws_upload_cursor_image(NULL, 2, 2, 16, 12, 1, 0) == -1);
+    assert(pears_ws_upload_cursor_image(cursor_pixels, 0, 2, 16, 12, 1, 0) == -1);
+    assert(pears_ws_upload_cursor_image(cursor_pixels, 2, 2, 0, 12, 1, 0) == -1);
+    assert(pears_ws_upload_cursor_image(cursor_pixels, 2, 2, 16, 12, 1, 0) == 0);
+    assert(raw_id == 30130 && raw_calls == 1 &&
+           memcmp(uploaded_pixels, cursor_pixels, sizeof(cursor_pixels)) == 0);
     assert(pears_ws_tracking_set(123, 77, (PearsWindowRect){4, 9, 20, 11}) == 0);
     assert(raw_id == 30157 && tracked_window == 123 && tracked_identifier == 77 &&
            tracked_x == 4 && tracked_y == 9 && tracked_right == 24 &&
-           tracked_bottom == 20 && raw_calls == 1);
+            tracked_bottom == 20 && raw_calls == 2);
     fail_raw = 1;
     assert(pears_ws_tracking_remove(123, 77) == 1 && raw_id == 30160 &&
-           tracked_window == 123 && tracked_identifier == 77 && raw_calls == 2);
+            tracked_window == 123 && tracked_identifier == 77 && raw_calls == 3);
     fail_raw = 0;
-    assert(pears_ws_tracking_remove(123, 77) == 0 && raw_calls == 3);
+    assert(pears_ws_tracking_remove(123, 77) == 0 && raw_calls == 4);
     assert(pears_window_move(&window, -5, 55) == 0 && moves == 1);
     assert(pears_window_set_frame(&window, (PearsWindowRect){-5, 55, 200, 75}) == 0 && frames == 1);
     assert(pears_window_order(&window, 1) == 0 && orders == 1);

@@ -46,14 +46,19 @@
 
 @interface AppearanceViewController : NSViewController {
     NSUInteger _appearanceCount;
+    NSUInteger _disappearanceCount;
 }
 @property (nonatomic, readonly) NSUInteger appearanceCount;
+@property (nonatomic, readonly) NSUInteger disappearanceCount;
 - (void)viewWillAppear;
+- (void)viewWillDisappear;
 @end
 
 @implementation AppearanceViewController
 - (void)viewWillAppear { ++_appearanceCount; }
+- (void)viewWillDisappear { ++_disappearanceCount; }
 - (NSUInteger)appearanceCount { return _appearanceCount; }
+- (NSUInteger)disappearanceCount { return _disappearanceCount; }
 @end
 
 @implementation SizeObservingViewController
@@ -95,6 +100,12 @@ int main(void)
     [appearing beginAppearanceTransition:YES];
     if (appearing.appearanceCount != 1)
         return 1;
+    [appearing endAppearanceTransition];
+    [appearing endAppearanceTransition];
+    [appearing beginAppearanceTransition:NO];
+    if (appearing.disappearanceCount != 1)
+        return 31;
+    [appearing endAppearanceTransition];
 
     NSViewController *controller =
         [[NSViewController alloc] initWithNibName:nil bundle:nil];

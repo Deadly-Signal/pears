@@ -25,13 +25,15 @@ public declarations under `AppKit/include/AppKit/`, and fixtures under
 `AppKit/tests/`. Introduce an environment-controlled logging sink before
 adding code paths that cross the runtime or server boundary.
 
-The latest ten class slices are `NSGridView`, `NSStackView`, `NSRulerView`,
+Recent class slices include `NSGridView`, `NSStackView`, `NSRulerView`,
 `NSAnimation`, `NSColorPanel`, `NSFontPanel`, `NSPageLayout`,
-`NSPrintOperation`, `NSCollectionView`, and `NSPageController`. Their Tahoe
-ivar names/offsets are checked against the exact linked binary; several store
-model state without reproducing their AppKit layout engine, panel UI, timers,
-printing, virtualization, or transition machinery. Static coverage and
-remaining behavior are recorded separately in
+`NSPrintOperation`, `NSCollectionView`, and `NSPageController`, alongside the
+first-window lifecycle, cursor upload, screen geometry, rendering, event,
+controller, panel, toolbar, scroller, color-list, menu, and status-item
+updates. Their Tahoe ivar names/offsets are checked against the exact linked
+binary; several store model state without reproducing their AppKit layout
+engine, panel UI, timers, printing, virtualization, or transition machinery.
+Static coverage and remaining behavior are recorded separately in
 [`first-window-abi.md`](first-window-abi.md); no fixture has been guest-run.
 
 An existing pearOS ISO has been exercised as a separate
@@ -122,10 +124,10 @@ For desktop planning, `AppKit/scripts/audit-desktop-imports.sh` intersects
 Dock and Finder undefined names with staged AppKit exports, then checks the
 currently available repository framework build. The latest exact binary is
 `AppKit/build/responder/AppKit.framework/Versions/C/AppKit`
-(SHA-256 `6c14bac37d0ab4572bf073613204162ed9065d01b2a172c17d0e404bd16452cc`).
+(SHA-256 `e4cf662c4fbaef9e9008b209154a21592b979d67c5b98a61d44e1e13b4dfd5c3`).
 Against it, Finder has 72 direct exports, seven through the inspected
 UIFoundation reexport, and zero absent names; Dock has no AppKit name overlap.
-The matching raw selector report has 394/394 encodings and 31/31 memory
+The matching raw selector report has 403/403 encodings and 31/31 memory
 layouts. See [`first-window-abi.md`](first-window-abi.md) for artifact hashes,
 remaining type differences, and evidence limits. These are static checks, not
 target binding or runtime results. Dock's staged executable does not directly

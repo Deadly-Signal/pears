@@ -125,7 +125,7 @@
 
 - [x] Add NSCursor class pop and safe stack underflow handling
 - [x] Send standard NSCursor shapes to WindowServer
-- [ ] Upload image-backed NSCursor images and hotspots to WindowServer
+- [x] Upload image-backed NSCursor images and hotspots to WindowServer
 
 - [x] Define the Tahoe AppKit scope and first-window acceptance tests
 - [x] Cross-link and inspect a PureDarwin Objective-C test dylib
@@ -146,7 +146,7 @@
 - [x] Host-test key event dispatch selection
 - [ ] Runtime-test view display callbacks and key dispatch
 - [ ] Implement window coordinate conversion, drawing and focus
-- [ ] Connect server key focus and event delivery
+- [x] Connect server key focus and event delivery
 - [x] Host-test same-connection transport lifecycle contract
 - [x] Add same-connection ws_client surface and event provider
 - [x] Host-test mapped surface pixel access and event routing
@@ -1071,7 +1071,7 @@
 - [x] Record current framework SHA-256 and comparison artifact paths
 - [x] Match NSView and NSEvent class layouts exactly
 - [x] Deliver NSWindow content-root window lifecycle callbacks during replacement
-- [ ] Match view-controller appearance and window-attachment notification timing
+- [x] Match view-controller appearance and window-attachment notification timing
 - [x] Match all Tahoe NSImage ivar names, offsets, sizes, and type encodings
 - [x] Match all five NSImageView ivars and the 632-byte instance extent
 - [x] Implement all four NSImageView scaling policies
@@ -1079,7 +1079,8 @@
 - [x] Draw NSImageView photo, bezel, groove, and button frame styles
 - [x] Clamp invalid NSImageView scaling, alignment, and frame-style values
 - [x] Cross-build the image surface fixture with the full AppKit framework
-- [ ] Finish remaining NSScreen, NSScrollView, and NSTextField ivar type encodings
+- [x] Finish NSScrollView and NSTextField ivar type encodings
+- [ ] Express NSScreen's opaque _state type encoding (layout already matches)
 - [x] Validate ICC profile extent, signature, model, and PCS before CoreGraphics
 - [x] Preserve declared ICC bytes through NSColorSpace profile access and coding
 - [x] Use distinct Tahoe named gray, Adobe RGB, and DCI-P3 color spaces
@@ -1735,3 +1736,35 @@
 - [x] Parse AIFF/CAF/MP3 sound durations and map special color-space IDs
 - [x] Integrate 15 new batch fixtures and refresh ABI/desktop audits
 - [x] Update AppKit source LOC to 64,079
+- [x] Route WindowServer focus in/out events into window key state
+- [x] Add external key-resign handling without stealing focus back
+- [x] Post key, main, move, resize, screen, miniaturize, and close notifications
+- [x] Invoke window delegate callbacks with notification objects
+- [x] Add titlebar drag movement and double-click zoom
+- [x] Pin window movability state with Tahoe isMovable/setMovable:
+- [x] Upload cursor pixels and hotspots through registered-cursor wire 30130
+- [x] Host-test registered-cursor wire encoding and invalid input rejection
+- [x] Add NSView visibleRect, convertSize, and centerScanRect APIs
+- [x] Add depth-bounded multi-level view coordinate hierarchy kernel
+- [x] Extend NSView coordinate fixtures for nested conversions and clipping
+- [x] Add NSEvent subtype/data1/data2 and standard misc event types
+- [x] Match NSScrollView anonymous flags encoding exactly
+- [x] Match NSTextFieldCell flags and visual-provider encodings
+- [x] Add NSTextField editing validation, notifications, and insertion helpers
+- [x] Add NSScreen multi-display visible frames and main-queue screen posts
+- [x] Add renderer hidden-view skipping, ancestor clipping, and draw errors
+- [x] Add NSGraphics finite rectangle guard helpers
+- [x] Add toolbar overflow validation, tooltips, and key-view traversal
+- [x] Add alert modal session pumping and floating panel independence
+- [x] Add save/open URL validation and security-scope checks
+- [x] Activate runtime stack/grid constraints with frame-layout fallback
+- [x] Add scroller overlay fade-out, keyboard actions, and accessibility value
+- [x] Add color-list catalog discovery and alpha-preserving .clr roundtrip
+- [x] Dispatch threaded NSAnimation callbacks on the main queue
+- [x] Add ruler marker drag threshold, move callback, and notification
+- [x] Add slider tracking, keyboard, drawing, and NSControl continuous state
+- [x] Add status-item hidden layout space and menu-highlight restoration
+- [x] Expand first-window raw selector comparison to 403 methods
+- [x] Add reproducible ABI baseline regression covering 403 encodings and 31 layouts
+- [x] Rebuild with PureDarwin and refresh exact ABI/desktop audits
+- [x] Update AppKit source LOC to 65,632

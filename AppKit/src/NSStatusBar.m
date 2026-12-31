@@ -212,6 +212,11 @@ static char PearsStatusBarNotificationObserverKey;
             continue;
         BOOL visible = item.isVisible;
         NSView *view = item.view ?: (NSView *)button;
+        if (!visible) {
+            button.hidden = YES;
+            view.hidden = YES;
+            continue;
+        }
         NSRect frame = view.frame;
         double itemLength = item.view != nil
             ? (vertical ? NSHeight(frame) : NSWidth(frame))
@@ -220,7 +225,8 @@ static char PearsStatusBarNotificationObserverKey;
             itemLength = 0.0;
         itemLength = fmin(itemLength, cursor);
         cursor -= itemLength;
-        button.hidden = !visible || itemLength <= 0.0 || crossAxis <= 0.0;
+        button.hidden = itemLength <= 0.0 || crossAxis <= 0.0;
+        view.hidden = button.hidden;
         [view setFrame:[self pearsItemFrameAtOffset:cursor
                                               width:itemLength
                                              height:crossAxis]];

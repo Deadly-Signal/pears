@@ -7,6 +7,7 @@
 #import <AppKit/NSImageView.h>
 #import <AppKit/NSGraphicsContext.h>
 #import <AppKit/NSApplication.h>
+#import <AppKit/NSWindow.h>
 #import <AppKit/NSImage.h>
 #import <Foundation/NSAttributedString.h>
 #import <Foundation/NSArray.h>
@@ -378,7 +379,11 @@ static double PearsAlertButtonWidth(NSString *title)
     _layoutDone = 0;
 }
 - (NSString *)helpAnchor { return _helpAnchor; }
-- (void)setHelpAnchor:(NSString *)value { _helpAnchor = [value copy]; }
+- (void)setHelpAnchor:(NSString *)value
+{
+    _helpAnchor = [value copy];
+    _layoutDone = 0;
+}
 - (id)delegate { return _delegate; }
 - (void)setDelegate:(id)value { _delegate = value; }
 - (NSView *)accessoryView { return _accessoryView; }
@@ -669,6 +674,8 @@ static double PearsAlertButtonWidth(NSString *title)
         objc_setAssociatedObject(self, &PearsAlertSuppressionValueKey,
                                  @(button.state != 0),
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        // TODO: Tahoe persists suppression through the owning alert controller's
+        // identifier; NSAlert itself exposes no stable identifier to use here.
         return;
     }
     if (button == nil)
@@ -704,18 +711,41 @@ static double PearsAlertButtonWidth(NSString *title)
 - (long long)runModal
 {
     [self layout];
+    if (_panel == nil)
+        return NSRunAbortedResponse;
     NSApplication *application = [NSApplication sharedApplication];
-    SEL runModalSelector = @selector(runModalForWindow:);
     objc_setAssociatedObject(self, &PearsAlertReturnCodeKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    if ([application respondsToSelector:runModalSelector]) {
+    SEL beginSelector = @selector(beginModalSessionForWindow:);
+    SEL runSelector = @selector(runModalSession:);
+    SEL endSelector = @selector(endModalSession:);
+    if ([application respondsToSelector:beginSelector] &&
+        [application respondsToSelector:runSelector] &&
+        [application respondsToSelector:endSelector] &&
+        ![objc_getAssociatedObject(self, &PearsAlertModalRunningKey) boolValue]) {
         objc_setAssociatedObject(self, &PearsAlertModalRunningKey, @YES,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        long long result = NSAlertFirstButtonReturn;
+        NSModalSession session = NULL;
+        long long result = NSRunAbortedResponse;
         @try {
-            result = ((long long (*)(id, SEL, id))objc_msgSend)(
-                application, runModalSelector, _panel);
+            NSModalSession (*begin)(id, SEL, id) =
+                (NSModalSession (*)(id, SEL, id))objc_msgSend;
+            session = begin(application, beginSelector, _panel);
+            if (session != NULL) {
+                NSInteger response;
+                do {
+                    NSInteger (*run)(id, SEL, NSModalSession) =
+                        (NSInteger (*)(id, SEL, NSModalSession))objc_msgSend;
+                    response = run(application, runSelector, session);
+                } while (response == NSRunContinuesResponse);
+                result = response;
+            }
         } @finally {
+            if (session != NULL) {
+                void (*end)(id, SEL, NSModalSession) =
+                    (void (*)(id, SEL, NSModalSession))objc_msgSend;
+                end(application, endSelector, session);
+            }
             objc_setAssociatedObject(self, &PearsAlertModalRunningKey, nil,
                                      OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
@@ -723,16 +753,22 @@ static double PearsAlertButtonWidth(NSString *title)
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         return result;
     }
-    // Keep a visible fallback for minimal hosts that do not implement modal
-    // sessions; button actions can still dismiss it through the host window.
+    // A host without modal-session support cannot safely block waiting for UI.
+    // TODO: Route Escape and window-close gestures through the alert response
+    // path once NSWindow cancellation callbacks are available on every host.
     [(NSPanel *)_panel makeKeyAndOrderFront:nil];
-    return 0;
+    return NSRunAbortedResponse;
 }
 
 - (void)beginSheetModalForWindow:(NSWindow *)window
                completionHandler:(void (^)(long long))handler
 {
     [self layout];
+    if (_panel == nil) {
+        if (handler != nil)
+            handler(NSRunAbortedResponse);
+        return;
+    }
     // Each presentation has independent completion and response state. In
     // particular, reusing an alert after a prior button press must still
     // attach a new sheet rather than exposing the old response.

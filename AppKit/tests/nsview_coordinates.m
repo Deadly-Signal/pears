@@ -36,5 +36,35 @@ int main(void)
         return 6;
     if ([root hitTest:NSMakePoint(190, 90)] != root)
         return 7;
+
+    NSView *middle = [[NSView alloc] initWithFrame:NSMakeRect(20, 10, 80, 60)];
+    NSView *deep = [[NSView alloc] initWithFrame:NSMakeRect(5, 6, 40, 30)];
+    [root addSubview:middle];
+    [middle addSubview:deep];
+    [middle setBounds:NSMakeRect(2, 3, 40, 30)];
+    [deep setBounds:NSMakeRect(4, 5, 20, 15)];
+    point = [deep convertPoint:NSMakePoint(8, 8) toView:root];
+    NSPoint back = [root convertPoint:point fromView:deep];
+    if (back.x != 8 || back.y != 8)
+        return 8;
+    NSSize convertedSize = [deep convertSize:NSMakeSize(10, 5) toView:root];
+    if (convertedSize.width != 40 || convertedSize.height != 20)
+        return 9;
+    convertedSize = [root convertSize:NSMakeSize(10, 5) fromView:deep];
+    if (convertedSize.width != 40 || convertedSize.height != 20)
+        return 9;
+    NSRect visible = deep.visibleRect;
+    if (visible.size.width <= 0 || visible.size.height <= 0)
+        return 10;
+    NSRect scan = [deep centerScanRect:NSMakeRect(0.7, 0.7, 2, 2)];
+    if (scan.origin.x != 1 || scan.origin.y != 1)
+        return 11;
+    NSView *otherRoot = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 30, 30)];
+    NSPoint unchanged = [deep convertPoint:NSMakePoint(3, 4) toView:otherRoot];
+    if (unchanged.x != 3 || unchanged.y != 4)
+        return 12;
+    [middle setHidden:YES];
+    if (!NSEqualRects(deep.visibleRect, NSZeroRect))
+        return 13;
     return 0;
 }

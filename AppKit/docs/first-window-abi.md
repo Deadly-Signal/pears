@@ -2408,3 +2408,62 @@ selector references or calls, and lookup imports/literals do not prove dynamic
 resolution. This is static ABI and name evidence only: fixtures cross-link but
 were not executed, and the framework has not been loaded in a guest. The
 first-window gate remains open.
+
+### First-window lifecycle, focus, and cursor batch (2026-12-31)
+
+The exact target is
+`AppKit/build/responder/AppKit.framework/Versions/C/AppKit`, SHA-256
+`e4cf662c4fbaef9e9008b209154a21592b979d67c5b98a61d44e1e13b4dfd5c3`.
+It was rebuilt from this checkout with the PureDarwin 26.5 SDK; cached Tahoe
+26.7 UIFoundation served only as the link-time reexport input. The host-window
+suite (all 13 C checks), `AppKit/build-smoke.sh`, the ICC-profile host check,
+the Mach-O load-command fixture, and the `appkit-progress` and `appkit-abi`
+Rust tests all pass.
+
+The expanded raw selector manifest covers 403 methods. The exact-binary
+comparison reports 403/403 matching Tahoe encodings, zero mismatches, and
+31/31 matching memory layouts; 27 classes also match their complete ivar type
+encodings. The four remaining opaque/reserved type surfaces are
+`NSBackgroundExtensionView`, `NSGlassEffectContainerView`, `NSGlassEffectView`,
+and `NSScreen`; `NSScrollView`'s anonymous `{?=...}` flags encoding now matches
+Tahoe exactly. The nine newly manifest-pinned selectors are `NSView`
+`visibleRect`, `convertSize:toView:`, `convertSize:fromView:`, and
+`centerScanRect:`; `NSEvent` `subtype`, `data1`, and `data2`; and `NSWindow`
+`isMovable`/`setMovable:`. Reports are in
+`temp/abi-pass-batch9-raw/comparison.json`. The ABI baseline regression is
+`tests/test_appkit_abi_baseline.py` and now provides the evidence for the
+`abi-baseline` progress gate.
+
+Against this exact binary, the export-trie import audit reports Finder 72
+direct exports and 7 through the inspected UIFoundation reexport, zero absent,
+and Dock zero AppKit name overlaps (`temp/abi-pass-batch9-desktop.tsv` with a
+SHA-256 provenance sidecar). Import overlap remains static name evidence, not
+runtime binding or desktop compatibility. The method-name audit finds 535
+shared `__objc_methname` strings in Finder and 148 in Dock
+(`temp/abi-pass-batch9-selector-names.tsv`), while the dynamic-lookup inventory
+records Finder 3 lookup-API import candidates and 6 literal candidates, Dock 2
+and 4 (`temp/abi-pass-batch9-lookups/evidence.tsv`). Shared names do not prove
+selector references or calls, and lookup imports/literals do not prove dynamic
+resolution.
+
+This batch advances the first-window lifecycle and desktop surface:
+WindowServer `WS_EV_FOCUS_IN`/`WS_EV_FOCUS_OUT` route into window key/main state
+without fighting another application for focus; key, main, move, resize,
+screen-change, miniaturize, deminiaturize, and close transitions post the
+Tahoe notification constants and invoke optional delegate callbacks; titlebar
+dragging and double-click zoom use the existing validated frame move path;
+image-backed `NSCursor` uploads premultiplied BGRA pixels and hotspot metadata
+through the WindowServer registered-cursor wire (host-tested message layout);
+`NSView` gains `visibleRect`, size conversion, and `centerScanRect:` with a
+depth-bounded hierarchy conversion kernel; the renderer skips hidden subtrees,
+clips to ancestor bounds, and propagates draw/flush errors; NSScreen refreshes
+multi-display geometry with main-queue change notifications; and views,
+controllers, panels, toolbars, scrollers, color lists, animations, stack/grid
+layout, rulers, menus, controls, and status items receive the scoped behavior
+updates summarized in `todo.md`. Additional focused fixtures cross-link
+against this exact binary.
+
+No VM was booted. The framework has not been loaded in a pearOS guest and the
+first-window launch/draw/interact/close acceptance gates (`framework-load` and
+`first-window`) remain open. This section records static ABI, host-test, and
+cross-build evidence only.

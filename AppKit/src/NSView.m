@@ -397,8 +397,13 @@ static void distribute_axis(double oldOrigin, double oldLength,
 - (NSView *)pearsRootView
 {
     NSView *root = self;
-    while (root.superview)
-        root = root.superview;
+    for (unsigned int depth = 0; depth < PEARS_VIEW_COORDINATE_MAX_DEPTH; ++depth) {
+        NSView *parent = root.superview;
+        if (!parent)
+            return root;
+        root = parent;
+    }
+    // TODO: Surface malformed cyclic hierarchies through an internal diagnostic.
     return root;
 }
 
@@ -561,42 +566,63 @@ static void distribute_axis(double oldOrigin, double oldLength,
 
 - (BOOL)pearsConvertPointToWindow:(NSPoint)point result:(NSPoint *)result
 {
+    if (!result)
+        return NO;
+    PearsViewRect frames[PEARS_VIEW_COORDINATE_MAX_DEPTH];
+    PearsViewRect bounds[PEARS_VIEW_COORDINATE_MAX_DEPTH];
+    int parentFlipped[PEARS_VIEW_COORDINATE_MAX_DEPTH];
+    int viewFlipped[PEARS_VIEW_COORDINATE_MAX_DEPTH];
     NSView *view = self;
-    PearsViewPoint converted = {point.x, point.y};
+    unsigned int count = 0;
     while (view) {
-        NSView *parent = view.superview;
-        PearsViewPoint next;
-        NSRect frame = view.frame;
-        NSRect bounds = view.bounds;
-        if (pears_view_point_to_parent(converted,
-                (PearsViewRect){frame.origin.x, frame.origin.y, frame.size.width, frame.size.height},
-                (PearsViewRect){bounds.origin.x, bounds.origin.y, bounds.size.width, bounds.size.height},
-                parent ? parent.isFlipped : NO, view.isFlipped, &next) != 0)
+        if (count == PEARS_VIEW_COORDINATE_MAX_DEPTH)
             return NO;
-        converted = next;
+        NSView *parent = view.superview;
+        NSRect frame = view.frame, viewBounds = view.bounds;
+        frames[count] = (PearsViewRect){frame.origin.x, frame.origin.y,
+                                        frame.size.width, frame.size.height};
+        bounds[count] = (PearsViewRect){viewBounds.origin.x, viewBounds.origin.y,
+                                        viewBounds.size.width, viewBounds.size.height};
+        parentFlipped[count] = parent ? parent.isFlipped : NO;
+        viewFlipped[count] = view.isFlipped;
+        ++count;
         view = parent;
     }
+    PearsViewPoint converted;
+    if (pears_view_point_through_hierarchy((PearsViewPoint){point.x, point.y},
+            frames, bounds, parentFlipped, viewFlipped, count, 1, &converted) != 0)
+        return NO;
     *result = NSMakePoint(converted.x, converted.y);
     return YES;
 }
 
 - (BOOL)pearsConvertPointFromWindow:(NSPoint)point result:(NSPoint *)result
 {
-    NSView *parent = _superview;
-    PearsViewPoint converted = {point.x, point.y};
-    if (parent) {
-        NSPoint inParent;
-        if (![parent pearsConvertPointFromWindow:point result:&inParent])
+    if (!result)
+        return NO;
+    PearsViewRect frames[PEARS_VIEW_COORDINATE_MAX_DEPTH];
+    PearsViewRect bounds[PEARS_VIEW_COORDINATE_MAX_DEPTH];
+    int parentFlipped[PEARS_VIEW_COORDINATE_MAX_DEPTH];
+    int viewFlipped[PEARS_VIEW_COORDINATE_MAX_DEPTH];
+    NSView *view = self;
+    unsigned int count = 0;
+    while (view) {
+        if (count == PEARS_VIEW_COORDINATE_MAX_DEPTH)
             return NO;
-        converted = (PearsViewPoint){inParent.x, inParent.y};
+        NSView *parent = view.superview;
+        NSRect frame = view.frame, viewBounds = view.bounds;
+        frames[count] = (PearsViewRect){frame.origin.x, frame.origin.y,
+                                        frame.size.width, frame.size.height};
+        bounds[count] = (PearsViewRect){viewBounds.origin.x, viewBounds.origin.y,
+                                        viewBounds.size.width, viewBounds.size.height};
+        parentFlipped[count] = parent ? parent.isFlipped : NO;
+        viewFlipped[count] = view.isFlipped;
+        ++count;
+        view = parent;
     }
-    NSRect frame = _frame;
-    NSRect bounds = _bounds;
     PearsViewPoint local;
-    if (pears_view_point_from_parent(converted,
-            (PearsViewRect){frame.origin.x, frame.origin.y, frame.size.width, frame.size.height},
-            (PearsViewRect){bounds.origin.x, bounds.origin.y, bounds.size.width, bounds.size.height},
-            parent ? parent.isFlipped : NO, self.isFlipped, &local) != 0)
+    if (pears_view_point_through_hierarchy((PearsViewPoint){point.x, point.y},
+            frames, bounds, parentFlipped, viewFlipped, count, 0, &local) != 0)
         return NO;
     *result = NSMakePoint(local.x, local.y);
     return YES;
@@ -656,6 +682,61 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     NSPoint c = [self convertPoint:NSMakePoint(rect.origin.x, NSMaxY(rect)) fromView:view];
     NSPoint d = [self convertPoint:NSMakePoint(NSMaxX(rect), NSMaxY(rect)) fromView:view];
     return rect_from_points(a, b, c, d);
+}
+
+- (NSSize)convertSize:(NSSize)size toView:(NSView *)view
+{
+    if (!isfinite(size.width) || !isfinite(size.height))
+        return size;
+    NSPoint origin = [self convertPoint:NSZeroPoint toView:view];
+    NSPoint delta = [self convertPoint:NSMakePoint(size.width, size.height) toView:view];
+    return NSMakeSize(delta.x - origin.x, delta.y - origin.y);
+}
+
+- (NSSize)convertSize:(NSSize)size fromView:(NSView *)view
+{
+    if (!isfinite(size.width) || !isfinite(size.height))
+        return size;
+    NSPoint origin = [self convertPoint:NSZeroPoint fromView:view];
+    NSPoint delta = [self convertPoint:NSMakePoint(size.width, size.height) fromView:view];
+    return NSMakeSize(delta.x - origin.x, delta.y - origin.y);
+}
+
+- (NSRect)visibleRect
+{
+    if (self.isHiddenOrHasHiddenAncestor)
+        return NSZeroRect;
+    NSRect visible = _bounds;
+    NSView *child = self;
+    for (unsigned int depth = 0; child.superview; ++depth) {
+        if (depth == PEARS_VIEW_COORDINATE_MAX_DEPTH)
+            return NSZeroRect;
+        NSView *parent = child.superview;
+        if (parent.isHiddenOrHasHiddenAncestor)
+            return NSZeroRect;
+        visible = [child convertRect:visible toView:parent];
+        visible = NSIntersectionRect(visible, parent.bounds);
+        if (NSIsEmptyRect(visible))
+            return NSZeroRect;
+        child = parent;
+    }
+    return child == self ? visible : [self convertRect:visible fromView:child];
+}
+
+- (NSRect)centerScanRect:(NSRect)rect
+{
+    if (!isfinite(rect.origin.x) || !isfinite(rect.origin.y) ||
+        !isfinite(rect.size.width) || !isfinite(rect.size.height) ||
+        rect.size.width < 0.0 || rect.size.height < 0.0)
+        return rect;
+    // TODO: Match backing-scale-specific Tahoe pixel alignment when screen
+    // backing scale is available to this view geometry layer.
+    // Snap the rectangle's center to the nearest integral point, preserving size.
+    double centerX = round(rect.origin.x + rect.size.width * 0.5);
+    double centerY = round(rect.origin.y + rect.size.height * 0.5);
+    rect.origin.x = centerX - rect.size.width * 0.5;
+    rect.origin.y = centerY - rect.size.height * 0.5;
+    return rect;
 }
 
 - (NSView *)hitTest:(NSPoint)point

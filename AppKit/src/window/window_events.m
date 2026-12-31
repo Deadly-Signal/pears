@@ -28,6 +28,8 @@
 @interface NSWindow (PearsEventCoordinates)
 - (NSPoint)pearsLocationFromServer:(NSPoint)point;
 - (void)pearsPointerLeftWindow;
+- (void)pearsHandleServerFocusGained;
+- (void)pearsHandleServerFocusLost;
 @end
 @interface NSView (PearsWindowTrackingEvents)
 - (void)pearsDispatchTrackingEvent:(NSEvent *)event;
@@ -46,6 +48,14 @@ static void deliver(void *owner, const PearsRoutedEvent *event)
     if (event->type == PEARS_EVENT_POINTER_LEFT_WINDOW) {
         [window pearsPointerLeftWindow];
         [window.contentView pearsExitTrackingRects];
+        return;
+    }
+    if (event->type == PEARS_EVENT_FOCUS_IN) {
+        [window pearsHandleServerFocusGained];
+        return;
+    }
+    if (event->type == PEARS_EVENT_FOCUS_OUT) {
+        [window pearsHandleServerFocusLost];
         return;
     }
     NSPoint location = [window pearsLocationFromServer:NSMakePoint(event->x, event->y)];

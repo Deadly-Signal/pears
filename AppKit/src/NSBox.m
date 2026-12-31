@@ -401,6 +401,8 @@ static void PearsBoxDrawForStyle(NSBox *box, NSRect dirtyRect, NSInteger style)
 
 - (id)_visualProviderForBoxType:(NSBoxType)type
 {
+    // TODO: Bind to Tahoe's private provider class when its runtime is loaded;
+    // the in-tree providers keep clean-room rendering deterministic meanwhile.
     Class providerClass = [[self class] _visualProviderClassForBoxType:type];
     PearsNSBoxVisualProvider *currentProvider =
         (PearsNSBoxVisualProvider *)_visualProvider;

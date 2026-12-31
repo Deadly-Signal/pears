@@ -2,6 +2,7 @@
 #import <AppKit/NSScroller.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSGraphics.h>
+#import <AppKit/NSAccessibility.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
 #import <dispatch/dispatch.h>
@@ -150,6 +151,11 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
     return @(self.doubleValue);
 }
 
+- (id)accessibilityRoleAttribute
+{
+    return NSAccessibilityScrollBarRole;
+}
+
 - (void)accessibilitySetValueAttribute:(id)value
 {
     if (![value isKindOfClass:[NSNumber class]])
@@ -277,6 +283,7 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
 
 - (id)_accessibilityUIElementForPartCode:(unsigned long long)code
 {
+    // TODO: Return distinct accessibility children for the individual parts.
     return [self _accessibilityIsSupportedPartCode:code] ? self : nil;
 }
 
@@ -319,6 +326,11 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
     if (style != NSScrollerStyleLegacy && style != NSScrollerStyleOverlay)
         return;
     _sFlags2.style = style == NSScrollerStyleOverlay;
+    NSNumber *generation = objc_getAssociatedObject(
+        self, &PearsScrollerOverlayAnimationGenerationKey);
+    objc_setAssociatedObject(self, &PearsScrollerOverlayAnimationGenerationKey,
+                             @(generation.unsignedLongLongValue + 1),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(self, &PearsScrollerKnobAlphaKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(self, &PearsScrollerTrackAlphaKey, nil,
@@ -460,7 +472,8 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
     if (part == NSScrollerKnobSlot)
         return track;
     if (part == NSScrollerIncrementLine || part == NSScrollerDecrementLine) {
-        if (self.arrowsPosition == NSScrollerArrowsNone)
+        if (self.scrollerStyle == NSScrollerStyleOverlay ||
+            self.arrowsPosition == NSScrollerArrowsNone)
             return NSZeroRect;
         double length = self.isHorizontal ? NSWidth(bounds) : NSHeight(bounds);
         double cross = self.isHorizontal ? NSHeight(bounds) : NSWidth(bounds);
@@ -620,6 +633,7 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
     default:
         break;
     }
+    // TODO: Repeat line and page actions while the pointer remains pressed.
 }
 
 - (void)mouseDragged:(NSEvent *)event
@@ -654,10 +668,60 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
     objc_setAssociatedObject(self, &PearsScrollerThumbingProportionKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self _setHitPart:NSScrollerNoPart];
-    if (self.scrollerStyle == NSScrollerStyleOverlay)
+    if (self.scrollerStyle == NSScrollerStyleOverlay) {
         [self _setOverlayScrollerState:1 forceImmediately:NO];
+        NSNumber *stored = objc_getAssociatedObject(
+            self, &PearsScrollerOverlayAnimationGenerationKey);
+        unsigned long long generation = stored.unsignedLongLongValue;
+        __weak NSScroller *weakScroller = self;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+                                     (int64_t)1200 * NSEC_PER_MSEC),
+                       dispatch_get_main_queue(), ^{
+            NSScroller *scroller = weakScroller;
+            NSNumber *current = scroller == nil ? nil :
+                objc_getAssociatedObject(
+                    scroller, &PearsScrollerOverlayAnimationGenerationKey);
+            if (current.unsignedLongLongValue == generation)
+                [scroller _setOverlayScrollerState:0 forceImmediately:NO];
+        });
+    }
     objc_setAssociatedObject(self, &PearsScrollerDragOffsetKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (void)keyDown:(NSEvent *)event
+{
+    unsigned short keyCode = event.keyCode;
+    BOOL decrement = NO;
+    BOOL increment = NO;
+    BOOL page = NO;
+    if (self.isHorizontal) {
+        decrement = keyCode == 123;
+        increment = keyCode == 124;
+    } else {
+        decrement = keyCode == 126;
+        increment = keyCode == 125;
+    }
+    if (keyCode == 116 || keyCode == 121) {
+        page = YES;
+        decrement = keyCode == 116;
+        increment = keyCode == 121;
+    }
+    if (decrement) {
+        if (page)
+            [self _decrementPage:self];
+        else
+            [self _decrementLine:self];
+        return;
+    }
+    if (increment) {
+        if (page)
+            [self _incrementPage:self];
+        else
+            [self _incrementLine:self];
+        return;
+    }
+    [super keyDown:event];
 }
 
 @end

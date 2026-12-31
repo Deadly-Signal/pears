@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "ws_transport.h"
+#include "event_router.h"
 
 #include <limits.h>
 #include <stdint.h>
@@ -136,6 +137,8 @@ static int poll_event(void *context, PearsTransportEvent *out)
     case WS_EV_KEY_DOWN: type = 10; break;
     case WS_EV_KEY_UP: type = 11; break;
     case WS_EV_FLAGS: type = 12; break;
+    case WS_EV_FOCUS_IN: type = PEARS_EVENT_FOCUS_IN; break;
+    case WS_EV_FOCUS_OUT: type = PEARS_EVENT_FOCUS_OUT; break;
     case WS_EV_SCROLL: type = 22; break;
     case WS_EV_TRACK_ENTER: type = 8; break;
     case WS_EV_TRACK_EXIT: type = 9; break;

@@ -53,3 +53,39 @@ int pears_view_point_from_parent(PearsViewPoint point, PearsViewRect frame,
     };
     return 0;
 }
+
+int pears_view_point_through_hierarchy(PearsViewPoint point,
+                                       const PearsViewRect *frames,
+                                       const PearsViewRect *bounds,
+                                       const int *parent_flipped,
+                                       const int *view_flipped,
+                                       unsigned int count, int to_root,
+                                       PearsViewPoint *out)
+{
+    if (!out || count > PEARS_VIEW_COORDINATE_MAX_DEPTH ||
+        (count && (!frames || !bounds || !parent_flipped || !view_flipped)) ||
+        !isfinite(point.x) || !isfinite(point.y))
+        return -1;
+
+    PearsViewPoint converted = point;
+    if (to_root) {
+        for (unsigned int i = 0; i < count; ++i) {
+            PearsViewPoint next;
+            if (pears_view_point_to_parent(converted, frames[i], bounds[i],
+                    parent_flipped[i], view_flipped[i], &next) != 0)
+                return -1;
+            converted = next;
+        }
+    } else {
+        for (unsigned int i = count; i > 0; --i) {
+            PearsViewPoint next;
+            unsigned int index = i - 1;
+            if (pears_view_point_from_parent(converted, frames[index], bounds[index],
+                    parent_flipped[index], view_flipped[index], &next) != 0)
+                return -1;
+            converted = next;
+        }
+    }
+    *out = converted;
+    return 0;
+}

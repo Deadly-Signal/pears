@@ -47,6 +47,7 @@
 @property (nonatomic) SEL action;
 @property (nonatomic) NSInteger tag;
 @property (nonatomic, getter=isEnabled) BOOL enabled;
+@property (nonatomic, getter=isContinuous) BOOL continuous;
 @property (nonatomic, copy) id objectValue;
 @property (nonatomic, copy) NSString *stringValue;
 - (double)doubleValue;

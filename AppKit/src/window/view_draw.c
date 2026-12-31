@@ -8,9 +8,27 @@ static int valid_rect(PearsViewRect rect)
            isfinite(rect.height) && rect.width >= 0.0 && rect.height >= 0.0;
 }
 
+PearsViewRect pears_view_rect_intersection(PearsViewRect a, PearsViewRect b)
+{
+    if (!valid_rect(a) || !valid_rect(b))
+        return (PearsViewRect){0, 0, 0, 0};
+    if (!isfinite(a.x + a.width) || !isfinite(a.y + a.height) ||
+        !isfinite(b.x + b.width) || !isfinite(b.y + b.height))
+        return (PearsViewRect){0, 0, 0, 0};
+    double left = fmax(a.x, b.x);
+    double bottom = fmax(a.y, b.y);
+    double right = fmin(a.x + a.width, b.x + b.width);
+    double top = fmin(a.y + a.height, b.y + b.height);
+    if (!isfinite(right) || !isfinite(top) || right <= left || top <= bottom)
+        return (PearsViewRect){left, bottom, 0, 0};
+    return (PearsViewRect){left, bottom, right - left, top - bottom};
+}
+
 static int draw_view(void *context, void *view, PearsViewRect frame,
                      const PearsViewDrawOps *ops, int is_root, int parent_flipped)
 {
+    if (ops->is_hidden && ops->is_hidden(context, view))
+        return 0;
     PearsViewRect bounds = ops->bounds(context, view);
     int flipped = ops->is_flipped(context, view);
     if (!valid_rect(frame) || !valid_rect(bounds))
@@ -21,6 +39,14 @@ static int draw_view(void *context, void *view, PearsViewRect frame,
     ops->save(context);
     ops->transform(context, frame, bounds, is_root, parent_flipped, flipped);
     ops->clip(context, bounds);
+    if (ops->visible_rect) {
+        PearsViewRect visible = ops->visible_rect(context, view);
+        if (!valid_rect(visible)) {
+            ops->restore(context);
+            return -1;
+        }
+        ops->clip(context, pears_view_rect_intersection(bounds, visible));
+    }
     // A view's own graphics-state changes must not affect its descendants.
     ops->save(context);
     int result = ops->draw(context, view);

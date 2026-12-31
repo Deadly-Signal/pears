@@ -14,7 +14,8 @@ int main(void)
     NSEvent *key = [NSEvent eventWithEventRef:keyRef];
     if (key == nil || key.type != NSEventTypeKeyDown || key.keyCode != 42 ||
         key.characters.length != 1 ||
-        key.modifierFlags != NSEventModifierFlagCommand)
+        key.charactersIgnoringModifiers.length != 1 ||
+        key.modifierFlags != NSEventModifierFlagCommand || key.eventRef == NULL)
         return 2;
     CFRelease(keyRef);
 

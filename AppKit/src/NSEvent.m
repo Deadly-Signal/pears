@@ -60,6 +60,9 @@ static BOOL NSEventIsValidType(NSEventType type)
         case NSEventTypeRightMouseDragged: case NSEventTypeMouseEntered:
         case NSEventTypeMouseExited: case NSEventTypeKeyDown:
         case NSEventTypeKeyUp: case NSEventTypeFlagsChanged:
+        case NSEventTypeAppKitDefined: case NSEventTypeSystemDefined:
+        case NSEventTypeApplicationDefined: case NSEventTypePeriodic:
+        case NSEventTypeCursorUpdate:
         case NSEventTypeRotate: case NSEventTypeBeginGesture:
         case NSEventTypeEndGesture: case NSEventTypeScrollWheel:
         case NSEventTypeOtherMouseDown: case NSEventTypeOtherMouseUp:
@@ -67,6 +70,21 @@ static BOOL NSEventIsValidType(NSEventType type)
         case NSEventTypeSwipe:
             return YES;
         default:
+            return NO;
+    }
+}
+
+static BOOL NSEventIsOtherFactoryType(NSEventType type)
+{
+    switch (type) {
+        case NSEventTypeAppKitDefined:
+        case NSEventTypeSystemDefined:
+        case NSEventTypeApplicationDefined:
+        case NSEventTypePeriodic:
+        case NSEventTypeCursorUpdate:
+            return YES;
+        default:
+            // TODO: Implement gesture-specific storage before accepting gesture types.
             return NO;
     }
 }
@@ -188,15 +206,36 @@ static BOOL NSEventIsValidType(NSEventType type)
 }
 - (double)scrollingDeltaX
 {
-    return _data.scrollWheel.deltaX;
+    return (NSEventType)_type == NSEventTypeScrollWheel ?
+        _data.scrollWheel.deltaX : 0.0;
 }
 - (double)scrollingDeltaY
 {
-    return _data.scrollWheel.deltaY;
+    return (NSEventType)_type == NSEventTypeScrollWheel ?
+        _data.scrollWheel.deltaY : 0.0;
 }
-- (double)deltaX { return _data.scrollWheel.deltaX; }
-- (double)deltaY { return _data.scrollWheel.deltaY; }
-- (double)deltaZ { return _data.scrollWheel.deltaZ; }
+- (double)deltaX
+{
+    if (NSEventIsMouseType((NSEventType)_type))
+        return _data.mouse.deltaX;
+    if ((NSEventType)_type == NSEventTypeScrollWheel)
+        return _data.scrollWheel.deltaX;
+    // TODO: Decode gesture-specific union members before exposing their deltas.
+    return 0.0;
+}
+- (double)deltaY
+{
+    if (NSEventIsMouseType((NSEventType)_type))
+        return _data.mouse.deltaY;
+    if ((NSEventType)_type == NSEventTypeScrollWheel)
+        return _data.scrollWheel.deltaY;
+    return 0.0;
+}
+- (double)deltaZ
+{
+    return (NSEventType)_type == NSEventTypeScrollWheel ?
+        _data.scrollWheel.deltaZ : 0.0;
+}
 - (float)pressure
 {
     return [objc_getAssociatedObject(self, &NSEventPressureKey) floatValue];
@@ -207,7 +246,8 @@ static BOOL NSEventIsValidType(NSEventType type)
 }
 - (const void *)eventRef
 {
-    return (__bridge const void *)objc_getAssociatedObject(self, &NSEventEventRefKey);
+    return _eventRef != NULL ? _eventRef :
+        (__bridge const void *)objc_getAssociatedObject(self, &NSEventEventRefKey);
 }
 - (signed char)hasPreciseScrollingDeltas
 {
@@ -283,6 +323,8 @@ static BOOL NSEventIsValidType(NSEventType type)
     if (!NSEventIsMouseType(type) || type == NSEventTypeMouseMoved)
         return nil;
     NSEvent *event = [[self alloc] initPearsWithType:type keyCode:0 location:location button:0];
+    if (event == nil)
+        return nil;
     [event pearsSetTransport:location flags:flags timestamp:timestamp
                  windowNumber:windowNumber context:context];
     event->_data.mouse.eventNumber = (int)eventNumber;
@@ -297,7 +339,7 @@ static BOOL NSEventIsValidType(NSEventType type)
                     windowNumber:(long long)windowNumber context:(NSGraphicsContext *)context
                          subtype:(short)subtype data1:(long long)data1 data2:(long long)data2
 {
-    if (!NSEventIsValidType(type))
+    if (!NSEventIsOtherFactoryType(type))
         return nil;
     NSEvent *event = [[self alloc] init];
     if (event == nil) return nil;
@@ -309,7 +351,14 @@ static BOOL NSEventIsValidType(NSEventType type)
     event->_data.misc.data2 = data2;
     return event;
 }
-- (short)subtype { return _data.misc.subtype; }
+- (short)subtype
+{
+    if (NSEventIsMouseType((NSEventType)_type))
+        return (short)_data.mouse.subtype;
+    if ((NSEventType)_type == NSEventTypeScrollWheel)
+        return _data.scrollWheel.subtype;
+    return (short)_data.misc.subtype;
+}
 - (long long)data1 { return _data.misc.data1; }
 - (long long)data2 { return _data.misc.data2; }
 - (void)pearsSetPhase:(NSEventPhase)phase momentumPhase:(NSEventPhase)momentumPhase
@@ -340,8 +389,12 @@ static BOOL NSEventIsValidType(NSEventType type)
     _location = (NSPoint)CGEventGetLocation(copy);
     _modifierFlags = (unsigned int)CGEventGetFlags(copy);
     _timestamp = (double)CGEventGetTimestamp(copy) / 1000000000.0;
-    _eventRef = (void *)eventRef;
+    // Keep the public reference valid for the lifetime of this event.
+    _eventRef = (void *)copy;
     _cgEventRef = (struct __CGEvent *)copy;
+    objc_setAssociatedObject(self, &NSEventEventRefKey, (__bridge id)copy,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    CFRelease(copy);
 
     if (type == NSEventTypeKeyDown || type == NSEventTypeKeyUp ||
         type == NSEventTypeFlagsChanged) {
@@ -356,8 +409,8 @@ static BOOL NSEventIsValidType(NSEventType type)
             length = 64;
         NSString *string = [[NSString alloc] initWithCharacters:characters
                                                          length:(NSUInteger)length];
-        _data.key.keys = string;
-        _data.key.unmodKeys = string;
+        [self pearsSetCharacters:string charactersIgnoringModifiers:string
+                       isARepeat:_data.key.isARepeat != 0];
     } else if (NSEventIsMouseType(type)) {
         _data.mouse.eventNumber = (int)CGEventGetIntegerValueField(
             copy, kCGMouseEventNumber);
@@ -388,7 +441,6 @@ static BOOL NSEventIsValidType(NSEventType type)
     } else {
         // TODO: derive magnify/rotate/swipe events from the platform's
         // gesture event source; CGEventType has no corresponding event kinds.
-        CFRelease(copy);
         _cgEventRef = NULL;
         _eventRef = NULL;
         return nil;

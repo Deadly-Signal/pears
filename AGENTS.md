@@ -47,7 +47,7 @@
 - During an active ABI and first-window pass, advance at least five concise
   `todo.md` items and make a signed partial commit with gathered evidence.
 - Don't update this file unless user explicitly asks to.
-- You can use up to 20 `GPT-6 Luna ('medium' reasoning effort level)` subagents to help on long implementations/audits. Use that exact model ID by default, fallback to another if unavailable.
+- You can use up to 20 `OpenAI GPT-6 Luna ('medium' reasoning effort level)` subagents to help on long implementations/audits. Use that exact model ID by default, fallback to another if unavailable.
 - Give subagents highly detailed instructions of what they should/shouldn't do, with good context.
 - Add detailed reimplementation complemeteness progress bars with percentage to README.
 - Your code is MIT license. Always add the `SPDX-License-Identifier: MIT` to our own code header comments.

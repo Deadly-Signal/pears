@@ -28,11 +28,13 @@
 
 - (BOOL)accessibilityPerformIncrement;
 - (BOOL)accessibilityPerformDecrement;
-// TODO: Replace fallback geometry with Tahoe visual-provider rendering.
 - (double)tickMarkValueAtIndex:(long long)index;
 - (double)normalizedTickMarkValueAtIndex:(long long)index;
 - (double)closestTickMarkValueToValue:(double)value;
 - (NSRect)rectOfTickMarkAtIndex:(long long)index;
 - (long long)indexOfTickMarkAtPoint:(NSPoint)point;
+- (BOOL)acceptsFirstResponder;
+- (void)keyDown:(id)event;
+- (void)mouseDown:(id)event;
 
 @end

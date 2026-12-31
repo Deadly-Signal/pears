@@ -39,13 +39,16 @@ int main(void)
     assert(pears_bitmap_draw(&bitmap, &ops, &fake) == 0 && fake.step == 4);
     assert(pixels[0] == 3 && pixels[1] == 2 && pixels[2] == 1 && pixels[3] == 255);
     fake = (Fake){.fail_draw = 1};
-    assert(pears_bitmap_draw(&bitmap, &ops, &fake) != 0 && fake.step == 3);
+    assert(pears_bitmap_draw(&bitmap, &ops, &fake) == 1 && fake.step == 3);
     fake = (Fake){.fail_create = 1};
     assert(pears_bitmap_draw(&bitmap, &ops, &fake) != 0 && fake.step == 1);
     fake = (Fake){.fail_flush = 1};
     assert(pears_bitmap_draw(&bitmap, &ops, &fake) != 0 && fake.step == 4);
     fake = (Fake){0};
     bitmap.stride = 7;
+    assert(pears_bitmap_draw(&bitmap, &ops, &fake) != 0 && fake.step == 0);
+    bitmap.stride = 16;
+    bitmap.width = 0;
     assert(pears_bitmap_draw(&bitmap, &ops, &fake) != 0 && fake.step == 0);
     puts("bitmap draw: PASS mapped pixels, draw/flush order and failures");
     return 0;

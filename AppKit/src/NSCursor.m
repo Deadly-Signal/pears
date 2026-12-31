@@ -1,7 +1,16 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSCursor.h>
 #import <Foundation/NSMutableArray.h>
+#import <CoreGraphics/CGContext.h>
+#import <CoreGraphics/CGBitmapContext.h>
+#import <CoreGraphics/CGColorSpace.h>
+#import <math.h>
+#import <stdlib.h>
 #import "window/ws_window_backend.h"
+
+@interface NSImage (PearsCursorImage)
+- (CGImageRef)pearsCGImageForCursor;
+@end
 
 static NSMutableArray<NSCursor *> *NSCursorStack;
 static NSCursor *NSCursorCurrent;
@@ -16,8 +25,65 @@ static int NSCursorWindowServerShapeForType(unsigned int cursorType)
     case 3: return 2; // Pointing hand
     case 4: return 8; // Open hand
     case 5: return 9; // Closed hand
-    default: return 0; // Arrow or an image-backed cursor without upload support.
+    default: return 0; // Arrow.
     }
+}
+
+static int NSCursorApply(NSCursor *cursor)
+{
+    NSImage *image = cursor.image;
+    if (image == nil)
+        return pears_ws_set_cursor_shape(0);
+
+    CGImageRef cgImage = [image pearsCGImageForCursor];
+    if (cgImage == NULL)
+        return pears_ws_set_cursor_shape(0);
+    size_t width = CGImageGetWidth(cgImage);
+    size_t height = CGImageGetHeight(cgImage);
+    if (width == 0 || height == 0 || width > 0x400 || height > 0x400 ||
+        width > SIZE_MAX / 4 || height > SIZE_MAX / (width * 4)) {
+        CGImageRelease(cgImage);
+        return pears_ws_set_cursor_shape(0);
+    }
+
+    size_t rowBytes = width * 4;
+    size_t byteCount = rowBytes * height;
+    uint8_t *pixels = calloc(1, byteCount);
+    if (pixels == NULL) {
+        CGImageRelease(cgImage);
+        return pears_ws_set_cursor_shape(0);
+    }
+    CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
+    CGContextRef context = colorSpace == NULL ? NULL :
+        CGBitmapContextCreate(pixels, width, height, 8, rowBytes, colorSpace,
+            kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
+    if (context != NULL) {
+        // Flip the context so the first transmitted row is the image's top row.
+        CGContextTranslateCTM(context, 0, (CGFloat)height);
+        CGContextScaleCTM(context, 1, -1);
+        CGContextDrawImage(context, CGRectMake(0, 0, width, height), cgImage);
+    }
+
+    NSSize size = image.size;
+    if (!isfinite(size.width) || !isfinite(size.height) ||
+        size.width <= 0.0 || size.height <= 0.0 ||
+        size.width > 0x400 || size.height > 0x400)
+        size = NSMakeSize((double)width, (double)height);
+    NSPoint hotSpot = cursor.hotSpot;
+    double hotX = isfinite(hotSpot.x) && hotSpot.x >= 0.0 ?
+        hotSpot.x * (double)width / size.width : 0.0;
+    double hotY = isfinite(hotSpot.y) && hotSpot.y >= 0.0 ?
+        hotSpot.y * (double)height / size.height : 0.0;
+    int result = context == NULL ? -1 :
+        pears_ws_upload_cursor_image(pixels, (unsigned)width, (unsigned)height,
+            size.width, size.height, hotX, hotY);
+    if (context != NULL)
+        CGContextRelease(context);
+    if (colorSpace != NULL)
+        CGColorSpaceRelease(colorSpace);
+    free(pixels);
+    CGImageRelease(cgImage);
+    return result == 0 ? 0 : pears_ws_set_cursor_shape(0);
 }
 
 @implementation NSCursor
@@ -141,14 +207,20 @@ static int NSCursorWindowServerShapeForType(unsigned int cursorType)
 {
     @synchronized([NSCursor class]) {
         NSCursorCurrent = self;
-        (void)pears_ws_set_cursor_shape(NSCursorWindowServerShapeForType(_flags.cursorType));
+        if (_imageToDisplay != nil || _image != nil)
+            (void)NSCursorApply(self);
+        else
+            (void)pears_ws_set_cursor_shape(NSCursorWindowServerShapeForType(_flags.cursorType));
     }
 }
 
 - (NSCursor *)forceSet
 {
     @synchronized([NSCursor class]) {
-        (void)pears_ws_set_cursor_shape(NSCursorWindowServerShapeForType(_flags.cursorType));
+        if (_imageToDisplay != nil || _image != nil)
+            (void)NSCursorApply(self);
+        else
+            (void)pears_ws_set_cursor_shape(NSCursorWindowServerShapeForType(_flags.cursorType));
     }
     return self;
 }
@@ -160,7 +232,10 @@ static int NSCursorWindowServerShapeForType(unsigned int cursorType)
             NSCursorStack = [[NSMutableArray alloc] init];
         [NSCursorStack addObject:NSCursorCurrent ?: [NSCursor arrowCursor]];
         NSCursorCurrent = self;
-        (void)pears_ws_set_cursor_shape(NSCursorWindowServerShapeForType(_flags.cursorType));
+        if (_imageToDisplay != nil || _image != nil)
+            (void)NSCursorApply(self);
+        else
+            (void)pears_ws_set_cursor_shape(NSCursorWindowServerShapeForType(_flags.cursorType));
     }
 }
 
@@ -171,8 +246,13 @@ static int NSCursorWindowServerShapeForType(unsigned int cursorType)
             return;
         NSCursorCurrent = NSCursorStack.lastObject;
         [NSCursorStack removeLastObject];
-        (void)pears_ws_set_cursor_shape(NSCursorWindowServerShapeForType(
-            NSCursorCurrent ? NSCursorCurrent->_flags.cursorType : 0));
+        if (NSCursorCurrent != nil &&
+            (NSCursorCurrent->_imageToDisplay != nil ||
+             NSCursorCurrent->_image != nil))
+            (void)NSCursorApply(NSCursorCurrent);
+        else
+            (void)pears_ws_set_cursor_shape(NSCursorWindowServerShapeForType(
+                NSCursorCurrent ? NSCursorCurrent->_flags.cursorType : 0));
     }
 }
 

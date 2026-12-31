@@ -22,6 +22,11 @@ typedef NS_ENUM(NSUInteger, NSEventType) {
     NSEventTypeLeftMouseDragged = 6,
     NSEventTypeMouseEntered = 8,
     NSEventTypeMouseExited = 9,
+    NSEventTypeAppKitDefined = 13,
+    NSEventTypeSystemDefined = 14,
+    NSEventTypeApplicationDefined = 15,
+    NSEventTypePeriodic = 16,
+    NSEventTypeCursorUpdate = 17,
     NSEventTypeRightMouseDown = 3,
     NSEventTypeRightMouseUp = 4,
     NSEventTypeRightMouseDragged = 7,
@@ -156,6 +161,9 @@ enum {
 @property (nonatomic, readonly) void *userData;
 @property (nonatomic, readonly) double timestamp;
 @property (nonatomic, readonly) const void *eventRef;
+@property (nonatomic, readonly) short subtype;
+@property (nonatomic, readonly) long long data1;
+@property (nonatomic, readonly) long long data2;
 + (NSEvent *)enterExitEventWithType:(NSEventType)type location:(NSPoint)location
                       modifierFlags:(NSEventModifierFlags)flags timestamp:(double)timestamp
                        windowNumber:(long long)windowNumber context:(NSGraphicsContext *)context

@@ -21,6 +21,8 @@ typedef struct {
     void (*clip)(void *context, PearsViewRect rect);
     void (*transform)(void *context, PearsViewRect frame, PearsViewRect bounds,
                       int is_root, int parent_flipped, int view_flipped);
+    int (*is_hidden)(void *context, void *view);
+    PearsViewRect (*visible_rect)(void *context, void *view);
 } PearsViewDrawOps;
 
 /*
@@ -34,3 +36,6 @@ typedef struct {
  * result returned by a draw callback.
  */
 int pears_view_draw(void *context, void *root, const PearsViewDrawOps *ops);
+
+/* Intersect two finite, non-negative rectangles; invalid input yields empty. */
+PearsViewRect pears_view_rect_intersection(PearsViewRect a, PearsViewRect b);

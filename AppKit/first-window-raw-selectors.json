@@ -2114,5 +2114,50 @@
     "class": "NSWindowController",
     "side": "-",
     "selector": "setWindow:"
+  },
+  {
+    "class": "NSView",
+    "side": "-",
+    "selector": "visibleRect"
+  },
+  {
+    "class": "NSView",
+    "side": "-",
+    "selector": "convertSize:toView:"
+  },
+  {
+    "class": "NSView",
+    "side": "-",
+    "selector": "convertSize:fromView:"
+  },
+  {
+    "class": "NSView",
+    "side": "-",
+    "selector": "centerScanRect:"
+  },
+  {
+    "class": "NSEvent",
+    "side": "-",
+    "selector": "subtype"
+  },
+  {
+    "class": "NSEvent",
+    "side": "-",
+    "selector": "data1"
+  },
+  {
+    "class": "NSEvent",
+    "side": "-",
+    "selector": "data2"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "isMovable"
+  },
+  {
+    "class": "NSWindow",
+    "side": "-",
+    "selector": "setMovable:"
   }
 ]

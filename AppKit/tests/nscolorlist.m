@@ -15,12 +15,17 @@ static BOOL ColorMatches(NSColor *color, double red, double green, double blue)
            color.greenComponent == green && color.blueComponent == blue;
 }
 
+static BOOL CloseEnough(double left, double right)
+{
+    return left > right - 0.00001 && left < right + 0.00001;
+}
+
 int main(void)
 {
     NSString *name = @"Pears NSColorList Fixture";
     NSString *path = @"/tmp/pears-nscolorlist-fixture.clr";
     NSColorList *list = [[NSColorList alloc] initWithName:name];
-    NSColor *red = [NSColor colorWithCalibratedRed:1.0 green:0.0 blue:0.0 alpha:1.0];
+    NSColor *red = [NSColor colorWithCalibratedRed:1.0 green:0.0 blue:0.0 alpha:0.375];
     NSColor *blue = [NSColor colorWithCalibratedRed:0.0 green:0.0 blue:1.0 alpha:1.0];
     id observer = [[NSNotificationCenter defaultCenter]
         addObserverForName:NSColorListDidChangeNotification object:list
@@ -86,6 +91,7 @@ int main(void)
     if (loaded == nil || loaded.allKeys.count != 1 ||
         ![loaded.allKeys[0] isEqualToString:@"Background"] ||
         !ColorMatches([loaded colorWithKey:@"Background"], 1.0, 0.0, 0.0) ||
+        !CloseEnough([loaded colorWithKey:@"Background"].alphaComponent, 0.375) ||
         [NSColorList colorListNamed:name] != nil)
         return 6;
 

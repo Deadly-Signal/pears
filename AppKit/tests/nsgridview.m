@@ -20,6 +20,9 @@ int main(void)
     NSGridView *grid = [NSGridView gridViewWithNumberOfColumns:2 rows:2];
     assert(grid.numberOfRows == 2 && grid.numberOfColumns == 2);
     assert([grid cellAtColumnIndex:0 rowIndex:0] != nil);
+    NSGridCell *emptyCell = [grid cellAtColumnIndex:0 rowIndex:0];
+    emptyCell.customPlacementConstraints = @[];
+    assert(emptyCell.customPlacementConstraints.count == 0);
     assert([grid cellAtColumnIndex:-1 rowIndex:0] == nil);
     assert([grid cellAtColumnIndex:0 rowIndex:-1] == nil);
     assert([grid cellAtColumnIndex:2 rowIndex:0] == nil);

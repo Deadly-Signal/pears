@@ -5,10 +5,9 @@ encodings. This pass aligns repository declarations for `NSScrollView`,
 `NSTextField`, `NSToolbar`, `NSToolbarItem`, and `NSWindowController` while
 keeping the already matched offsets and instance sizes.
 
-`NSScrollView._sFlags` now uses the reference `struct __sFlags` name and
-64-bit `unsigned long long` storage so its measured eight-byte extent and
-following offsets match. Its reserved-field names remain different from the
-reference encoding. Content and scroller insets use `NSEdgeInsets`. `NSTextField` uses `NSSize` and
+`NSScrollView._sFlags` now uses Tahoe's anonymous struct encoding
+`{?=...}` with 64-bit `unsigned long long` storage so its measured eight-byte
+extent and following offsets match. Content and scroller insets use `NSEdgeInsets`. `NSTextField` uses `NSSize` and
 `NSEdgeInsets` for its cached geometry and preserves the hosting toolbar item
 protocol qualification. Toolbar flags use Tahoe's `__tbFlags` and `__tbiFlags`
 names; toolbar size fields use `NSSize`; `_toolbarAux` has its private class
@@ -27,6 +26,7 @@ extracted reference AppKit used for disassembly is
 operation. This corroborates the reference's offset-based ivar access. The
 The rebuilt repository artifact is recorded in
 `AppKit/docs/first-window-abi.md`. The raw comparison finds matching memory
-layouts for all 28 inventoried classes; `NSScreen` and `NSScrollView` retain
-type-encoding differences. This is static ABI evidence, not runtime
-compatibility evidence.
+layouts for all 31 inventoried classes and exact ivar type encodings for 27;
+only `NSBackgroundExtensionView`, `NSGlassEffectContainerView`,
+`NSGlassEffectView`, and `NSScreen` retain opaque/reserved type differences.
+This is static ABI evidence, not runtime compatibility evidence.
