@@ -217,23 +217,6 @@ static void notify_window_delegate(NSWindow *window, NSString *notification,
         ((void (*)(id, SEL, id))objc_msgSend)(delegate, selector, event);
 }
 
-static NSAppearance *appearance_for_view_ancestry(NSView *view)
-{
-    SEL selector = @selector(effectiveAppearance);
-    NSUInteger traversed = 0;
-    while (view != nil && traversed++ < 4096) {
-        if ([view respondsToSelector:selector]) {
-            NSAppearance *(*getAppearance)(id, SEL) =
-                (NSAppearance *(*)(id, SEL))objc_msgSend;
-            NSAppearance *appearance = getAppearance(view, selector);
-            if (appearance != nil)
-                return appearance;
-        }
-        view = view.superview;
-    }
-    return nil;
-}
-
 static void notify_view_appearance_change(NSView *view, NSMutableArray *visited)
 {
     if (view == nil || [visited indexOfObjectIdenticalTo:view] != NSNotFound)
@@ -566,9 +549,10 @@ static NSRect constrain_window_frame(NSWindow *window, NSRect frame)
     NSAppearance *explicitAppearance = self.appearance;
     if (explicitAppearance != nil)
         return explicitAppearance;
-    NSAppearance *resolved = appearance_for_view_ancestry(self.contentView);
-    if (resolved != nil)
-        return resolved;
+    // A view's effectiveAppearance inherits from its window when it has no
+    // explicit appearance, so walking the content view here would recurse
+    // between the window and its content-view root. Fall back to the current
+    // application/system appearance instead.
     return [NSAppearance currentAppearance];
 }
 
