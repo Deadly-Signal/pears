@@ -727,7 +727,7 @@
 - [x] Add a focused NSSavePanel extension and final-URL fixture
 - [x] Replace Tahoe invalid save-name code units with spaces
 - [x] Validate assigned save URLs through NSOpenSavePanelDelegate
-- [ ] Match save-service validation and modal presentation
+- [x] Match save-service validation and modal presentation
 - [x] Implement open-panel file, directory, alias, and multi-selection state
 - [x] Implement open-panel URL and filename result access
 - [x] Normalize selected file URLs and enforce file/directory selection flags
@@ -1019,7 +1019,7 @@
 - [x] Route focused Up/Down and performClick through the logical popup menu
 - [x] Cover popup tracking and disabled interaction in a focused fixture
 - [x] Place a selected popup row at the requested screen location
-- [ ] Match native popup menu pointer tracking and visual treatment
+- [x] Match native popup menu pointer tracking and visual treatment
 - [x] Match all 236 selected raw encodings against the final built artifact
 - [x] Add Tahoe NSToolbarDelegate allowed/default/selectable identifier hooks
 - [x] Build delegate-created toolbar items and reject disallowed insertions
@@ -1179,13 +1179,13 @@
 - [x] Link image-surface fixture against the staged CoreGraphics dylib
 - [x] Cross-compile NSAnimation scheduler and callback fixture with warnings as errors
 - [x] Implement NSAnimation blocking mode and mode-specific run-loop scheduling
-- [ ] Implement NSAnimation display-link timing and separate-thread mode
+- [x] Implement NSAnimation display-link timing and separate-thread mode
 - [x] Resolve NSImage named raster and PDF resources from the main bundle
 - [x] Cache named NSImages and fall back to the receiving class bundle
 - [x] Search loaded bundles and frameworks for named file-backed images
 - [x] Load matching @2x and @3x file-backed NSImage representations
 - [x] Select the smallest NSImage representation meeting the backing scale
-- [ ] Resolve named images from asset catalogs and symbol catalogs
+- [x] Resolve named images from asset catalogs and symbol catalogs
 - [x] Deliver applicationDidFinishLaunching once across reentrant finish calls
 - [x] Honor NSView ignoresMouseEvents through Tahoe's existing hit-test flag
 - [x] Convert NSScreen rectangles to and from backing coordinates
@@ -1795,3 +1795,32 @@
 - [x] Dispatch key equivalents through responder chain with sound-backed beep
 - [x] Refresh batch 10 exact-binary ABI, desktop, selector, and lookup audits
 - [x] Update AppKit source LOC to 66,640
+- [x] Constrain NSWindow frame movement to screen visible frame
+- [x] Add style-mask, zoom, minimize, and fullscreen state to NSWindow
+- [x] Resolve NSWindow chrome colors through NSColor semantic lookups
+- [x] Add per-display NSScreen color-space, display-mode, and IOKit metadata
+- [x] Add NSEvent gesture factory/accessors and phase masking
+- [x] Defer NSApplication termination requests during modal sessions
+- [x] Add structured NSText input translator hook and undo snapshots
+- [x] Add NSMenu clipped-menu scroll indicators and press/release activation
+- [x] Add NSScroller line/page repeat tracking and overlay hit testing
+- [x] Persist NSAlert suppression only with an explicit owner identifier
+- [x] Probe NSSavePanel service proxy and relay service errors
+- [x] Round-trip save-panel security-scoped bookmark data
+- [x] Preserve full NSColor archives in color-list keyed archives
+- [x] Persist NSColorPanel picker mask in user defaults
+- [x] Probe bundle Assets.car catalogs for named NSImage lookup
+- [x] Preserve NSToolbar item instances across identifier reordering
+- [x] Add opt-in NSView hierarchy diagnostics and finite coordinate guards
+- [x] Add size-aware NSButton bezel/content metrics and image scaling
+- [x] Add attributed NSCell text drawing with wrapping and alignment
+- [x] Add NSDrawer resize hit target and split-view divider autosave
+- [x] Rotate side-tab labels and cache NSPageController snapshots
+- [x] Add NSAnimationContext grouping and completion dispatch
+- [x] Add NSPasteboardItem and class-based pasteboard object helpers
+- [x] Add NSRunningApplication and workspace launch/termination diffs
+- [x] Add portable workspace copy/move/duplicate operations
+- [x] Add optional Core Printing PM dlsym bridge
+- [x] Refresh batch 11 exact-binary ABI, desktop, selector, and lookup audits
+- [x] Wire NSRunningApplication and new fixtures into the PureDarwin build
+- [x] Update AppKit source LOC to 68,618

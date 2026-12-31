@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import "window_chrome.h"
+#import <AppKit/NSColor.h>
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSAttributedString.h>
 #import <CoreText/CTFont.h>
@@ -19,8 +20,6 @@ double pears_window_chrome_titlebar_height(NSWindow *window, double height)
 
 static BOOL PearsWindowUsesDarkAppearance(NSWindow *window)
 {
-    // TODO: Resolve semantic colors through NSColor once appearance color
-    // resolution is available in this framework slice.
     SEL selector = sel_registerName("effectiveAppearance");
     if (![window respondsToSelector:selector])
         return NO;
@@ -36,6 +35,21 @@ static BOOL PearsWindowUsesDarkAppearance(NSWindow *window)
         @"NSAppearanceNameDarkAqua") ||
         ((BOOL (*)(id, SEL, id))objc_msgSend)(name, equalitySelector,
         @"NSAppearanceNameVibrantDark");
+}
+
+static void PearsSetSemanticFillColor(CGContextRef context, NSString *name,
+                                      NSColor *fallback, double alpha)
+{
+    // TODO: Resolve these names against NSWindow.effectiveAppearance once
+    // NSColor's appearance-aware semantic catalog is implemented.
+    NSColor *color = [NSColor colorNamed:name] ?: fallback;
+    double red = color.redComponent;
+    double green = color.greenComponent;
+    double blue = color.blueComponent;
+    if (!isfinite(red) || !isfinite(green) || !isfinite(blue)) {
+        red = green = blue = 0.5;
+    }
+    CGContextSetRGBFillColor(context, red, green, blue, alpha);
 }
 
 static void PearsFillTrafficLight(CGContextRef context, double centerX,
@@ -101,10 +115,8 @@ static void PearsDrawWindowTitle(NSWindow *window, CGContextRef context,
     CTLineRef line = CTLineCreateWithAttributedString(
         (__bridge CFAttributedStringRef)attributed);
     if (line != NULL) {
-        if (PearsWindowUsesDarkAppearance(window))
-            CGContextSetRGBFillColor(context, 0.94, 0.94, 0.95, 0.94);
-        else
-            CGContextSetRGBFillColor(context, 0.12, 0.12, 0.13, 0.92);
+        PearsSetSemanticFillColor(context, @"labelColor", [NSColor controlTextColor],
+                                  0.92);
         double textWidth = CTLineGetTypographicBounds(line, NULL, NULL, NULL);
         double x = fmax(58.0, (titlebar.size.width - textWidth) * 0.5);
         double right = titlebar.size.width - 8.0;
@@ -172,15 +184,9 @@ int pears_draw_window_chrome(NSWindow *window, CGContextRef context,
     CGContextClipToRect(context, titlebar);
     BOOL dark = PearsWindowUsesDarkAppearance(window);
     double alpha = window.titlebarAppearsTransparent ? 0.22 : 0.96;
-    if (dark && window.isKeyWindow) {
-        CGContextSetRGBFillColor(context, 0.17, 0.18, 0.20, alpha);
-    } else if (dark) {
-        CGContextSetRGBFillColor(context, 0.20, 0.21, 0.23, alpha);
-    } else if (window.isKeyWindow) {
-        CGContextSetRGBFillColor(context, 0.91, 0.92, 0.94, alpha);
-    } else {
-        CGContextSetRGBFillColor(context, 0.88, 0.89, 0.91, alpha);
-    }
+    (void)dark;
+    PearsSetSemanticFillColor(context, @"windowBackgroundColor",
+                              [NSColor windowBackgroundColor], alpha);
     CGContextFillRect(context, titlebar);
 
     double centerY = titlebar.origin.y + titlebar.size.height * 0.5;

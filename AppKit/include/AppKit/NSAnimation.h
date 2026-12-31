@@ -19,6 +19,10 @@ typedef NS_ENUM(NSUInteger, NSAnimationBlockingMode) {
 
 @class NSArray;
 @class NSAnimation;
+@class NSAnimationContext;
+
+typedef void (^NSAnimationGroupBlock)(NSAnimationContext *context);
+typedef void (^NSAnimationCompletionHandler)(void);
 
 @protocol NSAnimationDelegate <NSObject>
 @optional
@@ -27,6 +31,18 @@ typedef NS_ENUM(NSUInteger, NSAnimationBlockingMode) {
 - (void)animationDidEnd:(NSAnimation *)animation;
 - (void)animationDidStop:(NSAnimation *)animation;
 - (signed char)animationShouldStart:(NSAnimation *)animation;
+@end
+
+@interface NSAnimationContext : NSObject
++ (NSAnimationContext *)currentContext;
++ (void)beginGrouping;
++ (void)endGrouping;
++ (void)runAnimationGroup:(NSAnimationGroupBlock)changes
+       completionHandler:(NSAnimationCompletionHandler)completionHandler;
+@property (nonatomic) double duration;
+@property (nonatomic, strong) id timingFunction;
+@property (nonatomic) BOOL allowsImplicitAnimation;
+@property (nonatomic, copy) NSAnimationCompletionHandler completionHandler;
 @end
 
 @interface NSAnimation : NSObject {

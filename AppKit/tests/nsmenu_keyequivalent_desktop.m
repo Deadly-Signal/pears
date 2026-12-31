@@ -51,6 +51,10 @@ int main(void)
     event.charactersIgnoringModifiers = @"";
     if (![menu performKeyEquivalent:event] || target.count != 1)
         return 1;
+    event.modifierFlags = NSEventModifierFlagCommand | NSEventModifierFlagShift;
+    if ([menu performKeyEquivalent:event] || target.count != 1)
+        return 5;
+    event.modifierFlags = NSEventModifierFlagCommand;
 
     NSMenuItem *alternate = [[NSMenuItem alloc] initWithTitle:@"Alternate"
         action:@selector(run:) keyEquivalent:@"a"];

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSWorkspace.h>
+#import <AppKit/NSRunningApplication.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSImage.h>
 #import <Foundation/NSMutableArray.h>
@@ -7,12 +8,16 @@
 #import <Foundation/NSString.h>
 #import <Foundation/NSURL.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSFileManager.h>
 #import <CoreServices/LaunchServices.h>
 #import <CoreFoundation/CoreFoundation.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 #import <dlfcn.h>
 #import <string.h>
+#import <errno.h>
+#import <stdio.h>
+#import <unistd.h>
 
 typedef CFArrayRef (*PearsCopyApplicationURLsForContentTypeFn)(
     CFStringRef contentType, LSRolesMask roles, CFErrorRef *error);
@@ -29,6 +34,7 @@ typedef CFTypeRef (*PearsLSBindingCreateWithURLFn)(CFAllocatorRef allocator,
 
 static NSWorkspace *NSSharedWorkspace;
 static char NSWorkspaceRunningApplicationsKey;
+static char NSWorkspacePreviousApplicationsKey;
 typedef CFArrayRef (*PearsLSCopyMatchingApplicationsFn)(int session,
     CFDictionaryRef options);
 typedef CFTypeRef (*PearsLSCopyFrontApplicationFn)(int session);
@@ -79,6 +85,10 @@ static NSError *NSWorkspaceErrorFromStatus(OSStatus status)
 
 @protocol NSWorkspaceContentTypeProviding
 - (NSString *)identifier;
+@end
+
+@interface NSWorkspace ()
+- (void)_publishApplicationChanges:(NSArray<NSRunningApplication *> *)apps;
 @end
 
 static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
@@ -145,6 +155,7 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
 - (BOOL)accessibilityDisplayShouldInvertColors { return NO; }
 - (BOOL)isVoiceOverEnabled { return NO; }
 - (BOOL)isSwitchControlEnabled { return NO; }
+// TODO: Resolve the platform's generic document icon from LaunchServices.
 - (NSImage *)_defaultDocumentIcon { return nil; }
 - (NSRunningApplication *)menuBarOwningApplication
 {
@@ -208,11 +219,49 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
         NSArray *apps = [self _applicationsForASNs:asns];
         if (asns != NULL)
             CFRelease(asns);
+        [self _publishApplicationChanges:apps];
         return apps;
     }
     NSArray *fallback = objc_getAssociatedObject(self,
         &NSWorkspaceRunningApplicationsKey);
-    return fallback ?: @[];
+    NSArray *apps = fallback ?: @[];
+    [self _publishApplicationChanges:apps];
+    return apps;
+}
+
+- (void)_publishApplicationChanges:(NSArray<NSRunningApplication *> *)apps
+{
+    @synchronized (self) {
+        NSArray *previous = objc_getAssociatedObject(self,
+            &NSWorkspacePreviousApplicationsKey);
+        if (previous == nil) {
+            objc_setAssociatedObject(self, &NSWorkspacePreviousApplicationsKey,
+                apps, OBJC_ASSOCIATION_COPY_NONATOMIC);
+            return;
+        }
+        // TODO: Subscribe to LaunchServices lifecycle events so changes are
+        // delivered without waiting for a runningApplications snapshot.
+        NSMutableDictionary *oldByPID = [NSMutableDictionary dictionary];
+        NSMutableDictionary *newByPID = [NSMutableDictionary dictionary];
+        for (NSRunningApplication *application in previous)
+            oldByPID[@(application.processIdentifier)] = application;
+        for (NSRunningApplication *application in apps)
+            newByPID[@(application.processIdentifier)] = application;
+        for (NSNumber *pid in newByPID) {
+            if (oldByPID[pid] == nil)
+                [[self notificationCenter] postNotificationName:
+                    @"NSWorkspaceDidLaunchApplicationNotification" object:self
+                    userInfo:@{@"NSWorkspaceApplicationKey": newByPID[pid]}];
+        }
+        for (NSNumber *pid in oldByPID) {
+            if (newByPID[pid] == nil)
+                [[self notificationCenter] postNotificationName:
+                    @"NSWorkspaceDidTerminateApplicationNotification" object:self
+                    userInfo:@{@"NSWorkspaceApplicationKey": oldByPID[pid]}];
+        }
+        objc_setAssociatedObject(self, &NSWorkspacePreviousApplicationsKey,
+            apps, OBJC_ASSOCIATION_COPY_NONATOMIC);
+    }
 }
 
 - (BOOL)openFile:(NSString *)file withApplication:(NSString *)application
@@ -241,6 +290,8 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
         ![destination isKindOfClass:[NSString class]] ||
         ![files isKindOfClass:[NSArray class]])
         return NO;
+    if (files.count == 0)
+        return NO;
     NSString *serviceName = operation;
     if ([operation isEqualToString:@"NSWorkspaceCopyOperation"])
         serviceName = @"Copy";
@@ -250,6 +301,43 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
         serviceName = @"Make Alias";
     else if ([operation isEqualToString:@"NSWorkspaceRecycleOperation"])
         serviceName = @"Move to Trash";
+    BOOL copyOperation = [operation isEqualToString:@"NSWorkspaceCopyOperation"];
+    BOOL moveOperation = [operation isEqualToString:@"NSWorkspaceMoveOperation"];
+    BOOL renameOperation = [operation isEqualToString:@"NSWorkspaceRenameOperation"];
+    BOOL duplicateOperation =
+        [operation isEqualToString:@"NSWorkspaceDuplicateOperation"];
+    BOOL recycleOperation =
+        [operation isEqualToString:@"NSWorkspaceRecycleOperation"];
+    if (copyOperation || moveOperation || renameOperation || duplicateOperation) {
+        if (renameOperation && files.count != 1)
+            return NO;
+        for (NSString *name in files) {
+            NSString *from = [source stringByAppendingPathComponent:name];
+            NSString *toName = name;
+            if (renameOperation || duplicateOperation) {
+                if ([destination length] == 0)
+                    return NO;
+                toName = destination;
+            }
+            NSString *to = [destination stringByAppendingPathComponent:toName];
+            if (copyOperation || duplicateOperation) {
+                NSError *copyError = nil;
+                if (![[NSFileManager defaultManager] copyItemAtPath:from
+                        toPath:to error:&copyError])
+                    return NO;
+            } else if (rename(from.fileSystemRepresentation,
+                    to.fileSystemRepresentation) != 0) {
+                return NO;
+            }
+        }
+        if (tag != NULL)
+            *tag = 1;
+        return YES;
+    }
+    if (recycleOperation) {
+        // TODO: Use the Finder trash service so per-volume trash and undo
+        // metadata are preserved; the generic service bridge below is fallback.
+    }
     Class pasteboardClass = NSClassFromString(@"NSPasteboard");
     SEL general = sel_registerName("generalPasteboard");
     SEL clear = sel_registerName("clearContents");
@@ -475,6 +563,8 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
     CFTypeRef binding = createBinding != NULL ?
         createBinding(kCFAllocatorDefault, (__bridge CFURLRef)fileURL) : NULL;
     id iconSource = binding != NULL ? CFBridgingRelease(binding) : fileURL;
+    // TODO: Use LSGetApplicationForURL/LSCopyItemInfoForURL icon metadata;
+    // NSImage URL loading is only a fallback for image-backed files.
     return [[NSImage alloc] initWithContentsOfURL:iconSource];
 }
 

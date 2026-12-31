@@ -3,6 +3,7 @@
 #import <AppKit/NSSavePanel.h>
 #import <AppKit/NSOpenPanel.h>
 #import <Foundation/NSURL.h>
+#import <Foundation/NSError.h>
 
 @interface PanelServiceWindow : NSObject
 @property (nonatomic, copy) void (^sheetCompletion)(NSInteger);
@@ -35,6 +36,40 @@
 - (void)beginServicePanelWithCompletionHandler:(void (^)(NSInteger))handler
 {
     self.serviceCompletion = handler;
+}
+@end
+
+@interface TestSavePanelProxy : NSObject
+@property (nonatomic, copy) void (^serviceCompletion)(NSInteger, NSError *);
+- (void)beginServicePanelWithCompletionHandler:
+    (void (^)(NSInteger, NSError *))handler;
+@end
+
+@implementation TestSavePanelProxy
+- (void)beginServicePanelWithCompletionHandler:
+    (void (^)(NSInteger, NSError *))handler
+{
+    self.serviceCompletion = handler;
+}
+@end
+
+@interface ProxyBackedServicePanel : NSSavePanel
+@property (nonatomic, strong) TestSavePanelProxy *serviceProxy;
+@end
+
+@implementation ProxyBackedServicePanel
+@end
+
+@interface ServiceErrorReceiver : NSObject
+@property (nonatomic, strong) NSError *receivedError;
+- (void)panel:(NSSavePanel *)panel didFailWithError:(NSError *)error;
+@end
+
+@implementation ServiceErrorReceiver
+- (void)panel:(NSSavePanel *)panel didFailWithError:(NSError *)error
+{
+    (void)panel;
+    self.receivedError = error;
 }
 @end
 
@@ -91,5 +126,20 @@ int main(void)
     service.serviceCompletion(1);
     if (!service.panelCompleted || serviceResult != 1 || service.runMode != 0)
         return 7;
+
+    ProxyBackedServicePanel *proxyPanel =
+        [[ProxyBackedServicePanel alloc] init];
+    proxyPanel.serviceProxy = [[TestSavePanelProxy alloc] init];
+    __block NSInteger proxyResult = -1;
+    [proxyPanel beginSheetModalForWindow:nil completionHandler:
+        ^(NSInteger code) { proxyResult = code; }];
+    NSError *serviceError = [NSError errorWithDomain:@"test" code:8
+        userInfo:@{}];
+    ServiceErrorReceiver *receiver = [[ServiceErrorReceiver alloc] init];
+    proxyPanel.openSaveDelegate = (id<NSOpenSavePanelDelegate>)receiver;
+    proxyPanel.serviceProxy.serviceCompletion(1, serviceError);
+    if (!proxyPanel.panelCompleted || proxyResult != 1 ||
+        proxyPanel.runMode != 0 || receiver.receivedError != serviceError)
+        return 8;
     return 0;
 }

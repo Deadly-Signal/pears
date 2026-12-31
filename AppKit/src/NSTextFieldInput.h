@@ -5,6 +5,10 @@
 
 @class NSText;
 
+@protocol PearsTextFieldInputSource <NSObject>
+- (NSString *)charactersForKeyEvent:(id)event;
+@end
+
 void PearsTextFieldInputSelectText(NSTextField *field, id sender);
 
 // Private first-window input surface. Keep these methods out of NSTextField's
@@ -15,6 +19,8 @@ void PearsTextFieldInputSelectText(NSTextField *field, id sender);
 - (NSText *)fieldEditor;
 - (void)setInputSourceCharacters:(NSString *)characters;
 - (void)setInputSourceCharactersForKeyCode:(unsigned short)keyCode characters:(NSString *)characters;
+- (void)setInputSourceTranslator:(id<PearsTextFieldInputSource>)translator;
+- (BOOL)hasInputSourceTranslator;
 - (void)setMarkedText:(id)text selectedRange:(NSRange)range replacementRange:(NSRange)replacementRange;
 - (void)unmarkText;
 - (BOOL)hasMarkedText;

@@ -49,6 +49,7 @@ char PearsPopupSelectionHandlerKey;
 @property (nonatomic, strong) NSTimer *submenuTimer;
 @property (nonatomic, strong) NSTimer *pointerExitTimer;
 @property (nonatomic, weak) NSMenuItem *pendingSubmenuItem;
+@property (nonatomic, weak) NSMenuItem *pressedItem;
 @property (nonatomic, weak) id popupOwner;
 @property (nonatomic, copy) NSString *typeAheadPrefix;
 @property (nonatomic, strong) NSTimer *typeAheadTimer;
@@ -189,6 +190,7 @@ static void pears_menu_close_tracking(NSMenu *menu)
     [state.pointerExitTimer invalidate];
     state.pointerExitTimer = nil;
     state.pendingSubmenuItem = nil;
+    state.pressedItem = nil;
     pears_menu_reset_type_ahead(menu);
     NSWindow *window = state.trackingWindow;
     NSWindow *previousKeyWindow = state.previousKeyWindow;
@@ -588,6 +590,36 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
     [[NSColor windowBackgroundColor] set];
     NSRectFill(self.bounds);
     [self drawRowsInRect:dirtyRect];
+    CGFloat maximumOffset = MAX(0.0, _contentHeight - self.bounds.size.height);
+    if (maximumOffset > 0.0) {
+        // Tahoe-style edge affordances remain visible over the scrolling
+        // content, while the narrow right gutter reports the full scroll range.
+        CGFloat edgeHeight = MIN(12.0, self.bounds.size.height * 0.5);
+        NSColor *edgeColor = [NSColor grayColor];
+        [edgeColor set];
+        if (_scrollOffset > 0.0) {
+            NSRectFill(NSMakeRect(0.0, 0.0, self.bounds.size.width, 1.0));
+            [@"⌃" drawAtPoint:NSMakePoint(NSMidX(self.bounds) - 4.0, 0.0)
+                withAttributes:@{ @"NSFont": [NSFont systemFontOfSize:9.0],
+                                  @"NSColor": edgeColor }];
+        }
+        if (_scrollOffset < maximumOffset) {
+            NSRectFill(NSMakeRect(0.0, NSMaxY(self.bounds) - 1.0,
+                                  self.bounds.size.width, 1.0));
+            [@"⌄" drawAtPoint:NSMakePoint(NSMidX(self.bounds) - 4.0,
+                NSMaxY(self.bounds) - edgeHeight) withAttributes:@{
+                    @"NSFont": [NSFont systemFontOfSize:9.0],
+                    @"NSColor": edgeColor
+                }];
+        }
+        CGFloat trackHeight = MAX(1.0, self.bounds.size.height - 4.0);
+        CGFloat thumbHeight = MAX(12.0, trackHeight *
+            self.bounds.size.height / MAX(self.bounds.size.height, _contentHeight));
+        CGFloat thumbTravel = MAX(0.0, trackHeight - thumbHeight);
+        CGFloat thumbY = 2.0 + thumbTravel * _scrollOffset / maximumOffset;
+        NSRectFill(NSMakeRect(NSMaxX(self.bounds) - 3.0, thumbY, 2.0,
+                              thumbHeight));
+    }
     [[NSColor grayColor] set];
     NSFrameRect(self.bounds);
 }
@@ -695,13 +727,21 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
     }
     pears_menu_schedule_pointer_exit(_trackedMenu);
 }
-- (void)mouseDown:(NSEvent *)event { [self updateHighlightAtEvent:event]; }
+- (void)mouseDown:(NSEvent *)event
+{
+    [self updateHighlightAtEvent:event];
+    pears_menu_state(_trackedMenu, YES).pressedItem =
+        _trackedMenu.highlightedItem;
+}
 - (void)mouseDragged:(NSEvent *)event { [self updateHighlightAtEvent:event]; }
 - (void)mouseUp:(NSEvent *)event
 {
     [self updateHighlightAtEvent:event];
+    PearsNSMenuState *state = pears_menu_state(_trackedMenu, NO);
+    NSMenuItem *pressedItem = state.pressedItem;
+    state.pressedItem = nil;
     NSMenuItem *item = _trackedMenu.highlightedItem;
-    if (item == nil)
+    if (item == nil || item != pressedItem)
         [_trackedMenu cancelTracking];
     else if (item.hasSubmenu) {
         // Submenus open from a stable hover timer, not from button release.
@@ -716,8 +756,6 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
 }
 - (void)scrollWheel:(NSEvent *)event
 {
-    // TODO: add visible top/bottom scroll affordances; wheel and keyboard
-    // navigation already expose every row in the constrained viewport.
     CGFloat delta = event.scrollingDeltaY;
     if (delta != 0.0)
         [self scrollBy:-delta * 2.0];

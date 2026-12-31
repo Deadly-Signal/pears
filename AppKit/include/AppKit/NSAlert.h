@@ -88,6 +88,8 @@ enum {
 @property (nonatomic, retain) NSView *accessoryView;
 @property (nonatomic) signed char showsSuppressionButton;
 @property (nonatomic, readonly) NSButton *suppressionButton;
+/// Persists suppression only when the delegate implements
+/// -alertControllerIdentifier and returns a stable, non-empty string.
 @property (nonatomic, readonly) NSWindow *window;
 @property (nonatomic, copy) NSAttributedString *attributedMessageText;
 @property (nonatomic, copy) NSAttributedString *attributedInformativeText;

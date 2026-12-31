@@ -278,6 +278,32 @@ static NSMutableDictionary *PearsControlStorage(NSControl *control, BOOL create)
         (void)[self sendAction:self.action to:self.target];
 }
 
+- (NSString *)accessibilityTitle
+{
+    if ([_cell respondsToSelector:@selector(accessibilityTitle)])
+        return [_cell accessibilityTitle] ?: self.stringValue;
+    return self.stringValue;
+}
+
+- (id)accessibilityValue
+{
+    if (_cell != nil && [_cell respondsToSelector:@selector(accessibilityValue)])
+        return [_cell accessibilityValue];
+    return self.objectValue;
+}
+
+- (id)accessibilityRole
+{
+    if ([_cell respondsToSelector:@selector(accessibilityRole)])
+        return [_cell accessibilityRole];
+    return @"AXGroup";
+}
+
+- (BOOL)isAccessibilityElement
+{
+    return YES;
+}
+
 - (void)drawRect:(NSRect)dirtyRect
 {
     (void)dirtyRect;

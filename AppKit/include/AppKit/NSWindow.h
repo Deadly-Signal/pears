@@ -30,7 +30,33 @@ enum {
     NSBackingStoreNonretained = 1,
     NSBackingStoreBuffered = 2
 };
-enum { NSWindowStyleMaskTitled = 1UL << 0 };
+enum {
+    NSWindowStyleMaskTitled = 1UL << 0,
+    NSWindowStyleMaskClosable = 1UL << 1,
+    NSWindowStyleMaskMiniaturizable = 1UL << 2,
+    NSWindowStyleMaskResizable = 1UL << 3,
+    NSWindowStyleMaskUtilityWindow = 1UL << 4,
+    NSWindowStyleMaskDocModalWindow = 1UL << 6,
+    NSWindowStyleMaskNonactivatingPanel = 1UL << 7,
+    NSWindowStyleMaskTexturedBackground = 1UL << 8,
+    NSWindowStyleMaskUnifiedTitleAndToolbar = 1UL << 12,
+    NSWindowStyleMaskFullScreen = 1UL << 14,
+    NSWindowStyleMaskFullSizeContentView = 1UL << 15
+};
+typedef unsigned long NSWindowCollectionBehavior;
+enum {
+    NSWindowCollectionBehaviorDefault = 0,
+    NSWindowCollectionBehaviorCanJoinAllSpaces = 1UL << 0,
+    NSWindowCollectionBehaviorMoveToActiveSpace = 1UL << 1,
+    NSWindowCollectionBehaviorManaged = 1UL << 2,
+    NSWindowCollectionBehaviorTransient = 1UL << 3,
+    NSWindowCollectionBehaviorStationary = 1UL << 4,
+    NSWindowCollectionBehaviorParticipatesInCycle = 1UL << 5,
+    NSWindowCollectionBehaviorIgnoresCycle = 1UL << 6,
+    NSWindowCollectionBehaviorFullScreenPrimary = 1UL << 7,
+    NSWindowCollectionBehaviorFullScreenAuxiliary = 1UL << 8,
+    NSWindowCollectionBehaviorFullScreenNone = 1UL << 9
+};
 typedef long long NSWindowTitleVisibility;
 enum {
     NSWindowTitleVisible = 0,
@@ -153,6 +179,9 @@ enum {
 @property (nonatomic, readonly) NSResponder *firstResponder;
 @property (nonatomic, readonly) NSScreen *screen;
 @property (nonatomic, readonly) NSScreen *deepestScreen;
+@property (nonatomic) NSWindowCollectionBehavior collectionBehavior;
+@property (nonatomic, readonly, getter=isZoomed) BOOL zoomed;
+- (void)toggleFullScreen:(id)sender;
 - (void)setFrameOrigin:(NSPoint)origin;
 - (BOOL)setFrameAutosaveName:(NSString *)name;
 - (void)saveFrameUsingName:(NSString *)name;

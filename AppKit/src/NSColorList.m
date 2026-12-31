@@ -16,6 +16,8 @@
 #import <Foundation/NSBundle.h>
 #import <Foundation/NSKeyedArchiver.h>
 #import <Foundation/NSKeyedUnarchiver.h>
+#import <AppKit/NSColorSpace.h>
+#import <AppKit/NSImage.h>
 #import <Foundation/NSNotification.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
@@ -47,6 +49,9 @@ static NSArray *PearsColorListEncodedColors(NSColorList *list)
             continue;
         [records addObject:@{
             @"key": key,
+            // Preserve pattern images and native ICC components in keyed
+            // archives; scalar fields remain for compatible plist readers.
+            @"color": color,
             @"red": @(color.redComponent),
             @"green": @(color.greenComponent),
             @"blue": @(color.blueComponent),
@@ -391,6 +396,14 @@ static void PearsLoadColorListCatalogs(void)
         id green = entry[@"green"];
         id blue = entry[@"blue"];
         id alpha = entry[@"alpha"];
+        id archivedColor = entry[@"color"];
+        if ([key isKindOfClass:[NSString class]] &&
+            [archivedColor isKindOfClass:[NSColor class]] &&
+            ![keys containsObject:key]) {
+            [keys addObject:[key copy]];
+            [colors addObject:archivedColor];
+            continue;
+        }
         if (![key isKindOfClass:[NSString class]] ||
             ![red isKindOfClass:[NSNumber class]] ||
             ![green isKindOfClass:[NSNumber class]] ||
@@ -854,7 +867,8 @@ static void PearsLoadColorListCatalogs(void)
 {
     NSString *name = [coder decodeObjectOfClass:[NSString class] forKey:@"name"];
     NSSet *allowedClasses = [NSSet setWithObjects:[NSArray class],
-        [NSDictionary class], [NSString class], [NSNumber class], nil];
+        [NSDictionary class], [NSString class], [NSNumber class],
+        [NSColor class], [NSColorSpace class], [NSImage class], nil];
     NSArray *records = [coder decodeObjectOfClasses:allowedClasses forKey:@"colors"];
     NSNumber *editable = [coder decodeObjectOfClass:[NSNumber class] forKey:@"editable"];
     self = [self initWithName:name];

@@ -39,6 +39,62 @@ static char PearsAlertSuppressionValueKey;
 
 enum { PearsAlertDefaultIconPixels = 64 };
 
+/*
+ * Persistence is opt-in: the delegate must expose a stable,
+ * non-empty alertControllerIdentifier. The alert message is deliberately not
+ * used as an identifier because unrelated alerts frequently share copy.
+ */
+static NSString *PearsAlertSuppressionDefaultsKey(NSAlert *alert)
+{
+    id delegate = alert.delegate;
+    SEL identifierSelector = NSSelectorFromString(@"alertControllerIdentifier");
+    if (delegate == nil || ![delegate respondsToSelector:identifierSelector])
+        return nil;
+    id (*getIdentifier)(id, SEL) = (id (*)(id, SEL))objc_msgSend;
+    id identifier = getIdentifier(delegate, identifierSelector);
+    if (![identifier isKindOfClass:[NSString class]] ||
+        [(NSString *)identifier length] == 0)
+        return nil;
+    return [@"NSAlertSuppression." stringByAppendingString:identifier];
+}
+
+static BOOL PearsAlertSavedSuppressionValue(NSAlert *alert)
+{
+    NSString *key = PearsAlertSuppressionDefaultsKey(alert);
+    if (key == nil)
+        return NO;
+    Class defaultsClass = NSClassFromString(@"NSUserDefaults");
+    SEL standardSelector = NSSelectorFromString(@"standardUserDefaults");
+    SEL boolSelector = NSSelectorFromString(@"boolForKey:");
+    if (defaultsClass == Nil || ![defaultsClass respondsToSelector:standardSelector])
+        return NO;
+    id (*standard)(id, SEL) = (id (*)(id, SEL))objc_msgSend;
+    id defaults = standard(defaultsClass, standardSelector);
+    if (![defaults respondsToSelector:boolSelector])
+        return NO;
+    BOOL (*readValue)(id, SEL, id) = (BOOL (*)(id, SEL, id))objc_msgSend;
+    return readValue(defaults, boolSelector, key);
+}
+
+static void PearsAlertStoreSuppressionValue(NSAlert *alert, BOOL value)
+{
+    NSString *key = PearsAlertSuppressionDefaultsKey(alert);
+    if (key == nil)
+        return;
+    Class defaultsClass = NSClassFromString(@"NSUserDefaults");
+    SEL standardSelector = NSSelectorFromString(@"standardUserDefaults");
+    SEL setSelector = NSSelectorFromString(@"setBool:forKey:");
+    if (defaultsClass == Nil || ![defaultsClass respondsToSelector:standardSelector])
+        return;
+    id (*standard)(id, SEL) = (id (*)(id, SEL))objc_msgSend;
+    id defaults = standard(defaultsClass, standardSelector);
+    if ([defaults respondsToSelector:setSelector]) {
+        void (*storeValue)(id, SEL, BOOL, id) =
+            (void (*)(id, SEL, BOOL, id))objc_msgSend;
+        storeValue(defaults, setSelector, value, key);
+    }
+}
+
 static NSImage *PearsAlertComposeCriticalIcon(NSImage *applicationIcon,
                                                NSImage *cautionIcon);
 
@@ -455,8 +511,9 @@ static double PearsAlertButtonWidth(NSString *title)
                 @selector(setAccessibilityLabel:), _suppressionButton.title);
         _suppressionButton.bezelStyle = NSBezelStyleSmallSquare;
         _suppressionButton.state =
-            [objc_getAssociatedObject(self, &PearsAlertSuppressionValueKey)
-                integerValue] != 0;
+            (objc_getAssociatedObject(self, &PearsAlertSuppressionValueKey) != nil ?
+             [objc_getAssociatedObject(self, &PearsAlertSuppressionValueKey)
+                boolValue] : PearsAlertSavedSuppressionValue(self));
         _suppressionButton.target = self;
         _suppressionButton.action = @selector(alertButtonSelected:);
     }
@@ -555,7 +612,7 @@ static double PearsAlertButtonWidth(NSString *title)
     double messageHeight = messageMetrics.height;
     double informativeHeight = informativeMetrics.height;
     double textBlockHeight = messageHeight + informativeHeight +
-        (_messageField != nil && _informationField != nil ? _messagePadding : 0.0);
+        (message.length > 0 && informative.length > 0 ? _messagePadding : 0.0);
     double iconHeight = _imageView == nil ? 0.0 :
         fmin(64.0, fmax(0.0, _imageView.image.size.height));
     double contentRowHeight = fmax(textBlockHeight, iconHeight);
@@ -638,7 +695,9 @@ static double PearsAlertButtonWidth(NSString *title)
                                          currentY, textWidth, messageHeight);
         _messageField.maximumNumberOfLines = 0;
         [content addSubview:_messageField];
-        currentY -= _messagePadding;
+        if (_messageField.stringValue.length > 0 &&
+            _informationField.stringValue.length > 0)
+            currentY -= _messagePadding;
     }
     if (_informationField != nil) {
         currentY -= informativeHeight;
@@ -647,7 +706,6 @@ static double PearsAlertButtonWidth(NSString *title)
                                              informativeHeight);
         _informationField.maximumNumberOfLines = 0;
         [content addSubview:_informationField];
-        currentY -= _messagePadding;
     }
     if (_messageField == nil && _informationField == nil)
         currentY = panelHeight - topInset - contentRowHeight;
@@ -717,7 +775,7 @@ static double PearsAlertButtonWidth(NSString *title)
         objc_setAssociatedObject(self, &PearsAlertSuppressionValueKey,
                                  @(button.state != 0),
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        // TODO: Persist through a stable owning alert-controller identifier.
+        PearsAlertStoreSuppressionValue(self, button.state != 0);
         return;
     }
     if (button == nil)

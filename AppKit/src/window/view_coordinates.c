@@ -15,10 +15,17 @@ static int valid(PearsViewRect frame, PearsViewRect bounds)
 PearsViewRect pears_view_rect_from_corners(PearsViewPoint a, PearsViewPoint b,
                                            PearsViewPoint c, PearsViewPoint d)
 {
+    if (!isfinite(a.x) || !isfinite(a.y) || !isfinite(b.x) ||
+        !isfinite(b.y) || !isfinite(c.x) || !isfinite(c.y) ||
+        !isfinite(d.x) || !isfinite(d.y))
+        return (PearsViewRect){0, 0, 0, 0};
     double min_x = fmin(fmin(a.x, b.x), fmin(c.x, d.x));
     double min_y = fmin(fmin(a.y, b.y), fmin(c.y, d.y));
     double max_x = fmax(fmax(a.x, b.x), fmax(c.x, d.x));
     double max_y = fmax(fmax(a.y, b.y), fmax(c.y, d.y));
+    if (!isfinite(min_x) || !isfinite(min_y) ||
+        !isfinite(max_x) || !isfinite(max_y))
+        return (PearsViewRect){0, 0, 0, 0};
     return (PearsViewRect){min_x, min_y, max_x - min_x, max_y - min_y};
 }
 
@@ -35,6 +42,8 @@ int pears_view_point_to_parent(PearsViewPoint point, PearsViewRect frame,
         frame.y + (parent_flipped != view_flipped ? frame.height : 0) +
             (point.y - bounds.y) * sy
     };
+    if (!isfinite(out->x) || !isfinite(out->y))
+        return -1;
     return 0;
 }
 
@@ -51,6 +60,8 @@ int pears_view_point_from_parent(PearsViewPoint point, PearsViewRect frame,
         bounds.y + (point.y - frame.y -
             (parent_flipped != view_flipped ? frame.height : 0)) / sy
     };
+    if (!isfinite(out->x) || !isfinite(out->y))
+        return -1;
     return 0;
 }
 

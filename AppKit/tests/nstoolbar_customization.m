@@ -59,6 +59,12 @@ int main(void)
         return 1;
 
     NSToolbarItem *first = toolbar.items[0];
+    NSToolbarItem *second = toolbar.items[1];
+    toolbar.itemIdentifiers = @[@"second", @"first"];
+    if (toolbar.items[0] != second || toolbar.items[1] != first ||
+        delegate.additions != 2)
+        return 8;
+    toolbar.itemIdentifiers = @[@"first", @"second"];
     first.visibilityPriority = 10;
     first.hidden = YES;
     if (first.isVisible || toolbar.visibleItems.count != 1)

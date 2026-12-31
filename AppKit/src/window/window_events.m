@@ -78,7 +78,8 @@ static void deliver(void *owner, const PearsRoutedEvent *event)
             location:location button:event->button deltaX:event->delta_x
             deltaY:event->delta_y precise:event->precise_scrolling != 0
             modifierFlags:event->modifier_flags];
-        // TODO: Carry scroll and momentum phases through PearsTransportEvent.
+        // TODO: Add a versioned phase extension to PearsTransportEvent and
+        // decode it here; the current wire payload has no phase fields.
     } else {
         nativeEvent = [[NSEvent alloc] initPearsWithType:type keyCode:event->key_code
             location:location button:event->button];

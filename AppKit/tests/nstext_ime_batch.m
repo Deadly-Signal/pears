@@ -12,6 +12,16 @@
                          precise:(BOOL)precise modifierFlags:(NSEventModifierFlags)flags;
 @end
 
+@interface NSTextIMETranslator : NSObject <PearsTextFieldInputSource>
+@end
+
+@implementation NSTextIMETranslator
+- (NSString *)charactersForKeyEvent:(id)event
+{
+    return [(NSEvent *)event keyCode] == 2 ? @"語" : nil;
+}
+@end
+
 int main(void)
 {
     NSTextField *field = [[NSTextField alloc] initWithFrame:NSZeroRect];
@@ -62,6 +72,16 @@ int main(void)
     [field keyDown:untranslated];
     if (![field.stringValue isEqualToString:@"a漢é界b"])
         return 7;
+    NSTextIMETranslator *translator = [[NSTextIMETranslator alloc] init];
+    [field setInputSourceTranslator:translator];
+    if (![field hasInputSourceTranslator])
+        return 9;
+    [field keyDown:untranslated];
+    if (![field.stringValue isEqualToString:@"a漢é界語b"])
+        return 10;
+    [field setInputSourceTranslator:nil];
+    if ([field hasInputSourceTranslator])
+        return 11;
     [field setFieldEditor:nil];
     if (field.fieldEditor != nil)
         return 8;

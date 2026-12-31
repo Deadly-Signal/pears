@@ -18,13 +18,17 @@ static char PearsScrollerKnobAlphaKey;
 static char PearsScrollerTrackAlphaKey;
 static char PearsScrollerOverlayStateKey;
 static char PearsScrollerOverlayAnimationGenerationKey;
+static char PearsScrollerRepeatTimerKey;
+static char PearsScrollerRepeatPartKey;
 
 @interface NSScroller ()
 - (NSRect)_trackRect;
 - (NSRect)_knobRect;
 - (void)_setValue:(double)value sendAction:(BOOL)sendAction;
 - (void)_setOverlayScrollerState:(unsigned long long)state
-                 forceImmediately:(BOOL)immediately;
+                  forceImmediately:(BOOL)immediately;
+- (void)_stopTrackingRepeat;
+- (void)_repeatTrackingAction;
 @end
 
 @interface NSObject (PearsScrollerAppearanceName)
@@ -316,6 +320,15 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
                 return NO;
             return YES;
         }
+        if (code == NSScrollerKnobSlot &&
+            ([action isEqual:@"accessibilityPerformIncrement"] ||
+             [action isEqual:@"accessibilityPerformDecrement"])) {
+            if ([action isEqual:@"accessibilityPerformIncrement"])
+                [scroller _incrementPage:scroller];
+            else
+                [scroller _decrementPage:scroller];
+            return YES;
+        }
         if ([action isEqual:@"accessibilityPerformPress"]) {
             switch (code) {
             case NSScrollerDecrementLine: [scroller _decrementLine:scroller]; break;
@@ -577,7 +590,8 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
 
 - (NSScrollerPart)testPart:(NSPoint)point
 {
-    if (!self.isEnabled || !NSPointInRect(point, self.bounds))
+    if (!self.isEnabled || !isfinite(point.x) || !isfinite(point.y) ||
+        !NSPointInRect(point, self.bounds))
         return NSScrollerNoPart;
     NSUsableScrollerParts usable = self.usableParts;
     NSScrollerPart parts[5];
@@ -594,7 +608,18 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
     }
     for (NSUInteger index = 0; index < count; index++) {
         NSScrollerPart part = parts[index];
-        if (NSPointInRect(point, [self rectForPart:part]))
+        NSRect hitRect = [self rectForPart:part];
+        if (part == NSScrollerKnob && self.scrollerStyle == NSScrollerStyleOverlay) {
+            NSRect bounds = self.bounds;
+            if (self.isHorizontal) {
+                hitRect.origin.y = NSMinY(bounds);
+                hitRect.size.height = NSHeight(bounds);
+            } else {
+                hitRect.origin.x = NSMinX(bounds);
+                hitRect.size.width = NSWidth(bounds);
+            }
+        }
+        if (NSPointInRect(point, hitRect))
             return part;
     }
     // Tahoe reports the knob slot as decrement/increment page regions even
@@ -651,6 +676,14 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
 
 - (void)mouseDown:(NSEvent *)event
 {
+    [self _stopTrackingRepeat];
+    if (event == nil || !self.isEnabled ||
+        !isfinite(NSWidth(self.bounds)) || !isfinite(NSHeight(self.bounds)) ||
+        NSWidth(self.bounds) <= 0.0 || NSHeight(self.bounds) <= 0.0) {
+        [self _stopTrackingRepeat];
+        [self _setHitPart:NSScrollerNoPart];
+        return;
+    }
     if (self.scrollerStyle == NSScrollerStyleOverlay)
         [self _setOverlayScrollerState:2 forceImmediately:YES];
     NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
@@ -689,11 +722,67 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
     default:
         break;
     }
-    // TODO: Repeat line and page actions while the pointer remains pressed.
+    objc_setAssociatedObject(self, &PearsScrollerRepeatPartKey, @(part),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    dispatch_source_t timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER,
+        0, 0, dispatch_get_main_queue());
+    if (timer != nil) {
+        __weak NSScroller *weakScroller = self;
+        dispatch_source_set_timer(timer,
+            dispatch_time(DISPATCH_TIME_NOW, 350 * NSEC_PER_MSEC),
+            60 * NSEC_PER_MSEC, 10 * NSEC_PER_MSEC);
+        dispatch_source_set_event_handler(timer, ^{
+            NSScroller *scroller = weakScroller;
+            if (scroller != nil)
+                [scroller _repeatTrackingAction];
+        });
+        objc_setAssociatedObject(self, &PearsScrollerRepeatTimerKey, timer,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        dispatch_resume(timer);
+    }
+}
+
+- (void)_stopTrackingRepeat
+{
+    dispatch_source_t timer =
+        objc_getAssociatedObject(self, &PearsScrollerRepeatTimerKey);
+    if (timer != nil) {
+        dispatch_source_cancel(timer);
+        objc_setAssociatedObject(self, &PearsScrollerRepeatTimerKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    objc_setAssociatedObject(self, &PearsScrollerRepeatPartKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (void)_repeatTrackingAction
+{
+    NSNumber *stored = objc_getAssociatedObject(self, &PearsScrollerRepeatPartKey);
+    NSScrollerPart part = (NSScrollerPart)stored.unsignedLongLongValue;
+    if (!self.isEnabled || part != self.hitPart)
+        return;
+    switch (part) {
+    case NSScrollerIncrementLine: [self _incrementLine:self]; break;
+    case NSScrollerDecrementLine: [self _decrementLine:self]; break;
+    case NSScrollerIncrementPage: [self _incrementPage:self]; break;
+    case NSScrollerDecrementPage: [self _decrementPage:self]; break;
+    default: [self _stopTrackingRepeat]; break;
+    }
 }
 
 - (void)mouseDragged:(NSEvent *)event
 {
+    if (event == nil) {
+        [self _stopTrackingRepeat];
+        return;
+    }
+    if (objc_getAssociatedObject(self, &PearsScrollerRepeatTimerKey) != nil) {
+        NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+        NSNumber *stored = objc_getAssociatedObject(self, &PearsScrollerRepeatPartKey);
+        if ([self testPart:point] != stored.unsignedLongLongValue)
+            [self _stopTrackingRepeat];
+        return;
+    }
     if (!sFlags.thumbing)
         return;
     NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
@@ -718,6 +807,7 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
 - (void)mouseUp:(NSEvent *)event
 {
     (void)event;
+    [self _stopTrackingRepeat];
     sFlags.thumbing = 0;
     objc_setAssociatedObject(self, &PearsScrollerThumbingValueKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -743,6 +833,20 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
     }
     objc_setAssociatedObject(self, &PearsScrollerDragOffsetKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (void)cancelOperation:(id)sender
+{
+    (void)sender;
+    [self _stopTrackingRepeat];
+    sFlags.thumbing = 0;
+    objc_setAssociatedObject(self, &PearsScrollerThumbingValueKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsScrollerThumbingProportionKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsScrollerDragOffsetKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self _setHitPart:NSScrollerNoPart];
 }
 
 - (void)keyDown:(NSEvent *)event

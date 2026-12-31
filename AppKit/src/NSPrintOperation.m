@@ -26,6 +26,8 @@
     BOOL copyingOperation;
     BOOL running;
     BOOL cancelled;
+    id error;
+    double progress;
     id modalWindow;
     id modalDelegate;
     SEL modalSelector;
@@ -173,12 +175,93 @@ static NSPrintOperationState *PearsPrintState(NSPrintOperation *operation,
             if (state->cancelled)
                 return NO;
         }
-        // TODO: Add the concrete renderer, progress panel, and delivery backend.
-        // The base implementation has no renderer or delivery backend. Panels
-        // can configure a job, but only a concrete operation can complete it.
+        if (state->printInfo == nil)
+            state->printInfo = [[NSPrintInfo sharedPrintInfo] copy];
+        if (state->cancelled)
+            return NO;
+
+        // Prefer a view-provided page range; otherwise print its single
+        // printable page. The range is kept in associated state to preserve
+        // Tahoe's zero-ivar class layout.
+        NSRange range = NSMakeRange(1, 1);
+        SEL rangeSelector = @selector(knowsPageRange:);
+        if ([state->view respondsToSelector:rangeSelector]) {
+            NSMethodSignature *signature = [state->view methodSignatureForSelector:rangeSelector];
+            if (signature != nil && [signature numberOfArguments] == 3) {
+                NSInvocation *invocation = [NSInvocation invocationWithMethodSignature:signature];
+                [invocation setTarget:state->view];
+                [invocation setSelector:rangeSelector];
+                [invocation setArgument:&range atIndex:2];
+                [invocation invoke];
+                BOOL known = NO;
+                [invocation getReturnValue:&known];
+                if (!known || range.length == 0)
+                    return NO;
+            }
+        }
+        state->pageRange = range;
+        state->progress = 0.0;
+        if (state->showsProgressPanel) {
+            id progressPanel = NSClassFromString(@"NSProgressPanel");
+            SEL shared = @selector(sharedProgressPanel);
+            if ([progressPanel respondsToSelector:shared])
+                progressPanel = ((id (*)(id, SEL))objc_msgSend)(progressPanel, shared);
+            if ([progressPanel respondsToSelector:@selector(setMaxValue:)])
+                ((void (*)(id, SEL, double))objc_msgSend)(progressPanel,
+                    @selector(setMaxValue:), (double)range.length);
+            if ([progressPanel respondsToSelector:@selector(setDoubleValue:)])
+                ((void (*)(id, SEL, double))objc_msgSend)(progressPanel,
+                    @selector(setDoubleValue:), 0.0);
+            if ([progressPanel respondsToSelector:@selector(makeKeyAndOrderFront:)])
+                ((void (*)(id, SEL, id))objc_msgSend)(progressPanel,
+                    @selector(makeKeyAndOrderFront:), nil);
+        }
+        BOOL rendered = YES;
+        for (NSUInteger offset = 0; offset < range.length; ++offset) {
+            if (state->cancelled) {
+                rendered = NO;
+                break;
+            }
+            NSInteger page = (NSInteger)(range.location + offset);
+            state->currentPage = page;
+            SEL renderSelector = @selector(renderPrintPage:printInfo:);
+            if (![state->view respondsToSelector:renderSelector]) {
+                rendered = NO;
+                break;
+            }
+            BOOL pageResult = ((BOOL (*)(id, SEL, NSInteger, id))objc_msgSend)(
+                state->view, renderSelector, page, state->printInfo);
+            if (!pageResult) {
+                rendered = NO;
+                break;
+            }
+            state->progress = (double)(offset + 1);
+            id progressPanel = NSClassFromString(@"NSProgressPanel");
+            SEL shared = @selector(sharedProgressPanel);
+            if ([progressPanel respondsToSelector:shared])
+                progressPanel = ((id (*)(id, SEL))objc_msgSend)(progressPanel, shared);
+            if ([progressPanel respondsToSelector:@selector(setDoubleValue:)])
+                ((void (*)(id, SEL, double))objc_msgSend)(progressPanel,
+                    @selector(setDoubleValue:), state->progress);
+        }
+        id progressPanel = NSClassFromString(@"NSProgressPanel");
+        SEL shared = @selector(sharedProgressPanel);
+        if ([progressPanel respondsToSelector:shared])
+            progressPanel = ((id (*)(id, SEL))objc_msgSend)(progressPanel, shared);
+        if ([progressPanel respondsToSelector:@selector(orderOut:)])
+            ((void (*)(id, SEL, id))objc_msgSend)(progressPanel,
+                @selector(orderOut:), nil);
+        if (!rendered || state->cancelled)
+            return NO;
+        SEL deliverSelector = @selector(deliverPrintOperation:);
+        if ([state->view respondsToSelector:deliverSelector])
+            return ((BOOL (*)(id, SEL, id))objc_msgSend)(state->view,
+                deliverSelector, self);
+        // TODO: Supply a native PDF/spool backend when the platform print
+        // services are present; a rendered page alone is not a delivered job.
         return NO;
     } @catch (id exception) {
-        (void)exception;
+        state->error = exception;
         // Panel/backend exceptions must not strand the thread-local operation.
         return NO;
     } @finally {

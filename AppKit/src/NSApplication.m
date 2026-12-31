@@ -851,6 +851,14 @@ static void PearsApplicationNotifyWindow(NSWindow *window, SEL callback,
         if (_appFlags._inTerminate || _appFlags._waitingForTerminationReply ||
             _appFlags._inTerminatePastPointOfNoReturn)
             return;
+        // Modal loops must remain responsive until their owner completes. Keep
+        // termination pending and start the delegate handshake after the outer
+        // modal session has restored its key window.
+        if (PearsApplicationModalStack(self, NO).count != 0) {
+            objc_setAssociatedObject(self, &PearsApplicationTerminationPendingKey,
+                                     @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            return;
+        }
         _appFlags._inTerminate = YES;
         objc_setAssociatedObject(self, &PearsApplicationTerminationPendingKey,
                                  @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -1197,6 +1205,17 @@ static void PearsApplicationNotifyWindow(NSWindow *window, SEL callback,
     NSWindow *previous = state.previousKeyWindow;
     if (previous != nil && previous.isVisible && [previous canBecomeKeyWindow])
         [previous makeKeyWindow];
+    BOOL terminateWhenModalEnds = NO;
+    @synchronized (self) {
+        terminateWhenModalEnds = stack.count == 0 &&
+            [objc_getAssociatedObject(self, &PearsApplicationTerminationPendingKey)
+                boolValue] && !_appFlags._inTerminate;
+        if (terminateWhenModalEnds)
+            objc_setAssociatedObject(self, &PearsApplicationTerminationPendingKey, nil,
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    if (terminateWhenModalEnds)
+        [self terminate:nil];
 }
 - (void)stop:(id)sender
 {

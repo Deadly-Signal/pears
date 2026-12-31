@@ -10,6 +10,7 @@
 #import <Foundation/NSNotification.h>
 #import <CoreFoundation/CoreFoundation.h>
 #import <dispatch/dispatch.h>
+#include <limits.h>
 #import <math.h>
 #include <dlfcn.h>
 #include "window/ws_window_backend.h"
@@ -25,16 +26,22 @@ static BOOL NSScreenCallbackRegistered;
 static BOOL NSScreenRefreshInProgress;
 static BOOL NSScreenHasSnapshot;
 static BOOL NSScreenGeometryChanged;
+static void PearsRefreshScreens(Class screenClass);
 typedef uint32_t (*PearsGetDisplaysFunction)(uint32_t, uint32_t *, uint32_t *);
 typedef uint32_t (*PearsMainDisplayFunction)(void);
 typedef CGRect (*PearsDisplayBoundsFunction)(uint32_t);
 typedef size_t (*PearsDisplayPixelsFunction)(uint32_t);
+typedef size_t (*PearsDisplayDepthFunction)(uint32_t);
 typedef CFStringRef (*PearsDisplayNameFunction)(uint32_t);
 typedef CFUUIDRef (*PearsDisplayUUIDFunction)(uint32_t);
 typedef double (*PearsDisplayRotationFunction)(uint32_t);
 typedef void *(*PearsCopyDisplayModeFunction)(uint32_t);
 typedef double (*PearsModeRefreshRateFunction)(void *);
 typedef void (*PearsReleaseDisplayModeFunction)(void *);
+typedef CFArrayRef (*PearsCopyDisplayModesFunction)(uint32_t, CFDictionaryRef);
+typedef size_t (*PearsModePixelsFunction)(void *);
+typedef uint32_t (*PearsDisplayServiceFunction)(uint32_t);
+typedef CFDictionaryRef (*PearsCopyDisplayInfoFunction)(uint32_t, uint32_t);
 typedef uint32_t (*PearsRegisterDisplayCallbackFunction)(void (*)(uint32_t,
     uint32_t, void *), void *);
 
@@ -93,6 +100,9 @@ static void PearsDisplayChanged(uint32_t displayID,
     @synchronized ([NSScreen class]) {
         NSScreenGeometryChanged = YES;
     }
+    dispatch_async(dispatch_get_main_queue(), ^{
+        PearsRefreshScreens([NSScreen class]);
+    });
 }
 
 static BOOL PearsReadScreenFrame(NSInteger screenNumber, NSRect *frame)
@@ -102,8 +112,16 @@ static BOOL PearsReadScreenFrame(NSInteger screenNumber, NSRect *frame)
     *frame = NSZeroRect;
     if (screenNumber < 0)
         return NO;
-    if ((NSUInteger)screenNumber < NSScreenDisplayCount) {
-        *frame = PearsFrameForDisplay(NSScreenDisplayIDs[screenNumber]);
+    uint32_t displayID = 0;
+    BOOL hasDisplay = NO;
+    @synchronized ([NSScreen class]) {
+        if ((NSUInteger)screenNumber < NSScreenDisplayCount) {
+            displayID = NSScreenDisplayIDs[screenNumber];
+            hasDisplay = YES;
+        }
+    }
+    if (hasDisplay) {
+        *frame = PearsFrameForDisplay(displayID);
         return frame->size.width > 0 && frame->size.height > 0;
     }
     if (screenNumber != 0)
@@ -306,6 +324,15 @@ static void PearsRefreshScreens(Class screenClass)
 
 - (int)depth
 {
+    uint32_t displayID = 0;
+    PearsDisplayDepthFunction depthFunction =
+        (PearsDisplayDepthFunction)PearsCoreGraphicsSymbol("CGDisplayBitsPerPixel");
+    if (PearsDisplayIDForScreen(self.screenNumber, &displayID) &&
+        depthFunction != NULL) {
+        size_t bits = depthFunction(displayID);
+        if (bits > 0 && bits <= INT_MAX)
+            return (int)bits;
+    }
     // The WindowServer mapped surface is 32-bit BGRA.
     return 32;
 }
@@ -390,7 +417,23 @@ static void PearsRefreshScreens(Class screenClass)
 
 - (NSColorSpace *)colorSpace
 {
-    // pearOS window surfaces are 8-bit BGRA and are interpreted as sRGB.
+    uint32_t displayID = 0;
+    if (PearsDisplayIDForScreen(self.screenNumber, &displayID)) {
+        typedef CGColorSpaceRef (*PearsCopyDisplayColorSpaceFunction)(uint32_t);
+        PearsCopyDisplayColorSpaceFunction copyColorSpace =
+            (PearsCopyDisplayColorSpaceFunction)PearsCoreGraphicsSymbol(
+                "CGDisplayCopyColorSpace");
+        CGColorSpaceRef colorSpace = copyColorSpace != NULL ?
+            copyColorSpace(displayID) : NULL;
+        if (colorSpace != NULL) {
+            NSColorSpace *result = [NSColorSpace colorSpaceForCGColorSpace:
+                colorSpace];
+            CGColorSpaceRelease(colorSpace);
+            if (result != nil)
+                return result;
+        }
+    }
+    // TODO: Resolve ColorSync profiles from IOKit when CoreGraphics has none.
     return [NSColorSpace sRGBColorSpace];
 }
 
@@ -422,6 +465,20 @@ static void PearsRefreshScreens(Class screenClass)
     uint32_t displayID = 0;
     if (PearsDisplayIDForScreen(self.screenNumber, &displayID)) {
         description[@"NSDeviceDisplayID"] = @(displayID);
+        PearsDisplayServiceFunction displayService =
+            (PearsDisplayServiceFunction)PearsCoreGraphicsSymbol(
+                "CGDisplayIOServicePort");
+        PearsCopyDisplayInfoFunction copyDisplayInfo =
+            (PearsCopyDisplayInfoFunction)dlsym(RTLD_DEFAULT,
+                "IODisplayCreateInfoDictionary");
+        uint32_t service = displayService != NULL ?
+            displayService(displayID) : 0;
+        CFDictionaryRef displayInfo = service != 0 && copyDisplayInfo != NULL ?
+            copyDisplayInfo(service, 0) : NULL;
+        if (displayInfo != NULL) {
+            description[@"NSDeviceIOKit"] = (__bridge NSDictionary *)displayInfo;
+            CFRelease(displayInfo);
+        }
         PearsDisplayNameFunction nameFunction =
             (PearsDisplayNameFunction)PearsCoreGraphicsSymbol("CGDisplayCopyName");
         CFStringRef copiedName = nameFunction != NULL ?
@@ -475,7 +532,36 @@ static void PearsRefreshScreens(Class screenClass)
             if (releaseMode != NULL)
                 releaseMode(mode);
         }
-        // TODO: Keep sRGB until pearOS exposes a per-display color profile API.
+        PearsCopyDisplayModesFunction copyModes =
+            (PearsCopyDisplayModesFunction)PearsCoreGraphicsSymbol(
+                "CGDisplayCopyAllDisplayModes");
+        PearsModePixelsFunction modeWidth =
+            (PearsModePixelsFunction)PearsCoreGraphicsSymbol(
+                "CGDisplayModeGetPixelWidth");
+        PearsModePixelsFunction modeHeight =
+            (PearsModePixelsFunction)PearsCoreGraphicsSymbol(
+                "CGDisplayModeGetPixelHeight");
+        CFArrayRef modes = copyModes != NULL ? copyModes(displayID, NULL) : NULL;
+        if (modes != NULL) {
+            NSMutableArray *modeDescriptions = [NSMutableArray array];
+            for (CFIndex index = 0; index < CFArrayGetCount(modes); index++) {
+                void *candidate = (void *)CFArrayGetValueAtIndex(modes, index);
+                size_t width = modeWidth != NULL ? modeWidth(candidate) : 0;
+                size_t height = modeHeight != NULL ? modeHeight(candidate) : 0;
+                double rate = modeRate != NULL ? modeRate(candidate) : 0.0;
+                if (width == 0 || height == 0)
+                    continue;
+                NSMutableDictionary *entry = [@{
+                    @"NSDeviceSize": @[@(width), @(height)]
+                } mutableCopy];
+                if (isfinite(rate) && rate > 0.0)
+                    entry[@"NSDeviceRefreshRate"] = @(rate);
+                [modeDescriptions addObject:entry];
+            }
+            if (modeDescriptions.count > 0)
+                description[@"NSDeviceModeDescriptions"] = modeDescriptions;
+            CFRelease(modes);
+        }
     } else {
         // Deterministic fallback for disconnected or synthetic screens.
         description[@"NSDeviceName"] =

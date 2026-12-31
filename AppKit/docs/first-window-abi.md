@@ -2511,3 +2511,44 @@ cross-link against this exact binary.
 
 No VM was booted; runtime framework loading and first-window acceptance gates
 remain open.
+
+### Second behavior fidelity batch (2026-12-31)
+
+The exact target is
+`AppKit/build/responder/AppKit.framework/Versions/C/AppKit`, SHA-256
+`24855196b68fb052fb2db33aad0d984fddbfc113b6a02f7ea5eab13199d4b5f4`.
+It was rebuilt with the PureDarwin 26.5 SDK; the host-window C suite, build
+smoke test, ICC check, Mach-O load-command fixture, and the ABI baseline
+regression pass. The 403-method raw comparison remains 403/403 matching Tahoe
+encodings with 31/31 matching memory layouts and 27 exact ivar-type matches
+(`temp/abi-pass-batch11-raw/comparison.json`). The desktop import audit reports
+Finder 72 direct exports and 7 via the inspected UIFoundation reexport, zero
+absent, and Dock zero AppKit name overlaps
+(`temp/abi-pass-batch11-desktop.tsv`). The method-name audit finds 544 shared
+`__objc_methname` strings in Finder and 150 in Dock
+(`temp/abi-pass-batch11-selector-names.tsv`); lookup inventories remain Finder
+3 import/6 literal candidates and Dock 2/4
+(`temp/abi-pass-batch11-lookups/evidence.tsv`). These remain static checks.
+
+This batch deepens the first-window and framework surface: screen-constrained
+window movement, style/collection/fullscreen state, configurable titlebar
+double-click and semantic NSColor chrome; per-display NSScreen color spaces,
+display modes, depth, and IOKit metadata; NSEvent gesture factories/accessors;
+deferred NSApplication termination during modal sessions; structured
+NSTextField input-translator hook, undo snapshots, copy/cut/paste, and
+CoreText-backed NSText wrapping; clipped NSMenu scroll indicators and
+press/release activation; NSScroller line/page repeat and overlay hit testing;
+opt-in NSAlert suppression keyed by controller identifier; save-panel service
+proxy probing, bookmark roundtrips, and security-scope retention; NSColorList
+archive preservation and color-panel picker persistence; bundle `Assets.car`
+named-image probing; order-preserving toolbar reorder; opt-in NSView hierarchy
+diagnostics and finite coordinate guards; size-aware button metrics and
+attributed cell drawing; drawer resize hit target and split-divider autosave;
+rotated side-tab labels and page snapshot caching; NSAnimationContext grouping;
+NSPasteboardItem and class-based object helpers; NSRunningApplication plus
+workspace launch/termination diff notifications and file operations; and an
+optional Core Printing dlsym bridge. New fixtures compile and cross-link
+against this exact binary.
+
+No VM was booted; runtime framework loading and first-window acceptance gates
+remain open.

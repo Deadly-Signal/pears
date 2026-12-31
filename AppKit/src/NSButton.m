@@ -134,9 +134,10 @@ static void PearsButtonStrokeRoundedRect(CGContextRef context, NSRect rect,
 
 static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect bounds)
 {
-    // Keep bezel policy data-driven so style geometry and interaction state
-    // remain independent.
-    // TODO: Replace these metrics and colors with Tahoe's appearance provider.
+    // Metrics vary by style and control size; keep policy independent from
+    // state so later appearance work can replace this table without changing
+    // tracking behavior.
+    // TODO: Calibrate this provisional table against Tahoe appearance metrics.
     typedef struct {
         BOOL rounded;
         BOOL circular;
@@ -144,21 +145,27 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
         BOOL textured;
         CGFloat radius;
         CGFloat borderWidth;
+        CGFloat horizontalInset;
+        CGFloat verticalInset;
     } PearsBezelMetrics;
 
     NSBezelStyle style = button.bezelStyle;
     if (style == NSBezelStyleAutomatic || style == NSBezelStylePush ||
         style == NSBezelStyleFlexiblePush)
         style = NSRoundedBezelStyle;
+    static const CGFloat sizeScale[] = { 1.0, 0.86, 0.72 };
+    NSUInteger sizeIndex = button.controlSize < 3 ? button.controlSize : 0;
+    CGFloat scale = sizeScale[sizeIndex];
     PearsBezelMetrics metrics = {
         .rounded = NO, .circular = NO, .recessed = NO, .textured = NO,
-        .radius = 0.0, .borderWidth = 1.0
+        .radius = 0.0, .borderWidth = 1.0,
+        .horizontalInset = 5.0 * scale, .verticalInset = 3.0 * scale
     };
     switch (style) {
         case NSRoundedBezelStyle:
         case NSRoundedDisclosureBezelStyle:
             metrics.rounded = YES;
-            metrics.radius = 7.0;
+            metrics.radius = 7.0 * scale;
             break;
         case NSRoundRectBezelStyle:
         case NSTexturedRoundedBezelStyle:
@@ -194,7 +201,8 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
         bounds.size.width <= 0.0 || bounds.size.height <= 0.0)
         return;
 
-    NSRect bezel = NSInsetRect(bounds, 1.0, 1.0);
+    NSRect bezel = NSInsetRect(bounds, metrics.horizontalInset * 0.2,
+                               metrics.verticalInset * 0.25);
     BOOL pressed = (pointerInside &&
         [objc_getAssociatedObject(button, &PearsButtonTrackingKey) boolValue]) ||
         [objc_getAssociatedObject(button, &PearsButtonHighlightedKey) boolValue] ||
@@ -796,25 +804,26 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
     BOOL imageAbove = imagePosition == NSImageAbove;
     BOOL imageBelow = imagePosition == NSImageBelow;
     BOOL imageOverlaps = imagePosition == NSImageOverlaps;
-    double inset = self.isBordered ? 5.0 : 2.0;
+    static const double contentInsets[] = { 5.0, 4.0, 3.0 };
+    NSUInteger sizeIndex = self.controlSize < 3 ? self.controlSize : 0;
+    double inset = (self.isBordered ? contentInsets[sizeIndex] : 2.0);
     double textLeft = bounds.origin.x + inset;
     NSRect contentBounds = NSInsetRect(bounds, inset, inset);
     if (image != nil && image.isValid && image.size.width > 0.0 &&
         image.size.height > 0.0) {
-        double imageWidth = 16.0;
-        double imageHeight = 16.0;
+        double imageWidth = contentBounds.size.width;
+        double imageHeight = contentBounds.size.height;
         if (self.imageScaling == NSImageScaleNone) {
             imageWidth = fmin(image.size.width, contentBounds.size.width);
             imageHeight = fmin(image.size.height, contentBounds.size.height);
         } else if (self.imageScaling == NSImageScaleAxesIndependently) {
-            imageWidth = fmin(16.0, contentBounds.size.width);
-            imageHeight = fmin(16.0, contentBounds.size.height);
+            imageWidth = fmin(image.size.width, contentBounds.size.width);
+            imageHeight = fmin(image.size.height, contentBounds.size.height);
         } else {
-            double scale = fmin(16.0 / image.size.width, 16.0 / image.size.height);
+            double scale = fmin(contentBounds.size.width / image.size.width,
+                                contentBounds.size.height / image.size.height);
             if (self.imageScaling == NSImageScaleProportionallyDown)
                 scale = fmin(1.0, scale);
-            scale = fmin(scale, fmin(contentBounds.size.width / image.size.width,
-                                     contentBounds.size.height / image.size.height));
             imageWidth = image.size.width * scale;
             imageHeight = image.size.height * scale;
         }
@@ -947,7 +956,15 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
 
 - (void)mouseDown:(NSEvent *)event
 {
-    if (!self.isEnabled || event == nil)
+    if (!self.isEnabled)
+        return;
+    id cell = self.cell;
+    if (cell != nil && [cell respondsToSelector:
+            @selector(trackMouse:inRect:ofView:untilMouseUp:)]) {
+        [super mouseDown:event];
+        return;
+    }
+    if (event == nil)
         return;
     if (self.window != nil && ![self.window makeFirstResponder:self])
         return;

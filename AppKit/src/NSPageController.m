@@ -188,6 +188,8 @@ static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
 
 - (void)setArrangedObjects:(NSArray *)objects
 {
+    NSArray *oldObjects = [_arrangedObjects copy] ?: @[];
+    NSArray *oldSnapshots = [_snapshots copy] ?: @[];
     NSMutableArray *replacement = [[NSMutableArray alloc] init];
     for (id object in objects ?: @[]) {
         if (object == nil || [object isKindOfClass:[NSNull class]])
@@ -195,7 +197,14 @@ static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
         [replacement addObject:object];
     }
     _arrangedObjects = replacement;
-    NSPageControllerEnsureSnapshotSlots(_snapshots, replacement.count);
+    NSMutableArray *replacementSnapshots = [[NSMutableArray alloc] init];
+    for (id object in replacement) {
+        NSUInteger oldIndex = [oldObjects indexOfObjectIdenticalTo:object];
+        id snapshot = oldIndex != NSNotFound && oldIndex < oldSnapshots.count
+            ? oldSnapshots[oldIndex] : [NSNull null];
+        [replacementSnapshots addObject:snapshot ?: [NSNull null]];
+    }
+    _snapshots = replacementSnapshots;
     [NSPageControllerSnapshotAccessOrder(self, YES) removeAllObjects];
     [_reuseQueue removeAllObjects];
     long long previousIndex = _selectedIndex;
@@ -672,9 +681,13 @@ static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
     state.destinationImageView = to;
     state.sourceFrame = sourceFrame;
     state.destinationFrame = destinationFrame;
-    // TODO: Resolve duration/easing from Tahoe's transition style and animation
-    // dictionary; this fallback uses a bounded fixed-duration smoothstep.
-    state.duration = 0.25;
+    // Honor the documented animation dictionary's duration when supplied;
+    // unsupported animation objects keep the conservative portable default.
+    id configuredDuration = _animationsDictionary[@"duration"];
+    double duration = [configuredDuration respondsToSelector:@selector(doubleValue)]
+        ? [configuredDuration doubleValue] : 0.25;
+    state.duration = isfinite(duration) && duration > 0.0
+        ? fmin(duration, 10.0) : 0.25;
     double width = _contentView.bounds.size.width;
     double offset = width * (direction < 0 ? -1.0 : 1.0);
     NSRect fromTarget = sourceFrame;

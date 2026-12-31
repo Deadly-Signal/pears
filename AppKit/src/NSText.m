@@ -4,6 +4,13 @@
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSAttributedString.h>
 #import <Foundation/NSData.h>
+#import <CoreText/CTFont.h>
+#import <CoreText/CTFramesetter.h>
+#import <CoreText/CTStringAttributes.h>
+#import <CoreGraphics/CGContext.h>
+#import <CoreGraphics/CGPath.h>
+#import <AppKit/NSGraphics.h>
+#import <AppKit/NSGraphicsContext.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 
@@ -79,9 +86,6 @@ static BOOL NSTextValidRange(NSRange range, NSUInteger length)
 @end
 
 @implementation NSText
-
-// TODO: Add TextKit-equivalent line layout, wrapping, and baseline rendering;
-// the standalone NSText storage/editing surface currently has no layout manager.
 
 - (instancetype)initWithFrame:(NSRect)frame
 {
@@ -305,6 +309,58 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
         return;
     ((NSMutableDictionary *)_ivars)[NSTextSelectedRangeKey] = NSStringFromRange(range);
     [self setNeedsDisplay:YES];
+}
+
+- (void)drawRect:(NSRect)dirtyRect
+{
+    (void)dirtyRect;
+    CGContextRef context = [NSGraphicsContext currentContext].CGContext;
+    if (context == NULL)
+        return;
+    NSRect bounds = self.bounds;
+    if (self.drawsBackground) {
+        NSColor *background = self.backgroundColor ?: [NSColor textBackgroundColor];
+        [background setFill];
+        NSRectFill(bounds);
+    }
+    NSAttributedString *content = self.attributedString;
+    if (content.length == 0)
+        return;
+    NSMutableAttributedString *layout = [content mutableCopy];
+    NSRange effectiveRange = NSMakeRange(0, 0);
+    id fontValue = [layout attribute:(__bridge NSString *)kCTFontAttributeName
+                             atIndex:0 effectiveRange:&effectiveRange];
+    if (fontValue == nil) {
+        CTFontRef font = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 13.0, NULL);
+        if (font == NULL)
+            return;
+        [layout addAttribute:(__bridge NSString *)kCTFontAttributeName
+                       value:(__bridge id)font range:NSMakeRange(0, layout.length)];
+        CFRelease(font);
+    }
+    CTFramesetterRef framesetter = CTFramesetterCreateWithAttributedString(
+        (__bridge CFAttributedStringRef)layout);
+    if (framesetter == NULL)
+        return;
+    CGMutablePathRef path = CGPathCreateMutable();
+    if (path == NULL) {
+        CFRelease(framesetter);
+        return;
+    }
+    CGPathAddRect(path, NULL, CGRectMake(bounds.origin.x, bounds.origin.y,
+                                         MAX(0.0, bounds.size.width),
+                                         MAX(0.0, bounds.size.height)));
+    CTFrameRef frame = CTFramesetterCreateFrame(framesetter,
+        CFRangeMake(0, (CFIndex)layout.length), path, NULL);
+    if (frame != NULL) {
+        CGContextSaveGState(context);
+        CGContextClipToRect(context, bounds);
+        CTFrameDraw(frame, context);
+        CGContextRestoreGState(context);
+        CFRelease(frame);
+    }
+    CGPathRelease(path);
+    CFRelease(framesetter);
 }
 
 - (NSFont *)font { return ((NSMutableDictionary *)_ivars)[NSTextFontKey]; }

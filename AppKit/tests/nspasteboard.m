@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Exercise the bounded in-process pasteboard state model.
 #import <AppKit/NSPasteboard.h>
+#import <AppKit/NSPasteboardItem.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSPropertyListSerialization.h>
 
@@ -131,5 +132,12 @@ int main(void)
     if ([reopened propertyListForType:@"public.promised"] == nil ||
         provider.requests != 1)
         return 24;
+    NSPasteboardItem *item = [[NSPasteboardItem alloc] init];
+    if (![item setString:@"item text" forType:@"public.item-text"] ||
+        ![[item stringForType:@"public.item-text"] isEqualToString:@"item text"] ||
+        ![reopened writeObjects:@[item]] ||
+        reopened.pasteboardItems.count != 1 ||
+        ![[reopened stringForType:@"public.item-text"] isEqualToString:@"item text"])
+        return 31;
     return 0;
 }

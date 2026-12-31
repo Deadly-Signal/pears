@@ -187,6 +187,11 @@ enum {
                    modifierFlags:(NSEventModifierFlags)flags timestamp:(double)timestamp
                     windowNumber:(long long)windowNumber context:(NSGraphicsContext *)context
                           subtype:(short)subtype data1:(long long)data1 data2:(long long)data2;
++ (NSEvent *)gestureEventWithType:(NSEventType)type location:(NSPoint)location
+                    modifierFlags:(NSEventModifierFlags)flags timestamp:(double)timestamp
+                     windowNumber:(long long)windowNumber context:(NSGraphicsContext *)context
+                          subtype:(short)subtype deltaX:(double)deltaX deltaY:(double)deltaY
+                           deltaZ:(double)deltaZ phase:(NSEventPhase)phase;
 + (NSEvent *)eventWithEventRef:(const void *)eventRef;
 - (instancetype)initWithEventRef:(const void *)eventRef;
 @end

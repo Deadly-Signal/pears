@@ -13,6 +13,7 @@ static char NSDrawerContentViewKey;
 static char NSDrawerContentSizeKey;
 static char NSDrawerMinimumSizeKey;
 static char NSDrawerMaximumSizeKey;
+static char NSDrawerResizeHandleKey;
 @interface NSWindow (NSDrawerPresentationHooks)
 - (void)setFrame:(NSRect)frame display:(BOOL)display;
 - (void)setContentSize:(NSSize)size;
@@ -24,6 +25,31 @@ static char NSDrawerMaximumSizeKey;
 
 @interface NSView (NSDrawerAutoresizingHooks)
 - (void)setAutoresizingMask:(NSUInteger)mask;
+- (void)addSubview:(NSView *)view;
+- (void)setFrame:(NSRect)frame;
+- (NSView *)hitTest:(NSPoint)point;
+@end
+
+@interface NSDrawerResizeHandle : NSView
+@property(nonatomic, weak) NSDrawer *drawer;
+@end
+
+@implementation NSDrawerResizeHandle
+- (NSView *)hitTest:(NSPoint)point
+{
+    NSRect bounds = self.bounds;
+    double grip = 9.0;
+    BOOL inside = NO;
+    switch (self.drawer.edge) {
+        case NSDrawerMinX: inside = point.x >= NSMaxX(bounds) - grip; break;
+        case NSDrawerMaxX: inside = point.x <= bounds.origin.x + grip; break;
+        case NSDrawerMinY: inside = point.y >= NSMaxY(bounds) - grip; break;
+        case NSDrawerMaxY: inside = point.y <= bounds.origin.y + grip; break;
+        default: break;
+    }
+    return inside && NSPointInRect(point, bounds) ? self : nil;
+}
+- (void)mouseDown:(NSEvent *)event { [self.drawer mouseDown:event]; }
 @end
 
 static BOOL NSDrawerIsValidEdge(NSDrawerEdge edge) {
@@ -149,7 +175,9 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         objc_setAssociatedObject(self, &NSDrawerMaximumSizeKey,
                                  [NSValue valueWithSize:NSMakeSize(DBL_MAX, DBL_MAX)],
-                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(self, &NSDrawerResizeHandleKey, nil,
+                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     return self;
 }
@@ -179,6 +207,8 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
         [_drawerWindow orderOut:nil];
         _drawerWindow.contentView = nil;
     }
+    objc_setAssociatedObject(self, &NSDrawerResizeHandleKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [oldView removeFromSuperview];
     objc_setAssociatedObject(self, &NSDrawerContentViewKey, view,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -289,6 +319,8 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
     if (_drawerState != NSDrawerOpeningState) {
         return;
     }
+    // TODO: Persist drawer open percentage when a public save-name surface is
+    // available; Tahoe stores that preference separately from the frame.
     _drawerState = NSDrawerOpenState;
     _drawerNextState = NSDrawerOpenState;
     _drawerPercent = 0.0F;
@@ -301,8 +333,17 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
                                                        defer:NO];
     }
     if (_drawerWindow != nil) {
-        _drawerWindow.contentView = self.contentView;
         NSView *content = self.contentView;
+        NSDrawerResizeHandle *handle =
+            objc_getAssociatedObject(self, &NSDrawerResizeHandleKey);
+        if (handle == nil) {
+            handle = [[NSDrawerResizeHandle alloc] initWithFrame:content.bounds];
+            handle.drawer = self;
+            [content addSubview:handle];
+            objc_setAssociatedObject(self, &NSDrawerResizeHandleKey, handle,
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        _drawerWindow.contentView = content;
         if ([content respondsToSelector:@selector(setAutoresizingMask:)])
             [content setAutoresizingMask:0];
         if (self->_drawerPercent < 1.0F) {
@@ -317,9 +358,9 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
         } else {
             [_drawerWindow setFrame:drawerFrame display:YES];
         }
-        [_drawerWindow makeKeyAndOrderFront:nil];
         if ([self.parentWindow respondsToSelector:@selector(addChildWindow:ordered:)])
             [self.parentWindow addChildWindow:_drawerWindow ordered:1];
+        [_drawerWindow makeKeyAndOrderFront:nil];
     }
     if (delegate != nil && [delegate respondsToSelector:@selector(drawerDidOpen:)]) {
         [delegate drawerDidOpen:self];
@@ -381,7 +422,6 @@ static NSSize NSDrawerConstrainedSize(NSDrawer *drawer, NSSize size) {
 
 - (void)mouseDown:(NSEvent *)event
 {
-    // TODO: Connect this resize path to an actual frame-handle hit target.
     NSWindow *window = _drawerWindow;
     if (window == nil || _drawerState != NSDrawerOpenState)
         return;

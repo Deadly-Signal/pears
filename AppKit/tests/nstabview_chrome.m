@@ -27,6 +27,7 @@ int main(void)
     NSRect sideContent = tabs.contentRect;
     assert(sideContent.size.width < tabs.bounds.size.width);
     assert(sideContent.size.height == tabs.bounds.size.height - 2);
+    assert([tabs hitTest:NSMakePoint(10, 10)] == tabs);
     tabs.tabPosition = 0;
     [tabs layout];
     [tabs selectTabViewItem:first];

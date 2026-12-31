@@ -4,6 +4,8 @@
 #import <Foundation/NSString.h>
 #import <CoreGraphics/CGEvent.h>
 #import <objc/runtime.h>
+#include <math.h>
+#include <limits.h>
 
 static char NSEventPreciseScrollingKey;
 static char NSEventScrollPhaseKey;
@@ -29,6 +31,15 @@ static BOOL NSEventIsMouseType(NSEventType type)
         type == NSEventTypeOtherMouseDragged || type == NSEventTypeMouseMoved;
 }
 
+static int NSEventIntValue(long long value)
+{
+    if (value > INT_MAX)
+        return INT_MAX;
+    if (value < INT_MIN)
+        return INT_MIN;
+    return (int)value;
+}
+
 static NSEventType NSEventTypeForCGEvent(CGEventType type)
 {
     switch (type) {
@@ -50,10 +61,12 @@ static NSEventType NSEventTypeForCGEvent(CGEventType type)
     }
 }
 
-static NSEventPhase NSEventPhaseFromCGField(int64_t value)
+static NSEventPhase NSEventPhaseFromCGField(uint64_t value)
 {
-    // CoreGraphics and AppKit use the same low-bit phase representation.
-    return (NSEventPhase)(uint64_t)value;
+    const uint64_t valid = NSEventPhaseBegan | NSEventPhaseStationary |
+        NSEventPhaseChanged | NSEventPhaseEnded | NSEventPhaseCancelled |
+        NSEventPhaseMayBegin;
+    return (NSEventPhase)(value & valid);
 }
 
 static BOOL NSEventIsValidType(NSEventType type)
@@ -299,7 +312,7 @@ static BOOL NSEventIsOtherFactoryType(NSEventType type)
     event->_timestamp = timestamp;
     event->_windowNumber = windowNumber;
     event->_context = context;
-    event->_data.tracking.eventNumber = (int)eventNumber;
+    event->_data.tracking.eventNumber = NSEventIntValue(eventNumber);
     event->_data.tracking.trackingNumber = trackingNumber;
     event->_data.tracking.userData = userData;
     return event;
@@ -345,10 +358,11 @@ static BOOL NSEventIsOtherFactoryType(NSEventType type)
         return nil;
     [event pearsSetTransport:location flags:flags timestamp:timestamp
                  windowNumber:windowNumber context:context];
-    event->_data.mouse.eventNumber = (int)eventNumber;
-    event->_data.mouse.clickCount = (int)clickCount;
-    event->_data.mouse.pressure = pressure;
-    objc_setAssociatedObject(event, &NSEventPressureKey, @(pressure),
+    event->_data.mouse.eventNumber = NSEventIntValue(eventNumber);
+    event->_data.mouse.clickCount = NSEventIntValue(clickCount);
+    float boundedPressure = isfinite(pressure) ? fminf(1.0f, fmaxf(0.0f, pressure)) : 0.0f;
+    event->_data.mouse.pressure = boundedPressure;
+    objc_setAssociatedObject(event, &NSEventPressureKey, @(boundedPressure),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     return event;
 }
@@ -369,7 +383,7 @@ static BOOL NSEventIsOtherFactoryType(NSEventType type)
     event->_data.misc.data2 = data2;
     if (type == NSEventTypeMagnify)
         objc_setAssociatedObject(event, &NSEventGestureDeltaXKey,
-            @((double)data1 / 100.0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            @((double)(int32_t)(uint32_t)data1 / 100.0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (type == NSEventTypeRotate)
         objc_setAssociatedObject(event, &NSEventGestureDeltaXKey,
             @((double)data1 / 10.0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -390,7 +404,34 @@ static BOOL NSEventIsOtherFactoryType(NSEventType type)
     }
     if (type == NSEventTypePressure)
         objc_setAssociatedObject(event, &NSEventPressureKey,
-            @((float)data1 / 65535.0f), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            @(fminf(1.0f, fmaxf(0.0f, (float)(uint16_t)data1 / 65535.0f))),
+            OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return event;
+}
++ (NSEvent *)gestureEventWithType:(NSEventType)type location:(NSPoint)location
+                    modifierFlags:(NSEventModifierFlags)flags timestamp:(double)timestamp
+                     windowNumber:(long long)windowNumber context:(NSGraphicsContext *)context
+                          subtype:(short)subtype deltaX:(double)deltaX deltaY:(double)deltaY
+                           deltaZ:(double)deltaZ phase:(NSEventPhase)phase
+{
+    if (type != NSEventTypeMagnify && type != NSEventTypeRotate &&
+        type != NSEventTypeSwipe && type != NSEventTypeBeginGesture &&
+        type != NSEventTypeEndGesture)
+        return nil;
+    NSEvent *event = [[self alloc] init];
+    if (event == nil)
+        return nil;
+    event->_type = type;
+    [event pearsSetTransport:location flags:flags timestamp:timestamp
+                 windowNumber:windowNumber context:context];
+    event->_data.miscGesture.subtype = subtype;
+    objc_setAssociatedObject(event, &NSEventGestureDeltaXKey, @(deltaX),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(event, &NSEventGestureDeltaYKey, @(deltaY),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(event, &NSEventGestureDeltaZKey, @(deltaZ),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [event pearsSetPhase:phase momentumPhase:NSEventPhaseNone];
     return event;
 }
 - (short)subtype
@@ -428,9 +469,10 @@ static BOOL NSEventIsOtherFactoryType(NSEventType type)
 }
 - (void)pearsSetPhase:(NSEventPhase)phase momentumPhase:(NSEventPhase)momentumPhase
 {
-    objc_setAssociatedObject(self, &NSEventScrollPhaseKey, @(phase),
+    objc_setAssociatedObject(self, &NSEventScrollPhaseKey, @(NSEventPhaseFromCGField(phase)),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    objc_setAssociatedObject(self, &NSEventMomentumPhaseKey, @(momentumPhase),
+    objc_setAssociatedObject(self, &NSEventMomentumPhaseKey,
+                             @(NSEventPhaseFromCGField(momentumPhase)),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 

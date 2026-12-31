@@ -132,6 +132,7 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$cc" "${compile[@]}" -c "$root/src/NSDraggingItem.m" -o "$out/NSDraggingItem.o"
 "$cc" "${compile[@]}" -c "$root/src/NSText.m" -o "$out/NSText.o"
 "$cc" "${compile[@]}" -c "$root/src/NSWorkspace.m" -o "$out/NSWorkspace.o"
+"$cc" "${compile[@]}" -c "$root/src/NSRunningApplication.m" -o "$out/NSRunningApplication.o"
 "$cc" "${compile[@]}" -c "$root/src/NSBrowser.m" -o "$out/NSBrowser.o"
 "$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/NSImage.m" -o "$out/NSImage.o"
 "$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/NSImageView.m" -o "$out/NSImageView.o"
@@ -209,6 +210,7 @@ framework_objects=(
     "$out/NSSplitViewItem.o" "$out/NSSplitViewController.o" "$out/NSSplitView.o"
     "$out/NSTabViewController.o" "$out/NSDraggingImageComponent.o"
     "$out/NSDraggingItem.o" "$out/NSText.o" "$out/NSWorkspace.o"
+    "$out/NSRunningApplication.o"
     "$out/NSBrowser.o" "$out/NSButton.o" "$out/NSMenu.o" "$out/NSMenuItem.o"
     "$out/NSAlert.o" "$out/NSMenuToolbarItem.o" "$out/NSSearchToolbarItem.o"
     "$out/NSTableColumn.o" "$out/NSTabViewItem.o" "$out/NSImage.o"
@@ -689,6 +691,17 @@ for fixture in \
     nsscreen_menubar_batch nssmallcontrols_batch \
     nssound_colorspace_batch nsstack_constraints_batch \
     nsstatus_native_batch nstab_ui_batch; do
+    "$cc" "${compile[@]}" -c "$root/tests/$fixture.m" -o "$out/$fixture.o"
+    "$ld" "${link[@]}" "$out/$fixture.o" "$binary" \
+        "$stage/usr/lib/libCoreGraphics.dylib" \
+        "$stage/usr/lib/libCoreFoundation.dylib" -o "$out/pears-$fixture"
+    "$objdump" --macho --dylibs-used "$out/pears-$fixture" |
+        grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
+done
+# Ninth batch fixtures: suppression policy, animation context, and scroller
+# repeat/tracking behavior.
+for fixture in \
+    nsalert_suppression_owner nsanimation_context nsscroller_tracking; do
     "$cc" "${compile[@]}" -c "$root/tests/$fixture.m" -o "$out/$fixture.o"
     "$ld" "${link[@]}" "$out/$fixture.o" "$binary" \
         "$stage/usr/lib/libCoreGraphics.dylib" \

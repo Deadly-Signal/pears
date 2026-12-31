@@ -42,6 +42,11 @@ int main(void)
     control.continuous = NO;
     if (control.isContinuous)
         return 5;
+    control.stringValue = @"Accessible";
+    if (![control.accessibilityTitle isEqualToString:@"Accessible"] ||
+        ![control.accessibilityValue isEqual:@"Accessible"] ||
+        !control.isAccessibilityElement)
+        return 6;
     if (![control sendAction:control.action to:control.target] ||
         target.receivedSender != control)
         return 1;

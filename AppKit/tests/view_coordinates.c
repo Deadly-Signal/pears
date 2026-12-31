@@ -63,6 +63,14 @@ int main(void)
     boundsChain[1].width = 0;
     assert(pears_view_point_through_hierarchy(deep, frames, boundsChain,
         parentFlipped, viewFlipped, 3, 1, &global) != 0);
+    frame = (PearsViewRect){0, 0, 1e308, 1};
+    bounds = (PearsViewRect){0, 0, 1e-308, 1};
+    assert(pears_view_point_to_parent((PearsViewPoint){1e308, 0}, frame,
+                                      bounds, 0, 0, &parent) != 0);
+    converted = pears_view_rect_from_corners(
+        (PearsViewPoint){NAN, 0}, (PearsViewPoint){0, 0},
+        (PearsViewPoint){0, 1}, (PearsViewPoint){1, 1});
+    assert(converted.width == 0 && converted.height == 0);
 
     puts("view coordinates: PASS scale, flip, roundtrip, hierarchy and invalid geometry");
     return 0;

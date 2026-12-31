@@ -8,6 +8,7 @@
 
 @class NSDictionary;
 @class NSMutableDictionary;
+@class NSPasteboardItem;
 
 @interface NSPasteboard : NSObject {
 @private
@@ -40,8 +41,11 @@
 - (id)propertyListForType:(NSString *)type;
 - (NSString *)availableTypeFromArray:(NSArray *)types;
 - (BOOL)canReadObjectForClasses:(NSArray *)classes options:(NSDictionary *)options;
+- (NSArray *)readObjectsForClasses:(NSArray *)classes options:(NSDictionary *)options;
+- (BOOL)writeObjects:(NSArray *)objects;
+- (NSArray<NSPasteboardItem *> *)pasteboardItems;
 - (void)releaseGlobally;
 
-// TODO: Cross-process promises and system-wide type conversion require the
-// pasteboard server transport and are not modeled by this local slice.
+// TODO: Connect promised data and type conversion to the platform pasteboard
+// server when its structured transport interface is available.
 @end

@@ -7,6 +7,7 @@
 #import <Foundation/NSRunLoop.h>
 #import <Foundation/NSDate.h>
 #import <Foundation/NSString.h>
+#import <Foundation/NSThread.h>
 #import <Foundation/NSTimer.h>
 #import <dispatch/dispatch.h>
 #import <CoreFoundation/CoreFoundation.h>
@@ -26,9 +27,14 @@ static char NSAnimationTargetTriggersKey;
 static char NSAnimationScheduledBlockingKey;
 static char NSAnimationProgressHandlerKey;
 static char NSAnimationThreadedKey;
+static char NSAnimationContextStackKey;
 static NSMapTable *NSAnimationDelegates;
 static NSString * const NSAnimationBlockingRunLoopMode =
     @"NSAnimationBlockingRunLoopMode";
+
+@interface NSAnimationContext ()
++ (NSMutableArray<NSAnimationContext *> *)_contextStack;
+@end
 
 @interface PearsAnimationTargetTrigger : NSObject
 @property (nonatomic, weak) NSAnimation *animation;
@@ -37,6 +43,65 @@ static NSString * const NSAnimationBlockingRunLoopMode =
 @end
 
 @implementation PearsAnimationTargetTrigger
+@end
+
+@implementation NSAnimationContext
+
++ (NSMutableArray<NSAnimationContext *> *)_contextStack
+{
+    NSMutableArray *stack = objc_getAssociatedObject(
+        [NSThread currentThread], &NSAnimationContextStackKey);
+    if (stack == nil) {
+        stack = [NSMutableArray array];
+        objc_setAssociatedObject([NSThread currentThread],
+            &NSAnimationContextStackKey, stack, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return stack;
+}
+
++ (NSAnimationContext *)currentContext
+{
+    NSAnimationContext *context = [self _contextStack].lastObject;
+    if (context == nil) {
+        context = [[self alloc] init];
+        context.duration = 0.25;
+        context.allowsImplicitAnimation = NO;
+    }
+    return context;
+}
+
++ (void)beginGrouping
+{
+    NSAnimationContext *context = [[self alloc] init];
+    context.duration = 0.25;
+    context.allowsImplicitAnimation = NO;
+    [[self _contextStack] addObject:context];
+}
+
++ (void)endGrouping
+{
+    NSMutableArray *stack = [self _contextStack];
+    NSAnimationContext *context = stack.lastObject;
+    if (context == nil)
+        return;
+    [stack removeLastObject];
+    NSAnimationCompletionHandler completion = context.completionHandler;
+    /* TODO: Delay completion until implicit property animations have finished. */
+    if (completion != nil)
+        dispatch_async(dispatch_get_main_queue(), completion);
+}
+
++ (void)runAnimationGroup:(NSAnimationGroupBlock)changes
+       completionHandler:(NSAnimationCompletionHandler)completionHandler
+{
+    [self beginGrouping];
+    NSAnimationContext *context = [self currentContext];
+    context.completionHandler = completionHandler;
+    if (changes != nil)
+        changes(context);
+    [self endGrouping];
+}
+
 @end
 
 static NSMapTable *NSAnimationDelegateMap(void)

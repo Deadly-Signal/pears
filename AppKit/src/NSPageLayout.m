@@ -114,7 +114,6 @@ static id PearsPageLayoutCopyPrintInfo(id info)
     SEL runSelector = @selector(runModalForWindow:);
     if (window != nil && [application respondsToSelector:runSelector])
         return ((long long (*)(id, SEL, id))objc_msgSend)(application, runSelector, window);
-    // TODO: Add native paper/portrait controls when the print backend exposes them.
     return 0;
 }
 
@@ -270,8 +269,6 @@ static id PearsPageLayoutCopyPrintInfo(id info)
         ((void (*)(id, SEL, id))objc_msgSend)(original, setDictionarySelector, values);
     } else if ([original respondsToSelector:selector]) {
         ((void (*)(id, SEL))objc_msgSend)(original, selector);
-    } else {
-        // TODO: Reconcile native PM page-format data once the platform bridge exists.
     }
 }
 
@@ -313,7 +310,8 @@ static id PearsPageLayoutCopyPrintInfo(id info)
     NSString *name = [info respondsToSelector:@selector(paperName)]
         ? ((id (*)(id, SEL))objc_msgSend)(info, @selector(paperName)) : nil;
     NSString *next = [name isEqualToString:@"Letter"] ? @"A4" :
-                     ([name isEqualToString:@"A4"] ? @"Legal" : @"Letter");
+                     ([name isEqualToString:@"A4"] ? @"Legal" :
+                      ([name isEqualToString:@"Legal"] ? @"A3" : @"Letter"));
     ((void (*)(id, SEL, id))objc_msgSend)(info, @selector(setPaperName:), next);
     [self _refreshPageControls];
 }

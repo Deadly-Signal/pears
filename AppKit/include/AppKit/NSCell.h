@@ -119,6 +119,8 @@
 - (void)setContinuous:(BOOL)continuous;
 - (long long)state;
 - (void)setState:(long long)state;
+- (BOOL)allowsMixedState;
+- (void)setAllowsMixedState:(BOOL)allowsMixedState;
 - (BOOL)isHighlighted;
 - (void)setHighlighted:(BOOL)highlighted;
 - (NSControl *)controlView;

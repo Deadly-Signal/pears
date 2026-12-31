@@ -5,12 +5,14 @@
 #import <AppKit/NSFont.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSBezierPath.h>
+#import <AppKit/NSGraphicsContext.h>
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSAttributedString.h>
 #import <AppKit/NSEvent.h>
 #import <CoreText/CTFont.h>
 #import <CoreText/CTLine.h>
 #import <CoreText/CTStringAttributes.h>
+#import <CoreGraphics/CGContext.h>
 #import <dispatch/dispatch.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
@@ -459,7 +461,8 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
     for (NSTabViewItem *item in items) {
         NSSize labelSize = PearsTabMeasureLabel(self, item);
         CGFloat imageExtent = item.image != nil ? MIN(16.0, item.image.size.width) + 4.0 : 0.0;
-        CGFloat extent = MAX(28.0, labelSize.width + imageExtent + 16.0);
+        CGFloat extent = MAX(28.0, (horizontal ? labelSize.width :
+            labelSize.height) + imageExtent + 16.0);
         extent = MIN(extent, MAX(0, limit - cursor));
         NSRect rect = horizontal
             ? NSMakeRect(cursor, self.isFlipped ? NSMinY(bounds) :
@@ -536,8 +539,7 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
             NSSize labelSize = PearsTabMeasureLabel(self, item);
             NSImage *image = item.image;
             CGFloat imageWidth = image != nil ? MIN(16.0, image.size.width) : 0.0;
-            CGFloat textLeft = horizontal ? NSMinX(rect) + 8.0 :
-                NSMinX(rect) + (rect.size.width - labelSize.width) / 2.0;
+            CGFloat textLeft = NSMinX(rect) + (horizontal ? 8.0 : 0.0);
             if (image != nil && imageWidth > 0.0) {
                 NSRect imageRect = NSMakeRect(textLeft,
                     NSMinY(rect) + (rect.size.height - MIN(16.0, image.size.height)) / 2.0,
@@ -556,15 +558,42 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
             NSPoint labelOrigin = horizontal
                 ? NSMakePoint(textLeft, NSMinY(rect) +
                     (rect.size.height - labelSize.height) / 2.0)
-                : NSMakePoint(NSMinX(rect) + (rect.size.width - labelSize.width) / 2.0,
-                    NSMinY(rect) + (rect.size.height - labelSize.height) / 2.0);
+                : NSMakePoint(NSMinX(rect) + (rect.size.width - labelSize.height) / 2.0,
+                    NSMinY(rect) + (rect.size.height - labelSize.width) / 2.0);
             if (horizontal && self.allowsTruncatedLabels && labelSize.width > available)
                 labelOrigin.x = MAX(textLeft, NSMaxX(rect) - labelSize.width - 6.0);
-            [item.label drawAtPoint:labelOrigin withAttributes:@{
-                @"NSFont": self.font ?: [NSFont systemFontOfSize:
-                    self.controlSize == 1 ? 11.0 : self.controlSize == 2 ? 9.0 :
-                    self.controlSize == 3 ? 15.0 : 13.0]
-            }];
+            CTFontRef labelFont = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem,
+                self.font.pointSize > 0 ? self.font.pointSize : 13.0, NULL);
+            NSDictionary *labelAttributes = labelFont != NULL
+                ? @{ (__bridge NSString *)kCTFontAttributeName: (__bridge id)labelFont }
+                : @{};
+            NSAttributedString *attributed = [[NSAttributedString alloc]
+                initWithString:item.label ?: @"" attributes:labelAttributes];
+            CTLineRef labelLine = CTLineCreateWithAttributedString(
+                (__bridge CFAttributedStringRef)attributed);
+            if (!horizontal && labelLine != NULL) {
+                CGContextRef context = NSGraphicsContext.currentContext.CGContext;
+                if (context != NULL) {
+                    CGContextSaveGState(context);
+                    CGContextTranslateCTM(context,
+                        self.tabPosition == 3 ? NSMinX(rect) + rect.size.width / 2.0 :
+                            NSMinX(rect) + rect.size.width / 2.0,
+                        NSMinY(rect) + rect.size.height / 2.0);
+                    CGContextRotateCTM(context, self.tabPosition == 3 ? M_PI_2 : -M_PI_2);
+                    CGContextSetTextPosition(context, -labelSize.width / 2.0,
+                        -labelSize.height / 2.0);
+                    CTLineDraw(labelLine, context);
+                    CGContextRestoreGState(context);
+                }
+            } else if (horizontal) {
+                [item.label drawAtPoint:labelOrigin withAttributes:@{
+                    @"NSFont": self.font ?: [NSFont systemFontOfSize:13.0]
+                }];
+            }
+            if (labelLine != NULL)
+                CFRelease(labelLine);
+            if (labelFont != NULL)
+                CFRelease(labelFont);
 
             if (item == _focusedTabViewItem) {
                 [[NSColor selectedControlColor] setStroke];
@@ -757,6 +786,5 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
                       2 + tabHeight);
 }
 
-// TODO: Rotate vertical tab labels and replace portable chrome with Tahoe
-// CoreUI assets/native segmented-control integration when those providers exist.
+// TODO: Replace portable chrome with Tahoe CoreUI assets/native segmented controls.
 @end

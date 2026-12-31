@@ -59,6 +59,10 @@
 - (int)intValue;
 - (void)setIntValue:(int)value;
 - (void)performClick:(id)sender;
+- (NSString *)accessibilityTitle;
+- (id)accessibilityValue;
+- (id)accessibilityRole;
+- (BOOL)isAccessibilityElement;
 - (id)cell;
 - (void)setCell:(id)cell;
 - (void)mouseDown:(id)event;

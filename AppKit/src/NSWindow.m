@@ -100,6 +100,10 @@ typedef struct {
     int pressedChromeButton;
     BOOL miniaturized;
     BOOL zoomed;
+    BOOL fullScreen;
+    NSRect frameBeforeFullScreen;
+    NSWindowCollectionBehavior collectionBehavior;
+    NSWindowStyleMask styleMask;
     BOOL autorecalculatesKeyViewLoop;
     BOOL changingKeyWindow;
     BOOL changingMainWindow;
@@ -449,6 +453,34 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
     return bestIntersectionScreen ?: (nearestWhenOutside ? nearestScreen : nil);
 }
 
+static NSRect constrain_window_frame(NSWindow *window, NSRect frame)
+{
+    if (window_state(window)->fullScreen)
+        return frame;
+    NSScreen *screen = screen_for_window_frame(frame, YES);
+    if (screen == nil)
+        return frame;
+    NSRect visible = screen.visibleFrame;
+    if (NSWidth(visible) <= 0.0 || NSHeight(visible) <= 0.0)
+        visible = screen.frame;
+    if (NSWidth(visible) <= 0.0 || NSHeight(visible) <= 0.0)
+        return frame;
+
+    double titlebar = pears_window_chrome_titlebar_height(window, frame.size.height);
+    double accessibleHeight = fmin(fmax(titlebar, 22.0), frame.size.height);
+    double accessibleWidth = fmin(fmax(NSWidth(frame) < 58.0 ? NSWidth(frame) : 58.0,
+                                       22.0), NSWidth(frame));
+    // Keep a useful strip of the titlebar on the selected display. This lets
+    // users recover a partly off-screen window without forbidding large windows.
+    double minimumX = NSMinX(visible) - NSWidth(frame) + accessibleWidth;
+    double maximumX = NSMaxX(visible) - accessibleWidth;
+    double minimumY = NSMinY(visible) - NSHeight(frame) + accessibleHeight;
+    double maximumY = NSMaxY(visible) - accessibleHeight;
+    frame.origin.x = fmax(minimumX, fmin(frame.origin.x, maximumX));
+    frame.origin.y = fmax(minimumY, fmin(frame.origin.y, maximumY));
+    return frame;
+}
+
 @implementation NSWindow
 
 + (NSRect)frameRectForContentRect:(NSRect)rect styleMask:(NSWindowStyleMask)styleMask
@@ -472,12 +504,14 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
     self = [super init];
     if (self == nil)
         return nil;
-    // Titled windows are accepted as an API style, but the current server
-    // provider still draws no title chrome. Other style bits need compositor
-    // semantics before they can be accepted safely.
-    if ((style & ~NSWindowStyleMaskTitled) != 0 || backing != 2 || defer)
+    const NSWindowStyleMask supportedStyles = NSWindowStyleMaskTitled |
+        NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable |
+        NSWindowStyleMaskResizable | NSWindowStyleMaskUnifiedTitleAndToolbar |
+        NSWindowStyleMaskFullSizeContentView;
+    if ((style & ~supportedStyles) != 0 || backing != NSBackingStoreBuffered || defer)
         return nil;
     _styleMask = (unsigned char)style;
+    window_state(self)->styleMask = style;
     int screenWidth = 0, screenHeight = 0;
     ws_conn *connection = pears_ws_shared_connection();
     if (!connection || ws_conn_screen(connection, &screenWidth, &screenHeight) != 0 ||
@@ -576,6 +610,8 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 
     double titlebarHeight =
         pears_window_chrome_titlebar_height(self, _frame.size.height);
+    if ((self.styleMask & NSWindowStyleMaskFullSizeContentView) != 0)
+        titlebarHeight = 0.0;
     double availableHeight = fmax(0.0, _frame.size.height - titlebarHeight);
     double toolbarHeight = fmin(availableHeight, [_toolbar pearsToolbarHeight]);
     double documentHeight = fmax(0.0, availableHeight - toolbarHeight);
@@ -588,7 +624,7 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
     [_toolbar pearsSetAvailableWidth:_frame.size.width];
     [self display];
 }
-- (NSWindowStyleMask)styleMask { return _styleMask; }
+- (NSWindowStyleMask)styleMask { return window_state(self)->styleMask; }
 - (NSRect)frame { return _frame; }
 - (NSSize)minSize { return window_state(self)->minimumSize; }
 - (void)setMinSize:(NSSize)size
@@ -669,6 +705,22 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
         NSWidth(_contentView.frame)];
     [self pearsToolbarDidChange];
 }
+- (NSWindowCollectionBehavior)collectionBehavior
+{
+    return window_state(self)->collectionBehavior;
+}
+- (void)setCollectionBehavior:(NSWindowCollectionBehavior)behavior
+{
+    const NSWindowCollectionBehavior known = NSWindowCollectionBehaviorCanJoinAllSpaces |
+        NSWindowCollectionBehaviorMoveToActiveSpace | NSWindowCollectionBehaviorManaged |
+        NSWindowCollectionBehaviorTransient | NSWindowCollectionBehaviorStationary |
+        NSWindowCollectionBehaviorParticipatesInCycle |
+        NSWindowCollectionBehaviorIgnoresCycle |
+        NSWindowCollectionBehaviorFullScreenPrimary |
+        NSWindowCollectionBehaviorFullScreenAuxiliary |
+        NSWindowCollectionBehaviorFullScreenNone;
+    window_state(self)->collectionBehavior = behavior & known;
+}
 - (NSScreen *)screen { return screen_for_window_frame(_frame, YES); }
 - (NSScreen *)deepestScreen { return screen_for_window_frame(_frame, NO); }
 - (void)setFrame:(NSRect)frame display:(BOOL)display
@@ -694,6 +746,7 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
             frame.size.height = fmin(state->maximumSize.height,
                 fmax(state->minimumSize.height, heightFromWidth));
     }
+    frame = constrain_window_frame(self, frame);
     if (!_window.window || frame.size.width <= 0 || frame.size.height <= 0 ||
         frame.size.width > INT_MAX || frame.size.height > INT_MAX ||
         trunc(frame.size.width) != frame.size.width || trunc(frame.size.height) != frame.size.height)
@@ -842,36 +895,19 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 - (void)setContentSize:(NSSize)size
 {
     NSRect contentRect = [[self class] contentRectForFrameRect:_frame
-                                                     styleMask:_styleMask];
+                                                     styleMask:self.styleMask];
     contentRect.size = size;
     NSRect frameRect = [[self class] frameRectForContentRect:contentRect
-                                                   styleMask:_styleMask];
+                                                   styleMask:self.styleMask];
     [self setFrame:frameRect display:YES];
 }
 - (void)setFrameOrigin:(NSPoint)origin
 {
     if (_frame.origin.x == origin.x && _frame.origin.y == origin.y)
         return;
-    int latestScreenHeight = current_server_screen_height();
-    if (latestScreenHeight > 0)
-        _screenHeight = latestScreenHeight;
-    PearsWindowRect cocoaRect = {
-        origin.x, origin.y, _frame.size.width, _frame.size.height
-    };
-    PearsWindowRect serverRect;
-    if (pears_window_rect_to_server(cocoaRect, _screenHeight, &serverRect) != 0)
-        return;
-    notify_window_delegate(self, NSWindowWillMoveNotification,
-                           @selector(windowWillMove:));
-    if (pears_window_move((PearsWindow *)&_window, serverRect.x, serverRect.y) != 0)
-        return;
-    _frame.origin = origin;
-    _previousFrameForScreenChange = _frame;
-    notify_window_delegate(self, NSWindowDidMoveNotification,
-                           @selector(windowDidMove:));
-    [self pearsUpdateScreenChange];
-    if (_frameSaveName.length != 0)
-        [self saveFrameUsingName:_frameSaveName];
+    NSRect frame = _frame;
+    frame.origin = origin;
+    [self setFrame:frame display:NO];
 }
 - (NSString *)frameAutosaveName { return _frameSaveName; }
 - (BOOL)setFrameAutosaveName:(NSString *)name
@@ -1012,6 +1048,7 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
         [self pearsToolbarDidChange];
     [self display];
 }
+- (BOOL)isZoomed { return window_state(self)->zoomed; }
 - (id)delegate { return _delegate; }
 - (void)setDelegate:(id)delegate { _delegate = delegate; }
 - (BOOL)isMovable
@@ -1269,7 +1306,16 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
         pears_window_chrome_button_at_point(self, event.locationInWindow) < 0) {
         if (event.clickCount == 2) {
             state->draggingTitlebar = NO;
-            [self performZoom:nil];
+            NSString *action = [NSUserDefaults.standardUserDefaults
+                stringForKey:@"AppleActionOnDoubleClick"];
+            if ([action isEqualToString:@"Minimize"])
+                [self performMiniaturize:nil];
+            else if ([action isEqualToString:@"Maximize"])
+                [self performZoom:nil];
+            else if ([action isEqualToString:@"None"])
+                return;
+            else
+                [self performZoom:nil];
             return;
         }
         state->draggingTitlebar = self.isMovable;
@@ -1313,11 +1359,13 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
         if (redraw)
             [self display];
         if (hovered == pressed) {
-            if (pressed == 0)
+            if (pressed == 0 && (self.styleMask & NSWindowStyleMaskClosable) != 0)
                 [self performClose:nil];
-            else if (pressed == 1)
+            else if (pressed == 1 &&
+                     (self.styleMask & NSWindowStyleMaskMiniaturizable) != 0)
                 [self performMiniaturize:nil];
-            else
+            else if (pressed == 2 &&
+                     (self.styleMask & NSWindowStyleMaskResizable) != 0)
                 [self performZoom:nil];
         }
         return;
@@ -1631,7 +1679,8 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 - (void)miniaturize:(id)sender
 {
     PearsNSWindowState *state = window_state(self);
-    if (state->miniaturized || !self.isVisible)
+    if (state->miniaturized || !self.isVisible ||
+        (self.styleMask & NSWindowStyleMaskMiniaturizable) == 0)
         return;
     state->frameBeforeMiniaturize = _frame;
     state->miniaturized = YES;
@@ -1672,6 +1721,8 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
 - (void)zoom:(id)sender
 {
     (void)sender;
+    if ((self.styleMask & NSWindowStyleMaskResizable) == 0)
+        return;
     PearsNSWindowState *state = window_state(self);
     NSRect target = self.screen.visibleFrame;
     if (NSWidth(target) <= 0.0 || NSHeight(target) <= 0.0)
@@ -1716,6 +1767,32 @@ static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
         state->frameBeforeZoom = current;
         state->zoomed = YES;
     }
+}
+- (void)toggleFullScreen:(id)sender
+{
+    PearsNSWindowState *state = window_state(self);
+    if ((self.styleMask & NSWindowStyleMaskTitled) == 0 ||
+        (self.styleMask & NSWindowStyleMaskResizable) == 0)
+        return;
+    // TODO: Route fullscreen transitions through the WindowServer space API;
+    // the local backend can only resize a window to its display bounds.
+    if (!state->fullScreen) {
+        NSRect target = self.screen.frame;
+        if (NSWidth(target) <= 0.0 || NSHeight(target) <= 0.0)
+            return;
+        state->frameBeforeFullScreen = _frame;
+        state->fullScreen = YES;
+        [self setFrame:target display:YES];
+        if (!NSEqualRects(_frame, target))
+            state->fullScreen = NO;
+    } else {
+        NSRect restore = state->frameBeforeFullScreen;
+        state->fullScreen = NO;
+        [self setFrame:restore display:YES];
+        if (!NSEqualRects(_frame, restore))
+            state->fullScreen = YES;
+    }
+    (void)sender;
 }
 - (void)performZoom:(id)sender
 {

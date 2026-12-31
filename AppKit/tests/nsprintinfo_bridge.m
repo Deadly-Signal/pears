@@ -14,6 +14,9 @@ int main(void)
     assert(info.orientation == NSLandscapeOrientation);
     assert(info.scalingFactor == 1.25);
     assert(info.leftMargin == 18.0);
+    assert(info.rightMargin == 72.0);
+    assert(info.topMargin == 72.0);
+    assert(info.bottomMargin == 72.0);
     assert([info.paperName isEqualToString:@"A4"]);
     assert(NSEqualSizes(info.paperSize, [NSPrintInfo sizeForPaperName:@"A4"]));
     assert([info.printSettings objectForKey:@"NSPrintScalingFactor"] != nil);
@@ -40,6 +43,10 @@ int main(void)
     assert(NSEqualSizes(invalid.paperSize, NSMakeSize(612.0, 792.0)));
     assert(invalid.scalingFactor == 1.0);
     assert(invalid.bottomMargin == 72.0);
+    invalid.orientation = (NSPrintingOrientation)99;
+    assert(invalid.orientation == NSPortraitOrientation);
+    invalid.paperName = @"A3";
+    assert(NSEqualSizes(invalid.paperSize, [NSPrintInfo sizeForPaperName:@"A3"]));
     assert([[NSPrintInfo allowedAttributeClasses] count] > 0);
     [invalid setUpPrintOperationDefaultValues];
     assert(invalid.jobDisposition != nil);

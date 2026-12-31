@@ -431,8 +431,13 @@ static char NSSplitViewOwnerKey;
         [self _itemForArrangedViewAtIndex:index];
     NSSplitViewItem *trailingItem =
         [self _itemForArrangedViewAtIndex:index + 1];
-    return (leadingItem != nil && leadingItem.canCollapse) ||
-        (trailingItem != nil && trailingItem.canCollapse);
+    NSSplitViewItem *item = trailingItem.canCollapse ? trailingItem :
+        (leadingItem.canCollapse ? leadingItem : nil);
+    if (item == nil)
+        return NO;
+    [self _collapse:!item.isCollapsed splitViewItem:item forceOverlay:NO
+        completionHandler:nil];
+    return YES;
 }
 
 - (signed char)splitView:(NSSplitView *)splitView

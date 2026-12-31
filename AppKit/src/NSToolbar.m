@@ -712,12 +712,22 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
         _toolbarIdentifier = [identifier copy];
         _currentItems = [[NSMutableArray alloc] init];
         _currentItemIdentifiers = [[NSMutableArray alloc] init];
+        _tbFlags.prefersToBeShown = 1;
     }
     return self;
 }
 - (NSString *)identifier { return _toolbarIdentifier; }
 - (id)delegate { return _delegate; }
-- (void)setDelegate:(id)delegate { _delegate = delegate; }
+- (void)setDelegate:(id)delegate
+{
+    _delegate = delegate;
+    SEL selector = @selector(toolbarImmovableItemIdentifiers:);
+    id identifiers = [delegate respondsToSelector:selector] ?
+        [(id<NSToolbarDelegate>)delegate toolbarImmovableItemIdentifiers:self] :
+        nil;
+    _immovableItemIdentifiers =
+        [identifiers isKindOfClass:[NSSet class]] ? [identifiers copy] : nil;
+}
 - (NSArray *)items { return [_currentItems copy]; }
 - (NSArray *)itemIdentifiers { return [_currentItemIdentifiers copy]; }
 - (void)setItemIdentifiers:(NSArray *)identifiers
@@ -733,11 +743,32 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
             continue;
         [validatedIdentifiers addObject:[identifier copy]];
     }
-    while (_currentItems.count > 0)
-        [self removeItemAtIndex:(long long)_currentItems.count - 1];
-    for (NSString *identifier in validatedIdentifiers)
-        [self insertItemWithItemIdentifier:identifier
-                                  atIndex:(long long)_currentItems.count];
+    // Preserve item instances when the requested order changes.
+    for (long long index = (long long)_currentItemIdentifiers.count - 1;
+         index >= 0; index--) {
+        NSString *current =
+            [_currentItemIdentifiers objectAtIndex:(NSUInteger)index];
+        if (![validatedIdentifiers containsObject:current])
+            [self removeItemAtIndex:index];
+    }
+    for (NSUInteger targetIndex = 0; targetIndex < validatedIdentifiers.count;
+         targetIndex++) {
+        NSString *identifier = [validatedIdentifiers objectAtIndex:targetIndex];
+        NSUInteger currentIndex = [_currentItemIdentifiers
+            indexOfObject:identifier];
+        if (currentIndex == NSNotFound) {
+            [self insertItemWithItemIdentifier:identifier
+                                       atIndex:(long long)targetIndex];
+        } else if (currentIndex != targetIndex) {
+            NSToolbarItem *item =
+                [_currentItems objectAtIndex:currentIndex];
+            [_currentItems removeObjectAtIndex:currentIndex];
+            [_currentItemIdentifiers removeObjectAtIndex:currentIndex];
+            [_currentItems insertObject:item atIndex:targetIndex];
+            [_currentItemIdentifiers insertObject:identifier atIndex:targetIndex];
+            [self pearsToolbarItemsDidChange];
+        }
+    }
     PearsToolbarSaveIfNeeded(self);
 }
 - (NSString *)selectedItemIdentifier { return _selectedItemIdentifier; }
@@ -1268,7 +1299,11 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
 - (NSString *)paletteLabel { return _paletteLabel; }
 - (void)setPaletteLabel:(NSString *)value { _paletteLabel = [value copy]; }
 - (NSString *)toolTip { return _toolTip; }
-- (void)setToolTip:(NSString *)value { _toolTip = [value copy]; }
+- (void)setToolTip:(NSString *)value
+{
+    _toolTip = [value copy];
+    [self pearsToolbarItemDidChange];
+}
 - (NSMenuItem *)menuFormRepresentation
 {
     BOOL generated = [objc_getAssociatedObject(

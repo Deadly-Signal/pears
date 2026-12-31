@@ -258,6 +258,19 @@
 }
 @end
 
+@interface ModalTerminationProbe : NSObject
+@property (nonatomic) NSInteger requestCount;
+- (NSInteger)applicationShouldTerminate:(NSApplication *)application;
+@end
+@implementation ModalTerminationProbe
+- (NSInteger)applicationShouldTerminate:(NSApplication *)application
+{
+    (void)application;
+    self.requestCount++;
+    return 0;
+}
+@end
+
 static NSEventMask maskFor(NSEventType type)
 {
     return 1ULL << (NSUInteger)type;
@@ -572,5 +585,21 @@ int main(void)
         [[NSEvent alloc] initPearsWithType:NSEventTypeKeyDown keyCode:12];
     [application pearsQueueEvent:orphanKeyEvent forWindow:(NSWindow *)first];
     [application sendEvent:orphanKeyEvent];
-    return first.deliveredEventCount == 0 && application.keyWindow == nil ? 0 : 23;
+    if (first.deliveredEventCount != 0 || application.keyWindow != nil)
+        return 23;
+
+    ModalTerminationProbe *terminationProbe = [[ModalTerminationProbe alloc] init];
+    [application setDelegate:terminationProbe];
+    ModalWindowProbe *terminationModal = [[ModalWindowProbe alloc] init];
+    terminationModal.application = application;
+    NSModalSession terminationSession =
+        [application beginModalSessionForWindow:(NSWindow *)terminationModal];
+    if (terminationSession == NULL)
+        return 57;
+    [application terminate:nil];
+    if (terminationProbe.requestCount != 0 ||
+        application.modalWindow != (NSWindow *)terminationModal)
+        return 58;
+    [application endModalSession:terminationSession];
+    return terminationProbe.requestCount == 1 && application.modalWindow == nil ? 0 : 59;
 }

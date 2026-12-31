@@ -279,6 +279,11 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
     if (self != nil) {
         [self setColor:[NSColor blackColor]];
         _customPickerList = [[NSMutableArray alloc] init];
+        NSNumber *savedMask = [[NSUserDefaults standardUserDefaults]
+            objectForKey:@"NSColorPanelColorMask"];
+        if ([savedMask isKindOfClass:[NSNumber class]])
+            NSColorPanelDefaultPickerMask = (unsigned long long)
+                MAX(0, savedMask.longLongValue);
         self.mode = NSColorPanelDefaultMode;
         (void)[self setColorMask:(long long)NSColorPanelDefaultPickerMask];
         _showsAlpha = 1;
@@ -493,6 +498,8 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
         mask = 0;
     objc_setAssociatedObject(self, &NSColorPanelColorMaskKey, @(mask),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [[NSUserDefaults standardUserDefaults] setInteger:mask
+                                                forKey:@"NSColorPanelColorMask"];
     /*
      * Revalidate the selection immediately: Tahoe's picker change path
      * switches the active picker as part of setMode:, not on the next UI

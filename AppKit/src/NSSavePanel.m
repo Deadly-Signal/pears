@@ -40,6 +40,14 @@ static char PearsSaveModalRunningKey;
 static char PearsSaveReturnCodeKey;
 static char PearsSaveNewFolderCountKey;
 static char PearsSaveShowsContentTypesExclusiveKey;
+static char PearsSaveScopedURLsKey;
+static char PearsSaveServiceErrorKey;
+
+// Private service implementations have varied across macOS releases. Bind the
+// callback contract locally and use it only after runtime selector probing.
+@protocol PearsOpenSavePanelService
+- (void)beginServicePanelWithCompletionHandler:(void (^)(NSInteger, NSError *))handler;
+@end
 
 enum { PearsSavePanelCancel = 0, PearsSavePanelOK = 1 };
 
@@ -68,6 +76,20 @@ static void PearsSaveComplete(NSSavePanel *panel, NSInteger result)
     panel.completionHandler = nil;
     if (handler != nil)
         handler(result);
+}
+
+static void PearsSaveReportServiceError(NSSavePanel *panel, NSError *error)
+{
+    if (error == nil)
+        return;
+    objc_setAssociatedObject(panel, &PearsSaveServiceErrorKey, error,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    id delegate = panel.openSaveDelegate;
+    SEL selector = sel_registerName("panel:didFailWithError:");
+    if (delegate != nil && [delegate respondsToSelector:selector]) {
+        ((void (*)(id, SEL, id, id))objc_msgSend)(delegate, selector, panel,
+                                                  error);
+    }
 }
 
 static BOOL PearsSavePanelDelegateValidatesURL(NSSavePanel *panel, NSURL *url,
@@ -106,6 +128,34 @@ static BOOL PearsSaveURLIsUsable(NSSavePanel *panel, NSURL *url,
     if (url == nil || !url.isFileURL)
         return NO;
 
+    // On runtimes that expose bookmark APIs, round-trip the selected URL
+    // through bookmark data before checking access. This gives sandboxed
+    // providers a chance to refresh a stale location without requiring newer
+    // SDK declarations in this clean-room framework.
+    SEL makeBookmark = sel_registerName(
+        "bookmarkDataWithOptions:includingResourceValuesForKeys:relativeToURL:error:");
+    SEL resolveBookmark = sel_registerName(
+        "URLByResolvingBookmarkData:options:relativeToURL:bookmarkDataIsStale:error:");
+    Class urlClass = (Class)objc_getClass("NSURL");
+    if ([url respondsToSelector:makeBookmark] && urlClass != Nil &&
+        [urlClass respondsToSelector:resolveBookmark]) {
+        NSError *bookmarkError = nil;
+        id (*make)(id, SEL, NSUInteger, id, id, NSError **) =
+            (id (*)(id, SEL, NSUInteger, id, id, NSError **))objc_msgSend;
+        NSData *bookmark = make(url, makeBookmark, 0, nil, nil, &bookmarkError);
+        if (bookmark != nil) {
+            BOOL stale = NO;
+            id (*resolve)(id, SEL, id, NSUInteger, id, BOOL *, NSError **) =
+                (id (*)(id, SEL, id, NSUInteger, id, BOOL *, NSError **))objc_msgSend;
+            NSURL *resolved = resolve((id)urlClass, resolveBookmark, bookmark, 0,
+                                      nil, &stale, &bookmarkError);
+            if ([resolved isKindOfClass:urlClass] && resolved.isFileURL)
+                url = resolved;
+        }
+        if (bookmarkError != nil && outError != NULL)
+            *outError = bookmarkError;
+    }
+
     BOOL isOpenPanel = [panel isKindOfClass:[NSOpenPanel class]];
     BOOL scoped = NO;
     SEL startSelector = sel_registerName("startAccessingSecurityScopedResource");
@@ -122,9 +172,6 @@ static BOOL PearsSaveURLIsUsable(NSSavePanel *panel, NSURL *url,
             return NO;
         }
     }
-    // TODO: Resolve and validate bookmark data once this framework exposes the
-    // bookmark-resolution API; URL-scoped access is checked here when present.
-
     BOOL usable = YES;
     NSError *error = nil;
     NSFileManager *manager = [NSFileManager defaultManager];
@@ -164,6 +211,47 @@ static BOOL PearsSaveURLIsUsable(NSSavePanel *panel, NSURL *url,
     if (!usable && outError != NULL)
         *outError = error;
     return usable;
+}
+
+static void PearsSaveStopScopedURLs(NSSavePanel *panel)
+{
+    NSArray *urls = objc_getAssociatedObject(panel, &PearsSaveScopedURLsKey);
+    SEL stopSelector = sel_registerName("stopAccessingSecurityScopedResource");
+    for (NSURL *url in urls) {
+        if ([url respondsToSelector:stopSelector]) {
+            void (*stop)(id, SEL) = (void (*)(id, SEL))objc_msgSend;
+            stop(url, stopSelector);
+        }
+    }
+    objc_setAssociatedObject(panel, &PearsSaveScopedURLsKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static void PearsSaveRetainScopedURL(NSSavePanel *panel, NSURL *url)
+{
+    SEL startSelector = sel_registerName("startAccessingSecurityScopedResource");
+    if (![url respondsToSelector:startSelector])
+        return;
+    BOOL (*start)(id, SEL) = (BOOL (*)(id, SEL))objc_msgSend;
+    if (!start(url, startSelector))
+        return;
+    NSMutableArray *urls = [objc_getAssociatedObject(panel,
+        &PearsSaveScopedURLsKey) mutableCopy] ?: [NSMutableArray array];
+    [urls addObject:url];
+    objc_setAssociatedObject(panel, &PearsSaveScopedURLsKey, urls,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static void PearsSaveApplyExtensionHidden(NSSavePanel *panel)
+{
+    Ivar fieldIvar = class_getInstanceVariable([panel class], "_nameField");
+    id field = fieldIvar == NULL ? nil : object_getIvar(panel, fieldIvar);
+    SEL selector = sel_registerName("setExtensionHidden:");
+    if ([field respondsToSelector:selector]) {
+        void (*setHidden)(id, SEL, BOOL) =
+            (void (*)(id, SEL, BOOL))objc_msgSend;
+        setHidden(field, selector, panel.isExtensionHidden);
+    }
 }
 
 static NSString *PearsSavePreferredExtension(id contentType)
@@ -370,6 +458,7 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
 - (NSArray *)finalURLs { return _finalURLs; }
 - (void)setFinalURLs:(NSArray *)value
 {
+    PearsSaveStopScopedURLs(self);
     NSMutableArray *accepted = [NSMutableArray array];
     if ([value isKindOfClass:[NSArray class]]) {
         for (id item in value) {
@@ -399,8 +488,10 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
             if (isOpenPanel && !isDirectory &&
                 ![self _isAllowedExtension:selectedURL.pathExtension])
                 continue;
-            if (PearsSaveURLIsUsable(self, selectedURL, NULL))
+            if (PearsSaveURLIsUsable(self, selectedURL, NULL)) {
                 [accepted addObject:selectedURL];
+                PearsSaveRetainScopedURL(self, selectedURL);
+            }
         }
     }
     _finalURLs = [accepted copy];
@@ -569,7 +660,11 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
 - (BOOL)isExtensionHidden { return _extensionHiddenState != 0; }
 // TODO: Apply hidden-extension state to a rendered name-field control when
 // panel UI construction is available.
-- (void)setExtensionHidden:(BOOL)value { _extensionHiddenState = value ? 1 : 0; }
+- (void)setExtensionHidden:(BOOL)value
+{
+    _extensionHiddenState = value ? 1 : 0;
+    PearsSaveApplyExtensionHidden(self);
+}
 - (BOOL)treatsFilePackagesAsDirectories { return PearsSaveFlag(self, &PearsSaveTreatsPackagesAsDirectoriesKey); }
 - (void)setTreatsFilePackagesAsDirectories:(BOOL)value { PearsSaveSetFlag(self, &PearsSaveTreatsPackagesAsDirectoriesKey, value); }
 - (NSString *)prompt { return PearsSaveGet(self, &PearsSavePromptKey); }
@@ -603,6 +698,7 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
              [_allowedContentTypes count] != 0)
         _currentContentType = nil;
     PearsSaveSet(self, &PearsSaveNameFieldStringKey, name, NO);
+    PearsSaveApplyExtensionHidden(self);
 }
 - (NSString *)message { return PearsSaveGet(self, &PearsSaveMessageKey); }
 - (void)setMessage:(NSString *)value { PearsSaveSet(self, &PearsSaveMessageKey, value, YES); }
@@ -714,14 +810,24 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
                 self.retainedSelf = nil;
             });
     } else {
-        // Tahoe presents through the open/save panel service when available.
-        // The service protocol is private, so only invoke compatible runtime
-        // hooks and retain the local window path as a fallback.
-        // TODO: Bind the concrete service proxy protocol and relay its result.
+        // Resolve the private service proxy only when the runtime provides it.
+        // Keep the callback ABI isolated here; older implementations retain
+        // their zero-argument entry point below.
+        SEL proxySelector = sel_registerName("serviceProxy");
+        id proxy = [self respondsToSelector:proxySelector] ?
+            ((id (*)(id, SEL))objc_msgSend)(self, proxySelector) : nil;
         SEL beginServiceWithCompletion =
             sel_registerName("beginServicePanelWithCompletionHandler:");
         SEL beginService = sel_registerName("beginServicePanel");
-        if ([self respondsToSelector:beginServiceWithCompletion]) {
+        if ([proxy respondsToSelector:beginServiceWithCompletion]) {
+            id<PearsOpenSavePanelService> service = proxy;
+            [service beginServicePanelWithCompletionHandler:
+                ^(NSInteger result, NSError *error) {
+                    PearsSaveReportServiceError(self, error);
+                    PearsSaveComplete(self, result);
+                    self.retainedSelf = nil;
+                }];
+        } else if ([self respondsToSelector:beginServiceWithCompletion]) {
             ((void (*)(id, SEL, id))objc_msgSend)(
                 self, beginServiceWithCompletion, ^(NSInteger result) {
                     PearsSaveComplete(self, result);
@@ -743,6 +849,7 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
 
 - (void)_prepareForReuse
 {
+    PearsSaveStopScopedURLs(self);
     if (self.panelCompleted)
         self.panelCompleted = NO;
     self.finalURL = nil;
@@ -785,6 +892,13 @@ static void PearsSaveSetFlag(id object, const void *key, BOOL value)
     }
     if (!PearsSaveURLIsUsable(self, candidate, NULL))
         return;
+    PearsSaveStopScopedURLs(self);
+    if ([self isKindOfClass:[NSOpenPanel class]]) {
+        for (NSURL *selectedURL in [(NSOpenPanel *)self URLs])
+            PearsSaveRetainScopedURL(self, selectedURL);
+    } else {
+        PearsSaveRetainScopedURL(self, candidate);
+    }
     if (![self isKindOfClass:[NSOpenPanel class]] &&
         [[NSFileManager defaultManager] fileExistsAtPath:candidate.path]) {
         NSAlert *alert = [[NSAlert alloc] init];

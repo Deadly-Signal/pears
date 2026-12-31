@@ -3,6 +3,7 @@
 #import <AppKit/NSColor.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSUserDefaults.h>
 #import <Foundation/NSMutableArray.h>
 #import <AppKit/NSSplitViewItem.h>
 #import <AppKit/NSEvent.h>
@@ -10,6 +11,7 @@
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSViewController.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 #include <math.h>
 #include <stdlib.h>
 #include <float.h>
@@ -25,8 +27,20 @@
     shouldHideDividerAtIndex:(long long)index;
 @end
 
+@interface NSSplitView (NSSplitViewAutosavePrivate)
+- (void)_saveDividerPositions;
+- (void)_restorePendingDividerPositions;
+@end
+
 static char NSSplitViewDividerColorKey;
 static char NSSplitViewOwnerKey;
+static char NSSplitViewRestoringAutosaveKey;
+static char NSSplitViewPendingAutosaveKey;
+
+static NSString *NSSplitViewAutosaveKey(NSString *name)
+{
+    return name.length == 0 ? nil : [@"NSSplitView." stringByAppendingString:name];
+}
 
 static NSSplitViewItem *NSSplitViewItemForSubview(NSSplitView *splitView,
     NSView *subview)
@@ -170,7 +184,12 @@ static BOOL NSSplitViewDividerPositionBounds(NSSplitView *splitView,
 - (void)setAutosaveName:(NSString *)name
 {
     _autosaveName = [name copy];
-    // TODO: Persist and restore divider positions through user defaults.
+    NSString *key = NSSplitViewAutosaveKey(_autosaveName);
+    NSArray *positions = key != nil ?
+        [[NSUserDefaults standardUserDefaults] arrayForKey:key] : nil;
+    objc_setAssociatedObject(self, &NSSplitViewPendingAutosaveKey, positions,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self _restorePendingDividerPositions];
 }
 - (id)delegate { return _delegateValue; }
 - (void)setDelegate:(id)delegate { _delegateValue = delegate; }
@@ -396,6 +415,42 @@ static BOOL NSSplitViewDividerPositionBounds(NSSplitView *splitView,
         origin += lengths[index] + self.dividerThickness;
     }
     free(lengths);
+    [self _restorePendingDividerPositions];
+    [self _saveDividerPositions];
+}
+
+- (void)_restorePendingDividerPositions
+{
+    NSArray *positions = objc_getAssociatedObject(self,
+        &NSSplitViewPendingAutosaveKey);
+    NSUInteger dividerCount = _arrangedSubviews.count > 0
+        ? _arrangedSubviews.count - 1 : 0;
+    if (positions == nil || positions.count != dividerCount)
+        return;
+    objc_setAssociatedObject(self, &NSSplitViewPendingAutosaveKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &NSSplitViewRestoringAutosaveKey, @YES,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    for (NSUInteger index = 0; index < positions.count; index++) {
+        id value = positions[index];
+        if ([value respondsToSelector:@selector(doubleValue)])
+            [self setPosition:[value doubleValue]
+                ofDividerAtIndex:(long long)index];
+    }
+    objc_setAssociatedObject(self, &NSSplitViewRestoringAutosaveKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (void)_saveDividerPositions
+{
+    NSString *key = NSSplitViewAutosaveKey(_autosaveName);
+    if (key == nil || [objc_getAssociatedObject(self,
+            &NSSplitViewRestoringAutosaveKey) boolValue])
+        return;
+    NSMutableArray *positions = [[NSMutableArray alloc] init];
+    for (NSUInteger index = 0; index + 1 < _arrangedSubviews.count; index++)
+        [positions addObject:@([self positionOfDividerAtIndex:(long long)index])];
+    [[NSUserDefaults standardUserDefaults] setObject:positions forKey:key];
 }
 
 - (void)resizeSubviewsWithOldSize:(NSSize)oldSize
@@ -478,7 +533,7 @@ static BOOL NSSplitViewDividerPositionBounds(NSSplitView *splitView,
         if (isfinite(proposed) && proposed > 0.0f)
             value = proposed;
     }
-    return isfinite(value) && value > 0.0f ? value : 250.0f;
+    return isfinite(value) && value >= 1.0e-6f ? value : 250.0f;
 }
 
 - (void)setHoldingPriority:(float)priority forSubviewAtIndex:(long long)index
@@ -574,6 +629,7 @@ static BOOL NSSplitViewDividerPositionBounds(NSSplitView *splitView,
     SEL didResizeSelector = @selector(splitViewDidResizeSubviews:);
     if ([delegate respondsToSelector:didResizeSelector])
         [delegate splitViewDidResizeSubviews:self];
+    [self _saveDividerPositions];
 }
 
 - (void)drawDividerInRect:(NSRect)rect
@@ -656,6 +712,15 @@ static BOOL NSSplitViewDividerPositionBounds(NSSplitView *splitView,
     }
     if (dividerIndex < 0) {
         [super mouseDown:event];
+        return;
+    }
+
+    if (event.clickCount > 1) {
+        SEL doubleClick = @selector(splitView:doubleClickedOnDividerAtIndex:);
+        if ([delegate respondsToSelector:doubleClick] &&
+            ((BOOL (*)(id, SEL, id, long long))objc_msgSend)(
+                delegate, doubleClick, self, dividerIndex))
+            return;
         return;
     }
 

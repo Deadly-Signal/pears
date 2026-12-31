@@ -14,6 +14,9 @@
 #include "window/view_coordinates.h"
 #include "window/ws_window_backend.h"
 #include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
 
 @interface NSWindow (PearsAutomaticKeyViewLookup)
 - (NSView *)pearsAutomaticKeyViewFollowingView:(NSView *)view backwards:(BOOL)backwards;
@@ -32,6 +35,16 @@ static char PearsViewManagedLayerKey;
 static long long PearsNextTrackingRectTag;
 static NSMapTable *PearsViewNextKeyViews;
 static NSMapTable *PearsViewPreviousKeyViews;
+
+// Diagnostics are intentionally opt-in and avoid changing NSView's measured
+// instance layout. Set PEARS_APPKIT_VIEW_DIAGNOSTICS to any nonempty value.
+static void PearsViewDiagnostic(const char *message)
+{
+    const char *enabled = getenv("PEARS_APPKIT_VIEW_DIAGNOSTICS");
+    if (enabled == NULL || enabled[0] == '\0' || message == NULL)
+        return;
+    (void)fprintf(stderr, "AppKit NSView: %s\n", message);
+}
 
 static NSMapTable *PearsViewKeyViewMap(BOOL previous, BOOL create)
 {
@@ -414,7 +427,7 @@ static void distribute_axis(double oldOrigin, double oldLength,
     for (unsigned int depth = 0; depth < PEARS_VIEW_COORDINATE_MAX_DEPTH; ++depth) {
         for (unsigned int index = 0; index < count; ++index) {
             if (visited[index] == root) {
-                // TODO: Route malformed hierarchy diagnostics through AppKit's logger.
+                PearsViewDiagnostic("cyclic superview hierarchy");
                 return nil;
             }
         }
@@ -424,7 +437,7 @@ static void distribute_axis(double oldOrigin, double oldLength,
             return root;
         root = parent;
     }
-    // TODO: Route over-depth hierarchy diagnostics through AppKit's logger.
+    PearsViewDiagnostic("superview hierarchy exceeds traversal depth");
     return nil;
 }
 
@@ -593,11 +606,21 @@ static void distribute_axis(double oldOrigin, double oldLength,
     PearsViewRect bounds[PEARS_VIEW_COORDINATE_MAX_DEPTH];
     int parentFlipped[PEARS_VIEW_COORDINATE_MAX_DEPTH];
     int viewFlipped[PEARS_VIEW_COORDINATE_MAX_DEPTH];
+    NSView *__unsafe_unretained path[PEARS_VIEW_COORDINATE_MAX_DEPTH];
     NSView *view = self;
     unsigned int count = 0;
     while (view) {
-        if (count == PEARS_VIEW_COORDINATE_MAX_DEPTH)
+        if (count == PEARS_VIEW_COORDINATE_MAX_DEPTH) {
+            PearsViewDiagnostic("point conversion exceeds traversal depth");
             return NO;
+        }
+        for (unsigned int index = 0; index < count; ++index) {
+            if (path[index] == view) {
+                PearsViewDiagnostic("cyclic hierarchy during point conversion");
+                return NO;
+            }
+        }
+        path[count] = view;
         NSView *parent = view.superview;
         NSRect frame = view.frame, viewBounds = view.bounds;
         frames[count] = (PearsViewRect){frame.origin.x, frame.origin.y,
@@ -625,11 +648,21 @@ static void distribute_axis(double oldOrigin, double oldLength,
     PearsViewRect bounds[PEARS_VIEW_COORDINATE_MAX_DEPTH];
     int parentFlipped[PEARS_VIEW_COORDINATE_MAX_DEPTH];
     int viewFlipped[PEARS_VIEW_COORDINATE_MAX_DEPTH];
+    NSView *__unsafe_unretained path[PEARS_VIEW_COORDINATE_MAX_DEPTH];
     NSView *view = self;
     unsigned int count = 0;
     while (view) {
-        if (count == PEARS_VIEW_COORDINATE_MAX_DEPTH)
+        if (count == PEARS_VIEW_COORDINATE_MAX_DEPTH) {
+            PearsViewDiagnostic("point conversion exceeds traversal depth");
             return NO;
+        }
+        for (unsigned int index = 0; index < count; ++index) {
+            if (path[index] == view) {
+                PearsViewDiagnostic("cyclic hierarchy during point conversion");
+                return NO;
+            }
+        }
+        path[count] = view;
         NSView *parent = view.superview;
         NSRect frame = view.frame, viewBounds = view.bounds;
         frames[count] = (PearsViewRect){frame.origin.x, frame.origin.y,
@@ -1111,6 +1144,12 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
 - (void)viewWillMoveToWindow:(NSWindow *)window { (void)window; }
 - (void)viewDidMoveToWindow
 {
+    // A screen transition can change pixel alignment even when view geometry
+    // is unchanged. Invalidate rendering and refresh any backing layer.
+    [self setNeedsDisplay:YES];
+    [self pearsUpdateLayerGeometry];
+    // TODO: Observe backing-scale changes on the current window's screen; this
+    // hook only covers moves between windows, not an in-place display change.
     NSMutableArray *rects = PearsViewTrackingRects(self, NO);
     if (rects != nil) {
         NSArray<PearsViewTrackingRect *> *snapshot;

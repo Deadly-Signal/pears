@@ -2,12 +2,14 @@
 #import <AppKit/NSTextField.h>
 #import <AppKit/NSEvent.h>
 #import <AppKit/NSWindow.h>
+#import <AppKit/NSPasteboard.h>
 #import <AppKit/NSText.h>
 #import "NSTextFieldInput.h"
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSCharacterSet.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSNull.h>
+#import <Foundation/NSMapTable.h>
 #import <Foundation/NSValue.h>
 #import <Foundation/NSNotification.h>
 #import <Foundation/NSNotification.h>
@@ -16,6 +18,7 @@
 #import <CoreText/CTFont.h>
 #import <CoreText/CTLine.h>
 #import <CoreText/CTStringAttributes.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 
 @interface NSResponder (PearsTextFieldCommandDispatch)
@@ -31,6 +34,17 @@ static NSString * const PearsTextFieldInputCharactersKey = @"inputCharacters";
 static NSString * const PearsTextFieldInputKeyCharactersKey = @"inputKeyCharacters";
 static NSString * const PearsTextFieldEditorKey = @"fieldEditor";
 static NSString * const PearsTextFieldEditingKey = @"editing";
+static NSString * const PearsTextFieldEditingOriginalStringKey = @"editingOriginalString";
+static NSString * const PearsTextFieldTranslatorKey = @"inputSourceTranslator";
+static NSString * const PearsStringPasteboardType = @"public.utf8-plain-text";
+static NSMapTable *PearsTextFieldEditorOwners;
+
+// TODO: Bind the platform TIS/UCKeyTranslate service when the host exports it;
+// this structured provider hook deliberately does not guess keyboard layouts.
+
+@interface NSTextField (PearsUndoSupport)
+- (void)_restoreTextFieldStringValue:(NSString *)value;
+@end
 
 // TODO: The host does not expose TIS input-source handles or the complete
 // interpretKeyEvents/text-input-client protocol. Accept translated event text
@@ -46,6 +60,25 @@ static NSMutableDictionary *PearsTextFieldInputState(NSTextField *field, BOOL cr
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     return state;
+}
+
+static id PearsTextFieldEditorOwner(NSText *editor)
+{
+    @synchronized ([NSTextField class]) {
+        return [PearsTextFieldEditorOwners objectForKey:editor];
+    }
+}
+
+static void PearsTextFieldSetEditorOwner(NSText *editor, NSTextField *owner)
+{
+    @synchronized ([NSTextField class]) {
+        if (PearsTextFieldEditorOwners == nil)
+            PearsTextFieldEditorOwners = [NSMapTable weakToWeakObjectsMapTable];
+        if (owner == nil)
+            [PearsTextFieldEditorOwners removeObjectForKey:editor];
+        else
+            [PearsTextFieldEditorOwners setObject:owner forKey:editor];
+    }
 }
 
 static NSRange PearsTextFieldInputClampRange(NSRange range, NSUInteger length)
@@ -125,6 +158,15 @@ static NSString *PearsTextFieldInputCharactersForEvent(NSTextField *field,
                                                          NSEvent *event)
 {
     NSDictionary *state = PearsTextFieldInputState(field, NO);
+    id translator = state[PearsTextFieldTranslatorKey];
+    SEL translateSelector = sel_registerName("charactersForKeyEvent:");
+    if (translator != nil && [translator respondsToSelector:translateSelector]) {
+        id translated = ((id (*)(id, SEL, id))objc_msgSend)(
+            translator, translateSelector, event);
+        if ([translated isKindOfClass:[NSString class]] && [translated length] != 0)
+            return translated;
+        return nil;
+    }
     NSString *translated = state[PearsTextFieldInputKeyCharactersKey][@(event.keyCode)];
     if (translated == nil)
         translated = state[PearsTextFieldInputCharactersKey];
@@ -253,18 +295,41 @@ static BOOL PearsTextFieldInputSelectorIs(SEL selector, const char *name)
         return;
     NSMutableDictionary *state = PearsTextFieldInputState(self, YES);
     NSText *previous = self.fieldEditor;
+    id owner = editor == nil ? nil : PearsTextFieldEditorOwner(editor);
+    if (owner != nil && owner != self &&
+        [owner respondsToSelector:@selector(setFieldEditor:)])
+        ((void (*)(id, SEL, id))objc_msgSend)(owner, @selector(setFieldEditor:), nil);
     if (previous != nil && previous != editor)
         previous.fieldEditor = NO;
+    if (previous != nil && previous != editor)
+        PearsTextFieldSetEditorOwner(previous, nil);
     if (editor == nil)
         [state removeObjectForKey:PearsTextFieldEditorKey];
     else {
         state[PearsTextFieldEditorKey] = editor;
+        PearsTextFieldSetEditorOwner(editor, self);
         editor.fieldEditor = YES;
         editor.editable = self.isEditable;
         editor.selectable = self.isSelectable;
         editor.string = self.stringValue;
         editor.selectedRange = self.selectedRange;
     }
+}
+
+- (void)setInputSourceTranslator:(id)translator
+{
+    NSMutableDictionary *state = PearsTextFieldInputState(self, YES);
+    if (translator == nil)
+        [state removeObjectForKey:PearsTextFieldTranslatorKey];
+    else
+        state[PearsTextFieldTranslatorKey] = translator;
+}
+
+- (BOOL)hasInputSourceTranslator
+{
+    id translator = PearsTextFieldInputState(self, NO)[PearsTextFieldTranslatorKey];
+    return translator != nil &&
+        [translator respondsToSelector:sel_registerName("charactersForKeyEvent:")];
 }
 
 - (void)setInputSourceCharacters:(NSString *)characters
@@ -320,6 +385,7 @@ static BOOL PearsTextFieldInputSelectorIs(SEL selector, const char *name)
     NSMutableDictionary *state = PearsTextFieldInputState(self, YES);
     if (![state[PearsTextFieldEditingKey] boolValue]) {
         state[PearsTextFieldEditingKey] = @YES;
+        state[PearsTextFieldEditingOriginalStringKey] = self.stringValue ?: @"";
         NSNotification *notification = [NSNotification
             notificationWithName:NSControlTextDidBeginEditingNotification
                           object:self userInfo:nil];
@@ -337,6 +403,7 @@ static BOOL PearsTextFieldInputSelectorIs(SEL selector, const char *name)
     NSMutableDictionary *state = PearsTextFieldInputState(self, NO);
     if ([state[PearsTextFieldEditingKey] boolValue]) {
         state[PearsTextFieldEditingKey] = @NO;
+        [state removeObjectForKey:PearsTextFieldEditingOriginalStringKey];
         NSNotification *notification = [NSNotification
             notificationWithName:NSControlTextDidEndEditingNotification
                           object:self userInfo:nil];
@@ -346,6 +413,57 @@ static BOOL PearsTextFieldInputSelectorIs(SEL selector, const char *name)
     [PearsTextFieldInputState(self, NO) removeObjectForKey:PearsTextFieldSelectionCaretKey];
     [self setNeedsDisplay:YES];
     return YES;
+}
+
+- (void)_restoreTextFieldStringValue:(NSString *)value
+{
+    NSString *current = self.stringValue ?: @"";
+    id manager = self.undoManager;
+    SEL registerSelector = sel_registerName("registerUndoWithTarget:selector:object:");
+    if ([manager respondsToSelector:registerSelector]) {
+        ((void (*)(id, SEL, id, SEL, id))objc_msgSend)(
+            manager, registerSelector, self,
+            @selector(_restoreTextFieldStringValue:), current);
+    }
+    self.stringValue = value ?: @"";
+    self.selectedRange = NSMakeRange(self.stringValue.length, 0);
+    [PearsTextFieldInputState(self, NO) removeObjectForKey:PearsTextFieldMarkedRangeKey];
+    PearsTextFieldInputSyncEditor(self);
+    PearsTextFieldInputNotifyChange(self);
+}
+
+- (void)copy:(id)sender
+{
+    (void)sender;
+    NSRange range = PearsTextFieldInputClampRange(self.selectedRange,
+                                                   self.stringValue.length);
+    if (range.length == 0)
+        return;
+    NSPasteboard *pasteboard = [NSPasteboard generalPasteboard];
+    [pasteboard clearContents];
+    [pasteboard setString:[self.stringValue substringWithRange:range]
+                  forType:PearsStringPasteboardType];
+}
+
+- (void)cut:(id)sender
+{
+    if (!self.isEditable)
+        return;
+    NSRange range = PearsTextFieldInputClampRange(self.selectedRange,
+                                                   self.stringValue.length);
+    if (range.length == 0)
+        return;
+    [self copy:sender];
+    [self insertText:@""];
+}
+
+- (void)paste:(id)sender
+{
+    (void)sender;
+    NSString *value = [[NSPasteboard generalPasteboard]
+        stringForType:PearsStringPasteboardType];
+    if (value != nil)
+        [self insertText:value];
 }
 
 void PearsTextFieldInputSelectText(NSTextField *field, id sender)
@@ -377,8 +495,14 @@ void PearsTextFieldInputSelectText(NSTextField *field, id sender)
         return;
     if (range.length == 0 && replacement.length == 0)
         return;
-    // TODO: Register inverse replacements with NSUndoManager when the target
-    // responder's undo registration surface is available in this SDK.
+    id undoManager = self.undoManager;
+    SEL registerSelector = sel_registerName("registerUndoWithTarget:selector:object:");
+    if ([undoManager respondsToSelector:registerSelector]) {
+        NSString *oldValue = [current copy];
+        ((void (*)(id, SEL, id, SEL, id))objc_msgSend)(
+            undoManager, registerSelector, self,
+            @selector(_restoreTextFieldStringValue:), oldValue);
+    }
     NSMutableString *updated = [current mutableCopy];
     [updated replaceCharactersInRange:range withString:replacement];
     self.stringValue = updated;
@@ -481,6 +605,13 @@ replacementRange:(NSRange)replacement
         return;
     if (![self textView:self shouldChangeTextInRange:range replacementString:@""])
         return;
+    id undoManager = self.undoManager;
+    SEL registerSelector = sel_registerName("registerUndoWithTarget:selector:object:");
+    if ([undoManager respondsToSelector:registerSelector]) {
+        ((void (*)(id, SEL, id, SEL, id))objc_msgSend)(
+            undoManager, registerSelector, self,
+            @selector(_restoreTextFieldStringValue:), [current copy]);
+    }
     NSMutableString *updated = [current mutableCopy];
     [updated deleteCharactersInRange:range];
     self.stringValue = updated;
@@ -509,6 +640,13 @@ replacementRange:(NSRange)replacement
         return;
     if (![self textView:self shouldChangeTextInRange:range replacementString:@""])
         return;
+    id undoManager = self.undoManager;
+    SEL registerSelector = sel_registerName("registerUndoWithTarget:selector:object:");
+    if ([undoManager respondsToSelector:registerSelector]) {
+        ((void (*)(id, SEL, id, SEL, id))objc_msgSend)(
+            undoManager, registerSelector, self,
+            @selector(_restoreTextFieldStringValue:), [current copy]);
+    }
     NSMutableString *updated = [current mutableCopy];
     [updated deleteCharactersInRange:range];
     self.stringValue = updated;
@@ -581,7 +719,19 @@ replacementRange:(NSRange)replacement
             [self.window selectPreviousKeyView:self];
     } else if (PearsTextFieldInputSelectorIs(selector, "cancelOperation:")) {
         [self unmarkText];
+        NSString *original = PearsTextFieldInputState(self, NO)[PearsTextFieldEditingOriginalStringKey];
+        if ([original isKindOfClass:[NSString class]]) {
+            self.stringValue = original;
+            self.selectedRange = NSMakeRange(original.length, 0);
+            PearsTextFieldInputSyncEditor(self);
+        }
         [self.window makeFirstResponder:nil];
+    } else if (PearsTextFieldInputSelectorIs(selector, "copy:")) {
+        [self copy:self];
+    } else if (PearsTextFieldInputSelectorIs(selector, "cut:")) {
+        [self cut:self];
+    } else if (PearsTextFieldInputSelectorIs(selector, "paste:")) {
+        [self paste:self];
     } else {
         [super doCommandBySelector:selector];
     }

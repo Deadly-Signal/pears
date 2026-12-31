@@ -169,6 +169,13 @@
     if (_cFlags.inMixedState) return -1;
     return _cFlags.state ? 1 : 0;
 }
+- (BOOL)allowsMixedState { return _cFlags.allowsMixedState; }
+- (void)setAllowsMixedState:(BOOL)value
+{
+    _cFlags.allowsMixedState = value != NO;
+    if (!_cFlags.allowsMixedState && _cFlags.inMixedState)
+        [self setState:0];
+}
 - (void)setState:(long long)value
 {
     // NSCell's public state domain is off/on/mixed; preserve the last bit
@@ -484,35 +491,64 @@
         [_image drawInRect:imageRect fromRect:NSZeroRect
                  operation:NSCompositeSourceOver fraction:1.0];
     }
-    NSString *title = self.stringValue ?: @"";
-    if (title.length == 0) return;
+    NSAttributedString *string = self.attributedStringValue;
+    if (string.length == 0) return;
     CTFontRef font = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 13.0, NULL);
     if (font == NULL) return;
-    NSDictionary *attributes = @{(__bridge NSString *)kCTFontAttributeName:
-                                     (__bridge id)font};
-    NSAttributedString *string = [[NSAttributedString alloc]
-        initWithString:title attributes:attributes];
-    CTLineRef line = CTLineCreateWithAttributedString(
-        (__bridge CFAttributedStringRef)string);
-    if (line != NULL) {
+    NSMutableAttributedString *rendered = [string mutableCopy];
+    NSRange effective;
+    if ([rendered attribute:(__bridge NSString *)kCTFontAttributeName
+                    atIndex:0 effectiveRange:&effective] == nil)
+        [rendered addAttribute:(__bridge NSString *)kCTFontAttributeName
+                         value:(__bridge id)font
+                         range:NSMakeRange(0, rendered.length)];
+    if ([rendered attribute:(__bridge NSString *)kCTForegroundColorAttributeName
+                    atIndex:0 effectiveRange:&effective] == nil) {
+        NSColor *textColor = [self isEnabled] ? [NSColor controlTextColor] :
+            [NSColor disabledControlTextColor];
+        double red = 0.0, green = 0.0, blue = 0.0, alpha = 1.0;
+        [textColor getRed:&red green:&green blue:&blue alpha:&alpha];
+        CGContextSetRGBFillColor(context, red, green, blue, alpha);
+    }
+    // CTTypesetter honors explicit line breaks and wraps at the available
+    // drawing width while retaining the caller's attributed runs.
+    CTTypesetterRef typesetter = CTTypesetterCreateWithAttributedString(
+        (__bridge CFAttributedStringRef)rendered);
+    if (typesetter == NULL) {
+        CFRelease(font);
+        return;
+    }
+    NSRect titleRect = [self titleRectForBounds:frame];
+    CGFloat lineHeight = CTFontGetSize(font) * 1.2;
+    NSUInteger lineCount = (NSUInteger)fmax(1.0, floor(titleRect.size.height / lineHeight));
+    CGContextSaveGState(context);
+    CGContextClipToRect(context, titleRect);
+    CFIndex index = 0;
+    CGFloat y = NSMaxY(titleRect) - CTFontGetDescent(font) - lineHeight;
+    while (index < (CFIndex)rendered.length && lineCount > 0) {
+        CFIndex count = CTTypesetterSuggestLineBreak(typesetter, index,
+                                                     titleRect.size.width);
+        if (count <= 0) break;
+        CTLineRef wrappedLine = CTTypesetterCreateLine(typesetter,
+            CFRangeMake(index, count));
+        if (wrappedLine == NULL)
+            break;
         CGFloat ascent = 0.0, descent = 0.0, leading = 0.0;
-        CGFloat width = (CGFloat)CTLineGetTypographicBounds(line, &ascent,
-                                                             &descent, &leading);
-        NSRect titleRect = [self titleRectForBounds:frame];
-        CGContextSaveGState(context);
-        CGContextClipToRect(context, titleRect);
+        CGFloat width = (CGFloat)CTLineGetTypographicBounds(wrappedLine,
+            &ascent, &descent, &leading);
         CGFloat x = titleRect.origin.x;
         if (_cFlags.alignment == 1) x = NSMaxX(titleRect) - width;
-        else if (_cFlags.alignment == 2) x += (titleRect.size.width - width) / 2.0;
-        CGFloat y = titleRect.origin.y +
-            (titleRect.size.height - ascent - descent - leading) / 2.0 + descent;
-        [([self isEnabled] ? [NSColor controlTextColor] :
-            [NSColor disabledControlTextColor]) setFill];
+        else if (_cFlags.alignment == 2)
+            x += fmax(0.0, (titleRect.size.width - width) / 2.0);
         CGContextSetTextPosition(context, x, y);
-        CTLineDraw(line, context);
-        CGContextRestoreGState(context);
-        CFRelease(line);
+        CTLineDraw(wrappedLine, context);
+        CFRelease(wrappedLine);
+        index += count;
+        y -= lineHeight;
+        lineCount--;
     }
+    CGContextRestoreGState(context);
+    CFRelease(typesetter);
     CFRelease(font);
 }
 

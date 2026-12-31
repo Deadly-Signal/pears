@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Runtime-registry and bundle document declaration behavior checks.
 #import <AppKit/NSWorkspace.h>
+#import <AppKit/NSRunningApplication.h>
 #import <AppKit/NSDocumentController.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSString.h>
+#import <unistd.h>
 
 int main(void)
 {
@@ -12,6 +14,12 @@ int main(void)
     if (empty == nil || [workspace openFile:nil withApplication:nil] ||
         [workspace openFile:@"relative.txt" withApplication:@"org.example.Editor"])
         return 1;
+    NSRunningApplication *current =
+        [NSRunningApplication runningApplicationWithProcessIdentifier:
+            (int)getpid()];
+    if (current == nil || current.processIdentifier != (int)getpid() ||
+        current.isTerminated || !current.isFinishedLaunching)
+        return 3;
 
     NSDocumentController *controller = [[NSDocumentController alloc] init];
     if (controller.documentClassNames == nil ||

@@ -21,6 +21,11 @@
 - (NSString *)stringByDeletingPathExtension;
 @end
 
+@interface NSBundle (PearsImageCatalogDiscovery)
+- (NSString *)bundlePath;
+- (NSString *)pathForResource:(NSString *)name ofType:(NSString *)extension;
+@end
+
 enum {
     PearsImageMaximumDimension = 16384,
     PearsImageMaximumPixels = 64 * 1024 * 1024,
@@ -102,11 +107,72 @@ static NSImage *PearsImageNamedInBundle(Class imageClass, NSString *name,
 static NSImage *image_catalog_named(Class imageClass, NSString *name,
                                     NSBundle *bundle)
 {
-    SEL selector = NSSelectorFromString(@"_catalogImageWithName:bundle:");
-    if (bundle == nil || ![imageClass respondsToSelector:selector])
+    if (bundle == nil)
         return nil;
-    return ((id (*)(id, SEL, id, id))objc_msgSend)(imageClass, selector,
-                                                   name, bundle);
+
+    // Prefer AppKit's own catalog resolver. Some platform builds expose the
+    // icon-specific resolver separately from the general asset resolver.
+    static NSString * const resolverNames[] = {
+        @"_catalogImageWithName:bundle:",
+        @"_catalogIconImageWithName:bundle:",
+        @"_imageWithName:inBundle:"
+    };
+    for (NSUInteger index = 0;
+         index < sizeof(resolverNames) / sizeof(resolverNames[0]); index++) {
+        SEL selector = NSSelectorFromString(resolverNames[index]);
+        if (![imageClass respondsToSelector:selector])
+            continue;
+        NSImage *image = ((id (*)(id, SEL, id, id))objc_msgSend)(
+            imageClass, selector, name, bundle);
+        if (image != nil)
+            return image;
+    }
+
+    // CoreUI is optional on pearOS. When present, ask its catalog object to
+    // resolve the asset by name; keep the catalog and image result owned by
+    // ARC, and fall through cleanly when the private API is unavailable.
+    NSString *catalogPath = [bundle pathForResource:@"Assets" ofType:@"car"];
+    if (catalogPath == nil || catalogPath.length == 0)
+        return nil;
+    Class catalogClass = NSClassFromString(@"CUICatalog");
+    if (catalogClass == Nil)
+        return nil;
+    NSURL *catalogURL = [NSURL fileURLWithPath:catalogPath];
+    SEL initializer = NSSelectorFromString(@"initWithURL:");
+    id catalog = [catalogClass alloc];
+    if (![catalog respondsToSelector:initializer])
+        return nil;
+    catalog = ((id (*)(id, SEL, id))objc_msgSend)(catalog, initializer,
+                                                  catalogURL);
+    if (catalog == nil)
+        return nil;
+    static NSString * const catalogSelectors[] = {
+        @"imageWithName:scaleFactor:deviceId:",
+        @"imageWithName:scaleFactor:",
+        @"imageWithName:"
+    };
+    for (NSUInteger index = 0;
+         index < sizeof(catalogSelectors) / sizeof(catalogSelectors[0]);
+         index++) {
+        SEL selector = NSSelectorFromString(catalogSelectors[index]);
+        if (![catalog respondsToSelector:selector])
+            continue;
+        id result = nil;
+        if (index == 0)
+            result = ((id (*)(id, SEL, id, double, id))objc_msgSend)(
+                catalog, selector, name, 1.0, nil);
+        else if (index == 1)
+            result = ((id (*)(id, SEL, id, double))objc_msgSend)(
+                catalog, selector, name, 1.0);
+        else
+            result = ((id (*)(id, SEL, id))objc_msgSend)(catalog, selector,
+                                                         name);
+        if ([result isKindOfClass:[NSImage class]])
+            return result;
+        // TODO: Convert CoreUI rendition/CGImage results on implementations
+        // whose CUICatalog image selectors do not return NSImage instances.
+    }
+    return nil;
 }
 
 static BOOL PearsImageBundleWasSearched(NSArray *searchedBundles,
@@ -131,7 +197,19 @@ static NSImage *PearsImageNamedInLoadedBundles(Class imageClass, NSString *name,
     if (![loadedBundles isKindOfClass:[NSArray class]])
         return nil;
 
-    for (id candidate in loadedBundles) {
+    NSArray *orderedBundles = [(NSArray *)loadedBundles
+        sortedArrayUsingComparator:^NSComparisonResult(id first, id second) {
+            NSString *firstPath = [first respondsToSelector:
+                NSSelectorFromString(@"bundlePath")] ?
+                ((id (*)(id, SEL))objc_msgSend)(first,
+                    NSSelectorFromString(@"bundlePath")) : @"";
+            NSString *secondPath = [second respondsToSelector:
+                NSSelectorFromString(@"bundlePath")] ?
+                ((id (*)(id, SEL))objc_msgSend)(second,
+                    NSSelectorFromString(@"bundlePath")) : @"";
+            return [firstPath compare:secondPath];
+        }];
+    for (id candidate in orderedBundles) {
         if (![candidate isKindOfClass:[NSBundle class]] ||
             PearsImageBundleWasSearched(searchedBundles, candidate))
             continue;
@@ -148,7 +226,19 @@ static NSImage *PearsImageNamedInLoadedBundles(Class imageClass, NSString *name,
                                                           allFrameworksSelector);
     if (![loadedFrameworks isKindOfClass:[NSArray class]])
         return nil;
-    for (id candidate in loadedFrameworks) {
+    NSArray *orderedFrameworks = [(NSArray *)loadedFrameworks
+        sortedArrayUsingComparator:^NSComparisonResult(id first, id second) {
+            NSString *firstPath = [first respondsToSelector:
+                NSSelectorFromString(@"bundlePath")] ?
+                ((id (*)(id, SEL))objc_msgSend)(first,
+                    NSSelectorFromString(@"bundlePath")) : @"";
+            NSString *secondPath = [second respondsToSelector:
+                NSSelectorFromString(@"bundlePath")] ?
+                ((id (*)(id, SEL))objc_msgSend)(second,
+                    NSSelectorFromString(@"bundlePath")) : @"";
+            return [firstPath compare:secondPath];
+        }];
+    for (id candidate in orderedFrameworks) {
         if (![candidate isKindOfClass:[NSBundle class]] ||
             PearsImageBundleWasSearched(searchedBundles, candidate))
             continue;

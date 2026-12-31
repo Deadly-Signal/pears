@@ -190,6 +190,8 @@ static double NSSplitViewItemNormalizeThickness(double value, double fallback)
         [_overrideHoldingPriority isEqual:priority])
         return;
     _overrideHoldingPriority = priority;
+    NSSplitViewController *owner = NSSplitViewItemOwner(self);
+    [owner.splitView adjustSubviews];
 }
 - (float)_effectiveHoldingPriority
 {

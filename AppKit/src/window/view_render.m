@@ -4,6 +4,17 @@
 #import <Foundation/NSArray.h>
 #include "view_draw.h"
 #include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+
+static void PearsRenderDiagnostic(const char *message)
+{
+    const char *enabled = getenv("PEARS_APPKIT_VIEW_DIAGNOSTICS");
+    if (enabled == NULL || enabled[0] == '\0' || message == NULL)
+        return;
+    (void)fprintf(stderr, "AppKit view renderer: %s\n", message);
+}
 
 // Keep the complete hierarchy alive and stable across user drawRect: calls.
 @interface PearsViewDrawNode : NSObject {
@@ -25,11 +36,15 @@ static PearsViewDrawNode *snapshot(NSView *view, BOOL ancestorHidden,
                                   NSView *__unsafe_unretained *path,
                                   unsigned int depth)
 {
-    if (depth == PEARS_VIEW_DRAW_MAX_DEPTH)
+    if (depth == PEARS_VIEW_DRAW_MAX_DEPTH) {
+        PearsRenderDiagnostic("hierarchy exceeds traversal depth");
         return nil;
+    }
     for (unsigned int index = 0; index < depth; ++index)
-        if (path[index] == view)
+        if (path[index] == view) {
+            PearsRenderDiagnostic("cyclic view hierarchy");
             return nil;
+        }
     path[depth] = view;
     PearsViewDrawNode *node = [PearsViewDrawNode new];
     if (!node)
@@ -52,6 +67,28 @@ static PearsViewDrawNode *snapshot(NSView *view, BOOL ancestorHidden,
         last = entry;
     }
     return node;
+}
+
+// Flush layout before taking the immutable geometry snapshot. This traversal
+// deliberately does not call displayIfNeeded:, which could re-enter a window
+// display while the renderer is already building a frame.
+static BOOL flush_layout(NSView *view, NSView *__unsafe_unretained *path,
+                         unsigned int depth)
+{
+    if (depth == PEARS_VIEW_DRAW_MAX_DEPTH)
+        return NO;
+    for (unsigned int index = 0; index < depth; ++index)
+        if (path[index] == view)
+            return NO;
+    path[depth] = view;
+    if (view.needsLayout) {
+        [view layout];
+        [view setNeedsLayout:NO];
+    }
+    for (NSView *child in view.subviews)
+        if (!flush_layout(child, path, depth + 1))
+            return NO;
+    return YES;
 }
 
 static PearsViewDrawNode *node(void *value) { return (__bridge PearsViewDrawNode *)value; }
@@ -108,10 +145,16 @@ int pears_render_view_tree(NSView *root, CGContextRef context)
     if (!root || !context)
         return -1;
     NSView *__unsafe_unretained path[PEARS_VIEW_DRAW_MAX_DEPTH];
+    if (!flush_layout(root, path, 0)) {
+        PearsRenderDiagnostic("layout hierarchy is cyclic or too deep");
+        return -1;
+    }
     __attribute__((objc_precise_lifetime)) PearsViewDrawNode *tree =
         snapshot(root, NO, path, 0);
-    if (!tree)
+    if (!tree) {
+        PearsRenderDiagnostic("unable to snapshot view hierarchy");
         return -1;
+    }
     const PearsViewDrawOps ops = {
         .first_child = first_child, .next_sibling = next_sibling,
         .frame = frame, .bounds = bounds, .is_flipped = is_flipped,

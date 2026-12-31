@@ -8,7 +8,9 @@
 #import <Foundation/NSURL.h>
 #import <Foundation/NSNull.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 #include <math.h>
+#include <dlfcn.h>
 
 static NSString *const PearsLeftMarginKey = @"NSPrintLeftMargin";
 static NSString *const PearsRightMarginKey = @"NSPrintRightMargin";
@@ -29,6 +31,93 @@ static NSString *const PearsSpoolJobDisposition = @"NSPrintSpoolJob";
 static NSString *const PearsDefaultPrinterKey = @"PearsDefaultNSPrintPrinter";
 static char PearsSharedPrintInfoKey;
 static char PearsPrintInfoBridgeKey;
+
+typedef void *PearsPMPageFormat;
+typedef struct { double top, left, bottom, right; } PearsPMRect;
+typedef int PearsPMOrientation;
+
+static void *PearsPMFunction(const char *name)
+{
+    return dlsym(RTLD_DEFAULT, name);
+}
+
+static void PearsImportNativePageFormat(NSPrintInfo *info)
+{
+    typedef int (*GetRect)(PearsPMPageFormat, PearsPMRect *);
+    typedef int (*GetOrientation)(PearsPMPageFormat, PearsPMOrientation *);
+    GetRect getPaperRect = (GetRect)PearsPMFunction("PMGetUnadjustedPaperRect");
+    GetRect getPageRect = (GetRect)PearsPMFunction("PMGetUnadjustedPageRect");
+    GetOrientation getOrientation = (GetOrientation)PearsPMFunction("PMGetOrientation");
+    if (![info respondsToSelector:@selector(PMPageFormat)])
+        return;
+    PearsPMPageFormat format = ((PearsPMPageFormat (*)(id, SEL))objc_msgSend)(
+        info, @selector(PMPageFormat));
+    if (format == NULL)
+        return;
+    PearsPMRect paperRect;
+    if (getPaperRect != NULL && getPaperRect(format, &paperRect) == 0) {
+        double width = paperRect.right - paperRect.left;
+        double height = paperRect.bottom - paperRect.top;
+        if (isfinite(width) && isfinite(height) && width > 0.0 && height > 0.0)
+            [info setPaperSize:NSMakeSize(width, height)];
+    }
+    PearsPMOrientation orientation;
+    if (getOrientation != NULL && getOrientation(format, &orientation) == 0)
+        [info setOrientation:orientation == 2 || orientation == 4
+            ? NSLandscapeOrientation : NSPortraitOrientation];
+    PearsPMRect pageRect;
+    if (getPaperRect != NULL && getPageRect != NULL &&
+        getPaperRect(format, &paperRect) == 0 && getPageRect(format, &pageRect) == 0) {
+        double left = pageRect.left - paperRect.left;
+        double right = paperRect.right - pageRect.right;
+        double top = pageRect.top - paperRect.top;
+        double bottom = paperRect.bottom - pageRect.bottom;
+        if (isfinite(left) && left >= 0.0) [info setLeftMargin:left];
+        if (isfinite(right) && right >= 0.0) [info setRightMargin:right];
+        if (isfinite(top) && top >= 0.0) [info setTopMargin:top];
+        if (isfinite(bottom) && bottom >= 0.0) [info setBottomMargin:bottom];
+    }
+}
+
+static void PearsExportNativePageFormat(NSPrintInfo *info)
+{
+    typedef int (*SetOrientation)(PearsPMPageFormat, PearsPMOrientation);
+    if (![info respondsToSelector:@selector(PMPageFormat)])
+        return;
+    PearsPMPageFormat format = ((PearsPMPageFormat (*)(id, SEL))objc_msgSend)(
+        info, @selector(PMPageFormat));
+    if (format == NULL)
+        return;
+    SetOrientation setOrientation = (SetOrientation)PearsPMFunction("PMSetOrientation");
+    if (setOrientation != NULL)
+        (void)setOrientation(format, info.orientation == NSLandscapeOrientation ? 2 : 1);
+}
+
+static void PearsImportNativePrintSettings(NSPrintInfo *info)
+{
+    typedef int (*GetScaling)(PearsPMPageFormat, double *);
+    GetScaling getScaling = (GetScaling)PearsPMFunction("PMGetScale");
+    if (getScaling == NULL || ![info respondsToSelector:@selector(PMPageFormat)])
+        return;
+    PearsPMPageFormat format = ((PearsPMPageFormat (*)(id, SEL))objc_msgSend)(
+        info, @selector(PMPageFormat));
+    double scaling = 0.0;
+    if (format != NULL && getScaling(format, &scaling) == 0 &&
+        isfinite(scaling) && scaling > 0.0)
+        [info setScalingFactor:scaling];
+}
+
+static void PearsExportNativePrintSettings(NSPrintInfo *info)
+{
+    typedef int (*SetScaling)(PearsPMPageFormat, double);
+    SetScaling setScaling = (SetScaling)PearsPMFunction("PMSetScale");
+    if (setScaling == NULL || ![info respondsToSelector:@selector(PMPageFormat)])
+        return;
+    PearsPMPageFormat format = ((PearsPMPageFormat (*)(id, SEL))objc_msgSend)(
+        info, @selector(PMPageFormat));
+    if (format != NULL)
+        (void)setScaling(format, info.scalingFactor);
+}
 
 // PM objects are unavailable in the pearOS print stack. This companion keeps
 // the bridge lifecycle and flattened snapshots without changing Tahoe ivars.
@@ -350,7 +439,8 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
     return [self initWithDictionary:[coder decodeObjectForKey:@"NSPrintInfoAttributes"]];
 }
 
-// TODO: Complete the printer/page-format bridge and remaining Tahoe settings.
+// TODO: Add native paper selection and printer/settings synchronization when
+// the print stack provides safe PM paper/session ownership.
 - (NSString *)paperName
 {
     id name = [_attributes objectForKey:PearsPaperNameKey];
@@ -464,6 +554,7 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
 - (void)updateFromPMPageFormat
 {
     PearsPrintInfoBridge *bridge = PearsBridge(self, YES);
+    PearsImportNativePageFormat(self);
     if (bridge.pageFormatDirty || bridge.pageFormatSnapshot == nil) {
         NSMutableDictionary *snapshot = [NSMutableDictionary dictionary];
         for (NSString *key in @[PearsPaperNameKey, PearsPaperSizeKey,
@@ -474,25 +565,26 @@ static BOOL PearsPrintInfoAttributeValueIsPropertyListSafe(id value)
                 [snapshot setObject:[_attributes objectForKey:key] forKey:key];
         bridge.pageFormatSnapshot = snapshot;
         bridge.pageFormatDirty = NO;
+        PearsExportNativePageFormat(self);
     } else {
         [_attributes addEntriesFromDictionary:bridge.pageFormatSnapshot];
-        // TODO: Replace this snapshot fallback with native PMPageFormat
-        // extraction when the platform print bridge is available.
         [self _validatePaperAttributes];
         [self _validateMarginAttributes];
+        PearsImportNativePageFormat(self);
     }
 }
 - (void)updateFromPMPrintSettings
 {
     PearsPrintInfoBridge *bridge = PearsBridge(self, YES);
+    PearsImportNativePrintSettings(self);
     if (bridge.printSettingsDirty || bridge.printSettingsSnapshot == nil) {
         bridge.printSettingsSnapshot = [_attributes copy];
         bridge.printSettingsDirty = NO;
+        PearsExportNativePrintSettings(self);
     } else {
         [_attributes addEntriesFromDictionary:bridge.printSettingsSnapshot];
-        // TODO: Replace this snapshot fallback with native PMPrintSettings
-        // extraction when the platform print bridge is available.
         [self _validateDictionaryValues];
+        PearsImportNativePrintSettings(self);
     }
 }
 - (NSRect)imageablePageBounds
