@@ -2848,3 +2848,37 @@ objc-list parity and benchmark results are recorded in
 
 No VM was booted; runtime framework loading and first-window acceptance gates
 remain open.
+
+### Eleventh implementation batch (2026-12-31)
+
+The exact target is
+`AppKit/build/responder/AppKit.framework/Versions/C/AppKit`, SHA-256
+`62077625f16c204801a8e3f1dcbd9a1b6e46faf688e6b9163fc8fa74577825c1`.
+It rebuilds with the PureDarwin 26.5 SDK, UIFoundation reexport, and cached
+Tahoe CollectionViewCore reexport; both reexport verifiers, the host-window C
+suite, smoke test, ABI baseline, desktop-lookup tests, and progress checks
+pass. The raw comparison remains 403/403 matching encodings, 31/31 memory
+layouts, and 28 exact ivar-type matches
+(`temp/abi-pass-batch20-raw/comparison.json`). Removing the duplicate NSFont
+class moves that symbol to the UIFoundation reexport: Finder now has 71 direct
+exports and 8 via reexport, zero absent; Dock remains zero AppKit overlaps
+(`temp/abi-pass-batch20-desktop.tsv`). Selector-name audits find 564 Finder and
+156 Dock shared strings (`temp/abi-pass-batch20-selector-names.tsv`); lookup
+inventories plus decoded call-site rows are in
+`temp/abi-pass-batch20-lookups/` (54 resolved Finder records, 14 Dock records;
+see `AppKit/docs/desktop-dynamic-lookups.md`).
+
+This batch adds measured-layout `NSNib`/connector, `NSStoryboard`/scene/segue,
+`NSTrackingArea`, `NSSpellChecker`, `NSSharingService`/picker/toolbar-item,
+`NSPersistentDocument`, `NSPathComponentCell`, and `NSViewAnimation` classes;
+removes AppKit's duplicate `NSFont` definition and enforces UIFoundation
+ownership (`AppKit/docs/nsfont-reexport.md`); adds bitmap context creation and
+Bezier arcs; deepens text controls/IME, table row state, button-cell drawing,
+dynamic menus, workspace operations, color panels/lists/wells, multi-page PDF
+printing, scrolling magnification/arrows, and responder/application hardening;
+and resolves bounded CFString lookup literals near Finder/Dock dynamic-call
+sites. remaining TODO markers cover native service/backend gaps, runtime
+cursor integration, full compiled storyboard decode, and graphics geometry.
+
+No VM was booted; runtime framework loading and first-window acceptance gates
+remain open.

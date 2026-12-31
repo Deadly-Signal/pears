@@ -96,14 +96,17 @@ live drawing are not implemented.
 `ipsw class-dump` locates Tahoe `NSFont` in UIFoundation, not AppKit, and
 confirms `systemFontOfSize:` and `pointSize` there
 (`AppKit/uifoundation-font-abi.json`). Do not add a duplicate
-`NSFont` class to this framework. The build now requires a target-compatible
+`NSFont` class to this framework. The build requires a target-compatible
 UIFoundation dylib, reexports it, and cross-links a fixture that references
-`NSFont systemFontOfSize:` through AppKit. Local validation may point the
-reexport input at the cached Tahoe dylib under `temp/`; that closed binary is
-never copied into the repository or guest. This proves link metadata and class
-lookup routing only, not an open UIFoundation implementation or runtime font
-behavior. Tahoe also reexports CollectionViewCore; that dependency is not yet
-provided by this partial build. The installed ld64.lld emits both
+`NSFont systemFontOfSize:` through AppKit. The framework no longer compiles or
+links `NSFont.m`, and `verify-uifoundation-reexport.sh` rejects any local
+`NSFont` class/metaclass definition (`AppKit/docs/nsfont-reexport.md`). Local
+validation may point the reexport input at the cached Tahoe dylib under
+`temp/`; that closed binary is never copied into the repository or guest. This
+proves link metadata and class lookup routing only, not an open UIFoundation
+implementation or runtime font behavior. Tahoe also reexports
+CollectionViewCore; the build adds that reexport when a staged or cached
+CollectionViewCore dylib is available and otherwise keeps a guarded skip. The installed ld64.lld emits both
 `LC_REEXPORT_DYLIB` and `LC_LOAD_DYLIB` for UIFoundation, even in a minimal
 reexport link. `build-responder.sh` now removes only the duplicate regular
 load with a checked, atomic x86_64 Mach-O command rewrite. It refuses malformed
@@ -124,8 +127,8 @@ For desktop planning, `AppKit/scripts/audit-desktop-imports.sh` intersects
 Dock and Finder undefined names with staged AppKit exports, then checks the
 currently available repository framework build. The latest exact binary is
 `AppKit/build/responder/AppKit.framework/Versions/C/AppKit`
-(SHA-256 `6aba8259db695bdfb2d68bab7e0da92cbb13c7afb4260232e497d735803ebbb5`).
-Against it, Finder has 72 direct exports, seven through the inspected
+(SHA-256 `62077625f16c204801a8e3f1dcbd9a1b6e46faf688e6b9163fc8fa74577825c1`).
+Against it, Finder has 71 direct exports, eight through the inspected
 UIFoundation reexport, and zero absent names; Dock has no AppKit name overlap.
 The matching raw selector report has 403/403 encodings, 31/31 memory
 layouts, and 28 exact ivar-type matches. See [`first-window-abi.md`](first-window-abi.md) for artifact hashes,

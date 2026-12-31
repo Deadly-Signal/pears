@@ -30,6 +30,11 @@ if [[ $loads != 0 ]]; then
     exit 1
 fi
 
+defined_symbols=$("$nm" --defined-only "$1")
+if grep -Eq '(^| )_OBJC_CLASS_\$_NSFont$|(^| )_OBJC_METACLASS_\$_NSFont$' <<< "$defined_symbols"; then
+    echo "AppKit must not define NSFont; it is supplied by UIFoundation" >&2
+    exit 1
+fi
 if ! "$nm" -u "$2" | grep -Fq '_OBJC_CLASS_$_NSFont'; then
     echo "font fixture does not reference UIFoundation's NSFont class" >&2
     exit 1

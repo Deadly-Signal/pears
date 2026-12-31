@@ -3,6 +3,7 @@
 #import <AppKit/NSMenuItem.h>
 #import <AppKit/NSEvent.h>
 #import <AppKit/NSApplication.h>
+#import <AppKit/NSDocumentController.h>
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSView.h>
 #import <AppKit/NSColor.h>
@@ -62,8 +63,42 @@ char PearsPopupSelectionHandlerKey;
 @end
 
 static char PearsNSMenuStateAssociationKey;
+static char PearsNSMenuWindowEntryKey;
 static PearsNSMenuState *pears_menu_state(NSMenu *menu, BOOL create);
 static void pears_menu_refresh_tracking_rows(NSMenu *menu);
+
+static void pears_menu_update_windows(NSMenu *menu, id application)
+{
+    SEL windowsSelector = @selector(orderedWindows);
+    if (![application respondsToSelector:windowsSelector])
+        return;
+    NSArray *windows = ((id (*)(id, SEL))objc_msgSend)(application,
+                                                       windowsSelector);
+    if (![windows isKindOfClass:[NSArray class]])
+        return;
+
+    NSArray *oldItems = [menu.itemArray copy];
+    for (NSMenuItem *item in oldItems) {
+        if (objc_getAssociatedObject(item, &PearsNSMenuWindowEntryKey) != nil)
+            [menu removeItem:item];
+    }
+    for (id window in windows) {
+        if (![window respondsToSelector:@selector(title)] ||
+            ![window respondsToSelector:@selector(makeKeyAndOrderFront:)])
+            continue;
+        NSString *title = ((id (*)(id, SEL))objc_msgSend)(
+            window, @selector(title));
+        if (![title isKindOfClass:[NSString class]] || title.length == 0)
+            title = @"Untitled";
+        NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title
+            action:@selector(makeKeyAndOrderFront:) keyEquivalent:@""];
+        item.target = window;
+        item.representedObject = window;
+        objc_setAssociatedObject(item, &PearsNSMenuWindowEntryKey, @YES,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [menu addItem:item];
+    }
+}
 
 static void pears_menu_reset_type_ahead(NSMenu *menu)
 {
@@ -1053,6 +1088,24 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
 
 @implementation NSMenu
 
++ (void)popUpContextMenu:(NSMenu *)menu withEvent:(NSEvent *)event
+                 forView:(id)view
+{
+    [menu popUpContextMenuWithEvent:event forView:view];
+}
+
+- (void)popUpContextMenuWithEvent:(NSEvent *)event forView:(id)view
+{
+    if (event == nil)
+        return;
+    SEL locationSelector = @selector(locationInWindow);
+    if (![event respondsToSelector:locationSelector])
+        return;
+    NSPoint (*getLocation)(id, SEL) = (NSPoint (*)(id, SEL))objc_msgSend;
+    (void)[self popUpMenuPositioningItem:nil
+        atLocation:getLocation(event, locationSelector) inView:view];
+}
+
 - (instancetype)initWithTitle:(NSString *)title
 {
     self = [super init];
@@ -1553,6 +1606,38 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
     SEL needsUpdateSelector = @selector(menuNeedsUpdate:);
     if ([delegate respondsToSelector:needsUpdateSelector])
         ((void (*)(id, SEL, id))objc_msgSend)(delegate, needsUpdateSelector, self);
+
+    // NSApplication owns the window-menu policy. Ask it to refresh only when
+    // this is its current windows menu; the call is guarded for compatible
+    // application implementations and recursion is blocked by update state.
+    SEL windowsMenuSelector = @selector(windowsMenu);
+    SEL updateWindowsSelector = @selector(updateWindowsItem);
+    if (NSApp != nil && [NSApp respondsToSelector:windowsMenuSelector] &&
+        ((id (*)(id, SEL))objc_msgSend)(NSApp, windowsMenuSelector) == self) {
+        pears_menu_update_windows(self, NSApp);
+        if ([NSApp respondsToSelector:updateWindowsSelector])
+            ((void (*)(id, SEL))objc_msgSend)(NSApp, updateWindowsSelector);
+    }
+
+    // The document controller owns URL validation and the Open Recent action.
+    // Restrict its destructive population callback to the conventional menu
+    // title so ordinary application menus remain delegate-controlled.
+    if ([_title caseInsensitiveCompare:@"Open Recent"] == NSOrderedSame) {
+        SEL sharedControllerSelector = @selector(sharedDocumentController);
+        Class controllerClass = NSClassFromString(@"NSDocumentController");
+        SEL populateSelector = @selector(populateOpenRecentMenu:);
+        if (controllerClass != Nil &&
+            [controllerClass respondsToSelector:sharedControllerSelector]) {
+            id controller = ((id (*)(id, SEL))objc_msgSend)(
+                controllerClass, sharedControllerSelector);
+            if ([controller respondsToSelector:populateSelector])
+                ((void (*)(id, SEL, id))objc_msgSend)(
+                    controller, populateSelector, self);
+        }
+    }
+
+    // TODO: Populate/filter Services entries once the backend exposes the
+    // registered service catalog; delegate-provided menu contents remain live.
 
     // `numberOfItemsInMenu:` is a delegate-owned count contract: reconcile
     // the local item list to that count before updating its live entries.

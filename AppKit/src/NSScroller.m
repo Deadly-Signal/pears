@@ -2,6 +2,7 @@
 #import <AppKit/NSScroller.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSGraphics.h>
+#import <AppKit/NSBezierPath.h>
 #import <AppKit/NSAccessibility.h>
 #import <AppKit/NSAccessibilityElement.h>
 #import <Foundation/NSNumber.h>
@@ -680,6 +681,44 @@ static double PearsScrollerClamp(double value, double minimum, double maximum,
             NSRect highlightedPart = [self rectForPart:part];
             [[NSColor colorWithCalibratedWhite:0.55 alpha:0.35] setFill];
             NSRectFill(highlightedPart);
+        }
+        if (self.arrowsPosition != NSScrollerArrowsNone) {
+            NSScrollerPart arrowParts[] = {
+                NSScrollerDecrementLine, NSScrollerIncrementLine
+            };
+            for (NSUInteger index = 0; index < 2; index++) {
+                NSScrollerPart arrowPart = arrowParts[index];
+                NSRect arrow = [self rectForPart:arrowPart];
+                if (NSWidth(arrow) <= 0.0 || NSHeight(arrow) <= 0.0)
+                    continue;
+                double centerX = NSMidX(arrow);
+                double centerY = NSMidY(arrow);
+                double radius = fmin(NSWidth(arrow), NSHeight(arrow)) * 0.22;
+                BOOL pointsTowardLowEnd =
+                    (arrowPart == NSScrollerDecrementLine) ==
+                    (self.arrowsPosition == NSScrollerArrowsMaxEnd);
+                NSBezierPath *triangle = [NSBezierPath bezierPath];
+                if (self.isHorizontal) {
+                    double direction = pointsTowardLowEnd ? -1.0 : 1.0;
+                    [triangle moveToPoint:NSMakePoint(centerX + direction * radius,
+                                                       centerY)];
+                    [triangle lineToPoint:NSMakePoint(centerX - direction * radius,
+                                                       centerY + radius)];
+                    [triangle lineToPoint:NSMakePoint(centerX - direction * radius,
+                                                       centerY - radius)];
+                } else {
+                    double direction = pointsTowardLowEnd ? -1.0 : 1.0;
+                    [triangle moveToPoint:NSMakePoint(centerX,
+                                                       centerY + direction * radius)];
+                    [triangle lineToPoint:NSMakePoint(centerX + radius,
+                                                       centerY - direction * radius)];
+                    [triangle lineToPoint:NSMakePoint(centerX - radius,
+                                                       centerY - direction * radius)];
+                }
+                [triangle closePath];
+                [[NSColor colorWithCalibratedWhite:0.35 alpha:1.0] setFill];
+                [triangle fill];
+            }
         }
     }
     [self drawKnob];

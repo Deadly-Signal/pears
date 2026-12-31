@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSText.h>
+#import <AppKit/NSSpellChecker.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSAttributedString.h>
@@ -915,12 +916,43 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
         return NO;
     return [data writeToFile:path atomically:atomically];
 }
-- (void)changeSpelling:(id)sender { (void)sender; }
-- (void)ignoreSpelling:(id)sender { (void)sender; }
+- (void)checkSpelling:(id)sender
+{
+    (void)sender;
+    (void)[[NSSpellChecker sharedSpellChecker]
+        checkSpellingOfString:self.string startingAt:0];
+}
+- (void)changeSpelling:(id)sender
+{
+    (void)sender;
+    NSRange selection = self.selectedRange;
+    if (selection.length == 0 || selection.location > self.string.length ||
+        selection.length > self.string.length - selection.location)
+        return;
+    NSString *word = [self.string substringWithRange:selection];
+    NSArray *guesses = [[NSSpellChecker sharedSpellChecker] guessesForWord:word];
+    if (guesses.count != 0)
+        [self replaceCharactersInRange:selection withString:guesses[0]];
+}
+- (void)ignoreSpelling:(id)sender
+{
+    (void)sender;
+    NSRange selection = self.selectedRange;
+    if (selection.length == 0 || selection.location > self.string.length ||
+        selection.length > self.string.length - selection.location)
+        return;
+    NSSpellChecker *checker = [NSSpellChecker sharedSpellChecker];
+    [checker ignoreWord:[self.string substringWithRange:selection]
+        inSpellDocumentWithTag:0];
+}
 - (void)delete:(id)sender
 {
     [self deleteSelection:sender];
 }
-- (void)showGuessPanel:(id)sender { (void)sender; }
+- (void)showGuessPanel:(id)sender
+{
+    (void)sender;
+    // TODO: Present the native guesses panel when the windowing backend exists.
+}
 
 @end

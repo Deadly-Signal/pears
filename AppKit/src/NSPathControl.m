@@ -127,6 +127,22 @@ static PearsPathControlItemState *PearsPathItemState(NSPathControlItem *item,
 }
 - (NSImage *)image { return PearsPathItemState(self, NO).image; }
 - (void)setImage:(NSImage *)value { PearsPathItemState(self, YES).image = value; }
+- (NSPathComponentCell *)pathComponentCell { return _cell; }
++ (instancetype)itemWithCell:(NSPathComponentCell *)cell
+{
+    return [[self alloc] initWithPathComponentCell:cell];
+}
+- (instancetype)initWithPathComponentCell:(NSPathComponentCell *)cell
+{
+    self = [self init];
+    if (self != nil) {
+        _cell = cell;
+        self.title = cell.stringValue;
+        self.URL = cell.URL;
+        self.image = cell.image;
+    }
+    return self;
+}
 @end
 
 @interface NSPathControlAuxiliary : NSObject {

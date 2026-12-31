@@ -5,6 +5,7 @@
 #import <AppKit/NSColor.h>
 #import <AppKit/NSImage.h>
 #import <AppKit/NSPasteboard.h>
+#import <AppKit/NSEvent.h>
 #import "../src/NSColorWellPrivate.h"
 #import <objc/runtime.h>
 
@@ -267,6 +268,21 @@ int main(void)
     if (well.isActive || secondWell.isActive || panel.target != nil ||
         panel.showsAlpha)
         return 16;
+
+    NSEvent *activateKey = [NSEvent keyEventWithType:NSEventTypeKeyDown
+        location:NSZeroPoint modifierFlags:0 timestamp:0.0 windowNumber:0
+        context:nil characters:@" " charactersIgnoringModifiers:@" "
+        isARepeat:0 keyCode:49];
+    [well keyDown:activateKey];
+    if (!well.isActive || panel.target != well)
+        return 38;
+    NSEvent *cancelKey = [NSEvent keyEventWithType:NSEventTypeKeyDown
+        location:NSZeroPoint modifierFlags:0 timestamp:0.0 windowNumber:0
+        context:nil characters:@"\033" charactersIgnoringModifiers:@"\033"
+        isARepeat:0 keyCode:53];
+    [well keyDown:cancelKey];
+    if (well.isActive || panel.target != nil)
+        return 39;
     well.enabled = NO;
     return well.isActive ? 17 : 0;
 }

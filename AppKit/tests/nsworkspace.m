@@ -131,6 +131,10 @@ int main(void)
             inFileViewerRootedAtPath:@"/"] ||
         [first selectFile:nil inFileViewerRootedAtPath:(NSString *)(id)@42])
         return 13;
+    NSError *recycleError = nil;
+    if ([first recycleURLs:nil resultingURLs:NULL error:&recycleError] != nil ||
+        recycleError == nil)
+        return 15;
 
     id observer = [first.notificationCenter addObserverForName:nil
         object:first queue:nil usingBlock:^(NSNotification *notification) {

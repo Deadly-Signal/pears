@@ -48,6 +48,7 @@ static char PearsApplicationWindowsMenuKey;
 static char PearsApplicationServicesProviderKey;
 static char PearsApplicationServiceSendTypesKey;
 static char PearsApplicationServiceReturnTypesKey;
+static char PearsApplicationUpdatingWindowsMenuKey;
 
 @interface PearsApplicationWeakReference : NSObject
 @property (nonatomic, weak) id object;
@@ -337,7 +338,19 @@ static void PearsApplicationNotifyWindow(NSWindow *window, SEL callback,
 }
 - (void)updateWindowsItem
 {
-    [self.windowsMenu update];
+    NSMenu *menu = self.windowsMenu;
+    if (menu == nil || [objc_getAssociatedObject(self,
+        &PearsApplicationUpdatingWindowsMenuKey) boolValue])
+        return;
+    objc_setAssociatedObject(self, &PearsApplicationUpdatingWindowsMenuKey,
+                             @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    @try {
+        [menu update];
+    } @finally {
+        objc_setAssociatedObject(self, &PearsApplicationUpdatingWindowsMenuKey,
+                                 nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    // TODO: Populate standard window entries without replacing application-owned items.
 }
 - (NSMenu *)dockMenu
 {
@@ -1087,6 +1100,7 @@ static void PearsApplicationNotifyWindow(NSWindow *window, SEL callback,
         if (keyboardEvent && event.type == NSEventTypeKeyDown &&
             activeSheet == nil && self.modalWindow == nil) {
             [self.mainMenu update];
+            [self updateWindowsItem];
             handled = [self.mainMenu performKeyEquivalent:event];
         }
         if (!handled && event.type == NSEventTypeKeyDown)

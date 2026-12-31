@@ -8,6 +8,7 @@
 @class NSArray;
 @class NSMenu;
 @class NSMenuItem;
+@class NSEvent;
 
 @protocol NSMenuDelegate <NSObject>
 @optional
@@ -60,6 +61,8 @@
     } _mFlags;
     NSString *_uiid;
 }
++ (void)popUpContextMenu:(NSMenu *)menu withEvent:(NSEvent *)event
+                 forView:(id)view;
 - (instancetype)initWithTitle:(NSString *)title;
 @property (nonatomic, copy) NSString *title;
 @property (nonatomic, assign) NSMenu *supermenu;
@@ -99,6 +102,8 @@
 - (BOOL)popUpMenuPositioningItem:(NSMenuItem *)item
                       atLocation:(NSPoint)location
                           inView:(id)view;
+// Presents a context menu at the event location in the supplied view.
+- (void)popUpContextMenuWithEvent:(NSEvent *)event forView:(id)view;
 // Closes this popup and any submenu popup opened from its highlighted item.
 - (void)cancelTracking;
 - (BOOL)performKeyEquivalent:(id)event;

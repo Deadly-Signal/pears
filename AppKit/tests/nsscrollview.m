@@ -59,6 +59,21 @@ int main(void)
     NSScrollView *scrollView = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, 240, 160)];
     NSView *document = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 480, 320)];
     scrollView.documentView = document;
+    scrollView.allowsMagnification = YES;
+    scrollView.minMagnification = 0.5;
+    scrollView.maxMagnification = 2.0;
+    [scrollView setMagnification:1.5 centeredAtPoint:NSMakePoint(40.0, 30.0)];
+    if (scrollView.magnification != 1.5 ||
+        document.frame.size.width != 720.0 ||
+        document.frame.size.height != 480.0)
+        return 33;
+    [scrollView setMagnification:1.0];
+    if (scrollView.magnification != 1.0 ||
+        document.frame.size.width != 480.0 ||
+        document.frame.size.height != 320.0)
+        return 34;
+    [scrollView scrollPoint:NSZeroPoint];
+    scrollView.allowsMagnification = NO;
     scrollView.hasVerticalScroller = YES;
     scrollView.hasHorizontalScroller = YES;
     scrollView.autohidesScrollers = YES;

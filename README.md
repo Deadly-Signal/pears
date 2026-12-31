@@ -30,7 +30,7 @@ services for pearOS, targeting x86-64. Goal of reaching 100% completion of the A
 | Tahoe AppKit collection literals | `██████████` 100% of 336 observed array and dictionary pointer vectors decoded |
 | Tahoe AppKit number literals | `██████████` 100% of 550 observed integer, double and float records decoded |
 | AppKit framework | [Milestone status and implementation plan](AppKit/docs/plan.md) |
-| AppKit source | 77,335 lines across `.c`, `.h`, and `.m` files (tests and build output excluded; counted with `AppKit/scripts/count-loc.py`) |
+| AppKit source | 80,723 lines across `.c`, `.h`, and `.m` files (tests and build output excluded; counted with `AppKit/scripts/count-loc.py`) |
 | Rust objc-list port | `██████████` ~95% (schema 9 JSONL, Objective-C/Swift decoders and byte-preserving metadata verified; Python remains the reference) |
 
 <!-- appkit-progress:start -->
@@ -51,14 +51,14 @@ classes; 28 classes also match their ivar type encodings exactly. The remaining
 type differences are opaque/reserved ivars in `NSBackgroundExtensionView`,
 `NSGlassEffectContainerView`, and `NSGlassEffectView` (Tahoe exposes
 Swift-style empty/`?` encodings there). Against that same built binary,
-Finder has 72 direct AppKit exports, seven through the inspected UIFoundation
+Finder has 71 direct AppKit exports, eight through the inspected UIFoundation
 reexport, and zero missing names; Dock has no AppKit name overlap. Static
-method-name audits find 561 shared strings in Finder and 154 in Dock, while
+method-name audits find 564 shared strings in Finder and 156 in Dock, while
 dynamic-lookup inventories record only unverified import/literal candidates.
-A newer call-site pass adds unresolved `NSClassFromString`/`sel_registerName`
-call-site rows and CFString operand references without claiming decoded names
-(`AppKit/docs/desktop-dynamic-lookups.md`). Exact paths, SHA-256 values, static
-reports, and evidence limits are recorded
+The call-site pass decodes bounded CFString literals near
+`NSClassFromString`/`sel_registerName` sites and classifies names statically
+(54 resolved Finder records and 14 Dock records; `AppKit/docs/desktop-dynamic-lookups.md`).
+Exact paths, SHA-256 values, static reports, and evidence limits are recorded
 in `AppKit/docs/first-window-abi.md`. These checks do not establish guest
 framework loading or first-window behavior.
 

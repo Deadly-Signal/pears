@@ -120,9 +120,14 @@ int main(void)
                             (1LL << NSColorPanelModeWheel)) ||
         panel.mode != NSColorPanelModeRGB)
         return 11;
+    NSView *modeAccessory = [[NSView alloc]
+        initWithFrame:NSMakeRect(0, 0, 32, 16)];
+    panel.accessoryView = modeAccessory;
     panel.mode = NSColorPanelModeWheel;
-    if (panel.mode != NSColorPanelModeWheel)
+    if (panel.mode != NSColorPanelModeWheel ||
+        modeAccessory.superview != panel.contentView)
         return 12;
+    panel.accessoryView = nil;
     panel.mode = NSColorPanelModeCrayon;
     if (panel.mode != NSColorPanelModeRGB)
         return 13;

@@ -367,6 +367,9 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
 
 - (NSInteger)state
 {
+    NSButtonCell *cell = PearsButtonCell(self);
+    if (cell != nil)
+        return cell.state;
     return [objc_getAssociatedObject(self, &PearsButtonStateKey) integerValue];
 }
 
@@ -533,6 +536,7 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(self, &PearsButtonPeriodicIntervalKey, @(interval),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [PearsButtonCell(self) setPeriodicDelay:delay interval:interval];
 }
 
 - (BOOL)isBordered
@@ -602,6 +606,7 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
         return;
     objc_setAssociatedObject(self, &PearsButtonImageKey, image,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [PearsButtonCell(self) setImage:image];
     [self setNeedsDisplay:YES];
     [self invalidateIntrinsicContentSize];
 }
@@ -615,6 +620,7 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
 {
     objc_setAssociatedObject(self, &PearsButtonAlternateImageKey, image,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [PearsButtonCell(self) setAlternateImage:image];
     [self setNeedsDisplay:YES];
     [self invalidateIntrinsicContentSize];
 }
@@ -628,6 +634,7 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
 {
     objc_setAssociatedObject(self, &PearsButtonSoundKey, sound,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [PearsButtonCell(self) setSound:sound];
 }
 
 - (NSCellImagePosition)imagePosition
@@ -651,6 +658,7 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
         return;
     objc_setAssociatedObject(self, &PearsButtonImageScalingKey, @(scaling),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [PearsButtonCell(self) setImageScaling:scaling];
     [self setNeedsDisplay:YES];
 }
 
@@ -666,6 +674,7 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
         style = NSBezelStyleAutomatic;
     objc_setAssociatedObject(self, &PearsButtonBezelStyleKey, @(style),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [PearsButtonCell(self) setBezelStyle:style];
     [self setNeedsDisplay:YES];
     [self invalidateIntrinsicContentSize];
 }
@@ -721,6 +730,7 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
         return;
     objc_setAssociatedObject(self, &PearsButtonControlSizeKey, @(size),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [PearsButtonCell(self) setControlSize:size];
     [self invalidateIntrinsicContentSize];
     [self setNeedsDisplay:YES];
 }
@@ -733,6 +743,7 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
         return;
     objc_setAssociatedObject(self, &PearsButtonImagePositionKey, @(position),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [PearsButtonCell(self) setImagePosition:position];
     [self setNeedsDisplay:YES];
     [self invalidateIntrinsicContentSize];
 }

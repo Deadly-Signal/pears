@@ -125,6 +125,7 @@ typedef NS_ENUM(NSUInteger, NSSaveOperationType) {
 }
 
 + (BOOL)autosavesInPlace;
++ (double)autosavingDelay;
 + (NSArray *)readableTypes;
 + (NSArray *)writableTypes;
 - (instancetype)init;
@@ -132,6 +133,7 @@ typedef NS_ENUM(NSUInteger, NSSaveOperationType) {
 - (instancetype)initWithContentsOfURL:(NSURL *)url ofType:(NSString *)typeName error:(NSError **)error;
 - (instancetype)initWithType:(NSString *)typeName error:(NSError **)error;
 - (BOOL)readFromURL:(NSURL *)url ofType:(NSString *)typeName error:(NSError **)error;
+- (BOOL)readFromData:(NSData *)data ofType:(NSString *)typeName error:(NSError **)error;
 - (BOOL)writeToURL:(NSURL *)url ofType:(NSString *)typeName forSaveOperation:(NSSaveOperationType)operation originalContentsURL:(NSURL *)contentsURL error:(NSError **)error;
 - (NSData *)dataOfType:(NSString *)typeName error:(NSError **)error;
 - (NSFileWrapper *)fileWrapperOfType:(NSString *)typeName error:(NSError **)error;
@@ -162,6 +164,10 @@ typedef NS_ENUM(NSUInteger, NSSaveOperationType) {
 - (BOOL)saveToURL:(NSURL *)url ofType:(NSString *)typeName forSaveOperation:(NSSaveOperationType)operation error:(NSError **)error;
 - (void)saveToURL:(NSURL *)url ofType:(NSString *)typeName forSaveOperation:(NSSaveOperationType)operation completionHandler:(void (^)(BOOL, NSError *))handler;
 - (void)saveDocumentWithDelegate:(id)delegate didSaveSelector:(SEL)selector contextInfo:(void *)contextInfo;
+- (void)saveToURL:(NSURL *)url ofType:(NSString *)typeName forSaveOperation:(NSSaveOperationType)operation delegate:(id)delegate didSaveSelector:(SEL)selector contextInfo:(void *)contextInfo;
+- (void)autosaveWithImplicitCancellability:(BOOL)cancellable completionHandler:(void (^)(BOOL, NSError *))handler;
+- (void)autosaveDocumentWithDelegate:(id)delegate didAutosaveSelector:(SEL)selector contextInfo:(void *)contextInfo;
+- (void)scheduleAutosaving;
 - (NSError *)willPresentError:(NSError *)error;
 @end
 

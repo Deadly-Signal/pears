@@ -20,6 +20,13 @@ int main(void)
     if (current == nil || current.processIdentifier != (int)getpid() ||
         current.isTerminated || !current.isFinishedLaunching)
         return 3;
+    if ([NSRunningApplication runningApplicationWithProcessIdentifier:0] != nil ||
+        [NSRunningApplication runningApplicationWithBundleIdentifier:nil] != nil ||
+        [NSRunningApplication runningApplicationsWithBundleIdentifier:nil].count != 0 ||
+        [NSRunningApplication runningApplicationWithURL:nil] != nil ||
+        (current.executableURL != nil &&
+            ![current.executableURL isKindOfClass:[NSURL class]]))
+        return 4;
 
     NSDocumentController *controller = [[NSDocumentController alloc] init];
     if (controller.documentClassNames == nil ||

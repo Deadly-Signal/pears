@@ -81,8 +81,11 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
 @interface PearsColorPanelPickerView : NSView
 @end
 
+// TODO: Replace the generic swatch grid with Tahoe's per-mode slider/control
+// hierarchy and implement screen color sampling through the magnifier control.
 @interface NSColorPanel (PearsColorPickerState)
 - (NSArray *)pearsAttachedColorLists;
+- (void)pearsInstallAccessoryView;
 @end
 
 @implementation PearsColorPanelPickerView
@@ -544,6 +547,7 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
         }
     }
     [_pickerView setFrame:self.contentView.bounds];
+    [self pearsInstallAccessoryView];
     [_pickerView setNeedsDisplay:YES];
 }
 - (BOOL)showsAlpha { return _showsAlpha != 0; }
@@ -572,11 +576,20 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
 {
     if (_accessoryView == view)
         return;
-    if ([(NSView *)_accessoryView superview] == self.contentView)
+    if ([(NSView *)_accessoryView superview] != nil)
         [(NSView *)_accessoryView removeFromSuperview];
     _accessoryView = view;
-    if (view != nil && view.superview != self.contentView)
-        [self.contentView addSubview:view];
+    [self pearsInstallAccessoryView];
+}
+- (void)pearsInstallAccessoryView
+{
+    NSView *view = (NSView *)_accessoryView;
+    NSView *content = self.contentView;
+    if (view == nil || content == nil || view.superview == content)
+        return;
+    if (view.superview != nil)
+        [view removeFromSuperview];
+    [content addSubview:view];
 }
 - (long long)colorMask
 {

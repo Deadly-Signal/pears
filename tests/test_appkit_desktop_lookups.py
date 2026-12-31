@@ -3,6 +3,7 @@
 
 import importlib.util
 import pathlib
+import struct
 import unittest
 
 
@@ -30,6 +31,27 @@ method.foo 0x100001020 [CALL] call sym.imp.NSClassFromString
             LOOKUPS.call_sites("sym.imp.NSClassFromString is mentioned"),
             [],
         )
+
+    def test_macho_address_mapping_and_cfstring_decode(self):
+        # Minimal valid x86_64 Mach-O with one file-backed segment. This checks
+        # both the vmaddr-to-fileoff translation and the CFString bounds path.
+        image = bytearray(0x200)
+        struct.pack_into("<IiiIIIII", image, 0, 0xFEEDFACF, 0x01000007,
+                         3, 2, 1, 72, 0, 0)
+        struct.pack_into("<II", image, 32, 0x19, 72)
+        struct.pack_into("<QQQQ", image, 56, 0x1000, 0x200, 0, 0x200)
+        struct.pack_into("<QQQQ", image, 0x100, 0x2000, 0x7c8, 0x1080, 7)
+        image[0x80:0x87] = b"NSView!"
+        segments = LOOKUPS.macho_segments(bytes(image))
+        self.assertEqual(LOOKUPS.decode_cfstring(bytes(image), segments, 0x1100),
+                         "NSView!")
+        self.assertIsNone(LOOKUPS.decode_cfstring(bytes(image), segments, 0x11f0))
+
+    def test_classification_order(self):
+        inventories = ({"NSView"}, {"NSWindow", "NSView"})
+        self.assertEqual(LOOKUPS.classify("NSView", inventories), "exported")
+        self.assertEqual(LOOKUPS.classify("NSWindow", inventories), "declared")
+        self.assertEqual(LOOKUPS.classify("NSUnknown", inventories), "unknown")
 
 
 if __name__ == "__main__":

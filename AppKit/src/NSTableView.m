@@ -628,6 +628,31 @@ static void PearsTableSetColumns(NSTableView *table,
         ((void (*)(id, SEL, signed char))[view methodForSelector:selectedSelector])
             (view, selectedSelector,
              [self.selectedRowIndexes containsIndex:(NSUInteger)row]);
+    SEL groupSelector = sel_registerName("tableView:isGroupRow:");
+    SEL setGroupSelector = sel_registerName("setGroupRowStyle:");
+    if ([view respondsToSelector:setGroupSelector]) {
+        BOOL isGroup = [delegate respondsToSelector:groupSelector] &&
+            ((BOOL (*)(id, SEL, id, NSInteger))[delegate
+                methodForSelector:groupSelector])(delegate, groupSelector,
+                                                    self, row);
+        ((void (*)(id, SEL, signed char))[view
+            methodForSelector:setGroupSelector])(view, setGroupSelector,
+                                                  isGroup);
+    }
+    SEL previousSelector = sel_registerName("setPreviousRowSelected:");
+    SEL nextSelector = sel_registerName("setNextRowSelected:");
+    BOOL previousSelected = row > 0 &&
+        [self.selectedRowIndexes containsIndex:(NSUInteger)(row - 1)];
+    BOOL nextSelected = row + 1 < self.numberOfRows &&
+        [self.selectedRowIndexes containsIndex:(NSUInteger)(row + 1)];
+    if ([view respondsToSelector:previousSelector])
+        ((void (*)(id, SEL, signed char))[view
+            methodForSelector:previousSelector])(view, previousSelector,
+                                                  previousSelected);
+    if ([view respondsToSelector:nextSelector])
+        ((void (*)(id, SEL, signed char))[view
+            methodForSelector:nextSelector])(view, nextSelector,
+                                               nextSelected);
     return (NSTableRowView *)view;
 }
 - (NSView *)makeViewForTableColumn:(NSTableColumn *)column row:(NSInteger)row
@@ -1125,6 +1150,20 @@ static unsigned long long PearsTableDragMask(id info)
             ((void (*)(id, SEL, signed char))[rowView
                 methodForSelector:selectedSelector])(rowView, selectedSelector,
                 [selection containsIndex:(NSUInteger)row]);
+        SEL previousSelector = sel_registerName("setPreviousRowSelected:");
+        SEL nextSelector = sel_registerName("setNextRowSelected:");
+        BOOL previousSelected = row > 0 &&
+            [selection containsIndex:(NSUInteger)(row - 1)];
+        BOOL nextSelected = row + 1 < self.numberOfRows &&
+            [selection containsIndex:(NSUInteger)(row + 1)];
+        if ([rowView respondsToSelector:previousSelector])
+            ((void (*)(id, SEL, signed char))[rowView
+                methodForSelector:previousSelector])(rowView,
+                    previousSelector, previousSelected);
+        if ([rowView respondsToSelector:nextSelector])
+            ((void (*)(id, SEL, signed char))[rowView
+                methodForSelector:nextSelector])(rowView, nextSelector,
+                                                   nextSelected);
     }
     // Cell views may exist without a cached row view (for example when callers
     // request a cell directly). Refresh every cached cell so highlighting does

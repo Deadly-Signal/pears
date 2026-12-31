@@ -173,6 +173,18 @@ static void NSWorkspaceLaunchServicesNotification(CFNotificationCenterRef center
     (void)object;
     (void)info;
     NSWorkspace *workspace = (__bridge NSWorkspace *)observer;
+    if (name != NULL && CFStringCompare(name,
+            CFSTR("com.apple.loginwindow.screensDidSleep"), 0) == kCFCompareEqualTo) {
+        [[workspace notificationCenter] postNotificationName:
+            @"NSWorkspaceScreensDidSleepNotification" object:workspace];
+        return;
+    }
+    if (name != NULL && CFStringCompare(name,
+            CFSTR("com.apple.loginwindow.screensDidWake"), 0) == kCFCompareEqualTo) {
+        [[workspace notificationCenter] postNotificationName:
+            @"NSWorkspaceScreensDidWakeNotification" object:workspace];
+        return;
+    }
     [workspace _refreshApplicationsFromLaunchServices];
 }
 
@@ -325,6 +337,14 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
                 NSWorkspaceLaunchServicesNotification,
                 CFSTR("com.apple.LaunchServices.applicationTerminated"), NULL,
                 CFNotificationSuspensionBehaviorDeliverImmediately);
+            CFNotificationCenterAddObserver(center, (__bridge const void *)self,
+                NSWorkspaceLaunchServicesNotification,
+                CFSTR("com.apple.loginwindow.screensDidSleep"), NULL,
+                CFNotificationSuspensionBehaviorDeliverImmediately);
+            CFNotificationCenterAddObserver(center, (__bridge const void *)self,
+                NSWorkspaceLaunchServicesNotification,
+                CFSTR("com.apple.loginwindow.screensDidWake"), NULL,
+                CFNotificationSuspensionBehaviorDeliverImmediately);
         }
     }
     PearsLSCopyMatchingApplicationsFn matching =
@@ -407,6 +427,62 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
         withApplicationAtURL:applicationURL options:0 configuration:nil
         error:&error];
     return error == nil;
+}
+
+- (BOOL)openFile:(NSString *)file withApplication:(NSString *)application
+        andArguments:(NSArray<NSString *> *)arguments
+{
+    if (![arguments isKindOfClass:[NSArray class]])
+        return NO;
+    for (id argument in arguments)
+        if (![argument isKindOfClass:[NSString class]])
+            return NO;
+    // TODO: Pass arguments through the LaunchServices launch configuration.
+    return [self openFile:file withApplication:application];
+}
+
+- (NSArray<NSURL *> *)recycleURLs:(NSArray<NSURL *> *)urls
+    resultingURLs:(NSArray<NSURL *> **)resultingURLs error:(NSError **)error
+{
+    if (resultingURLs != NULL)
+        *resultingURLs = nil;
+    if (error != NULL)
+        *error = nil;
+    if (![urls isKindOfClass:[NSArray class]] || urls.count == 0) {
+        if (error != NULL)
+            *error = NSWorkspaceErrorFromStatus(paramErr);
+        return nil;
+    }
+    NSMutableArray<NSURL *> *results = [NSMutableArray arrayWithCapacity:urls.count];
+    for (id url in urls) {
+        NSURL *valid = NSWorkspaceValidatedURL(url);
+        if (valid == nil || !valid.isFileURL) {
+            if (error != NULL)
+                *error = NSWorkspaceErrorFromStatus(paramErr);
+            return nil;
+        }
+        NSURL *resultURL = nil;
+        NSError *trashError = nil;
+        if (![[NSFileManager defaultManager] trashItemAtURL:valid
+                resultingItemURL:&resultURL error:&trashError]) {
+            if (error != NULL)
+                *error = trashError ?: NSWorkspaceErrorFromStatus(paramErr);
+            return nil;
+        }
+        if (resultURL != nil)
+            [results addObject:resultURL];
+    }
+    if (resultingURLs != NULL)
+        *resultingURLs = [results copy];
+    return [results copy];
+}
+
+- (BOOL)emptyTrash
+{
+    // Retain the Finder AppleScript path: it is the only available public
+    // system operation that empties the user's Trash rather than deleting it.
+    return NSWorkspaceRunFinderScript(
+        @"tell application \"Finder\" to empty the trash");
 }
 
 - (BOOL)performFileOperation:(NSString *)operation source:(NSString *)source
@@ -971,6 +1047,19 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
 - (void)noteUserDefaultsChanged
 {
     // Tahoe's implementation is a no-op; keep this compatibility hook inert.
+}
+
+- (void)dealloc
+{
+    if (objc_getAssociatedObject(self, &NSWorkspaceLifecycleObserverKey) != nil) {
+        CFNotificationCenterRef center =
+            CFNotificationCenterGetDistributedCenter();
+        if (center != NULL)
+            CFNotificationCenterRemoveObserver(center, (__bridge const void *)self,
+                NULL, NULL);
+        objc_setAssociatedObject(self, &NSWorkspaceLifecycleObserverKey, nil,
+            OBJC_ASSOCIATION_ASSIGN);
+    }
 }
 
 @end

@@ -2,6 +2,7 @@
 #pragma once
 
 #import <AppKit/NSControl.h>
+#import <AppKit/NSPathComponentCell.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSObject.h>
@@ -76,4 +77,7 @@ typedef NS_ENUM(NSInteger, NSPathStyle) {
 @property (nonatomic, copy) NSString *title;
 @property (nonatomic, copy) NSAttributedString *attributedTitle;
 @property (nonatomic, retain) NSImage *image;
+@property (nonatomic, readonly, retain) NSPathComponentCell *pathComponentCell;
++ (instancetype)itemWithCell:(NSPathComponentCell *)cell;
+- (instancetype)initWithPathComponentCell:(NSPathComponentCell *)cell;
 @end

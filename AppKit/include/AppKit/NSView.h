@@ -27,6 +27,7 @@
 @class NSColor;
 @class NSViewCornerConfiguration;
 @class NSViewCornerRadii;
+@class NSTrackingArea;
 @protocol NSViewRoot;
 @protocol NSContentStyle;
 
@@ -247,6 +248,13 @@ typedef NSInteger NSTrackingRectTag;
 - (NSTrackingRectTag)addTrackingRect:(NSRect)rect owner:(id)owner
                             userData:(void *)userData assumeInside:(BOOL)assumeInside;
 - (void)removeTrackingRect:(NSTrackingRectTag)tag;
+- (void)addTrackingArea:(NSTrackingArea *)trackingArea;
+- (void)removeTrackingArea:(NSTrackingArea *)trackingArea;
+@property (nonatomic, readonly, copy) NSArray<NSTrackingArea *> *trackingAreas;
+- (void)updateTrackingAreas;
+- (void)resetCursorRects;
+- (void)cursorUpdate:(NSEvent *)event;
+- (void)mouseMoved:(NSEvent *)event;
 - (BOOL)mouse:(NSPoint)point inRect:(NSRect)rect;
 - (BOOL)isMouseInside;
 - (NSRect)convertRect:(NSRect)rect toView:(NSView *)view;

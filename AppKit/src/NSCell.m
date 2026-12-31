@@ -22,6 +22,7 @@
 
 @protocol PearsNSCellActionDispatch
 - (BOOL)sendAction;
+- (void)getPeriodicDelay:(float *)delay interval:(float *)interval;
 @end
 
 @protocol PearsNSCellFocusWindow
@@ -352,6 +353,17 @@
     BOOL mouseIsUp = NO;
     BOOL accepted = YES;
     NSApplication *application = NSApp;
+    float delay = 0.5f;
+    float interval = 0.075f;
+    if ([self respondsToSelector:@selector(getPeriodicDelay:interval:)])
+        [(id<PearsNSCellActionDispatch>)self getPeriodicDelay:&delay
+                                                      interval:&interval];
+    if (!isfinite(delay) || delay < 0.0) delay = 0.0;
+    if (!isfinite(interval) || interval < 0.0) interval = 0.0;
+    NSTimeInterval trackingStart = event.timestamp;
+    NSTimeInterval nextRepeat = delay;
+    NSTimeInterval repeatWait = delay;
+    BOOL inside = YES;
     NSEventMask mask = (1ULL << NSEventTypeLeftMouseUp) |
         (1ULL << NSEventTypeLeftMouseDragged) |
         (1ULL << NSEventTypeRightMouseUp) |
@@ -360,14 +372,24 @@
         (1ULL << NSEventTypeOtherMouseDragged);
     while (application != nil && !mouseIsUp) {
         current = [application nextEventMatchingMask:mask
-            untilDate:[NSDate distantFuture] inMode:@"NSDefaultRunLoopMode"
+            untilDate:_cFlags.continuous ?
+                [NSDate dateWithTimeIntervalSinceNow:repeatWait] :
+                [NSDate distantFuture]
+            inMode:@"NSDefaultRunLoopMode"
             dequeue:YES];
-        if (current == nil) break;
+        if (current == nil) {
+            if (!_cFlags.continuous) break;
+            if (inside && [self respondsToSelector:@selector(sendAction)])
+                (void)[(id<PearsNSCellActionDispatch>)self sendAction];
+            repeatWait = interval > 0.0f ? interval : 0.001f;
+            nextRepeat += repeatWait;
+            continue;
+        }
         NSEventType type = current.type;
         mouseIsUp = type == NSEventTypeLeftMouseUp ||
             type == NSEventTypeRightMouseUp || type == NSEventTypeOtherMouseUp;
         NSPoint point = localPoint(current);
-        BOOL inside = NSMouseInRect(point, rect, NO);
+        inside = NSMouseInRect(point, rect, NO);
         if (inside != (_cFlags.highlighted != 0)) {
             _cFlags.highlighted = inside;
             [self drawWithFrame:rect inView:view];
@@ -379,8 +401,12 @@
         previous = point;
         if (mouseIsUp && !inside) accepted = NO;
         if (!mouseIsUp && inside && _cFlags.continuous &&
-            [self respondsToSelector:@selector(sendAction)])
+            current.timestamp - trackingStart >= nextRepeat &&
+            [self respondsToSelector:@selector(sendAction)]) {
             (void)[(id<PearsNSCellActionDispatch>)self sendAction];
+            repeatWait = interval > 0.0f ? interval : 0.001f;
+            nextRepeat = current.timestamp - trackingStart + repeatWait;
+        }
         if (mouseIsUp || !accepted) break;
         if (!untilMouseUp && !_cFlags.actOnMouseDragged) break;
     }

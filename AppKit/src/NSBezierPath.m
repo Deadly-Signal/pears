@@ -495,6 +495,37 @@ static NSBezierPathCachedElement *NSBezierPathBuildElementCache(
     _localPathCache = NULL;
 }
 
+- (void)appendBezierPathWithArcWithCenter:(NSPoint)center radius:(CGFloat)radius
+                               startAngle:(CGFloat)startAngle
+                                 endAngle:(CGFloat)endAngle
+                                clockwise:(BOOL)clockwise
+{
+    if (_cgPath == NULL || !isfinite(center.x) || !isfinite(center.y) ||
+        !isfinite(radius) || radius < 0.0 || !isfinite(startAngle) ||
+        !isfinite(endAngle))
+        return;
+    double radiansPerDegree = M_PI / 180.0;
+    CGPathAddArc((CGMutablePathRef)_cgPath, NULL, center.x, center.y, radius,
+                 startAngle * radiansPerDegree, endAngle * radiansPerDegree,
+                 clockwise);
+    free(_localPathCache);
+    _localPathCache = NULL;
+}
+
+- (void)appendBezierPathWithArcFromPoint:(NSPoint)point1
+                                 toPoint:(NSPoint)point2
+                                  radius:(CGFloat)radius
+{
+    if (_cgPath == NULL || !isfinite(point1.x) || !isfinite(point1.y) ||
+        !isfinite(point2.x) || !isfinite(point2.y) || !isfinite(radius) ||
+        radius < 0.0)
+        return;
+    CGPathAddArcToPoint((CGMutablePathRef)_cgPath, NULL, point1.x, point1.y,
+                        point2.x, point2.y, radius);
+    free(_localPathCache);
+    _localPathCache = NULL;
+}
+
 - (void)closePath
 {
     if (_cgPath == NULL) return;

@@ -44,6 +44,16 @@ printf 'app\tbinary\tsha256\n' > "$out/provenance.tsv"
 # This is deliberately a bounded list of APIs that can support dynamic
 # Objective-C class/selector lookup. Mere import presence is not a call.
 lookup_re='NSClassFromString|NSProtocolFromString|NSSelectorFromString|sel_registerName|objc_getClass|objc_lookUpClass|objc_getMetaClass'
+appkit="$stage/System/Library/Frameworks/AppKit.framework/Versions/A/AppKit"
+if [[ ! -f $appkit ]]; then
+    appkit="$stage/System/Library/Frameworks/AppKit.framework/AppKit"
+fi
+if [[ ! -f $appkit ]]; then
+    echo "staged AppKit binary not found below $stage" >&2
+    exit 1
+fi
+printf 'AppKit\tbinary\tsha256\n' > "$out/appkit-provenance.tsv"
+printf 'AppKit\t%s\t%s\n' "$appkit" "$(hash_file "$appkit")" >> "$out/appkit-provenance.tsv"
 
 for app in Finder Dock; do
     binary="$stage/System/Library/CoreServices/$app.app/Contents/MacOS/$app"
@@ -79,7 +89,7 @@ for app in Finder Dock; do
         $0 ~ re { print app "\tliteral-candidate\t" $0 "\tstring occurrence only" }
     ' "$out/$app.rizin-strings.txt" >> "$out/evidence.tsv"
 
-    python3 "$(dirname "$0")/desktop-lookup-sites.py" "$app" "$binary" \
+    python3 "$(dirname "$0")/desktop-lookup-sites.py" "$app" "$binary" "$appkit" \
         >> "$out/evidence.tsv"
 done
 
@@ -87,10 +97,13 @@ cat > "$out/README.txt" <<'EOF'
 Static Finder/Dock dynamic-lookup evidence
 
 evidence.tsv retains import-candidate and literal-candidate records and adds
-call-site-resolved or call-site-unresolved records. No row
+call-site-resolved or call-site-unresolved records. Resolved names are decoded
+from in-file 64-bit CFString objects; classification uses staged AppKit exports
+and header declarations. No row
 proves a successful runtime lookup, loaded implementation, coverage, or runtime
 completeness. Inspect the saved ipsw/Rizin outputs before making any stronger
-claim. provenance.tsv pins each analyzed executable by path and SHA-256.
+claim. provenance.tsv and appkit-provenance.tsv pin analyzed binaries by path
+and SHA-256.
 EOF
 
 printf 'Wrote static evidence to %s\n' "$out"

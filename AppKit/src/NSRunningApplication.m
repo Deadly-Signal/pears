@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSRunningApplication.h>
+#import <AppKit/NSWorkspace.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSMutableArray.h>
+#import <Foundation/NSString.h>
+#import <AppKit/NSImage.h>
 #import <CoreFoundation/CoreFoundation.h>
+#import <CoreGraphics/CGImage.h>
 #import <objc/runtime.h>
 #import <dlfcn.h>
 #import <signal.h>
@@ -10,6 +15,7 @@
 static char PearsRunningApplicationPIDKey;
 static char PearsRunningApplicationBundleURLKey;
 static char PearsRunningApplicationBundleIdentifierKey;
+static char PearsRunningApplicationExecutableURLKey;
 
 typedef CFTypeRef (*PearsLSCopyASNForPIDFn)(int);
 typedef CFTypeRef (*PearsLSCopyApplicationInformationItemFn)(int, CFTypeRef,
@@ -57,6 +63,39 @@ static id PearsRunningApplicationValue(NSRunningApplication *application,
     return application;
 }
 
++ (instancetype)runningApplicationWithBundleIdentifier:(NSString *)identifier
+{
+    if (![identifier isKindOfClass:[NSString class]] || identifier.length == 0)
+        return nil;
+    return [[self runningApplicationsWithBundleIdentifier:identifier] firstObject];
+}
+
++ (NSArray<NSRunningApplication *> *)runningApplicationsWithBundleIdentifier:
+    (NSString *)identifier
+{
+    if (![identifier isKindOfClass:[NSString class]] || identifier.length == 0)
+        return @[];
+    NSMutableArray *matches = [NSMutableArray array];
+    for (NSRunningApplication *application in
+            [NSWorkspace sharedWorkspace].runningApplications) {
+        if ([application.bundleIdentifier isEqualToString:identifier])
+            [matches addObject:application];
+    }
+    return [matches copy];
+}
+
++ (instancetype)runningApplicationWithURL:(NSURL *)url
+{
+    if (![url isKindOfClass:[NSURL class]])
+        return nil;
+    NSURL *target = [url absoluteURL];
+    for (NSRunningApplication *application in
+            [NSWorkspace sharedWorkspace].runningApplications)
+        if ([application.bundleURL isEqual:target])
+            return application;
+    return nil;
+}
+
 - (int)processIdentifier
 {
     return [objc_getAssociatedObject(self, &PearsRunningApplicationPIDKey)
@@ -97,6 +136,65 @@ static id PearsRunningApplicationValue(NSRunningApplication *application,
         return value;
     }
     return nil;
+}
+
+- (NSURL *)executableURL
+{
+    NSURL *cached = objc_getAssociatedObject(self,
+        &PearsRunningApplicationExecutableURLKey);
+    if (cached != nil)
+        return cached;
+    CFStringRef *keyAddress = (CFStringRef *)dlsym(RTLD_DEFAULT,
+        "_kLSExecutableURLKey");
+    id value = PearsRunningApplicationValue(self,
+        keyAddress != NULL ? *keyAddress : NULL);
+    if ([value isKindOfClass:[NSURL class]]) {
+        objc_setAssociatedObject(self, &PearsRunningApplicationExecutableURLKey,
+            value, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        return value;
+    }
+    return nil;
+}
+
+- (NSImage *)icon
+{
+    NSURL *url = self.bundleURL;
+    if (url == nil)
+        return nil;
+    typedef CGImageRef (*PearsLSCopyIconForURLFn)(CFURLRef, int);
+    PearsLSCopyIconForURLFn copyIcon = (PearsLSCopyIconForURLFn)dlsym(
+        RTLD_DEFAULT, "_LSCopyIconForURL");
+    CGImageRef image = copyIcon != NULL ?
+        copyIcon((__bridge CFURLRef)url, 0) : NULL;
+    if (image == NULL)
+        return nil;
+    NSImage *result = [[NSImage alloc] initWithCGImage:image
+        size:NSMakeSize((CGFloat)CGImageGetWidth(image),
+            (CGFloat)CGImageGetHeight(image))];
+    CGImageRelease(image);
+    return result;
+}
+
+- (BOOL)ownsMenuBar
+{
+    typedef CFTypeRef (*PearsLSCopyMenuBarOwnerFn)(int);
+    PearsLSCopyMenuBarOwnerFn copyOwner = (PearsLSCopyMenuBarOwnerFn)dlsym(
+        RTLD_DEFAULT, "_LSCopyMenuBarOwnerApplication");
+    CFTypeRef owner = copyOwner != NULL ? copyOwner(0) : NULL;
+    if (owner == NULL)
+        return NO;
+    CFStringRef *pidKey = (CFStringRef *)dlsym(RTLD_DEFAULT, "_kLSPIDKey");
+    PearsLSCopyApplicationInformationItemFn copyItem =
+        (PearsLSCopyApplicationInformationItemFn)dlsym(RTLD_DEFAULT,
+            "_LSCopyApplicationInformationItem");
+    CFTypeRef value = copyItem != NULL && pidKey != NULL && *pidKey != NULL ?
+        copyItem(0, owner, *pidKey) : NULL;
+    CFRelease(owner);
+    BOOL owns = value != NULL &&
+        [(__bridge id)value intValue] == self.processIdentifier;
+    if (value != NULL)
+        CFRelease(value);
+    return owns;
 }
 
 - (BOOL)_launchServicesBooleanForKeyName:(const char *)name fallback:(BOOL)fallback
@@ -169,6 +267,40 @@ static id PearsRunningApplicationValue(NSRunningApplication *application,
 {
     return PearsRunningApplicationSignal(
         (pid_t)self.processIdentifier, SIGKILL) == 0;
+}
+
+- (BOOL)hide
+{
+    typedef Boolean (*PearsLSSetHiddenFn)(CFTypeRef, Boolean);
+    PearsLSSetHiddenFn setHidden = (PearsLSSetHiddenFn)dlsym(RTLD_DEFAULT,
+        "_LSSetApplicationHidden");
+    PearsLSCopyASNForPIDFn copyASN = (PearsLSCopyASNForPIDFn)dlsym(
+        RTLD_DEFAULT, "_LSCopyApplicationASNForPID");
+    if (setHidden == NULL || copyASN == NULL)
+        return NO;
+    CFTypeRef asn = copyASN(self.processIdentifier);
+    if (asn == NULL)
+        return NO;
+    Boolean result = setHidden(asn, true);
+    CFRelease(asn);
+    return result != false;
+}
+
+- (BOOL)unhide
+{
+    typedef Boolean (*PearsLSSetHiddenFn)(CFTypeRef, Boolean);
+    PearsLSSetHiddenFn setHidden = (PearsLSSetHiddenFn)dlsym(RTLD_DEFAULT,
+        "_LSSetApplicationHidden");
+    PearsLSCopyASNForPIDFn copyASN = (PearsLSCopyASNForPIDFn)dlsym(
+        RTLD_DEFAULT, "_LSCopyApplicationASNForPID");
+    if (setHidden == NULL || copyASN == NULL)
+        return NO;
+    CFTypeRef asn = copyASN(self.processIdentifier);
+    if (asn == NULL)
+        return NO;
+    Boolean result = setHidden(asn, false);
+    CFRelease(asn);
+    return result != false;
 }
 
 @end

@@ -5,10 +5,7 @@
 @class NSString;
 @class NSFontDescriptor;
 
-@interface NSFont : NSObject <NSCopying, NSSecureCoding> {
-@private
-    void *_font;
-}
+@interface NSFont : NSObject <NSCopying, NSSecureCoding>
 
 + (instancetype)systemFontOfSize:(CGFloat)fontSize;
 + (instancetype)boldSystemFontOfSize:(CGFloat)fontSize;
@@ -25,13 +22,11 @@
 @property (nonatomic, readonly) CGFloat leading;
 @property (nonatomic, readonly) CGFloat capHeight;
 @property (nonatomic, readonly) CGFloat xHeight;
-@property (nonatomic, readonly) CGFloat maximumAdvancement;
+@property (nonatomic, readonly) CGSize maximumAdvancement;
 @property (nonatomic, readonly) CGFloat underlinePosition;
 @property (nonatomic, readonly) CGFloat underlineThickness;
 @property (nonatomic, readonly) CGFloat italicAngle;
 
-- (instancetype)initWithName:(NSString *)fontName size:(CGFloat)fontSize;
 + (instancetype)fontWithDescriptor:(NSFontDescriptor *)descriptor size:(CGFloat)fontSize;
-- (instancetype)initWithDescriptor:(NSFontDescriptor *)descriptor size:(CGFloat)fontSize;
 
 @end

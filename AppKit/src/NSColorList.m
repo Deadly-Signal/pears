@@ -515,6 +515,11 @@ static void PearsLoadColorListCatalogs(void)
 {
     if (name.length == 0)
         return nil;
+    /*
+     * Catalog-backed names must also resolve through colorWithCatalogName:.
+     * Loading is idempotent and invalidated by ColorSync catalog changes.
+     */
+    PearsLoadColorListCatalogs();
     @synchronized([NSColorList class]) {
         return PearsColorListsByName[name];
     }

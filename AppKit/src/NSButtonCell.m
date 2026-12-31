@@ -2,8 +2,12 @@
 #import <AppKit/NSButtonCell.h>
 #import <AppKit/NSImage.h>
 #import <AppKit/NSSound.h>
+#import <AppKit/NSColor.h>
+#import <AppKit/NSGraphicsContext.h>
 #import <Foundation/NSAttributedString.h>
 #import <Foundation/NSNumber.h>
+#import <CoreGraphics/CGContext.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 #import <math.h>
 
@@ -110,6 +114,85 @@ static char PearsButtonCellImagePositionKey;
     _bcFlags.bottomOrLeft = position == NSImageLeft || position == NSImageBelow ||
         position == NSImageLeading;
 }
+- (NSRect)imageRectForBounds:(NSRect)bounds
+{
+    if (self.image == nil || self.imagePosition == NSNoImage)
+        return NSZeroRect;
+    NSSize imageSize = self.image.size;
+    if (imageSize.width <= 0.0 || imageSize.height <= 0.0 ||
+        bounds.size.width <= 0.0 || bounds.size.height <= 0.0)
+        return NSZeroRect;
+
+    NSCellImagePosition position = (NSCellImagePosition)self.imagePosition;
+    if (position == NSImageLeft || position == NSImageRight ||
+        position == NSImageLeading || position == NSImageTrailing) {
+        double widthLimit = fmax(0.0, bounds.size.width * 0.5);
+        if (imageSize.width > widthLimit) {
+            double scale = widthLimit / imageSize.width;
+            imageSize.width *= scale;
+            imageSize.height *= scale;
+        }
+    } else if (position == NSImageAbove || position == NSImageBelow ||
+               position == NSImageOverlaps || position == NSImageOnly) {
+        double scale = fmin(1.0, fmin(bounds.size.width / imageSize.width,
+                                     bounds.size.height / imageSize.height));
+        imageSize.width *= scale;
+        imageSize.height *= scale;
+    }
+
+    NSRect imageRect = NSMakeRect(
+        bounds.origin.x + (bounds.size.width - imageSize.width) / 2.0,
+        bounds.origin.y + (bounds.size.height - imageSize.height) / 2.0,
+        imageSize.width, imageSize.height);
+    if (position == NSImageLeft || position == NSImageLeading)
+        imageRect.origin.x = bounds.origin.x;
+    else if (position == NSImageRight || position == NSImageTrailing)
+        imageRect.origin.x = NSMaxX(bounds) - imageSize.width;
+    else if (position == NSImageAbove)
+        imageRect.origin.y = NSMaxY(bounds) - imageSize.height;
+    else if (position == NSImageBelow)
+        imageRect.origin.y = bounds.origin.y;
+    if ((position == NSImageLeading && self.userInterfaceLayoutDirection == 1) ||
+        (position == NSImageTrailing && self.userInterfaceLayoutDirection != 1))
+        imageRect.origin.x = NSMaxX(bounds) - imageSize.width;
+    else if ((position == NSImageLeading && self.userInterfaceLayoutDirection != 1) ||
+             (position == NSImageTrailing && self.userInterfaceLayoutDirection == 1))
+        imageRect.origin.x = bounds.origin.x;
+    return imageRect;
+}
+- (NSRect)titleRectForBounds:(NSRect)bounds
+{
+    NSCellImagePosition position = (NSCellImagePosition)self.imagePosition;
+    if (position == NSNoImage || self.image == nil)
+        return bounds;
+    if (position == NSImageOnly)
+        return NSZeroRect;
+    if (position == NSImageOverlaps)
+        return bounds;
+
+    NSRect imageRect = [self imageRectForBounds:bounds];
+    CGFloat gap = 4.0;
+    if (position == NSImageAbove) {
+        CGFloat top = imageRect.origin.y - gap;
+        bounds.size.height = fmax(0.0, top - bounds.origin.y);
+    } else if (position == NSImageBelow) {
+        CGFloat top = NSMaxY(imageRect) + gap;
+        CGFloat edge = NSMaxY(bounds);
+        bounds.origin.y = top;
+        bounds.size.height = fmax(0.0, edge - top);
+    } else if (position == NSImageRight ||
+               (position == NSImageLeading && self.userInterfaceLayoutDirection == 1) ||
+               (position == NSImageTrailing && self.userInterfaceLayoutDirection != 1)) {
+        CGFloat edge = imageRect.origin.x - gap;
+        bounds.size.width = fmax(0.0, edge - bounds.origin.x);
+    } else {
+        CGFloat left = NSMaxX(imageRect) + gap;
+        CGFloat edge = NSMaxX(bounds);
+        bounds.origin.x = left;
+        bounds.size.width = fmax(0.0, edge - left);
+    }
+    return bounds;
+}
 - (NSUInteger)imageScaling { return _bcFlags2.imageScaling; }
 - (void)setImageScaling:(NSUInteger)scaling
 {
@@ -201,20 +284,124 @@ static char PearsButtonCellImagePositionKey;
 }
 - (void)drawWithFrame:(NSRect)frame inView:(id)view
 {
-    // TODO: Recreate Tahoe's style-specific bezel and focus-ring drawing here.
-    NSImage *saved = self.image;
+    // TODO: Replace fallback metrics and colors with measurements from the
+    // Tahoe visual-provider implementations when the reference cache is available.
+    CGContextRef context = [NSGraphicsContext currentContext].CGContext;
+    if (context == NULL || !isfinite(frame.origin.x) ||
+        !isfinite(frame.origin.y) || !isfinite(frame.size.width) ||
+        !isfinite(frame.size.height) || frame.size.width <= 0.0 ||
+        frame.size.height <= 0.0)
+        return;
+
+    BOOL pressed = self.isHighlighted;
+    BOOL drawsBezel = self.isBordered && !self.isTransparent &&
+        !(self.showsBorderOnlyWhileMouseInside && !pressed);
+    NSRect bezel = NSInsetRect(frame, 1.0, 1.0);
+    NSBezelStyle style = self.bezelStyle;
+    BOOL rounded = style == NSBezelStyleAutomatic ||
+        style == NSRoundedBezelStyle || style == NSTexturedRoundedBezelStyle ||
+        style == NSRoundRectBezelStyle || style == NSRoundedDisclosureBezelStyle;
+    BOOL circular = style == NSCircularBezelStyle ||
+        style == NSHelpButtonBezelStyle;
+    BOOL recessed = style == NSRecessedBezelStyle;
+    BOOL inlineStyle = style == NSInlineBezelStyle;
+    CGFloat radius = style == NSRoundRectBezelStyle ||
+        style == NSTexturedRoundedBezelStyle ? 3.0 : 6.0;
+
+    if (drawsBezel && !inlineStyle) {
+        NSColor *fill = [NSColor controlBackgroundColor];
+        if (!self.isEnabled)
+            fill = [NSColor colorWithCalibratedWhite:0.90 alpha:1.0];
+        else if (pressed || self.state != 0)
+            fill = [NSColor selectedControlColor];
+        else if (recessed)
+            fill = [NSColor colorWithCalibratedWhite:0.82 alpha:1.0];
+
+        [fill setFill];
+        if (circular) {
+            CGContextFillEllipseInRect(context, bezel);
+            CGContextSetRGBStrokeColor(context, 0.38, 0.38, 0.40, 1.0);
+            CGContextSetLineWidth(context, 1.0);
+            CGContextStrokeEllipseInRect(context, bezel);
+        } else if (rounded) {
+            CGFloat r = fmin(radius, fmin(bezel.size.width, bezel.size.height) / 2.0);
+            CGFloat minX = bezel.origin.x;
+            CGFloat maxX = NSMaxX(bezel);
+            CGFloat minY = bezel.origin.y;
+            CGFloat maxY = NSMaxY(bezel);
+            CGContextBeginPath(context);
+            CGContextMoveToPoint(context, minX + r, minY);
+            CGContextAddLineToPoint(context, maxX - r, minY);
+            CGContextAddArcToPoint(context, maxX, minY, maxX, minY + r, r);
+            CGContextAddLineToPoint(context, maxX, maxY - r);
+            CGContextAddArcToPoint(context, maxX, maxY, maxX - r, maxY, r);
+            CGContextAddLineToPoint(context, minX + r, maxY);
+            CGContextAddArcToPoint(context, minX, maxY, minX, maxY - r, r);
+            CGContextAddLineToPoint(context, minX, minY + r);
+            CGContextAddArcToPoint(context, minX, minY, minX + r, minY, r);
+            CGContextClosePath(context);
+            CGContextFillPath(context);
+            CGContextSetRGBStrokeColor(context, recessed ? 0.28 : 0.38,
+                                       recessed ? 0.28 : 0.38,
+                                       recessed ? 0.30 : 0.40, 1.0);
+            CGContextSetLineWidth(context, style == NSThickSquareBezelStyle ?
+                                  1.5 : 1.0);
+            CGContextBeginPath(context);
+            CGContextMoveToPoint(context, minX + r, minY);
+            CGContextAddLineToPoint(context, maxX - r, minY);
+            CGContextAddArcToPoint(context, maxX, minY, maxX, minY + r, r);
+            CGContextAddLineToPoint(context, maxX, maxY - r);
+            CGContextAddArcToPoint(context, maxX, maxY, maxX - r, maxY, r);
+            CGContextAddLineToPoint(context, minX + r, maxY);
+            CGContextAddArcToPoint(context, minX, maxY, minX, maxY - r, r);
+            CGContextAddLineToPoint(context, minX, minY + r);
+            CGContextAddArcToPoint(context, minX, minY, minX + r, minY, r);
+            CGContextClosePath(context);
+            CGContextStrokePath(context);
+        } else {
+            NSRectFill(bezel);
+            CGContextSetRGBStrokeColor(context, recessed ? 0.28 : 0.38,
+                                       recessed ? 0.28 : 0.38,
+                                       recessed ? 0.30 : 0.40, 1.0);
+            CGContextSetLineWidth(context, style == NSThickerSquareBezelStyle ?
+                                  2.0 : style == NSThickSquareBezelStyle ? 1.5 : 1.0);
+            CGContextStrokeRect(context, bezel);
+        }
+    } else if (drawsBezel && inlineStyle) {
+        CGContextSetRGBStrokeColor(context, 0.40, 0.40, 0.42, 1.0);
+        CGContextSetLineWidth(context, 1.0);
+        CGContextMoveToPoint(context, bezel.origin.x, bezel.origin.y + 0.5);
+        CGContextAddLineToPoint(context, NSMaxX(bezel), bezel.origin.y + 0.5);
+        CGContextStrokePath(context);
+    }
+
+    NSImage *savedImage = self.image;
     if (self.state != 0 && self.alternateImage != nil)
         self.image = self.alternateImage;
-    [super drawWithFrame:frame inView:view];
-    self.image = saved;
+    [super drawInteriorWithFrame:[self drawingRectForBounds:frame] inView:view];
+    self.image = savedImage;
+
+    if (self.isEnabled && self.showsFirstResponder && self.focusRingType != 1 &&
+        [self.controlView respondsToSelector:@selector(window)]) {
+        id window = [self.controlView window];
+        SEL responderSelector = sel_registerName("firstResponder");
+        if ([window respondsToSelector:responderSelector] &&
+            ((id (*)(id, SEL))objc_msgSend)(window, responderSelector) == self.controlView) {
+            CGContextSetRGBStrokeColor(context, 0.20, 0.46, 0.86, 0.9);
+            CGContextSetLineWidth(context, 2.0);
+            CGContextStrokeRect(context, CGRectMake(frame.origin.x + 1.0,
+                frame.origin.y + 1.0, fmax(0.0, frame.size.width - 2.0),
+                fmax(0.0, frame.size.height - 2.0)));
+        }
+    }
 }
 - (void)drawInteriorWithFrame:(NSRect)frame inView:(id)view
 {
-    if (self.state != 0 && self.alternateTitle.length != 0) {
-        NSString *saved = self.title;
-        self.title = self.alternateTitle;
+    if (self.state != 0 && self.attributedAlternateTitle.length != 0) {
+        NSAttributedString *saved = self.attributedStringValue;
+        [self setAttributedStringValue:self.attributedAlternateTitle];
         [super drawInteriorWithFrame:frame inView:view];
-        self.title = saved;
+        [self setAttributedStringValue:saved];
         return;
     }
     [super drawInteriorWithFrame:frame inView:view];

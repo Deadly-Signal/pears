@@ -2001,3 +2001,25 @@
 - [x] Record Rust/Python objc-list benchmark parity results
 - [x] Refresh batch 19 exact-binary ABI, desktop, selector, and lookup audits
 - [x] Update AppKit source LOC to 77,335
+- [x] Implement NSNib and connector family with measured layouts
+- [x] Implement NSStoryboard/scene/segue family with guarded plist loading
+- [x] Implement NSTrackingArea and NSView tracking/enter-exit dispatch
+- [x] Deepen text input controls, combo/search fields, and IME guards
+- [x] Remove duplicate NSFont class and verify UIFoundation reexport ownership
+- [x] Expand table row-group/selection state synchronization
+- [x] Complete button cell bezel/focus drawing and periodic tracking
+- [x] Add dynamic windows/recent/context menu population
+- [x] Deepen workspace file operations, running-app accessors, and notifications
+- [x] Implement NSSpellChecker with measured layout and NSText hooks
+- [x] Implement sharing service, picker, and toolbar item classes
+- [x] Implement NSViewAnimation and complete animation context behavior
+- [x] Implement NSPathComponentCell and deepen path control cells
+- [x] Implement NSPersistentDocument and document file-wrapper/autosave flows
+- [x] Add bitmap NSGraphicsContext factory and Bezier arc APIs
+- [x] Complete color panel accessories, color list lookup, and well keys
+- [x] Add multi-page CoreGraphics PDF printing in NSPrintOperation
+- [x] Add scroll-to-point/rect, magnification, and legacy scroller arrows
+- [x] Decode CFString lookup literals and classify Finder/Dock names
+- [x] Harden responder cyclic forwarding and application menu updates
+- [x] Refresh batch 20 exact-binary ABI, desktop, selector, and lookup audits
+- [x] Update AppKit source LOC to 80,723

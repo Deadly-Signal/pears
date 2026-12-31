@@ -10,6 +10,7 @@
 #import <Foundation/NSNotification.h>
 #import <Foundation/NSString.h>
 #import <AppKit/NSViewCornerConfiguration.h>
+#import <AppKit/NSTrackingArea.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 #include "window/view_coordinates.h"
@@ -26,6 +27,9 @@
 static char PearsViewHiddenKey;
 static char PearsViewAutoresizingMaskKey;
 static char PearsViewTrackingRectsKey;
+static char PearsViewTrackingAreasKey;
+static char PearsTrackingAreaTagKey;
+static char PearsTrackingAreaWindowKey;
 static char PearsViewToolTipKey;
 static char PearsViewIntrinsicSizeInvalidKey;
 static char PearsViewConstraintsDirtyKey;
@@ -100,6 +104,30 @@ static NSMutableArray *PearsViewTrackingRects(NSView *view, BOOL create)
     }
 }
 
+static NSMutableArray *PearsViewTrackingAreas(NSView *view, BOOL create)
+{
+    @synchronized (view) {
+        NSMutableArray *areas = objc_getAssociatedObject(view, &PearsViewTrackingAreasKey);
+        if (areas == nil && create) {
+            areas = [[NSMutableArray alloc] init];
+            objc_setAssociatedObject(view, &PearsViewTrackingAreasKey, areas,
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        return areas;
+    }
+}
+
+@interface NSTrackingArea (PearsTrackingAreaState)
+- (BOOL)isEnabled;
+- (void)setEnabled:(BOOL)enabled;
+- (BOOL)pearsIsInside;
+- (void)pearsSetInside:(BOOL)inside;
+@end
+
+@interface NSView (PearsTrackingAreaDispatch)
+- (void)pearsDispatchTrackingAreasForEvent:(NSEvent *)event;
+@end
+
 static BOOL PearsRectContainsPoint(NSRect rect, NSPoint point)
 {
     if (!isfinite(rect.origin.x) || !isfinite(rect.origin.y) ||
@@ -144,6 +172,51 @@ static void PearsRemoveServerTrackingRect(PearsViewTrackingRect *trackingRect)
     (void)pears_ws_tracking_remove(trackingRect.registeredWindowIdentifier,
                                    (uint64_t)trackingRect.tag);
     trackingRect.registeredWindowIdentifier = 0;
+}
+
+static void PearsRegisterTrackingArea(NSView *view, NSTrackingArea *area)
+{
+    uint32_t identifier = PearsViewWindowIdentifier(view.window);
+    if (identifier == 0 || ![area isEnabled])
+        return;
+    NSNumber *registeredWindow =
+        objc_getAssociatedObject(area, &PearsTrackingAreaWindowKey);
+    if (registeredWindow.unsignedIntValue == identifier)
+        return;
+    NSNumber *tag = objc_getAssociatedObject(area, &PearsTrackingAreaTagKey);
+    if (tag == nil) {
+        @synchronized ([NSView class]) {
+            PearsNextTrackingRectTag++;
+            if (PearsNextTrackingRectTag <= 0)
+                PearsNextTrackingRectTag = 1;
+            tag = @(PearsNextTrackingRectTag);
+        }
+        objc_setAssociatedObject(area, &PearsTrackingAreaTagKey, tag,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    NSRect rect = (area.options & NSTrackingInVisibleRect) != 0 ?
+        view.visibleRect : area.rect;
+    rect = [view convertRect:rect toView:nil];
+    double left = floor(rect.origin.x), top = floor(rect.origin.y);
+    double right = ceil(NSMaxX(rect)), bottom = ceil(NSMaxY(rect));
+    PearsWindowRect serverRect = {left, top, fmax(0.0, right - left),
+                                  fmax(0.0, bottom - top)};
+    if (pears_ws_tracking_set(identifier, tag.unsignedLongLongValue,
+                              serverRect) == 0)
+        objc_setAssociatedObject(area, &PearsTrackingAreaWindowKey, @(identifier),
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static void PearsRemoveServerTrackingArea(NSTrackingArea *area)
+{
+    NSNumber *identifier =
+        objc_getAssociatedObject(area, &PearsTrackingAreaWindowKey);
+    NSNumber *tag = objc_getAssociatedObject(area, &PearsTrackingAreaTagKey);
+    if (identifier != nil && tag != nil)
+        (void)pears_ws_tracking_remove(identifier.unsignedIntValue,
+                                       tag.unsignedLongLongValue);
+    objc_setAssociatedObject(area, &PearsTrackingAreaWindowKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 static BOOL PearsPointInsideRoundedBounds(NSPoint point, NSRect bounds,
@@ -502,6 +575,117 @@ static void distribute_axis(double oldOrigin, double oldLength,
     }
 }
 
+- (NSArray<NSTrackingArea *> *)trackingAreas
+{
+    NSMutableArray *areas = PearsViewTrackingAreas(self, NO);
+    if (areas == nil)
+        return @[];
+    @synchronized (self) { return [areas copy]; }
+}
+
+- (void)addTrackingArea:(NSTrackingArea *)trackingArea
+{
+    if (trackingArea == nil || ![trackingArea isKindOfClass:[NSTrackingArea class]])
+        return;
+    NSMutableArray *areas = PearsViewTrackingAreas(self, YES);
+    @synchronized (self) {
+        if ([areas indexOfObjectIdenticalTo:trackingArea] != NSNotFound)
+            return;
+        [areas addObject:trackingArea];
+    }
+    [trackingArea setEnabled:YES];
+    PearsRegisterTrackingArea(self, trackingArea);
+    [self pearsRefreshTrackingRects];
+}
+
+- (void)removeTrackingArea:(NSTrackingArea *)trackingArea
+{
+    if (trackingArea == nil)
+        return;
+    NSMutableArray *areas = PearsViewTrackingAreas(self, NO);
+    if (areas == nil)
+        return;
+    @synchronized (self) {
+        NSUInteger index = [areas indexOfObjectIdenticalTo:trackingArea];
+        if (index == NSNotFound)
+            return;
+        [areas removeObjectAtIndex:index];
+    }
+    PearsRemoveServerTrackingArea(trackingArea);
+    [trackingArea setEnabled:NO];
+    [self pearsRefreshTrackingRects];
+}
+
+- (void)updateTrackingAreas
+{
+    // Subclasses update their tracking area registrations here.
+}
+
+- (void)resetCursorRects
+{
+    // TODO: Rebuild cursor rectangles when an NSCursor/window cursor stack exists.
+}
+
+- (void)cursorUpdate:(NSEvent *)event
+{
+    // TODO: Apply the winning cursor rectangle after NSCursor integration.
+    (void)event;
+}
+
+- (void)mouseMoved:(NSEvent *)event
+{
+    (void)event;
+}
+
+- (void)pearsDispatchTrackingAreasForEvent:(NSEvent *)event
+{
+    NSArray<NSTrackingArea *> *areas = self.trackingAreas;
+    if (areas.count == 0 || event == nil)
+        return;
+    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    for (NSTrackingArea *area in areas) {
+        if (![area isEnabled])
+            continue;
+        NSUInteger options = area.options;
+        if ((options & NSTrackingActiveAlways) == 0 &&
+            self.isHiddenOrHasHiddenAncestor)
+            continue;
+        NSRect rect = (options & NSTrackingInVisibleRect) != 0 ?
+            self.visibleRect : area.rect;
+        BOOL inside = PearsRectContainsPoint(rect, point);
+        id owner = area.owner ?: self;
+        SEL callback = NULL;
+        BOOL transition = NO;
+        if (event.type == NSEventTypeMouseEntered ||
+            event.type == NSEventTypeMouseExited) {
+            transition = (options & NSTrackingMouseEnteredAndExited) != 0;
+            if ((event.type == NSEventTypeMouseEntered) != inside)
+                continue;
+            callback = event.type == NSEventTypeMouseEntered ?
+                @selector(mouseEntered:) : @selector(mouseExited:);
+        } else if (event.type == NSEventTypeMouseMoved &&
+                   inside && (options & NSTrackingMouseMoved) != 0) {
+            callback = @selector(mouseMoved:);
+        } else if (event.type == NSEventTypeCursorUpdate &&
+                   inside && (options & NSTrackingCursorUpdate) != 0) {
+            callback = @selector(cursorUpdate:);
+        } else {
+            continue;
+        }
+        if (transition) {
+            if (event.type == NSEventTypeMouseEntered && [area pearsIsInside])
+                continue;
+            if (event.type == NSEventTypeMouseExited && ![area pearsIsInside])
+                continue;
+            [area pearsSetInside:event.type == NSEventTypeMouseEntered];
+        }
+        if ([owner respondsToSelector:callback]) {
+            void (*invoke)(id, SEL, id) = (void (*)(id, SEL, id))objc_msgSend;
+            invoke(owner, callback, event);
+        }
+    }
+}
+
 - (void)pearsDispatchTrackingEvent:(NSEvent *)event
 {
     if (event == nil || (event.type != NSEventTypeMouseEntered &&
@@ -509,6 +693,7 @@ static void distribute_axis(double oldOrigin, double oldLength,
         return;
     for (NSView *child in [self.subviews copy])
         [child pearsDispatchTrackingEvent:event];
+    [self pearsDispatchTrackingAreasForEvent:event];
     NSMutableArray *rects = PearsViewTrackingRects(self, NO);
     if (rects == nil)
         return;
@@ -568,13 +753,17 @@ static void distribute_axis(double oldOrigin, double oldLength,
 - (void)pearsRefreshTrackingRects
 {
     NSMutableArray *rects = PearsViewTrackingRects(self, NO);
-    if (rects == nil)
-        return;
-    NSArray<PearsViewTrackingRect *> *snapshot;
-    @synchronized (self) { snapshot = [rects copy]; }
-    for (PearsViewTrackingRect *trackingRect in snapshot) {
-        PearsRemoveServerTrackingRect(trackingRect);
-        PearsRegisterTrackingRect(self, trackingRect);
+    if (rects != nil) {
+        NSArray<PearsViewTrackingRect *> *snapshot;
+        @synchronized (self) { snapshot = [rects copy]; }
+        for (PearsViewTrackingRect *trackingRect in snapshot) {
+            PearsRemoveServerTrackingRect(trackingRect);
+            PearsRegisterTrackingRect(self, trackingRect);
+        }
+    }
+    for (NSTrackingArea *area in self.trackingAreas) {
+        PearsRemoveServerTrackingArea(area);
+        PearsRegisterTrackingArea(self, area);
     }
 }
 
@@ -582,6 +771,7 @@ static void distribute_axis(double oldOrigin, double oldLength,
 {
     if (event == nil)
         return;
+    [self pearsDispatchTrackingAreasForEvent:event];
     NSArray *children = [self.subviews copy];
     for (NSView *child in children)
         [child pearsUpdateTrackingRectsForEvent:event];
@@ -1208,6 +1398,10 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
             PearsRemoveServerTrackingRect(trackingRect);
             PearsRegisterTrackingRect(self, trackingRect);
         }
+    }
+    for (NSTrackingArea *area in self.trackingAreas) {
+        PearsRemoveServerTrackingArea(area);
+        PearsRegisterTrackingArea(self, area);
     }
 }
 - (void)viewDidChangeBackingProperties

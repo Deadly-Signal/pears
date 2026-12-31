@@ -90,6 +90,14 @@ int main(void)
     if (![field resignFirstResponder] || delegate.endCount != 1)
         return 7;
 
+    NSString *committedValue = field.stringValue;
+    field.enabled = NO;
+    [field insertText:@"blocked"];
+    [field setMarkedText:@"blocked" selectedRange:NSMakeRange(7, 0)
+         replacementRange:NSMakeRange(NSNotFound, 0)];
+    if (![field.stringValue isEqualToString:committedValue] || field.hasMarkedText)
+        return 9;
+
     field.lineBreakStrategy = 0x8000000000000005ULL;
     if (field.lineBreakStrategy != 0x8000000000000005ULL)
         return 8;

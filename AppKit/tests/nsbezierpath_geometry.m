@@ -45,6 +45,19 @@ int main(void)
     CGPathRelease(copiedPath);
     if (bridge.elementCount != path.elementCount)
         return 3;
+    NSBezierPath *arc = [NSBezierPath bezierPath];
+    [arc appendBezierPathWithArcWithCenter:NSMakePoint(2, 3) radius:5
+                                startAngle:0 endAngle:90 clockwise:NO];
+    NSPoint arcEnd = arc.currentPoint;
+    if (arc.empty || fabs(arcEnd.x - 2.0) > 1e-8 ||
+        fabs(arcEnd.y - 8.0) > 1e-8)
+        return 9;
+    NSBezierPath *arcTo = [NSBezierPath bezierPath];
+    [arcTo moveToPoint:NSMakePoint(0, 0)];
+    [arcTo appendBezierPathWithArcFromPoint:NSMakePoint(10, 0)
+                                    toPoint:NSMakePoint(10, 10) radius:2];
+    if (arcTo.elementCount < 2)
+        return 10;
     [bridge removeAllPoints];
     if (!bridge.empty)
         return 4;

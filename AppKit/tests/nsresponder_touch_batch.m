@@ -46,6 +46,7 @@ int main(void)
     CyclicResponder *cycle = [CyclicResponder new];
     if (cycle.undoManager != nil)
         return 5;
+    [cycle mouseMoved:nil];
 
     [source _setShouldPostEventNotifications:YES];
     if (![source _shouldPostEventNotifications])

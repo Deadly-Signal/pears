@@ -34,6 +34,7 @@
 - (NSView *)tableView:(id)tableView viewForTableColumn:(NSTableColumn *)column
                   row:(NSInteger)row;
 - (double)tableView:(id)tableView heightOfRow:(NSInteger)row;
+- (BOOL)tableView:(id)tableView isGroupRow:(NSInteger)row;
 - (BOOL)tableView:(id)tableView shouldSelectRow:(NSInteger)row;
 - (NSIndexSet *)tableView:(id)tableView
     selectionIndexesForProposedSelection:(NSIndexSet *)proposedSelection;

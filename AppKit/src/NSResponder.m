@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSResponder.h>
 #import <Foundation/NSPointerArray.h>
+#import <Foundation/NSUndoManager.h>
 #import <Foundation/NSMutableSet.h>
 #import <Foundation/NSNotification.h>
 #import <AppKit/NSEvent.h>
@@ -12,6 +13,27 @@
 @implementation NSResponder
 
 static char PearsResponderPostsEventNotificationsKey;
+
+static BOOL PearsResponderForwardEvent(NSResponder *responder, SEL selector,
+                                       NSEvent *event)
+{
+    NSMutableSet *visited = [NSMutableSet set];
+    [visited addObject:responder];
+    NSResponder *candidate = responder.nextResponder;
+    while (candidate != nil && ![visited containsObject:candidate]) {
+        [visited addObject:candidate];
+        if ([candidate respondsToSelector:selector]) {
+            IMP implementation = [candidate methodForSelector:selector];
+            if (implementation != NULL) {
+                ((void (*)(id, SEL, id))implementation)(candidate, selector, event);
+                return YES;
+            }
+        }
+        candidate = candidate.nextResponder;
+    }
+    [responder noResponderFor:selector];
+    return NO;
+}
 
 - (BOOL)_shouldPostEventNotifications
 {
@@ -181,6 +203,18 @@ static char PearsResponderPostsEventNotificationsKey;
     return nil;
 }
 
+- (void)undo:(id)sender
+{
+    (void)sender;
+    [[self undoManager] undo];
+}
+
+- (void)redo:(id)sender
+{
+    (void)sender;
+    [[self undoManager] redo];
+}
+
 - (void)_touchesBeganWithEvent:(NSEvent *)event { [self touchesBeganWithEvent:event]; }
 - (void)_touchesMovedWithEvent:(NSEvent *)event { [self touchesMovedWithEvent:event]; }
 - (void)_touchesEndedWithEvent:(NSEvent *)event { [self touchesEndedWithEvent:event]; }
@@ -189,9 +223,7 @@ static char PearsResponderPostsEventNotificationsKey;
 #define FORWARD_TOUCH(method) \
     - (void)method:(NSEvent *)event \
     { \
-        NSResponder *next = self.nextResponder; \
-        if (next != nil) [next method:event]; \
-        else [self noResponderFor:_cmd]; \
+        (void)PearsResponderForwardEvent(self, _cmd, event); \
     }
 FORWARD_TOUCH(touchesBeganWithEvent)
 FORWARD_TOUCH(touchesMovedWithEvent)
@@ -210,11 +242,7 @@ FORWARD_TOUCH(smartMagnifyWithEvent)
 #define FORWARD_EVENT(method) \
     - (void)method:(NSEvent *)event \
     { \
-        NSResponder *next = self.nextResponder; \
-        if (next != nil) \
-            [next method:event]; \
-        else \
-            [self noResponderFor:_cmd]; \
+        (void)PearsResponderForwardEvent(self, _cmd, event); \
     }
 
 FORWARD_EVENT(keyDown)

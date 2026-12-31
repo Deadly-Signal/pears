@@ -6,6 +6,7 @@
 #import <Foundation/NSArray.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSMutableDictionary.h>
+#import <Foundation/NSMapTable.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSNull.h>
 #import <Foundation/NSNotification.h>
@@ -23,9 +24,18 @@ NSNotificationName const NSComboBoxSelectionIsChangingNotification =
     @"_NSComboBoxSelectionIsChangingNotification";
 
 static char PearsComboBoxStateKey;
-static char PearsComboBoxDelegateKey;
 static char PearsComboBoxPopupOwnerKey;
+static NSMapTable *PearsComboBoxDelegates;
 static void PearsComboBoxDismissPopup(NSComboBox *comboBox);
+
+static NSMapTable *PearsComboBoxDelegateMap(void)
+{
+    @synchronized ([NSComboBox class]) {
+        if (PearsComboBoxDelegates == nil)
+            PearsComboBoxDelegates = [NSMapTable weakToWeakObjectsMapTable];
+        return PearsComboBoxDelegates;
+    }
+}
 
 @interface PearsComboBoxPopupTable : NSTableView
 @end
@@ -169,13 +179,20 @@ static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
 
 - (id<NSTextFieldDelegate>)delegate
 {
-    return objc_getAssociatedObject(self, &PearsComboBoxDelegateKey);
+    @synchronized ([NSComboBox class]) {
+        return [PearsComboBoxDelegateMap() objectForKey:self];
+    }
 }
 
 - (void)setDelegate:(id<NSTextFieldDelegate>)delegate
 {
-    objc_setAssociatedObject(self, &PearsComboBoxDelegateKey, delegate,
-                             OBJC_ASSOCIATION_ASSIGN);
+    @synchronized ([NSComboBox class]) {
+        NSMapTable *delegates = PearsComboBoxDelegateMap();
+        if (delegate == nil)
+            [delegates removeObjectForKey:self];
+        else
+            [delegates setObject:delegate forKey:self];
+    }
 }
 
 - (NSInteger)numberOfItems

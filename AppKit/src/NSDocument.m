@@ -5,6 +5,7 @@
 #import <Foundation/NSArray.h>
 #import <Foundation/NSData.h>
 #import <Foundation/NSDictionary.h>
+#import <Foundation/NSFileWrapper.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
@@ -34,6 +35,7 @@ static NSMutableArray *PearsControllers(NSDocument *document)
 @implementation NSDocument
 
 + (BOOL)autosavesInPlace { return NO; }
++ (double)autosavingDelay { return 30.0; }
 + (NSArray *)readableTypes { return @[]; }
 + (NSArray *)writableTypes { return @[]; }
 
@@ -80,9 +82,23 @@ static NSMutableArray *PearsControllers(NSDocument *document)
 
 - (BOOL)readFromURL:(NSURL *)url ofType:(NSString *)typeName error:(NSError **)error
 {
-    // TODO: Subclasses must supply their document-format reader.
-    (void)url;
-    (void)typeName;
+    if (url != nil && [url respondsToSelector:@selector(isFileURL)] && url.isFileURL) {
+        NSData *data = [NSData dataWithContentsOfURL:url options:0 error:error];
+        SEL selector = sel_registerName("readFromData:ofType:error:");
+        if (data != nil && [self respondsToSelector:selector])
+            return ((BOOL (*)(id, SEL, id, id, NSError **))objc_msgSend)(
+                self, selector, data, typeName, error);
+        Class wrapperClass = objc_getClass("NSFileWrapper");
+        SEL initSelector = sel_registerName("initWithURL:options:error:");
+        if (wrapperClass != Nil && [wrapperClass instancesRespondToSelector:initSelector]) {
+            id wrapper = ((id (*)(id, SEL, id, NSUInteger, NSError **))objc_msgSend)(
+                [wrapperClass alloc], initSelector, url, 0, error);
+            SEL wrapperReader = sel_registerName("readFromFileWrapper:ofType:error:");
+            if (wrapper != nil && [self respondsToSelector:wrapperReader])
+                return ((BOOL (*)(id, SEL, id, id, NSError **))objc_msgSend)(
+                    self, wrapperReader, wrapper, typeName, error);
+        }
+    }
     if (error != NULL)
         *error = [NSError errorWithDomain:@"NSCocoaErrorDomain" code:259
             userInfo:@{ NSLocalizedDescriptionKey:
@@ -142,9 +158,16 @@ static NSMutableArray *PearsControllers(NSDocument *document)
     (void)operation;
     (void)contentsURL;
     NSData *data = [self dataOfType:typeName error:error];
-    if (data == nil)
-        return NO;
-    BOOL success = [data writeToURL:url options:0 error:error];
+    BOOL success = NO;
+    if (data != nil) {
+        success = [data writeToURL:url options:0 error:error];
+    } else {
+        NSFileWrapper *wrapper = [self fileWrapperOfType:typeName error:error];
+        SEL writeSelector = sel_registerName("writeToURL:options:originalContentsURL:error:");
+        if (wrapper != nil && [wrapper respondsToSelector:writeSelector])
+            success = ((BOOL (*)(id, SEL, id, NSUInteger, id, NSError **))objc_msgSend)(
+                wrapper, writeSelector, url, 0, contentsURL, error);
+    }
     if (success)
         self.fileType = typeName;
     return success;
@@ -192,8 +215,14 @@ static NSMutableArray *PearsControllers(NSDocument *document)
 }
 
 - (void)saveDocument:(id)sender { (void)sender; [self saveDocumentWithDelegate:nil didSaveSelector:NULL contextInfo:NULL]; }
-- (void)saveDocumentAs:(id)sender { (void)sender; }
-- (void)saveDocumentTo:(id)sender { (void)sender; }
+- (void)saveDocumentAs:(id)sender
+{
+    (void)sender;
+    // TODO: A save panel is needed to choose a distinct Save As destination.
+    if (self.fileURL != nil)
+        [self saveDocumentWithDelegate:nil didSaveSelector:NULL contextInfo:NULL];
+}
+- (void)saveDocumentTo:(id)sender { (void)sender; [self saveDocumentAs:sender]; }
 
 - (NSURL *)fileURL { return _fileURL; }
 - (void)setFileURL:(NSURL *)url { _fileURL = [url copy]; }
@@ -283,5 +312,61 @@ static NSMutableArray *PearsControllers(NSDocument *document)
         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 - (NSError *)willPresentError:(NSError *)error { return error; }
+
+- (void)saveToURL:(NSURL *)url ofType:(NSString *)typeName
+    forSaveOperation:(NSSaveOperationType)operation delegate:(id)delegate
+    didSaveSelector:(SEL)selector contextInfo:(void *)contextInfo
+{
+    NSError *error = nil;
+    BOOL saved = [self saveToURL:url ofType:typeName
+        forSaveOperation:operation error:&error];
+    if (delegate != nil && selector != NULL && [delegate respondsToSelector:selector])
+        ((void (*)(id, SEL, id, BOOL, void *))objc_msgSend)(delegate, selector,
+            self, saved, contextInfo);
+}
+
+- (void)autosaveWithImplicitCancellability:(BOOL)cancellable
+    completionHandler:(void (^)(BOOL, NSError *))handler
+{
+    (void)cancellable;
+    if (!self.isDocumentEdited || ![[self class] autosavesInPlace]) {
+        if (handler != nil)
+            handler(YES, nil);
+        return;
+    }
+    NSError *error = nil;
+    BOOL saved = self.fileURL != nil && [self saveToURL:self.fileURL
+        ofType:self.fileType forSaveOperation:NSAutosaveInPlaceOperation error:&error];
+    if (handler != nil)
+        handler(saved, error);
+}
+
+- (void)autosaveDocumentWithDelegate:(id)delegate
+    didAutosaveSelector:(SEL)selector contextInfo:(void *)contextInfo
+{
+    [self autosaveWithImplicitCancellability:YES completionHandler:^(BOOL saved,
+        NSError *error) {
+        (void)error;
+        if (delegate != nil && selector != NULL && [delegate respondsToSelector:selector])
+            ((void (*)(id, SEL, id, BOOL, void *))objc_msgSend)(delegate, selector,
+                self, saved, contextInfo);
+    }];
+}
+
+- (void)scheduleAutosaving
+{
+    // TODO: Schedule autosave after NSTimer lifecycle integration is available.
+}
+
+- (BOOL)readFromData:(NSData *)data ofType:(NSString *)typeName error:(NSError **)error
+{
+    (void)data;
+    (void)typeName;
+    if (error != NULL)
+        *error = [NSError errorWithDomain:@"NSCocoaErrorDomain" code:259
+            userInfo:@{ NSLocalizedDescriptionKey:
+                @"This document type does not implement data reading." }];
+    return NO;
+}
 
 @end

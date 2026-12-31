@@ -537,6 +537,8 @@ static BOOL PearsTextFieldInputSelectorIs(SEL selector, const char *name)
 - (void)copy:(id)sender
 {
     (void)sender;
+    if (!self.isSelectable)
+        return;
     NSRange range = PearsTextFieldInputClampRange(self.selectedRange,
                                                    self.stringValue.length);
     if (range.length == 0)
@@ -549,7 +551,7 @@ static BOOL PearsTextFieldInputSelectorIs(SEL selector, const char *name)
 
 - (void)cut:(id)sender
 {
-    if (!self.isEditable)
+    if (!self.isEditable || !self.isSelectable)
         return;
     NSRange range = PearsTextFieldInputClampRange(self.selectedRange,
                                                    self.stringValue.length);
@@ -583,7 +585,7 @@ void PearsTextFieldInputSelectText(NSTextField *field, id sender)
 
 - (void)insertText:(id)text
 {
-    if (!self.isEditable || text == nil)
+    if (!self.isEnabled || !self.isEditable || text == nil)
         return;
     NSString *replacement = [text isKindOfClass:[NSAttributedString class]] ?
         [(NSAttributedString *)text string] : text;
@@ -658,7 +660,7 @@ void PearsTextFieldInputSelectText(NSTextField *field, id sender)
 - (void)setMarkedText:(id)value selectedRange:(NSRange)selection
 replacementRange:(NSRange)replacement
 {
-    if (!self.isEditable || value == nil)
+    if (!self.isEnabled || !self.isEditable || value == nil)
         return;
     NSString *string = [value isKindOfClass:[NSAttributedString class]] ?
         [(NSAttributedString *)value string] : value;
@@ -703,7 +705,7 @@ replacementRange:(NSRange)replacement
 - (void)deleteBackward:(id)sender
 {
     (void)sender;
-    if (!self.isEditable)
+    if (!self.isEnabled || !self.isEditable)
         return;
     NSString *current = self.stringValue;
     NSRange range = PearsTextFieldInputClampRange(self.selectedRange, current.length);
@@ -719,7 +721,7 @@ replacementRange:(NSRange)replacement
         return;
     id undoManager = self.undoManager;
     SEL registerSelector = sel_registerName("registerUndoWithTarget:selector:object:");
-    if ([undoManager respondsToSelector:registerSelector]) {
+    if (![self hasMarkedText] && [undoManager respondsToSelector:registerSelector]) {
         ((void (*)(id, SEL, id, SEL, id))objc_msgSend)(
             undoManager, registerSelector, self,
             @selector(_restoreTextFieldStringValue:), [current copy]);
@@ -738,7 +740,7 @@ replacementRange:(NSRange)replacement
 - (void)deleteForward:(id)sender
 {
     (void)sender;
-    if (!self.isEditable)
+    if (!self.isEnabled || !self.isEditable)
         return;
     NSString *current = self.stringValue;
     NSRange range = PearsTextFieldInputClampRange(self.selectedRange, current.length);
@@ -754,7 +756,7 @@ replacementRange:(NSRange)replacement
         return;
     id undoManager = self.undoManager;
     SEL registerSelector = sel_registerName("registerUndoWithTarget:selector:object:");
-    if ([undoManager respondsToSelector:registerSelector]) {
+    if (![self hasMarkedText] && [undoManager respondsToSelector:registerSelector]) {
         ((void (*)(id, SEL, id, SEL, id))objc_msgSend)(
             undoManager, registerSelector, self,
             @selector(_restoreTextFieldStringValue:), [current copy]);

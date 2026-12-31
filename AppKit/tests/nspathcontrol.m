@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSPathControl.h>
+#import <AppKit/NSPathComponentCell.h>
 #import <AppKit/NSEvent.h>
 #import <AppKit/NSMenu.h>
 #import <AppKit/NSPasteboard.h>
@@ -201,6 +202,21 @@
 
 int main(void)
 {
+    NSPathComponentCell *componentCell = [[NSPathComponentCell alloc]
+        initTextCell:@"Component"];
+    NSURL *componentURL = [NSURL fileURLWithPath:@"/tmp/component"];
+    componentCell.URL = componentURL;
+    [componentCell _setIsFirstItem:YES];
+    [componentCell _setIsLastItem:YES];
+    [componentCell _setCurrentWidth:64.0];
+    assert([componentCell.URL isEqual:componentURL]);
+    assert([componentCell _isFirstItem] && [componentCell _isLastItem]);
+    assert([componentCell _currentWidth] == 64.0);
+    assert([componentCell _fullWidth] >= [componentCell _minWidth]);
+    NSPathControlItem *cellItem = [NSPathControlItem itemWithCell:componentCell];
+    assert(cellItem.pathComponentCell == componentCell);
+    assert([cellItem.URL isEqual:componentURL]);
+
     PathControlTrackingProbe *trackingControl = [[PathControlTrackingProbe alloc]
         initWithFrame:NSMakeRect(0, 0, 240, 24)];
     NSPathControl *control = trackingControl;

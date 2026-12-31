@@ -2,6 +2,7 @@
 #pragma once
 
 #import <CoreGraphics/CGContext.h>
+#import <CoreGraphics/CGBitmapContext.h>
 #import <Foundation/NSObject.h>
 
 // Minimal bridge around a borrowed Core Graphics context. The caller remains
@@ -11,6 +12,12 @@
 + (void)setCurrentContext:(NSGraphicsContext *)context;
 + (NSGraphicsContext *)graphicsContextWithCGContext:(CGContextRef)context
                                             flipped:(signed char)flipped;
++ (NSGraphicsContext *)graphicsContextWithBitmapWidth:(NSUInteger)width
+                                                height:(NSUInteger)height
+                                      bitsPerComponent:(NSUInteger)bitsPerComponent
+                                           bytesPerRow:(NSUInteger)bytesPerRow
+                                             colorSpace:(CGColorSpaceRef)colorSpace
+                                            bitmapInfo:(CGBitmapInfo)bitmapInfo;
 + (NSGraphicsContext *)_popGraphicsContext;
 + (void)_pushGraphicsContext:(NSGraphicsContext *)context;
 + (void)saveGraphicsState;

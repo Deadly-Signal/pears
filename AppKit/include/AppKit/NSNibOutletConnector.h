@@ -1,0 +1,5 @@
+// SPDX-License-Identifier: MIT
+#ifndef PEARS_APPKIT_NSNIBOUTLETCONNECTOR_H
+#define PEARS_APPKIT_NSNIBOUTLETCONNECTOR_H
+#import <AppKit/NSNib.h>
+#endif

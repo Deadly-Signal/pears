@@ -35,6 +35,8 @@
 - (void)_touchesEndedWithEvent:(NSEvent *)event;
 - (void)_touchesCancelledWithEvent:(NSEvent *)event;
 - (NSUndoManager *)undoManager;
+- (void)undo:(id)sender;
+- (void)redo:(id)sender;
 - (void)keyDown:(NSEvent *)event;
 - (void)keyUp:(NSEvent *)event;
 - (void)flagsChanged:(NSEvent *)event;

@@ -704,6 +704,108 @@ static void NSScrollViewScheduleElasticitySpring(NSScrollView *scrollView)
     [NSScrollViewIndicator(self, NO, NO) setNeedsDisplay:YES];
 }
 
+- (void)scrollPoint:(NSPoint)point
+{
+    if (_contentView == nil)
+        return;
+    [self scrollClipView:_contentView toPoint:point];
+}
+
+- (BOOL)scrollRectToVisible:(NSRect)rect
+{
+    return _contentView != nil && [_contentView scrollRectToVisible:rect];
+}
+
+- (BOOL)allowsMagnification
+{
+    return _allowMagnification != 0;
+}
+
+- (void)setAllowsMagnification:(BOOL)allowsMagnification
+{
+    _allowMagnification = allowsMagnification != NO;
+}
+
+- (double)magnification
+{
+    return _magnification > 0.0 && isfinite(_magnification) ?
+        _magnification : 1.0;
+}
+
+- (double)minMagnification
+{
+    return _minMagnification > 0.0 && isfinite(_minMagnification) ?
+        _minMagnification : 0.25;
+}
+
+- (void)setMinMagnification:(double)magnification
+{
+    if (!isfinite(magnification) || magnification <= 0.0)
+        return;
+    _minMagnification = magnification;
+    if (_maxMagnification > 0.0 && _maxMagnification < magnification)
+        _maxMagnification = magnification;
+    if (self.magnification < magnification)
+        [self setMagnification:magnification];
+}
+
+- (double)maxMagnification
+{
+    return _maxMagnification > 0.0 && isfinite(_maxMagnification) ?
+        _maxMagnification : 4.0;
+}
+
+- (void)setMaxMagnification:(double)magnification
+{
+    if (!isfinite(magnification) || magnification <= 0.0)
+        return;
+    _maxMagnification = magnification;
+    if (_minMagnification > magnification)
+        _minMagnification = magnification;
+    if (self.magnification > magnification)
+        [self setMagnification:magnification];
+}
+
+- (void)setMagnification:(double)magnification
+{
+    NSPoint center = NSMakePoint(NSMidX(_contentView.bounds),
+                                 NSMidY(_contentView.bounds));
+    [self setMagnification:magnification centeredAtPoint:center];
+}
+
+- (void)setMagnification:(double)magnification centeredAtPoint:(NSPoint)point
+{
+    if (!_allowMagnification || _contentView == nil ||
+        _contentView.documentView == nil || !isfinite(magnification) ||
+        !isfinite(point.x) || !isfinite(point.y))
+        return;
+    double oldMagnification = self.magnification;
+    double next = fmin(self.maxMagnification,
+                       fmax(self.minMagnification, magnification));
+    if (fabs(next - oldMagnification) < 0.000001)
+        return;
+
+    NSView *documentView = _contentView.documentView;
+    NSRect frame = documentView.frame;
+    double ratio = next / oldMagnification;
+    NSPoint anchorInClip = [_contentView convertPoint:point fromView:documentView];
+    frame.origin.x = anchorInClip.x +
+                     (frame.origin.x - anchorInClip.x) * ratio;
+    frame.origin.y = anchorInClip.y +
+                     (frame.origin.y - anchorInClip.y) * ratio;
+    frame.size.width *= ratio;
+    frame.size.height *= ratio;
+    _magnification = next;
+    _effectiveMagnification = next;
+    _suppressMagnificationUpdateFromBoundsChange = 1;
+    documentView.frame = frame;
+    _suppressMagnificationUpdateFromBoundsChange = 0;
+    [_contentView setBoundsOrigin:NSMakePoint(
+        anchorInClip.x + (_contentView.bounds.origin.x - anchorInClip.x) * ratio,
+        anchorInClip.y + (_contentView.bounds.origin.y - anchorInClip.y) * ratio)];
+    [self reflectScrolledClipView:_contentView];
+}
+
 - (void)_handleBoundsChangeForSubview:(NSView *)subview
 {
     if (subview != _contentView)
@@ -1018,6 +1120,8 @@ static void NSScrollViewScheduleElasticitySpring(NSScrollView *scrollView)
 
     NSRect bounds = _contentView.bounds;
     NSPoint destination = bounds.origin;
+    NSRect documentRect = _contentView.documentRect;
+    NSEdgeInsets insets = _contentView.contentInsets;
     double horizontalStep = fmax(1.0, bounds.size.width / 10.0);
     double verticalStep = fmax(1.0, bounds.size.height / 10.0);
     switch (event.keyCode) {
@@ -1027,8 +1131,13 @@ static void NSScrollViewScheduleElasticitySpring(NSScrollView *scrollView)
         case 126: destination.y -= verticalStep; break;   // Up
         case 116: destination.y -= bounds.size.height; break; // Page Up
         case 121: destination.y += bounds.size.height; break; // Page Down
-        case 115: destination.y -= _contentView.contentSize.height; break;
-        case 119: destination.y += _contentView.contentSize.height; break;
+        case 115:
+            destination.y = NSMinY(documentRect) - insets.bottom;
+            break;
+        case 119:
+            destination.y = fmax(NSMinY(documentRect) - insets.bottom,
+                NSMaxY(documentRect) - bounds.size.height + insets.top);
+            break;
         default:
             [super keyDown:event];
             return;

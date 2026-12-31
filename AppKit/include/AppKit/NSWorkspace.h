@@ -40,6 +40,8 @@
 - (BOOL)openURL:(NSURL *)url;
 - (BOOL)openFile:(NSString *)file;
 - (BOOL)openFile:(NSString *)file withApplication:(NSString *)application;
+- (BOOL)openFile:(NSString *)file withApplication:(NSString *)application
+        andArguments:(NSArray<NSString *> *)arguments;
 - (BOOL)performFileOperation:(NSString *)operation source:(NSString *)source
                 destination:(NSString *)destination files:(NSArray<NSString *> *)files
                         tag:(NSInteger *)tag;
@@ -60,6 +62,9 @@
 - (NSArray<NSURL *> *)URLsForApplicationsToOpenContentType:(id)type;
 - (NSArray<NSURL *> *)URLsForApplicationsWithBundleIdentifier:(NSString *)identifier;
 - (void)activateFileViewerSelectingURLs:(NSArray<NSURL *> *)urls;
+- (NSArray<NSURL *> *)recycleURLs:(NSArray<NSURL *> *)urls
+    resultingURLs:(NSArray<NSURL *> **)resultingURLs error:(NSError **)error;
+- (BOOL)emptyTrash;
 - (BOOL)selectFile:(NSString *)file inFileViewerRootedAtPath:(NSString *)path;
 - (void)noteFileSystemChanged;
 - (void)noteFileSystemChanged:(NSString *)path;

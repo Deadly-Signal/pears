@@ -4,6 +4,7 @@
 #import <AppKit/NSColorPanel.h>
 #import <AppKit/NSImage.h>
 #import <AppKit/NSGraphics.h>
+#import <AppKit/NSEvent.h>
 #import <AppKit/NSPasteboard.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSHashTable.h>
@@ -48,6 +49,8 @@ static char NSColorWellActivationColorKey;
 static char NSColorWellLastActiveKey;
 static NSHashTable *NSColorWellSharedInstances;
 
+// TODO: Add Tahoe's pulldown-menu tracking and accessibility element behavior
+// when the corresponding menu and accessibility interfaces are available.
 static NSHashTable *NSColorWellInstances(void)
 {
     if (NSColorWellSharedInstances == nil)
@@ -446,6 +449,27 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
         [self activate:YES];
 }
 
+- (void)keyDown:(NSEvent *)event
+{
+    if (!self.isEnabled) {
+        [super keyDown:event];
+        return;
+    }
+
+    NSString *characters = event.charactersIgnoringModifiers;
+    if ([characters isEqualToString:@" "] ||
+        [characters isEqualToString:@"\r"] ||
+        [characters isEqualToString:@"\n"]) {
+        [self activate:YES];
+        return;
+    }
+    if ([characters isEqualToString:@"\033"]) {
+        [self deactivate];
+        return;
+    }
+    [super keyDown:event];
+}
+
 - (void)mouseExited:(id)event
 {
     (void)event;
@@ -463,10 +487,16 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
 - (void)drawRect:(NSRect)rect
 {
     (void)rect;
+    NSRect swatchRect = self.bounds;
+    if (_cwFlags.isBordered) {
+        double inset = fmin(2.0, fmin(swatchRect.size.width,
+                                     swatchRect.size.height) * 0.1);
+        swatchRect = NSInsetRect(swatchRect, inset, inset);
+    }
     if (_showsMixedState) {
-        NSRect left = self.bounds;
+        NSRect left = swatchRect;
         left.size.width *= 0.5;
-        NSRect right = self.bounds;
+        NSRect right = swatchRect;
         right.origin.x += right.size.width * 0.5;
         right.size.width *= 0.5;
         NSColor *mixedColor = _color ?: [NSColor whiteColor];
@@ -476,7 +506,7 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
         NSRectFill(right);
     } else if (_color != nil) {
         [_color setFill];
-        NSRectFill(self.bounds);
+        NSRectFill(swatchRect);
     }
     if (_cwFlags.isBordered) {
         NSColor *border = self.isActive ? [NSColor selectedControlColor]
@@ -485,10 +515,10 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
         NSFrameRect(self.bounds);
     }
     if (_image != nil) {
-        NSRect imageRect = NSMakeRect(self.bounds.origin.x + self.bounds.size.width * 0.25,
-                                      self.bounds.origin.y + self.bounds.size.height * 0.25,
-                                      self.bounds.size.width * 0.5,
-                                      self.bounds.size.height * 0.5);
+        NSRect imageRect = NSMakeRect(swatchRect.origin.x + swatchRect.size.width * 0.25,
+                                      swatchRect.origin.y + swatchRect.size.height * 0.25,
+                                      swatchRect.size.width * 0.5,
+                                      swatchRect.size.height * 0.5);
         [_image drawInRect:imageRect fromRect:NSZeroRect
                  operation:NSCompositeSourceOver fraction:1.0];
     }

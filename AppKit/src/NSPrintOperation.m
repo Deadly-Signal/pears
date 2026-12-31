@@ -2,12 +2,15 @@
 #import <AppKit/NSPrintOperation.h>
 #import <AppKit/NSPrintInfo.h>
 #import <AppKit/NSView.h>
+#import <AppKit/NSGraphicsContext.h>
 #import <Foundation/NSThread.h>
 #import <Foundation/NSInvocation.h>
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSURL.h>
 #import <Foundation/NSData.h>
+#import <CoreGraphics/CGPDFContext.h>
+#import <CoreGraphics/CGDataConsumer.h>
 #import <AppKit/NSWindow.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
@@ -121,6 +124,84 @@ static NSData *PearsPDFDataForPageRange(NSData *source, NSRange range)
     id result = ((id (*)(id, SEL))objc_msgSend)(
         outputDocument, @selector(dataRepresentation));
     return [result isKindOfClass:[NSData class]] ? result : nil;
+}
+
+static NSData *PearsRenderViewToPDF(NSPrintOperationState *state,
+                                    NSRange range)
+{
+    if (range.length == 0 || range.length > (NSUInteger)NSIntegerMax)
+        return nil;
+    NSRect pageRect = [state->printInfo respondsToSelector:@selector(rectForPage)]
+        ? ((NSRect (*)(id, SEL))objc_msgSend)(state->printInfo,
+                                               @selector(rectForPage))
+        : NSZeroRect;
+    if (!(pageRect.size.width > 0.0) || !(pageRect.size.height > 0.0))
+        return nil;
+    CFMutableDataRef data = CFDataCreateMutable(kCFAllocatorDefault, 0);
+    if (data == NULL)
+        return nil;
+    CGDataConsumerRef consumer = CGDataConsumerCreateWithCFData(data);
+    if (consumer == NULL) {
+        CFRelease(data);
+        return nil;
+    }
+    CGRect mediaBox = CGRectMake(pageRect.origin.x, pageRect.origin.y,
+                                 pageRect.size.width, pageRect.size.height);
+    CGContextRef cgContext = CGPDFContextCreate(consumer, &mediaBox, NULL);
+    CGDataConsumerRelease(consumer);
+    if (cgContext == NULL) {
+        CFRelease(data);
+        return nil;
+    }
+    NSGraphicsContext *graphicsContext =
+        [NSGraphicsContext graphicsContextWithCGContext:cgContext flipped:NO];
+    state->context = graphicsContext;
+    BOOL success = YES;
+    @try {
+        for (NSUInteger offset = 0; offset < range.length; ++offset) {
+            if (state->cancelled) {
+                success = NO;
+                break;
+            }
+            NSInteger page = (NSInteger)(range.location + offset);
+            state->currentPage = page;
+            CGPDFContextBeginPage(cgContext, NULL);
+            [NSGraphicsContext _pushGraphicsContext:graphicsContext];
+            @try {
+                SEL renderSelector = @selector(renderPrintPage:printInfo:);
+                if ([state->view respondsToSelector:renderSelector]) {
+                    success = ((BOOL (*)(id, SEL, NSInteger, id))objc_msgSend)(
+                        state->view, renderSelector, page, state->printInfo);
+                } else {
+                    SEL displaySelector =
+                        @selector(displayRectIgnoringOpacity:inContext:);
+                    if ([state->view respondsToSelector:displaySelector])
+                        ((void (*)(id, SEL, NSRect, id))objc_msgSend)(
+                            state->view, displaySelector, pageRect, graphicsContext);
+                    else
+                        success = NO;
+                }
+            } @finally {
+                (void)[NSGraphicsContext _popGraphicsContext];
+                CGPDFContextEndPage(cgContext);
+            }
+            if (!success)
+                break;
+            state->progress = (double)(offset + 1);
+            id progressPanel = PearsSharedProgressPanel();
+            if ([progressPanel respondsToSelector:@selector(setDoubleValue:)])
+                ((void (*)(id, SEL, double))objc_msgSend)(progressPanel,
+                    @selector(setDoubleValue:), state->progress);
+        }
+    } @finally {
+        CGPDFContextClose(cgContext);
+        state->context = nil;
+        CFRelease(cgContext);
+    }
+    NSData *result = success && !state->cancelled
+        ? [(__bridge NSData *)data copy] : nil;
+    CFRelease(data);
+    return result;
 }
 
 static BOOL PearsDeliverRenderedJob(NSPrintOperation *operation,
@@ -357,37 +438,82 @@ static NSPrintOperationState *PearsPrintState(NSPrintOperation *operation,
                 progressPanelShown = YES;
             }
         }
-        BOOL rendered = YES;
-        for (NSUInteger offset = 0; offset < range.length; ++offset) {
-            if (state->cancelled) {
-                rendered = NO;
-                break;
-            }
-            NSInteger page = (NSInteger)(range.location + offset);
-            state->currentPage = page;
-            SEL renderSelector = @selector(renderPrintPage:printInfo:);
-            if (![state->view respondsToSelector:renderSelector]) {
-                rendered = NO;
-                break;
-            }
-            BOOL pageResult = ((BOOL (*)(id, SEL, NSInteger, id))objc_msgSend)(
-                state->view, renderSelector, page, state->printInfo);
-            if (!pageResult) {
-                rendered = NO;
-                break;
-            }
-            state->progress = (double)(offset + 1);
-            id progressPanel = PearsSharedProgressPanel();
-            if ([progressPanel respondsToSelector:@selector(setDoubleValue:)])
-                ((void (*)(id, SEL, double))objc_msgSend)(progressPanel,
-                    @selector(setDoubleValue:), state->progress);
-        }
-        if (!rendered || state->cancelled) {
+        NSData *renderedPDF = PearsRenderViewToPDF(state, range);
+        if (renderedPDF == nil || state->cancelled) {
             if (!state->cancelled)
                 state->error = @"A requested print page could not be rendered.";
             return NO;
         }
-        BOOL delivered = PearsDeliverRenderedJob(self, state);
+        // A view-specific delivery hook remains authoritative. For ordinary
+        // views, pass the newly rendered multi-page PDF through the same
+        // save/spool backend path without asking the view to render twice.
+        NSData *sourcePDF = nil;
+        SEL pdfSelector = @selector(dataWithPDFInsideRect:);
+        if (![state->view respondsToSelector:@selector(deliverPrintOperation:)] &&
+            [state->view respondsToSelector:pdfSelector]) {
+            NSRect pageRect = [state->printInfo respondsToSelector:@selector(rectForPage)]
+                ? ((NSRect (*)(id, SEL))objc_msgSend)(state->printInfo,
+                                                       @selector(rectForPage))
+                : NSZeroRect;
+            sourcePDF = ((id (*)(id, SEL, NSRect))objc_msgSend)(
+                state->view, pdfSelector, pageRect);
+        }
+        BOOL delivered;
+        if ([state->view respondsToSelector:@selector(deliverPrintOperation:)]) {
+            delivered = PearsDeliverRenderedJob(self, state);
+        } else {
+            // Prefer the per-page renderer output; the existing helper retains
+            // the view-provided PDFKit page-range extraction behavior.
+            if (sourcePDF != nil) {
+                NSData *selectedPDF =
+                    PearsPDFDataForPageRange(sourcePDF, state->pageRange);
+                if (selectedPDF != nil)
+                    renderedPDF = selectedPDF;
+                else if (state->pageRange.location != 1 ||
+                         state->pageRange.length != 1)
+                    renderedPDF = nil;
+            }
+            NSString *disposition = [state->printInfo respondsToSelector:@selector(jobDisposition)]
+                ? ((id (*)(id, SEL))objc_msgSend)(state->printInfo, @selector(jobDisposition))
+                : nil;
+            NSDictionary *settings = [state->printInfo respondsToSelector:@selector(dictionary)]
+                ? ((id (*)(id, SEL))objc_msgSend)(state->printInfo, @selector(dictionary))
+                : nil;
+            if (renderedPDF == nil) {
+                delivered = NO;
+            } else if ([disposition isEqualToString:@"NSPrintSaveJob"]) {
+                id destination = [settings objectForKey:@"NSPrintSavePath"];
+                NSURL *url = [destination isKindOfClass:[NSURL class]] ? destination : nil;
+                if (url == nil && [destination isKindOfClass:[NSString class]])
+                    url = [NSURL fileURLWithPath:destination];
+                delivered = url != nil &&
+                    [renderedPDF writeToURL:url atomically:YES];
+            } else {
+                id printer = [state->printInfo respondsToSelector:@selector(printer)]
+                    ? ((id (*)(id, SEL))objc_msgSend)(state->printInfo, @selector(printer))
+                    : nil;
+                id result = nil;
+                BOOL hasDeliveryBackend = NO;
+                if ([printer respondsToSelector:@selector(printData:)]) {
+                    hasDeliveryBackend = YES;
+                    result = ((id (*)(id, SEL, id))objc_msgSend)(
+                        printer, @selector(printData:), renderedPDF);
+                } else {
+                    id backend = PearsInvokeObject0(NSClassFromString(@"NSPrintBackend"),
+                                                    @selector(sharedBackend));
+                    SEL submit = @selector(submitPDFData:printInfo:jobTitle:);
+                    if ([backend respondsToSelector:submit]) {
+                        hasDeliveryBackend = YES;
+                        result = ((id (*)(id, SEL, id, id, id))objc_msgSend)(
+                            backend, submit, renderedPDF, state->printInfo,
+                            state->jobTitle);
+                    }
+                }
+                delivered = hasDeliveryBackend && (result == nil ||
+                    (![result respondsToSelector:@selector(boolValue)] ||
+                     [result boolValue]));
+            }
+        }
         if (!delivered && !state->cancelled)
             state->error = @"The print job could not be delivered by an available backend.";
         return delivered;

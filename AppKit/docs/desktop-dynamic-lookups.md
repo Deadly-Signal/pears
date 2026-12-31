@@ -1,6 +1,6 @@
 # Finder/Dock dynamic lookup audit
 
-Run from the repository root:
+Run from the repository root (the output directory must be new):
 
 ```sh
 AppKit/scripts/audit-desktop-lookups.sh \
@@ -8,39 +8,68 @@ AppKit/scripts/audit-desktop-lookups.sh \
 python3 -m unittest discover -s tests -p test_appkit_desktop_lookups.py
 ```
 
-The output directory must not already exist. The audit requires `ipsw`, `rizin`,
-`python3`, and a SHA-256 utility. `evidence.tsv` keeps the original four-column
-header and the original `import-candidate` / `literal-candidate` rows, then adds
-`call-site-unresolved` rows. The helper uses Rizin `aaa`, `axt` against lookup
-imports, and `pd 8` around each direct call to identify nearby CFString object
-references. Those references are not treated as decoded string arguments:
-classifying a name from the object address alone would be unsound. Call-site
-rows therefore explicitly say `AppKit-classification=unknown`. The audit does
-not currently prove names, classify AppKit declarations, or follow indirect
-helper thunks.
+The audit requires `ipsw`, `rizin`, `python3`, and a SHA-256 utility. The
+four-column `evidence.tsv` schema and the existing `import-candidate` and
+`literal-candidate` records are unchanged. Additional `call-site-resolved`
+records include a `resolved-name` and `AppKit-classification` in their detail
+column; unresolved call sites remain explicit.
 
-## Exact artifacts and findings
+## Resolution and classification
 
-Artifacts inspected in the stage used for this run:
+The helper gets segments from each input's 64-bit Mach-O `LC_SEGMENT_64`
+commands, bounds-checks each vmaddr-to-fileoff translation, and reads the
+32-byte `{isa, flags, chars, length}` CFString/NSConstantString layout. It
+decodes bounded UTF-8 literals and flagged UTF-16 literals. High pointer tag
+bits are masked to the canonical low 48-bit x86-64 address before mapping.
+Invalid layouts, pointers, lengths, or encodings are left unresolved. Rizin
+`is` class records provide the staged AppKit export set; `@interface` names in
+staged AppKit `Headers/*.h` provide the declaration set. Classification is
+`exported`, `declared`, or `unknown` (exported takes precedence).
+
+## Evidence from the staged artifacts
+
+Exact artifact paths and SHA-256 values:
 
 | Artifact | SHA-256 |
 | --- | --- |
 | `System/Library/CoreServices/Finder.app/Contents/MacOS/Finder` | `f8215672173427aa3054c9052cd30604e322084ac8c5ebd6ed94c5f0fbfa09c7` |
 | `System/Library/CoreServices/Dock.app/Contents/MacOS/Dock` | `09ecadafd859eff7de7a2a6291db0937ed080f26865e703a8e40858a9a988ab5` |
-| `System/Library/Frameworks/AppKit.framework/Versions/C/AppKit` | `03a194b16d1a81c1020bbc658507b91054dbb176098b26618e407a5b8c9c048f` |
+| `System/Library/Frameworks/AppKit.framework/Versions/A/AppKit` | `03a194b16d1a81c1020bbc658507b91054dbb176098b26618e407a5b8c9c048f` |
 
-Finder has direct `NSClassFromString` call sites; nearby disassembly at some
-sites identifies CFString object addresses (for example `0x1000ab730` at
-`0x10000e143`) but does not yet decode their backing class-name literal.
-Therefore no Finder class/selector names are reported as resolved. The Dock
-and Finder exact call-site rows, including unresolved cases, are in generated
-`evidence.tsv`; use that file rather than inferring names from unrelated string
-occurrences. The AppKit hash is recorded for reference only: this pass does not
-compare candidate names against its Objective-C metadata or exports.
+Commands used to establish the format/address evidence:
 
-Limitations: only direct import xrefs are considered; indirect calls, wrappers,
-dataflow across basic blocks, dynamic construction, and argument values passed
-through registers from earlier code are not recovered. A nearby CFString
-reference is evidence of an object operand, not proof it is the lookup's
-argument. Imports, string matches, and call-site candidates do not establish
-runtime execution, successful resolution, receiver behavior, or completeness.
+```sh
+rizin -q -e bin.strings=false -e scr.color=0 -c 'iS' \
+  /home/creitin/pearOS-XNU-Edition/build/darwin/stage/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+rizin -q -e bin.strings=false -e scr.color=0 -c 'px 32 @ 0x1000ab730' \
+  /home/creitin/pearOS-XNU-Edition/build/darwin/stage/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+ipsw --no-color macho a2o \
+  /home/creitin/pearOS-XNU-Edition/build/darwin/stage/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder \
+  0x1000ab730
+ipsw --no-color macho a2o \
+  /home/creitin/pearOS-XNU-Edition/build/darwin/stage/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder \
+  0x10009962b
+rizin -q -e bin.strings=false -e scr.color=0 -c 'is' \
+  /home/creitin/pearOS-XNU-Edition/build/darwin/stage/System/Library/Frameworks/AppKit.framework/Versions/A/AppKit
+```
+
+For Finder's `NSClassFromString` call at `0x10000e143`, the nearby object
+`0x1000ab730` maps to file offset `0xab730`; its chars pointer maps to
+`0x9962b`, whose bytes are `NSImage`. This name is classified `exported`.
+Across the generated audit there are 54 resolved Finder records (36 exported,
+18 unknown) and 14 resolved Dock records (all unknown). Distinct names include
+Finder `NSAppearance`, `NSImage`, `NSImageSymbolConfiguration`, `NSPopUpButton`,
+`NSScrollView`, `NSSecureTextField`, `NSSharingServicePicker`, `NSWorkspace`,
+and `NSWorkspaceOpenConfiguration` (exported); other resolved Finder/Dock names
+are in `evidence.tsv`. The artifact hashes above match the run's provenance.
+
+## Limitations
+
+`pd 8` identifies nearby CFString references, not proven argument dataflow;
+one call can therefore report multiple nearby objects. A resolved record means
+the object's backing literal was decoded, not that the literal was passed to
+the API, used at runtime, or successfully resolved. Calls through wrappers,
+indirect references, dynamically constructed strings, and cross-block register
+dataflow are not recovered. Export classification is static symbol evidence;
+header classification is declaration evidence, not runtime availability.
+Candidate/import rows likewise do not prove execution or completeness.

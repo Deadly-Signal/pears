@@ -98,8 +98,17 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$cc" "${compile[@]}" -c "$root/src/NSAnimation.m" -o "$out/NSAnimation.o"
 "$cc" "${compile[@]}" -c "$root/src/NSColorPanel.m" -o "$out/NSColorPanel.o"
 "$cc" "${compile[@]}" -c "$root/src/NSFontPanel.m" -o "$out/NSFontPanel.o"
-"$cc" "${compile[@]}" -c "$root/src/NSFont.m" -o "$out/NSFont.o"
 "$cc" "${compile[@]}" -c "$root/src/NSFontManager.m" -o "$out/NSFontManager.o"
+"$cc" "${compile[@]}" -c "$root/src/NSViewAnimation.m" -o "$out/NSViewAnimation.o"
+"$cc" "${compile[@]}" -c "$root/src/NSNib.m" -o "$out/NSNib.o"
+"$cc" "${compile[@]}" -c "$root/src/NSStoryboard.m" -o "$out/NSStoryboard.o"
+"$cc" "${compile[@]}" -c "$root/src/NSTrackingArea.m" -o "$out/NSTrackingArea.o"
+"$cc" "${compile[@]}" -c "$root/src/NSSpellChecker.m" -o "$out/NSSpellChecker.o"
+"$cc" "${compile[@]}" -c "$root/src/NSPersistentDocument.m" -o "$out/NSPersistentDocument.o"
+"$cc" "${compile[@]}" -c "$root/src/NSPathComponentCell.m" -o "$out/NSPathComponentCell.o"
+"$cc" "${compile[@]}" -c "$root/src/NSSharingService.m" -o "$out/NSSharingService.o"
+"$cc" "${compile[@]}" -c "$root/src/NSSharingServicePicker.m" -o "$out/NSSharingServicePicker.o"
+"$cc" "${compile[@]}" -c "$root/src/NSSharingServicePickerToolbarItem.m" -o "$out/NSSharingServicePickerToolbarItem.o"
 "$cc" "${compile[@]}" -c "$root/src/NSDocumentController.m" -o "$out/NSDocumentController.o"
 "$cc" "${compile[@]}" -c "$root/src/NSDocument.m" -o "$out/NSDocument.o"
 "$cc" "${compile[@]}" -c "$root/src/NSPageLayout.m" -o "$out/NSPageLayout.o"
@@ -215,8 +224,13 @@ framework_objects=(
     "$out/NSGridView.o" "$out/NSStackView.o" "$out/NSRulerView.o"
     "$out/NSRulerMarker.o"
     "$out/NSAnimation.o" "$out/NSColorPanel.o" "$out/NSFontPanel.o"
-    "$out/NSFont.o" "$out/NSFontManager.o" "$out/NSDocumentController.o"
+    "$out/NSFontManager.o" "$out/NSDocumentController.o"
     "$out/NSDocument.o" "$out/NSTextView.o" "$out/NSButtonCell.o"
+    "$out/NSViewAnimation.o" "$out/NSNib.o" "$out/NSStoryboard.o"
+    "$out/NSTrackingArea.o" "$out/NSSpellChecker.o"
+    "$out/NSPersistentDocument.o" "$out/NSPathComponentCell.o"
+    "$out/NSSharingService.o" "$out/NSSharingServicePicker.o"
+    "$out/NSSharingServicePickerToolbarItem.o"
     "$out/NSPageLayout.o" "$out/NSPrintOperation.o" "$out/NSCollectionView.o"
     "$out/NSPageController.o" "$out/NSViewController.o" "$out/NSDesktopConstants.o"
     "$out/NSAccessibility.o" "$out/NSAccessibilityElement.o" "$out/NSControl.o"
@@ -741,7 +755,10 @@ for fixture in \
     nsalert_suppression_owner nsanimation_context nsscroller_tracking \
     nsviewcontroller_lifecycle nscollectionview_updates nsform_editing \
     finder_compatibility nsview_reparent_lifecycle \
-    nsdocument nstextview nsbuttoncell; do
+    nsdocument nstextview nsbuttoncell \
+    nsnib_connectors nspersistentdocument nssharing_crosslink \
+    nsspellchecker nsstoryboard nstable_rowstate nstrackingarea \
+    nsviewanimation; do
     "$cc" "${compile[@]}" -c "$root/tests/$fixture.m" -o "$out/$fixture.o"
     "$ld" "${link[@]}" "$out/$fixture.o" "$binary" \
         "$stage/usr/lib/libCoreGraphics.dylib" \

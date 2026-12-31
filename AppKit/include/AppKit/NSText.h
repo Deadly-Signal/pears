@@ -71,6 +71,7 @@
 - (NSString *)string;
 - (void)setString:(NSString *)string;
 - (void)changeSpelling:(id)sender;
+- (void)checkSpelling:(id)sender;
 - (void)ignoreSpelling:(id)sender;
 - (void)delete:(id)sender;
 - (void)showGuessPanel:(id)sender;

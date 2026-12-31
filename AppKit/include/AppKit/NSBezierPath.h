@@ -55,6 +55,13 @@ enum { NSMiterLineJoinStyle = 0, NSRoundLineJoinStyle = 1, NSBevelLineJoinStyle 
 - (void)lineToPoint:(NSPoint)point;
 - (void)curveToPoint:(NSPoint)point controlPoint1:(NSPoint)point1
        controlPoint2:(NSPoint)point2;
+- (void)appendBezierPathWithArcWithCenter:(NSPoint)center radius:(CGFloat)radius
+                               startAngle:(CGFloat)startAngle
+                                 endAngle:(CGFloat)endAngle
+                                clockwise:(BOOL)clockwise;
+- (void)appendBezierPathWithArcFromPoint:(NSPoint)point1
+                                 toPoint:(NSPoint)point2
+                                  radius:(CGFloat)radius;
 - (void)closePath;
 - (BOOL)containsPoint:(NSPoint)point;
 - (NSBezierPathElement)elementAtIndex:(long long)index;

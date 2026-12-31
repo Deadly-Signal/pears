@@ -19,6 +19,7 @@ static char NSGraphicsContextCGContextKey;
 static char NSGraphicsContextRenderingStateKey;
 static char NSGraphicsContextSavedStatesKey;
 static char NSGraphicsContextContextStackKey;
+static char NSGraphicsContextOwnsCGContextKey;
 
 static CGBlendMode NSGraphicsContextBlendMode(unsigned long long operation)
 {
@@ -102,6 +103,39 @@ static void NSGraphicsContextCreateThreadKey(void)
         }
     }
     return self;
+}
+
+- (void)dealloc
+{
+    if ([objc_getAssociatedObject(self, &NSGraphicsContextOwnsCGContextKey) boolValue]) {
+        CGContextRef context = self.CGContext;
+        if (context != NULL)
+            CGContextRelease(context);
+    }
+}
+
++ (NSGraphicsContext *)graphicsContextWithBitmapWidth:(NSUInteger)width
+                                                height:(NSUInteger)height
+                                      bitsPerComponent:(NSUInteger)bitsPerComponent
+                                           bytesPerRow:(NSUInteger)bytesPerRow
+                                             colorSpace:(CGColorSpaceRef)colorSpace
+                                            bitmapInfo:(CGBitmapInfo)bitmapInfo
+{
+    if (width == 0 || height == 0 || bitsPerComponent == 0 || colorSpace == NULL)
+        return nil;
+    CGContextRef context = CGBitmapContextCreate(NULL, width, height,
+                                                  bitsPerComponent, bytesPerRow,
+                                                  colorSpace, bitmapInfo);
+    if (context == NULL)
+        return nil;
+    NSGraphicsContext *graphicsContext = [[self alloc] initWithCGContext:context];
+    if (graphicsContext == nil) {
+        CGContextRelease(context);
+        return nil;
+    }
+    objc_setAssociatedObject(graphicsContext, &NSGraphicsContextOwnsCGContextKey,
+                             @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return graphicsContext;
 }
 
 + (NSGraphicsContext *)graphicsContextWithCGContext:(CGContextRef)context
