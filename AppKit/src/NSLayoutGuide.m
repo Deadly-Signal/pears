@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSLayoutGuide.h>
 #import <AppKit/NSView.h>
+#import <Foundation/NSMutableArray.h>
 #import <Foundation/NSString.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
@@ -79,40 +80,92 @@
 
     SEL constraintsSelector = @selector(constraints);
     SEL removeSelector = @selector(removeConstraint:);
-    if (![view respondsToSelector:constraintsSelector] ||
-        ![view respondsToSelector:removeSelector]) {
-        _owningView = nil;
-        return;
-    }
-
-    NSArray *constraints = ((id (*)(id, SEL))objc_msgSend)(view,
-                                                           constraintsSelector);
-    for (id constraint in constraints) {
-        id firstItem = nil;
-        id secondItem = nil;
-        if ([constraint respondsToSelector:@selector(firstItem)])
-            firstItem = ((id (*)(id, SEL))objc_msgSend)(
-                constraint, @selector(firstItem));
-        if ([constraint respondsToSelector:@selector(secondItem)])
-            secondItem = ((id (*)(id, SEL))objc_msgSend)(
-                constraint, @selector(secondItem));
-        if (firstItem == self || secondItem == self)
-            ((void (*)(id, SEL, id))objc_msgSend)(view, removeSelector,
-                                                  constraint);
+    // Constraints can be installed on a common ancestor rather than directly
+    // on the guide's owning view. Visit the hierarchy before clearing the weak
+    // owner so all references to this item are detached.
+    for (NSView *container = view; container != nil; container = container.superview) {
+        if (![container respondsToSelector:constraintsSelector] ||
+            ![container respondsToSelector:removeSelector])
+            continue;
+        NSArray *constraints = ((id (*)(id, SEL))objc_msgSend)(
+            container, constraintsSelector);
+        for (id constraint in [constraints copy]) {
+            id firstItem = nil;
+            id secondItem = nil;
+            if ([constraint respondsToSelector:@selector(firstItem)])
+                firstItem = ((id (*)(id, SEL))objc_msgSend)(
+                    constraint, @selector(firstItem));
+            if ([constraint respondsToSelector:@selector(secondItem)])
+                secondItem = ((id (*)(id, SEL))objc_msgSend)(
+                    constraint, @selector(secondItem));
+            if (firstItem == self || secondItem == self)
+                ((void (*)(id, SEL, id))objc_msgSend)(container, removeSelector,
+                                                      constraint);
+        }
     }
     _owningView = nil;
 }
 
 - (NSArray *)constraintsAffectingLayoutForOrientation:(NSInteger)orientation
 {
-    (void)orientation;
-    // TODO: Query the owning view's layout engine when constraint support exists.
-    return @[];
+    if (orientation != 0 && orientation != 1)
+        return @[];
+
+    NSMutableArray *result = [[NSMutableArray alloc] init];
+    NSView *view = _owningView;
+    for (NSView *container = view; container != nil; container = container.superview) {
+        if (![container respondsToSelector:@selector(constraints)])
+            continue;
+        NSArray *constraints = ((id (*)(id, SEL))objc_msgSend)(
+            container, @selector(constraints));
+        for (id constraint in constraints) {
+            id firstItem = nil;
+            id secondItem = nil;
+            if ([constraint respondsToSelector:@selector(firstItem)])
+                firstItem = ((id (*)(id, SEL))objc_msgSend)(
+                    constraint, @selector(firstItem));
+            if ([constraint respondsToSelector:@selector(secondItem)])
+                secondItem = ((id (*)(id, SEL))objc_msgSend)(
+                    constraint, @selector(secondItem));
+            if ((firstItem != self && secondItem != self) ||
+                [result indexOfObjectIdenticalTo:constraint] != NSNotFound)
+                continue;
+            NSInteger attribute = 0;
+            NSInteger relatedAttribute = 0;
+            SEL firstAttribute = @selector(firstAttribute);
+            if ([constraint respondsToSelector:firstAttribute])
+                attribute = ((NSInteger (*)(id, SEL))objc_msgSend)(
+                    constraint, firstAttribute);
+            SEL secondAttribute = @selector(secondAttribute);
+            if ([constraint respondsToSelector:secondAttribute])
+                relatedAttribute = ((NSInteger (*)(id, SEL))objc_msgSend)(
+                    constraint, secondAttribute);
+            BOOL horizontalAttribute = attribute == 1 || attribute == 2 ||
+                attribute == 5 || attribute == 6 || attribute == 7 ||
+                attribute == 9 || relatedAttribute == 1 ||
+                relatedAttribute == 2 || relatedAttribute == 5 ||
+                relatedAttribute == 6 || relatedAttribute == 7 ||
+                relatedAttribute == 9;
+            BOOL verticalAttribute = attribute == 3 || attribute == 4 ||
+                attribute == 8 || attribute == 10 || attribute == 12 ||
+                attribute == 13 || relatedAttribute == 3 ||
+                relatedAttribute == 4 || relatedAttribute == 8 ||
+                relatedAttribute == 10 || relatedAttribute == 12 ||
+                relatedAttribute == 13;
+            if ((orientation == 0 && horizontalAttribute) ||
+                (orientation == 1 && verticalAttribute))
+                [result addObject:constraint];
+        }
+    }
+    return [result copy];
 }
 
 - (BOOL)hasAmbiguousLayout
 {
-    // TODO: Report ambiguity from the owning view's layout engine.
+    // NSLayoutGuide has no public ambiguity query on its owner. The staged
+    // runtime does not expose its layout-engine variables, so claiming a
+    // definitive answer here would be misleading.
+    // TODO: Query the owning view's layout engine when guide variables are implemented.
     return NO;
 }
 

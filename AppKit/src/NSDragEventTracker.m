@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSEventTracker.h>
 #import <AppKit/NSView.h>
+#include <math.h>
 
 @implementation NSDragEventTracker
 - (instancetype)init
@@ -15,7 +16,10 @@
 - (NSPoint)location { return _location; }
 - (void)setLocation:(NSPoint)value { _location = value; }
 - (double)gestureAmount { return _gestureAmount; }
-- (void)setGestureAmount:(double)value { _gestureAmount = value; }
+- (void)setGestureAmount:(double)value
+{
+    _gestureAmount = isfinite(value) ? value : 0.0;
+}
 - (long long)stage { return _stage; }
 - (void)setStage:(long long)value { _stage = value; }
 - (signed char)wantsRightMouseEvents { return _wantsRightMouseEvents; }
@@ -25,9 +29,15 @@
 - (unsigned long long)discardEventMask { return _discardEventMask; }
 - (void)setDiscardEventMask:(unsigned long long)value { _discardEventMask = value; }
 - (double)movementThreshold { return _movementThreshold; }
-- (void)setMovementThreshold:(double)value { _movementThreshold = value < 0.0 ? 0.0 : value; }
+- (void)setMovementThreshold:(double)value
+{
+    _movementThreshold = isfinite(value) && value > 0.0 ? value : 0.0;
+}
 - (double)timeoutThreshold { return _timeoutThreshold; }
-- (void)setTimeoutThreshold:(double)value { _timeoutThreshold = value < 0.0 ? 0.0 : value; }
+- (void)setTimeoutThreshold:(double)value
+{
+    _timeoutThreshold = isfinite(value) && value > 0.0 ? value : 0.0;
+}
 - (NSPoint)locationInView:(id)view
 {
     if (view != nil && [view respondsToSelector:@selector(convertPoint:fromView:)])
@@ -36,7 +46,11 @@
 }
 - (void)trackEvent:(NSEvent *)event usingHandler:(void (^)(NSEvent *))handler
 {
-    if (event != nil) _location = event.locationInWindow;
+    if (event != nil) {
+        NSPoint location = event.locationInWindow;
+        if (isfinite(location.x) && isfinite(location.y))
+            _location = location;
+    }
     [super trackEvent:event usingHandler:handler];
 }
 @end

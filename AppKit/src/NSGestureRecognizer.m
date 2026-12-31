@@ -2,6 +2,7 @@
 #import <AppKit/NSGestureRecognizer.h>
 #import <AppKit/NSView.h>
 #import <AppKit/NSEvent.h>
+#import <AppKit/NSTouch.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSMutableDictionary.h>
@@ -21,6 +22,39 @@ static char PearsGestureLocationKey;
 static char PearsGestureValuesKey;
 static char PearsGestureTimerKey;
 static char PearsGestureVelocityKey;
+static char PearsGestureTouchesKey;
+
+static NSArray *PearsGestureTouches(NSEvent *event)
+{
+    Ivar ivar = class_getInstanceVariable([event class], "_touches");
+    id touches = ivar == NULL ? nil : object_getIvar(event, ivar);
+    if ([touches isKindOfClass:[NSArray class]]) return touches;
+    if ([touches respondsToSelector:@selector(allObjects)]) return [touches allObjects];
+    return @[];
+}
+
+static NSArray *PearsGestureActiveTouches(NSEvent *event)
+{
+    NSMutableArray *active = [[NSMutableArray alloc] init];
+    for (id touch in PearsGestureTouches(event)) {
+        unsigned long long phase = 0;
+        if ([touch respondsToSelector:@selector(phase)])
+            phase = (unsigned long long)((NSUInteger (*)(id, SEL))objc_msgSend)(touch, @selector(phase));
+        if (phase != 4 && phase != 5) [active addObject:touch];
+    }
+    return active;
+}
+
+static void PearsGestureStoreTouches(id object, NSEvent *event)
+{
+    objc_setAssociatedObject(object, &PearsGestureTouchesKey, PearsGestureActiveTouches(event),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static NSUInteger PearsGestureTouchCount(id object)
+{
+    return [objc_getAssociatedObject(object, &PearsGestureTouchesKey) count];
+}
 
 @interface NSGestureRecognizer (PearsGesturePrivate)
 - (void)_setGestureState:(NSGestureRecognizerState)state;
@@ -198,6 +232,7 @@ static void PearsGestureSetNumber(id object, const char *key, double value)
     _state_DO_NOT_USE_DIRECTLY = NSGestureRecognizerStatePossible;
     objc_setAssociatedObject(self, &PearsGestureStartKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(self, &PearsGestureValuesKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsGestureTouchesKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 - (void)_gestureTimerFired:(NSTimer *)timer
 {
@@ -247,8 +282,6 @@ static void PearsGestureSetNumber(id object, const char *key, double value)
 @end
 
 @implementation NSClickGestureRecognizer
-// TODO: Obtain touch counts from the platform touch collection; NSEvent's public
-// surface in this implementation does not expose that collection.
 - (void)mouseDown:(NSEvent *)event
 {
     [super mouseDown:event];
@@ -257,6 +290,13 @@ static void PearsGestureSetNumber(id object, const char *key, double value)
     PearsGestureSetNumber(self, "clickCurrentCount", count);
     PearsGestureSetNumber(self, "clickButton", event.buttonNumber);
     PearsGestureSetNumber(self, "clickStartTime", event.timestamp);
+}
+- (void)touchesBeganWithEvent:(NSEvent *)event
+{
+    [self _recordEvent:event];
+    PearsGestureStoreTouches(self, event);
+    if (PearsGestureTouchCount(self) != (NSUInteger)self.numberOfTouchesRequired)
+        [self _setGestureState:NSGestureRecognizerStateFailed];
 }
 - (void)mouseDragged:(NSEvent *)event
 {
@@ -298,8 +338,48 @@ CLICK_DOUBLE(allowableMovement, setAllowableMovement, "clickMovement", 10.0)
 @end
 
 @implementation NSPanGestureRecognizer
-// TODO: Obtain touch counts from the platform touch collection; NSEvent's public
-// surface in this implementation does not expose that collection.
+- (void)touchesBeganWithEvent:(NSEvent *)event
+{
+    [self _recordEvent:event];
+    PearsGestureStoreTouches(self, event);
+    if (PearsGestureTouchCount(self) > 0 &&
+        PearsGestureTouchCount(self) != (NSUInteger)self.numberOfTouchesRequired)
+        [self _setGestureState:NSGestureRecognizerStateFailed];
+}
+- (void)touchesMovedWithEvent:(NSEvent *)event
+{
+    NSArray *touches = PearsGestureActiveTouches(event);
+    NSArray *previous = objc_getAssociatedObject(self, &PearsGestureTouchesKey);
+    if (touches.count != (NSUInteger)self.numberOfTouchesRequired) {
+        [self _setGestureState:NSGestureRecognizerStateFailed];
+        return;
+    }
+    NSPoint before = NSZeroPoint, after = NSZeroPoint;
+    NSUInteger count = 0;
+    for (id touch in touches) {
+        NSPoint p = ((NSPoint (*)(id, SEL))objc_msgSend)(touch, @selector(normalizedPosition));
+        after.x += p.x; after.y += p.y;
+        for (id old in previous) {
+            id oldIdentity = ((id (*)(id, SEL))objc_msgSend)(old, @selector(identity));
+            id identity = ((id (*)(id, SEL))objc_msgSend)(touch, @selector(identity));
+            if (oldIdentity == identity || [oldIdentity isEqual:identity]) {
+                NSPoint q = ((NSPoint (*)(id, SEL))objc_msgSend)(old, @selector(normalizedPosition));
+                before.x += q.x; before.y += q.y;
+                break;
+            }
+        }
+        count++;
+    }
+    if (count == 0) return;
+    before.x /= count; before.y /= count; after.x /= count; after.y /= count;
+    NSPoint priorLocation = PearsGestureGetPoint(self, &PearsGestureLocationKey);
+    [self _recordEvent:event];
+    PearsGestureSetPoint(self, &PearsGestureVelocityKey,
+        NSMakePoint(priorLocation.x + after.x - before.x, priorLocation.y + after.y - before.y));
+    PearsGestureStoreTouches(self, event);
+    [self _setGestureState:self.state == NSGestureRecognizerStatePossible ?
+        NSGestureRecognizerStateBegan : NSGestureRecognizerStateChanged];
+}
 - (void)mouseDragged:(NSEvent *)event
 {
     double previousTime = PearsGestureNumber(self, "panTime", event.timestamp);
@@ -387,7 +467,6 @@ CLICK_DOUBLE(allowableMovement, setAllowableMovement, "clickMovement", 10.0)
 @end
 
 @implementation NSMagnificationGestureRecognizer
-// TODO: Track touch-pair distance and centroid from actual touch identities.
 - (double)magnification { return PearsGestureNumber(self, "magnification", 0); }
 - (void)setMagnification:(double)value { PearsGestureSetNumber(self, "magnification", value); [self _setGestureState:self.state == NSGestureRecognizerStatePossible ? NSGestureRecognizerStateBegan : NSGestureRecognizerStateChanged]; }
 - (NSPoint)translationInView:(NSView *)view
@@ -409,17 +488,45 @@ CLICK_DOUBLE(allowableMovement, setAllowableMovement, "clickMovement", 10.0)
                          NSMakePoint(translation.x + event.deltaX, translation.y + event.deltaY));
     self.magnification = self.magnification + event.deltaY;
 }
+- (void)touchesMovedWithEvent:(NSEvent *)event
+{
+    NSArray *touches = PearsGestureActiveTouches(event);
+    if (touches.count != 2) { if (touches.count > 0) [self _setGestureState:NSGestureRecognizerStateFailed]; return; }
+    id first = [touches objectAtIndex:0], second = [touches objectAtIndex:1];
+    NSPoint a = ((NSPoint (*)(id, SEL))objc_msgSend)(first, @selector(normalizedPosition));
+    NSPoint b = ((NSPoint (*)(id, SEL))objc_msgSend)(second, @selector(normalizedPosition));
+    double distance = hypot(b.x-a.x, b.y-a.y);
+    double prior = PearsGestureNumber(self, "pinchDistance", 0);
+    if (prior > 0) self.magnification += distance / prior - 1.0;
+    else PearsGestureSetNumber(self, "pinchInitialDistance", distance);
+    PearsGestureSetNumber(self, "pinchDistance", distance);
+    PearsGestureStoreTouches(self, event);
+}
 @end
 @implementation NSRotationGestureRecognizer
-// TODO: Track touch-pair angles; rotate events still provide native deltas.
 - (double)rotation { return PearsGestureNumber(self, "rotation", 0); }
 - (void)setRotation:(double)value { PearsGestureSetNumber(self, "rotation", value); [self _setGestureState:self.state == NSGestureRecognizerStatePossible ? NSGestureRecognizerStateBegan : NSGestureRecognizerStateChanged]; }
 - (double)rotationInDegrees { return self.rotation * (180.0 / M_PI); }
 - (void)setRotationInDegrees:(double)value { self.rotation = value * (M_PI / 180.0); }
 - (void)rotateWithEvent:(NSEvent *)event { [super rotateWithEvent:event]; self.rotation += event.deltaZ; }
+- (void)touchesMovedWithEvent:(NSEvent *)event
+{
+    NSArray *touches = PearsGestureActiveTouches(event);
+    if (touches.count != 2) { if (touches.count > 0) [self _setGestureState:NSGestureRecognizerStateFailed]; return; }
+    NSPoint a = ((NSPoint (*)(id, SEL))objc_msgSend)([touches objectAtIndex:0], @selector(normalizedPosition));
+    NSPoint b = ((NSPoint (*)(id, SEL))objc_msgSend)([touches objectAtIndex:1], @selector(normalizedPosition));
+    double angle = atan2(b.y-a.y, b.x-a.x);
+    double previous = PearsGestureNumber(self, "rotationTouchAngle", angle);
+    double delta = angle - previous;
+    while (delta > M_PI) delta -= 2*M_PI;
+    while (delta < -M_PI) delta += 2*M_PI;
+    if (PearsGestureNumber(self, "rotationTouchSeen", 0)) self.rotation += delta;
+    PearsGestureSetNumber(self, "rotationTouchSeen", 1);
+    PearsGestureSetNumber(self, "rotationTouchAngle", angle);
+    PearsGestureStoreTouches(self, event);
+}
 @end
 @implementation NSSwipeGestureRecognizer
-// TODO: Apply the configured movement-decay rates to the swipe limits over time.
 - (void)mouseDown:(NSEvent *)event
 {
     [super mouseDown:event];
@@ -437,11 +544,16 @@ CLICK_DOUBLE(allowableMovement, setAllowableMovement, "clickMovement", 10.0)
     NSPoint start = self.startPoint, now = event.locationInWindow;
     double dx = now.x - start.x, dy = now.y - start.y;
     double primary = fmax(fabs(dx), fabs(dy)), secondary = fmin(fabs(dx), fabs(dy));
-    if (elapsed > self.maximumDuration || primary > self.maximumPrimaryMovement ||
-        secondary > self.maximumSecondaryMovement) {
+    double minPrimary = fmax(0, self.minimumPrimaryMovement -
+        self.rateOfMinimumMovementDecay * elapsed);
+    double maxPrimary = fmax(minPrimary, self.maximumPrimaryMovement -
+        self.rateOfMaximumMovementDecay * elapsed);
+    double maxSecondary = fmax(0, self.maximumSecondaryMovement -
+        self.rateOfMaximumMovementDecay * elapsed);
+    if (elapsed > self.maximumDuration || primary > maxPrimary || secondary > maxSecondary) {
         [self _setGestureState:NSGestureRecognizerStateFailed]; return;
     }
-    if (primary < self.minimumPrimaryMovement || secondary < self.minimumSecondaryMovement ||
+    if (primary < minPrimary || secondary < self.minimumSecondaryMovement ||
         primary < self.allowedPrimaryMovementSlop) return;
     unsigned long long direction = dx >= 0 ? 1 : 2;
     if (fabs(dy) > fabs(dx)) direction = dy >= 0 ? 4 : 8;
@@ -471,7 +583,14 @@ SWIPE_PROP(allowedPrimaryMovementSlop, setAllowedPrimaryMovementSlop, "swipeSlop
 - (void)setNumberOfTouchesRequired:(unsigned long long)value { PearsGestureSetNumber(self, "swipeTouches", value); }
 @end
 @implementation NSLongClickGestureRecognizer
-// TODO: Obtain long-click touch counts from the platform touch collection.
+// TODO: Add configurable touch-count matching when the Tahoe class exposes it.
+- (void)touchesBeganWithEvent:(NSEvent *)event
+{
+    [self _recordEvent:event];
+    PearsGestureStoreTouches(self, event);
+    if (PearsGestureTouchCount(self) != 1)
+        [self _setGestureState:NSGestureRecognizerStateFailed];
+}
 - (void)mouseDown:(NSEvent *)event
 {
     [self _recordEvent:event];
@@ -504,14 +623,25 @@ SWIPE_PROP(allowedPrimaryMovementSlop, setAllowedPrimaryMovementSlop, "swipeSlop
 - (void)setAllowableMovement:(double)value { PearsGestureSetNumber(self, "longMovement", value); }
 @end
 @implementation NSImmediateActionGestureRecognizer
-// TODO: Implement force-click monitoring and animation-controller callbacks.
+// TODO: Attach a device force-click monitor when HID monitor delivery is available.
 - (long long)style { return PearsGestureNumber(self, "immediateStyle", 0); }
 - (void)setStyle:(long long)value { PearsGestureSetNumber(self, "immediateStyle", value); }
 - (void)pressureChangeWithEvent:(NSEvent *)event
 {
     [self _recordEvent:event];
     PearsGestureSetNumber(self, "immediatePressure", event.pressure);
-    if (event.pressure >= 0.5)
+    long long oldStage = PearsGestureNumber(self, "immediateStage", 0);
+    long long stage = event.pressure >= 0.75 ? 2 : event.pressure >= 0.5 ? 1 : 0;
+    PearsGestureSetNumber(self, "immediateStage", stage);
+    PearsGestureSetNumber(self, "immediateStageTransition",
+                          stage == 0 ? event.pressure / 0.5 : (event.pressure - 0.5) / 0.25);
+    Ivar controllerIvar = class_getInstanceVariable([self class], "_animationController");
+    id controller = controllerIvar == NULL ? nil : object_getIvar(self, controllerIvar);
+    SEL callback = stage > oldStage ? @selector(gestureRecognizerDidBegin:) :
+                   stage < oldStage ? @selector(gestureRecognizerDidEnd:) : NULL;
+    if (callback != NULL && [controller respondsToSelector:callback])
+        ((void (*)(id, SEL, id))objc_msgSend)(controller, callback, self);
+    if (stage > 0)
         [self _setGestureState:self.state == NSGestureRecognizerStatePossible ?
             NSGestureRecognizerStateBegan : NSGestureRecognizerStateChanged];
 }

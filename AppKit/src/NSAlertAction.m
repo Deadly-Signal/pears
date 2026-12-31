@@ -22,6 +22,8 @@ static char NSAlertActionButtonOwnerKey;
 
 + (void)_validateTitle:(NSString *)title style:(long long)style
 {
+    // Keep validation non-throwing for this minimal Foundation host. The
+    // factory normalizes unsupported style values in -setStyle:.
     (void)title;
     (void)style;
 }
@@ -53,8 +55,8 @@ static char NSAlertActionButtonOwnerKey;
         return;
     button.title = self.title ?: @"";
     button.enabled = self.enabled;
-    button.target = self;
-    button.action = @selector(_fireOffButton:);
+    // NSAlert owns dismissal and response delivery. Replacing its target here
+    // leaves the panel open and causes controller completion to fire twice.
     if (self.keyEquivalent != nil) {
         button.keyEquivalent = self.keyEquivalent;
         button.keyEquivalentModifierMask = self.keyEquivalentModifierMask;
@@ -78,7 +80,7 @@ static char NSAlertActionButtonOwnerKey;
 - (NSString *)title { return _title; }
 - (void)setTitle:(NSString *)value { _title = [value copy]; }
 - (long long)style { return _style; }
-- (void)setStyle:(long long)value { _style = value; }
+- (void)setStyle:(long long)value { _style = value >= 0 && value <= 2 ? value : 0; }
 - (id)handler { return _handler; }
 - (void)setHandler:(id)value { _handler = [value copy]; }
 - (signed char)isEnabled { return _enabled; }

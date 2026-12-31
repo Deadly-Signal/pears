@@ -6,6 +6,7 @@
 
 static char PearsHMDLinkValidKey;
 static char PearsHMDLinkConcurrentKey;
+static char PearsHMDLinkSuspendedKey;
 
 @implementation NSHMDDisplayLink
 + (double)currentTimestamp { return NSDate.timeIntervalSinceReferenceDate; }
@@ -15,8 +16,15 @@ static char PearsHMDLinkConcurrentKey;
 - (void)resume {
     if (objc_getAssociatedObject(self, &PearsHMDLinkValidKey) == nil)
         objc_setAssociatedObject(self, &PearsHMDLinkValidKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (self.isValid)
+        objc_setAssociatedObject(self, &PearsHMDLinkSuspendedKey, @NO,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
-- (void)suspend { /* TODO: Connect suspension to the private display scheduler when available. */ }
+- (void)suspend {
+    if (self.isValid)
+        objc_setAssociatedObject(self, &PearsHMDLinkSuspendedKey, @YES,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
 - (signed char)executesConcurrently { return [objc_getAssociatedObject(self, &PearsHMDLinkConcurrentKey) boolValue]; }
 - (void)setExecutesConcurrently:(signed char)value {
     objc_setAssociatedObject(self, &PearsHMDLinkConcurrentKey, @(value != 0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);

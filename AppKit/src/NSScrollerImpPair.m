@@ -32,12 +32,52 @@ static char PearsPairTrackColorKey;
 - (NSScrollerStyle)scrollerStyle { return [objc_getAssociatedObject(self, &PearsPairStyleKey) longLongValue]; }
 - (void)setScrollerStyle:(NSScrollerStyle)value
 {
+    if (value != NSScrollerStyleLegacy && value != NSScrollerStyleOverlay)
+        return;
+    NSScrollerImp *oldVertical = self.verticalScrollerImp;
+    NSScrollerImp *oldHorizontal = self.horizontalScrollerImp;
     objc_setAssociatedObject(self, &PearsPairStyleKey, @(value), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    self.verticalScrollerImp = [NSScrollerImp scrollerImpWithStyle:value controlSize:0 horizontal:NO replacingScrollerImp:self.verticalScrollerImp];
-    self.horizontalScrollerImp = [NSScrollerImp scrollerImpWithStyle:value controlSize:0 horizontal:YES replacingScrollerImp:self.horizontalScrollerImp];
+    NSScrollerImp *vertical = [NSScrollerImp scrollerImpWithStyle:value controlSize:oldVertical.controlSize horizontal:NO replacingScrollerImp:oldVertical];
+    NSScrollerImp *horizontal = [NSScrollerImp scrollerImpWithStyle:value controlSize:oldHorizontal.controlSize horizontal:YES replacingScrollerImp:oldHorizontal];
+    vertical.enabled = oldVertical == nil ? YES : oldVertical.enabled;
+    horizontal.enabled = oldHorizontal == nil ? YES : oldHorizontal.enabled;
+    if (oldVertical != nil) {
+        vertical.presentationValue = oldVertical.presentationValue;
+        vertical.usePresentationValue = oldVertical.usePresentationValue;
+        vertical.knobAlpha = oldVertical.knobAlpha;
+        vertical.trackAlpha = oldVertical.trackAlpha;
+        vertical.expanded = oldVertical.expanded;
+    }
+    if (oldHorizontal != nil) {
+        horizontal.presentationValue = oldHorizontal.presentationValue;
+        horizontal.usePresentationValue = oldHorizontal.usePresentationValue;
+        horizontal.knobAlpha = oldHorizontal.knobAlpha;
+        horizontal.trackAlpha = oldHorizontal.trackAlpha;
+        horizontal.expanded = oldHorizontal.expanded;
+    }
+    id<NSScrollerImpDelegate> impDelegate = [self.delegate conformsToProtocol:@protocol(NSScrollerImpDelegate)] ? (id<NSScrollerImpDelegate>)self.delegate : nil;
+    vertical.delegate = impDelegate;
+    horizontal.delegate = impDelegate;
+    vertical.scroller = oldVertical.scroller;
+    horizontal.scroller = oldHorizontal.scroller;
+    vertical.knobStyle = self.scrollerKnobStyle;
+    horizontal.knobStyle = self.scrollerKnobStyle;
+    vertical.trackColor = self.scrollerTrackColor;
+    horizontal.trackColor = self.scrollerTrackColor;
+    vertical.knobColor = self.scrollerKnobColor;
+    horizontal.knobColor = self.scrollerKnobColor;
+    self.verticalScrollerImp = vertical;
+    self.horizontalScrollerImp = horizontal;
 }
 - (NSScrollerKnobStyle)scrollerKnobStyle { return [objc_getAssociatedObject(self, &PearsPairKnobStyleKey) longLongValue]; }
-- (void)setScrollerKnobStyle:(NSScrollerKnobStyle)value { objc_setAssociatedObject(self, &PearsPairKnobStyleKey, @(value), OBJC_ASSOCIATION_RETAIN_NONATOMIC); self.verticalScrollerImp.knobStyle = value; self.horizontalScrollerImp.knobStyle = value; }
+- (void)setScrollerKnobStyle:(NSScrollerKnobStyle)value
+{
+    if (value < NSScrollerKnobStyleDefault || value > NSScrollerKnobStyleLight)
+        value = NSScrollerKnobStyleDefault;
+    objc_setAssociatedObject(self, &PearsPairKnobStyleKey, @(value), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    self.verticalScrollerImp.knobStyle = value;
+    self.horizontalScrollerImp.knobStyle = value;
+}
 - (NSColor *)scrollerKnobColor { return objc_getAssociatedObject(self, &PearsPairKnobColorKey); }
 - (void)setScrollerKnobColor:(NSColor *)value { objc_setAssociatedObject(self, &PearsPairKnobColorKey, value, OBJC_ASSOCIATION_RETAIN_NONATOMIC); self.verticalScrollerImp.knobColor = value; self.horizontalScrollerImp.knobColor = value; }
 - (NSColor *)scrollerTrackColor { return objc_getAssociatedObject(self, &PearsPairTrackColorKey); }
@@ -49,8 +89,18 @@ static char PearsPairTrackColorKey;
 - (void)cancelScrollGesture { [self endScrollGesture]; }
 - (void)contentAreaScrolled { self.verticalScrollerImp.knobAlpha = 1.0; self.horizontalScrollerImp.knobAlpha = 1.0; }
 - (void)contentAreaDidResize { [self.verticalScrollerImp invalidate]; [self.horizontalScrollerImp invalidate]; }
-- (void)contentAreaDidHide { self.verticalScrollerImp.enabled = NO; self.horizontalScrollerImp.enabled = NO; }
-- (void)contentAreaDidUnhide { self.verticalScrollerImp.enabled = YES; self.horizontalScrollerImp.enabled = YES; }
+- (void)contentAreaDidHide
+{
+    self.verticalScrollerImp.enabled = NO;
+    self.horizontalScrollerImp.enabled = NO;
+    [self hideOverlayScrollers];
+}
+- (void)contentAreaDidUnhide
+{
+    self.verticalScrollerImp.enabled = YES;
+    self.horizontalScrollerImp.enabled = YES;
+    [self contentAreaDidResize];
+}
 - (void)contentAreaWillDraw { [self.verticalScrollerImp invalidate]; [self.horizontalScrollerImp invalidate]; }
 - (void)flashScrollers { [self contentAreaScrolled]; }
 - (void)hideOverlayScrollers { self.verticalScrollerImp.knobAlpha = 0.0; self.horizontalScrollerImp.knobAlpha = 0.0; }

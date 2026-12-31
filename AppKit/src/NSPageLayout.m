@@ -127,6 +127,14 @@ static NSWindow *PearsPageLayoutPanel(NSPageLayout *layout)
                 fmin(frame.size.width, 520.0), fmin(frame.size.height, 320.0))];
         [content addSubview:accessory];
     }
+    for (id controller in layout.accessoryControllers) {
+        SEL viewSelector = @selector(view);
+        id accessoryView = [controller respondsToSelector:viewSelector]
+            ? ((id (*)(id, SEL))objc_msgSend)(controller, viewSelector) : nil;
+        if ([accessoryView isKindOfClass:[NSView class]] &&
+            [(NSView *)accessoryView superview] == nil)
+            [content addSubview:accessoryView];
+    }
     [created setContentView:content];
     objc_setAssociatedObject(layout, &PearsPageLayoutPanelKey, created,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -224,6 +232,16 @@ static id PearsPageLayoutCopyPrintInfo(id info)
         _accessoryControllers = [[NSMutableArray alloc] init];
     if (![_accessoryControllers containsObject:controller])
         [_accessoryControllers addObject:controller];
+    id panel = objc_getAssociatedObject(self, &PearsPageLayoutPanelKey);
+    id content = [panel respondsToSelector:@selector(contentView)]
+        ? ((id (*)(id, SEL))objc_msgSend)(panel, @selector(contentView)) : nil;
+    id accessoryView = [controller respondsToSelector:@selector(view)]
+        ? ((id (*)(id, SEL))objc_msgSend)(controller, @selector(view)) : nil;
+    if ([content respondsToSelector:@selector(addSubview:)] &&
+        [accessoryView isKindOfClass:[NSView class]] &&
+        [(NSView *)accessoryView superview] == nil)
+        ((void (*)(id, SEL, id))objc_msgSend)(content, @selector(addSubview:),
+                                             accessoryView);
 }
 
 - (void)removeAccessoryController:(id)controller
@@ -231,6 +249,16 @@ static id PearsPageLayoutCopyPrintInfo(id info)
     if (controller == nil || _accessoryControllers == nil)
         return;
     [_accessoryControllers removeObject:controller];
+    id accessoryView = [controller respondsToSelector:@selector(view)]
+        ? ((id (*)(id, SEL))objc_msgSend)(controller, @selector(view)) : nil;
+    id panel = objc_getAssociatedObject(self, &PearsPageLayoutPanelKey);
+    id content = [panel respondsToSelector:@selector(contentView)]
+        ? ((id (*)(id, SEL))objc_msgSend)(panel, @selector(contentView)) : nil;
+    SEL remove = @selector(removeFromSuperview);
+    if ([accessoryView respondsToSelector:remove] &&
+        [accessoryView respondsToSelector:@selector(superview)] &&
+        ((id (*)(id, SEL))objc_msgSend)(accessoryView, @selector(superview)) == content)
+        ((void (*)(id, SEL))objc_msgSend)(accessoryView, remove);
 }
 
 - (void)beginSheetUsingPrintInfo:(NSPrintInfo *)info on:(id)on completionHandler:(id)handler

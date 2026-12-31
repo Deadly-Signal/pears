@@ -70,7 +70,18 @@ SET_NUM(Enabled, PearsImpEnabledKey, BOOL)
 GET_NUM(avoidingOtherScrollerThumb, PearsImpAvoidKey, BOOL, boolValue, NO)
 SET_NUM(AvoidingOtherScrollerThumb, PearsImpAvoidKey, BOOL)
 GET_NUM(doubleValue, PearsImpValueKey, double, doubleValue, 0.0)
-SET_NUM(DoubleValue, PearsImpValueKey, double)
+- (void)setDoubleValue:(double)value
+{
+    double next = isfinite(value) ? fmin(1.0, fmax(0.0, value)) : 0.0;
+    if (fabs(next - self.doubleValue) < 0.000001)
+        return;
+    objc_setAssociatedObject(self, &PearsImpValueKey, @(next),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self invalidate];
+    id delegate = self.delegate;
+    if ([delegate respondsToSelector:@selector(scrollerImp:didChangeValue:)])
+        [delegate scrollerImp:self didChangeValue:next];
+}
 GET_NUM(presentationValue, PearsImpPresentationKey, double, doubleValue, 0.0)
 SET_NUM(PresentationValue, PearsImpPresentationKey, double)
 GET_NUM(usePresentationValue, PearsImpUsePresentationKey, BOOL, boolValue, NO)
@@ -78,7 +89,14 @@ SET_NUM(UsePresentationValue, PearsImpUsePresentationKey, BOOL)
 - (BOOL)shouldUsePresentationValue { return self.usePresentationValue; }
 GET_NUM(knobProportion, PearsImpProportionKey, double, doubleValue, 0.1)
 - (void)setKnobProportion:(double)value { objc_setAssociatedObject(self, &PearsImpProportionKey, @(isfinite(value) ? fmin(1.0, fmax(0.0, value)) : 0.1), OBJC_ASSOCIATION_RETAIN_NONATOMIC); [self invalidate]; }
-- (double)knobLength { NSSize size = self.boundsSize; return (self.horizontal ? size.width : size.height) * self.knobProportion; }
+- (double)knobLength
+{
+    double length = self.trackWidth * self.knobProportion;
+    if (!isfinite(length) || length <= 0.0)
+        return 0.0;
+    return fmin(self.trackWidth, fmax(fmin(self.knobMinLength, self.trackWidth),
+                                     length));
+}
 GET_NUM(uiStateTransitionProgress, PearsImpUIProgressKey, double, doubleValue, 0.0)
 SET_NUM(UiStateTransitionProgress, PearsImpUIProgressKey, double)
 GET_NUM(expansionTransitionProgress, PearsImpExpandProgressKey, double, doubleValue, 0.0)
@@ -136,25 +154,36 @@ SET_NUM(Tracking, PearsImpTrackingKey, BOOL)
     if (part != NSScrollerKnob) return bounds;
     double length = self.knobLength;
     double travel = fmax(0.0, (self.horizontal ? bounds.size.width : bounds.size.height) - length);
-    double origin = travel * fmin(1.0, fmax(0.0, self.doubleValue));
+    double value = self.shouldUsePresentationValue ? self.presentationValue :
+                                                     self.doubleValue;
+    if (!isfinite(value))
+        value = self.doubleValue;
+    double origin = travel * fmin(1.0, fmax(0.0, value));
     if (self.horizontal) { bounds.origin.x = origin; bounds.size.width = length; }
     else { bounds.origin.y = origin; bounds.size.height = length; }
     return bounds;
 }
-- (void)drawKnob { [self drawKnobWithAlpha:self.knobAlpha]; }
+- (void)drawKnob { [self drawKnobWithAlpha:1.0]; }
 - (void)drawKnobWithAlpha:(double)alpha
 {
-    (void)alpha;
-    // TODO: Draw the native CoreUI/layer knob geometry when CoreUI is available.
-    [self invalidate];
+    alpha = isfinite(alpha) ? fmin(1.0, fmax(0.0, alpha)) : 0.0;
+    NSRect knob = [self rectForPart:NSScrollerKnob];
+    NSColor *color = self.knobColor;
+    if (color == nil)
+        color = [NSColor colorWithCalibratedWhite:
+            self.knobStyle == NSScrollerKnobStyleLight ? 0.78 : 0.42 alpha:1.0];
+    [[color colorWithAlphaComponent:alpha * self.knobAlpha] setFill];
+    NSRectFill(knob);
 }
 - (void)drawKnobSlotInRect:(NSRect)rect highlight:(BOOL)highlight { [self drawKnobSlotInRect:rect highlight:highlight alpha:1.0]; }
 - (void)drawKnobSlotInRect:(NSRect)rect highlight:(BOOL)highlight alpha:(double)alpha
 {
-    (void)rect;
-    (void)highlight;
-    (void)alpha;
-    // TODO: Draw the native CoreUI/layer track geometry when CoreUI is available.
-    [self invalidate];
+    alpha = isfinite(alpha) ? fmin(1.0, fmax(0.0, alpha)) : 0.0;
+    NSColor *color = self.trackColor;
+    if (color == nil)
+        color = [NSColor colorWithCalibratedWhite:highlight ? 0.25 : 0.5
+                                             alpha:highlight ? 0.22 : 0.12];
+    [[color colorWithAlphaComponent:alpha * self.trackAlpha] setFill];
+    NSRectFill(rect);
 }
 @end

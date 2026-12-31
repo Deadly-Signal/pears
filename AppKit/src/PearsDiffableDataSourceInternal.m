@@ -7,6 +7,7 @@
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSException.h>
+#import <AppKit/NSCollectionViewUpdateItem.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 
@@ -58,7 +59,21 @@ static char PearsPrivateSnapshotSourceKey;
 - (long long)numberOfItemsInSection:(id)section { return [self itemIdentifiersInSectionWithIdentifier:section].count; }
 - (NSArray *)itemIdentifiersInSectionWithIdentifier:(id)section { id s = _dataSourceSnapshot; if ([s respondsToSelector:@selector(itemIdentifiersInSectionWithIdentifier:)]) return [s itemIdentifiersInSectionWithIdentifier:section]; if ([s respondsToSelector:@selector(objectForKey:)]) return [s objectForKey:section] ?: @[]; return @[]; }
 - (id)itemIdentifierForIndexPath:(NSIndexPath *)path { NSArray *items = [self itemIdentifiersInSectionWithIdentifier:[self sectionIdentifierForIndex:path.length > 1 ? [path indexAtPosition:0] : 0]]; NSUInteger n = path.length ? [path indexAtPosition:path.length - 1] : NSNotFound; return n < items.count ? items[n] : nil; }
-- (id)indexPathForItemIdentifier:(id)identifier { id s = _dataSourceSnapshot; return [s respondsToSelector:@selector(indexPathForItemIdentifier:)] ? [s indexPathForItemIdentifier:identifier] : nil; }
+- (id)indexPathForItemIdentifier:(id)identifier
+{
+    id s = _dataSourceSnapshot;
+    if ([s respondsToSelector:@selector(indexPathForItemIdentifier:)])
+        return [s indexPathForItemIdentifier:identifier];
+    for (NSUInteger sectionIndex = 0; sectionIndex < _sections.count; ++sectionIndex) {
+        NSArray *items = [self itemIdentifiersInSectionWithIdentifier:[_sections objectAtIndex:sectionIndex]];
+        NSUInteger itemIndex = [items indexOfObject:identifier];
+        if (itemIndex != NSNotFound) {
+            NSUInteger indexes[2] = { sectionIndex, itemIndex };
+            return [NSIndexPath indexPathWithIndexes:indexes length:2];
+        }
+    }
+    return nil;
+}
 - (id)copyWithZone:(NSZone *)zone { (void)zone; return [[_NSDiffableDataSourceState alloc] initWithGenerationID:_generationID identifiers:_identifiers sections:_sections dataSourceSnapshot:_dataSourceSnapshot]; }
 @end
 
@@ -67,11 +82,54 @@ static char PearsPrivateSnapshotSourceKey;
 + (instancetype)differWithBeforeDataSourceState:(id)before afterDataSourceState:(id)after { _NSDiffableDataSourceDiffer *d = [[self alloc] init]; d.beforeDataSourceState = before; d.afterDataSourceState = after; return d; }
 - (NSArray *)computeUpdates
 {
-    // TODO: Produce ordered section/item insert, delete, move, reload and reconfigure update objects.
     NSMutableArray *updates = [NSMutableArray array];
-    NSArray *before = _beforeDataSourceState.itemIdentifiers ?: @[], *after = _afterDataSourceState.itemIdentifiers ?: @[];
-    for (id item in before) if (![after containsObject:item]) [updates addObject:@{@"delete":item}];
-    for (id item in after) if (![before containsObject:item]) [updates addObject:@{@"insert":item}];
+    _NSDiffableDataSourceState *beforeState = _beforeDataSourceState;
+    _NSDiffableDataSourceState *afterState = _afterDataSourceState;
+    if (beforeState == nil || afterState == nil) return updates;
+    NSArray *beforeSections = beforeState.sectionIdentifiers;
+    NSArray *afterSections = afterState.sectionIdentifiers;
+    for (id identifier in beforeState.itemIdentifiers) {
+        id oldPath = [beforeState indexPathForItemIdentifier:identifier];
+        id newPath = [afterState indexPathForItemIdentifier:identifier];
+        if (newPath == nil) {
+            [updates addObject:[[ _NSGenericCollectionViewUpdateItem alloc]
+                initWithInitialIndexPath:oldPath finalIndexPath:nil
+                updateAction:2]];
+        } else if (![oldPath isEqual:newPath]) {
+            [updates addObject:[[ _NSGenericCollectionViewUpdateItem alloc]
+                initWithInitialIndexPath:oldPath finalIndexPath:newPath
+                updateAction:3]];
+        }
+    }
+    for (id identifier in afterState.itemIdentifiers) {
+        if ([beforeState indexPathForItemIdentifier:identifier] == nil) {
+            [updates addObject:[[ _NSGenericCollectionViewUpdateItem alloc]
+                initWithInitialIndexPath:nil
+                finalIndexPath:[afterState indexPathForItemIdentifier:identifier]
+                updateAction:1]];
+        }
+    }
+    // Section topology changes are included as section update items so clients
+    // can distinguish them from item operations and choose a safe reload path.
+    for (NSUInteger i = 0; i < beforeSections.count; ++i) {
+        id section = beforeSections[i];
+        if (![afterSections containsObject:section]) {
+            NSUInteger indexes[1] = { i };
+            [updates addObject:[[ _NSGenericCollectionViewUpdateItem alloc]
+                initWithInitialIndexPath:[NSIndexPath indexPathWithIndexes:indexes length:1]
+                finalIndexPath:nil updateAction:2]];
+        }
+    }
+    for (NSUInteger i = 0; i < afterSections.count; ++i) {
+        id section = afterSections[i];
+        if (![beforeSections containsObject:section]) {
+            NSUInteger indexes[1] = { i };
+            [updates addObject:[[ _NSGenericCollectionViewUpdateItem alloc]
+                initWithInitialIndexPath:nil
+                finalIndexPath:[NSIndexPath indexPathWithIndexes:indexes length:1]
+                updateAction:1]];
+        }
+    }
     return updates;
 }
 @end
@@ -93,10 +151,35 @@ static char PearsPrivateSnapshotSourceKey;
 - (void)reloadFromSnapshot:(id)snapshot completion:(void (^)(void))completion { [self applyDifferencesFromSnapshot:snapshot animatingDifferences:NO completion:completion]; }
 - (void)applyDifferencesFromSnapshot:(id)snapshot animatingDifferences:(BOOL)animated completion:(void (^)(void))completion
 {
-    // TODO: Serialize snapshot mutations and execute granular update batches on the collection view's update queue.
-    (void)animated;
-    if (snapshot != nil) objc_setAssociatedObject(self, &PearsPrivateSnapshotStorageKey, [snapshot copy], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    [_nsCollectionView reloadData];
+    if (snapshot == nil) { if (completion) completion(); return; }
+    id oldSnapshot = [self snapshot];
+    id newSnapshot = [snapshot copy];
+    _NSDiffableDataSourceState *before = [oldSnapshot respondsToSelector:@selector(state)] ? [oldSnapshot state] : nil;
+    _NSDiffableDataSourceState *after = [newSnapshot respondsToSelector:@selector(state)] ? [newSnapshot state] : nil;
+    objc_setAssociatedObject(self, &PearsPrivateSnapshotStorageKey, newSnapshot, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    _state = after ?: _state;
+    BOOL sectionsChanged = before != nil && after != nil &&
+        ![before.sectionIdentifiers isEqualToArray:after.sectionIdentifiers];
+    if (!animated || _nsCollectionView == nil || before == nil || after == nil || sectionsChanged) {
+        [_nsCollectionView reloadData];
+    } else {
+        NSArray *updates = [[_NSDiffableDataSourceDiffer differWithBeforeDataSourceState:before
+            afterDataSourceState:after] computeUpdates];
+        NSMutableSet *deletes = [NSMutableSet set];
+        NSMutableSet *inserts = [NSMutableSet set];
+        for (_NSGenericCollectionViewUpdateItem *update in updates) {
+            if (update.indexPathBeforeUpdate.length <= 1 ||
+                update.indexPathAfterUpdate.length <= 1) continue;
+            if (update.indexPathBeforeUpdate != nil)
+                [deletes addObject:update.indexPathBeforeUpdate];
+            if (update.indexPathAfterUpdate != nil)
+                [inserts addObject:update.indexPathAfterUpdate];
+        }
+        if (deletes.count != 0) [_nsCollectionView deleteItemsAtIndexPaths:deletes];
+        if (inserts.count != 0) [_nsCollectionView insertItemsAtIndexPaths:inserts];
+        if (deletes.count == 0 && inserts.count == 0 && [updates count] != 0)
+            [_nsCollectionView reloadData];
+    }
     if (completion != nil) completion();
 }
 - (NSInteger)numberOfSectionsInCollectionView:(NSCollectionView *)view { (void)view; return [self snapshot] ? [[self snapshot] numberOfSections] : 0; }
@@ -123,8 +206,38 @@ static char PearsPrivateSnapshotSourceKey;
     _state = [[_NSDiffableDataSourceState alloc] initWithGenerationID:nil identifiers:[NSOrderedSet orderedSetWithArray:all] sections:_state.sections dataSourceSnapshot:source];
 }
 - (void)deleteAllItems { [self deleteItemsWithIdentifiers:_state.itemIdentifiers]; }
-- (void)deleteItemsWithIdentifiers:(NSArray *)identifiers { NSMutableArray *all = [_state.identifiers.array mutableCopy]; [all removeObjectsInArray:identifiers]; _state = [[_NSDiffableDataSourceState alloc] initWithGenerationID:nil identifiers:[NSOrderedSet orderedSetWithArray:all] sections:_state.sections dataSourceSnapshot:_state.dataSourceSnapshot]; }
-- (void)deleteSectionsWithIdentifiers:(NSArray *)identifiers { NSMutableOrderedSet *s = [_state.sections mutableCopy]; [s minusSet:[NSSet setWithArray:identifiers]]; _state = [[_NSDiffableDataSourceState alloc] initWithGenerationID:nil identifiers:_state.identifiers sections:s dataSourceSnapshot:_state.dataSourceSnapshot]; }
+- (void)deleteItemsWithIdentifiers:(NSArray *)identifiers
+{
+    NSSet *removed = [NSSet setWithArray:identifiers ?: @[]];
+    NSMutableArray *all = [_state.identifiers.array mutableCopy];
+    [all removeObjectsInArray:removed.allObjects];
+    NSMutableDictionary *source = [_state.dataSourceSnapshot mutableCopy] ?: [NSMutableDictionary dictionary];
+    for (id section in _state.sections) {
+        NSMutableArray *sectionItems = [source[section] mutableCopy] ?: [NSMutableArray array];
+        [sectionItems removeObjectsInArray:removed.allObjects];
+        source[section] = [sectionItems copy];
+    }
+    id sourceCopy = [source copy];
+    objc_setAssociatedObject(self, &PearsPrivateSnapshotSourceKey, sourceCopy, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    _state = [[_NSDiffableDataSourceState alloc] initWithGenerationID:nil
+        identifiers:[NSOrderedSet orderedSetWithArray:all] sections:_state.sections
+        dataSourceSnapshot:sourceCopy];
+}
+- (void)deleteSectionsWithIdentifiers:(NSArray *)identifiers
+{
+    NSSet *removed = [NSSet setWithArray:identifiers ?: @[]];
+    NSMutableOrderedSet *sections = [_state.sections mutableCopy];
+    [sections minusSet:removed];
+    NSMutableDictionary *source = [_state.dataSourceSnapshot mutableCopy] ?: [NSMutableDictionary dictionary];
+    for (id section in removed) [source removeObjectForKey:section];
+    NSMutableArray *items = [NSMutableArray array];
+    for (id section in sections) [items addObjectsFromArray:source[section] ?: @[]];
+    id sourceCopy = [source copy];
+    objc_setAssociatedObject(self, &PearsPrivateSnapshotSourceKey, sourceCopy, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    _state = [[_NSDiffableDataSourceState alloc] initWithGenerationID:nil
+        identifiers:[NSOrderedSet orderedSetWithArray:items] sections:sections
+        dataSourceSnapshot:sourceCopy];
+}
 @end
 
 @implementation _NSCollectionViewCompositionalLayoutMutableConfiguration
@@ -144,14 +257,46 @@ static char PearsPrivateSnapshotSourceKey;
 @end
 
 @implementation _NSCollectionViewDiffableDataSource
-- (instancetype)initWithCollectionView:(NSCollectionView *)view itemProvider:(id)provider { self = [super init]; if (self) { objc_setAssociatedObject(self, &PearsPrivateCollectionViewKey, view, OBJC_ASSOCIATION_ASSIGN); (void)provider; [view setDataSource:(id)self]; } return self; }
+- (instancetype)initWithCollectionView:(NSCollectionView *)view itemProvider:(id)provider
+{
+    self = [super init];
+    if (self) {
+        objc_setAssociatedObject(self, &PearsPrivateCollectionViewKey, view, OBJC_ASSOCIATION_ASSIGN);
+        _dsImpl = [[__NSDiffableDataSource alloc] initWithNSCollectionView:view itemProvider:provider];
+        [view setDataSource:(id)self];
+    }
+    return self;
+}
 - (NSCollectionView *)collectionView { return objc_getAssociatedObject(self, &PearsPrivateCollectionViewKey); }
 - (id)supplementaryViewProvider { return objc_getAssociatedObject(self, &PearsPrivateSupplementaryProviderKey); }
-- (void)setSupplementaryViewProvider:(id)p { objc_setAssociatedObject(self, &PearsPrivateSupplementaryProviderKey, [p copy], OBJC_ASSOCIATION_COPY_NONATOMIC); }
+- (void)setSupplementaryViewProvider:(id)p
+{
+    id copied = [p copy];
+    objc_setAssociatedObject(self, &PearsPrivateSupplementaryProviderKey, copied, OBJC_ASSOCIATION_COPY_NONATOMIC);
+    if ([_dsImpl respondsToSelector:@selector(setNsSupplementaryViewProvider:)])
+        ((void (*)(id, SEL, id))objc_msgSend)(_dsImpl, @selector(setNsSupplementaryViewProvider:), copied);
+}
 - (id)supplementaryReuseIdentifierProvider { return _supplementaryReuseIdentifierProvider; }
 - (void)setSupplementaryReuseIdentifierProvider:(id)p { _supplementaryReuseIdentifierProvider = [p copy]; }
 - (id)supplementaryConfigurationHandler { return _supplementaryConfigurationHandler; }
 - (void)setSupplementaryConfigurationHandler:(id)p { _supplementaryConfigurationHandler = [p copy]; }
+- (NSInteger)numberOfSectionsInCollectionView:(NSCollectionView *)view
+{
+    return [_dsImpl numberOfSectionsInCollectionView:view];
+}
+- (NSInteger)collectionView:(NSCollectionView *)view numberOfItemsInSection:(NSInteger)section
+{
+    return [_dsImpl collectionView:view numberOfItemsInSection:section];
+}
+- (id)collectionView:(NSCollectionView *)view itemForRepresentedObjectAtIndexPath:(NSIndexPath *)path
+{
+    return [_dsImpl collectionView:view itemForRepresentedObjectAtIndexPath:path];
+}
+- (id)collectionView:(NSCollectionView *)view viewForSupplementaryElementOfKind:(id)kind atIndexPath:(NSIndexPath *)path
+{
+    id provider = [self supplementaryViewProvider];
+    return provider ? ((id (^)(id, id, id))provider)(view, kind, path) : nil;
+}
 @end
 
 @implementation _NSCollectionViewFeedbackLoopDebugger

@@ -30,6 +30,12 @@
 - (void)_setShouldPostEventNotifications:(BOOL)enabled;
 - (void)_postEventNotification:(id)notification;
 - (BOOL)_wantsTouchesForEvent:(NSEvent *)event;
+- (BOOL)_wantsKeyDownForEvent:(NSEvent *)event;
+- (BOOL)wantsForwardedScrollEvents;
+- (BOOL)wantsForwardedScrollEventsForAxis:(NSInteger)axis;
+- (BOOL)wantsScrollEventsForSwipeTrackingOnAxis:(NSInteger)axis;
+- (NSResponder *)_firstResponderForEvent:(NSEvent *)event;
+- (NSResponder *)_nextResponderForEvent:(NSEvent *)event;
 - (void)_touchesBeganWithEvent:(NSEvent *)event;
 - (void)_touchesMovedWithEvent:(NSEvent *)event;
 - (void)_touchesEndedWithEvent:(NSEvent *)event;

@@ -50,10 +50,32 @@
 - (NSColor *)contrastColor { return [NSColor controlBackgroundColor]; }
 - (NSString *)symbolNameCharacter { return @"textformat"; }
 - (NSString *)symbolNameDocument { return @"doc"; }
-// TODO: Select the character/document symbol using measured colorWellType values.
-- (NSString *)symbolName { return [self symbolNameCharacter]; }
+- (NSString *)symbolName
+{
+    // Tahoe's getter selects the document symbol for type 2 and the character
+    // symbol for type 1; unknown values fall back to the character symbol.
+    return colorWellType == 2 ? [self symbolNameDocument] : [self symbolNameCharacter];
+}
 - (NSImage *)symbolImage
 {
     return [NSImage imageWithSystemSymbolName:[self symbolName]];
+}
+- (void)drawWellInside:(NSRect)rect
+{
+    NSColor *swatch = [self preferredSwatchColor];
+    if (swatch != nil) {
+        [swatch set];
+        NSRectFill(rect);
+    }
+
+    NSImage *symbol = [self symbolImage];
+    if (symbol != nil) {
+        NSSize size = NSMakeSize(MIN(NSWidth(rect), 12.0), MIN(NSHeight(rect), 12.0));
+        NSRect symbolRect = NSMakeRect(NSMidX(rect) - size.width / 2.0,
+                                       NSMidY(rect) - size.height / 2.0,
+                                       size.width, size.height);
+        [symbol drawInRect:symbolRect fromRect:NSZeroRect
+                 operation:NSCompositeSourceOver fraction:1.0];
+    }
 }
 @end

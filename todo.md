@@ -2146,3 +2146,25 @@
 - [x] Complete print operation/panel and PDF panel/info TODO paths
 - [x] Refresh batch 26 exact-binary ABI, desktop, selector, and lookup audits
 - [x] Update AppKit source LOC to 126,033
+- [x] Complete gesture/touch counts, pinch/rotation, swipe decay, and pressure paths
+- [x] Complete surface/view-host server-safe fallback synchronization
+- [x] Complete date-picker overlay direction, child attachment, and formatter-order paths
+- [x] Complete geometry/screen conversions and invalid-geometry fallbacks
+- [x] Complete Swift-named rendering/coding and font-provider symbol selection paths
+- [x] Complete diffable granular updates, deletion consistency, and table/collection application
+- [x] Complete print/PDF/page-layout fallback and accessory lifecycle paths
+- [x] Complete persistent-UI/quick-action provider and validation paths
+- [x] Complete layout-guide constraint queries and grid placement invalidation
+- [x] Complete key-binding dictionaries, matching, buffering, and dispatch
+- [x] Complete cached image backing and image/movie fallback paths
+- [x] Complete alert presentation style, action responses, and validation paths
+- [x] Complete input alignment sessions, matches, and delegate vetoes
+- [x] Complete token text view, subtext storage, and formatting descriptor paths
+- [x] Complete scroller-imp pair presentation, knob sizing, and drawing fallbacks
+- [x] Complete dragging item providers, event normalization, and session docs
+- [x] Complete HMD link/session invalidation and haptic fallback paths
+- [x] Complete scene/hosted-view/window-tab synchronization paths
+- [x] Complete font-collection Core Text matching and exclusion paths
+- [x] Advance first-window responder event-hook selectors
+- [x] Refresh batch 27 exact-binary ABI, desktop, selector, and lookup audits
+- [x] Update AppKit source LOC to 127,412

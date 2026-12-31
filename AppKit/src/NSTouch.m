@@ -34,6 +34,12 @@
         return _pos1;
     return NSMakePoint(_pos1.x / _deviceSize.width, _pos1.y / _deviceSize.height);
 }
+- (NSPoint)previousNormalizedPosition {
+    if (!_flags._locIsPixels || _deviceSize.width == 0.0 || _deviceSize.height == 0.0)
+        return _pos0;
+    return NSMakePoint(_pos0.x / _deviceSize.width, _pos0.y / _deviceSize.height);
+}
+- (double)timestamp { return _timestamp; }
 - (signed char)isResting { return (signed char)_flags._resting; }
 - (NSTouchDevice *)device { return _device; }
 - (NSTouchType)type { return (NSTouchType)_touchType; }
@@ -42,9 +48,9 @@
 
 - (NSPoint)locationInView:(NSView *)view {
     NSPoint point = [self normalizedPosition];
-    if (view == nil || _view == nil)
+    if (view == nil)
         return point;
-    // TODO: Map surface coordinates through the event's device/window context.
+    if (_view == nil) return point;
     return [view convertPoint:point fromView:_view];
 }
 

@@ -99,4 +99,5 @@ enum {
 - (void)beginSheetModalForWindow:(NSWindow *)window
                completionHandler:(void (^)(long long returnCode))handler;
 - (void)layout;
+- (void)_setPresentationStyle:(unsigned long long)style;
 @end

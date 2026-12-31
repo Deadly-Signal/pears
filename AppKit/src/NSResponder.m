@@ -60,6 +60,41 @@ static BOOL PearsResponderForwardEvent(NSResponder *responder, SEL selector,
     return NO;
 }
 
+- (BOOL)_wantsKeyDownForEvent:(NSEvent *)event
+{
+    (void)event;
+    return NO;
+}
+
+- (BOOL)wantsForwardedScrollEvents
+{
+    return NO;
+}
+
+- (BOOL)wantsForwardedScrollEventsForAxis:(NSInteger)axis
+{
+    (void)axis;
+    return [self wantsForwardedScrollEvents];
+}
+
+- (BOOL)wantsScrollEventsForSwipeTrackingOnAxis:(NSInteger)axis
+{
+    (void)axis;
+    return NO;
+}
+
+- (NSResponder *)_firstResponderForEvent:(NSEvent *)event
+{
+    (void)event;
+    return nil;
+}
+
+- (NSResponder *)_nextResponderForEvent:(NSEvent *)event
+{
+    (void)event;
+    return self.nextResponder;
+}
+
 // The reverse list is deliberately weak: responder chains must not extend the
 // lifetime of either endpoint. Keep the Tahoe ivars in the header unchanged.
 - (void)setNextResponder:(NSResponder *)responder

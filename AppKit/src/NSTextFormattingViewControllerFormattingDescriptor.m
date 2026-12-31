@@ -16,20 +16,11 @@ static char fallbackFontInfoKey;
     return self;
 }
 - (instancetype)initWithAttributes:(NSDictionary *)attributes {
-    if ((self = [self init])) {
-        id font = attributes[@"NSFont"];
-        id color = attributes[@"NSColor"];
-        if (font) self.fonts = @[font];
-        if (color) self.textColors = @[color];
-        id paragraph = attributes[@"NSParagraphStyle"];
-        if ([paragraph isKindOfClass:[NSParagraphStyle class]]) self._paragraphStyle = paragraph;
-    }
+    if ((self = [self init])) [self setUpWith:attributes];
     return self;
 }
 - (instancetype)initWithString:(NSString *)string range:(NSRange)range {
     if (!string) return [self init];
-    // TODO: Build the descriptor from the attributed substring once the text-system
-    // attribute-key compatibility layer is available.
     NSUInteger length = string.length;
     if (range.location > length) range = NSMakeRange(length, 0);
     else if (range.length > length - range.location) range.length = length - range.location;
@@ -55,8 +46,35 @@ static char fallbackFontInfoKey;
     objc_setAssociatedObject(self, &fallbackFontInfoKey, value, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 - (void)setUpWith:(id)object {
-    // TODO: Populate formatting state from the private text-formatting model.
-    (void)object;
+    NSDictionary *attributes = nil;
+    if ([object isKindOfClass:[NSDictionary class]]) {
+        attributes = object;
+    } else if ([object respondsToSelector:@selector(attributesAtIndex:effectiveRange:)] &&
+               [object respondsToSelector:@selector(length)] && [object length] != 0) {
+        NSRange effectiveRange = NSMakeRange(0, 0);
+        attributes = [object attributesAtIndex:0 effectiveRange:&effectiveRange];
+    } else if ([object respondsToSelector:@selector(attributes)]) {
+        id candidate = [object performSelector:@selector(attributes)];
+        if ([candidate isKindOfClass:[NSDictionary class]]) attributes = candidate;
+    }
+    if (!attributes) return;
+
+    id font = attributes[@"NSFont"];
+    id foreground = attributes[@"NSColor"] ?: attributes[@"NSForegroundColor"];
+    id background = attributes[@"NSBackgroundColor"];
+    id paragraph = attributes[@"NSParagraphStyle"];
+    id underline = attributes[@"NSUnderline"];
+    id strikethrough = attributes[@"NSStrikethrough"];
+    if (font) self.fonts = @[font];
+    if (foreground) self.textColors = @[foreground];
+    if (background) self.textBackgroundColors = @[background];
+    if ([paragraph isKindOfClass:[NSParagraphStyle class]]) {
+        self._paragraphStyle = paragraph;
+        self._textAlignment = [paragraph respondsToSelector:@selector(alignment)] ? (long long)[paragraph alignment] : 0;
+        self._lineHeightMultiple = [paragraph respondsToSelector:@selector(lineHeightMultiple)] ? [paragraph lineHeightMultiple] : 1.0;
+    }
+    if ([underline respondsToSelector:@selector(boolValue)]) self.underlinePresent = [underline boolValue];
+    if ([strikethrough respondsToSelector:@selector(boolValue)]) self.strikethroughPresent = [strikethrough boolValue];
 }
 - (id)copyWithZone:(NSZone *)zone {
     (void)zone;

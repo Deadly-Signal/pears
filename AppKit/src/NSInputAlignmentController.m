@@ -1,10 +1,36 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSInputAlignmentController.h>
+#import <AppKit/NSInputAlignmentControllerSession.h>
+#import <AppKit/NSInputAlignmentMatch.h>
 #import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
 #import <string.h>
 
 @implementation NSInputAlignmentController
+- (id)_sessionForItem:(id<NSInputAlignmentItem>)item
+{
+    for (_NSInputAlignmentControllerSession *session in _sessions) {
+        if (session.item == item)
+            return session;
+    }
+    return nil;
+}
+- (id)_newSessionForItem:(id<NSInputAlignmentItem>)item
+{
+    if (item == nil)
+        return nil;
+    _NSInputAlignmentControllerSession *session =
+        [[_NSInputAlignmentControllerSession alloc] initWithItem:item controller:self];
+    [_sessions addObject:session];
+    return session;
+}
+- (BOOL)_delegateShouldAlignOnMatch:(id)match
+{
+    id<NSInputAlignmentControllerDelegate> delegate = _delegate;
+    SEL selector = @selector(inputAlignmentController:shouldAlignOnMatch:);
+    return ![delegate respondsToSelector:selector]
+        || [delegate inputAlignmentController:self shouldAlignOnMatch:match];
+}
 - (instancetype)init
 {
     self = [super init];
@@ -34,22 +60,40 @@
 }
 - (id)alignItem:(id<NSInputAlignmentItem>)item usingFilter:(id)filter
 {
-    // TODO: Build and update alignment sessions from guide matches.
-    (void)item;
-    (void)filter;
-    return nil;
+    _NSInputAlignmentControllerSession *session = [self _sessionForItem:item];
+    if (session == nil)
+        session = [self _newSessionForItem:item];
+    NSMutableArray *acceptedMatches = [NSMutableArray array];
+    for (id match in [session alignItemUsingFilter:filter]) {
+        if ([self _delegateShouldAlignOnMatch:match])
+            [acceptedMatches addObject:match];
+    }
+    return acceptedMatches;
 }
 - (id)checkAlignmentOfItem:(id<NSInputAlignmentItem>)item
 {
-    // TODO: Compute guide matches once session geometry is implemented.
-    (void)item;
-    return nil;
+    _NSInputAlignmentControllerSession *session = [self _sessionForItem:item];
+    if (session == nil)
+        return @[];
+    NSMutableArray *acceptedMatches = [NSMutableArray array];
+    for (id match in [session alignItemUsingFilter:nil]) {
+        if ([self _delegateShouldAlignOnMatch:match])
+            [acceptedMatches addObject:match];
+    }
+    return acceptedMatches;
 }
-- (void)clearAlignmentStateForItem:(id<NSInputAlignmentItem>)item { (void)item; }
+- (void)clearAlignmentStateForItem:(id<NSInputAlignmentItem>)item
+{
+    _NSInputAlignmentControllerSession *session = [self _sessionForItem:item];
+    if (session != nil)
+        [_sessions removeObjectIdenticalTo:session];
+}
 - (void)setAlignmentGuides:(NSArray<NSInputAlignmentGuide *> *)guides
              affectingItem:(id<NSInputAlignmentItem>)item
 {
-    (void)guides;
-    (void)item;
+    _NSInputAlignmentControllerSession *session = [self _sessionForItem:item];
+    if (session == nil)
+        session = [self _newSessionForItem:item];
+    [session setAlignmentGuidesAffectingItem:guides ?: @[]];
 }
 @end

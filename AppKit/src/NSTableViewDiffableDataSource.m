@@ -5,6 +5,8 @@
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSSet.h>
+#import <Foundation/NSIndexSet.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 
 static NSArray *NSTableDiffableArray(NSArray *value)
@@ -202,13 +204,44 @@ static NSArray *NSTableDiffableArray(NSArray *value)
     animatingDifferences:(BOOL)animatingDifferences
              completion:(NSTableViewDiffableSnapshotCompletion)completion
 {
-    // TODO: Emit a structural row diff and preserve/reload item-specific views.
-    (void)animatingDifferences;
-    if (![snapshot isKindOfClass:[NSDiffableDataSourceSnapshot class]])
+    if (![snapshot isKindOfClass:[NSDiffableDataSourceSnapshot class]]) {
+        if (completion != nil)
+            completion();
         return;
+    }
+    NSDiffableDataSourceSnapshot *oldSnapshot = self.snapshot;
     objc_setAssociatedObject(self, @selector(snapshot), [snapshot copy],
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    [_tableView reloadData];
+    BOOL sectionsChanged = ![oldSnapshot.sectionIdentifiers
+        isEqualToArray:snapshot.sectionIdentifiers];
+    SEL removeSelector = @selector(removeRowsAtIndexes:withAnimation:);
+    SEL insertSelector = @selector(insertRowsAtIndexes:withAnimation:);
+    if (!animatingDifferences || sectionsChanged || _tableView == nil ||
+        ![_tableView respondsToSelector:removeSelector] ||
+        ![_tableView respondsToSelector:insertSelector]) {
+        [_tableView reloadData];
+    } else {
+        NSMutableIndexSet *removed = [NSMutableIndexSet indexSet];
+        NSMutableIndexSet *inserted = [NSMutableIndexSet indexSet];
+        for (NSUInteger row = 0; row < oldSnapshot.itemIdentifiers.count; ++row) {
+            id identifier = oldSnapshot.itemIdentifiers[row];
+            NSInteger newRow = [snapshot indexOfItemIdentifier:identifier];
+            if (newRow < 0 || (NSUInteger)newRow != row)
+                [removed addIndex:row];
+        }
+        for (NSUInteger row = 0; row < snapshot.itemIdentifiers.count; ++row) {
+            id identifier = snapshot.itemIdentifiers[row];
+            NSInteger oldRow = [oldSnapshot indexOfItemIdentifier:identifier];
+            if (oldRow < 0 || (NSUInteger)oldRow != row)
+                [inserted addIndex:row];
+        }
+        if (removed.count != 0)
+            ((void (*)(id, SEL, id, unsigned long long))objc_msgSend)(
+                _tableView, removeSelector, removed, _defaultRowAnimation);
+        if (inserted.count != 0)
+            ((void (*)(id, SEL, id, unsigned long long))objc_msgSend)(
+                _tableView, insertSelector, inserted, _defaultRowAnimation);
+    }
     if (completion != nil)
         completion();
 }

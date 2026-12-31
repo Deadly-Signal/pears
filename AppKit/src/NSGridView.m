@@ -112,11 +112,29 @@ static BOOL PearsGridConstraintEngineAvailable(Class constraintClass)
 - (NSGridRow *)row { return _row; }
 - (NSGridColumn *)column { return _column; }
 - (long long)xPlacement { return _xPlacement; }
-- (void)setXPlacement:(long long)value { _xPlacement = value; [_row.gridView _dimensionDidChange]; }
+- (void)setXPlacement:(long long)value
+{
+    if (_xPlacement == value)
+        return;
+    _xPlacement = value;
+    [_row.gridView _dimensionDidChange];
+}
 - (long long)yPlacement { return _yPlacement; }
-- (void)setYPlacement:(long long)value { _yPlacement = value; [_row.gridView _dimensionDidChange]; }
+- (void)setYPlacement:(long long)value
+{
+    if (_yPlacement == value)
+        return;
+    _yPlacement = value;
+    [_row.gridView _dimensionDidChange];
+}
 - (long long)rowAlignment { return _rowAlignment; }
-- (void)setRowAlignment:(long long)value { _rowAlignment = value; [_row.gridView _dimensionDidChange]; }
+- (void)setRowAlignment:(long long)value
+{
+    if (_rowAlignment == value)
+        return;
+    _rowAlignment = value;
+    [_row.gridView _dimensionDidChange];
+}
 - (NSArray *)customPlacementConstraints { return _customPlacementConstraints; }
 - (void)setCustomPlacementConstraints:(NSArray *)constraints
 {
@@ -250,9 +268,21 @@ static BOOL PearsGridConstraintEngineAvailable(Class constraintClass)
 - (NSGridView *)gridView { return _owningGridView; }
 - (long long)numberOfCells { return (long long)[_cells count]; }
 - (long long)yPlacement { return _yPlacement; }
-- (void)setYPlacement:(long long)v { _yPlacement = v; [_owningGridView _dimensionDidChange]; }
+- (void)setYPlacement:(long long)v
+{
+    if (_yPlacement == v)
+        return;
+    _yPlacement = v;
+    [_owningGridView _dimensionDidChange];
+}
 - (long long)rowAlignment { return _rowAlignment; }
-- (void)setRowAlignment:(long long)v { _rowAlignment = v; [_owningGridView _dimensionDidChange]; }
+- (void)setRowAlignment:(long long)v
+{
+    if (_rowAlignment == v)
+        return;
+    _rowAlignment = v;
+    [_owningGridView _dimensionDidChange];
+}
 - (double)height { return _height; }
 - (void)setHeight:(double)v { if (isfinite(v) && v >= 0) { _height = v; [_owningGridView _dimensionDidChange]; } }
 - (double)topPadding { return _topPadding; }
@@ -269,7 +299,13 @@ static BOOL PearsGridConstraintEngineAvailable(Class constraintClass)
 - (NSGridView *)gridView { return _owningGridView; }
 - (long long)numberOfCells { return (long long)[_cells count]; }
 - (long long)xPlacement { return _xPlacement; }
-- (void)setXPlacement:(long long)v { _xPlacement = v; [_owningGridView _dimensionDidChange]; }
+- (void)setXPlacement:(long long)v
+{
+    if (_xPlacement == v)
+        return;
+    _xPlacement = v;
+    [_owningGridView _dimensionDidChange];
+}
 - (double)width { return _width; }
 - (void)setWidth:(double)v { if (isfinite(v) && v >= 0) { _width = v; [_owningGridView _dimensionDidChange]; } }
 - (double)leadingPadding { return _leadingPadding; }
@@ -342,9 +378,21 @@ static BOOL PearsGridConstraintEngineAvailable(Class constraintClass)
 - (long long)numberOfRows { return (long long)_rows.count; }
 - (long long)numberOfColumns { return (long long)_columns.count; }
 - (long long)xPlacement { return _xPlacement; }
-- (void)setXPlacement:(long long)v { _xPlacement = v; }
+- (void)setXPlacement:(long long)v
+{
+    if (_xPlacement == v)
+        return;
+    _xPlacement = v;
+    [self _dimensionDidChange];
+}
 - (long long)yPlacement { return _yPlacement; }
-- (void)setYPlacement:(long long)v { _yPlacement = v; }
+- (void)setYPlacement:(long long)v
+{
+    if (_yPlacement == v)
+        return;
+    _yPlacement = v;
+    [self _dimensionDidChange];
+}
 - (long long)rowAlignment { return _rowAlignment; }
 - (void)setRowAlignment:(long long)v { _rowAlignment = v; [self _layoutGrid]; }
 - (double)rowSpacing { return _rowSpacing; }

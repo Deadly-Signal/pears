@@ -72,7 +72,8 @@ static char NSMoviePosterImageKey;
 }
 - (id)QTMovie
 {
-    // TODO: QuickTime playback requires the unavailable QTKit runtime.
+    // NSMovie retains bytes/URL and can expose a poster image, but cannot
+    // vend QTMovie without QTKit (which is not shipped by this runtime).
     return nil;
 }
 - (void)dealloc

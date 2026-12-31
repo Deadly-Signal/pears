@@ -25,5 +25,5 @@
 - (NSSet *)touches { return _reserved3[0]; }
 - (NSSet *)currentTouches { return _reserved3[1]; }
 - (long long)touchType { return _reserved1; }
-// TODO: Populate touch sets, attachment state, and touch type from HID/event delivery.
+// TODO: Populate device state from HID discovery and context-scoped touch delivery.
 @end

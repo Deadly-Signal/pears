@@ -6,6 +6,11 @@
 
 @class NSArray, NSMutableArray, NSAlert, NSImage, NSWindow;
 
+enum {
+    NSAlertControllerStyleAlert = 0,
+    NSAlertControllerStyleActionSheet = 1,
+};
+
 @protocol NSAlertDelegate <NSObject>
 @optional
 - (NSString *)alertControllerIdentifier;

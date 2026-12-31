@@ -20,6 +20,11 @@
 - (void)_setPanelDelegate:(id)delegate;
 @end
 
+@interface NSWindow (NSDatePickerOverlayChildWindow)
+- (void)addChildWindow:(NSWindow *)child ordered:(long long)ordering;
+- (void)removeChildWindow:(NSWindow *)child;
+@end
+
 @implementation _NSDatePickerCalendarOverlay
 @synthesize _delegate = _delegate;
 @synthesize _visualEffectView = _visualEffectView;
@@ -35,10 +40,18 @@
     _textDatePicker.dateValue = value;
     _calendarDatePicker.dateValue = value;
 }
-- (void)close { [(id)_overlayPanel orderOut:nil]; _overlayPanel = nil; }
+- (void)close
+{
+    NSWindow *panel = (NSWindow *)_overlayPanel;
+    [panel orderOut:nil];
+    NSWindow *parent = [panel parentWindow];
+    if (parent != nil &&
+        [parent respondsToSelector:@selector(removeChildWindow:)])
+        [parent removeChildWindow:panel];
+    _overlayPanel = nil;
+}
 - (void)_arrangePickersForRTL:(BOOL)rtl presentingUpward:(BOOL)upward
 {
-    (void)rtl;
     if (_textDatePicker == nil || _calendarDatePicker == nil)
         return;
     NSSize textSize = _textDatePicker.frame.size;
@@ -46,8 +59,10 @@
     CGFloat gap = 4.0;
     CGFloat textY = upward ? calendarSize.height + gap : 0.0;
     CGFloat calendarY = upward ? 0.0 : textSize.height + gap;
-    [_textDatePicker setFrameOrigin:NSMakePoint(0.0, textY)];
-    [_calendarDatePicker setFrameOrigin:NSMakePoint(0.0, calendarY)];
+    CGFloat textX = rtl ? calendarSize.width - textSize.width : 0.0;
+    CGFloat calendarX = rtl ? 0.0 : calendarSize.width - calendarSize.width;
+    [_textDatePicker setFrameOrigin:NSMakePoint(textX, textY)];
+    [_calendarDatePicker setFrameOrigin:NSMakePoint(calendarX, calendarY)];
     [_visualEffectView setFrameSize:NSMakeSize(MAX(textSize.width, calendarSize.width),
                                                textSize.height + calendarSize.height + gap)];
 }
@@ -55,7 +70,11 @@
 {
     _sourceDatePicker = picker;
     _dateValue = picker.dateValue;
-    (void)window;
+    if (_overlayPanel != nil && [window isKindOfClass:[NSWindow class]] &&
+        [(NSWindow *)window respondsToSelector:@selector(addChildWindow:ordered:)])
+        [(NSWindow *)window addChildWindow:(NSWindow *)_overlayPanel ordered:1];
+    // TODO: Preserve source-window attachment when the window-server bridge
+    // does not implement NSWindow child-window ordering.
 }
 - (NSUInteger)_datePickerElements { return _sourceDatePicker.datePickerElements; }
 - (void)_datePickerPanelShouldClose:(id)panel { (void)panel; [self close]; }
@@ -72,8 +91,6 @@
 }
 - (NSBezierPath *)_maskPathForRTL:(BOOL)rtl presentingUpward:(BOOL)upward
 {
-    // TODO: Match Tahoe's directional pointer notch and RTL-specific path.
-    (void)rtl;
     NSRect bounds = _visualEffectView != nil ? _visualEffectView.bounds :
         (_overlayPanel != nil ? NSMakeRect(0, 0, ((NSWindow *)_overlayPanel).frame.size.width,
                                                ((NSWindow *)_overlayPanel).frame.size.height) : NSZeroRect);
@@ -82,13 +99,29 @@
     CGFloat radius = MIN(12.0, MIN(bounds.size.width, bounds.size.height) / 2.0);
     NSBezierPath *path = [NSBezierPath bezierPath];
     CGFloat top = NSMaxY(bounds), bottom = NSMinY(bounds);
+    CGFloat notchHalfWidth = MIN(10.0, MAX(0.0, (bounds.size.width - radius * 2.0) / 4.0));
+    CGFloat notchDepth = MIN(8.0, bounds.size.height / 8.0);
+    CGFloat notchX = rtl ? NSMaxX(bounds) - radius * 2.0
+                         : NSMinX(bounds) + radius * 2.0;
+    CGFloat lowerNotch = notchX - notchHalfWidth;
+    CGFloat upperNotch = notchX + notchHalfWidth;
     [path moveToPoint:NSMakePoint(NSMinX(bounds) + radius, bottom)];
+    if (upward && notchHalfWidth > 0.0) {
+        [path lineToPoint:NSMakePoint(lowerNotch, bottom)];
+        [path lineToPoint:NSMakePoint(notchX, bottom - notchDepth)];
+        [path lineToPoint:NSMakePoint(upperNotch, bottom)];
+    }
     [path lineToPoint:NSMakePoint(NSMaxX(bounds) - radius, bottom)];
     [path appendBezierPathWithArcWithCenter:NSMakePoint(NSMaxX(bounds) - radius,
         bottom + radius) radius:radius startAngle:270 endAngle:0 clockwise:NO];
     [path lineToPoint:NSMakePoint(NSMaxX(bounds), top - radius)];
     [path appendBezierPathWithArcWithCenter:NSMakePoint(NSMaxX(bounds) - radius,
         top - radius) radius:radius startAngle:0 endAngle:90 clockwise:NO];
+    if (!upward && notchHalfWidth > 0.0) {
+        [path lineToPoint:NSMakePoint(upperNotch, top)];
+        [path lineToPoint:NSMakePoint(notchX, top + notchDepth)];
+        [path lineToPoint:NSMakePoint(lowerNotch, top)];
+    }
     [path lineToPoint:NSMakePoint(NSMinX(bounds) + radius, top)];
     [path appendBezierPathWithArcWithCenter:NSMakePoint(NSMinX(bounds) + radius,
         top - radius) radius:radius startAngle:90 endAngle:180 clockwise:NO];
@@ -96,7 +129,6 @@
     [path appendBezierPathWithArcWithCenter:NSMakePoint(NSMinX(bounds) + radius,
         bottom + radius) radius:radius startAngle:180 endAngle:270 clockwise:NO];
     [path closePath];
-    (void)upward;
     return path;
 }
 - (void)_positionOverlayPanelOverSourceDatePicker
@@ -108,11 +140,11 @@
     if (sourceWindow != nil)
         sourceRect = [sourceWindow convertRectToScreen:
             [_sourceDatePicker convertRect:sourceRect toView:nil]];
-    [self _positionOverlayWithSourceSubfieldsFrame:sourceRect isRTL:NO];
+    [self _positionOverlayWithSourceSubfieldsFrame:sourceRect
+        isRTL:_sourceDatePicker.userInterfaceLayoutDirection == 1];
 }
 - (void)_positionOverlayWithSourceSubfieldsFrame:(NSRect)frame isRTL:(BOOL)rtl
 {
-    (void)rtl;
     if (_overlayPanel == nil)
         return;
     NSSize size = ((NSWindow *)_overlayPanel).frame.size;
@@ -173,14 +205,16 @@
     panel.becomesKeyOnlyIfNeeded = YES;
     panel.worksWhenModal = YES;
     panel.titleVisibility = NSWindowTitleHidden;
-    // TODO: Attach the panel to its source window once NSWindow child-window
-    // ordering is implemented by the local window-server bridge.
+    if ([window isKindOfClass:[NSWindow class]] &&
+        [(NSWindow *)window respondsToSelector:@selector(addChildWindow:ordered:)])
+        [(NSWindow *)window addChildWindow:panel ordered:1];
+    // TODO: Preserve panel stacking with the source window when child-window
+    // ordering is unavailable in the window-server bridge.
     _visualEffectView = [[NSVisualEffectView alloc] initWithFrame:NSMakeRect(0, 0, 1, 1)];
     _visualEffectView.material = NSVisualEffectMaterialPopover;
     _visualEffectView.blendingMode = NSVisualEffectBlendingModeBehindWindow;
     _visualEffectView.state = NSVisualEffectStateActive;
     panel.contentView = _visualEffectView;
-    (void)window;
 }
 - (void)_showOverlayWithSourceSubfieldsFrame:(NSRect)frame elementFlags:(NSUInteger)flags
  locale:(id)locale calendar:(id)calendar timeZone:(id)zone font:(id)font sourceWindow:(id)window
@@ -204,16 +238,18 @@
         picker.timeZone = zone;
         picker.minDate = minimum;
         picker.maxDate = maximum;
+        if ([font isKindOfClass:NSClassFromString(@"NSFont")])
+            [(NSDatePickerCell *)[picker cell] setFont:font];
         picker.presentsCalendarOverlay = NO;
     }
     _textDatePicker.datePickerStyle = NSTextFieldDatePickerStyle;
-    // TODO: Apply the supplied font after NSDatePicker exposes font sizing.
     [_visualEffectView addSubview:_textDatePicker];
     [_visualEffectView addSubview:_calendarDatePicker];
     [self _setSelectedSubfieldElement:[self _selectedSubfieldElement]];
     NSSize size = [self _sizeOverlayPickersToFit];
     [(NSWindow *)_overlayPanel setContentSize:size];
-    [self _positionOverlayWithSourceSubfieldsFrame:frame isRTL:NO];
+    [self _positionOverlayWithSourceSubfieldsFrame:frame
+        isRTL:[_sourceDatePicker userInterfaceLayoutDirection] == 1];
     [self show];
 }
 - (NSSize)_sizeOverlayPickersToFit
@@ -232,7 +268,8 @@
 }
 - (id)_windowMaskPresentingUpward:(BOOL)upward
 {
-    _maskPath = [self _maskPathForRTL:NO presentingUpward:upward];
+    BOOL rtl = [_sourceDatePicker userInterfaceLayoutDirection] == 1;
+    _maskPath = [self _maskPathForRTL:rtl presentingUpward:upward];
     return _maskPath;
 }
 - (void)applyWindowMaskImagePresentingUpward:(BOOL)upward

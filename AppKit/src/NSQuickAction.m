@@ -29,8 +29,16 @@
         ? [attributes objectForKey:key] : nil;
     return [title isKindOfClass:[NSString class]] ? title : _identifier;
 }
-// TODO: Resolve the alternate title's presentation metadata key.
-- (NSString *)alternateTitle { return nil; }
+- (NSString *)alternateTitle
+{
+    NSDictionary *attributes = [self _presentationValueForSelector:@selector(matchingExtensionAttributes)];
+    NSString *key = [self _presentationValueForSelector:NSSelectorFromString(@"alternateTitleExtensionAttributeKey")];
+    id title = [attributes isKindOfClass:[NSDictionary class]] && [key isKindOfClass:[NSString class]]
+        ? [attributes objectForKey:key] : nil;
+    if (![title isKindOfClass:[NSString class]] && [attributes isKindOfClass:[NSDictionary class]])
+        title = [attributes objectForKey:@"alternateTitle"];
+    return [title isKindOfClass:[NSString class]] ? title : nil;
+}
 - (id)_bundleURL
 {
     return [self _presentationValueForSelector:@selector(bundleURL)];
@@ -45,8 +53,9 @@
 - (signed char)hasAlternate { return 0; }
 - (void)performWithItemSource:(id)source { [self performWithItemSource:source alternate:0]; }
 - (void)performWithItemSource:(id)source alternate:(signed char)alternate {
-    // TODO: Replace the optional source selectors with the real provider invocation ABI.
     SEL selectors[] = {
+        @selector(performQuickAction:alternate:),
+        @selector(performQuickAction:),
         @selector(performQuickActionWithIdentifier:alternate:itemSource:),
         @selector(performQuickActionWithIdentifier:itemSource:),
         @selector(performActionWithIdentifier:itemSource:)
@@ -55,6 +64,10 @@
         SEL selector = selectors[i];
         if (![source respondsToSelector:selector]) continue;
         if (i == 0)
+            ((void (*)(id, SEL, id, signed char))objc_msgSend)(source, selector, self, alternate);
+        else if (i == 1)
+            ((void (*)(id, SEL, id))objc_msgSend)(source, selector, self);
+        else if (i == 2)
             ((void (*)(id, SEL, id, signed char, id))objc_msgSend)(source, selector, _identifier, alternate, source);
         else
             ((void (*)(id, SEL, id, id))objc_msgSend)(source, selector, _identifier, source);

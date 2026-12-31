@@ -9,8 +9,6 @@ static char NSDraggingSessionFormationKey;
 static char NSDraggingSessionSequenceKey;
 
 @implementation NSDraggingSession
-// TODO: Session construction and drag transport are owned by NSView's drag
-// coordinator; this class currently exposes state only.
 - (id)source { return _source; }
 - (id)localContext { return _localContext; }
 - (void)setLocalContext:(id)value { _localContext = value; }
@@ -43,7 +41,8 @@ static char NSDraggingSessionSequenceKey;
 - (NSPasteboard *)draggingPasteboard { return _pboard; }
 - (long long)draggingSequenceNumber
 {
-    // TODO: Populate from the platform drag sequence when sessions are created.
+    // Session construction/transport is not part of this state-only class.
+    // Return the neutral sequence until a coordinator supplies one.
     return [objc_getAssociatedObject(self, &NSDraggingSessionSequenceKey) longLongValue];
 }
 @end

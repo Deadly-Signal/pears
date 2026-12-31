@@ -28,12 +28,15 @@ static char PearsActiveScenesKey;
             objc_setAssociatedObject(value, &PearsSceneSessionSceneAssociationKey, self, OBJC_ASSOCIATION_ASSIGN);
         if (underlyingFBSScene != nil)
             objc_setAssociatedObject(underlyingFBSScene, &PearsSceneSessionSceneAssociationKey, self, OBJC_ASSOCIATION_ASSIGN);
-        NSMutableArray *active = objc_getAssociatedObject([NSScene class], &PearsActiveScenesKey);
-        if (active == nil) {
-            active = [[NSMutableArray alloc] init];
-            objc_setAssociatedObject([NSScene class], &PearsActiveScenesKey, active, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        @synchronized ([NSScene class]) {
+            NSMutableArray *active = objc_getAssociatedObject([NSScene class], &PearsActiveScenesKey);
+            if (active == nil) {
+                active = [[NSMutableArray alloc] init];
+                objc_setAssociatedObject([NSScene class], &PearsActiveScenesKey, active, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            }
+            if (![active containsObject:self])
+                [active addObject:self];
         }
-        [active addObject:self];
     }
     return self;
 }
@@ -62,8 +65,10 @@ static char PearsActiveScenesKey;
     objc_setAssociatedObject(self, &PearsSceneRequestParametersKey, [value copy], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 + (NSArray *)activeScenes {
-    NSArray *scenes = objc_getAssociatedObject(self, &PearsActiveScenesKey);
-    return scenes ?: @[];
+    @synchronized ([NSScene class]) {
+        NSArray *scenes = objc_getAssociatedObject([NSScene class], &PearsActiveScenesKey);
+        return scenes ? [scenes copy] : @[];
+    }
 }
 + (void)requestSceneWithParameters:(NSDictionary *)parameters {
     (void)parameters;
@@ -73,8 +78,14 @@ static char PearsActiveScenesKey;
     if (value != nil) {
         value->invalidated = YES;
         value.state = @"disconnected";
-        NSMutableArray *active = objc_getAssociatedObject(self, &PearsActiveScenesKey);
-        [active removeObjectIdenticalTo:value];
+        @synchronized ([NSScene class]) {
+            NSMutableArray *active = objc_getAssociatedObject([NSScene class], &PearsActiveScenesKey);
+            [active removeObjectIdenticalTo:value];
+        }
+        if (value.session != nil)
+            objc_setAssociatedObject(value.session, &PearsSceneSessionSceneAssociationKey, nil, OBJC_ASSOCIATION_ASSIGN);
+        if (value._FBSScene != nil)
+            objc_setAssociatedObject(value._FBSScene, &PearsSceneSessionSceneAssociationKey, nil, OBJC_ASSOCIATION_ASSIGN);
     }
     // TODO: Ask the FrontBoard workspace to disconnect the scene when available.
 }

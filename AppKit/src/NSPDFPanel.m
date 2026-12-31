@@ -55,7 +55,8 @@ static PearsPDFPanelButtonTitles *PearsPDFPanelTitles(NSPDFPanel *panel, BOOL cr
     id panel = [savePanelClass respondsToSelector:factory]
         ? ((id (*)(id, SEL))objc_msgSend)(savePanelClass, factory) : nil;
     if (panel == nil) {
-        // TODO: Provide a save-panel backend on hosts without NSSavePanel.
+        // A host without NSSavePanel has no user-approved destination. Do not
+        // synthesize a path or overwrite NSPDFInfo.URL in this fallback.
         if (handler != nil) handler(nil);
         return;
     }
@@ -64,7 +65,8 @@ static PearsPDFPanelButtonTitles *PearsPDFPanelTitles(NSPDFPanel *panel, BOOL cr
     if (name.length == 0 && [info.URL isKindOfClass:[NSURL class]])
         name = info.URL.lastPathComponent;
     if (name.length == 0) name = @"Untitled.pdf";
-    if (![info isFileExtensionHidden] && ![[name pathExtension] isEqualToString:@"pdf"])
+    if (![info isFileExtensionHidden] &&
+        ![[[name pathExtension] lowercaseString] isEqualToString:@"pdf"])
         name = [name stringByAppendingPathExtension:@"pdf"];
     SEL nameSelector = NSSelectorFromString(@"setNameFieldStringValue:");
     if ([panel respondsToSelector:nameSelector])
@@ -79,8 +81,13 @@ static PearsPDFPanelButtonTitles *PearsPDFPanelTitles(NSPDFPanel *panel, BOOL cr
         ((void (*)(id, SEL, id, id))objc_msgSend)(panel, sheetSelector, window,
             ^(NSInteger response) {
                 NSURL *URL = nil;
-                if (response == 1 && [panel respondsToSelector:@selector(URL)])
-                    URL = ((id (*)(id, SEL))objc_msgSend)(panel, @selector(URL));
+                if (response == 1 && [panel respondsToSelector:@selector(URL)]) {
+                    id selectedURL =
+                        ((id (*)(id, SEL))objc_msgSend)(panel, @selector(URL));
+                    if ([selectedURL isKindOfClass:[NSURL class]] &&
+                        [selectedURL isFileURL])
+                        URL = selectedURL;
+                }
                 if (URL != nil) info.URL = URL;
                 if (handler != nil) handler(URL != nil ? info : nil);
                 [self _setPanel:nil];
@@ -91,8 +98,10 @@ static PearsPDFPanelButtonTitles *PearsPDFPanelTitles(NSPDFPanel *panel, BOOL cr
     SEL runSelector = NSSelectorFromString(@"runModal");
     NSInteger response = [panel respondsToSelector:runSelector]
         ? ((NSInteger (*)(id, SEL))objc_msgSend)(panel, runSelector) : 0;
-    NSURL *URL = response == 1 && [panel respondsToSelector:@selector(URL)]
+    id selectedURL = response == 1 && [panel respondsToSelector:@selector(URL)]
         ? ((id (*)(id, SEL))objc_msgSend)(panel, @selector(URL)) : nil;
+    NSURL *URL = [selectedURL isKindOfClass:[NSURL class]] &&
+        [selectedURL isFileURL] ? selectedURL : nil;
     if (URL != nil) info.URL = URL;
     if (handler != nil) handler(URL != nil ? info : nil);
     [self _setPanel:nil];

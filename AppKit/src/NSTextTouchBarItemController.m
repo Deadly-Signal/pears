@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSTextTouchBarItemController.h>
+#import <Foundation/NSDictionary.h>
 #import <Foundation/NSString.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
@@ -53,8 +54,24 @@
 }
 - (void)setSelectedAttributesWithEnumrator:(id)enumerator
 {
-    (void)enumerator;
-    // TODO: Enumerate mixed text attributes and update each control state.
+    if (!enumerator) return;
+    void (^visit)(void (^)(NSDictionary *, NSRange, BOOL *)) = enumerator;
+    if (visit) {
+        __block BOOL first = YES;
+        __block BOOL multiple = NO;
+        __block NSDictionary *commonAttributes = nil;
+        visit(^(NSDictionary *attributes, NSRange range, BOOL *stop) {
+            (void)range;
+            if (first) {
+                commonAttributes = attributes;
+                first = NO;
+            } else if (![commonAttributes isEqual:attributes]) {
+                multiple = YES;
+                if (stop) *stop = YES;
+            }
+        });
+        if (!first) [self setSelectedAttributes:commonAttributes isMultiple:multiple];
+    }
 }
 - (void)_changeTextAlignment:(id)value { (void)value; }
 - (void)_changeTextColor:(id)value { (void)value; }

@@ -3,6 +3,13 @@
 #import <AppKit/NSView.h>
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSScreen.h>
+#import <AppKit/NSApplication.h>
+
+static NSWindow *PearsContextWindow(void)
+{
+    NSApplication *application = [NSApplication sharedApplication];
+    return application.keyWindow ?: application.mainWindow;
+}
 
 @implementation NSAppKitGeometryConversions
 + (instancetype)defaultConversions { static NSAppKitGeometryConversions *value; if (!value) value = [[self alloc] init]; return value; }
@@ -23,11 +30,21 @@
     if (!s || !d) return p;
     return [d convertPointFromScreen:[s convertPointToScreen:p]];
 }
-- (NSPoint)convertPoint:(NSPoint)p fromWindowToScreen:(NSScreen *)s { (void)s; // TODO: The Tahoe selector omits its source window; resolve through configured conversion context.
-    return p;
+- (NSPoint)convertPoint:(NSPoint)p fromWindowToScreen:(NSScreen *)s {
+    (void)s;
+    NSWindow *window = PearsContextWindow();
+    if (window == nil)
+        return p;
+    return [window convertPointToScreen:p];
 }
-- (NSPoint)convertPoint:(NSPoint)p fromViewToScreen:(NSScreen *)s { (void)s; // TODO: The Tahoe selector omits its source view; resolve through configured conversion context.
-    return p;
+- (NSPoint)convertPoint:(NSPoint)p fromViewToScreen:(NSScreen *)s {
+    (void)s;
+    // TODO: The Tahoe selector omits its source view; the application-window
+    // fallback below can only interpret p as a window-local point.
+    NSWindow *window = PearsContextWindow();
+    if (window == nil)
+        return p;
+    return [window convertPointToScreen:p];
 }
 - (NSPoint)convertPoint:(NSPoint)p fromScreenToWindow:(NSWindow *)w { return [w convertPointFromScreen:p]; }
 - (NSPoint)convertPoint:(NSPoint)p fromScreenToView:(NSView *)v {
@@ -54,12 +71,22 @@
     if (!s || !d) return r;
     return [d convertRectFromScreen:[s convertRectToScreen:r]];
 }
-- (NSRect)convertRect:(NSRect)r fromWindowToScreen:(NSScreen *)s { (void)s; // TODO: The Tahoe selector omits its source window; resolve through configured conversion context.
-    return r;
+- (NSRect)convertRect:(NSRect)r fromWindowToScreen:(NSScreen *)s {
+    (void)s;
+    NSWindow *window = PearsContextWindow();
+    if (window == nil)
+        return r;
+    return [window convertRectToScreen:r];
 }
 - (NSRect)convertRect:(NSRect)r fromScreenToWindow:(NSWindow *)w { return [w convertRectFromScreen:r]; }
-- (NSRect)convertRect:(NSRect)r fromViewToScreen:(NSScreen *)s { (void)s; // TODO: The Tahoe selector omits its source view; resolve through configured conversion context.
-    return r;
+- (NSRect)convertRect:(NSRect)r fromViewToScreen:(NSScreen *)s {
+    (void)s;
+    // TODO: The Tahoe selector omits its source view; the application-window
+    // fallback below can only interpret r as a window-local rectangle.
+    NSWindow *window = PearsContextWindow();
+    if (window == nil)
+        return r;
+    return [window convertRectToScreen:r];
 }
 - (NSRect)convertRect:(NSRect)r fromScreenToView:(NSView *)v {
     NSWindow *window = v.window;

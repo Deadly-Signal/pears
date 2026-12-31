@@ -47,7 +47,13 @@
     [self syncBackingStoreResolution];
 }
 - (NSRect)frame { return _frame; }
-- (void)setFrame:(NSRect)frame { _frame = frame; [self setNeedsDisplay]; }
+- (void)setFrame:(NSRect)frame
+{
+    if (NSEqualRects(_frame, frame)) return;
+    _frame = frame;
+    [self setNeedsDisplay];
+    [self syncBackingStoreResolution];
+}
 - (unsigned int)surfaceID { return _surfaceID; }
 - (BOOL)isFocused { return atomic_load(&_focused); }
 - (BOOL)isOrderedIn { return _sFlags.orderedIn; }
@@ -90,7 +96,6 @@
 - (void)orderBack { _sFlags.orderedIn = 1; }
 - (void)orderOut { _sFlags.orderedIn = 0; }
 - (void)orderSurface:(NSInteger)surface relativeTo:(id)object { (void)surface; (void)object; }
-// TODO: Send the resolution update to WindowServer once a surface has a server-issued ID.
 - (void)syncSurfaceResolution
 {
     NSScreen *screen = self.screen;
@@ -98,14 +103,30 @@
     if (!isfinite(resolution) || resolution <= 0.0) resolution = 1.0;
     if (_lastResolution == resolution) return;
     _lastResolution = resolution;
+    // TODO: Forward scale changes after this implementation has a WindowServer connection.
+    if (_surfaceID) [self setNeedsDisplay];
 }
 - (void)syncBackingStoreResolution
 {
-    // TODO: Resize the server-owned backing store when that service is available.
     [self syncSurfaceResolution];
+    if (!_backingStore) return;
+    // TODO: Resize/recreate the server-owned backing store once its client API is available.
+    [self setNeedsDisplay];
 }
 - (void)syncSurfaceWantsExtendedDynamicRange {}
-- (void)syncToView:(BOOL)view { (void)view; if (_view) _frame = _view.frame; }
+- (void)syncToView:(BOOL)view
+{
+    if (!_view) return;
+    if (view || !NSEqualRects(_frame, _view.frame)) {
+        if (!NSEqualRects(_frame, _view.frame)) {
+            _frame = _view.frame;
+            [self setNeedsDisplay];
+            [self syncBackingStoreResolution];
+        }
+    }
+    NSWindow *viewWindow = _view.window;
+    if (_window != viewWindow) [self setWindow:viewWindow];
+}
 - (void)syncToViewUnconditionally { [self syncToView:YES]; }
 - (void)updateColorSpace {}
 - (void)updateOrderingForAlphaValue { if (_alphaValue == 0.0 && _sFlags.ordersOutWhileAlphaValueIsZero) [self orderOut]; }
@@ -143,8 +164,21 @@
 - (void)_windowWillClose:(id)value { (void)value; [self _disposeSurface]; }
 - (void)_windowWillGoAway:(id)value { (void)value; [self _disposeSurface]; }
 - (double)_cgScaleFactor { return _window ? _window.screen.backingScaleFactor : 1.0; }
-- (void)_createBackingStore { /* TODO: Allocate a real backing store; don't invent a server handle. */ }
-- (void)_createSurface { /* TODO: Obtain a real surface identifier from the window server. */ }
+- (void)_createBackingStore
+{
+    // A zero handle is the safe standalone state; never synthesize a server-owned ID.
+    _backingStore = 0;
+    _graphicsContext = nil;
+    [self setNeedsDisplay];
+    // TODO: Allocate the backing store through the WindowServer client API when a connection is available.
+}
+- (void)_createSurface
+{
+    // Surface IDs belong to a WindowServer connection and cannot be guessed locally.
+    _surfaceID = 0;
+    _sFlags.orderedIn = 0;
+    // TODO: Create/register the surface through the WindowServer client API when a connection is available.
+}
 - (void)dealloc { [self _disposeSurface]; [self _disposeBackingStore]; }
 - (NSString *)description { return [NSString stringWithFormat:@"<%@: %p frame=%@>", NSStringFromClass(self.class), self, NSStringFromRect(_frame)]; }
 @end

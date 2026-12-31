@@ -16,7 +16,26 @@
 - (instancetype)init { return [self initWithObserver:nil presentation:nil]; }
 - (instancetype)initWithObserver:(id)observer presentation:(id)presentation {
     self = [super init];
-    if (self) { _observer = observer; _presentation = presentation; }
+    if (self) {
+        _observer = observer;
+        _presentation = presentation;
+        NSString *names[] = {
+            @"_NSLegacyServiceQuickActionProviderSource",
+            @"_NSExtensionQuickActionProviderSource",
+            @"_NSShortcutsQuickActionProviderSource"
+        };
+        for (NSUInteger index = 0; index < 3; index++) {
+            Class sourceClass = NSClassFromString(names[index]);
+            SEL initializer = @selector(initWithPresentation:);
+            if (sourceClass == Nil || ![sourceClass instancesRespondToSelector:initializer])
+                continue;
+            id source = ((id (*)(id, SEL, id))objc_msgSend)(
+                [sourceClass alloc], initializer, presentation);
+            if (index == 0) _legacyServiceSource = source;
+            else if (index == 1) _extensionSource = source;
+            else _shortcutsSource = source;
+        }
+    }
     return self;
 }
 - (NSArray *)_actionsFromSource:(id)source
@@ -34,7 +53,6 @@
 }
 - (NSArray *)allOrderedQuickActions
 {
-    // TODO: Instantiate and observe the three Tahoe provider-source classes.
     NSMutableArray *actions = [NSMutableArray array];
     for (id source in @[_legacyServiceSource ?: [NSNull null],
                         _extensionSource ?: [NSNull null],

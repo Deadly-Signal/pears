@@ -19,7 +19,8 @@
 - (instancetype)initWithFrame:(NSRect)frame {
     return [super initWithFrame:frame];
 }
-// TODO: Reimplement Tahoe's two Swift-backed living-color renderer states.
+// TODO: Implement the static/orbital child renderers; their Swift-backed
+// storage and rendering protocols are not exposed by this clean-room surface.
 @end
 
 @implementation _TtC6AppKit24UnbridgedMenuBarSettings
@@ -97,7 +98,7 @@
     _animationCount++;
     _animationCompletionHandler = [completionHandler copy];
     [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
-        // TODO: Replace the provisional duration when Tahoe timing evidence is available.
+        // TODO: Measure Tahoe's wash duration; 0.45s is a visual approximation.
         context.duration = 0.45;
         context.allowsImplicitAnimation = YES;
         self->_gradientView.alphaValue = 0.0;
@@ -122,5 +123,6 @@
 - (instancetype)initWithFrame:(NSRect)frame {
     return [super initWithFrame:frame];
 }
-// TODO: Reimplement prompt text, suggestion/ambiguity delegates, and measured layout.
+// TODO: Implement prompt text, suggestion/ambiguity delegates, and Tahoe's
+// measured entry layout; this initializer currently only preserves view creation.
 @end

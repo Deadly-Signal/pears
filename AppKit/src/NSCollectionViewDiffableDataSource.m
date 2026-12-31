@@ -3,6 +3,7 @@
 #import <Foundation/NSFoundationExtras.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSSet.h>
 #import <objc/message.h>
 
 @interface PearsDiffableState : NSObject {
@@ -19,6 +20,10 @@
     itemProvider = nil;
     supplementaryProvider = nil;
 }
+@end
+
+@interface NSCollectionViewDiffableDataSource ()
+- (id)_indexPathForItem:(id)identifier inSnapshot:(NSDiffableDataSourceSnapshot *)snapshot;
 @end
 
 @implementation NSCollectionViewDiffableDataSource
@@ -104,10 +109,46 @@
 - (void)applySnapshot:(NSDiffableDataSourceSnapshot *)snapshot animatingDifferences:(BOOL)animated
            completion:(void (^)(void))completion
 {
-    (void)animated;
     PearsDiffableState *state = _impl;
-    state->snapshot = [snapshot copy] ?: [[NSDiffableDataSourceSnapshot alloc] init];
-    [state->collectionView reloadData];
+    NSDiffableDataSourceSnapshot *oldSnapshot = state->snapshot;
+    NSDiffableDataSourceSnapshot *newSnapshot = [snapshot copy] ?: [[NSDiffableDataSourceSnapshot alloc] init];
+    BOOL sectionsChanged = ![oldSnapshot.sectionIdentifiers isEqualToArray:newSnapshot.sectionIdentifiers];
+    state->snapshot = newSnapshot;
+    if (!animated || state->collectionView == nil || sectionsChanged) {
+        [state->collectionView reloadData];
+    } else {
+        NSMutableSet *deletes = [NSMutableSet set];
+        NSMutableSet *inserts = [NSMutableSet set];
+        for (id identifier in oldSnapshot.itemIdentifiers) {
+            id newPath = [self indexPathForItemIdentifier:identifier];
+            if (newPath == nil || ![newPath isEqual:[self _indexPathForItem:identifier inSnapshot:oldSnapshot]]) {
+                id oldPath = [self _indexPathForItem:identifier inSnapshot:oldSnapshot];
+                if (oldPath != nil) [deletes addObject:oldPath];
+                if (newPath != nil) [inserts addObject:newPath];
+            }
+        }
+        for (id identifier in newSnapshot.itemIdentifiers) {
+            if ([oldSnapshot indexOfItemIdentifier:identifier] < 0)
+                [inserts addObject:[self indexPathForItemIdentifier:identifier]];
+        }
+        if (deletes.count != 0) [state->collectionView deleteItemsAtIndexPaths:deletes];
+        if (inserts.count != 0) [state->collectionView insertItemsAtIndexPaths:inserts];
+    }
     if (completion != nil) completion();
+}
+- (id)_indexPathForItem:(id)identifier inSnapshot:(NSDiffableDataSourceSnapshot *)snapshot
+{
+    for (NSInteger section = 0; section < snapshot.numberOfSections; ++section) {
+        id sectionIdentifier = [snapshot sectionIdentifierForIndex:section];
+        NSArray *items = [snapshot itemIdentifiersInSectionWithIdentifier:sectionIdentifier];
+        NSUInteger item = [items indexOfObject:identifier];
+        if (item != NSNotFound) {
+            Class pathClass = objc_getClass("NSIndexPath");
+            NSUInteger indexes[2] = { (NSUInteger)section, item };
+            return pathClass != Nil ? ((id (*)(id, SEL, const NSUInteger *, NSUInteger))objc_msgSend)
+                ((id)pathClass, @selector(indexPathWithIndexes:length:), indexes, 2) : nil;
+        }
+    }
+    return nil;
 }
 @end

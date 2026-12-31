@@ -10,6 +10,7 @@ static char NSWindowTabGroupWindowsKey;
 static char NSWindowTabGroupTabBarEnabledKey;
 static char NSWindowTabGroupShowOneKey;
 static char NSWindowTabGroupOverviewKey;
+static char NSWindowTabGroupSelectedWindowKey;
 
 @implementation NSWindowTabGroup
 
@@ -31,7 +32,8 @@ static char NSWindowTabGroupOverviewKey;
 
 - (NSArray *)windows
 {
-    return [objc_getAssociatedObject(self, &NSWindowTabGroupWindowsKey) copy];
+    NSArray *items = objc_getAssociatedObject(self, &NSWindowTabGroupWindowsKey);
+    return items ? [items copy] : @[];
 }
 
 - (void)addWindow:(NSWindow *)window
@@ -50,13 +52,15 @@ static char NSWindowTabGroupOverviewKey;
     if (position > items.count)
         position = items.count;
     [items insertObject:window atIndex:position];
-    if (!self.selectedWindow)
+    if (![items containsObject:self.selectedWindow])
         self.selectedWindow = window;
 }
 
 - (void)removeWindow:(NSWindow *)window
 {
     NSMutableArray *items = objc_getAssociatedObject(self, &NSWindowTabGroupWindowsKey);
+    if (window == nil)
+        return;
     NSUInteger index = [items indexOfObjectIdenticalTo:window];
     if (index == NSNotFound)
         return;
@@ -105,7 +109,24 @@ static char NSWindowTabGroupOverviewKey;
 
 - (id)plusTab
 {
-    return nil; // TODO: Create a plus-tab model once the tab-bar UI is integrated.
+    // No tab-bar item class is part of this implementation; nil is the safe
+    // result until a caller supplies an actual plus-tab integration object.
+    return nil;
+}
+
+- (NSWindow *)selectedWindow
+{
+    NSWindow *selected = objc_getAssociatedObject(self, &NSWindowTabGroupSelectedWindowKey);
+    NSArray *items = objc_getAssociatedObject(self, &NSWindowTabGroupWindowsKey);
+    return [items indexOfObjectIdenticalTo:selected] == NSNotFound ? nil : selected;
+}
+
+- (void)setSelectedWindow:(NSWindow *)window
+{
+    NSArray *items = objc_getAssociatedObject(self, &NSWindowTabGroupWindowsKey);
+    objc_setAssociatedObject(self, &NSWindowTabGroupSelectedWindowKey,
+                             [items indexOfObjectIdenticalTo:window] == NSNotFound ? nil : window,
+                             OBJC_ASSOCIATION_ASSIGN);
 }
 
 @synthesize identifier = _identifier;

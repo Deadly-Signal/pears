@@ -75,12 +75,46 @@ static BOOL NSSubRangeValid(NSRange range, NSUInteger length)
 - (BOOL)allowsOriginalFontMetricsOverride { return YES; }
 - (void)processEditingForTextStorage:(id)storage edited:(NSUInteger)edited range:(NSRange)range changeInLength:(NSInteger)length invalidatedRange:(NSRange)invalidatedRange
 {
-    (void)storage; (void)edited; (void)range; (void)length; (void)invalidatedRange;
-    // TODO: Translate parent editing notifications into this view's coordinate space.
+    if (!_parent || storage != _parent || !NSSubRangeValid(_range, _parent.length)) return;
+    NSUInteger oldStart = _range.location;
+    NSUInteger oldEnd = NSMaxRange(_range);
+    NSUInteger editStart = range.location;
+    NSUInteger editEnd = NSMaxRange(range);
+    NSUInteger newLength = _parent.length;
+    NSUInteger newStart = oldStart;
+    NSUInteger newEnd = oldEnd;
+
+    if (editEnd <= oldStart) {
+        if (length < 0 && (NSUInteger)(-length) > newStart) newStart = 0;
+        else newStart = (NSUInteger)((NSInteger)newStart + length);
+        if (length < 0 && (NSUInteger)(-length) > newEnd) newEnd = 0;
+        else newEnd = (NSUInteger)((NSInteger)newEnd + length);
+    } else if (editStart < oldEnd) {
+        if (editStart < oldStart) newStart = editStart;
+        if (length < 0 && (NSUInteger)(-length) > newEnd) newEnd = 0;
+        else newEnd = (NSUInteger)((NSInteger)newEnd + length);
+        if (newEnd < newStart) newEnd = newStart;
+    }
+    newStart = MIN(newStart, newLength);
+    newEnd = MIN(MAX(newEnd, newStart), newLength);
+    _range = NSMakeRange(newStart, newEnd - newStart);
+
+    NSUInteger boundedStart = MAX(editStart, oldStart);
+    NSUInteger boundedEnd = MIN(editEnd, oldEnd);
+    if (boundedStart < boundedEnd || (length != 0 && editStart >= oldStart && editStart <= oldEnd)) {
+        NSUInteger localStart = boundedStart > oldStart ? boundedStart - oldStart : 0;
+        NSUInteger localEnd = boundedEnd > oldStart ? boundedEnd - oldStart : 0;
+        NSInteger localDelta = (NSInteger)(_range.length) - (NSInteger)(oldEnd - oldStart);
+        NSRange localRange = NSMakeRange(MIN(localStart, _range.length), MIN(localEnd - localStart, _range.length - MIN(localStart, _range.length)));
+        [self textStorage:self edited:edited range:localRange changeInLength:localDelta invalidatedRange:invalidatedRange];
+    }
 }
 - (void)textStorage:(id)storage edited:(NSUInteger)edited range:(NSRange)range changeInLength:(NSInteger)length invalidatedRange:(NSRange)invalidatedRange
 {
-    (void)storage; (void)edited; (void)range; (void)length; (void)invalidatedRange;
-    // TODO: Forward bounded edit notifications to registered storage observers.
+    (void)storage;
+    if (!NSSubRangeValid(range, _range.length)) return;
+    [self edited:edited range:range changeInLength:length];
+    [self processEditing];
+    (void)invalidatedRange;
 }
 @end

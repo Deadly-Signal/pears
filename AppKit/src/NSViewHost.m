@@ -29,40 +29,58 @@
     return self;
 }
 - (id)layerHost { return _layerHost; }
-- (NSViewHostingTraits *)hostingTraits { return ((id (*)(id, SEL))objc_msgSend)(_context, sel_registerName("hostingTraits")); }
+- (NSViewHostingTraits *)hostingTraits
+{
+    SEL selector = sel_registerName("hostingTraits");
+    return [_context respondsToSelector:selector]
+        ? ((id (*)(id, SEL))objc_msgSend)(_context, selector) : nil;
+}
 - (void)setHostingTraits:(NSViewHostingTraits *)value {
-    if (!_context) return;
-    ((void (*)(id, SEL, id))objc_msgSend)(_context, sel_registerName("setHostingTraits:"), [value copy]);
+    SEL selector = sel_registerName("setHostingTraits:");
+    if (![_context respondsToSelector:selector]) return;
+    ((void (*)(id, SEL, id))objc_msgSend)(_context, selector, [value copy]);
     [self update];
 }
 - (NSSize)intrinsicContentSize {
-    return _context ? ((NSSize (*)(id, SEL))objc_msgSend)(_context, sel_registerName("intrinsicContentSize")) : NSZeroSize;
+    SEL selector = sel_registerName("intrinsicContentSize");
+    return [_context respondsToSelector:selector]
+        ? ((NSSize (*)(id, SEL))objc_msgSend)(_context, selector) : NSZeroSize;
 }
 - (NSEdgeInsets)alignmentRectInsets { return (NSEdgeInsets){0.0, 0.0, 0.0, 0.0}; }
 - (NSResponder *)firstResponder {
-    return _context ? ((id (*)(id, SEL))objc_msgSend)(_context, sel_registerName("firstResponder")) : nil;
+    SEL selector = sel_registerName("firstResponder");
+    return [_context respondsToSelector:selector]
+        ? ((id (*)(id, SEL))objc_msgSend)(_context, selector) : nil;
 }
 - (signed char)handleEvent:(id)event {
-    if (!_context || !event) return 0;
-    return ((signed char (*)(id, SEL, id))objc_msgSend)(_context, sel_registerName("handleEvent:"), event);
+    SEL selector = sel_registerName("handleEvent:");
+    if (!event || ![_context respondsToSelector:selector]) return 0;
+    return ((signed char (*)(id, SEL, id))objc_msgSend)(_context, selector, event);
 }
 - (signed char)makeFirstResponder:(NSResponder *)responder {
-    if (!_context) return 0;
-    return ((signed char (*)(id, SEL, id))objc_msgSend)(_context, sel_registerName("makeFirstResponder:"), responder);
+    SEL selector = sel_registerName("makeFirstResponder:");
+    if (![_context respondsToSelector:selector]) return 0;
+    return ((signed char (*)(id, SEL, id))objc_msgSend)(_context, selector, responder);
 }
 - (void)sendEvents:(id)events {
-    if (_context && events) {
-        ((void (*)(id, SEL, id))objc_msgSend)(_context, sel_registerName("sendEvents:"), events);
+    SEL selector = sel_registerName("sendEvents:");
+    if (events && [_context respondsToSelector:selector]) {
+        ((void (*)(id, SEL, id))objc_msgSend)(_context, selector, events);
     }
 }
 - (void)update {
-    if (!_context) return;
-    ((void (*)(id, SEL))objc_msgSend)(_context, sel_registerName("update"));
-    if (_layerHost && [_context respondsToSelector:sel_registerName("contextId")]) {
+    SEL updateSelector = sel_registerName("update");
+    if ([_context respondsToSelector:updateSelector]) {
+        ((void (*)(id, SEL))objc_msgSend)(_context, updateSelector);
+    }
+    SEL contextIDSelector = sel_registerName("contextId");
+    SEL setContextIDSelector = sel_registerName("setContextId:");
+    if (_layerHost && [_context respondsToSelector:contextIDSelector] &&
+        [_layerHost respondsToSelector:setContextIDSelector]) {
         unsigned int contextID = ((unsigned int (*)(id, SEL))objc_msgSend)(
-            _context, sel_registerName("contextId"));
+            _context, contextIDSelector);
         ((void (*)(id, SEL, unsigned int))objc_msgSend)(
-            _layerHost, sel_registerName("setContextId:"), contextID);
+            _layerHost, setContextIDSelector, contextID);
     }
 }
 - (void)viewHostingContextNeedsUpdate:(id)update {

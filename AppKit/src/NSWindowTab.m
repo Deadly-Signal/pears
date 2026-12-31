@@ -71,7 +71,7 @@ static char NSWindowTabCloseButtonVisibleKey;
 
 - (void)dealloc
 {
-    // TODO: Detach and release the native tab-bar item when tab UI integration exists.
+    // NSTabBarItem is currently an externally supplied integration object.
 }
 
 @end

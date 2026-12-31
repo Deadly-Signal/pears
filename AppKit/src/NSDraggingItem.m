@@ -171,16 +171,28 @@ static char NSDraggingItemSessionSnapshotKey;
     NSArray<NSDraggingImageComponent *> *components;
     @synchronized (self) {
         components = _components;
-        if (components == nil && _componentsProvider != nil) {
-            NSArray<NSDraggingImageComponent *> *(^provider)(void) =
-                (NSArray<NSDraggingImageComponent *> *(^)(void))_componentsProvider;
-            components = [provider() copy];
-            if (components == nil)
-                components = @[];
-            _components = components;
-        }
-        if (components == nil)
-            components = @[];
+        if (components != nil)
+            return components;
+        if (_componentsProvider == nil)
+            return @[];
+    }
+
+    // Providers are client code: invoke outside the item lock so they can
+    // safely query or update this item without deadlocking.
+    NSArray<NSDraggingImageComponent *> *(^provider)(void);
+    @synchronized (self) {
+        components = _components;
+        provider = _componentsProvider;
+    }
+    if (components != nil)
+        return components;
+    if (provider == nil)
+        return @[];
+    NSArray<NSDraggingImageComponent *> *resolved = [provider() copy] ?: @[];
+    @synchronized (self) {
+        if (_components == nil)
+            _components = resolved;
+        components = _components;
     }
     return components;
 }
@@ -207,6 +219,7 @@ static char NSDraggingItemSessionSnapshotKey;
     NSArray<NSDraggingImageComponent *> *(^snapshot)(void) = [provider copy];
     @synchronized (self) {
         _componentsProvider = snapshot;
+        _components = nil;
     }
 }
 

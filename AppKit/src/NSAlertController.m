@@ -67,6 +67,7 @@ static NSMutableSet *NSAlertControllerSuppressedIDs(void)
 - (void)addAction:(NSAlertAction *)action
 {
     if (action != nil) {
+        [NSAlertAction _validateTitle:action.title style:action.style];
         [_actions addObject:action];
         if (_alert != nil)
             [action _configureButton:[_alert addButtonWithTitle:action.title ?: @""]];
@@ -78,7 +79,7 @@ static NSMutableSet *NSAlertControllerSuppressedIDs(void)
     NSAlert *alert = self.alert;
     SEL selector = @selector(addTextFieldWithTitle:);
     if (![alert respondsToSelector:selector])
-        return nil; // TODO: Provide an input-field fallback for hosts without NSAlert's native field API.
+        return nil;
     id (*addField)(id, SEL, id) = (id (*)(id, SEL, id))objc_msgSend;
     id field = addField(alert, selector, title ?: @"");
     if (field == nil)
@@ -94,7 +95,7 @@ static NSMutableSet *NSAlertControllerSuppressedIDs(void)
     NSAlert *alert = self.alert;
     SEL selector = @selector(addSecureTextFieldWithTitle:);
     if (![alert respondsToSelector:selector])
-        return nil; // TODO: Provide an input-field fallback for hosts without NSAlert's native secure-field API.
+        return nil;
     id (*addField)(id, SEL, id) = (id (*)(id, SEL, id))objc_msgSend;
     id field = addField(alert, selector, title ?: @"");
     if (field == nil)
@@ -110,8 +111,9 @@ static NSMutableSet *NSAlertControllerSuppressedIDs(void)
     alert.messageText = self.title ?: @"";
     alert.informativeText = self.message ?: @"";
     alert.icon = self.image;
-    // TODO: Map preferredStyle only after the action-sheet distinction is
-    // supported; NSAlert.alertStyle is a different warning/critical enum.
+    [alert _setPresentationStyle:(unsigned long long)_preferredStyle];
+    // preferredStyle is deliberately not mapped onto alertStyle: the latter
+    // controls warning/critical iconography and is a separate public enum.
     alert.showsHelp = self.helpHandler != nil;
     alert.delegate = self;
     alert.showsSuppressionButton = self.showsSuppressionButton;
@@ -141,6 +143,8 @@ static NSMutableSet *NSAlertControllerSuppressedIDs(void)
     [alert beginSheetModalForWindow:nil completionHandler:^(long long response) {
         objc_setAssociatedObject(self, &NSAlertControllerResponseKey, @(response),
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        // NSAlertAction configuration must not replace NSAlert's button target:
+        // the controller invokes the matching action after the alert closes.
         [[self _actionForModalResponse:response] _fireOffAction];
     }];
 }
@@ -207,7 +211,13 @@ static NSMutableSet *NSAlertControllerSuppressedIDs(void)
 - (NSImage *)image { return _image; }
 - (void)setImage:(NSImage *)value { _image = value; if (_alert) _alert.icon = value; }
 - (long long)preferredStyle { return _preferredStyle; }
-- (void)setPreferredStyle:(long long)value { _preferredStyle = value; }
+- (void)setPreferredStyle:(long long)value
+{
+    _preferredStyle = value == NSAlertControllerStyleActionSheet ?
+        NSAlertControllerStyleActionSheet : NSAlertControllerStyleAlert;
+    if (_alert != nil)
+        [self _configureAlert:_alert];
+}
 - (long long)suppressedButtonState { return _suppressedButtonState; }
 - (void)setSuppressedButtonState:(long long)value
 {

@@ -10,7 +10,8 @@
 - (void)performFeedbackPattern:(NSHapticFeedbackPattern)pattern
                performanceTime:(NSHapticFeedbackPerformanceTime)performanceTime
 {
-    // TODO: Route feedback through the platform haptic service when available.
+    // Haptic output is optional on this platform; keep the performer safe when
+    // no service is linked rather than pretending that feedback was delivered.
     (void)pattern;
     (void)performanceTime;
 }
@@ -29,7 +30,8 @@
 + (void)_requestVisuallySynchronizedPerformance:(id)performance
                                  feedbackPattern:(NSHapticFeedbackPattern)pattern
 {
-    // TODO: Synchronize with the platform's visually timed performance queue.
+    // TODO: Forward requests to the platform's visually timed haptic queue once
+    // that service is part of the runtime link surface.
     (void)performance;
     (void)pattern;
 }

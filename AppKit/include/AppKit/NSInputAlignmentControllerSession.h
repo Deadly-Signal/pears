@@ -12,6 +12,7 @@
 }
 - (instancetype)initWithItem:(id<NSInputAlignmentItem>)item
  controller:(NSInputAlignmentController *)controller;
+- (id)item;
 - (id)alignItemUsingFilter:(NSInputAlignmentFilter *)filter;
 - (void)setAlignmentGuidesAffectingItem:(id)item;
 @end

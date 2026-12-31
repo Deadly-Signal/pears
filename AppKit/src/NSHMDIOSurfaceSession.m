@@ -14,8 +14,13 @@
     return self;
 }
 - (NSHMDDevice *)device { return _device; }
-- (signed char)isValid { return _device.isAvailable; }
-- (void)invalidate { _hmd = NULL; }
+- (signed char)isValid {
+    return _device.isAvailable && ![_configuration[@"invalidated"] boolValue];
+}
+- (void)invalidate {
+    _hmd = NULL;
+    _configuration[@"invalidated"] = @YES;
+}
 - (CGSize)drawableSize { return [_configuration[@"drawableSize"] sizeValue]; }
 - (void)setDrawableSize:(CGSize)value { _configuration[@"drawableSize"] = [NSValue valueWithSize:value]; }
 - (unsigned int)drawablePixelFormat { return [_configuration[@"pixelFormat"] unsignedIntValue]; }

@@ -34,6 +34,7 @@ static char NSRepPDFDocumentKey;
 static char NSRepPDFPageKey;
 static char NSRepPDFRasterKey;
 static char NSBitmapCGImageCacheKey;
+static char NSCachedImageBackingKey;
 static CGPDFDocumentRef NSRepPDFDocument(NSPDFImageRep *rep)
 {
     NSValue *value = objc_getAssociatedObject(rep, &NSRepPDFDocumentKey);
@@ -482,10 +483,30 @@ static CGPDFDocumentRef NSRepPDFDocument(NSPDFImageRep *rep)
 - (instancetype)initWithSize:(NSSize)size depth:(int)depth separate:(BOOL)separate
                        alpha:(BOOL)alpha
 {
-    (void)depth; (void)separate;
-    // TODO: Back cached reps with the window-specific offscreen cache.
+    (void)depth;
+    (void)separate;
+    if (!isfinite(size.width) || !isfinite(size.height) ||
+        size.width <= 0.0 || size.height <= 0.0 ||
+        size.width > 16384.0 || size.height > 16384.0)
+        return nil;
+    NSInteger width = (NSInteger)ceil(size.width);
+    NSInteger height = (NSInteger)ceil(size.height);
+    if ((NSUInteger)width > (64U * 1024U * 1024U) / (NSUInteger)height)
+        return nil;
     self = [super init];
-    if (self != nil) { self.size = size; self.alpha = alpha; }
+    if (self != nil) {
+        self.size = size;
+        self.alpha = alpha;
+        NSBitmapImageRep *backing = [[NSBitmapImageRep alloc]
+            initWithBitmapDataPlanes:NULL pixelsWide:width pixelsHigh:height
+            bitsPerSample:8 samplesPerPixel:4 hasAlpha:alpha isPlanar:NO
+            colorSpaceName:@"NSCalibratedRGBColorSpace"
+            bytesPerRow:width * 4 bitsPerPixel:32];
+        if (backing == nil)
+            return nil;
+        objc_setAssociatedObject(self, &NSCachedImageBackingKey, backing,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
     return self;
 }
 - (instancetype)initWithWindow:(id)window rect:(NSRect)rect
@@ -501,6 +522,34 @@ static CGPDFDocumentRef NSRepPDFDocument(NSPDFImageRep *rep)
 - (NSInteger)bitsPerSample { return 8; }
 - (NSInteger)samplesPerPixel { return 4; }
 - (NSString *)colorSpaceName { return @"NSCalibratedRGBColorSpace"; }
+- (BOOL)draw
+{
+    NSBitmapImageRep *backing = objc_getAssociatedObject(
+        self, &NSCachedImageBackingKey);
+    return backing != nil && [backing drawInRect:self.rect];
+}
+- (BOOL)drawInRect:(NSRect)rect fromRect:(NSRect)source
+         operation:(NSUInteger)operation fraction:(CGFloat)fraction
+    respectFlipped:(BOOL)respectFlipped hints:(NSDictionary *)hints
+{
+    NSBitmapImageRep *backing = objc_getAssociatedObject(
+        self, &NSCachedImageBackingKey);
+    return backing != nil && [backing drawInRect:rect fromRect:source
+        operation:operation fraction:fraction respectFlipped:respectFlipped
+        hints:hints];
+}
+- (CGImageRef)CGImageForProposedRect:(NSRect *)rect
+                             context:(NSGraphicsContext *)context
+                               hints:(NSDictionary *)hints
+{
+    NSBitmapImageRep *backing = objc_getAssociatedObject(
+        self, &NSCachedImageBackingKey);
+    if (backing == nil)
+        return NULL;
+    if (rect != NULL)
+        *rect = self.rect;
+    return [backing CGImageForProposedRect:rect context:context hints:hints];
+}
 @end
 
 @implementation NSCustomImageRep
@@ -715,7 +764,8 @@ static CGPDFDocumentRef NSRepPDFDocument(NSPDFImageRep *rep)
         }
         cursor = lineEnd == end ? end : lineEnd + 1;
     }
-    // TODO: Rasterize EPS only when a sandbox-safe PostScript provider is available.
+    // The EPS payload and DSC bounds are preserved, but drawing is intentionally
+    // unavailable: no sandbox-safe PostScript interpreter is part of this build.
     return self;
 }
 - (NSRect)boundingBox
@@ -764,7 +814,8 @@ static CGPDFDocumentRef NSRepPDFDocument(NSPDFImageRep *rep)
             self.size = NSMakeSize(right - left, bottom - top);
         }
     }
-    // TODO: Decode drawing opcodes only when a compatible QuickDraw provider exists.
+    // The PICT payload and frame are preserved, but drawing is intentionally
+    // unavailable until a compatible, bounded QuickDraw decoder is available.
     return self;
 }
 - (NSRect)boundingBox

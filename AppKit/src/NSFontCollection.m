@@ -179,31 +179,71 @@ static NSArray *NSFontCollectionCopyArray(NSArray *array)
 - (NSArray *)matchingDescriptors { return [self matchingDescriptorsWithOptions:nil]; }
 - (NSArray *)matchingDescriptorsWithOptions:(NSDictionary *)options
 {
-    // TODO: Translate Core Text collection option dictionaries into CT options.
-    (void)options;
     NSArray *query = [self queryDescriptors];
-    if (query.count != 0) return query;
-    CTFontCollectionRef collection = CTFontCollectionCreateFromAvailableFonts(NULL);
+    NSArray *excluded = [self exclusionDescriptors];
+    NSMutableArray *fontQueries = [NSMutableArray array];
+    for (id descriptor in query) {
+        if ([descriptor isKindOfClass:[NSDictionary class]] ||
+            CFGetTypeID((__bridge CFTypeRef)descriptor) == CTFontDescriptorGetTypeID())
+            [fontQueries addObject:descriptor];
+    }
+    CTFontCollectionRef collection = fontQueries.count == 0
+        ? CTFontCollectionCreateFromAvailableFonts(NULL)
+        : CTFontCollectionCreateWithFontDescriptors((__bridge CFArrayRef)fontQueries,
+            [options isKindOfClass:[NSDictionary class]] ? (__bridge CFDictionaryRef)options : NULL);
     if (collection == NULL) return @[];
-    CFArrayRef descriptors = CTFontCollectionCreateMatchingFontDescriptors(collection);
+    CFArrayRef descriptors = [options isKindOfClass:[NSDictionary class]]
+        ? CTFontCollectionCreateMatchingFontDescriptorsWithOptions(collection,
+            (__bridge CFDictionaryRef)options)
+        : CTFontCollectionCreateMatchingFontDescriptors(collection);
     CFRelease(collection);
     if (descriptors == NULL) return @[];
-    NSArray *result = [(__bridge NSArray *)descriptors copy];
+    NSMutableArray *result = [NSMutableArray array];
+    for (id descriptor in (__bridge NSArray *)descriptors) {
+        BOOL isExcluded = NO;
+        for (id exclusion in excluded) {
+            if ([descriptor isEqual:exclusion]) {
+                isExcluded = YES;
+                break;
+            }
+            if (CFGetTypeID((__bridge CFTypeRef)descriptor) == CTFontDescriptorGetTypeID() &&
+                [exclusion isKindOfClass:[NSDictionary class]]) {
+                CTFontDescriptorRef candidate = (__bridge CTFontDescriptorRef)descriptor;
+                CFDictionaryRef attributes = (__bridge CFDictionaryRef)exclusion;
+                BOOL matches = YES;
+                for (id key in exclusion) {
+                    id actual = CFBridgingRelease(CTFontDescriptorCopyAttribute(
+                        candidate, (__bridge CFStringRef)key));
+                    if (![actual isEqual:[exclusion objectForKey:key]]) {
+                        matches = NO;
+                        break;
+                    }
+                }
+                if (matches && CFDictionaryGetCount(attributes) > 0) {
+                    isExcluded = YES;
+                    break;
+                }
+            }
+        }
+        if (!isExcluded) [result addObject:descriptor];
+    }
     CFRelease(descriptors);
-    return result ?: @[];
+    return [result copy];
 }
 - (NSArray *)matchingDescriptorsForFamily:(NSString *)family
 { return [self matchingDescriptorsForFamily:family options:nil]; }
 - (NSArray *)matchingDescriptorsForFamily:(NSString *)family options:(NSDictionary *)options
 {
-    (void)options;
-    // TODO: Use CTFontDescriptor matching for non-dictionary descriptors.
     if (![family isKindOfClass:[NSString class]]) return @[];
     NSMutableArray *matches = [NSMutableArray array];
-    for (id descriptor in [self matchingDescriptors])
-        if ([descriptor isKindOfClass:[NSDictionary class]] &&
-            ([[descriptor objectForKey:@"family"] isEqual:family] ||
-             [[descriptor objectForKey:@"NSFontFamilyAttribute"] isEqual:family]))
+    for (id descriptor in [self matchingDescriptorsWithOptions:options])
+        if (([descriptor isKindOfClass:[NSDictionary class]] &&
+             ([[descriptor objectForKey:@"family"] isEqual:family] ||
+              [[descriptor objectForKey:@"NSFontFamilyAttribute"] isEqual:family] ||
+              [[descriptor objectForKey:(__bridge NSString *)kCTFontFamilyNameAttribute] isEqual:family])) ||
+            (CFGetTypeID((__bridge CFTypeRef)descriptor) == CTFontDescriptorGetTypeID() &&
+             [CFBridgingRelease(CTFontDescriptorCopyAttribute(
+                 (__bridge CTFontDescriptorRef)descriptor, kCTFontFamilyNameAttribute)) isEqual:family]))
             [matches addObject:descriptor];
     return matches;
 }

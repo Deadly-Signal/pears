@@ -4,6 +4,7 @@
 #import <AppKit/NSView.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSGraphicsContext.h>
+#import <AppKit/NSTextFieldCell.h>
 #import <CoreGraphics/CGContext.h>
 #import <Foundation/NSDateFormatter.h>
 #import <Foundation/NSString.h>
@@ -20,6 +21,40 @@ static NSDate *NSDatePickerCellConstrainedDate(NSDatePickerCell *cell,
     if (maximum != nil && [value compare:maximum] == NSOrderedDescending)
         value = maximum;
     return value;
+}
+
+static NSUInteger NSDatePickerCellElementOrder(NSDatePickerCell *cell,
+                                                int element)
+{
+    NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
+    if (cell.locale != nil)
+        formatter.locale = cell.locale;
+    if (cell.calendar != nil)
+        formatter.calendar = cell.calendar;
+    if (cell.timeZone != nil)
+        formatter.timeZone = cell.timeZone;
+    BOOL dateElement = element == 0x0100 || element == 0x0080 ||
+                       element == 0x0040 || element == 0x0020;
+    formatter.dateStyle = dateElement ? NSDateFormatterMediumStyle
+                                      : NSDateFormatterNoStyle;
+    formatter.timeStyle = dateElement ? NSDateFormatterNoStyle
+                                      : NSDateFormatterShortStyle;
+    NSString *format = formatter.dateFormat ?: @"";
+    unichar target = element == 0x0100 ? 'G' :
+        element == 0x0080 ? 'y' : element == 0x0040 ? 'M' :
+        element == 0x0020 ? 'd' : element == 0x0004 ? 'H' :
+        element == 0x0008 ? 'm' : element == 0x0002 ? 's' : 'z';
+    NSUInteger position = [format length];
+    for (NSUInteger index = 0; index < [format length]; index++) {
+        unichar character = [format characterAtIndex:index];
+        if (character == target ||
+            (target == 'H' && (character == 'h' || character == 'k' ||
+                               character == 'K'))) {
+            position = index;
+            break;
+        }
+    }
+    return position;
 }
 
 @implementation NSDatePickerCell
@@ -119,19 +154,30 @@ static NSDate *NSDatePickerCellConstrainedDate(NSDatePickerCell *cell,
 
 - (int)_selectedSubfieldElement
 {
-    // TODO: Derive editable-field order from formatter-generated subfields.
-    static const int orderedElements[] = {
+    static const int fallbackElements[] = {
         0x0100, 0x0080, 0x0040, 0x0020, 0x0004, 0x0008, 0x0002, 0x0010
     };
+    int orderedElements[sizeof(fallbackElements) / sizeof(fallbackElements[0])];
+    NSUInteger orderedCount = 0;
+    for (NSUInteger index = 0;
+         index < sizeof(fallbackElements) / sizeof(fallbackElements[0]); index++) {
+        int element = fallbackElements[index];
+        if ((self.datePickerElements & (NSUInteger)element) == 0)
+            continue;
+        NSUInteger insertion = orderedCount;
+        NSUInteger order = NSDatePickerCellElementOrder(self, element);
+        while (insertion > 0 &&
+               NSDatePickerCellElementOrder(self, orderedElements[insertion - 1]) > order) {
+            orderedElements[insertion] = orderedElements[insertion - 1];
+            insertion--;
+        }
+        orderedElements[insertion] = element;
+        orderedCount++;
+    }
     int visible[sizeof(orderedElements) / sizeof(orderedElements[0])];
     NSUInteger count = 0;
-    NSDatePickerElementFlags flags = self.datePickerElements;
-    for (NSUInteger index = 0;
-         index < sizeof(orderedElements) / sizeof(orderedElements[0]); index++) {
-        int element = orderedElements[index];
-        if ((flags & (NSUInteger)element) != 0)
-            visible[count++] = element;
-    }
+    for (NSUInteger index = 0; index < orderedCount; index++)
+        visible[count++] = orderedElements[index];
     if (count == 0)
         return 0;
     NSUInteger selected = _indexOfSelectedSubfield < 0
@@ -143,16 +189,29 @@ static NSDate *NSDatePickerCellConstrainedDate(NSDatePickerCell *cell,
 
 - (BOOL)_selectSubfieldWithElement:(int)element
 {
-    static const int orderedElements[] = {
+    static const int fallbackElements[] = {
         0x0100, 0x0080, 0x0040, 0x0020, 0x0004, 0x0008, 0x0002, 0x0010
     };
-    NSUInteger visibleIndex = 0;
-    NSDatePickerElementFlags flags = self.datePickerElements;
+    int orderedElements[sizeof(fallbackElements) / sizeof(fallbackElements[0])];
+    NSUInteger orderedCount = 0;
     for (NSUInteger index = 0;
-         index < sizeof(orderedElements) / sizeof(orderedElements[0]); index++) {
-        int candidate = orderedElements[index];
-        if ((flags & (NSUInteger)candidate) == 0)
+         index < sizeof(fallbackElements) / sizeof(fallbackElements[0]); index++) {
+        int candidate = fallbackElements[index];
+        if ((self.datePickerElements & (NSUInteger)candidate) == 0)
             continue;
+        NSUInteger insertion = orderedCount;
+        NSUInteger order = NSDatePickerCellElementOrder(self, candidate);
+        while (insertion > 0 &&
+               NSDatePickerCellElementOrder(self, orderedElements[insertion - 1]) > order) {
+            orderedElements[insertion] = orderedElements[insertion - 1];
+            insertion--;
+        }
+        orderedElements[insertion] = candidate;
+        orderedCount++;
+    }
+    NSUInteger visibleIndex = 0;
+    for (NSUInteger index = 0; index < orderedCount; index++) {
+        int candidate = orderedElements[index];
         if (candidate == element) {
             _indexOfSelectedSubfield = (int)visibleIndex;
             return YES;
@@ -243,10 +302,13 @@ static NSDate *NSDatePickerCellConstrainedDate(NSDatePickerCell *cell,
         CGContextFillRect(context, CGRectMake(frame.origin.x, frame.origin.y,
                                                frame.size.width, frame.size.height));
     }
-    // TODO: Implement the Tahoe clock/calendar graphical layouts; current
-    // rendering uses the localized text presentation for all picker styles.
-    // TODO: Apply textColor to the rendered string without mutating the date value.
+    NSColor *savedTextColor = _textField.textColor;
+    if (_textField != nil && _textColor != nil)
+        _textField.textColor = _textColor;
     [super drawWithFrame:frame inView:view];
+    if (_textField != nil)
+        _textField.textColor = savedTextColor;
+    // TODO: Apply textColor when the private backing text-field cell is absent.
     CGContextRestoreGState(context);
 }
 

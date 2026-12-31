@@ -20,7 +20,12 @@
     return self;
 }
 - (id)itemSource { return _itemSource; }
-- (void)setItemSource:(id)itemSource { _itemSource = itemSource; }
+- (void)setItemSource:(id)itemSource {
+    _itemSource = itemSource;
+    SEL setter = @selector(setItemSource:);
+    if ([_autovalidationScheduler respondsToSelector:setter])
+        ((void (*)(id, SEL, id))objc_msgSend)(_autovalidationScheduler, setter, itemSource);
+}
 - (NSSet *)unvalidatedQuickActions { return _unvalidatedQuickActions; }
 - (void)setUnvalidatedQuickActions:(NSSet *)actions {
     _unvalidatedQuickActions = [actions copy] ?: [[NSSet alloc] init];
@@ -29,7 +34,20 @@
 - (NSSet *)validQuickActions { return [_validQuickActions copy]; }
 - (void)scheduleAutovalidation
 {
-    // TODO: Dispatch validation through the platform autovalidation scheduler.
+    Class schedulerClass = NSClassFromString(@"_NSQuickActionAutovalidationScheduler");
+    SEL factory = NSSelectorFromString(@"schedulerWithHandler:");
+    if (_autovalidationScheduler == nil && schedulerClass != Nil &&
+        [schedulerClass respondsToSelector:factory]) {
+        _autovalidationScheduler = ((id (*)(id, SEL, id))objc_msgSend)(
+            schedulerClass, factory, self);
+        SEL setSource = @selector(setItemSource:);
+        if ([_autovalidationScheduler respondsToSelector:setSource])
+            ((void (*)(id, SEL, id))objc_msgSend)(_autovalidationScheduler, setSource, _itemSource);
+    }
+    SEL start = @selector(start);
+    if ([_autovalidationScheduler respondsToSelector:start]) {
+        ((void (*)(id, SEL))objc_msgSend)(_autovalidationScheduler, start);
+    }
     [_validQuickActions removeAllObjects];
     id source = _itemSource;
     if (source == nil) return;
@@ -62,6 +80,10 @@
         ((void (*)(id, SEL))objc_msgSend)(_observer, @selector(validQuickActionsDidChange));
 }
 - (void)cancel {
+    SEL cancel = @selector(cancel);
+    if ([_autovalidationScheduler respondsToSelector:cancel])
+        ((void (*)(id, SEL))objc_msgSend)(_autovalidationScheduler, cancel);
+    _autovalidationScheduler = nil;
     [_activeValidations removeAllObjects];
     [_validQuickActions removeAllObjects];
     _itemSource = nil;

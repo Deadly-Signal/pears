@@ -113,6 +113,12 @@ static NSRect PearsFrameForDisplay(uint32_t displayID)
         return NSZeroRect;
     CGRect bounds = boundsFunction(displayID);
     CGRect mainBounds = boundsFunction(mainDisplayFunction());
+    if (!isfinite(bounds.origin.x) || !isfinite(bounds.origin.y) ||
+        !isfinite(bounds.size.width) || !isfinite(bounds.size.height) ||
+        !isfinite(mainBounds.origin.y) || !isfinite(mainBounds.size.height) ||
+        bounds.size.width <= 0.0 || bounds.size.height <= 0.0 ||
+        mainBounds.size.height <= 0.0)
+        return NSZeroRect;
     return NSMakeRect(bounds.origin.x,
         CGRectGetMaxY(mainBounds) - CGRectGetMaxY(bounds),
         bounds.size.width, bounds.size.height);
@@ -304,7 +310,11 @@ static void PearsRefreshScreens(Class screenClass)
         CGRect visible = visibleFunction(displayID);
         CGRect displayBounds = PearsBoundsFunction() != NULL ?
             PearsBoundsFunction()(displayID) : CGRectZero;
-        if (visible.size.width > 0.0 && visible.size.height > 0.0 &&
+        if (isfinite(visible.origin.x) && isfinite(visible.origin.y) &&
+            isfinite(visible.size.width) && isfinite(visible.size.height) &&
+            visible.size.width > 0.0 && visible.size.height > 0.0 &&
+            isfinite(displayBounds.origin.y) &&
+            isfinite(displayBounds.size.height) &&
             displayBounds.size.height > 0.0)
             return NSMakeRect(visible.origin.x,
                 frame.origin.y + CGRectGetMaxY(displayBounds) -
@@ -388,8 +398,11 @@ static void PearsRefreshScreens(Class screenClass)
         return 1.0;
     NSRect bounds = boundsFunction(displayID);
     size_t pixels = pixelsFunction(displayID);
-    return bounds.size.width > 0 && pixels > 0 ?
-        (double)pixels / bounds.size.width : 1.0;
+    if (!isfinite(bounds.size.width) || bounds.size.width <= 0.0 ||
+        pixels == 0)
+        return 1.0;
+    double scale = (double)pixels / bounds.size.width;
+    return isfinite(scale) && scale > 0.0 ? scale : 1.0;
 }
 
 - (NSRect)convertRectToBacking:(NSRect)rect
@@ -522,10 +535,13 @@ static void PearsRefreshScreens(Class screenClass)
      */
     NSRect screenFrame = self.frame;
     double scale = self.backingScaleFactor;
-    NSArray *pixelCounts = @[
-        @(screenFrame.size.width * scale),
-        @(screenFrame.size.height * scale)
-    ];
+    double pixelWidth = screenFrame.size.width * scale;
+    double pixelHeight = screenFrame.size.height * scale;
+    if (!isfinite(pixelWidth) || pixelWidth < 0.0)
+        pixelWidth = 0.0;
+    if (!isfinite(pixelHeight) || pixelHeight < 0.0)
+        pixelHeight = 0.0;
+    NSArray *pixelCounts = @[@(pixelWidth), @(pixelHeight)];
     NSColorSpace *screenColorSpace = self.colorSpace;
     NSString *colorSpaceName = screenColorSpace.localizedName ?: @"sRGB";
     NSNumber *number = @(self.screenNumber);

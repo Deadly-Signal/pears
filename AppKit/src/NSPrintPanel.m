@@ -106,22 +106,32 @@ static PearsPrintPanelExtras *PearsExtras(NSPrintPanel *panel, BOOL create) {
     SEL run = @selector(runModal);
     if ([self respondsToSelector:run] && class_getMethodImplementation([self class], run) !=
         class_getMethodImplementation([NSPrintPanel class], run))
-        return ((NSInteger (*)(id, SEL))objc_msgSend)(self, run);
-    // TODO: Present the native print panel when a host print-panel backend is available.
+    {
+        NSInteger response = ((NSInteger (*)(id, SEL))objc_msgSend)(self, run);
+        if (response == 1)
+            [self finalWritePrintInfo];
+        _presentedPrintInfo = nil;
+        return response;
+    }
+    // A host without a print-panel presenter cannot accept settings. Return
+    // AppKit's cancel response rather than pretending a print was accepted.
+    _presentedPrintInfo = nil;
     return 0;
 }
 - (NSInteger)runModalUsingPrintInfo:(NSPrintInfo *)info {
     return [self runModalWithPrintInfo:info];
 }
 - (NSInteger)runModal {
-    // TODO: Present the native print panel when a host print-panel backend is available.
+    // No implicit native UI is available in this implementation. Subclasses
+    // can provide a presenter by overriding this method.
     return 0;
 }
 - (void)beginSheetUsingPrintInfo:(NSPrintInfo *)info onWindow:(id)window completionHandler:(id)handler {
     (void)window;
     [self _setOriginalPrintInfo:info];
     [self updateFromPrintInfo];
-    // TODO: Present the native print panel when a host sheet backend is available.
+    // No host sheet presenter is installed. Complete synchronously as a
+    // cancellation and discard the temporary settings copy.
     _presentedPrintInfo = nil;
     if (handler != nil) ((void (^)(NSInteger))handler)(0);
 }

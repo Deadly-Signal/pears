@@ -23,16 +23,19 @@
 - (void)setOrderedQuickActions:(NSArray *)actions {
     NSMutableDictionary *indices = [NSMutableDictionary dictionary];
     NSUInteger index = 0;
-    for (id action in actions) {
+    for (id action in ([actions isKindOfClass:[NSArray class]] ? actions : @[])) {
         NSString *identifier = [action respondsToSelector:@selector(identifier)] ? [(_NSQuickAction *)action identifier] : nil;
-        if (identifier != nil) [indices setObject:@(index) forKey:identifier];
+        if ([identifier isKindOfClass:[NSString class]] && [indices objectForKey:identifier] == nil)
+            [indices setObject:@(index) forKey:identifier];
         index++;
     }
     _indexByIdentifier = [indices copy];
 }
 - (void)setActive:(signed char)active forQuickAction:(id)action {
     NSString *identifier = [action respondsToSelector:@selector(identifier)] ? [action identifier] : nil;
-    if (identifier != nil) [_activePreferences setObject:@(active != 0) forKey:identifier];
+    if (![identifier isKindOfClass:[NSString class]]) return;
+    if (active) [_activePreferences setObject:@YES forKey:identifier];
+    else [_activePreferences setObject:@NO forKey:identifier];
 }
 - (void)save
 {
@@ -53,13 +56,15 @@
         return;
     NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:domain];
     if (defaults == nil) return;
-    [defaults setObject:_indexByIdentifier forKey:orderingKey];
+    if ([_indexByIdentifier count] != 0)
+        [defaults setObject:_indexByIdentifier forKey:orderingKey];
     NSMutableDictionary *active = [NSMutableDictionary dictionary];
     for (id key in _activePreferences) {
         id value = [_activePreferences objectForKey:key];
         if (value != nil) [active setObject:value forKey:key];
     }
-    [defaults setObject:active forKey:activeKey];
+    if ([active count] != 0)
+        [defaults setObject:active forKey:activeKey];
     [defaults synchronize];
 }
 @end

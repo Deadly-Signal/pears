@@ -573,6 +573,14 @@ static BOOL PearsAlertTitleIsCancelAction(NSString *title)
 }
 
 - (unsigned long long)alertStyle { return _alertStyle; }
+- (void)_setPresentationStyle:(unsigned long long)style
+{
+    // Keep controller presentation separate from the warning/critical style.
+    if (_presentationStyle != style) {
+        _presentationStyle = style;
+        _layoutDone = 0;
+    }
+}
 - (void)setAlertStyle:(unsigned long long)value
 {
     // Keep the public enum stable; unknown values use warning presentation.

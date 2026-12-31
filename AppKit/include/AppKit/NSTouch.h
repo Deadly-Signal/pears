@@ -39,6 +39,8 @@ typedef NS_ENUM(long long, NSTouchType) {
 @property (readonly) id identity;
 @property (readonly) NSTouchPhase phase;
 @property (readonly) NSPoint normalizedPosition;
+@property (readonly) NSPoint previousNormalizedPosition;
+@property (readonly) double timestamp;
 @property (readonly, getter=isResting) signed char resting;
 @property (readonly, retain) NSTouchDevice *device;
 @property (readonly) NSTouchType type;

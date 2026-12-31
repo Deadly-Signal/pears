@@ -2,6 +2,8 @@
 #import <AppKit/NSDatePicker.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSView.h>
+#import <AppKit/NSWindow.h>
+#import <AppKit/NSDatePickerCalendarOverlay.h>
 #import <Foundation/NSDate.h>
 static NSDatePickerCell *NSDatePickerCellForPicker(NSDatePicker *picker)
 {
@@ -149,8 +151,27 @@ static NSDatePickerCell *NSDatePickerCellForPicker(NSDatePicker *picker)
 }
 - (void)setPresentsCalendarOverlay:(BOOL)presents
 {
+    if (_presentsCalendarOverlay == (presents ? 1 : 0))
+        return;
     _presentsCalendarOverlay = presents ? 1 : 0;
-    // TODO: Present and dismiss the Tahoe calendar overlay panel.
+    if (!presents) {
+        [_calendarOverlay close];
+        _calendarOverlay = nil;
+        _isShowingCalendarOverlay = 0;
+        return;
+    }
+    if (_isInOverlay || !self.isEnabled || self.window == nil)
+        return;
+    _calendarOverlay = [[_NSDatePickerCalendarOverlay alloc] init];
+    [_calendarOverlay _configureWithSourceDatePicker:self sourceWindow:self.window];
+    NSRect sourceFrame = [self.window convertRectToScreen:
+        [self convertRect:self.bounds toView:nil]];
+    NSDatePickerCell *cell = NSDatePickerCellForPicker(self);
+    [_calendarOverlay _showOverlayWithSourceSubfieldsFrame:sourceFrame
+        elementFlags:self.datePickerElements locale:self.locale calendar:self.calendar
+        timeZone:self.timeZone font:cell.font sourceWindow:self.window
+        minDate:self.minDate maxDate:self.maxDate];
+    _isShowingCalendarOverlay = 1;
 }
 
 - (BOOL)acceptsFirstResponder
@@ -180,7 +201,6 @@ static NSDatePickerCell *NSDatePickerCellForPicker(NSDatePicker *picker)
     NSDatePickerStyle style = self.datePickerStyle;
     if (style == NSClockAndCalendarDatePickerStyle)
         return NSMakeSize(260.0, 220.0);
-    // TODO: Measure localized text and stepper intrinsic sizing against Tahoe.
     return NSMakeSize(style == NSTextFieldAndStepperDatePickerStyle ? 150.0 : 120.0,
                       24.0);
 }

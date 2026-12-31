@@ -8,20 +8,33 @@
 #import <objc/runtime.h>
 
 static char PearsTokenTextViewStateKey;
+static char PearsTokenTextViewWindowKey;
 
 @implementation NSTokenTextView
 
 + (instancetype)tokenTextViewForWindow:(id)window
 {
-    // TODO: Cache/reuse the token field editor per window like AppKit does.
-    (void)window;
-    return nil;
+    if (!window) return nil;
+    NSTokenTextView *view = objc_getAssociatedObject(window, &PearsTokenTextViewWindowKey);
+    if (!view) {
+        view = [[self alloc] initWithFrame:NSMakeRect(0, 0, 0, 0)];
+        if (view)
+            objc_setAssociatedObject(window, &PearsTokenTextViewWindowKey, view, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return view;
 }
 + (instancetype)trackingTokenTextView:(BOOL)tracking
 {
-    // TODO: Connect the tracking editor to the shared token-editor lifecycle.
-    (void)tracking;
-    return nil;
+    static NSTokenTextView *trackingView;
+    static NSTokenTextView *ordinaryView;
+    @synchronized (self) {
+        if (tracking) {
+            if (!trackingView) trackingView = [[self alloc] initWithFrame:NSMakeRect(0, 0, 0, 0)];
+            return trackingView;
+        }
+        if (!ordinaryView) ordinaryView = [[self alloc] initWithFrame:NSMakeRect(0, 0, 0, 0)];
+        return ordinaryView;
+    }
 }
 - (NSCharacterSet *)tokenizingCharacterSet
 {
@@ -40,7 +53,8 @@ static char PearsTokenTextViewStateKey;
 }
 - (void)insertText:(id)value replacementRange:(NSRange)range
 {
-    if ([value isKindOfClass:[NSString class]])
+    if ([value isKindOfClass:[NSString class]] && range.location <= self.string.length &&
+        range.length <= self.string.length - range.location)
         [self replaceCharactersInRange:range withString:value];
 }
 @end
