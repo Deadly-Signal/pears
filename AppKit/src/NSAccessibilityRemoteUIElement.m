@@ -3,31 +3,39 @@
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSValue.h>
 #import <objc/runtime.h>
+#import <stdatomic.h>
 
-static signed char PearsRemoteUIApp;
-static int PearsRemoteProcessIdentifier;
+static _Atomic(signed char) PearsRemoteUIApp;
+static _Atomic(int) PearsRemoteProcessIdentifier;
 static char PearsRemoteTokenElementKey;
 static char PearsRemoteTokenProcessKey;
 
 @implementation NSAccessibilityRemoteUIElement
 @synthesize windowUIElement = _windowUIElement, topLevelUIElement = _topLevelUIElement;
 @synthesize presenterView = _presenterView;
-+ (void)setRemoteUIApp:(signed char)value { PearsRemoteUIApp = value != 0; }
-+ (signed char)isRemoteUIApp { return PearsRemoteUIApp; }
-+ (void)registerRemoteUIProcessIdentifier:(int)identifier { PearsRemoteProcessIdentifier = identifier; }
++ (void)setRemoteUIApp:(signed char)value { atomic_store(&PearsRemoteUIApp, value != 0); }
++ (signed char)isRemoteUIApp { return atomic_load(&PearsRemoteUIApp); }
++ (void)registerRemoteUIProcessIdentifier:(int)identifier
+{
+    atomic_store(&PearsRemoteProcessIdentifier, identifier > 0 ? identifier : 0);
+}
 + (void)unregisterRemoteUIProcessIdentifier:(int)identifier
 {
-    if (PearsRemoteProcessIdentifier == identifier) PearsRemoteProcessIdentifier = 0;
+    int expected = identifier;
+    if (identifier > 0)
+        (void)atomic_compare_exchange_strong(&PearsRemoteProcessIdentifier,
+                                             &expected, 0);
 }
 + (id)remoteTokenForLocalUIElement:(id)element
 {
     if (element == nil) return nil;
-    // TODO: Replace process-local tokens with the pearOS accessibility IPC token.
+    // TODO: Replace this local-only token with a process-safe pearOS IPC token.
     id token = [NSObject new];
     objc_setAssociatedObject(token, &PearsRemoteTokenElementKey, element,
-                             OBJC_ASSOCIATION_ASSIGN);
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(token, &PearsRemoteTokenProcessKey,
-                             @(PearsRemoteProcessIdentifier), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                             @(atomic_load(&PearsRemoteProcessIdentifier)),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     return token;
 }
 - (instancetype)initWithAXUIElement:(void *)element
@@ -40,12 +48,21 @@ static char PearsRemoteTokenProcessKey;
     if ((self = [super init])) {
         _windowUIElement = objc_getAssociatedObject(token, &PearsRemoteTokenElementKey);
         NSNumber *pid = objc_getAssociatedObject(token, &PearsRemoteTokenProcessKey);
-        if (pid != nil) PearsRemoteProcessIdentifier = pid.intValue;
+        if (pid != nil)
+            objc_setAssociatedObject(self, &PearsRemoteTokenProcessKey, pid,
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     return self;
 }
 - (void *)AXUIElement { return _elementRef; }
-- (int)processIdentifier { return PearsRemoteProcessIdentifier; }
+- (int)processIdentifier
+{
+    NSNumber *identifier = objc_getAssociatedObject(
+        self, &PearsRemoteTokenProcessKey);
+    if (identifier != nil)
+        return identifier.intValue;
+    return atomic_load(&PearsRemoteProcessIdentifier);
+}
 - (NSArray *)accessibilityAttributeNames
 {
     id object = self.windowUIElement;

@@ -31,7 +31,6 @@ static char NSTextPlaceholderIdentifierKey;
 - (void)setRects:(NSArray *)value { if (_rects != value) { _rects = [value copy]; } }
 - (NSAttributedString *)attributedStringValue
 {
-    // TODO: Preserve attributed placeholder attributes supplied by the text system.
     if ([_text isKindOfClass:[NSAttributedString class]]) return _text;
     if ([_text isKindOfClass:[NSString class]]) return [[NSAttributedString alloc] initWithString:_text];
     return [[NSAttributedString alloc] initWithString:@""];

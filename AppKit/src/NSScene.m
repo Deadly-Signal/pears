@@ -72,7 +72,7 @@ static char PearsActiveScenesKey;
 }
 + (void)requestSceneWithParameters:(NSDictionary *)parameters {
     (void)parameters;
-    // TODO: Submit a scene request through FrontBoard once its workspace service is available.
+    // TODO: Submit requests through FrontBoard when a workspace service is available.
 }
 + (void)disconnectScene:(NSScene *)value {
     if (value == nil || value->invalidated)
@@ -89,6 +89,6 @@ static char PearsActiveScenesKey;
     if (value._FBSScene != nil &&
         objc_getAssociatedObject(value._FBSScene, &PearsSceneSessionSceneAssociationKey) == value)
         objc_setAssociatedObject(value._FBSScene, &PearsSceneSessionSceneAssociationKey, nil, OBJC_ASSOCIATION_ASSIGN);
-    // TODO: Forward teardown to FrontBoard when its workspace service is available.
+    // TODO: Forward teardown to FrontBoard when a workspace service is available.
 }
 @end

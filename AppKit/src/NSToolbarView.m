@@ -10,7 +10,7 @@ static char PearsToolbarViewToolbarKey;
 static char PearsToolbarViewItemsKey;
 
 @implementation NSToolbarView
-// TODO: Replace fallback frame sizing with Tahoe's full NSBarLayout constraints.
+// TODO: Replace frame sizing with Tahoe's private NSBarLayout constraint engine.
 - (NSToolbar *)toolbar { return objc_getAssociatedObject(self, &PearsToolbarViewToolbarKey); }
 - (void)setToolbar:(NSToolbar *)toolbar { objc_setAssociatedObject(self, &PearsToolbarViewToolbarKey, toolbar, OBJC_ASSOCIATION_ASSIGN); [self layout]; }
 - (BOOL)isFlipped { return YES; }

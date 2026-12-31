@@ -24,8 +24,8 @@
 {
     @synchronized (self) {
         if (_listener != nil) return;
-        // TODO: Use the Tahoe persistent-UI Mach service name and exported interface;
-        // neither is part of the public SDK, so do not start an unverified endpoint.
+        // TODO: Start the listener only after the private Tahoe Mach service name
+        // and exported remote-object protocol are verified.
     }
 }
 - (void)invalidate {
@@ -63,7 +63,7 @@
             ((void (*)(id, SEL))objc_msgSend)(connection, @selector(flushAllServicesImmediately));
     }
 }
-// TODO: Resolve the application state path through the LaunchServices directory mapper.
+// TODO: Resolve non-current applications through the private LaunchServices ASN mapper.
 - (NSURL *)persistentStateDirectoryURLForASN:(struct __LSASN *)asn { (void)asn; return nil; }
 - (NSURL *)savedApplicationStateDirectoryURL
 {
@@ -82,8 +82,8 @@
 - (signed char)setUpConnection:(id)connection
 {
     if (connection == nil) return 0;
-    // TODO: Install the private persistent-UI remote-object interface and map its
-    // application URL before accepting; accepting an untyped connection is unsafe.
+    // Refuse connections until the private exported protocol and application URL
+    // mapping are known; accepting an untyped connection would be unsafe.
     return 0;
 }
 @end

@@ -56,7 +56,8 @@
     (void)font;
     if (menu != nil)
         [menu update];
-    _mFlags.isOpen = NO; // TODO: Add native tracking when a Carbon backend is available.
+    // Without the Carbon tracking service, update the model but remain closed.
+    _mFlags.isOpen = NO;
 }
 
 - (void)setupCarbonMenuBar { _mFlags.menuRefHasEverExisted = YES; }

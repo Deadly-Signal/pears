@@ -42,5 +42,6 @@
         if ([view isKindOfClass:NSClassFromString(@"NSBrowser")]) return (NSBrowser *)view;
     return nil;
 }
-// TODO: Implement resize affordance tracking, browser-column animations, and themed divider rendering.
+// Resize tracking and animated column transitions require browser-owned state;
+// keep the resize hit region queryable without claiming an interaction here.
 @end

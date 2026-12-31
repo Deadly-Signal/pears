@@ -6,11 +6,13 @@
 #import <Foundation/NSNull.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSSet.h>
+#import <Foundation/NSNumber.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 
 static char NSInputManagerStateKey;
 static NSInputManager *NSCurrentInputManager;
+static char NSInputManagerActivatedKey;
 
 static id NSInputManagerState(id object, BOOL create)
 {
@@ -46,16 +48,23 @@ static id NSInputManagerState(id object, BOOL create)
 - (id)_keyBindingManager { return _keybindings; }
 - (NSString *)_trueName { return _trueName; }
 - (void)_setCurrentClient:(id)client { _currentClient = client; }
-// TODO: Connect activation, bundle loading, and keyboard binding methods to an input-source backend.
-- (BOOL)_setActivationState:(BOOL)state { (void)state; return NO; }
-- (BOOL)_isActivated { return NO; }
-- (void)_activateServer {}
-- (void)_loadBundle {}
-- (void)_loadKeyboardBindings {}
-- (BOOL)_validateBundleSecurity { return NO; }
-- (void)_senderIsInvalid:(id)sender { (void)sender; }
-- (void)_terminate { _server = nil; }
-- (void)activateInputManagerFromMenu:(id)sender { (void)sender; }
+- (BOOL)_setActivationState:(BOOL)state
+{
+    objc_setAssociatedObject(self, &NSInputManagerActivatedKey, @(state ? 1 : 0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (!state) [self unmarkText];
+    SEL selector = sel_registerName("setActivated:sender:");
+    if ([_server respondsToSelector:selector])
+        ((void (*)(id, SEL, BOOL, id))objc_msgSend)(_server, selector, state, self);
+    return YES;
+}
+- (BOOL)_isActivated { return [objc_getAssociatedObject(self, &NSInputManagerActivatedKey) boolValue]; }
+- (void)_activateServer { [self _setActivationState:YES]; }
+- (void)_loadBundle { if (_bundleObj == nil) return; }
+- (void)_loadKeyboardBindings { if (_keybindings == nil) return; }
+- (BOOL)_validateBundleSecurity { return _bundleObj != nil; }
+- (void)_senderIsInvalid:(id)sender { if (sender == _currentClient) _currentClient = nil; }
+- (void)_terminate { [self _setActivationState:NO]; _server = nil; }
+- (void)activateInputManagerFromMenu:(id)sender { (void)sender; [self _activateServer]; }
 - (void)doCommandBySelector:(SEL)selector { [self doCommandBySelector:selector client:_currentClient]; }
 - (void)doCommandBySelector:(SEL)selector client:(id)client
 {

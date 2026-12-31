@@ -3167,3 +3167,38 @@ Backend services unavailable in this workspace remain documented as TODOs.
 
 No VM was booted; runtime framework loading and first-window acceptance gates
 remain open.
+
+### Twentieth implementation batch (2026-12-31)
+
+The exact target is
+`AppKit/build/responder/AppKit.framework/Versions/C/AppKit`, SHA-256
+`bb937f1fc4320957eacef4032db10e396b8d0a5b2032ab30c4d96dadb3acee5d`.
+It rebuilds with the PureDarwin 26.5 SDK, UIFoundation reexport, and cached
+Tahoe CollectionViewCore reexport; reexport verifiers, host-window checks,
+smoke test, ABI baseline, full Python tests (197, 57 skipped), Rust objc-list
+and ABI tests, and progress checks pass. The raw comparison remains 403/403
+encodings, 31/31 memory layouts, and 28 exact ivar-type matches
+(`temp/abi-pass-batch29-raw/comparison.json`). Desktop imports remain Finder
+71 direct + 8 reexport, zero absent, Dock zero overlaps
+(`temp/abi-pass-batch29-desktop.tsv`); selector audits find 623 Finder and 185
+Dock shared strings (`temp/abi-pass-batch29-selector-names.tsv`). The lookup
+audit resolves 54 Finder and 14 Dock records; against this repository binary
+the 25 distinct names classify as 11 direct and 14 absent, with no missing
+class names (`temp/abi-pass-batch29-lookups/`). All 667 exported reference
+AppKit class symbols remain present.
+
+This batch completes accessibility utilities/AX wrapping/remote elements,
+appearance/vibrancy/masking/luma/privacy fallbacks, control-cell and pasteboard
+paths, text placeholder/insertion/completion/autofill behavior, preferences
+modal sessions, panel/nav/info/move fallbacks, sharing service/provider/picker
+eligibility, scroll-pocket/rect-set/mouse-tracking behavior, menu/status/Carbon
+fallback documentation, Touch Bar item state, file-promise/input/media and
+inspector fallbacks, defaults/ATSU/HMD/OpenGL safe paths, window/document/
+titlebar TODOs, coordinate-space/table/collection layout fallbacks, color/
+gamut/image fallbacks, persistent/storyboard/nib validation, services
+qualification, surface/scene/function-row paths, toolbar/scrubber/diffable/
+Swift/writing-tools remaining paths, and browser/autounbinder/cursor/OpenGL
+fallbacks. Backend services unavailable here remain documented as TODOs.
+
+No VM was booted; runtime framework loading and first-window acceptance gates
+remain open.

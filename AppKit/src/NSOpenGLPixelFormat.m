@@ -115,8 +115,8 @@ typedef void (*NSOpenGLGetPixelFormatValuesFn)(
         if (count > 0)
             return count;
     }
-    // TODO: Return zero rather than the compatibility fallback once all supported
-    // CGL implementations report kCGLPFAVirtualScreenCount.
+    // Older CGL shims do not report the count; a valid format still has its
+    // default screen for callers that only need a safe iteration bound.
     return 1;
 }
 

@@ -3,6 +3,7 @@
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSString.h>
+#import <Foundation/NSUUID.h>
 #import <objc/runtime.h>
 
 @implementation NSServiceMaster
@@ -17,18 +18,28 @@
 }
 + (id)copyServiceForAppIdentifier:(id)identifier messageName:(id)name
 {
-    (void)identifier; (void)name;
+    if (![identifier isKindOfClass:[NSString class]] ||
+        ![name isKindOfClass:[NSString class]] || [name length] == 0)
+        return nil;
     // TODO: Query the system service registry when its IPC endpoint is available.
     return nil;
 }
-+ (id)copyServiceForUUID:(id)uuid { (void)uuid; return nil; }
++ (id)copyServiceForUUID:(id)uuid
+{
+    if (![uuid isKindOfClass:[NSUUID class]]) return nil;
+    // TODO: Resolve UUIDs through the system service registry when its IPC endpoint is available.
+    return nil;
+}
 + (id)internalRunService:(id)service pboard:(id)pboard flags:(unsigned long long)flags cancelledHint:(const char *)hint
 {
     return [self internalRunService:service pboard:pboard requestingApp:nil flags:flags cancelledHint:hint];
 }
 + (id)internalRunService:(id)service pboard:(id)pboard requestingApp:(id)app flags:(unsigned long long)flags cancelledHint:(const char *)hint
 {
-    (void)service; (void)pboard; (void)app; (void)flags; (void)hint;
+    (void)flags; (void)app;
+    if (service == nil || pboard == nil || (hint != NULL && hint[0] != '\0'))
+        return nil;
+    // TODO: Launch/dispatch service requests through the system service IPC endpoint.
     return nil;
 }
 - (id)init

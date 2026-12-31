@@ -5,6 +5,7 @@
 #import <Foundation/NSString.h>
 #import <Foundation/NSURL.h>
 #import <Foundation/NSOperation.h>
+#import <Foundation/NSError.h>
 
 @implementation NSFilePromiseReceiver
 + (NSArray *)readableTypesForPasteboard:(NSPasteboard *)pasteboard
@@ -40,10 +41,18 @@
                           operationQueue:(NSOperationQueue *)queue
                                   reader:(void (^)(NSURL *, NSError *))reader
 {
-    (void)destination;
     (void)options;
     _operationQueue = queue;
-    // TODO: Promise reception requires the system file-provider transport.
-    (void)reader;
+    if (destination == nil || reader == nil)
+        return;
+    // No file-provider transport is available in this implementation. Keep the
+    // completion on the caller's requested queue rather than silently dropping it.
+    NSError *error = [NSError errorWithDomain:@"NSCocoaErrorDomain" code:4
+        userInfo:@{ NSLocalizedDescriptionKey: @"File promise transport is unavailable." }];
+    void (^completion)(void) = ^{ reader(nil, error); };
+    if (queue != nil && [queue respondsToSelector:@selector(addOperationWithBlock:)])
+        [queue addOperationWithBlock:completion];
+    else
+        completion();
 }
 @end

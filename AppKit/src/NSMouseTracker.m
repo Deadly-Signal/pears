@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSMouseTracker.h>
+#import <AppKit/NSView.h>
 #import <objc/runtime.h>
+#include <math.h>
 
 @implementation NSMouseTracker
 - (instancetype)init { return [super init]; }
@@ -18,14 +20,19 @@
 - (void)setEventMask:(long long)value { _eventMask = (int)value; }
 - (void)setPeriodicDelay:(double)delay interval:(double)interval
 {
-    _delay = delay < 0.0 ? 0.0 : delay;
-    _interval = interval < 0.0 ? 0.0 : interval;
+    _delay = isfinite(delay) && delay > 0.0 ? delay : 0.0;
+    _interval = isfinite(interval) && interval > 0.0 ? interval : 0.0;
 }
 - (unsigned long long)trackingConstraint { return _trackingConstraint; }
 - (void)setTrackingConstraint:(unsigned long long)value { _trackingConstraint = value; }
 - (unsigned long long)trackingConstraintKeyMask { return _trackingConstraintKeyMask; }
 - (void)setTrackingConstraintKeyMask:(unsigned long long)value { _trackingConstraintKeyMask = (unsigned int)value; }
-- (NSPoint)_getLocalPoint:(NSPoint)point { return point; }
+- (NSPoint)_getLocalPoint:(NSPoint)point
+{
+    if (_view != nil && [_view respondsToSelector:@selector(convertPoint:fromView:)])
+        return [_view convertPoint:point fromView:nil];
+    return point;
+}
 - (NSPoint)_constrainPoint:(NSPoint)point withEvent:(NSEvent *)event
 {
     SEL selector = @selector(mouseTracker:constrainPoint:withEvent:);

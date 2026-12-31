@@ -2,6 +2,7 @@
 #import <AppKit/NSScrollPocket.h>
 #import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
+#include <math.h>
 
 static char PearsPocketElementsKey, PearsPocketContainersKey, PearsPocketEdgeKey;
 static char PearsPocketStyleKey, PearsPocketAppearanceKey, PearsPocketSolidKey;
@@ -18,7 +19,7 @@ static char PearsPocketSeparatorsKey, PearsPocketColorKey, PearsPocketAdaptivity
 - (signed char)prefersSolidColorHardPocket { return [objc_getAssociatedObject(self, &PearsPocketSolidKey) boolValue]; }
 - (void)set_showSeparatorsOnHardPocket:(signed char)value { objc_setAssociatedObject(self, &PearsPocketSeparatorsKey, @(value != 0), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 - (signed char)_showSeparatorsOnHardPocket { return [objc_getAssociatedObject(self, &PearsPocketSeparatorsKey) boolValue]; }
-- (NSView *)captureView { return nil; }
+- (NSView *)captureView { return [self _elementsForKey:&PearsPocketElementsKey].firstObject; }
 - (void)setCaptureColor:(NSColor *)value { objc_setAssociatedObject(self, &PearsPocketColorKey, value, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 - (NSColor *)captureColor { return objc_getAssociatedObject(self, &PearsPocketColorKey); }
 - (void)setAllowsColorSchemeAdaptivity:(signed char)value { objc_setAssociatedObject(self, &PearsPocketAdaptivityKey, @(value != 0), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
@@ -59,9 +60,9 @@ static char PearsPocketSeparatorsKey, PearsPocketColorKey, PearsPocketAdaptivity
 }
 - (void)setState:(struct NSScrollPocketState)state animated:(BOOL)animated
 {
-    (void)state;
+    if (isfinite(state.x2))
+        self.alphaValue = fmax(0.0, fmin(state.x2, 1.0));
     (void)animated;
-    // TODO: Implement the native pocket blur/alpha state transition pipeline.
 }
 - (void)layout
 {

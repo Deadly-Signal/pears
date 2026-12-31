@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSCollectionViewCompositionalLayout.h>
 #import <AppKit/NSCollectionView.h>
+#import <AppKit/NSCollectionViewFlowLayout.h>
 #import <Foundation/NSNumber.h>
 #import <objc/message.h>
 
@@ -73,13 +74,38 @@
 
 - (NSArray *)layoutAttributesForElementsInRect:(NSRect)rect
 {
-    (void)rect;
-    // TODO: Resolve NSCollectionLayoutSection geometry after NSCollectionLayoutItem/Group exist.
-    return @[];
+    if (_collectionView == nil)
+        return @[];
+    // TODO: Replace the deterministic flow fallback with section/group sizing.
+    NSCollectionViewFlowLayout *fallback =
+        [[NSCollectionViewFlowLayout alloc] init];
+    fallback.collectionView = _collectionView;
+    fallback.scrollDirection = (NSCollectionViewScrollDirection)
+        _configuration.scrollDirection;
+    return [fallback layoutAttributesForElementsInRect:rect] ?: @[];
+}
+
+- (NSCollectionViewLayoutAttributes *)layoutAttributesForItemAtIndexPath:(id)path
+{
+    if (_collectionView == nil)
+        return nil;
+    NSCollectionViewFlowLayout *fallback =
+        [[NSCollectionViewFlowLayout alloc] init];
+    fallback.collectionView = _collectionView;
+    fallback.scrollDirection = (NSCollectionViewScrollDirection)
+        _configuration.scrollDirection;
+    return [fallback layoutAttributesForItemAtIndexPath:path];
 }
 
 - (NSSize)collectionViewContentSize
 {
-    return _collectionView != nil ? [_collectionView bounds].size : NSZeroSize;
+    if (_collectionView == nil)
+        return NSZeroSize;
+    NSCollectionViewFlowLayout *fallback =
+        [[NSCollectionViewFlowLayout alloc] init];
+    fallback.collectionView = _collectionView;
+    fallback.scrollDirection = (NSCollectionViewScrollDirection)
+        _configuration.scrollDirection;
+    return [fallback collectionViewContentSize];
 }
 @end

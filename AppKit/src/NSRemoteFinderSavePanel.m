@@ -2,6 +2,6 @@
 #import <AppKit/NSRemoteFinderSavePanel.h>
 
 @implementation NSRemoteFinderSavePanel
-// TODO: Add Finder-specific remote save behavior after its service contract is
-// available.
+// TODO: Add Finder-specific save behavior only after the remote Finder service
+// contract defines destination validation and completion semantics.
 @end

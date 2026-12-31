@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSMoveHelper.h>
 #import <Foundation/NSDate.h>
+#include <math.h>
 
 @implementation NSMoveHelper
 - (instancetype)init
@@ -13,13 +14,18 @@
 - (void)animateStep:(double)step
 {
     if (_done) return;
-    if (step < 0.0) step = 0.0;
+    if (!isfinite(step) || step < 0.0) step = 0.0;
     _elapsedTime += step;
+    if (!isfinite(_totalTime) || _totalTime <= 0.0 ||
+        _elapsedTime >= _totalTime) {
+        [self cleanUpAnimation];
+        return;
+    }
     _remainingTime = _totalTime - _elapsedTime;
-    if (_remainingTime <= 0.0) [self cleanUpAnimation];
 }
 - (void)interruptRunningAnimationIfNeeded { if (!_done) [self cleanUpAnimation]; }
-// TODO: Drive window motion from a display link when the animation backend is available.
+// TODO: Drive window motion from a display link when an animation backend and
+// target-window contract are available; duration tracking remains deterministic.
 - (BOOL)shouldSkipAnimation { return YES; }
 - (id)runLoopMode { return @"NSRunLoopCommonModes"; }
 - (NSScreen *)screen { return nil; }

@@ -21,7 +21,8 @@
 - (void)layout
 {
     [super layout];
-    // TODO: Match private title-group and section geometry using NSThemeFrame data.
+    // TODO: Lay out private title groups/sections when Tahoe's section metrics
+    // are available; super's layout remains the safe generic fallback.
 }
 - (void)setFrameSize:(NSSize)size
 {

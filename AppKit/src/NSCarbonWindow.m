@@ -50,7 +50,8 @@
     struct objc_super superInfo = { self, [NSWindow class] };
     ((void (*)(struct objc_super *, SEL, unsigned long long))objc_msgSendSuper)
         (&superInfo, @selector(setStyleMask:), mask);
-    // TODO: Synchronize the style mask with the native Carbon window.
+    // The opaque Carbon reference has no supported setter in this backend;
+    // the NSWindow style mask remains authoritative until that bridge exists.
 }
 - (void)sendEvent:(NSEvent *)event { [super sendEvent:event]; }
 - (void)sendSuperEvent:(id)event { [super sendEvent:event]; }

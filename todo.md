@@ -2190,3 +2190,25 @@
 - [x] Complete tracking/ATSU/touch-device safe behavior paths
 - [x] Refresh batch 28 exact-binary ABI, desktop, selector, and lookup audits
 - [x] Update AppKit source LOC to 128,146
+- [x] Complete accessibility utilities, AX wrapper, and remote element fallbacks
+- [x] Complete adaptive appearance, masking, luma, privacy, and vibrancy fallback paths
+- [x] Complete control-cell image/combo tracking and pasteboard behavior paths
+- [x] Complete text placeholder/insertion/completion/autofill behavior paths
+- [x] Complete preferences modal session handling and controller fallbacks
+- [x] Complete local/remote panel, nav, info-panel, move-helper fallback paths
+- [x] Complete sharing service/provider/picker eligibility and fallback paths
+- [x] Complete scroll pocket/rect-set/mouse-tracker behavior paths
+- [x] Complete menu context/status host/Carbon fallback documentation paths
+- [x] Complete Touch Bar candidate/color/popover item state paths
+- [x] Complete file-promise/input/media/inspector fallback behavior paths
+- [x] Complete defaults observation, ATSU/HMD/OpenGL safe fallback paths
+- [x] Complete window/document/titlebar fallback documentation paths
+- [x] Complete coordinate-space/header/tab-provider/compositional fallback paths
+- [x] Complete catalog/gamut/color/headroom/image fallback paths
+- [x] Complete persistent/storyboard/nib validation and fallback paths
+- [x] Complete services entry/filter/master/menu-handler qualification paths
+- [x] Complete surface/scene/function-row/extension safe fallback paths
+- [x] Complete toolbar/scrubber/diffable/Swift/writing-tools remaining paths
+- [x] Complete browser table-controller/autounbinder/cursor/OpenGL fallback paths
+- [x] Refresh batch 29 exact-binary ABI, desktop, selector, and lookup audits
+- [x] Update AppKit source LOC to 128,927

@@ -4,7 +4,8 @@
 @implementation NSColorSampler
 - (void)showSamplerWithSelectionHandler:(NSColorSamplerSelectionHandler)handler
 {
-    // TODO: Screen sampling requires the ColorSampler XPC service, unavailable in this framework.
+    // TODO: Connect the privileged screen-sampling service when available.
+    // Complete requests with nil meanwhile rather than leaving callers hung.
     if (handler != nil) handler(nil);
 }
 - (void)stopSampling {}

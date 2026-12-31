@@ -38,6 +38,7 @@ static char NSMenuWindowManagerSharedKey;
 - (void)orderOut {}
 - (void)invalidate {}
 - (void)flush {}
-// TODO: Connect to the native menu window/backing-store lifecycle; this
-// fallback preserves the measured object layout but does not present windows.
+// TODO: Route presentation and backing-store operations through WindowServer
+// once its menu-window lifecycle API is exposed. Until then this is a
+// layout-only manager and deliberately performs no native ordering.
 @end

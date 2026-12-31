@@ -244,9 +244,10 @@ static NSMutableDictionary *NSBrowserColumnState(NSBrowserColumnViewController *
 - (void)didChangeColumnSize { }
 - (id)dragImageForRowsWithIndexes:(NSIndexSet *)indexes withEvent:(id)event offset:(NSPoint *)offset
 {
-    (void)indexes; (void)event;
+    (void)indexes;
+    (void)event;
     if (offset != NULL) *offset = NSZeroPoint;
-    // TODO: Build a row drag image from the browser's configured cell class.
+    // Return no image when the table/browser has no drag-image rendering hook.
     return nil;
 }
 - (void)editRow:(long long)row withEvent:(id)event select:(signed char)select

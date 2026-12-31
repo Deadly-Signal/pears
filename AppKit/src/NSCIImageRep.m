@@ -30,7 +30,8 @@
 }
 - (BOOL)draw
 {
-    // TODO: Render CIImage through a compatible CIContext implementation.
+    // TODO: Render through a compatible CIContext once CoreImage is linked.
+    // The image remains available through -CIImage in this build.
     return NO;
 }
 @end

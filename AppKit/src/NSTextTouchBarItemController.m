@@ -8,7 +8,7 @@
 @implementation NSTextTouchBarItemController
 + (id)nibForItems
 {
-    // TODO: Load the framework's packaged Touch Bar item nib.
+    // TODO: Load the packaged native nib when bundle resource loading exists.
     return nil;
 }
 - (id)client { return _client; }
@@ -73,10 +73,10 @@
         if (!first) [self setSelectedAttributes:commonAttributes isMultiple:multiple];
     }
 }
-- (void)_changeTextAlignment:(id)value { (void)value; }
-- (void)_changeTextColor:(id)value { (void)value; }
-- (void)_changeTextList:(id)value { (void)value; }
-- (void)_changeTextStyle:(id)value { (void)value; }
+- (void)_changeTextAlignment:(id)value { (void)value; /* TODO: Forward after NSTextTouchBarItemControllerClient command ABI is available. */ }
+- (void)_changeTextColor:(id)value { (void)value; /* TODO: Forward after NSTextTouchBarItemControllerClient command ABI is available. */ }
+- (void)_changeTextList:(id)value { (void)value; /* TODO: Forward after NSTextTouchBarItemControllerClient command ABI is available. */ }
+- (void)_changeTextStyle:(id)value { (void)value; /* TODO: Forward after NSTextTouchBarItemControllerClient command ABI is available. */ }
 - (void)_reconfigureTextStyle { _textStyleState = _tcFlags.narrowTextStyle; }
-- (void)_showTextListPanel:(id)value { (void)value; }
+- (void)_showTextListPanel:(id)value { (void)value; /* TODO: Present through the native view-controller host. */ }
 @end

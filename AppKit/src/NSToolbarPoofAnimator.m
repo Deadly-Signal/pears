@@ -24,6 +24,7 @@
     _poofWindowImageView = nil;
     _poofWindow = nil;
     self.selfRetainedPoof = nil;
-    // TODO: Render the Tahoe poof window animation when NSPoofView is available.
+    // TODO: Render the animation and deliver completion after NSPoofView/the
+    // private poof-window service is available.
 }
 @end

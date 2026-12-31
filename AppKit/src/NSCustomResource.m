@@ -25,7 +25,8 @@
 - (id)loadCIImageWithName:(NSString *)name
 {
     (void)name;
-    // TODO: Load Core Image resources through the nib's active bundle.
+    // TODO: Load Core Image resources through the nib's active bundle once the
+    // resource-to-bundle ownership contract is available.
     return nil;
 }
 - (void)encodeWithCoder:(NSCoder *)coder

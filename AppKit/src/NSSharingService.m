@@ -5,6 +5,7 @@
 #import <Foundation/NSURL.h>
 #import <Foundation/NSValue.h>
 #import <Foundation/NSException.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 #include <stdlib.h>
 
@@ -71,6 +72,26 @@ static PearsSharingServiceState *PearsSharingState(NSSharingService *service, BO
     return state;
 }
 
+static id PearsSharingUnwrapItem(id item)
+{
+    if ([item respondsToSelector:@selector(item)]) {
+        id (*getItem)(id, SEL) = (id (*)(id, SEL))objc_msgSend;
+        id value = getItem(item, @selector(item));
+        return value ?: item;
+    }
+    return item;
+}
+
+static BOOL PearsSharingItemsHaveKind(NSArray *items, Class kind)
+{
+    for (id candidate in items) {
+        id item = PearsSharingUnwrapItem(candidate);
+        if (item != nil && [item isKindOfClass:kind])
+            return YES;
+    }
+    return NO;
+}
+
 @implementation NSSharingService
 
 - (instancetype)init
@@ -121,7 +142,25 @@ static PearsSharingServiceState *PearsSharingState(NSSharingService *service, BO
 - (BOOL)canPerformWithItems:(NSArray *)items
 {
     PearsSharingServiceState *state = PearsSharingState(self, YES);
-    return items.count > 0 && (state->handler != nil || state->name != nil);
+    if (items.count == 0)
+        return NO;
+    if (state->handler != nil)
+        return YES;
+    if (state->name == nil)
+        return NO;
+
+    BOOL hasURL = PearsSharingItemsHaveKind(items, [NSURL class]);
+    if ([state->name isEqualToString:NSSharingServiceNameAddToSafariReadingList])
+        return hasURL;
+    if ([state->name isEqualToString:NSSharingServiceNameComposeEmail] ||
+        [state->name isEqualToString:NSSharingServiceNameComposeMessage] ||
+        [state->name isEqualToString:NSSharingServiceNameCloudSharing] ||
+        [state->name isEqualToString:NSSharingServiceNameAirDrop] ||
+        [state->name isEqualToString:NSSharingServiceNameCopy])
+        return YES;
+    // Social and upload services require an installed provider/transport. Do
+    // not advertise them based on a name alone in this provider-free build.
+    return NO;
 }
 
 - (void)canPerformWithItems:(NSArray *)items completion:(void (^)(BOOL))completion
@@ -184,8 +223,6 @@ static PearsSharingServiceState *PearsSharingState(NSSharingService *service, BO
 {
     if (items.count == 0)
         return @[];
-    // TODO: replace this fallback ordering with ShareKit provider discovery and
-    // provider-specific item eligibility; no plugin registry is linked here.
     NSArray *names = @[NSSharingServiceNameComposeEmail, NSSharingServiceNameAirDrop,
         NSSharingServiceNameMessages, NSSharingServiceNameCopy,
         NSSharingServiceNameAddToSafariReadingList];

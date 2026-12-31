@@ -32,7 +32,7 @@ static NSMutableDictionary *PearsComboBoxCellState(NSComboBoxCell *cell)
 
 @implementation NSComboBoxCell
 
-// TODO: complete native popup-window, completion-editor, and scrolling delegate behavior.
+// TODO: Implement the native completion editor and popup scrolling delegate.
 - (instancetype)init { return [self initTextCell:@""]; }
 - (instancetype)initTextCell:(NSString *)string
 {
@@ -75,7 +75,9 @@ static NSMutableDictionary *PearsComboBoxCellState(NSComboBoxCell *cell)
         return [PearsComboBoxCellState(self)[@"items"] copy];
     NSMutableArray *items = [NSMutableArray array];
     for (NSInteger index = 0; index < self.numberOfItems; index++) {
-        id value = [_dataSource comboBoxCell:self objectValueForItemAtIndex:index];
+        id value = [_dataSource respondsToSelector:
+            @selector(comboBoxCell:objectValueForItemAtIndex:)] ?
+            [_dataSource comboBoxCell:self objectValueForItemAtIndex:index] : nil;
         [items addObject:value ?: [NSNull null]];
     }
     return items;
@@ -112,6 +114,8 @@ static NSMutableDictionary *PearsComboBoxCellState(NSComboBoxCell *cell)
     [items removeObjectAtIndex:(NSUInteger)index];
     if (self.indexOfSelectedItem == index)
         PearsComboBoxCellState(self)[@"selected"] = @(-1);
+    else if (self.indexOfSelectedItem > index)
+        PearsComboBoxCellState(self)[@"selected"] = @(self.indexOfSelectedItem - 1);
 }
 - (void)selectItemAtIndex:(NSInteger)index
 {

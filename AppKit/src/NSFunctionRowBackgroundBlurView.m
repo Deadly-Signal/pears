@@ -21,11 +21,19 @@
 {
     if (!isfinite(radius) || radius < 0.0 || radius == _blurRadius) return;
     _blurRadius = radius;
-    if ([_backdrop respondsToSelector:@selector(setFilters:)]) [_backdrop setValue:@(radius) forKey:@"blurRadius"];
+    if ([_backdrop respondsToSelector:@selector(setValue:forKey:)])
+        [_backdrop setValue:@(radius) forKey:@"blurRadius"];
+    [self setNeedsDisplay:YES];
 }
 + (id)defaultAnimationForKey:(NSString *)key { (void)key; return nil; }
 - (Class)_animatorClass { return Nil; }
-- (id)makeBackingLayer { /* TODO: Use the private backdrop/container layer pair. */ return ((id (*)(id, SEL))objc_msgSend)(NSClassFromString(@"CALayer"), sel_registerName("layer")); }
+- (id)makeBackingLayer
+{
+    Class layerClass = NSClassFromString(@"CALayer");
+    if (!layerClass || ![layerClass respondsToSelector:sel_registerName("layer")]) return nil;
+    // TODO: Use the private backdrop/container layer pair when available.
+    return ((id (*)(id, SEL))objc_msgSend)(layerClass, sel_registerName("layer"));
+}
 - (void)setLayer:(CALayer *)layer { [super setLayer:layer]; _container = layer; }
 - (void)encodeWithCoder:(NSCoder *)coder { [coder encodeDouble:_blurRadius forKey:@"blurRadius"]; }
 - (void)dealloc { _backdrop = nil; _container = nil; }

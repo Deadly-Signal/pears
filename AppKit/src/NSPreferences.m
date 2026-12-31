@@ -3,6 +3,7 @@
 #import <AppKit/NSPanel.h>
 #import <AppKit/NSBox.h>
 #import <AppKit/NSView.h>
+#import <AppKit/NSApplication.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <objc/message.h>
@@ -75,15 +76,18 @@ static Class PearsDefaultPreferencesClass;
 - (NSInteger)showModalPreferencesPanel { return [self showModalPreferencesPanelForOwner:nil]; }
 - (NSInteger)showModalPreferencesPanelForOwner:(id)owner
 {
-    // TODO: Drive NSApplication's modal session and return its actual modal result.
     _isModal = 1;
     [self showPreferencesPanelForOwner:owner];
-    return 0;
+    NSInteger result = [[NSApplication sharedApplication] runModalForWindow:_preferencesPanel];
+    _isModal = 0;
+    return result;
 }
 - (void)ok:(id)sender
 {
     (void)sender;
     [self apply:nil];
+    if (_isModal)
+        [[NSApplication sharedApplication] stopModalWithCode:1];
     [_preferencesPanel close];
 }
 - (void)cancel:(id)sender
@@ -91,6 +95,8 @@ static Class PearsDefaultPreferencesClass;
     (void)sender;
     if ([_currentModule respondsToSelector:@selector(initializeFromDefaults)])
         [_currentModule initializeFromDefaults];
+    if (_isModal)
+        [[NSApplication sharedApplication] stopModalWithCode:0];
     [_preferencesPanel close];
 }
 - (void)apply:(id)sender

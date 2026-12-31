@@ -33,7 +33,10 @@
 - (id)requestorProvidingType:(id)type { (void)type; return _requestor; }
 - (id)infoForRequestor:(id)requestor { (void)requestor; return nil; }
 - (BOOL)_selectionExistsAndIsAllWhitespace {
-    if (_stringToCheck == nil || _rangeOfStringToCheck.length == 0) return NO;
+    if (_stringToCheck == nil || _rangeOfStringToCheck.length == 0 ||
+        _rangeOfStringToCheck.location > _stringToCheck.length ||
+        _rangeOfStringToCheck.length >
+            _stringToCheck.length - _rangeOfStringToCheck.location) return NO;
     NSString *selected = [_stringToCheck substringWithRange:_rangeOfStringToCheck];
     if (selected.length == 0) return NO;
     for (NSUInteger i = 0; i < selected.length; i++) {
@@ -42,5 +45,7 @@
     }
     return YES;
 }
-// TODO: Service qualification requires the complete requestor/pasteboard type and filter pipeline.
+// TODO: Qualify against service declarations once the Services catalog and
+// requestor pasteboard-type pipeline are available; current completion reports
+// whether a non-empty candidate list was supplied.
 @end

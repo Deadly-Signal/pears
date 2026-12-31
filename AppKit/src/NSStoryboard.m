@@ -116,7 +116,14 @@ static char PearsStoryboardScenesKey;
     if (map != nil && ![map isKindOfClass:[NSDictionary class]]) {
         return nil;
     }
-    _identifierToNibNameMap = [map copy] ?: [[NSDictionary alloc] init];
+    NSMutableDictionary *validatedMap = [[NSMutableDictionary alloc] init];
+    for (id key in map) {
+        id value = map[key];
+        if ([key isKindOfClass:[NSString class]] &&
+            [value isKindOfClass:[NSString class]])
+            validatedMap[key] = value;
+    }
+    _identifierToNibNameMap = [validatedMap copy];
     _identifierToUUIDMap = [uuids isKindOfClass:[NSDictionary class]] ?
         [uuids copy] : [[NSDictionary alloc] init];
     _identifierToExternalStoryboardReferenceMap =
@@ -144,6 +151,8 @@ static char PearsStoryboardScenesKey;
 - (id)instantiateControllerWithIdentifier:(NSString *)identifier
                                   creator:(id (^)(NSCoder *))creator
 {
+    if (![identifier isKindOfClass:[NSString class]] || identifier.length == 0)
+        return nil;
     NSString *nibName = [_identifierToNibNameMap[identifier] isKindOfClass:[NSString class]] ?
         _identifierToNibNameMap[identifier] : nil;
     if (identifier == nil || nibName == nil)
@@ -176,8 +185,8 @@ static char PearsStoryboardScenesKey;
             break;
         }
     }
-    // TODO: Apply creator during allowlisted scene decoding rather than
-    // passing a fabricated coder. Nib instantiation is the safe path for now.
+    // TODO: Invoke creator through Tahoe's scene-decoding contract once its
+    // allowlisted coder and scene initialization sequence are measured.
     (void)creator;
     if (controller != nil) {
         objc_setAssociatedObject(controller, &PearsStoryboardScenesKey, self,

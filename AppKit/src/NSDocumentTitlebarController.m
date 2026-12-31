@@ -33,7 +33,8 @@ static char NSDocumentTitlebarStateKey;
 - (void)setFileURL:(NSURL *)value { [self _state].fileURL = value; }
 - (BOOL)newExtension:(NSString *)extension isAppropriateForUTType:(id)type withOldExtension:(NSString *)oldExtension
 {
-    // TODO: Apply UTType-specific extension policy once the local type API is complete.
+    // TODO: UTType-specific conformance and preferred-extension checks remain
+    // unavailable; keep the conservative string-only fallback below.
     (void)type;
     if (extension.length == 0) return NO;
     return oldExtension.length == 0 || [extension caseInsensitiveCompare:oldExtension] != NSOrderedSame;

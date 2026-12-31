@@ -3,6 +3,7 @@
 #import <Foundation/NSKeyValueCoding.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSCharacterSet.h>
 #import <Foundation/NSUUID.h>
 #import <objc/runtime.h>
 
@@ -23,7 +24,15 @@
     if (sendFileTypes != nil) [types addObjectsFromArray:sendFileTypes];
     return [types copy];
 }
-- (NSString *)qualifiedServiceMessage { return message ?: @""; }
+- (NSString *)qualifiedServiceMessage {
+    if (![message isKindOfClass:[NSString class]]) return @"";
+    NSString *qualified = [message stringByTrimmingCharactersInSet:
+        [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (qualified.length == 0) return @"";
+    NSCharacterSet *invalid = [NSCharacterSet characterSetWithCharactersInString:@"."];
+    if ([qualified rangeOfCharacterFromSet:invalid].location != NSNotFound) return @"";
+    return qualified;
+}
 - (NSString *)keyEquivalent { return self.keyboardShortcut.keyEquivalent ?: @""; }
 - (void)setKeyEquivalent:(NSString *)value {
     if (value.length == 0) keyboardShortcut = nil;
@@ -47,5 +56,4 @@
     copy->keyboardShortcut = [keyboardShortcut copy];
     return copy;
 }
-// TODO: Plist parsing, service launching, validation, and workflow metadata remain unimplemented.
 @end

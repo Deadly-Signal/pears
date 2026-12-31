@@ -7,6 +7,7 @@
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSString.h>
+#include <math.h>
 
 static NSSystemInfoPanel *PearsSharedInfoPanel;
 
@@ -86,9 +87,41 @@ static NSSystemInfoPanel *PearsSharedInfoPanel;
     [self loadNib];
     [infoPanel makeKeyAndOrderFront:nil];
 }
-// TODO: Match Tahoe's text measurement and scroll-view constraint calculations.
-- (void)sizeCreditsView {}
-- (void)sizeCopyrightView {}
+- (void)sizeCreditsView
+{
+    if (creditView == nil)
+        return;
+    NSSize measured = creditView.fittingSize;
+    NSRect frame = creditView.frame;
+    if (isfinite(measured.width) && measured.width > 0.0)
+        frame.size.width = measured.width;
+    if (isfinite(measured.height) && measured.height > 0.0)
+        frame.size.height = measured.height;
+    [creditView setFrameSize:frame.size];
+    if (creditScrollView != nil) {
+        NSView *document = creditScrollView.documentView;
+        if (document == creditView)
+            [creditScrollView setNeedsLayout:YES];
+    }
+}
+- (void)sizeCopyrightView
+{
+    if (copyrightView == nil)
+        return;
+    NSSize measured = copyrightView.fittingSize;
+    NSRect frame = copyrightView.frame;
+    if (isfinite(measured.width) && measured.width > 0.0)
+        frame.size.width = measured.width;
+    if (isfinite(measured.height) && measured.height > 0.0)
+        frame.size.height = measured.height;
+    [copyrightView setFrameSize:frame.size];
+    if (copyrightScrollView != nil) {
+        NSView *document = copyrightScrollView.documentView;
+        if (document == copyrightView)
+            [copyrightScrollView setNeedsLayout:YES];
+    }
+}
+// TODO: Match Tahoe's measured text-container widths and scroll constraints.
 - (BOOL)textView:(id)view clickedOnLink:(id)link atIndex:(NSUInteger)index
 { (void)view; (void)link; (void)index; return NO; }
 - (void)windowWillClose:(id)notification { (void)notification; }

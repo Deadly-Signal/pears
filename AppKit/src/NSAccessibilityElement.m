@@ -102,7 +102,7 @@ static signed char PearsAccessibilityDispatchAction(id element,
     });
     if (transport != NULL)
         return transport(element, action) != 0;
-    // TODO: Bind to the finalized pearOS service IPC protocol when exported.
+    // TODO: Route through pearOS accessibility IPC once its action API is exported.
     return 0;
 }
 

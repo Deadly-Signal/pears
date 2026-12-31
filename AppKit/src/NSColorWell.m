@@ -49,8 +49,8 @@ static char NSColorWellActivationColorKey;
 static char NSColorWellLastActiveKey;
 static NSHashTable *NSColorWellSharedInstances;
 
-// TODO: Add Tahoe's pulldown-menu tracking and accessibility element behavior
-// when the corresponding menu and accessibility interfaces are available.
+// TODO: Add pull-down tracking and accessibility behavior when those interfaces
+// are available; activation/color changes work independently in this build.
 static NSHashTable *NSColorWellInstances(void)
 {
     if (NSColorWellSharedInstances == nil)

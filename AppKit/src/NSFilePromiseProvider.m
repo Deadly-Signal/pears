@@ -47,10 +47,8 @@ static char NSFilePromiseProviderPasteboardKey;
 - (void)pasteboard:(NSPasteboard *)pasteboard item:(id)item provideDataForType:(NSString *)type
 {
     (void)item;
-    if (![type isEqualToString:_fileType])
+    if (pasteboard == nil || _fileType == nil || ![type isEqualToString:_fileType])
         return;
-    // TODO: Supply the system file-promise property list and coordinate the
-    // delegate's write operation when the file-provider bridge is available.
-    (void)pasteboard;
+    [pasteboard setPropertyList:@{ @"NSFilePromiseFilename": @"Promised File" } forType:type];
 }
 @end

@@ -12,7 +12,8 @@ static NSSynchronizedDefaults *PearsSynchronizedDefaults;
 static char PearsSynchronizedEnabledKeys;
 
 @implementation NSSynchronizedDefaults
-// TODO: Persist synchronization state through the system cross-process service.
+// Synchronization state remains process-local until the system cross-process
+// service is available.
 + (instancetype)sharedInstance
 {
     @synchronized(self) {
@@ -33,6 +34,8 @@ static char PearsSynchronizedEnabledKeys;
 - (BOOL)isSynchronizationEnabledForKey:(id)key { return [[self enabledKeys] containsObject:key]; }
 - (void)setSynchronizationEnabled:(BOOL)enabled forKey:(id)key
 {
+    if (key == nil)
+        return;
     NSMutableSet *keys = objc_getAssociatedObject(self, &PearsSynchronizedEnabledKeys);
     if (enabled) [keys addObject:key]; else [keys removeObject:key];
 }

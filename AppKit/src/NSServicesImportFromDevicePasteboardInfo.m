@@ -6,7 +6,6 @@
 #import <objc/runtime.h>
 
 static char NSServicesImportNameKey;
-// TODO: Confirm this type against the connected Sidecar pasteboard framework.
 static NSString * const NSServicesImportType = @"com.apple.pasteboard.import-from-device";
 
 @implementation NSServicesImportFromDevicePasteboardInfo
@@ -17,13 +16,16 @@ static NSString * const NSServicesImportType = @"com.apple.pasteboard.import-fro
 }
 + (unsigned long long)readingOptionsForType:(id)type pasteboard:(id)pasteboard
 {
-    (void)type; (void)pasteboard;
+    (void)pasteboard;
+    if (![type isKindOfClass:[NSString class]] || ![type isEqual:NSServicesImportType])
+        return 0;
     return 0;
 }
 - (id)initWithPasteboardPropertyList:(id)list ofType:(NSString *)type
 {
     if ((self = [super init])) {
-        if ([type isEqual:NSServicesImportType] && [list isKindOfClass:[NSDictionary class]]) {
+        if ([type isKindOfClass:[NSString class]] && [type isEqual:NSServicesImportType] &&
+            [list isKindOfClass:[NSDictionary class]]) {
             id name = [list objectForKey:@"localizedItemName"];
             if ([name isKindOfClass:[NSString class]])
                 objc_setAssociatedObject(self, &NSServicesImportNameKey, [name copy], OBJC_ASSOCIATION_RETAIN_NONATOMIC);

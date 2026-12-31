@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSTextInsertionIndicator.h>
+#import <AppKit/NSColor.h>
+#import <AppKit/NSGraphics.h>
 #import <objc/runtime.h>
 @implementation NSTextInsertionIndicator
 + (BOOL)clipsToBounds { return YES; }
@@ -36,7 +38,12 @@
 - (BOOL)wantsUpdateLayer { return YES; }
 - (void)updateLayer
 {
-    // TODO: Render the insertion caret and trailing glow into the backing layer.
+    if (self.bounds.size.width <= 0 || self.bounds.size.height <= 0)
+        return;
+    NSColor *color = _currentState != 0
+        ? (_color ?: [NSColor textColor]) : [NSColor clearColor];
+    [color setFill];
+    NSRectFill(self.bounds);
 }
 - (void)viewDidMoveToWindow { [super viewDidMoveToWindow]; [self updateCurrentState]; }
 - (void)setFrame:(NSRect)frame { [super setFrame:frame]; [self updateIndicatorFrame]; }

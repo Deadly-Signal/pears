@@ -25,8 +25,13 @@ static char PBColorTarget, PBColorAction, PBColorTitle, PBColorImage;
 - (BOOL)isEnabled { return _enabled; }
 - (void)setEnabled:(BOOL)v { _enabled = v; }
 - (NSView *)view {
-    // TODO: Replace this trigger with the color-list picker and popover controller.
     if (_view == nil) { NSButton *button = [[NSButton alloc] initWithFrame:NSZeroRect]; button.title = objc_getAssociatedObject(self, &PBColorTitle) ?: @""; button.image = objc_getAssociatedObject(self, &PBColorImage); button.target = self.target; button.action = self.action; button.enabled = self.enabled; _view = button; }
+    NSButton *button = (NSButton *)_view;
+    button.title = objc_getAssociatedObject(self, &PBColorTitle) ?: @"";
+    button.image = objc_getAssociatedObject(self, &PBColorImage);
+    button.target = self.target;
+    button.action = self.action;
+    button.enabled = self.enabled;
     return _view;
 }
 @end

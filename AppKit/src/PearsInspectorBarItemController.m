@@ -30,7 +30,8 @@
 - (BOOL)inspectorBarItemDetachesFirst:(id)item { (void)item; return NO; }
 - (void)menuNeedsUpdate:(NSMenu *)menu
 {
-    // TODO: Populate inspector menus from the current client and state.
+    // TODO: Populate menus from NSTextView's private inspector-item model;
+    // generic NSMenu contents cannot safely infer the active inspector section.
     (void)menu;
 }
 - (void)supportedInspectorItemViewsDidLoad { _flags._interfaceLoaded = 1; }

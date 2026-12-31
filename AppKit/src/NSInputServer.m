@@ -28,12 +28,11 @@
         ((void (*)(id, SEL, id))objc_msgSend)(client, @selector(insertText:), text);
 }
 - (void)markedTextAbandoned:(id)client { (void)client; }
-// TODO: Deliver server lifecycle notifications through the input-service connection.
 - (void)markedTextSelectionChanged:(NSRange)range client:(id)client { (void)range; (void)client; }
-- (void)inputClientBecomeActive:(id)client { (void)client; }
-- (void)inputClientResignActive:(id)client { (void)client; }
-- (void)inputClientEnabled:(id)client { (void)client; }
-- (void)inputClientDisabled:(id)client { (void)client; }
+- (void)inputClientBecomeActive:(id)client { if ([_delegate respondsToSelector:_cmd]) ((void (*)(id, SEL, id))objc_msgSend)(_delegate, _cmd, client); }
+- (void)inputClientResignActive:(id)client { if ([_delegate respondsToSelector:_cmd]) ((void (*)(id, SEL, id))objc_msgSend)(_delegate, _cmd, client); }
+- (void)inputClientEnabled:(id)client { if ([_delegate respondsToSelector:_cmd]) ((void (*)(id, SEL, id))objc_msgSend)(_delegate, _cmd, client); }
+- (void)inputClientDisabled:(id)client { if ([_delegate respondsToSelector:_cmd]) ((void (*)(id, SEL, id))objc_msgSend)(_delegate, _cmd, client); }
 - (void)_inputClientChangedStatus:(id)status inputClient:(id)client { (void)status; (void)client; }
 - (void)activeConversationWillChange:(id)sender fromOldConversation:(NSInteger)conversation { (void)sender; (void)conversation; }
 - (void)activeConversationChanged:(id)sender toNewConversation:(NSInteger)conversation { (void)sender; (void)conversation; }

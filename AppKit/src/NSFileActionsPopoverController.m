@@ -10,7 +10,7 @@
         _fileActionsDelegate = delegate;
         _popover = [[NSPopover alloc] init];
         _popover.delegate = self;
-        // TODO: Instantiate the private local file-operations view controller when its backend is available.
+        _popover.behavior = NSPopoverBehaviorTransient;
     }
     return self;
 }
@@ -36,6 +36,8 @@
 - (void)warmUpWithPopoverPresentationBlock:(void (^)(NSPopover *))block {
     if (_popoverHasWarmedUp) return;
     _popoverHasWarmedUp = 1;
+    if (_popover.contentViewController == nil)
+        _popover.contentSize = NSMakeSize(320, 180);
     if (block) block(_popover);
 }
 - (BOOL)popoverShouldClose:(NSPopover *)popover { (void)popover; return YES; }

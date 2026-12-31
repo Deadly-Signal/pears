@@ -14,7 +14,14 @@
 - (signed char)performOnViewLoad { return _performOnViewLoad; }
 - (void)setPerformOnViewLoad:(signed char)value { _performOnViewLoad = value; }
 - (Class)effectiveSegueClass
-{ return _segueClassName.length ? NSClassFromString(_segueClassName) : [NSStoryboardSegue class]; }
+{
+    if (![_segueClassName isKindOfClass:[NSString class]] ||
+        _segueClassName.length == 0)
+        return [NSStoryboardSegue class];
+    Class cls = NSClassFromString(_segueClassName);
+    return cls != Nil && [cls isSubclassOfClass:[NSStoryboardSegue class]]
+        ? cls : [NSStoryboardSegue class];
+}
 - (id)targetController
 {
     if (_controller && [_controller respondsToSelector:@selector(view)]) return _controller;
@@ -73,8 +80,8 @@
             if ([source respondsToSelector:selector])
                 ((void (*)(id, SEL, id, id))objc_msgSend)(source, selector, destination, nil);
         } copy];
-    // TODO: Route unrecognized/custom segue families through their native transition
-    // machinery; showViewController is only the safe generic fallback available here.
+    // TODO: Route custom segue families through their native transition machinery;
+    // showViewController is the bounded generic fallback.
     return [^{
         SEL selector = sel_registerName("showViewController:sender:");
         if ([source respondsToSelector:selector])

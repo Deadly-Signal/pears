@@ -35,11 +35,16 @@ static char PearsSceneHostingDelegateKey;
 - (NSString *)sceneIdentifier { return objc_getAssociatedObject(self, &PearsSceneHostingIdentifierKey); }
 - (id)scene { return scene; }
 - (void)setScene:(id)value {
+    if (scene == value) return;
+    id oldScene = scene;
+    if (hostingView) [hostingView sceneDidInvalidate:oldScene withContext:nil];
     scene = value;
-    if (value != nil && hostingView == nil) {
-        hostingView = [[NSSceneHostingView alloc] initWithScene:value];
-        hostingView.controller = self;
-    }
+    hostingView = value ? [[NSSceneHostingView alloc] initWithScene:value] : nil;
+    hostingView.controller = self;
+    id identifier = [value respondsToSelector:@selector(identifier)]
+        ? ((id (*)(id, SEL))objc_msgSend)(value, @selector(identifier)) : nil;
+    if (![identifier isKindOfClass:[NSString class]]) identifier = @"";
+    objc_setAssociatedObject(self, &PearsSceneHostingIdentifierKey, [identifier copy], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 - (id)workspace { return workspace; }
 - (id)client { return client; }
@@ -56,7 +61,8 @@ static char PearsSceneHostingDelegateKey;
 }
 - (void)invalidate {
     id oldScene = scene;
-    [hostingView sceneDidInvalidate:oldScene withContext:nil];
+    if (oldScene == nil && hostingView == nil) return;
+    if (hostingView) [hostingView sceneDidInvalidate:oldScene withContext:nil];
     scene = nil;
     if ([oldScene isKindOfClass:[NSScene class]])
         [NSScene disconnectScene:oldScene];

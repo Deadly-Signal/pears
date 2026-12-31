@@ -2,6 +2,6 @@
 #import <AppKit/NSRemoteFinderOpenPanel.h>
 
 @implementation NSRemoteFinderOpenPanel
-// TODO: Add Finder-specific remote open behavior after its service contract is
-// available.
+// TODO: Add Finder-specific open behavior only after the remote Finder service
+// contract defines selection and completion semantics.
 @end

@@ -65,9 +65,24 @@
     id view = self.scrubberView;
     if ([view respondsToSelector:selector]) ((void (*)(id, SEL))objc_msgSend)(view, selector);
 }
-// TODO: Back these layout hooks with the platform scrubber and view controller.
-- (void)showCandidates { (void)self.visibleCandidates; }
-- (void)updateItemLayout { [_itemLayout clearCache]; }
+- (void)showCandidates
+{
+    id view = self.scrubberView;
+    SEL selector = sel_registerName("setCandidates:");
+    if ([view respondsToSelector:selector])
+        ((void (*)(id, SEL, id))objc_msgSend)(view, selector, self.visibleCandidates);
+    selector = sel_registerName("show");
+    if ([view respondsToSelector:selector]) ((void (*)(id, SEL))objc_msgSend)(view, selector);
+    [self updateLayout];
+}
+- (void)updateItemLayout
+{
+    [_itemLayout clearCache];
+    SEL selector = sel_registerName("updateItemLayout");
+    id view = _scrubberView;
+    if ([view respondsToSelector:selector])
+        ((void (*)(id, SEL))objc_msgSend)(view, selector);
+}
 - (void)updateLayout { [self updateItemLayout]; }
 - (void)updateLayoutConstraints { [self updateLayout]; }
 - (void)updateSizeAndLayout { [self updateLayout]; }

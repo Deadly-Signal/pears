@@ -44,6 +44,6 @@
     (void)dirtyRect;
     [super drawRect:dirtyRect];
     // Banner internals are private; preserve a safe transparent fallback.
-    // TODO: Recreate banner material and icon rendering from measured behavior.
+    // TODO: Match Tahoe's private banner material and icon rendering.
 }
 @end

@@ -2,5 +2,6 @@
 #import <AppKit/NSViewControllerPresentationAnimatorObject.h>
 
 @implementation NSViewControllerPushTransition
-// TODO: Add Tahoe's dimming/box push choreography when transition metrics are available.
+// TODO: Add Tahoe's dimming and box choreography when measured transition
+// metrics and the corresponding view-animation hooks are available.
 @end

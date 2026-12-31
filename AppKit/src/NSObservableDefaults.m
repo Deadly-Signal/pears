@@ -7,7 +7,6 @@
 #import <objc/message.h>
 
 @implementation NSObservableDefaults
-// TODO: Mirror domain-level writes, removals, and registered defaults into observer notifications.
 - (instancetype)_initWithSuiteName:(id)name container:(id)container
 {
     self = [super initWithSuiteName:name];
@@ -88,7 +87,33 @@
 }
 - (void)setObject:(id)object forKey:(id)key inDomain:(id)domain
 {
+    // TODO: Route this to a domain-specific store when the private domain API
+    // is available; public NSUserDefaults can only write the receiver's domain.
     (void)domain;
     [self setObject:object forKey:key];
+}
+- (void)removeObjectForKey:(NSString *)key
+{
+    if (![key isKindOfClass:[NSString class]])
+        return;
+    id old = [self objectForKey:key];
+    [super removeObjectForKey:key];
+    if (old != nil)
+        [self _sendActionsForKeys:@[key] values:@{}];
+}
+- (void)registerDefaults:(NSDictionary *)registrationDictionary
+{
+    if (![registrationDictionary isKindOfClass:[NSDictionary class]])
+        return;
+    NSMutableDictionary *changedValues = [NSMutableDictionary dictionary];
+    for (id key in registrationDictionary) {
+        id old = [self objectForKey:key];
+        id value = registrationDictionary[key];
+        if (old == nil && value != nil)
+            changedValues[key] = value;
+    }
+    [super registerDefaults:registrationDictionary];
+    if (changedValues.count != 0)
+        [self _sendActionsForKeys:changedValues.allKeys values:changedValues];
 }
 @end

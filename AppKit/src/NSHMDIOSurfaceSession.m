@@ -39,12 +39,14 @@
     return 0;
 }
 - (id)nextDrawable {
-    // TODO: Allocate an IOSurface drawable through the private SLSHMD backend.
+    // TODO: Allocate a drawable once the private SLSHMD session factory is
+    // linked; no valid backend session exists in this build.
     return nil;
 }
 - (id)displayLinkWithHandler:(id)handler {
     (void)handler;
-    // TODO: Create a callback-driven display link through the SLSHMD backend.
+    // TODO: Create a display link once the private SLSHMD callback registration
+    // entry point is linked.
     return nil;
 }
 - (void)dealloc { [self invalidate]; }

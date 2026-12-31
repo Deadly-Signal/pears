@@ -7,18 +7,46 @@
 #import <AppKit/NSTextField.h>
 
 @implementation NSNavSharedServerController
+- (void)_installStandaloneControls
+{
+    NSTextField *serverName = [NSTextField textFieldWithString:@""];
+    NSTextField *status = [NSTextField textFieldWithString:@""];
+    NSButton *connect = [[NSButton alloc] initWithFrame:NSZeroRect];
+    NSButton *share = [[NSButton alloc] initWithFrame:NSZeroRect];
+    connect.title = @"Connect As…";
+    share.title = @"Share Screen";
+    NSStackView *stack = [NSStackView stackViewWithViews:
+        @[serverName, status, connect, share]];
+    stack.orientation = NSUserInterfaceLayoutOrientationVertical;
+    _serverNameTextField = serverName;
+    _connectingTextField = status;
+    _connectAsButton = connect;
+    _shareScreenButton = share;
+    self.controlsStack = stack;
+    self.view = stack;
+    // TODO: Bind button actions and measured Tahoe spacing when the navigation
+    // model and its action contract are available.
+}
 - (instancetype)initAsSharedServerView
 {
     self = [super init];
-    if (self != nil) _isBannerView = NO;
-    // TODO: Construct the nib-equivalent controls when the navigation UI model exists.
+    if (self != nil) {
+        _isBannerView = NO;
+        [self _installStandaloneControls];
+        [self updateButtonVisibilityState];
+        [self updateStatus];
+    }
     return self;
 }
 - (instancetype)initAsSharedServerBannerView
 {
     self = [super init];
-    if (self != nil) _isBannerView = YES;
-    // TODO: Construct the banner-specific controls when banner composition is available.
+    if (self != nil) {
+        _isBannerView = YES;
+        [self _installStandaloneControls];
+        [self updateButtonVisibilityState];
+        [self updateStatus];
+    }
     return self;
 }
 - (NSString *)statusText { return _statusText; }

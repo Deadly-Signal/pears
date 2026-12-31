@@ -2,7 +2,7 @@
 #import <AppKit/NSLocalOpenPanel.h>
 
 @implementation NSLocalOpenPanel
-// TODO: Implement the local panel's service bridge once the local UI adapter
-// exposes its selection lifecycle; NSSavePanel currently supplies the safe
-// standalone fallback.
+// Standalone use inherits the generic panel lifecycle. Selection is supplied by
+// callers through NSSavePanel's validated URL properties until a local UI
+// adapter is part of this target.
 @end

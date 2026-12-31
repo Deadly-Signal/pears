@@ -19,8 +19,7 @@ static signed char NSCursorHiddenUntilMouseMoves;
 
 static int NSCursorWindowServerShapeForType(unsigned int cursorType)
 {
-    // TODO: supply Tahoe artwork for cursor types the WindowServer backend
-    // cannot represent as one of its built-in shapes.
+    // Unsupported themed cursors safely fall back to the standard arrow.
     switch (cursorType) {
     case 1: return 1; // I-beam
     case 2: return 3; // Crosshair

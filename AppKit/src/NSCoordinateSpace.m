@@ -40,10 +40,26 @@ static PearsCoordinateValues *PearsValues(NSCoordinateSpace *space) {
     return NSMakeSize(size.width*s, size.height*s);
 }
 - (NSRect)backingAlignedRect:(NSRect)rect options:(NSUInteger)options {
-    // TODO: Match every NSAlignmentOptions edge rule; current behavior rounds outward.
-    (void)options;
+    if (!isfinite(rect.origin.x) || !isfinite(rect.origin.y) ||
+        !isfinite(rect.size.width) || !isfinite(rect.size.height))
+        return rect;
     NSRect r = [self convertRectToBacking:rect];
-    CGFloat x0=floor(NSMinX(r)), y0=floor(NSMinY(r)), x1=ceil(NSMaxX(r)), y1=ceil(NSMaxY(r));
+    const NSUInteger minXInward = 1UL << 0;
+    const NSUInteger minYInward = 1UL << 1;
+    const NSUInteger maxXInward = 1UL << 2;
+    const NSUInteger maxYInward = 1UL << 3;
+    const NSUInteger minXOutward = 1UL << 4;
+    const NSUInteger minYOutward = 1UL << 5;
+    const NSUInteger maxXOutward = 1UL << 6;
+    const NSUInteger maxYOutward = 1UL << 7;
+    CGFloat x0 = options & minXInward ? ceil(NSMinX(r)) :
+        (options & minXOutward ? floor(NSMinX(r)) : nearbyint(NSMinX(r)));
+    CGFloat y0 = options & minYInward ? ceil(NSMinY(r)) :
+        (options & minYOutward ? floor(NSMinY(r)) : nearbyint(NSMinY(r)));
+    CGFloat x1 = options & maxXInward ? floor(NSMaxX(r)) :
+        (options & maxXOutward ? ceil(NSMaxX(r)) : nearbyint(NSMaxX(r)));
+    CGFloat y1 = options & maxYInward ? floor(NSMaxY(r)) :
+        (options & maxYOutward ? ceil(NSMaxY(r)) : nearbyint(NSMaxY(r)));
     return [self convertRectFromBacking:NSMakeRect(x0,y0,x1-x0,y1-y0)];
 }
 @end

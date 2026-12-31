@@ -24,6 +24,6 @@ static char PearsExtensionSessionCompletedKey;
     (void)items;
     (void)error;
     objc_setAssociatedObject(self, &PearsExtensionSessionCompletedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    // TODO: Deliver completion to the extension host once its IPC endpoint exists.
+    // TODO: Deliver the result to the extension host when its IPC endpoint exists.
 }
 @end

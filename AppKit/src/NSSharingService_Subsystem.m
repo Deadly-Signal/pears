@@ -10,5 +10,7 @@
     }
     return subsystem;
 }
-// TODO: Register and expose the sharing service modular-service endpoints.
+// TODO: Register modular-service endpoints once the PlugInKit service
+// registration API is present in this SDK; this class currently provides the
+// singleton initialization surface only.
 @end

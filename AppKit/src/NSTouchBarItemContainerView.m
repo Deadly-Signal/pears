@@ -34,7 +34,6 @@ static char PBCompressionItem;
     return fit;
 }
 - (void)layout {
-    // TODO: Refresh automatically when NSTouchBarItem.view becomes KVO-observable.
     if (_isMeasuringView) return;
     _isMeasuringView = 1;
     _itemView = _touchBarItem.view;

@@ -11,7 +11,16 @@ static char PearsLumaGroupNameKey, PearsLumaWindowServerAwareKey;
 - (void)setWindowServerAware:(signed char)value { objc_setAssociatedObject(self, &PearsLumaWindowServerAwareKey, @(value != 0), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 - (double)_luma { return _luma; }
 - (double)luma { return _luma; }
-- (void)set_luma:(double)value { _luma = isfinite(value) ? fmax(0.0, fmin(1.0, value)) : 0.0; }
+- (void)set_luma:(double)value
+{
+    if (!isfinite(value))
+        return;
+    double newLuma = fmax(0.0, fmin(1.0, value));
+    if (_luma == newLuma)
+        return;
+    _luma = newLuma;
+    [self setNeedsDisplay:YES];
+}
 - (void)backdropLayer:(id)layer didChangeLuma:(double)value { (void)layer; self._luma = value; }
 // TODO: Provide the window-server backdrop layer used for live luma readings.
 - (id)makeBackingLayer { return nil; }

@@ -2,6 +2,7 @@
 #import <AppKit/NSSharingServiceItemProvider.h>
 #import <AppKit/NSSharingServicePicker.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 
 static char PearsSharingAttachmentsKey, PearsSharingPreviewImageKey;
 
@@ -47,6 +48,30 @@ static char PearsSharingAttachmentsKey, PearsSharingPreviewImageKey;
 }
 - (void)main
 {
-    // TODO: Load representations and attachments from the selected service's item-source request.
+    if (self.cancelled)
+        return;
+
+    // Resolve the provider's item-source hook synchronously. Subclasses can
+    // supply service-specific representations by overriding this method.
+    id resolved = [self sharingServicePicker:nil
+                       itemForSharingServiceName:self.sharingServiceName];
+    if (resolved != nil && resolved != self)
+        self.providedItem = resolved;
+    if (self.cancelled)
+        return;
+
+    id item = self.item;
+    SEL attachmentsSelector = @selector(attachmentFileURLs);
+    if (item != nil && item != self &&
+        [item respondsToSelector:attachmentsSelector]) {
+        id (*getAttachments)(id, SEL) =
+            (id (*)(id, SEL))objc_msgSend;
+        NSArray *attachments = getAttachments(item, attachmentsSelector);
+        if (attachments != nil)
+            self.attachmentFileURLs = attachments;
+    }
+    // TODO: Load asynchronous, service-negotiated representations; the
+    // public item-source surface available here exposes no request/completion
+    // contract for that transport.
 }
 @end

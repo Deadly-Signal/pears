@@ -29,12 +29,14 @@
 - (NSArray *)supportedDrawablePixelFormats { return _session.supportedDrawablePixelFormats; }
 - (unsigned long long)preferredDrawablePixelFormat { return _session.preferredDrawablePixelFormat; }
 - (id)metalDevice {
-    // TODO: Return an MTLDevice after the private SLSHMD-to-Metal bridge is available.
+    // TODO: Return an MTLDevice after the private SLSHMD-to-Metal bridge is
+    // linked; no device can be derived from the public session state.
     return nil;
 }
 - (signed char)isDrawableAvailable { return 0; }
 - (id)nextDrawable {
-    // TODO: Provide a Metal drawable after the private Metal backend is available.
+    // TODO: Provide a Metal drawable after the private SLSHMD Metal factory is
+    // linked; the session currently has no Metal device.
     return nil;
 }
 - (id)displayLinkWithHandler:(id)handler { return [_session displayLinkWithHandler:handler]; }

@@ -35,7 +35,8 @@
 - (void)setHidden:(signed char)value { [self _setHidden:value animated:NO]; }
 - (void)_setHidden:(signed char)value animated:(signed char)animated
 {
-    // TODO: honor animated transitions and accessory constraints in the owning split view.
+    // The split-view owner is responsible for animating accessory layout;
+    // this controller applies its own visibility state immediately.
     (void)animated;
     _hidden = value != 0;
     [self.view setHidden:value != 0];

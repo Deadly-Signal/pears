@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSAdaptiveAppearanceView.h>
+#import <AppKit/NSAppearance.h>
 #import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
 #import <math.h>
@@ -9,7 +10,6 @@ static char PearsAdaptiveGroupNameKey;
 
 @implementation NSAdaptiveAppearanceView
 
-// TODO: Connect luma thresholds to the native backdrop appearance transition.
 - (instancetype)initWithFrame:(NSRect)frame
 {
     self = [super initWithFrame:frame];
@@ -52,7 +52,19 @@ static char PearsAdaptiveGroupNameKey;
 {
     if (!isfinite(value))
         return;
-    _luma = fmin(1.0, fmax(0.0, value));
+    double newLuma = fmin(1.0, fmax(0.0, value));
+    if (_luma == newLuma)
+        return;
+    _luma = newLuma;
+    NSAppearanceName targetName = nil;
+    BOOL isDark = [self.effectiveAppearance.name containsString:@"DarkAqua"] ||
+        [self.effectiveAppearance.name hasSuffix:@"VibrantDark"];
+    if (newLuma >= lightThreshold && isDark)
+        targetName = NSAppearanceNameAqua;
+    else if (newLuma <= darkThreshold && !isDark)
+        targetName = NSAppearanceNameDarkAqua;
+    if (targetName != nil)
+        self.appearance = [NSAppearance appearanceNamed:targetName];
     [self setNeedsDisplay:YES];
 }
 - (void)backdropLayer:(id)layer didChangeLuma:(double)luma

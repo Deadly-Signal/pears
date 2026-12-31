@@ -44,18 +44,20 @@
 }
 - (void)addBinding:(id)binding fromObject:(id)object isWeak:(BOOL)weak
 {
-    // TODO: Maintain binding/observance records and remove them when the target dies.
-    (void)object;
     (void)weak;
-    if (binding != nil)
+    if (binding == nil) return;
+    if (![_bindingsToThisObject containsObject:binding])
         [_bindingsToThisObject addObject:binding];
+    if (object != nil && ![_observancesOfThisObject containsObject:object])
+        [_observancesOfThisObject addObject:object];
     _isRecordingBindings = YES;
 }
 - (void)removeBinding:(id)binding fromObject:(id)object
 {
-    (void)object;
     if (binding != nil)
         [_bindingsToThisObject removeObject:binding];
+    if (object != nil && _bindingsToThisObject.count == 0)
+        [_observancesOfThisObject removeObject:object];
 }
 - (void)retainBindingTargetAndUnbind
 {

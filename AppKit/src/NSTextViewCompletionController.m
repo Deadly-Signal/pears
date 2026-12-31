@@ -72,6 +72,19 @@
 - (void)tableViewSelectionDidChange:(NSNotification *)notification
 {
     (void)notification;
-    // TODO: Synchronize selected row, movement state, and completion preview.
+    SEL selector = sel_registerName("selectedRow");
+    if ([_tableView respondsToSelector:selector]) {
+        long long row = ((long long (*)(id, SEL))objc_msgSend)(
+            _tableView, selector);
+        _movement = row >= 0 && (NSUInteger)row < _completions.count ? row : -1;
+    }
+    if (_movement < 0 || _textView == nil || _completions.count == 0)
+        return;
+    id completion = [_completions objectAtIndex:(NSUInteger)_movement];
+    SEL previewSelector = sel_registerName(
+        "insertCompletion:forPartialWordRange:movement:isFinal:");
+    if ([_textView respondsToSelector:previewSelector])
+        ((void (*)(id, SEL, id, NSRange, long long, BOOL))objc_msgSend)(
+            _textView, previewSelector, completion, _charRange, _movement, NO);
 }
 @end

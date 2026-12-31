@@ -13,8 +13,16 @@
 }
 - (NSString *)catalogNameComponent{return catalogNameComponent;}
 - (NSString *)colorNameComponent{return colorNameComponent;}
-// TODO: Resolve named colors against appearance/device-specific catalog variants.
-- (NSColor *)_base { return genericColor ?: [[NSColorList colorListNamed:catalogNameComponent] colorWithKey:colorNameComponent]; }
+- (NSColor *)_base
+{
+    NSColor *resolved = genericColor;
+    if (resolved == nil && catalogNameComponent != nil && colorNameComponent != nil)
+        resolved = [[NSColorList colorListNamed:catalogNameComponent]
+            colorWithKey:colorNameComponent];
+    // Unavailable catalogs/keys must not make the NSColor scalar accessors
+    // message nil and silently report black with an unrelated color space.
+    return resolved ?: [NSColor clearColor];
+}
 - (double)redComponent{return self._base.redComponent;}
 - (double)greenComponent{return self._base.greenComponent;}
 - (double)blueComponent{return self._base.blueComponent;}

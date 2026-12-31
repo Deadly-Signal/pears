@@ -7,7 +7,8 @@
 + (unsigned long long)_validateStyleMask:(unsigned long long)mask { return mask; }
 + (NSRect)contentRectForFrameRect:(NSRect)rect styleMask:(unsigned long long)mask
 {
-    // TODO: Match historical NextStep resize-border and title-cell metrics.
+    // TODO: Replace these fallback metrics with Tahoe's verified historical
+    // NextStep metrics when an authoritative runtime measurement is available.
     double border = (mask & NSWindowStyleMaskTitled) != 0 ? 1.0 : 0.0;
     double titlebar = (mask & NSWindowStyleMaskTitled) != 0 ? 22.0 : 0.0;
     rect.origin.x += border;

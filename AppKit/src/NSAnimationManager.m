@@ -44,7 +44,8 @@ static char NSAnimationManagerInstanceKey;
 {
     if (animations != nil)
         ((void (^)(void))animations)();
-    // TODO: Route grouped property changes through registered animation records.
+    // TODO: Coordinate grouped property changes with registered records once
+    // NSAnimationContext supplies timing and interpolation semantics.
 }
 
 + (void)observeValueForKeyPath:(id)path ofObject:(id)object change:(id)change context:(void *)context
@@ -152,7 +153,8 @@ static char NSAnimationManagerInstanceKey;
         return record.object == object && [record.keyPath isEqual:path];
     }];
     [records removeObjectsAtIndexes:matches];
-    // TODO: Notify running animations and invoke their completion callbacks.
+    // TODO: Notify an animation's delegate on removal only after its exact
+    // finished/interrupted callback contract is implemented.
 }
 
 - (void)dealloc

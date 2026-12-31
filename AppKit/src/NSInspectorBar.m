@@ -17,7 +17,6 @@ static NSString * const PearsInspectorSelectionDidChangeNotification = @"NSInspe
 @implementation NSInspectorBar
 + (id)_sharedSpacerItem { return [NSInspectorBarItem separatorItem]; }
 + (Class)standardItemControllerClass { return Nil; }
-// TODO: Supply the Tahoe text-item controller identifiers and real controller class.
 + (NSArray *)standardTextItemIdentifiers { return @[]; }
 
 - (instancetype)init

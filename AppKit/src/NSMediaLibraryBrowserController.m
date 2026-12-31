@@ -55,12 +55,12 @@ static char PearsMediaBrowserPanelKey;
 - (void)showPanel:(id)sender
 {
     (void)sender;
-    // TODO: Build the media-library browser content and connect media-library providers.
     NSWindow *panel = objc_getAssociatedObject(self, &PearsMediaBrowserPanelKey);
     if (panel == nil) {
         panel = [[NSPanel alloc] initWithContentRect:self.frame
                                            styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable
-                                             backing:NSBackingStoreBuffered defer:NO];
+                                              backing:NSBackingStoreBuffered defer:NO];
+        panel.title = @"Media Library";
         objc_setAssociatedObject(self, &PearsMediaBrowserPanelKey, panel, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     self.visible = YES;

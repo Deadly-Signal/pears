@@ -17,6 +17,7 @@ static const void *PearsSharingRecordingKey = &PearsSharingRecordingKey;
 - (id)accessibilityTitle { return self.title; }
 - (void)closeMenu
 {
-    // TODO: Close the sharing-session popup once its private menu/cell implementation is available.
+    // TODO: Close the popup when the private sharing menu/cell implementation
+    // exists; there is no owned menu object to close in this fallback.
 }
 @end

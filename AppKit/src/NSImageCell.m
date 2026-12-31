@@ -3,6 +3,8 @@
 #import <AppKit/NSImageView.h>
 #import <AppKit/NSImage.h>
 #import <AppKit/NSGraphics.h>
+#import <AppKit/NSGraphicsContext.h>
+#import <CoreGraphics/CGContext.h>
 #import <math.h>
 
 static NSRect PearsImageCellInset(NSRect rect, double amount)
@@ -48,7 +50,7 @@ static NSRect PearsImageCellDestination(NSRect bounds, NSSize size,
 
 @implementation NSImageCell
 
-// TODO: support native symbol configuration, animation, tint, and bezel drawing.
+// TODO: Support native symbol configuration, animation, and tint.
 - (instancetype)initImageCell:(NSImage *)image
 {
     self = [super initTextCell:@""];
@@ -128,6 +130,20 @@ static NSRect PearsImageCellDestination(NSRect bounds, NSSize size,
 - (void)drawInteriorWithFrame:(NSRect)frame inView:(id)view
 {
     (void)view;
+    if (_icFlags.frameStyle != NSImageFrameNone) {
+        CGContextRef context = [NSGraphicsContext currentContext].CGContext;
+        if (context != NULL && frame.size.width > 0.0 && frame.size.height > 0.0) {
+            NSRect border = NSInsetRect(frame, 0.5, 0.5);
+            CGFloat gray = _icFlags.frameStyle == NSImageFramePhoto ? 0.30 : 0.48;
+            if (_icFlags.frameStyle == NSImageFramePhoto) {
+                CGContextSetRGBFillColor(context, 0.92, 0.92, 0.92, 1.0);
+                CGContextFillRect(context, NSInsetRect(frame, 1.0, 1.0));
+            }
+            CGContextSetRGBStrokeColor(context, gray, gray, gray, 1.0);
+            CGContextSetLineWidth(context, 1.0);
+            CGContextStrokeRect(context, border);
+        }
+    }
     NSImage *image = self.image;
     if (image != nil)
         [image drawInRect:[self imageRectForBounds:frame] fromRect:NSZeroRect

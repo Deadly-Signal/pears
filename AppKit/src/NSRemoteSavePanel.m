@@ -2,6 +2,7 @@
 #import <AppKit/NSRemoteSavePanel.h>
 
 @implementation NSRemoteSavePanel
-// TODO: Implement remote save-panel proxy lifecycle when the remote service
-// contract is available; selection validation remains in NSSavePanel.
+// TODO: Connect the save-panel lifecycle to the remote service once its proxy
+// selectors, callback ABI, and cancellation contract are available. The
+// inherited NSPanel path remains the safe standalone fallback.
 @end

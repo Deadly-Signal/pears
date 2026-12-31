@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSTouchBar.h>
 #import <Foundation/NSNumber.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 static char PBCandidates, PBCandidateClient, PBCandidateDelegate, PBCandidateFormatter;
 @implementation NSCandidateListTouchBarItem
@@ -18,8 +19,12 @@ static char PBCandidates, PBCandidateClient, PBCandidateDelegate, PBCandidateFor
 - (BOOL)isCandidateListVisible { return [[self candidates] count] != 0 && !self.collapsed; }
 - (NSArray *)candidates { return objc_getAssociatedObject(self, &PBCandidates) ?: @[]; }
 - (void)setCandidates:(NSArray *)v forSelectedRange:(NSRange)range inString:(NSString *)string {
-    // TODO: Bridge candidate updates to the text-input candidate controller.
-    (void)range; (void)string; objc_setAssociatedObject(self, &PBCandidates, [v copy], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    NSArray *candidates = [v copy] ?: @[];
+    objc_setAssociatedObject(self, &PBCandidates, candidates, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    SEL selector = @selector(setCandidates:forSelectedRange:inString:);
+    id controller = _candidateViewController;
+    if ([controller respondsToSelector:selector])
+        ((void (*)(id, SEL, id, NSRange, id))objc_msgSend)(controller, selector, candidates, range, string);
 }
 - (id)attributedStringForCandidate { return objc_getAssociatedObject(self, &PBCandidateFormatter); }
 - (void)setAttributedStringForCandidate:(id)v { objc_setAssociatedObject(self, &PBCandidateFormatter, v, OBJC_ASSOCIATION_COPY_NONATOMIC); }

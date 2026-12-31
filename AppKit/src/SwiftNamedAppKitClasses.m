@@ -22,8 +22,8 @@
 - (instancetype)initWithFrame:(NSRect)frame {
     return [super initWithFrame:frame];
 }
-// TODO: Implement the static/orbital child renderers; their Swift-backed
-// storage and rendering protocols are not exposed by this clean-room surface.
+// TODO: Implement static/orbital child renderers once their Swift-backed
+// storage and rendering protocols are exposed.
 @end
 
 @implementation _TtC6AppKit24UnbridgedMenuBarSettings
@@ -110,7 +110,7 @@
     _animationCount++;
     _animationCompletionHandler = [completionHandler copy];
     [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
-        // TODO: Measure Tahoe's wash duration; 0.45s is a visual approximation.
+        // TODO: Replace this approximation with Tahoe's measured wash duration.
         context.duration = 0.45;
         context.allowsImplicitAnimation = YES;
         self->_gradientView.alphaValue = 0.0;
@@ -134,6 +134,6 @@
 - (instancetype)initWithFrame:(NSRect)frame {
     return [super initWithFrame:frame];
 }
-// TODO: Implement prompt text, suggestion/ambiguity delegates, and Tahoe's
-// measured entry layout; the Swift-owned state and layout are not reconstructed.
+// TODO: Implement prompt/suggestion delegates and measured entry layout when
+// the Swift-owned state and layout contract is available.
 @end

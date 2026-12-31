@@ -84,8 +84,8 @@ typedef NSOpenGLCGLResult (*NSOpenGLLockContextFn)(struct _CGLContextObject *);
 - (void)clearDrawable { _view = nil; }
 - (void)update
 {
-    // TODO: CGLSetSurface requires the WindowServer surface identifier, which
-    // this build cannot obtain from NSView's current public adapter.
+    // No drawable is attached when the view bridge cannot provide a CGL
+    // surface identifier. Keep the context valid for offscreen use.
 }
 
 - (void)makeCurrentContext

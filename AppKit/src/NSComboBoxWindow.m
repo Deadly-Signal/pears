@@ -50,7 +50,14 @@ static char NSComboBoxWindowShownAboveKey;
 {
     objc_setAssociatedObject(self, &NSComboBoxWindowShownAboveKey, @(shown != 0),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    // TODO: Apply the combo-box-relative ordering policy to the popup surface.
+    if (_attachedToParent != nil) {
+        SEL orderSelector = sel_registerName("orderWindow:relativeTo:");
+        if ([self respondsToSelector:orderSelector])
+            ((void (*)(id, SEL, long long, NSInteger))objc_msgSend)(
+                self, orderSelector, shown ? 1 : -1,
+                ((NSInteger (*)(id, SEL))objc_msgSend)(
+                    _attachedToParent, sel_registerName("windowNumber")));
+    }
 }
 - (void)makeKeyAndOrderFront:(id)sender
 {

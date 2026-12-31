@@ -39,17 +39,21 @@ static char NSServicesReturnTypesKey;
         return 0;
     id message = [descriptor objectForKey:@"NSMessage"];
     id sendTypes = [descriptor objectForKey:@"NSSendTypes"];
+    if (![message isKindOfClass:[NSString class]])
+        message = [descriptor objectForKey:@"message"];
+    if (![sendTypes isKindOfClass:[NSArray class]])
+        sendTypes = [descriptor objectForKey:@"sendPasteboardTypes"];
     if (![message isKindOfClass:[NSString class]] || [message length] == 0 ||
         ![sendTypes isKindOfClass:[NSArray class]] || [sendTypes count] == 0 ||
         [pasteboard availableTypeFromArray:sendTypes] == nil)
         return 0;
-    // TODO: Launch and IPC to the owning service application is unavailable.
+    // TODO: Dispatch qualified requests through the owning app's service IPC endpoint.
     return 0;
 }
 + (void)_configureServicesMenu:(NSMenu *)menu
 {
     (void)menu;
-    // TODO: Populate the menu from the system services registry.
+    // TODO: Populate menu entries from the system services registry when its IPC endpoint is available.
 }
 + (signed char)worksWhenModal { return 0; }
 + (signed char)attemptRecoveryFromError:(id)error optionIndex:(unsigned long long)index

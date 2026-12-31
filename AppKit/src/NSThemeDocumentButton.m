@@ -17,8 +17,8 @@
 - (signed char)isPopupVisible { return [self isMenuVisible]; }
 - (void)showPopup
 {
-    // TODO: Present the document path menu once the window's path-control and
-    // menu-tracking services are implemented.
+    // TODO: Present a path menu after NSWindow path-control ownership and
+    // menu tracking are implemented; no popup is fabricated in this fallback.
 }
 - (void)rightMouseDown:(NSEvent *)event
 {

@@ -28,8 +28,8 @@
 }
 - (void)drawRect:(NSRect)rect
 {
-    // TODO: WindowServer-owned titlebar materials, traffic-light assets, and
-    // rounded decoration paths are not available to this clean-room fallback.
+    // TODO: WindowServer titlebar materials, traffic-light assets, and native
+    // rounded decoration paths are unavailable; retain superclass drawing.
     [super drawRect:rect];
 }
 @end

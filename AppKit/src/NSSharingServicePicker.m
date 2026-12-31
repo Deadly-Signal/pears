@@ -49,11 +49,14 @@ static char PearsSharingPickerClosedKey;
     if ([delegate respondsToSelector:selector]) {
         NSArray *(*invoke)(id, SEL, id, id, id) = (NSArray *(*)(id, SEL, id, id, id))objc_msgSend;
         NSArray *replacement = invoke(delegate, selector, self, items, available);
-        if (replacement != nil)
+        if ([replacement isKindOfClass:[NSArray class]])
             available = [replacement mutableCopy];
     }
     NSMutableArray *filtered = [NSMutableArray array];
     for (NSSharingService *service in available) {
+        if (![service isKindOfClass:[NSSharingService class]] ||
+            ![service canPerformWithItems:items])
+            continue;
         if (service.name == nil || ![_excludedSharingServiceNames containsObject:service.name])
             [filtered addObject:service];
     }
@@ -86,7 +89,8 @@ static char PearsSharingPickerClosedKey;
 - (void)showRelativeToRect:(NSRect)rect ofView:(NSView *)view preferredEdge:(unsigned long long)edge
 {
     (void)rect; (void)edge;
-    // TODO: connect the picker state machine to a native popover/menu presenter.
+    // TODO: Present through the native popover/menu backend when one is
+    // available; retain state and menu fallback for headless implementations.
     owner = view;
     objc_setAssociatedObject(self, &PearsSharingPickerClosedKey, @NO, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self _queryServices];
@@ -117,6 +121,12 @@ static char PearsSharingPickerClosedKey;
         item.target = self;
         item.representedObject = service;
         [menu addItem:item];
+    }
+    if (shareServices.count == 0) {
+        NSMenuItem *empty = [[NSMenuItem alloc] initWithTitle:@"No Sharing Services Available"
+                                                       action:NULL keyEquivalent:@""];
+        empty.enabled = NO;
+        [menu addItem:empty];
     }
     completion(menu);
 }

@@ -23,7 +23,8 @@ static NSDictionary *PearsSnappingDefaults(void)
     };
 }
 @implementation NSWindowSnappingPrefsViewController
-// TODO: Replace the compatibility key prefix/default values with measured Tahoe preference data.
+// TODO: Replace compatibility defaults/prefix with measured Tahoe preferences;
+// current values are local fallback data, not asserted system defaults.
 - (NSMutableDictionary *)_properties
 {
     NSMutableDictionary *dict = objc_getAssociatedObject(self, &PearsSnappingPropertiesKey);

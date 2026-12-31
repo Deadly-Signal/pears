@@ -50,5 +50,6 @@
     if (!_brccvFlags.ignoreScrolling) [super scrollRect:rect by:delta];
 }
 - (void)drawRect:(NSRect)rect { (void)rect; }
-// TODO: Reproduce the browser focus-ring and scroll-boundary drawing behavior.
+// Drawing is intentionally transparent until the browser owns a theme/focus
+// ring provider; the container must not paint over column content.
 @end

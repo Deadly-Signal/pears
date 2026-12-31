@@ -14,10 +14,32 @@ static NSMutableArray<NSValue *> *PearsRects(NSRectSet *set) {
 + (BOOL)supportsSecureCoding { return YES; }
 - (void)addRect:(NSRect)rect { if (!NSIsEmptyRect(rect)) [PearsRects(self) addObject:[NSValue valueWithRect:rect]]; }
 - (void)removeRect:(NSRect)rect {
-    // TODO: Subtract intersections into up to four remainder rectangles.
-    NSMutableArray *a=PearsRects(self);
-    NSIndexSet *i=[a indexesOfObjectsPassingTest:^BOOL(NSValue *v,NSUInteger n,BOOL *stop){(void)n;(void)stop;return NSIntersectsRect(v.rectValue,rect);}];
-    [a removeObjectsAtIndexes:i];
+    if (NSIsEmptyRect(rect)) return;
+    NSMutableArray<NSValue *> *rects = PearsRects(self);
+    NSMutableArray<NSValue *> *remaining = [NSMutableArray arrayWithCapacity:rects.count];
+    for (NSValue *value in rects) {
+        NSRect source = value.rectValue;
+        if (!NSIntersectsRect(source, rect)) {
+            [remaining addObject:value];
+            continue;
+        }
+        NSRect intersection = NSIntersectionRect(source, rect);
+        NSRect pieces[] = {
+            NSMakeRect(NSMinX(source), NSMinY(source), NSWidth(source),
+                       NSMinY(intersection) - NSMinY(source)),
+            NSMakeRect(NSMinX(source), NSMaxY(intersection), NSWidth(source),
+                       NSMaxY(source) - NSMaxY(intersection)),
+            NSMakeRect(NSMinX(source), NSMinY(intersection),
+                       NSMinX(intersection) - NSMinX(source), NSHeight(intersection)),
+            NSMakeRect(NSMaxX(intersection), NSMinY(intersection),
+                       NSMaxX(source) - NSMaxX(intersection), NSHeight(intersection))
+        };
+        for (NSUInteger index = 0; index < sizeof(pieces) / sizeof(pieces[0]); index++) {
+            if (!NSIsEmptyRect(pieces[index]))
+                [remaining addObject:[NSValue valueWithRect:pieces[index]]];
+        }
+    }
+    [rects setArray:remaining];
 }
 - (NSArray<NSValue *> *)rects { return [PearsRects(self) copy]; }
 - (NSRect)bounds {

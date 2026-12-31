@@ -7,7 +7,8 @@ static char PearsThemeNameKey;
 static NSUserInterfaceTheme *PearsAquaTheme;
 
 @implementation NSUserInterfaceTheme
-// TODO: Resolve named theme constants and guide rules from the system theme registry.
+// TODO: Resolve named themes, symbolic constants, and guide rules through a
+// system theme registry; the local API currently has no registry source.
 + (instancetype)aquaTheme
 {
     @synchronized(self) {

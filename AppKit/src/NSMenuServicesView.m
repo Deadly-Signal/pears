@@ -44,5 +44,6 @@
 }
 - (void)loadedImage:(NSImage *)image { _image = image; _flags._imageIsLoaded = 1; [self setNeedsDisplay:YES]; }
 - (void)drawRect:(NSRect)rect { (void)rect; }
-// TODO: Reproduce Tahoe services-row typography, icon loading, and highlight rendering.
+// TODO: Draw Tahoe-specific row typography, icons, and selection material;
+// this class currently keeps layout state but has no Services row renderer.
 @end

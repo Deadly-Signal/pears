@@ -2,6 +2,7 @@
 #import <AppKit/NSContentMaskingView.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
+#import <math.h>
 
 static char PearsContentMaskViewKey;
 
@@ -42,26 +43,29 @@ static char PearsContentMaskViewKey;
 - (float)contentMaskEquivalencePriority { return _contentMaskEquivalencePriority; }
 - (void)setContentMaskEquivalencePriority:(float)value
 {
+    if (!isfinite(value))
+        return;
     _contentMaskEquivalencePriority = value;
     [self setNeedsLayout:YES];
 }
 - (void)layout
 {
     [super layout];
-    // TODO: Reproduce Tahoe's blur and mask-equivalence compositor behavior.
     NSRect bounds = self.bounds;
     if (content != nil)
         content.frame = bounds;
     NSView *mask = self.maskView;
+    id layer = self.layer;
+    SEL setMask = NSSelectorFromString(@"setMask:");
     if (mask != nil) {
         mask.frame = bounds;
         if (self.wantsLayer && mask.wantsLayer) {
-            id layer = self.layer;
             id maskLayer = mask.layer;
-            SEL setMask = NSSelectorFromString(@"setMask:");
             if ([layer respondsToSelector:setMask])
                 ((void (*)(id, SEL, id))objc_msgSend)(layer, setMask, maskLayer);
         }
+    } else if (layer != nil && [layer respondsToSelector:setMask]) {
+        ((void (*)(id, SEL, id))objc_msgSend)(layer, setMask, nil);
     }
 }
 

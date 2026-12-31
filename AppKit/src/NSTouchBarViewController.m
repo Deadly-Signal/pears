@@ -22,7 +22,8 @@
 - (NSArray *)touchBars { return _touchBars; }
 - (void)setTouchBars:(NSArray *)bars {
     NSArray *replacement = [bars copy] ?: @[];
-    // TODO: Observe each bar's items after NSTouchBar's KVO-compatible mutation surface exists.
+    // Keep the tracked set current; item mutations are refreshed explicitly by
+    // forceUpdateTree because NSTouchBar has no KVO-compatible mutation API.
     for (NSTouchBar *bar in _touchBars) {
         if (![replacement containsObject:bar]) {
             [_observedBars removeObject:bar];

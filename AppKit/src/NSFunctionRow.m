@@ -28,7 +28,7 @@ static char PearsFunctionRowDimmedKey;
 {
     objc_setAssociatedObject(self, &PearsFunctionRowDimmedKey, @(dimmed), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
-// TODO: These factory/device operations require the private DFR service and hardware.
+// TODO: Implement factory and device access when the private DFR service/hardware is available.
 + (NSRect)defaultFrameForType:(NSInteger)type { (void)type; return NSZeroRect; }
 + (BOOL)isDynamicFunctionRowAvailable { return NO; }
 + (NSFunctionRow *)makeSystemFunctionRowForTouchBar:(id)bar systemType:(NSInteger)type { (void)bar; (void)type; return nil; }

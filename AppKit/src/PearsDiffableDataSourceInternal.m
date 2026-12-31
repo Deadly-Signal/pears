@@ -304,8 +304,22 @@ static char PearsPrivateSnapshotSourceKey;
 - (void)recordGenericChangeWithMessage:(id)m { if (m) [currentlyTrackedChangeRecords addObject:m]; }
 - (void)recordInvalidationWithContext:(id)c { if (c) [invalidationRecords addObject:c]; }
 - (void)recordUpdateVisibleCellsScheduledWithCallStack:(id)s { if (s) [updateVisibleCellsRecords addObject:s]; }
-- (void)printCollectedRecordsAndRaiseException:(id)e { // TODO: Format collected records into the diagnostic exception before raising.
-    if (e) @throw e;
+- (void)printCollectedRecordsAndRaiseException:(id)e {
+    NSString *reason = [e respondsToSelector:@selector(reason)] ? [e reason] :
+        (e != nil ? [e description] : @"Collection view update feedback loop detected.");
+    NSString *details = [NSString stringWithFormat:
+        @"%@\nChanges: %@\nInvalidations: %@\nVisible-cell updates: %@",
+        reason ?: @"Collection view update feedback loop detected.",
+        [currentlyTrackedChangeRecords copy] ?: @[],
+        [invalidationRecords copy] ?: @[],
+        [updateVisibleCellsRecords copy] ?: @[]];
+    if ([e isKindOfClass:[NSException class]]) {
+        NSException *exception = e;
+        @throw [NSException exceptionWithName:exception.name ?: @"NSInternalInconsistencyException"
+                                       reason:details userInfo:exception.userInfo];
+    }
+    @throw [NSException exceptionWithName:@"NSInternalInconsistencyException"
+                                   reason:details userInfo:@{}];
 }
 @end
 

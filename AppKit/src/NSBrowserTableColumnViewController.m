@@ -27,14 +27,24 @@
     NSTableView *table = (NSTableView *)self.view;
     if ([table isKindOfClass:[NSTableView class]]) [table reloadData];
 }
-- (NSInteger)numberOfRowsInTableView:(NSTableView *)tableView { return (NSInteger)[_selectedItems count]; }
+- (NSInteger)numberOfRowsInTableView:(NSTableView *)tableView {
+    (void)tableView;
+    return (NSInteger)self.numberOfRows;
+}
 - (id)tableView:(NSTableView *)tableView objectValueForTableColumn:(NSTableColumn *)column row:(NSInteger)row {
     (void)tableView; (void)column;
-    return row >= 0 && (NSUInteger)row < _selectedItems.count ? _selectedItems[(NSUInteger)row] : nil;
+    return row >= 0 ? [self childItemAtIndex:row] : nil;
 }
 - (void)tableViewSelectionDidChange:(NSNotification *)notification {
     (void)notification;
-    _selectedIndexes = [(NSTableView *)self.view selectedRowIndexes].copy;
+    NSTableView *table = (NSTableView *)self.view;
+    _selectedIndexes = table.selectedRowIndexes.copy ?: [NSIndexSet indexSet];
+    NSMutableArray *items = [NSMutableArray arrayWithCapacity:_selectedIndexes.count];
+    [_selectedIndexes enumerateIndexesUsingBlock:^(NSUInteger index, BOOL *stop) {
+        (void)stop;
+        id item = [self childItemAtIndex:(long long)index];
+        if (item != nil) [items addObject:item];
+    }];
+    _selectedItems = items;
 }
-// TODO: Browser datasource and selection-to-model mapping need NSBrowser delegate integration.
 @end

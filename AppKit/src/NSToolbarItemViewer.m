@@ -10,7 +10,7 @@ static char PearsToolbarViewerToolbarViewKey;
 static char PearsToolbarViewerVisibilityKey;
 
 @implementation NSToolbarItemViewer
-// TODO: Add Tahoe label-stack, badge, and drag/gesture presentation.
+// TODO: Add Tahoe's private label-stack, badge, and drag/gesture presentation.
 - (instancetype)initWithItem:(NSToolbarItem *)item forToolbarView:(NSToolbarView *)view {
     self = [super initWithFrame:NSZeroRect];
     if (self) {

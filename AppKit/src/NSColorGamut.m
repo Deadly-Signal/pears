@@ -2,24 +2,78 @@
 #import <AppKit/NSColorGamut.h>
 #import <Foundation/NSNumber.h>
 #import <objc/runtime.h>
+#import <math.h>
+#import <stdint.h>
 static char NSColorGamutKindKey;
-static NSColorGamut *NSColorGamutMake(int kind){NSColorGamut *g=[NSColorGamut new];objc_setAssociatedObject(g,&NSColorGamutKindKey,@(kind),OBJC_ASSOCIATION_RETAIN_NONATOMIC);return g;}
+static char NSColorGamutSpaceKey;
+static NSColorGamut *NSColorGamutMake(int kind, CGColorSpaceRef space)
+{
+    NSColorGamut *g = [NSColorGamut new];
+    objc_setAssociatedObject(g, &NSColorGamutKindKey, @(kind),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (space != NULL)
+        objc_setAssociatedObject(g, &NSColorGamutSpaceKey,
+                                 (__bridge id)space,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return g;
+}
 @implementation NSColorGamut
-+ (instancetype)emptyGamut{return NSColorGamutMake(0);}
-+ (instancetype)infiniteGamut{return NSColorGamutMake(2);}
-+ (instancetype)gamutWithCGColorSpace:(CGColorSpaceRef)s{return s?NSColorGamutMake(1):nil;}
++ (instancetype)emptyGamut{return NSColorGamutMake(0, NULL);}
++ (instancetype)infiniteGamut{return NSColorGamutMake(2, NULL);}
++ (instancetype)gamutWithCGColorSpace:(CGColorSpaceRef)s{return s?NSColorGamutMake(1, s):nil;}
 - (int)_kind{return [objc_getAssociatedObject(self,&NSColorGamutKindKey) intValue];}
+- (CGColorSpaceRef)_space
+{
+    return (__bridge CGColorSpaceRef)objc_getAssociatedObject(self,
+                                                               &NSColorGamutSpaceKey);
+}
 - (BOOL)isEmpty{return self._kind==0;}
 - (BOOL)isInfinite{return self._kind==2;}
-// TODO: Derive finite gamut containment and volume from the color-space profile.
-- (double)volume{return self.isEmpty?0.0:(self.isInfinite?INFINITY:1.0);}
-- (BOOL)containsCGColor:(CGColorRef)c{return c!=NULL&&(self.isInfinite||!self.isEmpty);}
-- (BOOL)containsGamut:(NSColorGamut *)g{return g&&(self.isInfinite||[self isEqual:g]||g.isEmpty);}
-- (BOOL)intersectsGamut:(NSColorGamut *)g{return g&&!self.isEmpty&&!g.isEmpty;}
+- (double)volume
+{
+    if (self.isEmpty) return 0.0;
+    if (self.isInfinite) return INFINITY;
+    size_t components = CGColorSpaceGetNumberOfComponents(self._space);
+    if (components == 0) return 0.0;
+    // TODO: Derive profile gamut geometry when the backend exposes it. Use
+    // unit volume as a normalized, non-geometric estimate meanwhile.
+    return 1.0;
+}
+- (BOOL)containsCGColor:(CGColorRef)c
+{
+    if (c == NULL || self.isEmpty) return NO;
+    if (self.isInfinite) return YES;
+    CGColorSpaceRef colorSpace = CGColorGetColorSpace(c);
+    return colorSpace != NULL && self._space == colorSpace;
+}
+- (BOOL)containsGamut:(NSColorGamut *)g
+{
+    if (!g) return NO;
+    if (self.isInfinite || g.isEmpty) return YES;
+    if (self.isEmpty || g.isInfinite) return NO;
+    return self._space == g._space;
+}
+- (BOOL)intersectsGamut:(NSColorGamut *)g
+{
+    if (!g || self.isEmpty || g.isEmpty) return NO;
+    if (self.isInfinite || g.isInfinite) return YES;
+    // Without profile boundary data, only identical spaces are proven to
+    // intersect; claiming overlap for distinct spaces would be unsafe.
+    return self._space == g._space;
+}
 - (NSColorGamut *)unionWithGamut:(NSColorGamut *)g{return !g?nil:(self.isInfinite||g.isInfinite?[NSColorGamut infiniteGamut]:([self isEmpty]?g:([g isEmpty]?self:self)));}
 - (NSColorGamut *)intersectionWithGamut:(NSColorGamut *)g{return !g?nil:([self isEmpty]||g.isEmpty?[NSColorGamut emptyGamut]:([self isInfinite]?g:([g isInfinite]?self:([self isEqual:g]?self:[NSColorGamut emptyGamut]))));}
-- (BOOL)isEqualToGamut:(NSColorGamut *)g{return g&&self._kind==g._kind;}
+- (BOOL)isEqualToGamut:(NSColorGamut *)g
+{
+    if (!g || self._kind != g._kind) return NO;
+    return self._kind != 1 ||
+        self._space == g._space;
+}
 - (BOOL)isEqual:(id)o{return [o isKindOfClass:[NSColorGamut class]]&&[self isEqualToGamut:o];}
-- (NSUInteger)hash{return (NSUInteger)self._kind;}
+- (NSUInteger)hash
+{
+    if (self._kind != 1) return (NSUInteger)self._kind;
+    return (NSUInteger)(uintptr_t)self._space;
+}
 - (id)copyWithZone:(NSZone *)z{(void)z;return self;}
 @end

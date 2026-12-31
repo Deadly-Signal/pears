@@ -5,7 +5,8 @@
 - (id)initWithCoder:(id)coder
 {
     (void)coder;
-    // TODO: Resolve controller placeholders from the storyboard's scene map.
+    // TODO: Resolve this archived identifier against the owning storyboard scene
+    // map; the measured placeholder contract exposes no owner/map linkage yet.
     return [super init];
 }
 @end

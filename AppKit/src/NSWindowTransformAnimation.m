@@ -48,7 +48,8 @@
         completion();
     }
 }
-// TODO: Configure the Core Animation transform and WindowServer transaction.
+// TODO: Apply the transform through Core Animation and a WindowServer
+// transaction; this class currently validates configuration only.
 - (void)finishConfiguration
 {
     if (!isfinite(_scaleAmount) || _scaleAmount <= 0.0)

@@ -53,5 +53,6 @@
 - (NSString *)customizationLabel { return _customizationLabel ?: self.identifier; }
 - (void)setCustomizationLabel:(NSString *)v { _customizationLabel = [v copy]; }
 - (NSFormatter *)formatter { return objc_getAssociatedObject(self, @selector(formatter)); }
-// TODO: Connect a real stepper view and dispatch value-change actions.
+// TODO: Dispatch target/action from native Touch Bar input events; this
+// fallback view intentionally exposes value and sizing without synthesizing UI.
 @end

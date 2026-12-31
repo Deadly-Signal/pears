@@ -40,7 +40,12 @@ static char PearsStatusItemHostsKey;
 - (NSString *)persistentIdentifier { return _persistentIdentifier; }
 - (void)setPersistentIdentifier:(NSString *)value { if (_persistentIdentifier != value) _persistentIdentifier = [value copy]; }
 - (id)createActiveReplicantView { return _hostingView; }
-- (id)createStatusItem { return nil; } // TODO: create a repository-native hosted status item.
+- (id)createStatusItem
+{
+    // A host does not own status-bar placement; without workspace registration
+    // return the configured positioning item rather than inventing a duplicate.
+    return _positioningItem;
+}
 - (void)requestVisibility:(signed char)visibility completionHandler:(id)handler {
     [self requestVisibility:visibility isTemporary:NO completionHandler:handler];
 }

@@ -88,9 +88,9 @@
     if (!_view || !_window) return NO;
     return ((BOOL (*)(id, SEL))objc_msgSend)(_view, sel_registerName("lockFocusIfCanDraw"));
 }
-- (void)lockFocus { ((void (*)(id, SEL))objc_msgSend)(_view, sel_registerName("lockFocus")); }
-- (void)unlockFocus { ((void (*)(id, SEL))objc_msgSend)(_view, sel_registerName("unlockFocus")); }
-- (void)flush { ((void (*)(id, SEL))objc_msgSend)(_window, sel_registerName("flushWindow")); }
+- (void)lockFocus { if (_view) ((void (*)(id, SEL))objc_msgSend)(_view, sel_registerName("lockFocus")); }
+- (void)unlockFocus { if (_view) ((void (*)(id, SEL))objc_msgSend)(_view, sel_registerName("unlockFocus")); }
+- (void)flush { if (_window) ((void (*)(id, SEL))objc_msgSend)(_window, sel_registerName("flushWindow")); }
 - (void)flushWithOptions:(NSUInteger)options { (void)options; [self flush]; }
 - (void)orderFront { _sFlags.orderedIn = 1; }
 - (void)orderBack { _sFlags.orderedIn = 1; }
@@ -133,7 +133,7 @@
 - (void)updateColorSpace {}
 - (void)updateOrderingForAlphaValue { if (_alphaValue == 0.0 && _sFlags.ordersOutWhileAlphaValueIsZero) [self orderOut]; }
 - (void)_disposeSurface { _surfaceID = 0; _sFlags.orderedIn = 0; }
-- (void)_disposeBackingStore { _backingStore = 0; }
+- (void)_disposeBackingStore { _backingStore = 0; _graphicsContext = nil; }
 - (void)_windowDidMove:(id)value {
     (void)value;
     [self syncToViewUnconditionally];
@@ -172,16 +172,14 @@
     _backingStore = 0;
     _graphicsContext = nil;
     [self setNeedsDisplay];
-    // TODO: Allocate the backing store through the WindowServer client API when
-    // a connection is available.
+    // TODO: Allocate a WindowServer-owned backing store when its client API is available.
 }
 - (void)_createSurface
 {
     // Surface IDs belong to a WindowServer connection and cannot be guessed locally.
     _surfaceID = 0;
     _sFlags.orderedIn = 0;
-    // TODO: Create/register the surface through the WindowServer client API
-    // when a connection is available.
+    // TODO: Create and register a WindowServer surface when its client API is available.
 }
 - (void)dealloc { [self _disposeSurface]; [self _disposeBackingStore]; }
 - (NSString *)description { return [NSString stringWithFormat:@"<%@: %p frame=%@>", NSStringFromClass(self.class), self, NSStringFromRect(_frame)]; }

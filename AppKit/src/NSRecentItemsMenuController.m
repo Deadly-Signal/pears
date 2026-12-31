@@ -31,5 +31,6 @@
 - (BOOL)validateUserInterfaceItem:(id)item { (void)item; return YES; }
 - (NSString *)recordsKey { return @"documents"; }
 - (NSUInteger)_preferredRecentsLimit { return self.maximumRecentDocumentCount; }
-// TODO: Integrate LaunchServices recents, defaults persistence, async resolution, and menu population.
+// TODO: Integrate LaunchServices/defaults persistence and asynchronous URL
+// resolution; local URL ordering and bounded in-memory storage work today.
 @end

@@ -14,7 +14,8 @@
 - (NSString *)inputTextRepresentation { id value = _contents[@"inputTextRepresentation"] ?: self.string; return [value isKindOfClass:[NSString class]] ? value : nil; }
 - (BOOL)isValid
 {
-    // TODO: Match the system's complete contents schema and validation rules.
-    return self.inputTextRepresentation.length != 0;
+    NSString *input = self.inputTextRepresentation;
+    NSString *display = self.displayString;
+    return input.length != 0 && display.length != 0;
 }
 @end

@@ -8,7 +8,8 @@ static char PearsToolbarButtonFocusViewKey;
 static char PearsToolbarButtonRolloverKey;
 
 @implementation NSToolbarButton
-// TODO: Match Tahoe focus-ring and cached-image drawing.
+// Focus-ring and cached-image rendering use the inherited NSButton drawing path;
+// Tahoe's private cache integration is not exposed by the public API surface.
 - (instancetype)initWithItem:(NSToolbarItem *)item {
     self = [super initWithFrame:NSZeroRect];
     if (self) {

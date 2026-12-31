@@ -182,7 +182,6 @@ static char PearsScrubberSelectionShowsHighlightKey;
 }
 - (void)setDynamicSizes:(signed char)value
 {
-    // TODO: Derive item sizes from the data-source views when enabled.
     objc_setAssociatedObject(self, &PearsScrubberFlowDynamicKey, @(value != 0),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self invalidateLayout];
@@ -190,19 +189,58 @@ static char PearsScrubberSelectionShowsHighlightKey;
 - (NSSize)scrubberContentSize
 {
     NSUInteger count = (NSUInteger)MAX(0, self.numberOfItems);
-    double width = count == 0 ? 0.0 :
-        (double)count * _itemSize.width + (double)(count - 1) * _itemSpacing;
-    return NSMakeSize(width, MAX(self.visibleRect.size.height, _itemSize.height));
+    double width = 0.0;
+    double height = _itemSize.height;
+    if (self.dynamicSizes) {
+        for (NSUInteger index = 0; index < count; ++index) {
+            NSView *itemView = [self.scrubber itemViewForItemAtIndex:(NSInteger)index];
+            NSSize size = itemView.frame.size;
+            double itemWidth = isfinite(size.width) && size.width > 0.0
+                ? size.width : _itemSize.width;
+            double itemHeight = isfinite(size.height) && size.height > 0.0
+                ? size.height : _itemSize.height;
+            width += itemWidth;
+            if (itemHeight > height)
+                height = itemHeight;
+        }
+        if (count > 1)
+            width += (double)(count - 1) * _itemSpacing;
+    } else {
+        width = count == 0 ? 0.0 :
+            (double)count * _itemSize.width + (double)(count - 1) * _itemSpacing;
+    }
+    return NSMakeSize(width, MAX(self.visibleRect.size.height, height));
 }
 - (NSScrubberLayoutAttributes *)layoutAttributesForItemAtIndex:(NSInteger)index
 {
     if (index < 0 || index >= self.numberOfItems)
         return nil;
+    NSSize itemSize = _itemSize;
+    if (self.dynamicSizes) {
+        NSView *itemView = [self.scrubber itemViewForItemAtIndex:index];
+        if (itemView != nil) {
+            NSSize measuredSize = itemView.frame.size;
+            if (isfinite(measuredSize.width) && measuredSize.width > 0.0)
+                itemSize.width = measuredSize.width;
+            if (isfinite(measuredSize.height) && measuredSize.height > 0.0)
+                itemSize.height = measuredSize.height;
+        }
+    }
     NSScrubberLayoutAttributes *attributes =
         [NSScrubberLayoutAttributes layoutAttributesForItemAtIndex:index];
-    double stride = _itemSize.width + _itemSpacing;
-    attributes.frame = NSMakeRect((double)index * stride, 0.0, _itemSize.width,
-                                  MAX(_itemSize.height, self.visibleRect.size.height));
+    double originX = (double)index * (_itemSize.width + _itemSpacing);
+    if (self.dynamicSizes) {
+        originX = 0.0;
+        for (NSInteger previous = 0; previous < index; ++previous) {
+            NSView *itemView = [self.scrubber itemViewForItemAtIndex:previous];
+            double previousWidth = itemView.frame.size.width;
+            if (!isfinite(previousWidth) || previousWidth <= 0.0)
+                previousWidth = _itemSize.width;
+            originX += previousWidth + _itemSpacing;
+        }
+    }
+    attributes.frame = NSMakeRect(originX, 0.0, itemSize.width,
+                                  MAX(itemSize.height, self.visibleRect.size.height));
     return attributes;
 }
 @end

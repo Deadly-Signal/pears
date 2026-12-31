@@ -22,8 +22,11 @@ static char PBPopoverCustom, PBPopoverCollapsedView, PBPopoverCollapsedImage, PB
 - (id)closeButtonHandler { return objc_getAssociatedObject(self, &PBPopoverHandler); }
 - (void)setCloseButtonHandler:(id)v { objc_setAssociatedObject(self, &PBPopoverHandler, v, OBJC_ASSOCIATION_COPY_NONATOMIC); }
 - (void)showPopover:(id)sender {
-    // TODO: Present the popover through the Touch Bar presentation host.
-    (void)sender; objc_setAssociatedObject(self, &PBPopoverPresented, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    (void)sender;
+    // Presentation requires the system Touch Bar host; only report a logical
+    // presentation when a content bar has been configured.
+    if (_popoverTouchBar != nil)
+        objc_setAssociatedObject(self, &PBPopoverPresented, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 - (void)dismissPopover:(id)sender { (void)sender; objc_setAssociatedObject(self, &PBPopoverPresented, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 - (NSView *)view { return self.collapsedRepresentation; }

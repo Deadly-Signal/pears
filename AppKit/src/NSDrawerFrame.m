@@ -14,7 +14,8 @@
 - (void)setEdge:(unsigned long long)edge { drawerEdge = edge; [self setNeedsDisplay:YES]; }
 - (void)drawRect:(NSRect)rect
 {
-    // TODO: Reproduce Tahoe's edge-specific drawer chrome and resize affordance.
+    // TODO: Add Tahoe edge-specific chrome and resize affordance after drawer
+    // edge metrics and tracking behavior are available; retain plain fill.
     (void)rect;
     [[NSColor windowBackgroundColor] set];
     NSRectFill(self.bounds);

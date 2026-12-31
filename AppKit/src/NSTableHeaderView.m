@@ -122,7 +122,10 @@ static char NSTableHeaderResizeWidthKey;
         &NSTableHeaderResizeOriginKey) doubleValue];
     double width = [objc_getAssociatedObject(self,
         &NSTableHeaderResizeWidthKey) doubleValue];
-    column.width = width + point.x - origin;
+    double proposedWidth = width + point.x - origin;
+    if (!isfinite(proposedWidth))
+        return;
+    column.width = MAX(0.0, proposedWidth);
 }
 - (void)mouseUp:(NSEvent *)event
 {

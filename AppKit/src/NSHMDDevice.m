@@ -2,7 +2,8 @@
 #import <AppKit/NSHMDDisplayLink.h>
 
 @implementation NSHMDDevice
-// TODO: Enumerate devices through SLSHMD when the private backend is available.
+// TODO: Replace the empty enumeration fallback when the SLSHMD device-discovery
+// entry points are linked; a nil handle cannot identify a device safely.
 + (NSArray *)devices { return @[]; }
 - (instancetype)initWithSLSHMD:(struct _SLSHMD *)hmd {
     self = [super init];
