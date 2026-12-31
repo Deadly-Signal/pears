@@ -11,9 +11,12 @@
 #import <CoreGraphics/CGImageSource.h>
 #import <CoreGraphics/CGImageProperties.h>
 #import <CoreGraphics/CGContext.h>
+#import <CoreGraphics/CGBitmapContext.h>
+#import <CoreGraphics/CGColorSpace.h>
 #import <CoreFoundation/CFDictionary.h>
 #import <CoreFoundation/CFNumber.h>
 #import <objc/message.h>
+#import <objc/runtime.h>
 #import <math.h>
 
 @interface NSString (PearsImagePathExtension)
@@ -34,6 +37,7 @@ enum {
 static NSMutableDictionary *PearsNamedImageCache;
 static NSMutableDictionary *PearsRegisteredImages;
 static NSMutableDictionary *PearsSymbolImageCache;
+static char PearsImageFocusStateKey;
 static NSImage *image_catalog_named(Class imageClass, NSString *name,
                                     NSBundle *bundle);
 static NSMutableDictionary *PearsImageNamedCache(void);
@@ -303,6 +307,69 @@ static NSImage *PearsImageNamedInLoadedBundles(Class imageClass, NSString *name,
 }
 - (instancetype)initWithCGImage:(CGImageRef)source;
 - (NSSize)defaultSize;
+@end
+
+// Explicit private representation records keep vector/PDF providers distinct
+// from raster reps without adding storage to NSImage's measured ABI.
+typedef NS_ENUM(unsigned int, PearsImageRepresentationKind) {
+    PearsImageRepresentationBitmap = 0,
+    PearsImageRepresentationPDF = 1,
+    PearsImageRepresentationVector = 2,
+};
+
+@interface PearsImageRepresentationModel : NSObject {
+@public
+    PearsImageRepresentationKind kind;
+    id payload;
+    NSSize logicalSize;
+}
+- (instancetype)initWithKind:(PearsImageRepresentationKind)representationKind
+                     payload:(id)representationPayload
+                        size:(NSSize)size;
+- (NSSize)defaultSize;
+- (void)drawInRect:(NSRect)rect fromRect:(NSRect)source
+         operation:(NSCompositingOperation)operation fraction:(double)fraction;
+@end
+
+@implementation PearsImageRepresentationModel
+- (instancetype)initWithKind:(PearsImageRepresentationKind)representationKind
+                     payload:(id)representationPayload
+                        size:(NSSize)size
+{
+    self = [super init];
+    if (self != nil) {
+        kind = representationKind;
+        payload = representationPayload;
+        logicalSize = size;
+    }
+    return self;
+}
+- (NSSize)defaultSize { return logicalSize; }
+- (void)drawInRect:(NSRect)rect fromRect:(NSRect)source
+         operation:(NSCompositingOperation)operation fraction:(double)fraction
+{
+    SEL drawSelector = NSSelectorFromString(
+        @"drawInRect:fromRect:operation:fraction:");
+    if ([payload respondsToSelector:drawSelector])
+        ((void (*)(id, SEL, NSRect, NSRect, NSCompositingOperation, double))
+            objc_msgSend)(payload, drawSelector, rect, source, operation, fraction);
+    else if ([payload respondsToSelector:@selector(drawInRect:)])
+        ((BOOL (*)(id, SEL, NSRect))objc_msgSend)(payload,
+            @selector(drawInRect:), rect);
+}
+@end
+
+@interface PearsImageFocusState : NSObject
+@property (nonatomic) CGContextRef bitmapContext;
+@property (nonatomic, strong) NSGraphicsContext *priorContext;
+@end
+
+@implementation PearsImageFocusState
+- (void)dealloc
+{
+    if (_bitmapContext != NULL)
+        CGContextRelease(_bitmapContext);
+}
 @end
 
 @implementation PearsCGImageRepresentation
@@ -658,8 +725,8 @@ static id image_select_opaque_representation(NSArray *representations,
     return best;
 }
 
-// TODO: Add concrete bitmap/PDF/vector NSImageRep types and a private focus
-// bitmap backing once this repository has the matching image-rep ABI surface.
+// TODO: Decode native PDF and vector payloads into dedicated drawing backends;
+// these private records currently preserve provider identity and dispatch.
 
 static BOOL image_representation_matches_color_space(
     PearsCGImageRepresentation *representation, id colorSpaceHint)
@@ -1143,13 +1210,17 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
         return YES;
     if ([provider isKindOfClass:[NSArray class]]) {
         for (id representation in (NSArray *)provider)
-            if ([representation isKindOfClass:[PearsCGImageRepresentation class]] &&
-                ((PearsCGImageRepresentation *)representation)->image != NULL)
+            if (([representation isKindOfClass:
+                    [PearsCGImageRepresentation class]] &&
+                 ((PearsCGImageRepresentation *)representation)->image != NULL) ||
+                [representation isKindOfClass:
+                    [PearsImageRepresentationModel class]])
                 return YES;
         return NO;
     }
-    return [provider isKindOfClass:[PearsCGImageRepresentation class]] &&
-        ((PearsCGImageRepresentation *)provider)->image != NULL;
+    return ([provider isKindOfClass:[PearsCGImageRepresentation class]] &&
+            ((PearsCGImageRepresentation *)provider)->image != NULL) ||
+        [provider isKindOfClass:[PearsImageRepresentationModel class]];
 }
 
 - (NSArray *)representations
@@ -1204,6 +1275,71 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
     if (!_flags.sizeWasExplicitlySet)
         _size = NSZeroSize;
     (void)self.size;
+}
+
+- (void)lockFocus
+{
+    @synchronized (self) {
+        if (objc_getAssociatedObject(self, &PearsImageFocusStateKey) != nil)
+            return;
+        NSSize size = self.size;
+        if (!isfinite(size.width) || !isfinite(size.height) ||
+            size.width <= 0.0 || size.height <= 0.0)
+            return;
+        double scale = 1.0;
+        size_t width = (size_t)ceil(size.width * scale);
+        size_t height = (size_t)ceil(size.height * scale);
+        if (width == 0 || height == 0 || width > PearsImageMaximumDimension ||
+            height > PearsImageMaximumDimension ||
+            width > PearsImageMaximumPixels / height)
+            return;
+        CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
+        if (colorSpace == NULL)
+            return;
+        CGContextRef bitmap = CGBitmapContextCreate(NULL, width, height, 8,
+            width * 4, colorSpace,
+            kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+        CGColorSpaceRelease(colorSpace);
+        if (bitmap == NULL)
+            return;
+        PearsImageFocusState *state = [[PearsImageFocusState alloc] init];
+        state.bitmapContext = bitmap;
+        state.priorContext = [NSGraphicsContext currentContext];
+        NSGraphicsContext *focusContext =
+            [NSGraphicsContext graphicsContextWithCGContext:bitmap flipped:YES];
+        if (focusContext == nil)
+            return;
+        objc_setAssociatedObject(self, &PearsImageFocusStateKey, state,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [NSGraphicsContext setCurrentContext:focusContext];
+    }
+}
+
+- (void)unlockFocus
+{
+    @synchronized (self) {
+        PearsImageFocusState *state =
+            objc_getAssociatedObject(self, &PearsImageFocusStateKey);
+        if (state == nil)
+            return;
+        [NSGraphicsContext setCurrentContext:state.priorContext];
+        CGImageRef raster = CGBitmapContextCreateImage(state.bitmapContext);
+        if (raster != NULL) {
+            PearsCGImageRepresentation *representation =
+                [[PearsCGImageRepresentation alloc] initWithCGImage:raster];
+            CGImageRelease(raster);
+            if (representation != nil) {
+                representation->resolutionScale = 1.0;
+                [self addRepresentation:representation];
+                _size = NSMakeSize((double)representation->pixelWidth,
+                                   (double)representation->pixelHeight);
+                _flags.sizeWasExplicitlySet = 1;
+            }
+        }
+        _flags.dirtied = 1;
+        objc_setAssociatedObject(self, &PearsImageFocusStateKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
 }
 
 - (id)bestRepresentationForRect:(NSRect)rect
@@ -1405,6 +1541,9 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
             ((void (*)(id, SEL, NSRect, NSRect, NSCompositingOperation,
                        double))objc_msgSend)(opaque, drawSelector, rect,
                 fromRect, operation, alpha);
+        else if ([opaque isKindOfClass:[PearsImageRepresentationModel class]])
+            [(PearsImageRepresentationModel *)opaque drawInRect:rect
+                fromRect:fromRect operation:operation fraction:alpha];
         else if ([opaque respondsToSelector:@selector(drawInRect:)])
             ((BOOL (*)(id, SEL, NSRect))objc_msgSend)(opaque,
                 @selector(drawInRect:), rect);

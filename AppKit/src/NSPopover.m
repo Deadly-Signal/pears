@@ -8,6 +8,7 @@
 #import <AppKit/NSEvent.h>
 #import <AppKit/NSGraphicsContext.h>
 #import <Foundation/NSNotification.h>
+#import <Foundation/NSNumber.h>
 #import <CoreGraphics/CGContext.h>
 #include <math.h>
 #include <float.h>
@@ -30,10 +31,21 @@
 
 static char NSPopoverMonitorKey;
 static char NSPopoverChromeKey;
+static char NSPopoverStyleKey;
+static char NSPopoverSelectedEdgeKey;
+
+enum {
+    // TODO: Confirm these internal style values and palette colors against the
+    // Tahoe framework before exposing a public style API.
+    NSPopoverStyleStandard = 0,
+    NSPopoverStyleHUD = 1,
+    NSPopoverStyleMinimal = 2
+};
 
 @interface NSPopoverChromeView : NSView
 @property NSPopoverAnchorEdge edge;
 @property BOOL darkAppearance;
+@property NSUInteger style;
 @end
 
 @implementation NSPopoverChromeView
@@ -48,6 +60,22 @@ static char NSPopoverChromeKey;
         return;
 
     double gray = self.darkAppearance ? 0.82 : 0.22;
+    double fillRed = self.darkAppearance ? 0.16 : 0.98;
+    double fillGreen = fillRed;
+    double fillBlue = self.darkAppearance ? 0.17 : 0.99;
+    double borderAlpha = 0.48;
+    if (self.style == NSPopoverStyleHUD) {
+        fillRed = self.darkAppearance ? 0.12 : 0.20;
+        fillGreen = self.darkAppearance ? 0.12 : 0.22;
+        fillBlue = self.darkAppearance ? 0.13 : 0.25;
+        gray = self.darkAppearance ? 0.90 : 0.08;
+        borderAlpha = 0.68;
+    } else if (self.style == NSPopoverStyleMinimal) {
+        fillRed = self.darkAppearance ? 0.20 : 1.0;
+        fillGreen = self.darkAppearance ? 0.20 : 1.0;
+        fillBlue = self.darkAppearance ? 0.21 : 1.0;
+        borderAlpha = 0.24;
+    }
     CGContextSaveGState(context);
     CGContextSetLineWidth(context, 1.0);
     CGContextSetRGBStrokeColor(context, gray, gray, gray, 0.34);
@@ -94,11 +122,9 @@ static char NSPopoverChromeKey;
             return;
     }
     CGContextClosePath(context);
-    CGContextSetRGBFillColor(context, self.darkAppearance ? 0.16 : 0.98,
-                             self.darkAppearance ? 0.16 : 0.98,
-                             self.darkAppearance ? 0.17 : 0.99, 1.0);
+    CGContextSetRGBFillColor(context, fillRed, fillGreen, fillBlue, 1.0);
     CGContextFillPath(context);
-    CGContextSetRGBStrokeColor(context, gray, gray, gray, 0.48);
+    CGContextSetRGBStrokeColor(context, gray, gray, gray, borderAlpha);
     CGContextStrokePath(context);
     CGContextRestoreGState(context);
 }
@@ -128,6 +154,25 @@ enum {
 };
 
 @implementation NSPopover
+
+- (NSUInteger)_popoverStyle
+{
+    return [objc_getAssociatedObject(self, &NSPopoverStyleKey) unsignedIntegerValue];
+}
+
+- (void)_setPopoverStyle:(NSUInteger)style
+{
+    if (style > NSPopoverStyleMinimal)
+        style = NSPopoverStyleStandard;
+    if ([self _popoverStyle] == style)
+        return;
+    objc_setAssociatedObject(self, &NSPopoverStyleKey, @(style),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    NSPopoverChromeView *chrome =
+        objc_getAssociatedObject(self, &NSPopoverChromeKey);
+    chrome.style = style;
+    [chrome setNeedsDisplay:YES];
+}
 
 - (NSWindow *)_popoverWindow
 {
@@ -164,6 +209,7 @@ enum {
     NSUInteger preferred = _preferredEdge >= 1 && _preferredEdge <= 4
         ? (NSUInteger)_preferredEdge - 1 : 3;
     double bestArea = -1.0;
+    NSUInteger selectedEdge = preferred + 1;
     NSRect best = candidates[preferred];
     for (NSUInteger index = 0; index < 4; index++) {
         NSRect candidate = candidates[index];
@@ -179,6 +225,7 @@ enum {
         if (area > bestArea) {
             bestArea = area;
             best = candidate;
+            selectedEdge = index + 1;
         }
     }
     if (best.origin.x < parent.origin.x)
@@ -189,6 +236,8 @@ enum {
         best.origin.y = parent.origin.y;
     if (best.origin.y + best.size.height > parent.origin.y + parent.size.height)
         best.origin.y = parent.origin.y + parent.size.height - best.size.height;
+    objc_setAssociatedObject(self, &NSPopoverSelectedEdgeKey,
+                             @(selectedEdge), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     return best;
 }
 
@@ -236,13 +285,10 @@ enum {
         } else {
             [chrome setFrame:contentView.bounds];
         }
-        chrome.edge = _preferredEdge >= 1 && _preferredEdge <= 4
-            ? _preferredEdge : 4;
         chrome.darkAppearance = _appearance != nil &&
             [[(id)_appearance description] rangeOfString:@"Dark"
                 options:NSCaseInsensitiveSearch].location != NSNotFound;
-        // TODO: Use Tahoe's popover style-specific palette when style metadata
-        // is represented in this ABI; the appearance-based chrome is fallback.
+        chrome.style = [self _popoverStyle];
         [chrome setNeedsDisplay:YES];
     }
     [popoverWindow setContentSize:_contentSize];
@@ -250,6 +296,10 @@ enum {
     NSRect anchor = [_positioningView convertRect:[self positioningRect] toView:nil];
     anchor = [parent convertRectToScreen:anchor];
     NSRect frame = [self _frameForPositioningRect:anchor];
+    NSPopoverChromeView *chrome = objc_getAssociatedObject(self, &NSPopoverChromeKey);
+    chrome.edge = [objc_getAssociatedObject(self, &NSPopoverSelectedEdgeKey)
+        unsignedIntegerValue];
+    [chrome setNeedsDisplay:YES];
     if (self.animates && !popoverWindow.isVisible) {
         NSRect initialFrame = frame;
         switch (_preferredEdge) {
@@ -416,6 +466,11 @@ enum {
         [window.contentView setAppearance:appearance];
         [window.contentView setNeedsDisplay:YES];
     }
+    NSPopoverChromeView *chrome = objc_getAssociatedObject(self, &NSPopoverChromeKey);
+    chrome.darkAppearance = appearance != nil &&
+        [[(id)appearance description] rangeOfString:@"Dark"
+            options:NSCaseInsensitiveSearch].location != NSNotFound;
+    [chrome setNeedsDisplay:YES];
 }
 - (BOOL)animates { return (_flags & NSPopoverAnimatesFlag) != 0; }
 - (void)setAnimates:(BOOL)value
@@ -585,6 +640,8 @@ enum {
     id<NSPopoverDelegate> delegate = _delegate;
     if ([delegate respondsToSelector:@selector(popoverShouldClose:)] &&
         ![delegate popoverShouldClose:self])
+        return;
+    if (!self.isShown || (_flags & NSPopoverClosingFlag) != 0)
         return;
 
     _flags |= NSPopoverClosingFlag;

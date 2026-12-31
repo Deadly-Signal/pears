@@ -14,6 +14,10 @@ stage=${PEAROS_DARWIN_STAGE:-$PEAROS_ROOT/build/darwin/stage}
 out=${APPKIT_RESPONDER_OUT:-$root/build/responder}
 target=${APPKIT_MACOS_VERSION:-26.5}
 uifoundation=${APPKIT_UIFOUNDATION_DYLIB:-$stage/System/Library/PrivateFrameworks/UIFoundation.framework/Versions/A/UIFoundation}
+collectionviewcore=${APPKIT_COLLECTIONVIEWCORE_DYLIB:-$stage/System/Library/PrivateFrameworks/CollectionViewCore.framework/Versions/A/CollectionViewCore}
+if [[ ! -f "$collectionviewcore" && -f "$root/../temp/extracted/CollectionViewCore" ]]; then
+    collectionviewcore="$root/../temp/extracted/CollectionViewCore"
+fi
 framework=$out/AppKit.framework
 binary=$framework/Versions/C/AppKit
 if [[ ! -f "$uifoundation" ]]; then
@@ -30,6 +34,20 @@ ln -sfn A \
     "$uifoundation_sysroot/System/Library/PrivateFrameworks/UIFoundation.framework/Versions/Current"
 ln -sfn Versions/Current/UIFoundation \
     "$uifoundation_sysroot/System/Library/PrivateFrameworks/UIFoundation.framework/UIFoundation"
+collectionviewcore_link=()
+if [[ -f "$collectionviewcore" ]]; then
+    mkdir -p "$uifoundation_sysroot/System/Library/PrivateFrameworks/CollectionViewCore.framework/Versions/A"
+    ln -sf "$collectionviewcore" \
+        "$uifoundation_sysroot/System/Library/PrivateFrameworks/CollectionViewCore.framework/Versions/A/CollectionViewCore"
+    ln -sfn A \
+        "$uifoundation_sysroot/System/Library/PrivateFrameworks/CollectionViewCore.framework/Versions/Current"
+    ln -sfn Versions/Current/CollectionViewCore \
+        "$uifoundation_sysroot/System/Library/PrivateFrameworks/CollectionViewCore.framework/CollectionViewCore"
+    collectionviewcore_link=(-reexport_framework CollectionViewCore)
+else
+    printf 'CollectionViewCore reexport unavailable: not found at %s; preserving build without a fabricated link\n' \
+        "$collectionviewcore" >&2
+fi
 
 compile=(--target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK"
     -fobjc-arc -fblocks -Wall -Wextra -Werror -I"$root/include"
@@ -133,6 +151,7 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$cc" "${compile[@]}" -c "$root/src/NSText.m" -o "$out/NSText.o"
 "$cc" "${compile[@]}" -c "$root/src/NSWorkspace.m" -o "$out/NSWorkspace.o"
 "$cc" "${compile[@]}" -c "$root/src/NSRunningApplication.m" -o "$out/NSRunningApplication.o"
+"$cc" "${compile[@]}" -c "$root/src/NSAffineTransformAdditions.m" -o "$out/NSAffineTransformAdditions.o"
 "$cc" "${compile[@]}" -c "$root/src/NSBrowser.m" -o "$out/NSBrowser.o"
 "$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/NSImage.m" -o "$out/NSImage.o"
 "$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/NSImageView.m" -o "$out/NSImageView.o"
@@ -210,7 +229,7 @@ framework_objects=(
     "$out/NSSplitViewItem.o" "$out/NSSplitViewController.o" "$out/NSSplitView.o"
     "$out/NSTabViewController.o" "$out/NSDraggingImageComponent.o"
     "$out/NSDraggingItem.o" "$out/NSText.o" "$out/NSWorkspace.o"
-    "$out/NSRunningApplication.o"
+    "$out/NSRunningApplication.o" "$out/NSAffineTransformAdditions.o"
     "$out/NSBrowser.o" "$out/NSButton.o" "$out/NSMenu.o" "$out/NSMenuItem.o"
     "$out/NSAlert.o" "$out/NSMenuToolbarItem.o" "$out/NSSearchToolbarItem.o"
     "$out/NSTableColumn.o" "$out/NSTabViewItem.o" "$out/NSImage.o"
@@ -224,7 +243,7 @@ framework_objects=(
 )
 "$ld" "${link[@]}" -dylib -install_name /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit \
     -compatibility_version 45.0.0 -current_version 2685.70.102 \
-    -reexport_framework UIFoundation \
+    -reexport_framework UIFoundation "${collectionviewcore_link[@]}" \
         "${framework_objects[@]}" \
     "$out/window_backend.o" "$out/responder_transition.o" "$out/key_dispatch.o" "$out/event_router.o" "$out/window_transport.o" "$out/ws_window_backend.o" "$out/ws_transport.o" \
     "$out/event_geometry.o" "$out/window_geometry.o" "$out/bitmap_draw.o" "$out/view_draw.o" "$out/view_coordinates.o" "$out/view_render.o" "$out/skylight_backend.o" "$skylight/SkyLight" "$stage/System/Library/Frameworks/UniformTypeIdentifiers.framework/UniformTypeIdentifiers" "$stage/usr/lib/libCoreGraphics.dylib" "$stage/usr/lib/libCoreText.dylib" "$stage/usr/lib/libCoreFoundation.dylib" -o "$binary"
@@ -232,6 +251,10 @@ framework_objects=(
     "$root/tools/macho-loadcmd-fix.c" -o "$out/macho-loadcmd-fix"
 "$out/macho-loadcmd-fix" "$binary" \
     /System/Library/PrivateFrameworks/UIFoundation.framework/Versions/A/UIFoundation
+if [[ -f "$collectionviewcore" ]]; then
+    "$out/macho-loadcmd-fix" "$binary" \
+        /System/Library/PrivateFrameworks/CollectionViewCore.framework/Versions/A/CollectionViewCore
+fi
 "$cc" "${compile[@]}" -c "$root/tests/responder.m" -o "$out/responder.o"
 "$ld" "${link[@]}" "$out/responder.o" "$binary" \
     -o "$out/pears-responder"
@@ -255,6 +278,16 @@ framework_objects=(
 "$ld" "${link[@]}" "$out/uifoundation_font_lookup.o" "$binary" \
     -o "$out/pears-uifoundation-font-lookup"
 bash "$root/scripts/verify-uifoundation-reexport.sh" "$binary" "$out/pears-uifoundation-font-lookup"
+if [[ -f "$collectionviewcore" ]]; then
+    "$cc" "${compile[@]}" -c "$root/tests/collectionviewcore_reexport.m" -o "$out/collectionviewcore_reexport.o"
+    "$ld" "${link[@]}" "$out/collectionviewcore_reexport.o" "$binary" \
+        -o "$out/pears-collectionviewcore-reexport"
+    bash "$root/scripts/verify-collectionviewcore-reexport.sh" "$binary" \
+        "$out/pears-collectionviewcore-reexport" "$collectionviewcore"
+else
+    bash "$root/scripts/verify-collectionviewcore-reexport.sh" "$binary" \
+        "$out/pears-uifoundation-font-lookup" "$collectionviewcore"
+fi
 "$cc" "${compile[@]}" -c "$root/tests/accessibility_roles.m" -o "$out/accessibility_roles.o"
 "$ld" "${link[@]}" "$out/accessibility_roles.o" "$binary" \
     -o "$out/pears-accessibility-roles"
@@ -702,7 +735,8 @@ done
 # repeat/tracking behavior.
 for fixture in \
     nsalert_suppression_owner nsanimation_context nsscroller_tracking \
-    nsviewcontroller_lifecycle nscollectionview_updates nsform_editing; do
+    nsviewcontroller_lifecycle nscollectionview_updates nsform_editing \
+    finder_compatibility nsview_reparent_lifecycle; do
     "$cc" "${compile[@]}" -c "$root/tests/$fixture.m" -o "$out/$fixture.o"
     "$ld" "${link[@]}" "$out/$fixture.o" "$binary" \
         "$stage/usr/lib/libCoreGraphics.dylib" \

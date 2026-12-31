@@ -59,6 +59,65 @@ static PearsWorkspaceRevealURLsFn NSWorkspaceRevealURLsTransport(void)
     return reveal;
 }
 
+static NSString *NSWorkspaceAppleScriptString(NSString *value)
+{
+    NSString *escaped = [value stringByReplacingOccurrencesOfString:@"\\"
+        withString:@"\\\\"];
+    escaped = [escaped stringByReplacingOccurrencesOfString:@"\""
+        withString:@"\\\""];
+    escaped = [escaped stringByReplacingOccurrencesOfString:@"\n"
+        withString:@"\\n"];
+    return [NSString stringWithFormat:@"\"%@\"", escaped];
+}
+
+static BOOL NSWorkspaceRunFinderScript(NSString *source)
+{
+    Class scriptClass = NSClassFromString(@"NSAppleScript");
+    SEL initWithSource = sel_registerName("initWithSource:");
+    SEL execute = sel_registerName("executeAndReturnError:");
+    if (scriptClass == Nil ||
+        ![scriptClass instancesRespondToSelector:initWithSource])
+        return NO;
+    id script = ((id (*)(id, SEL, id))objc_msgSend)(
+        [scriptClass alloc], initWithSource, source);
+    if (script == nil || ![script respondsToSelector:execute])
+        return NO;
+    NSDictionary *error = nil;
+    id result = ((id (*)(id, SEL, id *))objc_msgSend)(script, execute, &error);
+    return result != nil && error == nil;
+}
+
+static BOOL NSWorkspaceRevealURLsWithAppleEvents(NSArray<NSURL *> *urls,
+    NSURL *rootURL)
+{
+    NSMutableString *source = [NSMutableString stringWithString:
+        @"tell application \"Finder\"\n"];
+    if (rootURL != nil)
+        [source appendFormat:@"open POSIX file %@\n",
+            NSWorkspaceAppleScriptString(rootURL.path)];
+    for (NSURL *url in urls) {
+        if (!url.isFileURL)
+            return NO;
+        [source appendFormat:@"reveal POSIX file %@\n",
+            NSWorkspaceAppleScriptString(url.path)];
+    }
+    [source appendString:@"activate\nend tell"];
+    return NSWorkspaceRunFinderScript(source);
+}
+
+static BOOL NSWorkspaceMoveFilesToTrash(NSArray<NSString *> *paths)
+{
+    for (NSString *path in paths) {
+        NSURL *resultURL = nil;
+        NSError *trashError = nil;
+        if (![[NSFileManager defaultManager] trashItemAtURL:
+                [NSURL fileURLWithPath:path] resultingItemURL:&resultURL
+                error:&trashError])
+            return NO;
+    }
+    return YES;
+}
+
 static NSRunningApplication *NSWorkspaceApplicationForASN(CFTypeRef asn)
 {
     if (asn == NULL)
@@ -403,16 +462,19 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
             *tag = 1;
         return YES;
     }
-    if (recycleOperation) {
-        // Keep the Finder "Move to Trash" service path below: unlike a local
-        // rename, it delegates volume routing and undo metadata to Finder.
-    }
+    // Prefer Finder's service for recycle operations so it can preserve undo
+    // metadata; fall back to NSFileManager's system trash API when unavailable.
     Class pasteboardClass = NSClassFromString(@"NSPasteboard");
     SEL general = sel_registerName("generalPasteboard");
     SEL clear = sel_registerName("clearContents");
     SEL write = sel_registerName("writeObjects:");
-    if (pasteboardClass == Nil || ![pasteboardClass respondsToSelector:general])
-        return NO;
+    if (pasteboardClass == Nil || ![pasteboardClass respondsToSelector:general]) {
+        BOOL movedToTrash = recycleOperation &&
+            NSWorkspaceMoveFilesToTrash(files);
+        if (movedToTrash && tag != NULL)
+            *tag = 1;
+        return movedToTrash;
+    }
     id pasteboard = ((id (*)(id, SEL))objc_msgSend)(pasteboardClass, general);
     if (pasteboard == nil)
         return NO;
@@ -444,12 +506,25 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
             performService, serviceName, pasteboard);
         if (succeeded && tag != NULL)
             *tag = 1;
+        if (!succeeded && recycleOperation) {
+            succeeded = NSWorkspaceMoveFilesToTrash(paths);
+            if (!succeeded)
+                return NO;
+            if (tag != NULL)
+                *tag = 1;
+            return YES;
+        }
         return succeeded;
     }
     PearsNSPerformServiceFn perform =
         (PearsNSPerformServiceFn)dlsym(RTLD_DEFAULT, "_NSPerformService");
-    if (perform == NULL)
-        return NO;
+    if (perform == NULL) {
+        BOOL movedToTrash = recycleOperation &&
+            NSWorkspaceMoveFilesToTrash(paths);
+        if (movedToTrash && tag != NULL)
+            *tag = 1;
+        return movedToTrash;
+    }
     perform((__bridge CFStringRef)serviceName, (__bridge CFTypeRef)pasteboard);
     if (tag != NULL)
         *tag = 1;
@@ -767,12 +842,20 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
         (void)reveal(targets, NULL);
         return;
     }
+    SEL revealSelector = sel_registerName("_activateFinderShowingURLs:");
+    if ([[self class] instancesRespondToSelector:revealSelector] &&
+        [self respondsToSelector:revealSelector]) {
+        ((void (*)(id, SEL, id))objc_msgSend)(self, revealSelector,
+            validatedURLs);
+        return;
+    }
+    if (NSWorkspaceRevealURLsWithAppleEvents(validatedURLs, nil))
+        return;
     PearsGetURLToFinderReplacementFn getFinderReplacement =
         (PearsGetURLToFinderReplacementFn)dlsym(RTLD_DEFAULT,
             "_getURLToFinderReplacement");
     NSURL *finderURL = getFinderReplacement != NULL ? getFinderReplacement() : nil;
     if (finderURL == nil) {
-        // TODO: Add Finder Apple-event IPC when the host exposes its transport.
         return;
     }
     // Launching the Finder replacement is safer than passing unvalidated input,
@@ -847,6 +930,8 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
         ((void (*)(id, SEL, id))objc_msgSend)(self, revealSelector, selection);
         return YES;
     }
+    if (NSWorkspaceRevealURLsWithAppleEvents(selection, rootURL))
+        return YES;
     PearsGetURLToFinderReplacementFn getFinderReplacement =
         (PearsGetURLToFinderReplacementFn)dlsym(RTLD_DEFAULT,
             "_getURLToFinderReplacement");
@@ -860,9 +945,7 @@ static CFStringRef NSWorkspaceContentTypeIdentifier(id type)
             options:0 configuration:nil error:&error];
         return NO;
     }
-    // TODO: Finder Apple-event/workspace-service IPC is unavailable unless the
-    // host exports a known transport ABI; unknown signatures are not invoked.
-    return NO;
+    return NSWorkspaceRevealURLsWithAppleEvents(selection, rootURL);
 }
 
 - (void)noteFileSystemChanged

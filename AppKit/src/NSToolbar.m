@@ -70,9 +70,59 @@ static char PearsToolbarDefaultsObserverKey;
 - (id)accessibilityLabelAttribute;
 @end
 
+@interface PearsToolbarGroupView : NSView
+- (void)setGroup:(NSToolbarItemGroup *)group;
+- (void)configureForDisplayMode:(NSUInteger)displayMode;
+@end
+
 @implementation PearsToolbarOverflowButton
 - (id)accessibilityRoleAttribute { return NSAccessibilityButtonRole; }
 - (id)accessibilityLabelAttribute { return @"More toolbar items"; }
+@end
+
+@implementation PearsToolbarGroupView {
+    __weak NSToolbarItemGroup *_group;
+}
+- (void)setGroup:(NSToolbarItemGroup *)group
+{
+    if (_group == group && self.subviews.count == group.subitems.count)
+        return;
+    _group = group;
+    for (NSView *view in [self.subviews copy])
+        [view removeFromSuperview];
+    NSUInteger index = 0;
+    for (NSToolbarItem *item in group.subitems) {
+        NSButton *button = [[NSButton alloc] initWithFrame:NSZeroRect];
+        button.bezelStyle = NSBezelStyleToolbar;
+        button.target = group;
+        button.action = @selector(_performToolbarGroupAction:);
+        button.tag = (long long)index++;
+        button.enabled = item.isEnabled;
+        button.title = item.label.length > 0 ? item.label : (item.title ?: @"");
+        button.image = item.image;
+        button.toolTip = item.toolTip;
+        [self addSubview:button];
+    }
+}
+- (void)configureForDisplayMode:(NSUInteger)displayMode
+{
+    NSToolbarItemGroup *group = _group;
+    NSUInteger count = self.subviews.count;
+    if (group == nil || count == 0)
+        return;
+    double width = NSWidth(self.bounds) / (double)count;
+    for (NSUInteger index = 0; index < count; index++) {
+        NSButton *button = (NSButton *)self.subviews[index];
+        NSToolbarItem *item = group.subitems[index];
+        button.frame = NSMakeRect((double)index * width, 0.0, width,
+                                  NSHeight(self.bounds));
+        button.title = displayMode == 1 ? @"" :
+            (item.label.length > 0 ? item.label : (item.title ?: @""));
+        button.image = displayMode == 3 ? nil : item.image;
+        button.enabled = item.isEnabled && group.isEnabled;
+        button.state = group.selectedIndex == (long long)index ? 1 : 0;
+    }
+}
 @end
 
 @interface NSToolbarItem (PearsToolbarItemLayout)
@@ -211,6 +261,12 @@ static double PearsToolbarItemWidth(NSToolbarItem *item)
     NSString *identifier = item.itemIdentifier;
     if ([item isKindOfClass:[NSToolbarItemGroup class]]) {
         NSToolbarItemGroup *group = (NSToolbarItemGroup *)item;
+        if (group.subitems.count > 0) {
+            double total = 0.0;
+            for (NSToolbarItem *subitem in group.subitems)
+                total += PearsToolbarItemWidth(subitem);
+            return total;
+        }
         if (group.selectedIndex >= 0 &&
             (NSUInteger)group.selectedIndex < group.subitems.count)
             return PearsToolbarItemWidth(group.subitems[(NSUInteger)group.selectedIndex]);
@@ -434,6 +490,17 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
         }
         return separator;
     }
+    if ([item isKindOfClass:[NSToolbarItemGroup class]]) {
+        PearsToolbarGroupView *groupView = objc_getAssociatedObject(item,
+            &PearsToolbarItemGeneratedViewKey);
+        if (groupView == nil) {
+            groupView = [[PearsToolbarGroupView alloc] initWithFrame:NSZeroRect];
+            objc_setAssociatedObject(item, &PearsToolbarItemGeneratedViewKey,
+                                     groupView, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        [groupView setGroup:(NSToolbarItemGroup *)item];
+        return groupView;
+    }
     if (item.view != nil)
         return item.view;
 
@@ -447,9 +514,6 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
             // button representation that enters the search interaction.
             button.target = item;
             button.action = @selector(beginSearchInteraction);
-        } else if ([item isKindOfClass:[NSToolbarItemGroup class]]) {
-            button.target = item;
-            button.action = @selector(_performToolbarGroupAction:);
         } else {
             button.target = item.target;
             button.action = item.action;
@@ -464,9 +528,6 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
         button.target = item;
         button.action = @selector(beginSearchInteraction);
         button.image = nil;
-    } else if ([item isKindOfClass:[NSToolbarItemGroup class]]) {
-        button.target = item;
-        button.action = @selector(_performToolbarGroupAction:);
     } else {
         button.target = item.target;
         button.action = item.action;
@@ -560,14 +621,6 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
             if ([view isKindOfClass:[NSButton class]]) {
                 NSButton *button = (NSButton *)view;
                 NSToolbarItem *displayItem = item;
-                if ([item isKindOfClass:[NSToolbarItemGroup class]]) {
-                    NSToolbarItemGroup *group = (NSToolbarItemGroup *)item;
-                    if (group.selectedIndex >= 0 &&
-                        (NSUInteger)group.selectedIndex < group.subitems.count)
-                        displayItem = group.subitems[(NSUInteger)group.selectedIndex];
-                    button.tag = group.selectedIndex >= 0 ?
-                        group.selectedIndex : 0;
-                }
                 NSString *fullTitle = displayItem.label.length > 0 ?
                     displayItem.label : (displayItem.title ?: item.title ?: @"");
                 // Tahoe's public modes are icon-only (1), icon-and-label (2),
@@ -589,6 +642,9 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
                 height = fmin(height, maximum.height * controlScale);
             double y = (NSHeight(self.bounds) - height) * 0.5;
             view.frame = NSMakeRect(x, y, width, height);
+            if ([view isKindOfClass:[PearsToolbarGroupView class]])
+                [(PearsToolbarGroupView *)view
+                    configureForDisplayMode:toolbar.displayMode];
             [wantedViews addObject:view];
         }
         x += width;
@@ -1616,6 +1672,22 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
     unsigned long long _itemPosition;
     struct { unsigned int dirtiedLayout:1; } _giFlags;
 }
+- (NSMenuItem *)_menuFormRepresentationForOverflowMenu
+{
+    NSString *title = self.label.length > 0 ? self.label :
+        (self.title.length > 0 ? self.title : self.itemIdentifier);
+    NSMenuItem *representation = [[NSMenuItem alloc] initWithTitle:title ?: @""
+        action:NULL keyEquivalent:@""];
+    NSMenu *submenu = [[NSMenu alloc] initWithTitle:title ?: @""];
+    for (NSToolbarItem *subitem in _groupItems) {
+        NSMenuItem *entry = [subitem _menuFormRepresentationForOverflowMenu];
+        if (entry != nil)
+            [submenu addItem:entry];
+    }
+    representation.submenu = submenu.numberOfItems > 0 ? submenu : nil;
+    [representation setEnabled:self.isEnabled];
+    return representation;
+}
 - (void)_performToolbarGroupAction:(id)sender
 {
     if (_groupItems.count == 0 || !self.isEnabled)
@@ -1628,9 +1700,12 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
                 self.selectedIndex : 0;
     if (_selectionMode != 2 || self.selectedIndex != index)
         self.selectedIndex = index;
-    if (_target != nil && _action != NULL &&
-        [_target respondsToSelector:_action])
-        ((void (*)(id, SEL, id))objc_msgSend)(_target, _action, sender);
+    NSToolbarItem *subitem = _groupItems[(NSUInteger)index];
+    id actionTarget = subitem.target ?: _target;
+    SEL action = subitem.action != NULL ? subitem.action : _action;
+    if (actionTarget != nil && action != NULL &&
+        [actionTarget respondsToSelector:action])
+        ((void (*)(id, SEL, id))objc_msgSend)(actionTarget, action, sender);
 }
 - (NSArray *)subitems { return [_groupItems copy] ?: @[]; }
 - (void)setSubitems:(NSArray *)items

@@ -5,6 +5,7 @@
 #import <Foundation/NSSet.h>
 #import <Foundation/NSNull.h>
 #import <Foundation/NSMutableDictionary.h>
+#include <math.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 
@@ -292,6 +293,50 @@ static BOOL PearsCollectionDictionaryContainsIdenticalValue(NSDictionary *dictio
             return YES;
     }
     return NO;
+}
+
+static void PearsCollectionMoveSelection(NSCollectionView *view,
+                                         NSInteger horizontal,
+                                         NSInteger vertical)
+{
+    PearsCollectionViewState *state = PearsCollectionState(view, YES);
+    NSIndexSet *selection = [view selectionIndexes];
+    NSUInteger current = selection.firstIndex;
+    if (state->totalItems == 0)
+        return;
+    if (current == NSNotFound) {
+        current = 0;
+    } else {
+        NSRect origin = [view frameForItemAtIndex:current];
+        double originX = NSMidX(origin);
+        double originY = NSMidY(origin);
+        double bestPrimary = HUGE_VAL;
+        double bestSecondary = HUGE_VAL;
+        NSUInteger best = NSNotFound;
+        for (NSUInteger candidate = 0; candidate < state->totalItems; ++candidate) {
+            if (candidate == current)
+                continue;
+            NSRect frame = [view frameForItemAtIndex:candidate];
+            double dx = NSMidX(frame) - originX;
+            double dy = NSMidY(frame) - originY;
+            double primary = horizontal != 0 ? dx * horizontal : dy * vertical;
+            double secondary = horizontal != 0 ? fabs(dy) : fabs(dx);
+            if (primary <= 0.0)
+                continue;
+            if (primary < bestPrimary ||
+                (primary == bestPrimary && secondary < bestSecondary)) {
+                bestPrimary = primary;
+                bestSecondary = secondary;
+                best = candidate;
+            }
+        }
+        if (best != NSNotFound)
+            current = best;
+    }
+    NSUInteger section = 0, item = 0;
+    if (PearsCollectionPathForFlatIndex(view, current, &section, &item))
+        [view selectItemAtIndexPath:PearsCollectionCreateIndexPath(section, item)
+                     scrollPosition:1];
 }
 
 @implementation NSCollectionView
@@ -1232,34 +1277,25 @@ static BOOL PearsCollectionDictionaryContainsIdenticalValue(NSDictionary *dictio
     _draggingInfo = nil;
 }
 
-- (void)moveLeft:(id)sender { (void)sender; [self moveDown:nil]; }
-- (void)moveRight:(id)sender { (void)sender; [self moveUp:nil]; }
+- (void)moveLeft:(id)sender
+{
+    (void)sender;
+    PearsCollectionMoveSelection(self, -1, 0);
+}
+- (void)moveRight:(id)sender
+{
+    (void)sender;
+    PearsCollectionMoveSelection(self, 1, 0);
+}
 - (void)moveUp:(id)sender
 {
     (void)sender;
-    NSUInteger current = _selectionIndexes.firstIndex;
-    if (current == NSNotFound || current == 0)
-        current = 0;
-    else
-        --current;
-    NSUInteger section = 0, item = 0;
-    if (PearsCollectionPathForFlatIndex(self, current, &section, &item))
-        [self selectItemAtIndexPath:PearsCollectionCreateIndexPath(section, item)
-                      scrollPosition:1];
+    PearsCollectionMoveSelection(self, 0, 1);
 }
 - (void)moveDown:(id)sender
 {
     (void)sender;
-    PearsCollectionViewState *state = PearsCollectionState(self, YES);
-    NSUInteger current = _selectionIndexes.firstIndex;
-    if (current == NSNotFound)
-        current = 0;
-    else if (current + 1 < state->totalItems)
-        ++current;
-    NSUInteger section = 0, item = 0;
-    if (PearsCollectionPathForFlatIndex(self, current, &section, &item))
-        [self selectItemAtIndexPath:PearsCollectionCreateIndexPath(section, item)
-                      scrollPosition:1];
+    PearsCollectionMoveSelection(self, 0, -1);
 }
 
 - (void)layout

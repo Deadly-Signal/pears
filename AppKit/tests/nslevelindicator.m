@@ -71,10 +71,12 @@
 @interface NSLevelIndicatorProviderHost : NSLevelIndicator
 @property (retain) NSLevelIndicatorProviderProbe *probe;
 - (id)_visualProvider;
+- (id)_ratingVisualProvider;
 @end
 
 @implementation NSLevelIndicatorProviderHost
 - (id)_visualProvider { return self.probe; }
+- (id)_ratingVisualProvider { return self.probe; }
 @end
 
 int main(void)
@@ -85,6 +87,7 @@ int main(void)
     ((void (*)(id, SEL, id))objc_msgSend)(
         providerHost, sel_registerName("setCell:"), nil);
     providerHost.probe = [[NSLevelIndicatorProviderProbe alloc] init];
+    providerHost.levelIndicatorStyle = NSRatingLevelIndicatorStyle;
     [providerHost drawRect:NSMakeRect(0, 0, 30, 8)];
     assert(providerHost.probe.wasDrawn);
 

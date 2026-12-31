@@ -61,6 +61,15 @@ int main(void)
     if (layout.prepared == 0 || frame.origin.x != 48.0 ||
         frame.size.width != 20.0)
         return 1;
+    [view moveRight:nil];
+    if (![view.selectionIndexes containsIndex:0])
+        return 2;
+    [view selectItemAtIndexPath:
+        [NSIndexPath indexPathWithIndexes:(NSUInteger[]){0} length:1]
+                 scrollPosition:0];
+    [view moveRight:nil];
+    if (![view.selectionIndexes containsIndex:1])
+        return 3;
 
     // With no custom layout, the built-in flow geometry remains queryable and
     // layout() must still run its visible-item pass.
@@ -70,5 +79,5 @@ int main(void)
     NSRect flowFrame = [flowView frameForItemAtIndex:0];
     [flowView layout];
     return flowFrame.size.width != 100.0 ||
-        flowFrame.size.height != 100.0 ? 2 : 0;
+        flowFrame.size.height != 100.0 ? 4 : 0;
 }

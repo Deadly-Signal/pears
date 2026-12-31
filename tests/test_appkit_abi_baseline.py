@@ -48,6 +48,11 @@ class FirstWindowAbiBaselineTests(unittest.TestCase):
         self.assertEqual(summary["class_layouts_compared"], 31)
         self.assertEqual(summary["matching_memory_layouts"], 31)
         self.assertEqual(summary["external_superclasses_unresolved"], 0)
+        # Finder's two AppKit-only class imports not present in the 403-method
+        # first-window selector slice are covered by the compatibility fixture.
+        compatibility = (ROOT / "AppKit/tests/finder_compatibility.m").read_text()
+        self.assertIn("[NSAffineTransform transform]", compatibility)
+        self.assertIn("[[NSShadow alloc] init]", compatibility)
 
         mismatched_types = {
             row["class"]

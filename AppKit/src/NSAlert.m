@@ -974,6 +974,12 @@ static BOOL PearsAlertTitleIsCancelAction(NSString *title)
         PearsAlertRestoreKeyWindow(self);
         objc_setAssociatedObject(self, &PearsAlertReturnCodeKey, @(result),
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        /*
+         * Button actions stop the modal session but defer delegate delivery
+         * until runModal has unwound. This keeps the callback on the caller's
+         * run-loop path and prevents the callback from racing endModalSession.
+         */
+        PearsAlertNotifyDelegate(self, result);
         return result;
     }
     // A host without modal-session support cannot safely block waiting for UI.

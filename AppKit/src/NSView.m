@@ -1450,9 +1450,10 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     BOOL movingWindowContentRoot = oldWindow != nil && oldWindow != newWindow &&
         oldWindow.contentView == view;
     if (movingWindowContentRoot) {
-        [view pearsNotifyWindowTransition:nil willMove:YES];
+        // NSWindow owns the content-root transition and emits the matching
+        // subtree callbacks while clearing its content view. Avoid delivering
+        // the callbacks here as well: setContentView:nil is not a raw detach.
         [oldWindow setContentView:nil];
-        [view pearsNotifyWindowTransition:nil willMove:NO];
     } else {
         [view pearsDetachFromSuperviewNotifyingWindow:oldWindow != newWindow];
     }

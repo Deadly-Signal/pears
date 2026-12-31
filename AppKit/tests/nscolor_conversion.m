@@ -70,10 +70,16 @@ int main(void)
 
     NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(8.0, 8.0)];
     NSColor *pattern = [NSColor colorWithPatternImage:image];
+    NSColor *translucentPattern = [pattern colorWithAlphaComponent:0.35];
     if (pattern == nil || pattern.patternImage != image ||
         pattern.alphaComponent != 1.0 ||
         pattern.colorSpace.colorSpaceModel != NSColorSpaceModelPattern ||
         [pattern colorUsingColorSpace:rgbSpace] != nil ||
+        translucentPattern.patternImage != image ||
+        translucentPattern.alphaComponent != 0.35 ||
+        [translucentPattern colorUsingColorSpace:pattern.colorSpace] != translucentPattern ||
+        [translucentPattern isEqual:pattern] ||
+        translucentPattern.hash == pattern.hash ||
         ![pattern isEqual:[NSColor colorWithPatternImage:image]] ||
         pattern.hash != [NSColor colorWithPatternImage:image].hash)
         return 9;

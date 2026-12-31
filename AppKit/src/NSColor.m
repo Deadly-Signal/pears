@@ -21,7 +21,10 @@ static char NSColorAlphaKey;
 static char NSColorSystemColorCacheKey;
 static char NSColorSpaceKey;
 static char NSColorPatternKey;
+static char NSColorPatternAlphaKey;
 static char NSColorNativeComponentsKey;
+
+static double NSColorClamp(double component);
 
 static void NSColorPatternDraw(void *info, CGContextRef context)
 {
@@ -45,9 +48,9 @@ static void NSColorPatternRelease(void *info)
     (void)CFBridgingRelease(info);
 }
 
-static CGColorRef NSColorCreatePatternColor(NSImage *image)
+static CGColorRef NSColorCreatePatternColor(NSImage *image, CGFloat alpha)
 {
-    if (image == nil)
+    if (image == nil || !isfinite(alpha))
         return NULL;
     NSSize size = image.size;
     if (!isfinite(size.width) || !isfinite(size.height) ||
@@ -69,7 +72,7 @@ static CGColorRef NSColorCreatePatternColor(NSImage *image)
         CGPatternRelease(pattern);
         return NULL;
     }
-    CGFloat alpha = 1.0;
+    alpha = NSColorClamp(alpha);
     CGColorRef color = CGColorCreateWithPattern(patternSpace, pattern, &alpha);
     CGColorSpaceRelease(patternSpace);
     CGPatternRelease(pattern);
@@ -79,8 +82,10 @@ static CGColorRef NSColorCreatePatternColor(NSImage *image)
 static double NSColorComponent(NSColor *color, const void *key)
 {
     if (key == &NSColorAlphaKey &&
-        objc_getAssociatedObject(color, &NSColorPatternKey) != nil)
-        return 1.0;
+        objc_getAssociatedObject(color, &NSColorPatternKey) != nil) {
+        NSNumber *alpha = objc_getAssociatedObject(color, &NSColorPatternAlphaKey);
+        return alpha == nil ? 1.0 : alpha.doubleValue;
+    }
     return [objc_getAssociatedObject(color, key) doubleValue];
 }
 
@@ -259,6 +264,8 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
     if (image == nil) return nil;
     NSColor *color = [[self alloc] init];
     objc_setAssociatedObject(color, &NSColorPatternKey, image, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(color, &NSColorPatternAlphaKey, @1.0,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     CGColorSpaceRef patternSpace = CGColorSpaceCreatePattern(NULL);
     if (patternSpace != NULL) {
         NSColorSpace *space = [NSColorSpace colorSpaceForCGColorSpace:patternSpace];
@@ -509,6 +516,13 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
 
 - (instancetype)colorWithAlphaComponent:(double)alpha
 {
+    if (self.patternImage != nil) {
+        NSColor *copy = [[self class] colorWithPatternImage:self.patternImage];
+        if (copy != nil)
+            objc_setAssociatedObject(copy, &NSColorPatternAlphaKey,
+                @(NSColorClamp(alpha)), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        return copy;
+    }
     NSArray *native = objc_getAssociatedObject(self, &NSColorNativeComponentsKey);
     NSColorSpace *space = self.colorSpace;
     if (native != nil && native.count > 0) {
@@ -627,7 +641,8 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
 - (unsigned long)hash
 {
     if (self.patternImage != nil)
-        return (unsigned long)(__bridge void *)self.patternImage;
+        return (unsigned long)(__bridge void *)self.patternImage ^
+            (unsigned long)(self.alphaComponent * 65535.0);
     double values[4] = {self.redComponent, self.greenComponent, self.blueComponent, self.alphaComponent};
     unsigned long result = 0;
     for (unsigned int i = 0; i < 4; i++)
@@ -641,7 +656,8 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
     if (object == nil || ![object isKindOfClass:[NSColor class]]) return NO;
     NSColor *other = object;
     if (self.patternImage != nil || other.patternImage != nil)
-        return self.patternImage != nil && self.patternImage == other.patternImage;
+        return self.patternImage != nil && self.patternImage == other.patternImage &&
+            self.alphaComponent == other.alphaComponent;
     return self.redComponent == other.redComponent && self.greenComponent == other.greenComponent &&
         self.blueComponent == other.blueComponent && self.alphaComponent == other.alphaComponent;
 }
@@ -661,7 +677,8 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
         return;
     NSImage *patternImage = self.patternImage;
     if (patternImage != nil) {
-        CGColorRef patternColor = NSColorCreatePatternColor(patternImage);
+        CGColorRef patternColor = NSColorCreatePatternColor(patternImage,
+                                                             self.alphaComponent);
         if (patternColor != NULL) {
             CGContextSetFillColorWithColor(context, patternColor);
             CGColorRelease(patternColor);
@@ -694,9 +711,12 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
     if (context == NULL)
         return;
     if (self.patternImage != nil) {
-        // CoreGraphics has no portable pattern-stroke bridge in this slice.
-        // Keep the current stroke untouched rather than substituting black.
-        // TODO: bridge pattern strokes once a stroke-space pattern API is available.
+        CGColorRef patternColor = NSColorCreatePatternColor(self.patternImage,
+                                                             self.alphaComponent);
+        if (patternColor != NULL) {
+            CGContextSetStrokeColorWithColor(context, patternColor);
+            CGColorRelease(patternColor);
+        }
         return;
     }
     NSArray *native = objc_getAssociatedObject(self, &NSColorNativeComponentsKey);

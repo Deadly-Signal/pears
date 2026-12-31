@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #import "window_chrome.h"
 #import <AppKit/NSColor.h>
+#import <AppKit/NSScreen.h>
+#import <AppKit/NSWindow.h>
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSAttributedString.h>
 #import <CoreText/CTFont.h>
@@ -35,6 +37,14 @@ static BOOL PearsWindowUsesDarkAppearance(NSWindow *window)
         @"NSAppearanceNameDarkAqua") ||
         ((BOOL (*)(id, SEL, id))objc_msgSend)(name, equalitySelector,
         @"NSAppearanceNameVibrantDark");
+}
+
+static double PearsChromePixelAlignedValue(NSWindow *window, double value)
+{
+    double scale = window.screen.backingScaleFactor;
+    if (!isfinite(scale) || scale <= 0.0)
+        scale = 1.0;
+    return round(value * scale) / scale;
 }
 
 static void PearsSetSemanticFillColor(NSWindow *window, CGContextRef context,
@@ -147,8 +157,12 @@ NSRect pears_window_chrome_button_frame(NSWindow *window, int button)
     // Tahoe's measured traffic-light centers remain fixed to the leading edge;
     // toolbar content is laid out below this titlebar by NSWindow.
     static const double centers[] = {14.0, 31.0, 48.0};
-    return NSMakeRect(centers[button] - 8.5,
-        NSHeight(frame) - titlebarHeight * 0.5 - 8.5, 17.0, 17.0);
+    double centerY = PearsChromePixelAlignedValue(window,
+        NSHeight(frame) - titlebarHeight * 0.5);
+    double size = 17.0;
+    double originX = PearsChromePixelAlignedValue(window, centers[button] - size * 0.5);
+    double originY = PearsChromePixelAlignedValue(window, centerY - size * 0.5);
+    return NSMakeRect(originX, originY, size, size);
 }
 
 int pears_window_chrome_button_at_point(NSWindow *window, NSPoint point)
@@ -196,15 +210,22 @@ int pears_draw_window_chrome(NSWindow *window, CGContextRef context,
                               [NSColor windowBackgroundColor], alpha);
     CGContextFillRect(context, titlebar);
 
-    double centerY = titlebar.origin.y + titlebar.size.height * 0.5;
+    double scale = window.screen.backingScaleFactor;
+    if (!isfinite(scale) || scale <= 0.0)
+        scale = 1.0;
+    double centerY = round((titlebar.origin.y +
+                            titlebar.size.height * 0.5) * scale) / scale;
     BOOL active = window.isKeyWindow;
-    PearsFillTrafficLight(context, 14.0, centerY, 0.98, 0.27, 0.24,
+    PearsFillTrafficLight(context, PearsChromePixelAlignedValue(window, 14.0),
+                          centerY, 0.98, 0.27, 0.24,
                           active && hoveredButton == 0,
                           active && pressedButton == 0 && hoveredButton == 0, 0);
-    PearsFillTrafficLight(context, 31.0, centerY, 1.0, 0.74, 0.19,
+    PearsFillTrafficLight(context, PearsChromePixelAlignedValue(window, 31.0),
+                          centerY, 1.0, 0.74, 0.19,
                           active && hoveredButton == 1,
                           active && pressedButton == 1 && hoveredButton == 1, 1);
-    PearsFillTrafficLight(context, 48.0, centerY, 0.16, 0.78, 0.34,
+    PearsFillTrafficLight(context, PearsChromePixelAlignedValue(window, 48.0),
+                          centerY, 0.16, 0.78, 0.34,
                           active && hoveredButton == 2,
                           active && pressedButton == 2 && hoveredButton == 2, 2);
     PearsDrawWindowTitle(window, context, titlebar);

@@ -55,4 +55,15 @@ FOUNDATION_EXPORT NSString * const NSAccessibilityChildrenChangedNotification;
 FOUNDATION_EXPORT void NSAccessibilityPostNotification(id element,
                                                        NSString *notification);
 
+// Optional process-local hooks; returning NO from an action handler permits
+// the runtime service or the element's local action implementation to run.
+typedef signed char (^NSAccessibilityActionHandler)(id element,
+                                                     NSString *action);
+typedef void (^NSAccessibilityNotificationHandler)(id element,
+                                                    NSString *notification);
+FOUNDATION_EXPORT void NSAccessibilitySetActionHandler(
+    NSAccessibilityActionHandler _Nullable handler);
+FOUNDATION_EXPORT void NSAccessibilitySetNotificationHandler(
+    NSAccessibilityNotificationHandler _Nullable handler);
+
 NS_ASSUME_NONNULL_END

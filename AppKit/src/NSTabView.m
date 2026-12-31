@@ -41,11 +41,13 @@ static id PearsTabViewProvider(NSTabView *tabView)
     if (provider != nil)
         return provider;
     // Private names and factory selectors differ between Tahoe builds. Accept
-    // only provider instances that advertise the complete view/update contract.
+    // only provider instances that advertise a supported layout contract.
+    // TODO: Verify these candidate names/selectors against the Tahoe 26 cache.
     NSArray *classes = @[@"_NSTabViewUIProvider", @"NSTabViewUIProvider",
         @"_NSTabViewSegmentedControlUIProvider",
-        @"_NSTabViewControllerUIProvider"];
-    NSArray *factories = @[@"providerForTabView:", @"UIProviderForTabView:"];
+        @"_NSTabViewControllerUIProvider", @"_NSTabViewSegmentedControlProvider"];
+    NSArray *factories = @[@"providerForTabView:", @"UIProviderForTabView:",
+        @"providerForView:", @"providerWithTabView:"];
     for (NSString *name in classes) {
         Class cls = NSClassFromString(name);
         if (cls == Nil)
@@ -56,8 +58,8 @@ static id PearsTabViewProvider(NSTabView *tabView)
                 continue;
             id candidate = ((id (*)(id, SEL, id))objc_msgSend)(cls, factory,
                 tabView);
-            if ([candidate respondsToSelector:
-                    NSSelectorFromString(@"updateTabView:")]) {
+            if ([candidate respondsToSelector:NSSelectorFromString(@"updateTabView:")] ||
+                [candidate respondsToSelector:NSSelectorFromString(@"layoutTabView:")]) {
                 objc_setAssociatedObject(tabView, &PearsTabViewProviderKey,
                     candidate, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
                 return candidate;
@@ -121,6 +123,23 @@ static NSSize PearsTabMeasureLabel(NSTabView *tabView, NSTabViewItem *item)
         CFRelease(line);
     CFRelease(coreTextFont);
     return NSMakeSize((CGFloat)width, ascent + descent + leading);
+}
+
+static CGFloat PearsTabViewSegmentHeight(NSTabView *tabView)
+{
+    // Stable fallback metrics; native providers retain responsibility for their
+    // own CoreUI sizing when a supported provider contract is available.
+    static const CGFloat heights[] = { 28.0, 24.0, 21.0, 18.0 };
+    NSUInteger size = (NSUInteger)MIN(tabView.controlSize, 3);
+    return heights[size];
+}
+
+static CGFloat PearsTabViewSegmentWidth(NSTabView *tabView,
+    NSTabViewItem *item)
+{
+    NSSize label = PearsTabMeasureLabel(tabView, item);
+    CGFloat image = item.image != nil ? MIN(16.0, item.image.size.width) + 6.0 : 0.0;
+    return MAX(36.0, ceil(label.width) + image + 24.0);
 }
 
 static unsigned long long PearsTabViewSelectionGeneration(NSTabView *tabView)
@@ -510,22 +529,40 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
         id provider = PearsTabViewProvider(self);
         SEL update = NSSelectorFromString(@"updateTabView:");
         if (provider != nil) {
-            ((void (*)(id, SEL, id))objc_msgSend)(provider, update, self);
+            if ([provider respondsToSelector:update])
+                ((void (*)(id, SEL, id))objc_msgSend)(provider, update, self);
+            else {
+                SEL providerLayout = NSSelectorFromString(@"layoutTabView:");
+                ((void (*)(id, SEL, id))objc_msgSend)(provider,
+                    providerLayout, self);
+            }
             _flags.needsLayout = 0;
             return;
         }
         NSSegmentedControl *control = PearsTabViewSegmentedControl(self, YES);
+        CGFloat segmentHeight = PearsTabViewSegmentHeight(self);
         control.frame = NSMakeRect(NSMinX(bounds) + 2,
-            self.isFlipped ? NSMinY(bounds) + 2 : NSMaxY(bounds) - 26,
-            MAX(0, bounds.size.width - 4), 24);
+            self.isFlipped ? NSMinY(bounds) + 2 :
+                NSMaxY(bounds) - segmentHeight - 2,
+            MAX(0, bounds.size.width - 4), segmentHeight);
         NSArray *items = self.tabViewItems;
         control.segmentCount = (long long)items.count;
+        CGFloat totalWidth = 0.0;
+        for (NSTabViewItem *item in items)
+            totalWidth += PearsTabViewSegmentWidth(self, item);
+        CGFloat widthScale = totalWidth > control.frame.size.width &&
+            totalWidth > 0.0 ? control.frame.size.width / totalWidth : 1.0;
         for (NSUInteger index = 0; index < items.count; index++) {
             NSTabViewItem *item = items[index];
             [control setLabel:item.label ?: @"" forSegment:(long long)index];
             [control setImage:item.image forSegment:(long long)index];
             [control setEnabled:item.isTabEnabled forSegment:(long long)index];
+            [control setWidth:PearsTabViewSegmentWidth(self, item) * widthScale
+                   forSegment:(long long)index];
         }
+        control.segmentStyle = 2;
+        control.selectedSegmentBezelColor = self.selectedTabViewItem.color ?:
+            [NSColor selectedControlColor];
         control.selectedSegment = [items indexOfObjectIdenticalTo:
             self.selectedTabViewItem] == NSNotFound ? -1 :
             (long long)[items indexOfObjectIdenticalTo:self.selectedTabViewItem];
@@ -643,8 +680,10 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
                         fraction:item.isTabEnabled ? 1.0 : 0.45];
                 textLeft = NSMaxX(imageRect) + 4.0;
             }
-            NSColor *textColor = item.isTabEnabled ? [NSColor controlTextColor]
-                                                   : [NSColor disabledControlTextColor];
+            NSColor *textColor = !item.isTabEnabled
+                ? [NSColor disabledControlTextColor]
+                : (selected ? [NSColor selectedControlTextColor]
+                            : [NSColor controlTextColor]);
             [textColor set];
             CGFloat available = horizontal
                 ? MAX(0.0, NSMaxX(rect) - textLeft - 6.0)
@@ -824,10 +863,11 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
 {
     NSRect rect = self.bounds;
     if (self.usesSegmentedControl) {
+        CGFloat stripHeight = PearsTabViewSegmentHeight(self) + 2.0;
         rect.origin.x += 1;
-        rect.origin.y += 26;
+        rect.origin.y += stripHeight;
         rect.size.width = MAX(0, rect.size.width - 2);
-        rect.size.height = MAX(0, rect.size.height - 27);
+        rect.size.height = MAX(0, rect.size.height - stripHeight - 1.0);
         return rect;
     }
     if (self.tabViewType == 5)
@@ -891,5 +931,4 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
                       2 + tabHeight);
 }
 
-// TODO: Match Tahoe's exact CoreUI segment metrics and private provider selectors.
 @end

@@ -65,19 +65,45 @@ static double PearsLevelFraction(NSLevelIndicatorState *state)
  * only known accessors, then call a provider drawing entry point only when its
  * Objective-C method has the expected (self, selector, rect, view) shape.
  */
-static id PearsLevelVisualProvider(id object)
+static id PearsLevelVisualProvider(id object, NSLevelIndicatorStyle style)
 {
-    SEL providerSelectors[] = {
+    SEL commonSelectors[] = {
         sel_registerName("_visualProvider"),
         sel_registerName("visualProvider"),
         sel_registerName("_levelIndicatorVisualProvider"),
         sel_registerName("levelIndicatorVisualProvider")
     };
+    SEL styleSelectors[] = { NULL, NULL, NULL, NULL, NULL };
+    // TODO: Verify private style accessor spellings against the Tahoe cache.
+    switch (style) {
+        case NSRelevancyLevelIndicatorStyle:
+            styleSelectors[0] = sel_registerName("_relevancyVisualProvider");
+            styleSelectors[1] = sel_registerName("relevancyVisualProvider");
+            break;
+        case NSContinuousCapacityLevelIndicatorStyle:
+            styleSelectors[0] = sel_registerName("_continuousCapacityVisualProvider");
+            styleSelectors[1] = sel_registerName("continuousCapacityVisualProvider");
+            break;
+        case NSDiscreteCapacityLevelIndicatorStyle:
+            styleSelectors[0] = sel_registerName("_discreteCapacityVisualProvider");
+            styleSelectors[1] = sel_registerName("discreteCapacityVisualProvider");
+            break;
+        case NSRatingLevelIndicatorStyle:
+            styleSelectors[0] = sel_registerName("_ratingVisualProvider");
+            styleSelectors[1] = sel_registerName("ratingVisualProvider");
+            break;
+        case NSRatingLevelIndicatorStyleVibrant:
+            styleSelectors[0] = sel_registerName("_vibrantRatingVisualProvider");
+            styleSelectors[1] = sel_registerName("vibrantRatingVisualProvider");
+            break;
+        default:
+            break;
+    }
     if (object == nil) return nil;
-    for (NSUInteger index = 0;
-         index < sizeof(providerSelectors) / sizeof(providerSelectors[0]);
-         index++) {
-        SEL selector = providerSelectors[index];
+    for (NSUInteger index = 0; index < 6; index++) {
+        SEL selector = index < 2 ? styleSelectors[index] :
+            commonSelectors[index - 2];
+        if (selector == NULL) continue;
         if (![object respondsToSelector:selector]) continue;
         Method method = class_getInstanceMethod(object_getClass(object), selector);
         if (method == NULL || method_getNumberOfArguments(method) != 2) continue;
@@ -85,6 +111,18 @@ static id PearsLevelVisualProvider(id object)
         if (provider != nil && provider != object) return provider;
     }
     return nil;
+}
+
+static NSColor *PearsLevelColorForValue(NSLevelIndicatorState *state,
+                                        double value)
+{
+    NSColor *color = state->fillColor;
+    if (value >= state->critical)
+        color = state->criticalFillColor ?: [NSColor redColor];
+    else if (value >= state->warning)
+        color = state->warningFillColor ?:
+            [NSColor colorWithCalibratedRed:0.95 green:0.62 blue:0.12 alpha:1.0];
+    return color ?: [NSColor selectedControlColor];
 }
 
 static BOOL PearsLevelDrawWithProvider(id provider, NSRect frame, id view)
@@ -426,8 +464,8 @@ static void PearsSyncLevelIndicatorCell(NSLevelIndicator *indicator, id cell)
         draw(cell, drawSelector, self.bounds, self);
         return;
     }
-    id provider = PearsLevelVisualProvider(cell);
-    if (provider == nil) provider = PearsLevelVisualProvider(self);
+    id provider = PearsLevelVisualProvider(cell, state->style);
+    if (provider == nil) provider = PearsLevelVisualProvider(self, state->style);
     if (PearsLevelDrawWithProvider(provider, self.bounds, self)) return;
     if ([NSGraphicsContext currentContext].CGContext == NULL) return;
     NSRect bounds = self.bounds;
@@ -451,15 +489,16 @@ static void PearsSyncLevelIndicatorCell(NSLevelIndicator *indicator, id cell)
         fraction = floor(fraction * steps + 0.5) / steps;
     }
     fill.size.width *= fraction;
-    BOOL warning = state->current >= state->warning;
-    BOOL critical = state->current >= state->critical;
-    NSColor *color = critical ? state->criticalFillColor :
-                     warning ? state->warningFillColor : state->fillColor;
-    if (color == nil) color = [NSColor selectedControlColor];
+    NSColor *color = PearsLevelColorForValue(state, state->current);
     if (state->style == NSRatingLevelIndicatorStyle ||
         state->style == NSRatingLevelIndicatorStyleVibrant) {
         NSImage *symbol = state->ratingImage;
         NSImage *placeholder = state->ratingPlaceholderImage;
+        // TODO: Confirm the named SF-symbol assets used by Tahoe's rating provider.
+        if (symbol == nil)
+            symbol = [NSImage imageNamed:@"star.fill"];
+        if (placeholder == nil)
+            placeholder = [NSImage imageNamed:@"star"];
         long long slots = state->numberOfTickMarks > 0 ?
             state->numberOfTickMarks : 5;
         CGFloat slotWidth = bounds.size.width / (CGFloat)slots;
@@ -469,7 +508,12 @@ static void PearsSyncLevelIndicatorCell(NSLevelIndicator *indicator, id cell)
                 bounds.origin.y, slotWidth, bounds.size.height);
             double slotProgress = fmax(0.0, fmin(1.0,
                 rating - (double)index));
-            NSImage *image = slotProgress > 0.0 ? symbol : placeholder;
+            BOOL showPlaceholder =
+                state->placeholderVisibility == NSLevelIndicatorPlaceholderVisibilityAlways ||
+                (state->placeholderVisibility == NSLevelIndicatorPlaceholderVisibilityWhileEditing &&
+                 state->editable);
+            NSImage *image = slotProgress > 0.0 ? symbol :
+                (showPlaceholder ? placeholder : nil);
             SEL imageDraw = @selector(drawInRect:fromRect:operation:fraction:);
             if (image != nil && image.isValid && [image respondsToSelector:imageDraw]) {
                 if (slotProgress > 0.0 && slotProgress < 1.0) {
@@ -503,7 +547,8 @@ static void PearsSyncLevelIndicatorCell(NSLevelIndicator *indicator, id cell)
                                       self.isEnabled ? 1.0 : 0.45);
                 }
             } else {
-                CGFloat radius = fmin(slotWidth, bounds.size.height) * 0.44;
+                CGFloat radius = fmin(slotWidth, bounds.size.height) *
+                    (state->style == NSRatingLevelIndicatorStyleVibrant ? 0.48 : 0.42);
                 CGFloat centerX = slot.origin.x + slot.size.width * 0.5;
                 CGFloat centerY = slot.origin.y + slot.size.height * 0.5;
                 CGContextBeginPath(context);
@@ -579,10 +624,7 @@ static void PearsSyncLevelIndicatorCell(NSLevelIndicator *indicator, id cell)
             double slotFraction = (double)(sourceIndex + 1) / (double)slotCount;
             double slotValue = state->minimum * (1.0 - slotFraction) +
                                state->maximum * slotFraction;
-            NSColor *slotColor = slotValue >= state->critical ?
-                state->criticalFillColor : slotValue >= state->warning ?
-                state->warningFillColor : state->fillColor;
-            if (slotColor == nil) slotColor = [NSColor selectedControlColor];
+            NSColor *slotColor = PearsLevelColorForValue(state, slotValue);
             if (slotFraction > PearsLevelFraction(state))
                 slotColor = [NSColor controlBackgroundColor];
             [slotColor setFill];
@@ -685,6 +727,4 @@ static void PearsSyncLevelIndicatorCell(NSLevelIndicator *indicator, id cell)
     PearsSyncLevelIndicatorCell(self, cell);
 }
 
-// TODO: Match Tahoe's provider-specific style selection and rating artwork;
-// runtime provider probing is guarded and deterministic fallbacks remain active.
 @end

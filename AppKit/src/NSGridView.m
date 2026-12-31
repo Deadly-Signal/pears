@@ -37,17 +37,30 @@ static char PearsGridGeneratedConstraintsKey;
 
 static BOOL PearsGridConstraintEngineAvailable(Class constraintClass);
 
+static void PearsGridSetConstraintsActive(NSArray *constraints, BOOL active)
+{
+    if (constraints.count == 0)
+        return;
+    Class constraintClass = NSClassFromString(@"NSLayoutConstraint");
+    SEL selector = NSSelectorFromString(active ? @"activateConstraints:" :
+                                                @"deactivateConstraints:");
+    if (!PearsGridConstraintEngineAvailable(constraintClass) ||
+        ![constraintClass respondsToSelector:selector])
+        return;
+    NSMutableArray *validConstraints = [[NSMutableArray alloc] init];
+    for (id constraint in constraints)
+        if ([constraint isKindOfClass:constraintClass])
+            [validConstraints addObject:constraint];
+    if (validConstraints.count != 0)
+        ((void (*)(id, SEL, id))objc_msgSend)(constraintClass, selector,
+                                               validConstraints);
+}
+
 static void PearsGridDeactivateGeneratedConstraints(NSGridView *grid)
 {
     NSArray *constraints = objc_getAssociatedObject(
         grid, &PearsGridGeneratedConstraintsKey);
-    Class constraintClass = NSClassFromString(@"NSLayoutConstraint");
-    SEL deactivate = NSSelectorFromString(@"deactivateConstraints:");
-    if (constraints.count != 0 &&
-        PearsGridConstraintEngineAvailable(constraintClass) &&
-        [constraintClass respondsToSelector:deactivate])
-        ((void (*)(id, SEL, id))objc_msgSend)(constraintClass, deactivate,
-                                               constraints);
+    PearsGridSetConstraintsActive(constraints, NO);
     objc_setAssociatedObject(grid, &PearsGridGeneratedConstraintsKey, nil,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
@@ -92,13 +105,8 @@ static BOOL PearsGridConstraintEngineAvailable(Class constraintClass)
 @implementation NSGridCell
 - (void)dealloc
 {
-    Class constraintClass = NSClassFromString(@"NSLayoutConstraint");
-    SEL deactivate = NSSelectorFromString(@"deactivateConstraints:");
-    if (_customPlacementConstraints.count != 0 && _row.gridView == nil &&
-        PearsGridConstraintEngineAvailable(constraintClass) &&
-        [constraintClass respondsToSelector:deactivate])
-        ((void (*)(id, SEL, id))objc_msgSend)(constraintClass, deactivate,
-                                               _customPlacementConstraints);
+    if (_row.gridView == nil)
+        PearsGridSetConstraintsActive(_customPlacementConstraints, NO);
 }
 - (NSView *)contentView { return _contentView; }
 - (NSGridRow *)row { return _row; }
@@ -116,14 +124,10 @@ static BOOL PearsGridConstraintEngineAvailable(Class constraintClass)
     if (_customPlacementConstraints == copy ||
         [_customPlacementConstraints isEqualToArray:copy ?: @[]])
         return;
-    Class constraintClass = NSClassFromString(@"NSLayoutConstraint");
-    SEL deactivate = NSSelectorFromString(@"deactivateConstraints:");
-    if (_customPlacementConstraints.count != 0 &&
-        PearsGridConstraintEngineAvailable(constraintClass) &&
-        [constraintClass respondsToSelector:deactivate])
-        ((void (*)(id, SEL, id))objc_msgSend)(constraintClass, deactivate,
-                                               _customPlacementConstraints);
+    PearsGridSetConstraintsActive(_customPlacementConstraints, NO);
     _customPlacementConstraints = copy;
+    if (_row.gridView != nil)
+        PearsGridSetConstraintsActive(_customPlacementConstraints, YES);
     [_row.gridView _dimensionDidChange];
 }
 - (signed char)_isMerged { return _headOfMergedCell != nil; }
@@ -221,6 +225,7 @@ static BOOL PearsGridConstraintEngineAvailable(Class constraintClass)
 }
 - (void)_removedFromGridView
 {
+    PearsGridSetConstraintsActive(_customPlacementConstraints, NO);
     NSGridCell *head = _headOfMergedCell;
     NSGridView *grid = _row.gridView;
     if (head == self && grid != nil) {
@@ -735,6 +740,16 @@ static BOOL PearsGridConstraintEngineAvailable(Class constraintClass)
                 (cell->_headOfMergedCell != nil &&
                  cell->_headOfMergedCell != cell))
                 continue;
+            // Custom placement constraints own this content view's placement.
+            // Do not activate required frame equations beside them: doing so
+            // would make otherwise-valid custom constraints conflict with the
+            // grid's fallback allocation. The frame allocator still supplies
+            // an initial/fallback frame when Auto Layout is unavailable.
+            if (cell.customPlacementConstraints.count != 0) {
+                PearsGridSetConstraintsActive(cell.customPlacementConstraints,
+                                               YES);
+                continue;
+            }
             NSRect frame = view.frame;
             const NSInteger positionAttributes[] = {
                 PearsGridLayoutAttributeLeading,
@@ -766,10 +781,6 @@ static BOOL PearsGridConstraintEngineAvailable(Class constraintClass)
                 if (constraint != nil)
                     [constraints addObject:constraint];
             }
-            for (id custom in cell.customPlacementConstraints)
-                if ([custom isKindOfClass:constraintClass] &&
-                    [constraints indexOfObjectIdenticalTo:custom] == NSNotFound)
-                    [constraints addObject:custom];
         }
     }
     if (constraints.count != 0)

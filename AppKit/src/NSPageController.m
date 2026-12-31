@@ -40,6 +40,7 @@ static const void *NSPageControllerTransitionStateKey =
 @property(nonatomic) NSRect sourceFrame;
 @property(nonatomic) NSRect destinationFrame;
 @property(nonatomic) double duration;
+@property(nonatomic) NSTimeInterval startTime;
 @end
 @implementation NSPageControllerTransitionState
 @end
@@ -141,6 +142,7 @@ static BOOL NSPageControllerHasForwardObject(long long selectedIndex,
 
 static double NSPageControllerEaseProgress(id timingFunction, double progress)
 {
+    progress = fmin(1.0, fmax(0.0, progress));
     if (timingFunction == nil || ![timingFunction respondsToSelector:
         @selector(getControlPointAtIndex:values:)])
         return progress * progress * (3.0 - 2.0 * progress);
@@ -730,6 +732,7 @@ static double NSPageControllerEaseProgress(id timingFunction, double progress)
         ? [configuredDuration doubleValue] : 0.25;
     state.duration = isfinite(duration) && duration > 0.0
         ? fmin(duration, 10.0) : 0.25;
+    state.startTime = [NSDate timeIntervalSinceReferenceDate];
     double width = _contentView.bounds.size.width;
     double offset = width * (direction < 0 ? -1.0 : 1.0);
     NSRect fromTarget = sourceFrame;
@@ -750,8 +753,9 @@ static double NSPageControllerEaseProgress(id timingFunction, double progress)
                 [self completeTransition];
                 return;
             }
-            current.progress = fmin(1.0, current.progress +
-                (1.0 / 60.0) / current.duration);
+            NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
+            current.progress = fmin(1.0, fmax(0.0,
+                (now - current.startTime) / current.duration));
             double eased = NSPageControllerEaseProgress(
                 self->_animationsDictionary[@"timingFunction"],
                 current.progress);

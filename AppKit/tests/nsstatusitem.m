@@ -7,6 +7,7 @@
 #import <AppKit/NSScreen.h>
 #import <AppKit/NSMenu.h>
 #import <AppKit/NSMenuItem.h>
+#import <AppKit/NSCell.h>
 #import <Foundation/NSArray.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
@@ -221,14 +222,15 @@ int main(void)
     layoutItem.length = -1.0;
     layoutItem.title = @"Status";
     double titleSizedWidth = fmin(512.0,
-        fmax(statusBar.thickness, (double)layoutItem.title.length * 8.0 + 16.0));
+        fmax(statusBar.thickness,
+             ((NSCell *)layoutItem.button.cell).cellSize.width));
     if (fabs(NSWidth(layoutItem.button.frame) - titleSizedWidth) > 0.01)
         return 18;
 
     layoutItem.title = @"A longer status title";
     double expandedTitleWidth = fmin(512.0,
         fmax(statusBar.thickness,
-             (double)layoutItem.title.length * 8.0 + 16.0));
+             ((NSCell *)layoutItem.button.cell).cellSize.width));
     if (expandedTitleWidth <= titleSizedWidth ||
         fabs(NSWidth(layoutItem.button.frame) - expandedTitleWidth) > 0.01)
         return 19;

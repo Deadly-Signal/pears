@@ -43,6 +43,13 @@ int main(void)
         gesture.deltaX != 0.25 || gesture.deltaY != -0.5 ||
         gesture.phase != NSEventPhaseChanged)
         return 1;
+    NSEvent *pressure = [NSEvent otherEventWithType:NSEventTypePressure
+        location:NSZeroPoint modifierFlags:0 timestamp:3 windowNumber:0
+        context:nil subtype:0 data1:32768 data2:9];
+    if (pressure == nil || pressure.type != NSEventTypePressure ||
+        pressure.data1 != 32768 || pressure.data2 != 9 ||
+        pressure.pressure < 0.49f || pressure.pressure > 0.51f)
+        return 1;
     NSEvent *wheel = [[NSEvent alloc] initPearsWithType:NSEventTypeScrollWheel
         keyCode:0 location:NSMakePoint(0, 0) button:0 deltaX:1 deltaY:-2
         precise:YES modifierFlags:0];

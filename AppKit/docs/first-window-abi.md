@@ -2735,3 +2735,42 @@ cross-link against this exact binary.
 
 No VM was booted; runtime framework loading and first-window acceptance gates
 remain open.
+
+### Eighth gap-closure batch (2026-12-31)
+
+The exact target is
+`AppKit/build/responder/AppKit.framework/Versions/C/AppKit`, SHA-256
+`fb688070c793470e6fa4e45ff747c1951a98591e88867abdb0b4f31d9f0bff36`.
+It was rebuilt with the PureDarwin 26.5 SDK and target-compatible reexports:
+UIFoundation plus the cached Tahoe CollectionViewCore
+(`APPKIT_COLLECTIONVIEWCORE_DYLIB` / `temp/extracted/CollectionViewCore`).
+The UIFoundation and CollectionViewCore reexport verifiers both pass; the
+13-check host-window C suite, build smoke test, and ABI baseline regression
+pass. The 403-method raw comparison remains 403/403 matching Tahoe encodings
+with 31/31 matching memory layouts and 27 exact ivar-type matches
+(`temp/abi-pass-batch17-raw/comparison.json`). The desktop import audit reports
+Finder 72 direct exports and 7 via the inspected UIFoundation reexport, zero
+absent, and Dock zero AppKit name overlaps
+(`temp/abi-pass-batch17-desktop.tsv`). The method-name audit finds 558 shared
+`__objc_methname` strings in Finder and 154 in Dock
+(`temp/abi-pass-batch17-selector-names.tsv`); lookup inventories remain Finder
+3 import/6 literal candidates and Dock 2/4
+(`temp/abi-pass-batch17-lookups/evidence.tsv`). These remain static checks.
+
+This batch adds CollectionViewCore reexport build/verification support,
+Finder-facing public `NSAffineTransform` AppKit additions and `NSShadow`
+declaration (the latter resolving from the reexported UIFoundation image),
+multi-display titlebar/frame/traffic-light chrome, deferred modal alert
+callbacks, grid custom placement constraint precedence, level-indicator
+provider style probes/rating geometry, NSEvent safe pressure fallback,
+recent-search autosave, status-bar display/cell metrics, NSImage
+lockFocus/raster reps, popover style palettes/arrow fitting, retained color
+pattern strokes, structured text-field bezel material, guarded workspace
+Finder/AppleScript and trash fallbacks, tab segment metrics/easing, view
+reparenting lifecycle fixtures, dyld cache/AppKit metadata extraction tooling
+and evidence (`AppKit/docs/appkit-dyld-metadata.md`), and collection-view
+geometry-driven keyboard navigation. Remaining explicit TODO markers are
+limited to unavailable private/WindowServer APIs.
+
+No VM was booted; runtime framework loading and first-window acceptance gates
+remain open.

@@ -2,10 +2,12 @@
 // Exercise bounded in-memory image decoding and pasteboard image transfer.
 #import <AppKit/NSImage.h>
 #import <AppKit/NSImageView.h>
+#import <AppKit/NSGraphicsContext.h>
 #import <AppKit/NSPasteboard.h>
 #import <Foundation/NSData.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSString.h>
+#import <CoreGraphics/CGContext.h>
 
 int main(void)
 {
@@ -42,5 +44,18 @@ int main(void)
     view.templateTintColor = [NSColor blueColor];
     if (view.templateTintColor == nil)
         return 8;
+    NSImage *focused = [[NSImage alloc] initWithSize:NSMakeSize(3.0, 2.0)];
+    if (focused == nil)
+        return 9;
+    [focused lockFocus];
+    NSGraphicsContext *focusContext = [NSGraphicsContext currentContext];
+    if (focusContext == nil || focusContext.CGContext == NULL)
+        return 10;
+    CGContextSetRGBFillColor(focusContext.CGContext, 1.0, 0.0, 0.0, 1.0);
+    CGContextFillRect(focusContext.CGContext, CGRectMake(0.0, 0.0, 3.0, 2.0));
+    [focused unlockFocus];
+    if (focused.representations.count != 1 || !focused.isValid ||
+        focused.size.width != 3.0 || focused.size.height != 2.0)
+        return 11;
     return 0;
 }

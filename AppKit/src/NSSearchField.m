@@ -6,6 +6,7 @@
 #import <Foundation/NSCharacterSet.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSMapTable.h>
+#import <Foundation/NSUserDefaults.h>
 #import <Foundation/NSNotification.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSAttributedString.h>
@@ -67,6 +68,12 @@ static NSArray *PearsSearchFieldNormalizedRecents(NSArray *searches,
     return [normalized copy];
 }
 
+static NSString *PearsSearchFieldAutosaveKey(NSString *name)
+{
+    if (![name isKindOfClass:[NSString class]] || name.length == 0) return nil;
+    return [@"NSSearchFieldRecentSearches." stringByAppendingString:name];
+}
+
 @implementation NSSearchField
 
 - (NSArray *)recentSearches { return PearsSearchFieldState(self, NO)[@"recentSearches"] ?: @[]; }
@@ -75,15 +82,32 @@ static NSArray *PearsSearchFieldNormalizedRecents(NSArray *searches,
     NSArray *safeSearches = [searches isKindOfClass:[NSArray class]] ? searches : @[];
     PearsSearchFieldState(self, YES)[@"recentSearches"] =
         PearsSearchFieldNormalizedRecents(safeSearches, self.maximumRecents);
+    NSString *key = PearsSearchFieldAutosaveKey(self.recentsAutosaveName);
+    if (key != nil)
+        [[NSUserDefaults standardUserDefaults] setObject:self.recentSearches forKey:key];
     [self updateCell:self.cell];
 }
 - (NSString *)recentsAutosaveName { return PearsSearchFieldState(self, NO)[@"recentsAutosaveName"]; }
 - (void)setRecentsAutosaveName:(NSString *)name
 {
+    if (![name isKindOfClass:[NSString class]] || name.length == 0) name = nil;
     NSMutableDictionary *state = PearsSearchFieldState(self, YES);
+    NSString *oldName = state[@"recentsAutosaveName"];
+    NSString *oldKey = PearsSearchFieldAutosaveKey(oldName);
+    if (oldKey != nil)
+        [[NSUserDefaults standardUserDefaults] setObject:self.recentSearches forKey:oldKey];
     if (name == nil) [state removeObjectForKey:@"recentsAutosaveName"];
     else state[@"recentsAutosaveName"] = [name copy];
-    // TODO: Persist and restore recent searches using the autosave name.
+    NSString *key = PearsSearchFieldAutosaveKey(name);
+    NSArray *saved = key != nil ?
+        [[NSUserDefaults standardUserDefaults] arrayForKey:key] : nil;
+    if (saved != nil) {
+        state[@"recentSearches"] =
+            PearsSearchFieldNormalizedRecents(saved, self.maximumRecents);
+    } else if (key != nil) {
+        [[NSUserDefaults standardUserDefaults] setObject:self.recentSearches forKey:key];
+    }
+    [self updateCell:self.cell];
 }
 - (id)searchMenuTemplate { return PearsSearchFieldState(self, NO)[@"searchMenuTemplate"]; }
 - (void)setSearchMenuTemplate:(id)menu
@@ -144,6 +168,9 @@ static NSArray *PearsSearchFieldNormalizedRecents(NSArray *searches,
     state[@"maximumRecents"] = @(maximum);
     state[@"recentSearches"] =
         PearsSearchFieldNormalizedRecents(self.recentSearches, maximum);
+    NSString *key = PearsSearchFieldAutosaveKey(self.recentsAutosaveName);
+    if (key != nil)
+        [[NSUserDefaults standardUserDefaults] setObject:self.recentSearches forKey:key];
     [self updateCell:self.cell];
 }
 - (id<NSSearchFieldDelegate>)delegate

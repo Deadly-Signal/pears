@@ -5,6 +5,22 @@
 static signed char actionCount;
 static signed char serviceActionCount;
 static signed char serviceNotificationCount;
+static signed char bridgeActionCount;
+static signed char bridgeNotificationCount;
+
+static signed char HandleBridgeAction(id element, NSString *action)
+{
+    (void)element;
+    bridgeActionCount++;
+    return [action isEqualToString:@"accessibilityPerformCancel"];
+}
+
+static void HandleBridgeNotification(id element, NSString *notification)
+{
+    (void)element;
+    (void)notification;
+    bridgeNotificationCount++;
+}
 
 @interface PearsAccessibilityService : NSObject
 + (signed char)performActionForElement:(id)element action:(NSString *)action;
@@ -34,6 +50,12 @@ static signed char (^HandleAction)(NSString *) = ^signed char(NSString *action)
 
 int main(void)
 {
+    NSAccessibilitySetActionHandler(^signed char(id element, NSString *action) {
+        return HandleBridgeAction(element, action);
+    });
+    NSAccessibilitySetNotificationHandler(^void(id element, NSString *notification) {
+        HandleBridgeNotification(element, notification);
+    });
     NSAccessibilityElement *parent = [[NSAccessibilityElement alloc] init];
     NSAccessibilityElement *first = [NSAccessibilityElement
         accessibilityElementWithRole:NSAccessibilityButtonRole
@@ -72,6 +94,9 @@ int main(void)
     if (!first.accessibilityPerformPress || first.accessibilityPerformCancel ||
         actionCount != 2)
         return 3;
+    if (!first.accessibilityPerformCancel || bridgeActionCount != 1)
+        return 12;
+    NSAccessibilitySetActionHandler(nil);
     first.accessibilityFocused = YES;
     if (!first.isAccessibilityFocused)
         return 4;
@@ -89,5 +114,9 @@ int main(void)
     serviceElement.accessibilitySelected = YES;
     if (serviceNotificationCount != notificationsBeforeServiceElement + 1)
         return 10;
+    if (bridgeNotificationCount == 0)
+        return 13;
+    NSAccessibilitySetActionHandler(nil);
+    NSAccessibilitySetNotificationHandler(nil);
     return 0;
 }

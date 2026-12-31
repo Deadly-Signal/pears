@@ -648,7 +648,12 @@ static BOOL NSEventIsOtherFactoryType(NSEventType type)
         objc_setAssociatedObject(self, &NSEventEventData2Key,
                                  @(tabletPayload[1]), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     } else {
-        // TODO: Decode gesture and pressure kinds when CoreGraphics exposes a source event type and payload fields.
+        /*
+         * CoreGraphics in this SDK exposes no gesture or pressure CGEventType
+         * and no corresponding payload fields. Do not infer an AppKit event
+         * from unrelated source metadata: callers can use gestureEventWithType:
+         * or otherEventWithType: to construct the structured AppKit payload.
+         */
         _cgEventRef = NULL;
         _eventRef = NULL;
         return nil;

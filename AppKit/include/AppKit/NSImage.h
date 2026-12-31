@@ -89,6 +89,8 @@
 - (BOOL)setName:(NSString *)name;
 - (void)addRepresentation:(id)representation;
 - (void)removeRepresentation:(id)representation;
+- (void)lockFocus;
+- (void)unlockFocus;
 - (void)encodeWithCoder:(NSCoder *)coder;
 - (id)bestRepresentationForRect:(NSRect)rect
                         context:(NSGraphicsContext *)context

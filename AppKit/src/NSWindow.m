@@ -222,6 +222,46 @@ static int current_server_screen_height(void)
     return height;
 }
 
+static int window_frame_to_server(NSRect frame, double fallbackHeight,
+                                  PearsWindowRect *server)
+{
+    NSArray *screens = [NSScreen screens];
+    if (screens.count != 0) {
+        NSRect desktop = NSZeroRect;
+        BOOL hasDesktop = NO;
+        for (NSScreen *screen in screens) {
+            NSRect candidate = screen.frame;
+            if (!isfinite(candidate.origin.x) || !isfinite(candidate.origin.y) ||
+                !isfinite(candidate.size.width) || !isfinite(candidate.size.height) ||
+                NSWidth(candidate) <= 0.0 || NSHeight(candidate) <= 0.0)
+                continue;
+            if (!hasDesktop) {
+                desktop = candidate;
+                hasDesktop = YES;
+            } else {
+                double left = fmin(NSMinX(desktop), NSMinX(candidate));
+                double bottom = fmin(NSMinY(desktop), NSMinY(candidate));
+                double right = fmax(NSMaxX(desktop), NSMaxX(candidate));
+                double top = fmax(NSMaxY(desktop), NSMaxY(candidate));
+                desktop = NSMakeRect(left, bottom, right - left, top - bottom);
+            }
+        }
+        if (hasDesktop)
+            return pears_window_rect_to_server_in_desktop(
+                (PearsWindowRect){frame.origin.x, frame.origin.y,
+                                  frame.size.width, frame.size.height},
+                (PearsWindowRect){desktop.origin.x, desktop.origin.y,
+                                  desktop.size.width, desktop.size.height}, server);
+    }
+    // TODO: The WindowServer reports one pixel-space height, not a complete
+    // per-display topology. This is the safe legacy fallback when NSScreen has
+    // not published usable display frames yet.
+    return pears_window_rect_to_server(
+        (PearsWindowRect){frame.origin.x, frame.origin.y,
+                          frame.size.width, frame.size.height},
+        fallbackHeight, server);
+}
+
 static int set_server_window_level(uint32_t identifier, int level)
 {
     if (identifier == 0)
@@ -518,9 +558,9 @@ static NSRect constrain_window_frame(NSWindow *window, NSRect frame)
     if (!connection || ws_conn_screen(connection, &screenWidth, &screenHeight) != 0 ||
         screenWidth <= 0 || screenHeight <= 0)
         return nil;
-    PearsWindowRect cocoaRect = {rect.origin.x, rect.origin.y, rect.size.width, rect.size.height};
+    rect = constrain_window_frame(self, rect);
     PearsWindowRect serverRect;
-    if (pears_window_rect_to_server(cocoaRect, screenHeight, &serverRect) != 0)
+    if (window_frame_to_server(rect, screenHeight, &serverRect) != 0)
         return nil;
     _screenHeight = screenHeight;
     _frame = rect;
@@ -770,14 +810,11 @@ static NSRect constrain_window_frame(NSWindow *window, NSRect frame)
     int latestScreenHeight = current_server_screen_height();
     if (latestScreenHeight > 0)
         _screenHeight = latestScreenHeight;
-    PearsWindowRect cocoaRect = {frame.origin.x, frame.origin.y,
-                                 frame.size.width, frame.size.height};
     PearsWindowRect serverRect;
-    if (pears_window_rect_to_server(cocoaRect, _screenHeight, &serverRect) != 0)
+    if (window_frame_to_server(frame, _screenHeight, &serverRect) != 0)
         return;
     PearsWindowRect oldServerRect;
-    if (pears_window_rect_to_server((PearsWindowRect){_frame.origin.x, _frame.origin.y,
-            _frame.size.width, _frame.size.height}, _screenHeight, &oldServerRect) != 0)
+    if (window_frame_to_server(_frame, _screenHeight, &oldServerRect) != 0)
         return;
     if (moved)
         notify_window_delegate(self, NSWindowWillMoveNotification,
@@ -1810,6 +1847,8 @@ static NSRect constrain_window_frame(NSWindow *window, NSRect frame)
     // space-ID allocator. Do not guess an ID or steal another client's space.
     // Keep the reversible display-bounds fallback until that protocol exists.
     if (!state->fullScreen) {
+        if ((state->collectionBehavior & NSWindowCollectionBehaviorFullScreenNone) != 0)
+            return;
         NSScreen *screen = self.screen;
         if (screen == nil)
             return;
@@ -1839,7 +1878,12 @@ static NSRect constrain_window_frame(NSWindow *window, NSRect frame)
 - (void)performZoom:(id)sender
 {
     id delegate = self.delegate;
-    NSRect target = self.screen.visibleFrame;
+    NSScreen *screen = self.screen;
+    if (screen == nil)
+        return;
+    NSRect target = screen.visibleFrame;
+    if (NSWidth(target) <= 0.0 || NSHeight(target) <= 0.0)
+        target = screen.frame;
     SEL selector = @selector(windowShouldZoom:toFrame:);
     if (delegate != nil && [delegate respondsToSelector:selector] &&
         !((BOOL (*)(id, SEL, id, NSRect))objc_msgSend)(delegate, selector,

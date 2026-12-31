@@ -9,8 +9,8 @@
 @class NSTabView;
 
 // Tahoe 26 x86-64 storage order: 13 ivars in a 144-byte instance (including isa).
-// Tab attachment, selection, label/image display, and oriented side labels are
-// implemented; exact CoreUI metrics and native segmented chrome remain open.
+// Tab attachment, selection, label/image display, oriented side labels, and
+// deterministic segmented-control fallback metrics are implemented.
 // Label changes invalidate cached sizing and request a redraw from the owner.
 // Explicit tooltip values are copied; nil clears the item's tooltip.
 @interface NSTabViewItem : NSObject <NSCoding> {

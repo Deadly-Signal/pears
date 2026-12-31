@@ -108,6 +108,23 @@
 }
 @end
 
+@interface ToolbarGroupDelegate : NSObject <NSToolbarDelegate>
+@property (nonatomic, strong) NSToolbarItemGroup *group;
+@end
+
+@implementation ToolbarGroupDelegate
+- (NSToolbarItem *)toolbar:(NSToolbar *)toolbar
+    itemForItemIdentifier:(NSString *)identifier
+    willBeInsertedIntoToolbar:(BOOL)flag
+{
+    (void)toolbar;
+    (void)flag;
+    if ([identifier isEqualToString:@"group"])
+        return self.group;
+    return [[NSToolbarItem alloc] initWithItemIdentifier:identifier];
+}
+@end
+
 @interface ToolbarValidationTarget : NSObject
 @property (nonatomic) BOOL allowsItem;
 - (BOOL)validateToolbarItem:(NSToolbarItem *)item;
@@ -420,6 +437,28 @@ int main(void)
     if (groupFirst.itemGroup != nil || groupSecond.itemGroup != group ||
         group.selectedIndex != -1)
         return 40;
+    NSToolbar *groupToolbar =
+        [[NSToolbar alloc] initWithIdentifier:@"group-layout"];
+    group.controlRepresentation = 1;
+    group.selectedIndex = 0;
+    ToolbarGroupDelegate *groupDelegate = [[ToolbarGroupDelegate alloc] init];
+    groupDelegate.group = group;
+    groupToolbar.delegate = groupDelegate;
+    [groupToolbar insertItemWithItemIdentifier:@"group" atIndex:0];
+    NSToolbarItem *installedGroup = groupToolbar.items.firstObject;
+    group.subitems = @[groupFirst, groupSecond];
+    NSView *groupToolbarView = [groupToolbar pearsToolbarView];
+    groupToolbarView.frame = NSMakeRect(0.0, 0.0, 180.0, 38.0);
+    NSView *groupControl = groupToolbarView.subviews.firstObject;
+    if (installedGroup != group || groupControl.subviews.count != 2 ||
+        [(NSButton *)groupControl.subviews[0] tag] != 0 ||
+        [(NSButton *)groupControl.subviews[1] tag] != 1)
+        return 42;
+    groupSecond.target = overflowTarget;
+    groupSecond.action = @selector(runOverflowAction:);
+    [(NSButton *)groupControl.subviews[1] performClick:nil];
+    if (group.selectedIndex != 1 || overflowTarget.actionCount != 2)
+        return 43;
     [toolbar removeItemWithItemIdentifier:@"back"];
     if (delegate.didRemoveCount != 1 ||
         !delegate.notificationsDescribeExpectedItem)

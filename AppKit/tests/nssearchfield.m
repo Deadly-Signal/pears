@@ -54,6 +54,15 @@ int main(void)
     field.maximumRecents = 0;
     if (field.recentSearches.count != 0) return 13;
     field.maximumRecents = 2;
+    NSString *autosaveName = [NSString stringWithFormat:@"NSSearchFieldTest-%p", field];
+    field.recentsAutosaveName = autosaveName;
+    field.recentSearches = @[@"saved", @"older"];
+    NSSearchField *restoredField = [[NSSearchField alloc] initWithFrame:NSZeroRect];
+    restoredField.maximumRecents = 1;
+    restoredField.recentsAutosaveName = autosaveName;
+    if (![restoredField.recentSearches isEqual:@[@"saved"]]) return 16;
+    restoredField.recentsAutosaveName = nil;
+    field.recentsAutosaveName = nil;
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Search options"];
     field.searchMenuTemplate = menu;
     if (field.searchMenuTemplate != menu || field.maximumRecents != 2 ||

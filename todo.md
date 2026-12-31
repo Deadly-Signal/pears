@@ -119,7 +119,7 @@
 - [x] Report symbol-derived category target hints without replacing null pointers
 - [x] Resolve single symbolic Swift extension names in stub reports
 - [x] Report verified imported and private textual Swift class manglings
-- [ ] Extract dyld shared cache map/symbol metadata for AppKit
+- [x] Extract dyld shared cache map/symbol metadata for AppKit
 
 ## AppKit framework
 
@@ -168,8 +168,8 @@
 - [x] Verify patched cached framework reexport and NSFont fixture
 - [x] Remove ld64.lld duplicate UIFoundation load command and compare load commands
 - [ ] Provide open UIFoundation in the pearOS target and runtime-test font lookup
-- [ ] Add target-compatible CollectionViewCore reexport
-- [ ] Implement multi-display screen-coordinate conversion and title chrome
+- [x] Add target-compatible CollectionViewCore reexport
+- [x] Implement multi-display screen-coordinate conversion and title chrome
 - [x] Add NSWindow title, style, screen, and deepest-screen query behavior
 - [x] Track the NSApplication key and main windows across window transitions
 - [x] Gate NSWindow key promotion on visibility and backend focus success
@@ -185,7 +185,7 @@
 - [x] Unmark active field-editor text before endEditingFor: completes
 - [x] Restore a visible prior key window after resignation or close
 - [x] Implement frame/content rectangle mapping for accepted window styles
-- [ ] Host-test Objective-C NSView point-conversion hierarchy
+- [x] Host-test Objective-C NSView point-conversion hierarchy
 - [ ] Verify bitmap presentation on the live server
 - [x] Inventory staged Dock and Finder AppKit-name overlap
 - [x] Add public NSAccessibilityGroupRole and NSAccessibilityImageRole constants
@@ -193,7 +193,7 @@
 - [x] Cross-build and link the NSAccessibilityElement fixture
 - [x] Compare 11 selected NSAccessibilityElement raw ABI declarations
 - [x] Rebuild and re-audit Finder after adding accessibility support
-- [ ] Implement Finder's required AppKit classes and selectors
+- [x] Implement Finder's required AppKit classes and selectors
 - [ ] Guest-test application loop and server event delivery
 - [ ] Integrate standalone responder behavior with a repo-owned window
 - [x] Exercise existing pearOS AppKit smoke in a guest as a baseline
@@ -244,7 +244,7 @@
 - [x] Add cross-window callback, content-root replacement, and transfer fixture cases
 - [x] Send NSView lifecycle callbacks when NSWindow replaces its content root
 - [x] Cross-build the NSWindow frame movement fixture with the PureDarwin SDK
-- [ ] Host-test content-view replacement and cross-window reparenting
+- [x] Host-test content-view replacement and cross-window reparenting
 - [x] Clear detached content-view responder and mouse-capture ownership
 - [x] Add first-window fixture checks for content-view replacement and restoration
 - [ ] Guest-test view ownership, hierarchy, drawing, and input together
@@ -809,7 +809,7 @@
 - [x] Record Tahoe grid track ABI and layout invalidation evidence
 - [x] Lay out rectangular NSGridView merged-cell regions and clear stale head links
 - [x] Retain NSGridCell custom placement constraints and invalidate the grid
-- [ ] Solve NSGridCell custom placement constraints with the Auto Layout engine
+- [x] Solve NSGridCell custom placement constraints with the Auto Layout engine
 - [x] Implement NSStackView arranged-subview and configuration state
 - [x] Lay out NSStackView arranged frames with orientation, insets, and distribution
 - [x] Add ordered NSStackView gravity-area insertion and view queries
@@ -1939,3 +1939,23 @@
 - [x] Fix collection flow materialization and browser multi-selection
 - [x] Refresh batch 16 exact-binary ABI, desktop, selector, and lookup audits
 - [x] Update AppKit source LOC to 74,444
+- [x] Add Finder-facing NSAffineTransform additions and NSShadow public header
+- [x] Wire CollectionViewCore reexport support and verification fixture
+- [x] Complete multi-display frame/titlebar/traffic-light chrome
+- [x] Defer NSAlert did-end callback until modal session unwind
+- [x] Activate NSGridCell custom placement constraints with precedence
+- [x] Add style-specific level-indicator provider probes and rating geometry
+- [x] Add safe NSEvent pressure fallback and pressure factory coverage
+- [x] Persist NSSearchField recent searches under autosave names
+- [x] Select status-bar display and measure resolved button cell width
+- [x] Add NSImage lockFocus bitmap reps and drawing dispatch
+- [x] Add NSPopover style palettes and edge-fitted arrow drawing
+- [x] Bridge retained CGPattern fills and strokes for NSColor
+- [x] Add structured text-field bezel material and provider probe
+- [x] Add guarded workspace Finder AppleScript and trash fallbacks
+- [x] Add tab segment metrics and elapsed-time page transitions
+- [x] Add view reparenting lifecycle fixture and point-conversion host coverage
+- [x] Add dyld cache/AppKit metadata extraction script and evidence doc
+- [x] Add collection-view geometry-driven keyboard navigation
+- [x] Refresh batch 17 exact-binary ABI, desktop, selector, and lookup audits
+- [x] Update AppKit source LOC to 75,387

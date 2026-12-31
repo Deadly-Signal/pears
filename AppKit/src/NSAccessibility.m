@@ -5,6 +5,23 @@
 #import <dlfcn.h>
 #import <objc/runtime.h>
 
+static char PearsAccessibilityActionHandlerKey;
+static char PearsAccessibilityNotificationHandlerKey;
+
+void NSAccessibilitySetActionHandler(NSAccessibilityActionHandler handler)
+{
+    objc_setAssociatedObject([NSString class], &PearsAccessibilityActionHandlerKey,
+                             handler, OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
+
+void NSAccessibilitySetNotificationHandler(
+    NSAccessibilityNotificationHandler handler)
+{
+    objc_setAssociatedObject([NSString class],
+                             &PearsAccessibilityNotificationHandlerKey,
+                             handler, OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
+
 // Service discovery is intentionally optional: desktop apps must remain
 // usable when no accessibility daemon is running.
 static void PearsAccessibilityServicePostNotification(id element,
@@ -122,6 +139,10 @@ void NSAccessibilityPostNotification(id element, NSString *notification)
 {
     if (element == nil || notification == nil)
         return;
+    NSAccessibilityNotificationHandler handler = objc_getAssociatedObject(
+        [NSString class], &PearsAccessibilityNotificationHandlerKey);
+    if (handler != nil)
+        handler(element, notification);
     typedef void (*PearsPostNotification)(id, NSString *);
     static PearsPostNotification post;
     static dispatch_once_t onceToken;

@@ -13,6 +13,7 @@
 #import <CoreText/CTLine.h>
 #import <CoreText/CTStringAttributes.h>
 #import <CoreGraphics/CGContext.h>
+#import <objc/message.h>
 #import <math.h>
 
 static char PearsTextFieldCellStateKey;
@@ -28,9 +29,8 @@ typedef struct {
     BOOL rounded;
 } PearsTextFieldBezelMetrics;
 
-// TODO: Match the private Tahoe visual-provider material recipe when its
-// runtime interface can be inspected safely; these measured metrics remain
-// the portable fallback.
+// Tahoe's private provider is opportunistic: an OS may supply a compatible
+// provider, while portable builds use the appearance-aware material below.
 static PearsTextFieldBezelMetrics PearsTextFieldMetrics(unsigned long long style,
                                                          BOOL bezeled)
 {
@@ -78,6 +78,33 @@ static void PearsTextFieldAddBezelPath(CGContextRef context, NSRect rect,
     CGContextAddLineToPoint(context, rect.origin.x, NSMaxY(rect) - radius);
     CGContextAddLineToPoint(context, rect.origin.x, rect.origin.y + radius);
     CGContextClosePath(context);
+}
+
+static BOOL PearsTextFieldAppearanceIsDark(id view)
+{
+    SEL appearanceSelector = sel_registerName("effectiveAppearance");
+    id appearance = [view respondsToSelector:appearanceSelector] ?
+        ((id (*)(id, SEL))objc_msgSend)(view, appearanceSelector) : nil;
+    SEL nameSelector = sel_registerName("name");
+    id name = [appearance respondsToSelector:nameSelector] ?
+        ((id (*)(id, SEL))objc_msgSend)(appearance, nameSelector) : nil;
+    return [name isKindOfClass:[NSString class]] &&
+        [name rangeOfString:@"Dark" options:NSCaseInsensitiveSearch].location != NSNotFound;
+}
+
+static BOOL PearsTextFieldDrawProvidedBezel(NSTextFieldCell *cell, NSRect frame,
+                                             id view)
+{
+    Ivar providerIvar = class_getInstanceVariable([NSTextFieldCell class],
+                                                   "_visualProvider");
+    id provider = providerIvar == NULL ? nil : object_getIvar(cell, providerIvar);
+    SEL selector = sel_registerName("drawBezelWithFrame:inView:");
+    if ([provider respondsToSelector:selector]) {
+        ((void (*)(id, SEL, NSRect, id))objc_msgSend)(
+            provider, selector, frame, view);
+        return YES;
+    }
+    return NO;
 }
 
 static NSMutableDictionary *PearsTextFieldCellState(NSTextFieldCell *cell, BOOL create)
@@ -177,33 +204,47 @@ static NSMutableDictionary *PearsTextFieldCellState(NSTextFieldCell *cell, BOOL 
         NSRectFill(frame);
     }
     if (self.isBezeled || self.isBordered) {
+        BOOL providerDrewBezel = PearsTextFieldDrawProvidedBezel(self, frame, view);
         PearsTextFieldBezelMetrics metrics =
             PearsTextFieldMetrics(self.bezelStyle, self.isBezeled);
         BOOL focused = [view respondsToSelector:@selector(window)] &&
             ((NSView *)view).window.firstResponder == view;
-        NSColor *fill = self.isEnabled ? [NSColor textBackgroundColor] :
-            [NSColor colorWithCalibratedWhite:0.94 alpha:1.0];
-        [fill setFill];
-        NSRectFill(frame);
+        BOOL dark = PearsTextFieldAppearanceIsDark(view);
         CGContextRef context = [NSGraphicsContext currentContext].CGContext;
-        if (context != NULL) {
+        if (!providerDrewBezel && context != NULL) {
+            // The two soft bands approximate the recessed material's top
+            // highlight and bottom shade without changing cell geometry.
+            NSColor *fill = self.isEnabled ? [NSColor textBackgroundColor] :
+                [NSColor colorWithCalibratedWhite:(dark ? 0.19 : 0.92) alpha:1.0];
+            [fill setFill];
+            NSRectFill(frame);
+            NSColor *upper = [NSColor colorWithCalibratedWhite:
+                (dark ? 0.44 : 1.0) alpha:dark ? 0.20 : 0.56];
+            [upper setFill];
+            NSRectFill(NSMakeRect(frame.origin.x + 1.0, NSMaxY(frame) - 2.0,
+                                  fmax(0.0, frame.size.width - 2.0), 1.0));
+            NSColor *lower = [NSColor colorWithCalibratedWhite:
+                (dark ? 0.0 : 0.18) alpha:dark ? 0.34 : 0.18];
+            [lower setFill];
+            NSRectFill(NSMakeRect(frame.origin.x + 1.0, frame.origin.y + 1.0,
+                                  fmax(0.0, frame.size.width - 2.0), 1.0));
             NSRect bezel = NSInsetRect(frame, metrics.borderWidth * 0.5,
                                        metrics.borderWidth * 0.5);
             // Layer a light upper edge and darker lower edge to approximate
             // the recessed Tahoe text-entry bezel rather than a flat outline.
             PearsTextFieldAddBezelPath(context, bezel, metrics.rounded);
             CGContextSetRGBStrokeColor(context,
-                self.isEnabled ? 0.72 : 0.79,
-                self.isEnabled ? 0.72 : 0.79,
-                self.isEnabled ? 0.74 : 0.81, 1.0);
+                dark ? 0.30 : (self.isEnabled ? 0.72 : 0.79),
+                dark ? 0.30 : (self.isEnabled ? 0.72 : 0.79),
+                dark ? 0.32 : (self.isEnabled ? 0.74 : 0.81), 1.0);
             CGContextSetLineWidth(context, metrics.borderWidth);
             CGContextStrokePath(context);
             NSRect inner = NSInsetRect(bezel, metrics.borderWidth, metrics.borderWidth);
             PearsTextFieldAddBezelPath(context, inner, metrics.rounded);
             CGContextSetRGBStrokeColor(context,
-                self.isEnabled ? 0.49 : 0.68,
-                self.isEnabled ? 0.49 : 0.68,
-                self.isEnabled ? 0.51 : 0.70, 0.72);
+                dark ? 0.08 : (self.isEnabled ? 0.49 : 0.68),
+                dark ? 0.08 : (self.isEnabled ? 0.49 : 0.68),
+                dark ? 0.10 : (self.isEnabled ? 0.51 : 0.70), 0.72);
             CGContextSetLineWidth(context, 0.65);
             CGContextStrokePath(context);
             if (focused && self.isEnabled) {
@@ -253,7 +294,7 @@ static NSMutableDictionary *PearsTextFieldCellState(NSTextFieldCell *cell, BOOL 
                     CGFloat ascent = 0.0, descent = 0.0, leading = 0.0;
                     double width = CTLineGetTypographicBounds(line, &ascent,
                                                                &descent, &leading);
-                    NSColor *placeholderColor = [NSColor grayColor];
+                    NSColor *placeholderColor = [NSColor disabledControlTextColor];
                     [placeholderColor setFill];
                     CGFloat x = textFrame.origin.x;
                     if (width < textFrame.size.width && self.alignment == 1)

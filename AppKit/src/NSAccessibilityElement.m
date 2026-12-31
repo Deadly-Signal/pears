@@ -37,7 +37,7 @@ static NSRect PearsAccessibilityFrameInScreen(id element)
         element, &PearsAccessibilityFrameInParentSpaceKey);
     if (parent != nil && parentFrameValue != nil &&
         [parent respondsToSelector:@selector(accessibilityFrame)]) {
-        NSRect parentFrame = [parent accessibilityFrame];
+        NSRect parentFrame = PearsAccessibilityFrameInScreen(parent);
         NSRect parentSpaceFrame = NSZeroRect;
         [parentFrameValue getValue:&parentSpaceFrame];
         frame.origin.x = parentFrame.origin.x + parentSpaceFrame.origin.x;
@@ -52,8 +52,13 @@ static signed char PearsAccessibilityDispatchAction(id element,
 {
     signed char (^handler)(NSString *) =
         objc_getAssociatedObject(element, &PearsAccessibilityActionHandlerKey);
-    if (handler != nil)
-        return handler(action) != 0;
+    if (handler != nil && handler(action) != 0)
+        return 1;
+
+    NSAccessibilityActionHandler bridgeHandler = objc_getAssociatedObject(
+        [NSString class], &PearsAccessibilityActionHandlerKey);
+    if (bridgeHandler != nil && bridgeHandler(element, action) != 0)
+        return 1;
 
     SEL selector = NSSelectorFromString(action);
     id parent = PearsAccessibilityParent(element);
@@ -295,7 +300,16 @@ static void PearsSetAccessibilityParent(id element, id parent)
 
 - (void)setAccessibilityParent:(id)parent
 {
+    id oldParent = PearsAccessibilityParent(self);
+    if (oldParent == parent)
+        return;
     PearsSetAccessibilityParent(self, parent);
+    if (oldParent != nil)
+        NSAccessibilityPostNotification(
+            oldParent, NSAccessibilityChildrenChangedNotification);
+    if (parent != nil)
+        NSAccessibilityPostNotification(
+            parent, NSAccessibilityChildrenChangedNotification);
 }
 
 - (NSArray *)accessibilityChildren
@@ -350,7 +364,10 @@ static void PearsSetAccessibilityParent(id element, id parent)
 {
     // Navigation order is for sequential traversal, not visual stacking.
     NSArray *children = self.accessibilityChildren;
-    for (id child in [children reverseObjectEnumerator]) {
+    NSArray *orderedChildren = self.accessibilityChildrenInNavigationOrder;
+    if (orderedChildren.count == 0)
+        orderedChildren = children;
+    for (id child in [orderedChildren reverseObjectEnumerator]) {
         if (![child respondsToSelector:@selector(accessibilityHitTest:)])
             continue;
         if ([child isKindOfClass:[NSAccessibilityElement class]]) {

@@ -187,6 +187,11 @@ enum {
                    modifierFlags:(NSEventModifierFlags)flags timestamp:(double)timestamp
                     windowNumber:(long long)windowNumber context:(NSGraphicsContext *)context
                           subtype:(short)subtype data1:(long long)data1 data2:(long long)data2;
+/*
+ * CoreGraphics has no native gesture/pressure event kind in the current SDK.
+ * Use these factories to supply AppKit gesture data explicitly. For pressure
+ * via otherEventWithType:, data1 is an unsigned 16-bit normalized pressure.
+ */
 + (NSEvent *)gestureEventWithType:(NSEventType)type location:(NSPoint)location
                     modifierFlags:(NSEventModifierFlags)flags timestamp:(double)timestamp
                      windowNumber:(long long)windowNumber context:(NSGraphicsContext *)context

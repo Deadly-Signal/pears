@@ -42,14 +42,17 @@ int main(void)
     }
     assert(nativeTabs != nil);
     assert(nativeTabs.segmentCount == 2);
+    assert(nativeTabs.frame.size.height == 28.0);
+    assert([nativeTabs widthForSegment:0] > 0.0);
     assert(nativeTabs.selectedSegment == [tabs indexOfTabViewItem:
         tabs.selectedTabViewItem]);
+    assert([nativeTabs widthForSegment:1] > [nativeTabs widthForSegment:0]);
     [tabs selectTabViewItem:second];
     [tabs layout];
     assert(nativeTabs.selectedSegment == 1);
     NSRect segmentedContent = tabs.contentRect;
-    assert(segmentedContent.origin.y == 26);
-    assert(segmentedContent.size.height == tabs.bounds.size.height - 27);
+    assert(segmentedContent.origin.y == 30);
+    assert(segmentedContent.size.height == tabs.bounds.size.height - 31);
     assert([tabs hitTest:NSMakePoint(8, 10)] == tabs);
     tabs.usesSegmentedControl = NO;
     [tabs selectTabViewItem:first];

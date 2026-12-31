@@ -105,15 +105,27 @@ static char PearsStatusBarNotificationObserverKey;
         frame.size.width <= 0.0 || frame.size.height <= 0.0)
         return NSZeroRect;
     double height = fmin(self.thickness, frame.size.height);
+    // AppKit's configured menu-bar edge is the top edge; visibleFrame also
+    // includes Dock reservations and therefore cannot reliably infer an edge.
     return NSMakeRect(NSMinX(frame), NSMaxY(frame) - height,
                       frame.size.width, height);
 }
 
+- (NSScreen *)pearsMenuBarScreen
+{
+    // NSScreen's main screen is the configured primary/menu-bar display in
+    // this implementation. Keep the selection in one place so layout and
+    // initial window creation always use identical display state.
+    NSScreen *screen = [NSScreen mainScreen];
+    if (screen != nil)
+        return screen;
+    NSArray *screens = [NSScreen screens];
+    return screens.count > 0 ? screens[0] : nil;
+}
+
 - (void)pearsSynchronizeWindowGeometry:(NSWindow *)window
 {
-    // TODO: Select the configured menu-bar display and edge instead of
-    // assuming the current main screen's top edge.
-    NSScreen *screen = [NSScreen mainScreen];
+    NSScreen *screen = [self pearsMenuBarScreen];
     if (screen == nil || window == nil)
         return;
     NSRect frame = [self pearsFrameForScreen:screen];
@@ -132,7 +144,7 @@ static char PearsStatusBarNotificationObserverKey;
     NSWindow *window = objc_getAssociatedObject(self, &PearsStatusBarWindowKey);
     if (window != nil)
         return window;
-    NSScreen *screen = [NSScreen mainScreen];
+    NSScreen *screen = [self pearsMenuBarScreen];
     if (screen == nil)
         return nil;
     NSRect frame = [self pearsFrameForScreen:screen];
@@ -188,10 +200,18 @@ static char PearsStatusBarNotificationObserverKey;
     if (length == -2.0)
         return self.thickness;
     if (length == -1.0) {
-        // TODO: Measure the resolved button cell instead of estimating text
-        // width until the text/layout provider is wired into status items.
-        double titleWidth = (double)item.title.length * 8.0 + 16.0;
-        return fmin(512.0, fmax(self.thickness, titleWidth));
+        NSStatusBarButton *button = item.button;
+        id cell = button.cell;
+        NSSize measured = NSZeroSize;
+        SEL sizeSelector = @selector(cellSize);
+        if ([cell respondsToSelector:sizeSelector])
+            measured = ((NSSize (*)(id, SEL))objc_msgSend)(cell, sizeSelector);
+        else if (button != nil)
+            measured = button.fittingSize;
+        double contentWidth = measured.width;
+        if (!isfinite(contentWidth) || contentWidth < 0.0)
+            contentWidth = 0.0;
+        return fmin(512.0, fmax(self.thickness, contentWidth));
     }
     return fmin(2048.0, fmax(12.0, length));
 }

@@ -53,6 +53,16 @@ int main(void)
     PearsViewPoint deep = {12, 8}, global, returned;
     assert(pears_view_point_through_hierarchy(deep, frames, boundsChain,
         parentFlipped, viewFlipped, 3, 1, &global) == 0);
+    PearsViewPoint expected = deep;
+    for (unsigned int index = 0; index < 3; ++index) {
+        PearsViewPoint next;
+        assert(pears_view_point_to_parent(expected, frames[index],
+            boundsChain[index], parentFlipped[index], viewFlipped[index],
+            &next) == 0);
+        expected = next;
+    }
+    close_to(global.x, expected.x);
+    close_to(global.y, expected.y);
     assert(pears_view_point_through_hierarchy(global, frames, boundsChain,
         parentFlipped, viewFlipped, 3, 0, &returned) == 0);
     close_to(returned.x, deep.x);
