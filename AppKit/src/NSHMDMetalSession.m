@@ -29,12 +29,13 @@
 - (NSArray *)supportedDrawablePixelFormats { return _session.supportedDrawablePixelFormats; }
 - (unsigned long long)preferredDrawablePixelFormat { return _session.preferredDrawablePixelFormat; }
 - (id)metalDevice {
-    // TODO: Resolve an MTLDevice through the unavailable SLSHMD-to-Metal bridge.
+    // TODO: Resolve an MTLDevice through the SLSHMD-to-Metal bridge.
     return nil;
 }
-- (signed char)isDrawableAvailable { return 0; }
+- (signed char)isDrawableAvailable { return _session.isDrawableAvailable; }
 - (id)nextDrawable {
-    // TODO: Metal drawable creation requires the unavailable SLSHMD Metal factory.
+    if (!self.isValid) return nil;
+    // TODO: Create a Metal drawable through the SLSHMD Metal factory.
     return nil;
 }
 - (id)displayLinkWithHandler:(id)handler { return [_session displayLinkWithHandler:handler]; }

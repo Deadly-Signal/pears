@@ -175,7 +175,7 @@ static BOOL NSTextValidRange(NSRange range, NSUInteger length)
 {
     NSTextWeakReference *reference =
         ((NSMutableDictionary *)_ivars)[NSTextDelegateKey];
-    return reference->value;
+    return reference == nil ? nil : reference->value;
 }
 - (void)setDelegate:(id)delegate
 {
@@ -973,8 +973,8 @@ TEXT_BOOL_ACCESSORS(drawsBackground, setDrawsBackground, NSTextDrawsBackgroundKe
     if (!NSTextValidRange(selection, self.string.length) || selection.length == 0)
         return;
     NSString *word = [self.string substringWithRange:selection];
-    // TODO: Present the guesses in the native panel once the windowing backend
-    // exposes a spelling-panel presentation API.
+    // TODO: Present guesses once the windowing backend exposes a spelling-panel
+    // presentation API.
     (void)[[NSSpellChecker sharedSpellChecker] guessesForWord:word];
 }
 

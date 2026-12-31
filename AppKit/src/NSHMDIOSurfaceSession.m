@@ -39,12 +39,14 @@
     return 0;
 }
 - (id)nextDrawable {
-    // TODO: Drawable allocation requires the unavailable SLSHMD session factory.
+    if (!self.isValid) return nil;
+    // TODO: Allocate a drawable through the SLSHMD session factory.
     return nil;
 }
 - (id)displayLinkWithHandler:(id)handler {
     (void)handler;
-    // TODO: Display-link creation requires the unavailable SLSHMD callback registration.
+    if (!self.isValid) return nil;
+    // TODO: Register the handler through the SLSHMD display-link callback API.
     return nil;
 }
 - (void)dealloc { [self invalidate]; }

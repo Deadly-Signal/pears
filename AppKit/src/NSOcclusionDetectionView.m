@@ -28,7 +28,7 @@
     _regionOfInterestInsets = value;
     [self setNeedsDisplay:YES];
 }
-// TODO: Query WindowServer for secure-layer occlusion validation.
+// TODO: Query WindowServer when secure-layer occlusion validation is exported.
 - (signed char)isOccluded { return NO; }
 - (long long)occlusionReason { return _clientOcclusionReason; }
 - (signed char)validateNoOcclusionSinceToken:(id)token { (void)token; return !self.isOccluded; }

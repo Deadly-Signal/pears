@@ -11,12 +11,17 @@
 - (instancetype)initTransition { return [super init]; }
 - (void)postChangeNotification:(unsigned long long)notification completionHandler:(void (^)(void))handler
 {
-    _completionBlock = [handler copy];
-    [[NSNotificationCenter defaultCenter] postNotificationName:
-        [NSString stringWithFormat:@"%llu", notification] object:self];
-    void (^completion)(void) = _completionBlock;
-    _completionBlock = nil;
-    if (completion != nil)
-        completion();
+    void (^completion)(void) = [handler copy];
+    _completionBlock = completion;
+    @try {
+        [[NSNotificationCenter defaultCenter] postNotificationName:
+            [NSString stringWithFormat:@"%llu", notification] object:self];
+    } @finally {
+        // Completion must release transition clients even if an observer raises.
+        if (_completionBlock == completion)
+            _completionBlock = nil;
+        if (completion != nil)
+            completion();
+    }
 }
 @end

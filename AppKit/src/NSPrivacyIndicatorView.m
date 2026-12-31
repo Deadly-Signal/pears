@@ -21,7 +21,7 @@
 {
     // requiredWidth is a layout hint; without the system privacy-status
     // provider, preserve the caller's frame and avoid inventing a glyph.
-    // TODO: Position the privacy glyph when the system status provider exists.
+    // TODO: Position the glyph when the system privacy-status provider is exported.
     [super layout];
 }
 - (void)renewGState { [super renewGState]; }

@@ -43,7 +43,7 @@ static char NSAlignmentDragLocationKey;
 {
     objc_setAssociatedObject(self, &NSAlignmentActuationBlockKey, block,
                              OBJC_ASSOCIATION_COPY_NONATOMIC);
-    // TODO: Coalesce actuation against the event backend's timing queue.
+    // TODO: Coalescing requires the window backend's actuation timing queue.
     (void)coalesce;
 }
 - (void)_setSnapDistance:(double)distance
@@ -103,12 +103,12 @@ static char NSAlignmentDragLocationKey;
 }
 - (void)updateWithEvent:(id)event
 {
-    // TODO: Feed event-derived alignment transitions from the window backend.
+    // TODO: Decode alignment transitions after the window backend exposes them.
     (void)event;
 }
 - (void)updateWithPanRecognizer:(id)recognizer
 {
-    // TODO: Read recognizer translation once the gesture backend is linked.
+    // TODO: Read recognizer translation after the gesture backend is linked.
     (void)recognizer;
 }
 @end

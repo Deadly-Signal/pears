@@ -300,6 +300,18 @@ static NSColorSpace *NSColorSpaceNamed(Class colorSpaceClass, CFStringRef name)
     return [self colorSpaceName];
 }
 
+- (NSString *)description
+{
+    NSString *name = [self localizedName] ?: [self colorSpaceName];
+    return name != nil
+        ? [NSString stringWithFormat:@"<%@: %p; name = %@; model = %lld; components = %lld>",
+            NSStringFromClass([self class]), self, name,
+            (long long)[self colorSpaceModel], [self numberOfColorComponents]]
+        : [NSString stringWithFormat:@"<%@: %p; model = %lld; components = %lld>",
+            NSStringFromClass([self class]), self,
+            (long long)[self colorSpaceModel], [self numberOfColorComponents]];
+}
+
 - (BOOL)allowsExtendedRange
 {
     CGColorSpaceRef space = [self CGColorSpace];

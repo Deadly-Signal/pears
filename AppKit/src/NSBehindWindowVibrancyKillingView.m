@@ -8,8 +8,8 @@
     return [super initWithFrame:frame];
 }
 
-// TODO: Register the vibrancy boundary with WindowServer when that service is
-// available; this view intentionally draws no content in the local fallback.
+// TODO: Register the vibrancy boundary when a WindowServer boundary API is
+// exported; this local fallback intentionally draws no content.
 - (signed char)isOpaque { return NO; }
 - (void)drawRect:(NSRect)rect { (void)rect; }
 

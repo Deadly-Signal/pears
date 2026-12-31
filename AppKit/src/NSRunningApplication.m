@@ -227,6 +227,14 @@ static id PearsRunningApplicationValue(NSRunningApplication *application,
         fallback:NO];
 }
 
+- (BOOL)isHidden
+{
+    // TODO: Confirm this LaunchServices key against the runtime export table;
+    // the safe fallback is false when the key is unavailable.
+    return [self _launchServicesBooleanForKeyName:"_kLSApplicationIsHiddenKey"
+        fallback:NO];
+}
+
 - (BOOL)isFinishedLaunching
 {
     return [self _launchServicesBooleanForKeyName:

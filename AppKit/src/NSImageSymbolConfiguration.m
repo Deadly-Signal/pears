@@ -44,6 +44,10 @@ static NSImageSymbolConfiguration *symbol_make(double size, double weight,
 + (BOOL)supportsSecureCoding { return YES; }
 + (instancetype)configurationWithPointSize:(double)s weight:(double)w { return [self configurationWithPointSize:s weight:w scale:0]; }
 + (instancetype)configurationWithPointSize:(double)s weight:(double)w scale:(long long)scale { return symbol_make(s,w,scale,nil,0,0,0,0,0); }
++ (instancetype)configurationWithTextStyle:(NSString *)style
+{
+    return [self configurationWithTextStyle:style scale:0];
+}
 + (instancetype)configurationWithTextStyle:(NSString *)style scale:(long long)scale
 {
     static NSDictionary *sizes;
@@ -58,7 +62,31 @@ static NSImageSymbolConfiguration *symbol_make(double size, double weight,
 }
 + (instancetype)configurationWithScale:(long long)scale { return symbol_make(0,0,scale,nil,0,0,0,0,0); }
 + (instancetype)configurationWithHierarchicalColor:(NSColor *)color { return symbol_make(0,0,0,color == nil ? nil : @[color],1,0,0,0,0); }
++ (instancetype)configurationWithHierarchicalColors:(NSArray *)colors
+{
+    return symbol_make(0, 0, 0, colors, 1, 0, 0, 0, 0);
+}
 + (instancetype)configurationWithPaletteColors:(NSArray *)colors { return symbol_make(0,0,0,colors,2,0,0,0,0); }
++ (instancetype)configurationWithColorRenderingMode:(long long)mode
+{
+    return symbol_make(0, 0, 0, nil, 0, 0, 0, mode, 0);
+}
++ (instancetype)configurationPreferringColorRenderingMode:(long long)mode
+{
+    return [self configurationWithColorRenderingMode:mode];
+}
++ (instancetype)configurationPreferringHierarchical
+{
+    return symbol_make(0, 0, 0, nil, 1, 0, 0, 0, 0);
+}
++ (instancetype)configurationWithVariableValueMode:(long long)mode
+{
+    return symbol_make(0, 0, 0, nil, 0, 0, mode, 0, 0);
+}
++ (instancetype)configurationWithUnspecifiedValues
+{
+    return symbol_make(0, 0, 0, nil, 0, 0, 0, 0, 0);
+}
 + (instancetype)configurationWithVariableValue:(double)value { return [self configurationWithVariableValue:value variableValueMode:0]; }
 + (instancetype)configurationWithVariableValue:(double)value variableValueMode:(long long)mode { return symbol_make(0,0,0,nil,0,0,mode,0,value); }
 + (instancetype)configurationWithPointSize:(double)s weight:(double)w scale:(long long)scale variableValue:(double)value variableValueMode:(long long)mode { return symbol_make(s,w,scale,nil,0,0,mode,0,value); }

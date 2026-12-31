@@ -22,13 +22,38 @@
     if (![identifier isKindOfClass:[NSString class]] ||
         ![name isKindOfClass:[NSString class]] || [name length] == 0)
         return nil;
-    // TODO: Resolve app-identifier/message pairs from the system service registry.
+    NSServiceMaster *master = [self sharedServiceMaster];
+    NSArray *objects;
+    @synchronized(master) { objects = [master->_localObjects.allValues copy]; }
+    SEL bundleSelector = @selector(bundleIdentifier);
+    SEL messageSelector = @selector(qualifiedServiceMessage);
+    for (id object in objects) {
+        if (![object respondsToSelector:bundleSelector] ||
+            ![object respondsToSelector:messageSelector])
+            continue;
+        id (*getBundle)(id, SEL) = (id (*)(id, SEL))objc_msgSend;
+        id (*getMessage)(id, SEL) = (id (*)(id, SEL))objc_msgSend;
+        if ([getBundle(object, bundleSelector) isEqual:identifier] &&
+            [getMessage(object, messageSelector) isEqual:name])
+            return object;
+    }
+    // TODO: Resolve entries not registered in this process via the system service registry.
     return nil;
 }
 + (id)copyServiceForUUID:(id)uuid
 {
     if (![uuid isKindOfClass:[NSUUID class]]) return nil;
-    // TODO: Resolve UUIDs from the system service registry.
+    NSServiceMaster *master = [self sharedServiceMaster];
+    NSArray *objects;
+    @synchronized(master) { objects = [master->_localObjects.allValues copy]; }
+    SEL uuidSelector = @selector(uuid);
+    for (id object in objects) {
+        if (![object respondsToSelector:uuidSelector]) continue;
+        id (*getUUID)(id, SEL) = (id (*)(id, SEL))objc_msgSend;
+        if ([getUUID(object, uuidSelector) isEqual:uuid])
+            return object;
+    }
+    // TODO: Resolve UUIDs not registered in this process via the system service registry.
     return nil;
 }
 + (id)internalRunService:(id)service pboard:(id)pboard flags:(unsigned long long)flags cancelledHint:(const char *)hint
@@ -45,7 +70,7 @@
         id (*perform)(id, SEL, id, id) = (id (*)(id, SEL, id, id))objc_msgSend;
         return perform(service, performSelector, pboard, app);
     }
-    // TODO: Launch remote service requests through the system service IPC endpoint.
+    // TODO: Launch unregistered service objects through the system service IPC endpoint.
     return nil;
 }
 - (id)init

@@ -21,8 +21,8 @@
 - (void)layout
 {
     [super layout];
-    // TODO: Lay out section backgrounds once Tahoe's private group metrics are
-    // exposed; until then their owner-provided frames remain authoritative.
+    // TODO: Lay out section backgrounds once Tahoe's private group metrics and
+    // ownership rules are exposed; owner-provided frames remain authoritative.
 }
 - (void)setFrameSize:(NSSize)size
 {

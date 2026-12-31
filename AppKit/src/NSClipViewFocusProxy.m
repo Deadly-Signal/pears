@@ -43,7 +43,7 @@ static char NSClipViewFocusProxyOffsetKey;
 - (signed char)scrollHeading:(unsigned long long)heading
 {
     (void)heading;
-    // TODO: Map the private focus-heading encoding to physical scroll direction.
+    // TODO: Map this private heading value after its Tahoe encoding is measured.
     return 1;
 }
 - (NSPoint)targetScrollOffset:(unsigned long long)offset

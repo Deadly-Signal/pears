@@ -9,4 +9,5 @@
 + (instancetype)imageRepWithCIImage:(CIImage *)image;
 - (instancetype)initWithCIImage:(CIImage *)image;
 @property (readonly) CIImage *CIImage;
+- (BOOL)_isValid;
 @end

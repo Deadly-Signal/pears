@@ -4,6 +4,9 @@
 #import <AppKit/NSView.h>
 #import <Foundation/NSString.h>
 
+@class NSAttributedString;
+@class NSFont;
+@class NSFormatter;
 @class NSControlAuxiliary;
 @class NSParagraphStyle;
 @class NSDictionary;
@@ -50,6 +53,10 @@
 @property (nonatomic, getter=isContinuous) BOOL continuous;
 @property (nonatomic, copy) id objectValue;
 @property (nonatomic, copy) NSString *stringValue;
+@property (nonatomic, copy) NSAttributedString *attributedStringValue;
+@property (nonatomic, strong) NSFormatter *formatter;
+@property (nonatomic, strong) NSFont *font;
+@property (nonatomic) long long alignment;
 - (double)doubleValue;
 - (void)setDoubleValue:(double)value;
 - (float)floatValue;
@@ -68,4 +75,5 @@
 - (void)mouseDown:(id)event;
 - (BOOL)sendAction:(SEL)action to:(id)target;
 - (void)updateCell:(id)cell;
+- (void)validateEditing;
 @end

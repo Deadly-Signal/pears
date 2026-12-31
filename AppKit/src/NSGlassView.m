@@ -11,8 +11,8 @@
 
 + (NSColor *)_intelligentLightTintColor
 {
-    // TODO: Replace the deterministic fallback with Tahoe's private
-    // appearance- and background-aware intelligent-tint selection.
+    // TODO: Replace this deterministic tint when the private Tahoe
+    // appearance- and background-aware tint selector is available.
     return [NSColor colorWithCalibratedWhite:1.0 alpha:0.18];
 }
 

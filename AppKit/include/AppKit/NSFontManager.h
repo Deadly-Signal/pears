@@ -73,5 +73,16 @@
 - (void)toggleFontPanelShown:(id)sender;
 - (unsigned long long)currentFontAction;
 - (BOOL)worksWhenModal;
+- (id)convertAttributes:(id)attributes;
+- (id)displayNameForCollectionWithName:(id)name;
+- (id)fontMenu:(BOOL)create;
+- (id)localizedNameForFamily:(id)family face:(id)face;
+- (void)noteFontFavoritesChanged;
+- (void)orderFrontFontOptionsPanel:(id)sender;
+- (void)orderFrontStylesPanel:(id)sender;
+- (void)setSelectedAttributes:(id)attributes isMultiple:(BOOL)multiple;
+- (void)setSelectedAttributes:(id)attributes isMultiple:(BOOL)multiple inTextView:(id)view;
+- (BOOL)validateMenuItem:(id)item;
+- (BOOL)validateUserInterfaceItem:(id)item;
 - (BOOL)sendAction;
 @end

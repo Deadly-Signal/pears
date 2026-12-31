@@ -13,7 +13,7 @@ static char PearsHMDDrawableSignpostKey;
 }
 - (NSHMDIOSurfaceSession *)session { return _session; }
 - (IOSurface *)IOSurface {
-    // TODO: Resolve the IOSurface through the unavailable SLSHMD drawable accessor.
+    // TODO: Resolve the IOSurface through the SLSHMD drawable accessor.
     return nil;
 }
 - (double)inputTimeStamp { return _inputTimestamp; }
@@ -25,8 +25,7 @@ static char PearsHMDDrawableSignpostKey;
 - (double)presentedTime { return _presentedTime; }
 - (void)presentAtTimestamp:(double)timestamp {
     (void)timestamp;
-    // A drawable cannot be presented after its session is invalidated.
+    // TODO: Forward presentation and update presentedTime through SLSHMD.
     if (!_session.isValid) return;
-    // TODO: Submit only after the unavailable SLSHMD presentation entry point is linked.
 }
 @end

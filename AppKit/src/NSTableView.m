@@ -26,6 +26,7 @@
 static char PearsTableColumnsKey;
 static char PearsTableRowCountKey;
 static char PearsTableSelectionKey;
+static char PearsTableColumnSelectionKey;
 static char PearsTableDataSourceMarkerKey;
 static char PearsTableDelegateMarkerKey;
 static char PearsTableRowHeightKey;
@@ -258,6 +259,11 @@ static void PearsTableSetColumns(NSTableView *table,
     NSUInteger firstIndex = self.selectedRowIndexes.firstIndex;
     return firstIndex == NSNotFound ? -1 : (long long)firstIndex;
 }
+- (long long)selectedColumn
+{
+    NSUInteger firstIndex = self.selectedColumnIndexes.firstIndex;
+    return firstIndex == NSNotFound ? -1 : (long long)firstIndex;
+}
 - (double)rowHeight
 {
     id value = objc_getAssociatedObject(self, &PearsTableRowHeightKey);
@@ -404,6 +410,29 @@ static void PearsTableSetColumns(NSTableView *table,
     }
     return -1;
 }
+- (NSRange)columnsInRect:(NSRect)rect
+{
+    if (!isfinite(rect.origin.x) || !isfinite(rect.size.width) ||
+        rect.size.width <= 0.0)
+        return NSMakeRange(NSNotFound, 0);
+    double end = NSMaxX(rect);
+    if (!isfinite(end))
+        return NSMakeRange(NSNotFound, 0);
+    NSUInteger first = NSNotFound;
+    NSUInteger last = NSNotFound;
+    for (NSUInteger index = 0; index < self.tableColumns.count; ++index) {
+        NSRect columnRect = [self rectOfColumn:(NSInteger)index];
+        if (columnRect.size.width > 0.0 &&
+            NSMaxX(columnRect) > rect.origin.x &&
+            NSMinX(columnRect) < end) {
+            if (first == NSNotFound)
+                first = index;
+            last = index;
+        }
+    }
+    return first == NSNotFound ? NSMakeRange(NSNotFound, 0) :
+        NSMakeRange(first, last - first + 1);
+}
 - (BOOL)allowsMultipleSelection
 {
     return [objc_getAssociatedObject(self, &PearsTableMultipleSelectionKey) boolValue];
@@ -514,6 +543,18 @@ static void PearsTableSetColumns(NSTableView *table,
     NSMutableArray *columns = [self.tableColumns mutableCopy];
     [columns removeObjectAtIndex:index];
     PearsTableSetColumns(self, columns);
+    NSMutableIndexSet *selection = [[NSMutableIndexSet alloc] init];
+    NSUInteger selected = self.selectedColumnIndexes.firstIndex;
+    while (selected != NSNotFound) {
+        if (selected < index)
+            [selection addIndex:selected];
+        else if (selected > index)
+            [selection addIndex:selected - 1];
+        selected = [self.selectedColumnIndexes
+            indexGreaterThanIndex:selected];
+    }
+    objc_setAssociatedObject(self, &PearsTableColumnSelectionKey,
+        [selection copy], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (column.tableView == self)
         column.tableView = nil;
     [self _recycleCachedCellViews];
@@ -1238,6 +1279,64 @@ static unsigned long long PearsTableDragMask(id info)
 {
     return objc_getAssociatedObject(self, &PearsTableSelectionKey) ?:
         [NSIndexSet indexSet];
+}
+- (NSIndexSet *)selectedColumnIndexes
+{
+    return objc_getAssociatedObject(self, &PearsTableColumnSelectionKey) ?:
+        [NSIndexSet indexSet];
+}
+// TODO: Verify column-selection callback details against the Tahoe cache dump.
+- (void)selectColumnIndexes:(NSIndexSet *)indexes
+       byExtendingSelection:(BOOL)extend
+{
+    NSMutableIndexSet *selection = extend
+        ? [self.selectedColumnIndexes mutableCopy]
+        : [[NSMutableIndexSet alloc] init];
+    id delegate = self.delegate;
+    SEL shouldSelect = sel_registerName("tableView:shouldSelectTableColumn:");
+    [indexes enumerateIndexesUsingBlock:^(NSUInteger index, BOOL *stop) {
+        (void)stop;
+        if (index >= self.tableColumns.count)
+            return;
+        NSTableColumn *column = self.tableColumns[index];
+        if (column.isHidden)
+            return;
+        if ([delegate respondsToSelector:shouldSelect] &&
+            !((BOOL (*)(id, SEL, id, id))objc_msgSend)(
+                delegate, shouldSelect, self, column))
+            return;
+        [selection addIndex:index];
+    }];
+    NSIndexSet *previous = self.selectedColumnIndexes;
+    if (![previous isEqualToIndexSet:selection]) {
+        objc_setAssociatedObject(self, &PearsTableColumnSelectionKey,
+            [selection copy], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [self setNeedsDisplay:YES];
+        if ([delegate respondsToSelector:
+                @selector(tableViewSelectionDidChange:)])
+            [delegate tableViewSelectionDidChange:self];
+    }
+}
+- (void)selectColumn:(NSInteger)column byExtendingSelection:(BOOL)extend
+{
+    if (column < 0 || (NSUInteger)column >= self.tableColumns.count)
+        return;
+    [self selectColumnIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)column]
+         byExtendingSelection:extend];
+}
+- (void)deselectColumn:(NSInteger)column
+{
+    if (column < 0 || (NSUInteger)column >= self.tableColumns.count ||
+        ![self.selectedColumnIndexes containsIndex:(NSUInteger)column])
+        return;
+    NSMutableIndexSet *selection = [self.selectedColumnIndexes mutableCopy];
+    [selection removeIndex:(NSUInteger)column];
+    objc_setAssociatedObject(self, &PearsTableColumnSelectionKey,
+        [selection copy], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
+    id delegate = self.delegate;
+    if ([delegate respondsToSelector:@selector(tableViewSelectionDidChange:)])
+        [delegate tableViewSelectionDidChange:self];
 }
 - (void)selectRowIndexes:(NSIndexSet *)indexes byExtendingSelection:(BOOL)extend
 {

@@ -56,6 +56,9 @@
 - (void)otherMouseDown:(NSEvent *)event;
 - (void)otherMouseUp:(NSEvent *)event;
 - (void)otherMouseDragged:(NSEvent *)event;
+- (void)mouseCancelled:(NSEvent *)event;
+- (void)contextMenuKeyDown:(NSEvent *)event;
+- (void)pressureChangeWithEvent:(NSEvent *)event;
 - (void)scrollWheel:(NSEvent *)event;
 - (void)touchesBeganWithEvent:(NSEvent *)event;
 - (void)touchesMovedWithEvent:(NSEvent *)event;

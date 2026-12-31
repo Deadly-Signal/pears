@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSMouseTracker.h>
+#import <AppKit/NSApplication.h>
 #import <AppKit/NSView.h>
+#import <Foundation/NSDate.h>
 #import <objc/runtime.h>
 #include <math.h>
 
@@ -44,9 +46,22 @@
 }
 - (NSEvent *)nextEventForWindow:(id)window
 {
-    (void)window;
-    // TODO: Consume masked events from the window event queue when available.
-    return nil;
+    NSApplication *application = NSApp;
+    if (application == nil) return nil;
+
+    NSEventMask mask = _eventMask != 0 ? (NSEventMask)(unsigned int)_eventMask : NSEventMaskAny;
+    NSEvent *event = [application nextEventMatchingMask:mask
+        untilDate:[NSDate date] inMode:@"NSDefaultRunLoopMode" dequeue:NO];
+    if (event == nil || (window != nil && event.window != window)) return nil;
+
+    // Peek first so events for other windows remain in the shared application queue.
+    NSEvent *dequeued = [application nextEventMatchingMask:mask untilDate:[NSDate date]
+        inMode:@"NSDefaultRunLoopMode" dequeue:YES];
+    if (dequeued != nil && window != nil && dequeued.window != window) {
+        [application postEvent:dequeued atStart:YES];
+        return nil;
+    }
+    return dequeued;
 }
 - (signed char)startTrackingWithEvent:(NSEvent *)event inView:(NSView *)view withDelegate:(id)delegate
 {

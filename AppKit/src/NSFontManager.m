@@ -595,6 +595,83 @@ static long long NSFontManagerWeightDistance(long long left, long long right)
 
 - (BOOL)worksWhenModal { return YES; }
 
+- (id)convertAttributes:(id)attributes
+{
+    if (![attributes isKindOfClass:[NSDictionary class]]) return attributes;
+    NSMutableDictionary *converted = [attributes mutableCopy];
+    id font = converted[@"NSFont"];
+    if (font == nil) font = converted[@"NSFontAttributeName"];
+    if (font != nil) {
+        NSFont *replacement = [self convertFont:font];
+        if (replacement != nil) {
+            if (converted[@"NSFont"] != nil) converted[@"NSFont"] = replacement;
+            if (converted[@"NSFontAttributeName"] != nil)
+                converted[@"NSFontAttributeName"] = replacement;
+        }
+    }
+    return [converted copy];
+}
+
+- (id)displayNameForCollectionWithName:(id)name
+{
+    return [name isKindOfClass:[NSString class]] ? name : nil;
+}
+
+- (id)fontMenu:(BOOL)create
+{
+    (void)create;
+    // TODO: Build the font menu from live collection and menu-item state.
+    return nil;
+}
+
+- (id)localizedNameForFamily:(id)family face:(id)face
+{
+    if ([face isKindOfClass:[NSString class]] && [face length] != 0) return face;
+    return [family isKindOfClass:[NSString class]] ? family : nil;
+}
+
+- (void)noteFontFavoritesChanged
+{
+    [self noteFontCollectionsChanged];
+}
+
+- (void)orderFrontFontOptionsPanel:(id)sender
+{
+    (void)sender;
+    // TODO: Implement the separate font-options panel UI.
+}
+
+- (void)orderFrontStylesPanel:(id)sender
+{
+    (void)sender;
+    // TODO: Implement the separate styles panel UI.
+}
+
+- (void)setSelectedAttributes:(id)attributes isMultiple:(BOOL)multiple
+{
+    id font = [attributes isKindOfClass:[NSDictionary class]]
+        ? attributes[@"NSFont"] : nil;
+    [self setSelectedFont:font isMultiple:multiple];
+}
+
+- (void)setSelectedAttributes:(id)attributes isMultiple:(BOOL)multiple
+                   inTextView:(id)view
+{
+    (void)view;
+    [self setSelectedAttributes:attributes isMultiple:multiple];
+}
+
+- (BOOL)validateMenuItem:(id)item
+{
+    SEL action = [item respondsToSelector:@selector(action)] ? [item action] : NULL;
+    return action == NULL || [self isEnabled];
+}
+
+- (BOOL)validateUserInterfaceItem:(id)item
+{
+    return [self validateMenuItem:item];
+}
+
 - (NSArray *)availableFonts
 {
     @synchronized(NSFontManagerFontNamesLock) {

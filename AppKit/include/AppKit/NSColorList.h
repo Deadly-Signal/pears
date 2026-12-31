@@ -53,6 +53,8 @@ extern NSString * const NSColorListDidChangeNotification;
 - (signed char)_rename:(NSString *)name as:(NSString *)newName;
 - (NSArray<NSString *> *)allKeys;
 - (signed char)isEditable;
+- (unsigned long long)_indexOfKey:(NSString *)key;
+- (signed char)_isUpdated;
 - (unsigned long long)_count;
 - (NSString *)_nameAtIndex:(unsigned long long)index;
 - (NSColor *)_colorAtIndex:(unsigned long long)index;

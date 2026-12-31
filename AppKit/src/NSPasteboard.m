@@ -307,6 +307,14 @@ static void NSPasteboardAddOrderedType(NSPasteboard *pasteboard, NSString *type)
     }
 }
 
+- (long long)prepareForNewContentsWithOptions:(unsigned long long)options
+{
+    // TODO: Honor Tahoe's history and promise option bits when the pasteboard
+    // service backend is connected.
+    (void)options;
+    return [self clearContents];
+}
+
 - (long long)declareTypes:(NSArray *)types owner:(id)owner
 {
     NSArray *safeTypes = NSPasteboardUniqueTypes(types);
@@ -607,6 +615,15 @@ static void NSPasteboardAddOrderedType(NSPasteboard *pasteboard, NSString *type)
     @synchronized (self) {
         return [_pasteboardItems copy] ?: @[];
     }
+}
+
+- (unsigned long long)indexOfPasteboardItem:(NSPasteboardItem *)item
+{
+    if (item == nil)
+        return NSNotFound;
+    NSArray<NSPasteboardItem *> *items = self.pasteboardItems;
+    NSUInteger index = [items indexOfObjectIdenticalTo:item];
+    return index == NSNotFound ? NSNotFound : (unsigned long long)index;
 }
 
 @end

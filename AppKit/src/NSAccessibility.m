@@ -53,7 +53,7 @@ static void PearsAccessibilityServicePostNotification(id element,
     if (post != NULL) {
         post(element, notification);
     } else {
-        // TODO: Route through pearOS accessibility IPC once its client API is exported.
+        // TODO: Forward via pearOS accessibility IPC when its client API is exported.
     }
 }
 

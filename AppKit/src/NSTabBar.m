@@ -308,8 +308,8 @@
         self.bounds.origin.y, buttonWidth, self.bounds.size.height);
     _remainingWidthInTabBarAfterDividingEvenlyAmongButtons =
         MAX(0.0, available - buttonWidth * (double)visibleCount);
-    // TODO: Match Tahoe's measured region-specific pinning and selected-tab
-    // expansion; the current deterministic frames are equal/overlapped only.
+    // TODO: Match Tahoe's region-specific pinned-tab placement and selected-tab
+    // expansion; these require measured Tahoe frame behavior.
 }
 
 - (void)setNeedsLayout:(BOOL)needsLayout

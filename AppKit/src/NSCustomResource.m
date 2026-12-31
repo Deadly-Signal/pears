@@ -4,7 +4,11 @@
 #import <AppKit/NSImageSymbolConfiguration.h>
 #import <AppKit/NSSound.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSBundle.h>
+#import <Foundation/NSURL.h>
 #import <Foundation/NSString.h>
+#import <objc/message.h>
+#import <objc/runtime.h>
 #import <math.h>
 
 @implementation NSCustomResource
@@ -25,9 +29,25 @@
 - (id)loadSoundWithName:(NSString *)name { return [NSSound soundNamed:name ?: resourceName]; }
 - (id)loadCIImageWithName:(NSString *)name
 {
-    (void)name;
-    // TODO: Load CIImage only when resource ownership exposes its source bundle.
-    return nil;
+    NSString *resource = [name isKindOfClass:[NSString class]] && name.length != 0
+        ? name : resourceName;
+    if (![resource isKindOfClass:[NSString class]] || resource.length == 0)
+        return nil;
+    // TODO: Resolve asset-catalog entries once the catalog ownership contract is known.
+    NSBundle *bundle = [NSBundle mainBundle];
+    SEL pathSelector = sel_registerName("pathForResource:ofType:");
+    if (![bundle respondsToSelector:pathSelector])
+        return nil;
+    NSString *path = ((id (*)(id, SEL, id, id))objc_msgSend)(
+        bundle, pathSelector, resource, nil);
+    if (![path isKindOfClass:[NSString class]] || path.length == 0)
+        return nil;
+    Class imageClass = NSClassFromString(@"CIImage");
+    SEL selector = sel_registerName("imageWithContentsOfURL:");
+    if (imageClass == Nil || ![imageClass respondsToSelector:selector])
+        return nil;
+    NSURL *url = [NSURL fileURLWithPath:path];
+    return ((id (*)(id, SEL, id))objc_msgSend)(imageClass, selector, url);
 }
 - (void)encodeWithCoder:(NSCoder *)coder
 {

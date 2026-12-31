@@ -40,6 +40,8 @@
 @property (nonatomic, readonly) NSView *viewIfLoaded;
 @property (nonatomic, readonly, getter=isViewLoaded) BOOL viewLoaded;
 @property (nonatomic) NSSize preferredContentSize;
+@property (nonatomic, readonly) NSSize minimumSize;
+@property (nonatomic, readonly) NSSize maximumSize;
 @property (nonatomic, readonly) NSViewController *parentViewController;
 @property (nonatomic, readonly, copy) NSArray<NSViewController *> *childViewControllers;
 - (void)addChildViewController:(NSViewController *)childController;
@@ -47,6 +49,7 @@
 - (void)moveChildViewControllerAtIndex:(NSInteger)index toIndex:(NSInteger)newIndex;
 - (void)removeChildViewControllerAtIndex:(NSInteger)index;
 - (void)removeFromParentViewController;
+- (void)setChildViewControllers:(NSArray<NSViewController *> *)controllers;
 - (void)willMoveToParentViewController:(NSViewController *)parent;
 - (void)didMoveToParentViewController:(NSViewController *)parent;
 - (void)loadView;

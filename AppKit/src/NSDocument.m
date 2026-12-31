@@ -40,6 +40,31 @@ static NSMutableArray *PearsControllers(NSDocument *document)
 + (NSArray *)readableTypes { return @[]; }
 + (NSArray *)writableTypes { return @[]; }
 
+- (BOOL)readFromURL:(NSURL *)url ofType:(NSString *)typeName
+{
+    return [self readFromURL:url ofType:typeName error:NULL];
+}
+
+- (BOOL)writeToURL:(NSURL *)url ofType:(NSString *)typeName
+{
+    return [self writeToURL:url ofType:typeName error:NULL];
+}
+
+- (BOOL)writeToURL:(NSURL *)url ofType:(NSString *)typeName
+             error:(NSError **)error
+{
+    return [self writeToURL:url ofType:typeName
+        forSaveOperation:NSSaveOperation originalContentsURL:self.fileURL
+        error:error];
+}
+
+- (NSArray *)writableTypesForSaveOperation:(NSSaveOperationType)operation
+{
+    (void)operation;
+    // TODO: implement the operation-specific type filtering used by AppKit.
+    return [[self class] writableTypes];
+}
+
 - (instancetype)init
 {
     self = [super init];
@@ -238,6 +263,7 @@ static NSMutableArray *PearsControllers(NSDocument *document)
 
 - (NSURL *)fileURL { return _fileURL; }
 - (void)setFileURL:(NSURL *)url { _fileURL = [url copy]; }
+- (void)setWindow:(NSWindow *)window { _window = window; }
 - (NSString *)fileType { return _fileType; }
 - (void)setFileType:(NSString *)type { _fileType = [type copy]; }
 - (NSString *)displayName

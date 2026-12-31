@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSCIImageRep.h>
 #import <objc/message.h>
+#import <math.h>
 
 @implementation NSCIImageRep
 + (instancetype)imageRepWithCIImage:(CIImage *)image
@@ -27,6 +28,22 @@
 - (CIImage *)CIImage
 {
     return _ciImage;
+}
+- (BOOL)_isValid
+{
+    NSSize size = self.size;
+    return _ciImage != nil && isfinite(size.width) && isfinite(size.height) &&
+           size.width > 0.0 && size.height > 0.0;
+}
+- (CGImageRef)CGImageForProposedRect:(NSRect *)rect
+                             context:(NSGraphicsContext *)context
+                               hints:(NSDictionary *)hints
+{
+    (void)rect;
+    (void)context;
+    (void)hints;
+    // TODO: Render through CIContext once CoreImage is available at runtime.
+    return NULL;
 }
 - (BOOL)draw
 {

@@ -263,6 +263,10 @@ static BOOL NSEventIsOtherFactoryType(NSEventType type)
 {
     return _modifierFlags;
 }
+- (NSGraphicsContext *)context
+{
+    return _context;
+}
 - (double)scrollingDeltaX
 {
     return (NSEventType)_type == NSEventTypeScrollWheel ?

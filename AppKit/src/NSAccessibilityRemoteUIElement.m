@@ -29,7 +29,7 @@ static char PearsRemoteTokenProcessKey;
 + (id)remoteTokenForLocalUIElement:(id)element
 {
     if (element == nil) return nil;
-    // TODO: Replace this local-only token with a process-safe pearOS IPC token.
+    // TODO: Replace this local-only token when pearOS exports process-safe AX tokens.
     id token = [NSObject new];
     objc_setAssociatedObject(token, &PearsRemoteTokenElementKey, element,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);

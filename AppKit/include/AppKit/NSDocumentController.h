@@ -7,6 +7,7 @@
 @class NSArray;
 @class NSDocument;
 @class NSURL;
+@class NSString;
 @class NSSet;
 @class NSMenu;
 @class NSMutableArray, NSMutableSet, NSMutableDictionary, NSArray, NSLock;
@@ -77,6 +78,9 @@
 - (void)addDocument:(NSDocument *)document;
 - (void)removeDocument:(NSDocument *)document;
 - (NSDocument *)documentForURL:(NSURL *)url;
+- (NSDocument *)documentForWindow:(NSWindow *)window;
+- (NSDocument *)documentForFileName:(NSString *)fileName;
+- (NSString *)defaultType;
 - (void)noteNewRecentDocument:(NSDocument *)document;
 - (void)noteNewRecentDocumentURL:(NSURL *)url;
 - (void)clearRecentDocuments:(id)sender;

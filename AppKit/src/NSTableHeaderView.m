@@ -112,7 +112,8 @@ static char NSTableHeaderResizeWidthKey;
 }
 - (void)mouseDragged:(NSEvent *)event
 {
-    // TODO: Reorder columns after NSTableView exposes its move-column operation.
+    // TODO: Reorder columns once NSTableView implements a column-move operation;
+    // resizing remains supported independently.
     if (_tableView == nil || _resizedColumn < 0 ||
         (NSUInteger)_resizedColumn >= _tableView.tableColumns.count)
         return;

@@ -20,6 +20,7 @@
 @property (nonatomic, readonly, retain) NSImage *icon;
 @property (nonatomic, readonly) BOOL ownsMenuBar;
 @property (nonatomic, readonly, getter=isActive) BOOL active;
+@property (nonatomic, readonly, getter=isHidden) BOOL hidden;
 @property (nonatomic, readonly, getter=isFinishedLaunching) BOOL finishedLaunching;
 @property (nonatomic, readonly, getter=isTerminated) BOOL terminated;
 - (BOOL)activateWithOptions:(unsigned long long)options;

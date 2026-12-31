@@ -127,7 +127,7 @@ For desktop planning, `AppKit/scripts/audit-desktop-imports.sh` intersects
 Dock and Finder undefined names with staged AppKit exports, then checks the
 currently available repository framework build. The latest exact binary is
 `AppKit/build/responder/AppKit.framework/Versions/C/AppKit`
-(SHA-256 `6af01b223bf80794b63bf9518ddd9f91bc6391c1b4de9b79758db3d98ba479d8`).
+(SHA-256 `f7f42466a41d0b739282ea6ec37d3cb2b4977538b2fa0ca62a3fecf2d63b5bbe`).
 Against it, Finder has 71 direct exports, eight through the inspected
 UIFoundation reexport, and zero absent names; Dock has no AppKit name overlap.
 The matching raw selector report has 403/403 encodings, 31/31 memory

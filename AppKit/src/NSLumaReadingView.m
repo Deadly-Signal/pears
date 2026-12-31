@@ -22,6 +22,6 @@ static char PearsLumaGroupNameKey, PearsLumaWindowServerAwareKey;
     [self setNeedsDisplay:YES];
 }
 - (void)backdropLayer:(id)layer didChangeLuma:(double)value { (void)layer; self._luma = value; }
-// TODO: Supply a WindowServer-backed backdrop layer for live luma readings.
+// TODO: Supply a backdrop layer when WindowServer exports live luma readings.
 - (id)makeBackingLayer { return nil; }
 @end

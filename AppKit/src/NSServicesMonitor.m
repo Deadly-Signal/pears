@@ -32,7 +32,7 @@
 }
 - (NSArray *)services
 {
-    // TODO: Populate this snapshot from the system services registry backend.
+    // TODO: Populate from the system registry once its client/notification backend is available.
     return [NSArray array];
 }
 - (NSArray *)orderedServices { return self.services; }

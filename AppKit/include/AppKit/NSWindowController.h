@@ -35,6 +35,7 @@
     NSWindowControllerMoreIVars *_moreVars;
     NSArray *_previewRepresentableActivityItems;
 }
++ (instancetype)windowControllerWithContentViewController:(NSViewController *)controller;
 - (instancetype)initWithWindow:(NSWindow *)window;
 - (instancetype)initWithWindowNibName:(NSString *)windowNibName;
 - (instancetype)initWithWindowNibName:(NSString *)windowNibName owner:(id)owner;

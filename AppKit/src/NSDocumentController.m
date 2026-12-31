@@ -234,6 +234,46 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
     return nil;
 }
 
+- (NSDocument *)documentForWindow:(NSWindow *)window
+{
+    if (window == nil)
+        return nil;
+    for (NSDocument *document in [self.documents reverseObjectEnumerator]) {
+        for (id controller in document.windowControllers) {
+            SEL selector = sel_registerName("windowIfLoaded");
+            if ([controller respondsToSelector:selector] &&
+                ((id (*)(id, SEL))objc_msgSend)(controller, selector) == window)
+                return document;
+        }
+    }
+    return nil;
+}
+
+- (NSDocument *)documentForFileName:(NSString *)fileName
+{
+    if (![fileName isKindOfClass:[NSString class]])
+        return nil;
+    for (NSDocument *document in [self.documents reverseObjectEnumerator])
+        if ([document.fileURL.lastPathComponent isEqualToString:fileName])
+            return document;
+    return nil;
+}
+
+- (NSString *)defaultType
+{
+    NSArray *names = self.documentClassNames;
+    for (NSString *className in names) {
+        Class candidate = NSClassFromString(className);
+        SEL selector = @selector(writableTypes);
+        if (candidate != Nil && [candidate respondsToSelector:selector]) {
+            id types = ((id (*)(id, SEL))objc_msgSend)(candidate, selector);
+            if ([types isKindOfClass:[NSArray class]] && [types count] != 0)
+                return [types firstObject];
+        }
+    }
+    return nil;
+}
+
 - (void)addDocument:(NSDocument *)document
 {
     if (document == nil)

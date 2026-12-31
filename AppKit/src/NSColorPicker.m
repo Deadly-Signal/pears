@@ -20,6 +20,26 @@ static char NSColorPickerListsKey;
 - (NSColorPanel *)colorPanel { return _colorPanel; }
 - (NSImage *)provideNewButtonImage { return nil; }
 - (NSString *)buttonToolTip { return _buttonToolTip; }
+- (NSString *)_buttonToolTip { return _buttonToolTip; }
+- (NSString *)_buttonImageToolTip
+{
+    // TODO: Resolve the image-backed tooltip metadata used by native pickers.
+    return nil;
+}
+- (void)_setButtonToolTip:(NSString *)toolTip
+{
+    _buttonToolTip = [toolTip copy];
+}
+- (void)viewSizeChanged:(id)sender
+{
+    (void)sender;
+    // TODO: Notify custom picker subclasses when the panel view is resized.
+}
+- (void)alphaControlAddedOrRemoved:(id)sender
+{
+    (void)sender;
+    // TODO: Propagate alpha-control visibility to custom picker subclasses.
+}
 - (NSSize)minContentSize { return NSMakeSize(220.0, 132.0); }
 - (NSView *)provideNewView:(BOOL)initialViewRequest
 {

@@ -31,6 +31,7 @@
 @property (readonly, copy) NSArray *types;
 
 - (long long)clearContents;
+- (long long)prepareForNewContentsWithOptions:(unsigned long long)options;
 - (long long)declareTypes:(NSArray *)types owner:(id)owner;
 - (long long)addTypes:(NSArray *)types owner:(id)owner;
 - (BOOL)setData:(NSData *)data forType:(NSString *)type;
@@ -44,6 +45,7 @@
 - (NSArray *)readObjectsForClasses:(NSArray *)classes options:(NSDictionary *)options;
 - (BOOL)writeObjects:(NSArray *)objects;
 - (NSArray<NSPasteboardItem *> *)pasteboardItems;
+- (unsigned long long)indexOfPasteboardItem:(NSPasteboardItem *)item;
 - (void)releaseGlobally;
 
 @end

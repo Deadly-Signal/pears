@@ -65,7 +65,8 @@
 - (NSString *)recentsAutosaveName { return _recentsAutosaveName; }
 - (void)setRecentsAutosaveName:(NSString *)value
 {
-    // TODO: Persist and restore recents once the preferences backend is available.
+    // TODO: Keep standalone-cell persistence aligned with NSSearchField; the
+    // control currently owns autosave and restores its recents from defaults.
     _recentsAutosaveName = [value copy];
 }
 - (BOOL)sendsSearchStringImmediately { return _sfFlags.sendsImmediately; }

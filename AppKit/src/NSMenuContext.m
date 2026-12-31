@@ -49,9 +49,10 @@
             _stringToCheck.length - _rangeOfStringToCheck.location) return NO;
     NSString *selected = [_stringToCheck substringWithRange:_rangeOfStringToCheck];
     if (selected.length == 0) return NO;
+    NSCharacterSet *whitespace = [NSCharacterSet whitespaceAndNewlineCharacterSet];
     for (NSUInteger i = 0; i < selected.length; i++) {
         unichar c = [selected characterAtIndex:i];
-        if (c != ' ' && c != '\t' && c != '\n' && c != '\r') return NO;
+        if (![whitespace characterIsMember:c]) return NO;
     }
     return YES;
 }

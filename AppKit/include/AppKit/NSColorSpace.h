@@ -66,6 +66,7 @@ enum {
 - (long long)numberOfColorComponents;
 - (NSColorSpaceModel)colorSpaceModel;
 - (NSString *)localizedName;
+- (NSString *)description;
 - (NSString *)colorSpaceName;
 - (BOOL)allowsExtendedRange;
 - (BOOL)isWideGamut;

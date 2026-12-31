@@ -150,6 +150,7 @@ enum {
 @property (nonatomic, readonly) NSPoint locationInWindow;
 @property (nonatomic, readonly) NSInteger buttonNumber;
 @property (nonatomic, readonly) NSEventModifierFlags modifierFlags;
+@property (nonatomic, readonly) NSGraphicsContext *context;
 @property (nonatomic, readonly) double scrollingDeltaX;
 @property (nonatomic, readonly) double scrollingDeltaY;
 @property (nonatomic, readonly) double deltaX;

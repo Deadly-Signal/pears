@@ -24,8 +24,8 @@
     _segmentedControl.selectedSegment =
         selected >= 0 && (NSUInteger)selected < items.count ? selected : -1;
 
-    // TODO: Install Tahoe-equivalent placement constraints and observe tab-item
-    // mutations once the constraint and controller observation paths are ready.
+    // TODO: Install Tahoe placement constraints and observe tab-item mutations
+    // after the constraint and controller observation paths are implemented.
     if ([container isKindOfClass:[NSView class]] &&
         _segmentedControl.superview != container)
         [(NSView *)container addSubview:_segmentedControl];

@@ -24,6 +24,11 @@
 - (void)setMode:(NSInteger)mode;
 - (NSInteger)currentMode;
 - (double)_insertionOrder;
+- (NSString *)_buttonToolTip;
+- (NSString *)_buttonImageToolTip;
+- (void)_setButtonToolTip:(NSString *)toolTip;
+- (void)viewSizeChanged:(id)sender;
+- (void)alphaControlAddedOrRemoved:(id)sender;
 @end
 
 @interface NSColorPickerSliders : NSColorPicker {

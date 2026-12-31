@@ -13,7 +13,10 @@
         _menuItem = item;
         _menuItemView = item.view;
         _minimumViewSize = _menuItemView.frame.size;
-        if (_menuItemView != nil) [_menuItemView setFrame:self.bounds];
+        if (_menuItemView != nil) {
+            [_menuItemView setFrame:self.bounds];
+            [self addSubview:_menuItemView];
+        }
     }
     return self;
 }

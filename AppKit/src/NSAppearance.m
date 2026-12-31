@@ -46,8 +46,8 @@ static BOOL appearance_name_is_known(NSString *name)
 
 @implementation NSAppearance
 
-// TODO: Resolve catalog-backed colors and widgets through a CoreUI-compatible
-// renderer when that backend is available.
+// TODO: Resolve catalog-backed colors and widgets when a CoreUI-compatible
+// asset renderer is available.
 
 + (instancetype)appearanceNamed:(NSAppearanceName)name
 {

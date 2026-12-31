@@ -8,7 +8,7 @@
 @implementation NSTextTouchBarItemController
 + (id)nibForItems
 {
-    // TODO: Load the packaged native nib when bundle resource loading exists.
+    // TODO: Load the packaged native nib once bundle resource loading exists.
     return nil;
 }
 - (id)client { return _client; }

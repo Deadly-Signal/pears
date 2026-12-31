@@ -53,7 +53,16 @@ static char NSMenuItemCellTagKey;
 }
 - (double)titleWidth {
     NSString *title = _item.attributedTitle.string ?: _item.title ?: self.title;
-    return [title sizeWithAttributes:@{@"NSFont": [NSFont systemFontOfSize:13.0]}].width;
+    CGFloat width = [title sizeWithAttributes:@{
+        @"NSFont": [NSFont systemFontOfSize:13.0]
+    }].width;
+    if (_item.subtitle.length > 0) {
+        CGFloat subtitleWidth = [_item.subtitle sizeWithAttributes:@{
+            @"NSFont": [NSFont systemFontOfSize:10.0]
+        }].width;
+        width = MAX(width, subtitleWidth);
+    }
+    return width;
 }
 - (double)imageWidth { return _item.image.size.width; }
 - (double)stateImageWidth {
@@ -67,6 +76,8 @@ static char NSMenuItemCellTagKey;
     }].width;
 }
 - (void)calcSize {
+    // Width and height are computed on demand from the current item, so this
+    // method only clears the measured Tahoe sizing-dirty flag.
     _micFlags.needsSizing = 0;
 }
 - (NSSize)cellSize {
@@ -74,6 +85,12 @@ static char NSMenuItemCellTagKey;
     CGFloat height = MAX(22.0, [self.title sizeWithAttributes:@{
         @"NSFont": [NSFont systemFontOfSize:13.0]
     }].height + 8.0);
+    if (_item.subtitle.length > 0) {
+        CGFloat subtitleHeight = [_item.subtitle sizeWithAttributes:@{
+            @"NSFont": [NSFont systemFontOfSize:10.0]
+        }].height;
+        height = MAX(34.0, height + subtitleHeight + 2.0);
+    }
     width += MAX(self.imageWidth, self.stateImageWidth);
     return NSMakeSize(width, height);
 }
@@ -89,9 +106,24 @@ static char NSMenuItemCellTagKey;
                                       [NSColor disabledControlTextColor];
     NSString *title = _item.attributedTitle.string ?: _item.title ?: self.title;
     [color set];
-    [title drawAtPoint:NSMakePoint(NSMinX(frame) + 26.0, NSMidY(frame) - 8.0)
-        withAttributes:@{@"NSFont": [NSFont systemFontOfSize:13.0], @"NSColor": color}];
-    NSImage *image = _item.image;
+    CGFloat titleX = NSMinX(frame) + 26.0;
+    NSDictionary *titleAttributes = @{
+        @"NSFont": [NSFont systemFontOfSize:13.0], @"NSColor": color
+    };
+    if (_item.subtitle.length == 0) {
+        [title drawAtPoint:NSMakePoint(titleX, NSMidY(frame) - 8.0)
+            withAttributes:titleAttributes];
+    } else {
+        [title drawAtPoint:NSMakePoint(titleX, NSMinY(frame) + 4.0)
+            withAttributes:titleAttributes];
+        [_item.subtitle drawAtPoint:NSMakePoint(titleX, NSMaxY(frame) - 14.0)
+            withAttributes:@{
+                @"NSFont": [NSFont systemFontOfSize:10.0], @"NSColor": color
+            }];
+    }
+    NSImage *image = _item.state > 0 ? _item.onStateImage :
+        (_item.state < 0 ? _item.mixedStateImage : _item.offStateImage);
+    image = image ?: _item.image;
     if (image != nil)
         [image drawInRect:NSMakeRect(NSMinX(frame) + 5.0, NSMidY(frame) - 8.0, 16.0, 16.0)
                  fromRect:NSZeroRect operation:2 fraction:1.0];

@@ -52,21 +52,31 @@ static char NSServicesReturnTypesKey;
     id path = [descriptor objectForKey:@"NSServicePath"];
     if (![path isKindOfClass:[NSString class]])
         path = [descriptor objectForKey:@"servicePath"];
-    id service = path == nil ? nil :
-        [[NSServiceMaster sharedServiceMaster] objectForServicePath:path];
-    SEL performSelector = @selector(performServiceWithPasteboard:requestor:);
-    if (service != nil && [service respondsToSelector:performSelector]) {
-        signed char (*perform)(id, SEL, id, id) =
-            (signed char (*)(id, SEL, id, id))objc_msgSend;
-        return perform(service, performSelector, pasteboard, requestor);
+    id service = path == nil ? nil : [[NSServiceMaster sharedServiceMaster] objectForServicePath:path];
+    if (service == nil) {
+        id appIdentifier = [descriptor objectForKey:@"NSBundleIdentifier"];
+        if (![appIdentifier isKindOfClass:[NSString class]])
+            appIdentifier = [descriptor objectForKey:@"bundleIdentifier"];
+        if ([appIdentifier isKindOfClass:[NSString class]])
+            service = [NSServiceMaster copyServiceForAppIdentifier:appIdentifier messageName:message];
     }
-    // TODO: Dispatch remote service paths through the system service IPC endpoint.
+    if (service != nil) {
+        id result = [NSServiceMaster internalRunService:service pboard:pasteboard
+                                           requestingApp:requestor flags:type cancelledHint:NULL];
+        SEL boolSelector = @selector(boolValue);
+        if ([result respondsToSelector:boolSelector]) {
+            signed char (*getBool)(id, SEL) = (signed char (*)(id, SEL))objc_msgSend;
+            return getBool(result, boolSelector);
+        }
+        return result != nil;
+    }
+    // TODO: Dispatch paths absent from the process-local registry over service IPC.
     return 0;
 }
 + (void)_configureServicesMenu:(NSMenu *)menu
 {
     (void)menu;
-    // TODO: Populate menu entries from the system services registry when its IPC endpoint is available.
+    // TODO: Query the system services registry; this target has no registry client.
 }
 + (signed char)worksWhenModal { return 0; }
 + (signed char)attemptRecoveryFromError:(id)error optionIndex:(unsigned long long)index

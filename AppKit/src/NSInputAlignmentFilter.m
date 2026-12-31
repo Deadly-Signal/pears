@@ -4,7 +4,7 @@
 #include <math.h>
 
 @implementation NSInputAlignmentFilter
-// TODO: Populate private guide/reference state from the input event backend.
+// TODO: Populate guide/reference slots when the input event backend exposes them.
 + (unsigned long long)filterInputEventMask { return 0; }
 + (unsigned long long)inputEventMask { return 0; }
 - (BOOL)alignDistance:(NSPoint)distance

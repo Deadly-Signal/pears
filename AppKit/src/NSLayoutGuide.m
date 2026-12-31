@@ -165,13 +165,13 @@
     // NSLayoutGuide has no public ambiguity query on its owner. The staged
     // runtime does not expose its layout-engine variables, so claiming a
     // definitive answer here would be misleading.
-    // TODO: Query the owning view's layout engine after guide variables are
-    // connected to it; this fallback cannot determine ambiguity.
+    // TODO: Query ambiguity after guide variables are connected to the owning
+    // view's layout engine; this fallback cannot inspect solver state.
     return NO;
 }
 
-// TODO: Lazily construct and cache these anchors when the staged
-// NSLayoutAnchor constraint-building API is available.
+// TODO: Construct and cache guide anchors after the staged NSLayoutAnchor
+// constraint-building classes are implemented.
 - (NSLayoutXAxisAnchor *)leadingAnchor { return _leading; }
 - (NSLayoutXAxisAnchor *)trailingAnchor { return _trailing; }
 - (NSLayoutXAxisAnchor *)leftAnchor { return _left; }

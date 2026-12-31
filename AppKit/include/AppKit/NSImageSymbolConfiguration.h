@@ -21,11 +21,18 @@
 }
 + (instancetype)configurationWithPointSize:(double)pointSize weight:(double)weight;
 + (instancetype)configurationWithPointSize:(double)pointSize weight:(double)weight scale:(long long)scale;
++ (instancetype)configurationWithTextStyle:(NSString *)style;
 + (instancetype)configurationWithTextStyle:(NSString *)style scale:(long long)scale;
 + (instancetype)configurationWithTextStyle:(NSString *)style scale:(long long)scale weight:(double)weight;
 + (instancetype)configurationWithScale:(long long)scale;
 + (instancetype)configurationWithHierarchicalColor:(NSColor *)color;
++ (instancetype)configurationWithHierarchicalColors:(NSArray *)colors;
 + (instancetype)configurationWithPaletteColors:(NSArray *)colors;
++ (instancetype)configurationWithColorRenderingMode:(long long)mode;
++ (instancetype)configurationPreferringColorRenderingMode:(long long)mode;
++ (instancetype)configurationPreferringHierarchical;
++ (instancetype)configurationWithVariableValueMode:(long long)mode;
++ (instancetype)configurationWithUnspecifiedValues;
 + (instancetype)configurationWithVariableValue:(double)value;
 + (instancetype)configurationWithVariableValue:(double)value variableValueMode:(long long)mode;
 + (instancetype)configurationWithPointSize:(double)pointSize weight:(double)weight scale:(long long)scale variableValue:(double)value variableValueMode:(long long)mode;

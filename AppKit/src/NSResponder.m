@@ -293,6 +293,9 @@ FORWARD_EVENT(rightMouseDragged)
 FORWARD_EVENT(otherMouseDown)
 FORWARD_EVENT(otherMouseUp)
 FORWARD_EVENT(otherMouseDragged)
+FORWARD_EVENT(mouseCancelled)
+FORWARD_EVENT(contextMenuKeyDown)
+FORWARD_EVENT(pressureChangeWithEvent)
 FORWARD_EVENT(scrollWheel)
 #undef FORWARD_EVENT
 

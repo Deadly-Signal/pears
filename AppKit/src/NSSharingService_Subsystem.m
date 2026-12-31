@@ -10,6 +10,6 @@
     }
     return subsystem;
 }
-// TODO: Register modular-service endpoints when this SDK provides the
-// PlugInKit registration API.
+// TODO: Register modular-service endpoints when the target SDK exposes the
+// required PlugInKit registration API.
 @end

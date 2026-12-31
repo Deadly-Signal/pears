@@ -127,6 +127,8 @@ static BOOL pears_menu_would_create_submenu_cycle(NSMenu *owningMenu,
 {
     objc_setAssociatedObject(self, &PearsMenuItemAllowsHiddenKeyEquivalentKey,
                              @(allowed != 0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (_menu != nil)
+        [_menu itemChanged:self];
 }
 - (SEL)action { return _action; }
 - (void)setAction:(SEL)action
@@ -179,6 +181,8 @@ static BOOL pears_menu_would_create_submenu_cycle(NSMenu *owningMenu,
     _submenu = submenu;
     if (_menu != nil && _submenu != nil)
         _submenu.supermenu = _menu;
+    if (_menu != nil)
+        [_menu itemChanged:self];
 }
 - (BOOL)hasSubmenu { return _submenu != nil; }
 - (NSView *)view
@@ -193,6 +197,8 @@ static BOOL pears_menu_would_create_submenu_cycle(NSMenu *owningMenu,
         return;
     objc_setAssociatedObject(self, &PearsMenuItemViewKey, view,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (_menu != nil)
+        [_menu itemChanged:self];
 }
 
 - (id)target { return _target; }

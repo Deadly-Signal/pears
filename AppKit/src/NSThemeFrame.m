@@ -28,8 +28,8 @@
 }
 - (void)drawRect:(NSRect)rect
 {
-    // TODO: Draw native materials and decorations once WindowServer exposes
-    // that rendering interface; preserve superclass drawing as fallback.
+    // TODO: Draw native materials and decorations once WindowServer exposes a
+    // compositor-backed rendering interface; preserve superclass drawing.
     [super drawRect:rect];
 }
 @end

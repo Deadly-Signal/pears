@@ -282,6 +282,48 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
 
 @implementation NSButton
 
++ (instancetype)buttonWithTitle:(NSString *)title target:(id)target action:(SEL)action
+{
+    NSButton *button = [[self alloc] initWithFrame:NSZeroRect];
+    button.title = title ?: @"";
+    button.target = target;
+    button.action = action;
+    return button;
+}
+
++ (instancetype)buttonWithImage:(NSImage *)image target:(id)target action:(SEL)action
+{
+    NSButton *button = [[self alloc] initWithFrame:NSZeroRect];
+    button.image = image;
+    button.target = target;
+    button.action = action;
+    return button;
+}
+
++ (instancetype)buttonWithTitle:(NSString *)title image:(NSImage *)image
+                         target:(id)target action:(SEL)action
+{
+    NSButton *button = [self buttonWithTitle:title target:target action:action];
+    button.image = image;
+    return button;
+}
+
++ (instancetype)checkboxWithTitle:(NSString *)title target:(id)target action:(SEL)action
+{
+    NSButton *button = [self buttonWithTitle:title target:target action:action];
+    button.buttonType = NSButtonTypeSwitch;
+    button.bordered = NO;
+    return button;
+}
+
++ (instancetype)radioButtonWithTitle:(NSString *)title target:(id)target action:(SEL)action
+{
+    NSButton *button = [self buttonWithTitle:title target:target action:action];
+    button.buttonType = NSButtonTypeRadio;
+    button.bordered = NO;
+    return button;
+}
+
 - (instancetype)initWithFrame:(NSRect)frame
 {
     self = [super initWithFrame:frame];

@@ -66,6 +66,7 @@
 @property (nonatomic, readonly) long long numberOfColumns;
 @property (nonatomic, readonly) long long numberOfRows;
 @property (nonatomic, readonly) long long selectedRow;
+@property (nonatomic, readonly) long long selectedColumn;
 @property (nonatomic, copy) NSArray *sortDescriptors;
 @property (nonatomic) long long userInterfaceLayoutDirection;
 @property (nonatomic) double rowHeight;
@@ -86,6 +87,7 @@
 - (NSRect)rectOfRow:(NSInteger)row;
 - (NSRect)rectOfColumn:(NSInteger)column;
 - (NSRange)rowsInRect:(NSRect)rect;
+- (NSRange)columnsInRect:(NSRect)rect;
 - (NSInteger)rowAtPoint:(NSPoint)point;
 - (NSInteger)columnAtPoint:(NSPoint)point;
 - (id)objectValueForTableColumn:(NSTableColumn *)column row:(NSInteger)row;
@@ -100,6 +102,11 @@
 - (void)selectRow:(NSInteger)row byExtendingSelection:(BOOL)extend;
 - (void)deselectRow:(NSInteger)row;
 - (void)selectRowIndexes:(NSIndexSet *)indexes byExtendingSelection:(BOOL)extend;
+- (NSIndexSet *)selectedColumnIndexes;
+- (void)selectColumn:(NSInteger)column byExtendingSelection:(BOOL)extend;
+- (void)selectColumnIndexes:(NSIndexSet *)indexes
+       byExtendingSelection:(BOOL)extend;
+- (void)deselectColumn:(NSInteger)column;
 - (void)deselectAll:(id)sender;
 - (void)selectAll:(id)sender;
 - (void)setDropRow:(NSInteger)row dropOperation:(unsigned long long)operation;

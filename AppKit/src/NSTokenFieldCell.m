@@ -116,15 +116,36 @@ static char PearsTokenCellDelegateMapKey;
     }
     NSString *tail = [[string substringWithRange:NSMakeRange(segmentStart, end - segmentStart)]
         stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    if (tail.length > 0)
-        [items addObject:tail];
+    if (tail.length > 0) {
+        id object = tail;
+        id<NSTokenFieldCellDelegate> delegate = self.delegate;
+        if ([delegate respondsToSelector:@selector(
+            tokenFieldCell:representedObjectForEditingString:)])
+            object = [delegate tokenFieldCell:self
+                representedObjectForEditingString:tail] ?: tail;
+        [items addObject:object];
+    }
+    id<NSTokenFieldCellDelegate> delegate = self.delegate;
+    if ([delegate respondsToSelector:@selector(tokenFieldCell:shouldAddObjects:atIndex:)]) {
+        NSArray *accepted = [delegate tokenFieldCell:self shouldAddObjects:items
+            atIndex:0];
+        return [accepted isKindOfClass:[NSArray class]] ? accepted : @[];
+    }
     return items;
 }
 - (void)setObjectValue:(id)value
 {
     if ([value isKindOfClass:[NSArray class]]) {
+        id<NSTokenFieldCellDelegate> delegate = self.delegate;
+        NSArray *objects = value;
+        if ([delegate respondsToSelector:@selector(
+            tokenFieldCell:shouldAddObjects:atIndex:)]) {
+            objects = [delegate tokenFieldCell:self shouldAddObjects:value atIndex:0];
+            if (![objects isKindOfClass:[NSArray class]])
+                objects = @[];
+        }
         _tfcFlags._invalidCache = 0;
-        [super setObjectValue:value];
+        [super setObjectValue:objects];
         return;
     }
     if ([value isKindOfClass:[NSString class]]) {

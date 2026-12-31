@@ -692,6 +692,13 @@ static void PearsLoadColorListCatalogs(void)
 }
 
 - (NSString *)name { return _name; }
+- (NSString *)description
+{
+    return [NSString stringWithFormat:@"<%@: %p; name = %@; colors = %llu; editable = %@>",
+        NSStringFromClass([self class]), self, _name ?: @"",
+        [self _count], _flags.editable ? @"YES" : @"NO"];
+}
+
 - (NSArray<NSString *> *)allKeys
 {
     @synchronized(self) {
@@ -699,6 +706,19 @@ static void PearsLoadColorListCatalogs(void)
     }
 }
 - (signed char)isEditable { return _flags.editable ? 1 : 0; }
+
+- (unsigned long long)_indexOfKey:(NSString *)key
+{
+    if (![key isKindOfClass:[NSString class]])
+        return (unsigned long long)NSNotFound;
+    @synchronized(self) {
+        NSUInteger index = [_keyArray indexOfObject:key];
+        return index == NSNotFound ? (unsigned long long)NSNotFound :
+            (unsigned long long)index;
+    }
+}
+
+- (signed char)_isUpdated { return _flags.dirty ? 1 : 0; }
 
 - (signed char)_rename:(NSString *)name as:(NSString *)newName
 {

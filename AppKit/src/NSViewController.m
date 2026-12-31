@@ -228,6 +228,17 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
         [parent removeChildViewControllerAtIndex:(NSInteger)index];
 }
 
+- (void)setChildViewControllers:(NSArray<NSViewController *> *)controllers
+{
+    NSArray *requested = [controllers isKindOfClass:[NSArray class]] ?
+        [controllers copy] : @[];
+    for (NSViewController *child in self.childViewControllers)
+        [child removeFromParentViewController];
+    for (id child in requested)
+        if ([child isKindOfClass:[NSViewController class]])
+            [self addChildViewController:child];
+}
+
 - (instancetype)init
 {
     return [self initWithNibName:nil bundle:nil];
@@ -476,6 +487,18 @@ static NSMutableArray *PearsControllerMutableChildren(NSViewController *controll
         self, &PearsViewControllerPreferredContentSizeKey);
     if (storedSize != nil)
         return storedSize.size;
+    return NSZeroSize;
+}
+
+- (NSSize)minimumSize
+{
+    // TODO: derive constraints from the loaded view as AppKit does.
+    return NSZeroSize;
+}
+
+- (NSSize)maximumSize
+{
+    // TODO: derive constraints from the loaded view as AppKit does.
     return NSZeroSize;
 }
 

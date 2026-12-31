@@ -77,7 +77,7 @@
     if (_collectionView == nil)
         return @[];
     // TODO: Resolve provider-returned section/group dimensions into item
-    // attributes; the current flow fallback does not model compositional groups.
+    // attributes; section/group sizing and environment types are not implemented.
     NSCollectionViewFlowLayout *fallback =
         [[NSCollectionViewFlowLayout alloc] init];
     fallback.collectionView = _collectionView;

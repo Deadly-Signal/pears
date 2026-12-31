@@ -70,7 +70,7 @@ static char PearsSharingAttachmentsKey, PearsSharingPreviewImageKey;
         if (attachments != nil)
             self.attachmentFileURLs = attachments;
     }
-    // TODO: Add asynchronous representation loading when the service transport
-    // exposes a request/completion contract.
+    // TODO: Load asynchronous representations when the sharing transport exposes
+    // a request/completion contract; current sources only provide synchronous items.
 }
 @end

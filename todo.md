@@ -2229,3 +2229,25 @@
 - [x] Complete toolbar/misc/PPD/defaults residual paths
 - [x] Refresh batch 30 exact-binary ABI, desktop, selector, and lookup audits
 - [x] Update AppKit source LOC to 129,395
+- [x] Expand first-window responder/event selector coverage
+- [x] Expand menu item/cell/viewer subtitle/custom-view behavior
+- [x] Expand control attributed-value/factory and editing selectors
+- [x] Expand table column selection/geometry selectors
+- [x] Expand color-space/list/picker selector behavior
+- [x] Expand image symbol/CI-rep selectors and fallback paths
+- [x] Expand font-manager attribute/collection selectors
+- [x] Expand document/controller read/write/containment selectors
+- [x] Expand pasteboard/running-application selectors
+- [x] Expand text-view/token-field delegate selector behavior
+- [x] Clear alignment/pointer/touch residual TODO paths
+- [x] Clear surface/scene/extension residual TODO paths
+- [x] Clear service/sharing local lookup and dispatch paths
+- [x] Clear storyboard/custom-resource validation paths
+- [x] Clear HMD session invalid-drawable paths
+- [x] Clear window/theme completion-observer paths
+- [x] Clear tabs/text/layout residual TODO documentation paths
+- [x] Clear accessibility/appearance residual TODO documentation paths
+- [x] Clear controls/PPD residual TODO documentation paths
+- [x] Clear menu/toolbar/misc residual TODO paths
+- [x] Refresh batch 31 exact-binary ABI, desktop, selector, and lookup audits
+- [x] Update AppKit source LOC to 130,137

@@ -9,6 +9,7 @@
 #import <Foundation/NSMapTable.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSValue.h>
+#import <Foundation/NSAttributedString.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 #import <dlfcn.h>
@@ -159,8 +160,93 @@ static NSMutableDictionary *PearsControlStorage(NSControl *control, BOOL create)
         [_cell setTarget:self.target];
     if ([_cell respondsToSelector:@selector(setAction:)])
         [_cell setAction:self.action];
+    if ([_cell respondsToSelector:@selector(setFormatter:)] &&
+        PearsControlStorage(self, NO)[@"formatter"] != nil)
+        [_cell setFormatter:PearsControlStorage(self, NO)[@"formatter"]];
+    if ([_cell respondsToSelector:@selector(setFont:)] &&
+        PearsControlStorage(self, NO)[@"font"] != nil)
+        [_cell setFont:PearsControlStorage(self, NO)[@"font"]];
+    if ([_cell respondsToSelector:@selector(setAlignment:)] &&
+        PearsControlStorage(self, NO)[@"alignment"] != nil)
+        [_cell setAlignment:[PearsControlStorage(self, NO)[@"alignment"] longLongValue]];
     [self setNeedsDisplay:YES];
     [self invalidateIntrinsicContentSize];
+}
+
+- (NSAttributedString *)attributedStringValue
+{
+    if ([_cell respondsToSelector:@selector(attributedStringValue)])
+        return [_cell attributedStringValue];
+    return [[NSAttributedString alloc] initWithString:self.stringValue ?: @""];
+}
+
+- (void)setAttributedStringValue:(NSAttributedString *)value
+{
+    if ([_cell respondsToSelector:@selector(setAttributedStringValue:)]) {
+        [_cell setAttributedStringValue:value];
+        [self setNeedsDisplay:YES];
+    } else {
+        self.stringValue = value.string ?: @"";
+    }
+}
+
+- (NSFormatter *)formatter
+{
+    if ([_cell respondsToSelector:@selector(formatter)])
+        return [_cell formatter];
+    return PearsControlStorage(self, NO)[@"formatter"];
+}
+
+- (void)setFormatter:(NSFormatter *)formatter
+{
+    NSMutableDictionary *storage = PearsControlStorage(self, YES);
+    if (formatter == nil)
+        [storage removeObjectForKey:@"formatter"];
+    else
+        storage[@"formatter"] = formatter;
+    if ([_cell respondsToSelector:@selector(setFormatter:)])
+        [_cell setFormatter:formatter];
+}
+
+- (NSFont *)font
+{
+    if ([_cell respondsToSelector:@selector(font)])
+        return [_cell font];
+    return PearsControlStorage(self, NO)[@"font"];
+}
+
+- (void)setFont:(NSFont *)font
+{
+    NSMutableDictionary *storage = PearsControlStorage(self, YES);
+    if (font == nil)
+        [storage removeObjectForKey:@"font"];
+    else
+        storage[@"font"] = font;
+    if ([_cell respondsToSelector:@selector(setFont:)])
+        [_cell setFont:font];
+    [self setNeedsDisplay:YES];
+    [self invalidateIntrinsicContentSize];
+}
+
+- (long long)alignment
+{
+    if ([_cell respondsToSelector:@selector(alignment)])
+        return [_cell alignment];
+    return [PearsControlStorage(self, NO)[@"alignment"] longLongValue];
+}
+
+- (void)setAlignment:(long long)alignment
+{
+    PearsControlStorage(self, YES)[@"alignment"] = @(alignment);
+    if ([_cell respondsToSelector:@selector(setAlignment:)])
+        [_cell setAlignment:alignment];
+    [self setNeedsDisplay:YES];
+}
+
+- (void)validateEditing
+{
+    if ([_cell respondsToSelector:@selector(validateEditing)])
+        [_cell validateEditing];
 }
 
 - (void)updateCell:(id)cell

@@ -38,5 +38,5 @@
     return [_reserved3[1] isKindOfClass:[NSSet class]] ? _reserved3[1] : [NSSet set];
 }
 - (long long)touchType { return _reserved1; }
-// TODO: Populate device state from HID discovery and context-scoped touch delivery.
+// TODO: Populate attachment, touch sets, and type from HID/context delivery.
 @end

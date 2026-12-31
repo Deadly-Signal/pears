@@ -14,6 +14,14 @@ static char PearsWindowControllerContentViewControllerKey;
 
 @implementation NSWindowController
 
++ (instancetype)windowControllerWithContentViewController:(NSViewController *)controller
+{
+    NSWindowController *windowController = [[self alloc] init];
+    if (windowController != nil)
+        windowController.contentViewController = controller;
+    return windowController;
+}
+
 - (instancetype)init
 {
     return [self initWithWindow:nil];

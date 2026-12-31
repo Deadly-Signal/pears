@@ -4,7 +4,7 @@
 #import <Foundation/NSArray.h>
 
 @implementation NSTextPreview
-// TODO: Bridge to private WTTextPreview once its ABI is verified.
+// TODO: Bridge to WTTextPreview only after its private ABI is verified.
 - (instancetype)initWithSnapshotImage:(CGImageRef)image presentationFrame:(NSRect)frame
 {
     return [self initWithSnapshotImage:image presentationFrame:frame candidateRects:nil];

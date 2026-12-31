@@ -91,6 +91,12 @@ enum {
 }
 
 - (instancetype)initWithFrame:(NSRect)frame;
++ (instancetype)buttonWithTitle:(NSString *)title target:(id)target action:(SEL)action;
++ (instancetype)buttonWithImage:(NSImage *)image target:(id)target action:(SEL)action;
++ (instancetype)buttonWithTitle:(NSString *)title image:(NSImage *)image
+                         target:(id)target action:(SEL)action;
++ (instancetype)checkboxWithTitle:(NSString *)title target:(id)target action:(SEL)action;
++ (instancetype)radioButtonWithTitle:(NSString *)title target:(id)target action:(SEL)action;
 @property (nonatomic, copy) NSString *title;
 @property (nonatomic, copy) NSString *alternateTitle;
 @property (nonatomic, copy) NSAttributedString *attributedTitle;

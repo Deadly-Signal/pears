@@ -2,7 +2,7 @@
 #import <AppKit/NSHMDDisplayLink.h>
 
 @implementation NSHMDDevice
-// TODO: Device enumeration requires the unavailable SLSHMD discovery entry point.
+// TODO: Enumerate devices once the SLSHMD discovery entry point is available.
 + (NSArray *)devices { return @[]; }
 - (instancetype)initWithSLSHMD:(struct _SLSHMD *)hmd {
     self = [super init];
