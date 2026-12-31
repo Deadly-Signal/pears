@@ -59,13 +59,13 @@ static NSTreeNode *NSTreeNodeAtPath(NSTreeNode *root, NSIndexPath *path)
         initWithRepresentedObject:value treeController:self];
     _rootNode = root;
     _arrangedObjects = root;
-    id rootObjects = _childrenKeyPath == nil ? value :
-        [value valueForKeyPath:_childrenKeyPath];
-    if ([rootObjects respondsToSelector:@selector(objectEnumerator)]) {
-        for (id object in rootObjects)
+    if (_childrenKeyPath != nil) {
+        // Model-backed children are materialized by the node when accessed.
+    } else if ([value respondsToSelector:@selector(objectEnumerator)]) {
+        for (id object in value)
             [root insertObject:[self createChildNodeForRepresentedObject:object]
                 inSubNodesAtIndex:root.childNodes.count];
-    } else if (value != nil && _childrenKeyPath == nil) {
+    } else if (value != nil) {
         [root insertObject:[self createChildNodeForRepresentedObject:value]
             inSubNodesAtIndex:0];
     }
@@ -204,26 +204,38 @@ static NSTreeNode *NSTreeNodeAtPath(NSTreeNode *root, NSIndexPath *path)
 - (signed char)setSelectionIndexPaths:(NSArray *)paths
 {
     NSMutableArray *validPaths = [NSMutableArray array];
-    NSMutableArray *objects = [NSMutableArray array];
     for (NSIndexPath *path in paths) {
         NSTreeNode *node = NSTreeNodeAtPath(_rootNode, path);
-        if (node != nil) {
+        if (node != nil)
             [validPaths addObject:path];
-            [objects addObject:node.representedObject ?: [NSNull null]];
-        }
     }
     if (validPaths.count == 0 && self.avoidsEmptySelection &&
-        [(NSTreeNode *)_rootNode childNodes].count != 0)
+        [(NSTreeNode *)_rootNode countOfSubNodes] != 0)
         [validPaths addObject:[NSIndexPath indexPathWithIndex:0]];
+    NSMutableArray *objects = [NSMutableArray arrayWithCapacity:validPaths.count];
+    for (NSIndexPath *path in validPaths) {
+        NSTreeNode *node = NSTreeNodeAtPath(_rootNode, path);
+        if (node != nil)
+            [objects addObject:node.representedObject ?: [NSNull null]];
+    }
     _selectionIndexPaths = [validPaths copy];
     _selectedObjects = [objects copy];
     return 1;
 }
 - (void)rearrangeObjects
 {
+    NSArray *selectedNodes = self.preservesSelection ? self.selectedNodes : @[];
     if (_sortDescriptors != nil)
         [_rootNode sortWithSortDescriptors:_sortDescriptors recursively:YES];
-    // TODO: Preserve and remap selection paths when sorting changes node order.
+    if (self.preservesSelection) {
+        NSMutableArray *paths = [NSMutableArray arrayWithCapacity:selectedNodes.count];
+        for (NSTreeNode *node in selectedNodes) {
+            NSIndexPath *path = node.indexPath;
+            if (path != nil)
+                [paths addObject:path];
+        }
+        [self setSelectionIndexPaths:paths];
+    }
 }
 - (void)dealloc
 {

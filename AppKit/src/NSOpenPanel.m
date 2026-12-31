@@ -118,7 +118,8 @@ static void PearsOpenSetFlag(id object, const void *key, BOOL value)
     if ([types isKindOfClass:[NSArray class]])
         self.allowedFileTypes = types;
 
-    if ([delegate respondsToSelector:selector] && selector != NULL) {
+    if (delegate != nil && selector != NULL &&
+        [delegate respondsToSelector:selector]) {
         __weak typeof(self) weakSelf = self;
         self.completionHandler = ^(NSInteger result) {
             typeof(self) strongSelf = weakSelf;

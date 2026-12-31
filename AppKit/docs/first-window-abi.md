@@ -3060,3 +3060,41 @@ backend behavior remain marked with TODOs.
 
 No VM was booted; runtime framework loading and first-window acceptance gates
 remain open.
+
+### Seventeenth implementation batch (2026-12-31)
+
+The exact target is
+`AppKit/build/responder/AppKit.framework/Versions/C/AppKit`, SHA-256
+`7e4cf856ec97dc2fb00c80e3e7be2c6a4b82a818fe0ed12c03c476c27364107c`.
+It rebuilds with the PureDarwin 26.5 SDK, UIFoundation reexport, and cached
+Tahoe CollectionViewCore reexport; reexport verifiers, host-window checks,
+smoke test, ABI baseline, full Python tests (197, 57 skipped), Rust objc-list
+and ABI tests, and progress checks pass. The raw comparison remains 403/403
+encodings, 31/31 memory layouts, and 28 exact ivar-type matches
+(`temp/abi-pass-batch26-raw/comparison.json`). Desktop imports remain Finder
+71 direct + 8 reexport, zero absent, Dock zero overlaps
+(`temp/abi-pass-batch26-desktop.tsv`); selector audits find 620 Finder and 183
+Dock shared strings (`temp/abi-pass-batch26-selector-names.tsv`). The lookup
+audit resolves 54 Finder and 14 Dock records; against this repository binary
+the 25 distinct names classify as 11 direct and 14 absent, with no missing
+class names (`temp/abi-pass-batch26-lookups/`). All 667 exported reference
+AppKit class symbols remain present.
+
+This batch resolves broad TODO paths and behavior gaps: NSView cursor
+rectangles plus clipped/alpha drawing, NSWindow mouse-down first-responder
+routing, gesture timers/click/movement/velocity/pressure handling, date-picker
+overlay panels/masks/positioning, text finder regex/pasteboard/indicator and
+highlight handling, planar bitmap/EPS/PICT/movie image reps, geometry/view-host
+layer hosting and surface synchronization, OpenGL pixel-format attribute
+retention/rebuild/archive, tree-controller lazy children/KVO/reconciliation/
+selection remapping, Touch Bar ancestor/layout/overlay/view synchronization,
+indicator tick/tracking drawing, document save-as/autosaves and tab-bar drag/
+overflow/segue transitions, secure-text/OSP/persistent-UI/quick-action paths,
+scene extension fallbacks and scrubber reuse/alignment/accessibility, Swift
+named animation/coding and font-provider drawing, alert field construction and
+presentation, panel validation/custom action, table row actions and collection
+drag cleanup, color/font panel synchronization, and print operation/panel/PDF
+handling. Remaining backend-specific behavior is marked with TODOs.
+
+No VM was booted; runtime framework loading and first-window acceptance gates
+remain open.

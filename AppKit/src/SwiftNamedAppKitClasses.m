@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/SwiftNamedAppKitClasses.h>
+#import <AppKit/NSAnimation.h>
+#import <AppKit/NSGradient.h>
 #import <Foundation/NSCoder.h>
+#import <Foundation/NSArray.h>
+#import <Foundation/NSDictionary.h>
+#import <Foundation/NSData.h>
+#import <Foundation/NSDate.h>
+#import <Foundation/NSNumber.h>
+#import <Foundation/NSNull.h>
+#import <Foundation/NSSet.h>
 
 @implementation _TtC6AppKit17NSLivingColorView
 - (instancetype)initWithCoder:(NSCoder *)coder {
@@ -10,7 +19,7 @@
 - (instancetype)initWithFrame:(NSRect)frame {
     return [super initWithFrame:frame];
 }
-// TODO: Reimplement the Tahoe living-color rendering and its Swift-backed state.
+// TODO: Reimplement Tahoe's two Swift-backed living-color renderer states.
 @end
 
 @implementation _TtC6AppKit24UnbridgedMenuBarSettings
@@ -29,8 +38,11 @@
 - (instancetype)initWithCoder:(NSCoder *)coder {
     self = [super init];
     if (self != nil) {
-        _perMenuBarSettings = [coder decodeObjectOfClass:[NSArray class] forKey:@"perMenuBarSettings"] ?: @[];
-        _globalSettings = [coder decodeObjectOfClass:[NSDictionary class] forKey:@"globalSettings"] ?: @{};
+        NSSet *settingClasses = [NSSet setWithObjects:[NSArray class], [NSDictionary class],
+                                 [NSString class], [NSNumber class], [NSData class],
+                                 [NSDate class], [NSNull class], nil];
+        _perMenuBarSettings = [coder decodeObjectOfClasses:settingClasses forKey:@"perMenuBarSettings"] ?: @[];
+        _globalSettings = [coder decodeObjectOfClasses:settingClasses forKey:@"globalSettings"] ?: @{};
         _applicationTitle = [coder decodeObjectOfClass:[NSString class] forKey:@"applicationTitle"] ?: @"";
     }
     return self;
@@ -40,7 +52,6 @@
     [coder encodeObject:self.globalSettings forKey:@"globalSettings"];
     [coder encodeObject:self.applicationTitle forKey:@"applicationTitle"];
 }
-// TODO: Match Tahoe's secure-coding key schema and allowed nested collection classes.
 @end
 
 @implementation _TtC6AppKit34_NSIntelligenceUIWashAnimationView
@@ -60,21 +71,46 @@
 - (void)animateWithStartColor:(NSColor *)startColor
                      endColor:(NSColor *)endColor
             completionHandler:(void (^)(void))completionHandler {
-    (void)startColor;
-    (void)endColor;
-    // TODO: Animate the gradient wash and maintain overlapping-animation state.
-    if (completionHandler != nil) {
-        completionHandler();
-    }
+    [self animateWithStartColor:startColor endColor:endColor
+            normalizedStartPoint:NSMakePoint(0.0, 0.5)
+              normalizedEndPoint:NSMakePoint(1.0, 0.5)
+             completionHandler:completionHandler];
 }
 - (void)animateWithStartColor:(NSColor *)startColor
                      endColor:(NSColor *)endColor
          normalizedStartPoint:(NSPoint)startPoint
            normalizedEndPoint:(NSPoint)endPoint
             completionHandler:(void (^)(void))completionHandler {
-    (void)startPoint;
-    (void)endPoint;
-    [self animateWithStartColor:startColor endColor:endColor completionHandler:completionHandler];
+    if (startColor == nil || endColor == nil) {
+        if (completionHandler != nil) completionHandler();
+        return;
+    }
+    if (_gradientView == nil) {
+        _gradientView = [[NSLinearGradientView alloc] initWithFrame:self.bounds];
+        _gradientView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+        [self addSubview:_gradientView];
+    }
+    _gradientView.gradient = [[NSGradient alloc] initWithStartingColor:startColor endingColor:endColor];
+    _gradientView.normalizedGradientStartPoint = startPoint;
+    _gradientView.normalizedGradientEndPoint = endPoint;
+    _gradientView.alphaValue = 1.0;
+    _animationCount++;
+    _animationCompletionHandler = [completionHandler copy];
+    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+        // TODO: Replace the provisional duration when Tahoe timing evidence is available.
+        context.duration = 0.45;
+        context.allowsImplicitAnimation = YES;
+        self->_gradientView.alphaValue = 0.0;
+    } completionHandler:^{
+        if (self->_animationCount > 0) self->_animationCount--;
+        if (self->_animationCount == 0) {
+            [self->_gradientView removeFromSuperview];
+            self->_gradientView = nil;
+            void (^finished)(void) = self->_animationCompletionHandler;
+            self->_animationCompletionHandler = nil;
+            if (finished != nil) finished();
+        }
+    }];
 }
 @end
 
@@ -86,5 +122,5 @@
 - (instancetype)initWithFrame:(NSRect)frame {
     return [super initWithFrame:frame];
 }
-// TODO: Reimplement prompt text handling, ambiguity resolution, and layout.
+// TODO: Reimplement prompt text, suggestion/ambiguity delegates, and measured layout.
 @end

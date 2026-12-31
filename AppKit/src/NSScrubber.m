@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSScrubber.h>
 #import <AppKit/NSEvent.h>
+#import <AppKit/NSClipView.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSMutableArray.h>
@@ -15,6 +16,8 @@
     NSInteger selectedIndex;
     NSInteger highlightedIndex;
     NSInteger cachedCount;
+    NSInteger visibleFirstIndex;
+    NSInteger visibleLastIndex;
     signed char floatsSelectionViews;
     signed char showsAdditionalContentIndicators;
     NSScrubberSelectionStyle *selectionStyle;
@@ -31,6 +34,8 @@
         selectedIndex = -1;
         highlightedIndex = -1;
         cachedCount = 0;
+        visibleFirstIndex = -1;
+        visibleLastIndex = -1;
     }
     return self;
 }
@@ -58,6 +63,32 @@ static NSInteger PearsScrubberCountFromDataSource(NSScrubber *scrubber)
         (NSInteger (*)(id, SEL, id))objc_msgSend;
     NSInteger count = sendCount(source, selector, scrubber);
     return MAX(0, count);
+}
+
+static void PearsScrubberNotifyVisibleRange(NSScrubber *scrubber,
+                                             NSInteger first, NSInteger last)
+{
+    if (first < 0 || last < first)
+        return;
+    id delegate = scrubber.delegate;
+    SEL selector = @selector(scrubber:didChangeVisibleRange:);
+    if ([delegate respondsToSelector:selector]) {
+        NSRange range = NSMakeRange((NSUInteger)first, (NSUInteger)(last - first + 1));
+        void (*send)(id, SEL, id, NSRange) =
+            (void (*)(id, SEL, id, NSRange))objc_msgSend;
+        send(delegate, selector, scrubber, range);
+    }
+}
+
+static NSUInteger PearsScrubberIndexesBefore(NSIndexSet *indexes, NSUInteger limit)
+{
+    NSUInteger count = 0;
+    NSUInteger index = indexes.firstIndex;
+    while (index != NSNotFound && index < limit) {
+        ++count;
+        index = [indexes indexGreaterThanIndex:index];
+    }
+    return count;
 }
 
 @implementation NSScrubber
@@ -107,7 +138,6 @@ static NSInteger PearsScrubberCountFromDataSource(NSScrubber *scrubber)
 - (void)setSelectionIndex:(NSInteger)index { self.selectedIndex = index; }
 - (void)setSelectedIndex:(NSInteger)index animated:(signed char)animated
 {
-    (void)animated;
     PearsScrubberState *state = PearsScrubberGetState(self, YES);
     if (index < -1 || index >= state->cachedCount)
         index = -1;
@@ -115,6 +145,8 @@ static NSInteger PearsScrubberCountFromDataSource(NSScrubber *scrubber)
         return;
     state->selectedIndex = index;
     [self setNeedsLayout:YES];
+    if (animated && index >= 0)
+        [self scrollItemAtIndex:index toAlignment:self.itemAlignment animated:YES];
     id delegate = self.delegate;
     SEL selector = @selector(scrubber:didSelectItemAtIndex:);
     if ([delegate respondsToSelector:selector]) {
@@ -236,9 +268,39 @@ static NSInteger PearsScrubberCountFromDataSource(NSScrubber *scrubber)
 }
 - (void)insertItemsAtIndexes:(NSIndexSet *)indexes
 {
-    // TODO: Preserve surviving item views and apply indexed transition semantics.
-    (void)indexes;
-    [self reloadData];
+    if (indexes.count == 0)
+        return;
+    PearsScrubberState *state = PearsScrubberGetState(self, YES);
+    NSInteger newCount = PearsScrubberCountFromDataSource(self);
+    NSMutableArray *updated = [[NSMutableArray alloc] init];
+    for (NSInteger index = 0; index < newCount; ++index)
+        [updated addObject:[NSNull null]];
+    for (NSInteger oldIndex = 0; oldIndex < (NSInteger)state->itemViews.count; ++oldIndex) {
+        id view = state->itemViews[(NSUInteger)oldIndex];
+        if (view == [NSNull null])
+            continue;
+        NSUInteger shift = PearsScrubberIndexesBefore(indexes, (NSUInteger)oldIndex + 1);
+        NSInteger newIndex = oldIndex + (NSInteger)shift;
+        if (newIndex < newCount)
+            updated[(NSUInteger)newIndex] = view;
+        else
+            [view removeFromSuperview];
+    }
+    NSInteger selected = state->selectedIndex, highlighted = state->highlightedIndex;
+    state->itemViews = updated;
+    state->cachedCount = newCount;
+    if (selected >= 0 && selected < newCount)
+        state->selectedIndex = selected + (NSInteger)PearsScrubberIndexesBefore(
+            indexes, (NSUInteger)selected + 1);
+    else
+        state->selectedIndex = -1;
+    if (highlighted >= 0 && highlighted < newCount)
+        state->highlightedIndex = highlighted + (NSInteger)PearsScrubberIndexesBefore(
+            indexes, (NSUInteger)highlighted + 1);
+    else
+        state->highlightedIndex = -1;
+    [self.scrubberLayout invalidateLayout];
+    [self setNeedsLayout:YES];
 }
 - (void)removeItemAtIndex:(NSInteger)index
 {
@@ -247,9 +309,45 @@ static NSInteger PearsScrubberCountFromDataSource(NSScrubber *scrubber)
 }
 - (void)removeItemsAtIndexes:(NSIndexSet *)indexes
 {
-    // TODO: Preserve surviving item views and apply indexed transition semantics.
-    (void)indexes;
-    [self reloadData];
+    if (indexes.count == 0)
+        return;
+    PearsScrubberState *state = PearsScrubberGetState(self, YES);
+    NSInteger newCount = PearsScrubberCountFromDataSource(self);
+    NSMutableArray *updated = [[NSMutableArray alloc] init];
+    for (NSInteger index = 0; index < newCount; ++index)
+        [updated addObject:[NSNull null]];
+    for (NSInteger oldIndex = 0; oldIndex < (NSInteger)state->itemViews.count; ++oldIndex) {
+        id view = state->itemViews[(NSUInteger)oldIndex];
+        if (view == [NSNull null])
+            continue;
+        if ([indexes containsIndex:(NSUInteger)oldIndex]) {
+            [view removeFromSuperview];
+            continue;
+        }
+        NSUInteger removed = PearsScrubberIndexesBefore(indexes, (NSUInteger)oldIndex);
+        NSInteger newIndex = oldIndex - (NSInteger)removed;
+        if (newIndex >= 0 && newIndex < newCount)
+            updated[(NSUInteger)newIndex] = view;
+        else
+            [view removeFromSuperview];
+    }
+    NSInteger selected = state->selectedIndex, highlighted = state->highlightedIndex;
+    state->itemViews = updated;
+    state->cachedCount = newCount;
+    if (selected >= 0) {
+        state->selectedIndex = [indexes containsIndex:(NSUInteger)selected] ? -1 :
+            selected - (NSInteger)PearsScrubberIndexesBefore(indexes, (NSUInteger)selected);
+        if (state->selectedIndex >= newCount)
+            state->selectedIndex = -1;
+    }
+    if (highlighted >= 0) {
+        state->highlightedIndex = [indexes containsIndex:(NSUInteger)highlighted] ? -1 :
+            highlighted - (NSInteger)PearsScrubberIndexesBefore(indexes, (NSUInteger)highlighted);
+        if (state->highlightedIndex >= newCount)
+            state->highlightedIndex = -1;
+    }
+    [self.scrubberLayout invalidateLayout];
+    [self setNeedsLayout:YES];
 }
 - (void)reloadItemAtIndex:(NSInteger)index
 {
@@ -297,11 +395,50 @@ static NSInteger PearsScrubberCountFromDataSource(NSScrubber *scrubber)
 }
 - (void)scrollItemAtIndex:(NSInteger)index toAlignment:(NSInteger)alignment animated:(signed char)animated
 {
-    // TODO: Implement item-alignment modes and animated scrolling.
-    (void)alignment;
-    (void)animated;
     if (index < 0 || index >= self.numberOfItems)
         return;
+    NSScrubberLayoutAttributes *attributes =
+        [self.scrubberLayout layoutAttributesForItemAtIndex:index];
+    if (attributes == nil)
+        return;
+    NSRect visible = self.scrubberLayout.visibleRect;
+    NSRect item = attributes.frame;
+    NSPoint origin = visible.origin;
+    if (alignment == 1) {
+        origin.x = NSMidX(item) - visible.size.width / 2.0;
+        origin.y = NSMidY(item) - visible.size.height / 2.0;
+    } else if (alignment == 2) {
+        origin.x = NSMaxX(item) - visible.size.width;
+        origin.y = NSMaxY(item) - visible.size.height;
+    } else if (alignment == 3) {
+        if (NSMinX(item) < NSMinX(visible))
+            origin.x = NSMinX(item);
+        else if (NSMaxX(item) > NSMaxX(visible))
+            origin.x = NSMaxX(item) - visible.size.width;
+        if (NSMinY(item) < NSMinY(visible))
+            origin.y = NSMinY(item);
+        else if (NSMaxY(item) > NSMaxY(visible))
+            origin.y = NSMaxY(item) - visible.size.height;
+    } else {
+        origin = item.origin;
+    }
+    NSSize contentSize = self.scrubberLayout.scrubberContentSize;
+    origin.x = fmax(0.0, fmin(origin.x, fmax(0.0, contentSize.width - visible.size.width)));
+    origin.y = fmax(0.0, fmin(origin.y, fmax(0.0, contentSize.height - visible.size.height)));
+    for (NSView *ancestor = self.superview; ancestor != nil; ancestor = ancestor.superview) {
+        if (![ancestor isKindOfClass:[NSClipView class]])
+            continue;
+        NSClipView *clipView = (NSClipView *)ancestor;
+        NSPoint clipOrigin = [self convertPoint:origin toView:clipView];
+        if (animated) {
+            id animator = ((id (*)(id, SEL))objc_msgSend)(clipView, sel_registerName("animator"));
+            ((void (*)(id, SEL, NSPoint))objc_msgSend)(animator,
+                @selector(setBoundsOrigin:), clipOrigin);
+        } else {
+            [clipView setBoundsOrigin:clipOrigin];
+        }
+        break;
+    }
     [self setNeedsLayout:YES];
 }
 - (void)moveLeft:(id)sender { (void)sender; self.selectedIndex = self.selectedIndex <= 0 ? 0 : self.selectedIndex - 1; }
@@ -338,11 +475,11 @@ static NSInteger PearsScrubberCountFromDataSource(NSScrubber *scrubber)
 - (id)accessibilityRoleAttribute { return @"AXList"; }
 - (id)accessibilityChildrenAttribute
 {
-    // TODO: Report only instantiated visible item views, not the full model.
     NSMutableArray *children = [[NSMutableArray alloc] init];
-    for (NSInteger index = 0; index < self.numberOfItems; ++index) {
-        id view = [self itemViewForItemAtIndex:index];
-        if (view != nil)
+    PearsScrubberState *state = PearsScrubberGetState(self, YES);
+    for (NSInteger index = 0; index < (NSInteger)state->itemViews.count; ++index) {
+        id view = state->itemViews[(NSUInteger)index];
+        if (view != [NSNull null])
             [children addObject:view];
     }
     return children;
@@ -354,8 +491,29 @@ static NSInteger PearsScrubberCountFromDataSource(NSScrubber *scrubber)
 }
 - (id)accessibilityVisibleChildrenAttribute
 {
-    // TODO: Restrict children to the layout's visible range.
-    return [self accessibilityChildrenAttribute];
+    NSMutableArray *children = [[NSMutableArray alloc] init];
+    PearsScrubberState *state = PearsScrubberGetState(self, YES);
+    NSInteger first = -1, last = -1;
+    NSRect visibleRect = self.scrubberLayout.visibleRect;
+    for (NSInteger index = 0; index < (NSInteger)state->itemViews.count; ++index) {
+        id view = state->itemViews[(NSUInteger)index];
+        if (view == [NSNull null])
+            continue;
+        NSScrubberLayoutAttributes *attributes =
+            [self.scrubberLayout layoutAttributesForItemAtIndex:index];
+        if (attributes != nil && NSIntersectsRect(visibleRect, attributes.frame)) {
+            [children addObject:view];
+            if (first < 0)
+                first = index;
+            last = index;
+        }
+    }
+    if (first != state->visibleFirstIndex || last != state->visibleLastIndex) {
+        state->visibleFirstIndex = first;
+        state->visibleLastIndex = last;
+        PearsScrubberNotifyVisibleRange(self, first, last);
+    }
+    return children;
 }
 - (BOOL)accessibilityIsIgnored { return NO; }
 @end

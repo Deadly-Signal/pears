@@ -3,7 +3,7 @@
 
 static NSOSPDefaults *PearsOSPDefaults;
 @implementation NSOSPDefaults
-// TODO: Verify the private OSP suite identifier and system synchronization behavior.
+// TODO: Confirm the Tahoe OSP suite identifier against runtime behavior.
 + (instancetype)sharedInstance
 {
     @synchronized(self) {

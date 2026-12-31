@@ -21,4 +21,5 @@
 @property NSInteger options;
 @property (copy) NSString *defaultButtonTitle;
 @property (copy) NSString *cancelButtonTitle;
+@property (copy) NSString *defaultFileName;
 @end

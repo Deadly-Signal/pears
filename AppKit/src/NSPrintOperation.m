@@ -304,6 +304,12 @@ static NSPrintOperationState *PearsPrintState(NSPrintOperation *operation,
     return operation;
 }
 - (NSView *)view { return PearsPrintState(self, YES)->view; }
+- (void)_setView:(NSView *)view printInfo:(NSPrintInfo *)info copying:(BOOL)copying {
+    NSPrintOperationState *state = PearsPrintState(self, YES);
+    state->view = view;
+    state->copyingOperation = copying;
+    [self setPrintInfo:info];
+}
 - (NSPrintInfo *)printInfo { return PearsPrintState(self, YES)->printInfo; }
 - (void)setPrintInfo:(NSPrintInfo *)info {
     // NSPrintOperation exposes printInfo as a copy property. Keep the

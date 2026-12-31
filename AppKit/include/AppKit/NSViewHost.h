@@ -7,7 +7,7 @@
 @interface NSViewHost : NSObject {
 @private id _context;
 @private id _layerHost;
-@private id _delegate;
+@private __weak id _delegate;
 }
 @property (readonly) id layerHost;
 @property (readonly) NSSize intrinsicContentSize;

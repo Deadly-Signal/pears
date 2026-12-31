@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSTouchBarItemOverlay.h>
 #import <AppKit/NSTouchBarItemOverlayOptions.h>
+#import <AppKit/NSTouchBarViewController.h>
+#import <AppKit/NSTouchBarView.h>
+#import <AppKit/NSView.h>
 #import <objc/runtime.h>
 static __weak NSTouchBarItemOverlay *PBActiveOverlay;
 @implementation NSTouchBarItemOverlay
@@ -19,17 +22,41 @@ static __weak NSTouchBarItemOverlay *PBActiveOverlay;
 - (id)closeButtonHandler { return _closeButtonHandler; }
 - (void)setCloseButtonHandler:(id)value { _closeButtonHandler = [value copy]; }
 - (NSTouchBarView *)touchBarView {
-    // TODO: Connect the overlay to NSTouchBarViewController and the presentation host.
-    return nil;
+    return [(NSTouchBarViewController *)_viewController touchBarView];
 }
 - (signed char)isTrackingTouches { return _trackingTouches; }
 - (NSTouchBarItemOverlayOptions *)currentRecommendedOptions { return _options ?: [NSTouchBarItemOverlayOptions standardOptions]; }
 - (void)show { [self showWithOptions:[NSTouchBarItemOverlayOptions standardOptions]]; }
 - (void)showWithOptions:(NSTouchBarItemOverlayOptions *)options {
-    // TODO: Present and animate the overlay after the native Touch Bar host exists.
-    _options = options; _strongItem = _weakItem; PBActiveOverlay = self;
+    [self hide];
+    _options = options ?: [NSTouchBarItemOverlayOptions standardOptions];
+    _strongItem = _weakItem;
+    if (_strongItem == nil) return;
+    NSTouchBar *bar = _options.type == 2 ? (_popoverTouchBar ?: _overlayTouchBar) : (_overlayTouchBar ?: _popoverTouchBar);
+    if (bar == nil) return;
+    NSTouchBarViewController *controller = [[NSTouchBarViewController alloc] initWithNibName:nil bundle:nil];
+    controller.touchBars = @[bar];
+    _viewController = controller;
+    NSTouchBarView *barView = controller.touchBarView;
+    NSView *host = _strongItem.view.superview;
+    if (host != nil) {
+        NSRect frame = host.bounds;
+        if (frame.size.width <= 0.0 || frame.size.height <= 0.0) frame = _strongItem.view.frame;
+        barView.frame = frame;
+        [host addSubview:barView];
+        _containerView = host;
+    }
+    PBActiveOverlay = self;
 }
-- (void)hide { if (PBActiveOverlay == self) PBActiveOverlay = nil; _strongItem = nil; _trackingTouches = 0; }
+- (void)hide {
+    NSTouchBarView *barView = self.touchBarView;
+    if (barView.superview != nil) [barView removeFromSuperview];
+    if (PBActiveOverlay == self) PBActiveOverlay = nil;
+    _viewController = nil;
+    _containerView = nil;
+    _strongItem = nil;
+    _trackingTouches = 0;
+}
 - (void)closeButtonPressed { if (_closeButtonHandler != nil) ((void (^)(void))_closeButtonHandler)(); [self hide]; }
 + (instancetype)activeOverlay { return PBActiveOverlay; }
 @end

@@ -21,14 +21,15 @@
 - (void)enableSecureInput:(BOOL)enabled
 {
     _sdvFlags._secureInput = enabled ? 1U : 0U;
-    // TODO: Bridge the flag to the platform secure-input session service.
+    // TODO: Bridge secure input to the platform session API once its ABI is verified.
 }
 - (void)setRichText:(BOOL)richText { (void)richText; [super setRichText:NO]; }
 - (void)setSelectable:(BOOL)selectable { [super setSelectable:selectable]; }
 - (void)setImportsGraphics:(BOOL)importsGraphics
 {
+    // Secure text views never accept graphics, regardless of the caller's request.
+    [super setImportsGraphics:NO];
     (void)importsGraphics;
-    // TODO: Preserve the superclass's import-graphics state while keeping secure paste policy.
 }
 - (void)copy:(id)sender { (void)sender; }
 - (NSArray *)writablePasteboardTypes { return @[]; }

@@ -2,6 +2,7 @@
 #import <AppKit/NSDocument.h>
 #import <AppKit/NSDocumentController.h>
 #import <AppKit/NSWindowController.h>
+#import <AppKit/NSSavePanel.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSData.h>
 #import <Foundation/NSDictionary.h>
@@ -218,9 +219,21 @@ static NSMutableArray *PearsControllers(NSDocument *document)
 - (void)saveDocumentAs:(id)sender
 {
     (void)sender;
-    // TODO: A save panel is needed to choose a distinct Save As destination.
-    if (self.fileURL != nil)
-        [self saveDocumentWithDelegate:nil didSaveSelector:NULL contextInfo:NULL];
+    NSSavePanel *panel = [NSSavePanel savePanel];
+    if (panel == nil)
+        return;
+    panel.nameFieldStringValue = self.fileURL.lastPathComponent ?: self.displayName;
+    if ([panel respondsToSelector:@selector(requiredFileType)])
+        panel.requiredFileType = self.fileType;
+    NSInteger result = [panel runModal];
+    NSURL *destination = result == 1 ? panel.URL : nil;
+    if (destination == nil)
+        return;
+    NSError *error = nil;
+    if ([self saveToURL:destination ofType:self.fileType
+        forSaveOperation:NSSaveAsOperation error:&error]) {
+        [self scheduleAutosaving];
+    }
 }
 - (void)saveDocumentTo:(id)sender { (void)sender; [self saveDocumentAs:sender]; }
 
@@ -278,6 +291,9 @@ static NSMutableArray *PearsControllers(NSDocument *document)
         return;
     objc_setAssociatedObject(self, &PearsDocumentClosedKey, @YES,
         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if ([_autosavingTimer respondsToSelector:@selector(invalidate)])
+        [_autosavingTimer invalidate];
+    _autosavingTimer = nil;
     for (id controller in self.windowControllers)
         if ([controller respondsToSelector:@selector(close)])
             [controller close];
@@ -310,6 +326,7 @@ static NSMutableArray *PearsControllers(NSDocument *document)
         count++;
     objc_setAssociatedObject(self, &PearsDocumentChangeCountKey, @(count),
         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self scheduleAutosaving];
 }
 - (NSError *)willPresentError:(NSError *)error { return error; }
 
@@ -355,7 +372,31 @@ static NSMutableArray *PearsControllers(NSDocument *document)
 
 - (void)scheduleAutosaving
 {
-    // TODO: Schedule autosave after NSTimer lifecycle integration is available.
+    if (_autosavingTimer != nil) {
+        [_autosavingTimer invalidate];
+        _autosavingTimer = nil;
+    }
+    if (!self.isDocumentEdited || ![[self class] autosavesInPlace] ||
+        self.fileURL == nil ||
+        [objc_getAssociatedObject(self, &PearsDocumentClosedKey) boolValue])
+        return;
+    Class timerClass = objc_getClass("NSTimer");
+    SEL factory = sel_registerName("scheduledTimerWithTimeInterval:target:selector:userInfo:repeats:");
+    if (timerClass == Nil || ![timerClass respondsToSelector:factory])
+        return;
+    double delay = [[self class] autosavingDelay];
+    if (!(delay > 0.0))
+        delay = 30.0;
+    _autosavingTimer = ((id (*)(id, SEL, double, id, SEL, id, BOOL))objc_msgSend)(
+        timerClass, factory, delay, self, sel_registerName("_performScheduledAutosave"),
+        nil, NO);
+}
+
+- (void)_performScheduledAutosave
+{
+    _autosavingTimer = nil;
+    if (self.isDocumentEdited)
+        [self autosaveWithImplicitCancellability:YES completionHandler:nil];
 }
 
 - (BOOL)readFromData:(NSData *)data ofType:(NSString *)typeName error:(NSError **)error

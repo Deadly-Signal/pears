@@ -15,7 +15,7 @@
     NSArray *_supportedContentTypes;
     NSString *_identifier;
     NSString *_localizedTitle;
-    id _owningPanel;
+    __weak id _owningPanel;
 }
 + (instancetype)actionWithIdentifier:(NSString *)identifier
                        localizedTitle:(NSString *)title;
@@ -25,7 +25,8 @@
 @property (nonatomic, copy) NSString *localizedTitle;
 @property (nonatomic, copy) NSArray *supportedContentTypes;
 @property (nonatomic) BOOL supportsMultipleItems;
-@property (nonatomic, assign) NSSavePanel *owningPanel;
+@property (nonatomic, weak) NSSavePanel *owningPanel;
 @property (nonatomic, retain) NSImage *image;
 @property (nonatomic, copy) void (^handler)(NSArray *URLs);
+- (void)performWithURLs:(NSArray *)URLs;
 @end

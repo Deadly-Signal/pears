@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSLevelIndicatorCell.h>
 #import <Foundation/NSNumber.h>
+#import <AppKit/NSColor.h>
+#import <AppKit/NSGraphics.h>
 #import <math.h>
 #import <limits.h>
 
@@ -106,7 +108,21 @@
 { [self drawInteriorWithFrame:frame inView:view]; }
 - (void)drawInteriorWithFrame:(NSRect)frame inView:(id)view
 {
-    (void)frame;
+    if (NSWidth(frame) <= 0.0 || NSHeight(frame) <= 0.0)
+        return;
+    /* Provider-backed Tahoe styles have distinct assets. This conservative
+     * fallback keeps the common capacity style legible without inventing them. */
+    if (self.levelIndicatorStyle == NSContinuousCapacityLevelIndicatorStyle) {
+        [[NSColor controlBackgroundColor] setFill];
+        NSRectFill(frame);
+        double span = _maxValue - _minValue;
+        double fraction = span > 0.0 ? (_value - _minValue) / span : 0.0;
+        NSRect fill = frame;
+        fill.size.width *= fmin(1.0, fmax(0.0, fraction));
+        [[NSColor selectedControlColor] setFill];
+        NSRectFill(fill);
+        return;
+    }
     (void)view;
     // TODO: Implement Tahoe's style-specific visual-provider drawing.
 }
@@ -125,12 +141,8 @@
 { (void)lastPoint; (void)point; (void)view; (void)up; }
 - (BOOL)trackMouse:(id)event inRect:(NSRect)rect ofView:(id)view untilMouseUp:(BOOL)up
 {
-    (void)event;
-    (void)rect;
-    (void)view;
-    (void)up;
-    // TODO: Route mouse events through NSCell's tracking lifecycle.
-    return NO;
+    return self.isEditable ? [super trackMouse:event inRect:rect ofView:view
+                                   untilMouseUp:up] : NO;
 }
 - (id)accessibilityRoleAttribute { return @"NSAccessibilityLevelIndicatorRole"; }
 - (id)accessibilityValueAttribute { return @(_value); }

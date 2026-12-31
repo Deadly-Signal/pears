@@ -2,6 +2,9 @@
 #import <AppKit/NSTouchBarViewController.h>
 #import <AppKit/NSTouchBarView.h>
 #import <AppKit/NSTouchBar.h>
+#import <AppKit/NSTouchBarItemTree.h>
+#import <Foundation/NSMutableArray.h>
+#import <Foundation/NSArray.h>
 
 @implementation NSTouchBarViewController
 - (instancetype)initWithNibName:(NSString *)name bundle:(NSBundle *)bundle {
@@ -18,7 +21,17 @@
 }
 - (NSArray *)touchBars { return _touchBars; }
 - (void)setTouchBars:(NSArray *)bars {
-    _touchBars = [bars copy] ?: @[];
+    NSArray *replacement = [bars copy] ?: @[];
+    // TODO: Connect item-array KVO once NSTouchBar exposes the repository's KVO surface.
+    for (NSTouchBar *bar in _touchBars) {
+        if (![replacement containsObject:bar]) {
+            [_observedBars removeObject:bar];
+        }
+    }
+    for (NSTouchBar *bar in replacement) {
+        [_observedBars addObject:bar];
+    }
+    _touchBars = replacement;
     _needsUpdateTree = 1;
     if (_touchBarView != nil) _touchBarView.touchBars = _touchBars;
 }
@@ -26,7 +39,10 @@
 - (NSTouchBarItem *)escapeKeyReplacementItem { return _escapeKeyReplacementItem; }
 - (void)forceUpdateTree {
     _needsUpdateTree = 0;
-    if (_touchBarView != nil) _touchBarView.touchBars = _touchBars;
+    if (_touchBarView != nil) {
+        _touchBarView.touchBars = _touchBars;
+        _touchBarView.itemTree = [NSTouchBarItemTree itemTreeWithTouchBars:_touchBars];
+    }
 }
 - (void)viewWillLayout { [self forceUpdateTree]; [_touchBarView setNeedsLayout:YES]; }
 - (void)observeValueForKeyPath:(NSString *)path ofObject:(id)object change:(id)change context:(void *)context {

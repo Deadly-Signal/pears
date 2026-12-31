@@ -16,6 +16,7 @@
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSSortDescriptor.h>
 #import <AppKit/NSColor.h>
+#import <AppKit/NSButton.h>
 #import <Foundation/NSObject.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
@@ -52,11 +53,16 @@ static char PearsTableFeedbackStyleKey;
 static char PearsTableSortDescriptorsKey;
 static char PearsTableHeaderViewKey;
 static char PearsTableRowActionsVisibleKey;
+static char PearsTableActionButtonMetadataKey;
+static char PearsTableRowActionButtonsKey;
 static NSMapTable *PearsTableDataSources;
 static NSMapTable *PearsTableDelegates;
 
 @interface NSTableView (PearsTableViewReuse)
 - (void)_recycleCachedCellViews;
+- (void)_updateActionButtonsForRowView:(NSView *)rowView row:(NSInteger)row;
+- (void)_performRowActionAtIndex:(NSInteger)actionIndex
+                             row:(NSInteger)row edge:(NSInteger)edge;
 @end
 
 static NSMapTable *PearsTableWeakMap(const void *key)
@@ -182,17 +188,18 @@ static void PearsTableInvalidateRowGeometry(NSTableView *table)
 }
 - (void)setRowActionsVisible:(signed char)value
 {
-    // TODO: Build and position action-button views; this state is currently
-    // exposed to row views and action invocation remains explicit.
     objc_setAssociatedObject(self, &PearsTableRowActionsVisibleKey,
         @(value != 0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     NSMutableDictionary *rowViews = objc_getAssociatedObject(self,
         &PearsTableViewRowViewCacheKey);
-    for (id rowView in rowViews.allValues) {
+    for (NSNumber *rowKey in rowViews.allKeys) {
+        id rowView = rowViews[rowKey];
         SEL setter = sel_registerName("_setShowingActionButtons:");
         if ([rowView respondsToSelector:setter])
             ((void (*)(id, SEL, signed char))objc_msgSend)(rowView, setter,
                                                            value != 0);
+        [self _updateActionButtonsForRowView:rowView
+            row:rowKey.integerValue];
     }
 }
 - (NSArray *)sortDescriptors
@@ -625,6 +632,64 @@ static void PearsTableSetColumns(NSTableView *table,
             [self.selectedRowIndexes containsIndex:(NSUInteger)row] ? 1 : 0];
     }
 }
+- (void)_performVisibleRowAction:(NSButton *)sender
+{
+    NSDictionary *metadata = objc_getAssociatedObject(sender,
+        &PearsTableActionButtonMetadataKey);
+    [self _performRowActionAtIndex:[metadata[@"index"] integerValue]
+        row:[metadata[@"row"] integerValue]
+        edge:[metadata[@"edge"] integerValue]];
+}
+- (void)_updateActionButtonsForRowView:(NSView *)rowView row:(NSInteger)row
+{
+    NSMutableArray *oldButtons = objc_getAssociatedObject(rowView,
+        &PearsTableRowActionButtonsKey);
+    for (NSView *button in oldButtons)
+        [button removeFromSuperview];
+    [oldButtons removeAllObjects];
+    if (!self.rowActionsVisible || row < 0 || row >= self.numberOfRows)
+        return;
+
+    if (oldButtons == nil) {
+        oldButtons = [[NSMutableArray alloc] init];
+        objc_setAssociatedObject(rowView, &PearsTableRowActionButtonsKey,
+            oldButtons, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    for (NSInteger edge = 0; edge < 2; ++edge) {
+        NSArray<NSTableViewRowAction *> *actions =
+            [self _editActionsForRow:row actionEdge:edge];
+        double x = edge == 0 ? 0.0 : NSWidth(rowView.bounds);
+        for (NSUInteger index = 0; index < actions.count; ++index) {
+            NSTableViewRowAction *action = actions[index];
+            NSString *title = action.title ?: @"";
+            double width = fmin(NSWidth(rowView.bounds),
+                fmax(56.0, (double)title.length * 7.0 + 24.0));
+            double height = fmin(28.0, NSHeight(rowView.bounds));
+            NSButton *button = [[NSButton alloc] initWithFrame:
+                NSMakeRect(0.0, (NSHeight(rowView.bounds) - height) / 2.0,
+                           width, height)];
+            button.title = title;
+            button.image = action.image;
+            button.bordered = YES;
+            button.target = self;
+            button.action = @selector(_performVisibleRowAction:);
+            objc_setAssociatedObject(button,
+                &PearsTableActionButtonMetadataKey,
+                @{@"row": @(row), @"edge": @(edge), @"index": @(index)},
+                OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            if (edge == 0) {
+                [rowView addSubview:button];
+                button.frame = NSMakeRect(x, NSMinY(button.frame), width, height);
+                x += width;
+            } else {
+                x -= width;
+                [rowView addSubview:button];
+                button.frame = NSMakeRect(x, NSMinY(button.frame), width, height);
+            }
+            [oldButtons addObject:button];
+        }
+    }
+}
 - (NSTableRowView *)rowViewAtRow:(NSInteger)row makeIfNecessary:(BOOL)make
 {
     if (row < 0 || row >= self.numberOfRows)
@@ -714,6 +779,7 @@ static void PearsTableSetColumns(NSTableView *table,
     if ([view respondsToSelector:actionsSelector])
         ((void (*)(id, SEL, signed char))objc_msgSend)(view, actionsSelector,
                                                        self.rowActionsVisible);
+    [self _updateActionButtonsForRowView:view row:row];
     return (NSTableRowView *)view;
 }
 - (NSView *)makeViewForTableColumn:(NSTableColumn *)column row:(NSInteger)row

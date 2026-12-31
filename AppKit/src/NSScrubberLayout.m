@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSScrubber.h>
+#import <AppKit/NSScrubberOutlineSelectionOverlayView.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSCoder.h>
@@ -11,6 +12,7 @@ static char PearsScrubberFlowDynamicKey;
 static char PearsScrubberLayoutPreparedKey;
 static char PearsScrubberSelectionViewClassKey;
 static char PearsScrubberSelectionTintKey;
+static char PearsScrubberSelectionShowsHighlightKey;
 
 @interface PearsScrubberLayoutOwner : NSObject
 @property (nonatomic, weak) NSScrubber *scrubber;
@@ -118,11 +120,11 @@ static char PearsScrubberSelectionTintKey;
 }
 - (void)prepareLayout
 {
-    // TODO: Cache subclass layout measurements during this preparation hook.
+    _dirty = 0;
 }
 - (void)_prepareLayoutIfNeeded
 {
-    if (![objc_getAssociatedObject(self, &PearsScrubberLayoutPreparedKey) boolValue]) {
+    if (_dirty || ![objc_getAssociatedObject(self, &PearsScrubberLayoutPreparedKey) boolValue]) {
         [self prepareLayout];
         objc_setAssociatedObject(self, &PearsScrubberLayoutPreparedKey, @YES,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -263,16 +265,26 @@ static char PearsScrubberSelectionTintKey;
 }
 + (instancetype)outlineOverlayStyle
 {
-    // TODO: Provide the dedicated outline rendering and non-highlight variant.
-    return [self selectionStyleWithViewClass:[NSScrubberSelectionView class]];
+    return [self selectionStyleWithViewClass:[NSScrubberOutlineSelectionOverlayView class]];
 }
-+ (instancetype)nonHighlightingOutlineOverlayStyle { return [self outlineOverlayStyle]; }
++ (instancetype)nonHighlightingOutlineOverlayStyle
+{
+    NSScrubberSelectionStyle *style =
+        [self selectionStyleWithViewClass:[NSScrubberOutlineSelectionOverlayView class]];
+    objc_setAssociatedObject(style, &PearsScrubberSelectionShowsHighlightKey, @NO,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return style;
+}
 - (NSScrubberSelectionView *)makeSelectionView
 {
     Class viewClass = objc_getAssociatedObject(self, &PearsScrubberSelectionViewClassKey);
     if (viewClass == Nil)
         viewClass = [NSScrubberSelectionView class];
-    return [[viewClass alloc] initWithFrame:NSZeroRect];
+    NSScrubberSelectionView *view = [[viewClass alloc] initWithFrame:NSZeroRect];
+    id showsHighlight = objc_getAssociatedObject(self, &PearsScrubberSelectionShowsHighlightKey);
+    if ([view isKindOfClass:[NSScrubberOutlineSelectionOverlayView class]] && showsHighlight != nil)
+        [(NSScrubberOutlineSelectionOverlayView *)view setShowsHighlight:[showsHighlight boolValue]];
+    return view;
 }
 - (void)encodeWithCoder:(NSCoder *)coder
 {

@@ -30,6 +30,7 @@
 @class NSViewCornerRadii;
 @class NSTrackingArea;
 @class NSGestureRecognizer;
+@class NSCursor;
 @protocol NSViewRoot;
 @protocol NSContentStyle;
 
@@ -255,6 +256,8 @@ typedef NSInteger NSTrackingRectTag;
 @property (nonatomic, readonly, copy) NSArray<NSTrackingArea *> *trackingAreas;
 - (void)updateTrackingAreas;
 - (void)resetCursorRects;
+- (void)addCursorRect:(NSRect)rect cursor:(NSCursor *)cursor;
+- (void)removeCursorRect:(NSRect)rect cursor:(NSCursor *)cursor;
 - (void)cursorUpdate:(NSEvent *)event;
 - (void)mouseMoved:(NSEvent *)event;
 - (BOOL)mouse:(NSPoint)point inRect:(NSRect)rect;

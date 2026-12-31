@@ -8,7 +8,7 @@
 @implementation NSBitmapGraphicsContext
 - (instancetype)_initWithBitmapImageRep:(NSBitmapImageRep *)rep
 {
-    if (rep == nil || rep.bitmapData == NULL || rep.pixelsWide <= 0 ||
+    if (rep == nil || rep.isPlanar || rep.bitmapData == NULL || rep.pixelsWide <= 0 ||
         rep.pixelsHigh <= 0)
         return nil;
     CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();

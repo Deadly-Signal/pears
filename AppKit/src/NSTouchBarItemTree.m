@@ -3,6 +3,35 @@
 #import <AppKit/NSTouchBarItemTreeNode.h>
 #import <AppKit/NSTouchBarItemTreePosition.h>
 #import <Foundation/NSMutableArray.h>
+static NSTouchBarItemTreeNode *PBNodeWithChildren(NSTouchBarItemTreeNode *node, NSArray *children) {
+    NSTouchBarItemTreeNode *copy = nil;
+    if ([node isKindOfClass:[NSTouchBarItemTreeBarProviderNode class]]) {
+        copy = [NSTouchBarItemTreeBarProviderNode nodeForTouchBar:[(NSTouchBarItemTreeBarProviderNode *)node touchBar]];
+    } else if ([node isKindOfClass:[NSTouchBarItemTreeItemNode class]]) {
+        copy = [[(NSTouchBarItemTreeItemNode *)node class] nodeForItem:[(NSTouchBarItemTreeItemNode *)node item]];
+    } else {
+        copy = [[[node class] alloc] init];
+    }
+    copy.childNodes = children ?: @[];
+    return copy;
+}
+
+static NSTouchBarItemTreeNode *PBReplacingChildPath(NSTouchBarItemTreeNode *root,
+                                                     NSTouchBarItemTreeNode *parent,
+                                                     NSTouchBarItemTreeNode *replacement) {
+    if (root == parent) return replacement;
+    for (NSTouchBarItemTreeNode *child in root.childNodes) {
+        NSTouchBarItemTreeNode *updated = PBReplacingChildPath(child, parent, replacement);
+        if (updated != child) {
+            NSMutableArray *children = [root.childNodes mutableCopy];
+            NSUInteger index = [children indexOfObjectIdenticalTo:child];
+            [children replaceObjectAtIndex:index withObject:updated];
+            return PBNodeWithChildren(root, children);
+        }
+    }
+    return root;
+}
+
 @implementation NSTouchBarItemTree
 + (instancetype)itemTreeWithTouchBars:(NSArray *)bars {
     NSMutableArray *children = [NSMutableArray array];
@@ -65,16 +94,23 @@
     NSTouchBarItemTreeNode *parent = node ? [self parentNodeForNode:node] : _rootNode;
     if (parent == nil) return self;
     NSInteger index = -1; if (node) (void)[self parentNodeForNode:node outIndex:&index];
-    NSTouchBarItemTreeNode *inserted = [parent nodeByInsertingChild:[NSTouchBarItemTreeItemNode nodeForItem:item] atIndex:index + 1];
-    // TODO: Rebuild the ancestor path when the parent is nested below the root.
-    return [[[self class] alloc] initWithRootNode:(id)(parent == _rootNode ? inserted : _rootNode) centeredRootNode:_centeredRootNode];
+    NSMutableArray *children = [parent.childNodes mutableCopy];
+    NSUInteger slot = index < 0 ? 0 : MIN((NSUInteger)index + 1, children.count);
+    [children insertObject:[NSTouchBarItemTreeItemNode nodeForItem:item] atIndex:slot];
+    NSTouchBarItemTreeNode *inserted = PBNodeWithChildren(parent, children);
+    NSTouchBarItemTreeNode *root = PBReplacingChildPath(_rootNode, parent, inserted);
+    return [[[self class] alloc] initWithRootNode:(id)root centeredRootNode:_centeredRootNode];
 }
 - (NSTouchBarItemTree *)treeByRemovingNode:(NSTouchBarItemTreeNode *)node {
     NSTouchBarItemTreeNode *parent = [self parentNodeForNode:node];
     if (parent == nil) return self;
-    NSTouchBarItemTreeNode *updated = [parent nodeByRemovingChild:node];
-    // TODO: Rebuild the ancestor path when the parent is nested below the root.
-    return [[[self class] alloc] initWithRootNode:(id)(parent == _rootNode ? updated : _rootNode) centeredRootNode:_centeredRootNode];
+    NSMutableArray *children = [parent.childNodes mutableCopy];
+    NSUInteger index = [children indexOfObjectIdenticalTo:node];
+    if (index == NSNotFound) return self;
+    [children removeObjectAtIndex:index];
+    NSTouchBarItemTreeNode *updated = PBNodeWithChildren(parent, children);
+    NSTouchBarItemTreeNode *root = PBReplacingChildPath(_rootNode, parent, updated);
+    return [[[self class] alloc] initWithRootNode:(id)root centeredRootNode:_centeredRootNode];
 }
 - (NSTouchBarItemTree *)treeByRemovingItemIdentifier:(NSString *)identifier {
     for (NSTouchBarItemTreeNode *node in self.leafNodes) {
@@ -86,9 +122,13 @@
 - (NSTouchBarItemTree *)treeByReplacingNode:(NSTouchBarItemTreeNode *)node withNode:(NSTouchBarItemTreeNode *)replacement {
     NSTouchBarItemTreeNode *parent = [self parentNodeForNode:node];
     if (parent == nil) return self;
-    NSTouchBarItemTreeNode *updated = [parent nodeByReplacingChild:node withNodes:@[replacement]];
-    // TODO: Rebuild the ancestor path when the parent is nested below the root.
-    return [[[self class] alloc] initWithRootNode:(id)(parent == _rootNode ? updated : _rootNode) centeredRootNode:_centeredRootNode];
+    NSMutableArray *children = [parent.childNodes mutableCopy];
+    NSUInteger index = [children indexOfObjectIdenticalTo:node];
+    if (index == NSNotFound) return self;
+    [children replaceObjectAtIndex:index withObject:replacement];
+    NSTouchBarItemTreeNode *updated = PBNodeWithChildren(parent, children);
+    NSTouchBarItemTreeNode *root = PBReplacingChildPath(_rootNode, parent, updated);
+    return [[[self class] alloc] initWithRootNode:(id)root centeredRootNode:_centeredRootNode];
 }
 - (NSString *)debugDescription { return [NSString stringWithFormat:@"<%@: leaves=%@>", NSStringFromClass([self class]), self.leafNodes]; }
 @end

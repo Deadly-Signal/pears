@@ -4,6 +4,7 @@
 #import <Foundation/NSString.h>
 #import <AppKit/NSFontManager.h>
 #import <AppKit/NSFont.h>
+#import <AppKit/NSView.h>
 #import <Foundation/NSDictionary.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
@@ -166,7 +167,17 @@ static BOOL PearsFontPanelFontsHaveSameSelection(id oldFont, id newFont)
 - (NSView *)accessoryView { return _accessoryView; }
 - (void)setAccessoryView:(NSView *)view
 {
+    if (_accessoryView == view)
+        return;
+    NSView *oldView = _accessoryView;
+    if (oldView.superview == self.contentView)
+        [oldView removeFromSuperview];
     _accessoryView = view;
+    if (view != nil && self.contentView != nil) {
+        if (view.superview != nil)
+            [view removeFromSuperview];
+        [self.contentView addSubview:view];
+    }
 }
 
 - (void)setPanelFont:(NSFont *)font isMultiple:(BOOL)isMultiple
@@ -231,10 +242,24 @@ static BOOL PearsFontPanelFontsHaveSameSelection(id oldFont, id newFont)
 }
 
 - (void)_chooseFace:(id)sender { [self _chooseFamily:sender]; }
-- (void)_chooseSize:(id)sender { [self _chooseFamily:sender]; }
-- (void)_chooseSizeFromField:(id)sender { [self _chooseFamily:sender]; }
-- (void)_chooseSizeFromList:(id)sender { [self _chooseFamily:sender]; }
-- (void)_chooseSizeFromSlider:(id)sender { [self _chooseFamily:sender]; }
+- (void)_chooseSize:(id)sender
+{
+    NSFont *font = self.previewFont;
+    if (font == nil || ![sender respondsToSelector:@selector(doubleValue)]) {
+        [self _chooseFamily:sender];
+        return;
+    }
+    double size = ((double (*)(id, SEL))objc_msgSend)(
+        sender, @selector(doubleValue));
+    if (size <= 0.0)
+        return;
+    NSFont *resized = [[font class] fontWithName:font.fontName size:size];
+    if (resized != nil)
+        [self setPanelFont:resized isMultiple:NO];
+}
+- (void)_chooseSizeFromField:(id)sender { [self _chooseSize:sender]; }
+- (void)_chooseSizeFromList:(id)sender { [self _chooseSize:sender]; }
+- (void)_chooseSizeFromSlider:(id)sender { [self _chooseSize:sender]; }
 
 - (void)_setAttributes:(NSDictionary *)attributes isMultiple:(BOOL)multiple
 {

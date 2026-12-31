@@ -7,13 +7,22 @@
 @implementation NSAppKitGeometryConversions
 + (instancetype)defaultConversions { static NSAppKitGeometryConversions *value; if (!value) value = [[self alloc] init]; return value; }
 - (NSPoint)convertPoint:(NSPoint)p fromView:(NSView *)v toView:(NSView *)d { return [v convertPoint:p toView:d]; }
-- (NSPoint)convertPoint:(NSPoint)p fromView:(NSView *)v toWindow:(NSWindow *)w { return [w convertPointFromScreen:[[v window] convertPointToScreen:[v convertPoint:p toView:nil]]]; }
+- (NSPoint)convertPoint:(NSPoint)p fromView:(NSView *)v toWindow:(NSWindow *)w {
+    NSWindow *sourceWindow = v.window;
+    if (!sourceWindow || !w) return p;
+    return [w convertPointFromScreen:[sourceWindow convertPointToScreen:[v convertPoint:p toView:nil]]];
+}
 - (NSPoint)convertPoint:(NSPoint)p fromWindow:(NSWindow *)w toView:(NSView *)v {
+    NSWindow *destinationWindow = v.window;
+    if (!w || !v || !destinationWindow) return p;
     NSPoint screenPoint = [w convertPointToScreen:p];
-    NSPoint targetWindowPoint = [v.window convertPointFromScreen:screenPoint];
+    NSPoint targetWindowPoint = [destinationWindow convertPointFromScreen:screenPoint];
     return [v convertPoint:targetWindowPoint fromView:nil];
 }
-- (NSPoint)convertPoint:(NSPoint)p fromWindow:(NSWindow *)s toWindow:(NSWindow *)d { return [d convertPointFromScreen:[s convertPointToScreen:p]]; }
+- (NSPoint)convertPoint:(NSPoint)p fromWindow:(NSWindow *)s toWindow:(NSWindow *)d {
+    if (!s || !d) return p;
+    return [d convertPointFromScreen:[s convertPointToScreen:p]];
+}
 - (NSPoint)convertPoint:(NSPoint)p fromWindowToScreen:(NSScreen *)s { (void)s; // TODO: The Tahoe selector omits its source window; resolve through configured conversion context.
     return p;
 }
@@ -21,19 +30,28 @@
     return p;
 }
 - (NSPoint)convertPoint:(NSPoint)p fromScreenToWindow:(NSWindow *)w { return [w convertPointFromScreen:p]; }
-- (NSPoint)convertPoint:(NSPoint)p fromScreenToView:(NSView *)v { return [v convertPoint:[v.window convertPointFromScreen:p] fromView:nil]; }
+- (NSPoint)convertPoint:(NSPoint)p fromScreenToView:(NSView *)v {
+    NSWindow *window = v.window;
+    if (!v || !window) return p;
+    return [v convertPoint:[window convertPointFromScreen:p] fromView:nil];
+}
 - (NSRect)convertRect:(NSRect)r fromView:(NSView *)v toView:(NSView *)d { return [v convertRect:r toView:d]; }
 - (NSRect)convertRect:(NSRect)r fromView:(NSView *)v toWindow:(NSWindow *)w {
+    NSWindow *sourceWindow = v.window;
+    if (!sourceWindow || !w) return r;
     NSRect windowRect = [v convertRect:r toView:nil];
-    NSRect screenRect = [v.window convertRectToScreen:windowRect];
+    NSRect screenRect = [sourceWindow convertRectToScreen:windowRect];
     return [w convertRectFromScreen:screenRect];
 }
 - (NSRect)convertRect:(NSRect)r fromWindow:(NSWindow *)w toView:(NSView *)v {
+    NSWindow *destinationWindow = v.window;
+    if (!w || !v || !destinationWindow) return r;
     NSRect screenRect = [w convertRectToScreen:r];
-    NSRect targetWindowRect = [v.window convertRectFromScreen:screenRect];
+    NSRect targetWindowRect = [destinationWindow convertRectFromScreen:screenRect];
     return [v convertRect:targetWindowRect fromView:nil];
 }
 - (NSRect)convertRect:(NSRect)r fromWindow:(NSWindow *)s toWindow:(NSWindow *)d {
+    if (!s || !d) return r;
     return [d convertRectFromScreen:[s convertRectToScreen:r]];
 }
 - (NSRect)convertRect:(NSRect)r fromWindowToScreen:(NSScreen *)s { (void)s; // TODO: The Tahoe selector omits its source window; resolve through configured conversion context.
@@ -43,5 +61,9 @@
 - (NSRect)convertRect:(NSRect)r fromViewToScreen:(NSScreen *)s { (void)s; // TODO: The Tahoe selector omits its source view; resolve through configured conversion context.
     return r;
 }
-- (NSRect)convertRect:(NSRect)r fromScreenToView:(NSView *)v { return [v convertRect:r fromView:nil]; }
+- (NSRect)convertRect:(NSRect)r fromScreenToView:(NSView *)v {
+    NSWindow *window = v.window;
+    if (!v || !window) return r;
+    return [v convertRect:[window convertRectFromScreen:r] fromView:nil];
+}
 @end

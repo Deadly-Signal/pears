@@ -2,10 +2,22 @@
 #import <AppKit/NSTouchBarView.h>
 #import <AppKit/NSTouchBar.h>
 #import <AppKit/NSViewController.h>
+#import <AppKit/NSTouchBarItemTree.h>
+#import <AppKit/NSTouchBarLayout.h>
+#import <AppKit/NSTouchBarItemAttributes.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 
 static char NSTouchBarViewBarsKey;
+
+@interface PBTouchBarViewLayoutItem : NSObject
+@property NSSize preferredSize;
+@property NSSize minSize;
+@property NSSize compressedMinSize;
+@property signed char participatesInOverflow;
+@end
+@implementation PBTouchBarViewLayoutItem
+@end
 
 @implementation NSTouchBarView
 - (instancetype)initWithFrame:(NSRect)frame {
@@ -56,26 +68,45 @@ static char NSTouchBarViewBarsKey;
     return [super hitTest:point];
 }
 - (void)layout {
+    if (_layingOutTouchBar) return;
     _layingOutTouchBar = 1;
     NSArray *bars = self.touchBars;
     NSMutableArray *views = [[NSMutableArray alloc] init];
     for (NSTouchBar *bar in bars) {
         for (NSTouchBarItem *item in bar.items) {
             NSView *view = item.view ?: item.viewController.view;
-            if (view != nil && ![views containsObject:view]) [views addObject:view];
+            if (view != nil && ![views containsObject:view]) {
+                [views addObject:view];
+            }
         }
     }
-    CGFloat x = 0;
-    CGFloat availableHeight = self.bounds.size.height;
-    for (NSView *view in views) {
-        NSSize size = view.fittingSize;
-        if (size.width <= 0) size.width = view.frame.size.width;
-        if (size.height <= 0) size.height = availableHeight;
-        if (size.width <= 0) size.width = 1;
-        [view setFrame:NSMakeRect(x, (availableHeight - size.height) / 2.0, size.width, size.height)];
-        if (view.superview != self) [self addSubview:view];
-        x += size.width + _defaultItemPadding;
+    NSTouchBarLayout *layoutManager = [[NSTouchBarLayout alloc] initWithVisualCenterX:NSMidX(self.bounds)];
+    layoutManager.defaultItemPadding = _defaultItemPadding;
+    NSMutableArray *layoutItems = [[NSMutableArray alloc] initWithCapacity:views.count];
+    for (NSUInteger index = 0; index < views.count; index++) {
+        NSView *view = views[index];
+        NSSize fitting = view.fittingSize;
+        if (fitting.width <= 0.0) fitting.width = MAX(1.0, view.frame.size.width);
+        if (fitting.height <= 0.0) fitting.height = self.bounds.size.height;
+        PBTouchBarViewLayoutItem *layoutItem = [[PBTouchBarViewLayoutItem alloc] init];
+        layoutItem.preferredSize = fitting;
+        layoutItem.minSize = NSZeroSize;
+        layoutItem.compressedMinSize = NSZeroSize;
+        layoutItem.participatesInOverflow = 0;
+        [layoutItems addObject:layoutItem];
     }
+    NSArray *attributes = [layoutManager attributesOfItems:layoutItems centerItems:@[] givenSize:self.bounds.size];
+    for (NSUInteger index = 0; index < views.count; index++) {
+        NSView *view = views[index];
+        NSRect frame = index < attributes.count ? [(NSTouchBarItemAttributes *)attributes[index] frame] : view.frame;
+        NSSize fitting = [(PBTouchBarViewLayoutItem *)layoutItems[index] preferredSize];
+        frame.size.width = fitting.width > 0.0 ? MIN(frame.size.width, fitting.width) : frame.size.width;
+        frame.size.height = fitting.height > 0.0 ? MIN(self.bounds.size.height, fitting.height) : self.bounds.size.height;
+        frame.origin.y = (self.bounds.size.height - frame.size.height) / 2.0;
+        [view setFrame:frame];
+        if (view.superview != self) [self addSubview:view];
+    }
+    for (NSView *oldView in _arrangedViews) if (![views containsObject:oldView] && oldView.superview == self) [oldView removeFromSuperview];
     _arrangedViews = [views copy];
     _arrangedViewsNeedsUpdate = 0;
     _layingOutTouchBar = 0;

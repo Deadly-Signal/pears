@@ -21,6 +21,7 @@
 #import <objc/runtime.h>
 #import <math.h>
 #import <limits.h>
+#import <stdio.h>
 #import <string.h>
 
 static BOOL NSRepDimensionsValid(NSInteger width, NSInteger height)
@@ -313,22 +314,34 @@ static CGPDFDocumentRef NSRepPDFDocument(NSPDFImageRep *rep)
     if (!NSRepDimensionsValid(wide, high) || sample < 1 || sample > 16 ||
         samples < 1 || samples > 5 || row < 0 || pixel < 1 || pixel > 64)
         return nil;
-    if (planar) {
-        // TODO: Allocate and preserve separate bitmap planes.
-        return nil;
-    }
-    NSUInteger minimum = ((NSUInteger)wide * (NSUInteger)pixel + 7U) / 8U;
+    NSUInteger bitsPerRow = planar ? (NSUInteger)wide * (NSUInteger)sample :
+        (NSUInteger)wide * (NSUInteger)pixel;
+    NSUInteger minimum = (bitsPerRow + 7U) / 8U;
     if ((NSUInteger)row < minimum || (NSUInteger)row > 128U * 1024U * 1024U ||
         (NSUInteger)row > NSUIntegerMax / (NSUInteger)high) return nil;
     self = [super init];
     if (self == nil) return nil;
-    _mutableDataBacking = [[NSMutableData alloc] initWithLength:(NSUInteger)row *
-        (NSUInteger)high];
-    if (_mutableDataBacking == nil) return nil;
-    if (planes != NULL && planes[0] != NULL)
-        memcpy(_mutableDataBacking.mutableBytes, planes[0], _mutableDataBacking.length);
+    NSUInteger planeCount = planar ? (NSUInteger)samples : 1U;
+    NSMutableArray *planeData = [[NSMutableArray alloc] initWithCapacity:planeCount];
+    for (NSUInteger index = 0; index < planeCount; index++) {
+        NSMutableData *buffer = [[NSMutableData alloc] initWithLength:
+            (NSUInteger)row * (NSUInteger)high];
+        if (buffer == nil) return nil;
+        if (planes != NULL && planes[index] != NULL)
+            memcpy(buffer.mutableBytes, planes[index], buffer.length);
+        [planeData addObject:buffer];
+    }
+    if (planar) {
+        _backing = [planeData copy];
+        _moreRepFlags.isPlanar = 1;
+        _moreRepFlags.explicitPlanes = 1;
+        _mutableDataBacking = [planeData objectAtIndex:0];
+    } else {
+        _mutableDataBacking = [planeData objectAtIndex:0];
+    }
     _bytesPerRow = (unsigned int)row;
-    _moreRepFlags.bitsPerPixel = (unsigned int)pixel;
+    _moreRepFlags.bitsPerPixel = (unsigned int)(planar ?
+        (NSUInteger)sample * (NSUInteger)samples : (NSUInteger)pixel);
     _moreRepFlags.bitmapFormat = (unsigned int)(format & 7U);
     _moreRepFlags.dataLoaded = 1;
     self.pixelsWide = wide; self.pixelsHigh = high;
@@ -375,6 +388,9 @@ static CGPDFDocumentRef NSRepPDFDocument(NSPDFImageRep *rep)
 - (BOOL)isPlanar { return _moreRepFlags.isPlanar != 0; }
 - (NSInteger)samplesPerPixel
 {
+    if (_moreRepFlags.isPlanar)
+        return _moreRepFlags.bitsPerPixel / (self.bitsPerSample > 0 ?
+                                               self.bitsPerSample : 1);
     NSInteger sampleBits = self.bitsPerSample;
     return _moreRepFlags.bitsPerPixel / (sampleBits > 0 ? sampleBits : 1);
 }
@@ -398,7 +414,8 @@ static CGPDFDocumentRef NSRepPDFDocument(NSPDFImageRep *rep)
     }
     if (_mutableDataBacking == nil || self.pixelsWide <= 0 ||
         self.pixelsHigh <= 0 || self.bitsPerSample != 8 ||
-        self.samplesPerPixel != 4 || self.bitsPerPixel != 32) return NULL;
+        self.samplesPerPixel != 4 || self.bitsPerPixel != 32 || self.isPlanar)
+        return NULL;
     CGColorSpaceRef color = CGColorSpaceCreateDeviceRGB();
     if (color == NULL) return NULL;
     CGDataProviderRef provider = CGDataProviderCreateWithCFData(
@@ -666,11 +683,46 @@ static CGPDFDocumentRef NSRepPDFDocument(NSPDFImageRep *rep)
 + (instancetype)imageRepWithData:(NSData *)data { return [[self alloc] initWithData:data]; }
 - (instancetype)initWithData:(NSData *)data
 {
-    (void)data;
-    // TODO: Convert EPS through an available PostScript/PDF provider.
-    return nil;
+    if (![NSEPSImageRep canInitWithData:data]) return nil;
+    self = [super init];
+    if (self == nil) return nil;
+    _epsData = [data copy];
+    // EPS is PostScript, not PDF. Keep the source intact and recognize the
+    // standard DSC bounding-box comments without invoking a PostScript engine.
+    const char *bytes = data.bytes;
+    NSUInteger length = data.length < 1024U * 1024U ? data.length :
+                                                        1024U * 1024U;
+    const char *cursor = bytes;
+    const char *end = bytes + length;
+    while (cursor < end) {
+        const char *lineEnd = memchr(cursor, '\n', (size_t)(end - cursor));
+        if (lineEnd == NULL) lineEnd = end;
+        double x0, y0, x1, y1;
+        if ((size_t)(lineEnd - cursor) > 14 &&
+            memcmp(cursor, "%%BoundingBox:", 14) == 0 &&
+            (size_t)(lineEnd - cursor) - 14 < 128) {
+            char line[128];
+            size_t lineLength = (size_t)(lineEnd - cursor) - 14;
+            memcpy(line, cursor + 14, lineLength);
+            line[lineLength] = '\0';
+            if (sscanf(line, "%lf %lf %lf %lf", &x0, &y0, &x1, &y1) == 4 &&
+                isfinite(x0) && isfinite(y0) && isfinite(x1) && isfinite(y1) &&
+                x1 > x0 && y1 > y0) {
+                _bBoxOrigin = NSMakePoint(x0, y0);
+                self.size = NSMakeSize(x1 - x0, y1 - y0);
+                break;
+            }
+        }
+        cursor = lineEnd == end ? end : lineEnd + 1;
+    }
+    // TODO: Rasterize EPS only when a sandbox-safe PostScript provider is available.
+    return self;
 }
-- (NSRect)boundingBox { return NSZeroRect; }
+- (NSRect)boundingBox
+{
+    NSSize size = self.size;
+    return NSMakeRect(_bBoxOrigin.x, _bBoxOrigin.y, size.width, size.height);
+}
 - (NSData *)EPSRepresentation { return [_epsData copy]; }
 @end
 
@@ -679,17 +731,46 @@ static CGPDFDocumentRef NSRepPDFDocument(NSPDFImageRep *rep)
 {
     if (data.length < 522) return NO;
     const unsigned char *bytes = data.bytes;
-    return (bytes[0] == 0 && bytes[1] == 0 && bytes[2] == 0x11 &&
-            bytes[3] == 0x02) || (bytes[0] == 0 && bytes[1] == 0 &&
-            bytes[2] == 0x00 && bytes[3] == 0x00);
+    // A standard PICT file has a 512-byte file header followed by the
+    // picture size and frame rectangle. Accept the common zero-filled
+    // header only when its declared frame is non-empty.
+    NSUInteger offset = 512;
+    if (bytes[0] != 0 || bytes[1] != 0 || bytes[2] != 0 || bytes[3] != 0)
+        return NO;
+    const unsigned char *rect = bytes + offset + 2;
+    NSInteger top = (NSInteger)((rect[0] << 8) | rect[1]);
+    NSInteger left = (NSInteger)((rect[2] << 8) | rect[3]);
+    NSInteger bottom = (NSInteger)((rect[4] << 8) | rect[5]);
+    NSInteger right = (NSInteger)((rect[6] << 8) | rect[7]);
+    return right > left && bottom > top;
 }
 + (instancetype)imageRepWithData:(NSData *)data { return [[self alloc] initWithData:data]; }
 - (instancetype)initWithData:(NSData *)data
 {
-    (void)data;
-    // TODO: Decode legacy PICT data when a compatible QuickDraw provider exists.
-    return nil;
+    if (![NSPICTImageRep canInitWithData:data]) return nil;
+    self = [super init];
+    if (self == nil) return nil;
+    _pictData = [data copy];
+    NSUInteger offset = 512U;
+    if (data.length >= offset + 10) {
+        const unsigned char *bytes = data.bytes;
+        const unsigned char *rect = bytes + offset + 2;
+        NSInteger top = (NSInteger)((rect[0] << 8) | rect[1]);
+        NSInteger left = (NSInteger)((rect[2] << 8) | rect[3]);
+        NSInteger bottom = (NSInteger)((rect[4] << 8) | rect[5]);
+        NSInteger right = (NSInteger)((rect[6] << 8) | rect[7]);
+        if (right > left && bottom > top) {
+            _pictOrigin = NSMakePoint(left, top);
+            self.size = NSMakeSize(right - left, bottom - top);
+        }
+    }
+    // TODO: Decode drawing opcodes only when a compatible QuickDraw provider exists.
+    return self;
 }
-- (NSRect)boundingBox { return NSZeroRect; }
+- (NSRect)boundingBox
+{
+    NSSize size = self.size;
+    return NSMakeRect(_pictOrigin.x, _pictOrigin.y, size.width, size.height);
+}
 - (NSData *)PICTRepresentation { return [_pictData copy]; }
 @end

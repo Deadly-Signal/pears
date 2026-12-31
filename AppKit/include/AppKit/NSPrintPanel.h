@@ -24,7 +24,12 @@
     id _windowController;
 }
 + (instancetype)printPanel;
+- (NSInteger)runModal;
+- (NSInteger)runModalUsingPrintInfo:(NSPrintInfo *)printInfo;
 - (NSInteger)runModalWithPrintInfo:(NSPrintInfo *)printInfo;
+- (void)beginSheetUsingPrintInfo:(NSPrintInfo *)printInfo
+                        onWindow:(id)window
+               completionHandler:(id)handler;
 - (void)beginSheetWithPrintInfo:(NSPrintInfo *)printInfo
                  modalForWindow:(id)window
                        delegate:(id)delegate

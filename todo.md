@@ -2124,3 +2124,25 @@
 - [x] Implement remaining public/private classes including `_NSSolarium`, `NSSecureTextView`, print operation, OSP defaults, splitter, and heartbeat
 - [x] Refresh batch 25 exact-binary ABI, desktop, selector, and lookup audits
 - [x] Update AppKit source LOC to 123,775
+- [x] Complete NSView cursor-rectangle and clipped/alpha drawing TODO paths
+- [x] Complete NSWindow mouse-down first-responder routing and responder gaps
+- [x] Implement gesture recognizer timer, click/movement, velocity, and pressure paths
+- [x] Complete date-picker overlay panel, mask, sizing, and subfield-selection paths
+- [x] Complete text finder regex, pasteboard, indicator tracking, and highlight gaps
+- [x] Complete image-rep planar/EPS/PICT/movie TODO paths
+- [x] Complete geometry conversion, view-host layer-hosting, and surface state gaps
+- [x] Complete OpenGL pixel-format attribute retention, rebuild, and archive paths
+- [x] Complete tree-controller lazy population, KVO, reconciliation, and selection remapping
+- [x] Complete Touch Bar tree ancestor paths, layout constraints, overlay, and view syncing
+- [x] Complete indicator-cell tick geometry, drawing, and mouse-tracking paths
+- [x] Complete document save-as/autosave, tab-bar dragging/overflow, and segue paths
+- [x] Complete secure-text, OSP defaults, persistent-UI, and quick-action behaviors
+- [x] Complete scene-extension fallbacks and scrubber reuse/alignment/accessibility paths
+- [x] Complete Swift-named animation/coding and font-provider rendering paths
+- [x] Complete alert controller field construction and presentation wiring
+- [x] Complete save-panel validation and custom-action behavior
+- [x] Complete table row-action views and collection drag-state cleanup
+- [x] Complete color/font panel synchronization and font-size callback paths
+- [x] Complete print operation/panel and PDF panel/info TODO paths
+- [x] Refresh batch 26 exact-binary ABI, desktop, selector, and lookup audits
+- [x] Update AppKit source LOC to 126,033

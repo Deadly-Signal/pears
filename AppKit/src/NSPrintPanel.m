@@ -4,6 +4,8 @@
 #import <AppKit/NSViewController.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
+#import <Foundation/NSInvocation.h>
+#include <string.h>
 
 static char PearsPrintPanelExtraKey;
 @interface PearsPrintPanelExtras : NSObject
@@ -46,17 +48,103 @@ static PearsPrintPanelExtras *PearsExtras(NSPrintPanel *panel, BOOL create) {
 - (NSPrintInfo *)printInfo { return _presentedPrintInfo ?: _originalPrintInfo; }
 - (void)addAccessoryController:(NSViewController *)controller { if (controller && ![_accessoryControllers containsObject:controller]) [_accessoryControllers addObject:controller]; }
 - (void)removeAccessoryController:(NSViewController *)controller { if (controller) [_accessoryControllers removeObject:controller]; }
+- (void)_setOriginalPrintInfo:(NSPrintInfo *)info {
+    _originalPrintInfo = [info copy];
+    _presentedPrintInfo = nil;
+}
+- (void)setPrintInfo:(NSPrintInfo *)info {
+    _presentedPrintInfo = [info copy];
+}
+- (void)updateFromPrintInfo {
+    _presentedPrintInfo = [_originalPrintInfo copy];
+    if ([_presentedPrintInfo respondsToSelector:@selector(setUpPrintOperationDefaultValues)])
+        ((void (*)(id, SEL))objc_msgSend)(_presentedPrintInfo, @selector(setUpPrintOperationDefaultValues));
+}
+- (void)finalWritePrintInfo {
+    if (_originalPrintInfo == nil || _presentedPrintInfo == nil)
+        return;
+    if ([_presentedPrintInfo respondsToSelector:@selector(dictionary)] &&
+        [_originalPrintInfo respondsToSelector:@selector(setDictionary:)]) {
+        id settings = ((id (*)(id, SEL))objc_msgSend)(_presentedPrintInfo, @selector(dictionary));
+        ((void (*)(id, SEL, id))objc_msgSend)(_originalPrintInfo, @selector(setDictionary:), settings);
+    }
+}
+- (void)_deprecatedSetAccessoryView:(id)view {
+    if (view == nil) {
+        [_accessoryControllers removeAllObjects];
+        return;
+    }
+    NSViewController *controller = [[NSViewController alloc] init];
+    if ([controller respondsToSelector:@selector(setView:)])
+        ((void (*)(id, SEL, id))objc_msgSend)(controller, @selector(setView:), view);
+    [_accessoryControllers removeAllObjects];
+    [self addAccessoryController:controller];
+}
+- (id)_deprecatedAccessoryView {
+    id controller = [_accessoryControllers firstObject];
+    return [controller respondsToSelector:@selector(view)]
+        ? ((id (*)(id, SEL))objc_msgSend)(controller, @selector(view)) : nil;
+}
+- (void)setAccessoryView:(id)view { [self _deprecatedSetAccessoryView:view]; }
+- (id)accessoryView { return [self _deprecatedAccessoryView]; }
+- (void)_setPrintOperation:(id)operation { _printOperation = operation; }
+- (void)_setThumbnailView:(id)view { _thumbnailView = view; }
+- (id)_thumbnailView { return _thumbnailView; }
+- (void)pickedAllPages:(id)sender { (void)sender; }
+- (void)pickedButton:(id)sender { (void)sender; }
+- (void)pickedLayoutList:(id)sender { (void)sender; }
 - (void)reload {
-    // TODO: Refresh accessory and printer data once a print backend is connected.
+    for (id controller in _accessoryControllers) {
+        SEL refresh = NSSelectorFromString(@"reload");
+        if ([controller respondsToSelector:refresh])
+            ((void (*)(id, SEL))objc_msgSend)(controller, refresh);
+    }
 }
 - (NSInteger)runModalWithPrintInfo:(NSPrintInfo *)info {
-    if (_presentedPrintInfo != info) { _presentedPrintInfo = info; }
-    // A missing print backend fails closed as a cancelled operation.
+    [self _setOriginalPrintInfo:info];
+    [self updateFromPrintInfo];
+    SEL run = @selector(runModal);
+    if ([self respondsToSelector:run] && class_getMethodImplementation([self class], run) !=
+        class_getMethodImplementation([NSPrintPanel class], run))
+        return ((NSInteger (*)(id, SEL))objc_msgSend)(self, run);
+    // TODO: Present the native print panel when a host print-panel backend is available.
     return 0;
 }
-- (void)beginSheetWithPrintInfo:(NSPrintInfo *)info modalForWindow:(id)window delegate:(id)delegate didEndSelector:(SEL)selector contextInfo:(void *)contextInfo {
+- (NSInteger)runModalUsingPrintInfo:(NSPrintInfo *)info {
+    return [self runModalWithPrintInfo:info];
+}
+- (NSInteger)runModal {
+    // TODO: Present the native print panel when a host print-panel backend is available.
+    return 0;
+}
+- (void)beginSheetUsingPrintInfo:(NSPrintInfo *)info onWindow:(id)window completionHandler:(id)handler {
     (void)window;
-    if (_presentedPrintInfo != info) { _presentedPrintInfo = info; }
-    if (delegate && selector) ((void (*)(id, SEL, id, NSInteger, void *))objc_msgSend)(delegate, selector, self, 0, contextInfo);
+    [self _setOriginalPrintInfo:info];
+    [self updateFromPrintInfo];
+    // TODO: Present the native print panel when a host sheet backend is available.
+    _presentedPrintInfo = nil;
+    if (handler != nil) ((void (^)(NSInteger))handler)(0);
+}
+- (void)beginSheetWithPrintInfo:(NSPrintInfo *)info modalForWindow:(id)window delegate:(id)delegate didEndSelector:(SEL)selector contextInfo:(void *)contextInfo {
+    [self beginSheetUsingPrintInfo:info onWindow:window completionHandler:^(NSInteger response) {
+        if (delegate == nil || selector == NULL || ![delegate respondsToSelector:selector])
+            return;
+        NSMethodSignature *signature = [delegate methodSignatureForSelector:selector];
+        if (signature == nil || signature.numberOfArguments != 5 ||
+            strcmp(signature.methodReturnType, @encode(void)) != 0 ||
+            strcmp([signature getArgumentTypeAtIndex:2], @encode(id)) != 0 ||
+            strcmp([signature getArgumentTypeAtIndex:3], @encode(NSInteger)) != 0 ||
+            strcmp([signature getArgumentTypeAtIndex:4], @encode(void *)) != 0)
+            return;
+        NSInvocation *invocation = [NSInvocation invocationWithMethodSignature:signature];
+        invocation.target = delegate;
+        invocation.selector = selector;
+        id panel = self;
+        void *context = contextInfo;
+        [invocation setArgument:&panel atIndex:2];
+        [invocation setArgument:&response atIndex:3];
+        [invocation setArgument:&context atIndex:4];
+        [invocation invoke];
+    }];
 }
 @end

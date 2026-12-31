@@ -1571,8 +1571,14 @@ static NSRect constrain_window_frame(NSWindow *window, NSRect frame)
     if (mouseDown || event.type == NSEventTypeMouseMoved ||
         event.type == NSEventTypeScrollWheel) {
         NSView *hit = [_contentView hitTest:event.locationInWindow];
-        if (hit)
+        if (hit) {
             mouseTarget = hit;
+            // Mouse-down establishes keyboard focus on the deepest eligible
+            // view under the pointer. A non-focusable view leaves the current
+            // responder intact, as does a failed resign transition.
+            if (mouseDown && [hit acceptsFirstResponder])
+                (void)[self makeFirstResponder:hit];
+        }
         if (mouseDown && event.buttonNumber >= 0 && event.buttonNumber < 32)
             _mouseDownViews[event.buttonNumber] = hit;
     } else if ((mouseUp || mouseDrag) && event.buttonNumber >= 0 && event.buttonNumber < 32) {

@@ -2,6 +2,7 @@
 #pragma once
 
 #import <AppKit/NSView.h>
+#import <AppKit/NSLinearGradientView.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSObject.h>
@@ -30,6 +31,12 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 @interface _TtC6AppKit34_NSIntelligenceUIWashAnimationView : NSView
+{
+@private
+    NSInteger _animationCount;
+    void (^_animationCompletionHandler)(void);
+    NSLinearGradientView *_gradientView;
+}
 @property (nonatomic) signed char clipsToBounds;
 - (instancetype)initWithCoder:(NSCoder *)coder;
 - (instancetype)initWithFrame:(NSRect)frame;

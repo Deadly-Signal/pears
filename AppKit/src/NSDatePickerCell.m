@@ -117,6 +117,51 @@ static NSDate *NSDatePickerCellConstrainedDate(NSDatePickerCell *cell,
     return (NSDatePickerElementFlags)_dcFlags.elements;
 }
 
+- (int)_selectedSubfieldElement
+{
+    // TODO: Derive editable-field order from formatter-generated subfields.
+    static const int orderedElements[] = {
+        0x0100, 0x0080, 0x0040, 0x0020, 0x0004, 0x0008, 0x0002, 0x0010
+    };
+    int visible[sizeof(orderedElements) / sizeof(orderedElements[0])];
+    NSUInteger count = 0;
+    NSDatePickerElementFlags flags = self.datePickerElements;
+    for (NSUInteger index = 0;
+         index < sizeof(orderedElements) / sizeof(orderedElements[0]); index++) {
+        int element = orderedElements[index];
+        if ((flags & (NSUInteger)element) != 0)
+            visible[count++] = element;
+    }
+    if (count == 0)
+        return 0;
+    NSUInteger selected = _indexOfSelectedSubfield < 0
+        ? 0U : (NSUInteger)_indexOfSelectedSubfield;
+    if (selected >= count)
+        selected = count - 1;
+    return visible[selected];
+}
+
+- (BOOL)_selectSubfieldWithElement:(int)element
+{
+    static const int orderedElements[] = {
+        0x0100, 0x0080, 0x0040, 0x0020, 0x0004, 0x0008, 0x0002, 0x0010
+    };
+    NSUInteger visibleIndex = 0;
+    NSDatePickerElementFlags flags = self.datePickerElements;
+    for (NSUInteger index = 0;
+         index < sizeof(orderedElements) / sizeof(orderedElements[0]); index++) {
+        int candidate = orderedElements[index];
+        if ((flags & (NSUInteger)candidate) == 0)
+            continue;
+        if (candidate == element) {
+            _indexOfSelectedSubfield = (int)visibleIndex;
+            return YES;
+        }
+        visibleIndex++;
+    }
+    return NO;
+}
+
 - (void)setDatePickerElements:(NSDatePickerElementFlags)elements
 {
     _dcFlags.elements = (unsigned int)(elements & 0xffffU);

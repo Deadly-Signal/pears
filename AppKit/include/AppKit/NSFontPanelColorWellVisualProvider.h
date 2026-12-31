@@ -6,9 +6,47 @@
 // The shared visual-provider base is private in Tahoe; reserve its measured
 // 0x70-byte instance payload here so this subclass retains the reference ABI.
 @interface NSColorWellAppearanceBasedVisualProvider : NSObject {
-@private
-    void *_providerStorage[14];
+@protected
+    NSColor *_color;
+    NSImage *_image;
+    __weak NSColorWell *_controlView;
+    id _endcapButton;
+    NSRect _wellFrame;
+    NSUInteger _controlSize;
+    NSInteger _style;
+    unsigned int _providerFlags;
+    signed char _supportsAlpha;
+    signed char _bordered;
+    signed char _showsMixedState;
+    signed char _hasPullDownBehavior;
+    signed char _mouseInside;
+    signed char _isOnEndcapButton;
+    double _maxGain;
+    __weak id _showColorPanelTarget;
+    SEL _showColorPanelAction;
 }
+@property (copy) NSColor *color;
+@property (retain) NSImage *image;
+@property (weak) NSColorWell *controlView;
+@property NSUInteger controlSize;
+@property NSInteger style;
+@property signed char supportsAlpha;
+@property (getter=isEnabled) signed char enabled;
+@property (getter=isActive) signed char active;
+@property (getter=isBordered) signed char bordered;
+@property signed char showsMixedState;
+@property signed char hasPullDownBehavior;
+@property (getter=isMouseInside) signed char mouseInside;
+@property double maxGain;
+@property (weak) id showColorPanelTarget;
+@property SEL showColorPanelAction;
+@property (getter=isOnEndcapButton) signed char isOnEndcapButton;
+@property (readonly) NSEdgeInsets alignmentRectInsets;
+@property (readonly) NSSize intrinsicContentSize;
+@property (readonly) NSSize minimumDrawingSize;
+- (void)drawRect:(NSRect)rect;
+- (void)drawWellInside:(NSRect)rect;
+- (signed char)drawColor;
 @end
 
 @interface NSFontPanelColorWellVisualProvider : NSColorWellAppearanceBasedVisualProvider {
@@ -31,7 +69,7 @@
 @property (readonly) NSEdgeInsets alignmentRectInsets;
 @property (readonly) NSSize intrinsicContentSize;
 @property NSUInteger controlSize;
-@property (retain) NSColorWell *controlView;
+@property (weak) NSColorWell *controlView;
 @property (retain) id colorRenderer;
 @property BOOL solariumMetrics;
 @property (retain) id bezelRenderingButton;

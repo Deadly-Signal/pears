@@ -1,9 +1,34 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSFontPanelColorWellVisualProvider.h>
 #import <AppKit/NSColor.h>
+#import <AppKit/NSImage.h>
+#import <AppKit/NSGraphics.h>
 
-// TODO: Reimplement the shared appearance-based color-well provider behavior.
 @implementation NSColorWellAppearanceBasedVisualProvider
+@synthesize color = _color, image = _image, controlView = _controlView;
+@synthesize controlSize = _controlSize, style = _style;
+@synthesize supportsAlpha = _supportsAlpha, bordered = _bordered;
+@synthesize showsMixedState = _showsMixedState, hasPullDownBehavior = _hasPullDownBehavior;
+@synthesize mouseInside = _mouseInside, isOnEndcapButton = _isOnEndcapButton;
+@synthesize maxGain = _maxGain, showColorPanelTarget = _showColorPanelTarget;
+@synthesize showColorPanelAction = _showColorPanelAction;
+- (signed char)isEnabled { return (_providerFlags >> 2) & 1; }
+- (void)setEnabled:(signed char)value { _providerFlags = (_providerFlags & ~(1u << 2)) | ((value != 0) << 2); }
+- (signed char)isActive { return (_providerFlags >> 3) & 1; }
+- (void)setActive:(signed char)value { _providerFlags = (_providerFlags & ~(1u << 3)) | ((value != 0) << 3); }
+- (NSEdgeInsets)alignmentRectInsets { return NSEdgeInsetsMake(0, 0, 0, 0); }
+- (NSSize)intrinsicContentSize { return NSMakeSize(24, 24); }
+- (NSSize)minimumDrawingSize { return NSMakeSize(20, 20); }
+- (signed char)drawColor { return _color != nil; }
+- (void)drawWellInside:(NSRect)rect {
+    if (_image != nil) {
+        [_image drawInRect:rect fromRect:NSZeroRect operation:NSCompositeSourceOver fraction:1.0];
+    } else if (_color != nil) {
+        [_color set];
+        NSRectFill(rect);
+    }
+}
+- (void)drawRect:(NSRect)rect { [self drawWellInside:rect]; }
 @end
 
 @implementation NSFontPanelColorWellVisualProvider
@@ -13,8 +38,8 @@
 - (NSSize)intrinsicContentSize { return minIntrinsicSize; }
 - (NSUInteger)controlSize { return 0; }
 - (void)setControlSize:(NSUInteger)size { (void)size; }
-- (NSColorWell *)controlView { return nil; }
-- (void)setControlView:(NSColorWell *)view { (void)view; }
+- (NSColorWell *)controlView { return [super controlView]; }
+- (void)setControlView:(NSColorWell *)view { [super setControlView:view]; }
 - (NSSize)minIntrinsicSize { return minIntrinsicSize.width > 0 ? minIntrinsicSize : NSMakeSize(24, 24); }
 - (BOOL)colorSwatchIsRound { return YES; }
 - (BOOL)colorIsSelected { return primaryColor != nil; }
@@ -25,10 +50,10 @@
 - (NSColor *)contrastColor { return [NSColor controlBackgroundColor]; }
 - (NSString *)symbolNameCharacter { return @"textformat"; }
 - (NSString *)symbolNameDocument { return @"doc"; }
+// TODO: Select the character/document symbol using measured colorWellType values.
 - (NSString *)symbolName { return [self symbolNameCharacter]; }
 - (NSImage *)symbolImage
 {
-    // TODO: Resolve the font panel's character/document symbol through the system symbol catalog.
-    return nil;
+    return [NSImage imageWithSystemSymbolName:[self symbolName]];
 }
 @end

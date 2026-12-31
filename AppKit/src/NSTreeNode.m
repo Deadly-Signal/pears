@@ -46,17 +46,18 @@
         [parentPath indexPathByAddingIndex:index];
 }
 - (signed char)isLeaf { return _childNodes.count == 0; }
-- (NSArray *)childNodes { return [_childNodes copy]; }
+- (NSArray *)childNodes { [self willAccessChildNodes]; return [_childNodes copy]; }
 - (NSMutableArray *)mutableChildNodes { return _childNodes; }
 - (NSTreeNode *)parentNode { return _parentNode; }
 - (NSUInteger)count { return _childNodes.count; }
 - (NSUInteger)countOfSubNodes { return _childNodes.count; }
-- (id)subnodeAtIndex:(NSUInteger)index { return _childNodes[index]; }
-- (id)objectInSubNodesAtIndex:(NSUInteger)index { return _childNodes[index]; }
+- (id)subnodeAtIndex:(NSUInteger)index { [self willAccessChildNodes]; return _childNodes[index]; }
+- (id)objectInSubNodesAtIndex:(NSUInteger)index { [self willAccessChildNodes]; return _childNodes[index]; }
 
 - (id)descendantNodeAtIndexPath:(NSIndexPath *)path
 {
     NSTreeNode *node = self;
+    [self willAccessChildNodes];
     NSUInteger length = path.length;
     for (NSUInteger position = 0; position < length; position++) {
         NSUInteger index = [path indexAtPosition:position];
@@ -74,11 +75,13 @@
 
 - (NSArray *)subNodesAtIndexes:(id)indexes
 {
+    [self willAccessChildNodes];
     return [_childNodes objectsAtIndexes:indexes];
 }
 
 - (void)getSubNodes:(id *)nodes range:(struct _NSRange)range
 {
+    [self willAccessChildNodes];
     for (NSUInteger i = 0; i < range.length; i++)
         nodes[i] = [_childNodes objectAtIndex:range.location + i];
 }

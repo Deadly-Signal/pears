@@ -20,12 +20,14 @@ static char NSMoviePosterImageKey;
 }
 - (instancetype)initWithURL:(NSURL *)url byReference:(BOOL)byReference
 {
-    (void)byReference;
     if (url == nil)
         return nil;
     self = [super init];
-    if (self != nil)
+    if (self != nil) {
         _URL = [url copy];
+        if (!byReference && url.isFileURL)
+            _data = [NSData dataWithContentsOfURL:url];
+    }
     return self;
 }
 - (instancetype)initWithMovie:(id)movie
@@ -44,6 +46,8 @@ static char NSMoviePosterImageKey;
         return image;
     if (_data != nil)
         return [[NSImage alloc] initWithData:_data];
+    if (_URL != nil && _URL.isFileURL)
+        return [[NSImage alloc] initWithContentsOfURL:_URL];
     return nil;
 }
 - (void)encodeWithCoder:(NSCoder *)coder

@@ -29,11 +29,23 @@
 - (void)setView:(NSView *)view
 {
     _view = view;
-    if (view) { _window = view.window; _frame = view.frame; }
+    if (view) {
+        _window = view.window;
+        _frame = view.frame;
+    }
     [self setNeedsDisplay];
+    [self syncSurfaceResolution];
+    [self syncBackingStoreResolution];
 }
 - (NSWindow *)window { return _window; }
-- (void)setWindow:(NSWindow *)window { _window = window; [self setNeedsDisplay]; }
+- (void)setWindow:(NSWindow *)window {
+    if (_window == window) return;
+    _window = window;
+    [self setNeedsDisplay];
+    [self _updateLastScreenNumber];
+    [self syncSurfaceResolution];
+    [self syncBackingStoreResolution];
+}
 - (NSRect)frame { return _frame; }
 - (void)setFrame:(NSRect)frame { _frame = frame; [self setNeedsDisplay]; }
 - (unsigned int)surfaceID { return _surfaceID; }
@@ -78,9 +90,20 @@
 - (void)orderBack { _sFlags.orderedIn = 1; }
 - (void)orderOut { _sFlags.orderedIn = 0; }
 - (void)orderSurface:(NSInteger)surface relativeTo:(id)object { (void)surface; (void)object; }
-// TODO: Connect these synchronization hooks to WindowServer and backing-store services.
-- (void)syncSurfaceResolution {}
-- (void)syncBackingStoreResolution {}
+// TODO: Send the resolution update to WindowServer once a surface has a server-issued ID.
+- (void)syncSurfaceResolution
+{
+    NSScreen *screen = self.screen;
+    double resolution = screen ? screen.backingScaleFactor : 1.0;
+    if (!isfinite(resolution) || resolution <= 0.0) resolution = 1.0;
+    if (_lastResolution == resolution) return;
+    _lastResolution = resolution;
+}
+- (void)syncBackingStoreResolution
+{
+    // TODO: Resize the server-owned backing store when that service is available.
+    [self syncSurfaceResolution];
+}
 - (void)syncSurfaceWantsExtendedDynamicRange {}
 - (void)syncToView:(BOOL)view { (void)view; if (_view) _frame = _view.frame; }
 - (void)syncToViewUnconditionally { [self syncToView:YES]; }
@@ -88,15 +111,35 @@
 - (void)updateOrderingForAlphaValue { if (_alphaValue == 0.0 && _sFlags.ordersOutWhileAlphaValueIsZero) [self orderOut]; }
 - (void)_disposeSurface { _surfaceID = 0; _sFlags.orderedIn = 0; }
 - (void)_disposeBackingStore { _backingStore = 0; }
-- (void)_windowDidMove:(id)value { (void)value; [self syncToViewUnconditionally]; }
-- (void)_surfaceDidChangeScreen { [self syncSurfaceResolution]; }
+- (void)_windowDidMove:(id)value {
+    (void)value;
+    [self syncToViewUnconditionally];
+    [self _updateLastScreenNumber];
+    [self syncSurfaceResolution];
+    [self syncBackingStoreResolution];
+}
+- (void)_surfaceDidChangeScreen {
+    [self _updateLastScreenNumber];
+    [self syncSurfaceResolution];
+    [self syncBackingStoreResolution];
+}
 - (void)_updateLastScreenNumber {
     NSNumber *screenNumber = _window ? (NSNumber *)_window.screen.deviceDescription[@"NSScreenNumber"] : nil;
     _lastScreenNumber = screenNumber ? (int)[screenNumber intValue] : 0;
 }
 - (void)_windowDidChangeScreens:(id)value { (void)value; [self _surfaceDidChangeScreen]; }
-- (void)_windowDidChangeWindowNumber:(id)value { (void)value; }
-- (void)_windowDidComeBack:(id)value { (void)value; }
+- (void)_windowDidChangeWindowNumber:(id)value {
+    (void)value;
+    [self syncSurfaceResolution];
+    [self syncBackingStoreResolution];
+}
+- (void)_windowDidComeBack:(id)value {
+    (void)value;
+    [self _createSurface];
+    [self _createBackingStore];
+    [self syncSurfaceResolution];
+    [self syncBackingStoreResolution];
+}
 - (void)_windowWillClose:(id)value { (void)value; [self _disposeSurface]; }
 - (void)_windowWillGoAway:(id)value { (void)value; [self _disposeSurface]; }
 - (double)_cgScaleFactor { return _window ? _window.screen.backingScaleFactor : 1.0; }

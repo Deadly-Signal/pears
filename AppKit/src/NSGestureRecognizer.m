@@ -9,6 +9,7 @@
 #import <Foundation/NSString.h>
 #import <Foundation/NSSet.h>
 #import <Foundation/NSValue.h>
+#import <Foundation/NSTimer.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 #include <math.h>
@@ -18,11 +19,37 @@ static char PearsGestureNameKey;
 static char PearsGestureStartKey;
 static char PearsGestureLocationKey;
 static char PearsGestureValuesKey;
+static char PearsGestureTimerKey;
+static char PearsGestureVelocityKey;
 
 @interface NSGestureRecognizer (PearsGesturePrivate)
 - (void)_setGestureState:(NSGestureRecognizerState)state;
 - (void)_recordEvent:(NSEvent *)event;
+- (void)_gestureTimerFired:(NSTimer *)timer;
 @end
+
+static NSPoint PearsGestureGetPoint(id object, const void *key);
+
+static BOOL PearsGestureWithinMovement(id object, NSEvent *event, double limit)
+{
+    NSPoint start = PearsGestureGetPoint(object, &PearsGestureStartKey);
+    NSPoint point = event.locationInWindow;
+    double dx = point.x - start.x, dy = point.y - start.y;
+    return dx * dx + dy * dy <= limit * limit;
+}
+
+static NSTimer *PearsGestureTimer(id object)
+{
+    return objc_getAssociatedObject(object, &PearsGestureTimerKey);
+}
+
+static void PearsGestureScheduleTimer(id object, double interval)
+{
+    [PearsGestureTimer(object) invalidate];
+    NSTimer *timer = [NSTimer scheduledTimerWithTimeInterval:fmax(0.0, interval)
+        target:object selector:@selector(_gestureTimerFired:) userInfo:@{} repeats:NO];
+    objc_setAssociatedObject(object, &PearsGestureTimerKey, timer, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
 
 static void PearsGestureSetPoint(id object, const void *key, NSPoint point)
 {
@@ -166,8 +193,23 @@ static void PearsGestureSetNumber(id object, const char *key, double value)
 
 - (void)reset
 {
+    [PearsGestureTimer(self) invalidate];
+    objc_setAssociatedObject(self, &PearsGestureTimerKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     _state_DO_NOT_USE_DIRECTLY = NSGestureRecognizerStatePossible;
     objc_setAssociatedObject(self, &PearsGestureStartKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsGestureValuesKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+- (void)_gestureTimerFired:(NSTimer *)timer
+{
+    if (timer != PearsGestureTimer(self) || self.state != NSGestureRecognizerStatePossible) return;
+    PearsGestureSetNumber(self, "timerExpired", 1);
+    if ([self isKindOfClass:[NSClickGestureRecognizer class]]) {
+        [self _setGestureState:NSGestureRecognizerStateFailed];
+        return;
+    }
+    if ([self isKindOfClass:[NSPressGestureRecognizer class]] ||
+        [self isKindOfClass:[NSLongClickGestureRecognizer class]])
+        [self _setGestureState:NSGestureRecognizerStateBegan];
 }
 - (NSPoint)locationInView:(NSView *)view
 {
@@ -205,12 +247,37 @@ static void PearsGestureSetNumber(id object, const char *key, double value)
 @end
 
 @implementation NSClickGestureRecognizer
-// TODO: Add timer-backed multi-click recognition and enforce movement/button thresholds.
-- (void)mouseDown:(NSEvent *)event { [super mouseDown:event]; }
+// TODO: Obtain touch counts from the platform touch collection; NSEvent's public
+// surface in this implementation does not expose that collection.
+- (void)mouseDown:(NSEvent *)event
+{
+    [super mouseDown:event];
+    if (self.state != NSGestureRecognizerStatePossible) return;
+    long long count = event.clickCount > 0 ? event.clickCount : 1;
+    PearsGestureSetNumber(self, "clickCurrentCount", count);
+    PearsGestureSetNumber(self, "clickButton", event.buttonNumber);
+    PearsGestureSetNumber(self, "clickStartTime", event.timestamp);
+}
+- (void)mouseDragged:(NSEvent *)event
+{
+    [self _recordEvent:event];
+    if (!PearsGestureWithinMovement(self, event, self.allowableMovement))
+        [self _setGestureState:NSGestureRecognizerStateFailed];
+}
 - (void)mouseUp:(NSEvent *)event
 {
     [self _recordEvent:event];
-    if (self.state == NSGestureRecognizerStatePossible) [self _setGestureState:NSGestureRecognizerStateEnded];
+    if (self.state != NSGestureRecognizerStatePossible) return;
+    unsigned long long mask = self.buttonMask;
+    NSInteger button = (NSInteger)PearsGestureNumber(self, "clickButton", event.buttonNumber);
+    if (button < 0 || button >= 64 || (mask & (1ULL << button)) == 0 ||
+        !PearsGestureWithinMovement(self, event, self.allowableMovement)) {
+        [self _setGestureState:NSGestureRecognizerStateFailed];
+        return;
+    }
+    long long count = (long long)PearsGestureNumber(self, "clickCurrentCount", event.clickCount);
+    if (count >= self.numberOfClicksRequired) [self _setGestureState:NSGestureRecognizerStateEnded];
+    else PearsGestureScheduleTimer(self, 0.5);
 }
 #define CLICK_DOUBLE(PROP, SETTER, KEY, DEFAULT) \
 - (double)PROP { return PearsGestureNumber(self, KEY, DEFAULT); } \
@@ -231,9 +298,19 @@ CLICK_DOUBLE(allowableMovement, setAllowableMovement, "clickMovement", 10.0)
 @end
 
 @implementation NSPanGestureRecognizer
-// TODO: Add touch-count tracking and timestamped velocity filtering.
+// TODO: Obtain touch counts from the platform touch collection; NSEvent's public
+// surface in this implementation does not expose that collection.
 - (void)mouseDragged:(NSEvent *)event
 {
+    double previousTime = PearsGestureNumber(self, "panTime", event.timestamp);
+    NSPoint previous = PearsGestureGetPoint(self, &PearsGestureLocationKey);
+    double elapsed = event.timestamp - previousTime;
+    if (elapsed > 0) {
+        PearsGestureSetPoint(self, &PearsGestureVelocityKey, NSMakePoint(
+            (event.locationInWindow.x - previous.x) / elapsed,
+            (event.locationInWindow.y - previous.y) / elapsed));
+    }
+    PearsGestureSetNumber(self, "panTime", event.timestamp);
     [self _recordEvent:event];
     [self _setGestureState:self.state == NSGestureRecognizerStatePossible ?
         NSGestureRecognizerStateBegan : NSGestureRecognizerStateChanged];
@@ -251,7 +328,16 @@ CLICK_DOUBLE(allowableMovement, setAllowableMovement, "clickMovement", 10.0)
     return NSMakePoint(current.x - origin.x, current.y - origin.y);
 }
 - (void)setTranslation:(NSPoint)p inView:(NSView *)view { (void)view; NSPoint current = [self locationInView:nil]; PearsGestureSetPoint(self, &PearsGestureStartKey, NSMakePoint(current.x-p.x, current.y-p.y)); }
-- (NSPoint)velocityInView:(NSView *)view { (void)view; return NSZeroPoint; }
+- (NSPoint)velocityInView:(NSView *)view
+{
+    NSPoint velocity = PearsGestureGetPoint(self, &PearsGestureVelocityKey);
+    if (view != nil && self.view != nil && view != self.view) {
+        NSPoint zero = [self.view convertPoint:NSZeroPoint toView:view];
+        NSPoint endpoint = [self.view convertPoint:velocity toView:view];
+        velocity = NSMakePoint(endpoint.x - zero.x, endpoint.y - zero.y);
+    }
+    return velocity;
+}
 - (unsigned long long)buttonMask { return PearsGestureNumber(self, "panButtonMask", 1); }
 - (void)setButtonMask:(unsigned long long)value { PearsGestureSetNumber(self, "panButtonMask", value); }
 - (long long)numberOfTouchesRequired { return PearsGestureNumber(self, "panTouches", 1); }
@@ -259,11 +345,36 @@ CLICK_DOUBLE(allowableMovement, setAllowableMovement, "clickMovement", 10.0)
 @end
 
 @implementation NSPressGestureRecognizer
-// TODO: Start/cancel the minimum-duration timer and enforce allowable movement.
-- (void)mouseDown:(NSEvent *)event { [super mouseDown:event]; }
-- (void)mouseUp:(NSEvent *)event { [self _recordEvent:event]; if (self.state == NSGestureRecognizerStatePossible) [self _setGestureState:NSGestureRecognizerStateFailed]; else [self _setGestureState:NSGestureRecognizerStateEnded]; }
-- (BOOL)cancelPastAllowableMovement { return YES; }
-- (void)setCancelPastAllowableMovement:(BOOL)value { (void)value; }
+- (void)mouseDown:(NSEvent *)event
+{
+    [super mouseDown:event];
+    NSInteger button = event.buttonNumber;
+    if (button < 0 || button >= 64 || (self.buttonMask & (1ULL << button)) == 0) {
+        [self _setGestureState:NSGestureRecognizerStateFailed];
+        return;
+    }
+    PearsGestureSetNumber(self, "pressStartTime", event.timestamp);
+    PearsGestureSetNumber(self, "pressCancelMovement", 1);
+    PearsGestureScheduleTimer(self, self.minimumPressDuration);
+}
+- (void)mouseDragged:(NSEvent *)event
+{
+    [self _recordEvent:event];
+    if (self.cancelPastAllowableMovement &&
+        !PearsGestureWithinMovement(self, event, self.allowableMovement)) {
+        [PearsGestureTimer(self) invalidate];
+        [self _setGestureState:NSGestureRecognizerStateFailed];
+    }
+}
+- (void)mouseUp:(NSEvent *)event
+{
+    [self _recordEvent:event];
+    [PearsGestureTimer(self) invalidate];
+    if (self.state == NSGestureRecognizerStatePossible) [self _setGestureState:NSGestureRecognizerStateFailed];
+    else [self _setGestureState:NSGestureRecognizerStateEnded];
+}
+- (BOOL)cancelPastAllowableMovement { return PearsGestureNumber(self, "pressCancelMovement", 1) != 0; }
+- (void)setCancelPastAllowableMovement:(BOOL)value { PearsGestureSetNumber(self, "pressCancelMovement", value); }
 - (unsigned long long)buttonMask { return PearsGestureNumber(self, "pressButtonMask", 1); }
 - (void)setButtonMask:(unsigned long long)value { PearsGestureSetNumber(self, "pressButtonMask", value); }
 - (double)minimumPressDuration { return PearsGestureNumber(self, "pressDuration", 0.5); }
@@ -276,15 +387,31 @@ CLICK_DOUBLE(allowableMovement, setAllowableMovement, "clickMovement", 10.0)
 @end
 
 @implementation NSMagnificationGestureRecognizer
-// TODO: Derive pinch scale and translation from tracked touch pairs.
+// TODO: Track touch-pair distance and centroid from actual touch identities.
 - (double)magnification { return PearsGestureNumber(self, "magnification", 0); }
 - (void)setMagnification:(double)value { PearsGestureSetNumber(self, "magnification", value); [self _setGestureState:self.state == NSGestureRecognizerStatePossible ? NSGestureRecognizerStateBegan : NSGestureRecognizerStateChanged]; }
-- (NSPoint)translationInView:(NSView *)view { (void)view; return NSZeroPoint; }
-- (void)setTranslation:(NSPoint)value inView:(NSView *)view { (void)value; (void)view; }
-- (void)magnifyWithEvent:(NSEvent *)event { [super magnifyWithEvent:event]; self.magnification = self.magnification + event.deltaY; }
+- (NSPoint)translationInView:(NSView *)view
+{
+    NSPoint p = PearsGestureGetPoint(self, &PearsGestureLocationKey);
+    if (view != nil && self.view != nil && view != self.view) p = [self.view convertPoint:p toView:view];
+    return p;
+}
+- (void)setTranslation:(NSPoint)value inView:(NSView *)view
+{
+    if (view != nil && self.view != nil && view != self.view) value = [view convertPoint:value toView:self.view];
+    PearsGestureSetPoint(self, &PearsGestureLocationKey, value);
+}
+- (void)magnifyWithEvent:(NSEvent *)event
+{
+    [super magnifyWithEvent:event];
+    NSPoint translation = [self translationInView:nil];
+    PearsGestureSetPoint(self, &PearsGestureLocationKey,
+                         NSMakePoint(translation.x + event.deltaX, translation.y + event.deltaY));
+    self.magnification = self.magnification + event.deltaY;
+}
 @end
 @implementation NSRotationGestureRecognizer
-// TODO: Derive rotation from tracked touch-pair angles.
+// TODO: Track touch-pair angles; rotate events still provide native deltas.
 - (double)rotation { return PearsGestureNumber(self, "rotation", 0); }
 - (void)setRotation:(double)value { PearsGestureSetNumber(self, "rotation", value); [self _setGestureState:self.state == NSGestureRecognizerStatePossible ? NSGestureRecognizerStateBegan : NSGestureRecognizerStateChanged]; }
 - (double)rotationInDegrees { return self.rotation * (180.0 / M_PI); }
@@ -292,8 +419,37 @@ CLICK_DOUBLE(allowableMovement, setAllowableMovement, "clickMovement", 10.0)
 - (void)rotateWithEvent:(NSEvent *)event { [super rotateWithEvent:event]; self.rotation += event.deltaZ; }
 @end
 @implementation NSSwipeGestureRecognizer
-// TODO: Enforce directional movement, duration, and movement-slop limits before recognition.
-- (void)mouseDragged:(NSEvent *)event { [super mouseDragged:event]; if (self.state == NSGestureRecognizerStateBegan) [self _setGestureState:NSGestureRecognizerStateEnded]; }
+// TODO: Apply the configured movement-decay rates to the swipe limits over time.
+- (void)mouseDown:(NSEvent *)event
+{
+    [super mouseDown:event];
+    NSInteger button = event.buttonNumber;
+    if (button < 0 || button >= 64 || (self.buttonMask & (1ULL << button)) == 0) {
+        [self _setGestureState:NSGestureRecognizerStateFailed]; return;
+    }
+    PearsGestureSetNumber(self, "swipeStartTime", event.timestamp);
+}
+- (void)mouseDragged:(NSEvent *)event
+{
+    if (self.state != NSGestureRecognizerStatePossible) return;
+    [self _recordEvent:event];
+    double elapsed = event.timestamp - PearsGestureNumber(self, "swipeStartTime", event.timestamp);
+    NSPoint start = self.startPoint, now = event.locationInWindow;
+    double dx = now.x - start.x, dy = now.y - start.y;
+    double primary = fmax(fabs(dx), fabs(dy)), secondary = fmin(fabs(dx), fabs(dy));
+    if (elapsed > self.maximumDuration || primary > self.maximumPrimaryMovement ||
+        secondary > self.maximumSecondaryMovement) {
+        [self _setGestureState:NSGestureRecognizerStateFailed]; return;
+    }
+    if (primary < self.minimumPrimaryMovement || secondary < self.minimumSecondaryMovement ||
+        primary < self.allowedPrimaryMovementSlop) return;
+    unsigned long long direction = dx >= 0 ? 1 : 2;
+    if (fabs(dy) > fabs(dx)) direction = dy >= 0 ? 4 : 8;
+    if (self.direction != 0 && (self.direction & direction) == 0) {
+        [self _setGestureState:NSGestureRecognizerStateFailed]; return;
+    }
+    [self _setGestureState:NSGestureRecognizerStateEnded];
+}
 - (NSPoint)startPoint { return PearsGestureGetPoint(self, &PearsGestureStartKey); }
 #define SWIPE_PROP(NAME, SETTER, KEY, DEF) \
 - (double)NAME { return PearsGestureNumber(self, KEY, DEF); } \
@@ -315,7 +471,31 @@ SWIPE_PROP(allowedPrimaryMovementSlop, setAllowedPrimaryMovementSlop, "swipeSlop
 - (void)setNumberOfTouchesRequired:(unsigned long long)value { PearsGestureSetNumber(self, "swipeTouches", value); }
 @end
 @implementation NSLongClickGestureRecognizer
-// TODO: Reuse the press timer/movement recognizer and report a long-click only after timeout.
+// TODO: Obtain long-click touch counts from the platform touch collection.
+- (void)mouseDown:(NSEvent *)event
+{
+    [self _recordEvent:event];
+    NSInteger button = event.buttonNumber;
+    if (button < 0 || button >= 64 || (self.buttonMask & (1ULL << button)) == 0) {
+        [self _setGestureState:NSGestureRecognizerStateFailed]; return;
+    }
+    PearsGestureScheduleTimer(self, self.minimumPressDuration);
+}
+- (void)mouseDragged:(NSEvent *)event
+{
+    [self _recordEvent:event];
+    if (!PearsGestureWithinMovement(self, event, self.allowableMovement)) {
+        [PearsGestureTimer(self) invalidate];
+        [self _setGestureState:NSGestureRecognizerStateFailed];
+    }
+}
+- (void)mouseUp:(NSEvent *)event
+{
+    [self _recordEvent:event];
+    [PearsGestureTimer(self) invalidate];
+    if (self.state == NSGestureRecognizerStatePossible) [self _setGestureState:NSGestureRecognizerStateFailed];
+    else [self _setGestureState:NSGestureRecognizerStateEnded];
+}
 - (unsigned long long)buttonMask { return PearsGestureNumber(self, "longButtonMask", 1); }
 - (void)setButtonMask:(unsigned long long)value { PearsGestureSetNumber(self, "longButtonMask", value); }
 - (double)minimumPressDuration { return PearsGestureNumber(self, "longDuration", 0.5); }
@@ -327,26 +507,58 @@ SWIPE_PROP(allowedPrimaryMovementSlop, setAllowedPrimaryMovementSlop, "swipeSlop
 // TODO: Implement force-click monitoring and animation-controller callbacks.
 - (long long)style { return PearsGestureNumber(self, "immediateStyle", 0); }
 - (void)setStyle:(long long)value { PearsGestureSetNumber(self, "immediateStyle", value); }
+- (void)pressureChangeWithEvent:(NSEvent *)event
+{
+    [self _recordEvent:event];
+    PearsGestureSetNumber(self, "immediatePressure", event.pressure);
+    if (event.pressure >= 0.5)
+        [self _setGestureState:self.state == NSGestureRecognizerStatePossible ?
+            NSGestureRecognizerStateBegan : NSGestureRecognizerStateChanged];
+}
 @end
 @implementation NSAcceleratorGestureRecognizer
-// TODO: Derive force stage and pressure from tablet/pressure events.
-- (long long)stage { return self.state; }
-- (double)pressure { return 0; }
+- (void)pressureChangeWithEvent:(NSEvent *)event
+{
+    [self _recordEvent:event];
+    double pressure = event.pressure;
+    PearsGestureSetNumber(self, "acceleratorPressure", pressure);
+    PearsGestureSetNumber(self, "acceleratorStage", pressure >= 0.75 ? 2 : pressure >= 0.5 ? 1 : 0);
+    [self _setGestureState:pressure >= 0.5 ?
+        (self.state == NSGestureRecognizerStatePossible ? NSGestureRecognizerStateBegan : NSGestureRecognizerStateChanged) :
+        self.state];
+}
+- (long long)stage { return PearsGestureNumber(self, "acceleratorStage", 0); }
+- (double)pressure { return PearsGestureNumber(self, "acceleratorPressure", 0); }
 @end
 @implementation NSPressureSensitivePanGestureRecognizer
-// TODO: Preserve device pressure and default-pressure threshold semantics.
 - (double)defaultPressure { return PearsGestureNumber(self, "defaultPressure", 0.5); }
 - (void)setDefaultPressure:(double)value { PearsGestureSetNumber(self, "defaultPressure", value); }
 - (BOOL)recognizesOnPressureChange { return PearsGestureNumber(self, "recognizesPressure", 0) != 0.0; }
 - (void)setRecognizesOnPressureChange:(BOOL)value { PearsGestureSetNumber(self, "recognizesPressure", value); }
 - (double)pressure { return PearsGestureNumber(self, "pressure", 0); }
-- (void)pressureChangeWithEvent:(NSEvent *)event { PearsGestureSetNumber(self, "pressure", event.pressure); if (self.recognizesOnPressureChange) [self mouseDragged:event]; }
+- (void)pressureChangeWithEvent:(NSEvent *)event
+{
+    [self _recordEvent:event];
+    PearsGestureSetNumber(self, "pressure", event.pressure);
+    if (self.recognizesOnPressureChange && event.pressure >= self.defaultPressure)
+        [self mouseDragged:event];
+}
 @end
 @implementation NSPulseGestureRecognizer
-// TODO: Drive pulse stages and transition values from tablet pressure events.
 - (BOOL)recognizesOnMouseDown { return PearsGestureNumber(self, "pulseDown", 0) != 0.0; }
 - (void)setRecognizesOnMouseDown:(BOOL)value { PearsGestureSetNumber(self, "pulseDown", value); }
-- (double)pressure { return 0; }
-- (long long)stage { return self.state; }
-- (double)stageTransition { return 0; }
+- (double)pressure { return PearsGestureNumber(self, "pulsePressure", 0); }
+- (long long)stage { return PearsGestureNumber(self, "pulseStage", 0); }
+- (double)stageTransition { return PearsGestureNumber(self, "pulseTransition", 0); }
+- (void)pressureChangeWithEvent:(NSEvent *)event
+{
+    [self _recordEvent:event];
+    double pressure = event.pressure;
+    long long stage = pressure >= 0.75 ? 2 : pressure >= 0.5 ? 1 : 0;
+    PearsGestureSetNumber(self, "pulsePressure", pressure);
+    PearsGestureSetNumber(self, "pulseStage", stage);
+    PearsGestureSetNumber(self, "pulseTransition", stage == 0 ? pressure / 0.5 : (pressure - 0.5) / 0.25);
+    if (stage > 0) [self _setGestureState:self.state == NSGestureRecognizerStatePossible ?
+        NSGestureRecognizerStateBegan : NSGestureRecognizerStateChanged];
+}
 @end

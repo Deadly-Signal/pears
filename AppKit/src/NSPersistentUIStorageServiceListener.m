@@ -3,6 +3,9 @@
 #import <Foundation/NSArray.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSURL.h>
+#import <Foundation/NSString.h>
+#import <Foundation/NSBundle.h>
+#import <objc/message.h>
 
 @implementation _NSPersistentUIStorageServiceListener
 + (instancetype)sharedListener {
@@ -17,8 +20,14 @@
     if (self) _activeConnectionByURL = [[NSMutableDictionary alloc] init];
     return self;
 }
-// TODO: Construct and resume the private persistent-UI XPC listener.
-- (void)activate {}
+- (void)activate
+{
+    @synchronized (self) {
+        if (_listener != nil) return;
+        // TODO: Use the Tahoe persistent-UI Mach service name and exported interface;
+        // neither is part of the public SDK, so do not start an unverified endpoint.
+    }
+}
 - (void)invalidate {
     @synchronized (self) { [_activeConnectionByURL removeAllObjects]; _listener = nil; }
 }
@@ -44,10 +53,37 @@
             [_activeConnectionByURL removeObjectForKey:url];
     }
 }
-// TODO: Forward flush requests to every active persistent-UI service connection.
-- (void)flushAllServicesImmediately {}
+- (void)flushAllServicesImmediately
+{
+    for (id connection in [self _activeConnections]) {
+        SEL selector = @selector(flushImmediately);
+        if ([connection respondsToSelector:selector])
+            ((void (*)(id, SEL))objc_msgSend)(connection, selector);
+        else if ([connection respondsToSelector:@selector(flushAllServicesImmediately)])
+            ((void (*)(id, SEL))objc_msgSend)(connection, @selector(flushAllServicesImmediately));
+    }
+}
 // TODO: Resolve the application state path through the LaunchServices directory mapper.
 - (NSURL *)persistentStateDirectoryURLForASN:(struct __LSASN *)asn { (void)asn; return nil; }
-- (NSURL *)savedApplicationStateDirectoryURL { return nil; }
-- (signed char)setUpConnection:(id)connection { (void)connection; return 0; }
+- (NSURL *)savedApplicationStateDirectoryURL
+{
+    id bundle = [NSBundle mainBundle];
+    NSString *identifier = [bundle respondsToSelector:@selector(bundleIdentifier)]
+        ? [bundle bundleIdentifier] : nil;
+    if (![identifier isKindOfClass:[NSString class]] || [identifier length] == 0) return nil;
+    SEL expandTilde = NSSelectorFromString(@"stringByExpandingTildeInPath");
+    SEL appendExtension = NSSelectorFromString(@"stringByAppendingPathExtension:");
+    SEL appendComponent = NSSelectorFromString(@"stringByAppendingPathComponent:");
+    NSString *path = ((id (*)(id, SEL))objc_msgSend)(@"~/Library/Saved Application State", expandTilde);
+    NSString *component = ((id (*)(id, SEL, id))objc_msgSend)(identifier, appendExtension, @"savedState");
+    path = ((id (*)(id, SEL, id))objc_msgSend)(path, appendComponent, component);
+    return [NSURL fileURLWithPath:path isDirectory:YES];
+}
+- (signed char)setUpConnection:(id)connection
+{
+    if (connection == nil) return 0;
+    // TODO: Install the private persistent-UI remote-object interface and map its
+    // application URL before accepting; accepting an untyped connection is unsafe.
+    return 0;
+}
 @end

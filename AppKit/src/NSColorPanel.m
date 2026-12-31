@@ -91,7 +91,7 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
 @interface PearsColorPanelPickerView : NSView
 @end
 
-// TODO: Replace the generic swatch grid with Tahoe's per-mode slider/control
+// TODO: Replace this fallback swatch view with Tahoe's native per-mode control
 // hierarchy and implement screen color sampling through the magnifier control.
 @interface NSColorPanel (PearsColorPickerState)
 - (NSArray *)pearsAttachedColorLists;
@@ -124,6 +124,8 @@ static NSColor *NSColorPanelPickerColor(double hue, double saturation,
             } else if (mode == NSColorPanelModeCMYK) {
                 double cyan = (double)column / (double)columns;
                 double magenta = vertical;
+                // Show the two independently varying CMYK components without
+                // pretending the panel's color object retains CMYK storage.
                 double yellow = 0.35;
                 double black = 0.1;
                 color = [NSColor colorWithCalibratedRed:(1.0 - cyan) * (1.0 - black)

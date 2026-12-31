@@ -18,6 +18,14 @@
 - (id)targetController
 {
     if (_controller && [_controller respondsToSelector:@selector(view)]) return _controller;
+    if (_destinationControllerCreationSelectorName.length != 0 && _controller != nil) {
+        SEL selector = NSSelectorFromString(_destinationControllerCreationSelectorName);
+        if ([_controller respondsToSelector:selector]) {
+            id created = ((id (*)(id, SEL, id))objc_msgSend)(_controller, selector, self);
+            if (created != nil)
+                return created;
+        }
+    }
     return [_storyboard instantiateControllerWithIdentifier:_destinationControllerIdentifier];
 }
 - (id)segueWithDestinationViewController:(id)destination
@@ -29,15 +37,49 @@
 }
 - (id)newDefaultPrepareHandlerForSegue:(id)segue
 {
-    (void)segue;
-    // TODO: Implement Tahoe's destination-creation selector and prepare dispatch.
-    return nil;
+    id source = _controller;
+    return [^(id ignoredSource, id ignoredSegue) {
+        (void)ignoredSource;
+        (void)ignoredSegue;
+        SEL selector = sel_registerName("prepareForSegue:sender:");
+        if ([source respondsToSelector:selector])
+            ((void (*)(id, SEL, id, id))objc_msgSend)(source, selector, segue, self);
+    } copy];
 }
 - (id)newDefaultPerformHandlerForSegue:(id)segue
 {
-    (void)segue;
-    // TODO: Implement fallback segue behavior for unknown segue subclasses.
-    return nil;
+    id source = _controller;
+    id destination = [segue destinationController];
+    NSString *className = NSStringFromClass([self class]);
+    if ([className containsString:@"Embed"]) {
+        id container = [self respondsToSelector:@selector(containerView)] ?
+            ((id (*)(id, SEL))objc_msgSend)(self, sel_registerName("containerView")) : nil;
+        if (container != nil && [destination respondsToSelector:@selector(view)] &&
+            [container respondsToSelector:@selector(addSubview:)])
+            ((void (*)(id, SEL, id))objc_msgSend)(container,
+                sel_registerName("addSubview:"), [destination view]);
+        return [^{} copy];
+    }
+    if ([className containsString:@"Popover"])
+        return [^{
+            SEL selector = sel_registerName("presentViewController:asPopoverRelativeToRect:ofView:preferredEdge:behavior:");
+            if ([source respondsToSelector:selector])
+                ((void (*)(id, SEL, id, NSRect, id, NSUInteger, NSInteger))objc_msgSend)(
+                    source, selector, destination, NSZeroRect, nil, 0, 0);
+        } copy];
+    if ([className containsString:@"Modal"] || [className containsString:@"Sheet"])
+        return [^{
+            SEL selector = sel_registerName("presentViewController:asModalWindow:");
+            if ([source respondsToSelector:selector])
+                ((void (*)(id, SEL, id, id))objc_msgSend)(source, selector, destination, nil);
+        } copy];
+    // TODO: Route unrecognized/custom segue families through their native transition
+    // machinery; showViewController is only the safe generic fallback available here.
+    return [^{
+        SEL selector = sel_registerName("showViewController:sender:");
+        if ([source respondsToSelector:selector])
+            ((void (*)(id, SEL, id, id))objc_msgSend)(source, selector, destination, self);
+    } copy];
 }
 - (void)perform:(id)sender
 {

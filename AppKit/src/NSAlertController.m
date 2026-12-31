@@ -8,6 +8,7 @@
 #import <Foundation/NSArray.h>
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSMutableSet.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 
 static char NSAlertControllerResponseKey;
@@ -74,16 +75,34 @@ static NSMutableSet *NSAlertControllerSuppressedIDs(void)
 
 - (id)addTextFieldWithTitle:(NSString *)title configurationHandler:(id)handler
 {
-    (void)title;
-    (void)handler;
-    return nil; // TODO: Implement the controller's text-field view construction.
+    NSAlert *alert = self.alert;
+    SEL selector = @selector(addTextFieldWithTitle:);
+    if (![alert respondsToSelector:selector])
+        return nil; // TODO: Provide an input-field fallback for hosts without NSAlert's native field API.
+    id (*addField)(id, SEL, id) = (id (*)(id, SEL, id))objc_msgSend;
+    id field = addField(alert, selector, title ?: @"");
+    if (field == nil)
+        return nil;
+    if (handler != nil)
+        ((void (^)(id))handler)(field);
+    [_textFields addObject:field];
+    return field;
 }
 
 - (id)addSecureTextFieldWithTitle:(NSString *)title configurationHandler:(id)handler
 {
-    (void)title;
-    (void)handler;
-    return nil; // TODO: Implement secure text-field construction.
+    NSAlert *alert = self.alert;
+    SEL selector = @selector(addSecureTextFieldWithTitle:);
+    if (![alert respondsToSelector:selector])
+        return nil; // TODO: Provide an input-field fallback for hosts without NSAlert's native secure-field API.
+    id (*addField)(id, SEL, id) = (id (*)(id, SEL, id))objc_msgSend;
+    id field = addField(alert, selector, title ?: @"");
+    if (field == nil)
+        return nil;
+    if (handler != nil)
+        ((void (^)(id))handler)(field);
+    [_textFields addObject:field];
+    return field;
 }
 
 - (void)_configureAlert:(NSAlert *)alert
@@ -91,6 +110,10 @@ static NSMutableSet *NSAlertControllerSuppressedIDs(void)
     alert.messageText = self.title ?: @"";
     alert.informativeText = self.message ?: @"";
     alert.icon = self.image;
+    // TODO: Map preferredStyle only after the action-sheet distinction is
+    // supported; NSAlert.alertStyle is a different warning/critical enum.
+    alert.showsHelp = self.helpHandler != nil;
+    alert.delegate = self;
     alert.showsSuppressionButton = self.showsSuppressionButton;
     if (alert.suppressionButton != nil) {
         alert.suppressionButton.title = self.suppressionText ?: @"";
@@ -112,8 +135,14 @@ static NSMutableSet *NSAlertControllerSuppressedIDs(void)
 
 - (void)_show
 {
-    (void)self.alert;
-    // TODO: Show asynchronously through the owning application event loop.
+    if (self.isSuppressed)
+        return;
+    NSAlert *alert = self.alert;
+    [alert beginSheetModalForWindow:nil completionHandler:^(long long response) {
+        objc_setAssociatedObject(self, &NSAlertControllerResponseKey, @(response),
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [[self _actionForModalResponse:response] _fireOffAction];
+    }];
 }
 
 - (void)beginModalForParentWindow:(NSWindow *)window

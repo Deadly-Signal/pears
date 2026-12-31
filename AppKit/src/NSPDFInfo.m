@@ -3,6 +3,8 @@
 #import <AppKit/NSPDFPanel.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSCoder.h>
+#import <Foundation/NSValue.h>
+#include <math.h>
 
 @implementation NSPDFInfo
 - (instancetype)init {
@@ -33,7 +35,9 @@
 }
 - (void)encodeWithCoder:(NSCoder *)coder {
     [coder encodeObject:_URL forKey:@"URL"]; [coder encodeObject:_tagNames forKey:@"tagNames"];
-    [coder encodeInteger:_orientation forKey:@"orientation"]; [coder encodeObject:_attributes forKey:@"attributes"];
+    [coder encodeInteger:_orientation forKey:@"orientation"];
+    [coder encodeObject:[NSValue valueWithSize:_paperSize] forKey:@"paperSize"];
+    [coder encodeObject:_attributes forKey:@"attributes"];
     [coder encodeBool:self.isFileExtensionHidden forKey:@"hidden"];
 }
 - (instancetype)initWithCoder:(NSCoder *)coder {
@@ -41,6 +45,13 @@
     if (self) {
         self.URL = [coder decodeObjectForKey:@"URL"]; self.tagNames = [coder decodeObjectForKey:@"tagNames"];
         _orientation = [coder decodeIntegerForKey:@"orientation"];
+        id encodedSize = [coder decodeObjectForKey:@"paperSize"];
+        if ([encodedSize respondsToSelector:@selector(sizeValue)]) {
+            NSSize size = [encodedSize sizeValue];
+            if (size.width > 0.0 && size.height > 0.0 &&
+                isfinite(size.width) && isfinite(size.height))
+                _paperSize = size;
+        }
         NSDictionary *attrs = [coder decodeObjectForKey:@"attributes"];
         if ([attrs isKindOfClass:[NSDictionary class]]) [_attributes addEntriesFromDictionary:attrs];
         _fileExtensionHidden = [coder decodeBoolForKey:@"hidden"];

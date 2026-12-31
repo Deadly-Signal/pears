@@ -1275,13 +1275,26 @@ static void PearsCollectionMoveSelection(NSCollectionView *view,
     id delegate = [self delegate];
     SEL validate = sel_registerName(
         "collectionView:validateDrop:proposedIndex:dropOperation:");
-    if (![delegate respondsToSelector:validate])
+    if (sender == nil || ![delegate respondsToSelector:validate]) {
+        [self draggingExited:sender];
         return 0;
+    }
     NSInteger index = _currentDropIndex < 0 ? 0 : _currentDropIndex;
     NSInteger operation = _currentDropOperation;
     NSUInteger (*send)(id, SEL, id, id, NSInteger *, NSInteger *) =
         (NSUInteger (*)(id, SEL, id, id, NSInteger *, NSInteger *))objc_msgSend;
     NSUInteger result = send(delegate, validate, self, sender, &index, &operation);
+    NSUInteger total = PearsCollectionState(self, YES)->totalItems;
+    NSInteger maximumIndex = total > (NSUInteger)NSIntegerMax
+        ? NSIntegerMax : (NSInteger)total;
+    if (result == 0) {
+        [self draggingExited:sender];
+        return 0;
+    }
+    if (index < 0)
+        index = 0;
+    if (index > maximumIndex)
+        index = maximumIndex;
     _currentDropIndex = index;
     _currentDropOperation = operation;
     _draggingInfo = sender;
@@ -1297,12 +1310,16 @@ static void PearsCollectionMoveSelection(NSCollectionView *view,
 {
     id delegate = [self delegate];
     SEL accept = sel_registerName("collectionView:acceptDrop:index:dropOperation:");
-    if (![delegate respondsToSelector:accept])
+    if (sender == nil || ![delegate respondsToSelector:accept]) {
+        [self draggingExited:sender];
         return NO;
+    }
     BOOL (*send)(id, SEL, id, id, NSInteger, NSInteger) =
         (BOOL (*)(id, SEL, id, id, NSInteger, NSInteger))objc_msgSend;
-    return send(delegate, accept, self, sender, _currentDropIndex,
-                _currentDropOperation);
+    BOOL accepted = send(delegate, accept, self, sender, _currentDropIndex,
+                         _currentDropOperation);
+    [self draggingExited:sender];
+    return accepted;
 }
 
 - (void)draggingExited:(id)sender

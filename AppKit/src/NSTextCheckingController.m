@@ -31,6 +31,7 @@ static NSMutableDictionary *NSTextCheckingState(id object, BOOL create)
     if (self != nil) {
         _client = client;
         _spellCheckerDocumentTag = [NSSpellChecker uniqueSpellDocumentTag];
+        _spellingFromMenuRange = NSMakeRange(NSNotFound, 0);
         NSTextCheckingState(self, YES)[@"scheduled"] =
             [[NSMutableArray alloc] init];
     }
@@ -158,7 +159,19 @@ static NSMutableDictionary *NSTextCheckingState(id object, BOOL create)
 - (void)ignoreSpelling:(id)sender
 {
     (void)sender;
-    // TODO: Track the menu word/range and apply NSSpellChecker's ignore API.
+    if (_client == nil || _spellingFromMenuRange.location == NSNotFound ||
+        ![_client respondsToSelector:sel_registerName("string")])
+        return;
+    NSString *string = ((id (*)(id, SEL))objc_msgSend)(
+        _client, sel_registerName("string"));
+    NSRange range = _spellingFromMenuRange;
+    if (![string isKindOfClass:[NSString class]] ||
+        range.location > string.length ||
+        range.length > string.length - range.location)
+        return;
+    NSString *word = [string substringWithRange:range];
+    [[NSSpellChecker sharedSpellChecker]
+        ignoreWord:word inSpellDocumentWithTag:_spellCheckerDocumentTag];
 }
 
 - (void)showGuessPanel:(id)sender

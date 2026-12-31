@@ -43,7 +43,18 @@ static char NSFindIndicatorDrawingKey;
     _usesThreadedAnimation = enabled ? 1 : 0;
 }
 - (id)view { return _view; }
-- (void)setView:(id)view { _view = view; }
+- (void)setView:(id)view
+{
+    if (_view == view) return;
+    SEL removeSelector = sel_registerName("_setFindIndicator:forView:");
+    if (_view != nil && [NSTextFinder respondsToSelector:removeSelector])
+        ((void (*)(id, SEL, id, id))objc_msgSend)(
+            [NSTextFinder class], removeSelector, nil, _view);
+    _view = view;
+    if (_view != nil && [NSTextFinder respondsToSelector:removeSelector])
+        ((void (*)(id, SEL, id, id))objc_msgSend)(
+            [NSTextFinder class], removeSelector, self, _view);
+}
 - (id)contentDrawer { return _contentDrawer; }
 - (void)setContentDrawer:(id)drawer { _contentDrawer = [drawer copy]; }
 - (id)completionHandler { return _completionHandler; }
@@ -85,8 +96,9 @@ static char NSFindIndicatorDrawingKey;
 }
 - (void)recognizerDidUpdateAnimation:(id)animation
 {
-    (void)animation;
-    // TODO: Render the pulse/dissolve phase in an overlay window.
+    if ([animation respondsToSelector:@selector(progress)])
+        _animationInProgress = ((double (*)(id, SEL))objc_msgSend)(
+            animation, @selector(progress));
     if (_view != nil && [_view respondsToSelector:@selector(setNeedsDisplay:)])
         ((void (*)(id, SEL, BOOL))objc_msgSend)(_view, @selector(setNeedsDisplay:), YES);
 }

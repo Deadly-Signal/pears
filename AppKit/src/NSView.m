@@ -11,6 +11,8 @@
 #import <Foundation/NSNotification.h>
 #import <Foundation/NSString.h>
 #import <AppKit/NSViewCornerConfiguration.h>
+#import <AppKit/NSCursor.h>
+#import <AppKit/NSGraphicsContext.h>
 #import <AppKit/NSTrackingArea.h>
 #import <AppKit/NSGestureRecognizer.h>
 #import <objc/message.h>
@@ -44,6 +46,7 @@ static char PearsViewBackingObserverKey;
 static char PearsViewDirtyRectKey;
 static char PearsViewAppearanceKey;
 static char PearsViewAppearancePropagationKey;
+static char PearsViewCursorRectsKey;
 static long long PearsNextTrackingRectTag;
 static NSMapTable *PearsViewNextKeyViews;
 static NSMapTable *PearsViewPreviousKeyViews;
@@ -81,6 +84,13 @@ static NSMapTable *PearsViewKeyViewMap(BOOL previous, BOOL create)
 @property (nonatomic) uint32_t registeredWindowIdentifier;
 @end
 @implementation PearsViewTrackingRect
+@end
+
+@interface PearsViewCursorRect : NSObject
+@property (nonatomic) NSRect rect;
+@property (nonatomic, strong) NSCursor *cursor;
+@end
+@implementation PearsViewCursorRect
 @end
 
 @interface NSEvent (PearsTrackingEventWindow)
@@ -677,13 +687,61 @@ static void distribute_axis(double oldOrigin, double oldLength,
 
 - (void)resetCursorRects
 {
-    // TODO: Rebuild cursor rectangles when an NSCursor/window cursor stack exists.
+    objc_setAssociatedObject(self, &PearsViewCursorRectsKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 - (void)cursorUpdate:(NSEvent *)event
 {
-    // TODO: Apply the winning cursor rectangle after NSCursor integration.
-    (void)event;
+    if (event == nil)
+        return;
+    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    for (NSView *child in [self.subviews reverseObjectEnumerator]) {
+        if ([child hitTest:point] != nil) {
+            [child cursorUpdate:event];
+            return;
+        }
+    }
+    NSArray<PearsViewCursorRect *> *rects =
+        objc_getAssociatedObject(self, &PearsViewCursorRectsKey);
+    for (PearsViewCursorRect *entry in [rects reverseObjectEnumerator]) {
+        if (PearsRectContainsPoint(entry.rect, point)) {
+            [entry.cursor set];
+            return;
+        }
+    }
+}
+
+- (void)addCursorRect:(NSRect)rect cursor:(NSCursor *)cursor
+{
+    if (cursor == nil || !isfinite(rect.origin.x) || !isfinite(rect.origin.y) ||
+        !isfinite(rect.size.width) || !isfinite(rect.size.height) ||
+        rect.size.width <= 0.0 || rect.size.height <= 0.0)
+        return;
+    NSMutableArray<PearsViewCursorRect *> *rects =
+        objc_getAssociatedObject(self, &PearsViewCursorRectsKey);
+    if (rects == nil) {
+        rects = [[NSMutableArray alloc] init];
+        objc_setAssociatedObject(self, &PearsViewCursorRectsKey, rects,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    PearsViewCursorRect *entry = [[PearsViewCursorRect alloc] init];
+    entry.rect = rect;
+    entry.cursor = cursor;
+    [rects addObject:entry];
+}
+
+- (void)removeCursorRect:(NSRect)rect cursor:(NSCursor *)cursor
+{
+    NSMutableArray<PearsViewCursorRect *> *rects =
+        objc_getAssociatedObject(self, &PearsViewCursorRectsKey);
+    if (rects == nil)
+        return;
+    for (NSInteger index = (NSInteger)rects.count - 1; index >= 0; --index) {
+        PearsViewCursorRect *entry = rects[(NSUInteger)index];
+        if (entry.cursor == cursor && NSEqualRects(entry.rect, rect))
+            [rects removeObjectAtIndex:(NSUInteger)index];
+    }
 }
 
 - (void)mouseMoved:(NSEvent *)event
@@ -1780,17 +1838,27 @@ static void PearsClearDisplayNeedsForSubtree(NSView *view,
 
 - (void)displayRectIgnoringOpacity:(NSRect)rect inContext:(NSGraphicsContext *)context
 {
-    // TODO: Intersect with the supplied graphics context's clip and opacity state.
-    (void)context;
     if (!isfinite(rect.origin.x) || !isfinite(rect.origin.y) ||
         !isfinite(rect.size.width) || !isfinite(rect.size.height) ||
         rect.size.width <= 0.0 || rect.size.height <= 0.0)
         return;
     NSRect dirty = NSIntersectionRect(rect, _bounds);
+    CGContextRef cgContext = context.CGContext;
+    if (cgContext != NULL) {
+        CGRect clip = CGContextGetClipBoundingBox(cgContext);
+        dirty = NSIntersectionRect(dirty,
+            NSMakeRect(clip.origin.x, clip.origin.y, clip.size.width, clip.size.height));
+    }
     if (!NSIsEmptyRect(dirty)) {
         NSAppearance *appearance = self.effectiveAppearance;
         [appearance performAsCurrentDrawingAppearance:^{
+            if (cgContext != NULL) {
+                CGContextSaveGState(cgContext);
+                CGContextSetAlpha(cgContext, self.alphaValue);
+            }
             [self drawRect:dirty];
+            if (cgContext != NULL)
+                CGContextRestoreGState(cgContext);
         }];
     }
 }

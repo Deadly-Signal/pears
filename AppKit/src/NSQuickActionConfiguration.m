@@ -6,6 +6,8 @@
 #import <Foundation/NSMapTable.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
+#import <Foundation/NSUserDefaults.h>
+#import <objc/message.h>
 
 @implementation _NSQuickActionConfiguration
 - (instancetype)init { return [self initWithPresentation:nil]; }
@@ -32,6 +34,32 @@
     NSString *identifier = [action respondsToSelector:@selector(identifier)] ? [action identifier] : nil;
     if (identifier != nil) [_activePreferences setObject:@(active != 0) forKey:identifier];
 }
-// TODO: Persist ordering and active preferences through the presentation's preferences domain.
-- (void)save {}
+- (void)save
+{
+    id presentation = _presentation;
+    SEL domainSelector = @selector(preferencesDomain);
+    SEL orderingSelector = @selector(orderingPreferencesKey);
+    SEL activeSelector = @selector(activePreferencesKey);
+    if (presentation == nil || ![presentation respondsToSelector:domainSelector] ||
+        ![presentation respondsToSelector:orderingSelector] ||
+        ![presentation respondsToSelector:activeSelector])
+        return;
+    NSString *domain = ((id (*)(id, SEL))objc_msgSend)(presentation, domainSelector);
+    NSString *orderingKey = ((id (*)(id, SEL))objc_msgSend)(presentation, orderingSelector);
+    NSString *activeKey = ((id (*)(id, SEL))objc_msgSend)(presentation, activeSelector);
+    if (![domain isKindOfClass:[NSString class]] ||
+        ![orderingKey isKindOfClass:[NSString class]] ||
+        ![activeKey isKindOfClass:[NSString class]])
+        return;
+    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:domain];
+    if (defaults == nil) return;
+    [defaults setObject:_indexByIdentifier forKey:orderingKey];
+    NSMutableDictionary *active = [NSMutableDictionary dictionary];
+    for (id key in _activePreferences) {
+        id value = [_activePreferences objectForKey:key];
+        if (value != nil) [active setObject:value forKey:key];
+    }
+    [defaults setObject:active forKey:activeKey];
+    [defaults synchronize];
+}
 @end

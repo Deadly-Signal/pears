@@ -30,13 +30,26 @@
 }
 - (NSRect)rectOfTickMarkAtIndex:(NSInteger)index
 {
-    // TODO: Compute tick-mark geometry from the control's configured ticks.
-    (void)index;
-    return NSZeroRect;
+    NSView *control = (NSView *)self.controlView;
+    NSRect bounds = control != nil ? control.bounds : NSZeroRect;
+    if (index < 0 || index >= _numberOfTickMarks || _numberOfTickMarks < 2 ||
+        NSWidth(bounds) <= 0.0 || NSHeight(bounds) <= 0.0)
+        return NSZeroRect;
+    NSRect knob = [self knobRectFlipped:control.isFlipped];
+    double usable = fmax(0.0, NSWidth(bounds) - NSWidth(knob));
+    double position = NSMinX(bounds) + NSWidth(knob) * 0.5 +
+        usable * (double)index / (double)(_numberOfTickMarks - 1);
+    double tickHeight = fmin(3.0, NSHeight(bounds) * 0.2);
+    double y = _scFlags.tickMarkPosition ? NSMinY(bounds) :
+               NSMaxY(bounds) - tickHeight;
+    return NSMakeRect(position - 0.5, y, 1.0, tickHeight);
 }
 - (void)drawTickMarks
 {
-    // TODO: Draw configured tick marks with Tahoe's tick prominence rules.
+    for (NSInteger index = 0; index < _numberOfTickMarks; index++) {
+        [[NSColor grayColor] setFill];
+        NSRectFill([self rectOfTickMarkAtIndex:index]);
+    }
 }
 - (BOOL)isOpaque { return NO; }
 @end
@@ -67,7 +80,12 @@
 }
 - (NSRect)rectOfTickMarkAtIndex:(NSInteger)index
 {
-    return [super rectOfTickMarkAtIndex:index];
+    NSRect tick = [super rectOfTickMarkAtIndex:index];
+    NSView *control = (NSView *)self.controlView;
+    if (_flippedHorizontally && control != nil)
+        tick.origin.x = NSMinX(control.bounds) + NSWidth(control.bounds) -
+                        (tick.origin.x - NSMinX(control.bounds)) - NSWidth(tick);
+    return tick;
 }
 - (void)drawTickMarks { [super drawTickMarks]; }
 - (void)drawBarInside:(NSRect)inside flipped:(BOOL)flipped
@@ -77,7 +95,7 @@
         double width = inside.size.width / (double)segments;
         for (NSUInteger index = 0; index < segments; index++) {
             double fraction = (double)index / (double)(segments - 1);
-            if (_flippedHorizontally) fraction = 1.0 - fraction;
+            if (_flippedHorizontally || flipped) fraction = 1.0 - fraction;
             NSColor *color;
             if (_scaleType == 1)
                 color = [NSColor colorWithCalibratedHue:fraction saturation:1

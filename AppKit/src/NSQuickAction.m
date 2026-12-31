@@ -2,6 +2,8 @@
 #import <AppKit/NSQuickAction.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSString.h>
+#import <Foundation/NSDictionary.h>
+#import <objc/message.h>
 
 @implementation _NSQuickAction
 - (instancetype)init { return [self initForPresentation:nil identifier:nil]; }
@@ -12,10 +14,27 @@
 }
 - (NSString *)identifier { return _identifier; }
 - (id)_presentation { return _presentation; }
-// TODO: Resolve localized titles from the real extension/service presentation.
-- (NSString *)title { return nil; }
+- (id)_presentationValueForSelector:(SEL)selector
+{
+    id presentation = _presentation;
+    if (presentation == nil || ![presentation respondsToSelector:selector])
+        return nil;
+    return ((id (*)(id, SEL))objc_msgSend)(presentation, selector);
+}
+- (NSString *)title
+{
+    NSDictionary *attributes = [self _presentationValueForSelector:@selector(matchingExtensionAttributes)];
+    NSString *key = [self _presentationValueForSelector:@selector(titleExtensionAttributeKey)];
+    id title = [attributes isKindOfClass:[NSDictionary class]] && [key isKindOfClass:[NSString class]]
+        ? [attributes objectForKey:key] : nil;
+    return [title isKindOfClass:[NSString class]] ? title : _identifier;
+}
+// TODO: Resolve the alternate title's presentation metadata key.
 - (NSString *)alternateTitle { return nil; }
-- (id)_bundleURL { return nil; }
+- (id)_bundleURL
+{
+    return [self _presentationValueForSelector:@selector(bundleURL)];
+}
 - (long long)type { return 0; }
 - (signed char)canRevealInFinder { return 0; }
 - (signed char)canMoveToTrash { return 0; }
@@ -25,9 +44,22 @@
 - (signed char)needsItemSource { return 1; }
 - (signed char)hasAlternate { return 0; }
 - (void)performWithItemSource:(id)source { [self performWithItemSource:source alternate:0]; }
-// TODO: Route invocation through the installed legacy, extension, or Shortcuts source.
 - (void)performWithItemSource:(id)source alternate:(signed char)alternate {
-    (void)source; (void)alternate;
+    // TODO: Replace the optional source selectors with the real provider invocation ABI.
+    SEL selectors[] = {
+        @selector(performQuickActionWithIdentifier:alternate:itemSource:),
+        @selector(performQuickActionWithIdentifier:itemSource:),
+        @selector(performActionWithIdentifier:itemSource:)
+    };
+    for (NSUInteger i = 0; i < sizeof(selectors) / sizeof(selectors[0]); i++) {
+        SEL selector = selectors[i];
+        if (![source respondsToSelector:selector]) continue;
+        if (i == 0)
+            ((void (*)(id, SEL, id, signed char, id))objc_msgSend)(source, selector, _identifier, alternate, source);
+        else
+            ((void (*)(id, SEL, id, id))objc_msgSend)(source, selector, _identifier, source);
+        return;
+    }
 }
 - (signed char)moveToTrashAndReturnError:(id *)error {
     if (error != NULL) *error = nil;

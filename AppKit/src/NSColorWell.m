@@ -166,6 +166,14 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
 
     NSColorPanel *panel = [NSColorPanel sharedColorPanel];
     if (activate) {
+        // The shared panel has a single destination. Deactivate any previous
+        // well before replacing that destination so its highlight and alpha
+        // policy cannot remain stale.
+        NSArray *wells = [NSColorWellInstances() allObjects];
+        for (NSColorWell *candidate in wells) {
+            if (candidate != self && candidate.isActive)
+                [candidate activate:NO];
+        }
         objc_setAssociatedObject(self, &NSColorWellActivationColorKey,
                                  [_color copy], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         _cwFlags.isActive = 1;

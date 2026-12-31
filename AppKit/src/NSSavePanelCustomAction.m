@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSSavePanelCustomAction.h>
+#import <Foundation/NSURL.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 
 static char PearsActionImageKey;
@@ -32,7 +34,15 @@ static char PearsActionHandlerKey;
 - (NSArray *)supportedContentTypes { return _supportedContentTypes; }
 - (void)setSupportedContentTypes:(NSArray *)value
 {
-    _supportedContentTypes = [value copy] ?: @[];
+    NSMutableArray *types = [NSMutableArray array];
+    if ([value isKindOfClass:[NSArray class]]) {
+        for (id type in value) {
+            if ([type respondsToSelector:
+                    sel_registerName("preferredFilenameExtension")])
+                [types addObject:type];
+        }
+    }
+    _supportedContentTypes = [types copy];
 }
 - (BOOL)supportsMultipleItems { return _supportsMultipleItems != 0; }
 - (void)setSupportsMultipleItems:(BOOL)value
@@ -55,6 +65,42 @@ static char PearsActionHandlerKey;
 {
     objc_setAssociatedObject(self, &PearsActionHandlerKey, [value copy],
                              OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
+
+- (void)performWithURLs:(NSArray *)URLs
+{
+    if (![URLs isKindOfClass:[NSArray class]] || URLs.count == 0 ||
+        (!self.supportsMultipleItems && URLs.count != 1))
+        return;
+
+    NSMutableArray *accepted = [NSMutableArray arrayWithCapacity:URLs.count];
+    for (id candidate in URLs) {
+        if (![candidate isKindOfClass:[NSURL class]] ||
+            ![(NSURL *)candidate isFileURL])
+            return;
+        if (self.supportedContentTypes.count != 0) {
+            NSString *extension = [(NSURL *)candidate pathExtension];
+            BOOL supported = NO;
+            for (id type in self.supportedContentTypes) {
+                id (*send)(id, SEL) = (id (*)(id, SEL))objc_msgSend;
+                NSString *expected = send(
+                    type, sel_registerName("preferredFilenameExtension"));
+                if ([expected isKindOfClass:[NSString class]] &&
+                    [extension caseInsensitiveCompare:expected] ==
+                        NSOrderedSame) {
+                    supported = YES;
+                    break;
+                }
+            }
+            if (!supported)
+                return;
+        }
+        [accepted addObject:candidate];
+    }
+
+    void (^handler)(NSArray *) = self.handler;
+    if (handler != nil)
+        handler([accepted copy]);
 }
 
 @end

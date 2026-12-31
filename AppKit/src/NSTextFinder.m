@@ -2,6 +2,8 @@
 #import <AppKit/NSTextFinder.h>
 #import <AppKit/NSFindIndicator.h>
 #import <AppKit/NSView.h>
+#import <AppKit/NSColor.h>
+#import <AppKit/NSPasteboard.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSMutableDictionary.h>
@@ -10,10 +12,30 @@
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSCharacterSet.h>
 #import <Foundation/NSValue.h>
+#import <Foundation/NSRegularExpression.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 
 static char NSTextFinderStateKey;
+static char NSTextFinderIndicatorsKey;
+
+static NSMutableDictionary *NSTextFinderIndicators(BOOL create)
+{
+    NSMutableDictionary *indicators = objc_getAssociatedObject(
+        [NSTextFinder class], &NSTextFinderIndicatorsKey);
+    if (indicators == nil && create) {
+        indicators = [[NSMutableDictionary alloc] init];
+        objc_setAssociatedObject([NSTextFinder class],
+                                 &NSTextFinderIndicatorsKey, indicators,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return indicators;
+}
+
+static NSValue *NSTextFinderViewKey(id view)
+{
+    return [NSValue valueWithPointer:(__bridge const void *)view];
+}
 
 static NSMutableDictionary *NSTextFinderState(NSTextFinder *finder, BOOL create)
 {
@@ -32,7 +54,34 @@ static id NSTextFinderSendObject(id object, SEL selector)
         ? ((id (*)(id, SEL))objc_msgSend)(object, selector) : nil;
 }
 
+@interface NSFindIndicator (NSTextFinderCancellation)
+- (void)_cancel;
+@end
+
 @implementation NSTextFinder
+
++ (void)_setFindIndicator:(NSFindIndicator *)indicator forView:(NSView *)view
+{
+    if (view == nil) return;
+    NSMutableDictionary *indicators = NSTextFinderIndicators(YES);
+    NSValue *key = NSTextFinderViewKey(view);
+    if (indicator == nil)
+        [indicators removeObjectForKey:key];
+    else
+        indicators[key] = indicator;
+}
+
++ (NSFindIndicator *)_findIndicatorForView:(NSView *)view
+{
+    return view != nil ? NSTextFinderIndicators(NO)[NSTextFinderViewKey(view)] : nil;
+}
+
++ (void)_cancelFindIndicatorForView:(NSView *)view
+{
+    NSFindIndicator *indicator = [self _findIndicatorForView:view];
+    [indicator _cancel];
+    [self _setFindIndicator:nil forView:view];
+}
 
 - (instancetype)init
 {
@@ -107,6 +156,9 @@ static id NSTextFinderSendObject(id object, SEL selector)
 - (void)setSearchString:(NSString *)string
 {
     NSTextFinderState(self, YES)[@"search"] = [string copy] ?: @"";
+    NSPasteboard *pasteboard = [NSPasteboard pasteboardWithName:@"Find"];
+    [pasteboard declareTypes:@[@"NSStringPboardType"] owner:nil];
+    [pasteboard setString:self.searchString forType:@"NSStringPboardType"];
     [self noteClientStringWillChange];
 }
 - (NSString *)replacementString { return NSTextFinderState(self, YES)[@"replacement"]; }
@@ -161,11 +213,30 @@ static id NSTextFinderSendObject(id object, SEL selector)
         NSStringCompareOptions options = (searchOptions & 1ULL) != 0
             ? NSCaseInsensitiveSearch : 0;
         NSTextFinderMatchingType matchingType = self.matchingType;
-        // TODO: Apply regular-expression matching and the client's search-boundary rules.
+        // TODO: Honor segmented client search boundaries; the minimal client
+        // protocol in this build does not expose a boundary enumeration API.
         NSUInteger cursor = 0;
+        NSRegularExpression *expression = nil;
+        if (matchingType == NSTextFinderMatchingTypeRegularExpression) {
+            NSRegularExpressionOptions regexOptions =
+                (searchOptions & 1ULL) != 0 ? NSRegularExpressionCaseInsensitive : 0;
+            expression = [[NSRegularExpression alloc]
+                initWithPattern:needle options:regexOptions error:nil];
+            if (expression == nil) {
+                NSTextFinderState(self, YES)[@"matches"] = matches;
+                self.findIndicatorNeedsUpdate = YES;
+                return;
+            }
+        }
         while (cursor <= [clientString length]) {
-            NSRange range = [clientString rangeOfString:needle options:options
-                                                  range:NSMakeRange(cursor, [clientString length] - cursor)];
+            NSRange searchRange = NSMakeRange(
+                cursor, [clientString length] - cursor);
+            NSRange range = expression != nil
+                ? [expression rangeOfFirstMatchInString:clientString
+                                                options:0
+                                                  range:searchRange]
+                : [clientString rangeOfString:needle options:options
+                                        range:searchRange];
             if (range.location == NSNotFound) break;
             NSUInteger end = NSMaxRange(range);
             BOOL whole = matchingType == NSTextFinderMatchingTypeFullWord;
@@ -257,7 +328,19 @@ static id NSTextFinderSendObject(id object, SEL selector)
     }
     if (action == NSTextFinderActionReplaceAll)
         [self replaceAll];
-    // TODO: Implement SetSearchString through the platform find-string pasteboard.
+    if (action == NSTextFinderActionSetSearchString &&
+        [_client respondsToSelector:@selector(selectedRange)] &&
+        [_client respondsToSelector:sel_registerName("string")]) {
+        NSString *string = ((id (*)(id, SEL))objc_msgSend)(
+            _client, sel_registerName("string"));
+        NSRange range = ((NSRange (*)(id, SEL))objc_msgSend)(
+            _client, @selector(selectedRange));
+        if ([string isKindOfClass:[NSString class]] &&
+            range.location != NSNotFound &&
+            range.location <= string.length &&
+            range.length <= string.length - range.location)
+            self.searchString = [string substringWithRange:range];
+    }
 }
 - (void)performTextFinderAction:(id)sender
 {
@@ -290,11 +373,20 @@ static id NSTextFinderSendObject(id object, SEL selector)
         ((void (*)(id, SEL))objc_msgSend)(_client, cancelSelector);
         return;
     }
-    // TODO: Track the active indicator by client view and cancel its overlay.
+    id view = NSTextFinderSendObject(_client, sel_registerName("contentView"));
+    if (view == nil) {
+        NSRange range = NSMakeRange(NSNotFound, 0);
+        SEL selector = sel_registerName("contentViewAtIndex:effectiveCharacterRange:");
+        if ([_client respondsToSelector:selector])
+            view = ((id (*)(id, SEL, NSUInteger, NSRange *))objc_msgSend)(
+                _client, selector, 0, &range);
+    }
+    if (view == nil) return;
+    [NSTextFinder _cancelFindIndicatorForView:view];
 }
 + (void)drawIncrementalMatchHighlightInRect:(NSRect)rect
 {
-    (void)rect;
-    // TODO: Draw the native incremental-match highlight using the current appearance.
+    [[NSColor selectedControlColor] setFill];
+    NSRectFill(rect);
 }
 @end
