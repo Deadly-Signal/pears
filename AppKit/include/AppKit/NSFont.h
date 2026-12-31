@@ -5,6 +5,11 @@
 @class NSString;
 @class NSFontDescriptor;
 
+#ifndef NSGLYPH_DEFINED
+#define NSGLYPH_DEFINED
+typedef unsigned short NSGlyph;
+#endif
+
 @interface NSFont : NSObject <NSCopying, NSSecureCoding>
 
 + (instancetype)systemFontOfSize:(CGFloat)fontSize;

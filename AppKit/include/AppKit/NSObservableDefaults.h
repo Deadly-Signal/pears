@@ -19,7 +19,7 @@
 - (void)setObject:(id)object forKey:(id)key inDomain:(id)domain;
 @end
 
-@interface NSOsPDefaults : NSObservableDefaults
+@interface NSOSPDefaults : NSObservableDefaults
 + (instancetype)sharedInstance;
 @end
 

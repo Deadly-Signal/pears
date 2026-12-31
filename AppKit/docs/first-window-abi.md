@@ -3019,3 +3019,44 @@ paths remain explicitly marked with TODOs.
 
 No VM was booted; runtime framework loading and first-window acceptance gates
 remain open.
+
+### Sixteenth implementation batch (2026-12-31)
+
+The exact target is
+`AppKit/build/responder/AppKit.framework/Versions/C/AppKit`, SHA-256
+`231107fc5ac2e57bb47cc588791fff87cd7a4e155b841fd52ad2c47e1b32d733`.
+It rebuilds with the PureDarwin 26.5 SDK, UIFoundation reexport, and cached
+Tahoe CollectionViewCore reexport; reexport verifiers, host-window checks,
+smoke test, ABI baseline, full Python tests (197, 57 skipped), Rust objc-list
+tests (19), and progress checks pass. The raw comparison remains 403/403 encodings,
+31/31 memory layouts, and 28 exact ivar-type matches
+(`temp/abi-pass-batch25-raw/comparison.json`). Desktop imports remain Finder
+71 direct + 8 reexport, zero absent, Dock zero overlaps
+(`temp/abi-pass-batch25-desktop.tsv`); selector audits find 620 Finder and 183
+Dock shared strings (`temp/abi-pass-batch25-selector-names.tsv`). The lookup
+audit resolves 54 Finder and 14 Dock records; against this repository binary
+the 25 distinct names classify as 11 direct and 14 absent, with no missing
+class names (`_NSSolarium` is now a direct export)
+(`temp/abi-pass-batch25-lookups/`). All 667 exported reference AppKit class
+symbols are present.
+
+This batch adds private collection-layout dimension/item/group/section/
+supplementary classes, diffable internal snapshot/state/updater/configuration
+classes, text formatting controller/component/descriptor/style and placeholder
+attachment, date-picker overlay/subfield/field-element plus input-alignment,
+inspector, and desktop-icon helpers, private toolbar item cells/views/space/
+separator, theme widget/cell and Touch Bar item/slider views, browser
+column/scroll/table internals, menu services entry/filter/context and
+candidate/sharing helpers, scrolling velocity/momentum/filter/score classes,
+CG event/context, display-operation, layout-hosting and focus classes, private
+window projection/glass/material/platter/WTUI effect classes, Swift-named
+AppKit classes with exact runtime identifiers, quick-action/validator/provider/
+persistent-UI/collation/transform classes, and remaining public/private classes
+including `_NSSolarium`, `NSSecureTextView`, `NSConcretePrintOperation`,
+font-provider, OSP defaults, splitter, tab provider, heartbeat, and
+window-sharing button. A correct local `NSLayoutManager.h` replaces the
+staged header's untyped delegate declaration. Private native rendering and
+backend behavior remain marked with TODOs.
+
+No VM was booted; runtime framework loading and first-window acceptance gates
+remain open.

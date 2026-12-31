@@ -383,6 +383,52 @@ for source in "${batch24_sources[@]}"; do
     "$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/$source.m" -o "$out/$source.o"
     batch24_objects+=("$out/$source.o")
 done
+batch25_sources=(
+    NS1DVelocityFilter NS2DVelocityFilter NSBindingSelectionMarker
+    NSBorderlessLayerTreeProjectionWindow NSBrowserColumnsContainerView
+    NSBrowserColumnView NSBrowserScrollView NSBrowserTableColumnViewController
+    NSCandidateBarCompositeCandidate NSCGEventBuffer NSCGSContext
+    NSCloudSharingParticipantDetails NSCollectionLayoutAnchor
+    NSCollectionLayoutBoundarySupplementaryItem NSCollectionLayoutDecorationItem
+    NSCollectionLayoutDimension NSCollectionLayoutEdgeSpacing
+    NSCollectionLayoutGroup NSCollectionLayoutItem NSCollectionLayoutSection
+    NSCollectionLayoutSize NSCollectionLayoutSpacing
+    NSCollectionLayoutSupplementaryItem NSConcretePrintOperation
+    NSConstraintBasedLayoutHostingView NSDatePickerCalendarOverlay
+    NSDatePickerCellSubfield NSDatePickerFieldElementData NSDisplayOperationStack
+    NSFontPanelColorWellVisualProvider NSGlassEffectViewMaterialContext
+    NSInputAlignmentControllerSession NSInputAlignmentGuidePrivate
+    NSIntelligenceUIPlatterView NSKeyboardFocusClipView
+    NSLocalizedIndexedCollation NSMenuContext NSMenuServicesView
+    NSPersistentUIStorageServiceListener NSQuickAction NSQuickActionConfiguration
+    NSQuickActionProvider NSQuickActionValidator NSRecentItemsMenuController
+    NSScrollingMomentumCalculator NSScrollingPredominantAxisFilter
+    NSScrollingRubberbandFilter NSScrollingScoreKeeper NSSecureTextView
+    NSServiceEntry NSServiceFilter NSSharingService_Subsystem
+    NSSliderTouchBarItemView NSSolarium NSSplitViewSplitter
+    NSTabViewControllerSegmentedControlUIProvider NSTextFormattingViewController
+    NSTextFormattingViewControllerComponent
+    NSTextFormattingViewControllerComponentGroup
+    NSTextFormattingViewControllerConfiguration
+    NSTextFormattingViewControllerFormattingDescriptor
+    NSTextFormattingViewControllerFormattingStyle NSTextPlaceholderAttachment
+    NSThemeFullScreenButtonCell NSThemeWidget NSThemeWidgetCell
+    NSToolbarClippedItemsIndicatorCell NSToolbarFlexibleSpace
+    NSToolbarItemViewerLabelCellPopUpCell NSToolbarItemViewerLabelView
+    NSToolbarPoofAnimator NSToolbarSeparator NSToolbarSpace NSTouchBarItemView
+    NSUIHeartBeat NSViewLayoutFeedbackLoopDebugger NSWindowDesktopIconRectInfo
+    NSWindowSharingSessionHostButton NSWindowTransformAnimation
+    NSWTUIDirectionalLightEffectView NSWTUILightEffectPalette
+    NSWTUIPonderingTextEffect NSWTUITextChunk NSWTUITextEffectID
+    NSWTUITextEffectView NSWTUITextPreview NSWTUIView
+    PearsDiffableDataSourceInternal PearsInspectorBarItemController
+    SwiftNamedAppKitClasses
+)
+batch25_objects=()
+for source in "${batch25_sources[@]}"; do
+    "$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/$source.m" -o "$out/$source.o"
+    batch25_objects+=("$out/$source.o")
+done
 framework_objects=(
     "$out/NSResponder.o" "$out/NSEvent.o" "$out/NSView.o" "$out/NSWindow.o"
     "$out/NSGraphicsContext.o" "$out/NSGraphics.o" "$out/NSColor.o"
@@ -432,6 +478,7 @@ framework_objects=(
     "${batch22_objects[@]}"
     "${batch23_objects[@]}"
     "${batch24_objects[@]}"
+    "${batch25_objects[@]}"
     "$out/window_events.o" "$out/window_chrome.o"
 )
 "$ld" "${link[@]}" -dylib -install_name /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit \
@@ -963,7 +1010,11 @@ for fixture in \
     nsinputclasses nslegacyassets nsmiscbatch24 nsmorecontrollers \
     nspanels_internal nspreftransitions nsserviceshelpers \
     nsstatushost_layout nssurfacehelpers nstextundo nstouchbarextras \
-    nstouchbaritems_tree nstouchbarviews; do
+    nstouchbaritems_tree nstouchbarviews \
+    nscollectionlayoutprivate nsdiffableinternal nspickerprivate \
+    nsprivatemenu nspublicremaining nsquickactionprivate nsscrollingprivate \
+    nsswiftnamedclasses nstextformattingprivate nstoolbarthemeprivate \
+    nswindoweffectsprivate; do
     "$cc" "${compile[@]}" -Wno-literal-range -c "$root/tests/$fixture.m" -o "$out/$fixture.o"
     "$ld" "${link[@]}" "$out/$fixture.o" "$binary" \
         "$stage/usr/lib/libCoreGraphics.dylib" \

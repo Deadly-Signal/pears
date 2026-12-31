@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSObservableDefaults.h>
 
-static NSOsPDefaults *PearsOsPDefaults;
-@implementation NSOsPDefaults
+static NSOSPDefaults *PearsOSPDefaults;
+@implementation NSOSPDefaults
 // TODO: Verify the private OSP suite identifier and system synchronization behavior.
 + (instancetype)sharedInstance
 {
     @synchronized(self) {
-        if (PearsOsPDefaults == nil)
-            PearsOsPDefaults = [[self alloc] initWithSuiteName:@"com.apple.os"];
-        return PearsOsPDefaults;
+        if (PearsOSPDefaults == nil)
+            PearsOSPDefaults = [[self alloc] initWithSuiteName:@"com.apple.os"];
+        return PearsOSPDefaults;
     }
 }
 @end

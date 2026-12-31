@@ -2111,3 +2111,16 @@
 - [x] Implement HMD device/session/link classes, suggestions, item badge, and file-actions popover
 - [x] Refresh batch 24 exact-binary ABI, desktop, selector, and lookup audits
 - [x] Update AppKit source LOC to 118,873
+- [x] Implement private collection layout item/group/section/supplementary classes
+- [x] Implement private diffable data source, snapshot, state, updater, and configuration internals
+- [x] Implement private text formatting view controller, descriptor, style, and placeholder attachment classes
+- [x] Implement private date-picker overlay/subfield/field-element, input alignment, inspector, and rect classes
+- [x] Implement private toolbar item/cell/space/separator, theme widget, and Touch Bar item-view/slider classes
+- [x] Implement private browser column/scroll/table, menu services/view/context, sharing, and candidate classes
+- [x] Implement private scrolling velocity/momentum/filter/score and CG/display/layout/focus classes
+- [x] Implement private window projection, glass material, intelligence platter, and WTUI effect classes
+- [x] Implement Swift-named AppKit view/settings classes with matching runtime identifiers
+- [x] Implement private quick-action, validator, configuration, persistent-UI, collation, and transform classes
+- [x] Implement remaining public/private classes including `_NSSolarium`, `NSSecureTextView`, print operation, OSP defaults, splitter, and heartbeat
+- [x] Refresh batch 25 exact-binary ABI, desktop, selector, and lookup audits
+- [x] Update AppKit source LOC to 123,775
