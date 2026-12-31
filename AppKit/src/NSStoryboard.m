@@ -28,6 +28,23 @@ static NSDictionary *PearsStoryboardStringMap(id value)
     return [result copy];
 }
 
+static NSDictionary *PearsStoryboardReferenceMap(id value)
+{
+    if (![value isKindOfClass:[NSDictionary class]] ||
+        [value count] > PearsStoryboardMaximumEntries)
+        return [[NSDictionary alloc] init];
+    NSMutableDictionary *result = [[NSMutableDictionary alloc] init];
+    for (id key in value) {
+        id entry = value[key];
+        if ([key isKindOfClass:[NSString class]] &&
+            ([entry isKindOfClass:[NSString class]] ||
+             ([entry isKindOfClass:[NSDictionary class]] &&
+              [entry count] <= PearsStoryboardMaximumEntries)))
+            result[key] = entry;
+    }
+    return [result copy];
+}
+
 @implementation NSStoryboardScene
 - (id)sceneController { return _sceneController; }
 - (void)setSceneController:(id)controller { _sceneController = controller; }
@@ -143,7 +160,7 @@ static NSDictionary *PearsStoryboardStringMap(id value)
     }
     _identifierToNibNameMap = [validatedMap copy];
     _identifierToUUIDMap = PearsStoryboardStringMap(uuids);
-    _identifierToExternalStoryboardReferenceMap = PearsStoryboardStringMap(external);
+    _identifierToExternalStoryboardReferenceMap = PearsStoryboardReferenceMap(external);
     _designatedEntryPointIdentifier = [initial isKindOfClass:[NSString class]] ?
         [initial copy] : nil;
     _mainMenu = [plist[@"NSMainMenu"] isKindOfClass:[NSString class]] ?
@@ -204,7 +221,9 @@ static NSDictionary *PearsStoryboardStringMap(id value)
     // ownership contract are measured; NSNib currently supplies no such coder.
     (void)creator;
     if (controller != nil) {
-        objc_setAssociatedObject(controller, &PearsStoryboardScenesKey, self,
+        NSStoryboardScene *scene = [[NSStoryboardScene alloc] init];
+        scene.sceneController = controller;
+        objc_setAssociatedObject(controller, &PearsStoryboardScenesKey, scene,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     return controller;
@@ -225,8 +244,13 @@ static NSDictionary *PearsStoryboardStringMap(id value)
 }
 - (id)storyboardSceneForController:(id)controller
 {
+    id existing = objc_getAssociatedObject(controller, &PearsStoryboardScenesKey);
+    if ([existing isKindOfClass:[NSStoryboardScene class]])
+        return existing;
     NSStoryboardScene *scene = [[NSStoryboardScene alloc] init];
     scene.sceneController = controller;
+    objc_setAssociatedObject(controller, &PearsStoryboardScenesKey, scene,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     return scene;
 }
 @end

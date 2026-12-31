@@ -9,12 +9,19 @@
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSSet.h>
 #import <Foundation/NSString.h>
+#import <Foundation/NSThread.h>
 #import <Foundation/NSCoder.h>
 #import <AppKit/NSColorSpace.h>
 #import <AppKit/NSColorList.h>
 #import <AppKit/NSImage.h>
 #import <math.h>
 #import <objc/runtime.h>
+
+@interface NSAppearance : NSObject
++ (NSAppearance *)currentAppearance;
++ (NSAppearance *)currentDrawingAppearance;
+@property (readonly, copy) NSString *name;
+@end
 
 static char NSColorRedKey;
 static char NSColorGreenKey;
@@ -25,8 +32,51 @@ static char NSColorSpaceKey;
 static char NSColorPatternKey;
 static char NSColorPatternAlphaKey;
 static char NSColorNativeComponentsKey;
+static char NSColorDynamicNameKey;
+static char NSColorDynamicProviderKey;
+static char NSColorDynamicCacheKey;
 
 static double NSColorClamp(double component);
+
+static NSColor *NSColorResolved(NSColor *color)
+{
+    id provider = objc_getAssociatedObject(color, &NSColorDynamicProviderKey);
+    if (provider == nil)
+        return color;
+    NSString *resolvingKey = [NSString stringWithFormat:
+        @"org.pearos.AppKit.NSColor.resolving.%p", color];
+    NSMutableDictionary *threadState = [[NSThread currentThread] threadDictionary];
+    if ([threadState objectForKey:resolvingKey] != nil)
+        return color;
+    [threadState setObject:@YES forKey:resolvingKey];
+    NSColor *resolved = nil;
+    @try {
+        NSAppearance *appearance = [NSAppearance currentDrawingAppearance] ?:
+            [NSAppearance currentAppearance];
+        NSColor * (^block)(NSAppearance *) = provider;
+        id candidate = block(appearance);
+        if ([candidate isKindOfClass:[NSColor class]] && candidate != color)
+            resolved = candidate;
+    } @finally {
+        [threadState removeObjectForKey:resolvingKey];
+    }
+    return resolved ?: color;
+}
+
+static NSColor *NSColorDynamic(NSString *name, double lightRed,
+    double lightGreen, double lightBlue, double darkRed, double darkGreen,
+    double darkBlue)
+{
+    return [NSColor colorWithName:name dynamicProvider:^NSColor *(NSAppearance *appearance) {
+        NSString *appearanceName = appearance.name;
+        BOOL dark = [appearanceName containsString:@"Dark"];
+        BOOL highContrast = [appearanceName containsString:@"HighContrast"];
+        double factor = highContrast ? 1.0 : 0.88;
+        return [NSColor colorWithCalibratedRed:dark ? darkRed : lightRed
+            green:dark ? darkGreen : lightGreen
+            blue:dark ? darkBlue : lightBlue alpha:factor];
+    }];
+}
 
 static void NSColorPatternDraw(void *info, CGContextRef context)
 {
@@ -294,12 +344,80 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
 {
     if (![name isKindOfClass:[NSString class]])
         return nil;
+    NSDictionary *systemColors = @{
+        @"labelColor": self.labelColor, @"secondaryLabelColor": self.secondaryLabelColor,
+        @"tertiaryLabelColor": self.tertiaryLabelColor,
+        @"quaternaryLabelColor": self.quaternaryLabelColor,
+        @"placeholderTextColor": self.placeholderTextColor,
+        @"separatorColor": self.separatorColor, @"linkColor": self.linkColor,
+        @"controlAccentColor": self.controlAccentColor,
+        @"systemBlueColor": self.systemBlueColor, @"systemRedColor": self.systemRedColor,
+        @"systemOrangeColor": self.systemOrangeColor, @"systemYellowColor": self.systemYellowColor,
+        @"systemGreenColor": self.systemGreenColor, @"systemMintColor": self.systemMintColor,
+        @"systemTealColor": self.systemTealColor, @"systemCyanColor": self.systemCyanColor,
+        @"systemIndigoColor": self.systemIndigoColor, @"systemPurpleColor": self.systemPurpleColor,
+        @"systemPinkColor": self.systemPinkColor, @"systemBrownColor": self.systemBrownColor,
+        @"systemGrayColor": self.systemGrayColor, @"systemFillColor": self.systemFillColor
+        , @"controlTextColor": self.controlTextColor,
+        @"disabledControlTextColor": self.disabledControlTextColor,
+        @"selectedControlColor": self.selectedControlColor,
+        @"selectedControlTextColor": self.selectedControlTextColor,
+        @"controlBackgroundColor": self.controlBackgroundColor,
+        @"windowBackgroundColor": self.windowBackgroundColor,
+        @"textColor": self.textColor, @"textBackgroundColor": self.textBackgroundColor,
+        @"contentBackgroundColor": self.contentBackgroundColor,
+        @"selectedContentBackgroundColor": self.selectedContentBackgroundColor,
+        @"unemphasizedSelectedContentBackgroundColor":
+            self.unemphasizedSelectedContentBackgroundColor,
+        @"secondarySystemFillColor": self.secondarySystemFillColor,
+        @"tertiarySystemFillColor": self.tertiarySystemFillColor,
+        @"quaternarySystemFillColor": self.quaternarySystemFillColor,
+        @"quinarySystemFillColor": self.quinarySystemFillColor
+    };
+    NSColor *system = [systemColors objectForKey:name];
+    if (system != nil)
+        return system;
     for (NSColorList *list in [NSColorList availableColorLists]) {
         NSColor *color = [list colorWithKey:name];
         if (color != nil)
             return color;
     }
     return nil;
+}
+
++ (instancetype)colorNamed:(id)name bundle:(id)bundle
+{
+    (void)bundle;
+    // TODO: Resolve bundle-local .clr and Assets.car catalogs when CoreUI is available.
+    return [self colorNamed:name];
+}
+
++ (instancetype)colorWithName:(id)name dynamicProvider:(id)provider
+{
+    if (![name isKindOfClass:[NSString class]] ||
+        ![provider isKindOfClass:NSClassFromString(@"NSBlock")])
+        return nil;
+    @synchronized (self) {
+        NSMutableDictionary *cache = objc_getAssociatedObject(self,
+            &NSColorDynamicCacheKey);
+        if (cache == nil) {
+            cache = [NSMutableDictionary dictionary];
+            objc_setAssociatedObject(self, &NSColorDynamicCacheKey, cache,
+                OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        NSColor *color = [cache objectForKey:name];
+        if (color != nil)
+            return color;
+        color = [[self alloc] init];
+        if (color == nil)
+            return nil;
+        objc_setAssociatedObject(color, &NSColorDynamicNameKey, name,
+            OBJC_ASSOCIATION_COPY_NONATOMIC);
+        objc_setAssociatedObject(color, &NSColorDynamicProviderKey, provider,
+            OBJC_ASSOCIATION_COPY_NONATOMIC);
+        [cache setObject:color forKey:name];
+        return color;
+    }
 }
 
 + (instancetype)colorWithCalibratedHue:(double)hue saturation:(double)saturation
@@ -360,45 +478,85 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
 + (instancetype)clearColor { return NSColorCachedSystemColor(self, _cmd, 0, 0, 0, 0); }
 + (instancetype)controlTextColor
 {
-    return NSColorCachedSystemColor(self, _cmd, 0.12, 0.12, 0.12, 1.0);
+    return NSColorDynamic(@"controlTextColor", .12,.12,.12, .92,.92,.92);
 }
 + (instancetype)disabledControlTextColor
 {
-    return NSColorCachedSystemColor(self, _cmd, 0.45, 0.45, 0.45, 1.0);
+    return NSColorDynamic(@"disabledControlTextColor", .45,.45,.45, .50,.50,.52);
 }
 + (instancetype)selectedControlColor
 {
-    return NSColorCachedSystemColor(self, _cmd, 0.20, 0.45, 0.90, 1.0);
+    return NSColorDynamic(@"selectedControlColor", .20,.45,.90, .20,.45,.90);
 }
 + (instancetype)selectedControlTextColor
 {
-    return NSColorCachedSystemColor(self, _cmd, 1, 1, 1, 1);
+    return NSColorDynamic(@"selectedControlTextColor", 1,1,1, 1,1,1);
 }
 + (instancetype)controlBackgroundColor
 {
-    return NSColorCachedSystemColor(self, _cmd, 0.94, 0.94, 0.94, 1.0);
+    return NSColorDynamic(@"controlBackgroundColor", .94,.94,.94, .16,.16,.18);
 }
 + (instancetype)windowBackgroundColor
 {
-    return NSColorCachedSystemColor(self, _cmd, 0.98, 0.98, 0.98, 1.0);
+    return NSColorDynamic(@"windowBackgroundColor", .98,.98,.98, .12,.12,.14);
 }
 + (instancetype)textColor
 {
-    return NSColorCachedSystemColor(self, _cmd, 0.12, 0.12, 0.12, 1.0);
+    return NSColorDynamic(@"textColor", .12,.12,.12, .92,.92,.92);
 }
 + (instancetype)textBackgroundColor
 {
-    return NSColorCachedSystemColor(self, _cmd, 1, 1, 1, 1);
+    return NSColorDynamic(@"textBackgroundColor", 1,1,1, .12,.12,.14);
 }
 + (instancetype)contentBackgroundColor
 {
-    return NSColorCachedSystemColor(self, _cmd, 0.96, 0.96, 0.96, 1.0);
+    return NSColorDynamic(@"contentBackgroundColor", .96,.96,.96, .10,.10,.12);
 }
 
-- (double)redComponent { return NSColorComponent(self, &NSColorRedKey); }
-- (double)greenComponent { return NSColorComponent(self, &NSColorGreenKey); }
-- (double)blueComponent { return NSColorComponent(self, &NSColorBlueKey); }
-- (double)alphaComponent { return NSColorComponent(self, &NSColorAlphaKey); }
+#define NSCOLOR_DYNAMIC_FACTORY(method, name, lr, lg, lb, dr, dg, db) \
++ (instancetype)method { return NSColorDynamic(@#name, lr, lg, lb, dr, dg, db); }
+NSCOLOR_DYNAMIC_FACTORY(labelColor, labelColor, .12,.12,.12, .92,.92,.92)
+NSCOLOR_DYNAMIC_FACTORY(secondaryLabelColor, secondaryLabelColor, .35,.35,.37, .68,.68,.70)
+NSCOLOR_DYNAMIC_FACTORY(tertiaryLabelColor, tertiaryLabelColor, .52,.52,.54, .50,.50,.52)
+NSCOLOR_DYNAMIC_FACTORY(quaternaryLabelColor, quaternaryLabelColor, .68,.68,.70, .36,.36,.38)
+NSCOLOR_DYNAMIC_FACTORY(placeholderTextColor, placeholderTextColor, .55,.55,.57, .48,.48,.50)
+NSCOLOR_DYNAMIC_FACTORY(separatorColor, separatorColor, .78,.78,.80, .36,.36,.38)
+NSCOLOR_DYNAMIC_FACTORY(selectedContentBackgroundColor, selectedContentBackgroundColor, .20,.45,.90, .20,.45,.90)
+NSCOLOR_DYNAMIC_FACTORY(unemphasizedSelectedContentBackgroundColor, unemphasizedSelectedContentBackgroundColor, .82,.82,.84, .35,.35,.38)
+NSCOLOR_DYNAMIC_FACTORY(linkColor, linkColor, .00,.30,.90, .35,.58,1.0)
+NSCOLOR_DYNAMIC_FACTORY(controlAccentColor, controlAccentColor, .20,.45,.90, .30,.55,.98)
+NSCOLOR_DYNAMIC_FACTORY(systemBlueColor, systemBlueColor, .00,.48,.98, .04,.52,1.0)
+NSCOLOR_DYNAMIC_FACTORY(systemRedColor, systemRedColor, .90,.20,.20, 1.0,.28,.28)
+NSCOLOR_DYNAMIC_FACTORY(systemOrangeColor, systemOrangeColor, 1.0,.48,.00, 1.0,.58,.10)
+NSCOLOR_DYNAMIC_FACTORY(systemYellowColor, systemYellowColor, 1.0,.80,.00, 1.0,.84,.10)
+NSCOLOR_DYNAMIC_FACTORY(systemGreenColor, systemGreenColor, .20,.68,.30, .25,.75,.35)
+NSCOLOR_DYNAMIC_FACTORY(systemMintColor, systemMintColor, .00,.72,.62, .20,.82,.72)
+NSCOLOR_DYNAMIC_FACTORY(systemTealColor, systemTealColor, .20,.65,.70, .28,.75,.80)
+NSCOLOR_DYNAMIC_FACTORY(systemCyanColor, systemCyanColor, .20,.68,.82, .25,.75,.90)
+NSCOLOR_DYNAMIC_FACTORY(systemIndigoColor, systemIndigoColor, .35,.35,.85, .45,.45,.95)
+NSCOLOR_DYNAMIC_FACTORY(systemPurpleColor, systemPurpleColor, .62,.30,.80, .72,.40,.90)
+NSCOLOR_DYNAMIC_FACTORY(systemPinkColor, systemPinkColor, .95,.30,.55, 1.0,.40,.65)
+NSCOLOR_DYNAMIC_FACTORY(systemBrownColor, systemBrownColor, .60,.42,.30, .68,.50,.38)
+NSCOLOR_DYNAMIC_FACTORY(systemGrayColor, systemGrayColor, .56,.56,.58, .65,.65,.67)
+NSCOLOR_DYNAMIC_FACTORY(systemFillColor, systemFillColor, .47,.47,.50, .30,.30,.33)
+NSCOLOR_DYNAMIC_FACTORY(secondarySystemFillColor, secondarySystemFillColor, .38,.38,.40, .26,.26,.29)
+NSCOLOR_DYNAMIC_FACTORY(tertiarySystemFillColor, tertiarySystemFillColor, .28,.28,.30, .20,.20,.23)
+NSCOLOR_DYNAMIC_FACTORY(quaternarySystemFillColor, quaternarySystemFillColor, .18,.18,.20, .14,.14,.17)
+NSCOLOR_DYNAMIC_FACTORY(quinarySystemFillColor, quinarySystemFillColor, .12,.12,.14, .10,.10,.12)
+NSCOLOR_DYNAMIC_FACTORY(gridColor, gridColor, .75,.75,.77, .35,.35,.37)
+NSCOLOR_DYNAMIC_FACTORY(headerTextColor, headerTextColor, .20,.20,.22, .85,.85,.87)
++ (NSArray *)alternatingContentBackgroundColors
+{
+    return [NSArray arrayWithObjects:
+        [self colorWithCalibratedWhite:.96 alpha:1],
+        [self colorWithCalibratedWhite:.92 alpha:1], nil];
+}
+#undef NSCOLOR_DYNAMIC_FACTORY
+
+- (double)redComponent { NSColor *r=NSColorResolved(self); return r==self ? NSColorComponent(self,&NSColorRedKey) : r.redComponent; }
+- (double)greenComponent { NSColor *r=NSColorResolved(self); return r==self ? NSColorComponent(self,&NSColorGreenKey) : r.greenComponent; }
+- (double)blueComponent { NSColor *r=NSColorResolved(self); return r==self ? NSColorComponent(self,&NSColorBlueKey) : r.blueComponent; }
+- (double)alphaComponent { NSColor *r=NSColorResolved(self); return r==self ? NSColorComponent(self,&NSColorAlphaKey) : r.alphaComponent; }
 - (NSImage *)patternImage { return objc_getAssociatedObject(self, &NSColorPatternKey); }
 - (NSColorSpace *)colorSpace
 {
@@ -613,6 +771,11 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
 
 - (void)encodeWithCoder:(NSCoder *)coder
 {
+    NSString *dynamicName = objc_getAssociatedObject(self, &NSColorDynamicNameKey);
+    if (dynamicName != nil) {
+        [coder encodeObject:dynamicName forKey:@"dynamicName"];
+        return;
+    }
     if (self.patternImage != nil) {
         [coder encodeObject:self.patternImage forKey:@"patternImage"];
         [coder encodeDouble:self.alphaComponent forKey:@"patternAlpha"];
@@ -629,6 +792,13 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
 }
 - (instancetype)initWithCoder:(NSCoder *)coder
 {
+    NSString *dynamicName = [coder decodeObjectOfClass:[NSString class]
+        forKey:@"dynamicName"];
+    if (dynamicName != nil) {
+        NSColor *named = [[self class] colorNamed:dynamicName];
+        if (named != nil)
+            return named;
+    }
     NSImage *pattern = [coder decodeObjectOfClass:[NSImage class]
                                             forKey:@"patternImage"];
     if (pattern != nil) {
@@ -683,6 +853,9 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
 
 - (unsigned long)hash
 {
+    NSString *dynamicName = objc_getAssociatedObject(self, &NSColorDynamicNameKey);
+    if (dynamicName != nil)
+        return dynamicName.hash;
     if (self.patternImage != nil)
         return (unsigned long)(__bridge void *)self.patternImage ^
             (unsigned long)(self.alphaComponent * 65535.0);
@@ -698,6 +871,10 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
     if (object == self) return YES;
     if (object == nil || ![object isKindOfClass:[NSColor class]]) return NO;
     NSColor *other = object;
+    NSString *dynamicName = objc_getAssociatedObject(self, &NSColorDynamicNameKey);
+    NSString *otherName = objc_getAssociatedObject(other, &NSColorDynamicNameKey);
+    if (dynamicName != nil || otherName != nil)
+        return dynamicName != nil && [dynamicName isEqual:otherName];
     if (self.patternImage != nil || other.patternImage != nil)
         return self.patternImage != nil && self.patternImage == other.patternImage &&
             self.alphaComponent == other.alphaComponent;

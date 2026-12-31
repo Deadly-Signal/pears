@@ -117,6 +117,7 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$cc" "${compile[@]}" -c "$root/src/NSPageController.m" -o "$out/NSPageController.o"
 "$cc" "${compile[@]}" -c "$root/src/NSViewController.m" -o "$out/NSViewController.o"
 "$cc" "${compile[@]}" -c "$root/src/NSDesktopConstants.m" -o "$out/NSDesktopConstants.o"
+"$cc" "${compile[@]}" -c "$root/src/NSDesktopCompatibility.m" -o "$out/NSDesktopCompatibility.o"
 "$cc" "${compile[@]}" -c "$root/src/NSGraphics.m" -o "$out/NSGraphics.o"
 "$cc" "${compile[@]}" -c "$root/src/NSAccessibility.m" -o "$out/NSAccessibility.o"
 "$cc" "${compile[@]}" -c "$root/src/NSAccessibilityElement.m" -o "$out/NSAccessibilityElement.o"
@@ -461,6 +462,7 @@ framework_objects=(
     "$out/NSSharingServicePickerToolbarItem.o"
     "$out/NSPageLayout.o" "$out/NSPrintOperation.o" "$out/NSCollectionView.o"
     "$out/NSPageController.o" "$out/NSViewController.o" "$out/NSDesktopConstants.o"
+    "$out/NSDesktopCompatibility.o"
     "$out/NSAccessibility.o" "$out/NSAccessibilityElement.o"
     "$out/NSAccessibilityView.o" "$out/NSControl.o"
     "$out/NSTableView.o" "$out/NSOutlineView.o" "$out/NSSegmentedControl.o"
@@ -1046,6 +1048,22 @@ for fixture in \
     nsmatrix_form_browser nsmenu_keyboard_ops nsopen_save_panel_ops \
     nspasteboard_lifecycle nssecure_token_combo nstable_outline_editing \
     nstextfinder_input nstextview_editing; do
+    "$cc" "${compile[@]}" -Wno-literal-range -c "$root/tests/$fixture.m" -o "$out/$fixture.o"
+    "$ld" "${link[@]}" "$out/$fixture.o" "$binary" \
+        "$stage/usr/lib/libCoreGraphics.dylib" \
+        "$stage/usr/lib/libCoreText.dylib" \
+        "$stage/usr/lib/libCoreFoundation.dylib" -o "$out/pears-$fixture"
+    "$objdump" --macho --dylibs-used "$out/pears-$fixture" |
+        grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
+done
+# Compatibility acceptance fixtures: resources, appearance, localization,
+# archive/image/theme surfaces, and desktop app symbol cross-links.
+for fixture in \
+    desktop_compat_symbols nsappearance_compat nscolor_dynamic_system \
+    nsib_storyboard_archive nsimage_symbol_resource \
+    nsimagesymbolconfiguration_compat nsimageview_symbol_appearance \
+    nslocalizedindexedcollation_compat nsnib_archive_roundtrip \
+    nstheme_colorlist_localization nsvisualeffect_appearance_material; do
     "$cc" "${compile[@]}" -Wno-literal-range -c "$root/tests/$fixture.m" -o "$out/$fixture.o"
     "$ld" "${link[@]}" "$out/$fixture.o" "$binary" \
         "$stage/usr/lib/libCoreGraphics.dylib" \

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+#import <Foundation/NSGeometry.h>
 #import <AppKit/NSView.h>
 #import <AppKit/NSImage.h>
 #import <Foundation/NSDictionary.h>

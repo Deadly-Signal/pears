@@ -3302,3 +3302,16 @@ or unverified contracts.
 
 No VM was booted; runtime framework loading and first-window acceptance gates
 remain open.
+
+## Current compatibility build (2027-01-01)
+
+The compatibility pass supersedes the historical snapshots above. Exact target:
+`AppKit/build/responder/AppKit.framework/Versions/C/AppKit` (SHA-256
+`d00df095cb50ca63895c83343bef94baf1524dad0c4a4521ddab85ce2df925e9`).
+The raw baseline remains 403/403 encodings and 31/31 layouts. The static app
+matrix over 147 staged AppKit clients reports 3,075 import overlaps (2,823
+direct, 252 via inspected reexports, zero missing), including Finder 79
+overlaps (72 direct, 7 reexport), TextEdit 40 (28/12), Terminal 40 (33/7), and
+TopBar 12 (9/3). See [`compatibility.md`](compatibility.md) for resource,
+localization, appearance, image, archive, desktop-symbol, and release-scope
+evidence; no guest VM was booted in this pass.

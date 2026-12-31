@@ -40,7 +40,9 @@ class AppKitProgressTests(unittest.TestCase):
             doc.write("\nKeep this text.\n")
         manifest = self.root / "AppKit/progress.json"
         data = json.loads(manifest.read_text())
-        data[3]["gates"][0]["evidence"] = "AppKit/docs/plan.md"
+        # Drop the last compatibility gate's evidence so the rendered progress
+        # table changes (all gates are otherwise verified).
+        data[3]["gates"][2].pop("evidence", None)
         manifest.write_text(json.dumps(data))
         self.assertNotEqual(self.run_cli("--check").returncode, 0)
         self.assertEqual(self.run_cli("--write").returncode, 0)

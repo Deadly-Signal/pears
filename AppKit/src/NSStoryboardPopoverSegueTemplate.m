@@ -34,9 +34,17 @@
     id destination = storyboardSegue.destinationController;
     NSView *anchor = _anchorView;
     unsigned long long edge = _preferredEdge;
-    return ^{ SEL selector = @selector(showRelativeToRect:ofView:preferredEdge:);
+    long long behavior = _popoverBehavior;
+    BOOL fullSize = _hasFullSizeContent != 0;
+    return [^{ SEL selector = @selector(showRelativeToRect:ofView:preferredEdge:);
         if ([destination respondsToSelector:selector])
             ((void (*)(id, SEL, NSRect, id, unsigned long long))objc_msgSend)(
-                destination, selector, anchor.bounds, anchor, edge); };
+                destination, selector, anchor != nil ? anchor.bounds : NSZeroRect,
+                anchor, edge);
+        SEL behaviorSelector = sel_registerName("setBehavior:");
+        if ([destination respondsToSelector:behaviorSelector])
+            ((void (*)(id, SEL, long long))objc_msgSend)(destination,
+                behaviorSelector, behavior);
+        (void)fullSize; } copy];
 }
 @end

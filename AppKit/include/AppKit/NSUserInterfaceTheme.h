@@ -10,6 +10,7 @@
 }
 + (instancetype)aquaTheme;
 + (id)guideRulesForThemeName:(id)name;
++ (instancetype)themeNamed:(NSString *)name;
 - (instancetype)initWithFallbackTheme:(NSUserInterfaceTheme *)theme;
 - (id)name;
 - (double)fallbackStandardSpacingForOrientation:(long long)orientation;

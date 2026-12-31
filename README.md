@@ -30,7 +30,7 @@ services for pearOS, targeting x86-64. Goal of reaching 100% completion of the A
 | Tahoe AppKit collection literals | `██████████` 100% of 336 observed array and dictionary pointer vectors decoded |
 | Tahoe AppKit number literals | `██████████` 100% of 550 observed integer, double and float records decoded |
 | AppKit framework | [Milestone status and implementation plan](AppKit/docs/plan.md) |
-| AppKit source | 138,910 lines across `.c`, `.h`, and `.m` files (tests and build output excluded; counted with `AppKit/scripts/count-loc.py`) |
+| AppKit source | 141,093 lines across `.c`, `.h`, and `.m` files (tests and build output excluded; counted with `AppKit/scripts/count-loc.py`) |
 | Rust objc-list port | `██████████` ~95% (schema 9 JSONL, Objective-C/Swift decoders and byte-preserving metadata verified; Python remains the reference) |
 
 <!-- appkit-progress:start -->
@@ -40,7 +40,7 @@ services for pearOS, targeting x86-64. Goal of reaching 100% completion of the A
 | Project setup | `██████████` 100% (3/3) | Complete |
 | ABI and first window | `██████████` 100% (5/5) | Complete |
 | Controls and documents | `██████████` 100% (3/3) | Complete |
-| Compatibility | `░░░░░░░░░░` 0% (0/3) | Archives, images, localization, and appearance |
+| Compatibility | `██████████` 100% (3/3) | Complete |
 
 <!-- appkit-progress:end -->
 
@@ -51,8 +51,12 @@ classes; 28 classes also match their ivar type encodings exactly. The remaining
 type differences are opaque/reserved ivars in `NSBackgroundExtensionView`,
 `NSGlassEffectContainerView`, and `NSGlassEffectView` (Tahoe exposes
 Swift-style empty/`?` encodings there). Against that same built binary,
-Finder has 71 direct AppKit exports, eight through the inspected UIFoundation
-reexport, and zero missing names; Dock has no AppKit name overlap. Static
+Finder has 72 direct AppKit exports, seven through the inspected UIFoundation
+reexport, and zero missing names; Dock has no AppKit name overlap. The static
+[`application compatibility matrix`](AppKit/docs/compatibility.md) audits 147
+staged AppKit clients (3,075 import overlaps: 2,823 direct, 252 via inspected
+reexports, zero missing), including Finder, TextEdit, Terminal, and TopBar.
+Static
 method-name audits find 631 shared strings in Finder and 185 in Dock, while
 dynamic-lookup inventories record only unverified import/literal candidates.
 The call-site pass decodes bounded CFString literals near
@@ -61,11 +65,12 @@ The call-site pass decodes bounded CFString literals near
 and 14 absent from the repository surface; all 667 exported reference AppKit
 class symbols are present; `AppKit/docs/desktop-dynamic-lookups.md`).
 Exact paths, SHA-256 values, static reports, and evidence limits are recorded
-in `AppKit/docs/first-window-abi.md`. The repository framework now loads in a
+in `AppKit/docs/first-window-abi.md` and `AppKit/docs/compatibility.md`. The
+repository framework now loads in a
 pearOS guest with the test-only UIFoundation/CollectionViewCore shims, shows a
 drawn window, receives a key event, and closes; see the guest run in
 `AppKit/docs/overlay-first-window.md`. Real UIFoundation/CollectionViewCore
-implementations and the guest desktop import gaps remain open.
+implementations and guest desktop runtime behavior remain open.
 
 Selected fixtures for controls, menus, images, boxes, color spaces, scrolling,
 toolbars, split and tab views, text, workspace, browsers, panels, progress,
@@ -75,7 +80,11 @@ remaining fixtures have not been guest-run. Static ABI/export checks and the
 shim guest run are recorded separately. The controls and documents pass adds
 19 compile/linked fixtures and passing host drag/pasteboard tests; see
 [`AppKit/docs/controls-documents.md`](AppKit/docs/controls-documents.md) for
-the current limits and guest-runtime boundary.
+the current limits and guest-runtime boundary. The compatibility pass adds 11
+resources/appearance/localization/archive fixtures, 25 missing desktop symbols,
+and the static application matrix; see
+[`AppKit/docs/compatibility.md`](AppKit/docs/compatibility.md) for hashes,
+supported scope, and the no-guest verification boundary.
 
 Window display and key-driven redraw were verified in a pearOS guest with the
 test-only shims; the first-window

@@ -180,7 +180,7 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
 {
     [super drawRect:dirtyRect];
     NSRect bounds = NSIntersectionRect(self.bounds, dirtyRect);
-    if (NSIsEmptyRect(bounds))
+    if (NSIsEmptyRect(bounds) || [NSGraphicsContext currentContext] == nil)
         return;
     // A layered local approximation: material base, a state-sensitive veil,
     // then the caller tint. Actual sibling/window pixels require private
@@ -252,6 +252,18 @@ static NSGlassEffectContainerView *PearsGlassEnclosingContainer(NSView *view)
         }
     }
     [self setNeedsLayout:YES];
+}
+
+- (NSView *)hitTest:(NSPoint)point
+{
+    NSView *hit = [super hitTest:point];
+    return hit == self ? nil : hit;
+}
+
+- (NSSize)intrinsicContentSize
+{
+    return _contentView != nil ? ((NSView *)_contentView).intrinsicContentSize
+                               : NSMakeSize(-1.0, -1.0);
 }
 
 - (BOOL)clipsToBounds

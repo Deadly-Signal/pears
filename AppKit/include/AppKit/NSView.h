@@ -245,6 +245,8 @@ typedef NSInteger NSTrackingRectTag;
 - (void)setFrame:(NSRect)frame;
 - (void)setFrameOrigin:(NSPoint)origin;
 - (void)setFrameSize:(NSSize)size;
+@property (nonatomic) BOOL postsFrameChangedNotifications;
+@property (nonatomic) BOOL postsBoundsChangedNotifications;
 - (BOOL)isFlipped;
 - (NSPoint)convertPoint:(NSPoint)point toView:(NSView *)view;
 - (NSPoint)convertPoint:(NSPoint)point fromView:(NSView *)view;

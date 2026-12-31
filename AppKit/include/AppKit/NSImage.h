@@ -17,6 +17,7 @@
 @class NSBundle;
 @class NSGraphicsContext;
 @class NSPasteboard;
+@class NSImageSymbolConfiguration;
 @protocol NSImageDelegate;
 @protocol NSImageRepProvider;
 
@@ -63,6 +64,30 @@
 
 + (instancetype)imageWithSystemSymbolName:(NSString *)name;
 + (instancetype)imageWithSymbolName:(NSString *)name bundle:(NSBundle *)bundle;
++ (instancetype)imageWithSymbolName:(NSString *)name;
++ (instancetype)imageWithSymbolName:(NSString *)name accessibilityDescription:(NSString *)description;
++ (instancetype)imageWithSymbolName:(NSString *)name bundle:(NSBundle *)bundle accessibilityDescription:(NSString *)description;
++ (instancetype)imageWithSymbolName:(NSString *)name bundle:(NSBundle *)bundle variableValue:(double)value;
++ (instancetype)imageWithSymbolName:(NSString *)name bundle:(NSBundle *)bundle variableValue:(double)value accessibilityDescription:(NSString *)description;
++ (instancetype)imageWithSymbolName:(NSString *)name variableValue:(double)value;
++ (instancetype)imageWithSymbolName:(NSString *)name variableValue:(double)value accessibilityDescription:(NSString *)description;
++ (instancetype)imageWithSystemSymbolName:(NSString *)name accessibilityDescription:(NSString *)description;
++ (instancetype)imageWithSystemSymbolName:(NSString *)name variableValue:(double)value;
++ (instancetype)imageWithSystemSymbolName:(NSString *)name variableValue:(double)value accessibilityDescription:(NSString *)description;
+- (instancetype)imageWithSymbolConfiguration:(NSImageSymbolConfiguration *)configuration;
+- (NSImageSymbolConfiguration *)symbolConfiguration;
+- (NSString *)_symbolName;
+- (BOOL)_isSymbolImage;
+- (id)_symbolFont;
+- (long long)_symbolScale;
+- (NSImageSymbolConfiguration *)_symbolConfiguration;
+- (NSString *)_symbolDescription;
+- (NSColor *)templateTintColor;
+- (void)setTemplateTintColor:(NSColor *)color;
+- (void)lockFocusFlipped:(BOOL)flipped;
+- (void)lockFocusOnRepresentation:(id)representation;
+- (void)lockFocusWithRect:(NSRect)rect context:(NSGraphicsContext *)context hints:(NSDictionary *)hints flipped:(BOOL)flipped;
+- (void)recache;
 - (instancetype)initWithSize:(NSSize)size;
 - (instancetype)initWithData:(NSData *)data;
 - (instancetype)initWithPasteboard:(NSPasteboard *)pasteboard;
@@ -75,6 +100,7 @@
 + (void)unregisterImageForName:(NSString *)name;
 + (instancetype)_accessibilityImageName:(NSString *)name;
 @property (nonatomic, readonly, copy) NSString *name;
+@property (nonatomic, readonly, copy) NSString *_symbolName;
 @property (nonatomic) NSSize size;
 @property (nonatomic, copy) NSColor *backgroundColor;
 @property (nonatomic, copy) NSColor *tintColor;

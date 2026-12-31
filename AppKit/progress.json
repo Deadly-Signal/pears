@@ -28,9 +28,9 @@
   {
     "name": "Compatibility",
     "gates": [
-      {"id": "resources", "title": "Archives, images, localization, and appearance", "requires": ["first-window"]},
-      {"id": "app-matrix", "title": "Run the application compatibility matrix", "requires": ["documents", "resources"]},
-      {"id": "release", "title": "Verify the pinned public ABI and ship the supported scope", "requires": ["app-matrix"]}
+      {"id": "resources", "title": "Archives, images, localization, and appearance", "requires": ["first-window"], "evidence": "AppKit/docs/compatibility.md"},
+      {"id": "app-matrix", "title": "Run the application compatibility matrix", "requires": ["documents", "resources"], "evidence": "AppKit/docs/compatibility.md"},
+      {"id": "release", "title": "Verify the pinned public ABI and ship the supported scope", "requires": ["app-matrix"], "evidence": "AppKit/docs/compatibility.md"}
     ]
   }
 ]

@@ -2299,3 +2299,27 @@
 - [x] Cross-link 19 controls/documents fixtures through the framework build
 - [x] Add controls/documents host kernel test script and passing build evidence
 - [x] Update AppKit source LOC to 138,910
+
+## Compatibility pass
+
+- [x] Implement NSAppearance secure coding, equality, tint, factories, and system overrides
+- [x] Implement dynamic NSColor providers and appearance-aware semantic system colors
+- [x] Add NSColor named-bundle fallback and dynamic-name archive preservation
+- [x] Complete NSImageSymbolConfiguration factories, merging, coding, and validation
+- [x] Add NSImage symbol factories, local geometric fallback, configuration, focus, and recache
+- [x] Complete NSCustomResource bundle search stack and image/sound/CIImage loading
+- [x] Extend NSImageCell and NSImageView scaling, frames, tints, symbols, and coding
+- [x] Complete NSNib named/data/URL loading, archive decode, registries, and connectors
+- [x] Complete NSIBObjectData table archives, version-0 decode, and object instantiation
+- [x] Complete NSStoryboard controller creation, scene metadata, and segue templates
+- [x] Implement locale-aware _NSLocalizedIndexedCollation sections and sorting
+- [x] Implement NSUserInterfaceTheme registry/spacing and NSColorList localization validation
+- [x] Improve NSVisualEffectView and glass appearance/material behavior
+- [x] Add NSBeep, Open* adapters, weight, pasteboard, notification, and image constants
+- [x] Post NSView frame/bounds notifications and NSTableView selection notifications
+- [x] Add static pearOS application compatibility matrix audit script
+- [x] Cross-link 11 compatibility fixtures through the framework build
+- [x] Verify 403/403 raw ABI encodings and 31/31 class layouts against Tahoe metadata
+- [x] Audit 147 staged AppKit apps with zero missing AppKit imports
+- [x] Document compatibility resources, matrix, release scope, and runtime boundary
+- [x] Update AppKit source LOC to 141,093

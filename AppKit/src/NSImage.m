@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSImage.h>
 #import <AppKit/NSImageRep.h>
+#import <AppKit/NSImageSymbolConfiguration.h>
 #import <AppKit/NSGraphicsContext.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSURL.h>
@@ -8,6 +9,7 @@
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSData.h>
+#import <Foundation/NSNumber.h>
 #import <AppKit/NSPasteboard.h>
 #import <CoreGraphics/CGImageSource.h>
 #import <CoreGraphics/CGImageProperties.h>
@@ -42,6 +44,7 @@ static NSMutableDictionary *PearsNamedImageCache;
 static NSMutableDictionary *PearsRegisteredImages;
 static NSMutableDictionary *PearsSymbolImageCache;
 static char PearsImageFocusStateKey;
+static char PearsImageSymbolMarkerKey;
 static NSImage *image_catalog_named(Class imageClass, NSString *name,
                                     NSBundle *bundle);
 static NSMutableDictionary *PearsImageNamedCache(void);
@@ -98,6 +101,147 @@ static NSMutableDictionary *PearsImageSymbolCache(void)
     }
 }
 
+// TODO: Replace this compact local symbol drawer with CoreUI/SF Symbols when
+// pearOS ships a compatible catalog provider.
+static NSImage *image_local_symbol(Class imageClass, NSString *name, double pointSize,
+                                   NSString *accessibilityDescription,
+                                   double variableValue)
+{
+    if (name.length == 0)
+        return nil;
+    double logicalSize = isfinite(pointSize) && pointSize >= 8.0 &&
+        pointSize <= 512.0 ? pointSize : 16.0;
+    size_t pixels = (size_t)ceil(logicalSize * 2.0);
+    CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
+    if (colorSpace == NULL)
+        return nil;
+    CGContextRef context = CGBitmapContextCreate(NULL, pixels, pixels, 8,
+        pixels * 4, colorSpace,
+        kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+    CGColorSpaceRelease(colorSpace);
+    if (context == NULL)
+        return nil;
+    CGContextScaleCTM(context, (CGFloat)pixels / 16.0,
+                      (CGFloat)pixels / 16.0);
+    CGContextSetShouldAntialias(context, true);
+    CGContextSetLineWidth(context, 1.55);
+    CGContextSetLineCap(context, kCGLineCapRound);
+    CGContextSetLineJoin(context, kCGLineJoinRound);
+    CGContextSetGrayStrokeColor(context, 0.0, 1.0);
+    CGContextSetGrayFillColor(context, 0.0, 1.0);
+    NSString *lower = [name lowercaseString];
+    // Symbols are rendered as original geometric glyphs; each family gets a
+    // recognizable bounded motif without importing protected symbol artwork.
+    if ([lower containsString:@"gear"] || [lower containsString:@"settings"]) {
+        CGContextStrokeEllipseInRect(context, CGRectMake(3, 3, 10, 10));
+        CGContextStrokeEllipseInRect(context, CGRectMake(6, 6, 4, 4));
+        for (int index = 0; index < 8; index++) {
+            CGFloat angle = (CGFloat)index * (CGFloat)M_PI / 4.0;
+            CGContextMoveToPoint(context, 8 + 5.0 * cos(angle),
+                                 8 + 5.0 * sin(angle));
+            CGContextAddLineToPoint(context, 8 + 6.6 * cos(angle),
+                                    8 + 6.6 * sin(angle));
+        }
+        CGContextStrokePath(context);
+    } else if ([lower containsString:@"chevron"] ||
+               [lower containsString:@"arrow"]) {
+        BOOL horizontal = [lower containsString:@"left"] ||
+            [lower containsString:@"right"] || [lower containsString:@"arrow"];
+        BOOL reverse = [lower containsString:@"left"] ||
+            [lower containsString:@"down"];
+        if (horizontal) {
+            CGContextMoveToPoint(context, reverse ? 10 : 6, 3);
+            CGContextAddLineToPoint(context, reverse ? 6 : 10, 8);
+            CGContextAddLineToPoint(context, reverse ? 10 : 6, 13);
+        } else {
+            CGContextMoveToPoint(context, 3, reverse ? 10 : 6);
+            CGContextAddLineToPoint(context, 8, reverse ? 6 : 10);
+            CGContextAddLineToPoint(context, 13, reverse ? 10 : 6);
+        }
+        CGContextStrokePath(context);
+    } else if ([lower containsString:@"plus"] ||
+               [lower containsString:@"minus"] ||
+               [lower containsString:@"xmark"] ||
+               [lower containsString:@"checkmark"]) {
+        CGContextMoveToPoint(context, 3, 8); CGContextAddLineToPoint(context, 13, 8);
+        if ([lower containsString:@"plus"]) {
+            CGContextMoveToPoint(context, 8, 3); CGContextAddLineToPoint(context, 8, 13);
+        } else if ([lower containsString:@"xmark"]) {
+            CGContextMoveToPoint(context, 4, 4); CGContextAddLineToPoint(context, 12, 12);
+            CGContextMoveToPoint(context, 12, 4); CGContextAddLineToPoint(context, 4, 12);
+        } else if ([lower containsString:@"checkmark"]) {
+            CGContextMoveToPoint(context, 3, 8); CGContextAddLineToPoint(context, 6.5, 11.5);
+            CGContextAddLineToPoint(context, 13, 4);
+        }
+        CGContextStrokePath(context);
+    } else if ([lower containsString:@"folder"]) {
+        CGContextMoveToPoint(context, 1.5, 4); CGContextAddLineToPoint(context, 6.5, 4);
+        CGContextAddLineToPoint(context, 8, 5.5); CGContextAddLineToPoint(context, 14.5, 5.5);
+        CGContextAddLineToPoint(context, 13, 13); CGContextAddLineToPoint(context, 2.5, 13);
+        CGContextClosePath(context); CGContextStrokePath(context);
+    } else if ([lower containsString:@"house"] || [lower containsString:@"home"]) {
+        CGContextMoveToPoint(context, 2, 7); CGContextAddLineToPoint(context, 8, 2);
+        CGContextAddLineToPoint(context, 14, 7); CGContextMoveToPoint(context, 4, 6);
+        CGContextAddLineToPoint(context, 4, 14); CGContextAddLineToPoint(context, 12, 14);
+        CGContextAddLineToPoint(context, 12, 6); CGContextStrokePath(context);
+    } else if ([lower containsString:@"magnifying"] ||
+               [lower containsString:@"search"]) {
+        CGContextStrokeEllipseInRect(context, CGRectMake(2, 2, 9, 9));
+        CGContextMoveToPoint(context, 9, 9); CGContextAddLineToPoint(context, 14, 14);
+        CGContextStrokePath(context);
+    } else if ([lower containsString:@"trash"]) {
+        CGContextMoveToPoint(context, 3, 4); CGContextAddLineToPoint(context, 13, 4);
+        CGContextMoveToPoint(context, 5, 4); CGContextAddLineToPoint(context, 5.5, 14);
+        CGContextAddLineToPoint(context, 10.5, 14); CGContextAddLineToPoint(context, 11, 4);
+        CGContextMoveToPoint(context, 6, 2); CGContextAddLineToPoint(context, 10, 2);
+        CGContextStrokePath(context);
+    } else if ([lower containsString:@"star"] || [lower containsString:@"heart"]) {
+        if ([lower containsString:@"star"]) {
+            for (int index = 0; index < 10; index++) {
+                double angle = -M_PI_2 + index * M_PI / 5.0;
+                double radius = index % 2 == 0 ? 6.5 : 2.8;
+                CGPoint point = CGPointMake(8 + radius * cos(angle),
+                                             8 + radius * sin(angle));
+                if (index == 0) CGContextMoveToPoint(context, point.x, point.y);
+                else CGContextAddLineToPoint(context, point.x, point.y);
+            }
+            CGContextClosePath(context);
+        } else {
+            CGContextMoveToPoint(context, 8, 13);
+            CGContextAddCurveToPoint(context, 6, 11, 2, 8, 2, 5);
+            CGContextAddCurveToPoint(context, 2, 2, 6, 2, 8, 5);
+            CGContextAddCurveToPoint(context, 10, 2, 14, 2, 14, 5);
+            CGContextAddCurveToPoint(context, 14, 8, 10, 11, 8, 13);
+        }
+        CGContextStrokePath(context);
+    } else {
+        // A common outline motif provides a useful fallback for additional
+        // system names, including text/document and shape families.
+    CGPathRef outline = CGPathCreateWithRoundedRect(CGRectMake(2, 2, 12, 12),
+                                                     2, 2, NULL);
+    CGContextAddPath(context, outline);
+    CGPathRelease(outline);
+        CGContextMoveToPoint(context, 5, 5); CGContextAddLineToPoint(context, 11, 5);
+        CGContextMoveToPoint(context, 5, 8); CGContextAddLineToPoint(context, 11, 8);
+        if (variableValue > 0.0) {
+            CGContextMoveToPoint(context, 5, 11); CGContextAddLineToPoint(context, 8, 11);
+        }
+        CGContextStrokePath(context);
+    }
+    CGImageRef raster = CGBitmapContextCreateImage(context);
+    CGContextRelease(context);
+    if (raster == NULL)
+        return nil;
+    NSImage *image = [[imageClass alloc] initWithCGImage:raster
+        size:NSMakeSize(logicalSize, logicalSize)];
+    CGImageRelease(raster);
+    if (image != nil) {
+        [image setName:name];
+        [image setAccessibilityDescription:accessibilityDescription ?: name];
+    }
+    return image;
+}
+
 static NSImage *PearsImageNamedInBundle(Class imageClass, NSString *name,
                                         NSBundle *bundle)
 {
@@ -146,22 +290,6 @@ static NSImage *image_catalog_named(Class imageClass, NSString *name,
 
     // Prefer AppKit's own catalog resolver. Some platform builds expose the
     // icon-specific resolver separately from the general asset resolver.
-    static NSString * const resolverNames[] = {
-        @"_catalogImageWithName:bundle:",
-        @"_catalogIconImageWithName:bundle:",
-        @"_imageWithName:inBundle:"
-    };
-    for (NSUInteger index = 0;
-         index < sizeof(resolverNames) / sizeof(resolverNames[0]); index++) {
-        SEL selector = NSSelectorFromString(resolverNames[index]);
-        if (![imageClass respondsToSelector:selector])
-            continue;
-        NSImage *image = ((id (*)(id, SEL, id, id))objc_msgSend)(
-            imageClass, selector, name, bundle);
-        if (image != nil)
-            return image;
-    }
-
     // CoreUI is optional on pearOS. When present, ask its catalog object to
     // resolve the asset by name; keep the catalog and image result owned by
     // ARC, and fall through cleanly when the private API is unavailable.
@@ -939,6 +1067,55 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
 
 + (instancetype)imageWithSymbolName:(NSString *)name bundle:(NSBundle *)bundle
 {
+    return [self imageWithSymbolName:name bundle:bundle variableValue:0.0
+        accessibilityDescription:nil];
+}
+
++ (instancetype)imageWithSymbolName:(NSString *)name
+{
+    return [self imageWithSymbolName:name bundle:nil];
+}
+
++ (instancetype)imageWithSymbolName:(NSString *)name
+             accessibilityDescription:(NSString *)description
+{
+    return [self imageWithSymbolName:name bundle:nil variableValue:0.0
+        accessibilityDescription:description];
+}
+
++ (instancetype)imageWithSymbolName:(NSString *)name
+                              bundle:(NSBundle *)bundle
+            accessibilityDescription:(NSString *)description
+{
+    return [self imageWithSymbolName:name bundle:bundle variableValue:0.0
+        accessibilityDescription:description];
+}
+
++ (instancetype)imageWithSymbolName:(NSString *)name variableValue:(double)value
+{
+    return [self imageWithSymbolName:name bundle:nil variableValue:value
+        accessibilityDescription:nil];
+}
+
++ (instancetype)imageWithSymbolName:(NSString *)name
+                       variableValue:(double)value
+            accessibilityDescription:(NSString *)description
+{
+    return [self imageWithSymbolName:name bundle:nil variableValue:value
+        accessibilityDescription:description];
+}
+
++ (instancetype)imageWithSymbolName:(NSString *)name bundle:(NSBundle *)bundle
+                       variableValue:(double)value
+{
+    return [self imageWithSymbolName:name bundle:bundle variableValue:value
+        accessibilityDescription:nil];
+}
+
++ (instancetype)imageWithSymbolName:(NSString *)name bundle:(NSBundle *)bundle
+                       variableValue:(double)value
+            accessibilityDescription:(NSString *)description
+{
     if (name.length == 0)
         return nil;
     NSBundle *sourceBundle = bundle ?: [NSBundle mainBundle];
@@ -954,47 +1131,134 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
         return catalogImage;
     // System symbols are resolved by the platform symbol provider when
     // available; this keeps private symbol APIs optional on pearOS.
-    SEL selector = NSSelectorFromString(
-        @"_imageWithSymbolName:bundle:variableValue:accessibilityDescription:");
-    if ([self respondsToSelector:selector]) {
-        NSImage *image = ((id (*)(id, SEL, id, id, double, id))objc_msgSend)(
-            self, selector, name, sourceBundle, 0.0, nil);
-        if (image != nil)
-            return image;
-    }
     // Compatibility image names are resolved separately by Tahoe; this
     // fallback also gives platforms with partial symbol providers a chance.
     SEL compatibility = NSSelectorFromString(@"_symbolCompatibilityImageNamed:");
-    return [self respondsToSelector:compatibility] ?
+    NSImage *compatible = [self respondsToSelector:compatibility] ?
         ((id (*)(id, SEL, id))objc_msgSend)(self, compatibility, name) : nil;
+    if (compatible != nil)
+        return compatible;
+    NSImage *fallbackImage = image_local_symbol(self, name, 16.0,
+                                                 description, value);
+    if (fallbackImage != nil)
+        objc_setAssociatedObject(fallbackImage, &PearsImageSymbolMarkerKey, @YES,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return fallbackImage;
 }
 
 + (instancetype)imageWithSystemSymbolName:(NSString *)name
 {
+    return [self imageWithSystemSymbolName:name variableValue:0.0
+        accessibilityDescription:nil];
+}
+
++ (instancetype)imageWithSystemSymbolName:(NSString *)name
+             accessibilityDescription:(NSString *)description
+{
+    return [self imageWithSystemSymbolName:name variableValue:0.0
+        accessibilityDescription:description];
+}
+
++ (instancetype)imageWithSystemSymbolName:(NSString *)name variableValue:(double)value
+{
+    return [self imageWithSystemSymbolName:name variableValue:value
+        accessibilityDescription:nil];
+}
+
++ (instancetype)imageWithSystemSymbolName:(NSString *)name
+                             variableValue:(double)value
+                  accessibilityDescription:(NSString *)description
+{
     if (name.length == 0)
         return nil;
+    NSString *cacheKey = [NSString stringWithFormat:@"%@\037%.5g\037%@",
+        name, value, description ?: @""];
     @synchronized ([NSImage class]) {
-        NSImage *cached = [PearsImageSymbolCache() objectForKey:name];
+        NSImage *cached = [PearsImageSymbolCache() objectForKey:cacheKey];
         if (cached != nil)
             return cached;
     }
-    SEL selector = NSSelectorFromString(
-        @"_imageWithSystemSymbolName:variableValue:accessibilityDescription:allowPrivateLookup:");
     NSImage *image = nil;
-    if ([self respondsToSelector:selector])
-        image = ((id (*)(id, SEL, id, double, id, BOOL))objc_msgSend)(
-            self, selector, name, 0.0, nil, NO);
-    if (image == nil) {
-        SEL fallback = NSSelectorFromString(@"_imageWithSystemSymbolName:");
-        if ([self respondsToSelector:fallback])
-            image = ((id (*)(id, SEL, id))objc_msgSend)(self, fallback, name);
+    if (image == nil)
+        image = image_local_symbol(self, name, 16.0, description, value);
+    if (image != nil) {
+        [image setAccessibilityDescription:description ?: name];
+        [image setName:name];
+        objc_setAssociatedObject(image, &PearsImageSymbolMarkerKey, @YES,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     if (image != nil) {
         @synchronized ([NSImage class]) {
-            [PearsImageSymbolCache() setObject:image forKey:name];
+            NSMutableDictionary *cache = PearsImageSymbolCache();
+            [cache setObject:image forKey:cacheKey];
+            while (cache.count > 256)
+                [cache removeObjectForKey:[[cache allKeys] firstObject]];
         }
     }
     return image;
+}
+
++ (instancetype)_imageWithSymbolName:(NSString *)name bundle:(NSBundle *)bundle
+                        variableValue:(double)value
+             accessibilityDescription:(NSString *)description
+{
+    NSImage *image = [self imageWithSymbolName:name bundle:bundle
+        variableValue:value accessibilityDescription:description];
+    return image;
+}
+
++ (instancetype)_imageWithSystemSymbolName:(NSString *)name
+                              variableValue:(double)value
+                   accessibilityDescription:(NSString *)description
+                       allowPrivateLookup:(BOOL)allowPrivateLookup
+{
+    (void)allowPrivateLookup;
+    return [self imageWithSystemSymbolName:name variableValue:value
+        accessibilityDescription:description];
+}
+
++ (instancetype)_imageWithSystemSymbolName:(NSString *)name
+{
+    return [self imageWithSystemSymbolName:name];
+}
+
++ (instancetype)_symbolCompatibilityImageNamed:(NSString *)name
+{
+    NSImage *image = image_local_symbol(self, name, 16.0, name, 0.0);
+    if (image != nil)
+        objc_setAssociatedObject(image, &PearsImageSymbolMarkerKey, @YES,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return image;
+}
+
++ (instancetype)_catalogImageWithName:(NSString *)name bundle:(NSBundle *)bundle
+{
+    return image_catalog_named(self, name, bundle);
+}
+
++ (instancetype)_catalogIconImageWithName:(NSString *)name bundle:(NSBundle *)bundle
+{
+    return image_catalog_named(self, name, bundle);
+}
+
++ (instancetype)_imageNamed:(NSString *)name { return [self imageNamed:name]; }
++ (instancetype)_mainBundleImageNamed:(NSString *)name
+{
+    return PearsImageNamedInBundle(self, name, [NSBundle mainBundle]);
+}
++ (instancetype)_kitBundleImageNamed:(NSString *)name
+{
+    return PearsImageNamedInBundle(self, name, [NSBundle bundleForClass:self]);
+}
++ (instancetype)_systemIconImageNamed:(NSString *)name
+{
+    (void)name;
+    return nil;
+}
++ (instancetype)_systemImageNamed:(NSString *)name
+{
+    (void)name;
+    return nil;
 }
 
 + (instancetype)imageNamed:(NSString *)name
@@ -1117,6 +1381,7 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
         id background = [coder decodeObjectForKey:@"NSBackgroundColor"];
         id tint = [coder decodeObjectForKey:@"NSTintColor"];
         id description = [coder decodeObjectForKey:@"NSAccessibilityDescription"];
+        id configuration = [coder decodeObjectForKey:@"NSImageSymbolConfiguration"];
         if ([name isKindOfClass:[NSString class]])
             _name = [name copy];
         SEL decodeDouble = NSSelectorFromString(@"decodeDoubleForKey:");
@@ -1134,6 +1399,11 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
             _tintColor = [tint copy];
         if ([description isKindOfClass:[NSString class]])
             _accessibilityDescriptionBacking = [description copy];
+        if ([configuration isKindOfClass:[NSImageSymbolConfiguration class]])
+            _configuration = [configuration copy];
+        if (_configuration != nil && _name != nil)
+            objc_setAssociatedObject(self, &PearsImageSymbolMarkerKey, @YES,
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         _flags.sizeWasExplicitlySet = _size.width > 0.0 && _size.height > 0.0;
         SEL decodeBool = NSSelectorFromString(@"decodeBoolForKey:");
         SEL decodeInteger = NSSelectorFromString(@"decodeIntegerForKey:");
@@ -1164,6 +1434,8 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
             _tintColor, @"NSTintColor");
         ((void (*)(id, SEL, id, id))objc_msgSend)(coder, encodeObject,
             _accessibilityDescriptionBacking, @"NSAccessibilityDescription");
+        ((void (*)(id, SEL, id, id))objc_msgSend)(coder, encodeObject,
+            _configuration, @"NSImageSymbolConfiguration");
         SEL encodeDouble = NSSelectorFromString(@"encodeDouble:forKey:");
         if ([coder respondsToSelector:encodeDouble]) {
             ((void (*)(id, SEL, double, id))objc_msgSend)(
@@ -1487,6 +1759,88 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
         objc_setAssociatedObject(self, &PearsImageFocusStateKey, nil,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
+}
+
+- (void)lockFocusFlipped:(BOOL)flipped
+{
+    _flags.flipped = flipped ? 1U : 0U;
+    [self lockFocus];
+}
+
+- (void)lockFocusOnRepresentation:(id)representation
+{
+    if (representation != nil && [self.representations containsObject:representation])
+        [self lockFocus];
+}
+
+- (void)lockFocusWithRect:(NSRect)rect context:(NSGraphicsContext *)context
+                    hints:(NSDictionary *)hints flipped:(BOOL)flipped
+{
+    (void)rect;
+    (void)hints;
+    if (context != nil)
+        [NSGraphicsContext setCurrentContext:context];
+    [self lockFocusFlipped:flipped];
+}
+
+- (void)recache
+{
+    _flags.dirtied = 1;
+    image_invalidate_named_cache_entries(self);
+}
+
+- (NSImageSymbolConfiguration *)symbolConfiguration
+{
+    return (NSImageSymbolConfiguration *)_configuration;
+}
+
+- (NSImageSymbolConfiguration *)_symbolConfiguration
+{
+    return self.symbolConfiguration;
+}
+
+- (NSString *)_symbolName
+{
+    return [self _isSymbolImage] ? _name : nil;
+}
+
+- (BOOL)_isSymbolImage
+{
+    return [objc_getAssociatedObject(self, &PearsImageSymbolMarkerKey) boolValue];
+}
+
+- (id)_symbolFont { return nil; }
+- (long long)_symbolScale { return self.symbolConfiguration.scale; }
+- (NSString *)_symbolDescription { return _accessibilityDescriptionBacking; }
+- (NSColor *)templateTintColor { return _tintColor; }
+- (void)setTemplateTintColor:(NSColor *)color { [self setTintColor:color]; }
+
+- (instancetype)imageWithSymbolConfiguration:(NSImageSymbolConfiguration *)configuration
+{
+    if (configuration == nil)
+        return self;
+    NSImage *derived = [[[self class] alloc] initWithSize:self.size];
+    if (derived == nil)
+        return nil;
+    derived->_reps = _reps;
+    derived->_configuration = [configuration copy];
+    objc_setAssociatedObject(derived, &PearsImageSymbolMarkerKey, @YES,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    id configuredColors = configuration.colors;
+    id configuredTint = [configuredColors isKindOfClass:[NSArray class]] &&
+        [(NSArray *)configuredColors count] > 0 ?
+        [(NSArray *)configuredColors objectAtIndex:0] : nil;
+    if ([configuredTint isKindOfClass:[NSColor class]])
+        derived.tintColor = configuredTint;
+    derived->_name = [_name copy];
+    derived->_accessibilityDescriptionBacking =
+        [_accessibilityDescriptionBacking copy];
+    derived->_flags.isTemplate = _flags.isTemplate;
+    derived->_flags.sizeWasExplicitlySet = _flags.sizeWasExplicitlySet;
+    double configuredSize = configuration.pointSize;
+    if (isfinite(configuredSize) && configuredSize > 0.0)
+        derived.size = NSMakeSize(configuredSize, configuredSize);
+    return derived;
 }
 
 - (id)bestRepresentationForRect:(NSRect)rect

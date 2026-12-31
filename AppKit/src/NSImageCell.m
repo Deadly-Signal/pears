@@ -2,6 +2,9 @@
 #import <AppKit/NSImageCell.h>
 #import <AppKit/NSImageView.h>
 #import <AppKit/NSImage.h>
+#import <AppKit/NSImageSymbolConfiguration.h>
+#import <AppKit/NSColor.h>
+#import <Foundation/NSCoder.h>
 #import <AppKit/NSGraphics.h>
 #import <AppKit/NSGraphicsContext.h>
 #import <CoreGraphics/CGContext.h>
@@ -24,7 +27,11 @@ static NSRect PearsImageCellDestination(NSRect bounds, NSSize size,
         bounds.size.width <= 0.0 || bounds.size.height <= 0.0)
         return NSZeroRect;
     NSRect result = bounds;
-    if (scaling != NSImageScaleAxesIndependently) {
+    if (scaling == NSImageScaleNone) {
+        result.size = size;
+    } else if (scaling == NSImageScaleAxesIndependently) {
+        result.size = bounds.size;
+    } else {
         double ratio = fmin(bounds.size.width / size.width,
                             bounds.size.height / size.height);
         if (scaling == NSImageScaleProportionallyDown)
@@ -50,8 +57,7 @@ static NSRect PearsImageCellDestination(NSRect bounds, NSSize size,
 
 @implementation NSImageCell
 
-// TODO: Apply symbol configuration, animated-image frames, and tint when the
-// corresponding image rendering APIs are available.
+// TODO: Match Tahoe's CoreUI frame artwork and animated image timer policy.
 - (instancetype)initImageCell:(NSImage *)image
 {
     self = [super initTextCell:@""];
@@ -66,8 +72,25 @@ static NSRect PearsImageCellDestination(NSRect bounds, NSSize size,
 - (NSImage *)image { return _specializedImage ?: super.image; }
 - (void)setImage:(NSImage *)image
 {
+    if (_specializedImage == image)
+        return;
     _specializedImage = image;
     [super setImage:image];
+    _animationState = NULL;
+}
+- (NSImageSymbolConfiguration *)symbolConfiguration { return _symbolConfiguration; }
+- (void)setSymbolConfiguration:(NSImageSymbolConfiguration *)configuration
+{
+    _symbolConfiguration = [configuration copy];
+}
+- (NSColor *)contentTintColor { return _contentTintColor; }
+- (void)setContentTintColor:(NSColor *)color
+{
+    _contentTintColor = [color copy];
+}
+- (NSString *)accessibilityDescription
+{
+    return self.image.accessibilityDescription ?: self.image.name;
 }
 
 - (unsigned long long)imageAlignment { return _icFlags.alignment; }
@@ -101,12 +124,47 @@ static NSRect PearsImageCellDestination(NSRect bounds, NSSize size,
 }
 - (id)copyWithZone:(NSZone *)zone
 {
-    (void)zone;
-    NSImageCell *copy = [[NSImageCell alloc] initImageCell:self.image];
+    NSImageCell *copy = [[[self class] allocWithZone:zone] initImageCell:self.image];
     copy.imageAlignment = self.imageAlignment;
     copy.imageScaling = self.imageScaling;
     copy.imageFrameStyle = self.imageFrameStyle;
+    copy.animates = self.animates;
+    copy.symbolConfiguration = self.symbolConfiguration;
+    copy.contentTintColor = self.contentTintColor;
     return copy;
+}
+
+- (void)encodeWithCoder:(NSCoder *)coder
+{
+    [super encodeWithCoder:coder];
+    [coder encodeObject:self.image forKey:@"NSImage"];
+    [coder encodeInteger:(NSInteger)self.imageAlignment forKey:@"NSImageAlignment"];
+    [coder encodeInteger:(NSInteger)self.imageScaling forKey:@"NSImageScaling"];
+    [coder encodeInteger:(NSInteger)self.imageFrameStyle forKey:@"NSImageFrameStyle"];
+    [coder encodeBool:self.animates != 0 forKey:@"NSImageAnimates"];
+    [coder encodeObject:self.symbolConfiguration forKey:@"NSSymbolConfiguration"];
+    [coder encodeObject:self.contentTintColor forKey:@"NSContentTintColor"];
+}
+
+- (instancetype)initWithCoder:(NSCoder *)coder
+{
+    self = [super initWithCoder:coder];
+    if (self != nil) {
+        _specializedImage = [coder decodeObjectForKey:@"NSImage"];
+        _icFlags.alignment = (unsigned int)[coder decodeIntegerForKey:@"NSImageAlignment"];
+        _icFlags.scaling = (unsigned int)[coder decodeIntegerForKey:@"NSImageScaling"];
+        _icFlags.frameStyle = (unsigned int)[coder decodeIntegerForKey:@"NSImageFrameStyle"];
+        _icFlags.alignment = _icFlags.alignment <= NSImageAlignRight ?
+            _icFlags.alignment : NSImageAlignCenter;
+        _icFlags.scaling = _icFlags.scaling <= NSImageScaleProportionallyUpOrDown ?
+            _icFlags.scaling : NSImageScaleProportionallyDown;
+        _icFlags.frameStyle = _icFlags.frameStyle <= NSImageFrameButton ?
+            _icFlags.frameStyle : NSImageFrameNone;
+        _icFlags.animates = [coder decodeBoolForKey:@"NSImageAnimates"];
+        _symbolConfiguration = [coder decodeObjectForKey:@"NSSymbolConfiguration"];
+        _contentTintColor = [coder decodeObjectForKey:@"NSContentTintColor"];
+    }
+    return self;
 }
 
 - (NSSize)cellSize { return self.image.size; }
@@ -125,30 +183,45 @@ static NSRect PearsImageCellDestination(NSRect bounds, NSSize size,
 }
 - (void)drawWithFrame:(NSRect)frame inView:(id)view
 {
-    (void)view;
     [self drawInteriorWithFrame:frame inView:view];
 }
 - (void)drawInteriorWithFrame:(NSRect)frame inView:(id)view
 {
-    (void)view;
+    if (!isfinite(frame.origin.x) || !isfinite(frame.origin.y) ||
+        !isfinite(frame.size.width) || !isfinite(frame.size.height) ||
+        frame.size.width <= 0.0 || frame.size.height <= 0.0)
+        return;
+    CGContextRef context = [NSGraphicsContext currentContext].CGContext;
+    if (context == NULL)
+        return;
     if (_icFlags.frameStyle != NSImageFrameNone) {
-        CGContextRef context = [NSGraphicsContext currentContext].CGContext;
-        if (context != NULL && frame.size.width > 0.0 && frame.size.height > 0.0) {
-            NSRect border = NSInsetRect(frame, 0.5, 0.5);
-            CGFloat gray = _icFlags.frameStyle == NSImageFramePhoto ? 0.30 : 0.48;
-            if (_icFlags.frameStyle == NSImageFramePhoto) {
-                CGContextSetRGBFillColor(context, 0.92, 0.92, 0.92, 1.0);
-                CGContextFillRect(context, NSInsetRect(frame, 1.0, 1.0));
-            }
-            CGContextSetRGBStrokeColor(context, gray, gray, gray, 1.0);
-            CGContextSetLineWidth(context, 1.0);
-            CGContextStrokeRect(context, border);
+        NSRect border = NSInsetRect(frame, 0.5, 0.5);
+        CGFloat gray = _icFlags.frameStyle == NSImageFramePhoto ? 0.30 : 0.48;
+        if (_icFlags.frameStyle == NSImageFramePhoto) {
+            CGContextSetRGBFillColor(context, 0.92, 0.92, 0.92, 1.0);
+            CGContextFillRect(context, NSInsetRect(frame, 1.0, 1.0));
         }
+        CGContextSetRGBStrokeColor(context, gray, gray, gray, 1.0);
+        CGContextSetLineWidth(context, 1.0);
+        CGContextStrokeRect(context, border);
     }
     NSImage *image = self.image;
-    if (image != nil)
-        [image drawInRect:[self imageRectForBounds:frame] fromRect:NSZeroRect
-                operation:NSCompositeSourceOver fraction:1.0];
+    if (image == nil)
+        return;
+    NSRect destination = [self imageRectForBounds:frame];
+    NSColor *priorTint = image.tintColor;
+    NSColor *tint = _contentTintColor;
+    if (tint != nil && image.template)
+        image.tintColor = tint;
+    NSImageSymbolConfiguration *configuration = _symbolConfiguration;
+    if (configuration != nil && [image respondsToSelector:
+        @selector(imageWithSymbolConfiguration:)])
+        image = [image imageWithSymbolConfiguration:configuration] ?: image;
+    [image drawInRect:destination fromRect:NSZeroRect
+            operation:NSCompositeSourceOver fraction:1.0];
+    if (tint != nil && self.image.template)
+        self.image.tintColor = priorTint;
+    (void)view;
 }
 
 @end

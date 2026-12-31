@@ -46,6 +46,16 @@ handoff. See [`controls-documents.md`](controls-documents.md) for the fixture
 and host-test evidence; guest runtime execution of these Objective-C fixtures
 is still pending and is not claimed here.
 
+The compatibility pass completes nib/storyboard/IB archives, symbol and
+resource image loading, locale-aware indexed collation and localized color
+lists, appearance-aware dynamic/system colors and themes, visual-effect/glass
+material state, and 25 desktop compatibility symbols used by staged pearOS
+apps. The deterministic app matrix covers 147 staged AppKit clients (3,075
+import overlaps: 2,823 direct, 252 via inspected reexports, zero missing), and
+the pinned ABI baseline matches 403/403 raw method encodings and 31/31 class
+layouts. See [`compatibility.md`](compatibility.md) for exact artifact hashes,
+fixes, supported scope, and the no-guest verification boundary.
+
 An existing pearOS ISO has been exercised as a separate
 [guest baseline](pearos-guest-baseline.md); it is not evidence that this
 repository's framework loads. The [bootstrap overlay](overlay-first-window.md)
@@ -137,12 +147,15 @@ For desktop planning, `AppKit/scripts/audit-desktop-imports.sh` intersects
 Dock and Finder undefined names with staged AppKit exports, then checks the
 currently available repository framework build. The latest exact binary is
 `AppKit/build/responder/AppKit.framework/Versions/C/AppKit`
-(SHA-256 `bf7e4e7c2bd3f9c4b4a27957e59e824bfdcf6a1632aee8b069da6fef53e15574`).
-Against it, Finder has 71 direct exports, eight through the inspected
+(SHA-256 `d00df095cb50ca63895c83343bef94baf1524dad0c4a4521ddab85ce2df925e9`).
+Against it, Finder has 72 direct exports, seven through the inspected
 UIFoundation reexport, and zero absent names; Dock has no AppKit name overlap.
-The matching raw selector report has 403/403 encodings, 31/31 memory
-layouts, and 28 exact ivar-type matches. See [`first-window-abi.md`](first-window-abi.md) for artifact hashes,
-remaining type differences, and evidence limits. These are static checks, not
+The static compatibility matrix covers 147 staged AppKit apps with 3,075
+import overlaps (2,823 direct, 252 reexported, zero missing). The matching raw
+selector report has 403/403 encodings, 31/31 memory layouts, and 28 exact
+ivar-type matches. See [`compatibility.md`](compatibility.md) and
+[`first-window-abi.md`](first-window-abi.md) for artifact hashes, remaining
+type differences, and evidence limits. These are static checks, not
 target binding or runtime results. Dock's staged executable does not directly
 load AppKit. Name overlap does not inventory selectors or dynamic lookup and
 does not demonstrate desktop compatibility.

@@ -43,6 +43,7 @@ FOUNDATION_EXPORT NSAccessibilityRole const NSAccessibilityTabRole;
 FOUNDATION_EXPORT NSAccessibilityRole const NSAccessibilityLinkRole;
 FOUNDATION_EXPORT NSAccessibilityRole const NSAccessibilityDisclosureTriangleRole;
 FOUNDATION_EXPORT NSAccessibilityRole const NSAccessibilityStepperRole;
+FOUNDATION_EXPORT NSString * const NSAccessibilitySystemDialogSubrole;
 
 // Returns the standard human-readable description for a role and optional
 // subrole. Unknown identifiers are returned unchanged for forward

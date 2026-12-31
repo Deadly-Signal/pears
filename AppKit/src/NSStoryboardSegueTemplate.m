@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSStoryboard.h>
 #import <AppKit/NSViewController.h>
+#import <AppKit/NSView.h>
+#import <Foundation/NSString.h>
 #import <objc/message.h>
 
 @implementation NSStoryboardSegueTemplate
@@ -24,11 +26,15 @@
 }
 - (id)targetController
 {
-    if (_controller && [_controller respondsToSelector:@selector(view)]) return _controller;
     if (_destinationControllerCreationSelectorName.length != 0 && _controller != nil) {
         SEL selector = NSSelectorFromString(_destinationControllerCreationSelectorName);
         if ([_controller respondsToSelector:selector]) {
-            id created = ((id (*)(id, SEL, id))objc_msgSend)(_controller, selector, self);
+            id created;
+            if (method_getNumberOfArguments(class_getInstanceMethod([_controller class],
+                                                                    selector)) >= 3)
+                created = ((id (*)(id, SEL, id))objc_msgSend)(_controller, selector, self);
+            else
+                created = ((id (*)(id, SEL))objc_msgSend)(_controller, selector);
             if (created != nil)
                 return created;
         }
@@ -91,10 +97,10 @@
 }
 - (void)perform:(id)sender
 {
-    (void)sender;
     id destination = [self targetController];
     if (!destination) return;
     NSStoryboardSegue *segue = [self segueWithDestinationViewController:destination];
+    (void)sender;
     id prepare = [self newDefaultPrepareHandlerForSegue:segue];
     id perform = [self newDefaultPerformHandlerForSegue:segue];
     segue.prepareHandler = prepare;

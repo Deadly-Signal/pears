@@ -17,6 +17,24 @@
     NSString *_path;
     id _reusableDecoder;
 }
++ (id)_NSNibBindingDeprecationStringForUIItem:(id)item;
++ (id)_NSNibBindingHelpStringForUIItem:(id)item binding:(id)binding;
++ (id)_NSNibObjectIDForUIItemIdentifier:(id)identifier;
++ (id)_NSNibPathForNibID:(id)nibID;
++ (id)_NSNibPathForUIItemIdentifier:(id)identifier;
++ (id)_NSNibRegisterNIBPath:(id)path;
++ (id)_NSNibShortcutNameForUIItemIdentifier:(id)identifier;
++ (signed char)getNibName:(id *)name objectID:(id *)objectID forUserInterfaceItem:(id)item;
+- (instancetype)_initWithNibNamed:(NSString *)name bundle:(NSBundle *)bundle options:(unsigned long long)options;
+- (instancetype)_initWithPath:(NSString *)path bundle:(NSBundle *)bundle;
+- (instancetype)initWithKeyedObjectsDataSettingBundleAtDecodeTime:(NSData *)data;
+- (id)_decoderWithZone:(void *)zone;
+- (id)_makeDecoderWithZone:(void *)zone;
+- (id)_reusableDecoder;
+- (void)_setReusableDecoder:(id)decoder;
+- (void)_loadNibData;
+- (BOOL)_instantiateNibWithExternalNameTable:(NSDictionary *)table options:(NSDictionary *)options;
+- (BOOL)_instantiateWithOwner:(id)owner options:(NSDictionary *)options topLevelObjects:(NSArray **)objects;
 - (instancetype)initWithContentsOfURL:(NSURL *)url;
 - (instancetype)initWithNibData:(NSData *)data bundle:(NSBundle *)bundle;
 - (instancetype)initWithNibNamed:(NSString *)name bundle:(NSBundle *)bundle;
@@ -62,6 +80,7 @@
 @property (copy) NSString *keyPath;
 @property (copy) NSDictionary *options;
 - (void)establishConnection;
+- (void)teardownConnection;
 @end
 
 @interface NSNibAXAttributeConnector : NSObject <NSCoding> {

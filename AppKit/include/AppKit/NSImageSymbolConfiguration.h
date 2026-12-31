@@ -39,7 +39,14 @@
 + (instancetype)configurationPreferringContrast;
 + (instancetype)configurationPreferringMonochrome;
 + (instancetype)configurationPreferringMulticolor;
++ (instancetype)_configurationWithDefaultHierarchicalColors;
++ (instancetype)_configurationWithHierarchicalColor:(NSColor *)color;
+- (instancetype)init;
+- (instancetype)initWithPointSize:(double)pointSize weight:(double)weight scale:(long long)scale colors:(NSArray *)colors renderingStyle:(long long)style preferringMulticolor:(signed char)multicolor variableValueMode:(long long)mode colorRenderingMode:(long long)colorMode;
 - (instancetype)configurationByApplyingConfiguration:(NSImageSymbolConfiguration *)configuration;
+- (instancetype)_configurationBackfilledWithPointSize:(double)pointSize weight:(double)weight scale:(long long)scale colors:(NSArray *)colors;
+- (instancetype)_configurationByApplyingFont:(id)font scale:(long long)scale;
+- (void)_getEffectivePointSize:(double *)pointSize glyphWeight:(long long *)glyphWeight glyphSize:(long long *)glyphSize backfilledWithFont:(id)font scale:(long long)scale;
 - (instancetype)initWithCoder:(NSCoder *)coder;
 @property (readonly) double pointSize;
 @property (readonly) double weight;

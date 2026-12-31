@@ -17,6 +17,7 @@
 #import <AppKit/NSGraphicsContext.h>
 #import <AppKit/NSTrackingArea.h>
 #import <AppKit/NSGestureRecognizer.h>
+#import <AppKit/NSDesktopConstants.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 #include "window/view_coordinates.h"
@@ -38,6 +39,8 @@
 static char PearsViewHiddenKey;
 static char PearsViewAutoresizingMaskKey;
 static char PearsViewTrackingRectsKey;
+static char PearsViewPostsFrameChangesKey;
+static char PearsViewPostsBoundsChangesKey;
 static char PearsViewTrackingAreasKey;
 static char PearsViewGestureRecognizersKey;
 static char PearsTrackingAreaTagKey;
@@ -492,6 +495,10 @@ static void distribute_axis(double oldOrigin, double oldLength,
         oldBounds.size.height != bounds.size.height)
         [self resizeSubviewsWithOldSize:oldBounds.size];
     [self setNeedsDisplay:YES];
+    if (objc_getAssociatedObject(self, &PearsViewPostsBoundsChangesKey) != nil)
+        [[NSNotificationCenter defaultCenter]
+            postNotificationName:NSViewBoundsDidChangeNotification
+                          object:self];
 }
 - (void)setBoundsOrigin:(NSPoint)origin
 {
@@ -539,6 +546,37 @@ static void distribute_axis(double oldOrigin, double oldLength,
     [self _viewDidChangeEffectiveCornerRadii];
     [self pearsUpdateLayerGeometry];
     [self pearsRefreshTrackingRects];
+    if (objc_getAssociatedObject(self, &PearsViewPostsFrameChangesKey) != nil)
+        [[NSNotificationCenter defaultCenter]
+            postNotificationName:NSViewFrameDidChangeNotification
+                          object:self];
+    if (!NSEqualRects(oldBounds, _bounds) &&
+        objc_getAssociatedObject(self, &PearsViewPostsBoundsChangesKey) != nil)
+        [[NSNotificationCenter defaultCenter]
+            postNotificationName:NSViewBoundsDidChangeNotification
+                          object:self];
+}
+
+- (BOOL)postsFrameChangedNotifications
+{
+    return objc_getAssociatedObject(self, &PearsViewPostsFrameChangesKey) != nil;
+}
+
+- (void)setPostsFrameChangedNotifications:(BOOL)posts
+{
+    objc_setAssociatedObject(self, &PearsViewPostsFrameChangesKey,
+        posts ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (BOOL)postsBoundsChangedNotifications
+{
+    return objc_getAssociatedObject(self, &PearsViewPostsBoundsChangesKey) != nil;
+}
+
+- (void)setPostsBoundsChangedNotifications:(BOOL)posts
+{
+    objc_setAssociatedObject(self, &PearsViewPostsBoundsChangesKey,
+        posts ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 - (void)setFrameOrigin:(NSPoint)origin
 {

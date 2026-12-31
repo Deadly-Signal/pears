@@ -23,6 +23,7 @@ enum {
 
 FOUNDATION_EXPORT void NSRectFillUsingOperation(NSRect rect,
                                                 NSCompositingOperation operation);
+FOUNDATION_EXPORT void NSBeep(void);
 FOUNDATION_EXPORT void NSRectFill(NSRect rect);
 FOUNDATION_EXPORT void NSFrameRect(NSRect rect);
 FOUNDATION_EXPORT void NSFrameRectWithWidth(NSRect rect, CGFloat width);

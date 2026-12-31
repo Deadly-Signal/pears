@@ -96,12 +96,15 @@ Finder and Dock hashes were
 
 Running the same inventory against the repository binary
 `AppKit/build/responder/AppKit.framework/Versions/C/AppKit`
-(SHA-256 `bf7e4e7c2bd3f9c4b4a27957e59e824bfdcf6a1632aee8b069da6fef53e15574`)
+(SHA-256 `d00df095cb50ca63895c83343bef94baf1524dad0c4a4521ddab85ce2df925e9`)
 with `AppKit/include` produced `resolution-summary.txt`: the 25 distinct
 resolved names classify as 11 direct, 0 header-only reexport candidates, and 14
-absent (no missing class names; `_NSSolarium` is now a direct export). Rizin
-prints repository-built classes as `class NSFoo`, so the resolver accepts both
-that form and `_OBJC_CLASS_$_NSFoo` symbol lines.
+absent (no missing class names; `_NSSolarium` is now a direct export). The 14
+absent names belong to QuartzCore, CoreUI, IconServices, QuickLook,
+UniformTypeIdentifiers, Finder's own `FCBrowser`, or a selector string; none
+are AppKit-owned class exports. Rizin prints repository-built classes as
+`class NSFoo`, so the resolver accepts both that form and `_OBJC_CLASS_$_NSFoo`
+symbol lines.
 
 ## Limitations
 

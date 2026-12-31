@@ -2,12 +2,19 @@
 #import <AppKit/NSVisualEffectView.h>
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSGraphics.h>
+#import <AppKit/NSGraphicsContext.h>
 #import <AppKit/NSBezierPath.h>
 #import <AppKit/NSScreen.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSNull.h>
+#import <Foundation/NSCoder.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
+
+@interface NSView (PearsMaterialCodingPrivate)
+- (instancetype)initWithCoder:(NSCoder *)coder;
+- (void)encodeWithCoder:(NSCoder *)coder;
+@end
 
 @interface NSVisualEffectView (PearsMaterialChangePrivate)
 - (void)didChangeValueForKey:(NSString *)key;
@@ -150,7 +157,7 @@ static const void *PearsVisualEffectMaskScaleKey = &PearsVisualEffectMaskScaleKe
     if (self.wantsLayer)
         return;
     NSRect rect = NSIntersectionRect(self.bounds, dirtyRect);
-    if (NSIsEmptyRect(rect))
+    if (NSIsEmptyRect(rect) || [NSGraphicsContext currentContext] == nil)
         return;
     [[self _currentFillColor] setFill];
     NSRectFill(rect);
@@ -167,9 +174,63 @@ static const void *PearsVisualEffectMaskScaleKey = &PearsVisualEffectMaskScaleKe
     return self;
 }
 
+- (instancetype)initWithCoder:(NSCoder *)coder
+{
+    self = [super initWithCoder:coder];
+    if (self) {
+        _material = NSVisualEffectMaterialAppearanceBased;
+        _blendingMode = NSVisualEffectBlendingModeBehindWindow;
+        _state = NSVisualEffectStateFollowsWindowActiveState;
+        if ([coder containsValueForKey:@"NSVisualEffectMaterial"])
+            self.material = [coder decodeIntegerForKey:@"NSVisualEffectMaterial"];
+        if ([coder containsValueForKey:@"NSVisualEffectBlendingMode"])
+            self.blendingMode = [coder decodeIntegerForKey:@"NSVisualEffectBlendingMode"];
+        if ([coder containsValueForKey:@"NSVisualEffectState"])
+            self.state = [coder decodeIntegerForKey:@"NSVisualEffectState"];
+        self.emphasized = [coder decodeBoolForKey:@"NSVisualEffectEmphasized"];
+        self.appearsDarker = [coder decodeBoolForKey:@"NSVisualEffectAppearsDarker"];
+        self.maskImage = [coder decodeObjectForKey:@"NSVisualEffectMaskImage"];
+    }
+    return self;
+}
+
+- (void)encodeWithCoder:(NSCoder *)coder
+{
+    [super encodeWithCoder:coder];
+    [coder encodeInteger:_material forKey:@"NSVisualEffectMaterial"];
+    [coder encodeInteger:_blendingMode forKey:@"NSVisualEffectBlendingMode"];
+    [coder encodeInteger:_state forKey:@"NSVisualEffectState"];
+    [coder encodeBool:_emphasized forKey:@"NSVisualEffectEmphasized"];
+    [coder encodeBool:_appearsDarker forKey:@"NSVisualEffectAppearsDarker"];
+    [coder encodeObject:_maskImage forKey:@"NSVisualEffectMaskImage"];
+}
+
 - (NSVisualEffectMaterial)material { return _material; }
 - (void)setMaterial:(NSVisualEffectMaterial)value
 {
+    switch (value) {
+    case NSVisualEffectMaterialAppearanceBased:
+    case NSVisualEffectMaterialLight:
+    case NSVisualEffectMaterialDark:
+    case NSVisualEffectMaterialTitlebar:
+    case NSVisualEffectMaterialSelection:
+    case NSVisualEffectMaterialMenu:
+    case NSVisualEffectMaterialPopover:
+    case NSVisualEffectMaterialSidebar:
+    case NSVisualEffectMaterialHeaderView:
+    case NSVisualEffectMaterialSheet:
+    case NSVisualEffectMaterialWindowBackground:
+    case NSVisualEffectMaterialHUDWindow:
+    case NSVisualEffectMaterialFullScreenUI:
+    case NSVisualEffectMaterialToolTip:
+    case NSVisualEffectMaterialContentBackground:
+    case NSVisualEffectMaterialUnderWindowBackground:
+    case NSVisualEffectMaterialUnderPageBackground:
+        break;
+    default:
+        value = NSVisualEffectMaterialAppearanceBased;
+        break;
+    }
     if (_material == value)
         return;
     _material = value;
@@ -180,6 +241,9 @@ static const void *PearsVisualEffectMaskScaleKey = &PearsVisualEffectMaskScaleKe
 - (NSVisualEffectBlendingMode)blendingMode { return _blendingMode; }
 - (void)setBlendingMode:(NSVisualEffectBlendingMode)value
 {
+    if (value != NSVisualEffectBlendingModeBehindWindow &&
+        value != NSVisualEffectBlendingModeWithinWindow)
+        value = NSVisualEffectBlendingModeBehindWindow;
     if (_blendingMode == value)
         return;
     _blendingMode = value;
@@ -210,6 +274,9 @@ static const void *PearsVisualEffectMaskScaleKey = &PearsVisualEffectMaskScaleKe
 - (NSVisualEffectState)state { return _state; }
 - (void)setState:(NSVisualEffectState)value
 {
+    if (value < NSVisualEffectStateFollowsWindowActiveState ||
+        value > NSVisualEffectStateInactive)
+        value = NSVisualEffectStateFollowsWindowActiveState;
     if (_state == value)
         return;
     _state = value;
@@ -223,9 +290,8 @@ static const void *PearsVisualEffectMaskScaleKey = &PearsVisualEffectMaskScaleKe
 - (void)_windowChangedKeyState
 {
     [super _windowChangedKeyState];
-    if (_state == NSVisualEffectStateFollowsWindowActiveState &&
-        !self.window.isKeyWindow)
-        [self setState:NSVisualEffectStateInactive];
+    if (_state == NSVisualEffectStateFollowsWindowActiveState)
+        [self setNeedsDisplay:YES];
 }
 
 - (void)viewDidChangeEffectiveAppearance
@@ -320,7 +386,7 @@ static const void *PearsVisualEffectMaskScaleKey = &PearsVisualEffectMaskScaleKe
 {
     BOOL active = _state == NSVisualEffectStateActive ||
         (_state == NSVisualEffectStateFollowsWindowActiveState &&
-         self.window.isKeyWindow);
+         (self.window == nil || self.window.isKeyWindow));
     NSColor *color = nil;
     if ([NSVisualEffectView respondsToSelector:
             @selector(_representativeColorForMaterial:isActive:)])
@@ -437,8 +503,59 @@ static const void *PearsVisualEffectMaskScaleKey = &PearsVisualEffectMaskScaleKe
     [self setNeedsDisplay:YES];
 }
 
-// NSVisualEffectView does not contribute an opaque interior background style.
-- (long long)interiorBackgroundStyle { return 0; }
+- (BOOL)_shouldUseDarkAppearance
+{
+    id appearance = ((id (*)(id, SEL))objc_msgSend)(
+        self, NSSelectorFromString(@"effectiveAppearance"));
+    SEL matchSelector = NSSelectorFromString(
+        @"bestMatchFromAppearancesWithNames:");
+    if (![appearance respondsToSelector:matchSelector])
+        return NO;
+    id match = ((id (*)(id, SEL, id))objc_msgSend)(
+        appearance, matchSelector,
+        @[ @"NSAppearanceNameDarkAqua", @"NSAppearanceNameVibrantDark",
+           @"NSAppearanceNameAccessibilityHighContrastDarkAqua" ]);
+    return [match isEqual:@"NSAppearanceNameDarkAqua"] ||
+           [match isEqual:@"NSAppearanceNameVibrantDark"] ||
+           [match isEqual:@"NSAppearanceNameAccessibilityHighContrastDarkAqua"];
+}
+
+// TODO: Match AppKit's exact interior style mapping for all vibrant/high-
+// contrast appearance variants; this reports the standard light/dark style.
+- (long long)interiorBackgroundStyle
+{
+    return [self _shouldUseDarkAppearance] ? 1 : 0;
+}
 - (BOOL)allowsVibrancy { return YES; }
+- (BOOL)isOpaque { return NO; }
+- (BOOL)wantsUpdateLayer { return YES; }
+
+- (void)updateLayer
+{
+    [self _updateClearState];
+    [self _updateMaterialLayer];
+}
+
+- (void)viewWillMoveToWindow:(NSWindow *)window
+{
+    [super viewWillMoveToWindow:window];
+}
+
+- (NSView *)hitTest:(NSPoint)point
+{
+    // Material views are visual surfaces, not controls. Let content children
+    // participate while keeping transparent uncovered regions click-through.
+    NSView *hit = [super hitTest:point];
+    return hit == self ? nil : hit;
+}
+
+- (id)accessibilityRole { return @"AXGroup"; }
+
+- (void)addSubview:(NSView *)view
+{
+    [super addSubview:view];
+    [self setNeedsDisplay:YES];
+}
+
 
 @end

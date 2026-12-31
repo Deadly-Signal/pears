@@ -129,6 +129,7 @@ NSAccessibilityRole const NSAccessibilityDisclosureTriangleRole =
     @"AXDisclosureTriangle";
 NSAccessibilityRole const NSAccessibilityStepperRole =
     @"AXIncrementor";
+NSString * const NSAccessibilitySystemDialogSubrole = @"AXSystemDialog";
 
 NSString * const NSAccessibilityFocusedUIElementChangedNotification =
     @"NSFocusedUIElementChanged";

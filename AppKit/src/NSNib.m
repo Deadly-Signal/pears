@@ -12,10 +12,25 @@
 #import <Foundation/NSMutableArray.h>
 #import <Foundation/NSMutableSet.h>
 #import <Foundation/NSError.h>
+#import <Foundation/NSCoder.h>
+#import <Foundation/NSLock.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 
 static char NSNibAXSourceKey;
+static NSMutableDictionary *NSNibPathRegistry;
+static NSLock *NSNibPathRegistryLock;
+static const NSUInteger NSNibMaximumArchiveSize = 128U * 1024U * 1024U;
+
+static void NSNibEnsureRegistry(void)
+{
+    @synchronized ([NSNib class]) {
+        if (NSNibPathRegistry == nil) {
+            NSNibPathRegistry = [[NSMutableDictionary alloc] init];
+            NSNibPathRegistryLock = [[NSLock alloc] init];
+        }
+    }
+}
 
 static id NibDecode(id coder, NSString *key)
 {
@@ -29,12 +44,114 @@ static id NibDecode(id coder, NSString *key)
 }
 
 @implementation NSNib
++ (id)_NSNibBindingDeprecationStringForUIItem:(id)item
+{ (void)item; return nil; }
++ (id)_NSNibBindingHelpStringForUIItem:(id)item binding:(id)binding
+{ (void)item; (void)binding; return nil; }
++ (id)_NSNibObjectIDForUIItemIdentifier:(id)identifier
+{
+    if (![identifier isKindOfClass:[NSString class]]) return nil;
+    NSNibEnsureRegistry();
+    [NSNibPathRegistryLock lock];
+    id value = [NSNibPathRegistry objectForKey:[@"oid:" stringByAppendingString:identifier]];
+    [NSNibPathRegistryLock unlock];
+    return value;
+}
++ (id)_NSNibPathForNibID:(id)nibID
+{
+    if (nibID == nil) return nil;
+    NSNibEnsureRegistry();
+    [NSNibPathRegistryLock lock];
+    id value = [NSNibPathRegistry objectForKey:[@"id:" stringByAppendingString:[nibID description]]];
+    [NSNibPathRegistryLock unlock];
+    return value;
+}
++ (id)_NSNibPathForUIItemIdentifier:(id)identifier
+{
+    if (![identifier isKindOfClass:[NSString class]]) return nil;
+    NSNibEnsureRegistry();
+    [NSNibPathRegistryLock lock];
+    id value = [NSNibPathRegistry objectForKey:[@"ui:" stringByAppendingString:identifier]];
+    [NSNibPathRegistryLock unlock];
+    return value;
+}
++ (id)_NSNibRegisterNIBPath:(id)nibpath
+{
+    if (![nibpath isKindOfClass:[NSString class]] || [nibpath length] == 0) return nil;
+    NSNibEnsureRegistry();
+    [NSNibPathRegistryLock lock];
+    if ([NSNibPathRegistry count] < 4096)
+        [NSNibPathRegistry setObject:nibpath forKey:[@"path:" stringByAppendingString:nibpath]];
+    [NSNibPathRegistryLock unlock];
+    return nibpath;
+}
++ (id)_NSNibShortcutNameForUIItemIdentifier:(id)identifier
+{ return [self _NSNibPathForUIItemIdentifier:identifier]; }
++ (signed char)getNibName:(id *)name objectID:(id *)objectID forUserInterfaceItem:(id)item
+{
+    if (name) *name = nil;
+    if (objectID) *objectID = nil;
+    if (item == nil) return 0;
+    SEL identifierSelector = sel_registerName("identifier");
+    id identifier = [item respondsToSelector:identifierSelector]
+        ? ((id (*)(id, SEL))objc_msgSend)(item, identifierSelector) : nil;
+    if (identifier == nil) return 0;
+    if (name) *name = [self _NSNibPathForUIItemIdentifier:identifier];
+    if (objectID) *objectID = [self _NSNibObjectIDForUIItemIdentifier:identifier];
+    return (name && *name) || (objectID && *objectID);
+}
+- (void)dealloc
+{
+    _reusableDecoder = nil;
+    _data = nil; _images = nil; _sounds = nil; _bundle = nil; _path = nil;
+}
+- (instancetype)_initWithPath:(NSString *)path bundle:(NSBundle *)bundle
+{
+    if (![path isKindOfClass:[NSString class]] || [path length] == 0) return nil;
+    NSURL *url = [NSURL fileURLWithPath:path];
+    self = [self initWithContentsOfURL:url];
+    if (self) _bundle = bundle;
+    return self;
+}
+- (instancetype)_initWithNibNamed:(NSString *)name bundle:(NSBundle *)bundle options:(unsigned long long)options
+{ (void)options; return [self initWithNibNamed:name bundle:bundle]; }
+- (instancetype)initWithKeyedObjectsDataSettingBundleAtDecodeTime:(NSData *)data
+{
+    self = [self initWithNibData:data bundle:nil];
+    if (self) [self setInheritsDecodeTimeBundlePath:YES];
+    return self;
+}
+- (void)_loadNibData { /* Data is eagerly loaded by the URL initializer. */ }
+- (id)_reusableDecoder { return _reusableDecoder; }
+- (void)_setReusableDecoder:(id)decoder { _reusableDecoder = decoder; }
+- (id)_makeDecoderWithZone:(void *)zone
+{
+    (void)zone;
+    if (_data == nil || [_data length] == 0 || [_data length] > NSNibMaximumArchiveSize) return nil;
+    Class cls = NSClassFromString(@"NSKeyedUnarchiver");
+    SEL init = sel_registerName("initForReadingWithData:");
+    if (cls == Nil || ![cls instancesRespondToSelector:init]) return nil;
+    id decoder = [[cls alloc] init];
+    @try { decoder = ((id (*)(id, SEL, id))objc_msgSend)(decoder, init, _data); }
+    @catch (__unused id exception) { return nil; }
+    if (decoder && [self inheritsDecodeTimeBundlePath]) {
+        SEL setBundle = sel_registerName("setBundle:");
+        if (_bundle && [decoder respondsToSelector:setBundle])
+            ((void (*)(id, SEL, id))objc_msgSend)(decoder, setBundle, _bundle);
+        SEL setPath = sel_registerName("setPath:");
+        if (_path && [decoder respondsToSelector:setPath])
+            ((void (*)(id, SEL, id))objc_msgSend)(decoder, setPath, _path);
+    }
+    return decoder;
+}
+- (id)_decoderWithZone:(void *)zone
+{ return _reusableDecoder ?: [self _makeDecoderWithZone:zone]; }
 - (instancetype)initWithContentsOfURL:(NSURL *)url
 {
     if (url == nil || ![url respondsToSelector:@selector(isFileURL)] || ![url isFileURL])
         return nil;
     NSData *data = [NSData dataWithContentsOfURL:url];
-    if (data == nil)
+    if (data == nil || [data length] == 0 || [data length] > NSNibMaximumArchiveSize)
         return nil;
     self = [self initWithNibData:data bundle:nil];
     if (self != nil)
@@ -61,6 +178,8 @@ static id NibDecode(id coder, NSString *key)
         return nil;
     NSBundle *sourceBundle = bundle ?: [NSBundle mainBundle];
     NSURL *url = [sourceBundle URLForResource:name withExtension:@"nib"];
+    if (url == nil)
+        url = [sourceBundle URLForResource:name withExtension:@"nib" subdirectory:@"Base.lproj"];
     if (url == nil)
         return nil;
     self = [self initWithContentsOfURL:url];
@@ -98,8 +217,12 @@ static id NibDecode(id coder, NSString *key)
         Class candidate = NSClassFromString(name);
         if (candidate != Nil) [allowed addObject:candidate];
     }
-    id root = ((id (*)(id, SEL, id, id, id *))objc_msgSend)
-        (unarchiverClass, selector, allowed, _data, &error);
+    if ([_data length] == 0 || [_data length] > NSNibMaximumArchiveSize) return NO;
+    id root = nil;
+    @try {
+        root = ((id (*)(id, SEL, id, id, id *))objc_msgSend)
+            (unarchiverClass, selector, allowed, _data, &error);
+    } @catch (__unused id exception) { return NO; }
     if (root == nil)
         return NO;
     NSArray *decodedObjects = [root isKindOfClass:[NSArray class]] ? root : @[root];
@@ -142,6 +265,10 @@ static id NibDecode(id coder, NSString *key)
     NSArray *objects = nil;
     return [self instantiateWithOwner:owner topLevelObjects:&objects];
 }
+- (BOOL)_instantiateNibWithExternalNameTable:(NSDictionary *)table options:(NSDictionary *)options
+{ (void)options; return [self instantiateNibWithExternalNameTable:table]; }
+- (BOOL)_instantiateWithOwner:(id)owner options:(NSDictionary *)options topLevelObjects:(NSArray **)objects
+{ (void)options; return [self instantiateWithOwner:owner topLevelObjects:objects]; }
 
 - (void)setInheritsDecodeTimeBundlePath:(BOOL)value
 {
@@ -216,8 +343,19 @@ static id NibDecode(id coder, NSString *key)
     SEL setter = NSSelectorFromString([setterName stringByAppendingString:@":"]);
     if ([source respondsToSelector:setter])
         ((void (*)(id, SEL, id))objc_msgSend)(source, setter, destination);
-    else if ([source respondsToSelector:NSSelectorFromString(label)])
-        ((void (*)(id, SEL, id))objc_msgSend)(source, NSSelectorFromString(label), destination);
+    else {
+        SEL underscored = NSSelectorFromString([@"_set" stringByAppendingString:
+            [prefix stringByAppendingString:[label substringFromIndex:1]]]);
+        if ([source respondsToSelector:underscored])
+            ((void (*)(id, SEL, id))objc_msgSend)(source, underscored, destination);
+        else if ([source respondsToSelector:NSSelectorFromString(label)])
+            ((void (*)(id, SEL, id))objc_msgSend)(source, NSSelectorFromString(label), destination);
+    }
+    if (_childControllerCreationSelectorName.length != 0) {
+        SEL childSelector = NSSelectorFromString(_childControllerCreationSelectorName);
+        if ([source respondsToSelector:childSelector])
+            (void)((id (*)(id, SEL))objc_msgSend)(source, childSelector);
+    }
 }
 - (void)teardownConnection
 {
@@ -230,6 +368,12 @@ static id NibDecode(id coder, NSString *key)
     SEL setter = NSSelectorFromString([setterName stringByAppendingString:@":"]);
     if ([source respondsToSelector:setter])
         ((void (*)(id, SEL, id))objc_msgSend)(source, setter, nil);
+    else {
+        SEL underscored = NSSelectorFromString([@"_set" stringByAppendingString:
+            [capitalized stringByAppendingString:[label substringFromIndex:1]]]);
+        if ([source respondsToSelector:underscored])
+            ((void (*)(id, SEL, id))objc_msgSend)(source, underscored, nil);
+    }
 }
 - (void)encodeWithCoder:(id)coder
 {
@@ -281,6 +425,8 @@ static id NibDecode(id coder, NSString *key)
         return;
     ((void (*)(id, SEL, id, id, id, id))objc_msgSend)(destination,
         @selector(bind:toObject:withKeyPath:options:), _binding, source, _keyPath, _options);
+    if (_previousConnector != nil && _previousConnector != self)
+        [_previousConnector teardownConnection];
     _nibBindingConnectorFlags._hasEstablishedConnection = 1;
 }
 - (void)teardownConnection
@@ -291,6 +437,8 @@ static id NibDecode(id coder, NSString *key)
         ((void (*)(id, SEL, id))objc_msgSend)(destination, @selector(unbind:), _binding);
         _nibBindingConnectorFlags._hasEstablishedConnection = 0;
     }
+    if (_previousConnector != nil && _previousConnector != self)
+        [_previousConnector establishConnection];
 }
 - (void)encodeWithCoder:(id)coder
 {
@@ -333,6 +481,12 @@ static id NibDecode(id coder, NSString *key)
     SEL selector = sel_registerName("accessibilitySetValue:forAttribute:");
     if (destination != nil && [destination respondsToSelector:selector])
         ((void (*)(id, SEL, id, id))objc_msgSend)(destination, selector, _attributeValue, _attributeType);
+}
+- (void)replaceObject:(id)object withObject:(id)replacement
+{
+    if (_destination == object) _destination = replacement;
+    if ([self source] == object) [self setSource:replacement];
+    if (_attributeValue == object) _attributeValue = replacement;
 }
 - (void)encodeWithCoder:(id)coder
 {

@@ -5,6 +5,7 @@
 
 @class NSImage;
 @class NSMenuItem;
+@class NSImageSymbolConfiguration;
 @class _NSImageBezelView;
 
 typedef unsigned long long NSImageScaling;
@@ -72,6 +73,9 @@ enum {
 @property (nonatomic) NSImageFrameStyle imageFrameStyle;
 @property (nonatomic, copy) NSColor *templateTintColor;
 @property (nonatomic, copy) NSColor *contentTintColor;
+@property (nonatomic, copy) NSImageSymbolConfiguration *symbolConfiguration;
+@property (nonatomic) long long preferredImageDynamicRange;
+- (void)sizeToFit;
 - (NSSize)intrinsicContentSize;
 - (struct CGRect)_drawingRectForImage;
 // Interaction flags are independent of the image's drawing configuration.

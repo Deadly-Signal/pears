@@ -321,18 +321,37 @@ static void PearsLoadColorListCatalogs(void)
     if (key.length == 0 || _fileName.length == 0)
         return key;
     NSString *directory = [_fileName stringByDeletingLastPathComponent];
-    NSBundle *bundle = [NSBundle bundleWithPath:directory];
-    if (bundle == nil)
-        bundle = [NSBundle bundleWithPath:
-            [directory stringByAppendingPathComponent:@"ColorList.bundle"]];
+    NSBundle *bundle = nil;
+    for (NSString *candidate in @[directory,
+            [directory stringByAppendingPathComponent:@"ColorList.bundle"]]) {
+        bundle = [NSBundle bundleWithPath:candidate];
+        if (bundle != nil)
+            break;
+    }
+    if (bundle == nil) {
+        NSString *resourcePath = [directory
+            stringByAppendingPathComponent:@"Contents/Resources"];
+        bundle = [NSBundle bundleWithPath:resourcePath];
+    }
     if (bundle == nil)
         return key;
     SEL lookup = @selector(localizedStringForKey:value:table:);
     if (![bundle respondsToSelector:lookup])
         return key;
-    NSString *localized = ((id (*)(id, SEL, id, id, id))objc_msgSend)(
-        bundle, lookup, key, key, @"InfoPlist");
-    return [localized isKindOfClass:[NSString class]] ? localized : key;
+    NSMutableArray<NSString *> *tables = [[NSMutableArray alloc] init];
+    NSString *base = [[_fileName lastPathComponent] stringByDeletingPathExtension];
+    if (base.length > 0)
+        [tables addObject:base];
+    [tables addObjectsFromArray:@[@"ColorList", @"InfoPlist"]];
+    for (NSString *table in tables) {
+        NSString *localized = ((id (*)(id, SEL, id, id, id))objc_msgSend)(
+            bundle, lookup, key, key, table);
+        if ([localized isKindOfClass:[NSString class]] &&
+            localized.length > 0 && ![localized isEqualToString:key])
+            return localized;
+    }
+    // TODO: Resolve localized strings from CoreUI .car color-list catalogs.
+    return key;
 }
 
 - (NSString *)_localizedNameForColorWithName:(NSString *)name
@@ -647,6 +666,11 @@ static void PearsLoadColorListCatalogs(void)
         return nil;
 
     NSError *error = nil;
+    NSDictionary *attributes = [NSFileManager.defaultManager
+        attributesOfItemAtPath:url.path error:&error];
+    NSNumber *fileSize = attributes[NSFileSize];
+    if (fileSize != nil && fileSize.unsignedLongLongValue > 32ULL * 1024ULL * 1024ULL)
+        return nil;
     NSPropertyListFormat format = NSPropertyListXMLFormat_v1_0;
     NSData *data = [NSData dataWithContentsOfURL:url options:0 error:&error];
     if (data == nil)

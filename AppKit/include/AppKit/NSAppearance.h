@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+#import <AppKit/NSEdgeInsets.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSString.h>
+#import <Foundation/NSGeometry.h>
 
 @class NSAppearance;
 @class NSString;
@@ -54,9 +56,61 @@ FOUNDATION_EXPORT NSAppearanceName const NSAppearanceNameAccessibilityHighContra
 + (NSAppearance *)currentAppearance;
 + (void)setCurrentAppearance:(NSAppearance *)appearance;
 + (NSAppearance *)currentDrawingAppearance;
++ (BOOL)supportsSecureCoding;
++ (void)_performWithCurrentAppearance:(NSAppearance *)appearance usingBlock:(void (^)(void))block;
++ (void)_setSystemAppearanceTestingOverride:(long long)override;
++ (void)_setSystemAppearanceTestingOverrides:(unsigned long long)overrides;
++ (unsigned long long)_effectiveSystemAppearanceOverrides;
++ (NSAppearance *)_aquaAppearance;
++ (NSAppearance *)_darkAquaAppearance;
++ (NSAppearance *)_aquaAppearanceWithAccessibility:(BOOL)accessibility;
++ (NSAppearance *)_darkAquaAppearanceWithAccessibility:(BOOL)accessibility;
++ (NSAppearance *)_applicationAppearance;
++ (NSAppearance *)_systemAppearanceProxy;
++ (NSAppearance *)_menuBarAppearanceProxy;
++ (NSAppearance *)_vibrantDarkAppearance;
++ (NSAppearance *)_vibrantLightAppearance;
++ (NSAppearance *)_fauxVibrantDarkAppearance;
++ (NSAppearance *)_fauxVibrantLightAppearance;
++ (NSAppearance *)_contentBackgroundAppearance;
++ (NSAppearance *)_controlStripAppearance;
++ (NSAppearance *)_syrahAppearance;
++ (NSAppearance *)_functionRowAppearance;
++ (id)colorByAdjustingLightnessOfColor:(id)color darker:(BOOL)darker;
 - (instancetype)initWithAppearanceNamed:(NSAppearanceName)name bundle:(id)bundle;
 @property (readonly, copy) NSAppearanceName name;
 @property (readonly) BOOL allowsVibrancy;
+@property (readonly, copy) NSString *uniqueIdentifier;
+@property (readonly) id tintColor;
+- (void)encodeWithCoder:(id)coder;
+- (instancetype)initWithCoder:(id)coder;
+- (BOOL)_backstoppedByFullAppearance;
+- (BOOL)_isFauxVibrant;
+- (BOOL)_wantsSolarium;
+- (double)_textGlyphBrightnessMultiplier;
+- (unsigned long long)_textGlyphColorTemperature;
+- (BOOL)_prefersMoreHorizontalContentIndicators;
+- (BOOL)_prefersSliderAccessoryStepBehavior;
+- (NSSize)_minimumSizeForStandardButton;
+- (NSSize)_minimumSizeForToolbarButton;
+- (NSSize)_minimumSizeForSmallToolbarButton;
+- (NSSize)_minimumSizeForCompressedButton;
+- (NSSize)_minimumSizeForStandardSegment;
+- (NSSize)_minimumSizeForCompressedSegment;
+- (double)_maxScaleFactor;
+- (BOOL)_allowsScrollers;
+- (BOOL)_disallowsFontSmoothing;
+- (id)_appearanceForNonVibrantContent;
+- (BOOL)_allowsVibrancyForColor:(id)color;
+- (BOOL)_allowsVibrancyForForegroundColorsInAttributedString:(id)string;
+- (NSSize)_intrinsicContentSizeForWidget:(id)widget;
+- (NSEdgeInsets)_alignmentRectInsetsForWidget:(id)widget;
+- (BOOL)_allowsCustomControlTintColors;
+- (BOOL)_allowsSystemControlTintColors;
+- (id)_bundle;
+- (void *)_coreUIRenderer;
+- (id)_coreUICatalog;
+- (void)_initializeCoreUI;
 - (NSAppearanceName)bestMatchFromAppearancesWithNames:(NSArray<NSAppearanceName> *)names;
 - (void)performAsCurrentDrawingAppearance:(void (^)(void))block;
 @end

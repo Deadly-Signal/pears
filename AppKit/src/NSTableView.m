@@ -19,7 +19,9 @@
 #import <AppKit/NSButton.h>
 #import <AppKit/NSTextField.h>
 #import <AppKit/NSWindow.h>
+#import <AppKit/NSDesktopConstants.h>
 #import <Foundation/NSCharacterSet.h>
+#import <Foundation/NSNotification.h>
 #import <Foundation/NSObject.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
@@ -1477,9 +1479,13 @@ static unsigned long long PearsTableDragMask(id info)
             firstIndex == NSNotFound ? nil : @(firstIndex),
             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
-    if (![previous isEqualToIndexSet:selection] &&
-        [delegate respondsToSelector:@selector(tableViewSelectionDidChange:)])
-        [delegate tableViewSelectionDidChange:self];
+    if (![previous isEqualToIndexSet:selection]) {
+        [[NSNotificationCenter defaultCenter]
+            postNotificationName:NSTableViewSelectionDidChangeNotification
+                          object:self];
+        if ([delegate respondsToSelector:@selector(tableViewSelectionDidChange:)])
+            [delegate tableViewSelectionDidChange:self];
+    }
 }
 - (void)selectRow:(NSInteger)row byExtendingSelection:(BOOL)extend
 {

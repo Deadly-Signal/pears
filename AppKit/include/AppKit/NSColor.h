@@ -5,7 +5,7 @@
 #import <Foundation/NSGeometry.h>
 #import <Foundation/NSCoder.h>
 
-@class NSColorSpace, NSImage;
+@class NSColorSpace, NSImage, NSAppearance, NSArray;
 
 @interface NSColor : NSObject <NSCopying, NSSecureCoding>
 // Standard and system factory results are cached per receiver class.
@@ -22,6 +22,8 @@
 + (instancetype)colorWithPatternImage:(NSImage *)image;
 + (instancetype)colorWithCatalogName:(id)catalogName colorName:(id)colorName;
 + (instancetype)colorNamed:(id)name;
++ (instancetype)colorNamed:(id)name bundle:(id)bundle;
++ (instancetype)colorWithName:(id)name dynamicProvider:(id)provider;
 + (instancetype)colorWithCalibratedHue:(double)hue
                             saturation:(double)saturation
                             brightness:(double)brightness
@@ -44,6 +46,37 @@
 + (instancetype)textColor;
 + (instancetype)textBackgroundColor;
 + (instancetype)contentBackgroundColor;
++ (instancetype)labelColor;
++ (instancetype)secondaryLabelColor;
++ (instancetype)tertiaryLabelColor;
++ (instancetype)quaternaryLabelColor;
++ (instancetype)placeholderTextColor;
++ (instancetype)separatorColor;
++ (instancetype)selectedContentBackgroundColor;
++ (instancetype)unemphasizedSelectedContentBackgroundColor;
++ (instancetype)linkColor;
++ (instancetype)controlAccentColor;
++ (instancetype)systemBlueColor;
++ (instancetype)systemRedColor;
++ (instancetype)systemOrangeColor;
++ (instancetype)systemYellowColor;
++ (instancetype)systemGreenColor;
++ (instancetype)systemMintColor;
++ (instancetype)systemTealColor;
++ (instancetype)systemCyanColor;
++ (instancetype)systemIndigoColor;
++ (instancetype)systemPurpleColor;
++ (instancetype)systemPinkColor;
++ (instancetype)systemBrownColor;
++ (instancetype)systemGrayColor;
++ (instancetype)systemFillColor;
++ (instancetype)secondarySystemFillColor;
++ (instancetype)tertiarySystemFillColor;
++ (instancetype)quaternarySystemFillColor;
++ (instancetype)quinarySystemFillColor;
++ (instancetype)gridColor;
++ (instancetype)headerTextColor;
++ (NSArray *)alternatingContentBackgroundColors;
 @property (nonatomic, readonly) double redComponent;
 @property (nonatomic, readonly) double greenComponent;
 @property (nonatomic, readonly) double blueComponent;

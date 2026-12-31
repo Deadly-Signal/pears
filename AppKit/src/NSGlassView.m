@@ -11,9 +11,9 @@
 
 + (NSColor *)_intelligentLightTintColor
 {
-    // TODO: Replace this deterministic tint when the private Tahoe
-    // appearance- and background-aware tint selector is available.
-    return [NSColor colorWithCalibratedWhite:1.0 alpha:0.18];
+    // Keep the tint subtle in the absence of Tahoe's private compositor
+    // sampling API. The material view applies this as a tint overlay.
+    return [NSColor colorWithCalibratedRed:0.96 green:0.98 blue:1.0 alpha:0.18];
 }
 
 @end

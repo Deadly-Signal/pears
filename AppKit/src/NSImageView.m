@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSImageView.h>
 #import <AppKit/NSImage.h>
+#import <AppKit/NSImageSymbolConfiguration.h>
 #import <AppKit/NSGraphics.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSMenuItem.h>
@@ -20,6 +21,7 @@ static char PearsImageViewFrameStyleKey;
 static char PearsImageViewAnimatesKey;
 static char PearsImageViewTemplateTintKey;
 static char PearsImageViewContentTintKey;
+static char PearsImageViewSymbolConfigurationKey;
 
 @interface NSColor (PearsImageViewAppearanceColor)
 + (instancetype)separatorColor;
@@ -279,6 +281,37 @@ static double PearsImageViewFrameInset(NSImageFrameStyle frameStyle)
         return;
     objc_setAssociatedObject(self, &PearsImageViewContentTintKey, [color copy],
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    id cell = PearsImageViewCell(self);
+    SEL selector = @selector(setContentTintColor:);
+    if ([cell respondsToSelector:selector])
+        ((void (*)(id, SEL, id))objc_msgSend)(cell, selector, color);
+    [self setNeedsDisplay:YES];
+}
+
+- (NSImageSymbolConfiguration *)symbolConfiguration
+{
+    return objc_getAssociatedObject(self, &PearsImageViewSymbolConfigurationKey);
+}
+
+- (void)setSymbolConfiguration:(NSImageSymbolConfiguration *)configuration
+{
+    if (self.symbolConfiguration == configuration ||
+        [self.symbolConfiguration isEqual:configuration])
+        return;
+    objc_setAssociatedObject(self, &PearsImageViewSymbolConfigurationKey,
+                             [configuration copy], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    id cell = PearsImageViewCell(self);
+    SEL selector = @selector(setSymbolConfiguration:);
+    if ([cell respondsToSelector:selector])
+        ((void (*)(id, SEL, id))objc_msgSend)(cell, selector, configuration);
+    [self setNeedsDisplay:YES];
+}
+
+- (long long)preferredImageDynamicRange { return _preferredImageDynamicRange; }
+- (void)setPreferredImageDynamicRange:(long long)value
+{
+    // Tahoe's private range enum is versioned; preserve the ABI value verbatim.
+    _preferredImageDynamicRange = value;
     [self setNeedsDisplay:YES];
 }
 
@@ -288,6 +321,12 @@ static double PearsImageViewFrameInset(NSImageFrameStyle frameStyle)
     if (image.accessibilityDescription.length > 0)
         return image.accessibilityDescription;
     return image.name.length > 0 ? image.name : nil;
+}
+
+- (NSString *)accessibilityDescription
+{
+    NSImage *image = self.image;
+    return image.accessibilityDescription ?: image.name;
 }
 
 - (unsigned long long)imageAlignment
@@ -357,6 +396,13 @@ static double PearsImageViewFrameInset(NSImageFrameStyle frameStyle)
     size.width += inset * 2.0;
     size.height += inset * 2.0;
     return size;
+}
+
+- (void)sizeToFit
+{
+    NSSize size = [self intrinsicContentSize];
+    if (size.width >= 0.0 && size.height >= 0.0)
+        [self setFrameSize:size];
 }
 
 - (struct CGRect)_drawingRectForImage
@@ -529,7 +575,7 @@ static double PearsImageViewFrameInset(NSImageFrameStyle frameStyle)
     (void)preparation;
     (void)parameters;
     NSImage *image = self.image;
-    if (image == nil || !image.isValid)
+    if (image == nil || ![image isValid])
         return nil;
     // Resolve the rep off the display callback; drawing still occurs on the
     // main thread through NSImageView's normal cell/view path.
@@ -660,11 +706,15 @@ static double PearsImageViewFrameInset(NSImageFrameStyle frameStyle)
         return;
     NSColor *priorTint = image.tintColor;
     NSColor *viewTint = self.templateTintColor ?: self.contentTintColor;
-    if (image.isTemplate && viewTint != nil)
+    if (image.template && viewTint != nil)
         image.tintColor = viewTint;
+    NSImageSymbolConfiguration *configuration = self.symbolConfiguration;
+    if (configuration != nil && [image respondsToSelector:
+        @selector(imageWithSymbolConfiguration:)])
+        image = [image imageWithSymbolConfiguration:configuration] ?: image;
     [image drawInRect:destination fromRect:NSZeroRect
             operation:NSCompositeSourceOver fraction:1.0];
-    if (image.isTemplate && viewTint != nil)
+    if (image.template && viewTint != nil)
         image.tintColor = priorTint;
 }
 
