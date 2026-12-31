@@ -112,15 +112,32 @@ int main(void)
         scrollView.contentInsets.left != 7.0 ||
         scrollView.contentInsets.bottom != 11.0 ||
         scrollView.contentInsets.right != 13.0 ||
-        scrollView.contentView.frame.origin.x != 7.0 ||
-        scrollView.contentView.frame.origin.y != 11.0 ||
-        scrollView.contentView.frame.size.width != 207.0 ||
-        scrollView.contentView.frame.size.height != 131.0)
+        scrollView.contentView.frame.origin.x != 0.0 ||
+        scrollView.contentView.frame.origin.y != 0.0 ||
+        scrollView.contentView.frame.size.width != 227.0 ||
+        scrollView.contentView.frame.size.height != 147.0 ||
+        scrollView.documentVisibleRect.size.width != 207.0 ||
+        scrollView.documentVisibleRect.size.height != 131.0)
         return 16;
     scrollView.contentInsets = (NSEdgeInsets){-1.0, 0.0, 0.0, 0.0};
     if (scrollView.contentInsets.top != 5.0)
         return 17;
     scrollView.contentInsets = (NSEdgeInsets){0.0, 0.0, 0.0, 0.0};
+    NSEvent *pageDown = [[NSEvent alloc]
+        initPearsWithType:NSEventTypeKeyDown keyCode:121
+        location:NSZeroPoint button:0 deltaX:0.0 deltaY:0.0 precise:NO
+        modifierFlags:0];
+    [scrollView keyDown:pageDown];
+    if (scrollView.contentView.bounds.origin.y != 147.0)
+        return 30;
+    NSEvent *rightArrow = [[NSEvent alloc]
+        initPearsWithType:NSEventTypeKeyDown keyCode:124
+        location:NSZeroPoint button:0 deltaX:0.0 deltaY:0.0 precise:NO
+        modifierFlags:0];
+    [scrollView keyDown:rightArrow];
+    if (scrollView.contentView.bounds.origin.x <= 0.0)
+        return 31;
+    [scrollView scrollClipView:scrollView.contentView toPoint:NSZeroPoint];
     NSScroller *customVertical = [[NSScroller alloc] initWithFrame:NSZeroRect];
     scrollView.verticalScroller = customVertical;
     if (scrollView.verticalScroller != customVertical ||

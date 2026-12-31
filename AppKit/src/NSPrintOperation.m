@@ -50,6 +50,23 @@ static NSPrintOperation *PearsCurrentPrintOperation(void)
                                     &PearsCurrentPrintOperationKey);
 }
 
+static id PearsSharedProgressPanel(void)
+{
+    id progressPanel = NSClassFromString(@"NSProgressPanel");
+    SEL shared = @selector(sharedProgressPanel);
+    if ([progressPanel respondsToSelector:shared])
+        progressPanel = ((id (*)(id, SEL))objc_msgSend)(progressPanel, shared);
+    return progressPanel;
+}
+
+static void PearsDismissProgressPanel(void)
+{
+    id progressPanel = PearsSharedProgressPanel();
+    SEL orderOut = @selector(orderOut:);
+    if ([progressPanel respondsToSelector:orderOut])
+        ((void (*)(id, SEL, id))objc_msgSend)(progressPanel, orderOut, nil);
+}
+
 static void PearsSetCurrentPrintOperation(NSPrintOperation *operation)
 {
     objc_setAssociatedObject([NSThread currentThread],
@@ -282,6 +299,7 @@ static NSPrintOperationState *PearsPrintState(NSPrintOperation *operation,
     state->error = nil;
     NSPrintOperation *previousOperation = PearsCurrentPrintOperation();
     PearsSetCurrentPrintOperation(self);
+    BOOL progressPanelShown = NO;
     @try {
         if (state->view == nil || state->cancelled)
             return NO;
@@ -326,19 +344,18 @@ static NSPrintOperationState *PearsPrintState(NSPrintOperation *operation,
         state->pageRange = range;
         state->progress = 0.0;
         if (state->showsProgressPanel) {
-            id progressPanel = NSClassFromString(@"NSProgressPanel");
-            SEL shared = @selector(sharedProgressPanel);
-            if ([progressPanel respondsToSelector:shared])
-                progressPanel = ((id (*)(id, SEL))objc_msgSend)(progressPanel, shared);
+            id progressPanel = PearsSharedProgressPanel();
             if ([progressPanel respondsToSelector:@selector(setMaxValue:)])
                 ((void (*)(id, SEL, double))objc_msgSend)(progressPanel,
                     @selector(setMaxValue:), (double)range.length);
             if ([progressPanel respondsToSelector:@selector(setDoubleValue:)])
                 ((void (*)(id, SEL, double))objc_msgSend)(progressPanel,
                     @selector(setDoubleValue:), 0.0);
-            if ([progressPanel respondsToSelector:@selector(makeKeyAndOrderFront:)])
+            if ([progressPanel respondsToSelector:@selector(makeKeyAndOrderFront:)]) {
                 ((void (*)(id, SEL, id))objc_msgSend)(progressPanel,
                     @selector(makeKeyAndOrderFront:), nil);
+                progressPanelShown = YES;
+            }
         }
         BOOL rendered = YES;
         for (NSUInteger offset = 0; offset < range.length; ++offset) {
@@ -360,21 +377,11 @@ static NSPrintOperationState *PearsPrintState(NSPrintOperation *operation,
                 break;
             }
             state->progress = (double)(offset + 1);
-            id progressPanel = NSClassFromString(@"NSProgressPanel");
-            SEL shared = @selector(sharedProgressPanel);
-            if ([progressPanel respondsToSelector:shared])
-                progressPanel = ((id (*)(id, SEL))objc_msgSend)(progressPanel, shared);
+            id progressPanel = PearsSharedProgressPanel();
             if ([progressPanel respondsToSelector:@selector(setDoubleValue:)])
                 ((void (*)(id, SEL, double))objc_msgSend)(progressPanel,
                     @selector(setDoubleValue:), state->progress);
         }
-        id progressPanel = NSClassFromString(@"NSProgressPanel");
-        SEL shared = @selector(sharedProgressPanel);
-        if ([progressPanel respondsToSelector:shared])
-            progressPanel = ((id (*)(id, SEL))objc_msgSend)(progressPanel, shared);
-        if ([progressPanel respondsToSelector:@selector(orderOut:)])
-            ((void (*)(id, SEL, id))objc_msgSend)(progressPanel,
-                @selector(orderOut:), nil);
         if (!rendered || state->cancelled) {
             if (!state->cancelled)
                 state->error = @"A requested print page could not be rendered.";
@@ -389,6 +396,10 @@ static NSPrintOperationState *PearsPrintState(NSPrintOperation *operation,
         // Panel/backend exceptions must not strand the thread-local operation.
         return NO;
     } @finally {
+        // Rendering and delivery can throw after the panel is shown. Always
+        // dismiss it, including cancellation and exceptional backend exits.
+        if (progressPanelShown)
+            PearsDismissProgressPanel();
         if (PearsCurrentPrintOperation() == self)
             PearsSetCurrentPrintOperation(previousOperation);
         state->running = NO;

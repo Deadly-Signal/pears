@@ -36,6 +36,8 @@ int main(void)
         representation.target != item ||
         representation.action != @selector(description))
         return 3;
+    if (item.view == nil)
+        return 10;
 
     item.showsIndicator = 0;
     if (item.showsIndicator)

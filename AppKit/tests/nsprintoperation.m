@@ -4,6 +4,25 @@
 #import <AppKit/NSPrintInfo.h>
 #import <assert.h>
 
+@interface PrintRangeView : NSView
+- (BOOL)knowsPageRange:(NSRange *)range;
+- (BOOL)renderPrintPage:(NSInteger)page printInfo:(NSPrintInfo *)info;
+@end
+
+@implementation PrintRangeView
+- (BOOL)knowsPageRange:(NSRange *)range
+{
+    *range = NSMakeRange(3, 2);
+    return YES;
+}
+- (BOOL)renderPrintPage:(NSInteger)page printInfo:(NSPrintInfo *)info
+{
+    (void)page;
+    (void)info;
+    @throw @"test render failure";
+}
+@end
+
 int main(void) {
     NSView *view = [[NSView alloc] init];
     NSPrintInfo *info = nil;
@@ -45,6 +64,17 @@ int main(void) {
     assert([NSPrintOperation currentOperation] == nil);
     NSPrintOperation *invalidOperation = [NSPrintOperation printOperationWithView:nil];
     assert(invalidOperation.runOperation == NO);
+    assert([NSPrintOperation currentOperation] == nil);
+    PrintRangeView *rangeView = [[PrintRangeView alloc] init];
+    NSPrintOperation *throwingOperation =
+        [NSPrintOperation printOperationWithView:rangeView];
+    throwingOperation.showsPrintPanel = NO;
+    throwingOperation.showsProgressPanel = NO;
+    assert(throwingOperation.runOperation == NO);
+    assert(throwingOperation.pageRange.location == 3);
+    assert(throwingOperation.pageRange.length == 2);
+    assert(throwingOperation.currentPage == 3);
+    assert([throwingOperation.error isEqual:@"test render failure"]);
     assert([NSPrintOperation currentOperation] == nil);
     [NSPrintOperation setCurrentOperation:operation];
     assert([NSPrintOperation currentOperation] == operation);

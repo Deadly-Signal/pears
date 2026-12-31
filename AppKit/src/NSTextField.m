@@ -86,7 +86,32 @@ static NSMutableDictionary *PearsTextFieldProperties(NSTextField *field, BOOL cr
 
 - (void)setStringValue:(NSString *)value
 {
+    NSMutableDictionary *properties = PearsTextFieldProperties(self, NO);
+    [properties removeObjectForKey:@"attributedStringValue"];
     [super setStringValue:value];
+    [self setNeedsDisplay:YES];
+}
+
+- (NSAttributedString *)attributedStringValue
+{
+    NSAttributedString *stored = PearsTextFieldProperties(self, NO)[@"attributedStringValue"];
+    if (stored != nil)
+        return stored;
+    return [[NSAttributedString alloc] initWithString:self.stringValue ?: @""];
+}
+
+- (void)setAttributedStringValue:(NSAttributedString *)value
+{
+    if (value != nil && ![value isKindOfClass:[NSAttributedString class]])
+        return;
+    NSMutableDictionary *properties = PearsTextFieldProperties(self, YES);
+    if (value == nil) {
+        [properties removeObjectForKey:@"attributedStringValue"];
+        [super setStringValue:@""];
+    } else {
+        properties[@"attributedStringValue"] = [value copy];
+        [super setStringValue:value.string ?: @""];
+    }
     [self setNeedsDisplay:YES];
 }
 
@@ -480,8 +505,13 @@ replacementString:(NSString *)string
     NSColor *color = self.textColor ?: (placeholder ? [NSColor grayColor] : [NSColor textColor]);
     CTLineRef emptyLine = NULL;
     NSMutableAttributedString *attributed = nil;
+    NSAttributedString *storedAttributed =
+        placeholder ? nil : PearsTextFieldProperties(self, NO)[@"attributedStringValue"];
     if (placeholder && attributedPlaceholder != nil)
         attributed = [attributedPlaceholder mutableCopy];
+    else if (storedAttributed != nil &&
+             [storedAttributed.string isEqualToString:text])
+        attributed = [storedAttributed mutableCopy];
     else {
         attributed = [[NSMutableAttributedString alloc] initWithString:text];
     }

@@ -31,6 +31,7 @@
 @end
 
 @interface NSPasteboardItemTestProvider : NSObject
+@property (nonatomic) NSUInteger requests;
 - (void)pasteboard:(NSPasteboard *)pasteboard
               item:(NSPasteboardItem *)item
  provideDataForType:(NSString *)type;
@@ -42,6 +43,7 @@
  provideDataForType:(NSString *)type
 {
     (void)pasteboard;
+    self.requests++;
     [item setString:@"item promised" forType:type];
 }
 @end
@@ -156,15 +158,26 @@ int main(void)
         ![[reopened stringForType:@"public.item-text"] isEqualToString:@"item text"])
         return 31;
     NSPasteboardItem *promisedItem = [[NSPasteboardItem alloc] init];
-    if (![promisedItem setDataProvider:[[NSPasteboardItemTestProvider alloc] init]
+    NSPasteboardItemTestProvider *itemProvider =
+        [[NSPasteboardItemTestProvider alloc] init];
+    if (![promisedItem setDataProvider:itemProvider
                                forTypes:@[@"public.item-promised"]] ||
         ![promisedItem.types containsObject:@"public.item-promised"] ||
         ![[promisedItem stringForType:@"public.item-promised"]
-            isEqualToString:@"item promised"])
+            isEqualToString:@"item promised"] || itemProvider.requests != 1)
         return 32;
     if (![[promisedItem dataForType:@"public.item-promised"]
             isKindOfClass:[NSData class]] ||
         [promisedItem dataForType:@"public.item-promised"] == nil)
         return 33;
+    NSPasteboardItem *lazyItem = [[NSPasteboardItem alloc] init];
+    NSPasteboardItemTestProvider *lazyProvider =
+        [[NSPasteboardItemTestProvider alloc] init];
+    if (![lazyItem setDataProvider:lazyProvider
+                           forTypes:@[@"public.lazy-promise"]] ||
+        ![reopened writeObjects:@[lazyItem]] || lazyProvider.requests != 0 ||
+        ![[reopened stringForType:@"public.lazy-promise"]
+            isEqualToString:@"item promised"] || lazyProvider.requests != 1)
+        return 34;
     return 0;
 }

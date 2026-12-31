@@ -12,12 +12,30 @@
 #import <objc/runtime.h>
 #include <math.h>
 
+static double PearsChromeBackingScale(NSWindow *window)
+{
+    double scale = window.screen.backingScaleFactor;
+    return isfinite(scale) && scale > 0.0 ? scale : 1.0;
+}
+
+static double PearsChromePixelAlignedValue(NSWindow *window, double value)
+{
+    return round(value * PearsChromeBackingScale(window)) /
+        PearsChromeBackingScale(window);
+}
+
 double pears_window_chrome_titlebar_height(NSWindow *window, double height)
 {
     if (window == nil || !isfinite(height) || height <= 0.0 ||
         (window.styleMask & NSWindowStyleMaskTitled) == 0)
         return 0.0;
-    return fmin(30.0, height);
+    // Titlebar metrics are points, while the backing surface is rasterized in
+    // display pixels. Round upward to a whole backing pixel so clipping and
+    // titlebar hit testing cannot leave a one-pixel gap.
+    double logicalHeight = fmin(30.0, height);
+    double scale = PearsChromeBackingScale(window);
+    double backingHeight = ceil(logicalHeight * scale - 1e-9);
+    return fmin(height, backingHeight / scale);
 }
 
 static BOOL PearsWindowUsesDarkAppearance(NSWindow *window)
@@ -37,14 +55,6 @@ static BOOL PearsWindowUsesDarkAppearance(NSWindow *window)
         @"NSAppearanceNameDarkAqua") ||
         ((BOOL (*)(id, SEL, id))objc_msgSend)(name, equalitySelector,
         @"NSAppearanceNameVibrantDark");
-}
-
-static double PearsChromePixelAlignedValue(NSWindow *window, double value)
-{
-    double scale = window.screen.backingScaleFactor;
-    if (!isfinite(scale) || scale <= 0.0)
-        scale = 1.0;
-    return round(value * scale) / scale;
 }
 
 static void PearsSetSemanticFillColor(NSWindow *window, CGContextRef context,
@@ -210,9 +220,7 @@ int pears_draw_window_chrome(NSWindow *window, CGContextRef context,
                               [NSColor windowBackgroundColor], alpha);
     CGContextFillRect(context, titlebar);
 
-    double scale = window.screen.backingScaleFactor;
-    if (!isfinite(scale) || scale <= 0.0)
-        scale = 1.0;
+    double scale = PearsChromeBackingScale(window);
     double centerY = round((titlebar.origin.y +
                             titlebar.size.height * 0.5) * scale) / scale;
     BOOL active = window.isKeyWindow;

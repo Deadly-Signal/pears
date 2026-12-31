@@ -1150,6 +1150,11 @@ static void PearsCollectionMoveSelection(NSCollectionView *view,
         }
     }
     _addedItemIndexes = [addedIndexes copy];
+    // Publish the new snapshot before resolving inserted flat indexes. The
+    // old snapshot is still available above for remapping existing objects.
+    [state->sectionCounts removeAllObjects];
+    [state->sectionCounts addObjectsFromArray:newCounts];
+    state->totalItems = newTotal;
     NSMutableArray *addedItems = [[NSMutableArray alloc] init];
     NSUInteger added = addedIndexes.firstIndex;
     while (added != NSNotFound) {
@@ -1187,9 +1192,6 @@ static void PearsCollectionMoveSelection(NSCollectionView *view,
     _addedItems = [addedItems copy];
     [state->displayedByPath removeAllObjects];
     [state->displayedByPath addEntriesFromDictionary:remapped];
-    [state->sectionCounts removeAllObjects];
-    [state->sectionCounts addObjectsFromArray:newCounts];
-    state->totalItems = newTotal;
     [_selectionIndexes removeAllIndexes];
     [_selectionIndexes addIndexes:newSelection];
     PearsCollectionNormalizeSelection(_selectionIndexes, newTotal,
@@ -1213,11 +1215,15 @@ static void PearsCollectionMoveSelection(NSCollectionView *view,
 
 - (void)insertItemsAtIndexPaths:(NSSet *)indexPaths
 {
+    // TODO: Add Tahoe-compatible insertion animation transactions when the
+    // local NSView animation completion API is available.
     [self _applyItemUpdatesAtIndexPaths:indexPaths deleting:NO];
 }
 
 - (void)deleteItemsAtIndexPaths:(NSSet *)indexPaths
 {
+    // TODO: Keep outgoing views alive through animation completion; the local
+    // host view layer currently has no collection-update animator.
     [self _applyItemUpdatesAtIndexPaths:indexPaths deleting:YES];
 }
 
@@ -1416,8 +1422,11 @@ static void PearsCollectionMoveSelection(NSCollectionView *view,
         for (id registration in state->registeredSupplementaryClasses) {
             if ([registration isKindOfClass:[NSString class]] &&
                 kindPrefix != nil && [registration hasPrefix:kindPrefix]) {
+                id supplementaryView =
+                    [supplementary respondsToSelector:@selector(view)]
+                        ? [supplementary view] : supplementary;
                 if (state->registeredSupplementaryClasses[registration] ==
-                    object_getClass(supplementary)) {
+                    object_getClass(supplementaryView)) {
                     matchedRegistration = registration;
                     break;
                 }

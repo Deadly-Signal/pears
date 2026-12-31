@@ -879,7 +879,13 @@ static void PearsApplicationNotifyWindow(NSWindow *window, SEL callback,
         [self replyToApplicationShouldTerminate:NO];
     } else if (response == 2) {
         @synchronized (self) {
-            _appFlags._waitingForTerminationReply = YES;
+            // A delegate may answer synchronously while returning the async
+            // result. Do not resurrect the waiting state after that reply has
+            // already completed the termination handshake.
+            NSNumber *pending = objc_getAssociatedObject(
+                self, &PearsApplicationTerminationPendingKey);
+            if (_appFlags._inTerminate && pending != nil)
+                _appFlags._waitingForTerminationReply = YES;
         }
     } else {
         [self replyToApplicationShouldTerminate:NO];

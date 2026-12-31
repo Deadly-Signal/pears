@@ -78,6 +78,11 @@
         [(id)_control setTitle:_menuItemTitle ?: @""];
     [self pearsToolbarItemDidChange];
 }
+- (NSView *)view
+{
+    [self _configureControlRepresentation];
+    return _control;
+}
 - (id)menuFormRepresentation
 {
     NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:(_menuItemTitle ?: @"")
@@ -127,7 +132,6 @@
         [(id)_control setImage:_menuItemImage];
     if ([_control respondsToSelector:@selector(setEnabled:)])
         [(id)_control setEnabled:self.isEnabled];
-    [self pearsToolbarItemDidChange];
 }
 - (void)setEnabled:(signed char)value
 {

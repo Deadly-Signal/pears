@@ -265,6 +265,28 @@ static NSString * const NSBrowserPreviewColumnKey = @"previewColumn";
     } else {
         [state removeObjectForKey:NSBrowserPathKey];
     }
+    // Keep already-created matrices in sync without forcing lazy columns to
+    // materialize. NSBrowser owns the matrix selection state, while the paths
+    // above remain the canonical source for columns that are not visible yet.
+    for (NSUInteger column = 0; column < _columns.count; column++) {
+        NSMatrix *matrix = _columns[column][@"matrix"];
+        if (matrix == nil)
+            continue;
+        NSIndexSet *indexes = [self selectionIndexesInColumn:(long long)column];
+        NSUInteger row = [indexes firstIndex];
+        if (row == NSNotFound)
+            [matrix deselectAllCells];
+        else
+            [matrix selectCellAtRow:(NSInteger)row column:0];
+        NSUInteger rowCount =
+            (NSUInteger)[self numberOfRowsInColumn:(long long)column];
+        for (NSUInteger cellRow = 0; cellRow < rowCount; cellRow++) {
+            id cell = [matrix cellAtRow:(NSInteger)cellRow column:0];
+            if ([cell respondsToSelector:@selector(setLoaded:)])
+                [cell setLoaded:[indexes containsIndex:cellRow]];
+        }
+    }
+    [self setNeedsDisplay:YES];
 }
 
 - (NSArray *)_componentsForIndexPath:(NSArray *)path

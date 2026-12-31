@@ -1080,7 +1080,7 @@
 - [x] Clamp invalid NSImageView scaling, alignment, and frame-style values
 - [x] Cross-build the image surface fixture with the full AppKit framework
 - [x] Finish NSScrollView and NSTextField ivar type encodings
-- [ ] Express NSScreen's opaque _state type encoding (layout already matches)
+- [x] Express NSScreen's opaque _state type encoding with `_BitInt(2432)`
 - [x] Validate ICC profile extent, signature, model, and PCS before CoreGraphics
 - [x] Preserve declared ICC bytes through NSColorSpace profile access and coding
 - [x] Use distinct Tahoe named gray, Adobe RGB, and DCI-P3 color spaces
@@ -1959,3 +1959,24 @@
 - [x] Add collection-view geometry-driven keyboard navigation
 - [x] Refresh batch 17 exact-binary ABI, desktop, selector, and lookup audits
 - [x] Update AppKit source LOC to 75,387
+- [x] Implement PDF-backed NSImage vector reps and lockFocus size guards
+- [x] Verify popover/tab/level-indicator/pasteboard reference selectors
+- [x] Quantize NSWindow chrome against display backing scale
+- [x] Share NSGridView row/column track constraints across cells
+- [x] Preserve NSAlert attributed text in layout and rendered fields
+- [x] Add NSTextField attributedStringValue storage and drawing
+- [x] Add toolbar group key-view links and search/menu overflow entries
+- [x] Guard accessibility cycles in hit testing and base action dispatch
+- [x] Detect dirty NSView subtrees for window-backed displayIfNeeded
+- [x] Add collection-view incremental insert snapshot/reuse fixes
+- [x] Synchronize NSBrowser selection paths without eager matrices
+- [x] Preserve NSColor archive components and pattern alpha equality
+- [x] Standardize graphics rects and copy Bezier style flags
+- [x] Bind print page format/printer and clean up progress panel errors
+- [x] Harden responder undoManager cycles and termination replies
+- [x] Fix table/outline drag coordinates and single resize-delegate calls
+- [x] Fix scroll-view content insets and add keyboard scrolling
+- [x] Match NSScreen opaque state encoding and remain at 31/31 layouts
+- [x] Add Rust objc-list parity/benchmark note and remove unused helper
+- [x] Refresh batch 18 exact-binary ABI, desktop, selector, and lookup audits
+- [x] Update AppKit source LOC to 75,779

@@ -34,6 +34,12 @@ int main(void)
         path.lineCapStyle != NSRoundLineCapStyle ||
         path.lineJoinStyle != NSBevelLineJoinStyle)
         return 2;
+    path.windingRule = NSEvenOddWindingRule;
+    NSBezierPath *styledCopy = [path copy];
+    if (styledCopy.windingRule != NSEvenOddWindingRule ||
+        styledCopy.lineCapStyle != NSRoundLineCapStyle ||
+        styledCopy.lineJoinStyle != NSBevelLineJoinStyle)
+        return 8;
     CGPathRef copiedPath = path.CGPath;
     NSBezierPath *bridge = [NSBezierPath bezierPathWithCGPath:copiedPath];
     CGPathRelease(copiedPath);

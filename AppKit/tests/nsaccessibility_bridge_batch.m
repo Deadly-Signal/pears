@@ -3,8 +3,6 @@
 #import <AppKit/NSAccessibilityElement.h>
 
 static signed char actionCount;
-static signed char serviceActionCount;
-static signed char serviceNotificationCount;
 static signed char bridgeActionCount;
 static signed char bridgeNotificationCount;
 
@@ -21,26 +19,6 @@ static void HandleBridgeNotification(id element, NSString *notification)
     (void)notification;
     bridgeNotificationCount++;
 }
-
-@interface PearsAccessibilityService : NSObject
-+ (signed char)performActionForElement:(id)element action:(NSString *)action;
-+ (void)postNotificationForElement:(id)element notification:(NSString *)notification;
-@end
-
-@implementation PearsAccessibilityService
-+ (signed char)performActionForElement:(id)element action:(NSString *)action
-{
-    (void)element;
-    serviceActionCount++;
-    return [action isEqualToString:@"accessibilityPerformPress"];
-}
-+ (void)postNotificationForElement:(id)element notification:(NSString *)notification
-{
-    (void)element;
-    (void)notification;
-    serviceNotificationCount++;
-}
-@end
 
 static signed char (^HandleAction)(NSString *) = ^signed char(NSString *action)
 {
@@ -106,16 +84,19 @@ int main(void)
     first.accessibilitySelected = YES;
     if (!first.isAccessibilitySelected)
         return 7;
-    NSAccessibilityElement *serviceElement = [[NSAccessibilityElement alloc] init];
-    signed char notificationsBeforeServiceElement = serviceNotificationCount;
-    if (![serviceElement accessibilityPerformPress] ||
-        [serviceElement accessibilityPerformCancel] || serviceActionCount != 2)
+    NSAccessibilityElement *unhandledElement = [[NSAccessibilityElement alloc] init];
+    if ([unhandledElement accessibilityPerformPress] ||
+        [unhandledElement accessibilityPerformCancel])
         return 9;
-    serviceElement.accessibilitySelected = YES;
-    if (serviceNotificationCount != notificationsBeforeServiceElement + 1)
-        return 10;
+    unhandledElement.accessibilitySelected = YES;
     if (bridgeNotificationCount == 0)
         return 13;
+    parent.accessibilityFrame = NSMakeRect(100, 200, 100, 100);
+    first.accessibilityFrameInParentSpace = NSMakeRect(2, 4, 10, 12);
+    parent.accessibilityChildren = @[first];
+    first.accessibilityChildren = @[parent];
+    if ([parent accessibilityHitTest:NSMakePoint(103, 205)] != first)
+        return 10;
     NSAccessibilitySetActionHandler(nil);
     NSAccessibilitySetNotificationHandler(nil);
     return 0;

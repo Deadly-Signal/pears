@@ -4,6 +4,20 @@
 #import <AppKit/NSTableHeaderCell.h>
 #import <AppKit/NSCell.h>
 #import <AppKit/NSTextFieldCell.h>
+#import <AppKit/NSTableView.h>
+
+@interface PearsColumnResizeDelegate : NSObject <NSTableViewDelegate>
+@property NSInteger willResizeCount;
+@end
+@implementation PearsColumnResizeDelegate
+- (double)tableView:(id)table column:(id)column willResizeToWidth:(double)width
+{
+    (void)table;
+    (void)column;
+    ++self.willResizeCount;
+    return width - 5.0;
+}
+@end
 
 int main(void)
 {
@@ -57,5 +71,14 @@ int main(void)
     column.resizingMask = 1;
     if (!column.resizable || column.resizingMask != 1)
         return 1;
+    NSTableView *table = [[NSTableView alloc]
+        initWithFrame:NSMakeRect(0.0, 0.0, 200.0, 100.0)];
+    PearsColumnResizeDelegate *delegate =
+        [[PearsColumnResizeDelegate alloc] init];
+    table.delegate = delegate;
+    [table addTableColumn:column];
+    column.width = 100.0;
+    if (column.width != 95.0 || delegate.willResizeCount != 1)
+        return 2;
     return 0;
 }

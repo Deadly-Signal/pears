@@ -26,7 +26,10 @@ extracted reference AppKit used for disassembly is
 operation. This corroborates the reference's offset-based ivar access. The
 The rebuilt repository artifact is recorded in
 `AppKit/docs/first-window-abi.md`. The raw comparison finds matching memory
-layouts for all 31 inventoried classes and exact ivar type encodings for 27;
-only `NSBackgroundExtensionView`, `NSGlassEffectContainerView`,
-`NSGlassEffectView`, and `NSScreen` retain opaque/reserved type differences.
-This is static ABI evidence, not runtime compatibility evidence.
+layouts for all 31 inventoried classes and exact ivar type encodings for 28;
+only `NSBackgroundExtensionView`, `NSGlassEffectContainerView`, and
+`NSGlassEffectView` retain the Swift-style empty/`?` encodings Tahoe exposes
+for those classes. `NSScreen._state` now declares an oversized `_BitInt`
+(304 bytes, 8-byte alignment) so clang emits Tahoe's empty type encoding while
+preserving the measured offset and instance size. This is static ABI evidence,
+not runtime compatibility evidence.

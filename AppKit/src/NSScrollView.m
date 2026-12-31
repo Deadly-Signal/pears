@@ -791,14 +791,16 @@ static void NSScrollViewScheduleElasticitySpring(NSScrollView *scrollView)
         }
     }
 
-    double contentWidth = fmax(0.0, availableWidth -
+    double contentWidth = fmax(0.0, NSWidth(bounds) -
         (!overlays && showVertical ? NSScrollViewIndicatorThickness : 0.0));
-    double contentHeight = fmax(0.0, availableHeight -
+    double contentHeight = fmax(0.0, NSHeight(bounds) -
         (!overlays && showHorizontal ? NSScrollViewIndicatorThickness : 0.0));
     _sFlags.hScrollerStatus = showHorizontal;
     _sFlags.vScrollerStatus = showVertical;
     _sFlags.needsTile = 0;
-    [_contentView setFrame:NSMakeRect(contentOriginX, contentOriginY,
+    // Insets are represented by the clip view's visible rect; applying them
+    // to the clip frame as well would reduce the document viewport twice.
+    [_contentView setFrame:NSMakeRect(NSMinX(bounds), NSMinY(bounds),
                                       contentWidth, contentHeight)];
     [_contentView setContentInsets:_contentInsets];
 
@@ -1000,6 +1002,34 @@ static void NSScrollViewScheduleElasticitySpring(NSScrollView *scrollView)
                 postNotificationName:NSScrollViewDidEndLiveScrollNotification object:self];
         }
     }
+}
+
+- (void)keyDown:(NSEvent *)event
+{
+    if (event == nil || event.type != NSEventTypeKeyDown ||
+        _contentView == nil) {
+        [super keyDown:event];
+        return;
+    }
+
+    NSRect bounds = _contentView.bounds;
+    NSPoint destination = bounds.origin;
+    double horizontalStep = fmax(1.0, bounds.size.width / 10.0);
+    double verticalStep = fmax(1.0, bounds.size.height / 10.0);
+    switch (event.keyCode) {
+        case 123: destination.x -= horizontalStep; break; // Left
+        case 124: destination.x += horizontalStep; break; // Right
+        case 125: destination.y += verticalStep; break;   // Down
+        case 126: destination.y -= verticalStep; break;   // Up
+        case 116: destination.y -= bounds.size.height; break; // Page Up
+        case 121: destination.y += bounds.size.height; break; // Page Down
+        case 115: destination.y -= _contentView.contentSize.height; break;
+        case 119: destination.y += _contentView.contentSize.height; break;
+        default:
+            [super keyDown:event];
+            return;
+    }
+    [self scrollClipView:_contentView toPoint:destination];
 }
 
 - (void)setFrameSize:(NSSize)size

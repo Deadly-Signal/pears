@@ -40,33 +40,18 @@ static id PearsTabViewProvider(NSTabView *tabView)
     id provider = objc_getAssociatedObject(tabView, &PearsTabViewProviderKey);
     if (provider != nil)
         return provider;
-    // Private names and factory selectors differ between Tahoe builds. Accept
-    // only provider instances that advertise a supported layout contract.
-    // TODO: Verify these candidate names/selectors against the Tahoe 26 cache.
-    NSArray *classes = @[@"_NSTabViewUIProvider", @"NSTabViewUIProvider",
-        @"_NSTabViewSegmentedControlUIProvider",
-        @"_NSTabViewControllerUIProvider", @"_NSTabViewSegmentedControlProvider"];
-    NSArray *factories = @[@"providerForTabView:", @"UIProviderForTabView:",
-        @"providerForView:", @"providerWithTabView:"];
-    for (NSString *name in classes) {
-        Class cls = NSClassFromString(name);
-        if (cls == Nil)
-            continue;
-        for (NSString *factoryName in factories) {
-            SEL factory = NSSelectorFromString(factoryName);
-            if (![cls respondsToSelector:factory])
-                continue;
-            id candidate = ((id (*)(id, SEL, id))objc_msgSend)(cls, factory,
-                tabView);
-            if ([candidate respondsToSelector:NSSelectorFromString(@"updateTabView:")] ||
-                [candidate respondsToSelector:NSSelectorFromString(@"layoutTabView:")]) {
-                objc_setAssociatedObject(tabView, &PearsTabViewProviderKey,
-                    candidate, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-                return candidate;
-            }
-        }
-    }
-    return nil;
+
+    // Tahoe gets this object from NSTabViewController.UIProvider. These
+    // selectors are present on the reference NSTabView/NSTabViewController.
+    SEL controllerSelector = NSSelectorFromString(@"_tabViewController");
+    if (![tabView respondsToSelector:controllerSelector])
+        return nil;
+    id controller = ((id (*)(id, SEL))objc_msgSend)(tabView,
+        controllerSelector);
+    SEL providerSelector = NSSelectorFromString(@"UIProvider");
+    if (![controller respondsToSelector:providerSelector])
+        return nil;
+    return ((id (*)(id, SEL))objc_msgSend)(controller, providerSelector);
 }
 
 static NSSegmentedControl *PearsTabViewSegmentedControl(NSTabView *tabView,
@@ -127,8 +112,14 @@ static NSSize PearsTabMeasureLabel(NSTabView *tabView, NSTabViewItem *item)
 
 static CGFloat PearsTabViewSegmentHeight(NSTabView *tabView)
 {
-    // Stable fallback metrics; native providers retain responsibility for their
-    // own CoreUI sizing when a supported provider contract is available.
+    SEL currentHeight = NSSelectorFromString(@"_currentTabHeight");
+    if ([tabView respondsToSelector:currentHeight]) {
+        double (*sendHeight)(id, SEL) = (double (*)(id, SEL))objc_msgSend;
+        double height = sendHeight(tabView, currentHeight);
+        if (isfinite(height) && height > 0.0)
+            return height;
+    }
+    // Compact fallback metrics follow the system control-size progression.
     static const CGFloat heights[] = { 28.0, 24.0, 21.0, 18.0 };
     NSUInteger size = (NSUInteger)MIN(tabView.controlSize, 3);
     return heights[size];
@@ -137,6 +128,15 @@ static CGFloat PearsTabViewSegmentHeight(NSTabView *tabView)
 static CGFloat PearsTabViewSegmentWidth(NSTabView *tabView,
     NSTabViewItem *item)
 {
+    SEL minimumLabelSize = NSSelectorFromString(
+        @"_minimumSizeNeedForTabItemLabel:");
+    if ([tabView respondsToSelector:minimumLabelSize]) {
+        NSSize (*sendMinimumSize)(id, SEL, id) =
+            (NSSize (*)(id, SEL, id))objc_msgSend;
+        NSSize minimum = sendMinimumSize(tabView, minimumLabelSize, item.label);
+        if (isfinite(minimum.width) && minimum.width > 0.0)
+            return MAX(36.0, minimum.width);
+    }
     NSSize label = PearsTabMeasureLabel(tabView, item);
     CGFloat image = item.image != nil ? MIN(16.0, item.image.size.width) + 6.0 : 0.0;
     return MAX(36.0, ceil(label.width) + image + 24.0);
@@ -527,15 +527,12 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
     NSRect bounds = self.bounds;
     if (self.usesSegmentedControl) {
         id provider = PearsTabViewProvider(self);
-        SEL update = NSSelectorFromString(@"updateTabView:");
         if (provider != nil) {
-            if ([provider respondsToSelector:update])
-                ((void (*)(id, SEL, id))objc_msgSend)(provider, update, self);
-            else {
-                SEL providerLayout = NSSelectorFromString(@"layoutTabView:");
-                ((void (*)(id, SEL, id))objc_msgSend)(provider,
-                    providerLayout, self);
-            }
+            // The provider owns its segmented control and tracks item changes;
+            // NSTabView's native layout entry point synchronizes its geometry.
+            SEL providerLayout = NSSelectorFromString(@"_layoutSegmentedControl");
+            if ([self respondsToSelector:providerLayout])
+                ((void (*)(id, SEL))objc_msgSend)(self, providerLayout);
             _flags.needsLayout = 0;
             return;
         }
@@ -610,6 +607,11 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
     if (self.usesSegmentedControl) {
         if (PearsTabViewProvider(self) == nil)
             [self layout];
+        else {
+            SEL providerLayout = NSSelectorFromString(@"_layoutSegmentedControl");
+            if ([self respondsToSelector:providerLayout])
+                ((void (*)(id, SEL))objc_msgSend)(self, providerLayout);
+        }
         return;
     }
     if (self.tabViewType != 0 && !self.usesSegmentedControl)
@@ -900,26 +902,16 @@ static void PearsTabViewAdvanceSelectionGeneration(NSTabView *tabView)
 - (NSSize)minimumSize
 {
     // Tahoe's minimum-size path aggregates per-item minimum label widths,
-    // accounting for overlap between adjacent tabs. The native text-cell
-    // metrics are not available in this layer yet, so use the configured font
-    // size as a conservative label-height metric and each label's character
-    // count as a width lower bound.
+    // accounting for overlap between adjacent tabs. Use Tahoe's per-label
+    // minimum metric when available and retain the measured text fallback.
     double tabHeight = 0;
     double tabWidth = 0;
     if (self.tabViewType == 0) {
-        double fontHeight = _font != nil ? _font.pointSize : 13;
-        double controlScale = _flags.controlSize == 0 ? 1.0 :
-            (_flags.controlSize == 1 ? 0.9 :
-             (_flags.controlSize == 2 ? 0.8 : 0.7));
         tabHeight = _tabHeight > 0 ? _tabHeight :
-            MAX(18, ceil(fontHeight * controlScale + 8));
+            PearsTabViewSegmentHeight(self);
         NSArray *items = self.tabViewItems;
-        for (NSTabViewItem *item in items) {
-            NSUInteger characters = item.label.length;
-            (void)characters;
-            double labelWidth = PearsTabMeasureLabel(self, item).width;
-            tabWidth += MAX(24, labelWidth + 20);
-        }
+        for (NSTabViewItem *item in items)
+            tabWidth += PearsTabViewSegmentWidth(self, item);
         if (items.count > 1)
             tabWidth -= MIN(tabWidth, (double)(items.count - 1) *
                 (double)MAX(0, _maxOverlap));

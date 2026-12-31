@@ -238,8 +238,9 @@ void NSDrawFocusRingWithWidth(NSRect rect, CGFloat width, double fraction)
     CGContextRef context = graphicsContext.CGContext;
     if (context == NULL || !NSGraphicsRectIsFinite(rect) ||
         !isfinite(width) || width <= 0.0 || !isfinite(fraction) ||
-        fraction <= 0.0 || NSIsEmptyRect(rect))
+        fraction <= 0.0 || rect.size.width == 0.0 || rect.size.height == 0.0)
         return;
+    rect = NSStandardizeRect(rect);
     CGContextSaveGState(context);
     CGContextSetBlendMode(context, kCGBlendModeNormal);
     CGContextSetAlpha(context, fraction > 1.0 ? 1.0 : fraction);
@@ -255,8 +256,9 @@ void NSDrawRoundedRect(NSRect rect, CGFloat radius, NSCompositingOperation opera
     NSGraphicsContext *graphicsContext = NSGraphicsContext.currentContext;
     CGContextRef context = graphicsContext.CGContext;
     if (context == NULL || !NSGraphicsRectIsFinite(rect) || !isfinite(radius) ||
-        NSIsEmptyRect(rect))
+        rect.size.width == 0.0 || rect.size.height == 0.0)
         return;
+    rect = NSStandardizeRect(rect);
     CGFloat limit = fmin(fabs(rect.size.width), fabs(rect.size.height)) * 0.5;
     radius = fmin(fmax(radius, 0.0), limit);
     CGContextSaveGState(context);
@@ -265,6 +267,10 @@ void NSDrawRoundedRect(NSRect rect, CGFloat radius, NSCompositingOperation opera
     CGContextSetPatternPhase(context, CGSizeMake(phase.x, phase.y));
     rect = NSStandardizeRect(rect);
     CGPathRef path = CGPathCreateWithRoundedRect(rect, radius, radius, NULL);
+    if (path == NULL) {
+        CGContextRestoreGState(context);
+        return;
+    }
     CGContextAddPath(context, path);
     CGContextFillPath(context);
     CGPathRelease(path);
@@ -275,12 +281,14 @@ void NSRectClipRounded(NSRect rect, CGFloat radius)
 {
     CGContextRef context = NSGraphicsContext.currentContext.CGContext;
     if (context == NULL || !NSGraphicsRectIsFinite(rect) || !isfinite(radius) ||
-        NSIsEmptyRect(rect))
+        rect.size.width == 0.0 || rect.size.height == 0.0)
         return;
     rect = NSStandardizeRect(rect);
     CGFloat limit = fmin(rect.size.width, rect.size.height) * 0.5;
     radius = fmin(fmax(radius, 0.0), limit);
     CGPathRef path = CGPathCreateWithRoundedRect(rect, radius, radius, NULL);
+    if (path == NULL)
+        return;
     CGContextAddPath(context, path);
     CGContextClip(context);
     CGPathRelease(path);
@@ -306,6 +314,10 @@ void NSFrameRoundedRect(NSRect rect, CGFloat radius, CGFloat width,
     CGPathRef path = CGPathCreateWithRoundedRect(
         NSInsetRect(rect, width * 0.5, width * 0.5),
         fmax(0.0, radius - width * 0.5), fmax(0.0, radius - width * 0.5), NULL);
+    if (path == NULL) {
+        CGContextRestoreGState(context);
+        return;
+    }
     CGContextAddPath(context, path);
     CGContextStrokePath(context);
     CGPathRelease(path);
@@ -318,8 +330,10 @@ void NSDrawImage(NSRect rect, CGImageRef image, NSCompositingOperation operation
     NSGraphicsContext *graphicsContext = NSGraphicsContext.currentContext;
     CGContextRef context = graphicsContext.CGContext;
     if (context == NULL || image == NULL || !NSGraphicsRectIsFinite(rect) ||
-        NSIsEmptyRect(rect) || !isfinite(fraction) || fraction <= 0.0)
+        rect.size.width == 0.0 || rect.size.height == 0.0 ||
+        !isfinite(fraction) || fraction <= 0.0)
         return;
+    rect = NSStandardizeRect(rect);
     CGContextSaveGState(context);
     CGContextSetBlendMode(context, NSBlendModeForCompositingOperation(operation));
     CGContextSetAlpha(context, fraction > 1.0 ? 1.0 : fraction);
@@ -340,7 +354,8 @@ void NSDrawNinePartImage(NSRect rect, CGImageRef image, CGFloat left,
     rect = NSStandardizeRect(rect);
     CGFloat sourceWidth = (CGFloat)CGImageGetWidth(image);
     CGFloat sourceHeight = (CGFloat)CGImageGetHeight(image);
-    if (sourceWidth <= 0.0 || sourceHeight <= 0.0 || NSIsEmptyRect(rect))
+    if (sourceWidth <= 0.0 || sourceHeight <= 0.0 ||
+        rect.size.width <= 0.0 || rect.size.height <= 0.0)
         return;
     left = fmin(left, fmin(sourceWidth * 0.5, rect.size.width * 0.5));
     right = fmin(right, fmin(sourceWidth - left, rect.size.width - left));
@@ -385,7 +400,8 @@ void NSDrawNinePartImage(NSRect rect, CGImageRef image, CGFloat left,
 void NSRectClip(NSRect rect)
 {
     CGContextRef context = NSGraphicsContext.currentContext.CGContext;
-    if (context != NULL && NSGraphicsRectIsFinite(rect))
+    if (context != NULL && NSGraphicsRectIsFinite(rect) &&
+        rect.size.width != 0.0 && rect.size.height != 0.0)
         CGContextClipToRect(context, rect);
 }
 

@@ -5,7 +5,9 @@
 #import <CoreGraphics/CGContext.h>
 #import <CoreGraphics/CGPattern.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSArray.h>
 #import <Foundation/NSDictionary.h>
+#import <Foundation/NSSet.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSCoder.h>
 #import <AppKit/NSColorSpace.h>
@@ -612,8 +614,12 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
 {
     if (self.patternImage != nil) {
         [coder encodeObject:self.patternImage forKey:@"patternImage"];
+        [coder encodeDouble:self.alphaComponent forKey:@"patternAlpha"];
         return;
     }
+    NSArray *native = objc_getAssociatedObject(self, &NSColorNativeComponentsKey);
+    if (native != nil)
+        [coder encodeObject:native forKey:@"nativeComponents"];
     [coder encodeDouble:self.redComponent forKey:@"red"];
     [coder encodeDouble:self.greenComponent forKey:@"green"];
     [coder encodeDouble:self.blueComponent forKey:@"blue"];
@@ -624,15 +630,44 @@ static NSColor *NSColorCachedSystemColor(Class colorClass, SEL selector,
 {
     NSImage *pattern = [coder decodeObjectOfClass:[NSImage class]
                                             forKey:@"patternImage"];
-    if (pattern != nil)
-        return [[self class] colorWithPatternImage:pattern];
+    if (pattern != nil) {
+        NSColor *color = [[self class] colorWithPatternImage:pattern];
+        double alpha = [coder containsValueForKey:@"patternAlpha"]
+            ? [coder decodeDoubleForKey:@"patternAlpha"] : 1.0;
+        if (color != nil)
+            objc_setAssociatedObject(color, &NSColorPatternAlphaKey,
+                @(NSColorClamp(alpha)), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        return color;
+    }
+    NSSet *allowedClasses = [NSSet setWithObjects:[NSArray class],
+        [NSNumber class], nil];
+    NSArray *native = [coder decodeObjectOfClasses:allowedClasses
+                                           forKey:@"nativeComponents"];
+    NSColorSpace *space = [coder decodeObjectOfClass:[NSColorSpace class]
+                                               forKey:@"colorSpace"];
+    if (native != nil && space != nil &&
+        native.count == (NSUInteger)space.numberOfColorComponents + 1 &&
+        native.count <= 16) {
+        double components[16];
+        BOOL valid = YES;
+        for (NSUInteger index = 0; index < native.count; index++) {
+            components[index] = [native[index] doubleValue];
+            if (!isfinite(components[index]))
+                valid = NO;
+        }
+        if (valid) {
+            NSColor *color = [[self class] colorWithColorSpace:space
+                components:components count:(long)native.count];
+            if (color != nil)
+                return color;
+        }
+    }
     self = [self init];
     if (self != nil) {
         NSColorSetComponents(self, NSColorClamp([coder decodeDoubleForKey:@"red"]),
             NSColorClamp([coder decodeDoubleForKey:@"green"]),
             NSColorClamp([coder decodeDoubleForKey:@"blue"]),
             NSColorClamp([coder decodeDoubleForKey:@"alpha"]));
-        NSColorSpace *space = [coder decodeObjectOfClass:[NSColorSpace class] forKey:@"colorSpace"];
         if (space != nil) objc_setAssociatedObject(self, &NSColorSpaceKey, space, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     return self;

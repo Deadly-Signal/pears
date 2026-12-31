@@ -158,8 +158,27 @@ static char PearsResponderPostsEventNotificationsKey;
 
 - (NSUndoManager *)undoManager
 {
-    NSResponder *next = self.nextResponder;
-    return next == nil ? nil : next.undoManager;
+    NSMutableSet *visited = [NSMutableSet set];
+    NSResponder *responder = self;
+    IMP baseImplementation = class_getMethodImplementation([NSResponder class],
+                                                            @selector(undoManager));
+    while (responder != nil && ![visited containsObject:responder]) {
+        [visited addObject:responder];
+        NSResponder *next = responder.nextResponder;
+        if (next == nil)
+            return nil;
+        // Ask an override so subclasses that own an undo manager retain their
+        // normal semantics; follow the base implementation iteratively.
+        IMP implementation = [next methodForSelector:@selector(undoManager)];
+        if (implementation != baseImplementation) {
+            NSUndoManager *manager =
+                ((id (*)(id, SEL))implementation)(next, @selector(undoManager));
+            if (manager != nil)
+                return manager;
+        }
+        responder = next;
+    }
+    return nil;
 }
 
 - (void)_touchesBeganWithEvent:(NSEvent *)event { [self touchesBeganWithEvent:event]; }

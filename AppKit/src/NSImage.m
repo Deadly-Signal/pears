@@ -13,6 +13,9 @@
 #import <CoreGraphics/CGContext.h>
 #import <CoreGraphics/CGBitmapContext.h>
 #import <CoreGraphics/CGColorSpace.h>
+#import <CoreGraphics/CGDataProvider.h>
+#import <CoreGraphics/CGPDFDocument.h>
+#import <CoreGraphics/CGPDFPage.h>
 #import <CoreFoundation/CFDictionary.h>
 #import <CoreFoundation/CFNumber.h>
 #import <objc/message.h>
@@ -327,6 +330,7 @@ typedef NS_ENUM(unsigned int, PearsImageRepresentationKind) {
                      payload:(id)representationPayload
                         size:(NSSize)size;
 - (NSSize)defaultSize;
+- (NSSize)size;
 - (void)drawInRect:(NSRect)rect fromRect:(NSRect)source
          operation:(NSCompositingOperation)operation fraction:(double)fraction;
 @end
@@ -345,6 +349,7 @@ typedef NS_ENUM(unsigned int, PearsImageRepresentationKind) {
     return self;
 }
 - (NSSize)defaultSize { return logicalSize; }
+- (NSSize)size { return logicalSize; }
 - (void)drawInRect:(NSRect)rect fromRect:(NSRect)source
          operation:(NSCompositingOperation)operation fraction:(double)fraction
 {
@@ -362,6 +367,78 @@ typedef NS_ENUM(unsigned int, PearsImageRepresentationKind) {
 @interface PearsImageFocusState : NSObject
 @property (nonatomic) CGContextRef bitmapContext;
 @property (nonatomic, strong) NSGraphicsContext *priorContext;
+@end
+
+@interface PearsPDFPagePayload : NSObject {
+    CGPDFDocumentRef _document;
+    size_t _pageNumber;
+    CGRect _box;
+}
+- (instancetype)initWithDocument:(CGPDFDocumentRef)document
+                       pageNumber:(size_t)pageNumber;
+- (void)drawInRect:(NSRect)rect fromRect:(NSRect)source
+         operation:(NSCompositingOperation)operation fraction:(double)fraction;
+@end
+
+@implementation PearsPDFPagePayload
+- (instancetype)initWithDocument:(CGPDFDocumentRef)document
+                       pageNumber:(size_t)pageNumber
+{
+    self = [super init];
+    if (self != nil) {
+        _document = CGPDFDocumentRetain(document);
+        _pageNumber = pageNumber;
+        CGPDFPageRef page = CGPDFDocumentGetPage(_document, pageNumber);
+        _box = page == NULL ? CGRectZero :
+            CGPDFPageGetBoxRect(page, kCGPDFCropBox);
+        if (!isfinite(_box.origin.x) || !isfinite(_box.origin.y) ||
+            !isfinite(_box.size.width) || !isfinite(_box.size.height) ||
+            _box.size.width <= 0.0 || _box.size.height <= 0.0)
+            _box = page == NULL ? CGRectZero :
+                CGPDFPageGetBoxRect(page, kCGPDFMediaBox);
+    }
+    return self;
+}
+- (void)dealloc
+{
+    if (_document != NULL)
+        CGPDFDocumentRelease(_document);
+}
+- (void)drawInRect:(NSRect)rect fromRect:(NSRect)source
+         operation:(NSCompositingOperation)operation fraction:(double)fraction
+{
+    (void)operation;
+    if (_document == NULL || _box.size.width <= 0.0 ||
+        _box.size.height <= 0.0 || rect.size.width <= 0.0 ||
+        rect.size.height <= 0.0 || !isfinite(fraction) || fraction <= 0.0)
+        return;
+    NSGraphicsContext *graphics = [NSGraphicsContext currentContext];
+    CGContextRef context = graphics.CGContext;
+    CGPDFPageRef page = CGPDFDocumentGetPage(_document, _pageNumber);
+    if (context == NULL || page == NULL)
+        return;
+    CGRect sourceBox = _box;
+    if (!(source.origin.x == 0.0 && source.origin.y == 0.0 &&
+          source.size.width == 0.0 && source.size.height == 0.0)) {
+        if (!isfinite(source.origin.x) || !isfinite(source.origin.y) ||
+            !isfinite(source.size.width) || !isfinite(source.size.height) ||
+            source.size.width <= 0.0 || source.size.height <= 0.0)
+            return;
+        sourceBox = CGRectMake(_box.origin.x + source.origin.x,
+            _box.origin.y + _box.size.height - source.origin.y -
+                source.size.height, source.size.width, source.size.height);
+    }
+    CGRect target = CGRectMake(rect.origin.x, rect.origin.y,
+                               rect.size.width, rect.size.height);
+    CGAffineTransform transform = CGPDFPageGetDrawingTransform(
+        page, kCGPDFCropBox, target, 0, true);
+    CGContextSaveGState(context);
+    CGContextSetAlpha(context, fmin(fraction, 1.0));
+    CGContextConcatCTM(context, transform);
+    CGContextClipToRect(context, sourceBox);
+    CGContextDrawPDFPage(context, page);
+    CGContextRestoreGState(context);
+}
 @end
 
 @implementation PearsImageFocusState
@@ -725,8 +802,49 @@ static id image_select_opaque_representation(NSArray *representations,
     return best;
 }
 
-// TODO: Decode native PDF and vector payloads into dedicated drawing backends;
-// these private records currently preserve provider identity and dispatch.
+static NSArray *image_pdf_representations(NSData *data, NSSize *logicalSize)
+{
+    if (data == nil || data.length == 0)
+        return nil;
+    CGDataProviderRef provider = CGDataProviderCreateWithCFData(
+        (__bridge CFDataRef)data);
+    if (provider == NULL)
+        return nil;
+    CGPDFDocumentRef document = CGPDFDocumentCreateWithProvider(provider);
+    CGDataProviderRelease(provider);
+    if (document == NULL)
+        return nil;
+    size_t pageCount = CGPDFDocumentGetNumberOfPages(document);
+    NSMutableArray *pages = [[NSMutableArray alloc] init];
+    NSSize firstSize = NSZeroSize;
+    for (size_t index = 1; index <= pageCount; index++) {
+        CGPDFPageRef page = CGPDFDocumentGetPage(document, index);
+        if (page == NULL)
+            continue;
+        CGRect box = CGPDFPageGetBoxRect(page, kCGPDFCropBox);
+        if (!isfinite(box.size.width) || !isfinite(box.size.height) ||
+            box.size.width <= 0.0 || box.size.height <= 0.0)
+            box = CGPDFPageGetBoxRect(page, kCGPDFMediaBox);
+        if (!isfinite(box.size.width) || !isfinite(box.size.height) ||
+            box.size.width <= 0.0 || box.size.height <= 0.0)
+            continue;
+        PearsPDFPagePayload *payload = [[PearsPDFPagePayload alloc]
+            initWithDocument:document pageNumber:index];
+        PearsImageRepresentationModel *representation =
+            [[PearsImageRepresentationModel alloc]
+                initWithKind:PearsImageRepresentationPDF payload:payload
+                size:NSMakeSize(box.size.width, box.size.height)];
+        [pages addObject:representation];
+        if (pages.count == 1)
+            firstSize = representation->logicalSize;
+    }
+    CGPDFDocumentRelease(document);
+    if (pages.count == 0)
+        return nil;
+    if (logicalSize != NULL)
+        *logicalSize = firstSize;
+    return [pages copy];
+}
 
 static BOOL image_representation_matches_color_space(
     PearsCGImageRepresentation *representation, id colorSpaceHint)
@@ -1067,8 +1185,9 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
     if (self == nil)
         return nil;
     NSSize logicalSize = NSZeroSize;
-    NSArray *representations = image_representations_from_data(data,
-                                                                &logicalSize);
+    NSArray *representations = image_pdf_representations(data, &logicalSize);
+    if (representations.count == 0)
+        representations = image_representations_from_data(data, &logicalSize);
     if (representations.count == 0)
         return nil;
     _reps = (id<NSImageRepProvider>)(representations.count == 1 ?
@@ -1284,7 +1403,9 @@ static BOOL image_source_crop(NSRect requested, NSSize imageSize,
             return;
         NSSize size = self.size;
         if (!isfinite(size.width) || !isfinite(size.height) ||
-            size.width <= 0.0 || size.height <= 0.0)
+            size.width <= 0.0 || size.height <= 0.0 ||
+            size.width > (double)PearsImageMaximumDimension ||
+            size.height > (double)PearsImageMaximumDimension)
             return;
         double scale = 1.0;
         size_t width = (size_t)ceil(size.width * scale);

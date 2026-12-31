@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSAccessibilityElement.h>
 #import <Foundation/NSMapTable.h>
+#import <Foundation/NSHashTable.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSValue.h>
 #import <objc/runtime.h>
@@ -29,15 +30,18 @@ static char PearsAccessibilityFocusedElementKey;
 static id PearsAccessibilityParent(id element);
 static NSMapTable *PearsAccessibilityParents;
 
-static NSRect PearsAccessibilityFrameInScreen(id element)
+static NSRect PearsAccessibilityFrameInScreen(id element, NSHashTable *visited)
 {
     NSRect frame = [element accessibilityFrame];
+    if ([visited containsObject:element])
+        return frame;
+    [visited addObject:element];
     id parent = PearsAccessibilityParent(element);
     NSValue *parentFrameValue = objc_getAssociatedObject(
         element, &PearsAccessibilityFrameInParentSpaceKey);
     if (parent != nil && parentFrameValue != nil &&
         [parent respondsToSelector:@selector(accessibilityFrame)]) {
-        NSRect parentFrame = PearsAccessibilityFrameInScreen(parent);
+        NSRect parentFrame = PearsAccessibilityFrameInScreen(parent, visited);
         NSRect parentSpaceFrame = NSZeroRect;
         [parentFrameValue getValue:&parentSpaceFrame];
         frame.origin.x = parentFrame.origin.x + parentSpaceFrame.origin.x;
@@ -46,6 +50,17 @@ static NSRect PearsAccessibilityFrameInScreen(id element)
     }
     return frame;
 }
+
+static NSRect PearsAccessibilityResolvedFrameInScreen(id element)
+{
+    NSHashTable *visited = [NSHashTable hashTableWithOptions:
+        NSPointerFunctionsStrongMemory | NSPointerFunctionsObjectPointerPersonality];
+    return PearsAccessibilityFrameInScreen(element, visited);
+}
+
+@interface NSAccessibilityElement (PearsAccessibilityTraversal)
+- (id)_pearsAccessibilityHitTest:(NSPoint)point visited:(NSHashTable *)visited;
+@end
 
 static signed char PearsAccessibilityDispatchAction(id element,
                                                      NSString *action)
@@ -64,6 +79,12 @@ static signed char PearsAccessibilityDispatchAction(id element,
     id parent = PearsAccessibilityParent(element);
     if (parent != nil && [parent respondsToSelector:selector]) {
         IMP implementation = [parent methodForSelector:selector];
+        Method baseMethod = class_getInstanceMethod(
+            [NSAccessibilityElement class], selector);
+        if ([parent isKindOfClass:[NSAccessibilityElement class]] &&
+            baseMethod != NULL &&
+            implementation == method_getImplementation(baseMethod))
+            return 0;
         return ((signed char (*)(id, SEL))implementation)(parent, selector) != 0;
     }
     typedef signed char (*PearsAccessibilityActionTransport)(id, NSString *);
@@ -81,19 +102,6 @@ static signed char PearsAccessibilityDispatchAction(id element,
     });
     if (transport != NULL)
         return transport(element, action) != 0;
-    Class serviceClass = NSClassFromString(@"PearsAccessibilityService");
-    SEL serviceSelector = NSSelectorFromString(
-        @"performActionForElement:action:");
-    if (serviceClass == Nil ||
-        ![serviceClass respondsToSelector:serviceSelector]) {
-        serviceClass = NSClassFromString(@"PearOSAccessibilityService");
-    }
-    if (serviceClass != Nil &&
-        [serviceClass respondsToSelector:serviceSelector]) {
-        IMP implementation = [serviceClass methodForSelector:serviceSelector];
-        return ((signed char (*)(id, SEL, id, NSString *))implementation)(
-            serviceClass, serviceSelector, element, action) != 0;
-    }
     // TODO: Bind to the finalized pearOS service IPC protocol when exported.
     return 0;
 }
@@ -362,6 +370,16 @@ static void PearsSetAccessibilityParent(id element, id parent)
 
 - (id)accessibilityHitTest:(NSPoint)point
 {
+    NSHashTable *visited = [NSHashTable hashTableWithOptions:
+        NSPointerFunctionsStrongMemory | NSPointerFunctionsObjectPointerPersonality];
+    return [self _pearsAccessibilityHitTest:point visited:visited];
+}
+
+- (id)_pearsAccessibilityHitTest:(NSPoint)point visited:(NSHashTable *)visited
+{
+    if ([visited containsObject:self])
+        return nil;
+    [visited addObject:self];
     // Navigation order is for sequential traversal, not visual stacking.
     NSArray *children = self.accessibilityChildren;
     NSArray *orderedChildren = self.accessibilityChildrenInNavigationOrder;
@@ -371,16 +389,19 @@ static void PearsSetAccessibilityParent(id element, id parent)
         if (![child respondsToSelector:@selector(accessibilityHitTest:)])
             continue;
         if ([child isKindOfClass:[NSAccessibilityElement class]]) {
-            NSRect childFrame = PearsAccessibilityFrameInScreen(child);
+            NSRect childFrame = PearsAccessibilityResolvedFrameInScreen(child);
             if (!NSPointInRect(point, childFrame))
                 continue;
         }
-        id hit = [child accessibilityHitTest:point];
+        id hit = [child isKindOfClass:[NSAccessibilityElement class]]
+            ? [(NSAccessibilityElement *)child
+                _pearsAccessibilityHitTest:point visited:visited]
+            : [child accessibilityHitTest:point];
         if (hit != nil)
             return hit;
     }
     if (!self.isAccessibilityElement ||
-        !NSPointInRect(point, PearsAccessibilityFrameInScreen(self)))
+        !NSPointInRect(point, PearsAccessibilityResolvedFrameInScreen(self)))
         return nil;
     return self;
 }

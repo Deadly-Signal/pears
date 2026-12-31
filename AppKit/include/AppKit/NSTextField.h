@@ -86,6 +86,7 @@ FOUNDATION_EXPORT NSString * const NSControlTextDidBeginEditingNotification;
 - (instancetype)initWithFrame:(NSRect)frame;
 @property (nonatomic, copy) NSString *placeholderString;
 @property (nonatomic, copy) NSAttributedString *placeholderAttributedString;
+@property (nonatomic, copy) NSAttributedString *attributedStringValue;
 @property (nonatomic, copy) NSArray *placeholderStrings;
 @property (nonatomic, copy) NSArray *placeholderAttributedStrings;
 @property (nonatomic) long long maximumNumberOfLines;

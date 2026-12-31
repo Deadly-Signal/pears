@@ -247,26 +247,32 @@ typedef struct {
     double height;
 } PearsAlertTextMetrics;
 
-static PearsAlertTextMetrics PearsAlertMeasureText(NSString *text,
+static PearsAlertTextMetrics PearsAlertMeasureText(NSAttributedString *source,
                                                     double availableWidth,
                                                     double fontSize)
 {
     PearsAlertTextMetrics metrics = {0.0, 0.0};
-    if (text.length == 0 || !isfinite(availableWidth) || availableWidth <= 0.0)
+    if (source.length == 0 || !isfinite(availableWidth) || availableWidth <= 0.0)
         return metrics;
 
-    CTFontRef font = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem,
-                                                    fontSize, NULL);
-    if (font == NULL)
-        return metrics;
-    NSDictionary *attributes = @{
-        (__bridge id)kCTFontAttributeName: (__bridge id)font
-    };
-    NSAttributedString *attributed = [[NSAttributedString alloc]
-        initWithString:text attributes:attributes];
+    NSAttributedString *attributed = source;
+    NSRange fontEffectiveRange = NSMakeRange(0, 0);
+    if ([source attribute:(__bridge id)kCTFontAttributeName
+                   atIndex:0
+            effectiveRange:&fontEffectiveRange] == nil) {
+        CTFontRef font = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem,
+                                                        fontSize, NULL);
+        if (font == NULL)
+            return metrics;
+        NSMutableAttributedString *withDefaultFont = [source mutableCopy];
+        [withDefaultFont addAttribute:(__bridge id)kCTFontAttributeName
+                                value:(__bridge id)font
+                                range:NSMakeRange(0, source.length)];
+        attributed = withDefaultFont;
+        CFRelease(font);
+    }
     CTTypesetterRef typesetter = CTTypesetterCreateWithAttributedString(
         (__bridge CFAttributedStringRef)attributed);
-    CFRelease(font);
     if (typesetter == NULL)
         return metrics;
 
@@ -301,7 +307,9 @@ static PearsAlertTextMetrics PearsAlertMeasureText(NSString *text,
 
 static double PearsAlertButtonWidth(NSString *title)
 {
-    PearsAlertTextMetrics metrics = PearsAlertMeasureText(title, 1000000.0,
+    NSAttributedString *attributedTitle =
+        [[NSAttributedString alloc] initWithString:title ?: @""];
+    PearsAlertTextMetrics metrics = PearsAlertMeasureText(attributedTitle, 1000000.0,
                                                           13.0);
     // Tahoe's legacy button placement receives measured widths from the
     // button cells. Keep measured text plus horizontal bezel allowance,
@@ -655,7 +663,10 @@ static BOOL PearsAlertTitleIsCancelAction(NSString *title)
                              OBJC_ASSOCIATION_COPY_NONATOMIC);
     if (_messageField == nil)
         _messageField = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 0, 0)];
-    _messageField.stringValue = value.string ?: @"";
+    if (value != nil)
+        _messageField.attributedStringValue = value;
+    else
+        _messageField.stringValue = @"";
     // Keep the plain-text getter synchronized with the attributed source while
     // retaining the attributed value for callers that ask for it explicitly.
     _layoutDone = 0;
@@ -670,7 +681,10 @@ static BOOL PearsAlertTitleIsCancelAction(NSString *title)
                              OBJC_ASSOCIATION_COPY_NONATOMIC);
     if (_informationField == nil)
         _informationField = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 0, 0)];
-    _informationField.stringValue = value.string ?: @"";
+    if (value != nil)
+        _informationField.attributedStringValue = value;
+    else
+        _informationField.stringValue = @"";
     // Keep the plain-text getter synchronized with the attributed source while
     // retaining the attributed value for callers that ask for it explicitly.
     _layoutDone = 0;
@@ -697,10 +711,14 @@ static BOOL PearsAlertTitleIsCancelAction(NSString *title)
         _helpButton.target = self;
         _helpButton.action = @selector(alertButtonSelected:);
     }
-    PearsAlertTextMetrics naturalMessage = PearsAlertMeasureText(message,
+    NSAttributedString *messageSource = self.attributedMessageText ?:
+        [[NSAttributedString alloc] initWithString:message];
+    NSAttributedString *informativeSource = self.attributedInformativeText ?:
+        [[NSAttributedString alloc] initWithString:informative];
+    PearsAlertTextMetrics naturalMessage = PearsAlertMeasureText(messageSource,
                                                                   1000000.0, 13.0);
-    PearsAlertTextMetrics naturalInformative = PearsAlertMeasureText(informative,
-                                                                      1000000.0, 12.0);
+    PearsAlertTextMetrics naturalInformative = PearsAlertMeasureText(informativeSource,
+                                                                       1000000.0, 12.0);
     double naturalTextWidth = fmax(naturalMessage.naturalWidth,
                                    naturalInformative.naturalWidth);
     // Tahoe selects different constraint appearances by alert style. Preserve
@@ -716,9 +734,9 @@ static BOOL PearsAlertTitleIsCancelAction(NSString *title)
     // geometry rather than accidentally selecting the critical presentation.
     double textWidth = fmax(minimumTextWidth,
                             fmin(maximumTextWidth, naturalTextWidth));
-    PearsAlertTextMetrics messageMetrics = PearsAlertMeasureText(message,
+    PearsAlertTextMetrics messageMetrics = PearsAlertMeasureText(messageSource,
                                                                   textWidth, 13.0);
-    PearsAlertTextMetrics informativeMetrics = PearsAlertMeasureText(informative,
+    PearsAlertTextMetrics informativeMetrics = PearsAlertMeasureText(informativeSource,
                                                                       textWidth, 12.0);
     double contentWidth = textWidth + 48.0;
     double textInset = 24.0;

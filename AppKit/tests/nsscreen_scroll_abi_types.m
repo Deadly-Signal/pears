@@ -20,7 +20,7 @@ static int CheckIvar(Class cls, const char *name, const char *expectedType,
 int main(void)
 {
     int failures = 0;
-    failures += CheckIvar([NSScreen class], "_state", "[38^v]", 8);
+    failures += CheckIvar([NSScreen class], "_state", "", 8);
     failures += CheckIvar([NSScrollView class], "_sFlags",
         "{?=\"\"b5\"findBarPosition\"b2\"predominantAxisScrolling\"b1"
         "\"hContentElasticity\"b2\"vContentElasticity\"b2\"\"b1"

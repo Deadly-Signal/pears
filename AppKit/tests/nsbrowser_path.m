@@ -40,11 +40,18 @@ int main(void)
         ![[[(NSMatrix *)matrix cellAtRow:1 column:0] objectValue]
             isEqualToString:@"c1"])
         return 1;
+    if (![(NSBrowserCell *)[(NSMatrix *)matrix cellAtRow:0 column:0] isLeaf])
+        return 6;
     [browser selectRow:0 inColumn:0];
     if (browser.lastColumn != 1 ||
         ![browser.path isEqualToString:@"c0"] ||
-        [browser numberOfRowsInColumn:1] != 2)
+        [browser numberOfRowsInColumn:1] != 2 ||
+        ![(NSBrowserCell *)[(NSMatrix *)matrix cellAtRow:0 column:0] isLoaded])
         return 2;
+    [browser selectRow:1 inColumn:0];
+    if ([(NSBrowserCell *)[(NSMatrix *)matrix cellAtRow:0 column:0] isLoaded] ||
+        ![(NSBrowserCell *)[(NSMatrix *)matrix cellAtRow:1 column:0] isLoaded])
+        return 7;
     if (![browser setPath:@"c1:c0"] ||
         ![browser.path isEqualToString:@"c1:c0"] ||
         [browser selectedRowInColumn:1] != 0)

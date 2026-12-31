@@ -455,6 +455,7 @@ NSNotificationName const NSOutlineViewItemDidCollapseNotification =
     SEL location = sel_registerName("draggingLocation");
     if ([info respondsToSelector:location])
         point = ((NSPoint (*)(id, SEL))[info methodForSelector:location])(info, location);
+    point = [self convertPoint:point fromView:nil];
     NSRect rowRect = [self rectOfRow:row];
     long long childIndex = point.y >= NSMidY(rowRect) ?
         [self numberOfChildrenOfItem:item] : -1;

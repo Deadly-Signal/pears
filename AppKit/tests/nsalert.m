@@ -6,6 +6,7 @@
 #import <AppKit/NSImageView.h>
 #import <AppKit/NSImage.h>
 #import <AppKit/NSView.h>
+#import <AppKit/NSTextField.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSAttributedString.h>
 
@@ -72,6 +73,13 @@ int main(void)
     NSAttributedString *styled =
         [[NSAttributedString alloc] initWithString:@"Replace file?"];
     alert.attributedMessageText = styled;
+    BOOL attributedMessageReachesRenderedField = NO;
+    for (NSView *view in alert.window.contentView.subviews) {
+        if ([view isKindOfClass:[NSTextField class]] &&
+            [[(NSTextField *)view attributedStringValue].string
+                isEqualToString:styled.string])
+            attributedMessageReachesRenderedField = YES;
+    }
     NSButton *cancel = [alert addButtonWithTitle:@"Cancel"];
     NSButton *confirm = [alert addButtonWithTitle:@"Replace"];
     NSButton *other = [alert addButtonWithTitle:@"Keep Both"];
@@ -311,7 +319,8 @@ int main(void)
            [alert runModal] == NSAlertSecondButtonReturn &&
            [alert.messageText isEqualToString:@"Replace file?"] &&
            [alert.informativeText isEqualToString:@"This cannot be undone."] &&
-           [alert.attributedMessageText.string isEqualToString:@"Replace file?"] &&
+             [alert.attributedMessageText.string isEqualToString:@"Replace file?"] &&
+             attributedMessageReachesRenderedField &&
            alert.alertStyle == 2 && alert.showsHelp &&
            alert.showsSuppressionButton &&
            alert.suppressionButton != nil &&

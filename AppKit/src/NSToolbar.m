@@ -121,6 +121,8 @@ static char PearsToolbarDefaultsObserverKey;
         button.image = displayMode == 3 ? nil : item.image;
         button.enabled = item.isEnabled && group.isEnabled;
         button.state = group.selectedIndex == (long long)index ? 1 : 0;
+        NSView *next = index + 1 < count ? self.subviews[index + 1] : nil;
+        [button setNextKeyView:next];
     }
 }
 @end
@@ -602,6 +604,12 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
     double x = 0.0;
     for (NSToolbarItem *item in visibleItems) {
         NSString *identifier = item.itemIdentifier;
+        SEL configureSelector =
+            @selector(configureForDisplayMode:andSizeMode:);
+        if ([item respondsToSelector:configureSelector])
+            ((void (*)(id, SEL, unsigned long long, unsigned long long))
+                objc_msgSend)(item, configureSelector, toolbar.displayMode,
+                              toolbar.sizeMode);
         double width = PearsToolbarItemWidth(item) * controlScale;
         if (PearsToolbarIdentifierIsFlexibleSpace(identifier)) {
             double minimumWidth = fmax(0.0, item.minSize.width);
@@ -1504,6 +1512,8 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
         [_menuItemRep setAction:self.action];
         _menuItemRep.target = self.target;
         [_menuItemRep setEnabled:self.isEnabled];
+        if ([_menuItemRep respondsToSelector:@selector(setImage:)])
+            [(id)_menuItemRep setImage:self.image];
     }
     return _menuItemRep;
 }
@@ -1760,11 +1770,27 @@ static NSView *PearsToolbarViewForItem(NSToolbarItem *item)
     [self pearsToolbarItemDidChange];
 }
 - (NSString *)title { return _title; }
-- (void)setTitle:(NSString *)value { _title = [value copy]; }
+- (void)setTitle:(NSString *)value
+{
+    _title = [value copy];
+    [self pearsToolbarItemDidChange];
+}
 - (NSImage *)image { return _image; }
-- (void)setImage:(NSImage *)value { _image = value; }
+- (void)setImage:(NSImage *)value
+{
+    _image = value;
+    [self pearsToolbarItemDidChange];
+}
 - (id)target { return _target; }
-- (void)setTarget:(id)value { _target = value; }
+- (void)setTarget:(id)value
+{
+    _target = value;
+    [self pearsToolbarItemDidChange];
+}
 - (SEL)action { return _action; }
-- (void)setAction:(SEL)value { _action = value; }
+- (void)setAction:(SEL)value
+{
+    _action = value;
+    [self pearsToolbarItemDidChange];
+}
 @end

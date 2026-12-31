@@ -1397,6 +1397,39 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     return nil;
 }
 
+static BOOL PearsSubtreeNeedsDisplay(NSView *view,
+                                     NSView *__unsafe_unretained *path,
+                                     unsigned int depth)
+{
+    if (view == nil || depth == PEARS_VIEW_COORDINATE_MAX_DEPTH)
+        return NO;
+    for (unsigned int index = 0; index < depth; ++index)
+        if (path[index] == view)
+            return NO;
+    path[depth] = view;
+    if (view.needsDisplay)
+        return YES;
+    for (NSView *child in view.subviews)
+        if (PearsSubtreeNeedsDisplay(child, path, depth + 1))
+            return YES;
+    return NO;
+}
+
+static void PearsClearDisplayNeedsForSubtree(NSView *view,
+                                             NSView *__unsafe_unretained *path,
+                                             unsigned int depth)
+{
+    if (view == nil || depth == PEARS_VIEW_COORDINATE_MAX_DEPTH)
+        return;
+    for (unsigned int index = 0; index < depth; ++index)
+        if (path[index] == view)
+            return;
+    path[depth] = view;
+    [view setNeedsDisplay:NO];
+    for (NSView *child in view.subviews)
+        PearsClearDisplayNeedsForSubtree(child, path, depth + 1);
+}
+
 - (void)displayIfNeeded
 {
     if (self.isHiddenOrHasHiddenAncestor)
@@ -1406,6 +1439,19 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     if (self.needsLayout) {
         [self layout];
         [self setNeedsLayout:NO];
+    }
+    NSView *root = self;
+    while (root.superview)
+        root = root.superview;
+    NSResponder *responder = root.nextResponder;
+    if ([responder isKindOfClass:[NSWindow class]]) {
+        // A window display redraws the complete content tree. Flush once at
+        // the root instead of recursively re-entering that same window render.
+        NSView *__unsafe_unretained path[PEARS_VIEW_COORDINATE_MAX_DEPTH];
+        if (PearsSubtreeNeedsDisplay(root, path, 0))
+            [(NSWindow *)responder display];
+        PearsClearDisplayNeedsForSubtree(root, path, 0);
+        return;
     }
     for (NSView *child in self.subviews)
         [child displayIfNeeded];

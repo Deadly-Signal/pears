@@ -12,8 +12,6 @@
 
 @interface NSPopover (PresentationFixture)
 - (NSWindow *)_popoverWindow;
-- (NSUInteger)_popoverStyle;
-- (void)_setPopoverStyle:(NSUInteger)style;
 @end
 
 int main(void)
@@ -30,9 +28,6 @@ int main(void)
         [[NSViewController alloc] initWithNibName:nil bundle:nil];
     controller.view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 180, 90)];
     popover.contentViewController = controller;
-    [popover _setPopoverStyle:1];
-    if ([popover _popoverStyle] != 1)
-        return 1;
     popover.animates = NO;
     [popover showRelativeToRect:NSMakeRect(4, 5, 10, 8)
                           ofView:anchor
@@ -45,10 +40,6 @@ int main(void)
         !controller.view.subviews[0].ignoresMouseEvents ||
         ![controller.view.subviews[0] respondsToSelector:@selector(edge)])
         return 1;
-    if (![controller.view.subviews[0] respondsToSelector:@selector(style)] ||
-        [(id)controller.view.subviews[0] style] != 1)
-        return 1;
-
     NSRect initialFrame = window.frame;
     popover.positioningRect = NSMakeRect(24, 35, 10, 8);
     NSRect movedFrame = window.frame;

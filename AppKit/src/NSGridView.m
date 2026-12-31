@@ -723,12 +723,9 @@ static BOOL PearsGridConstraintEngineAvailable(Class constraintClass)
         return;
     }
 
-    // This implementation's runtime surface exposes NSLayoutConstraint but
-    // not NSLayoutGuide/track anchors. Preserve the resolved frame equations
-    // until the engine offers a shared track object; the frame pass remains
-    // authoritative for merged-cell minima and padding.
-    // TODO: Use shared row/column variables once a stable track abstraction is
-    // available, retaining these resolved equations as the compatibility path.
+    // A track is represented by the shared dimension of its ordinary cells.
+    // This avoids adding private guide subviews (which would alter view
+    // hierarchy behavior) and naturally makes all cells in a track agree.
     NSMutableArray *constraints = [[NSMutableArray alloc] init];
     for (NSGridRow *row in _rows) {
         for (id item in row->_cells) {
@@ -768,18 +765,53 @@ static BOOL PearsGridConstraintEngineAvailable(Class constraintClass)
                 if (constraint != nil)
                     [constraints addObject:constraint];
             }
-            const NSInteger sizeAttributes[] = {
-                PearsGridLayoutAttributeWidth,
-                PearsGridLayoutAttributeHeight
-            };
-            const double sizes[] = { frame.size.width, frame.size.height };
-            for (NSUInteger index = 0; index < 2; index++) {
-                id constraint = ((id (*)(id, SEL, id, NSInteger, NSInteger,
-                                         id, NSInteger, double, double))objc_msgSend)(
-                    constraintClass, make, view, sizeAttributes[index], 0,
-                    nil, 0, 1.0, sizes[index]);
-                if (constraint != nil)
-                    [constraints addObject:constraint];
+        }
+    }
+    // Each unmerged cell participates in one row and one column track. Use
+    // equality constraints between peer content views as the shared variables;
+    // merged cells and cells with client-owned placement constraints are left
+    // to the frame allocator so they cannot introduce conflicting equations.
+    const NSInteger trackAttributes[] = {
+        PearsGridLayoutAttributeWidth, PearsGridLayoutAttributeHeight
+    };
+    NSArray *tracks[] = { _columns, _rows };
+    for (NSUInteger axis = 0; axis < 2; axis++) {
+        for (id track in tracks[axis]) {
+            if ((axis == 0 && ((NSGridColumn *)track).isHidden) ||
+                (axis == 1 && ((NSGridRow *)track).isHidden))
+                continue;
+            NSView *firstView = nil;
+            NSArray *cells = axis == 0 ? ((NSGridColumn *)track)->_cells :
+                                        ((NSGridRow *)track)->_cells;
+            for (id candidate in cells) {
+                if (![candidate isKindOfClass:[NSGridCell class]])
+                    continue;
+                NSGridCell *cell = candidate;
+                NSView *view = cell.contentView;
+                if (view == nil || view.superview != self ||
+                    cell.customPlacementConstraints.count != 0 ||
+                    (cell->_headOfMergedCell != nil &&
+                     cell->_headOfMergedCell != cell))
+                    continue;
+                if (firstView == nil) {
+                    firstView = view;
+                    NSRect frame = view.frame;
+                    double extent = axis == 0 ? frame.size.width :
+                                                  frame.size.height;
+                    id size = ((id (*)(id, SEL, id, NSInteger, NSInteger,
+                                       id, NSInteger, double, double))objc_msgSend)(
+                        constraintClass, make, firstView, trackAttributes[axis],
+                        0, nil, 0, 1.0, extent);
+                    if (size != nil)
+                        [constraints addObject:size];
+                    continue;
+                }
+                id equality = ((id (*)(id, SEL, id, NSInteger, NSInteger,
+                                       id, NSInteger, double, double))objc_msgSend)(
+                    constraintClass, make, view, trackAttributes[axis], 0,
+                    firstView, trackAttributes[axis], 1.0, 0.0);
+                if (equality != nil)
+                    [constraints addObject:equality];
             }
         }
     }

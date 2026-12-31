@@ -137,6 +137,15 @@ int main(void)
     well.color = [NSColor colorWithCalibratedRed:0.1 green:0.2 blue:0.3 alpha:0.25];
     if (well.color.alphaComponent != 1.0)
         return 8;
+    NSImage *patternImage = [[NSImage alloc] initWithSize:NSMakeSize(4, 4)];
+    well.supportsAlpha = YES;
+    well.color = [[NSColor colorWithPatternImage:patternImage]
+        colorWithAlphaComponent:0.25];
+    NSColor *otherPatternAlpha = [[NSColor colorWithPatternImage:patternImage]
+        colorWithAlphaComponent:0.75];
+    well.color = otherPatternAlpha;
+    if (well.color.alphaComponent != 0.75)
+        return 37;
     well.showsMixedState = YES;
     well.orderColorPanelOnActivate = YES;
     well.image = [[NSImage alloc] initWithSize:NSMakeSize(8, 8)];

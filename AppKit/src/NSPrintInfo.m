@@ -102,6 +102,7 @@ static void PearsExportNativePageFormat(NSPrintInfo *info)
     typedef int (*GetPaperList)(PearsPMPrinter, void **);
     typedef int (*GetPaperName)(void *, void **);
     typedef int (*SetPaper)(PearsPMPageFormat, void *);
+    typedef int (*SetPrinter)(PearsPMPageFormat, PearsPMPrinter);
     if (![info respondsToSelector:@selector(PMPageFormat)])
         return;
     PearsPMPageFormat format = ((PearsPMPageFormat (*)(id, SEL))objc_msgSend)(
@@ -120,6 +121,10 @@ static void PearsExportNativePageFormat(NSPrintInfo *info)
     GetPaperList getPaperList = (GetPaperList)PearsPMFunction("PMPrinterGetPaperList");
     GetPaperName getPaperName = (GetPaperName)PearsPMFunction("PMPaperGetName");
     SetPaper setPaper = (SetPaper)PearsPMFunction("PMSetPageFormatPaper");
+    SetPrinter setPrinter =
+        (SetPrinter)PearsPMFunction("PMSetPageFormatPrinter");
+    if (nativePrinter != NULL && setPrinter != NULL)
+        (void)setPrinter(format, nativePrinter);
     if (nativePrinter == NULL || getPaperList == NULL || getPaperName == NULL ||
         setPaper == NULL)
         return;

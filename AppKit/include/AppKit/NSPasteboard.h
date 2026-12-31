@@ -46,6 +46,4 @@
 - (NSArray<NSPasteboardItem *> *)pasteboardItems;
 - (void)releaseGlobally;
 
-// The optional NSPasteboardPlatformService bridge is runtime-discovered and
-// uses property-list request/reply dictionaries; local storage remains fallback.
 @end

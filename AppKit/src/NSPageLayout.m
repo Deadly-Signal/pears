@@ -7,10 +7,13 @@
 #import <AppKit/NSView.h>
 #import <AppKit/NSButton.h>
 #import <Foundation/NSInvocation.h>
+#import <Foundation/NSMutableArray.h>
 #import <Foundation/NSString.h>
+#import <CoreFoundation/CoreFoundation.h>
 #import <dispatch/dispatch.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
+#import <dlfcn.h>
 
 static char PearsPagePrintInfoKey;
 static char PearsPageAccessoryViewKey;
@@ -18,6 +21,44 @@ static char PearsPageLayoutPanelKey;
 static char PearsPageLayoutPaperButtonKey;
 static char PearsPageLayoutOrientationButtonKey;
 static char PearsPageLayoutPrinterButtonKey;
+
+static NSArray *PearsPaperNamesForInfo(id info)
+{
+    id printer = [info respondsToSelector:@selector(printer)]
+        ? ((id (*)(id, SEL))objc_msgSend)(info, @selector(printer)) : nil;
+    SEL nativePrinterSelector = NSSelectorFromString(@"PMPrinter");
+    if (![printer respondsToSelector:nativePrinterSelector])
+        return nil;
+    typedef int (*GetPaperList)(void *, void **);
+    typedef int (*GetPaperName)(void *, void **);
+    GetPaperList getPaperList = (GetPaperList)dlsym(
+        RTLD_DEFAULT, "PMPrinterGetPaperList");
+    GetPaperName getPaperName = (GetPaperName)dlsym(
+        RTLD_DEFAULT, "PMPaperGetName");
+    if (getPaperList == NULL || getPaperName == NULL)
+        return nil;
+    void *nativePrinter =
+        ((void *(*)(id, SEL))objc_msgSend)(printer, nativePrinterSelector);
+    CFArrayRef nativePapers = NULL;
+    if (nativePrinter == NULL ||
+        getPaperList(nativePrinter, (void **)&nativePapers) != 0 ||
+        nativePapers == NULL)
+        return nil;
+
+    NSMutableArray *names = [NSMutableArray array];
+    for (CFIndex index = 0; index < CFArrayGetCount(nativePapers); ++index) {
+        void *paper = (void *)CFArrayGetValueAtIndex(nativePapers, index);
+        void *nativeName = NULL;
+        if (paper != NULL && getPaperName(paper, &nativeName) == 0 &&
+            nativeName != NULL) {
+            id name = (__bridge id)nativeName;
+            if ([name isKindOfClass:[NSString class]] &&
+                ![names containsObject:name])
+                [names addObject:name];
+        }
+    }
+    return names.count != 0 ? names : nil;
+}
 
 @interface NSPageLayout (PearsControls)
 - (void)_cyclePaper:(id)sender;
@@ -329,6 +370,17 @@ static id PearsPageLayoutCopyPrintInfo(id info)
         return;
     NSString *name = [info respondsToSelector:@selector(paperName)]
         ? ((id (*)(id, SEL))objc_msgSend)(info, @selector(paperName)) : nil;
+    NSArray *nativeNames = PearsPaperNamesForInfo(info);
+    if (nativeNames.count > 0) {
+        NSUInteger index = name != nil ? [nativeNames indexOfObject:name] : NSNotFound;
+        NSUInteger nextIndex = index == NSNotFound ? 0 :
+            (index + 1) % nativeNames.count;
+        ((void (*)(id, SEL, id))objc_msgSend)(
+            info, @selector(setPaperName:), nativeNames[nextIndex]);
+        [self _refreshPageControls];
+        return;
+    }
+    // TODO: Provide a native printer list when the PM paper-list API is absent.
     NSString *next = [name isEqualToString:@"Letter"] ? @"A4" :
                      ([name isEqualToString:@"A4"] ? @"Legal" :
                       ([name isEqualToString:@"Legal"] ? @"A3" : @"Letter"));

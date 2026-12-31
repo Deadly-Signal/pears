@@ -18,6 +18,12 @@
 - (NSUInteger)touchCount { return _touchCount; }
 @end
 
+@interface CyclicResponder : NSResponder
+@end
+@implementation CyclicResponder
+- (NSResponder *)nextResponder { return self; }
+@end
+
 int main(void)
 {
     NSResponder *source = [NSResponder new];
@@ -27,6 +33,9 @@ int main(void)
     [source _touchesBeganWithEvent:nil];
     if (target.touchCount != 2 || source.undoManager != nil)
         return 1;
+    CyclicResponder *cycle = [CyclicResponder new];
+    if (cycle.undoManager != nil)
+        return 5;
 
     [source _setShouldPostEventNotifications:YES];
     if (![source _shouldPostEventNotifications])

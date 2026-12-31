@@ -70,13 +70,11 @@
 
 @interface NSLevelIndicatorProviderHost : NSLevelIndicator
 @property (retain) NSLevelIndicatorProviderProbe *probe;
-- (id)_visualProvider;
-- (id)_ratingVisualProvider;
+- (id)visualProvider;
 @end
 
 @implementation NSLevelIndicatorProviderHost
-- (id)_visualProvider { return self.probe; }
-- (id)_ratingVisualProvider { return self.probe; }
+- (id)visualProvider { return self.probe; }
 @end
 
 int main(void)

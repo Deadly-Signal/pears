@@ -106,17 +106,25 @@ static void NSBezierPathCountElement(void *info, const CGPathElement *element)
 typedef struct {
     CGMutablePathRef path;
     const CGAffineTransform *transform;
+    BOOL failed;
 } NSBezierPathTransformContext;
 
 static void NSBezierPathAppendTransformedElement(void *info,
                                                  const CGPathElement *element)
 {
     NSBezierPathTransformContext *context = info;
+    if (context->failed)
+        return;
     size_t pointCount = NSBezierPathPointCount(element->type);
     CGPoint points[3];
-    for (size_t index = 0; index < pointCount; index++)
+    for (size_t index = 0; index < pointCount; index++) {
         points[index] = CGPointApplyAffineTransform(element->points[index],
                                                     *context->transform);
+        if (!isfinite(points[index].x) || !isfinite(points[index].y)) {
+            context->failed = YES;
+            return;
+        }
+    }
     switch (element->type) {
     case kCGPathElementMoveToPoint:
         CGPathMoveToPoint(context->path, NULL, points[0].x, points[0].y);
@@ -562,17 +570,30 @@ static NSBezierPathCachedElement *NSBezierPathBuildElementCache(
     NSPoint origin = [transform transformPoint:NSZeroPoint];
     NSPoint xAxis = [transform transformPoint:NSMakePoint(1.0, 0.0)];
     NSPoint yAxis = [transform transformPoint:NSMakePoint(0.0, 1.0)];
+    if (!isfinite(origin.x) || !isfinite(origin.y) ||
+        !isfinite(xAxis.x) || !isfinite(xAxis.y) ||
+        !isfinite(yAxis.x) || !isfinite(yAxis.y))
+        return;
     CGAffineTransform matrix = CGAffineTransformMake(
         xAxis.x - origin.x, xAxis.y - origin.y,
         yAxis.x - origin.x, yAxis.y - origin.y, origin.x, origin.y);
+    if (!isfinite(matrix.a) || !isfinite(matrix.b) ||
+        !isfinite(matrix.c) || !isfinite(matrix.d) ||
+        !isfinite(matrix.tx) || !isfinite(matrix.ty))
+        return;
     CGMutablePathRef transformed = CGPathCreateMutable();
     if (transformed == NULL) return;
     NSBezierPathTransformContext context = {
         .path = transformed,
-        .transform = &matrix
+        .transform = &matrix,
+        .failed = NO
     };
     CGPathApply((CGPathRef)_cgPath, &context,
                 NSBezierPathAppendTransformedElement);
+    if (context.failed) {
+        CGPathRelease(transformed);
+        return;
+    }
     CGPathRelease((CGPathRef)_cgPath);
     _cgPath = (struct CGPath *)transformed;
     free(_localPathCache);
@@ -969,6 +990,7 @@ static NSBezierPathCachedElement *NSBezierPathBuildElementCache(
         copy->_lineWidth = _lineWidth;
         copy->_miterLimit = _miterLimit;
         copy->_flatness = _flatness;
+        copy->_bpFlags = _bpFlags;
         if (_dashedLineCount > 0) {
             size_t dashBytes = (size_t)_dashedLineCount * sizeof(*_dashedLinePattern);
             copy->_dashedLinePattern = malloc(dashBytes);

@@ -124,11 +124,11 @@ For desktop planning, `AppKit/scripts/audit-desktop-imports.sh` intersects
 Dock and Finder undefined names with staged AppKit exports, then checks the
 currently available repository framework build. The latest exact binary is
 `AppKit/build/responder/AppKit.framework/Versions/C/AppKit`
-(SHA-256 `fb688070c793470e6fa4e45ff747c1951a98591e88867abdb0b4f31d9f0bff36`).
+(SHA-256 `d978337ac3f6407a137f9a692aaeb455c50733f563c0707d14ac5b6cfab745`).
 Against it, Finder has 72 direct exports, seven through the inspected
 UIFoundation reexport, and zero absent names; Dock has no AppKit name overlap.
-The matching raw selector report has 403/403 encodings and 31/31 memory
-layouts. See [`first-window-abi.md`](first-window-abi.md) for artifact hashes,
+The matching raw selector report has 403/403 encodings, 31/31 memory
+layouts, and 28 exact ivar-type matches. See [`first-window-abi.md`](first-window-abi.md) for artifact hashes,
 remaining type differences, and evidence limits. These are static checks, not
 target binding or runtime results. Dock's staged executable does not directly
 load AppKit. Name overlap does not inventory selectors or dynamic lookup and

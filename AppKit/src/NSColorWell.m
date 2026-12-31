@@ -60,7 +60,9 @@ static BOOL NSColorWellColorsMatch(NSColor *left, NSColor *right)
     if (left == right)
         return YES;
     if (left.patternImage != nil || right.patternImage != nil)
-        return left.patternImage != nil && left.patternImage == right.patternImage;
+        return left.patternImage != nil &&
+               left.patternImage == right.patternImage &&
+               left.alphaComponent == right.alphaComponent;
     return left != nil && right != nil &&
            left.redComponent == right.redComponent &&
            left.greenComponent == right.greenComponent &&

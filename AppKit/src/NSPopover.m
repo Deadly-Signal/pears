@@ -31,21 +31,11 @@
 
 static char NSPopoverMonitorKey;
 static char NSPopoverChromeKey;
-static char NSPopoverStyleKey;
 static char NSPopoverSelectedEdgeKey;
-
-enum {
-    // TODO: Confirm these internal style values and palette colors against the
-    // Tahoe framework before exposing a public style API.
-    NSPopoverStyleStandard = 0,
-    NSPopoverStyleHUD = 1,
-    NSPopoverStyleMinimal = 2
-};
 
 @interface NSPopoverChromeView : NSView
 @property NSPopoverAnchorEdge edge;
 @property BOOL darkAppearance;
-@property NSUInteger style;
 @end
 
 @implementation NSPopoverChromeView
@@ -59,23 +49,14 @@ enum {
         bounds.size.height <= 0.0)
         return;
 
+    // Tahoe's NSPopover has no style property; its private _NSPopoverFrame
+    // draws a system-material surface. This neutral contrast palette is only a
+    // host fallback, not a claim of Tahoe's material colors.
     double gray = self.darkAppearance ? 0.82 : 0.22;
     double fillRed = self.darkAppearance ? 0.16 : 0.98;
     double fillGreen = fillRed;
     double fillBlue = self.darkAppearance ? 0.17 : 0.99;
-    double borderAlpha = 0.48;
-    if (self.style == NSPopoverStyleHUD) {
-        fillRed = self.darkAppearance ? 0.12 : 0.20;
-        fillGreen = self.darkAppearance ? 0.12 : 0.22;
-        fillBlue = self.darkAppearance ? 0.13 : 0.25;
-        gray = self.darkAppearance ? 0.90 : 0.08;
-        borderAlpha = 0.68;
-    } else if (self.style == NSPopoverStyleMinimal) {
-        fillRed = self.darkAppearance ? 0.20 : 1.0;
-        fillGreen = self.darkAppearance ? 0.20 : 1.0;
-        fillBlue = self.darkAppearance ? 0.21 : 1.0;
-        borderAlpha = 0.24;
-    }
+    const double borderAlpha = 0.48;
     CGContextSaveGState(context);
     CGContextSetLineWidth(context, 1.0);
     CGContextSetRGBStrokeColor(context, gray, gray, gray, 0.34);
@@ -154,25 +135,6 @@ enum {
 };
 
 @implementation NSPopover
-
-- (NSUInteger)_popoverStyle
-{
-    return [objc_getAssociatedObject(self, &NSPopoverStyleKey) unsignedIntegerValue];
-}
-
-- (void)_setPopoverStyle:(NSUInteger)style
-{
-    if (style > NSPopoverStyleMinimal)
-        style = NSPopoverStyleStandard;
-    if ([self _popoverStyle] == style)
-        return;
-    objc_setAssociatedObject(self, &NSPopoverStyleKey, @(style),
-                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    NSPopoverChromeView *chrome =
-        objc_getAssociatedObject(self, &NSPopoverChromeKey);
-    chrome.style = style;
-    [chrome setNeedsDisplay:YES];
-}
 
 - (NSWindow *)_popoverWindow
 {
@@ -288,7 +250,6 @@ enum {
         chrome.darkAppearance = _appearance != nil &&
             [[(id)_appearance description] rangeOfString:@"Dark"
                 options:NSCaseInsensitiveSearch].location != NSNotFound;
-        chrome.style = [self _popoverStyle];
         [chrome setNeedsDisplay:YES];
     }
     [popoverWindow setContentSize:_contentSize];

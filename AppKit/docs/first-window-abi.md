@@ -2774,3 +2774,42 @@ limited to unavailable private/WindowServer APIs.
 
 No VM was booted; runtime framework loading and first-window acceptance gates
 remain open.
+
+### Ninth deepening batch (2026-12-31)
+
+The exact target is
+`AppKit/build/responder/AppKit.framework/Versions/C/AppKit`, SHA-256
+`d978337ac3f6407a137f9a692aaeb455c50733f563c0707d14ac5b6cfab745`.
+It rebuilds cleanly with the PureDarwin 26.5 SDK, UIFoundation reexport, and
+the cached Tahoe CollectionViewCore reexport; both reexport verifiers, the
+13-check host-window C suite, the build smoke test, and the ABI baseline test
+pass. The 403-method raw comparison remains 403/403 matching Tahoe encodings
+with 31/31 matching memory layouts and 28 exact ivar-type matches
+(`temp/abi-pass-batch18-raw/comparison.json`). `NSScreen._state` now uses an
+oversized `_BitInt(2432)` so clang emits Tahoe's empty encoding while keeping
+the measured 304-byte extent and offset 0x8; only the three Swift-style
+glass/background extension classes keep Tahoe's empty/`?` encodings. The
+desktop import audit reports Finder 72 direct exports and 7 via the inspected
+UIFoundation reexport, zero absent, and Dock zero AppKit name overlaps
+(`temp/abi-pass-batch18-desktop.tsv`). The method-name audit finds 558 shared
+`__objc_methname` strings in Finder and 154 in Dock
+(`temp/abi-pass-batch18-selector-names.tsv`); lookup inventories remain Finder
+3 import/6 literal candidates and Dock 2/4
+(`temp/abi-pass-batch18-lookups/evidence.tsv`). These remain static checks.
+
+This batch adds PDF-backed NSImage vector representations and lockFocus size
+guards, verified Tahoe private-selector lookups for popover/tab/level
+indicator/pasteboard (removing guessed service shims), backing-scale-quantized
+window chrome, shared NSGridView track constraints, attributed NSAlert text
+layout plus NSTextField attributed-string storage/drawing, toolbar group
+key-view links and overflow entries, accessibility cycle guards, dirty-subtree
+NSView window redraw, collection incremental-insert snapshot/reuse fixes,
+NSBrowser selection-path synchronization, color archive components/alpha
+equality, standardized graphics rects and Bezier style copies, print page
+format/printer binding and progress-panel cleanup, responder undo-manager
+cycle safety, table/outline drag coordinate fixes and single resize-delegate
+negotiation, scroll-view inset/keyboard fixes, and an objc-list Rust
+parity/benchmark note.
+
+No VM was booted; runtime framework loading and first-window acceptance gates
+remain open.

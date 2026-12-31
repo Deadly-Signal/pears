@@ -778,11 +778,13 @@ static void PearsTableSetColumns(NSTableView *table,
 }
 - (void)_column:(NSTableColumn *)column willResizeToWidth:(double)width
 {
-    id delegate = self.delegate;
-    SEL resized = sel_registerName("tableView:column:willResizeToWidth:");
-    if ([delegate respondsToSelector:resized])
-        ((double (*)(id, SEL, id, id, double))[delegate methodForSelector:resized])
-            (delegate, resized, self, column, width);
+    (void)column;
+    (void)width;
+    /*
+     * NSTableColumn owns the public delegate negotiation and invokes it once
+     * after this internal notification. Calling it here too caused two
+     * callbacks for each resize and discarded the delegate's returned width.
+     */
 }
 - (void)setDraggingRowIndexes:(NSIndexSet *)indexes
 {
@@ -889,6 +891,7 @@ static unsigned long long PearsTableDragMask(id info)
     SEL location = sel_registerName("draggingLocation");
     if ([info respondsToSelector:location])
         point = ((NSPoint (*)(id, SEL))[info methodForSelector:location])(info, location);
+    point = [self convertPoint:point fromView:nil];
     NSInteger row = [self rowAtPoint:point];
     unsigned long long operation = 0;
     NSInteger proposedRow = row < 0 ? self.numberOfRows : row;

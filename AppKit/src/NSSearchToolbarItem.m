@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSSearchToolbarItem.h>
 #import <AppKit/NSTextField.h>
+#import <AppKit/NSMenuItem.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 #import <math.h>
@@ -11,10 +12,23 @@ static char PearsSearchLabelKey;
 
 @interface NSToolbarItem (PearsSearchToolbarSynchronization)
 - (void)pearsToolbarItemDidChange;
+- (NSMenuItem *)_menuFormRepresentationForOverflowMenu;
 @end
 
 @implementation NSSearchToolbarItem
 @dynamic view;
+- (NSMenuItem *)_menuFormRepresentationForOverflowMenu
+{
+    NSString *title = self.label.length > 0 ? self.label :
+        (self.title.length > 0 ? self.title : self.itemIdentifier);
+    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title ?: @""
+        action:@selector(beginSearchInteraction) keyEquivalent:@""];
+    item.target = self;
+    [item setEnabled:self.isEnabled];
+    if ([item respondsToSelector:@selector(setImage:)])
+        [(id)item setImage:self.image];
+    return item;
+}
 - (void)setView:(NSView *)view
 {
     [super setView:view];

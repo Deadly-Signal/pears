@@ -190,4 +190,5 @@ FOUNDATION_EXPORT NSString * const NSScrollViewDidEndLiveScrollNotification;
 - (void)reflectScrolledClipView:(NSClipView *)clipView;
 - (void)_handleBoundsChangeForSubview:(NSView *)subview;
 - (void)scrollWheel:(NSEvent *)event;
+- (void)keyDown:(NSEvent *)event;
 @end

@@ -9,6 +9,12 @@
 
 #import <math.h>
 
+// Tahoe's _NSLevelIndicatorRatingCore looks up a private 20-character image
+// name constant ("NSLevelIndicatorStar") that is not exported by AppKit; the
+// cache value was read from the referenced CFString literal.
+static NSString * const PearsLevelIndicatorRatingImageName =
+    @"NSLevelIndicatorStar";
+
 @interface NSLevelIndicatorState : NSObject {
 @public
     double minimum;
@@ -61,56 +67,19 @@ static double PearsLevelFraction(NSLevelIndicatorState *state)
 }
 
 /*
- * Provider ivars/selectors are private and vary across AppKit releases. Probe
- * only known accessors, then call a provider drawing entry point only when its
- * Objective-C method has the expected (self, selector, rect, view) shape.
+ * Tahoe's NSLevelIndicatorCell exposes its provider through -visualProvider.
+ * Keep the view-side fallback deliberately limited to this verified accessor;
+ * style-specific provider accessors are not part of the reference interface.
  */
-static id PearsLevelVisualProvider(id object, NSLevelIndicatorStyle style)
+static id PearsLevelVisualProvider(id object)
 {
-    SEL commonSelectors[] = {
-        sel_registerName("_visualProvider"),
-        sel_registerName("visualProvider"),
-        sel_registerName("_levelIndicatorVisualProvider"),
-        sel_registerName("levelIndicatorVisualProvider")
-    };
-    SEL styleSelectors[] = { NULL, NULL, NULL, NULL, NULL };
-    // TODO: Verify private style accessor spellings against the Tahoe cache.
-    switch (style) {
-        case NSRelevancyLevelIndicatorStyle:
-            styleSelectors[0] = sel_registerName("_relevancyVisualProvider");
-            styleSelectors[1] = sel_registerName("relevancyVisualProvider");
-            break;
-        case NSContinuousCapacityLevelIndicatorStyle:
-            styleSelectors[0] = sel_registerName("_continuousCapacityVisualProvider");
-            styleSelectors[1] = sel_registerName("continuousCapacityVisualProvider");
-            break;
-        case NSDiscreteCapacityLevelIndicatorStyle:
-            styleSelectors[0] = sel_registerName("_discreteCapacityVisualProvider");
-            styleSelectors[1] = sel_registerName("discreteCapacityVisualProvider");
-            break;
-        case NSRatingLevelIndicatorStyle:
-            styleSelectors[0] = sel_registerName("_ratingVisualProvider");
-            styleSelectors[1] = sel_registerName("ratingVisualProvider");
-            break;
-        case NSRatingLevelIndicatorStyleVibrant:
-            styleSelectors[0] = sel_registerName("_vibrantRatingVisualProvider");
-            styleSelectors[1] = sel_registerName("vibrantRatingVisualProvider");
-            break;
-        default:
-            break;
-    }
     if (object == nil) return nil;
-    for (NSUInteger index = 0; index < 6; index++) {
-        SEL selector = index < 2 ? styleSelectors[index] :
-            commonSelectors[index - 2];
-        if (selector == NULL) continue;
-        if (![object respondsToSelector:selector]) continue;
-        Method method = class_getInstanceMethod(object_getClass(object), selector);
-        if (method == NULL || method_getNumberOfArguments(method) != 2) continue;
-        id provider = ((id (*)(id, SEL))objc_msgSend)(object, selector);
-        if (provider != nil && provider != object) return provider;
-    }
-    return nil;
+    SEL selector = sel_registerName("visualProvider");
+    if (![object respondsToSelector:selector]) return nil;
+    Method method = class_getInstanceMethod(object_getClass(object), selector);
+    if (method == NULL || method_getNumberOfArguments(method) != 2) return nil;
+    id provider = ((id (*)(id, SEL))objc_msgSend)(object, selector);
+    return provider != object ? provider : nil;
 }
 
 static NSColor *PearsLevelColorForValue(NSLevelIndicatorState *state,
@@ -464,8 +433,8 @@ static void PearsSyncLevelIndicatorCell(NSLevelIndicator *indicator, id cell)
         draw(cell, drawSelector, self.bounds, self);
         return;
     }
-    id provider = PearsLevelVisualProvider(cell, state->style);
-    if (provider == nil) provider = PearsLevelVisualProvider(self, state->style);
+    id provider = PearsLevelVisualProvider(cell);
+    if (provider == nil) provider = PearsLevelVisualProvider(self);
     if (PearsLevelDrawWithProvider(provider, self.bounds, self)) return;
     if ([NSGraphicsContext currentContext].CGContext == NULL) return;
     NSRect bounds = self.bounds;
@@ -494,11 +463,10 @@ static void PearsSyncLevelIndicatorCell(NSLevelIndicator *indicator, id cell)
         state->style == NSRatingLevelIndicatorStyleVibrant) {
         NSImage *symbol = state->ratingImage;
         NSImage *placeholder = state->ratingPlaceholderImage;
-        // TODO: Confirm the named SF-symbol assets used by Tahoe's rating provider.
         if (symbol == nil)
-            symbol = [NSImage imageNamed:@"star.fill"];
+            symbol = [NSImage imageNamed:PearsLevelIndicatorRatingImageName];
         if (placeholder == nil)
-            placeholder = [NSImage imageNamed:@"star"];
+            placeholder = [NSImage imageNamed:PearsLevelIndicatorRatingImageName];
         long long slots = state->numberOfTickMarks > 0 ?
             state->numberOfTickMarks : 5;
         CGFloat slotWidth = bounds.size.width / (CGFloat)slots;

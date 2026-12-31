@@ -40,22 +40,7 @@ static void PearsAccessibilityServicePostNotification(id element,
     if (post != NULL) {
         post(element, notification);
     } else {
-        Class serviceClass = NSClassFromString(@"PearsAccessibilityService");
-        SEL serviceSelector = NSSelectorFromString(
-            @"postNotificationForElement:notification:");
-        if (serviceClass == Nil ||
-            ![serviceClass respondsToSelector:serviceSelector]) {
-            serviceClass = NSClassFromString(@"PearOSAccessibilityService");
-        }
-        if (serviceClass != Nil &&
-            [serviceClass respondsToSelector:serviceSelector]) {
-            IMP implementation =
-                [serviceClass methodForSelector:serviceSelector];
-            ((void (*)(id, SEL, id, NSString *))implementation)(
-                serviceClass, serviceSelector, element, notification);
-        } else {
-            // TODO: Bind to the finalized pearOS service IPC protocol when exported.
-        }
+        // TODO: Bind to the finalized pearOS service IPC protocol when exported.
     }
 }
 

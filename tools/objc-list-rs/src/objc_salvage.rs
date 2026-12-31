@@ -108,10 +108,6 @@ pub fn valid_method_list(cache: &Cache, addr: u64, end: u64) -> Option<u64> {
     Some(size)
 }
 
-fn valid_structure_ptr(cache: &Cache, address: u64, size: usize) -> bool {
-    address == 0 || readable(cache, address, size)
-}
-
 fn valid_methods_ptr(cache: &Cache, pointer: u64) -> bool {
     if pointer == 0 {
         return true;

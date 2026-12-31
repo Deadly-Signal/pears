@@ -15,6 +15,7 @@ struct View {
 typedef struct { double x, y, sx, sy, left, bottom, right, top; } State;
 typedef struct {
     int depth, draws;
+    int draw_result;
     char order[16];
     double tx[8], ty[8], sx[8], sy[8];
     int clips;
@@ -68,8 +69,12 @@ static int draw(void *ctx, void *view)
     Fake *fake = ctx;
     fake->drawn[fake->draws] = fake->state;
     fake->order[fake->draws++] = ((View *)view)->name[0];
-    return 0;
+    return fake->draw_result;
 }
+static double alpha(void *ctx, void *view) { (void)ctx; (void)view; return 0.5; }
+static double invalid_alpha(void *ctx, void *view)
+{ (void)ctx; (void)view; return NAN; }
+static void set_alpha(void *ctx, double value) { (void)ctx; (void)value; }
 
 int main(void)
 {
@@ -159,6 +164,22 @@ int main(void)
     clipped = pears_view_rect_intersection(
         (PearsViewRect){0, 0, NAN, 2}, (PearsViewRect){0, 0, 1, 1});
     assert(clipped.width == 0 && clipped.height == 0);
+    // Alpha is applied through the optional state hooks; draw errors unwind
+    // every saved graphics state and are returned to the caller.
+    ops.alpha = alpha;
+    ops.set_alpha = set_alpha;
+    fake = (Fake){0};
+    fake.state = (State){0, 0, 1, 1, -1000, -1000, 1000, 1000};
+    fake.draw_result = 7;
+    assert(pears_view_draw(&fake, &root, &ops) == 7);
+    assert(fake.depth == 0);
+    ops.alpha = invalid_alpha;
+    fake = (Fake){0};
+    fake.state = (State){0, 0, 1, 1, -1000, -1000, 1000, 1000};
+    assert(pears_view_draw(&fake, &root, &ops) == -1);
+    assert(fake.draws == 0 && fake.depth == 0);
+    ops.alpha = 0;
+    ops.set_alpha = 0;
     puts("view draw: PASS nested transforms, clipping, hidden views, sibling order");
     return 0;
 }

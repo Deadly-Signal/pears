@@ -8,6 +8,7 @@
 #import <Foundation/NSNotification.h>
 #import <AppKit/NSDesktopConstants.h>
 #import <objc/runtime.h>
+#import "../src/window/window_chrome.h"
 
 @interface NSEvent (PearsChromeFixture)
 - (instancetype)initPearsWithType:(NSEventType)type keyCode:(unsigned short)keyCode
@@ -187,6 +188,17 @@
 }
 @end
 
+@interface ChromeMetricFixtureWindow : NSWindow
+@property double fixtureBackingScale;
+@end
+
+@implementation ChromeMetricFixtureWindow
+- (NSWindowStyleMask)styleMask { return NSWindowStyleMaskTitled; }
+- (NSRect)frame { return NSMakeRect(0.0, 0.0, 200.0, 100.0); }
+- (NSScreen *)screen { return (NSScreen *)self; }
+- (double)backingScaleFactor { return self.fixtureBackingScale; }
+@end
+
 int main(void)
 {
     WindowResizeNotificationProbe *resizeProbe =
@@ -218,6 +230,18 @@ int main(void)
     [notificationCenter removeObserver:resizeProbe];
 
     ChromeFixtureWindow *chrome = [[ChromeFixtureWindow alloc] init];
+    ChromeMetricFixtureWindow *metricWindow =
+        [[ChromeMetricFixtureWindow alloc] init];
+    metricWindow.fixtureBackingScale = 1.0;
+    BOOL titlebarMetricAtOneX =
+        pears_window_chrome_titlebar_height(metricWindow, 100.0) == 30.0;
+    metricWindow.fixtureBackingScale = 1.5;
+    BOOL titlebarMetricAtFractionalScale =
+        pears_window_chrome_titlebar_height(metricWindow, 100.0) == 30.0;
+    metricWindow.fixtureBackingScale = 2.0;
+    BOOL titlebarMetricAtTwoX =
+        pears_window_chrome_titlebar_height(metricWindow, 100.0) == 30.0 &&
+        pears_window_chrome_titlebar_height(metricWindow, 12.0) == 12.0;
     [chrome sendPointerType:NSEventTypeMouseMoved at:NSMakePoint(14.0, 85.0)];
     NSInteger firstHoverDrawCount = chrome.displayCount;
     [chrome sendPointerType:NSEventTypeMouseMoved at:NSMakePoint(14.0, 85.0)];
@@ -476,7 +500,9 @@ int main(void)
     BOOL deniedMainTransitionPreservesState =
         transitionWindow.keyWindowForFixture &&
         transitionWindow.mainAdmissionCount == 1;
-    return resizeNotificationUsesWindowObject && contentSizeUsesContentRectConversion &&
+    return titlebarMetricAtOneX && titlebarMetricAtFractionalScale &&
+        titlebarMetricAtTwoX && resizeNotificationUsesWindowObject &&
+        contentSizeUsesContentRectConversion &&
         invalidTitleVisibilityFallsBackToVisible &&
         stableHoverAvoidsRedraw && movingAcrossButtonsRedraws &&
         leavingWindowClearsHover && pressDoesNotActivate && releaseOutsideDoesNotActivate &&
