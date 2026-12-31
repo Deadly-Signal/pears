@@ -2067,3 +2067,25 @@
 - [x] Implement accessibility custom actions, rotors, choosers, proxies, and color utilities
 - [x] Refresh batch 22 exact-binary ABI, desktop, selector, and lookup audits
 - [x] Update AppKit source LOC to 100,398
+- [x] Implement NSTextFinder and NSFindIndicator
+- [x] Implement NSTreeController, tree node, and controller tree node
+- [x] Implement tooltip manager, tooltip, panel, and layout manager classes
+- [x] Implement NSTouch and NSTouchDevice
+- [x] Implement NSFontCollection and NSMutableFontCollection
+- [x] Implement NSImageSymbolConfiguration and resolve Finder lookup name
+- [x] Implement NSWorkspaceOpenConfiguration and authorization classes
+- [x] Implement NSLevelIndicatorCell and NSProgressIndicatorConfiguration
+- [x] Implement titlebar accessory, titlebar view, and separator view
+- [x] Implement NSWindowTab, NSWindowTabGroup, and tear-off tab window
+- [x] Implement window restoration and activation request option classes
+- [x] Implement compression options, segmented bezel configuration, and segment item
+- [x] Implement NSSliderAccessory and NSSliderAccessoryBehavior
+- [x] Implement toolbar space/separator items, badge, button, view, and item viewer
+- [x] Implement scroll animation helper, edge effect, pocket, and scroller imp classes
+- [x] Implement popover color well/frame/animation controller and linear gradient view
+- [x] Implement text attachment cell family and helper
+- [x] Implement text encapsulation, placeholder, preview, token, and autofill classes
+- [x] Implement writing tools coordinator, context, animation, underline, and smart reply
+- [x] Implement nib custom object/view/resource, class swapper, and window template
+- [x] Refresh batch 23 exact-binary ABI, desktop, selector, and lookup audits
+- [x] Update AppKit source LOC to 107,898

@@ -96,11 +96,10 @@ Finder and Dock hashes were
 
 Running the same inventory against the repository binary
 `AppKit/build/responder/AppKit.framework/Versions/C/AppKit`
-(SHA-256 `e2c06c680b854f5def1d68d232c49ae1b849e3f8eeddbc1d2352cce89e87cfab`)
+(SHA-256 `4ebdf881933861bf453158d34e9829ac283f3bf7508fd5b31a34f32d348a927d`)
 with `AppKit/include` produced `resolution-summary.txt`: the 25 distinct
-resolved names classify as 8 direct, 0 header-only reexport candidates, and 17
-absent (missing classes include `NSImageSymbolConfiguration`,
-`NSWorkspaceOpenConfiguration`, and `_NSSolarium`). Rizin prints
+resolved names classify as 10 direct, 0 header-only reexport candidates, and 15
+absent (the only missing class name is `_NSSolarium`). Rizin prints
 repository-built classes as `class NSFoo`, so the resolver accepts both that
 form and `_OBJC_CLASS_$_NSFoo` symbol lines.
 

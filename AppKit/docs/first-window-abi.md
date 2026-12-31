@@ -2950,3 +2950,38 @@ backends, detailed control rendering and tracking, and geometry edge cases.
 
 No VM was booted; runtime framework loading and first-window acceptance gates
 remain open.
+
+### Fourteenth implementation batch (2026-12-31)
+
+The exact target is
+`AppKit/build/responder/AppKit.framework/Versions/C/AppKit`, SHA-256
+`4ebdf881933861bf453158d34e9829ac283f3bf7508fd5b31a34f32d348a927d`.
+It rebuilds with the PureDarwin 26.5 SDK, UIFoundation reexport, and cached
+Tahoe CollectionViewCore reexport; reexport verifiers, host-window checks,
+smoke test, ABI baseline, full Python tests (197, 57 skipped), Rust objc-list
+tests, and progress checks pass. The raw comparison remains 403/403 encodings,
+31/31 memory layouts, and 28 exact ivar-type matches
+(`temp/abi-pass-batch23-raw/comparison.json`). Desktop imports remain Finder
+71 direct + 8 reexport, zero absent, Dock zero overlaps
+(`temp/abi-pass-batch23-desktop.tsv`); selector audits find 599 Finder and 171
+Dock shared strings (`temp/abi-pass-batch23-selector-names.tsv`). The lookup
+audit resolves 54 Finder and 14 Dock records; against this repository binary
+the 25 distinct names classify as 10 direct and 15 absent, with `_NSSolarium`
+the only missing class name (`temp/abi-pass-batch23-lookups/`).
+
+This batch adds measured-layout NSTextFinder/NSFindIndicator,
+NSTreeController/NSTreeNode, tooltip/manager/panel/layout classes, NSTouch/
+NSTouchDevice, NSFontCollection/NSMutableFontCollection,
+NSImageSymbolConfiguration, NSWorkspaceOpenConfiguration/Authorization,
+NSLevelIndicatorCell/NSProgressIndicatorConfiguration, titlebar accessory/view/
+separator, NSWindowTab/NSWindowTabGroup/NSTearOffTabWindow, window restoration/
+activation options, compression/segmented configuration items, slider accessory/
+behavior, toolbar space/separator/badge/button/view/viewer classes, scroll
+animation/edge-effect/pocket/scroller-imp classes, popover color well/frame/
+animation and linear gradient views, text attachment cell family, text
+encapsulation/placeholder/preview/token/autofill, writing-tools coordinator/
+context/animation/underline/smart-reply, and nib custom object/view/resource/
+class-swapper/window-template classes.
+
+No VM was booted; runtime framework loading and first-window acceptance gates
+remain open.

@@ -59,7 +59,7 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
     -F"$uifoundation_sysroot/System/Library/PrivateFrameworks"
     -F"$stage/System/Library/Frameworks"
     -L"$stage/usr/lib" -L"$stage/usr/lib/system"
-    -framework CoreServices -lFoundation
+    -framework CoreServices -framework Security -lFoundation
     "$stage/usr/lib/libobjc.A.dylib" "$stage/usr/lib/libSystem.B.dylib")
 
 "$cc" "${compile[@]}" -c "$root/src/NSResponder.m" -o "$out/NSResponder.o"
@@ -287,6 +287,40 @@ for source in "${batch22_sources[@]}"; do
     "$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/$source.m" -o "$out/$source.o"
     batch22_objects+=("$out/$source.o")
 done
+batch23_sources=(
+    NSAutoFillTextSuggestion NSClassSwapper NSCustomObject NSCustomResource
+    NSCustomView NSFindIndicator NSFontCollection NSHelpAttachment
+    NSImageKitViewTextAttachmentCell NSImageSymbolConfiguration
+    NSImageViewTextAttachmentCell NSLevelIndicatorCell NSLinearGradientView
+    NSMovieViewTextAttachmentCell
+    NSMultiplePagePDFImageViewTextAttachmentCell NSMutableFontCollection
+    NSPopoverAnimationController NSPopoverColorWell NSPopoverFrame
+    NSProgressIndicatorConfiguration NSScrollAnimationHelper
+    NSScrollEdgeEffectStyle NSScrollerImp NSScrollerImpPair NSScrollPocket
+    NSSegmentedControlBezelConfiguration NSSegmentItem NSSliderAccessory
+    NSSliderAccessoryBehavior NSTearOffTabWindow NSTextEncapsulation
+    NSTextFinder NSTextPlaceholder NSTextPreview NSTextSelectionRect
+    NSTextSmartReplyReceiver NSTextToken NSTextTokensController
+    NSTitlebarAccessoryViewController NSTitlebarSeparatorView NSTitlebarView
+    NSToolbarButton NSToolbarFlexibleSpaceItem NSToolbarItemBadge
+    NSToolbarItemViewer NSToolbarSeparatorItem NSToolbarSpaceItem
+    NSToolbarView NSToolTip NSToolTipManager NSToolTipPanel
+    NSToolTipStringDrawingLayoutManager NSTouch NSTouchDevice
+    NSTreeController NSTreeControllerTreeNode NSTreeNode
+    NSUserInterfaceCompressionOptions NSViewDynamicToolTipManager
+    NSViewTextAttachmentCell NSViewTextAttachmentCellHelper
+    NSWindowActivationRequestOptions NSWindowRestorationArchive
+    NSWindowRestorationArchivingOptions NSWindowRestorationOptions
+    NSWindowScrollPocketElement NSWindowTab NSWindowTabGroup
+    NSWindowTemplate NSWorkspaceAuthorization NSWorkspaceOpenConfiguration
+    NSWritingToolsCoordinator NSWritingToolsCoordinatorAnimationParameters
+    NSWritingToolsCoordinatorContext NSWritingToolsUnderlineView
+)
+batch23_objects=()
+for source in "${batch23_sources[@]}"; do
+    "$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/$source.m" -o "$out/$source.o"
+    batch23_objects+=("$out/$source.o")
+done
 framework_objects=(
     "$out/NSResponder.o" "$out/NSEvent.o" "$out/NSView.o" "$out/NSWindow.o"
     "$out/NSGraphicsContext.o" "$out/NSGraphics.o" "$out/NSColor.o"
@@ -334,6 +368,7 @@ framework_objects=(
     "$out/NSToolbar.o"
     "${batch21_objects[@]}"
     "${batch22_objects[@]}"
+    "${batch23_objects[@]}"
     "$out/window_events.o" "$out/window_chrome.o"
 )
 "$ld" "${link[@]}" -dylib -install_name /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit \
@@ -851,7 +886,15 @@ for fixture in \
     nspreferences nsprinter nsprintpanel nsscene nsscrubber \
     nssegmentedcell_behavior nsseparatortoolbar nsspeech_state \
     nssplitviewaccessory nssteppercell_behavior nsswitch nssysteminfopanel \
-    nstabbar nstablediffable nstablerowaction; do
+    nstabbar nstablediffable nstablerowaction \
+    nscompression_options nsfontcollection nsimagesymbolconfig_basic \
+    nslevelindicatorcell nsnibcustom_objects nsnibcustom_view \
+    nspopoperextras nsprogressindicatorconfig nsscrollhelpers \
+    nssegmentitem_state nsslideraccessory nstextattachmentcell \
+    nstextattachmentcell_help nstextencapsulation nstextfinder \
+    nstextfinder_indicator nstitlebar nstoolbarextras nstooltip nstouch \
+    nstree_basic nswindowrestoration nswindowtab nswindowtabgroup \
+    nsworkspaceconfig nswritingtools; do
     "$cc" "${compile[@]}" -Wno-literal-range -c "$root/tests/$fixture.m" -o "$out/$fixture.o"
     "$ld" "${link[@]}" "$out/$fixture.o" "$binary" \
         "$stage/usr/lib/libCoreGraphics.dylib" \
