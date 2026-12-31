@@ -295,3 +295,32 @@ This is still a one-line, noneditable visual slice: wrapping, truncation,
 selection, and keyboard editing are not implemented. The implementation and
 fixture cross-linked in the final framework build; no live presentation was
 attempted.
+
+## Clean-room shim guest run (2026-12-31)
+
+The repository-owned framework (commit `237b815`, built at
+`AppKit/build/responder/AppKit.framework/Versions/C/AppKit`, SHA-256
+`9e2a3b487233f0dc254b3d9f10e0e54ea500caf8c3cad797bbdcec3361f25d63`) was
+loaded in a disposable pearOS guest using the test-only open shims in
+`AppKit/tests/shims/`. `AppKit/scripts/package-shim-iso.sh` replaces the
+guest AppKit and injects those shims plus the fixtures; no Apple binary is
+copied into the image.
+
+Guest serial markers:
+
+```text
+FONT_EXIT:0
+CVC_EXIT:0
+AppKitSmoke: PASS framework-loaded identity=pears-appkit-overlay-1
+AppKitSmoke: PASS window-shown visible=1
+AppKitSmoke: PASS key-code=7
+AppKitSmoke: PASS window-close visible=1->0
+```
+
+QMP screendumps showed the drawn window interior as RGB `(31,184,61)` before
+the `x` key and `(31,82,219)` after `drawRect:` redrew on key-down; after
+close the sampled pixels were desktop content. The run fixed a real recursion
+between `NSWindow -effectiveAppearance` and its content-view root. The shims
+are not complete UIFoundation/CollectionViewCore: with this AppKit, guest
+Finder/TopBar still fail on missing app-visible symbols (`_NSForegroundColorAttributeName`,
+`_OpenWindowDisplay`), so desktop application compatibility remains open.

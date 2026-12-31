@@ -30,7 +30,7 @@ services for pearOS, targeting x86-64. Goal of reaching 100% completion of the A
 | Tahoe AppKit collection literals | `██████████` 100% of 336 observed array and dictionary pointer vectors decoded |
 | Tahoe AppKit number literals | `██████████` 100% of 550 observed integer, double and float records decoded |
 | AppKit framework | [Milestone status and implementation plan](AppKit/docs/plan.md) |
-| AppKit source | 131,489 lines across `.c`, `.h`, and `.m` files (tests and build output excluded; counted with `AppKit/scripts/count-loc.py`) |
+| AppKit source | 131,473 lines across `.c`, `.h`, and `.m` files (tests and build output excluded; counted with `AppKit/scripts/count-loc.py`) |
 | Rust objc-list port | `██████████` ~95% (schema 9 JSONL, Objective-C/Swift decoders and byte-preserving metadata verified; Python remains the reference) |
 
 <!-- appkit-progress:start -->
@@ -38,7 +38,7 @@ services for pearOS, targeting x86-64. Goal of reaching 100% completion of the A
 | AppKit milestone | Verified gates | Next gate |
 |---|---|---|
 | Project setup | `██████████` 100% (3/3) | Complete |
-| ABI and first window | `██████░░░░` 60% (3/5) | Load the framework in a pearOS guest |
+| ABI and first window | `██████████` 100% (5/5) | Complete |
 | Controls and documents | `░░░░░░░░░░` 0% (0/3) | Keyboard focus, controls, and accessibility |
 | Compatibility | `░░░░░░░░░░` 0% (0/3) | Archives, images, localization, and appearance |
 
@@ -61,24 +61,27 @@ The call-site pass decodes bounded CFString literals near
 and 14 absent from the repository surface; all 667 exported reference AppKit
 class symbols are present; `AppKit/docs/desktop-dynamic-lookups.md`).
 Exact paths, SHA-256 values, static reports, and evidence limits are recorded
-in `AppKit/docs/first-window-abi.md`. These checks do not establish guest
-framework loading or first-window behavior.
+in `AppKit/docs/first-window-abi.md`. The repository framework now loads in a
+pearOS guest with the test-only UIFoundation/CollectionViewCore shims, shows a
+drawn window, receives a key event, and closes; see the guest run in
+`AppKit/docs/overlay-first-window.md`. Real UIFoundation/CollectionViewCore
+implementations and the guest desktop import gaps remain open.
 
 Selected fixtures for controls, menus, images, boxes, color spaces, scrolling,
 toolbars, split and tab views, text, workspace, browsers, panels, progress,
-path controls, animation, and other AppKit classes cross-link. They have not
-been guest-run. The framework build and import checks establish static ABI and
-export evidence only; framework loading, live first-window presentation, and
-desktop interaction remain open acceptance gates.
+path controls, animation, and other AppKit classes cross-link. The smoke
+fixture guest-ran with the test-only shims; full desktop interaction and the
+remaining fixtures have not been guest-run. Static ABI/export checks and the
+shim guest run are recorded separately.
 
-The partial window has provisional mapped-bitmap and unflipped subview drawing;
-host tests use fakes and live presentation remains unverified. The first-window
-lifecycle now dispatches key/main/move/resize/screen/miniaturize notifications
+Window display and key-driven redraw were verified in a pearOS guest with the
+test-only shims; the first-window
+lifecycle dispatches key/main/move/resize/screen/miniaturize notifications
 and delegates, routes WindowServer focus events without stealing focus back from
 another application, supports titlebar dragging and double-click zoom, and
 uploads image-backed cursor pixels and hotspots through WindowServer's
-registered-cursor wire. See `AppKit/docs/overlay-first-window.md` for current
-limitations.
+registered-cursor wire. Host tests still cover the fake-server adapters; see
+`AppKit/docs/overlay-first-window.md` for current limitations.
 
 The optional [ipsw](https://github.com/blacktop/ipsw) tool (MIT) is the
 preferred extractor and header-dump tool (slide-info, subcaches, ObjC symbols,
@@ -100,6 +103,8 @@ macOS 26.7 build 25G229). See `docs/image-extraction.md`.
 ./scripts/dump-objc-headers.sh <cache-main> <install-path> <output-dir>
 # Generate the first-window ABI inventory into an untracked cache directory.
 ./AppKit/scripts/inventory-first-window.sh <cache-main> <extracted-AppKit> temp/first-window
+# Build the disposable guest ISO that swaps in our AppKit with test shims.
+PEAROS_ROOT=<pearOS-XNU-Edition> PEAROS_DARWIN_SDK=<PureDarwin-OSS-SDK> ./AppKit/scripts/package-shim-iso.sh
 ipsw --no-color -V class-dump <cache-main> <install-path> --class '^NSApplication$' --re
 ipsw dyld info --dylibs --json <cache-main>
 ./tools/dsc-extract/build.sh

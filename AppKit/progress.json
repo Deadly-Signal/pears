@@ -13,8 +13,8 @@
       {"id": "class-inventory", "title": "Inventory first-window class metadata", "requires": ["build-probe"], "evidence": "tests/test_appkit_first_window_abi.py"},
       {"id": "bootstrap-overlay", "title": "Load projected bootstrap framework and run first-window fixture in pearOS", "requires": ["class-inventory"], "evidence": "AppKit/docs/overlay-first-window.md"},
       {"id": "abi-baseline", "title": "Pin first-slice exports and verify ABI compatibility", "requires": ["bootstrap-overlay"], "evidence": "tests/test_appkit_abi_baseline.py"},
-      {"id": "framework-load", "title": "Load the framework in a pearOS guest", "requires": ["abi-baseline"]},
-      {"id": "first-window", "title": "Launch, draw, interact with, and close one window", "requires": ["framework-load"]}
+      {"id": "framework-load", "title": "Load the framework in a pearOS guest", "requires": ["abi-baseline"], "evidence": "AppKit/docs/overlay-first-window.md"},
+      {"id": "first-window", "title": "Launch, draw, interact with, and close one window", "requires": ["framework-load"], "evidence": "AppKit/docs/overlay-first-window.md"}
     ]
   },
   {
