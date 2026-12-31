@@ -12,6 +12,7 @@
 #import <AppKit/NSMenu.h>
 #import <AppKit/NSMenuItem.h>
 #import <AppKit/NSAlert.h>
+#import <AppKit/NSOpenPanel.h>
 #import <Foundation/NSFileManager.h>
 #import <Foundation/NSDate.h>
 #import <Foundation/NSValue.h>
@@ -125,7 +126,11 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
     if (cached != nil)
         return cached;
     NSMutableDictionary *types = [NSMutableDictionary dictionary];
-    for (NSBundle *bundle in [NSBundle allBundles]) {
+    NSMutableArray *bundles = [[NSBundle allBundles] mutableCopy];
+    NSBundle *mainBundle = [NSBundle mainBundle];
+    if (mainBundle != nil && [bundles indexOfObjectIdenticalTo:mainBundle] == NSNotFound)
+        [bundles insertObject:mainBundle atIndex:0];
+    for (NSBundle *bundle in bundles) {
         NSDictionary *info = bundle.infoDictionary;
         id declarations = info[@"CFBundleDocumentTypes"];
         if (![declarations isKindOfClass:[NSArray class]])
@@ -163,6 +168,65 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
     return objc_getAssociatedObject(controller, &PearsDocumentControllerTypeMapKey);
 }
 
+static id PearsUTTypeForExtension(NSString *extension)
+{
+    if (![extension isKindOfClass:[NSString class]] || extension.length == 0)
+        return nil;
+    Class typeClass = NSClassFromString(@"UTType");
+    SEL selector = sel_registerName("typeWithFilenameExtension:");
+    if (typeClass == Nil || ![typeClass respondsToSelector:selector])
+        return nil;
+    return ((id (*)(id, SEL, id))objc_msgSend)(typeClass, selector, extension);
+}
+
+static NSString *PearsUTTypeIdentifier(id type)
+{
+    SEL selector = sel_registerName("identifier");
+    if (type == nil || ![type respondsToSelector:selector])
+        return nil;
+    id identifier = ((id (*)(id, SEL))objc_msgSend)(type, selector);
+    return [identifier isKindOfClass:[NSString class]] ? identifier : nil;
+}
+
+static NSString *PearsUTTypeDisplayName(id type)
+{
+    SEL selector = sel_registerName("localizedDescription");
+    if (type == nil || ![type respondsToSelector:selector])
+        return nil;
+    id name = ((id (*)(id, SEL))objc_msgSend)(type, selector);
+    return [name isKindOfClass:[NSString class]] ? name : nil;
+}
+
+static NSArray *PearsUTTypeExtensions(NSString *identifier)
+{
+    Class typeClass = NSClassFromString(@"UTType");
+    SEL lookupSelector = sel_registerName("typeWithIdentifier:");
+    if (typeClass == Nil || ![typeClass respondsToSelector:lookupSelector])
+        return @[];
+    id type = ((id (*)(id, SEL, id))objc_msgSend)(typeClass, lookupSelector,
+                                                  identifier);
+    SEL tagsSelector = sel_registerName("tags");
+    if ([type respondsToSelector:tagsSelector]) {
+        id tags = ((id (*)(id, SEL))objc_msgSend)(type, tagsSelector);
+        id extensions = [tags respondsToSelector:@selector(objectForKey:)] ?
+            [tags objectForKey:@"public.filename-extension"] : nil;
+        if ([extensions isKindOfClass:[NSArray class]] && [extensions count] != 0)
+            return [extensions copy];
+    }
+    SEL extensionSelector = sel_registerName("preferredFilenameExtension");
+    if (type == nil || ![type respondsToSelector:extensionSelector])
+        return @[];
+    id extension = ((id (*)(id, SEL))objc_msgSend)(type, extensionSelector);
+    return [extension isKindOfClass:[NSString class]] && [extension length] != 0 ?
+        @[extension] : @[];
+}
+
+static NSError *PearsDocumentControllerError(NSInteger code, NSString *message)
+{
+    return [NSError errorWithDomain:@"NSCocoaErrorDomain" code:code
+        userInfo:@{ NSLocalizedDescriptionKey: message }];
+}
+
 @implementation NSDocumentController
 
 + (NSDocumentController *)sharedDocumentController
@@ -184,10 +248,14 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
         objectForKey:@"NSRecentDocumentURLs"];
     if ([savedURLs isKindOfClass:[NSArray class]]) {
         NSMutableArray *recent = PearsRecentURLsForController(self);
-        for (id url in savedURLs)
-            if ([url isKindOfClass:[NSURL class]] && [url isFileURL] &&
-                [recent indexOfObject:url] == NSNotFound)
+        for (id storedValue in savedURLs) {
+            NSURL *url = [storedValue isKindOfClass:[NSURL class]] ? storedValue :
+                ([storedValue isKindOfClass:[NSString class]] &&
+                 [storedValue hasPrefix:@"/"] ?
+                    [NSURL fileURLWithPath:storedValue] : nil);
+            if ([url isFileURL] && [recent indexOfObject:url] == NSNotFound)
                 [recent addObject:[url copy]];
+        }
         while (recent.count > self.maximumRecentDocumentCount)
             [recent removeLastObject];
     }
@@ -345,7 +413,11 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
     NSUInteger maximum = self.maximumRecentDocumentCount;
     while (urls.count > maximum)
         [urls removeLastObject];
-    [[NSUserDefaults standardUserDefaults] setObject:[urls copy]
+    NSMutableArray *storedPaths = [NSMutableArray arrayWithCapacity:urls.count];
+    for (NSURL *recentURL in urls)
+        if ([recentURL isFileURL] && recentURL.path != nil)
+            [storedPaths addObject:recentURL.path];
+    [[NSUserDefaults standardUserDefaults] setObject:[storedPaths copy]
                                                forKey:@"NSRecentDocumentURLs"];
     [lock unlock];
 }
@@ -362,8 +434,11 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
 
 - (NSString *)currentDirectory
 {
-    NSURL *url = self.currentDocument.fileURL;
-    return url.isFileURL ? url.URLByDeletingLastPathComponent.path : nil;
+    NSDocument *document = self.currentDocument;
+    NSURL *url = document.fileURL;
+    if (url.isFileURL)
+        return url.URLByDeletingLastPathComponent.path;
+    return nil;
 }
 
 - (double)autosavingDelay
@@ -434,23 +509,36 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
 
 - (Class)documentClassForType:(NSString *)typeName
 {
-    if (typeName == nil)
+    if (![typeName isKindOfClass:[NSString class]] || typeName.length == 0)
         return Nil;
     // Registered document classes can publish their supported type names.
     for (NSString *className in self.documentClassNames) {
         Class candidate = NSClassFromString(className);
         if (candidate == Nil)
             continue;
-        SEL typesSelector = sel_registerName("writableTypes");
-        if ([candidate respondsToSelector:typesSelector]) {
-            id types = ((id (*)(id, SEL))objc_msgSend)(candidate, typesSelector);
-            if ([types containsObject:typeName])
-                return candidate;
+        for (NSString *selectorName in @[@"readableTypes", @"writableTypes"]) {
+            SEL typesSelector = sel_registerName(selectorName.UTF8String);
+            if ([candidate respondsToSelector:typesSelector]) {
+                id types = ((id (*)(id, SEL))objc_msgSend)(candidate, typesSelector);
+                if ([types isKindOfClass:[NSArray class]] &&
+                    [types containsObject:typeName])
+                    return candidate;
+            }
         }
     }
     Class declared = NSClassFromString(PearsDocumentTypeMap(self)[typeName]);
     if (declared != Nil)
         return declared;
+    NSArray *extensions = PearsUTTypeExtensions(typeName);
+    for (NSString *extension in extensions) {
+        NSString *mappedType = [self typeFromFileExtension:extension];
+        if (mappedType != nil && ![mappedType isEqualToString:typeName]) {
+            Class mappedClass = NSClassFromString(
+                PearsDocumentTypeMap(self)[mappedType]);
+            if (mappedClass != Nil)
+                return mappedClass;
+        }
+    }
     return Nil;
 }
 
@@ -461,7 +549,11 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
     if (names != nil)
         return names;
     NSMutableArray *discovered = [NSMutableArray array];
-    for (NSBundle *bundle in [NSBundle allBundles]) {
+    NSMutableArray *bundles = [[NSBundle allBundles] mutableCopy];
+    NSBundle *mainBundle = [NSBundle mainBundle];
+    if (mainBundle != nil && [bundles indexOfObjectIdenticalTo:mainBundle] == NSNotFound)
+        [bundles insertObject:mainBundle atIndex:0];
+    for (NSBundle *bundle in bundles) {
         id declarations = bundle.infoDictionary[@"CFBundleDocumentTypes"];
         if (![declarations isKindOfClass:[NSArray class]])
             continue;
@@ -478,7 +570,7 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
 
 - (NSString *)typeFromFileExtension:(NSString *)extension
 {
-    if (extension.length == 0)
+    if (![extension isKindOfClass:[NSString class]] || extension.length == 0)
         return nil;
     NSString *normalized = [extension hasPrefix:@"."] ? [extension substringFromIndex:1] : extension;
     NSString *lowercaseExtension = [normalized lowercaseString];
@@ -524,6 +616,9 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
                 }
         }
     }
+    NSString *uti = PearsUTTypeIdentifier(PearsUTTypeForExtension(normalized));
+    if (uti != nil && [self documentClassForType:uti] != Nil)
+        return uti;
     return PearsDocumentTypeMap(self)[
         [@"dyn." stringByAppendingString:lowercaseExtension]] != nil ?
         [@"dyn." stringByAppendingString:lowercaseExtension] : nil;
@@ -536,10 +631,15 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
     for (NSString *className in self.documentClassNames) {
         Class candidate = NSClassFromString(className);
         SEL typesSelector = sel_registerName("writableTypes");
-        if (candidate == Nil || ![candidate respondsToSelector:typesSelector])
+        SEL readableSelector = sel_registerName("readableTypes");
+        if (candidate == Nil)
             continue;
-        NSArray *types = ((id (*)(id, SEL))objc_msgSend)(candidate, typesSelector);
-        if (![types containsObject:typeName])
+        id writable = [candidate respondsToSelector:typesSelector] ?
+            ((id (*)(id, SEL))objc_msgSend)(candidate, typesSelector) : nil;
+        id readable = [candidate respondsToSelector:readableSelector] ?
+            ((id (*)(id, SEL))objc_msgSend)(candidate, readableSelector) : nil;
+        if (![writable containsObject:typeName] &&
+            ![readable containsObject:typeName])
             continue;
         SEL extensionSelector = sel_registerName("fileExtensionsFromType:");
         if ([candidate respondsToSelector:extensionSelector]) {
@@ -565,11 +665,13 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
                 return [extensions copy];
         }
     }
-    return @[];
+    return PearsUTTypeExtensions(typeName);
 }
 
 - (NSString *)displayNameForType:(NSString *)typeName
 {
+    if (![typeName isKindOfClass:[NSString class]] || typeName.length == 0)
+        return nil;
     for (NSBundle *bundle in [NSBundle allBundles]) {
         id declarations = bundle.infoDictionary[@"CFBundleDocumentTypes"];
         if (![declarations isKindOfClass:[NSArray class]])
@@ -580,6 +682,15 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
                 [declaration[@"CFBundleTypeName"] isKindOfClass:[NSString class]])
                 return declaration[@"CFBundleTypeName"];
         }
+    }
+    Class typeClass = NSClassFromString(@"UTType");
+    SEL lookupSelector = sel_registerName("typeWithIdentifier:");
+    if (typeClass != Nil && [typeClass respondsToSelector:lookupSelector]) {
+        id type = ((id (*)(id, SEL, id))objc_msgSend)(typeClass, lookupSelector,
+                                                      typeName);
+        NSString *name = PearsUTTypeDisplayName(type);
+        if (name != nil)
+            return name;
     }
     return typeName;
 }
@@ -609,8 +720,13 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
                     @"No writable document type is registered." }];
         return nil;
     }
-    SEL selector = sel_registerName("init");
-    NSDocument *document = ((id (*)(id, SEL))objc_msgSend)([documentClass alloc], selector);
+    SEL selector = sel_registerName("initWithType:error:");
+    NSDocument *document = nil;
+    if ([documentClass instancesRespondToSelector:selector])
+        document = ((id (*)(id, SEL, id, id *))objc_msgSend)(
+            [documentClass alloc], selector, typeName, error);
+    else
+        document = [[documentClass alloc] init];
     if (document != nil)
         [self addDocument:document];
     return document;
@@ -641,7 +757,14 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
             PearsShowDocument(existing, self);
         return existing;
     }
-    NSString *type = [self typeFromFileExtension:url.pathExtension];
+    NSString *type = [self typeForContentsOfURL:url error:error];
+    if (type == nil) {
+        if (error != NULL && *error == nil)
+            *error = [NSError errorWithDomain:@"NSCocoaErrorDomain" code:259
+                userInfo:@{ NSLocalizedDescriptionKey:
+                    @"The file type could not be determined." }];
+        return nil;
+    }
     Class documentClass = [self documentClassForType:type];
     if (documentClass == Nil) {
         if (error != NULL)
@@ -650,11 +773,8 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
                     @"No document class is registered for this file type." }];
         return nil;
     }
-    SEL selector = sel_registerName("initWithContentsOfURL:ofType:error:");
-    NSDocument *document = ((id (*)(id, SEL, id, id, id *))objc_msgSend)(
-        [documentClass alloc], selector, url, type, error);
-    if (document != nil)
-        [self addDocument:document];
+    NSDocument *document = [self makeDocumentWithContentsOfURL:url
+        ofType:type error:error];
     if (document != nil && display)
         PearsShowDocument(document, self);
     return document;
@@ -663,23 +783,69 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
 - (NSDocument *)duplicateDocumentWithContentsOfURL:(NSURL *)url copying:(BOOL)copying
                                        displayName:(NSString *)name error:(id *)error
 {
-    NSDocument *source = [self openDocumentWithContentsOfURL:url display:NO error:error];
+    NSDocument *source = [self documentForURL:url];
+    if (source == nil)
+        source = [self openDocumentWithContentsOfURL:url display:NO error:error];
     if (source == nil)
         return nil;
+    NSString *type = source.fileType ?: [self typeForContentsOfURL:url error:error];
+    Class documentClass = [source class];
+    NSDocument *duplicate = nil;
     SEL duplicateSelector = sel_registerName("duplicate");
-    if (![source respondsToSelector:duplicateSelector])
-        return nil;
-    NSDocument *duplicate = ((id (*)(id, SEL))objc_msgSend)(source, duplicateSelector);
+    if ([source respondsToSelector:duplicateSelector])
+        duplicate = ((id (*)(id, SEL))objc_msgSend)(source, duplicateSelector);
+    if (duplicate == nil && documentClass != Nil) {
+        SEL initSelector = sel_registerName("initWithType:error:");
+        if ([documentClass instancesRespondToSelector:initSelector])
+            duplicate = ((id (*)(id, SEL, id, id *))objc_msgSend)(
+                [documentClass alloc], initSelector, type, error);
+        else
+            duplicate = [[documentClass alloc] init];
+    }
     if (duplicate != nil) {
-        if (name.length != 0 && [duplicate respondsToSelector:
-                sel_registerName("setDisplayName:")])
-            ((void (*)(id, SEL, id))objc_msgSend)(duplicate,
-                sel_registerName("setDisplayName:"), name);
-    if (copying) {
-            SEL copySelector = sel_registerName("copyFileURL");
-            if ([duplicate respondsToSelector:copySelector])
-                ((void (*)(id, SEL))objc_msgSend)(duplicate, copySelector);
+        if (copying) {
+            BOOL read = NO;
+            SEL readSelector = sel_registerName("readFromURL:ofType:error:");
+            SEL cloneSelector = sel_registerName("duplicate");
+            if ([duplicate respondsToSelector:readSelector])
+                read = ((BOOL (*)(id, SEL, id, id, id *))objc_msgSend)(
+                    duplicate, readSelector, url, type, error);
+            else if ([duplicate respondsToSelector:cloneSelector])
+                read = YES;
+            if (!read) {
+                if (error != NULL && *error == nil)
+                    *error = PearsDocumentControllerError(259,
+                        @"The document could not be copied.");
+                SEL closeSelector = sel_registerName("close");
+                if ([duplicate respondsToSelector:closeSelector])
+                    ((void (*)(id, SEL))objc_msgSend)(duplicate, closeSelector);
+                [self removeDocument:duplicate];
+                return nil;
+            }
         }
+        NSString *baseName = name.length != 0 ? name :
+            [source.displayName stringByAppendingString:@" copy"];
+        if (baseName.length == 0)
+            baseName = @"Untitled";
+        NSString *uniqueName = baseName;
+        NSUInteger suffix = 2;
+        BOOL (^nameUsed)(NSString *) = ^BOOL(NSString *candidateName) {
+            for (NSDocument *registered in self.documents)
+                if (registered != duplicate &&
+                    [registered.displayName isEqualToString:candidateName])
+                    return YES;
+            return NO;
+        };
+        while (nameUsed(uniqueName))
+            uniqueName = [NSString stringWithFormat:@"%@ %lu", baseName,
+                (unsigned long)suffix++];
+        SEL setURLSelector = sel_registerName("setFileURL:");
+        if ([duplicate respondsToSelector:setURLSelector])
+            ((void (*)(id, SEL, id))objc_msgSend)(duplicate, setURLSelector, nil);
+        SEL setNameSelector = sel_registerName("setDisplayName:");
+        if ([duplicate respondsToSelector:setNameSelector])
+            ((void (*)(id, SEL, id))objc_msgSend)(duplicate, setNameSelector,
+                                                   uniqueName);
         [self addDocument:duplicate];
     }
     return duplicate;
@@ -718,13 +884,33 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
 
 - (BOOL)validateMenuItem:(id)item
 {
-    (void)item;
-    return YES;
+    return [self validateUserInterfaceItem:item];
 }
 
 - (BOOL)validateUserInterfaceItem:(id)item
 {
-    (void)item;
+    SEL actionSelector = sel_registerName("action");
+    SEL tagSelector = sel_registerName("tag");
+    SEL action = [item respondsToSelector:actionSelector] ?
+        ((SEL (*)(id, SEL))objc_msgSend)(item, actionSelector) : NULL;
+    NSInteger tag = [item respondsToSelector:tagSelector] ?
+        ((NSInteger (*)(id, SEL))objc_msgSend)(item, tagSelector) : 0;
+    if (action == sel_registerName("saveAllDocuments:"))
+        return self.documents.count != 0;
+    if (action == sel_registerName("clearRecentDocuments:"))
+        return self.recentDocumentURLs.count != 0;
+    if (action == sel_registerName("saveDocument:") ||
+        action == sel_registerName("save:"))
+        return self.currentDocument != nil;
+    if (action == sel_registerName("saveDocumentAs:") ||
+        action == sel_registerName("revertDocumentToSaved:") ||
+        action == sel_registerName("closeDocument:") ||
+        action == sel_registerName("duplicateDocument:"))
+        return self.currentDocument != nil;
+    if (action == sel_registerName("newDocument:") ||
+        action == sel_registerName("openDocument:"))
+        return YES;
+    (void)tag;
     return YES;
 }
 
@@ -732,9 +918,33 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
 {
     if (error != NULL)
         *error = nil;
-    if (url == nil || !url.isFileURL)
+    if (url == nil || !url.isFileURL) {
+        if (error != NULL)
+            *error = PearsDocumentControllerError(260,
+                @"A file URL is required to determine a document type.");
         return nil;
-    return [self typeFromFileExtension:url.pathExtension];
+    }
+    SEL reachableSelector = sel_registerName("checkResourceIsReachableAndReturnError:");
+    if ([url respondsToSelector:reachableSelector] &&
+        !((BOOL (*)(id, SEL, id *))objc_msgSend)(url, reachableSelector, error))
+        return nil;
+    NSString *type = [self typeFromFileExtension:url.pathExtension];
+    if (type != nil)
+        return type;
+    SEL resourceValuesSelector = sel_registerName("resourceValuesForKeys:error:");
+    if ([url respondsToSelector:resourceValuesSelector]) {
+        id values = ((id (*)(id, SEL, id, id *))objc_msgSend)(url,
+            resourceValuesSelector, @[@"NSURLTypeIdentifierKey"], error);
+        id resourceType = [values respondsToSelector:@selector(objectForKey:)] ?
+            [values objectForKey:@"NSURLTypeIdentifierKey"] : nil;
+        if ([resourceType isKindOfClass:[NSString class]] &&
+            [self documentClassForType:resourceType] != Nil)
+            return resourceType;
+    }
+    if (error != NULL)
+        *error = PearsDocumentControllerError(259,
+            @"No readable document type matches this URL.");
+    return nil;
 }
 
 - (NSDocument *)makeDocumentWithContentsOfURL:(NSURL *)url
@@ -751,8 +961,9 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
                     @"No document class is registered for this file type." }];
         return nil;
     }
-    NSDocument *document = [[documentClass alloc]
-        initWithContentsOfURL:url ofType:typeName error:error];
+    NSDocument *document = ((NSDocument *(*)(id, SEL, id, id, id *))objc_msgSend)(
+        [documentClass alloc], sel_registerName("initWithContentsOfURL:ofType:error:"),
+        url, typeName, error);
     if (document != nil)
         [self addDocument:document];
     return document;
@@ -799,8 +1010,12 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
     cancellable:(BOOL)cancellable delegate:(id)delegate
     didReviewAllSelector:(SEL)selector contextInfo:(void *)contextInfo
 {
-    if (objc_getAssociatedObject(self, &PearsDocumentControllerReviewStateKey) != nil)
-        return NO;
+    @synchronized(self) {
+        if (objc_getAssociatedObject(self, &PearsDocumentControllerReviewStateKey) != nil)
+            return NO;
+        objc_setAssociatedObject(self, &PearsDocumentControllerReviewStateKey,
+            [NSNull null], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
     NSMutableArray *edited = [NSMutableArray array];
     SEL editedSelector = sel_registerName("isDocumentEdited");
     for (id document in self.documents)
@@ -808,6 +1023,8 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
             ((BOOL (*)(id, SEL))objc_msgSend)(document, editedSelector))
             [edited addObject:document];
     if (edited.count == 0) {
+        objc_setAssociatedObject(self, &PearsDocumentControllerReviewStateKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         if (delegate != nil && selector != NULL &&
             [delegate respondsToSelector:selector])
             ((void (*)(id, SEL, NSDocumentController *, BOOL, void *))objc_msgSend)(
@@ -832,9 +1049,9 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
 
 - (void)_finishDocumentReview:(BOOL)reviewed
 {
-    NSDictionary *state = objc_getAssociatedObject(
+    id state = objc_getAssociatedObject(
         self, &PearsDocumentControllerReviewStateKey);
-    if (state == nil)
+    if (state == nil || state == [NSNull null])
         return;
     objc_setAssociatedObject(self, &PearsDocumentControllerReviewStateKey,
                              nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -848,9 +1065,9 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
 
 - (void)_reviewNextDocument
 {
-    NSDictionary *state = objc_getAssociatedObject(
+    id state = objc_getAssociatedObject(
         self, &PearsDocumentControllerReviewStateKey);
-    if (state == nil)
+    if (state == nil || state == [NSNull null])
         return;
     NSArray *documents = state[@"documents"];
     NSUInteger index = [state[@"index"] unsignedIntegerValue];
@@ -940,6 +1157,92 @@ static NSDictionary *PearsDocumentTypeMap(NSDocumentController *controller)
     for (id document in self.documents)
         if ([document respondsToSelector:saveSelector])
             ((void (*)(id, SEL, id))objc_msgSend)(document, saveSelector, self);
+}
+
+- (void)saveDocument:(id)sender
+{
+    NSDocument *document = self.currentDocument;
+    SEL selector = sel_registerName("saveDocument:");
+    if ([document respondsToSelector:selector])
+        ((void (*)(id, SEL, id))objc_msgSend)(document, selector, sender);
+}
+
+- (void)closeDocument:(id)sender
+{
+    (void)sender;
+    NSDocument *document = self.currentDocument;
+    SEL selector = sel_registerName("closeDocument");
+    if ([document respondsToSelector:selector])
+        ((void (*)(id, SEL))objc_msgSend)(document, selector);
+    else if ([document respondsToSelector:sel_registerName("close")])
+        ((void (*)(id, SEL))objc_msgSend)(document, sel_registerName("close"));
+}
+
+- (void)newDocument:(id)sender
+{
+    (void)sender;
+    (void)[self openUntitledDocumentAndDisplay:YES error:NULL];
+}
+
+- (void)openDocument:(id)sender
+{
+    (void)sender;
+    NSOpenPanel *panel = [NSOpenPanel openPanel];
+    panel.allowsMultipleSelection = YES;
+    panel.canChooseFiles = YES;
+    panel.canChooseDirectories = NO;
+    NSMutableArray *types = [NSMutableArray array];
+    NSMutableArray *extensions = [NSMutableArray array];
+    Class typeClass = NSClassFromString(@"UTType");
+    SEL lookupSelector = sel_registerName("typeWithIdentifier:");
+    for (NSString *className in self.documentClassNames) {
+        Class candidate = NSClassFromString(className);
+        SEL selector = sel_registerName("readableTypes");
+        if (candidate != Nil && [candidate respondsToSelector:selector]) {
+            id supported = ((id (*)(id, SEL))objc_msgSend)(candidate, selector);
+            if ([supported isKindOfClass:[NSArray class]]) {
+                [(NSMutableArray *)types addObjectsFromArray:supported];
+                for (NSString *typeName in supported) {
+                    [extensions addObjectsFromArray:
+                        [self fileExtensionsFromType:typeName]];
+                    if (typeClass != Nil &&
+                        [typeClass respondsToSelector:lookupSelector]) {
+                        id contentType = ((id (*)(id, SEL, id))objc_msgSend)(
+                            typeClass, lookupSelector, typeName);
+                        if (contentType != nil && ![types containsObject:contentType])
+                            [types addObject:contentType];
+                    }
+                }
+            }
+        }
+    }
+    panel.allowedFileTypes = extensions;
+    SEL contentTypesSetter = sel_registerName("setAllowedContentTypes:");
+    if ([panel respondsToSelector:contentTypesSetter])
+        ((void (*)(id, SEL, id))objc_msgSend)(panel, contentTypesSetter, types);
+    if ([panel runModal] != 0)
+        for (NSURL *url in panel.URLs)
+            (void)[self openDocumentWithContentsOfURL:url display:YES error:NULL];
+}
+
+- (void)saveDocumentAs:(id)sender
+{
+    NSDocument *document = self.currentDocument;
+    SEL selector = sel_registerName("saveDocumentAs:");
+    if ([document respondsToSelector:selector])
+        ((void (*)(id, SEL, id))objc_msgSend)(document, selector, sender);
+}
+
+- (void)revertDocumentToSaved:(id)sender
+{
+    (void)sender;
+    NSDocument *document = self.currentDocument;
+    NSURL *url = document.fileURL;
+    NSString *type = document.fileType;
+    SEL selector = sel_registerName("revertToContentsOfURL:ofType:error:");
+    if ([url isFileURL] && [document respondsToSelector:selector])
+        (void)((BOOL (*)(id, SEL, id, id, id *))objc_msgSend)(
+            document, selector, url, type, NULL);
 }
 
 @end

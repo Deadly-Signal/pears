@@ -20,9 +20,9 @@
   {
     "name": "Controls and documents",
     "gates": [
-      {"id": "controls", "title": "Keyboard focus, controls, and accessibility", "requires": ["first-window"]},
-      {"id": "text", "title": "Editing, selection, and text layout", "requires": ["controls"]},
-      {"id": "documents", "title": "Document lifecycle, pasteboard, and drag and drop", "requires": ["text"]}
+      {"id": "controls", "title": "Keyboard focus, controls, and accessibility", "requires": ["first-window"], "evidence": "AppKit/docs/controls-documents.md"},
+      {"id": "text", "title": "Editing, selection, and text layout", "requires": ["controls"], "evidence": "AppKit/docs/controls-documents.md"},
+      {"id": "documents", "title": "Document lifecycle, pasteboard, and drag and drop", "requires": ["text"], "evidence": "AppKit/docs/controls-documents.md"}
     ]
   },
   {

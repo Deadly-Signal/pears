@@ -17,6 +17,9 @@
 #import <Foundation/NSSortDescriptor.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSButton.h>
+#import <AppKit/NSTextField.h>
+#import <AppKit/NSWindow.h>
+#import <Foundation/NSCharacterSet.h>
 #import <Foundation/NSObject.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
@@ -52,6 +55,9 @@ static char PearsTableDragInfoKey;
 static char PearsTableMouseAnchorKey;
 static char PearsTableFeedbackStyleKey;
 static char PearsTableSortDescriptorsKey;
+static char PearsTableTypeAheadKey;
+static char PearsTableEditingCellKey;
+static char PearsTableLastClickKey;
 static char PearsTableHeaderViewKey;
 static char PearsTableRowActionsVisibleKey;
 static char PearsTableActionButtonMetadataKey;
@@ -1204,6 +1210,25 @@ static unsigned long long PearsTableDragMask(id info)
     }
     objc_setAssociatedObject(self, &PearsTableMouseAnchorKey, @(row),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &PearsTableLastClickKey,
+        @{@"row": @(row), @"time": @([event timestamp])},
+        OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if ([event clickCount] > 1) {
+        NSInteger columnIndex = [self columnAtPoint:
+            [self convertPoint:[event locationInWindow] fromView:nil]];
+        if (columnIndex >= 0 &&
+            self.tableColumns[(NSUInteger)columnIndex].isEditable) {
+            NSView *view = [self viewAtColumn:columnIndex row:row
+                makeIfNecessary:YES];
+            NSTextField *field = [view isKindOfClass:[NSTableCellView class]]
+                ? [(NSTableCellView *)view textField] : nil;
+            if (field != nil && field.isEditable) {
+                objc_setAssociatedObject(self, &PearsTableEditingCellKey, @(row),
+                    OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                [field selectText:self];
+            }
+        }
+    }
 }
 - (void)mouseDragged:(id)event
 {
@@ -1221,6 +1246,8 @@ static unsigned long long PearsTableDragMask(id info)
     NSUInteger last = MAX(anchor, destination);
     [self selectRowIndexes:[NSIndexSet indexSetWithIndexesInRange:
         NSMakeRange(first, last - first + 1)] byExtendingSelection:NO];
+    // TODO: Start an NSDraggingSession once the framework's source/session
+    // item construction path is available; destination validation is active.
     objc_setAssociatedObject(self, &PearsTableSelectionAnchorKey, @(anchor),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(self, &PearsTableKeyboardActiveRowKey, @(destination),
@@ -1229,6 +1256,15 @@ static unsigned long long PearsTableDragMask(id info)
 - (void)mouseUp:(id)event
 {
     NSPoint point = [self convertPoint:[event locationInWindow] fromView:nil];
+    NSInteger clickedRow = [self rowAtPoint:point];
+    if (clickedRow >= 0) {
+        SEL doubleAction = sel_registerName("doubleAction");
+        SEL action = [event clickCount] > 1 &&
+            [self respondsToSelector:doubleAction] ?
+            ((SEL (*)(id, SEL))objc_msgSend)(self, doubleAction) : self.action;
+        if (action != NULL)
+            [self sendAction:action to:self.target];
+    }
     NSInteger columnIndex = [self columnAtPoint:point];
     if (columnIndex >= 0) {
         id delegate = self.delegate;
@@ -1475,6 +1511,27 @@ static unsigned long long PearsTableDragMask(id info)
         return;
     }
 
+    NSNumber *editingRow = objc_getAssociatedObject(self,
+        &PearsTableEditingCellKey);
+    if (editingRow != nil && event.keyCode == 53) { // Escape cancels.
+        id responder = self.window.firstResponder;
+        SEL abort = sel_registerName("abortEditing");
+        if ([responder respondsToSelector:abort])
+            ((BOOL (*)(id, SEL))objc_msgSend)(responder, abort);
+        objc_setAssociatedObject(self, &PearsTableEditingCellKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        return;
+    }
+    if (editingRow != nil && event.keyCode == 36) { // Return commits.
+        // TODO: Route the committed field-editor value through
+        // setObjectValue:forTableColumn:row: after the field-editor delegate
+        // bridge is available.
+        [self.window endEditingFor:self];
+        objc_setAssociatedObject(self, &PearsTableEditingCellKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        return;
+    }
+
     NSNumber *activeRow = objc_getAssociatedObject(self,
         &PearsTableKeyboardActiveRowKey);
     long long target = activeRow == nil ? self.selectedRow :
@@ -1495,9 +1552,80 @@ static unsigned long long PearsTableDragMask(id info)
     case 119: // End
         target = rowCount - 1;
         break;
-    default:
+    case 116: // Page Up
+        target = target < 0 ? 0 : target - MAX(1, (NSInteger)(NSHeight(self.bounds) /
+            MAX(1.0, self.rowHeight)));
+        break;
+    case 121: // Page Down
+        target = target < 0 ? 0 : target + MAX(1, (NSInteger)(NSHeight(self.bounds) /
+            MAX(1.0, self.rowHeight)));
+        break;
+    case 123: // Left
+    case 124: // Right
         [super keyDown:event];
         return;
+    case 36: // Return
+    case 120: // F2
+        if (target >= 0 && target < rowCount && self.tableColumns.count != 0) {
+            NSInteger columnIndex = self.selectedColumn;
+            if (columnIndex < 0)
+                columnIndex = 0;
+            NSTableColumn *column = self.tableColumns[(NSUInteger)columnIndex];
+            if (column.isEditable) {
+                NSView *view = [self viewAtColumn:columnIndex row:target
+                    makeIfNecessary:YES];
+                NSTextField *field = [view isKindOfClass:[NSTableCellView class]]
+                    ? [(NSTableCellView *)view textField] : nil;
+                if (field != nil && field.isEditable) {
+                    objc_setAssociatedObject(self, &PearsTableEditingCellKey,
+                        @(target), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                    [field selectText:self];
+                    return;
+                }
+            }
+        }
+        [super keyDown:event];
+        return;
+    default:
+    {
+        // Printable unmodified input advances to the first matching row.
+        NSString *characters = event.charactersIgnoringModifiers;
+        if (characters.length == 0 || event.keyCode < 0) {
+            [super keyDown:event];
+            return;
+        }
+        unichar character = [characters characterAtIndex:0];
+        if ([[NSCharacterSet alphanumericCharacterSet]
+                characterIsMember:character]) {
+            NSString *prior = objc_getAssociatedObject(self,
+                &PearsTableTypeAheadKey);
+            NSString *prefix = prior ?: @"";
+            NSString *query = [prefix stringByAppendingString:characters];
+            NSInteger start = self.selectedRow < 0 ? 0 :
+                (NSInteger)((self.selectedRow + 1) % rowCount);
+            for (NSInteger offset = 0; offset < rowCount; ++offset) {
+                NSInteger candidate = (start + offset) % rowCount;
+                for (NSTableColumn *column in self.tableColumns) {
+                    id value = [self objectValueForTableColumn:column
+                                                           row:candidate];
+                    if ([value isKindOfClass:[NSString class]] &&
+                        [value rangeOfString:query
+                                     options:NSCaseInsensitiveSearch |
+                                         NSAnchoredSearch].location != NSNotFound) {
+                        [self selectRow:candidate byExtendingSelection:NO];
+                        objc_setAssociatedObject(self, &PearsTableTypeAheadKey,
+                            query, OBJC_ASSOCIATION_COPY_NONATOMIC);
+                        return;
+                    }
+                }
+            }
+            objc_setAssociatedObject(self, &PearsTableTypeAheadKey, characters,
+                                     OBJC_ASSOCIATION_COPY_NONATOMIC);
+            return;
+        }
+        [super keyDown:event];
+        return;
+    }
     }
     if (target < 0 || target >= rowCount)
         return;
@@ -1522,6 +1650,54 @@ static unsigned long long PearsTableDragMask(id info)
             byExtendingSelection:NO];
     }
 }
+
+- (void)moveColumn:(NSInteger)oldIndex toColumn:(NSInteger)newIndex
+{
+    if (oldIndex < 0 || newIndex < 0 ||
+        (NSUInteger)oldIndex >= self.tableColumns.count ||
+        (NSUInteger)newIndex >= self.tableColumns.count || oldIndex == newIndex)
+        return;
+    NSMutableArray *columns = [self.tableColumns mutableCopy];
+    id column = columns[(NSUInteger)oldIndex];
+    [columns removeObjectAtIndex:(NSUInteger)oldIndex];
+    [columns insertObject:column atIndex:(NSUInteger)newIndex];
+    PearsTableSetColumns(self, columns);
+    [self _invalidateTableGeometry];
+}
+
+// TODO: Replace view-backed children with tracked AX row/cell proxies when the
+// framework's accessibility table element implementation is integrated.
+- (id)accessibilityChildren
+{
+    NSMutableArray *children = [[NSMutableArray alloc] init];
+    for (NSInteger row = 0; row < self.numberOfRows; ++row) {
+        NSTableRowView *rowView = [self rowViewAtRow:row makeIfNecessary:YES];
+        if (rowView != nil)
+            [children addObject:rowView];
+        else
+            for (NSInteger column = 0; (NSUInteger)column < self.tableColumns.count;
+                 ++column) {
+                NSView *cell = [self viewAtColumn:column row:row makeIfNecessary:YES];
+                if (cell != nil)
+                    [children addObject:cell];
+            }
+    }
+    return [children copy];
+}
+- (id)accessibilitySelectedChildren
+{
+    NSMutableArray *children = [[NSMutableArray alloc] init];
+    [self.selectedRowIndexes enumerateIndexesUsingBlock:^(NSUInteger row, BOOL *stop) {
+        (void)stop;
+        NSTableRowView *view = [self rowViewAtRow:(NSInteger)row
+            makeIfNecessary:YES];
+        if (view != nil)
+            [children addObject:view];
+    }];
+    return [children copy];
+}
+- (id)accessibilityValue { return self.selectedRowIndexes; }
+- (id)accessibilityRole { return @"AXTable"; }
 - (void)deselectAll:(id)sender
 {
     (void)sender;
@@ -1538,6 +1714,48 @@ static unsigned long long PearsTableDragMask(id info)
     [self selectRowIndexes:[NSIndexSet indexSetWithIndexesInRange:
         NSMakeRange(0, (NSUInteger)self.numberOfRows)]
         byExtendingSelection:NO];
+}
+
+- (void)drawRect:(NSRect)dirtyRect
+{
+    NSRect clipped = NSIntersectionRect(self.bounds, dirtyRect);
+    if (NSIsEmptyRect(clipped))
+        return;
+    NSColor *base = self.backgroundColor ?: [NSColor windowBackgroundColor];
+    [base setFill];
+    NSRectFill(clipped);
+    for (NSInteger row = 0; row < self.numberOfRows; ++row) {
+        NSRect rowRect = [self rectOfRow:row];
+        if (NSIsEmptyRect(NSIntersectionRect(rowRect, clipped)))
+            continue;
+        BOOL selected = [self.selectedRowIndexes containsIndex:(NSUInteger)row];
+        if (selected) {
+            [[NSColor selectedControlColor] setFill];
+            NSRectFill(rowRect);
+        } else if (self.usesAlternatingRowBackgroundColors && (row & 1)) {
+            [[[NSColor controlBackgroundColor]
+                blendedColorWithFraction:0.12 ofColor:base] setFill];
+            NSRectFill(rowRect);
+        }
+        if ((self.gridStyleMask & 0x0c) != 0) {
+            [[NSColor controlBackgroundColor] setFill];
+            NSRect line = NSMakeRect(NSMinX(rowRect), NSMaxY(rowRect) - 1.0,
+                                     NSWidth(rowRect), 1.0);
+            NSRectFill(NSIntersectionRect(line, clipped));
+        }
+    }
+    if ((self.gridStyleMask & 0x03) != 0) {
+        [[NSColor controlBackgroundColor] setFill];
+        for (NSInteger column = 0; (NSUInteger)column < self.tableColumns.count;
+             ++column) {
+            NSRect columnRect = [self rectOfColumn:column];
+            if (columnRect.size.width <= 0.0)
+                continue;
+            NSRect line = NSMakeRect(NSMaxX(columnRect) - 1.0,
+                NSMinY(clipped), 1.0, NSHeight(clipped));
+            NSRectFill(NSIntersectionRect(line, clipped));
+        }
+    }
 }
 
 - (NSArray<NSTableViewRowAction *> *)_editActionsForRow:(NSInteger)row

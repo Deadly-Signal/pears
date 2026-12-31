@@ -2,6 +2,7 @@
 #pragma once
 
 #import <Foundation/NSObject.h>
+#import <Foundation/NSArray.h>
 
 @class NSEvent;
 @class NSKeyValueDependencyInfo;
@@ -27,6 +28,8 @@
 - (id)targetForAction:(SEL)action to:(id)target from:(id)sender;
 - (BOOL)performKeyEquivalent:(NSEvent *)event;
 - (void)doCommandBySelector:(SEL)selector;
+- (void)insertText:(id)text;
+- (void)interpretKeyEvents:(NSArray *)events;
 - (BOOL)_shouldPostEventNotifications;
 - (void)_setShouldPostEventNotifications:(BOOL)enabled;
 - (void)_postEventNotification:(id)notification;

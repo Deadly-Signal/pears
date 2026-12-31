@@ -182,7 +182,6 @@ static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
 {
     value.width = MAX(0.0, value.width);
     value.height = MAX(0.0, value.height);
-    // TODO: Apply spacing when the popup table's row layout is backed by cell geometry.
     PearsComboBoxState(self, YES)[@"intercellSpacing"] = [NSValue valueWithSize:value];
     [self noteNumberOfItemsChanged];
 }
@@ -516,8 +515,14 @@ static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
         table.rowHeight = MAX(1.0, self.itemHeight);
         state[@"popupTable"] = table;
     }
-    CGFloat rowHeight = table.rowHeight > 0.0 ? table.rowHeight : MAX(1.0, self.itemHeight);
-    CGFloat popupHeight = rows * rowHeight;
+    CGFloat rowHeight = MAX(1.0, self.itemHeight);
+    if (table.rowHeight != rowHeight)
+        table.rowHeight = rowHeight;
+    NSSize spacing = self.intercellSpacing;
+    if ([table respondsToSelector:@selector(setIntercellSpacing:)])
+        ((void (*)(id, SEL, NSSize))objc_msgSend)(table,
+            @selector(setIntercellSpacing:), spacing);
+    CGFloat popupHeight = rows * rowHeight + MAX(0, rows - 1) * spacing.height;
     CGFloat popupWidth = MAX(self.bounds.size.width, 80.0);
     NSRect anchor = NSMakeRect(0.0, 0.0, self.bounds.size.width, self.bounds.size.height);
     NSRect screenAnchor = self.window != nil ?
@@ -652,6 +657,19 @@ static NSMutableArray *PearsComboBoxItems(NSComboBox *comboBox, BOOL create)
             return string;
     }
     return match ?: string;
+}
+
+- (id)accessibilityValueAttribute
+{
+    return self.stringValue ?: @"";
+}
+
+- (NSArray *)accessibilityChildren
+{
+    NSMutableArray *children = [NSMutableArray array];
+    for (NSInteger index = 0; index < self.numberOfItems; index++)
+        [children addObject:[self itemObjectValueAtIndex:index] ?: [NSNull null]];
+    return children;
 }
 
 - (void)comboBoxCellSelectionDidChange:(id)change

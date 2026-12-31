@@ -22,6 +22,7 @@
 @property (nonatomic) signed char pullsDown;
 @property (nonatomic) signed char autoenablesItems;
 @property (nonatomic) unsigned long long preferredEdge;
+@property (nonatomic) unsigned long long arrowPosition;
 @property (nonatomic) signed char usesItemFromMenu;
 @property (nonatomic) signed char altersStateOfSelectedItem;
 @property (nonatomic, readonly, copy) NSArray *itemArray;
@@ -61,6 +62,10 @@
 - (unsigned long long)preferredEdge;
 - (signed char)pullsDown;
 - (signed char)usesItemFromMenu;
+- (unsigned long long)arrowPosition;
+- (void)setArrowPosition:(unsigned long long)value;
+- (void)keyDown:(id)event;
+- (void)performClick:(id)sender;
 - (void)moveUp:(id)sender;
 - (void)moveDown:(id)sender;
 @end

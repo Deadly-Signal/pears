@@ -5,8 +5,14 @@
 #import <Foundation/NSURL.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSArray.h>
+#import <Foundation/NSFileManager.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
+
+@interface NSSavePanel (PearsOpenPanelExtensionPolicy)
+- (BOOL)_isAllowedExtension:(NSString *)extension;
+- (void)_refreshPanelContent;
+@end
 
 extern id objc_msgSendSuper2(struct objc_super *superInfo, SEL selector);
 // Mach-O symbols carry a leading underscore, so the asm labels must too.
@@ -36,6 +42,90 @@ static void PearsOpenSetFlag(id object, const void *key, BOOL value)
 
 @implementation NSOpenPanel
 
+// Keep navigation/model state out of the Tahoe-verified instance layout.
+- (NSArray *)directoryEntries
+{
+    NSURL *directory = self.directoryURL;
+    if (directory == nil)
+        directory = [NSURL fileURLWithPath:@"." isDirectory:YES];
+    NSError *error = nil;
+    NSArray *urls = [[NSFileManager defaultManager]
+        contentsOfDirectoryAtURL:directory
+        includingPropertiesForKeys:@[@"NSURLIsDirectoryKey", @"NSURLIsPackageKey"]
+        options:0 error:&error];
+    NSMutableArray *entries = [NSMutableArray array];
+    for (NSURL *url in urls ?: @[]) {
+        NSString *name = url.lastPathComponent;
+        if (!self.showsHiddenFiles && [name hasPrefix:@"."])
+            continue;
+        NSNumber *directoryValue = nil;
+        NSNumber *packageValue = nil;
+        [url getResourceValue:&directoryValue forKey:@"NSURLIsDirectoryKey"
+                        error:NULL];
+        [url getResourceValue:&packageValue forKey:@"NSURLIsPackageKey"
+                        error:NULL];
+        BOOL isDirectory = directoryValue.boolValue;
+        if (packageValue.boolValue && !self.treatsFilePackagesAsDirectories)
+            isDirectory = NO;
+        if (isDirectory) {
+            if (self.canChooseDirectories || self.canChooseFiles)
+                [entries addObject:url];
+        } else if (self.canChooseFiles && [self _isAllowedExtension:url.pathExtension]) {
+            [entries addObject:url];
+        }
+    }
+    [entries sortUsingComparator:^NSComparisonResult(NSURL *a, NSURL *b) {
+        return [a.lastPathComponent caseInsensitiveCompare:b.lastPathComponent];
+    }];
+    return [entries copy];
+}
+
+- (void)reloadDirectory
+{
+    // Listings are read from disk on demand, so this is an explicit refresh
+    // hook for UI adapters without retaining stale directory contents.
+    (void)self.directoryEntries;
+    [self _refreshPanelContent];
+}
+
+- (void)navigateToURL:(NSURL *)url
+{
+    if (![url isKindOfClass:[NSURL class]] || !url.isFileURL)
+        return;
+    BOOL directory = NO;
+    if (![[NSFileManager defaultManager] fileExistsAtPath:url.path
+                                             isDirectory:&directory] ||
+        !directory)
+        return;
+    self.directoryURL = url;
+    self.nameFieldStringValue = @"";
+    self.finalURLs = @[];
+    [self reloadDirectory];
+}
+
+- (void)navigateUp:(id)sender
+{
+    (void)sender;
+    NSURL *parent = [self.directoryURL URLByDeletingLastPathComponent];
+    if (parent != nil && ![parent.path isEqualToString:self.directoryURL.path])
+        [self navigateToURL:parent];
+}
+
+- (void)selectURLs:(NSArray *)urls
+{
+    NSMutableArray *selection = [NSMutableArray array];
+    for (NSURL *url in urls) {
+        if (selection.count != 0 && !self.allowsMultipleSelection)
+            break;
+        BOOL present = NO;
+        for (NSURL *entry in self.directoryEntries)
+            if ([entry.path isEqualToString:url.path]) { present = YES; break; }
+        if (present)
+            [selection addObject:url];
+    }
+    self.finalURLs = selection;
+}
+
 + (instancetype)openPanel
 {
     NSOpenPanel *panel = [[self alloc] init];
@@ -51,11 +141,23 @@ static void PearsOpenSetFlag(id object, const void *key, BOOL value)
 - (BOOL)resolvesAliases { return PearsOpenFlag(self, &PearsOpenResolvesAliasesKey); }
 - (void)setResolvesAliases:(BOOL)value { PearsOpenSetFlag(self, &PearsOpenResolvesAliasesKey, value); }
 - (BOOL)canChooseDirectories { return PearsOpenFlag(self, &PearsOpenCanChooseDirectoriesKey); }
-- (void)setCanChooseDirectories:(BOOL)value { PearsOpenSetFlag(self, &PearsOpenCanChooseDirectoriesKey, value); }
+- (void)setCanChooseDirectories:(BOOL)value
+{
+    PearsOpenSetFlag(self, &PearsOpenCanChooseDirectoriesKey, value);
+    [self _refreshPanelContent];
+}
 - (BOOL)allowsMultipleSelection { return PearsOpenFlag(self, &PearsOpenAllowsMultipleSelectionKey); }
-- (void)setAllowsMultipleSelection:(BOOL)value { PearsOpenSetFlag(self, &PearsOpenAllowsMultipleSelectionKey, value); }
+- (void)setAllowsMultipleSelection:(BOOL)value
+{
+    PearsOpenSetFlag(self, &PearsOpenAllowsMultipleSelectionKey, value);
+    [self _refreshPanelContent];
+}
 - (BOOL)canChooseFiles { return PearsOpenFlag(self, &PearsOpenCanChooseFilesKey); }
-- (void)setCanChooseFiles:(BOOL)value { PearsOpenSetFlag(self, &PearsOpenCanChooseFilesKey, value); }
+- (void)setCanChooseFiles:(BOOL)value
+{
+    PearsOpenSetFlag(self, &PearsOpenCanChooseFilesKey, value);
+    [self _refreshPanelContent];
+}
 - (BOOL)canResolveUbiquitousConflicts { return PearsOpenFlag(self, &PearsOpenCanResolveConflictsKey); }
 - (void)setCanResolveUbiquitousConflicts:(BOOL)value { PearsOpenSetFlag(self, &PearsOpenCanResolveConflictsKey, value); }
 - (BOOL)canDownloadUbiquitousContents { return PearsOpenFlag(self, &PearsOpenCanDownloadContentsKey); }

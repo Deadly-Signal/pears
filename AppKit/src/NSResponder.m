@@ -4,8 +4,10 @@
 #import <Foundation/NSUndoManager.h>
 #import <Foundation/NSMutableSet.h>
 #import <Foundation/NSNotification.h>
+#import <Foundation/NSArray.h>
 #import <AppKit/NSEvent.h>
 #import <AppKit/NSSound.h>
+#import <AppKit/NSKeyBindingManager.h>
 #import <objc/runtime.h>
 
 #include <dlfcn.h>
@@ -255,6 +257,32 @@ static BOOL PearsResponderForwardEvent(NSResponder *responder, SEL selector,
     if (selector == NULL)
         return;
     (void)[self tryToPerform:selector with:nil];
+}
+
+- (void)insertText:(id)text
+{
+    NSMutableSet *visited = [NSMutableSet set];
+    [visited addObject:self];
+    NSResponder *responder = self.nextResponder;
+    SEL selector = @selector(insertText:);
+    while (responder != nil && ![visited containsObject:responder]) {
+        [visited addObject:responder];
+        IMP implementation = [responder methodForSelector:selector];
+        IMP baseImplementation =
+            class_getMethodImplementation([NSResponder class], selector);
+        if (implementation != NULL && implementation != baseImplementation) {
+            ((void (*)(id, SEL, id))implementation)(responder, selector, text);
+            return;
+        }
+        responder = responder.nextResponder;
+    }
+}
+
+- (void)interpretKeyEvents:(NSArray *)events
+{
+    if (events == nil || events.count == 0)
+        return;
+    [NSKeyBindingManager interpretKeyEvents:events sender:self];
 }
 
 - (void)_touchesBeganWithEvent:(NSEvent *)event { [self touchesBeganWithEvent:event]; }

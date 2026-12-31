@@ -14,6 +14,9 @@
 #import <AppKit/NSDesktopConstants.h>
 #import <AppKit/NSToolbar.h>
 #import <AppKit/NSTextField.h>
+#import <AppKit/NSText.h>
+#import <AppKit/NSControl.h>
+#import <AppKit/NSButtonCell.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSNotification.h>
 #import <Foundation/NSArray.h>
@@ -42,6 +45,7 @@
 @end
 @interface NSView (PearsWindowContentLifecycle)
 - (void)pearsNotifyWindowTransition:(NSWindow *)window willMove:(BOOL)willMove;
+- (BOOL)canBecomeKeyView;
 @end
 #include "window/bitmap_draw.h"
 #include "window/view_render.h"
@@ -67,6 +71,10 @@ NSString * const NSWindowDidChangeEffectiveAppearanceNotification =
 @interface NSWindow (PearsAutomaticKeyViewLoop)
 - (void)_recalculateKeyViewLoopIfNeeded;
 - (NSView *)pearsAutomaticKeyViewFollowingView:(NSView *)view backwards:(BOOL)backwards;
+@end
+@interface NSWindow (PearsFieldEditor)
+- (id)fieldEditor:(BOOL)create forObject:(id)object;
+- (void)pearsClearFieldEditorForOwner:(id)owner;
 @end
 
 @interface NSToolbar (PearsWindowWidth)
@@ -317,11 +325,7 @@ static PearsNSWindowState *window_state(NSWindow *window)
 
 static BOOL view_is_enabled_for_key_loop(NSView *view)
 {
-    SEL isEnabledSelector = @selector(isEnabled);
-    if (![view respondsToSelector:isEnabledSelector])
-        return YES;
-    BOOL (*isEnabled)(id, SEL) = (BOOL (*)(id, SEL))objc_msgSend;
-    return isEnabled(view, isEnabledSelector);
+    return [view canBecomeKeyView];
 }
 
 static void append_key_loop_views(NSView *view, NSWindow *window,
@@ -331,8 +335,7 @@ static void append_key_loop_views(NSView *view, NSWindow *window,
     if (view == nil || [visitedViews indexOfObjectIdenticalTo:view] != NSNotFound)
         return;
     [visitedViews addObject:view];
-    if (view.window == window && !view.isHiddenOrHasHiddenAncestor &&
-        [view acceptsFirstResponder] && view_is_enabled_for_key_loop(view)) {
+    if (view.window == window && [view canBecomeKeyView]) {
         [orderedViews addObject:view];
     }
     for (NSView *child in view.subviews)
@@ -465,11 +468,6 @@ static int resign_responder(void *context, void *responder)
 {
     (void)context;
     return [(__bridge NSResponder *)responder resignFirstResponder];
-}
-static int become_responder(void *context, void *responder)
-{
-    (void)context;
-    return [(__bridge NSResponder *)responder becomeFirstResponder];
 }
 
 static NSScreen *screen_for_window_frame(NSRect frame, BOOL nearestWhenOutside)
@@ -1446,16 +1444,6 @@ static NSRect constrain_window_frame(NSWindow *window, NSRect frame)
 {
     if (event == nil)
         return;
-    if (event.type == NSEventTypeKeyDown && event.keyCode == 48 &&
-        (event.modifierFlags & (NSEventModifierFlagCommand |
-                                NSEventModifierFlagOption |
-                                NSEventModifierFlagControl)) == 0) {
-        if ((event.modifierFlags & NSEventModifierFlagShift) != 0)
-            [self selectPreviousKeyView:nil];
-        else
-            [self selectNextKeyView:nil];
-        return;
-    }
     PearsNSWindowState *state = window_state(self);
     BOOL inTitlebar = event.locationInWindow.y >= _frame.size.height -
         pears_window_chrome_titlebar_height(self, _frame.size.height);
@@ -1565,7 +1553,7 @@ static NSRect constrain_window_frame(NSWindow *window, NSRect frame)
         .other_mouse_down = send_other_mouse_down, .other_mouse_up = send_other_mouse_up,
         .other_mouse_dragged = send_other_mouse_dragged
     };
-    NSResponder *target = self.firstResponder;
+    NSResponder *target = [self pearsKeyEventResponder];
     (void)pears_dispatch_key(event.type, (__bridge void *)target, (__bridge void *)event, &callbacks);
     NSResponder *mouseTarget = _contentView ?: self;
     BOOL mouseDown = event.type == NSEventTypeLeftMouseDown ||
@@ -1599,6 +1587,60 @@ static NSRect constrain_window_frame(NSWindow *window, NSRect frame)
     (void)pears_dispatch_mouse(event.type, (__bridge void *)mouseTarget,
                                (__bridge void *)event, &mouseCallbacks);
 }
+- (BOOL)performKeyEquivalent:(NSEvent *)event
+{
+    if (event == nil || event.type != NSEventTypeKeyDown)
+        return NO;
+
+    NSMutableArray<NSResponder *> *visited = [[NSMutableArray alloc] init];
+    NSResponder *first = [self pearsKeyEventResponder];
+    BOOL isTab = event.keyCode == 48 &&
+        (event.modifierFlags & (NSEventModifierFlagCommand |
+                                NSEventModifierFlagOption)) == 0;
+    if (isTab) {
+        if ((event.modifierFlags & NSEventModifierFlagShift) != 0)
+            [self selectPreviousKeyView:nil];
+        else
+            [self selectNextKeyView:nil];
+        return YES;
+    }
+    for (NSResponder *responder = first;
+         responder != nil &&
+         [visited indexOfObjectIdenticalTo:responder] == NSNotFound;
+         responder = responder.nextResponder) {
+        [visited addObject:responder];
+        if ([responder performKeyEquivalent:event])
+            return YES;
+    }
+
+    // Escape is a window-level cancel command; key equivalents are still
+    // offered to the focused responder first.
+    if (event.keyCode == 53 &&
+        [first tryToPerform:@selector(cancelOperation:) with:nil])
+        return YES;
+
+    if (event.keyCode != 36 && event.keyCode != 76)
+        return NO;
+    NSButtonCell *button = (NSButtonCell *)_defaultButtonCell;
+    if (button == nil || !button.isEnabled ||
+        _wFlags.defaultButtonCellKEDisabled ||
+        _wFlags.defaultButtonCellKETemporarilyDisabled)
+        return NO;
+    NSString *keyEquivalent = button.keyEquivalent;
+    if (keyEquivalent.length != 0 &&
+        ![keyEquivalent isEqualToString:@"\r"] &&
+        ![keyEquivalent isEqualToString:@"\n"])
+        return NO;
+    NSEventModifierFlags modifierMask = NSEventModifierFlagDeviceIndependentFlagsMask;
+    if ((event.modifierFlags & modifierMask) !=
+        (button.keyEquivalentModifierMask & modifierMask))
+        return NO;
+    SEL clickSelector = @selector(performClick:);
+    if (![button respondsToSelector:clickSelector])
+        return NO;
+    ((void (*)(id, SEL, id))objc_msgSend)(button, clickSelector, self);
+    return YES;
+}
 - (NSResponder *)firstResponder { return _firstResponder ?: self; }
 - (NSView *)initialFirstResponder
 {
@@ -1631,22 +1673,130 @@ static NSRect constrain_window_frame(NSWindow *window, NSRect frame)
     }
     if (requested == current)
         return YES;
-    void *selected = NULL;
-    const PearsResponderCallbacks callbacks = {resign_responder, become_responder};
     _changingFirstResponder = YES;
-    int success = 0;
+    BOOL success = NO;
+    NSResponder *selected = current;
     @try {
-        success = pears_responder_transition(NULL, &callbacks, (__bridge void *)self,
-                                             (__bridge void *)current, (__bridge void *)requested,
-                                             &selected);
-        _firstResponder = selected == (__bridge void *)self ?
-            nil : (__bridge NSResponder *)selected;
+        if (!resign_responder(NULL, (__bridge void *)current))
+            return NO;
+        if (requested == nil || requested == self) {
+            selected = self;
+            success = YES;
+        } else if ([requested becomeFirstResponder]) {
+            selected = requested;
+            success = YES;
+        } else {
+            // A new responder may veto after the old one has resigned. Restore
+            // the old responder (and its editor state) before reporting failure.
+            (void)[current becomeFirstResponder];
+            selected = current;
+        }
+        _firstResponder = selected == self ? nil : selected;
     } @finally {
-        // A responder callback may throw; never leave the window permanently
-        // rejecting later focus changes because the transition guard stuck on.
         _changingFirstResponder = NO;
     }
-    return success ? YES : NO;
+    if (!success)
+        return NO;
+
+    if ([selected isKindOfClass:[NSControl class]] &&
+        [selected respondsToSelector:@selector(isEditable)] &&
+        [selected respondsToSelector:@selector(isSelectable)]) {
+        BOOL (*getFlag)(id, SEL) = (BOOL (*)(id, SEL))objc_msgSend;
+        if (getFlag(selected, @selector(isEditable)) ||
+            getFlag(selected, @selector(isSelectable))) {
+            (void)[self fieldEditor:YES forObject:selected];
+            if ([selected respondsToSelector:@selector(selectText:)])
+                ((void (*)(id, SEL, id))objc_msgSend)(
+                    selected, @selector(selectText:), self);
+        }
+    }
+    if (current != selected)
+        [self pearsClearFieldEditorForOwner:current];
+    if ([current isKindOfClass:[NSView class]])
+        [(NSView *)current setNeedsDisplay:YES];
+    if ([selected isKindOfClass:[NSView class]])
+        [(NSView *)selected setNeedsDisplay:YES];
+    return YES;
+}
+- (id)fieldEditor:(BOOL)create forObject:(id)object
+{
+    if (object == nil)
+        return nil;
+    NSText *editor = (NSText *)_fieldEditor;
+    if (editor != nil && editor.delegate != object) {
+        if (!create)
+            return nil;
+        [self pearsClearFieldEditorForOwner:editor.delegate];
+        editor = nil;
+    }
+    if (editor == nil && create) {
+        NSRect frame = [object isKindOfClass:[NSView class]] ?
+            [(NSView *)object bounds] : NSZeroRect;
+        // TODO: Replace the lightweight editor with the shared NSTextView
+        // editor once text-layout and input-context ownership are available.
+        editor = [[NSText alloc] initWithFrame:frame];
+        if (editor == nil)
+            return nil;
+        editor.fieldEditor = YES;
+        editor.delegate = object;
+        editor.nextResponder = [object isKindOfClass:[NSResponder class]] ?
+            (NSResponder *)object : nil;
+        if ([object respondsToSelector:@selector(isEditable)]) {
+            BOOL (*getFlag)(id, SEL) = (BOOL (*)(id, SEL))objc_msgSend;
+            editor.editable = getFlag(object, @selector(isEditable));
+        }
+        if ([object respondsToSelector:@selector(isSelectable)]) {
+            BOOL (*getFlag)(id, SEL) = (BOOL (*)(id, SEL))objc_msgSend;
+            editor.selectable = getFlag(object, @selector(isSelectable));
+        }
+        if ([object respondsToSelector:@selector(stringValue)]) {
+            id (*getValue)(id, SEL) = (id (*)(id, SEL))objc_msgSend;
+            editor.string = getValue(object, @selector(stringValue)) ?: @"";
+        }
+        if ([object respondsToSelector:@selector(selectedRange)]) {
+            NSRange (*getRange)(id, SEL) = (NSRange (*)(id, SEL))objc_msgSend;
+            editor.selectedRange = getRange(object, @selector(selectedRange));
+        }
+        _fieldEditor = editor;
+        SEL setEditor = @selector(setFieldEditor:);
+        if ([object respondsToSelector:setEditor]) {
+            ((void (*)(id, SEL, id))objc_msgSend)(object, setEditor, editor);
+        } else if ([object respondsToSelector:@selector(selectText:)]) {
+            ((void (*)(id, SEL, id))objc_msgSend)(object,
+                                                  @selector(selectText:), self);
+        }
+    }
+    return editor;
+}
+- (id)defaultButtonCell { return _defaultButtonCell; }
+- (void)setDefaultButtonCell:(id)cell
+{
+    if (cell != nil && ![cell respondsToSelector:@selector(performClick:)])
+        return;
+    _defaultButtonCell = cell;
+}
+- (void)pearsClearFieldEditorForOwner:(id)owner
+{
+    NSText *editor = (NSText *)_fieldEditor;
+    if (editor == nil || (owner != nil && editor.delegate != owner))
+        return;
+    id oldOwner = editor.delegate;
+    SEL clearEditor = @selector(setFieldEditor:);
+    if ([oldOwner respondsToSelector:clearEditor]) {
+        ((void (*)(id, SEL, id))objc_msgSend)(oldOwner, clearEditor, nil);
+    } else if ([oldOwner respondsToSelector:@selector(endEditing:)]) {
+        ((void (*)(id, SEL, id))objc_msgSend)(oldOwner, @selector(endEditing:),
+                                              editor);
+    }
+    editor.delegate = nil;
+    editor.nextResponder = nil;
+    _fieldEditor = nil;
+}
+- (NSResponder *)pearsKeyEventResponder
+{
+    NSResponder *responder = self.firstResponder;
+    NSText *editor = (NSText *)_fieldEditor;
+    return editor != nil && editor.delegate == responder ? editor : responder;
 }
 - (signed char)autorecalculatesKeyViewLoop
 {
@@ -1687,6 +1837,8 @@ static NSRect constrain_window_frame(NSWindow *window, NSRect frame)
 }
 - (void)selectKeyViewFollowingView:(NSView *)view
 {
+    if (view == nil)
+        view = self.contentView;
     if (self.autorecalculatesKeyViewLoop)
         [self _recalculateKeyViewLoopIfNeeded];
     NSMutableArray<NSView *> *visited = [[NSMutableArray alloc] init];
@@ -1694,8 +1846,7 @@ static NSRect constrain_window_frame(NSWindow *window, NSRect frame)
     while (candidate != nil &&
            [visited indexOfObjectIdenticalTo:candidate] == NSNotFound) {
         [visited addObject:candidate];
-        if (candidate.window == self && !candidate.isHiddenOrHasHiddenAncestor &&
-            [candidate acceptsFirstResponder] && view_is_enabled_for_key_loop(candidate)) {
+        if (candidate.window == self && view_is_enabled_for_key_loop(candidate)) {
             (void)[self makeFirstResponder:candidate];
             return;
         }
@@ -1703,6 +1854,34 @@ static NSRect constrain_window_frame(NSWindow *window, NSRect frame)
     }
     if (self.autorecalculatesKeyViewLoop) {
         candidate = next_automatic_key_view(self, view, NO);
+        if (candidate != nil)
+            (void)[self makeFirstResponder:candidate];
+    }
+}
+- (void)selectKeyViewPrecedingView:(NSView *)view
+{
+    NSView *currentView = view;
+    if (currentView == nil) {
+        NSResponder *responder = self.firstResponder;
+        currentView = [responder isKindOfClass:[NSView class]] ?
+            (NSView *)responder : self.contentView;
+    }
+    if (currentView == nil)
+        return;
+    NSMutableArray<NSView *> *visited = [[NSMutableArray alloc] init];
+    NSView *candidate = currentView.previousKeyView;
+    while (candidate != nil &&
+           [visited indexOfObjectIdenticalTo:candidate] == NSNotFound) {
+        [visited addObject:candidate];
+        if (candidate.window == self && view_is_enabled_for_key_loop(candidate)) {
+            (void)[self makeFirstResponder:candidate];
+            return;
+        }
+        candidate = candidate.previousKeyView;
+    }
+    if (self.autorecalculatesKeyViewLoop) {
+        [self _recalculateKeyViewLoopIfNeeded];
+        candidate = next_automatic_key_view(self, currentView, YES);
         if (candidate != nil)
             (void)[self makeFirstResponder:candidate];
     }
@@ -1728,8 +1907,7 @@ static NSRect constrain_window_frame(NSWindow *window, NSRect frame)
     while (candidate != nil &&
            [visited indexOfObjectIdenticalTo:candidate] == NSNotFound) {
         [visited addObject:candidate];
-        if (candidate.window == self && !candidate.isHiddenOrHasHiddenAncestor &&
-            [candidate acceptsFirstResponder] && view_is_enabled_for_key_loop(candidate)) {
+        if (candidate.window == self && view_is_enabled_for_key_loop(candidate)) {
             (void)[self makeFirstResponder:candidate];
             return;
         }
@@ -1756,8 +1934,8 @@ static NSRect constrain_window_frame(NSWindow *window, NSRect frame)
     if (self.isKeyWindow && _firstResponder == nil) {
         NSView *initial = self.initialFirstResponder;
         BOOL installedInitialResponder = initial.window == self &&
-            !initial.isHiddenOrHasHiddenAncestor && [initial acceptsFirstResponder] &&
-            view_is_enabled_for_key_loop(initial) && [self makeFirstResponder:initial];
+            view_is_enabled_for_key_loop(initial) &&
+            [self makeFirstResponder:initial];
         if (!installedInitialResponder && _firstResponder == nil &&
             self.contentView != nil)
             [self selectKeyViewFollowingView:self.contentView];
@@ -2024,6 +2202,9 @@ static NSRect constrain_window_frame(NSWindow *window, NSRect frame)
 
     id control = fieldEditor != nil && editorDelegate != nil ?
         editorDelegate : activeEditor;
+    if ([control respondsToSelector:@selector(textShouldEndEditing:)] &&
+        [control respondsToSelector:@selector(textDidEndEditing:)])
+        return;
     SEL endEditingSelector = @selector(textDidEndEditing:);
     if ([control respondsToSelector:endEditingSelector]) {
         NSNotification *notification = [NSNotification

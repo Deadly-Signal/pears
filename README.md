@@ -30,7 +30,7 @@ services for pearOS, targeting x86-64. Goal of reaching 100% completion of the A
 | Tahoe AppKit collection literals | `██████████` 100% of 336 observed array and dictionary pointer vectors decoded |
 | Tahoe AppKit number literals | `██████████` 100% of 550 observed integer, double and float records decoded |
 | AppKit framework | [Milestone status and implementation plan](AppKit/docs/plan.md) |
-| AppKit source | 131,473 lines across `.c`, `.h`, and `.m` files (tests and build output excluded; counted with `AppKit/scripts/count-loc.py`) |
+| AppKit source | 138,910 lines across `.c`, `.h`, and `.m` files (tests and build output excluded; counted with `AppKit/scripts/count-loc.py`) |
 | Rust objc-list port | `██████████` ~95% (schema 9 JSONL, Objective-C/Swift decoders and byte-preserving metadata verified; Python remains the reference) |
 
 <!-- appkit-progress:start -->
@@ -39,7 +39,7 @@ services for pearOS, targeting x86-64. Goal of reaching 100% completion of the A
 |---|---|---|
 | Project setup | `██████████` 100% (3/3) | Complete |
 | ABI and first window | `██████████` 100% (5/5) | Complete |
-| Controls and documents | `░░░░░░░░░░` 0% (0/3) | Keyboard focus, controls, and accessibility |
+| Controls and documents | `██████████` 100% (3/3) | Complete |
 | Compatibility | `░░░░░░░░░░` 0% (0/3) | Archives, images, localization, and appearance |
 
 <!-- appkit-progress:end -->
@@ -72,7 +72,10 @@ toolbars, split and tab views, text, workspace, browsers, panels, progress,
 path controls, animation, and other AppKit classes cross-link. The smoke
 fixture guest-ran with the test-only shims; full desktop interaction and the
 remaining fixtures have not been guest-run. Static ABI/export checks and the
-shim guest run are recorded separately.
+shim guest run are recorded separately. The controls and documents pass adds
+19 compile/linked fixtures and passing host drag/pasteboard tests; see
+[`AppKit/docs/controls-documents.md`](AppKit/docs/controls-documents.md) for
+the current limits and guest-runtime boundary.
 
 Window display and key-driven redraw were verified in a pearOS guest with the
 test-only shims; the first-window
@@ -105,6 +108,8 @@ macOS 26.7 build 25G229). See `docs/image-extraction.md`.
 ./AppKit/scripts/inventory-first-window.sh <cache-main> <extracted-AppKit> temp/first-window
 # Build the disposable guest ISO that swaps in our AppKit with test shims.
 PEAROS_ROOT=<pearOS-XNU-Edition> PEAROS_DARWIN_SDK=<PureDarwin-OSS-SDK> ./AppKit/scripts/package-shim-iso.sh
+# Run portable controls/documents host kernels.
+./AppKit/scripts/test-controls-documents-host.sh
 ipsw --no-color -V class-dump <cache-main> <install-path> --class '^NSApplication$' --re
 ipsw dyld info --dylibs --json <cache-main>
 ./tools/dsc-extract/build.sh

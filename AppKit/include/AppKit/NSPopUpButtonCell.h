@@ -41,6 +41,8 @@
 - (void)setPullsDown:(signed char)value;
 - (unsigned long long)preferredEdge;
 - (void)setPreferredEdge:(unsigned long long)value;
+- (unsigned long long)arrowPosition;
+- (void)setArrowPosition:(unsigned long long)value;
 - (void)selectItemAtIndex:(NSInteger)index;
 - (void)synchronizeTitleAndSelectedItem;
 - (void)drawWithFrame:(NSRect)frame inView:(id)view;

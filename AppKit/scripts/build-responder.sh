@@ -120,6 +120,7 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$cc" "${compile[@]}" -c "$root/src/NSGraphics.m" -o "$out/NSGraphics.o"
 "$cc" "${compile[@]}" -c "$root/src/NSAccessibility.m" -o "$out/NSAccessibility.o"
 "$cc" "${compile[@]}" -c "$root/src/NSAccessibilityElement.m" -o "$out/NSAccessibilityElement.o"
+"$cc" "${compile[@]}" -c "$root/src/NSAccessibilityView.m" -o "$out/NSAccessibilityView.o"
 "$cc" "${compile[@]}" -c "$root/src/NSControl.m" -o "$out/NSControl.o"
 "$cc" "${compile[@]}" -c "$root/src/NSTableView.m" -o "$out/NSTableView.o"
 "$cc" "${compile[@]}" -c "$root/src/NSOutlineView.m" -o "$out/NSOutlineView.o"
@@ -159,8 +160,12 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$cc" "${compile[@]}" -c "$root/src/NSTabViewController.m" -o "$out/NSTabViewController.o"
 "$cc" "${compile[@]}" -c "$root/src/NSDraggingImageComponent.m" -o "$out/NSDraggingImageComponent.o"
 "$cc" "${compile[@]}" -c "$root/src/NSDraggingItem.m" -o "$out/NSDraggingItem.o"
+"$cc" "${compile[@]}" -c "$root/src/NSDraggingInfo.m" -o "$out/NSDraggingInfo.o"
+"$cc" "${compile[@]}" -c "$root/src/NSViewDragging.m" -o "$out/NSViewDragging.o"
 "$cc" "${compile[@]}" -c "$root/src/NSText.m" -o "$out/NSText.o"
 "$cc" "${compile[@]}" -c "$root/src/NSTextView.m" -o "$out/NSTextView.o"
+"$cc" "${compile[@]}" -c "$root/src/NSTextContainer.m" -o "$out/NSTextContainer.o"
+"$cc" "${compile[@]}" -c "$root/src/NSLayoutManager.m" -o "$out/NSLayoutManager.o"
 "$cc" "${compile[@]}" -c "$root/src/NSWorkspace.m" -o "$out/NSWorkspace.o"
 "$cc" "${compile[@]}" -c "$root/src/NSRunningApplication.m" -o "$out/NSRunningApplication.o"
 "$cc" "${compile[@]}" -c "$root/src/NSAffineTransformAdditions.m" -o "$out/NSAffineTransformAdditions.o"
@@ -184,6 +189,11 @@ link=(-arch x86_64 -platform_version macos "$target" "$target"
 "$cc" "${compile[@]}" -Wno-literal-range -c "$root/src/window/view_render.m" -o "$out/view_render.o"
 "$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
     -Wall -Wextra -Werror -c "$root/src/window/window_backend.c" -o "$out/window_backend.o"
+"$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
+    -Wall -Wextra -Werror -c "$root/src/drag_state.c" -o "$out/drag_state.o"
+"$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
+    -Wall -Wextra -Werror -c "$root/src/NSPasteboardService.c" \
+    -o "$out/NSPasteboardService.o"
 "$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
     -Wall -Wextra -Werror -c "$root/src/window/responder_transition.c" -o "$out/responder_transition.o"
 "$cc" --target="x86_64-apple-macosx$target" -isysroot "$PEAROS_DARWIN_SDK" \
@@ -442,7 +452,8 @@ framework_objects=(
     "$out/NSRulerMarker.o"
     "$out/NSAnimation.o" "$out/NSColorPanel.o" "$out/NSFontPanel.o"
     "$out/NSFontManager.o" "$out/NSDocumentController.o"
-    "$out/NSDocument.o" "$out/NSTextView.o" "$out/NSButtonCell.o"
+    "$out/NSDocument.o" "$out/NSTextView.o" "$out/NSTextContainer.o"
+    "$out/NSLayoutManager.o" "$out/NSButtonCell.o"
     "$out/NSViewAnimation.o" "$out/NSNib.o" "$out/NSStoryboard.o"
     "$out/NSTrackingArea.o" "$out/NSSpellChecker.o"
     "$out/NSPersistentDocument.o" "$out/NSPathComponentCell.o"
@@ -450,7 +461,8 @@ framework_objects=(
     "$out/NSSharingServicePickerToolbarItem.o"
     "$out/NSPageLayout.o" "$out/NSPrintOperation.o" "$out/NSCollectionView.o"
     "$out/NSPageController.o" "$out/NSViewController.o" "$out/NSDesktopConstants.o"
-    "$out/NSAccessibility.o" "$out/NSAccessibilityElement.o" "$out/NSControl.o"
+    "$out/NSAccessibility.o" "$out/NSAccessibilityElement.o"
+    "$out/NSAccessibilityView.o" "$out/NSControl.o"
     "$out/NSTableView.o" "$out/NSOutlineView.o" "$out/NSSegmentedControl.o"
     "$out/NSVisualEffectView.o" "$out/NSTableCellView.o" "$out/NSTableRowView.o"
     "$out/NSGlassEffectView.o" "$out/NSGlassEffectContainerView.o"
@@ -461,9 +473,11 @@ framework_objects=(
     "$out/NSBrowserCell.o" "$out/NSMenuView.o"
     "$out/NSPopUpButton.o" "$out/NSCell.o" "$out/NSActionCell.o"
     "$out/NSTextFieldCell.o" "$out/NSTableHeaderCell.o" "$out/NSPasteboard.o"
+    "$out/NSPasteboardService.o"
     "$out/NSSplitViewItem.o" "$out/NSSplitViewController.o" "$out/NSSplitView.o"
     "$out/NSTabViewController.o" "$out/NSDraggingImageComponent.o"
-    "$out/NSDraggingItem.o" "$out/NSText.o" "$out/NSWorkspace.o"
+    "$out/NSDraggingItem.o" "$out/NSDraggingInfo.o" "$out/NSViewDragging.o"
+    "$out/NSText.o" "$out/NSWorkspace.o"
     "$out/NSRunningApplication.o" "$out/NSAffineTransformAdditions.o"
     "$out/NSBrowser.o" "$out/NSButton.o" "$out/NSMenu.o" "$out/NSMenuItem.o"
     "$out/NSAlert.o" "$out/NSMenuToolbarItem.o" "$out/NSSearchToolbarItem.o"
@@ -485,7 +499,7 @@ framework_objects=(
     -compatibility_version 45.0.0 -current_version 2685.70.102 \
     -reexport_framework UIFoundation "${collectionviewcore_link[@]}" \
         "${framework_objects[@]}" \
-    "$out/window_backend.o" "$out/responder_transition.o" "$out/key_dispatch.o" "$out/event_router.o" "$out/window_transport.o" "$out/ws_window_backend.o" "$out/ws_transport.o" \
+    "$out/window_backend.o" "$out/responder_transition.o" "$out/key_dispatch.o" "$out/event_router.o" "$out/window_transport.o" "$out/ws_window_backend.o" "$out/ws_transport.o" "$out/drag_state.o" \
     "$out/event_geometry.o" "$out/window_geometry.o" "$out/bitmap_draw.o" "$out/view_draw.o" "$out/view_coordinates.o" "$out/view_render.o" "$out/skylight_backend.o" "$skylight/SkyLight" "$stage/System/Library/Frameworks/UniformTypeIdentifiers.framework/UniformTypeIdentifiers" "$stage/usr/lib/libCoreGraphics.dylib" "$stage/usr/lib/libCoreText.dylib" "$stage/usr/lib/libCoreFoundation.dylib" -o "$binary"
 "$host_cc" -std=c11 -O2 -Wall -Wextra -Werror \
     "$root/tools/macho-loadcmd-fix.c" -o "$out/macho-loadcmd-fix"
@@ -1018,6 +1032,24 @@ for fixture in \
     "$cc" "${compile[@]}" -Wno-literal-range -c "$root/tests/$fixture.m" -o "$out/$fixture.o"
     "$ld" "${link[@]}" "$out/$fixture.o" "$binary" \
         "$stage/usr/lib/libCoreGraphics.dylib" \
+        "$stage/usr/lib/libCoreFoundation.dylib" -o "$out/pears-$fixture"
+    "$objdump" --macho --dylibs-used "$out/pears-$fixture" |
+        grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
+done
+# Controls and documents acceptance fixtures: focus/accessibility, text layout
+# and editing, document lifecycle/controllers, pasteboard, drag and promises.
+for fixture in \
+    keyboard_focus nsaccessibility_view nsbutton_state_behavior \
+    nscontrol_editing nscontrols_range nsdocument_lifecycle \
+    nsdocument_window_integration nsdocumentcontroller_ops \
+    nsdragging_session nsfilepromise_transport nslayoutmanager \
+    nsmatrix_form_browser nsmenu_keyboard_ops nsopen_save_panel_ops \
+    nspasteboard_lifecycle nssecure_token_combo nstable_outline_editing \
+    nstextfinder_input nstextview_editing; do
+    "$cc" "${compile[@]}" -Wno-literal-range -c "$root/tests/$fixture.m" -o "$out/$fixture.o"
+    "$ld" "${link[@]}" "$out/$fixture.o" "$binary" \
+        "$stage/usr/lib/libCoreGraphics.dylib" \
+        "$stage/usr/lib/libCoreText.dylib" \
         "$stage/usr/lib/libCoreFoundation.dylib" -o "$out/pears-$fixture"
     "$objdump" --macho --dylibs-used "$out/pears-$fixture" |
         grep -Fq '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'

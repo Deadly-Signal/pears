@@ -2273,3 +2273,29 @@
 - [x] Clear toolbar/misc residual TODO paths
 - [x] Refresh batch 32 exact-binary ABI, desktop, selector, and lookup audits
 - [x] Update AppKit source LOC to 131,489
+
+## Controls and documents pass
+
+- [x] Implement window key equivalents, default/cancel routing, and responder action lookup
+- [x] Implement key-view eligibility, automatic loop invalidation, and full keyboard access
+- [x] Add window field-editor attachment, resignation veto, and editor key routing
+- [x] Implement control cell sizing, formatter, editing, tracking, and focus behavior
+- [x] Implement button types, mixed state, key equivalents, focus, and accessibility actions
+- [x] Add range/choice accessibility roles, values, children, and increment actions
+- [x] Add matrix/form/browser and table/outline keyboard, editing, and accessibility paths
+- [x] Implement AX* role constants, accessibility bridge, and view/window/menu tree categories
+- [x] Add CoreText NSLayoutManager and NSTextContainer line layout and mapping
+- [x] Implement NSTextView selection, undo, rich paste, IME, and visual navigation
+- [x] Add secure/token/combo text behavior and attachment ownership
+- [x] Add text finder wrap/replace, input context events, and spell checking menus
+- [x] Validate undo text operations, coalescing, and selection restoration
+- [x] Implement atomic NSDocument data/package saves, autosave, close review, and change counts
+- [x] Implement document controller open/duplicate/recent/UTI and menu validation flows
+- [x] Integrate window-controller close observation and persistent-document lifecycle
+- [x] Implement open/save panel directory browser, controls, keyboard, and delegate validation
+- [x] Add locked cross-process NSPasteboard storage, item persistence, and host roundtrip test
+- [x] Implement NSDraggingInfo/session, view drag routing, and host drag state test
+- [x] Implement file-backed file-promise staging, validation, overwrite policy, and queue delivery
+- [x] Cross-link 19 controls/documents fixtures through the framework build
+- [x] Add controls/documents host kernel test script and passing build evidence
+- [x] Update AppKit source LOC to 138,910

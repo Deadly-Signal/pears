@@ -32,4 +32,8 @@
 @property signed char animatesToStartingPositionsOnCancelOrFail;
 @property (readonly) NSPasteboard *draggingPasteboard;
 @property (readonly) long long draggingSequenceNumber;
+/* Local coordinator hooks; Tahoe's public session surface does not expose a
+ * synchronous event-loop completion method. */
+- (void)_endDraggingSessionWithOperation:(long long)operation;
+- (void)_cancelDraggingSession;
 @end

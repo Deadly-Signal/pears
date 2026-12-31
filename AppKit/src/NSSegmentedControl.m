@@ -7,7 +7,9 @@
 #import <Foundation/NSArray.h>
 #import <AppKit/NSStringDrawing.h>
 #import <AppKit/NSEvent.h>
+#import <AppKit/NSWindow.h>
 #import <AppKit/NSGraphicsContext.h>
+#import <AppKit/NSAccessibilityElement.h>
 #include <math.h>
 #import <objc/runtime.h>
 
@@ -119,42 +121,56 @@ static void PearsSegmentSetCopied(NSSegmentedControl *control, long long index,
                                                   &PearsSegmentHighlightedIndexKey);
     long long highlighted = highlightValue == nil ? -1
         : [highlightValue longLongValue];
-    double unitWidth = bounds.size.width / (double)count;
     for (long long index = 0; index < count; ++index) {
-        NSRect rect = NSMakeRect(NSMinX(bounds) + unitWidth * (double)index,
-                                 NSMinY(bounds), unitWidth, bounds.size.height);
-        if (index == count - 1)
-            rect.size.width = NSMaxX(bounds) - NSMinX(rect);
+        NSRect rect = [self rectForSegment:index];
+        if (rect.size.width <= 0.0) continue;
+        BOOL enabled = self.isEnabled && [self isEnabledForSegment:index];
         if (index == self.selectedSegment || index == highlighted) {
-            NSColor *fill = index == self.selectedSegment
-                ? (self.selectedSegmentBezelColor ?: [NSColor selectedControlColor])
-                : [NSColor selectedControlColor];
+            NSColor *fill = !enabled ? [NSColor controlBackgroundColor] :
+                (index == self.selectedSegment
+                    ? (self.selectedSegmentBezelColor ?: [NSColor selectedControlColor])
+                    : [NSColor selectedControlColor]);
             [fill setFill];
+            NSRectFill(NSIntersectionRect(rect, dirtyRect));
+        } else if (self.segmentStyle != 0) {
+            [[NSColor controlBackgroundColor] setFill];
             NSRectFill(NSIntersectionRect(rect, dirtyRect));
         }
         NSString *label = [self labelForSegment:index];
-        if (label.length != 0) {
-            [[self isEnabledForSegment:index] ? [NSColor controlTextColor]
-                                              : [NSColor disabledControlTextColor] set];
-            NSSize size = [label sizeWithAttributes:nil];
-            NSPoint origin = NSMakePoint(NSMinX(rect) + (rect.size.width - size.width) / 2.0,
-                                         NSMinY(rect) + (rect.size.height - size.height) / 2.0);
-            [label drawAtPoint:origin withAttributes:nil];
-        }
         NSImage *image = index == highlighted && [self alternateImageForSegment:index]
             ? [self alternateImageForSegment:index] : [self imageForSegment:index];
-        if (image != nil) {
-            NSSize imageSize = image.size;
-            NSRect imageRect = NSMakeRect(NSMinX(rect) + (rect.size.width - imageSize.width) / 2.0,
-                                          NSMinY(rect) + (rect.size.height - imageSize.height) / 2.0,
+        if (label.length != 0 || image != nil) {
+            [enabled ? [NSColor controlTextColor] : [NSColor disabledControlTextColor] set];
+            NSSize size = [label sizeWithAttributes:nil];
+            NSSize imageSize = image == nil ? NSZeroSize : image.size;
+            CGFloat gap = image != nil && label.length != 0 ? 4.0 : 0.0;
+            CGFloat totalWidth = imageSize.width + gap + size.width;
+            NSPoint origin = NSMakePoint(NSMinX(rect) + (rect.size.width - totalWidth) / 2.0,
+                                         NSMinY(rect) + (rect.size.height - size.height) / 2.0);
+            NSRect imageRect = NSMakeRect(origin.x, NSMidY(rect) - imageSize.height / 2.0,
                                           imageSize.width, imageSize.height);
+            if (image != nil)
             [image drawInRect:imageRect fromRect:NSZeroRect
                    operation:NSCompositeSourceOver
-                    fraction:[self isEnabledForSegment:index] ? 1.0 : 0.45];
+                    fraction:enabled ? 1.0 : 0.45];
+            if (label.length != 0)
+                [label drawAtPoint:NSMakePoint(origin.x + imageSize.width + gap, origin.y)
+                    withAttributes:nil];
         }
         if (self.isBordered) {
-            [[NSColor grayColor] setStroke];
+            [(self.segmentStyle == 0 ? [NSColor grayColor] :
+              [NSColor controlTextColor]) setStroke];
             NSFrameRect(rect);
+        }
+    }
+    if (self.window.firstResponder == self) {
+        CGContextRef context = [NSGraphicsContext currentContext].CGContext;
+        if (context != NULL) {
+            [[NSColor selectedControlColor] setStroke];
+            CGContextSetLineWidth(context, 2.0);
+            CGContextStrokeRect(context, CGRectMake(NSMinX(bounds) + 1.0,
+                NSMinY(bounds) + 1.0, fmax(0.0, bounds.size.width - 2.0),
+                fmax(0.0, bounds.size.height - 2.0)));
         }
     }
 }
@@ -204,11 +220,14 @@ static void PearsSegmentSetCopied(NSSegmentedControl *control, long long index,
     [self setNeedsDisplay:YES];
     if (self.isEnabled && index >= 0 && [self isEnabledForSegment:index]) {
         if (self.trackingMode == 0) {
+            BOOL changed = self.selectedSegment != index;
             self.selectedSegment = index;
-            [self sendAction:self.action to:self.target];
+            if (changed && self.action != NULL)
+                [self sendAction:self.action to:self.target];
         } else if (self.trackingMode == 1) {
             [self setSelected:![self isSelectedForSegment:index] forSegment:index];
-            [self sendAction:self.action to:self.target];
+            if (self.action != NULL)
+                [self sendAction:self.action to:self.target];
         } else {
             [self sendAction:self.action to:self.target];
         }
@@ -223,6 +242,8 @@ static void PearsSegmentSetCopied(NSSegmentedControl *control, long long index,
     }
     unsigned short key = event.keyCode;
     if (key == 123 || key == 124) {
+        if (self.segmentCount <= 0)
+            return;
         long long direction = key == 123 ? -1 : 1;
         long long index = self.selectedSegment;
         if (index < 0)
@@ -230,8 +251,10 @@ static void PearsSegmentSetCopied(NSSegmentedControl *control, long long index,
         for (long long offset = 0; offset < self.segmentCount; ++offset) {
             index = (index + direction + self.segmentCount) % self.segmentCount;
             if ([self isEnabledForSegment:index]) {
+                BOOL changed = self.selectedSegment != index;
                 self.selectedSegment = index;
-                [self sendAction:self.action to:self.target];
+                if (changed && self.action != NULL)
+                    [self sendAction:self.action to:self.target];
                 return;
             }
         }
@@ -627,6 +650,79 @@ static void PearsSegmentSetCopied(NSSegmentedControl *control, long long index,
 {
     long long selected = self.selectedSegment;
     return selected < 0 ? @"" : [self labelForSegment:selected];
+}
+- (id)accessibilityRole { return self.segmentStyle == 5 ? @"AXTabGroup" : @"AXRadioGroup"; }
+- (id)accessibilityRoleAttribute { return [self accessibilityRole]; }
+- (id)accessibilityValueAttribute { return [self accessibilityValue]; }
+- (id)accessibilityHelp { return @"Selects one of the available segments."; }
+- (id)accessibilityHelpAttribute { return [self accessibilityHelp]; }
+- (signed char)isAccessibilityEnabled { return self.isEnabled; }
+- (signed char)accessibilityEnabledAttribute { return self.isEnabled; }
+- (signed char)isAccessibilityFocused { return self.window != nil &&
+    self.window.firstResponder == self; }
+- (signed char)accessibilityFocusedAttribute { return [self isAccessibilityFocused]; }
+- (NSArray *)accessibilityChildrenAttribute
+{
+    NSMutableArray *children = [NSMutableArray arrayWithCapacity:(NSUInteger)self.segmentCount];
+    NSAccessibilityRole childRole = self.segmentStyle == 5
+        ? @"AXTab" : NSAccessibilityRadioButtonRole;
+    for (long long index = 0; index < self.segmentCount; index++) {
+        NSAccessibilityElement *child = [NSAccessibilityElement
+            accessibilityElementWithRole:childRole frame:[self rectForSegment:index]
+            label:[self labelForSegment:index] parent:self];
+        child.accessibilitySelected = [self isSelectedForSegment:index];
+        child.accessibilityElement = [self isEnabledForSegment:index];
+        [children addObject:child];
+    }
+    return children;
+}
+- (NSArray *)accessibilityChildrenInNavigationOrderAttribute
+{ return [self accessibilityChildrenAttribute]; }
+- (NSArray *)accessibilitySelectedChildrenAttribute
+{
+    NSMutableArray *selected = [NSMutableArray array];
+    for (id child in [self accessibilityChildrenAttribute])
+        if ([child isAccessibilitySelected]) [selected addObject:child];
+    return selected;
+}
+- (NSArray *)accessibilityActionNames
+{ return @[@"AXIncrement", @"AXDecrement", @"AXPress"]; }
+- (BOOL)accessibilityPerformAction:(NSString *)action
+{
+    if ([action isEqualToString:@"AXIncrement"])
+        return [self accessibilityPerformIncrement];
+    if ([action isEqualToString:@"AXDecrement"])
+        return [self accessibilityPerformDecrement];
+    return [action isEqualToString:@"AXPress"] ? [self accessibilityPerformPress] : NO;
+}
+- (BOOL)accessibilityPerformIncrement
+{
+    if (!self.isEnabled || self.segmentCount <= 0) return NO;
+    long long old = self.selectedSegment;
+    for (long long index = old + 1; index < self.segmentCount; ++index) {
+        if ([self isEnabledForSegment:index]) {
+            self.selectedSegment = index;
+            if (old != index && self.action != NULL)
+                [self sendAction:self.action to:self.target];
+            return old != index;
+        }
+    }
+    return NO;
+}
+- (BOOL)accessibilityPerformDecrement
+{
+    if (!self.isEnabled || self.segmentCount <= 0) return NO;
+    long long old = self.selectedSegment;
+    for (long long index = old < 0 ? self.segmentCount - 1 : old - 1;
+         index >= 0; --index) {
+        if ([self isEnabledForSegment:index]) {
+            self.selectedSegment = index;
+            if (old != index && self.action != NULL)
+                [self sendAction:self.action to:self.target];
+            return old != index;
+        }
+    }
+    return NO;
 }
 - (BOOL)accessibilityPerformPress
 {

@@ -236,7 +236,7 @@ static void NSProgressIndicatorUpdateObservedProgress(
 
 - (id)accessibilityRoleAttribute
 {
-    return self.isIndeterminate ? @"NSAccessibilityBusyIndicatorRole" :
+    return self.isIndeterminate ? @"AXBusyIndicator" :
                                   NSAccessibilityProgressIndicatorRole;
 }
 

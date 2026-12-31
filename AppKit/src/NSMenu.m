@@ -455,6 +455,15 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
         index += step;
     }
 }
+- (void)moveKeyboardSelectionByPage:(NSInteger)direction
+{
+    if (direction != -1 && direction != 1)
+        return;
+    NSUInteger rows = MAX((NSUInteger)1,
+        (NSUInteger)(self.bounds.size.height / 22.0) - 1);
+    for (NSUInteger step = 0; step < rows; step++)
+        [self moveKeyboardSelectionBy:direction];
+}
 - (void)activateKeyboardSelection
 {
     NSMenuItem *item = _trackedMenu.highlightedItem;
@@ -568,6 +577,14 @@ static CGFloat PearsMenuRowHeight(NSMenuItem *item)
     case 119: // End
         pears_menu_reset_type_ahead(_trackedMenu);
         [self moveKeyboardSelectionToEdge:YES];
+        return;
+    case 116: // Page Up
+        pears_menu_reset_type_ahead(_trackedMenu);
+        [self moveKeyboardSelectionByPage:-1];
+        return;
+    case 121: // Page Down
+        pears_menu_reset_type_ahead(_trackedMenu);
+        [self moveKeyboardSelectionByPage:1];
         return;
     case 124: // Right
         pears_menu_reset_type_ahead(_trackedMenu);
@@ -1503,7 +1520,7 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
     state.previousKeyWindow = NSApp.keyWindow;
     state.popupOwner = objc_getAssociatedObject(self, &PopupTrackingOwnerKey);
     state.trackingLocation = location;
-    state.highlightedItem = item;
+    [self highlightItem:item];
     state.tracking = YES;
     [window makeKeyAndOrderFront:nil];
     if (!window.isVisible) {
@@ -1685,9 +1702,16 @@ static BOOL pears_menu_perform_action(NSMenu *menu, NSMenuItem *item,
             PearsNSMenuState *state = pears_menu_state(self, NO);
             id target = item.target ?: pears_menu_action_target(
                 item.action, state.previousKeyWindow);
+            SEL validateUserInterfaceItemSelector =
+                @selector(validateUserInterfaceItem:);
             if ([target respondsToSelector:validateItemSelector]) {
                 BOOL enabled = ((BOOL (*)(id, SEL, id))objc_msgSend)(
                     target, validateItemSelector, item);
+                [item setEnabled:enabled];
+            } else if ([target respondsToSelector:
+                        validateUserInterfaceItemSelector]) {
+                BOOL enabled = ((BOOL (*)(id, SEL, id))objc_msgSend)(
+                    target, validateUserInterfaceItemSelector, item);
                 [item setEnabled:enabled];
             } else {
                 [item setEnabled:[target respondsToSelector:item.action]];

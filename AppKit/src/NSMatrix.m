@@ -613,9 +613,31 @@ static BOOL PearsNSMatrixEventExtendsSelection(id sender)
             return;
         }
         case 49:
-            if (_selectedCell != nil)
+            if (_selectedCell != nil) {
                 [self selectCellAtRow:_selectedRow column:_selectedCol];
+                if (self.action != NULL)
+                    (void)[self sendAction:self.action to:self.target];
+            }
             return;
+        case 48: {
+            if (!_mFlags.tabKeyTraversesCells) {
+                [super keyDown:event];
+                return;
+            }
+            NSInteger count = _numRows * _numCols;
+            if (count <= 0) return;
+            NSInteger index = _selectedRow < 0 || _selectedCol < 0
+                ? 0 : _selectedRow * _numCols + _selectedCol + 1;
+            if ((keyEvent.modifierFlags & NSEventModifierFlagShift) != 0)
+                index = _selectedRow < 0 || _selectedCol < 0
+                    ? count - 1 : _selectedRow * _numCols + _selectedCol - 1;
+            if (index < 0) index = count - 1;
+            if (index >= count) index = 0;
+            NSInteger row = index / _numCols;
+            NSInteger column = index % _numCols;
+            [self selectCellAtRow:row column:column];
+            return;
+        }
         default:
             break;
     }

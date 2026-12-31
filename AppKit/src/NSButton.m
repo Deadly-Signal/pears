@@ -4,6 +4,7 @@
 #import <AppKit/NSImage.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSWindow.h>
+#import <AppKit/NSAccessibility.h>
 #import <AppKit/NSView.h>
 #import <AppKit/NSGraphicsContext.h>
 #import <AppKit/NSEvent.h>
@@ -17,6 +18,15 @@
 #import <CoreGraphics/CGContext.h>
 #import <objc/runtime.h>
 #import <math.h>
+
+@interface NSButtonCell (PearsButtonStateMasks)
+- (void)setShowsStateBy:(NSUInteger)value;
+- (void)setHighlightsBy:(NSUInteger)value;
+@end
+@interface NSButton (PearsButtonStateMasks)
+- (NSUInteger)showsStateBy;
+- (NSUInteger)highlightsBy;
+@end
 
 static char PearsButtonTitleKey;
 static char PearsButtonAlternateTitleKey;
@@ -44,6 +54,10 @@ static char PearsButtonShowsBorderOnlyWhileInsideKey;
 static char PearsButtonHighlightedKey;
 static char PearsButtonAlwaysEnablesRadioExclusivityKey;
 static char PearsButtonControlSizeKey;
+static char PearsButtonShowsStateByKey;
+static char PearsButtonHighlightsByKey;
+static char PearsButtonContentTintColorKey;
+static char PearsButtonImageHugsTitleKey;
 
 static NSButtonCell *PearsButtonCell(NSButton *button)
 {
@@ -211,14 +225,15 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
 
     NSRect bezel = NSInsetRect(bounds, metrics.horizontalInset * 0.2,
                                metrics.verticalInset * 0.25);
-    BOOL pressed = (pointerInside &&
+    BOOL pressed = (pointerInside && button.highlightsBy != 0 &&
         [objc_getAssociatedObject(button, &PearsButtonTrackingKey) boolValue]) ||
-        [objc_getAssociatedObject(button, &PearsButtonHighlightedKey) boolValue] ||
+        (button.highlightsBy != 0 &&
+         [objc_getAssociatedObject(button, &PearsButtonHighlightedKey) boolValue]) ||
         objc_getAssociatedObject(button, &PearsButtonKeyboardTrackingKey) != nil;
     NSColor *fill = [NSColor controlBackgroundColor];
     if (!button.isEnabled)
         fill = [NSColor colorWithCalibratedWhite:0.90 alpha:1.0];
-    else if (pressed || button.state != 0)
+    else if (pressed || (button.showsStateBy != 0 && button.state != 0))
         fill = [NSColor selectedControlColor];
     if (metrics.circular) {
         if (button.state == 0 && !pressed && metrics.recessed)
@@ -467,17 +482,31 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
         self.bordered = NO;
     if (type == NSButtonTypeRadio || type == NSButtonTypeSwitch)
         self.imagePosition = NSNoImage;
+    [self setHighlightsBy:(type == NSButtonTypeMomentaryPushIn ||
+                           type == NSButtonTypeMomentaryLight) ? 1 : 0];
+    [self setShowsStateBy:(type == NSButtonTypePushOnPushOff ||
+                           type == NSButtonTypeToggle ||
+                           type == NSButtonTypeOnOff ||
+                           type == NSButtonTypeSwitch ||
+                           type == NSButtonTypeRadio) ? 1 : 0];
     [self setNeedsDisplay:YES];
     [self invalidateIntrinsicContentSize];
 }
 
 - (void)performClick:(id)sender
 {
+    if (!self.isEnabled || self.isHiddenOrHasHiddenAncestor)
+        return;
+    BOOL momentaryState = self.buttonType == NSButtonTypeMomentaryChange ||
+        self.buttonType == NSButtonTypeMomentaryLight;
+    if (momentaryState)
+        self.state = 1;
     switch (self.buttonType) {
         case NSButtonTypePushOnPushOff:
         case NSButtonTypeToggle:
+        case NSButtonTypeOnOff:
         case NSButtonTypeSwitch:
-            self.state = self.state == 0 ? 1 : 0;
+            [self setNextState];
             break;
         case NSButtonTypeRadio:
             self.state = 1;
@@ -499,8 +528,7 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
     if (sound != nil)
         (void)[sound play];
     [super performClick:sender];
-    if (self.buttonType == NSButtonTypeMomentaryChange ||
-        self.buttonType == NSButtonTypeMomentaryLight)
+    if (momentaryState)
         self.state = 0;
 }
 
@@ -532,10 +560,67 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
 
 - (void)setNextState
 {
-    if (self.allowsMixedState)
+    if (self.buttonType == NSButtonTypeMomentaryChange ||
+        self.buttonType == NSButtonTypeMomentaryLight ||
+        self.buttonType == NSButtonTypeMomentaryPushIn)
+        return;
+    if (self.allowsMixedState && self.buttonType != NSButtonTypeSwitch &&
+        self.buttonType != NSButtonTypeRadio)
         self.state = self.state == 0 ? 1 : self.state == 1 ? -1 : 0;
     else
         self.state = self.state == 0 ? 1 : 0;
+}
+
+- (NSUInteger)showsStateBy
+{
+    NSNumber *value = objc_getAssociatedObject(self, &PearsButtonShowsStateByKey);
+    return value == nil ? 1 : value.unsignedIntegerValue;
+}
+
+- (void)setShowsStateBy:(NSUInteger)value
+{
+    objc_setAssociatedObject(self, &PearsButtonShowsStateByKey, @(value),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [PearsButtonCell(self) setShowsStateBy:value];
+    [self setNeedsDisplay:YES];
+}
+
+- (NSUInteger)highlightsBy
+{
+    NSNumber *value = objc_getAssociatedObject(self, &PearsButtonHighlightsByKey);
+    return value == nil ? 1 : value.unsignedIntegerValue;
+}
+
+- (void)setHighlightsBy:(NSUInteger)value
+{
+    objc_setAssociatedObject(self, &PearsButtonHighlightsByKey, @(value),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [PearsButtonCell(self) setHighlightsBy:value];
+    [self setNeedsDisplay:YES];
+}
+
+- (NSColor *)contentTintColor
+{
+    return objc_getAssociatedObject(self, &PearsButtonContentTintColorKey);
+}
+
+- (void)setContentTintColor:(NSColor *)color
+{
+    objc_setAssociatedObject(self, &PearsButtonContentTintColorKey, color,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
+}
+
+- (BOOL)imageHugsTitle
+{
+    return [objc_getAssociatedObject(self, &PearsButtonImageHugsTitleKey) boolValue];
+}
+
+- (void)setImageHugsTitle:(BOOL)value
+{
+    objc_setAssociatedObject(self, &PearsButtonImageHugsTitleKey, @(value),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self setNeedsDisplay:YES];
 }
 
 - (double)periodicDelay
@@ -824,6 +909,22 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
 - (BOOL)performKeyEquivalent:(NSEvent *)event
 {
     NSString *equivalent = self.keyEquivalent;
+    if (event != nil && event.type == NSEventTypeKeyDown &&
+        self.isEnabled && !self.isHiddenOrHasHiddenAncestor &&
+        (event.keyCode == 36 || event.keyCode == 76) &&
+        ([equivalent isEqualToString:@"\r"] ||
+         [equivalent isEqualToString:@"\n"]) &&
+        event.modifierFlags == self.keyEquivalentModifierMask) {
+        [self performClick:event];
+        return YES;
+    }
+    if (event != nil && event.type == NSEventTypeKeyDown &&
+        event.keyCode == 53 && [equivalent isEqualToString:@"\033"] &&
+        event.modifierFlags == self.keyEquivalentModifierMask &&
+        self.isEnabled && !self.isHiddenOrHasHiddenAncestor) {
+        [self performClick:event];
+        return YES;
+    }
     if (equivalent.length == 0 || !self.isEnabled || self.isHiddenOrHasHiddenAncestor ||
         event == nil || event.type != NSEventTypeKeyDown)
         return NO;
@@ -848,8 +949,9 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
 
     NSRect bounds = self.bounds;
     PearsButtonDrawBezel(self, context, bounds);
-    if ([objc_getAssociatedObject(self, &PearsButtonPressedInsideKey) boolValue] ||
-        [objc_getAssociatedObject(self, &PearsButtonHighlightedKey) boolValue] ||
+    if ((self.highlightsBy != 0 &&
+         ([objc_getAssociatedObject(self, &PearsButtonPressedInsideKey) boolValue] ||
+          [objc_getAssociatedObject(self, &PearsButtonHighlightedKey) boolValue])) ||
         objc_getAssociatedObject(self, &PearsButtonKeyboardTrackingKey) != nil) {
         CGContextSaveGState(context);
         CGContextSetRGBFillColor(context, 0.0, 0.0, 0.0, 0.12);
@@ -861,7 +963,8 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
         NSFrameRect(NSInsetRect(bounds, 1.0, 1.0));
     }
     NSCellImagePosition imagePosition = self.imagePosition;
-    NSImage *image = self.state != 0 && self.alternateImage != nil ?
+    NSImage *image = self.showsStateBy != 0 && self.state != 0 &&
+        self.alternateImage != nil ?
         self.alternateImage : self.image;
     BOOL imagePositionSupported = imagePosition == NSImageOnly ||
         imagePosition == NSImageLeft || imagePosition == NSImageRight ||
@@ -885,6 +988,41 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
     double inset = (self.isBordered ? contentInsets[sizeIndex] : 2.0);
     double textLeft = bounds.origin.x + inset;
     NSRect contentBounds = NSInsetRect(bounds, inset, inset);
+    if (self.buttonType == NSButtonTypeSwitch ||
+        self.buttonType == NSButtonTypeRadio) {
+        NSRect mark = NSMakeRect(contentBounds.origin.x, NSMidY(contentBounds) - 6.5,
+                                 13.0, 13.0);
+        if (self.buttonType == NSButtonTypeRadio) {
+            [[NSColor controlBackgroundColor] setFill];
+            CGContextFillEllipseInRect(context, mark);
+            CGContextSetRGBStrokeColor(context, 0.35, 0.35, 0.38, 1.0);
+            CGContextStrokeEllipseInRect(context, mark);
+            if (self.state != 0) {
+                NSRect dot = NSInsetRect(mark, 3.5, 3.5);
+                [(self.contentTintColor ?: [NSColor selectedControlColor]) setFill];
+                CGContextFillEllipseInRect(context, dot);
+            }
+        } else {
+            CGContextSetRGBFillColor(context, 1.0, 1.0, 1.0, 1.0);
+            CGContextFillRect(context, mark);
+            CGContextSetRGBStrokeColor(context, 0.35, 0.35, 0.38, 1.0);
+            CGContextStrokeRect(context, mark);
+            if (self.state == 1) {
+                CGContextSetRGBStrokeColor(context, 0.12, 0.12, 0.14, 1.0);
+                CGContextSetLineWidth(context, 1.8);
+                CGContextMoveToPoint(context, mark.origin.x + 2.5, mark.origin.y + 6.5);
+                CGContextAddLineToPoint(context, mark.origin.x + 5.5, mark.origin.y + 3.0);
+                CGContextAddLineToPoint(context, mark.origin.x + 10.5, mark.origin.y + 10.0);
+                CGContextStrokePath(context);
+            } else if (self.state == -1) {
+                [[NSColor selectedControlColor] setFill];
+                NSRectFill(NSInsetRect(mark, 3.0, 5.5));
+            }
+        }
+        contentBounds.origin.x += 18.0;
+        contentBounds.size.width = fmax(0.0, contentBounds.size.width - 18.0);
+        textLeft = contentBounds.origin.x;
+    }
     if (image != nil && image.isValid && image.size.width > 0.0 &&
         image.size.height > 0.0) {
         double imageWidth = contentBounds.size.width;
@@ -935,7 +1073,8 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
     }
 
     NSAttributedString *alternateTitle = self.attributedAlternateTitle;
-    NSAttributedString *title = self.state != 0 && alternateTitle.length > 0 ?
+    NSAttributedString *title = self.showsStateBy != 0 && self.state != 0 &&
+        alternateTitle.length > 0 ?
         alternateTitle : self.attributedTitle;
     if (!titleVisible)
         title = [[NSAttributedString alloc] initWithString:@""];
@@ -965,7 +1104,11 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
             CGContextSaveGState(context);
         }
         CGFloat component = self.isEnabled ? 0.12 : 0.48;
-        CGContextSetRGBFillColor(context, component, component, component, 1.0);
+        NSColor *tint = self.contentTintColor;
+        if (tint != nil && [tint respondsToSelector:@selector(setFill)])
+            [tint setFill];
+        else
+            CGContextSetRGBFillColor(context, component, component, component, 1.0);
         CGContextSetTextPosition(context, textX, baseline);
         CTLineDraw(line, context);
         CGContextRestoreGState(context);
@@ -976,6 +1119,42 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
 - (BOOL)acceptsFirstResponder
 {
     return self.isEnabled;
+}
+
+- (id)accessibilityRole
+{
+    if (self.buttonType == NSButtonTypeRadio)
+        return NSAccessibilityRadioButtonRole;
+    if (self.buttonType == NSButtonTypeSwitch)
+        return NSAccessibilityCheckBoxRole;
+    return NSAccessibilityButtonRole;
+}
+
+- (id)accessibilityRoleAttribute { return [self accessibilityRole]; }
+- (NSString *)accessibilityTitle { return self.title; }
+
+- (id)accessibilityValue
+{
+    if (self.state == -1)
+        return @"mixed";
+    return @(self.state != 0);
+}
+
+- (id)accessibilityValueAttribute { return [self accessibilityValue]; }
+- (id)accessibilityTitleAttribute { return self.title; }
+- (BOOL)isAccessibilityEnabled { return self.isEnabled; }
+- (BOOL)accessibilityEnabled { return self.isEnabled; }
+- (BOOL)isAccessibilityFocused { return self.window != nil &&
+    self.window.firstResponder == self; }
+- (BOOL)accessibilityFocused { return [self isAccessibilityFocused]; }
+- (NSArray *)accessibilityActionNames { return @[@"AXPress"]; }
+
+- (BOOL)accessibilityPerformPress
+{
+    if (!self.isEnabled || self.isHiddenOrHasHiddenAncestor)
+        return NO;
+    [self performClick:self];
+    return YES;
 }
 
 - (BOOL)becomeFirstResponder
@@ -1059,7 +1238,8 @@ static void PearsButtonDrawBezel(NSButton *button, CGContextRef context, NSRect 
 {
     if (![objc_getAssociatedObject(self, &PearsButtonTrackingKey) boolValue])
         return;
-    BOOL shouldActivate = self.isEnabled && event != nil &&
+    BOOL shouldActivate = self.isEnabled && !self.isHiddenOrHasHiddenAncestor &&
+        event != nil &&
         PearsButtonPointerIsInside(self, event);
     PearsButtonUpdateTracking(self, NO, NO);
     if (shouldActivate)

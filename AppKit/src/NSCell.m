@@ -11,8 +11,12 @@
 #import <AppKit/NSAccessibility.h>
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSColor.h>
+#import <AppKit/NSFont.h>
+#import <AppKit/NSAccessibility.h>
 #import <Foundation/NSDate.h>
 #import <Foundation/NSDictionary.h>
+#import <objc/runtime.h>
+#import <objc/message.h>
 #import <CoreText/CoreText.h>
 #import <math.h>
 
@@ -28,6 +32,25 @@
 @protocol PearsNSCellFocusWindow
 - (id)firstResponder;
 @end
+
+static char PearsNSCellAuxiliaryKey;
+
+@interface PearsNSCellWeakTarget : NSObject
+@property (nonatomic, weak) id value;
+@end
+@implementation PearsNSCellWeakTarget
+@end
+
+static NSMutableDictionary *PearsNSCellAuxiliary(NSCell *cell, BOOL create)
+{
+    NSMutableDictionary *values = objc_getAssociatedObject(cell, &PearsNSCellAuxiliaryKey);
+    if (values == nil && create) {
+        values = [NSMutableDictionary dictionary];
+        objc_setAssociatedObject(cell, &PearsNSCellAuxiliaryKey, values,
+            OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return values;
+}
 
 @implementation NSCell
 
@@ -54,6 +77,10 @@
     _cFlags.hasInvalidObject = 0;
     _cachedAttributedStringValue = nil;
     _cachedAttributedStringGeneration = 0;
+    [_controlView setNeedsDisplay:YES];
+    if (_controlView != nil)
+        NSAccessibilityPostNotification(_controlView,
+            @"NSAccessibilityValueChangedNotification");
 }
 - (NSString *)stringValue
 {
@@ -82,6 +109,10 @@
     _contents = [[value string] copy] ?: @"";
     _cFlags.invalidObjectValue = 0;
     _cFlags.hasInvalidObject = 0;
+    [_controlView setNeedsDisplay:YES];
+    if (_controlView != nil)
+        NSAccessibilityPostNotification(_controlView,
+            @"NSAccessibilityValueChangedNotification");
 }
 - (NSFormatter *)formatter { return _formatter; }
 - (void)setFormatter:(NSFormatter *)formatter
@@ -98,6 +129,10 @@
     _cFlags.hasInvalidObject = 0;
     _cachedAttributedStringValue = nil;
     _cachedAttributedStringGeneration = 0;
+    [_controlView setNeedsDisplay:YES];
+    if (_controlView != nil)
+        NSAccessibilityPostNotification(_controlView,
+            @"NSAccessibilityValueChangedNotification");
 }
 - (BOOL)hasValidObjectValue
 {
@@ -162,7 +197,11 @@
 - (NSString *)title { return [self stringValue]; }
 - (void)setTitle:(NSString *)value { [self setStringValue:value]; }
 - (BOOL)isEnabled { return !_cFlags.disabled; }
-- (void)setEnabled:(BOOL)value { _cFlags.disabled = !value; }
+- (void)setEnabled:(BOOL)value
+{
+    _cFlags.disabled = !value;
+    [_controlView setNeedsDisplay:YES];
+}
 - (BOOL)isEditable { return _cFlags.editable; }
 - (void)setEditable:(BOOL)value { _cFlags.editable = value != NO; }
 - (BOOL)isSelectable { return _cFlags.selectable; }
@@ -189,9 +228,16 @@
     if (value > 1) value = 1;
     _cFlags.inMixedState = value == -1;
     _cFlags.state = value != 0;
+    if (_controlView != nil)
+        NSAccessibilityPostNotification(_controlView,
+            @"NSAccessibilityValueChangedNotification");
 }
 - (BOOL)isHighlighted { return _cFlags.highlighted; }
-- (void)setHighlighted:(BOOL)value { _cFlags.highlighted = value != NO; }
+- (void)setHighlighted:(BOOL)value
+{
+    _cFlags.highlighted = value != NO;
+    [_controlView setNeedsDisplay:YES];
+}
 - (NSControl *)controlView { return _controlView; }
 - (void)setControlView:(NSControl *)controlView
 {
@@ -202,9 +248,17 @@
     _cFlags.isLoaded = 0;
 }
 - (NSFont *)font { return _font; }
-- (void)setFont:(NSFont *)font { _font = font; }
+- (void)setFont:(NSFont *)font
+{
+    _font = font;
+    [_controlView setNeedsDisplay:YES];
+}
 - (long long)alignment { return _cFlags.alignment; }
-- (void)setAlignment:(long long)value { _cFlags.alignment = (unsigned int)value & 7; }
+- (void)setAlignment:(long long)value
+{
+    _cFlags.alignment = (unsigned int)value & 7;
+    [_controlView setNeedsDisplay:YES];
+}
 - (long long)userInterfaceLayoutDirection
 {
     return _cFlags.layoutDirectionRTL ? 1 : 0;
@@ -215,9 +269,17 @@
     _cFlags.layoutDirectionRTL = direction == 1;
 }
 - (BOOL)isBezeled { return _cFlags.bezeled; }
-- (void)setBezeled:(BOOL)value { _cFlags.bezeled = value != NO; }
+- (void)setBezeled:(BOOL)value
+{
+    _cFlags.bezeled = value != NO;
+    [_controlView setNeedsDisplay:YES];
+}
 - (BOOL)isBordered { return _cFlags.bordered; }
-- (void)setBordered:(BOOL)value { _cFlags.bordered = value != NO; }
+- (void)setBordered:(BOOL)value
+{
+    _cFlags.bordered = value != NO;
+    [_controlView setNeedsDisplay:YES];
+}
 - (long long)type { return _cFlags.type; }
 - (long long)cellType { return _cFlags.type; }
 - (void)setCellType:(long long)type
@@ -352,6 +414,7 @@
     NSEvent *current = event;
     BOOL mouseIsUp = NO;
     BOOL accepted = YES;
+    BOOL cancelled = NO;
     NSApplication *application = NSApp;
     float delay = 0.5f;
     float interval = 0.075f;
@@ -371,6 +434,15 @@
         (1ULL << NSEventTypeOtherMouseUp) |
         (1ULL << NSEventTypeOtherMouseDragged);
     while (application != nil && !mouseIsUp) {
+        if (_cFlags.disabled ||
+            ([_controlView respondsToSelector:@selector(isEnabled)] &&
+             ![_controlView isEnabled]) ||
+            ([_controlView respondsToSelector:@selector(isHiddenOrHasHiddenAncestor)] &&
+             [_controlView isHiddenOrHasHiddenAncestor])) {
+            accepted = NO;
+            cancelled = YES;
+            break;
+        }
         current = [application nextEventMatchingMask:mask
             untilDate:_cFlags.continuous ?
                 [NSDate dateWithTimeIntervalSinceNow:repeatWait] :
@@ -410,6 +482,8 @@
         if (mouseIsUp || !accepted) break;
         if (!untilMouseUp && !_cFlags.actOnMouseDragged) break;
     }
+    if (cancelled)
+        mouseIsUp = NO;
     [self stopTracking:previous at:previous inView:view mouseIsUp:mouseIsUp];
     [self drawWithFrame:rect inView:view];
     if (accepted && mouseIsUp && !_cFlags.dontActOnMouseUp) {
@@ -492,6 +566,162 @@
 {
     if (image != nil && ![image isKindOfClass:[NSImage class]]) return;
     _image = image;
+    [_controlView setNeedsDisplay:YES];
+}
+
+- (BOOL)wraps { return !_cFlags.singleLineMode; }
+- (void)setWraps:(BOOL)value { _cFlags.singleLineMode = !value; }
+- (unsigned long long)lineBreakMode { return _cFlags.lineBreakMode; }
+- (void)setLineBreakMode:(unsigned long long)value
+{
+    _cFlags.lineBreakMode = (unsigned int)value & 7U;
+    [_controlView setNeedsDisplay:YES];
+}
+- (BOOL)truncatesLastVisibleLine { return _cFlags.truncateLastLine; }
+- (void)setTruncatesLastVisibleLine:(BOOL)value
+{
+    _cFlags.truncateLastLine = value != NO;
+    [_controlView setNeedsDisplay:YES];
+}
+- (BOOL)isScrollable { return _cFlags.scrollable; }
+- (void)setScrollable:(BOOL)value { _cFlags.scrollable = value != NO; }
+- (BOOL)representsFormattedValue
+{
+    return [PearsNSCellAuxiliary(self, NO)[@"representsFormattedValue"] boolValue];
+}
+- (void)setRepresentsFormattedValue:(BOOL)value
+{
+    PearsNSCellAuxiliary(self, YES)[@"representsFormattedValue"] = @(value);
+}
+- (BOOL)sendsActionOnEndEditing { return _cFlags.sendsActionOnEndEditing; }
+- (void)setSendsActionOnEndEditing:(BOOL)value { _cFlags.sendsActionOnEndEditing = value != NO; }
+- (id)menu { return _menu; }
+- (void)setMenu:(id)value
+{
+    _menu = value;
+    _cFlags.menuWasSet = value != nil;
+}
+- (id)target
+{
+    PearsNSCellWeakTarget *box = PearsNSCellAuxiliary(self, NO)[@"target"];
+    return box.value;
+}
+- (void)setTarget:(id)value
+{
+    if (value == nil) {
+        [PearsNSCellAuxiliary(self, NO) removeObjectForKey:@"target"];
+        return;
+    }
+    PearsNSCellWeakTarget *box = [[PearsNSCellWeakTarget alloc] init];
+    box.value = value;
+    PearsNSCellAuxiliary(self, YES)[@"target"] = box;
+}
+- (SEL)action
+{
+    NSValue *value = PearsNSCellAuxiliary(self, NO)[@"action"];
+    return value == nil ? NULL : (SEL)[value pointerValue];
+}
+- (void)setAction:(SEL)value
+{
+    NSMutableDictionary *values = PearsNSCellAuxiliary(self, YES);
+    if (value == NULL) [values removeObjectForKey:@"action"];
+    else values[@"action"] = [NSValue valueWithPointer:(const void *)value];
+}
+- (BOOL)highlight:(BOOL)value withFrame:(NSRect)frame inView:(id)view
+{
+    (void)view;
+    [self setHighlighted:value];
+    [self drawWithFrame:frame inView:view];
+    return YES;
+}
+- (void)editWithFrame:(NSRect)frame inView:(id)view editor:(id)editor
+             delegate:(id)delegate event:(id)event
+{
+    (void)event;
+    if (editor == nil) return;
+    _cFlags.currentlyEditing = 1;
+    if ([editor respondsToSelector:@selector(setString:)])
+        [editor setString:self.stringValue];
+    if ([editor respondsToSelector:@selector(setDelegate:)]) [editor setDelegate:delegate];
+    if ([view respondsToSelector:@selector(addSubview:)]) [view addSubview:editor];
+    if ([editor respondsToSelector:@selector(setFrame:)]) [editor setFrame:frame];
+}
+- (void)selectWithFrame:(NSRect)frame inView:(id)view editor:(id)editor
+               delegate:(id)delegate start:(NSInteger)start length:(NSInteger)length
+{
+    [self editWithFrame:frame inView:view editor:editor delegate:delegate event:nil];
+    // Field editors are supplied by text classes through optional selectors.
+    if ([editor respondsToSelector:@selector(selectText:)])
+        ((void (*)(id, SEL, id))objc_msgSend)(editor, @selector(selectText:), nil);
+    else if ([editor respondsToSelector:@selector(setSelectedRange:)])
+        ((void (*)(id, SEL, NSRange))objc_msgSend)(editor, @selector(setSelectedRange:),
+            NSMakeRange((NSUInteger)MAX(start, 0), (NSUInteger)MAX(length, 0)));
+}
+- (void)endEditing:(id)editor
+{
+    NSString *edited = nil;
+    if ([editor respondsToSelector:@selector(string)])
+        edited = [editor string];
+    else if ([editor respondsToSelector:@selector(stringValue)])
+        edited = [editor stringValue];
+    if ([edited isKindOfClass:[NSString class]]) {
+        id object = nil;
+        NSString *error = nil;
+        BOOL valid = _formatter == nil ||
+            [_formatter getObjectValue:&object forString:edited errorDescription:&error];
+        if (valid) {
+            _contents = (_formatter != nil && object != nil) ? [object copy] : [edited copy];
+            _cFlags.invalidObjectValue = 0;
+            _cFlags.hasInvalidObject = 0;
+        } else {
+            _cFlags.invalidObjectValue = 1;
+            _cFlags.hasInvalidObject = 1;
+        }
+        _cachedAttributedStringValue = nil;
+        _cachedAttributedStringGeneration = 0;
+    }
+    _cFlags.currentlyEditing = 0;
+}
+- (void)validateEditing
+{
+    if (_formatter == nil || ![_contents isKindOfClass:[NSString class]]) {
+        _cFlags.invalidObjectValue = 0;
+        return;
+    }
+    id object = nil;
+    NSString *error = nil;
+    if ([_formatter getObjectValue:&object forString:_contents errorDescription:&error]) {
+        _contents = [object copy];
+        _cFlags.invalidObjectValue = 0;
+        _cFlags.hasInvalidObject = 0;
+        _cachedAttributedStringValue = nil;
+    } else {
+        _cFlags.invalidObjectValue = 1;
+        _cFlags.hasInvalidObject = 1;
+    }
+}
+- (void)setUpFieldEditorAttributes:(id)editor
+{
+    if ([editor respondsToSelector:@selector(setFont:)]) [editor setFont:self.font];
+    if ([editor respondsToSelector:@selector(setString:)]) [editor setString:self.stringValue];
+}
+- (id)copyWithZone:(NSZone *)zone
+{
+    NSCell *copy = [[[self class] allocWithZone:zone] initTextCell:self.stringValue];
+    if (copy == nil) return nil;
+    copy->_contents = [_contents copy];
+    copy->_cFlags = _cFlags;
+    copy->_image = _image;
+    copy->_font = _font;
+    copy->_formatter = _formatter;
+    copy->_representedObject = _representedObject;
+    copy->_menu = _menu;
+    copy->_textAttributes = [_textAttributes mutableCopy];
+    PearsNSCellAuxiliary(copy, YES)[@"representsFormattedValue"] =
+        @(self.representsFormattedValue);
+    if (self.action != NULL) [copy setAction:self.action];
+    if (self.target != nil) [copy setTarget:self.target];
+    return copy;
 }
 
 - (id)representedObject { return _representedObject; }
@@ -542,7 +772,9 @@
     }
     NSAttributedString *string = self.attributedStringValue;
     if (string.length == 0) return;
-    CTFontRef font = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 13.0, NULL);
+    CTFontRef font = _font != nil ?
+        CTFontCreateWithName((__bridge CFStringRef)_font.fontName, _font.pointSize, NULL) :
+        CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 13.0, NULL);
     if (font == NULL) return;
     NSMutableAttributedString *rendered = [string mutableCopy];
     NSRange effective;
@@ -572,11 +804,43 @@
     NSUInteger lineCount = (NSUInteger)fmax(1.0, floor(titleRect.size.height / lineHeight));
     CGContextSaveGState(context);
     CGContextClipToRect(context, titleRect);
+    if (_cFlags.singleLineMode) {
+        CTLineRef singleLine = CTLineCreateWithAttributedString(
+            (__bridge CFAttributedStringRef)rendered);
+        if (singleLine != NULL) {
+            CGFloat ascent = 0.0, descent = 0.0, leading = 0.0;
+            CGFloat width = (CGFloat)CTLineGetTypographicBounds(singleLine,
+                &ascent, &descent, &leading);
+            if (_cFlags.truncateLastLine && width > titleRect.size.width) {
+                CTLineRef truncated = CTLineCreateTruncatedLine(singleLine,
+                    titleRect.size.width, kCTLineTruncationEnd, NULL);
+                if (truncated != NULL) {
+                    CFRelease(singleLine);
+                    singleLine = truncated;
+                    width = (CGFloat)CTLineGetTypographicBounds(singleLine,
+                        &ascent, &descent, &leading);
+                }
+            }
+            CGFloat x = titleRect.origin.x;
+            if (_cFlags.alignment == 1) x = NSMaxX(titleRect) - width;
+            else if (_cFlags.alignment == 2)
+                x += fmax(0.0, (titleRect.size.width - width) / 2.0);
+            CGContextSetTextPosition(context, x,
+                NSMaxY(titleRect) - descent - lineHeight);
+            CTLineDraw(singleLine, context);
+            CFRelease(singleLine);
+        }
+        CGContextRestoreGState(context);
+        CFRelease(typesetter);
+        CFRelease(font);
+        return;
+    }
     CFIndex index = 0;
     CGFloat y = NSMaxY(titleRect) - CTFontGetDescent(font) - lineHeight;
     while (index < (CFIndex)rendered.length && lineCount > 0) {
-        CFIndex count = CTTypesetterSuggestLineBreak(typesetter, index,
-                                                     titleRect.size.width);
+        CFIndex count = _cFlags.lineBreakMode == 1 ?
+            CTTypesetterSuggestClusterBreak(typesetter, index, titleRect.size.width) :
+            CTTypesetterSuggestLineBreak(typesetter, index, titleRect.size.width);
         if (count <= 0) break;
         CTLineRef wrappedLine = CTTypesetterCreateLine(typesetter,
             CFRangeMake(index, count));

@@ -36,6 +36,11 @@
 }
 - (NSFont *)titleFont { return [_titleCell font]; }
 - (void)setTitleFont:(NSFont *)font { [_titleCell setFont:font]; }
+- (void)setTitleAlignment:(NSInteger)alignment
+{
+    if ([_titleCell respondsToSelector:@selector(setAlignment:)])
+        [_titleCell setAlignment:alignment];
+}
 - (double)preferredTextFieldWidth { return _preferredTextFieldWidth; }
 - (void)setPreferredTextFieldWidth:(double)value
 {

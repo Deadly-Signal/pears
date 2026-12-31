@@ -212,6 +212,8 @@ static id NSTextFinderSendObject(id object, SEL selector)
         unsigned long long searchOptions = self.searchOptions;
         NSStringCompareOptions options = (searchOptions & 1ULL) != 0
             ? NSCaseInsensitiveSearch : 0;
+        if ((searchOptions & 8ULL) != 0)
+            options |= (NSStringCompareOptions)128; // NSDiacriticInsensitiveSearch
         NSTextFinderMatchingType matchingType = self.matchingType;
         // TODO: Honor segmented client search boundaries when the client
         // protocol exposes a boundary enumeration API.
@@ -253,7 +255,9 @@ static id NSTextFinderSendObject(id object, SEL selector)
                     characterIsMember:[clientString characterAtIndex:end]];
             if (!whole || (leftBoundary && rightBoundary))
                 [matches addObject:[NSValue valueWithRange:range]];
-            cursor = end > cursor ? end : cursor + 1;
+            // Search one UTF-16 code unit later so overlapping matches (for
+            // example "ana" in "banana") are retained.
+            cursor = range.location + 1;
         }
     }
     NSTextFinderState(self, YES)[@"matches"] = matches;
@@ -284,23 +288,35 @@ static id NSTextFinderSendObject(id object, SEL selector)
         action == NSTextFinderActionPreviousMatch) {
         NSArray *matches = self.incrementalMatchRanges;
         if (matches.count == 0) return;
-        NSUInteger index = 0;
+        BOOL forward = action == NSTextFinderActionNextMatch;
+        if ((self.searchOptions & 4ULL) != 0) forward = !forward;
+        NSUInteger index = action == NSTextFinderActionPreviousMatch
+            ? matches.count - 1 : 0;
+        if (!forward) index = matches.count - 1;
         NSRange selected = _client && [_client respondsToSelector:@selector(selectedRange)]
             ? ((NSRange (*)(id, SEL))objc_msgSend)(_client, @selector(selectedRange))
             : NSMakeRange(NSNotFound, 0);
+        BOOL found = selected.location == NSNotFound;
         for (NSUInteger i = 0; i < matches.count; i++) {
             NSRange candidate = [matches[i] rangeValue];
-            if (action == NSTextFinderActionNextMatch && candidate.location > selected.location) {
-                index = i; break;
+            if (forward && candidate.location >= NSMaxRange(selected)) {
+                index = i; found = YES; break;
             }
-            if (action == NSTextFinderActionPreviousMatch && candidate.location < selected.location)
-                index = i;
+            if (!forward && NSMaxRange(candidate) <= selected.location) {
+                index = i; found = YES;
+            }
         }
+        if (!found && (self.searchOptions & 2ULL) == 0) return;
         NSRange range = [matches[index] rangeValue];
         if ([_client respondsToSelector:@selector(setSelectedRange:)])
             ((void (*)(id, SEL, NSRange))objc_msgSend)(_client, @selector(setSelectedRange:), range);
         if ([_client respondsToSelector:@selector(scrollRangeToVisible:)])
             ((void (*)(id, SEL, NSRange))objc_msgSend)(_client, @selector(scrollRangeToVisible:), range);
+        SEL delegateSelector = sel_registerName("textFinder:didFind:");
+        id delegate = NSTextFinderSendObject(self, sel_registerName("delegate"));
+        if ([delegate respondsToSelector:delegateSelector])
+            ((void (*)(id, SEL, id, NSRange))objc_msgSend)(
+                delegate, delegateSelector, self, range);
         return;
     }
     if (action == NSTextFinderActionReplace) {
@@ -353,18 +369,38 @@ static id NSTextFinderSendObject(id object, SEL selector)
     if (_client == nil ||
         ![_client respondsToSelector:@selector(replaceCharactersInRange:withString:)])
         return;
+    NSRange originalSelection = [_client respondsToSelector:@selector(selectedRange)]
+        ? ((NSRange (*)(id, SEL))objc_msgSend)(_client, @selector(selectedRange))
+        : NSMakeRange(NSNotFound, 0);
+    NSInteger selectionDelta = 0;
     NSArray *matches = [self.incrementalMatchRanges copy];
     for (id value in [matches reverseObjectEnumerator]) {
         NSRange range = [value rangeValue];
         if (![_client respondsToSelector:@selector(shouldReplaceCharactersInRange:withString:)] ||
             ((BOOL (*)(id, SEL, NSRange, id))objc_msgSend)(
                 _client, @selector(shouldReplaceCharactersInRange:withString:),
-                range, self.replacementString))
+                range, self.replacementString)) {
             ((void (*)(id, SEL, NSRange, id))objc_msgSend)(
                 _client, @selector(replaceCharactersInRange:withString:),
                 range, self.replacementString);
+            if (originalSelection.location != NSNotFound &&
+                NSMaxRange(range) <= originalSelection.location)
+                selectionDelta += (NSInteger)self.replacementString.length -
+                                  (NSInteger)range.length;
+        }
     }
     [self noteClientStringWillChange];
+    if (originalSelection.location != NSNotFound &&
+        [_client respondsToSelector:@selector(setSelectedRange:)]) {
+        NSString *text = NSTextFinderSendObject(_client, @selector(string));
+        NSInteger adjusted = (NSInteger)originalSelection.location + selectionDelta;
+        NSUInteger location = (NSUInteger)MAX(0, adjusted);
+        location = MIN(location, [text respondsToSelector:@selector(length)]
+                                   ? [text length] : location);
+        ((void (*)(id, SEL, NSRange))objc_msgSend)(
+            _client, @selector(setSelectedRange:),
+            NSMakeRange(location, originalSelection.length));
+    }
 }
 - (void)cancelFindIndicator
 {

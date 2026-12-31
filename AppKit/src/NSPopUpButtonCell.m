@@ -3,6 +3,9 @@
 #import <AppKit/NSMenu.h>
 #import <AppKit/NSMenuItem.h>
 #import <AppKit/NSGraphics.h>
+#import <AppKit/NSGraphicsContext.h>
+#import <AppKit/NSColor.h>
+#import <CoreGraphics/CGContext.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSNumber.h>
@@ -35,6 +38,11 @@
 {
     _pbcFlags.preferredEdge = (unsigned int)(value & 7U);
 }
+- (unsigned long long)arrowPosition { return _pbcFlags.arrowPosition; }
+- (void)setArrowPosition:(unsigned long long)value
+{
+    _pbcFlags.arrowPosition = (unsigned int)(value & 3U);
+}
 - (void)selectItemAtIndex:(NSInteger)index
 {
     if (index < 0 || index >= self.numberOfItems) return;
@@ -53,8 +61,46 @@
 - (void)drawWithFrame:(NSRect)frame inView:(id)view
 {
     [super drawWithFrame:frame inView:view];
+    CGContextRef context = [NSGraphicsContext currentContext].CGContext;
+    if (context == NULL || self.numberOfItems == 0)
+        return;
+    CGFloat inset = fmin(10.0, fmax(4.0, frame.size.width * 0.08));
+    CGFloat arrowX = self.arrowPosition == 0
+        ? NSMinX(frame) + inset : NSMaxX(frame) - inset;
+    CGFloat arrowY = NSMidY(frame);
+    CGFloat direction = self.pullsDown ? 1.0 : -1.0;
+    [[NSColor controlTextColor] setFill];
+    CGContextMoveToPoint(context, arrowX - 3.0, arrowY - direction * 2.0);
+    CGContextAddLineToPoint(context, arrowX + 3.0, arrowY - direction * 2.0);
+    CGContextAddLineToPoint(context, arrowX, arrowY + direction * 2.0);
+    CGContextClosePath(context);
+    CGContextFillPath(context);
 }
-
-// TODO: Add menu tracking/validation and Tahoe arrow rendering when the menu
-// tracking backend is available.
+- (id)accessibilityRole { return @"AXPopUpButton"; }
+- (id)accessibilityRoleAttribute { return @"AXPopUpButton"; }
+- (id)accessibilityValue { return self.titleOfSelectedItem ?: @""; }
+- (id)accessibilityValueAttribute { return [self accessibilityValue]; }
+- (NSArray *)accessibilityChildrenAttribute { return self.itemArray; }
+- (NSArray *)accessibilitySelectedChildrenAttribute
+{ return self.selectedItem == nil ? @[] : @[self.selectedItem]; }
+- (id)accessibilityActionNames
+{ return @[@"AXPress", @"AXIncrement", @"AXDecrement"]; }
+- (BOOL)accessibilityPerformAction:(NSString *)action
+{
+    if ([action isEqualToString:@"AXPress"])
+        return self.numberOfItems > 0;
+    if (![action isEqualToString:@"AXIncrement"] &&
+        ![action isEqualToString:@"AXDecrement"])
+        return NO;
+    NSInteger direction = [action isEqualToString:@"AXIncrement"] ? 1 : -1;
+    for (NSInteger index = _selectedIndex + direction;
+         index >= 0 && index < self.numberOfItems; index += direction) {
+        NSMenuItem *item = [self itemAtIndex:index];
+        if (item.enabled && !item.hidden && !item.separatorItem) {
+            [self selectItemAtIndex:index];
+            return YES;
+        }
+    }
+    return NO;
+}
 @end

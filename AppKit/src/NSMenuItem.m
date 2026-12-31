@@ -20,6 +20,7 @@ static char PearsMenuItemImageKey;
 static char PearsMenuItemOnStateImageKey;
 static char PearsMenuItemOffStateImageKey;
 static char PearsMenuItemMixedStateImageKey;
+static char PearsMenuItemToolTipKey;
 
 static BOOL pears_menu_would_create_submenu_cycle(NSMenu *owningMenu,
                                                    NSMenu *submenu)
@@ -314,6 +315,19 @@ static BOOL pears_menu_would_create_submenu_cycle(NSMenu *owningMenu,
         [_menu itemChanged:self];
 }
 
+- (NSString *)toolTip
+{
+    return objc_getAssociatedObject(self, &PearsMenuItemToolTipKey);
+}
+
+- (void)setToolTip:(NSString *)toolTip
+{
+    objc_setAssociatedObject(self, &PearsMenuItemToolTipKey, [toolTip copy],
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (_menu != nil)
+        [_menu itemChanged:self];
+}
+
 - (NSInteger)indentationLevel
 {
     return (NSInteger)_miFlags.indent;
@@ -364,6 +378,7 @@ static BOOL pears_menu_would_create_submenu_cycle(NSMenu *owningMenu,
     copy.onStateImage = self.onStateImage;
     copy.offStateImage = self.offStateImage;
     copy.mixedStateImage = self.mixedStateImage;
+    copy.toolTip = self.toolTip;
     copy.indentationLevel = self.indentationLevel;
     copy.state = self.state;
     copy.attributedTitle = self.attributedTitle;

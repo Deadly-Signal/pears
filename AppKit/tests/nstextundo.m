@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSUndoTextOperation.h>
+#import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
 
 int main(void)
@@ -16,5 +17,19 @@ int main(void)
     BOOL separated = [typing coalesceAffectedRange:NSMakeRange(10, 1)
         replacementRange:NSMakeRange(10, 1) selectedRange:NSMakeRange(11, 0)
         text:@"y"];
-    return separated ? 3 : 0;
+    if (separated) return 3;
+
+    NSUndoTyping *invalid = [[NSUndoTyping alloc]
+        initWithAffectedRange:NSMakeRange(2, 1)
+        textStorage:nil undoManager:nil replacementRange:NSMakeRange(2, 1)];
+    if ([invalid coalesceAffectedRange:NSMakeRange(3, 1)
+            replacementRange:NSMakeRange(3, 1)
+            selectedRange:NSMakeRange(4, 0) text:@42]) return 4;
+    if ([invalid coalesceAffectedRange:NSMakeRange(3, 1)
+            replacementRange:NSMakeRange(3, 1)
+            selectedRange:NSMakeRange(99, 0) text:@"z"]) return 5;
+    if ([invalid coalesceAffectedRange:NSMakeRange(3, 1)
+            replacementRange:NSMakeRange(3, 1)
+            selectedRange:NSMakeRange(4, 0) text:@"z"]) return 6;
+    return NSEqualRanges(invalid.affectedRange, NSMakeRange(2, 2)) ? 0 : 7;
 }

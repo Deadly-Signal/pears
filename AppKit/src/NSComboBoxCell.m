@@ -8,7 +8,9 @@
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSNull.h>
 #import <Foundation/NSValue.h>
+#import <Foundation/NSString.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 #import <math.h>
 
 @interface NSObject (PearsComboBoxCellDataSource)
@@ -34,8 +36,6 @@ static NSMutableDictionary *PearsComboBoxCellState(NSComboBoxCell *cell)
 
 @implementation NSComboBoxCell
 
-// TODO: Connect completion and popup scrolling to NSTextView/NSTableView once
-// the native editor and popup-window backends are available.
 - (instancetype)init { return [self initTextCell:@""]; }
 - (instancetype)initTextCell:(NSString *)string
 {
@@ -67,8 +67,10 @@ static NSMutableDictionary *PearsComboBoxCellState(NSComboBoxCell *cell)
 }
 - (void)setHasVerticalScroller:(signed char)value
 {
-    // TODO: Apply this to a popup scroll view when the cell popup backend exists.
     PearsComboBoxCellState(self)[@"hasVerticalScroller"] = @(value != 0);
+    if ([(id)_scrollView respondsToSelector:@selector(setHasVerticalScroller:)])
+        ((void (*)(id, SEL, BOOL))objc_msgSend)(_scrollView,
+            @selector(setHasVerticalScroller:), value != 0);
 }
 - (NSSize)intercellSpacing
 {
@@ -80,6 +82,9 @@ static NSMutableDictionary *PearsComboBoxCellState(NSComboBoxCell *cell)
     value.width = MAX(0.0, value.width);
     value.height = MAX(0.0, value.height);
     PearsComboBoxCellState(self)[@"intercellSpacing"] = [NSValue valueWithSize:value];
+    if ([(id)_tableView respondsToSelector:@selector(setIntercellSpacing:)])
+        ((void (*)(id, SEL, NSSize))objc_msgSend)(_tableView,
+            @selector(setIntercellSpacing:), value);
     [self noteNumberOfItemsChanged];
 }
 - (double)itemHeight
@@ -91,6 +96,9 @@ static NSMutableDictionary *PearsComboBoxCellState(NSComboBoxCell *cell)
 {
     PearsComboBoxCellState(self)[@"itemHeight"] =
         @(isfinite(value) ? MAX(0.0, value) : 16.0);
+    if ([(id)_tableView respondsToSelector:@selector(setRowHeight:)])
+        ((void (*)(id, SEL, double))objc_msgSend)(_tableView,
+            @selector(setRowHeight:), self.itemHeight);
     [self noteNumberOfItemsChanged];
 }
 - (signed char)isButtonBordered { return _cbcFlags.buttonBordered; }
@@ -135,6 +143,34 @@ static NSMutableDictionary *PearsComboBoxCellState(NSComboBoxCell *cell)
     return index >= 0 && index < self.numberOfItems ?
         [self objectValues][(NSUInteger)index] : nil;
 }
+- (NSString *)completedString:(NSString *)prefix
+{
+    if (!_cbcFlags.completes || ![prefix isKindOfClass:[NSString class]])
+        return prefix;
+    id source = _dataSource;
+    if (_cbcFlags.usesDataSource &&
+        [source respondsToSelector:@selector(comboBoxCell:completedString:)]) {
+        id completion = ((id (*)(id, SEL, id, id))objc_msgSend)(source,
+            @selector(comboBoxCell:completedString:), self, prefix);
+        return [completion isKindOfClass:[NSString class]] ? completion : prefix;
+    }
+    NSString *candidate = nil;
+    for (NSInteger index = 0; index < self.numberOfItems; index++) {
+        id item = [self objectValues][(NSUInteger)index];
+        if (![item isKindOfClass:[NSString class]] ||
+            [(NSString *)item length] < prefix.length ||
+            [(NSString *)item rangeOfString:prefix
+                        options:(NSAnchoredSearch | NSCaseInsensitiveSearch)].location != 0)
+            continue;
+        if (candidate == nil) {
+            candidate = (NSString *)item;
+        } else if ([candidate compare:(NSString *)item options:NSCaseInsensitiveSearch] !=
+                   NSOrderedSame) {
+            return prefix;
+        }
+    }
+    return candidate ?: prefix;
+}
 - (void)addItemWithObjectValue:(id)value
 {
     if (!_cbcFlags.usesDataSource && value != nil)
@@ -172,6 +208,8 @@ static NSMutableDictionary *PearsComboBoxCellState(NSComboBoxCell *cell)
     NSInteger selected = self.indexOfSelectedItem;
     if (selected >= self.numberOfItems)
         PearsComboBoxCellState(self)[@"selected"] = @(-1);
+    if ([(id)_tableView respondsToSelector:@selector(reloadData)])
+        ((void (*)(id, SEL))objc_msgSend)(_tableView, @selector(reloadData));
 }
 - (NSRect)titleRectForBounds:(NSRect)bounds
 {

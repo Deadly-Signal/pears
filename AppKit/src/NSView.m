@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSView.h>
+#import <AppKit/NSControl.h>
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSAppearance.h>
 #import <AppKit/NSEvent.h>
@@ -9,6 +10,7 @@
 #import <Foundation/NSDate.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSNotification.h>
+#import <Foundation/NSUserDefaults.h>
 #import <Foundation/NSString.h>
 #import <AppKit/NSViewCornerConfiguration.h>
 #import <AppKit/NSCursor.h>
@@ -26,6 +28,11 @@
 
 @interface NSWindow (PearsAutomaticKeyViewLookup)
 - (NSView *)pearsAutomaticKeyViewFollowingView:(NSView *)view backwards:(BOOL)backwards;
+- (void)recalculateKeyViewLoop;
+@end
+
+@interface NSView (PearsKeyViewAbility)
+- (BOOL)canBecomeKeyView;
 @end
 
 static char PearsViewHiddenKey;
@@ -50,6 +57,24 @@ static char PearsViewCursorRectsKey;
 static long long PearsNextTrackingRectTag;
 static NSMapTable *PearsViewNextKeyViews;
 static NSMapTable *PearsViewPreviousKeyViews;
+
+static BOOL PearsViewIsEnabledForKeyLoop(NSView *view)
+{
+    SEL selector = @selector(isEnabled);
+    if (![view respondsToSelector:selector])
+        return YES;
+    BOOL (*invoke)(id, SEL) = (BOOL (*)(id, SEL))objc_msgSend;
+    return invoke(view, selector);
+}
+
+static BOOL PearsViewFullKeyboardAccessEnabled(void)
+{
+    // TODO: Read the effective system preference domain rather than only the
+    // app-visible defaults keys when the preference bridge is implemented.
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    return [defaults boolForKey:@"NSFullKeyboardAccessEnabled"] ||
+        [defaults integerForKey:@"AppleKeyboardUIMode"] >= 2;
+}
 
 // Diagnostics are intentionally opt-in and avoid changing NSView's measured
 // instance layout. Set PEARS_APPKIT_VIEW_DIAGNOSTICS to any nonempty value.
@@ -1227,6 +1252,9 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
         for (NSView *child in [self.subviews copy])
             [child pearsNotifyHiddenTransition:isHidden];
         [self setNeedsLayout:YES];
+        NSWindow *window = self.window;
+        if (window.autorecalculatesKeyViewLoop)
+            [window recalculateKeyViewLoop];
     }
     [self setNeedsDisplay:YES];
     [self pearsUpdateLayerGeometry];
@@ -1318,6 +1346,13 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
         [window pearsAutomaticKeyViewFollowingView:self backwards:NO] : nil;
 }
 
+- (void)pearsInvalidateKeyViewLoop
+{
+    NSWindow *window = self.window;
+    if (window.autorecalculatesKeyViewLoop)
+        [window recalculateKeyViewLoop];
+}
+
 - (NSView *)previousKeyView
 {
     NSMapTable *previousViews = PearsViewKeyViewMap(YES, NO);
@@ -1358,6 +1393,8 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
             [previousViews setObject:self forKey:view];
         }
     }
+    [self pearsInvalidateKeyViewLoop];
+    [view pearsInvalidateKeyViewLoop];
 }
 
 // Follow the configured key-view chain, skipping views that cannot currently
@@ -1373,14 +1410,8 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
     while (candidate != nil && candidate != self &&
            [visited indexOfObjectIdenticalTo:candidate] == NSNotFound) {
         [visited addObject:candidate];
-        SEL enabledSelector = @selector(isEnabled);
-        BOOL enabled = YES;
-        if ([candidate respondsToSelector:enabledSelector]) {
-            BOOL (*isEnabled)(id, SEL) = (BOOL (*)(id, SEL))objc_msgSend;
-            enabled = isEnabled(candidate, enabledSelector);
-        }
         if (candidate.window == window && !candidate.isHiddenOrHasHiddenAncestor &&
-            [candidate acceptsFirstResponder] && enabled)
+            [candidate canBecomeKeyView])
             return candidate;
         NSView *nextCandidate =
             backwards ? candidate.previousKeyView : candidate.nextKeyView;
@@ -1402,6 +1433,31 @@ static NSRect rect_from_points(NSPoint a, NSPoint b, NSPoint c, NSPoint d)
 - (NSView *)previousValidKeyView
 {
     return [self pearsValidKeyViewFollowing:YES];
+}
+
+- (BOOL)canBecomeKeyView
+{
+    if (self.isHiddenOrHasHiddenAncestor ||
+        NSIsEmptyRect(self.visibleRect) ||
+        !PearsViewIsEnabledForKeyLoop(self) || ![self acceptsFirstResponder])
+        return NO;
+    if (![self isKindOfClass:[NSControl class]])
+        return YES;
+
+    // Text-entry controls remain reachable in the standard loop; buttons and
+    // other controls require full keyboard access.
+    BOOL textEntryControl = NO;
+    SEL editableSelector = @selector(isEditable);
+    SEL selectableSelector = @selector(isSelectable);
+    if ([self respondsToSelector:editableSelector]) {
+        BOOL (*invoke)(id, SEL) = (BOOL (*)(id, SEL))objc_msgSend;
+        textEntryControl = invoke(self, editableSelector);
+    }
+    if (!textEntryControl && [self respondsToSelector:selectableSelector]) {
+        BOOL (*invoke)(id, SEL) = (BOOL (*)(id, SEL))objc_msgSend;
+        textEntryControl = invoke(self, selectableSelector);
+    }
+    return textEntryControl || PearsViewFullKeyboardAccessEnabled();
 }
 
 // NSView's default has no intrinsic size; subclasses such as controls override
@@ -1903,6 +1959,10 @@ static void PearsClearDisplayNeedsForSubtree(NSView *view,
     [view viewDidMoveToSuperview];
     if (oldWindow != newWindow)
         [view pearsNotifyWindowTransition:newWindow willMove:NO];
+    if (oldWindow.autorecalculatesKeyViewLoop)
+        [oldWindow recalculateKeyViewLoop];
+    if (newWindow.autorecalculatesKeyViewLoop && newWindow != oldWindow)
+        [newWindow recalculateKeyViewLoop];
     // Both parents can expose different pixels after transfer; the child can
     // also have pending drawing that was skipped while detached or hidden.
     [self setNeedsDisplay:YES];
@@ -1936,6 +1996,8 @@ static void PearsClearDisplayNeedsForSubtree(NSView *view,
     [self viewDidMoveToSuperview];
     if (notifyWindow && oldWindow != nil)
         [self pearsNotifyWindowTransition:nil willMove:NO];
+    if (notifyWindow && oldWindow.autorecalculatesKeyViewLoop)
+        [oldWindow recalculateKeyViewLoop];
     [parent setNeedsDisplay:YES];
 }
 

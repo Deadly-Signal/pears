@@ -109,11 +109,16 @@ static void PearsNSFormApplyChrome(NSForm *form)
     NSMutableDictionary *state = PearsNSFormState(form, NO);
     NSNumber *bezeled = state[PearsNSFormBezeledKey];
     NSNumber *bordered = state[PearsNSFormBorderedKey];
+    NSNumber *titleAlignment = state[PearsNSFormTitleAlignmentKey];
     PearsNSFormForEachCell(form, ^(NSCell *cell) {
         if (bezeled != nil && [cell respondsToSelector:@selector(setBezeled:)])
             [cell setBezeled:bezeled.boolValue];
         if (bordered != nil && [cell respondsToSelector:@selector(setBordered:)])
             [cell setBordered:bordered.boolValue];
+        if (titleAlignment != nil &&
+            [cell respondsToSelector:@selector(setTitleAlignment:)])
+            ((void (*)(id, SEL, NSInteger))objc_msgSend)(
+                cell, @selector(setTitleAlignment:), titleAlignment.integerValue);
     });
 }
 
@@ -492,6 +497,7 @@ static void PearsNSFormApplyCellWidths(NSForm *form, CGFloat titleWidth)
 - (void)setTitleAlignment:(NSInteger)alignment
 {
     PearsNSFormState(self, YES)[PearsNSFormTitleAlignmentKey] = @(alignment);
+    PearsNSFormApplyChrome(self);
     PearsNSFormInvalidate(self);
 }
 

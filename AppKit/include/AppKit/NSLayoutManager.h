@@ -7,7 +7,7 @@
 #import <AppKit/NSFont.h>
 
 @class NSTextStorage, NSGlyphGenerator, NSTypesetter, NSTextContainer, NSTextView, NSRulerView;
-@class NSWindow, NSColor, NSCell, NSParagraphStyle;
+@class NSWindow, NSColor, NSCell, NSParagraphStyle, NSView;
 
 NS_ASSUME_NONNULL_BEGIN
 

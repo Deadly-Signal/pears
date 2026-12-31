@@ -3,6 +3,8 @@
 #import <AppKit/NSControl.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSString.h>
+#import <Foundation/NSArray.h>
+#import <AppKit/NSGraphics.h>
 #import <objc/runtime.h>
 
 static char PearsSecureCellBulletKey;
@@ -41,6 +43,27 @@ static char PearsSecureCellModeKey;
         [masked appendFormat:@"%C", character];
     return masked;
 }
+- (void)drawWithFrame:(NSRect)frame inView:(id)view
+{
+    if (!_echosBullets) {
+        [super drawWithFrame:frame inView:view];
+        return;
+    }
+    id original = [super objectValue];
+    NSString *masked = [self stringValue];
+    [super setObjectValue:masked];
+    [super drawWithFrame:frame inView:view];
+    [super setObjectValue:original];
+}
+- (NSArray *)writablePasteboardTypes { return @[]; }
+- (BOOL)writeToPasteboard:(id)pasteboard type:(id)type
+{
+    (void)pasteboard;
+    (void)type;
+    return NO;
+}
+- (id)accessibilityValueAttribute { return [self stringValue]; }
+- (id)accessibilitySubrole { return @"AXSecureTextField"; }
 - (BOOL)isKernelSecureMode
 {
     return [objc_getAssociatedObject(self, &PearsSecureCellModeKey) boolValue];

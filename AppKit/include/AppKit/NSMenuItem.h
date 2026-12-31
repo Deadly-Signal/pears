@@ -83,6 +83,7 @@
 @property (nonatomic, strong) NSImage *onStateImage;
 @property (nonatomic, strong) NSImage *offStateImage;
 @property (nonatomic, strong) NSImage *mixedStateImage;
+@property (nonatomic, copy) NSString *toolTip;
 @property (nonatomic) NSInteger indentationLevel;
 @property (nonatomic) NSInteger state;
 @property (nonatomic, getter=isHiddenInRepresentation) BOOL hiddenInRepresentation;

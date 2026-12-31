@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 
 #import <AppKit/NSMenuWindowManager.h>
+#import <AppKit/NSWindow.h>
+#import <AppKit/NSView.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSMutableDictionary.h>
@@ -48,7 +51,14 @@ static char NSMenuWindowManagerWindowIDKey;
     return self;
 }
 - (NSRect)frame { return _frame; }
-- (void)setFrame:(NSRect)value { _frame = value; }
+- (void)setFrame:(NSRect)value
+{
+    _frame = value;
+    id window = _window;
+    if ([window respondsToSelector:@selector(setFrame:display:)])
+        ((void (*)(id, SEL, NSRect, BOOL))objc_msgSend)(
+            window, @selector(setFrame:display:), value, YES);
+}
 - (NSRect)menuItemsClipRect { return _menuItemsClipRect; }
 - (void)setMenuItemsClipRect:(NSRect)value { _menuItemsClipRect = value; }
 - (NSRect)selectionMaterialRect { return _selectionMaterialRect; }
@@ -58,10 +68,43 @@ static char NSMenuWindowManagerWindowIDKey;
                                                &NSMenuWindowManagerWindowIDKey);
     return value != nil ? value.unsignedIntValue : 0;
 }
-- (void)orderFront {}
-- (void)orderOut {}
-- (void)invalidate {}
-- (void)flush {}
-// TODO: Implement orderFront/orderOut/invalidate/flush using the WindowServer
-// menu-window lifecycle and backing-store APIs when those interfaces are exposed.
+- (void)orderFront
+{
+    NSWindow *window = _window;
+    if (window == nil) {
+        NSRect frame = _frame;
+        if (frame.size.width <= 0.0 || frame.size.height <= 0.0)
+            return;
+        window = [[NSWindow alloc] initWithContentRect:frame styleMask:0
+            backing:2 defer:NO];
+        if (window == nil)
+            return;
+        NSView *content = [[NSView alloc] initWithFrame:
+            NSMakeRect(0.0, 0.0, frame.size.width, frame.size.height)];
+        window.contentView = content;
+        _window = window;
+    }
+    [window orderFront:nil];
+}
+- (void)orderOut
+{
+    id window = _window;
+    if ([window respondsToSelector:@selector(orderOut:)])
+        ((void (*)(id, SEL, id))objc_msgSend)(window, @selector(orderOut:), nil);
+}
+- (void)invalidate
+{
+    id window = _window;
+    id content = [window respondsToSelector:@selector(contentView)] ?
+        ((id (*)(id, SEL))objc_msgSend)(window, @selector(contentView)) : nil;
+    if ([content respondsToSelector:@selector(setNeedsDisplay:)])
+        ((void (*)(id, SEL, BOOL))objc_msgSend)(
+            content, @selector(setNeedsDisplay:), YES);
+}
+- (void)flush
+{
+    id window = _window;
+    if ([window respondsToSelector:@selector(displayIfNeeded)])
+        ((void (*)(id, SEL))objc_msgSend)(window, @selector(displayIfNeeded));
+}
 @end

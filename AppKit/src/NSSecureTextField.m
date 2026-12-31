@@ -9,6 +9,13 @@
 static char PearsSecureCellClassKey;
 static char PearsSecureBulletKey;
 
+@interface NSSecureTextField (PearsSecureFieldHooks)
+- (BOOL)becomeFirstResponder;
+- (BOOL)resignFirstResponder;
+- (id)accessibilityValueAttribute;
+- (id)accessibilitySubrole;
+@end
+
 @implementation NSSecureTextField
 
 + (Class)cellClass
@@ -55,4 +62,22 @@ static char PearsSecureBulletKey;
 }
 - (BOOL)_shouldShowIndicators { return _shouldShowIndicators != 0; }
 - (void)_setShouldShowIndicators:(BOOL)value { _shouldShowIndicators = value; }
+- (BOOL)becomeFirstResponder
+{
+    BOOL became = [super becomeFirstResponder];
+    if (became && [self.cell respondsToSelector:@selector(setKernelSecureMode:)])
+        ((void (*)(id, SEL, BOOL))objc_msgSend)(self.cell,
+            @selector(setKernelSecureMode:), YES);
+    return became;
+}
+- (BOOL)resignFirstResponder
+{
+    BOOL resigned = [super resignFirstResponder];
+    if (resigned && [self.cell respondsToSelector:@selector(setKernelSecureMode:)])
+        ((void (*)(id, SEL, BOOL))objc_msgSend)(self.cell,
+            @selector(setKernelSecureMode:), NO);
+    return resigned;
+}
+- (id)accessibilityValueAttribute { return @"••••••"; }
+- (id)accessibilitySubrole { return @"AXSecureTextField"; }
 @end

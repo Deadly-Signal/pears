@@ -50,7 +50,7 @@ int main(void)
             [scroller _accessibilityUIElementForPartCode:NSScrollerKnobSlot] ||
         [[scroller accessibilityChildrenAttribute] count] < 2 ||
         ![[scroller accessibilityRoleAttribute]
-            isEqual:@"NSAccessibilityScrollBarRole"] ||
+            isEqualToString:NSAccessibilityScrollBarRole] ||
         [[scroller accessibilityValueAttribute] doubleValue] != 0.5)
         return 6;
     NSAccessibilityElement *thumb =

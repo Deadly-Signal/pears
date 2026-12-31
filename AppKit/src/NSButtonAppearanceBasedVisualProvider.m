@@ -10,6 +10,11 @@
 #import <objc/message.h>
 #import <math.h>
 
+@interface NSButtonCell (PearsVisualProviderLayout)
+- (NSRect)imageRectForBounds:(NSRect)bounds;
+- (NSRect)titleRectForBounds:(NSRect)bounds;
+@end
+
 @implementation NSButtonAppearanceBasedVisualProvider
 + (instancetype)visualProviderForButtonCell:(NSButtonCell *)cell
 {
@@ -27,18 +32,12 @@
 - (NSRect)imageRectForBounds:(NSRect)bounds coordinateSpace:(id)space
 {
     (void)space;
-    NSImage *image = [_buttonCell image];
-    if (image == nil)
-        return NSZeroRect;
-    NSSize size = image.size;
-    return NSMakeRect(bounds.origin.x + (bounds.size.width - size.width) * 0.5,
-                      bounds.origin.y + (bounds.size.height - size.height) * 0.5,
-                      size.width, size.height);
+    return _buttonCell == nil ? NSZeroRect : [_buttonCell imageRectForBounds:bounds];
 }
 - (NSRect)titleRectForBounds:(NSRect)bounds coordinateSpace:(id)space
 {
     (void)space;
-    return bounds;
+    return _buttonCell == nil ? bounds : [_buttonCell titleRectForBounds:bounds];
 }
 - (void)drawImage:(id)image withFrame:(NSRect)frame inView:(NSView *)view
 {
@@ -68,11 +67,55 @@
              (_buttonCell.isHighlighted || _buttonCell.state != 0))
         fill = [NSColor selectedControlColor];
 
+    // TODO: Match Tahoe CoreUI material artwork, including textured and recessed variants.
+    NSBezelStyle style = _buttonCell == nil ? NSBezelStyleAutomatic :
+        _buttonCell.bezelStyle;
+    BOOL rounded = style == NSBezelStyleAutomatic ||
+        style == NSRoundedBezelStyle || style == NSRoundRectBezelStyle ||
+        style == NSTexturedRoundedBezelStyle || style == NSRoundedDisclosureBezelStyle;
+    CGFloat radius = style == NSRoundRectBezelStyle ||
+        style == NSTexturedRoundedBezelStyle ? 3.0 : 6.0;
     [fill setFill];
-    CGContextFillRect(context, bezel);
+    if (rounded) {
+        CGFloat r = fmin(radius, fmin(bezel.size.width, bezel.size.height) * 0.5);
+        CGFloat x0 = bezel.origin.x, x1 = NSMaxX(bezel);
+        CGFloat y0 = bezel.origin.y, y1 = NSMaxY(bezel);
+        CGContextBeginPath(context);
+        CGContextMoveToPoint(context, x0 + r, y0);
+        CGContextAddLineToPoint(context, x1 - r, y0);
+        CGContextAddArcToPoint(context, x1, y0, x1, y0 + r, r);
+        CGContextAddLineToPoint(context, x1, y1 - r);
+        CGContextAddArcToPoint(context, x1, y1, x1 - r, y1, r);
+        CGContextAddLineToPoint(context, x0 + r, y1);
+        CGContextAddArcToPoint(context, x0, y1, x0, y1 - r, r);
+        CGContextAddLineToPoint(context, x0, y0 + r);
+        CGContextAddArcToPoint(context, x0, y0, x0 + r, y0, r);
+        CGContextClosePath(context);
+        CGContextFillPath(context);
+    } else {
+        CGContextFillRect(context, bezel);
+    }
     CGContextSetRGBStrokeColor(context, 0.38, 0.38, 0.40, 1.0);
     CGContextSetLineWidth(context, 1.0);
-    CGContextStrokeRect(context, bezel);
+    if (rounded) {
+        CGFloat r = fmin(radius, fmin(bezel.size.width, bezel.size.height) * 0.5);
+        CGFloat x0 = bezel.origin.x, x1 = NSMaxX(bezel);
+        CGFloat y0 = bezel.origin.y, y1 = NSMaxY(bezel);
+        CGContextBeginPath(context);
+        CGContextMoveToPoint(context, x0 + r, y0);
+        CGContextAddLineToPoint(context, x1 - r, y0);
+        CGContextAddArcToPoint(context, x1, y0, x1, y0 + r, r);
+        CGContextAddLineToPoint(context, x1, y1 - r);
+        CGContextAddArcToPoint(context, x1, y1, x1 - r, y1, r);
+        CGContextAddLineToPoint(context, x0 + r, y1);
+        CGContextAddArcToPoint(context, x0, y1, x0, y1 - r, r);
+        CGContextAddLineToPoint(context, x0, y0 + r);
+        CGContextAddArcToPoint(context, x0, y0, x0 + r, y0, r);
+        CGContextClosePath(context);
+        CGContextStrokePath(context);
+    } else {
+        CGContextStrokeRect(context, bezel);
+    }
 }
 - (void)drawWithFrame:(NSRect)frame inView:(NSView *)view
 {

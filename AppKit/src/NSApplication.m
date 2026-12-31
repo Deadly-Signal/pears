@@ -213,15 +213,7 @@ static BOOL PearsEventMatchesMask(NSEvent *event, NSEventMask mask)
 static BOOL PearsApplicationPerformResponderKeyEquivalent(NSWindow *window,
                                                            NSEvent *event)
 {
-    NSMutableSet *visited = [NSMutableSet set];
-    NSResponder *responder = window.firstResponder;
-    while (responder != nil && ![visited containsObject:responder]) {
-        [visited addObject:responder];
-        if ([responder performKeyEquivalent:event])
-            return YES;
-        responder = responder.nextResponder;
-    }
-    return NO;
+    return [window performKeyEquivalent:event];
 }
 
 static NSMutableArray *PearsApplicationModalStack(NSApplication *application, BOOL create)
@@ -526,10 +518,23 @@ static void PearsApplicationNotifyWindow(NSWindow *window, SEL callback,
     id resolved = [firstResponder targetForAction:action to:nil from:sender];
     if (resolved != nil)
         return resolved;
+    NSWindow *keyWindow = self.keyWindow;
+    resolved = [keyWindow targetForAction:action to:nil from:sender];
+    if (resolved != nil)
+        return resolved;
+    NSWindow *mainWindow = self.mainWindow;
+    if (mainWindow != nil && mainWindow != self.keyWindow) {
+        resolved = [mainWindow targetForAction:action to:nil from:sender];
+        if (resolved != nil)
+            return resolved;
+    }
     if ([self respondsToSelector:action])
         return self;
     id delegate = self.delegate;
-    return [delegate respondsToSelector:action] ? delegate : nil;
+    if ([delegate respondsToSelector:action])
+        return delegate;
+    id eventDelegate = _eventDelegate;
+    return [eventDelegate respondsToSelector:action] ? eventDelegate : nil;
 }
 - (BOOL)sendAction:(SEL)action to:(id)target from:(id)sender
 {
@@ -540,6 +545,17 @@ static void PearsApplicationNotifyWindow(NSWindow *window, SEL callback,
     if (implementation == NULL)
         return NO;
     ((void (*)(id, SEL, id))implementation)(resolved, action, sender);
+    return YES;
+}
+- (BOOL)tryToPerform:(SEL)action with:(id)sender
+{
+    id target = [self targetForAction:action to:nil from:sender];
+    if (target == nil || action == NULL)
+        return NO;
+    IMP implementation = [target methodForSelector:action];
+    if (implementation == NULL)
+        return NO;
+    ((void (*)(id, SEL, id))implementation)(target, action, sender);
     return YES;
 }
 - (id)delegate { return _delegate; }

@@ -2,6 +2,7 @@
 #import <AppKit/NSAccessibilityElement.h>
 #import <Foundation/NSMapTable.h>
 #import <Foundation/NSHashTable.h>
+#import <Foundation/NSDictionary.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSValue.h>
 #import <objc/runtime.h>
@@ -26,9 +27,11 @@ static char PearsAccessibilityHelpKey;
 static char PearsAccessibilityRoleDescriptionKey;
 static char PearsAccessibilityValueKey;
 static char PearsAccessibilityActionHandlerKey;
-static char PearsAccessibilityFocusedElementKey;
+static char PearsAccessibilityIdentifierKey;
+static char PearsAccessibilityCustomActionsKey;
 static id PearsAccessibilityParent(id element);
 static NSMapTable *PearsAccessibilityParents;
+static __weak id PearsAccessibilityFocusedElement;
 
 static NSRect PearsAccessibilityFrameInScreen(id element, NSHashTable *visited)
 {
@@ -208,19 +211,14 @@ static void PearsSetAccessibilityParent(id element, id parent)
 {
     signed char changed = self.isAccessibilityFocused != (focused != 0);
     @synchronized ([NSAccessibilityElement class]) {
-        id current = objc_getAssociatedObject([NSAccessibilityElement class],
-                                               &PearsAccessibilityFocusedElementKey);
+        id current = PearsAccessibilityFocusedElement;
         if (focused != 0) {
             if (current != nil && current != self)
                 objc_setAssociatedObject(current, &PearsAccessibilityFocusedKey,
                                          @NO, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-            objc_setAssociatedObject([NSAccessibilityElement class],
-                                     &PearsAccessibilityFocusedElementKey, self,
-                                     OBJC_ASSOCIATION_ASSIGN);
+            PearsAccessibilityFocusedElement = self;
         } else if (current == self) {
-            objc_setAssociatedObject([NSAccessibilityElement class],
-                                     &PearsAccessibilityFocusedElementKey, nil,
-                                     OBJC_ASSOCIATION_ASSIGN);
+            PearsAccessibilityFocusedElement = nil;
         }
     }
     objc_setAssociatedObject(self, &PearsAccessibilityFocusedKey,
@@ -379,13 +377,12 @@ static void PearsSetAccessibilityParent(id element, id parent)
 {
     if ([visited containsObject:self])
         return nil;
+    if (!NSPointInRect(point, PearsAccessibilityResolvedFrameInScreen(self)))
+        return nil;
     [visited addObject:self];
-    // Navigation order is for sequential traversal, not visual stacking.
     NSArray *children = self.accessibilityChildren;
-    NSArray *orderedChildren = self.accessibilityChildrenInNavigationOrder;
-    if (orderedChildren.count == 0)
-        orderedChildren = children;
-    for (id child in [orderedChildren reverseObjectEnumerator]) {
+    // Child insertion order is back-to-front; hit testing follows frontmost first.
+    for (id child in [children reverseObjectEnumerator]) {
         if (![child respondsToSelector:@selector(accessibilityHitTest:)])
             continue;
         if ([child isKindOfClass:[NSAccessibilityElement class]]) {
@@ -400,10 +397,7 @@ static void PearsSetAccessibilityParent(id element, id parent)
         if (hit != nil)
             return hit;
     }
-    if (!self.isAccessibilityElement ||
-        !NSPointInRect(point, PearsAccessibilityResolvedFrameInScreen(self)))
-        return nil;
-    return self;
+    return self.isAccessibilityElement ? self : nil;
 }
 
 - (NSString *)accessibilityHelp
@@ -437,6 +431,136 @@ static void PearsSetAccessibilityParent(id element, id parent)
 {
     objc_setAssociatedObject(self, &PearsAccessibilityValueKey, value,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (NSString *)accessibilityIdentifier
+{
+    return objc_getAssociatedObject(self, &PearsAccessibilityIdentifierKey);
+}
+
+- (void)setAccessibilityIdentifier:(NSString *)identifier
+{
+    objc_setAssociatedObject(self, &PearsAccessibilityIdentifierKey, identifier,
+                             OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
+
+- (NSArray *)accessibilityCustomActions
+{
+    return objc_getAssociatedObject(self, &PearsAccessibilityCustomActionsKey);
+}
+
+- (void)setAccessibilityCustomActions:(NSArray *)actions
+{
+    objc_setAssociatedObject(self, &PearsAccessibilityCustomActionsKey,
+                             [actions copy], OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
+
+- (NSArray *)accessibilityAttributeNames
+{
+    return @[@"AXRole", @"AXLabel", @"AXTitle", @"AXValue", @"AXHelp",
+             @"AXRoleDescription", @"AXEnabled", @"AXFocused", @"AXSelected",
+             @"AXChildren", @"AXChildrenInNavigationOrder", @"AXPosition",
+             @"AXSize", @"AXFrame", @"AXFrameInParentSpace", @"AXActivationPoint",
+             @"AXParent", @"AXWindow", @"AXTopLevelUIElement", @"AXIdentifier",
+             @"AXCustomActions", @"AXCustomRotors"];
+}
+
+- (id)accessibilityAttributeValue:(NSString *)attribute
+{
+    if ([attribute isEqualToString:@"AXRole"]) return self.accessibilityRole;
+    if ([attribute isEqualToString:@"AXLabel"]) return self.accessibilityLabel;
+    if ([attribute isEqualToString:@"AXTitle"]) return self.accessibilityTitle;
+    if ([attribute isEqualToString:@"AXValue"]) return self.accessibilityValue;
+    if ([attribute isEqualToString:@"AXHelp"]) return self.accessibilityHelp;
+    if ([attribute isEqualToString:@"AXRoleDescription"])
+        return self.accessibilityRoleDescription ?:
+            NSAccessibilityRoleDescription(self.accessibilityRole, nil);
+    if ([attribute isEqualToString:@"AXEnabled"]) return @YES;
+    if ([attribute isEqualToString:@"AXFocused"]) return @(self.isAccessibilityFocused);
+    if ([attribute isEqualToString:@"AXSelected"]) return @(self.isAccessibilitySelected);
+    if ([attribute isEqualToString:@"AXChildren"]) return self.accessibilityChildren ?: @[];
+    if ([attribute isEqualToString:@"AXChildrenInNavigationOrder"])
+        return self.accessibilityChildrenInNavigationOrder ?: self.accessibilityChildren ?: @[];
+    if ([attribute isEqualToString:@"AXPosition"])
+        return [NSValue valueWithPoint:self.accessibilityFrame.origin];
+    if ([attribute isEqualToString:@"AXSize"])
+        return [NSValue valueWithSize:self.accessibilityFrame.size];
+    if ([attribute isEqualToString:@"AXFrame"])
+        return [NSValue valueWithRect:PearsAccessibilityResolvedFrameInScreen(self)];
+    if ([attribute isEqualToString:@"AXFrameInParentSpace"])
+        return [NSValue valueWithRect:self.accessibilityFrameInParentSpace];
+    if ([attribute isEqualToString:@"AXActivationPoint"])
+        return [NSValue valueWithPoint:self.accessibilityActivationPoint];
+    if ([attribute isEqualToString:@"AXParent"]) return self.accessibilityParent;
+    if ([attribute isEqualToString:@"AXWindow"])
+        return [self.accessibilityParent respondsToSelector:@selector(accessibilityWindow)]
+            ? [self.accessibilityParent valueForKey:@"accessibilityWindow"] : nil;
+    if ([attribute isEqualToString:@"AXTopLevelUIElement"])
+        return [self.accessibilityParent respondsToSelector:
+                    @selector(accessibilityTopLevelUIElement)]
+            ? [self.accessibilityParent valueForKey:@"accessibilityTopLevelUIElement"]
+            : self.accessibilityParent;
+    if ([attribute isEqualToString:@"AXIdentifier"]) return self.accessibilityIdentifier;
+    if ([attribute isEqualToString:@"AXCustomActions"])
+        return self.accessibilityCustomActions ?: @[];
+    if ([attribute isEqualToString:@"AXCustomRotors"])
+        return self.accessibilityCustomRotors ?: @[];
+    return nil;
+}
+
+- (NSArray *)accessibilityActionNames
+{
+    return @[@"AXCancel", @"AXConfirm", @"AXDecrement", @"AXDelete",
+             @"AXIncrement", @"AXPick", @"AXPress", @"AXRaise",
+             @"AXShowAlternateUI", @"AXShowDefaultUI", @"AXShowMenu"];
+}
+
+- (signed char)accessibilityIsAttributeSettable:(NSString *)attribute
+{
+    return [@[@"AXLabel", @"AXTitle", @"AXValue", @"AXHelp",
+              @"AXRoleDescription", @"AXFocused", @"AXSelected",
+              @"AXIdentifier", @"AXCustomActions", @"AXCustomRotors"]
+        containsObject:attribute];
+}
+
+- (void)accessibilitySetValue:(id)value forAttribute:(NSString *)attribute
+{
+    if ([attribute isEqualToString:@"AXLabel"]) self.accessibilityLabel = value;
+    else if ([attribute isEqualToString:@"AXTitle"]) self.accessibilityTitle = value;
+    else if ([attribute isEqualToString:@"AXValue"]) self.accessibilityValue = value;
+    else if ([attribute isEqualToString:@"AXHelp"]) self.accessibilityHelp = value;
+    else if ([attribute isEqualToString:@"AXRoleDescription"])
+        self.accessibilityRoleDescription = value;
+    else if ([attribute isEqualToString:@"AXFocused"])
+        self.accessibilityFocused = [value boolValue];
+    else if ([attribute isEqualToString:@"AXSelected"])
+        self.accessibilitySelected = [value boolValue];
+    else if ([attribute isEqualToString:@"AXIdentifier"])
+        self.accessibilityIdentifier = value;
+    else if ([attribute isEqualToString:@"AXCustomActions"])
+        self.accessibilityCustomActions = value;
+    else if ([attribute isEqualToString:@"AXCustomRotors"])
+        self.accessibilityCustomRotors = value;
+}
+
+- (void)accessibilityPerformAction:(NSString *)action
+{
+    NSDictionary *selectors = @{
+        @"AXCancel": @"accessibilityPerformCancel",
+        @"AXConfirm": @"accessibilityPerformConfirm",
+        @"AXDecrement": @"accessibilityPerformDecrement",
+        @"AXDelete": @"accessibilityPerformDelete",
+        @"AXIncrement": @"accessibilityPerformIncrement",
+        @"AXPick": @"accessibilityPerformPick",
+        @"AXPress": @"accessibilityPerformPress",
+        @"AXRaise": @"accessibilityPerformRaise",
+        @"AXShowAlternateUI": @"accessibilityPerformShowAlternateUI",
+        @"AXShowDefaultUI": @"accessibilityPerformShowDefaultUI",
+        @"AXShowMenu": @"accessibilityPerformShowMenu",
+    };
+    NSString *selectorName = selectors[action];
+    if (selectorName != nil)
+        (void)PearsAccessibilityDispatchAction(self, selectorName);
 }
 
 - (signed char)accessibilityPerformCancel

@@ -11,16 +11,21 @@ static char PearsAccessibilityCustomRotorsKey;
 
 void NSAccessibilitySetActionHandler(NSAccessibilityActionHandler handler)
 {
-    objc_setAssociatedObject([NSString class], &PearsAccessibilityActionHandlerKey,
-                             handler, OBJC_ASSOCIATION_COPY_NONATOMIC);
+    @synchronized ([NSString class]) {
+        objc_setAssociatedObject([NSString class],
+                                 &PearsAccessibilityActionHandlerKey,
+                                 handler, OBJC_ASSOCIATION_COPY_NONATOMIC);
+    }
 }
 
 void NSAccessibilitySetNotificationHandler(
     NSAccessibilityNotificationHandler handler)
 {
-    objc_setAssociatedObject([NSString class],
-                             &PearsAccessibilityNotificationHandlerKey,
-                             handler, OBJC_ASSOCIATION_COPY_NONATOMIC);
+    @synchronized ([NSString class]) {
+        objc_setAssociatedObject([NSString class],
+                                 &PearsAccessibilityNotificationHandlerKey,
+                                 handler, OBJC_ASSOCIATION_COPY_NONATOMIC);
+    }
 }
 
 @implementation NSObject (NSAccessibilityCustomRotors)
@@ -58,73 +63,72 @@ static void PearsAccessibilityServicePostNotification(id element,
 }
 
 // Keep the role values equal to their public AppKit identifier strings.
-NSAccessibilityRole const NSAccessibilityGroupRole =
-    @"NSAccessibilityGroupRole";
+NSAccessibilityRole const NSAccessibilityGroupRole = @"AXGroup";
 NSAccessibilityRole const NSAccessibilityImageRole =
-    @"NSAccessibilityImageRole";
+    @"AXImage";
 NSAccessibilityRole const NSAccessibilityButtonRole =
-    @"NSAccessibilityButtonRole";
+    @"AXButton";
 NSAccessibilityRole const NSAccessibilityToolbarRole =
-    @"NSAccessibilityToolbarRole";
+    @"AXToolbar";
 
 NSAccessibilityRole const NSAccessibilityApplicationRole =
-    @"NSAccessibilityApplicationRole";
+    @"AXApplication";
 NSAccessibilityRole const NSAccessibilityWindowRole =
-    @"NSAccessibilityWindowRole";
+    @"AXWindow";
 NSAccessibilityRole const NSAccessibilitySheetRole =
-    @"NSAccessibilitySheetRole";
+    @"AXSheet";
 NSAccessibilityRole const NSAccessibilityDialogRole =
-    @"NSAccessibilityDialogRole";
+    @"AXDialog";
 NSAccessibilityRole const NSAccessibilityTextFieldRole =
-    @"NSAccessibilityTextFieldRole";
+    @"AXTextField";
 NSAccessibilityRole const NSAccessibilityTextAreaRole =
-    @"NSAccessibilityTextAreaRole";
+    @"AXTextArea";
 NSAccessibilityRole const NSAccessibilityStaticTextRole =
-    @"NSAccessibilityStaticTextRole";
+    @"AXStaticText";
 NSAccessibilityRole const NSAccessibilityCheckBoxRole =
-    @"NSAccessibilityCheckBoxRole";
+    @"AXCheckBox";
 NSAccessibilityRole const NSAccessibilityRadioButtonRole =
-    @"NSAccessibilityRadioButtonRole";
+    @"AXRadioButton";
 NSAccessibilityRole const NSAccessibilityPopUpButtonRole =
-    @"NSAccessibilityPopUpButtonRole";
+    @"AXPopUpButton";
 NSAccessibilityRole const NSAccessibilityMenuButtonRole =
-    @"NSAccessibilityMenuButtonRole";
+    @"AXMenuButton";
 NSAccessibilityRole const NSAccessibilityMenuRole =
-    @"NSAccessibilityMenuRole";
+    @"AXMenu";
 NSAccessibilityRole const NSAccessibilityMenuItemRole =
-    @"NSAccessibilityMenuItemRole";
+    @"AXMenuItem";
 NSAccessibilityRole const NSAccessibilityTableRole =
-    @"NSAccessibilityTableRole";
+    @"AXTable";
 NSAccessibilityRole const NSAccessibilityRowRole =
-    @"NSAccessibilityRowRole";
+    @"AXRow";
 NSAccessibilityRole const NSAccessibilityColumnRole =
-    @"NSAccessibilityColumnRole";
+    @"AXColumn";
 NSAccessibilityRole const NSAccessibilityCellRole =
-    @"NSAccessibilityCellRole";
+    @"AXCell";
 NSAccessibilityRole const NSAccessibilityListRole =
-    @"NSAccessibilityListRole";
+    @"AXList";
 NSAccessibilityRole const NSAccessibilityOutlineRole =
-    @"NSAccessibilityOutlineRole";
+    @"AXOutline";
 NSAccessibilityRole const NSAccessibilitySliderRole =
-    @"NSAccessibilitySliderRole";
+    @"AXSlider";
 NSAccessibilityRole const NSAccessibilityValueIndicatorRole =
-    @"NSAccessibilityValueIndicatorRole";
+    @"AXValueIndicator";
 NSAccessibilityRole const NSAccessibilityProgressIndicatorRole =
-    @"NSAccessibilityProgressIndicatorRole";
+    @"AXProgressIndicator";
 NSAccessibilityRole const NSAccessibilityScrollAreaRole =
-    @"NSAccessibilityScrollAreaRole";
+    @"AXScrollArea";
 NSAccessibilityRole const NSAccessibilityScrollBarRole =
-    @"NSAccessibilityScrollBarRole";
+    @"AXScrollBar";
 NSAccessibilityRole const NSAccessibilityTabGroupRole =
-    @"NSAccessibilityTabGroupRole";
+    @"AXTabGroup";
 NSAccessibilityRole const NSAccessibilityTabRole =
-    @"NSAccessibilityTabRole";
+    @"AXTab";
 NSAccessibilityRole const NSAccessibilityLinkRole =
-    @"NSAccessibilityLinkRole";
+    @"AXLink";
 NSAccessibilityRole const NSAccessibilityDisclosureTriangleRole =
-    @"NSAccessibilityDisclosureTriangleRole";
+    @"AXDisclosureTriangle";
 NSAccessibilityRole const NSAccessibilityStepperRole =
-    @"NSAccessibilityStepperRole";
+    @"AXIncrementor";
 
 NSString * const NSAccessibilityFocusedUIElementChangedNotification =
     @"NSFocusedUIElementChanged";
@@ -137,8 +141,11 @@ void NSAccessibilityPostNotification(id element, NSString *notification)
 {
     if (element == nil || notification == nil)
         return;
-    NSAccessibilityNotificationHandler handler = objc_getAssociatedObject(
-        [NSString class], &PearsAccessibilityNotificationHandlerKey);
+    NSAccessibilityNotificationHandler handler;
+    @synchronized ([NSString class]) {
+        handler = objc_getAssociatedObject(
+            [NSString class], &PearsAccessibilityNotificationHandlerKey);
+    }
     if (handler != nil)
         handler(element, notification);
     typedef void (*PearsPostNotification)(id, NSString *);
@@ -146,10 +153,7 @@ void NSAccessibilityPostNotification(id element, NSString *notification)
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
         post = (PearsPostNotification)dlsym(
-            RTLD_NEXT, "NSAccessibilityPostNotification");
-        if (post == NULL)
-            post = (PearsPostNotification)dlsym(
-                RTLD_DEFAULT, "_NSAccessibilityPostNotification");
+            RTLD_DEFAULT, "PearsAccessibilityServicePostNotification");
         if (post == NULL)
             post = (PearsPostNotification)dlsym(
                 RTLD_DEFAULT, "PearsAccessibilityPostNotification");
@@ -168,51 +172,51 @@ NSString *NSAccessibilityRoleDescription(NSAccessibilityRole role,
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
         roleDescriptions = @{
-            @"NSAccessibilityApplicationRole": @"application",
-            @"NSAccessibilityWindowRole": @"window",
-            @"NSAccessibilitySheetRole": @"sheet",
-            @"NSAccessibilityDialogRole": @"dialog",
-            @"NSAccessibilityGroupRole": @"group",
-            @"NSAccessibilityImageRole": @"image",
-            @"NSAccessibilityButtonRole": @"button",
-            @"NSAccessibilityToolbarRole": @"toolbar",
-            @"NSAccessibilityTextFieldRole": @"text field",
-            @"NSAccessibilityTextAreaRole": @"text entry area",
-            @"NSAccessibilityStaticTextRole": @"text",
-            @"NSAccessibilityCheckBoxRole": @"checkbox",
-            @"NSAccessibilityRadioButtonRole": @"radio button",
-            @"NSAccessibilityPopUpButtonRole": @"pop-up button",
-            @"NSAccessibilityMenuButtonRole": @"menu button",
-            @"NSAccessibilityMenuRole": @"menu",
-            @"NSAccessibilityMenuItemRole": @"menu item",
-            @"NSAccessibilityTableRole": @"table",
-            @"NSAccessibilityRowRole": @"row",
-            @"NSAccessibilityColumnRole": @"column",
-            @"NSAccessibilityCellRole": @"cell",
-            @"NSAccessibilityListRole": @"list",
-            @"NSAccessibilityOutlineRole": @"outline",
-            @"NSAccessibilitySliderRole": @"slider",
-            @"NSAccessibilityValueIndicatorRole": @"value indicator",
-            @"NSAccessibilityProgressIndicatorRole": @"progress indicator",
-            @"NSAccessibilityScrollAreaRole": @"scroll area",
-            @"NSAccessibilityScrollBarRole": @"scroll bar",
-            @"NSAccessibilityTabGroupRole": @"tab group",
-            @"NSAccessibilityTabRole": @"tab",
-            @"NSAccessibilityLinkRole": @"link",
-            @"NSAccessibilityDisclosureTriangleRole": @"disclosure triangle",
-            @"NSAccessibilityStepperRole": @"stepper",
+            @"AXApplication": @"application",
+            @"AXWindow": @"window",
+            @"AXSheet": @"sheet",
+            @"AXDialog": @"dialog",
+            @"AXGroup": @"group",
+            @"AXImage": @"image",
+            @"AXButton": @"button",
+            @"AXToolbar": @"toolbar",
+            @"AXTextField": @"text field",
+            @"AXTextArea": @"text entry area",
+            @"AXStaticText": @"text",
+            @"AXCheckBox": @"checkbox",
+            @"AXRadioButton": @"radio button",
+            @"AXPopUpButton": @"pop-up button",
+            @"AXMenuButton": @"menu button",
+            @"AXMenu": @"menu",
+            @"AXMenuItem": @"menu item",
+            @"AXTable": @"table",
+            @"AXRow": @"row",
+            @"AXColumn": @"column",
+            @"AXCell": @"cell",
+            @"AXList": @"list",
+            @"AXOutline": @"outline",
+            @"AXSlider": @"slider",
+            @"AXValueIndicator": @"value indicator",
+            @"AXProgressIndicator": @"progress indicator",
+            @"AXScrollArea": @"scroll area",
+            @"AXScrollBar": @"scroll bar",
+            @"AXTabGroup": @"tab group",
+            @"AXTab": @"tab",
+            @"AXLink": @"link",
+            @"AXDisclosureTriangle": @"disclosure triangle",
+            @"AXIncrementor": @"stepper",
         };
         subroleDescriptions = @{
-            @"NSAccessibilityCloseButtonSubrole": @"close button",
-            @"NSAccessibilityMinimizeButtonSubrole": @"minimize button",
-            @"NSAccessibilityZoomButtonSubrole": @"zoom button",
-            @"NSAccessibilityToolbarButtonSubrole": @"toolbar button",
-            @"NSAccessibilityFullScreenButtonSubrole": @"full screen button",
-            @"NSAccessibilitySecureTextFieldSubrole": @"secure text field",
-            @"NSAccessibilityStandardWindowButtonSubrole": @"window button",
-            @"NSAccessibilityHelpTagSubrole": @"help tag",
-            @"NSAccessibilityRowHeaderSubrole": @"row header",
-            @"NSAccessibilitySortButtonSubrole": @"sort button",
+            @"AXCloseButton": @"close button",
+            @"AXMinimizeButton": @"minimize button",
+            @"AXZoomButton": @"zoom button",
+            @"AXToolbarButton": @"toolbar button",
+            @"AXFullScreenButton": @"full screen button",
+            @"AXSecureTextField": @"secure text field",
+            @"AXStandardWindowButton": @"window button",
+            @"AXHelpTag": @"help tag",
+            @"AXRowHeader": @"row header",
+            @"AXSortButton": @"sort button",
         };
     });
 

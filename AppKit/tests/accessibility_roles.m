@@ -5,19 +5,18 @@
 int main(void)
 {
     BOOL constantsMatch =
-        [NSAccessibilityGroupRole isEqualToString:@"NSAccessibilityGroupRole"] &&
-        [NSAccessibilityImageRole isEqualToString:@"NSAccessibilityImageRole"] &&
-        [NSAccessibilityButtonRole isEqualToString:@"NSAccessibilityButtonRole"] &&
-        [NSAccessibilityTextFieldRole
-            isEqualToString:@"NSAccessibilityTextFieldRole"] &&
-        [NSAccessibilityTableRole isEqualToString:@"NSAccessibilityTableRole"];
+        [NSAccessibilityGroupRole isEqualToString:@"AXGroup"] &&
+        [NSAccessibilityImageRole isEqualToString:@"AXImage"] &&
+        [NSAccessibilityButtonRole isEqualToString:@"AXButton"] &&
+        [NSAccessibilityTextFieldRole isEqualToString:@"AXTextField"] &&
+        [NSAccessibilityTableRole isEqualToString:@"AXTable"];
     BOOL descriptionsMatch =
         [NSAccessibilityRoleDescription(NSAccessibilityButtonRole, nil)
             isEqualToString:@"button"] &&
         [NSAccessibilityRoleDescription(NSAccessibilityTextFieldRole, nil)
             isEqualToString:@"text field"] &&
         [NSAccessibilityRoleDescription(NSAccessibilityWindowRole,
-            @"NSAccessibilityCloseButtonSubrole")
+            @"AXCloseButton")
             isEqualToString:@"close button"] &&
         [NSAccessibilityRoleDescription(@"NSAccessibilityVendorWidgetRole", nil)
             isEqualToString:@"NSAccessibilityVendorWidgetRole"] &&

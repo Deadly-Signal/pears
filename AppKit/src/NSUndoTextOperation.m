@@ -16,6 +16,11 @@
     id storage = [manager respondsToSelector:selector] ? ((id (*)(id, SEL))objc_msgSend)(manager, selector) : nil;
     return [self initWithAffectedRange:range textStorage:storage undoManager:undoManager];
 }
+- (void)dealloc
+{
+    _textStorage = nil;
+    _undoManager = nil;
+}
 - (NSRange)affectedRange { return _affectedRange; }
 - (void)setAffectedRange:(NSRange)range { _affectedRange = range; }
 - (id)undoManager { return _undoManager; }

@@ -179,7 +179,7 @@
     return self.isEditable ? [super trackMouse:event inRect:rect ofView:view
                                    untilMouseUp:up] : NO;
 }
-- (id)accessibilityRoleAttribute { return @"NSAccessibilityLevelIndicatorRole"; }
+- (id)accessibilityRoleAttribute { return @"AXLevelIndicator"; }
 - (id)accessibilityValueAttribute { return @(_value); }
 - (id)accessibilityMinValueAttribute { return @(_minValue); }
 - (id)accessibilityMaxValueAttribute { return @(_maxValue); }

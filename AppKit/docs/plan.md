@@ -36,6 +36,16 @@ engine, panel UI, timers, printing, virtualization, or transition machinery.
 Static coverage and remaining behavior are recorded separately in
 [`first-window-abi.md`](first-window-abi.md); no fixture has been guest-run.
 
+The controls and documents pass adds keyboard focus and full keyboard access,
+control/button/range/choice/table/outline interaction, an AX* accessibility
+bridge and view tree, CoreText `NSLayoutManager`/`NSTextContainer`, full
+`NSTextView` editing/undo/paste, secure/token/combo text controls, safe
+document saves/autosave/close review, document controller/open/save panels,
+a locked cross-process pasteboard backend, drag/drop state and file-promise
+handoff. See [`controls-documents.md`](controls-documents.md) for the fixture
+and host-test evidence; guest runtime execution of these Objective-C fixtures
+is still pending and is not claimed here.
+
 An existing pearOS ISO has been exercised as a separate
 [guest baseline](pearos-guest-baseline.md); it is not evidence that this
 repository's framework loads. The [bootstrap overlay](overlay-first-window.md)

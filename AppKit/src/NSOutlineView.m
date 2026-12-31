@@ -6,6 +6,9 @@
 #import <Foundation/NSArray.h>
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSNull.h>
+#import <AppKit/NSEvent.h>
+#import <AppKit/NSColor.h>
+#import <AppKit/NSBezierPath.h>
 #import <Foundation/NSNotification.h>
 #import <objc/runtime.h>
 #include <limits.h>
@@ -413,6 +416,112 @@ NSNotificationName const NSOutlineViewItemDidCollapseNotification =
 {
     return [self levelForItem:[self itemAtRow:row]];
 }
+
+- (void)keyDown:(NSEvent *)event
+{
+    if (event == nil || self.selectedRow < 0 ||
+        (event.keyCode != 123 && event.keyCode != 124)) {
+        [super keyDown:event];
+        return;
+    }
+    id item = [self itemAtRow:self.selectedRow];
+    if (event.keyCode == 124) {
+        if ([self isExpandable:item] && ![self isItemExpanded:item])
+            [self expandItem:item];
+        else
+            [super keyDown:event];
+    } else if ([self isItemExpanded:item]) {
+        [self collapseItem:item];
+    } else {
+        id parent = [self parentForItem:item];
+        NSInteger parentRow = [self rowForItem:parent];
+        if (parentRow >= 0)
+            [self selectRow:parentRow byExtendingSelection:NO];
+    }
+}
+
+- (void)mouseDown:(NSEvent *)event
+{
+    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    NSInteger row = [self rowAtPoint:point];
+    if (row >= 0 && self.outlineTableColumn != nil &&
+        [self columnAtPoint:point] >= 0 &&
+        (NSUInteger)[self columnAtPoint:point] ==
+            [self.tableColumns indexOfObjectIdenticalTo:self.outlineTableColumn]) {
+        id item = [self itemAtRow:row];
+        NSRect rowRect = [self rectOfRow:row];
+        double markerX = NSMinX(rowRect) +
+            [self levelForItem:item] * self.indentationPerLevel;
+        if (point.x >= markerX && point.x <= markerX + 16.0 &&
+            [self isExpandable:item]) {
+            if ([self isItemExpanded:item])
+                [self collapseItem:item];
+            else
+                [self expandItem:item];
+            return;
+        }
+    }
+    [super mouseDown:event];
+}
+
+- (void)drawRect:(NSRect)dirtyRect
+{
+    [super drawRect:dirtyRect];
+    NSTableColumn *column = self.outlineTableColumn;
+    NSInteger columnIndex = [self.tableColumns indexOfObjectIdenticalTo:column];
+    if (column == nil || columnIndex == NSNotFound)
+        return;
+    for (NSInteger row = 0; row < self.numberOfRows; ++row) {
+        id item = [self itemAtRow:row];
+        if (![self isExpandable:item])
+            continue;
+        NSRect rowRect = [self rectOfRow:row];
+        NSRect columnRect = [self rectOfColumn:columnIndex];
+        double x = NSMinX(columnRect) +
+            [self levelForItem:item] * self.indentationPerLevel + 4.0;
+        NSRect marker = NSMakeRect(x, NSMidY(rowRect) - 4.0, 8.0, 8.0);
+        if (NSIsEmptyRect(NSIntersectionRect(marker, dirtyRect)))
+            continue;
+        NSBezierPath *triangle = [NSBezierPath bezierPath];
+        if ([self isItemExpanded:item]) {
+            [triangle moveToPoint:NSMakePoint(NSMinX(marker), NSMinY(marker))];
+            [triangle lineToPoint:NSMakePoint(NSMaxX(marker), NSMinY(marker))];
+            [triangle lineToPoint:NSMakePoint(NSMidX(marker), NSMaxY(marker))];
+        } else {
+            [triangle moveToPoint:NSMakePoint(NSMinX(marker), NSMinY(marker))];
+            [triangle lineToPoint:NSMakePoint(NSMaxX(marker), NSMidY(marker))];
+            [triangle lineToPoint:NSMakePoint(NSMinX(marker), NSMaxY(marker))];
+        }
+        [triangle closePath];
+        [[NSColor controlTextColor] setFill];
+        [triangle fill];
+    }
+}
+
+- (id)accessibilityRole { return @"AXOutline"; }
+- (id)accessibilityChildren
+{
+    NSMutableArray *children = [[NSMutableArray alloc] init];
+    for (NSInteger row = 0; row < self.numberOfRows; ++row) {
+        id item = [self itemAtRow:row];
+        if (item != nil)
+            [children addObject:item];
+    }
+    return [children copy];
+}
+- (id)accessibilitySelectedChildren
+{
+    NSMutableArray *children = [[NSMutableArray alloc] init];
+    [self.selectedRowIndexes enumerateIndexesUsingBlock:^(NSUInteger row, BOOL *stop) {
+        (void)stop;
+        id item = [self itemAtRow:(NSInteger)row];
+        if (item != nil)
+            [children addObject:item];
+    }];
+    return [children copy];
+}
+- (id)accessibilityLevel { return @(self.selectedRow < 0 ? -1 :
+    [self levelForRow:self.selectedRow]); }
 
 - (void)setDropItem:(id)item dropChildIndex:(long long)index
 {

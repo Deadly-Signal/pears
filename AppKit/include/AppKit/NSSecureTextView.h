@@ -16,4 +16,5 @@
 - (void)copy:(id)sender;
 - (BOOL)writeSelectionToPasteboard:(id)pasteboard type:(id)type;
 - (NSArray *)writablePasteboardTypes;
+- (void)getCapsLockRect:(NSRect *)capsLockRect numLockRect:(NSRect *)numLockRect;
 @end

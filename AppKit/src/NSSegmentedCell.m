@@ -3,6 +3,8 @@
 #import <AppKit/NSCell.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSGraphics.h>
+#import <AppKit/NSStringDrawing.h>
+#import <AppKit/NSAccessibilityElement.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSMutableArray.h>
 #import <math.h>
@@ -198,21 +200,32 @@ static PearsSegmentedCellItem *PearsSegmentAt(NSSegmentedCell *cell,
     PearsSegmentedCellItem *item = PearsSegmentAt(self, index);
     if (item == nil) return;
     NSRect rect = [self rectForSegment:index inFrame:frame];
-    if (item->selected) {
-        [[NSColor selectedControlColor] setFill];
+    if (item->selected || !item->enabled) {
+        [(item->enabled ? [NSColor selectedControlColor] :
+          [NSColor controlBackgroundColor]) setFill];
         NSRectFill(rect);
     }
-    if (!item->enabled) {
-        [[NSColor disabledControlTextColor] setFill];
-        NSRectFill(NSMakeRect(rect.origin.x, rect.origin.y, rect.size.width, 1.0));
+    if (_seFlags.style != 0) {
+        [[NSColor grayColor] setStroke];
+        NSFrameRect(rect);
     }
     if (item->image != nil) {
         NSSize imageSize = item->image.size;
-        NSRect imageRect = NSMakeRect(rect.origin.x + (rect.size.width-imageSize.width)/2.0,
+        CGFloat labelWidth = item->label == nil ? 0.0 :
+            [item->label sizeWithAttributes:nil].width;
+        CGFloat gap = labelWidth > 0.0 ? 4.0 : 0.0;
+        CGFloat totalWidth = imageSize.width + gap + labelWidth;
+        NSRect imageRect = NSMakeRect(rect.origin.x + (rect.size.width-totalWidth)/2.0,
                                       rect.origin.y + (rect.size.height-imageSize.height)/2.0,
                                       imageSize.width, imageSize.height);
         [item->image drawInRect:imageRect fromRect:NSZeroRect
                       operation:NSCompositeSourceOver fraction:item->enabled ? 1.0 : 0.5];
+        if (item->label != nil) {
+            NSCell *labelCell = [[NSCell alloc] initTextCell:item->label];
+            [labelCell drawWithFrame:NSMakeRect(NSMaxX(imageRect) + gap, rect.origin.y,
+                fmax(0.0, rect.size.width - (NSMaxX(imageRect) + gap - rect.origin.x)),
+                rect.size.height) inView:view];
+        }
     } else if (item->label != nil) {
         NSCell *labelCell = [[NSCell alloc] initTextCell:item->label];
         [labelCell drawWithFrame:rect inView:view];
@@ -229,7 +242,34 @@ static PearsSegmentedCellItem *PearsSegmentAt(NSSegmentedCell *cell,
                                   1.0, fmax(0.0, NSHeight(rect) - 4.0)));
         }
     }
-    // TODO: Add native style-specific bezel, interaction tracking, and AX segment wiring.
+    // TODO: Match Aqua/toolbar bezel metrics for each Tahoe segmented style.
+}
+- (id)accessibilityRoleAttribute
+{ return _seFlags.style == 5 ? @"AXTabGroup" : @"AXRadioGroup"; }
+- (id)accessibilityValueAttribute
+{ return _selectedSegment < 0 ? @"" : [self labelForSegment:_selectedSegment]; }
+- (NSArray *)accessibilityChildrenAttribute
+{
+    NSMutableArray *children = [NSMutableArray arrayWithCapacity:_segmentItems.count];
+    for (NSInteger index = 0; index < self.segmentCount; ++index) {
+        PearsSegmentedCellItem *item = PearsSegmentAt(self, index);
+        NSAccessibilityElement *child = [NSAccessibilityElement
+            accessibilityElementWithRole:_seFlags.style == 5 ? @"AXTab" :
+                NSAccessibilityRadioButtonRole
+            frame:[self rectForSegment:index inFrame:_lastBounds]
+            label:item->label ?: @"" parent:self];
+        child.accessibilitySelected = item->selected;
+        child.accessibilityElement = item->enabled;
+        [children addObject:child];
+    }
+    return children;
+}
+- (NSArray *)accessibilitySelectedChildrenAttribute
+{
+    NSMutableArray *selected = [NSMutableArray array];
+    for (id child in [self accessibilityChildrenAttribute])
+        if ([child isAccessibilitySelected]) [selected addObject:child];
+    return selected;
 }
 
 @end

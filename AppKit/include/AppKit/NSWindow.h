@@ -203,10 +203,12 @@ enum {
 - (NSRect)convertRectFromScreen:(NSRect)rect;
 - (BOOL)makeFirstResponder:(NSResponder *)responder;
 - (void)selectKeyViewFollowingView:(NSView *)view;
+- (void)selectKeyViewPrecedingView:(NSView *)view;
 - (void)recalculateKeyViewLoop;
 - (void)selectNextKeyView:(id)sender;
 - (void)selectPreviousKeyView:(id)sender;
 - (void)sendEvent:(NSEvent *)event;
+- (BOOL)performKeyEquivalent:(NSEvent *)event;
 - (void)display;
 - (void)makeKeyAndOrderFront:(id)sender;
 - (BOOL)canBecomeKeyWindow;

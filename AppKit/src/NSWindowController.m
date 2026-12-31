@@ -10,7 +10,31 @@
 #import <objc/message.h>
 #import <objc/runtime.h>
 
+@class NSNotification;
+@interface NSWindowController (PearsWindowLifecycle)
+- (void)_windowDidClose;
+@end
+
 static char PearsWindowControllerContentViewControllerKey;
+static char PearsWindowControllerObservedWindowKey;
+
+@interface NSWindowControllerWindowObserver : NSObject
+@property (nonatomic, weak) NSWindowController *controller;
+- (void)windowDidClose:(NSNotification *)notification;
+@end
+
+@implementation NSWindowControllerWindowObserver
+- (void)windowDidClose:(NSNotification *)notification
+{
+    NSWindowController *controller = self.controller;
+    SEL objectSelector = sel_registerName("object");
+    id notificationObject = notification;
+    id object = [notificationObject respondsToSelector:objectSelector] ?
+        ((id (*)(id, SEL))objc_msgSend)(notificationObject, objectSelector) : nil;
+    if (controller != nil && controller.windowIfLoaded == object)
+        [controller _windowDidClose];
+}
+@end
 
 @implementation NSWindowController
 
@@ -88,6 +112,20 @@ static char PearsWindowControllerContentViewControllerKey;
     if (_window == window)
         return;
     NSWindow *previousWindow = _window;
+    NSWindowControllerWindowObserver *previousObserver =
+        objc_getAssociatedObject(self, &PearsWindowControllerObservedWindowKey);
+    if (previousObserver != nil) {
+        Class centerClass = NSClassFromString(@"NSNotificationCenter");
+        id center = centerClass != Nil ?
+            ((id (*)(id, SEL))objc_msgSend)(centerClass,
+                sel_registerName("defaultCenter")) : nil;
+        SEL removeSelector = sel_registerName("removeObserver:");
+        if ([center respondsToSelector:removeSelector])
+            ((void (*)(id, SEL, id))objc_msgSend)(center, removeSelector,
+                                                   previousObserver);
+        objc_setAssociatedObject(self, &PearsWindowControllerObservedWindowKey,
+                                 nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
     id document = _document;
     _window = window;
     SEL setWindowControllerSelector = sel_registerName("setWindowController:");
@@ -97,6 +135,25 @@ static char PearsWindowControllerContentViewControllerKey;
     if (window != nil && [window respondsToSelector:setWindowControllerSelector])
         ((void (*)(id, SEL, id))objc_msgSend)(window,
             setWindowControllerSelector, self);
+    if (window != nil) {
+        Class centerClass = NSClassFromString(@"NSNotificationCenter");
+        id center = centerClass != Nil ?
+            ((id (*)(id, SEL))objc_msgSend)(centerClass,
+                sel_registerName("defaultCenter")) : nil;
+        NSWindowControllerWindowObserver *observer =
+            [NSWindowControllerWindowObserver new];
+        observer.controller = self;
+        SEL addSelector =
+            sel_registerName("addObserver:selector:name:object:");
+        if ([center respondsToSelector:addSelector]) {
+            ((void (*)(id, SEL, id, SEL, id, id))objc_msgSend)(center,
+                addSelector, observer, @selector(windowDidClose:),
+                @"NSWindowWillCloseNotification", window);
+            objc_setAssociatedObject(self,
+                &PearsWindowControllerObservedWindowKey, observer,
+                OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+    }
     if (document != nil) {
         SEL setDocumentWindowSelector = sel_registerName("setWindow:");
         if ([document respondsToSelector:setDocumentWindowSelector])
@@ -118,6 +175,18 @@ static char PearsWindowControllerContentViewControllerKey;
     }
     if (_window != nil && self.contentViewController != nil)
         _window.contentView = self.contentViewController.view;
+    if (_window != nil && _document != nil) {
+        SEL editedSelector = sel_registerName("isDocumentEdited");
+        SEL setEditedSelector = sel_registerName("setDocumentEdited:");
+        if ([document respondsToSelector:editedSelector] &&
+            [_window respondsToSelector:setEditedSelector]) {
+            BOOL edited = ((BOOL (*)(id, SEL))objc_msgSend)(
+                document, editedSelector);
+            ((void (*)(id, SEL, BOOL))objc_msgSend)(
+                _window, setEditedSelector, edited);
+        }
+        [self synchronizeWindowTitleWithDocumentName];
+    }
 }
 
 - (NSViewController *)contentViewController
@@ -245,6 +314,7 @@ static char PearsWindowControllerContentViewControllerKey;
 
 - (void)showWindow:(id)sender
 {
+    [self synchronizeWindowTitleWithDocumentName];
     [[self window] makeKeyAndOrderFront:sender];
 }
 
@@ -268,6 +338,31 @@ static char PearsWindowControllerContentViewControllerKey;
     // controller has loaded a window. The close request applies to a window
     // already present in _window; it does not close one just loaded.
     (void)self.window;
+}
+
+- (void)_windowDidClose
+{
+    NSWindow *window = _window;
+    if (window == nil)
+        return;
+    [self setWindow:nil];
+}
+
+- (id)supplementalTargetForAction:(SEL)action sender:(id)sender
+{
+    id document = _document;
+    if (document != nil && [document respondsToSelector:action])
+        return document;
+    return [super supplementalTargetForAction:action sender:sender];
+}
+
+- (void)dismissController:(id)controller
+{
+    SEL dismissSelector = sel_registerName("dismissController:");
+    if (controller != nil && [controller respondsToSelector:dismissSelector])
+        ((void (*)(id, SEL, id))objc_msgSend)(controller, dismissSelector, self);
+    else if (_window != nil)
+        [_window close];
 }
 
 - (NSString *)windowFrameAutosaveName { return _frameAutosaveName; }
@@ -337,6 +432,7 @@ static char PearsWindowControllerContentViewControllerKey;
     if ([documentObject respondsToSelector:addControllerSelector])
         ((void (*)(id, SEL, id))objc_msgSend)(document, addControllerSelector,
                                                self);
+    [self synchronizeWindowTitleWithDocumentName];
 }
 
 - (void)prepareForSegue:(id)segue sender:(id)sender
@@ -405,6 +501,7 @@ static char PearsWindowControllerContentViewControllerKey;
 
     SEL editedSelector = sel_registerName("isDocumentEdited");
     SEL setEditedSelector = sel_registerName("setDocumentEdited:");
+    SEL updateChangeCountSelector = sel_registerName("updateChangeCount:");
     id document = _document;
     if ([document respondsToSelector:editedSelector]) {
         BOOL currentValue =
@@ -412,8 +509,16 @@ static char PearsWindowControllerContentViewControllerKey;
         if (currentValue == edited)
             return;
     }
-    if ([document respondsToSelector:setEditedSelector])
+    if ([document respondsToSelector:setEditedSelector]) {
         ((void (*)(id, SEL, BOOL))objc_msgSend)(document, setEditedSelector,
+                                                  edited);
+    } else if ([document respondsToSelector:updateChangeCountSelector]) {
+        ((void (*)(id, SEL, NSUInteger))objc_msgSend)(document,
+            updateChangeCountSelector, edited ? 0 : 2);
+    }
+    SEL setWindowEditedSelector = sel_registerName("setDocumentEdited:");
+    if ([window respondsToSelector:setWindowEditedSelector])
+        ((void (*)(id, SEL, BOOL))objc_msgSend)(window, setWindowEditedSelector,
                                                  edited);
 }
 

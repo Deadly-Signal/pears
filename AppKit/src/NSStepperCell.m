@@ -2,6 +2,9 @@
 #import <AppKit/NSStepperCell.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSGraphics.h>
+#import <Foundation/NSNumber.h>
+#import <Foundation/NSArray.h>
+#import <Foundation/NSString.h>
 #import <math.h>
 
 @implementation NSStepperCell
@@ -84,6 +87,25 @@
     NSRectFill(NSMakeRect(centerX - 3.0, bottomY, 6.0, 1.0));
     NSRectFill(NSMakeRect(centerX - 2.0, bottomY + 1.0, 4.0, 1.0));
     NSRectFill(NSMakeRect(centerX - 1.0, bottomY + 2.0, 2.0, 1.0));
+}
+- (id)accessibilityRole { return @"AXIncrementor"; }
+- (id)accessibilityRoleAttribute { return @"AXIncrementor"; }
+- (id)accessibilityValue { return @([self doubleValue]); }
+- (id)accessibilityValueAttribute { return [self accessibilityValue]; }
+- (id)accessibilityMinValueAttribute { return @([self minValue]); }
+- (id)accessibilityMaxValueAttribute { return @([self maxValue]); }
+- (id)accessibilityActionNames { return @[@"AXIncrement", @"AXDecrement"]; }
+- (BOOL)accessibilityPerformAction:(NSString *)action
+{
+    if (![self isEnabled]) return NO;
+    double oldValue = self.doubleValue;
+    if ([action isEqualToString:@"AXIncrement"])
+        [self setDoubleValue:oldValue + self.increment];
+    else if ([action isEqualToString:@"AXDecrement"])
+        [self setDoubleValue:oldValue - self.increment];
+    else
+        return NO;
+    return self.doubleValue != oldValue;
 }
 
 @end

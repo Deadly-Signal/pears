@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSTextInputContext.h>
 #import <Foundation/NSArray.h>
+#import <Foundation/NSAttributedString.h>
+#import <Foundation/NSGeometry.h>
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSString.h>
+#import <Foundation/NSValue.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 
@@ -148,7 +151,39 @@ static NSMutableDictionary *NSTextInputContextState(id object, BOOL create)
     SEL charsSelector = sel_registerName("characters");
     id characters = [event respondsToSelector:charsSelector]
         ? ((id (*)(id, SEL))objc_msgSend)(event, charsSelector) : nil;
-    if (characters == nil || _client == nil)
+    if (_client == nil)
+        return NO;
+    NSUInteger modifiers = [event respondsToSelector:sel_registerName("modifierFlags")]
+        ? ((NSUInteger (*)(id, SEL))objc_msgSend)(
+            event, sel_registerName("modifierFlags")) : 0;
+    if ((modifiers & (1UL << 20)) != 0)
+        return NO;
+    unichar character = [characters respondsToSelector:@selector(length)] &&
+        [characters length] != 0 ? [characters characterAtIndex:0] : 0;
+    SEL command = NULL;
+    switch (character) {
+        case 0x7f: command = sel_registerName("deleteBackward:"); break;
+        case '\r':
+        case '\n': command = sel_registerName("insertNewline:"); break;
+        case 0x1b:
+            [self discardMarkedText];
+            command = sel_registerName("cancelOperation:");
+            break;
+        case 0xf702: command = sel_registerName("moveLeft:"); break;
+        case 0xf703: command = sel_registerName("moveRight:"); break;
+        case 0xf700: command = sel_registerName("moveUp:"); break;
+        case 0xf701: command = sel_registerName("moveDown:"); break;
+        default: break;
+    }
+    if (command != NULL) {
+        SEL doCommand = sel_registerName("doCommandBySelector:");
+        if ([_client respondsToSelector:doCommand]) {
+            ((void (*)(id, SEL, SEL))objc_msgSend)(_client, doCommand, command);
+            return YES;
+        }
+        return NO;
+    }
+    if (characters == nil || [characters length] == 0)
         return NO;
     SEL selector = sel_registerName("insertText:replacementRange:");
     if ([_client respondsToSelector:selector]) {
@@ -164,11 +199,50 @@ static NSMutableDictionary *NSTextInputContextState(id object, BOOL create)
     return NO;
 }
 
+- (void)discardMarkedText
+{
+    if (!self.hasMarkedText) return;
+    SEL selector = sel_registerName("unmarkText");
+    if ([_client respondsToSelector:selector])
+        ((void (*)(id, SEL))objc_msgSend)(_client, selector);
+    NSTextInputContextState(self, YES)[@"markedRange"] =
+        NSStringFromRange(NSMakeRange(NSNotFound, 0));
+}
+
+- (NSAttributedString *)attributedSubstringForProposedRange:(NSRange)range
+                                               actualRange:(NSRange *)actualRange
+{
+    SEL selector = sel_registerName(
+        "attributedSubstringForProposedRange:actualRange:");
+    if ([_client respondsToSelector:selector])
+        return ((id (*)(id, SEL, NSRange, NSRange *))objc_msgSend)(
+            _client, selector, range, actualRange);
+    if (actualRange != NULL) *actualRange = NSMakeRange(NSNotFound, 0);
+    return nil;
+}
+
+- (NSUInteger)characterIndexForPoint:(NSPoint)point
+{
+    SEL selector = sel_registerName("characterIndexForPoint:");
+    return [_client respondsToSelector:selector]
+        ? ((NSUInteger (*)(id, SEL, NSPoint))objc_msgSend)(_client, selector, point)
+        : NSNotFound;
+}
+
+- (NSRect)firstRectForCharacterRange:(NSRange)range actualRange:(NSRange *)actualRange
+{
+    SEL selector = sel_registerName("firstRectForCharacterRange:actualRange:");
+    if ([_client respondsToSelector:selector])
+        return ((NSRect (*)(id, SEL, NSRange, NSRange *))objc_msgSend)(
+            _client, selector, range, actualRange);
+    if (actualRange != NULL) *actualRange = NSMakeRange(NSNotFound, 0);
+    return NSZeroRect;
+}
+
 - (void)updateKeyboardInputSource
 {
-    // TODO: Resolve and activate keyboard input sources after an input-source
-    // backend is available; this context has no source registry or activation
-    // service to call.
+    // TODO: Activate a requested TIS keyboard source once the input-source
+    // selection API is exposed by the platform service layer.
 }
 
 - (void)invalidateCharacterCoordinates

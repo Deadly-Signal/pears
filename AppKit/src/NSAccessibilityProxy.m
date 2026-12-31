@@ -47,11 +47,30 @@ static char PearsAccessibilityProxyElementKey;
     return [element respondsToSelector:@selector(accessibilityIsIgnored)]
         ? [element accessibilityIsIgnored] : 1;
 }
+- (id)accessibilityHitTest:(NSPoint)point
+{
+    id element = self.realElement;
+    return [element respondsToSelector:@selector(accessibilityHitTest:)]
+        ? [element accessibilityHitTest:point] : nil;
+}
+- (id)accessibilityFocusedUIElement
+{
+    id element = self.realElement;
+    return [element respondsToSelector:@selector(accessibilityFocusedUIElement)]
+        ? [element accessibilityFocusedUIElement] : nil;
+}
+- (signed char)accessibilityIsAttributeSettable:(NSString *)attribute
+{
+    id element = self.realElement;
+    return [element respondsToSelector:@selector(accessibilityIsAttributeSettable:)]
+        ? [element accessibilityIsAttributeSettable:attribute] : 0;
+}
 - (NSUInteger)hash { return self.realElement == nil ? 0 : [self.realElement hash]; }
 - (signed char)isEqual:(id)object
 {
     if (object == self) return 1;
     id other = [object respondsToSelector:@selector(realElement)] ? [object realElement] : object;
-    return self.realElement == other || [self.realElement isEqual:other];
+    id element = self.realElement;
+    return element == other || (element != nil && [element isEqual:other]);
 }
 @end

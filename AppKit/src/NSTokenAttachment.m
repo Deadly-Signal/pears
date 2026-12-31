@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: MIT
 #import <AppKit/NSTokenAttachment.h>
+#import <objc/runtime.h>
+
+static char PearsTextAttachmentCellKey;
+
 @implementation NSTextAttachmentCell
 - (instancetype)init { return [super init]; }
 - (NSSize)cellSize { return NSMakeSize(0.0, 0.0); }
@@ -8,6 +12,22 @@
 {
     (void)frame;
     (void)view;
+}
+@end
+
+@implementation NSTextAttachment
+- (instancetype)init
+{
+    return [super init];
+}
+- (NSTextAttachmentCell *)attachmentCell
+{
+    return objc_getAssociatedObject(self, &PearsTextAttachmentCellKey);
+}
+- (void)setAttachmentCell:(NSTextAttachmentCell *)cell
+{
+    objc_setAssociatedObject(self, &PearsTextAttachmentCellKey, cell,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 @end
 

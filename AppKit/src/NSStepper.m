@@ -411,13 +411,21 @@ static BOOL PearsStepperDrawFromProvider(id object, NSRect frame, id view)
         [super keyDown:event];
         return;
     }
+    NSStepperState *state = PearsStepperState(self);
     signed char direction = 0;
     switch (event.keyCode) {
         case 126: case 124: direction = 1; break; /* up/right */
         case 125: case 123: direction = -1; break; /* down/left */
+        case 116: case 121: /* Page Up / Page Down */
+            state->activeIncrement = state->increment * 10.0;
+            if (!isfinite(state->activeIncrement))
+                state->activeIncrement = DBL_MAX;
+            direction = event.keyCode == 116 ? 1 : -1;
+            [self _doSingleStep:direction];
+            state->activeIncrement = state->increment;
+            return;
         default: [super keyDown:event]; return;
     }
-    NSStepperState *state = PearsStepperState(self);
     state->activeIncrement = state->increment;
     if ((event.modifierFlags & NSEventModifierFlagOption) != 0 &&
         state->increment <= DBL_MAX / 10.0)
@@ -443,18 +451,40 @@ static BOOL PearsStepperDrawFromProvider(id object, NSRect frame, id view)
     return localPoint.y < upper.origin.y ? -1 : 0;
 }
 - (NSString *)accessibilityLabel { return @"Stepper"; }
-- (id)accessibilityValue { return self.objectValue ?: @([self minValue]); }
+- (id)accessibilityValue { return @(self.doubleValue); }
+- (id)accessibilityRole { return @"AXIncrementor"; }
+- (id)accessibilityRoleAttribute { return @"AXIncrementor"; }
+- (id)accessibilityValueAttribute { return [self accessibilityValue]; }
+- (id)accessibilityMinValueAttribute { return @(self.minValue); }
+- (id)accessibilityMaxValueAttribute { return @(self.maxValue); }
+- (id)accessibilityHelp { return @"Increments or decrements the current value."; }
+- (id)accessibilityHelpAttribute { return [self accessibilityHelp]; }
+- (signed char)isAccessibilityEnabled { return self.isEnabled; }
+- (signed char)accessibilityEnabledAttribute { return self.isEnabled; }
+- (signed char)isAccessibilityFocused { return self.window != nil &&
+    self.window.firstResponder == self; }
+- (signed char)accessibilityFocusedAttribute { return [self isAccessibilityFocused]; }
+- (NSArray *)accessibilityChildrenAttribute { return @[]; }
+- (NSArray *)accessibilityActionNames { return @[@"AXIncrement", @"AXDecrement"]; }
+- (BOOL)accessibilityPerformAction:(NSString *)action
+{
+    if ([action isEqualToString:@"AXIncrement"]) return [self accessibilityPerformIncrement];
+    if ([action isEqualToString:@"AXDecrement"]) return [self accessibilityPerformDecrement];
+    return NO;
+}
 - (signed char)accessibilityPerformIncrement
 {
     if (!self.isEnabled) return 0;
+    double oldValue = self.doubleValue;
     [self moveUp:nil];
-    return 1;
+    return self.doubleValue != oldValue;
 }
 - (signed char)accessibilityPerformDecrement
 {
     if (!self.isEnabled) return 0;
+    double oldValue = self.doubleValue;
     [self moveDown:nil];
-    return 1;
+    return self.doubleValue != oldValue;
 }
 
 @end

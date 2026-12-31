@@ -2,6 +2,7 @@
 // Combined timing, chaining, and progress-indicator regression checks.
 #import <AppKit/NSAnimation.h>
 #import <AppKit/NSProgressIndicator.h>
+#import <AppKit/NSAccessibility.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSDate.h>
 #import <Foundation/NSNumber.h>
@@ -51,7 +52,7 @@ int main(void)
     indicator.doubleValue = 20.0;
     assert(fabs(NSWidth([indicator _barRect]) - 50.0) < 0.001);
     assert([indicator.accessibilityRoleAttribute
-        isEqualToString:@"NSAccessibilityProgressIndicatorRole"]);
+        isEqualToString:NSAccessibilityProgressIndicatorRole]);
     assert([indicator.accessibilityValueAttribute doubleValue] == 0.5);
     assert([indicator.accessibilityMinValueAttribute doubleValue] == 0.0);
     assert([indicator.accessibilityMaxValueAttribute doubleValue] == 1.0);

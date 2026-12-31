@@ -2,6 +2,7 @@
 #import <AppKit/NSPopUpButton.h>
 #import <AppKit/NSMenu.h>
 #import <AppKit/NSMenuItem.h>
+#import <AppKit/NSWindow.h>
 #import <AppKit/NSEvent.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSMutableArray.h>
@@ -10,7 +11,7 @@
 #import <objc/message.h>
 
 static char MenuKey, SelectedItemKey, PullsDownKey, AutoenablesKey;
-static char PreferredEdgeKey, UsesItemKey, AltersStateKey;
+static char PreferredEdgeKey, UsesItemKey, AltersStateKey, ArrowPositionKey;
 char PopupTrackingOwnerKey;
 extern char PearsPopupSelectionHandlerKey;
 
@@ -32,7 +33,10 @@ static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger directio
         index = direction > 0 ? -1 : count;
     for (index += direction; index >= 0 && index < count; index += direction) {
         if (NSPopUpButtonCanSelectItem(button, index)) {
+            NSMenuItem *previous = button.selectedItem;
             [button selectItemAtIndex:index];
+            if (previous != button.selectedItem && button.action != NULL)
+                [button sendAction:button.action to:button.target];
             return;
         }
     }
@@ -69,6 +73,9 @@ static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger directio
     if (menu != nil) {
         menu.autoenablesItems = self.autoenablesItems;
     }
+    id cell = self.cell;
+    if ([cell respondsToSelector:@selector(setMenu:)])
+        [cell setMenu:menu];
     NSMenuItem *selected = self.selectedItem;
     if (selected == nil && !self.pullsDown) {
         for (NSInteger index = 0; index < menu.numberOfItems; index++) {
@@ -82,6 +89,19 @@ static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger directio
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (self.altersStateOfSelectedItem && selected != nil)
         selected.state = 1;
+    [self synchronizeTitleAndSelectedItem];
+}
+- (void)setCell:(id)cell
+{
+    [super setCell:cell];
+    if ([cell respondsToSelector:@selector(setArrowPosition:)])
+        [cell setArrowPosition:self.arrowPosition];
+    if ([cell respondsToSelector:@selector(setPullsDown:)])
+        [cell setPullsDown:self.pullsDown];
+    if ([cell respondsToSelector:@selector(setPreferredEdge:)])
+        [cell setPreferredEdge:self.preferredEdge];
+    if ([cell respondsToSelector:@selector(setMenu:)])
+        [cell setMenu:self.menu];
     [self synchronizeTitleAndSelectedItem];
 }
 - (NSArray *)itemArray { return self.menu.itemArray ?: @[]; }
@@ -114,6 +134,10 @@ static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger directio
 {
     if (!self.usesItemFromMenu)
         return;
+    id cell = self.cell;
+    NSInteger index = self.indexOfSelectedItem;
+    if ([cell respondsToSelector:@selector(selectItemAtIndex:)] && index >= 0)
+        [cell selectItemAtIndex:index];
     [super setTitle:self.selectedItem.title ?: @""];
 }
 - (void)addItemWithTitle:(NSString *)title
@@ -244,6 +268,8 @@ static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger directio
         return;
     objc_setAssociatedObject(self, &PullsDownKey, @(pullsDown),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if ([self.cell respondsToSelector:@selector(setPullsDown:)])
+        [self.cell setPullsDown:pullsDown];
     // A pull-down menu does not present its first item as the button value.
     // Retain the menu's current selection so switching styles is reversible.
     if (!pullsDown && self.selectedItem == nil) {
@@ -289,7 +315,23 @@ static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger directio
 - (unsigned long long)preferredEdge
 { return [objc_getAssociatedObject(self, &PreferredEdgeKey) unsignedLongLongValue]; }
 - (void)setPreferredEdge:(unsigned long long)value
-{ objc_setAssociatedObject(self, &PreferredEdgeKey, @(value), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+{
+    objc_setAssociatedObject(self, &PreferredEdgeKey, @(value),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if ([self.cell respondsToSelector:@selector(setPreferredEdge:)])
+        [self.cell setPreferredEdge:value];
+}
+- (unsigned long long)arrowPosition
+{ return [objc_getAssociatedObject(self, &ArrowPositionKey) unsignedLongLongValue]; }
+- (void)setArrowPosition:(unsigned long long)value
+{
+    if (value > 2) value = 0;
+    objc_setAssociatedObject(self, &ArrowPositionKey, @(value),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if ([self.cell respondsToSelector:@selector(setArrowPosition:)])
+        [self.cell setArrowPosition:value];
+    [self setNeedsDisplay:YES];
+}
 - (void)moveUp:(id)sender
 {
     (void)sender;
@@ -313,6 +355,10 @@ static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger directio
     }
     if (event.keyCode == 125) {
         [self moveDown:event];
+        return;
+    }
+    if (event.keyCode == 49 || event.keyCode == 36 || event.keyCode == 76) {
+        [self performClick:event];
         return;
     }
     [super keyDown:event];
@@ -349,7 +395,10 @@ static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger directio
                 !chosenItem.enabled || chosenItem.hidden ||
                 chosenItem.separatorItem)
                 return;
+            NSMenuItem *oldItem = button.selectedItem;
             [button selectItem:chosenItem];
+            if (oldItem != chosenItem && button.action != NULL)
+                [button sendAction:button.action to:button.target];
         } copy], OBJC_ASSOCIATION_COPY_NONATOMIC);
     SEL edgeSelector = @selector(popUpMenuPositioningItem:atLocation:inView:preferredEdge:);
     BOOL shown;
@@ -372,5 +421,47 @@ static void NSPopUpButtonMoveSelection(NSPopUpButton *button, NSInteger directio
     // Menu tracking is hosted in a non-modal window on pearOS. The menu owns
     // final pointer dispatch; this weak callback updates the control selection
     // only after that dispatch has resolved a live, actionable menu item.
+}
+- (id)accessibilityRole { return @"AXPopUpButton"; }
+- (id)accessibilityRoleAttribute { return @"AXPopUpButton"; }
+- (id)accessibilityValue { return self.titleOfSelectedItem ?: self.title ?: @""; }
+- (id)accessibilityValueAttribute { return [self accessibilityValue]; }
+- (id)accessibilityHelp { return @"Choose an item from the popup menu."; }
+- (id)accessibilityHelpAttribute { return [self accessibilityHelp]; }
+- (signed char)isAccessibilityEnabled { return self.isEnabled; }
+- (signed char)accessibilityEnabledAttribute { return self.isEnabled; }
+- (signed char)isAccessibilityFocused { return self.window != nil &&
+    self.window.firstResponder == self; }
+- (signed char)accessibilityFocusedAttribute { return [self isAccessibilityFocused]; }
+- (NSArray *)accessibilityChildrenAttribute { return self.itemArray; }
+- (NSArray *)accessibilityChildrenInNavigationOrderAttribute
+{ return self.itemArray; }
+- (NSArray *)accessibilitySelectedChildrenAttribute
+{ return self.selectedItem == nil ? @[] : @[self.selectedItem]; }
+- (NSArray *)accessibilityActionNames
+{ return @[@"AXPress", @"AXIncrement", @"AXDecrement"]; }
+- (BOOL)accessibilityPerformAction:(NSString *)action
+{
+    if ([action isEqualToString:@"AXPress"]) {
+        [self performClick:self];
+        return self.isEnabled && self.numberOfItems > 0;
+    }
+    if ([action isEqualToString:@"AXIncrement"]) return [self accessibilityPerformIncrement];
+    if ([action isEqualToString:@"AXDecrement"]) return [self accessibilityPerformDecrement];
+    return NO;
+}
+- (BOOL)accessibilityPerformIncrement
+{
+    if (!self.isEnabled) return NO;
+    NSInteger oldIndex = self.indexOfSelectedItem;
+    NSPopUpButtonMoveSelection(self, 1);
+    return self.indexOfSelectedItem != oldIndex;
+}
+- (BOOL)accessibilityPerformDecrement
+{
+    if (!self.isEnabled) return NO;
+    NSInteger oldIndex = self.indexOfSelectedItem;
+    NSPopUpButtonMoveSelection(self, -1);
+    return self.indexOfSelectedItem != oldIndex;
 }
 @end

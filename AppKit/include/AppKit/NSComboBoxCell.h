@@ -54,6 +54,7 @@
 - (void)removeAllItems;
 - (void)removeItemAtIndex:(NSInteger)index;
 - (void)selectItemAtIndex:(NSInteger)index;
+- (NSString *)completedString:(NSString *)string;
 - (NSRect)titleRectForBounds:(NSRect)bounds;
 - (void)drawWithFrame:(NSRect)frame inView:(id)view;
 @end

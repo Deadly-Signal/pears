@@ -4,6 +4,12 @@
 #import <objc/runtime.h>
 
 static char NSActionCellWeakTargetKey;
+static char NSActionCellAlternateTitleKey;
+static char NSActionCellAlternateImageKey;
+
+@interface NSCell (PearsActionCellCopy)
+- (id)copyWithZone:(NSZone *)zone;
+@end
 
 @interface NSActionCellWeakTarget : NSObject
 @property (nonatomic, weak) id value;
@@ -47,6 +53,33 @@ static BOOL NSActionCellUsesWeakTargets(void)
 - (void)setAction:(SEL)value { _action = value; }
 - (long long)tag { return _tag; }
 - (void)setTag:(long long)value { _tag = value; }
+- (NSString *)alternateTitle
+{
+    return objc_getAssociatedObject(self, &NSActionCellAlternateTitleKey) ?: @"";
+}
+- (void)setAlternateTitle:(NSString *)value
+{
+    objc_setAssociatedObject(self, &NSActionCellAlternateTitleKey, [value copy],
+        OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+- (id)alternateImage { return objc_getAssociatedObject(self, &NSActionCellAlternateImageKey); }
+- (void)setAlternateImage:(id)value
+{
+    objc_setAssociatedObject(self, &NSActionCellAlternateImageKey, value,
+        OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+- (id)copyWithZone:(NSZone *)zone
+{
+    NSActionCell *copy = [super copyWithZone:zone];
+    if (copy != nil) {
+        copy->_tag = _tag;
+        copy->_action = _action;
+        [copy setTarget:self.target];
+        copy.alternateTitle = self.alternateTitle;
+        copy.alternateImage = self.alternateImage;
+    }
+    return copy;
+}
 - (id)controlView { return _actionControlView; }
 - (void)setControlView:(id)view
 {

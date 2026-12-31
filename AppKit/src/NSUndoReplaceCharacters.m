@@ -51,13 +51,13 @@ static void NSUndoReplaceRegisterInverse(id manager, id operation, id redo)
     id saved = storage && [storage respondsToSelector:substring]
         ? ((id (*)(id, SEL, NSRange))objc_msgSend)(storage, substring, _replacementRange) : nil;
     NSUInteger restoredLength = [_attributedString respondsToSelector:@selector(length)] ? [_attributedString length] : 0;
-    SEL selector = sel_registerName("replaceCharactersInRange:withAttributedString:");
-    if (storage && _attributedString && [storage respondsToSelector:selector])
-        ((void (*)(id, SEL, NSRange, id))objc_msgSend)(storage, selector, _replacementRange, _attributedString);
+    SEL replace = sel_registerName("replaceCharactersInRange:withAttributedString:");
+    if (storage && _attributedString && [storage respondsToSelector:replace])
+        ((void (*)(id, SEL, NSRange, id))objc_msgSend)(storage, replace, _replacementRange, _attributedString);
     else if (storage && _attributedString) {
-        selector = sel_registerName("replaceCharactersInRange:withString:");
-        if ([storage respondsToSelector:selector])
-            ((void (*)(id, SEL, NSRange, id))objc_msgSend)(storage, selector, _replacementRange, [_attributedString string]);
+        replace = sel_registerName("replaceCharactersInRange:withString:");
+        if ([storage respondsToSelector:replace])
+            ((void (*)(id, SEL, NSRange, id))objc_msgSend)(storage, replace, _replacementRange, [_attributedString string]);
     }
     _attributedString = saved;
     _replacementRange.length = restoredLength;

@@ -12,6 +12,8 @@
 #import <math.h>
 
 static char PearsButtonCellImagePositionKey;
+static char PearsButtonCellShowsStateByKey;
+static char PearsButtonCellHighlightsByKey;
 
 @implementation NSButtonCell
 
@@ -229,10 +231,35 @@ static char PearsButtonCellImagePositionKey;
 }
 - (void)setNextState
 {
-    if (_cFlags.allowsMixedState)
+    if (_buttonType == NSButtonTypeMomentaryPushIn ||
+        _buttonType == NSButtonTypeMomentaryChange ||
+        _buttonType == NSButtonTypeMomentaryLight)
+        return;
+    if (_cFlags.allowsMixedState && _buttonType != NSButtonTypeSwitch &&
+        _buttonType != NSButtonTypeRadio)
         [self setState:self.state == 0 ? 1 : self.state == 1 ? -1 : 0];
     else
         [self setState:self.state == 0 ? 1 : 0];
+}
+- (NSUInteger)showsStateBy
+{
+    NSNumber *value = objc_getAssociatedObject(self, &PearsButtonCellShowsStateByKey);
+    return value == nil ? 1 : value.unsignedIntegerValue;
+}
+- (void)setShowsStateBy:(NSUInteger)value
+{
+    objc_setAssociatedObject(self, &PearsButtonCellShowsStateByKey, @(value),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+- (NSUInteger)highlightsBy
+{
+    NSNumber *value = objc_getAssociatedObject(self, &PearsButtonCellHighlightsByKey);
+    return value == nil ? 1 : value.unsignedIntegerValue;
+}
+- (void)setHighlightsBy:(NSUInteger)value
+{
+    objc_setAssociatedObject(self, &PearsButtonCellHighlightsByKey, @(value),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 - (BOOL)startTrackingAt:(NSPoint)point inView:(id)view
 {
@@ -248,6 +275,7 @@ static char PearsButtonCellImagePositionKey;
         switch (self.buttonType) {
             case NSButtonTypePushOnPushOff:
             case NSButtonTypeToggle:
+            case NSButtonTypeOnOff:
             case NSButtonTypeSwitch:
                 [self setNextState];
                 break;
@@ -264,9 +292,14 @@ static char PearsButtonCellImagePositionKey;
 - (void)performClick:(id)sender
 {
     (void)sender;
+    BOOL momentaryState = self.buttonType == NSButtonTypeMomentaryChange ||
+        self.buttonType == NSButtonTypeMomentaryLight;
+    if (momentaryState)
+        [self setState:1];
     switch (self.buttonType) {
         case NSButtonTypePushOnPushOff:
         case NSButtonTypeToggle:
+        case NSButtonTypeOnOff:
         case NSButtonTypeSwitch:
             [self setNextState];
             break;
@@ -278,8 +311,7 @@ static char PearsButtonCellImagePositionKey;
     }
     if (_sound != nil) [_sound play];
     (void)[self sendAction];
-    if (self.buttonType == NSButtonTypeMomentaryChange ||
-        self.buttonType == NSButtonTypeMomentaryLight)
+    if (momentaryState)
         [self setState:0];
 }
 - (void)drawWithFrame:(NSRect)frame inView:(id)view

@@ -746,5 +746,27 @@ static NSMutableDictionary *PearsSliderStorage(NSSlider *slider, BOOL create)
 
 - (NSString *)accessibilityLabel { return @"Slider"; }
 - (id)accessibilityValue { return @(self.value); }
+- (id)accessibilityRole { return @"AXSlider"; }
+- (id)accessibilityRoleAttribute { return @"AXSlider"; }
+- (id)accessibilityValueAttribute { return [self accessibilityValue]; }
+- (id)accessibilityMinValueAttribute { return @(self.minimumValue); }
+- (id)accessibilityMaxValueAttribute { return @(self.maximumValue); }
+- (id)accessibilityMinValue { return @(self.minimumValue); }
+- (id)accessibilityMaxValue { return @(self.maximumValue); }
+- (id)accessibilityHelp { return @"Adjusts a value within the minimum and maximum range."; }
+- (id)accessibilityHelpAttribute { return [self accessibilityHelp]; }
+- (signed char)isAccessibilityEnabled { return self.isEnabled; }
+- (signed char)accessibilityEnabledAttribute { return self.isEnabled; }
+- (signed char)isAccessibilityFocused { return self.window != nil &&
+    self.window.firstResponder == self; }
+- (signed char)accessibilityFocusedAttribute { return [self isAccessibilityFocused]; }
+- (NSArray *)accessibilityChildrenAttribute { return @[]; }
+- (NSArray *)accessibilityActionNames { return @[@"AXIncrement", @"AXDecrement"]; }
+- (BOOL)accessibilityPerformAction:(NSString *)action
+{
+    if ([action isEqualToString:@"AXIncrement"]) return [self accessibilityPerformIncrement];
+    if ([action isEqualToString:@"AXDecrement"]) return [self accessibilityPerformDecrement];
+    return NO;
+}
 
 @end

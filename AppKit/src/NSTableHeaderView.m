@@ -14,6 +14,10 @@
 static char NSTableHeaderResizeOriginKey;
 static char NSTableHeaderResizeWidthKey;
 
+@interface NSTableView (PearsHeaderColumnMovement)
+- (void)moveColumn:(NSInteger)oldIndex toColumn:(NSInteger)newIndex;
+@end
+
 @implementation NSTableHeaderView
 - (instancetype)initWithFrame:(NSRect)frame
 {
@@ -114,12 +118,20 @@ static char NSTableHeaderResizeWidthKey;
 }
 - (void)mouseDragged:(NSEvent *)event
 {
-    // TODO: Reorder columns once NSTableView implements a column-move operation;
-    // resizing remains supported independently.
-    if (_tableView == nil || _resizedColumn < 0 ||
-        (NSUInteger)_resizedColumn >= _tableView.tableColumns.count)
+    if (_tableView == nil)
         return;
     NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    if (_resizedColumn < 0 && _pressedColumn >= 0 &&
+        (NSUInteger)_pressedColumn < _tableView.tableColumns.count) {
+        _draggedDistance = point.x -
+            NSMidX([self headerRectOfColumn:_pressedColumn]);
+        _draggedColumn = _pressedColumn;
+        [self setNeedsDisplay:YES];
+        return;
+    }
+    if (_resizedColumn < 0 ||
+        (NSUInteger)_resizedColumn >= _tableView.tableColumns.count)
+        return;
     NSTableColumn *column = _tableView.tableColumns[(NSUInteger)_resizedColumn];
     double origin = [objc_getAssociatedObject(self,
         &NSTableHeaderResizeOriginKey) doubleValue];
@@ -132,8 +144,12 @@ static char NSTableHeaderResizeWidthKey;
 }
 - (void)mouseUp:(NSEvent *)event
 {
-    (void)event;
-    if (_resizedColumn < 0 && _pressedColumn >= 0 &&
+    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    if (_draggedColumn >= 0 && _tableView != nil) {
+        NSInteger destination = [self columnAtPoint:point];
+        if (destination >= 0 && destination != _draggedColumn)
+            [_tableView moveColumn:_draggedColumn toColumn:destination];
+    } else if (_resizedColumn < 0 && _pressedColumn >= 0 &&
         _tableView != nil && (NSUInteger)_pressedColumn < _tableView.tableColumns.count) {
         id delegate = _tableView.delegate;
         SEL clicked = sel_registerName("tableView:didClickTableColumn:");
